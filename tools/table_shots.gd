@@ -25,6 +25,7 @@ class Faces:
 
 
 func _initialize() -> void:
+	TableScreen.still = true   # each shot is the screen at rest, not part way through a transition
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("dir="):
 			dir = a.substr(4)

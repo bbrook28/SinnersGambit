@@ -112,6 +112,7 @@ func _initialize() -> void:
 	await test_fits(2124)
 	await test_roomy()
 	await test_fill()
+	await test_transitions()
 	await test_whole_match()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -463,6 +464,34 @@ func test_fill() -> void:
 	await frames()
 	check("a long last move takes height from the fill (now %d, was %d), and the buttons still end inside the screen (%d)" % [h.fill, was, int(h.buttons.get_global_rect().end.y)],
 		h.fill < was and h.buttons.get_global_rect().end.y <= 2340.0 - h.page_bottom + 1.0)
+
+
+## With the transitions on: every tap still changes the match at once, and once they end the screen is as it is without.
+func test_transitions() -> void:
+	await screen([4, 5, 6, 1, 2, 3], 1, true)
+	h.animate = true
+	tap("deal")
+	check("with transitions on, Deal them out still shows the table at once", can_tap("ready") and not h.howto.visible)
+	tap("ready")
+	tap("roll")
+	check("the roll is scored at the tap: 150 in the match, and Pass can be tapped (points shown %s)" % h.panels[0].points.text, h.s.seats[0].points == 150 and can_tap("pass") and can_tap("buy"))
+	await frames(2)
+	var moving: bool = h.lower_col.modulate.a < 1.0 or h.panels[0].points.text != "150" or h.n_dice(0)[0].scale != Vector2.ONE
+	check("and the screen is moving: the view fades in, the points count, the dice pop (alpha %.2f, points %s)" % [h.lower_col.modulate.a, h.panels[0].points.text], moving)
+	tap("buy")
+	await create_timer(1.0).timeout
+	var dice_still := true
+	for d in h.n_dice(0):
+		dice_still = dice_still and d.scale == Vector2.ONE and d.modulate.a == 1.0
+	check("a second later all is at rest: points %s, the column at %d / %d alpha %.2f, the dice still, the cards in place" % [h.panels[0].points.text, int(h.lower_col.offset_top), int(h.lower_col.offset_bottom), h.lower_col.modulate.a],
+		h.panels[0].points.text == "130" and h.lower_col.offset_top == 0.0 and h.lower_col.offset_bottom == 0.0 and h.lower_col.modulate.a == 1.0 and dice_still
+		and h.panels[0].points.modulate == Color.WHITE and h.panels[0].points.scale == Vector2.ONE and h.howto.offset_top == 0.0)
+	tap("help")
+	tap("got_it")
+	tap("sin1")
+	await create_timer(0.5).timeout
+	check("a Sin card opened with transitions on ends where it would be without (offset %d, alpha %.2f)" % [int(h.sin_card.offset_top), h.sin_card.modulate.a], h.sin_card.offset_top == 0.0 and h.sin_card.modulate.a == 1.0 and can_tap("close"))
+	tap("close")
 
 
 ## Two and three players on a taller screen: the boxes are at the full roomy size, and the turn's own views still fit.

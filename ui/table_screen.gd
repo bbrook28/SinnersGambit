@@ -81,11 +81,32 @@ const HOWTO := [
 	"Then pass the phone.",
 ]
 
+## Transitions (Ben, 2026-11-28): only the look moves; every tap changes the match at once, as before. Off while still.
+const ANIM_VIEW := 0.22    # the heading, words and buttons under the boxes fade in and rise when the view changes
+const ANIM_RISE := 24      # from this far below
+const ANIM_DIE := 0.22     # a new die pops in
+const ANIM_DIE_STEP := 0.06  # one die after another
+const ANIM_POINTS := 0.35  # points count to the new total
+const ANIM_FLASH := 0.5    # and flash gold (gained) or red (lost) back to plain
+const ANIM_CARD := 0.18    # a card (How to play, a Sin, the match log, the picker) fades in and rises
+const ANIM_EVENT := 0.2    # the last move card fades in and grows
+const ANIM_GROW := 0.2     # a box eases to a taller fill; to a shorter one at once, so the page never runs off the screen
+
 const SEAT_CHOICES := [2, 3, 4]   # the table sizes the How to play card offers
 const NEAR_GAP := 150             # a player this close to the goal (850 of 1000; Ben, 2026-11-26) is shown brighter
 ## The abilities that change what a roll scores, as the short name shown beside the score: "scored 210 (Glance +60)".
 const SHARE_NAMES := {"glance": "Glance", "hubris": "Hubris", "whisper": "Whisper", "drip": "Slow Drip"}
 
+static var still := false    # no transitions at all: set by the tests and the screenshot tool
+var animate := true          # transitions on; off while still or headless (_init)
+var seen_title := ""         # the heading at the last redraw: a new one is a new view
+var seen_event := ""         # the last move at the last redraw
+var seen_cards := []         # which cards were up at the last redraw
+var seen_points := []        # a seat: the points shown at the last redraw
+var seen_rolls := []         # a seat: the last roll shown at the last redraw
+var counting := {}           # a seat: its points still counting to the new total (a Tween)
+var lower: Control           # holds the heading, words and buttons, so they can rise without a container putting them back
+var lower_col: VBoxContainer
 var seats := 4               # players in the next match: chosen on the How to play card before the first turn
 var fresh := true            # no turn has begun: the number of players can still be changed
 var s                        # the match (game/state.gd)
@@ -144,6 +165,7 @@ var log_close_btn: Button
 
 
 func _init() -> void:
+	animate = not still and DisplayServer.get_name() != "headless"
 	serif = FontVariation.new()
 	serif.base_font = FELL_FILE
 	serif.fallbacks = [DIGITS_TEXT]
@@ -237,10 +259,22 @@ func _natural(p: Dictionary) -> float:
 	return p.col.get_combined_minimum_size().y + p.box.get_content_margin(SIDE_TOP) + p.box.get_content_margin(SIDE_BOTTOM)
 
 
-## Each box as tall as its content plus the fill, the content in the middle.
+## Each box as tall as its content plus the fill, the content in the middle: taller eased, shorter at once.
 func _fill() -> void:
 	for p in panels:
-		p.panel.custom_minimum_size.y = (_natural(p) + fill) if fill > 0 else 0.0
+		var to: float = (_natural(p) + fill) if fill > 0 else 0.0
+		var now: float = p.panel.custom_minimum_size.y
+		var running: bool = p.get("grow") != null and p.grow.is_valid() and p.grow.is_running()
+		if running and is_equal_approx(float(p.get("grow_to", -1.0)), to):
+			continue
+		if running:
+			p.grow.kill()
+		p.grow_to = to
+		if animate and to > now and now > 0.0:
+			p.grow = p.panel.create_tween()
+			p.grow.tween_property(p.panel, "custom_minimum_size:y", to, ANIM_GROW).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		else:
+			p.panel.custom_minimum_size.y = to
 
 
 ## chosen: the Sins the players picked, one a seat; else they are dealt. card: open on the How to play card.
@@ -261,6 +295,12 @@ func new_match(chosen: Array = [], card := true) -> void:
 	log = MatchLog.new()
 	shares = []
 	copied = ""
+	seen_points = []
+	seen_rolls = []
+	for t in counting.values():
+		if t.is_valid():
+			t.kill()
+	counting = {}
 	for i in seats:
 		panel_box.add_child(_panel(i))
 		shares.append(["", 0])
@@ -829,6 +869,50 @@ func _step() -> void:
 # ---- drawing
 
 func _refresh() -> void:
+	_redraw()
+	_transitions()
+
+
+## What changed since the last redraw is shown moving: a new view, a new last move, a card put up.
+func _transitions() -> void:
+	var cards := [howto.visible, sin_card.visible, log_card.visible, pick_card.visible]
+	if animate:
+		if title.text != seen_title:
+			lower_col.modulate.a = 0.0
+			lower_col.offset_top = ANIM_RISE
+			lower_col.offset_bottom = ANIM_RISE
+			var t := lower_col.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			t.tween_property(lower_col, "modulate:a", 1.0, ANIM_VIEW)
+			t.tween_property(lower_col, "offset_top", 0.0, ANIM_VIEW)
+			t.tween_property(lower_col, "offset_bottom", 0.0, ANIM_VIEW)
+		if event != "" and event != seen_event:
+			event_box.modulate.a = 0.0
+			event_box.scale = Vector2(0.97, 0.97)
+			event_box.pivot_offset = Vector2(W / 2.0, 0)
+			var t := event_box.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(event_box, "modulate:a", 1.0, ANIM_EVENT)
+			t.tween_property(event_box, "scale", Vector2.ONE, ANIM_EVENT)
+		var nodes := [howto, sin_card, log_card, pick_card]
+		for i in nodes.size():
+			if cards[i] and not (seen_cards.size() > i and seen_cards[i]):
+				_card_in(nodes[i])
+	seen_title = title.text
+	seen_event = event
+	seen_cards = cards
+
+
+## A card over the table fades in and rises.
+func _card_in(card: Control) -> void:
+	card.modulate.a = 0.0
+	card.offset_top = ANIM_RISE * 1.5
+	card.offset_bottom = ANIM_RISE * 1.5
+	var t := card.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(card, "modulate:a", 1.0, ANIM_CARD)
+	t.tween_property(card, "offset_top", 0.0, ANIM_CARD)
+	t.tween_property(card, "offset_bottom", 0.0, ANIM_CARD)
+
+
+func _redraw() -> void:
 	# two lines at SIZE_NOTE, broken where it reads best rather than wherever the width runs out
 	header.text = "Round %d   ·   First to %d wins\nSupply: %s" % [s.round_number, int(s.cfg.win), dice_text(s.supply)]
 	for c in buttons.get_children():
@@ -920,7 +1004,7 @@ func _refresh_panel(i: int) -> void:
 	n.sin.text = sin_name(i) if p.sin != "" else "no Sin"
 	n.sin.disabled = not Sins.INFO.has(p.sin)
 	btn["sin%d" % i] = n.sin
-	n.points.text = str(p.points)
+	_show_points(i, p.points)
 	var tags := []
 	if s.winner == i:
 		tags.append("WINNER")
@@ -948,6 +1032,7 @@ func _refresh_panel(i: int) -> void:
 		n.roll.remove_child(c)
 		c.queue_free()
 	if p.last_roll.is_empty():
+		_pop_dice(i, [])
 		var none := _label("no roll yet", SIZE_TEXT, DIM)
 		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		none.custom_minimum_size = Vector2(0, die_px())
@@ -956,6 +1041,7 @@ func _refresh_panel(i: int) -> void:
 	else:
 		for f in p.last_roll:
 			n.roll.add_child(_die(f, die_px(p.last_roll.size())))
+		_pop_dice(i, p.last_roll)
 		# with what an ability added to it: "scored 210 (Glance +60)"
 		n.scored.text = "scored %d" % (p.last_score + int(shares[i][1])) + ("\n(%s)" % shares[i][0] if shares[i][0] != "" else "")
 		# two lines at 24 are no taller than a compact die, so the row keeps its height; one line is at SIZE_NOTE
@@ -966,6 +1052,62 @@ func _refresh_panel(i: int) -> void:
 	n.spark.visible = can
 	if can:
 		btn["spark%d" % i] = n.spark
+
+
+## A seat's points: counted from the last total shown to the new one, with a gold (gained) or red (lost) flash.
+func _show_points(i: int, to: int) -> void:
+	var n: Dictionary = panels[i]
+	var was: int = seen_points[i] if seen_points.size() > i else to
+	while seen_points.size() <= i:
+		seen_points.append(to)
+	seen_points[i] = to
+	if was == to:
+		if not (counting.has(i) and counting[i].is_valid() and counting[i].is_running()):
+			n.points.text = str(to)
+		return
+	if not animate:
+		n.points.text = str(to)
+		return
+	if counting.has(i) and counting[i].is_valid():
+		counting[i].kill()
+	var lbl: Label = n.points
+	var from := int(lbl.text) if lbl.text.is_valid_int() else was
+	lbl.modulate = Color(1.0, 0.85, 0.45) if to > was else Color(1.0, 0.5, 0.45)
+	lbl.pivot_offset = lbl.size / 2.0
+	lbl.scale = Vector2(1.15, 1.15)
+	var t := create_tween().set_parallel(true)
+	t.tween_method(func(v: float): lbl.text = str(int(round(v))), float(from), float(to), ANIM_POINTS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(lbl, "modulate", Color.WHITE, ANIM_FLASH)
+	t.tween_property(lbl, "scale", Vector2.ONE, ANIM_FLASH).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	counting[i] = t
+
+
+## The dice of a seat's last roll that are new since the last redraw pop in, one after another.
+func _pop_dice(i: int, roll: Array) -> void:
+	var was: Array = seen_rolls[i] if seen_rolls.size() > i else roll
+	while seen_rolls.size() <= i:
+		seen_rolls.append(roll.duplicate())
+	seen_rolls[i] = roll.duplicate()
+	if not animate or was == roll:
+		return
+	var k := 0
+	var dice := n_dice(i)
+	for j in dice.size():
+		if j < was.size() and was[j] == roll[j] and was.size() == roll.size():
+			continue
+		var d: Control = dice[j]
+		d.pivot_offset = d.custom_minimum_size / 2.0
+		d.scale = Vector2(0.2, 0.2)
+		d.modulate.a = 0.0
+		var t := d.create_tween().set_parallel(true)
+		t.tween_property(d, "scale", Vector2.ONE, ANIM_DIE).set_delay(k * ANIM_DIE_STEP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * 0.5).set_delay(k * ANIM_DIE_STEP)
+		k += 1
+
+
+## The dice on a seat's row (not "no roll yet").
+func n_dice(i: int) -> Array:
+	return panels[i].roll.get_children().filter(func(c): return c is PanelContainer and not c.is_queued_for_deletion())
 
 
 func _view_handover() -> void:
@@ -1251,20 +1393,31 @@ func _build() -> void:
 	event_label.add_theme_color_override("default_color", TEXT)
 	event_box.add_child(event_label)
 	v.add_child(event_box)
+	# the heading, the words and the buttons: in a column of their own inside a plain Control, which takes the column's
+	# height, so a transition can move the column without a container putting it back (_transitions)
+	lower = Control.new()
+	lower.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(lower)
+	var lv0 := VBoxContainer.new()
+	lv0.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lv0.add_theme_constant_override("separation", 10)
+	lower.add_child(lv0)
+	lower_col = lv0
+	lv0.minimum_size_changed.connect(func(): lower.custom_minimum_size = Vector2(0, lv0.get_combined_minimum_size().y))
 	title = _label("", SIZE_TITLE, GOLD)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_gap = MarginContainer.new()   # no margin, so no height of its own, until _space gives it one
 	title_gap.add_child(title)
-	v.add_child(title_gap)
+	lv0.add_child(title_gap)
 	text = _label("", SIZE_SMALL, TEXT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(text)
+	lv0.add_child(text)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(sp)
+	lv0.add_child(sp)
 	buttons = VBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
-	v.add_child(buttons)
+	lv0.add_child(buttons)
 
 	# the How to play card
 	howto = ColorRect.new()
