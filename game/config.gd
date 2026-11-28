@@ -10,7 +10,7 @@ const DEFAULTS := {
 	"min_dice": 2,       # no one ever drops below this
 	"low_max": 3,        # faces 1..low_max score nothing; every higher face scores face x face_points
 	"face_points": 10,   # a 4, 5 or 6 scores 40, 50 or 60
-	"escape_lows": 2,    # dice showing 1..low_max that free you from Purgatory
+	"escape_lows": 1,    # Ben, 2026-11-29, in 0.26.0: one (it was two). dice showing 1..low_max that free you from Purgatory
 	"die_cost": 20,      # points for one die from the supply
 	"buys_a_turn": 1,    # dice a player can buy in one turn (Ben, 2026-11-25); the die that replaces a Feasted one counts
 	"win": 1000,         # end your own Fate Phase on this or more, out of Purgatory, and you win (Ben, 2026-11-25: a starting value under test; the rulebook says 3000)
@@ -22,29 +22,32 @@ const DEFAULTS := {
 	"strike_loss": 50,
 	"strike_rounds": 2,
 	"vig": 20,                # The Vig: of a die's price, to Greed
-	"deal_cost": 70,          # Cut a Deal (Ben, 2026-11-25: a starting value under test; the card says 50)
+	"deal_cost": 50,          # Ben, 2026-11-29, in 0.26.0: 50 (it was 70 from 2026-11-25). Cut a Deal (Ben, 2026-11-25: a starting value under test; the card says 50)
 	"deal_pay": 50,
 	"deal_rounds": 1,
 	"allure_cost": 40,        # Entangling Allure
-	"grasp_cost": 30,         # Jealous Grasp
+	"grasp_cost": 20,         # Ben, 2026-11-29, in 0.26.0: 20 (it was 30). Jealous Grasp
 	"hubris_first": 50,       # Hubris: what the match's first roll must beat
 	# Ben, 2026-11-26: a won Hubris scores the roll plus 50; the card said the score doubles (Pride won 46% of sim matches
 	# at a five-Sin table with doubling). A starting value under test. The Sin card (game/sins.gd) and the screen say "50 more".
 	# The other keys are the options the sim compared, off at these values.
 	"hubris_win_pct": 100,    # a won Hubris scores this percent of the roll (200: doubled, the card as first written)
-	"hubris_win_add": 50,     # ... plus this many points
+	"hubris_win_add": 80,     # Ben, 2026-11-29, in 0.26.0: 80 (it was 50). ... plus this many points
 	"hubris_fail_loss": 0,    # a failed Hubris scores 0 and also loses this
 	"hubris_bar": 0,          # what to beat. 0: the previous player's last roll. 1: the best last roll of any other player
 	"hubris_min": 0,          # what to beat is never under this
 	"superiority_cost": 40,   # Superiority
 	"superiority_loss": 20,
-	"feast_gain": 120,        # Feast (Ben, 2026-11-26, after the 0.21.0 playtest: 150 before; and not on two turns running. Sim: build/sim_step1/table_sim_feast2.gd)
+	"feast_gain": 90,         # Ben, 2026-11-29, in 0.26.0: 90 (it was 120). Feast (Ben, 2026-11-26, after the 0.21.0 playtest: 150 before; and not on two turns running. Sim: build/sim_step1/table_sim_feast2.gd)
 	"bite_cost": 20,          # Voracious Bite
 	"bite_steal": 20,
-	"drip_under": 60,         # Slow Drip: a roll scoring under this ...
+	"drip_under": 120,        # Ben, 2026-11-29, in 0.26.0: 120 (it was 60). Slow Drip: a roll scoring under this ...
 	"drip_gain": 40,          # ... gains this
 	"aura_cost": 30,          # Lethargic Aura
 	"aura_gain": 10,
+	# Free attacks (Ben, 2026-11-29, in 0.26.0): Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite cost nothing
+	# in the final round, and for a player within free_gap of the leader who is not the leader (Rules.free_attack).
+	"free_gap": 150,
 }
 
 

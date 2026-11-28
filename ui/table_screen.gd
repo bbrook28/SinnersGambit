@@ -74,7 +74,7 @@ const FILL_MAX := 100
 const HOWTO := [
 	"Reach 1000 and that round is the last: then the highest score of 1000 or more wins.",
 	"On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60.",
-	"If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On a later turn, two or more dice showing 1, 2 or 3 get you out.",
+	"If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On a later turn, one die showing 1, 2 or 3 gets you out.",
 	"After rolling you can buy one die a turn for 20.",
 	"Each Sin has two abilities. Tap a Sin's name to read them.",
 	"You can use each ability once on your turn.",
@@ -143,6 +143,7 @@ var pick_back_btn: Button
 var event_box: PanelContainer
 var final_box: PanelContainer   # FINAL ROUND and the score to beat (0.25.0)
 var final_label: Label
+var final_title: Label          # "FINAL ROUND", large (0.26.0)
 var final_seen := ""            # the final round's leader and score last written in the match log
 var event_label: RichTextLabel
 var title: Label
@@ -494,7 +495,7 @@ func roll_note(r: Dictionary) -> String:
 	if r.escaped:
 		out = "You rolled %s. %s showing 1, 2 or 3: you are out of Purgatory, and the roll scores %d." % [faces, dice_text(low).capitalize(), r.scored]
 	elif r.purgatory and low < r.faces.size():
-		out = "You rolled %s. Only %s showing 1, 2 or 3: you need two or more. You stay in Purgatory and score nothing." % [faces, dice_text(low)]
+		out = "You rolled %s. No die showing 1, 2 or 3: you need one. You stay in Purgatory and score nothing." % faces
 	elif r.purgatory and s.seats[s.turn].points >= int(s.cfg.win):
 		out = "You rolled %s. Every die shows 1, 2 or 3: Purgatory. You score 0 and your turn ends. You cannot win while in Purgatory." % faces
 	elif r.purgatory:
@@ -670,8 +671,9 @@ func _on_sin(i: int) -> void:
 	var t1: Dictionary = Sins.INFO[sn].t1
 	var t2: Dictionary = Sins.INFO[sn].t2
 	sin_title.text = "%s: %s" % [seat_name(i), sin_name(i)]
-	sin_text.text = "Tier 1, free: %s\n%s\n\nTier 2, costs %d: %s\n%s\n\nTier 2 opens when you reach %d points and stays open. Each ability at most once on your turn. No abilities in Purgatory." % [
-		t1.name, Sins.text(t1.key, s.seats.size()), Sins.cost(s.cfg, t2.key), t2.name, Sins.text(t2.key, s.seats.size()), int(s.cfg.tier2_at)]
+	sin_text.text = "Tier 1, free: %s\n%s\n\nTier 2, costs %d: %s\n%s\n\nTier 2 opens when you reach %d points and stays open. Each ability at most once on your turn. No abilities in Purgatory.%s" % [
+		t1.name, Sins.text(t1.key, s.seats.size()), Sins.cost(s.cfg, t2.key), t2.name, Sins.text(t2.key, s.seats.size()), int(s.cfg.tier2_at),
+		("\n\n%s is free in the final round, and when you are within %d points of the leader and not the leader." % [t2.name, int(s.cfg.free_gap)]) if Rules.FREE_KEYS.has(t2.key) else ""]
 	sin_card.visible = true
 	_refresh()
 
@@ -875,6 +877,8 @@ func _step() -> void:
 		_log(by, "tried %s: refused. %s" % [Sins.ability_name(act.key), why], pts[by])
 	else:
 		event = event_line(r)
+		if r.get("free", false):
+			event = event.replace(Sins.ability_name(act.key), Sins.ability_name(act.key) + " (free)")
 		var words := event.trim_prefix(who(by) + " ")
 		if whisper:
 			# Lust's swap, then the roll it settled: what the swap added is the score less the unswapped roll's.
@@ -1064,6 +1068,9 @@ func _refresh_panel(i: int) -> void:
 		tags.append("TIER 2 USED" if turn and spent(p, info.t2.key) else "TIER 2")
 	if p.armed:
 		tags.append("ARMED")
+	# 0.26.0: the final round's leader carries the score to beat on their own box
+	if s.winner < 0 and Rules.final_leader(s) == i:
+		tags.push_front("SCORE TO BEAT")
 	if p.lethargic:
 		tags.append("LETHARGIC")
 	n.tag.text = TAG_SEP.join(tags)
@@ -1163,7 +1170,7 @@ func _final_round() -> void:
 		return
 	var last := seat_name(s.seats.size() - 1)
 	var pts: int = s.seats[w].points
-	final_label.text = "FINAL ROUND   ·   Score to beat: %d, %s\nThe match ends after %s's turn. The highest score of %d or more wins; a tie goes to the later player." % [
+	final_label.text = "Score to beat: %d, %s\nThe match ends after %s's turn. The highest score of %d or more wins; a tie goes to the later player." % [
 		pts, seat_name(w), last, int(s.cfg.win)]
 	var key := "%d:%d:%d" % [s.round_number, w, pts]
 	if key != final_seen:
@@ -1186,7 +1193,7 @@ func _view_fate() -> void:
 	var p = s.seats[s.turn]
 	title.text = "%s: roll" % seat_name(s.turn)
 	if p.purgatory:
-		text.text = "You are in Purgatory. Roll all your dice: two or more showing 1, 2 or 3 free you, and then the roll's 4s, 5s and 6s score. Fewer, and your turn ends with nothing scored."
+		text.text = "You are in Purgatory. Roll all your dice: one showing 1, 2 or 3 frees you, and then the roll's 4s, 5s and 6s score. None, and your turn ends with nothing scored."
 	else:
 		# A Green-Eyed Glance copy is waiting: one die is not rolled, as the roll button below says.
 		var first := "Roll all your dice once."
@@ -1238,7 +1245,8 @@ func _view_gambit() -> void:
 		# Spark of Rage is not shown while no other player's roll has a 5 or 6 to reroll (Ben, 2026-11-26).
 		if not (t1.key == "spark" and Rules.block(s, "spark") == Rules.NO_SPARK):
 			row.append(_ability_button(t1.key, t1.name))
-		row.append(_ability_button(t2.key, "%s (%d)" % [t2.name, Sins.cost(s.cfg, t2.key)]))
+		var price: String = "FREE" if Rules.free_attack(s, s.turn, t2.key) else str(Sins.cost(s.cfg, t2.key))
+		row.append(_ability_button(t2.key, "%s (%s)" % [t2.name, price]))
 		_add(_row(row))
 	_add(_button("pass", "Pass: end my turn", _on_pass, true))
 
@@ -1434,17 +1442,22 @@ func _build() -> void:
 	v.add_child(head)
 	# FINAL ROUND: shown while someone out of Purgatory is on the goal, until the round ends (_final_round)
 	var fb := StyleBoxFlat.new()
-	fb.bg_color = PANEL_NEAR
-	fb.border_color = GOLD
-	fb.set_border_width_all(3)
+	fb.bg_color = GOLD          # 0.26.0: a gold banner, dark words, so it cannot be missed
+	fb.border_color = TEXT
+	fb.set_border_width_all(4)
 	fb.set_corner_radius_all(12)
 	fb.set_content_margin_all(14)
 	fb.set_content_margin(SIDE_LEFT, 24)
 	final_box = PanelContainer.new()
 	final_box.add_theme_stylebox_override("panel", fb)
-	final_label = _label("", SIZE_NOTE, TEXT)
+	var fcol := VBoxContainer.new()
+	fcol.add_theme_constant_override("separation", 4)
+	final_box.add_child(fcol)
+	final_title = _serif(_label("FINAL ROUND", SIZE_TITLE, DARK))
+	fcol.add_child(final_title)
+	final_label = _label("", SIZE_NOTE, DARK)
 	final_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	final_box.add_child(final_label)
+	fcol.add_child(final_label)
 	final_box.visible = false
 	v.add_child(final_box)
 	panel_box = VBoxContainer.new()

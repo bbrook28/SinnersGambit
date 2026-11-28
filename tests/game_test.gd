@@ -46,6 +46,8 @@ func _init() -> void:
 	test_win()
 	test_win_only_on_your_own_fate_phase()
 	test_final_round()
+	test_free_attacks()
+	test_whisper_rest()
 	test_turn_order()
 	test_tier2()
 	test_once_a_turn()
@@ -132,8 +134,9 @@ func test_into_purgatory() -> void:
 
 
 func test_purgatory_stay_and_escape() -> void:
+	# the escape setting at two (the rule before 0.26.0), so the setting stays tested; one low die is the rule now (below)
 	# seat 0: into Purgatory; seats 1-3 roll 4,4,4; seat 0: one low (stays); round again; seat 0: two lows (free)
-	var s = game([1, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  2, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  3, 3, 5])
+	var s = game([1, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  2, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  3, 3, 5], {"escape_lows": 2})
 	Rules.roll(s)
 	Rules.pass_turn(s)
 	for i in 3:
@@ -153,6 +156,17 @@ func test_purgatory_stay_and_escape() -> void:
 	check("two dice showing 1-3 free you", not p.purgatory and r.escaped)
 	check("once free you score the roll's 4s, 5s and 6s: 3, 3, 5 scores 50", p.points == 50 and r.scored == 50)
 	check("and you play on into the Gambit Phase", s.phase == Rules.GAMBIT and s.turn == 0)
+	# 0.26.0 (Ben, 2026-11-29): one die showing 1-3 frees you
+	s = game([1, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 5, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  2, 6, 6])
+	check("as built, one low die frees you", int(s.cfg.escape_lows) == 1)
+	play(s, 4)
+	r = Rules.roll(s)
+	check("no die showing 1-3: you stay in, and score nothing", s.seats[0].purgatory and r.scored == 0 and s.phase == Rules.END)
+	play(s, 0)
+	Rules.pass_turn(s)
+	play(s, 3)
+	r = Rules.roll(s)
+	check("one die showing 1-3 frees you: 2, 6, 6 scores 120", not s.seats[0].purgatory and r.escaped and r.scored == 120)
 
 
 func test_escape_roll_all_low() -> void:
@@ -163,7 +177,7 @@ func test_escape_roll_all_low() -> void:
 
 
 func test_two_dice() -> void:
-	var s = game([1, 3,  2, 5,  3, 2])
+	var s = game([1, 3,  2, 5,  3, 2], {"escape_lows": 2})
 	s.seats[0].dice = 2
 	s.supply += 1
 	Rules.roll(s)
@@ -283,6 +297,55 @@ func test_final_round() -> void:
 	check("2 players: the round ends after the second seat, seat 0 wins", s.winner == 0)
 
 
+## 0.26.0 (Ben, 2026-11-29): Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite are free in the final round
+## and for a player within 150 of the leader who is not the leader. Cut a Deal is never free.
+func test_free_attacks() -> void:
+	var s = sg(["wrath", "", "", ""], [4, 1, 1])
+	Rules.add_points(s, 0, 360)
+	Rules.add_points(s, 1, 500)
+	rolled(s)
+	check("140 behind the leader and not the leader: Vengeful Strike is free", Rules.free_attack(s, 0, "strike") and Rules.cost_now(s, 0, "strike") == 0)
+	var r: Dictionary = Rules.use(s, "strike", {"target": 1, "choice": "points"})
+	check("a free Strike costs nothing and says so", r.get("free", false) and s.seats[0].points == 400 and s.seats[1].points == 450)
+	check("the leader pays as usual", not Rules.free_attack(s, 1, "strike") and not Rules.free_attack(s, 1, "bite"))
+	check("Cut a Deal and the Tier 1 abilities are never free", not Rules.free_attack(s, 0, "deal") and not Rules.free_attack(s, 0, "spark") and not Rules.free_attack(s, 0, "allure"))
+	s = sg(["gluttony", "", "", ""], [4, 1, 1])
+	Rules.add_points(s, 0, 360)
+	Rules.add_points(s, 1, 700)
+	rolled(s)
+	check("more than 150 behind: Voracious Bite costs 20", not Rules.free_attack(s, 0, "bite") and Rules.cost_now(s, 0, "bite") == 20)
+	Rules.add_points(s, 1, 300)
+	check("in the final round it is free for everyone, the leader too", Rules.final_leader(s) == 1 and Rules.free_attack(s, 0, "bite") and Rules.free_attack(s, 1, "superiority"))
+	r = Rules.use(s, "bite", {"target": 1})
+	check("a free Bite steals 20 and pays nothing", r.get("free", false) and s.seats[0].points == 420 and s.seats[1].points == 980)
+	s = sg(["sloth", "", "", ""], [4, 1, 1])
+	Rules.add_points(s, 0, 360)
+	Rules.add_points(s, 1, 500)
+	rolled(s)
+	r = Rules.use(s, "aura", {"target": 1})
+	check("a free Lethargic Aura: the 10 is gained, the 30 not paid", r.get("free", false) and s.seats[0].points == 360 + 40 + 40 + 10)
+
+
+## 0.26.0 (Ben, 2026-11-29): Whisper of Desire is not used on two of Lust's turns running.
+func test_whisper_rest() -> void:
+	var s = sg(["lust", "", "", ""], [2, 4, 4,  6, 6, 6,  6, 6, 6,  6, 6, 6,  2, 4, 4,  6, 6, 6,  6, 6, 6,  6, 6, 6,  2, 4, 4,  6, 6, 6,  6, 6, 6,  6, 6, 6,  2, 4, 4])
+	play(s)
+	play(s, 3)
+	Rules.roll(s)
+	check("Lust stops before scoring when a swap is there", s.phase == Rules.SWAP)
+	var r: Dictionary = Rules.use(s, "whisper", {"mine": 0, "target": 1, "theirs": 0})
+	check("a swap", r.get("ok", false))
+	Rules.pass_turn(s)
+	play(s, 3)
+	Rules.roll(s)
+	check("on Lust's next turn the roll is scored at once: Whisper rests", s.phase != Rules.SWAP and Rules.block(s, "whisper") != "")
+	Rules.pass_turn(s)
+	play(s, 3)
+	Rules.roll(s)
+	check("and on the turn after it is open again", s.phase == Rules.SWAP and Rules.block(s, "whisper", {"mine": 0, "target": 1, "theirs": 0}) == "")
+	check("the card says so", Sins.card("whisper").text.contains("Not on two turns running"))
+
+
 func test_win_only_on_your_own_fate_phase() -> void:
 	# points reached outside a roll count at the end of the round, like any other
 	var s = game([4, 4, 4,  1, 1, 1,  4, 4, 4,  4, 4, 4])
@@ -352,6 +415,7 @@ func test_tier2() -> void:
 	rolled(s)
 	Rules.add_points(s, 0, -1000)
 	Rules.add_points(s, 0, 10)
+	Rules.add_points(s, 1, 500)   # more than 150 behind the leader: Voracious Bite is not free (0.26.0)
 	check("you cannot pay a cost you do not have", Rules.block(s, "bite", {"target": 2}).contains("not enough points") and Rules.use(s, "bite", {"target": 2}).is_empty() and s.seats[0].points == 10)
 	check("another Sin's ability is refused", Rules.use(s, "aura", {"target": 1}).is_empty() and Rules.use(s, "nonsense").is_empty())
 
@@ -529,7 +593,7 @@ func test_deal() -> void:
 	check("a target with under 50 points cannot choose to pay", Rules.block(s, "deal", {"target": 2, "choice": "points"}).contains("50"))
 	check("a target with neither 50 points nor a spare die cannot be chosen", Rules.block(s, "deal", {"target": 3}).contains("neither"))
 	var r: Dictionary = Rules.use(s, "deal", {"target": 1, "choice": "points"})
-	check("Cut a Deal costs 70; the target chose to pay Greed 50", r.get("ok", false) and s.seats[0].points == 500 and s.seats[1].points == 30)
+	check("Cut a Deal costs 50; the target chose to pay Greed 50", r.get("ok", false) and s.seats[0].points == 520 and s.seats[1].points == 30)
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
@@ -703,7 +767,7 @@ func test_grasp() -> void:
 	check("Hubris cannot be copied after the roll", Rules.block(s, "grasp", {"key": "hubris"}).contains("too late"))
 	check("an ability no one used this round cannot be copied", Rules.block(s, "grasp", {"key": "spark"}) == "Not used this round.")
 	var r: Dictionary = Rules.use(s, "grasp", {"key": "feast", "index": 0})
-	check("Jealous Grasp costs 30 and copies Feast: a 5 to the supply for 120", r.get("ok", false) and r.copied == "feast" and s.seats[2].points == 490 + 120 - 30 and s.seats[2].dice == 2 and s.seats[2].last_roll == [4, 1])
+	check("Jealous Grasp costs 20 and copies Feast: a 5 to the supply for 90", r.get("ok", false) and r.copied == "feast" and s.seats[2].points == 490 + 90 - 20 and s.seats[2].dice == 2 and s.seats[2].last_roll == [4, 1])
 	check("at most once a turn", Rules.block(s, "grasp") == "Already used this turn.")
 	Rules.pass_turn(s)
 	play(s)
@@ -729,7 +793,7 @@ func test_grasp() -> void:
 	Rules.add_points(s, 1, 400)
 	rolled(s)
 	r = Rules.use(s, "grasp", {"key": "drip"})
-	check("a copied Slow Drip: Envy scored 40 this turn and gains 40", r.get("ok", false) and s.seats[1].points == 440 + 40 - 30)
+	check("a copied Slow Drip: Envy scored 40 this turn and gains 40", r.get("ok", false) and s.seats[1].points == 440 + 40 - 20)
 	s = sg(["wrath", "envy", "", "lust"], [6, 5, 1,  4, 4, 4,  4, 4, 4,  2, 2, 4])
 	play(s)
 	play(s, 2)
@@ -745,7 +809,7 @@ func test_grasp() -> void:
 	rolled(s)
 	var mine: int = s.seats[1].points
 	r = Rules.use(s, "grasp", {"key": "whisper", "mine": 0, "target": 0, "theirs": 1})
-	check("a copied Whisper of Desire after scoring: Envy's 1 for a 5, and the roll scores 50 more", r.get("ok", false) and s.seats[1].last_roll == [5, 4, 4] and s.seats[1].points == mine - 30 + 50 and s.seats[0].last_roll[1] == 1)
+	check("a copied Whisper of Desire after scoring: Envy's 1 for a 5, and the roll scores 50 more", r.get("ok", false) and s.seats[1].last_roll == [5, 4, 4] and s.seats[1].points == mine - 20 + 50 and s.seats[0].last_roll[1] == 1)
 	Rules.pass_turn(s)
 	play(s, 3)
 	s.rng.queue = [4, 4, 4,  2]
@@ -763,7 +827,7 @@ func test_hubris() -> void:
 	var r: Dictionary = Rules.use(s, "hubris")
 	check("Hubris is declared before the roll; the first player must beat 50", r.get("ok", false) and r.beat == 50)
 	r = Rules.roll(s)
-	check("60 beats 50: the roll scores 50 more, 110", r.hubris == "won" and s.seats[0].points == 110 and s.seats[0].last_score == 110)
+	check("60 beats 50: the roll scores 80 more, 140", r.hubris == "won" and s.seats[0].points == 140 and s.seats[0].last_score == 140)
 	check("the Hubris card says the number the rules use", Sins.card("hubris").text.contains("score %d more" % int(s.cfg.hubris_win_add)) and int(s.cfg.hubris_win_pct) == 100)
 	check("after the roll it is too late", Rules.block(s, "hubris") != "")
 	s = sg(["pride", "", "", ""], [5, 1, 1])
@@ -776,19 +840,19 @@ func test_hubris() -> void:
 	check("what Hubris must beat is what the player before scored on their last roll", Rules.hubris_target(s) == 150)
 	Rules.use(s, "hubris")
 	r = Rules.roll(s)
-	check("160 beats 150: 210", r.hubris == "won" and r.beat == 150 and s.seats[3].points == 210)
+	check("160 beats 150: 240", r.hubris == "won" and r.beat == 150 and s.seats[3].points == 240)
 	Rules.pass_turn(s)
 	play(s, 3)
 	check("a player before in Purgatory scored 0", s.seats[2].purgatory and Rules.hubris_target(s) == 0)
 	Rules.use(s, "hubris")
 	Rules.roll(s)
-	check("40 beats 0: 90", s.seats[3].points == 300)
+	check("40 beats 0: 120", s.seats[3].points == 360)
 	# Wrath rerolls a die of a won Hubris roll: the die counts once, and the 50 stays
 	s = sg(["pride", "wrath", "", ""], [6, 6, 1,  2])
 	Rules.use(s, "hubris")
 	Rules.roll(s)
 	r = Rules.use(s, "spark", {"by": 1, "target": 0, "index": 0})
-	check("Spark of Rage on a won Hubris: 170, less the 6 and 10 more, is 100", r.get("ok", false) and r.change == -60 and s.seats[0].points == 100 and s.seats[0].last_score == 110)
+	check("Spark of Rage on a won Hubris: 200, less the 6 and 10 more, is 130", r.get("ok", false) and r.change == -60 and s.seats[0].points == 130 and s.seats[0].last_score == 140)
 	s = sg(["pride", "", "", ""], [1, 2, 3])
 	Rules.use(s, "hubris")
 	r = Rules.roll(s)
@@ -840,7 +904,7 @@ func test_feast() -> void:
 	rolled(s)
 	check("the die must show 4, 5 or 6", Rules.use(s, "feast", {"index": 2}).is_empty())
 	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
-	check("Feast: the 6 goes to the supply for 120", r.get("ok", false) and r.gain == 120 and s.seats[0].points == 220 and s.seats[0].dice == 2 and s.supply == 7 and s.seats[0].last_roll == [4, 1])
+	check("Feast: the 6 goes to the supply for 90", r.get("ok", false) and r.gain == 90 and s.seats[0].points == 190 and s.seats[0].dice == 2 and s.supply == 7 and s.seats[0].last_roll == [4, 1])
 	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("gain %d." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("Not on two turns running"))
 	check("still 18 dice in all", Rules.total_dice(s) == 18)
 	check("once a turn", Rules.block(s, "feast") == "Already used this turn.")
@@ -899,17 +963,17 @@ func test_bite() -> void:
 
 
 func test_drip() -> void:
-	var s = sg(["sloth", "", "", ""], [4, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 1, 1])
+	var s = sg(["sloth", "", "", ""], [4, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6, 6, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 1, 1])
 	var r: Dictionary = Rules.roll(s)
 	check("Slow Drip: a roll of 40 gains 40 more", r.drip and s.seats[0].points == 80)
 	Rules.pass_turn(s)
 	play(s, 3)
 	r = Rules.roll(s)
-	check("a roll of 60 is not under 60", not r.drip and s.seats[0].points == 140)
+	check("a roll of 120 is not under 120 (0.26.0; it was 60)", not r.drip and s.seats[0].points == 200)
 	Rules.pass_turn(s)
 	play(s, 3)
 	r = Rules.roll(s)
-	check("a roll into Purgatory gains nothing", not r.drip and s.seats[0].points == 140 and s.seats[0].purgatory)
+	check("a roll into Purgatory gains nothing", not r.drip and s.seats[0].points == 200 and s.seats[0].purgatory)
 
 
 func test_aura() -> void:

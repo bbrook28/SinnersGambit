@@ -38,6 +38,12 @@
 ## last seat's turn, in pass_turn) in which a player not in Purgatory is on the goal (1000) or more; the highest such
 ## score wins; a tie goes to the later seat. If no one qualifies then, play goes on. The same at every table size.
 ## Whisper of Desire's limit is unchanged: a swap still cannot be what takes the player to the goal.
+##
+## 0.26.0 (Ben, 2026-11-29): Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite are free in the final round
+## and for a player within cfg.free_gap (150) of the leader who is not the leader (free_attack; a player tied for the most
+## points is a leader). Whisper of Desire is not used on two turns running, like Green-Eyed Glance and Feast (a Whisper
+## copied by Jealous Grasp follows the same rest, as a copied Feast does). One die showing 1-3 frees you from Purgatory
+## (cfg.escape_lows). Cut a Deal 50, Feast 90, Slow Drip under 120, a won Hubris 80 more, Jealous Grasp 20 (config.gd).
 extends RefCounted
 
 const Config = preload("res://game/config.gd")
@@ -55,6 +61,7 @@ const OVER := "over"      # someone has won
 const TWO_RUNNING := "Not on two turns running: open again next turn."
 ## Why Spark of Rage cannot be used when no other player's last roll has a die it could reroll.
 const NO_SPARK := "No die showing 5 or 6."
+const FREE_KEYS := ["strike", "aura", "superiority", "bite"]   # free in the final round and close behind the leader
 
 
 ## Why a Whisper of Desire swap is refused when it is what would take the player to the goal.
@@ -168,7 +175,8 @@ static func roll(s) -> Dictionary:
 		p.glance = 0
 	p.last_roll = faces
 	var extra := {"aura": aura, "glance": glanced}
-	if p.sin == "lust" and not p.purgatory and not p.used_t1 and not whisper_pairs(s, s.turn).is_empty():
+	if p.sin == "lust" and not p.purgatory and not p.used_t1 and not whisper_pairs(s, s.turn).is_empty() \
+			and s.turn_count - int(p.last_used.get("whisper", -99)) > s.seats.size():
 		s.phase = SWAP
 		extra.merge({"faces": faces, "pending": true})
 		return extra
@@ -255,6 +263,25 @@ static func buy(s, n: int) -> bool:
 	if g >= 0:
 		add_points(s, g, n * int(s.cfg.vig))
 	return true
+
+
+## Is this ability free for this seat now? Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite, in the final
+## round, or for a player within cfg.free_gap of the leader who is not the leader (0.26.0).
+static func free_attack(s, seat: int, key: String) -> bool:
+	if not FREE_KEYS.has(key):
+		return false
+	if final_leader(s) >= 0:
+		return true
+	var top := 0
+	for q in s.seats:
+		top = maxi(top, q.points)
+	var mine: int = s.seats[seat].points
+	return mine < top and top - mine <= int(s.cfg.get("free_gap", 150))
+
+
+## What this ability costs this seat now: 0 when free_attack says so.
+static func cost_now(s, seat: int, key: String) -> int:
+	return 0 if free_attack(s, seat, key) else Sins.cost(s.cfg, key)
 
 
 ## The seat that would win if the round ended now: the highest score of the goal or more, out of Purgatory; a tie goes to
@@ -450,7 +477,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 				return "Tier 2 opens at %d points." % int(cfg.tier2_at)
 			if p.used_t2:
 				return "One Tier 2 a turn."
-			if p.points < Sins.cost(cfg, key):
+			if p.points < cost_now(s, seat, key):
 				return "Costs %d: not enough points." % Sins.cost(cfg, key)
 	# the target
 	var t: int = a.get("target", -1)
@@ -485,6 +512,8 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 				if a.get("choice", "") == "die" and not spare(s, t):
 					return "No one can go below %d dice." % int(cfg.min_dice)
 		"whisper":
+			if s.turn_count - int(p.last_used.get(key, -99)) <= s.seats.size():
+				return TWO_RUNNING
 			if whisper_pairs(s, seat).is_empty():
 				return "No other player shows a die higher than one of yours."
 			if not whisper_open(s, seat, copy):
@@ -587,7 +616,8 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			_log(s, key)
 		else:
 			p.used_t2 = true
-			add_points(s, seat, -Sins.cost(cfg, key))
+			r["free"] = free_attack(s, seat, key)
+			add_points(s, seat, -cost_now(s, seat, key))
 	var t: int = a.get("target", -1)
 	match key:
 		"spark":
@@ -614,6 +644,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			r.merge({"target": t, "choice": a.choice, "paid": paid})
 		"whisper":
 			_targeted(s, seat, t, r)
+			p.last_used[key] = s.turn_count
 			var gave: int = p.last_roll[a.mine]
 			var got: int = s.seats[t].last_roll[a.theirs]
 			s.seats[t].last_roll[a.theirs] = gave

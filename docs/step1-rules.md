@@ -27,7 +27,7 @@ Sources: Ben's 2025 printed rulebook (`Sinners Gambit.pdf`, 21 pages), his rulin
 
 ## Purgatory
 - While you are in Purgatory you cannot buy or use abilities.
-- On your next turn, roll your dice as usual. Two or more dice showing 1, 2 or 3 frees you. Fewer, and your turn ends with nothing scored, whatever the roll shows; you try again next turn.
+- On your next turn, roll your dice as usual. One die showing 1, 2 or 3 frees you (Ben, 2026-11-29, in 0.26.0; it was two or more). None, and your turn ends with nothing scored, whatever the roll shows; you try again next turn.
 - The escape roll is never checked for Purgatory. Once free, you score its 4s, 5s and 6s and play on into your Gambit Phase.
 
 ## Abilities
@@ -37,17 +37,19 @@ Tier 1 is open from the start. Tier 2 opens when you reach 350 points and stays 
 
 **Feast (Ben's ruling, 2026-11-26, after the 0.21.0 playtest).** Feast gains 120, not 150, and cannot be used on two of the player's turns running, at any table size: after a use it is refused on their next turn and open again on the one after. A Feast copied by Jealous Grasp follows the same rest: Envy cannot Feast on two of Envy's turns running. Sim, bots, four players, 20,000 matches a row on two seeds, full and lean pass: Gluttony won 24.4% and 37.8% of matches at 150 with no rest, 23.5% and 25.0% with this; a fair share is 25%. Feast was 60% of the points Gluttony gained before and is 41% with this. The rest is what closes the gap between the two passes; 120 with no rest gave 15.6% and 26.0%. A starting value under test: if Feast still runs away, 100 with the rest (18% in both passes); if Gluttony feels dead, 150 with the rest (31% and 34%). Raw reports: `build/sim_step1/out/feast2/`.
 
+**The 0.26.0 set (Ben's ruling, 2026-11-29, from the balance sim's "numbers + Whisper rest" round 3; 4 players, weighing bots, every Sin 22.6 to 30.7%, 8.5 rounds; `sim/table_sim.gd`, raw `build/sim_step1/bal3w_<seed>.txt`):** Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite cost nothing in the final round, and for a player within 150 points of the leader who is not the leader (a player tied for the most points is a leader); the button says FREE and the match log "(free)". Cut a Deal is never free. Whisper of Desire is not used on two turns running (a copy by Jealous Grasp rests the same way, as a copied Feast does). One die showing 1, 2 or 3 frees you from Purgatory. Cut a Deal 50 (was 70), Feast 90 (was 120), Slow Drip under 120 (was 60), a won Hubris 80 more (was 50), Jealous Grasp 20 (was 30). Sim for the set: about 4.6 attacks a match in the last third (0.57 a player a round), 1.08 turns in Purgatory a visit. The older rulings below give the values they set at the time.
+
 **Once a turn (Ben's ruling, 2026-11-25):** every ability can be used at most once per turn by the player whose turn it is. The passive abilities (The Vig, Slow Drip) are unchanged. "Not the same target twice running" still holds.
 
 | Sin | Tier 1 (free) | Tier 2 |
 |---|---|---|
 | Wrath | **Spark of Rage:** make a player reroll one die showing 5 or 6. If it comes up 1-3 they score 0 for it and lose 10. | **Vengeful Strike (50):** target chooses: lose 50, or give you 1 die for 2 full rounds. Not the same target twice running. |
-| Greed | **The Vig:** passive. When an opponent buys a die, 20 of its price goes to you. | **Cut a Deal (70):** target chooses: pay you 50, or give you 1 die for 1 full round. Not the same target twice running. |
-| Lust | **Whisper of Desire:** before scoring, swap one of your dice with a higher die of another player's. Not if the swap is what takes you to 1000. | **Entangling Allure (40):** choose 2 players; each secretly picks 1 die. Match: you take one. No match: they swap. |
-| Envy | **Green-Eyed Glance:** before you roll, copy any die an opponent just rolled: one of your dice is not rolled and shows that number. Not on two turns running. | **Jealous Grasp (30):** copy any Tier 1 ability used this round. Not the same one twice running. |
-| Pride | **Hubris:** before you roll, declare. Beat the previous player's total and score 50 more for the roll; fail and it is 0. First player must beat 50. | **Superiority (40):** passive. The first time you are targeted each round, the attacker loses 20. |
-| Gluttony | **Feast:** give one of your scoring dice (4-6) to the supply and gain 120. Not on two turns running. | **Voracious Bite (20):** steal 20 from a player. Not the same target twice running. |
-| Sloth | **Slow Drip:** if you score under 60 this turn, gain 40 more. | **Lethargic Aura (30):** next turn the target rolls 1 die twice and keeps the lower. You gain 10. |
+| Greed | **The Vig:** passive. When an opponent buys a die, 20 of its price goes to you. | **Cut a Deal (50):** target chooses: pay you 50, or give you 1 die for 1 full round. Not the same target twice running. |
+| Lust | **Whisper of Desire:** before scoring, swap one of your dice with a higher die of another player's. Not if the swap is what takes you to 1000. Not on two turns running. | **Entangling Allure (40):** choose 2 players; each secretly picks 1 die. Match: you take one. No match: they swap. |
+| Envy | **Green-Eyed Glance:** before you roll, copy any die an opponent just rolled: one of your dice is not rolled and shows that number. Not on two turns running. | **Jealous Grasp (20):** copy any Tier 1 ability used this round. Not the same one twice running. |
+| Pride | **Hubris:** before you roll, declare. Beat the previous player's total and score 80 more for the roll; fail and it is 0. First player must beat 50. | **Superiority (40):** passive. The first time you are targeted each round, the attacker loses 20. |
+| Gluttony | **Feast:** give one of your scoring dice (4-6) to the supply and gain 90. Not on two turns running. | **Voracious Bite (20):** steal 20 from a player. Not the same target twice running. |
+| Sloth | **Slow Drip:** if you score under 120 this turn, gain 40 more. | **Lethargic Aura (30):** next turn the target rolls 1 die twice and keeps the lower. You gain 10. |
 
 How five of them work on one phone:
 - **Wrath's Spark of Rage.** Every other player's roll result that has a 5 or 6 shows a Spark of Rage button; a roll with no 5 or 6 shows none, and on Wrath's own turn the ability button is not shown while no other player's roll has one (Ben, 2026-11-26). Wrath calls it out loud and taps it, at most once a round. The phone is not passed to Wrath and there is no hidden prompt: everyone is in the same room.
