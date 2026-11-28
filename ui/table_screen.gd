@@ -14,6 +14,9 @@ const Version = preload("res://ui/version.gd")
 
 const FELL_FILE := preload("res://assets/fonts/IMFellEnglish-NoDigits.ttf")
 const DIGITS_TEXT := preload("res://assets/fonts/Digits-Text.ttf")
+const SPLASH := preload("res://assets/icons/splash.png")   # the boot splash, and the main menu's background
+const SPLASH_SIZE := Vector2(1080, 1920)
+const SPLASH_TITLE_END := 1250   # where the title drawn into the splash ends, in its own pixels
 
 const BG := Color("181b22")
 const PANEL := Color("272c37")
@@ -103,6 +106,7 @@ var animate := true          # transitions on; off while still or headless (_ini
 var seen_title := ""         # the heading at the last redraw: a new one is a new view
 var seen_event := ""         # the last move at the last redraw
 var seen_cards := []         # which cards were up at the last redraw
+var seen_menu := false       # the main menu was up at the last redraw
 var seen_points := []        # a seat: the points shown at the last redraw
 var seen_rolls := []         # a seat: the last roll shown at the last redraw
 var counting := {}           # a seat: its points still counting to the new total (a Tween)
@@ -147,6 +151,7 @@ var final_title: Label          # "FINAL ROUND", large (0.26.0)
 # Menus (0.27.0): the main menu the app opens on, the Menu in a match, and a confirm before leaving a match.
 var menu_first := false         # open on the main menu (ui/main.gd sets it; the tests start on the table)
 var main_menu: Control          # title, Play, How to play, Last match log, the version
+var menu_col: VBoxContainer     # the main menu's buttons and version, under the title drawn in the splash
 var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
 var confirm_card: Control       # "Restart the match?" and the like: Cancel or go on
 var confirm_title: Label
@@ -728,6 +733,27 @@ func _on_main_rules() -> void:
 	_on_help()
 
 
+## The main menu's buttons go under the splash's title, wherever cover-fitting puts it on this screen.
+func _place_menu() -> void:
+	if menu_col == null or main_menu == null:
+		return
+	var sz: Vector2 = main_menu.size if main_menu.size.y > 0 else size
+	var k: float = maxf(sz.x / SPLASH_SIZE.x, sz.y / SPLASH_SIZE.y)
+	var title_end: float = sz.y / 2.0 + (SPLASH_TITLE_END - SPLASH_SIZE.y / 2.0) * k
+	menu_col.position = Vector2((sz.x - W) / 2.0, title_end + 40)
+	menu_col.size = Vector2(W, maxf(0.0, sz.y - title_end - 40 - page_bottom))
+	menu_col.custom_minimum_size = Vector2(W, 0)
+
+
+## The main menu's buttons fade in (the splash under them stays as it is).
+func _menu_in() -> void:
+	if not animate:
+		return
+	menu_col.modulate.a = 0.0
+	var t := menu_col.create_tween()
+	t.tween_property(menu_col, "modulate:a", 1.0, 0.6).set_delay(0.25).set_trans(Tween.TRANS_SINE)
+
+
 func _on_play() -> void:
 	main_menu.visible = false
 	_refresh()
@@ -1086,7 +1112,10 @@ func _refresh() -> void:
 
 ## What changed since the last redraw is shown moving: a new view, a new last move, a card put up.
 func _transitions() -> void:
-	var cards := [howto.visible and howto.get_index() > main_menu.get_index(), sin_card.visible, log_card.visible, pick_card.visible, main_menu.visible, game_menu.visible, confirm_card.visible]
+	var cards := [howto.visible and howto.get_index() > main_menu.get_index(), sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible]
+	if animate and main_menu.visible and not seen_menu:
+		_menu_in()
+	seen_menu = main_menu.visible
 	if animate:
 		if title.text != seen_title:
 			lower_col.modulate.a = 0.0
@@ -1814,18 +1843,23 @@ func _build() -> void:
 	pick_back_btn = _button("pick_back", "Back", _on_pick_back)
 	pv.add_child(pick_back_btn)
 
-	# the main menu (0.27.0): the app opens on it
-	main_menu = ColorRect.new()
-	main_menu.color = BG
+	# the main menu (0.27.0): the app opens on it. Its background is the splash image itself (the Master and the title
+	# drawn in), fitted the way the boot splash is (cover, centred), so the splash seems to become the menu.
+	main_menu = Control.new()
 	main_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(main_menu)
-	var mv := _page(main_menu, top + 200, bottom, 24)
-	var mt: Label = _serif(_label("Sinners' Gambit", 120, GOLD))
-	mt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mv.add_child(mt)
-	var msp := Control.new()
-	msp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mv.add_child(msp)
+	var art := TextureRect.new()
+	art.texture = SPLASH
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main_menu.add_child(art)
+	menu_col = VBoxContainer.new()
+	menu_col.add_theme_constant_override("separation", 18)
+	main_menu.add_child(menu_col)
+	main_menu.resized.connect(_place_menu)
+	var mv := menu_col
 	mv.add_child(_button("play", "Play", _on_play, true))
 	mv.add_child(_button("main_rules", "How to play", _on_main_rules))
 	menu_log_btn = _button("last_log", "Last match log", _on_last_log)
@@ -1834,17 +1868,32 @@ func _build() -> void:
 	mver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mv.add_child(mver)
 	main_menu.visible = false
+	_place_menu()
 
-	# the Menu in a match
+	# the Menu in a match: a compact card in the middle, over the table dimmed
 	game_menu = ColorRect.new()
-	game_menu.color = BG
+	game_menu.color = Color(0, 0, 0, 0.62)
 	game_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(game_menu)
-	var gv := _page(game_menu, top + 30, bottom, 16)
-	gv.add_child(_serif(_label("Menu", SIZE_POINTS, GOLD)))
-	var gsp := Control.new()
-	gsp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	gv.add_child(gsp)
+	var gc := CenterContainer.new()
+	gc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	game_menu.add_child(gc)
+	var gsb := StyleBoxFlat.new()
+	gsb.bg_color = PANEL
+	gsb.border_color = GOLD
+	gsb.set_border_width_all(3)
+	gsb.set_corner_radius_all(16)
+	gsb.set_content_margin_all(36)
+	var gpc := PanelContainer.new()
+	gpc.add_theme_stylebox_override("panel", gsb)
+	gc.add_child(gpc)
+	var gv := VBoxContainer.new()
+	gv.custom_minimum_size = Vector2(780, 0)
+	gv.add_theme_constant_override("separation", 14)
+	gpc.add_child(gv)
+	var gt: Label = _serif(_label("Menu", SIZE_POINTS, GOLD))
+	gt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gv.add_child(gt)
 	for it in [["menu_restart", "Restart match", _ask_restart], ["menu_sins", "Back to Sin selection", _ask_sins],
 			["menu_main", "Main menu", _ask_main], ["menu_rules", "How to play", _on_menu_rules]]:
 		gv.add_child(_button(it[0], it[1], it[2]))
