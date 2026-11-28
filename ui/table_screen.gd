@@ -14,12 +14,12 @@ const MatchLog = preload("res://ui/match_log.gd")
 const FELL_FILE := preload("res://assets/fonts/IMFellEnglish-NoDigits.ttf")
 const DIGITS_TEXT := preload("res://assets/fonts/Digits-Text.ttf")
 
-const BG := Color("14161c")
-const PANEL := Color("22262f")
+const BG := Color("181b22")
+const PANEL := Color("272c37")
 const PANEL_TURN := Color("343b4b")
 const PANEL_NEAR := Color("5a4310")   # a player within NEAR_GAP points of the goal
 const TEXT := Color("f2ead8")
-const DIM := Color("9aa0ad")
+const DIM := Color("c3c8d2")   # 9aa0ad before 0.24.0: under 4.5 to 1 on the turn box
 const GOLD := Color("e8c06a")
 const DARK := Color("14161c")
 const BAD := Color("ff6b5e")
@@ -33,6 +33,8 @@ const DIE_SEP := 8       # between two of them
 const DICE_ROOM := 424   # the narrowest a row's line of dice gets: beside a two-line share and Spark of Rage (six compact dice; tests/table_test.gd checks it)
 const PICK := 104        # a die you tap to choose it
 const SIZE_SMALL := 34
+const SIZE_EVENT := 30    # the last move
+const SIZE_NOTE := 34     # the smallest text on the table: the top bar, "no roll yet", "scored N", a switched-off ability's reason (30 before 0.23.0)
 const SIZE_TEXT := 40
 const SIZE_NAME := 48
 const SIZE_TITLE := 54
@@ -56,14 +58,17 @@ const MARGIN_BOTTOM := 24
 const BASE_HEIGHT := 1920
 const CARD_COMPACT := 192  # a compact box's height (tests/table_test.gd checks it is still this)
 const TURN_SPARE := 48     # of what the fullest Gambit view leaves at BASE_HEIGHT with four compact boxes: 74 when this was set (0.21.0), more since the gift buttons went
-## Roomy at its fullest, as amounts added to compact: 12 + 24 + 2 x 30 = 96 a box, half as tall again as a compact one.
+## Roomy at its fullest, as amounts added to compact: 40 + 12 + 2 x 22 = 96 a box, half as tall again as a compact one.
 const ROOMY := {
-	"die": 12,    # a die of a last roll: 76, at which five dice still fit beside a share and Spark of Rage
-	"lines": 24,  # between the name line and the dice line
-	"pad": 30,    # top and bottom
+	"die": 40,    # a die of a last roll: up to 104, as big as a die you tap; fewer of them fit beside a share and Spark of Rage the more there are (die_px)
+	"lines": 12,  # between the name line and the dice line
+	"pad": 22,    # top and bottom
 	"gap": 10,    # between two boxes
 	"head": 16,   # above the "Player N: ..." heading
 }
+## On top of the size set for the match, each view gives the height it leaves unused to the boxes (_fit), up to FILL_MAX
+## a box, so the boxes, not an empty band, take the screen (Ben, 2026-11-28). The fullest views leave little or nothing.
+const FILL_MAX := 100
 ## The How to play card: shown before the first turn of each match, and from the How to play button at any time.
 const HOWTO := [
 	"First to 1000 points wins.",
@@ -76,11 +81,32 @@ const HOWTO := [
 	"Then pass the phone.",
 ]
 
+## Transitions (Ben, 2026-11-28): only the look moves; every tap changes the match at once, as before. Off while still.
+const ANIM_VIEW := 0.22    # the heading, words and buttons under the boxes fade in and rise when the view changes
+const ANIM_RISE := 24      # from this far below
+const ANIM_DIE := 0.22     # a new die pops in
+const ANIM_DIE_STEP := 0.06  # one die after another
+const ANIM_POINTS := 0.35  # points count to the new total
+const ANIM_FLASH := 0.5    # and flash gold (gained) or red (lost) back to plain
+const ANIM_CARD := 0.18    # a card (How to play, a Sin, the match log, the picker) fades in and rises
+const ANIM_EVENT := 0.2    # the last move card fades in and grows
+const ANIM_GROW := 0.2     # a box eases to a taller fill; to a shorter one at once, so the page never runs off the screen
+
 const SEAT_CHOICES := [2, 3, 4]   # the table sizes the How to play card offers
 const NEAR_GAP := 150             # a player this close to the goal (850 of 1000; Ben, 2026-11-26) is shown brighter
 ## The abilities that change what a roll scores, as the short name shown beside the score: "scored 210 (Glance +60)".
 const SHARE_NAMES := {"glance": "Glance", "hubris": "Hubris", "whisper": "Whisper", "drip": "Slow Drip"}
 
+static var still := false    # no transitions at all: set by the tests and the screenshot tool
+var animate := true          # transitions on; off while still or headless (_init)
+var seen_title := ""         # the heading at the last redraw: a new one is a new view
+var seen_event := ""         # the last move at the last redraw
+var seen_cards := []         # which cards were up at the last redraw
+var seen_points := []        # a seat: the points shown at the last redraw
+var seen_rolls := []         # a seat: the last roll shown at the last redraw
+var counting := {}           # a seat: its points still counting to the new total (a Tween)
+var lower: Control           # holds the heading, words and buttons, so they can rise without a container putting them back
+var lower_col: VBoxContainer
 var seats := 4               # players in the next match: chosen on the How to play card before the first turn
 var fresh := true            # no turn has begun: the number of players can still be changed
 var s                        # the match (game/state.gd)
@@ -100,7 +126,8 @@ var picking := false         # the players are picking their Sins, in seat order
 var picks: Array = []        # the Sins picked so far: picks[i] is seat i's
 var swap_refused: Array = [] # Lust's roll waiting to be scored: the swaps Whisper of Desire refuses, as [gave, got] faces
 
-var serif: FontVariation
+var serif: FontVariation      # IM Fell English: the players' and Sins' names and the headings (_serif)
+var plain: Font              # everything else, to be read at a glance: Godot's own font (Ben, 2026-11-28; was IM Fell before 0.24.0)
 var header: Label
 var panels: Array = []       # one Dictionary of nodes a seat
 var panel_box: VBoxContainer # the seats' boxes: rebuilt for each match's number of players
@@ -113,7 +140,7 @@ var pick_title: Label
 var pick_list: VBoxContainer
 var pick_back_btn: Button
 var event_box: PanelContainer
-var event_label: Label
+var event_label: RichTextLabel
 var title: Label
 var title_gap: MarginContainer # holds the heading; its top margin is the roomy size's extra gap above it
 var page: VBoxContainer      # the table's column: everything but the cards that cover it
@@ -121,6 +148,7 @@ var page_top := MARGIN_TOP   # the page's margins, safe area included
 var page_bottom := MARGIN_BOTTOM
 var grow := {}               # this match's roomy size: the amounts added to compact, by ROOMY's keys
 var tight := false           # the boxes are shown compact: the view on screen does not fit with roomy ones
+var fill := 0                # what the view on screen adds to each box's height, out of the height it leaves unused
 var text: Label
 var buttons: VBoxContainer
 var howto: Control           # the How to play card, over everything
@@ -138,9 +166,11 @@ var log_close_btn: Button
 
 
 func _init() -> void:
+	animate = not still and DisplayServer.get_name() != "headless"
 	serif = FontVariation.new()
 	serif.base_font = FELL_FILE
 	serif.fallbacks = [DIGITS_TEXT]
+	plain = ThemeDB.fallback_font
 
 
 func _ready() -> void:
@@ -162,6 +192,7 @@ func _measure() -> void:
 	for key in ROOMY:
 		grow[key] = int(ROOMY[key] * k)
 	tight = false
+	fill = 0
 	_space()
 	_fit()
 
@@ -171,10 +202,12 @@ func grown(key: String) -> int:
 	return 0 if tight else int(grow.get(key, 0))
 
 
-## A die of a last roll of count dice, at the size on screen: the roomy size only if that many fit on one line at it.
+## A die of a last roll of count dice, at the size on screen: the roomy size, or the biggest at which that many fit on
+## one line in DICE_ROOM, and never smaller than compact.
 func die_px(count := 1) -> int:
 	var d := DIE + grown("die")
-	return d if count * d + (count - 1) * DIE_SEP <= DICE_ROOM else DIE
+	var fits := int((DICE_ROOM - (count - 1) * DIE_SEP) / maxi(count, 1))
+	return maxi(DIE, mini(d, fits))
 
 
 ## Sets the boxes to the size on screen now.
@@ -185,25 +218,65 @@ func _space() -> void:
 		n.col.add_theme_constant_override("separation", ROW_LINES + grown("lines"))
 		n.box.set_content_margin(SIDE_TOP, ROW_PAD + grown("pad"))
 		n.box.set_content_margin(SIDE_BOTTOM, ROW_PAD + grown("pad"))
-		n.dice.custom_minimum_size = Vector2(230, die_px())   # the line is as tall in every box, whatever its dice
+		n.dice.custom_minimum_size = Vector2(220, die_px())   # the line is as tall in every box, whatever its dice
 		var d := die_px(n.roll.get_child_count())
 		for c in n.roll.get_children():
-			if c is PanelContainer:   # a die; "no roll yet" is a Label
+			if c is PanelContainer:   # a die
 				c.custom_minimum_size = Vector2(d, d)
+			else:                     # "no roll yet": as tall as the line, its words in the middle beside "3 dice"
+				c.custom_minimum_size = Vector2(0, die_px())
 
 
 ## Compact or roomy, from what the view on screen needs: compact while it would not fit with roomy boxes.
 ## Decided again each time the page's minimum height changes, in both directions: a label that has just been shown asks
 ## for too much height until it is laid out, so one reading cannot be kept. While compact, what roomy would need is the
 ## height now plus all that roomy adds, which is never less than the truth: the two answers cannot chase each other.
+## Then the fill: what the view leaves unused, shared out among the boxes. The height without it is the page's less what
+## the fill adds to each box now, so the fill cannot feed on itself.
 func _fit() -> void:
 	var n: int = panels.size()
+	if n == 0:
+		return
 	var more: int = n * (int(grow.lines) + 2 * int(grow.pad) + int(grow.die)) + (n - 1) * int(grow.gap) + int(grow.head)
-	var need: float = page.get_combined_minimum_size().y + (more if tight else 0)
-	var want: bool = need > size.y - page_top - page_bottom
+	var avail: float = size.y - page_top - page_bottom
+	var need: float = _unfilled() + (more if tight else 0)
+	var want: bool = need > avail
 	if want != tight:
 		tight = want
 		_space()
+	fill = 0 if tight else clampi(int((avail - _unfilled()) / n), 0, FILL_MAX)
+	_fill()   # also when the fill is the same: a box's content may have changed height
+
+
+## The page's height without the fill.
+func _unfilled() -> float:
+	var extra := 0.0
+	for p in panels:
+		extra += maxf(0.0, p.panel.get_combined_minimum_size().y - _natural(p))
+	return page.get_combined_minimum_size().y - extra
+
+
+## A box's height without the fill: its content and its padding.
+func _natural(p: Dictionary) -> float:
+	return p.col.get_combined_minimum_size().y + p.box.get_content_margin(SIDE_TOP) + p.box.get_content_margin(SIDE_BOTTOM)
+
+
+## Each box as tall as its content plus the fill, the content in the middle: taller eased, shorter at once.
+func _fill() -> void:
+	for p in panels:
+		var to: float = (_natural(p) + fill) if fill > 0 else 0.0
+		var now: float = p.panel.custom_minimum_size.y
+		var running: bool = p.get("grow") != null and p.grow.is_valid() and p.grow.is_running()
+		if running and is_equal_approx(float(p.get("grow_to", -1.0)), to):
+			continue
+		if running:
+			p.grow.kill()
+		p.grow_to = to
+		if animate and to > now and now > 0.0:
+			p.grow = p.panel.create_tween()
+			p.grow.tween_property(p.panel, "custom_minimum_size:y", to, ANIM_GROW).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		else:
+			p.panel.custom_minimum_size.y = to
 
 
 ## chosen: the Sins the players picked, one a seat; else they are dealt. card: open on the How to play card.
@@ -224,6 +297,12 @@ func new_match(chosen: Array = [], card := true) -> void:
 	log = MatchLog.new()
 	shares = []
 	copied = ""
+	seen_points = []
+	seen_rolls = []
+	for t in counting.values():
+		if t.is_valid():
+			t.kill()
+	counting = {}
 	for i in seats:
 		panel_box.add_child(_panel(i))
 		shares.append(["", 0])
@@ -792,14 +871,59 @@ func _step() -> void:
 # ---- drawing
 
 func _refresh() -> void:
-	header.text = "Round %d   ·   First to %d wins   ·   Supply: %s" % [s.round_number, int(s.cfg.win), dice_text(s.supply)]
+	_redraw()
+	_transitions()
+
+
+## What changed since the last redraw is shown moving: a new view, a new last move, a card put up.
+func _transitions() -> void:
+	var cards := [howto.visible, sin_card.visible, log_card.visible, pick_card.visible]
+	if animate:
+		if title.text != seen_title:
+			lower_col.modulate.a = 0.0
+			lower_col.offset_top = ANIM_RISE
+			lower_col.offset_bottom = ANIM_RISE
+			var t := lower_col.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			t.tween_property(lower_col, "modulate:a", 1.0, ANIM_VIEW)
+			t.tween_property(lower_col, "offset_top", 0.0, ANIM_VIEW)
+			t.tween_property(lower_col, "offset_bottom", 0.0, ANIM_VIEW)
+		if event != "" and event != seen_event:
+			event_box.modulate.a = 0.0
+			event_box.scale = Vector2(0.97, 0.97)
+			event_box.pivot_offset = Vector2(W / 2.0, 0)
+			var t := event_box.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(event_box, "modulate:a", 1.0, ANIM_EVENT)
+			t.tween_property(event_box, "scale", Vector2.ONE, ANIM_EVENT)
+		var nodes := [howto, sin_card, log_card, pick_card]
+		for i in nodes.size():
+			if cards[i] and not (seen_cards.size() > i and seen_cards[i]):
+				_card_in(nodes[i])
+	seen_title = title.text
+	seen_event = event
+	seen_cards = cards
+
+
+## A card over the table fades in and rises.
+func _card_in(card: Control) -> void:
+	card.modulate.a = 0.0
+	card.offset_top = ANIM_RISE * 1.5
+	card.offset_bottom = ANIM_RISE * 1.5
+	var t := card.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(card, "modulate:a", 1.0, ANIM_CARD)
+	t.tween_property(card, "offset_top", 0.0, ANIM_CARD)
+	t.tween_property(card, "offset_bottom", 0.0, ANIM_CARD)
+
+
+func _redraw() -> void:
+	# two lines at SIZE_NOTE, broken where it reads best rather than wherever the width runs out
+	header.text = "Round %d   ·   First to %d wins\nSupply: %s" % [s.round_number, int(s.cfg.win), dice_text(s.supply)]
 	for c in buttons.get_children():
 		buttons.remove_child(c)
 		c.queue_free()
 	btn = {}
 	for i in s.seats.size():
 		_refresh_panel(i)
-	event_label.text = event
+	event_label.text = "[color=#%s]LAST MOVE[/color]%s%s" % [BAD.to_html(false), "   ", event.replace("[", "[lb]")]
 	event_box.visible = event != ""
 	if view == "handover":
 		_view_handover()
@@ -882,7 +1006,7 @@ func _refresh_panel(i: int) -> void:
 	n.sin.text = sin_name(i) if p.sin != "" else "no Sin"
 	n.sin.disabled = not Sins.INFO.has(p.sin)
 	btn["sin%d" % i] = n.sin
-	n.points.text = str(p.points)
+	_show_points(i, p.points)
 	var tags := []
 	if s.winner == i:
 		tags.append("WINNER")
@@ -910,21 +1034,82 @@ func _refresh_panel(i: int) -> void:
 		n.roll.remove_child(c)
 		c.queue_free()
 	if p.last_roll.is_empty():
-		n.roll.add_child(_label("no roll yet", SIZE_SMALL, DIM))
+		_pop_dice(i, [])
+		var none := _label("no roll yet", SIZE_TEXT, DIM)
+		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		none.custom_minimum_size = Vector2(0, die_px())
+		n.roll.add_child(none)
 		n.scored.text = ""
 	else:
 		for f in p.last_roll:
 			n.roll.add_child(_die(f, die_px(p.last_roll.size())))
+		_pop_dice(i, p.last_roll)
 		# with what an ability added to it: "scored 210 (Glance +60)"
 		n.scored.text = "scored %d" % (p.last_score + int(shares[i][1])) + ("\n(%s)" % shares[i][0] if shares[i][0] != "" else "")
-		# two lines at the smaller size are no taller than the dice, so the row keeps its height
-		n.scored.add_theme_font_size_override("font_size", 24 if shares[i][0] != "" else 30)
+		# two lines at 24 are no taller than a compact die, so the row keeps its height; one line is at SIZE_NOTE
+		n.scored.add_theme_font_size_override("font_size", 24 if shares[i][0] != "" else SIZE_NOTE)
 	# Wrath's Spark of Rage: a button on every other player's roll, while Wrath can use it on them.
 	var w := wrath_seat()
 	var can: bool = w >= 0 and w != i and (view == "turn" or view == "handover") and Rules.block(s, "spark", {"by": w, "target": i}) == ""
 	n.spark.visible = can
 	if can:
 		btn["spark%d" % i] = n.spark
+
+
+## A seat's points: counted from the last total shown to the new one, with a gold (gained) or red (lost) flash.
+func _show_points(i: int, to: int) -> void:
+	var n: Dictionary = panels[i]
+	var was: int = seen_points[i] if seen_points.size() > i else to
+	while seen_points.size() <= i:
+		seen_points.append(to)
+	seen_points[i] = to
+	if was == to:
+		if not (counting.has(i) and counting[i].is_valid() and counting[i].is_running()):
+			n.points.text = str(to)
+		return
+	if not animate:
+		n.points.text = str(to)
+		return
+	if counting.has(i) and counting[i].is_valid():
+		counting[i].kill()
+	var lbl: Label = n.points
+	var from := int(lbl.text) if lbl.text.is_valid_int() else was
+	lbl.modulate = Color(1.0, 0.85, 0.45) if to > was else Color(1.0, 0.5, 0.45)
+	lbl.pivot_offset = lbl.size / 2.0
+	lbl.scale = Vector2(1.15, 1.15)
+	var t := create_tween().set_parallel(true)
+	t.tween_method(func(v: float): lbl.text = str(int(round(v))), float(from), float(to), ANIM_POINTS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(lbl, "modulate", Color.WHITE, ANIM_FLASH)
+	t.tween_property(lbl, "scale", Vector2.ONE, ANIM_FLASH).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	counting[i] = t
+
+
+## The dice of a seat's last roll that are new since the last redraw pop in, one after another.
+func _pop_dice(i: int, roll: Array) -> void:
+	var was: Array = seen_rolls[i] if seen_rolls.size() > i else roll
+	while seen_rolls.size() <= i:
+		seen_rolls.append(roll.duplicate())
+	seen_rolls[i] = roll.duplicate()
+	if not animate or was == roll:
+		return
+	var k := 0
+	var dice := n_dice(i)
+	for j in dice.size():
+		if j < was.size() and was[j] == roll[j] and was.size() == roll.size():
+			continue
+		var d: Control = dice[j]
+		d.pivot_offset = d.custom_minimum_size / 2.0
+		d.scale = Vector2(0.2, 0.2)
+		d.modulate.a = 0.0
+		var t := d.create_tween().set_parallel(true)
+		t.tween_property(d, "scale", Vector2.ONE, ANIM_DIE).set_delay(k * ANIM_DIE_STEP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * 0.5).set_delay(k * ANIM_DIE_STEP)
+		k += 1
+
+
+## The dice on a seat's row (not "no roll yet").
+func n_dice(i: int) -> Array:
+	return panels[i].roll.get_children().filter(func(c): return c is PanelContainer and not c.is_queued_for_deletion())
 
 
 func _view_handover() -> void:
@@ -1150,7 +1335,7 @@ func _view_ability() -> void:
 func _build() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var th := Theme.new()
-	th.default_font = serif
+	th.default_font = plain
 	th.default_font_size = SIZE_TEXT
 	th.set_color("font_color", "Label", TEXT)
 	theme = th
@@ -1171,7 +1356,7 @@ func _build() -> void:
 	var v := _page(self, top, bottom, 10)
 	page = v
 
-	header = _label("", 30, DIM)
+	header = _label("", SIZE_NOTE, DIM)
 	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help_btn = _button("help", "How to play", _on_help)
@@ -1189,33 +1374,53 @@ func _build() -> void:
 	panel_box = VBoxContainer.new()
 	panel_box.add_theme_constant_override("separation", ROW_GAP)
 	v.add_child(panel_box)
-	# who did what to whom
+	# who did what to whom: the last move, a card of its own, headed LAST MOVE on its first line
 	var eb := StyleBoxFlat.new()
 	eb.bg_color = Color("3a2226")
 	eb.border_color = BAD
 	eb.set_border_width_all(2)
+	eb.border_width_left = 8
 	eb.set_corner_radius_all(12)
-	eb.set_content_margin_all(12)
+	eb.set_content_margin_all(16)
+	eb.set_content_margin(SIDE_LEFT, 24)
 	event_box = PanelContainer.new()
 	event_box.add_theme_stylebox_override("panel", eb)
-	event_label = _label("", 30, TEXT)
+	event_label = RichTextLabel.new()
+	event_label.bbcode_enabled = true
+	event_label.fit_content = true
+	event_label.scroll_active = false
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	event_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	event_label.add_theme_font_size_override("normal_font_size", SIZE_EVENT)
+	event_label.add_theme_color_override("default_color", TEXT)
 	event_box.add_child(event_label)
 	v.add_child(event_box)
+	# the heading, the words and the buttons: in a column of their own inside a plain Control, which takes the column's
+	# height, so a transition can move the column without a container putting it back (_transitions)
+	lower = Control.new()
+	lower.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(lower)
+	var lv0 := VBoxContainer.new()
+	lv0.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lv0.add_theme_constant_override("separation", 10)
+	lower.add_child(lv0)
+	lower_col = lv0
+	lv0.minimum_size_changed.connect(func(): lower.custom_minimum_size = Vector2(0, lv0.get_combined_minimum_size().y))
 	title = _label("", SIZE_TITLE, GOLD)
+	_serif(title)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_gap = MarginContainer.new()   # no margin, so no height of its own, until _space gives it one
 	title_gap.add_child(title)
-	v.add_child(title_gap)
+	lv0.add_child(title_gap)
 	text = _label("", SIZE_SMALL, TEXT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(text)
+	lv0.add_child(text)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(sp)
+	lv0.add_child(sp)
 	buttons = VBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
-	v.add_child(buttons)
+	lv0.add_child(buttons)
 
 	# the How to play card
 	howto = ColorRect.new()
@@ -1223,7 +1428,7 @@ func _build() -> void:
 	howto.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(howto)
 	var cv := _page(howto, top + 30, bottom, 30)
-	cv.add_child(_label("How to play", SIZE_POINTS, GOLD))
+	cv.add_child(_serif(_label("How to play", SIZE_POINTS, GOLD)))
 	for line in HOWTO:
 		var l := _label(line, SIZE_NAME, TEXT)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1248,6 +1453,7 @@ func _build() -> void:
 	add_child(sin_card)
 	var sv := _page(sin_card, top + 30, bottom, 30)
 	sin_title = _label("", SIZE_POINTS, GOLD)
+	_serif(sin_title)
 	sv.add_child(sin_title)
 	sin_text = _label("", SIZE_NAME, TEXT)
 	sin_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1264,7 +1470,7 @@ func _build() -> void:
 	log_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(log_card)
 	var lv := _page(log_card, top + 30, bottom, 20)
-	lv.add_child(_label("Match log", SIZE_POINTS, GOLD))
+	lv.add_child(_serif(_label("Match log", SIZE_POINTS, GOLD)))
 	var log_hint := _label("Every move, newest first. R is the round; in brackets, the change to that player's points and their total.", SIZE_SMALL, DIM)
 	log_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lv.add_child(log_hint)
@@ -1287,6 +1493,7 @@ func _build() -> void:
 	add_child(pick_card)
 	var pv := _page(pick_card, top + 30, bottom, 12)
 	pick_title = _label("", SIZE_TITLE, GOLD)
+	_serif(pick_title)
 	pv.add_child(pick_title)
 	var pick_hint := _label("Pass the phone in seat order. Each player taps a free Sin.", SIZE_SMALL, DIM)
 	pick_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1333,12 +1540,13 @@ func _panel(i: int) -> Control:
 	pc.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", ROW_LINES)
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER   # in the middle of a box the fill makes taller
 	pc.add_child(v)
 	var top := HBoxContainer.new()
 	var top_sep := 14
 	top.add_theme_constant_override("separation", top_sep)
 	v.add_child(top)
-	top.add_child(_label(seat_name(i), SIZE_NAME, SEAT_COLORS[i]))
+	top.add_child(_serif(_label(seat_name(i), SIZE_NAME, SEAT_COLORS[i])))
 	# a wider gap after the name only: the row's separation on each side of this, and the rest here
 	var name_gap := Control.new()
 	name_gap.custom_minimum_size = Vector2(NAME_GAP - 2 * top_sep, 0)
@@ -1346,6 +1554,7 @@ func _panel(i: int) -> Control:
 	var sin_btn := _button("sin%d" % i, "", _on_sin.bind(i))
 	sin_btn.custom_minimum_size = Vector2(190, 72)
 	sin_btn.add_theme_font_size_override("font_size", SIZE_SMALL)
+	_serif(sin_btn)
 	top.add_child(sin_btn)
 	var tag := _label("", 28, GOLD)
 	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1353,12 +1562,13 @@ func _panel(i: int) -> Control:
 	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top.add_child(tag)
 	var points := _label("0", SIZE_POINTS, TEXT)
+	points.custom_minimum_size.y = 100   # the line IM Fell's digits took before 0.24.0, so the boxes keep their size (tests/table_test.gd)
 	top.add_child(points)
 	var low := HBoxContainer.new()
 	low.add_theme_constant_override("separation", 14)
 	v.add_child(low)
 	var dice := _label("", SIZE_TEXT, TEXT)
-	dice.custom_minimum_size = Vector2(230, DIE)
+	dice.custom_minimum_size = Vector2(220, DIE)
 	dice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	low.add_child(dice)
 	var roll := HFlowContainer.new()
@@ -1366,14 +1576,14 @@ func _panel(i: int) -> Control:
 	roll.add_theme_constant_override("h_separation", DIE_SEP)
 	roll.add_theme_constant_override("v_separation", 8)
 	low.add_child(roll)
-	var scored := _label("", 30, DIM)
+	var scored := _label("", SIZE_NOTE, DIM)
 	scored.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	scored.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	scored.size_flags_vertical = Control.SIZE_FILL
 	low.add_child(scored)
 	var spark := _button("spark%d" % i, "Spark\nof Rage", func(): _on_ability("spark", wrath_seat(), {"target": i}))
-	spark.custom_minimum_size = Vector2(130, DIE)
-	spark.add_theme_font_size_override("font_size", 22)
+	spark.custom_minimum_size = Vector2(120, DIE)
+	spark.add_theme_font_size_override("font_size", 26)
 	spark.visible = false
 	low.add_child(spark)
 	panels.append({"panel": pc, "box": sb, "col": v, "sin": sin_btn, "tag": tag, "points": points, "dice": dice, "roll": roll, "scored": scored, "spark": spark})
@@ -1403,7 +1613,7 @@ func _die(face: int, px: int) -> Control:
 func _dice_row(seat: int, allowed: Callable, why := Callable()) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
-	var l := _label(seat_name(seat), SIZE_TEXT, SEAT_COLORS[seat])
+	var l: Label = _serif(_label(seat_name(seat), SIZE_TEXT, SEAT_COLORS[seat]))
 	l.custom_minimum_size = Vector2(190, PICK)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(l)
@@ -1451,7 +1661,7 @@ func _pick_entry(sin: String) -> Control:
 	pc.add_child(v)
 	var t1: Dictionary = Sins.INFO[sin].t1
 	var t2: Dictionary = Sins.INFO[sin].t2
-	v.add_child(_label(sin.capitalize() + ("%staken by %s" % [TAG_SEP, seat_name(by)] if taken else ""), SIZE_TEXT, DIM if taken else GOLD))
+	v.add_child(_serif(_label(sin.capitalize() + ("%staken by %s" % [TAG_SEP, seat_name(by)] if taken else ""), SIZE_TEXT, DIM if taken else GOLD)))
 	for line in ["%s: %s" % [t1.name, Sins.text(t1.key, seats)], "%s (%d): %s" % [t2.name, Sins.cost(s.cfg, t2.key), Sins.text(t2.key, seats)]]:
 		var l := _label(line, 26, DIM if taken else TEXT)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1481,13 +1691,42 @@ func _target_button(i: int, why: String, chosen: bool) -> Button:
 	return b
 
 
-## The button that starts one of the turn player's abilities; switched off, with the reason, when it cannot be used now.
+## The button that starts one of the turn player's abilities, in one of three looks (Ben, 2026-11-28):
+## available, a gold border; used this turn, filled dark with gold words and USED; shut for another reason, an outline
+## only, with the reason. Used and shut are switched off and say why.
 func _ability_button(key: String, label: String) -> Button:
 	var why := Rules.block(s, key)
-	var b := _button(key, label + ("\n" + why if why != "" else ""), _on_ability.bind(key, s.turn), false, why != "")
-	b.add_theme_font_size_override("font_size", 30 if why != "" else SIZE_SMALL)
+	var used: bool = why != "" and spent(s.seats[s.turn], key)
+	var words := label + (TAG_SEP + "USED" if used else "") + ("\n" + why if why != "" else "")
+	var b := _button(key, words, _on_ability.bind(key, s.turn), false, why != "")
+	b.add_theme_font_size_override("font_size", SIZE_NOTE if why != "" else SIZE_SMALL)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if why == "":
+		for st in ["normal", "hover", "pressed"]:
+			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+			sb.border_color = GOLD
+			sb.set_border_width_all(4)
+			b.add_theme_stylebox_override(st, sb)
+	else:
+		var off := StyleBoxFlat.new()
+		off.set_corner_radius_all(12)
+		off.set_content_margin_all(8)
+		off.set_border_width_all(2)
+		if used:
+			off.bg_color = BUTTON_OFF
+			off.border_color = GOLD.darkened(0.45)
+		else:
+			off.bg_color = BG
+			off.border_color = BUTTON
+		b.add_theme_stylebox_override("disabled", off)
+		b.add_theme_color_override("font_disabled_color", GOLD if used else DIM)
 	return b
+
+
+## Sets a name or a heading in IM Fell English.
+func _serif(c: Control) -> Control:
+	c.add_theme_font_override("font", serif)
+	return c
 
 
 func _label(t: String, size_px: int, color: Color) -> Label:
