@@ -1,6 +1,7 @@
 ## Step 1 sim: bots play the built rules (game/rules.gd) at 2, 3 and 4 seats with the Sins dealt at random.
-## godot --headless --path . --script res://sim/table_sim.gd -- [matches=4000] [seed=1] [seats=2,3,4] [pass=full,lean,plain] [key=value ...]
-## Any game/config.gd key overrides the rules (win=1500, feast_gain=100, ...). Report: stdout and build/sim_step1/table_<seed>.txt.
+## godot --headless --path . --script res://sim/table_sim.gd -- [matches=4000] [seed=1] [seats=2,3,4] [pass=full,lean,plain] [modes=A,B,C,D] [key=value ...]
+## Any game/config.gd key overrides the rules (win=1500, feast_gain=100, ...). Report: stdout and build/sim_step1/<out>_<seed>.txt
+## (out=table unless given).
 ##
 ## The bots, the same for every Sin:
 ## - full: buy a die whenever allowed; use every ability whenever allowed, aimed at the leader; Wrath's Spark of Rage on
@@ -9,6 +10,14 @@
 ## - plain: no abilities, buy whenever allowed (the dice race alone).
 ## A target of Vengeful Strike or Cut a Deal pays points when it has 150 or more, else gives a die if it can.
 ## There is no talk and no deal-making: the sim is the game with every player for themselves.
+##
+## Seat modes (the sim only; the game is unchanged):
+## - A: as built, the first to end a Fate Phase on 1000 or more, out of Purgatory, wins on the spot.
+## - B: finish the round. Reaching 1000 does not end the match: the round plays on to the last seat, then the highest
+##   points win, out of Purgatory. A tie goes to the later seat. Whisper of Desire's 1000 limit stays as built.
+## - C: as A, but no one buys on their own turn in round 1; at its end the spare dice are sold last seat first (4, 3, 2,
+##   1, then round again while any are left), one die a seat a pass, to each bot that would buy.
+## - D: B and C together.
 extends SceneTree
 
 const Rules = preload("res://game/rules.gd")
@@ -26,6 +35,8 @@ func _initialize() -> void:
 	var seed_value := 1
 	var tables := [2, 3, 4]
 	var passes := ["full", "lean", "plain"]
+	var modes := ["A"]
+	var name := "table"   # out=<name>: the report goes to build/sim_step1/<name>_<seed>.txt
 	var over := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
@@ -36,6 +47,8 @@ func _initialize() -> void:
 			"seed": seed_value = int(kv[1])
 			"seats": tables = Array(kv[1].split(",")).map(func(x): return int(x))
 			"pass": passes = Array(kv[1].split(","))
+			"modes": modes = Array(kv[1].split(","))
+			"out": name = kv[1]
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -43,16 +56,20 @@ func _initialize() -> void:
 	out.append("Step 1 sim, %d matches a row, seed %d%s" % [matches, seed_value, ("" if over.is_empty() else ", " + str(over))])
 	for n in tables:
 		for ps in passes:
-			out.append_array(_row(n, ps, matches, seed_value, over))
+			for md in modes:
+				out.append_array(_row(n, ps, matches, seed_value, over, md))
 	var text := "\n".join(out)
 	print(text)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/sim_step1"))
-	var f := FileAccess.open("res://build/sim_step1/table_%d.txt" % seed_value, FileAccess.WRITE)
+	var f := FileAccess.open("res://build/sim_step1/%s_%d.txt" % [name, seed_value], FileAccess.WRITE)
 	f.store_string(text + "\n")
 	quit(0)
 
 
-func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary) -> PackedStringArray:
+func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, mode := "A") -> PackedStringArray:
+	var finish: bool = mode == "B" or mode == "D"
+	var reverse: bool = mode == "C" or mode == "D"
+	var ties := 0
 	policy = ps
 	gains = {}
 	rng.seed = seed_value * 1000 + n
@@ -80,6 +97,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary) -
 		var leader_r4 := -1
 		var out_at := 0
 		var turns := 0
+		var final := false   # B, D: someone has reached 1000 and the round is being finished
 		while s.winner < 0 and turns < 4000:
 			turns += 1
 			var p = s.seats[s.turn]
@@ -94,13 +112,18 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary) -
 			rolls += 1
 			if p.purgatory:
 				purg += 1
+			if finish and s.winner >= 0:
+				# not on the spot: the turn goes on, and the round is finished
+				s.winner = -1
+				s.phase = Rules.GAMBIT
+				final = true
 			if s.winner >= 0:
 				break
 			if ps != "plain":
 				_spark_out_of_turn(s)
 				_gambit(s)
 			var cap := 5 if ps == "lean" else 99
-			if Rules.max_buy(s) > 0 and p.dice < cap:
+			if Rules.max_buy(s) > 0 and p.dice < cap and not (reverse and s.round_number == 1):
 				var g: int = Rules.vig_seat(s, s.turn)
 				Rules.buy(s, 1)
 				bought += 1
@@ -109,6 +132,21 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary) -
 			if s.supply == 0 and out_at == 0:
 				out_at = s.round_number
 			Rules.pass_turn(s)
+			if s.turn == 0 and final:
+				var w := -1
+				for i in n:
+					var q = s.seats[i]
+					if q.purgatory:
+						continue
+					if w < 0 or q.points >= s.seats[w].points:
+						if w >= 0 and q.points == s.seats[w].points:
+							ties += 1
+						w = i   # seats in order: a tie goes to the later seat
+				s.winner = w
+				s.phase = Rules.OVER
+				break
+			if reverse and s.turn == 0 and s.round_number == 2:
+				bought += _reverse_buy(s, cap)
 			if s.turn == 0 and s.round_number == 5 and leader_r4 < 0:
 				leader_r4 = _leader(s, -1)
 		if s.winner < 0:
@@ -116,7 +154,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary) -
 		var w: String = s.seats[s.winner].sin
 		wins[w] = wins.get(w, 0) + 1
 		seat_wins[s.winner] += 1
-		rounds.append(s.round_number)
+		# B, D end as the turn comes back to seat 1, after the round counter has gone up: the last round played is one less
+		rounds.append(s.round_number - (1 if finish else 0))
 		if out_at > 0:
 			supply_out += 1
 			supply_out_round += out_at
@@ -133,8 +172,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary) -
 	var fair := 100.0 / n
 	var lines := PackedStringArray()
 	lines.append("")
-	lines.append("== %d players, %s: rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
-		n, ps, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
+	lines.append("== %d players, %s, mode %s: ties %d; rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
+		n, ps, mode, ties, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
 		100.0 * supply_out / matches, float(supply_out_round) / maxi(1, supply_out), 100.0 * lead4_wins / maxi(1, lead4), float(margins) / matches])
 	var by_seat := []
 	for i in n:
@@ -154,6 +193,28 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary) -
 			g.append("%s %.1f/match (%+.0f to user, %+.0f to others, each use)" % [Sins.ability_name(k), float(gains[k][0]) / matches, float(gains[k][1]) / gains[k][0], -float(gains[k][2]) / gains[k][0]])
 		lines.append("   ability uses: " + "; ".join(g))
 	return lines
+
+
+## C, D: the spare dice sold at the end of round 1, last seat first, one a seat a pass, while any are left.
+func _reverse_buy(s, cap: int) -> int:
+	var n: int = s.seats.size()
+	var sold := 0
+	var more := true
+	while more and s.supply > 0:
+		more = false
+		for i in range(n - 1, -1, -1):
+			var q = s.seats[i]
+			if s.supply > 0 and q.points >= int(s.cfg.die_cost) and q.dice < cap and not q.purgatory:
+				Rules.add_points(s, i, -int(s.cfg.die_cost))
+				q.dice += 1
+				s.supply -= 1
+				sold += 1
+				more = true
+				var g: int = Rules.vig_seat(s, i)
+				if g >= 0:
+					Rules.add_points(s, g, int(s.cfg.vig))
+					_count("vig", int(s.cfg.vig), 0)
+	return sold
 
 
 func _avg(a: Array) -> float:
