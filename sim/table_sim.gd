@@ -73,7 +73,17 @@ var attack_mode := "all"  # all: every attack whenever allowed (the bots of the 
 var arow := "A"           # attack rows: A as built, B cheaper, C harder, D free late (see the top of the file)
 var by_round := {}
 var whisper_rest := false # whisper_rest=1: Lust's Whisper rests every other turn (sim only)
-var whisper_last := {}    # this match: seat -> turn_count of its last own Whisper        # this match: round -> [attacks used, abilities used]
+var whisper_last := {}    # this match: seat -> turn_count of its last own Whisper
+## r27=1: the 0.27.0 candidate rules, played by the sim around the unchanged game:
+## a) one ability a turn in all (before or after the roll; a Jealous Grasp copy counts; buying does not; Wrath's Spark of
+##    Rage on another player's turn is not Wrath's turn and is not counted);
+## b) lock at 1000: a player on 1000+ at the end of their own turn, out of Purgatory, is locked: no more turns, and no
+##    ability targets or changes them (left out of every target list and swap; a locked Greed gets no Vig);
+## c) Entangling Allure only on two players who share a die value;
+## d) Green-Eyed Glance takes the highest die; in Purgatory it may be used and takes a low die (1-3) if there is one.
+var r27 := false
+var one_used := false     # r27: the turn player has used their one ability this turn
+var locked := {}          # r27: this match's locked seats        # this match: round -> [attacks used, abilities used]
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "allure"]   # the abilities that hurt another player
 
 
@@ -104,6 +114,7 @@ func _initialize() -> void:
 			"attack": attack_mode = kv[1]
 			"arows": arow_list = Array(kv[1].split(","))
 			"whisper_rest": whisper_rest = kv[1] == "1"
+			"r27": r27 = kv[1] == "1"
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -156,6 +167,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var knocked := 0          # ... in which that leader was later under 1000 before the round ended
 	var purg_eps := {}        # dice at entry (2, 3, 4, 5 for 5+) -> [episodes, turns missed, failed escapes]
 	var long_purg := 0        # matches in which a player missed 3 or more turns running
+	var purg_visits := 0      # times a player went into Purgatory
+	var no_purg := 0          # matches with no visit at all
 	policy = ps
 	gains = {}
 	rng.seed = seed_value * 1000 + n
@@ -196,9 +209,11 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		var turns := 0
 		by_round = {}
 		whisper_last = {}
+		locked = {}
 		var fseat := -1         # the final round's leader when it began, this round
 		var fknocked := false
 		var ep := {}            # seat -> [dice at entry, turns missed] while in Purgatory
+		var visits_here := 0
 		var long_here := false
 		while s.winner < 0 and turns < 4000:
 			turns += 1
@@ -207,6 +222,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				_pact_turn_start(s)
 				if pact.has(s.turn):
 					was_bound[s.turn] = true
+			one_used = false
 			if ps != "plain":
 				_before_roll(s)
 			var was_in: bool = p.purgatory
@@ -222,6 +238,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			# Purgatory runs: the entry turn and each failed escape are missed turns
 			if p.purgatory and not was_in:
 				ep[s.turn] = [p.dice, 1]
+				purg_visits += 1
+				visits_here += 1
 			elif p.purgatory and was_in and ep.has(s.turn):
 				ep[s.turn][1] += 1
 			elif was_in and not p.purgatory and ep.has(s.turn):
@@ -252,7 +270,9 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				var g: int = Rules.vig_seat(s, s.turn)
 				Rules.buy(s, 1)
 				bought += 1
-				if g >= 0:
+				if g >= 0 and locked.has(g):
+					s.seats[g].points -= int(s.cfg.vig)   # r27: a locked Greed is paid nothing
+				elif g >= 0:
 					_count("vig", int(s.cfg.vig), 0)
 			if s.supply == 0 and out_at == 0:
 				out_at = s.round_number
@@ -263,6 +283,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			if f1[1] and not fknocked:
 				knocked += 1
 			fknocked = f1[1]
+			if r27 and p.points >= int(s.cfg.win) and not p.purgatory:
+				locked[s.turn] = true
 			var last_seat: bool = s.turn == n - 1
 			Rules.pass_turn(s)
 			if last_seat and s.winner < 0:
@@ -277,6 +299,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				leader_r4 = _leader(s, -1)
 		for k in ep:
 			long_here = _close_ep(purg_eps, ep[k]) or long_here
+		no_purg += 1 if visits_here == 0 else 0
 		long_purg += 1 if long_here else 0
 		var rr: int = s.round_number
 		var third: int = maxi(1, rr / 3)
@@ -335,6 +358,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		var e: Array = purg_eps.get(d, [0, 0, 0])
 		pe.append("%s dice: %d runs, %.2f turns missed a run (%.2f failed escapes)" % [str(d) + ("+" if d == 5 else ""), e[0], float(e[1]) / maxi(1, e[0]), float(e[2]) / maxi(1, e[0])])
 	lines.append("   Purgatory by dice at entry: %s; a player missed 3 or more turns running in %.1f%% of matches" % ["; ".join(pe), 100.0 * long_purg / matches])
+	lines.append("   Purgatory visits %.2f a match, matches with none %.1f%%; attacks in the last third %.2f a match" % [float(purg_visits) / matches, 100.0 * no_purg / matches, float(use_last[0]) / matches])
 	var by_seat := []
 	for i in n:
 		by_seat.append("%d: %.1f%%" % [i + 1, 100.0 * seat_wins[i] / matches])
@@ -409,7 +433,7 @@ func _leader(s, skip: int) -> int:
 func _others(s, me: int) -> Array:
 	var o := []
 	for i in s.seats.size():
-		if i != me and not (pact.has(me) and pact[me].partner == i):
+		if i != me and not (pact.has(me) and pact[me].partner == i) and not locked.has(i):
 			o.append(i)
 	o.sort_custom(func(a, b): return s.seats[a].points > s.seats[b].points)
 	return o
@@ -441,6 +465,10 @@ func _credit_roll(s, r: Dictionary) -> void:
 ## Use an ability and count what it did to the user's and the others' points.
 func _try(s, key: String, a: Dictionary) -> bool:
 	var by: int = a.get("by", s.turn)
+	if r27 and by == s.turn and one_used:
+		return false
+	if r27 and locked.has(int(a.get("target", -1))):
+		return false
 	var before := []
 	for q in s.seats:
 		before.append(q.points)
@@ -448,6 +476,8 @@ func _try(s, key: String, a: Dictionary) -> bool:
 	last_use = r
 	if r.is_empty():
 		return false
+	if by == s.turn:
+		one_used = true
 	if not by_round.has(s.round_number):
 		by_round[s.round_number] = [0, 0]
 	by_round[s.round_number][1] += 1
@@ -476,6 +506,16 @@ func _before_roll(s) -> void:
 	var p = s.seats[me]
 	if p.sin == "pride" and Rules.hubris_target(s) < 20 * (p.dice):
 		_try(s, "hubris", {})
+	elif p.sin == "envy" and r27 and p.purgatory:
+		# d) in Purgatory Glance may be used and takes a low die (the rules as built refuse abilities in Purgatory, so the
+		# sim sets the copy itself, with Glance's rest)
+		if s.turn_count - int(p.last_used.get("glance", -99)) > s.seats.size():
+			for i in _others(s, me):
+				for f in s.seats[i].last_roll:
+					if f <= int(s.cfg.low_max) and p.glance == 0:
+						p.glance = f
+						p.last_used["glance"] = s.turn_count
+						one_used = true
 	elif p.sin == "envy":
 		var best := [-1, -1, 0]
 		for i in _others(s, me):
@@ -495,7 +535,7 @@ func _whisper(s) -> Dictionary:
 	if whisper_rest and s.turn_count - int(whisper_last.get(me, -99)) <= s.seats.size():
 		return {}
 	var mine: Array = s.seats[me].last_roll
-	var pairs: Array = Rules.whisper_pairs(s, me).filter(func(pr): return not (pact.has(me) and pact[me].partner == pr[1]))
+	var pairs: Array = Rules.whisper_pairs(s, me).filter(func(pr): return not (pact.has(me) and pact[me].partner == pr[1]) and not locked.has(pr[1]))
 	pairs.sort_custom(func(x, y): return s.seats[x[1]].last_roll[x[2]] - mine[x[0]] > s.seats[y[1]].last_roll[y[2]] - mine[y[0]])
 	for pr in pairs:
 		if _try(s, "whisper", {"mine": pr[0], "target": pr[1], "theirs": pr[2]}):
@@ -549,7 +589,7 @@ func _can_spend(s, key: String) -> bool:
 ## D2: the same, for Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite only (Cut a Deal stays at 70).
 func _free(s, me: int, key := "") -> bool:
 	if arow != "D" and arow != "D2":
-		return false
+		return key != "" and Rules.free_attack(s, me, key)   # the built rule (0.26.0): no pay-back, the rules charge 0
 	if arow == "D2" and not ["strike", "aura", "superiority", "bite"].has(key):
 		return false
 	if Rules.final_leader(s) >= 0:
@@ -561,7 +601,7 @@ func _free(s, me: int, key := "") -> bool:
 ## Use an ability; in D a free one has its cost paid back (put in before, so the rules let it through).
 func _attack(s, me: int, key: String, a: Dictionary) -> bool:
 	var cost: int = Sins.cost(s.cfg, key) if Sins.tier(key) == 2 else 0
-	var free: bool = cost > 0 and _free(s, me, key)
+	var free: bool = cost > 0 and (arow == "D" or arow == "D2") and _free(s, me, key)
 	if free:
 		s.seats[me].points += cost
 	var ok := _try(s, key, a)
@@ -616,6 +656,34 @@ func _value(s, me: int, t: int, key: String, choice := "") -> float:
 func _weigh_turn(s, me: int) -> void:
 	var p = s.seats[me]
 	var keys := {"wrath": ["spark", "strike"], "greed": ["deal"], "gluttony": ["bite"], "sloth": ["aura"], "lust": ["allure"]}
+	if r27 and p.sin == "wrath":
+		# one ability a turn: the one worth more, Spark of Rage or Vengeful Strike, on its best target
+		var bk := ""
+		var bv := 0.0
+		var ba := {}
+		for key in ["spark", "strike"]:
+			if key == "strike" and not _can_spend(s, key):
+				continue
+			for t in _others(s, me):
+				var a := {"target": t}
+				var choice := ""
+				if key == "spark":
+					var roll: Array = s.seats[t].last_roll
+					var j: int = roll.find(6) if roll.has(6) else roll.find(5)
+					if j < 0:
+						continue
+					a["index"] = j
+				else:
+					choice = _choice(s, t, key)
+					a["choice"] = choice
+				var v := _value(s, me, t, key, choice)
+				if v > bv and Rules.block(s, key, a) == "":
+					bk = key
+					bv = v
+					ba = a
+		if bk != "":
+			_attack(s, me, bk, ba)
+		return
 	for key in keys.get(p.sin, []):
 		if key != "spark" and key != "allure" and not _can_spend(s, key):
 			continue
@@ -643,6 +711,16 @@ func _weigh_turn(s, me: int) -> void:
 				best_a = a
 		if key == "allure" and s.seats.size() > 2 and _can_spend(s, key):
 			var lead := _others(s, me)
+			if r27:
+				# c) only two players who share a die value: the pair with the most points that does
+				var pair := []
+				for x in lead.size():
+					for y in range(x + 1, lead.size()):
+						if pair.is_empty():
+							for f in s.seats[lead[x]].last_roll:
+								if s.seats[lead[y]].last_roll.has(f):
+									pair = [lead[x], lead[y]]
+				lead = pair
 			if lead.size() >= 2 and _value(s, me, lead[0], "allure") > 0.0 and not s.seats[lead[0]].last_roll.is_empty() and not s.seats[lead[1]].last_roll.is_empty():
 				var a2 := {"a": lead[0], "b": lead[1], "pick_a": rng.randi_range(0, s.seats[lead[0]].last_roll.size() - 1), "pick_b": rng.randi_range(0, s.seats[lead[1]].last_roll.size() - 1)}
 				if s.seats[lead[0]].last_roll[a2.pick_a] == s.seats[lead[1]].last_roll[a2.pick_b] and Rules.spare(s, lead[0]):
@@ -682,6 +760,13 @@ func _gambit(s) -> void:
 				_betray(s, me, t, key, a)
 	var lead := _others(s, me)
 	var every: bool = attack_mode == "all"
+	if r27 and p.sin == "gluttony":
+		var fb := -1
+		for j in p.last_roll.size():
+			if p.last_roll[j] >= 4 and (fb < 0 or p.last_roll[j] < p.last_roll[fb]):
+				fb = j
+		if fb >= 0:
+			_try(s, "feast", {"index": fb})
 	if not every:
 		_weigh_turn(s, me)
 	match p.sin:
