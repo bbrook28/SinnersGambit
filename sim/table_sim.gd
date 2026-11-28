@@ -12,12 +12,12 @@
 ## There is no talk and no deal-making: the sim is the game with every player for themselves.
 ##
 ## Seat modes (the sim only; the game is unchanged):
-## - A: as built, the first to end a Fate Phase on 1000 or more, out of Purgatory, wins on the spot.
-## - B: finish the round. Reaching 1000 does not end the match: the round plays on to the last seat, then the highest
-##   points win, out of Purgatory. A tie goes to the later seat. Whisper of Desire's 1000 limit stays as built.
+## - A: as built. Since 0.25.0 the match ends at the end of a round in which a player out of Purgatory is on 1000 or
+##   more; the highest such score wins; a tie goes to the later seat (game/rules.gd, pass_turn).
+## - S: the rule before 0.25.0, emulated: the first to end a Fate Phase on 1000 or more, out of Purgatory, wins on the spot.
 ## - C: as A, but no one buys on their own turn in round 1; at its end the spare dice are sold last seat first (4, 3, 2,
 ##   1, then round again while any are left), one die a seat a pass, to each bot that would buy.
-## - D: B and C together.
+## (The rows B and D of the 2026-11-28 seat report emulated a finished round in the sim; B is now the built rule, A.)
 ##
 ## Deals (deals=honest,opportunist,mixed; 4 players only, as the Pact is off at 2 and 3): the smallest version in
 ## docs/deal-options.md, played by the sim around the unchanged rules. In their Gambit Phase an unbound bot that is not
@@ -93,8 +93,8 @@ func _initialize() -> void:
 
 
 func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, mode := "A") -> PackedStringArray:
-	var finish: bool = mode == "B" or mode == "D"
-	var reverse: bool = mode == "C" or mode == "D"
+	var spot: bool = mode == "S"
+	var reverse: bool = mode == "C"
 	var ties := 0
 	dstat = {"sealed": 0, "trades": 0, "broken": 0, "caught": 0, "kept": 0}
 	var habit_wins := {"honest": 0, "opportunist": 0}
@@ -143,7 +143,6 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		var leader_r4 := -1
 		var out_at := 0
 		var turns := 0
-		var final := false   # B, D: someone has reached 1000 and the round is being finished
 		while s.winner < 0 and turns < 4000:
 			turns += 1
 			var p = s.seats[s.turn]
@@ -162,11 +161,10 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			rolls += 1
 			if p.purgatory:
 				purg += 1
-			if finish and s.winner >= 0:
-				# not on the spot: the turn goes on, and the round is finished
-				s.winner = -1
-				s.phase = Rules.GAMBIT
-				final = true
+			if spot and p.points >= int(s.cfg.win) and not p.purgatory:
+				# S: the old rule, a win on the spot
+				s.winner = s.turn
+				s.phase = Rules.OVER
 			if s.winner >= 0:
 				break
 			if ps != "plain":
@@ -186,18 +184,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			if s.supply == 0 and out_at == 0:
 				out_at = s.round_number
 			Rules.pass_turn(s)
-			if s.turn == 0 and final:
-				var w := -1
-				for i in n:
-					var q = s.seats[i]
-					if q.purgatory:
-						continue
-					if w < 0 or q.points >= s.seats[w].points:
-						if w >= 0 and q.points == s.seats[w].points:
-							ties += 1
-						w = i   # seats in order: a tie goes to the later seat
-				s.winner = w
-				s.phase = Rules.OVER
+			if s.winner >= 0:
+				ties += 1 if s.tie else 0
 				break
 			if reverse and s.turn == 0 and s.round_number == 2:
 				bought += _reverse_buy(s, cap)
@@ -222,8 +210,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 					bound_honest_seen += 1
 					bound_honest_wins += 1 if i == s.winner else 0
 		seat_wins[s.winner] += 1
-		# B, D end as the turn comes back to seat 1, after the round counter has gone up: the last round played is one less
-		rounds.append(s.round_number - (1 if finish else 0))
+		rounds.append(s.round_number)
 		if out_at > 0:
 			supply_out += 1
 			supply_out_round += out_at
