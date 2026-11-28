@@ -47,7 +47,7 @@
 ## - C: damage up by half: Strike and Cut a Deal 75, Bite 30, Superiority 30, Spark of Rage's loss 15 (a die taken still
 ##   comes back after the same rounds; Lethargic Aura's one die rolled twice is not scaled).
 ## - D: costs as built, but free in the final round and for a player within 150 of the leader (not the leader itself):
-##   the sim pays the cost back.
+##   the sim pays the cost back. D2: the same for Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite only.
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -532,13 +532,16 @@ func _choice(s, t: int, key: String) -> String:
 
 
 func _can_spend(s, key: String) -> bool:
-	var cost: int = 0 if (Sins.tier(key) == 2 and _free(s, s.turn)) else Sins.cost(s.cfg, key)
+	var cost: int = 0 if (Sins.tier(key) == 2 and _free(s, s.turn, key)) else Sins.cost(s.cfg, key)
 	return policy != "lean" or s.seats[s.turn].points - cost >= 100
 
 
 ## D: the attack is free: the final round, or a player within 150 of the leader (not the leader).
-func _free(s, me: int) -> bool:
-	if arow != "D":
+## D2: the same, for Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite only (Cut a Deal stays at 70).
+func _free(s, me: int, key := "") -> bool:
+	if arow != "D" and arow != "D2":
+		return false
+	if arow == "D2" and not ["strike", "aura", "superiority", "bite"].has(key):
 		return false
 	if Rules.final_leader(s) >= 0:
 		return true
@@ -549,7 +552,7 @@ func _free(s, me: int) -> bool:
 ## Use an ability; in D a free one has its cost paid back (put in before, so the rules let it through).
 func _attack(s, me: int, key: String, a: Dictionary) -> bool:
 	var cost: int = Sins.cost(s.cfg, key) if Sins.tier(key) == 2 else 0
-	var free: bool = cost > 0 and _free(s, me)
+	var free: bool = cost > 0 and _free(s, me, key)
 	if free:
 		s.seats[me].points += cost
 	var ok := _try(s, key, a)
@@ -591,7 +594,7 @@ func _value(s, me: int, t: int, key: String, choice := "") -> float:
 		"allure":
 			dmg = 13.0   # a match about 1 time in 6, and a die kept is worth about 25 a turn
 			gain = 13.0
-	var cost: int = 0 if (Sins.tier(key) == 1 or _free(s, me)) else Sins.cost(cfg, key)
+	var cost: int = 0 if (Sins.tier(key) == 1 or _free(s, me, key)) else Sins.cost(cfg, key)
 	var v := w * dmg + gain - cost
 	if not tp.purgatory and tp.points >= int(cfg.win) and tp.points - dmg < int(cfg.win):
 		v += 100.0
@@ -639,7 +642,7 @@ func _weigh_turn(s, me: int) -> void:
 		if best >= 0:
 			_attack(s, me, key, best_a)
 	if p.sin == "pride" and _can_spend(s, "superiority") and not p.armed:
-		var cost: int = 0 if _free(s, me) else Sins.cost(s.cfg, "superiority")
+		var cost: int = 0 if _free(s, me, "superiority") else Sins.cost(s.cfg, "superiority")
 		var chance := 0.6 if _leader(s, -1) == me else 0.3
 		if int(s.cfg.superiority_loss) * chance - cost > 0.0:
 			_attack(s, me, "superiority", {})
