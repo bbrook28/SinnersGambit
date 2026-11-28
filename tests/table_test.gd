@@ -496,7 +496,7 @@ func test_menus() -> void:
 	h.main_menu.visible = true
 	h._refresh()
 	check("the main menu: the splash (the Master and the title), Play, How to play and the version; no Last match log before any match", can_tap("play") and can_tap("main_rules") and not can_tap("last_log") and acts() == 2
-		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0).texture == h.SPLASH)
+		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0).texture == h.SPLASH_BG and h.menu_title.text == "Sinners' Gambit")
 	tap("main_rules")
 	check("How to play from the main menu: the rules and Close only", h.howto.is_visible_in_tree() and can_tap("got_it") and h.got_btn.text == "Close" and acts() == 1)
 	tap("got_it")

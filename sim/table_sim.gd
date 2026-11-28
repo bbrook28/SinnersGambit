@@ -82,6 +82,7 @@ var whisper_last := {}    # this match: seat -> turn_count of its last own Whisp
 ## c) Entangling Allure only on two players who share a die value;
 ## d) Green-Eyed Glance takes the highest die; in Purgatory it may be used and takes a low die (1-3) if there is one.
 var r27 := false
+var lock := true          # r27 with lock=0: rule b (the lock at 1000) left out
 var one_used := false     # r27: the turn player has used their one ability this turn
 var locked := {}          # r27: this match's locked seats        # this match: round -> [attacks used, abilities used]
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "allure"]   # the abilities that hurt another player
@@ -115,6 +116,7 @@ func _initialize() -> void:
 			"arows": arow_list = Array(kv[1].split(","))
 			"whisper_rest": whisper_rest = kv[1] == "1"
 			"r27": r27 = kv[1] == "1"
+			"lock": lock = kv[1] != "0"
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -283,7 +285,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			if f1[1] and not fknocked:
 				knocked += 1
 			fknocked = f1[1]
-			if r27 and p.points >= int(s.cfg.win) and not p.purgatory:
+			if r27 and lock and p.points >= int(s.cfg.win) and not p.purgatory:
 				locked[s.turn] = true
 			var last_seat: bool = s.turn == n - 1
 			Rules.pass_turn(s)

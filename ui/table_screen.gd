@@ -14,9 +14,12 @@ const Version = preload("res://ui/version.gd")
 
 const FELL_FILE := preload("res://assets/fonts/IMFellEnglish-NoDigits.ttf")
 const DIGITS_TEXT := preload("res://assets/fonts/Digits-Text.ttf")
-const SPLASH := preload("res://assets/icons/splash.png")   # the boot splash, and the main menu's background
+const SPLASH := preload("res://assets/icons/splash.png")      # the boot splash (the title drawn in)
+const SPLASH_BG := preload("res://assets/icons/splash_bg.png") # the same picture without the title: the main menu's background
 const SPLASH_SIZE := Vector2(1080, 1920)
-const SPLASH_TITLE_END := 1250   # where the title drawn into the splash ends, in its own pixels
+const SPLASH_TITLE_SIZE := 118       # the splash's title: IM Fell English at this size, in the splash's own pixels
+const SPLASH_TITLE_BASELINE := 1225  # ... where the live label's baseline goes to sit on it (measured: Godot draws the font 10 higher than the splash's drawing tool)
+const SPLASH_TITLE_END := 1250       # ... and where it ends
 
 const BG := Color("181b22")
 const PANEL := Color("272c37")
@@ -151,7 +154,8 @@ var final_title: Label          # "FINAL ROUND", large (0.26.0)
 # Menus (0.27.0): the main menu the app opens on, the Menu in a match, and a confirm before leaving a match.
 var menu_first := false         # open on the main menu (ui/main.gd sets it; the tests start on the table)
 var main_menu: Control          # title, Play, How to play, Last match log, the version
-var menu_col: VBoxContainer     # the main menu's buttons and version, under the title drawn in the splash
+var menu_col: VBoxContainer     # the main menu's buttons and version, under the title
+var menu_title: Label           # "Sinners' Gambit", live text over the splash picture
 var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
 var confirm_card: Control       # "Restart the match?" and the like: Cancel or go on
 var confirm_title: Label
@@ -740,6 +744,11 @@ func _place_menu() -> void:
 	var sz: Vector2 = main_menu.size if main_menu.size.y > 0 else size
 	var k: float = maxf(sz.x / SPLASH_SIZE.x, sz.y / SPLASH_SIZE.y)
 	var title_end: float = sz.y / 2.0 + (SPLASH_TITLE_END - SPLASH_SIZE.y / 2.0) * k
+	var fs := int(round(SPLASH_TITLE_SIZE * k))
+	menu_title.add_theme_font_size_override("font_size", fs)
+	var baseline: float = sz.y / 2.0 + (SPLASH_TITLE_BASELINE - SPLASH_SIZE.y / 2.0) * k
+	menu_title.position = Vector2(0, baseline - serif.get_ascent(fs))
+	menu_title.size = Vector2(sz.x, serif.get_height(fs))
 	menu_col.position = Vector2((sz.x - W) / 2.0, title_end + 40)
 	menu_col.size = Vector2(W, maxf(0.0, sz.y - title_end - 40 - page_bottom))
 	menu_col.custom_minimum_size = Vector2(W, 0)
@@ -1849,12 +1858,17 @@ func _build() -> void:
 	main_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(main_menu)
 	var art := TextureRect.new()
-	art.texture = SPLASH
+	art.texture = SPLASH_BG
 	art.set_anchors_preset(Control.PRESET_FULL_RECT)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	main_menu.add_child(art)
+	# the title as live text, where and as large as the splash draws it, so it stays sharp at any size
+	menu_title = _serif(_label("Sinners' Gambit", SPLASH_TITLE_SIZE, GOLD))
+	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main_menu.add_child(menu_title)
 	menu_col = VBoxContainer.new()
 	menu_col.add_theme_constant_override("separation", 18)
 	main_menu.add_child(menu_col)
@@ -1901,20 +1915,33 @@ func _build() -> void:
 	game_menu.visible = false
 
 	# Are you sure?
+	# a compact card like the Menu's, over the table dimmed
 	confirm_card = ColorRect.new()
-	confirm_card.color = BG
+	confirm_card.color = Color(0, 0, 0, 0.62)
 	confirm_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(confirm_card)
-	var fv := _page(confirm_card, top + 30, bottom, 24)
-	confirm_title = _serif(_label("", SIZE_POINTS, GOLD))
+	var fc := CenterContainer.new()
+	fc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	confirm_card.add_child(fc)
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = PANEL
+	fsb.border_color = GOLD
+	fsb.set_border_width_all(3)
+	fsb.set_corner_radius_all(16)
+	fsb.set_content_margin_all(36)
+	var fpc := PanelContainer.new()
+	fpc.add_theme_stylebox_override("panel", fsb)
+	fc.add_child(fpc)
+	var fv := VBoxContainer.new()
+	fv.custom_minimum_size = Vector2(780, 0)
+	fv.add_theme_constant_override("separation", 20)
+	fpc.add_child(fv)
+	confirm_title = _serif(_label("", SIZE_TITLE, GOLD))
 	confirm_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fv.add_child(confirm_title)
-	confirm_text = _label("", SIZE_NAME, TEXT)
+	confirm_text = _label("", SIZE_TEXT, TEXT)
 	confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fv.add_child(confirm_text)
-	var fsp := Control.new()
-	fsp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fv.add_child(fsp)
 	confirm_no_btn = _button("confirm_no", "Cancel", _on_confirm_no)
 	confirm_yes_btn = _button("confirm_yes", "", _on_confirm_yes, true)
 	fv.add_child(_row([confirm_no_btn, confirm_yes_btn]))
