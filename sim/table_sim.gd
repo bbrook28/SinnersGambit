@@ -36,6 +36,18 @@
 ##   when it is sealed, kept by the partner however the Pact ends. A betrayal lands the ability once; caught on a 1 or 2:
 ##   it does nothing and the betrayer pays the Master's due, 50 plus the perks the Pact paid them.
 ## - F<stake>: as E, with the Master's due 20 plus the perks.
+## Attack bots (attack=all,weigh): all, every attack whenever allowed, aimed at the leader (as in the reports before
+## 2026-11-29); weigh, an attack only when what it changes is worth more than it costs (_value): the damage counted in full
+## on the strongest rival and at 0.4 on anyone else, plus what it gives the user, less its cost, plus 100 if it takes a
+## player on 1000 or more, out of Purgatory, under 1000. Full bots use an attack worth more than 0; lean bots also keep 100
+## after paying. Spark of Rage on another player's turn is weighed the same way. Self abilities (Whisper, Glance, Hubris,
+## Feast, Jealous Grasp's copies) are used as before.
+## Attack rows (arows=A,B,C,D), for the abilities that hurt another player:
+## - A: as built. B: costs cut: Vengeful Strike 25, Lethargic Aura 10, Superiority 20, Voracious Bite 10, Cut a Deal 35.
+## - C: damage up by half: Strike and Cut a Deal 75, Bite 30, Superiority 30, Spark of Rage's loss 15 (a die taken still
+##   comes back after the same rounds; Lethargic Aura's one die rolled twice is not scaled).
+## - D: costs as built, but free in the final round and for a player within 150 of the leader (not the leader itself):
+##   the sim pays the cost back.
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -46,7 +58,7 @@ const Sins = preload("res://game/sins.gd")
 
 var rng := RandomNumberGenerator.new()
 var policy := "full"
-var gains := {}
+var gains := {}     # ability -> [uses, points to the user, points taken from others]
 var last_use := {}  # what the last _try returned
 var deals := "none"  # none, honest, opportunist, mixed
 var habit := []      # a seat: "honest" or "opportunist" (this match)
@@ -56,7 +68,11 @@ var betrayed := {}   # seats that broke a promise this match
 var pact_kind := "small"  # small, E or F
 var stake := 0            # E, F: what the leader pays up front for the promise
 var due_base := 50        # the Master's due before the perks
-var tempted := {}    # honest seats that were where an opportunist breaks its promise (partner on 850+, level or ahead), this match     # ability -> [uses, points to the user, points taken from others]
+var tempted := {}    # honest seats that were where an opportunist breaks its promise (partner on 850+, level or ahead), this match
+var attack_mode := "all"  # all: every attack whenever allowed (the bots of the earlier reports); weigh: only when worth it (_value)
+var arow := "A"           # attack rows: A as built, B cheaper, C harder, D free late (see the top of the file)
+var by_round := {}        # this match: round -> [attacks used, abilities used]
+const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "allure"]   # the abilities that hurt another player
 
 
 func _initialize() -> void:
@@ -67,7 +83,8 @@ func _initialize() -> void:
 	var modes := ["A"]
 	var name := "table"
 	var deal_list := ["none"]
-	var pact_list := ["small"]   # out=<name>: the report goes to build/sim_step1/<name>_<seed>.txt
+	var pact_list := ["small"]
+	var arow_list := ["A"]   # out=<name>: the report goes to build/sim_step1/<name>_<seed>.txt
 	var over := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
@@ -82,6 +99,8 @@ func _initialize() -> void:
 			"out": name = kv[1]
 			"deals": deal_list = Array(kv[1].split(","))
 			"pacts": pact_list = Array(kv[1].split(","))
+			"attack": attack_mode = kv[1]
+			"arows": arow_list = Array(kv[1].split(","))
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -98,7 +117,14 @@ func _initialize() -> void:
 						pact_kind = pk.substr(0, 1) if pk != "small" else "small"
 						stake = int(pk.substr(1)) if pk != "small" else 0
 						due_base = 20 if pact_kind == "F" else 50
-						out.append_array(_row(n, ps, matches, seed_value, over, md))
+						for ar in arow_list:
+							arow = ar
+							var o: Dictionary = over.duplicate()
+							if ar == "B":
+								o.merge({"strike_cost": 25, "aura_cost": 10, "superiority_cost": 20, "bite_cost": 10, "deal_cost": 35}, true)
+							elif ar == "C":
+								o.merge({"strike_loss": 75, "deal_pay": 75, "bite_steal": 30, "superiority_loss": 30, "spark_loss": 15}, true)
+							out.append_array(_row(n, ps, matches, seed_value, o, md))
 	var text := "\n".join(out)
 	print(text)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/sim_step1"))
@@ -120,6 +146,13 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var bound_honest_seen := 0
 	var tempted_wins := 0
 	var tempted_seen := 0
+	var use_first := [0, 0]   # attacks, all abilities used in the first third of each match's rounds
+	var use_last := [0, 0]    # ... in the last third
+	var third_turns := 0      # player-rounds in one third, summed over matches
+	var finals := 0           # final rounds begun (someone out of Purgatory on 1000 or more)
+	var knocked := 0          # ... in which that leader was later under 1000 before the round ended
+	var purg_eps := {}        # dice at entry (2, 3, 4, 5 for 5+) -> [episodes, turns missed, failed escapes]
+	var long_purg := 0        # matches in which a player missed 3 or more turns running
 	policy = ps
 	gains = {}
 	rng.seed = seed_value * 1000 + n
@@ -158,6 +191,11 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		var leader_r4 := -1
 		var out_at := 0
 		var turns := 0
+		by_round = {}
+		var fseat := -1         # the final round's leader when it began, this round
+		var fknocked := false
+		var ep := {}            # seat -> [dice at entry, turns missed] while in Purgatory
+		var long_here := false
 		while s.winner < 0 and turns < 4000:
 			turns += 1
 			var p = s.seats[s.turn]
@@ -167,6 +205,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 					was_bound[s.turn] = true
 			if ps != "plain":
 				_before_roll(s)
+			var was_in: bool = p.purgatory
 			var r: Dictionary = Rules.roll(s)
 			if s.phase == Rules.SWAP:
 				r = _whisper(s)
@@ -176,12 +215,27 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			rolls += 1
 			if p.purgatory:
 				purg += 1
+			# Purgatory runs: the entry turn and each failed escape are missed turns
+			if p.purgatory and not was_in:
+				ep[s.turn] = [p.dice, 1]
+			elif p.purgatory and was_in and ep.has(s.turn):
+				ep[s.turn][1] += 1
+			elif was_in and not p.purgatory and ep.has(s.turn):
+				long_here = _close_ep(purg_eps, ep[s.turn]) or long_here
+				ep.erase(s.turn)
 			if spot and p.points >= int(s.cfg.win) and not p.purgatory:
 				# S: the old rule, a win on the spot
 				s.winner = s.turn
 				s.phase = Rules.OVER
 			if s.winner >= 0:
 				break
+			var f0 := _final_watch(s, fseat, fknocked)
+			fseat = f0[0]
+			if f0[2]:
+				finals += 1
+			if f0[1] and not fknocked:
+				knocked += 1
+			fknocked = f0[1]
 			if ps != "plain":
 				_spark_out_of_turn(s)
 				if deals != "none":
@@ -198,7 +252,18 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 					_count("vig", int(s.cfg.vig), 0)
 			if s.supply == 0 and out_at == 0:
 				out_at = s.round_number
+			var f1 := _final_watch(s, fseat, fknocked)
+			fseat = f1[0]
+			if f1[2]:
+				finals += 1
+			if f1[1] and not fknocked:
+				knocked += 1
+			fknocked = f1[1]
+			var last_seat: bool = s.turn == n - 1
 			Rules.pass_turn(s)
+			if last_seat and s.winner < 0:
+				fseat = -1
+				fknocked = false
 			if s.winner >= 0:
 				ties += 1 if s.tie else 0
 				break
@@ -206,6 +271,19 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				bought += _reverse_buy(s, cap)
 			if s.turn == 0 and s.round_number == 5 and leader_r4 < 0:
 				leader_r4 = _leader(s, -1)
+		for k in ep:
+			long_here = _close_ep(purg_eps, ep[k]) or long_here
+		long_purg += 1 if long_here else 0
+		var rr: int = s.round_number
+		var third: int = maxi(1, rr / 3)
+		third_turns += third * n
+		for rd in by_round:
+			if rd <= third:
+				use_first[0] += by_round[rd][0]
+				use_first[1] += by_round[rd][1]
+			if rd > rr - third:
+				use_last[0] += by_round[rd][0]
+				use_last[1] += by_round[rd][1]
 		if s.winner < 0:
 			continue
 		var w: String = s.seats[s.winner].sin
@@ -242,9 +320,17 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var fair := 100.0 / n
 	var lines := PackedStringArray()
 	lines.append("")
-	lines.append("== %d players, %s, mode %s, deals %s, pacts %s: ties %d; rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
-		n, ps, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
+	lines.append("== %d players, %s, attack %s, row %s, mode %s, deals %s, pacts %s: ties %d; rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
+		n, ps, attack_mode, arow, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
 		100.0 * supply_out / matches, float(supply_out_round) / maxi(1, supply_out), 100.0 * lead4_wins / maxi(1, lead4), float(margins) / matches])
+	lines.append("   per player per round: attacks %.2f in the first third of a match, %.2f in the last third; all abilities %.2f and %.2f; final rounds begun %.2f a match, the leader knocked under 1000 in %.0f%% of them" % [
+		float(use_first[0]) / maxi(1, third_turns), float(use_last[0]) / maxi(1, third_turns), float(use_first[1]) / maxi(1, third_turns), float(use_last[1]) / maxi(1, third_turns),
+		float(finals) / matches, 100.0 * knocked / maxi(1, finals)])
+	var pe := []
+	for d in [2, 3, 4, 5]:
+		var e: Array = purg_eps.get(d, [0, 0, 0])
+		pe.append("%s dice: %d runs, %.2f turns missed a run (%.2f failed escapes)" % [str(d) + ("+" if d == 5 else ""), e[0], float(e[1]) / maxi(1, e[0]), float(e[2]) / maxi(1, e[0])])
+	lines.append("   Purgatory by dice at entry: %s; a player missed 3 or more turns running in %.1f%% of matches" % ["; ".join(pe), 100.0 * long_purg / matches])
 	var by_seat := []
 	for i in n:
 		by_seat.append("%d: %.1f%%" % [i + 1, 100.0 * seat_wins[i] / matches])
@@ -358,6 +444,11 @@ func _try(s, key: String, a: Dictionary) -> bool:
 	last_use = r
 	if r.is_empty():
 		return false
+	if not by_round.has(s.round_number):
+		by_round[s.round_number] = [0, 0]
+	by_round[s.round_number][1] += 1
+	if ATTACKS.has(key):
+		by_round[s.round_number][0] += 1
 	if key == "hubris" or key == "glance":
 		return true   # counted when the roll is scored (_credit_roll)
 	var mine := 0
@@ -423,6 +514,11 @@ func _spark_out_of_turn(s) -> void:
 		if _wants_betray(s, w, t, "spark"):
 			_betray(s, w, t, "spark", {"by": w, "target": t, "index": j})
 		return
+	if attack_mode == "weigh":
+		roll = s.seats[t].last_roll
+		j = roll.find(6) if roll.has(6) else roll.find(5)
+		if j < 0 or _value(s, w, t, "spark") <= 0.0:
+			return
 	_try(s, "spark", {"by": w, "target": t, "index": j})
 
 
@@ -436,7 +532,117 @@ func _choice(s, t: int, key: String) -> String:
 
 
 func _can_spend(s, key: String) -> bool:
-	return policy != "lean" or s.seats[s.turn].points - Sins.cost(s.cfg, key) >= 100
+	var cost: int = 0 if (Sins.tier(key) == 2 and _free(s, s.turn)) else Sins.cost(s.cfg, key)
+	return policy != "lean" or s.seats[s.turn].points - cost >= 100
+
+
+## D: the attack is free: the final round, or a player within 150 of the leader (not the leader).
+func _free(s, me: int) -> bool:
+	if arow != "D":
+		return false
+	if Rules.final_leader(s) >= 0:
+		return true
+	var top := _leader(s, -1)
+	return top != me and s.seats[top].points - s.seats[me].points <= 150
+
+
+## Use an ability; in D a free one has its cost paid back (put in before, so the rules let it through).
+func _attack(s, me: int, key: String, a: Dictionary) -> bool:
+	var cost: int = Sins.cost(s.cfg, key) if Sins.tier(key) == 2 else 0
+	var free: bool = cost > 0 and _free(s, me)
+	if free:
+		s.seats[me].points += cost
+	var ok := _try(s, key, a)
+	if free and not ok:
+		s.seats[me].points -= cost
+	return ok
+
+
+## What an attack by me on t is worth: the damage (in full on my strongest rival, 0.4 on others), plus what it gives me,
+## less its cost; 100 more if it takes a player on 1000 or more, out of Purgatory, under 1000.
+func _value(s, me: int, t: int, key: String, choice := "") -> float:
+	var cfg: Dictionary = s.cfg
+	var tp = s.seats[t]
+	var w := 1.0 if t == _leader(s, me) else 0.4
+	var dmg := 0.0
+	var gain := 0.0
+	match key:
+		"spark":
+			var f: int = 6 if tp.last_roll.has(6) else 5
+			dmg = f * 10 - 25 + 0.5 * int(cfg.spark_loss)
+		"strike":
+			if choice == "die":
+				dmg = 25.0 * int(cfg.strike_rounds)
+				gain = dmg
+			else:
+				dmg = mini(int(cfg.strike_loss), tp.points)
+		"deal":
+			if choice == "die":
+				dmg = 25.0 * int(cfg.deal_rounds)
+			else:
+				dmg = mini(int(cfg.deal_pay), tp.points)
+			gain = dmg
+		"bite":
+			dmg = mini(int(cfg.bite_steal), tp.points)
+			gain = dmg
+		"aura":
+			dmg = 14.0   # one die rolled twice, the lower kept: about 14 points off the next roll
+			gain = int(cfg.aura_gain)
+		"allure":
+			dmg = 13.0   # a match about 1 time in 6, and a die kept is worth about 25 a turn
+			gain = 13.0
+	var cost: int = 0 if (Sins.tier(key) == 1 or _free(s, me)) else Sins.cost(cfg, key)
+	var v := w * dmg + gain - cost
+	if not tp.purgatory and tp.points >= int(cfg.win) and tp.points - dmg < int(cfg.win):
+		v += 100.0
+	if tp.sin == "pride" and tp.armed:
+		v -= int(cfg.superiority_loss)
+	return v
+
+
+## Weighing bots: each attack the turn player has, on the target where it is worth most, if it is worth more than 0.
+func _weigh_turn(s, me: int) -> void:
+	var p = s.seats[me]
+	var keys := {"wrath": ["spark", "strike"], "greed": ["deal"], "gluttony": ["bite"], "sloth": ["aura"], "lust": ["allure"]}
+	for key in keys.get(p.sin, []):
+		if key != "spark" and key != "allure" and not _can_spend(s, key):
+			continue
+		var best := -1
+		var best_v := 0.0
+		var best_a := {}
+		for t in _others(s, me):
+			var a := {"target": t}
+			var choice := ""
+			if key == "spark":
+				var roll: Array = s.seats[t].last_roll
+				var j: int = roll.find(6) if roll.has(6) else roll.find(5)
+				if j < 0:
+					continue
+				a["index"] = j
+			elif key == "strike" or key == "deal":
+				choice = _choice(s, t, key)
+				a["choice"] = choice
+			elif key == "allure":
+				continue   # weighed as a pair below
+			var v := _value(s, me, t, key, choice)
+			if v > best_v and Rules.block(s, key, a) == "":
+				best = t
+				best_v = v
+				best_a = a
+		if key == "allure" and s.seats.size() > 2 and _can_spend(s, key):
+			var lead := _others(s, me)
+			if lead.size() >= 2 and _value(s, me, lead[0], "allure") > 0.0 and not s.seats[lead[0]].last_roll.is_empty() and not s.seats[lead[1]].last_roll.is_empty():
+				var a2 := {"a": lead[0], "b": lead[1], "pick_a": rng.randi_range(0, s.seats[lead[0]].last_roll.size() - 1), "pick_b": rng.randi_range(0, s.seats[lead[1]].last_roll.size() - 1)}
+				if s.seats[lead[0]].last_roll[a2.pick_a] == s.seats[lead[1]].last_roll[a2.pick_b] and Rules.spare(s, lead[0]):
+					a2["take"] = lead[0]
+				_attack(s, me, "allure", a2)
+		if best >= 0:
+			_attack(s, me, key, best_a)
+	if p.sin == "pride" and _can_spend(s, "superiority") and not p.armed:
+		var cost: int = 0 if _free(s, me) else Sins.cost(s.cfg, "superiority")
+		var chance := 0.6 if _leader(s, -1) == me else 0.3
+		if int(s.cfg.superiority_loss) * chance - cost > 0.0:
+			_attack(s, me, "superiority", {})
 
 
 func _gambit(s) -> void:
@@ -463,8 +669,11 @@ func _gambit(s) -> void:
 			if key != "spark" or a.index >= 0:
 				_betray(s, me, t, key, a)
 	var lead := _others(s, me)
+	var every: bool = attack_mode == "all"
+	if not every:
+		_weigh_turn(s, me)
 	match p.sin:
-		"wrath":
+		"wrath" when every:
 			for t in lead:
 				var j: int = s.seats[t].last_roll.find(6)
 				if j < 0:
@@ -475,12 +684,12 @@ func _gambit(s) -> void:
 				for t in lead:
 					if _try(s, "strike", {"target": t, "choice": _choice(s, t, "strike")}):
 						break
-		"greed":
+		"greed" when every:
 			if _can_spend(s, "deal"):
 				for t in lead:
 					if _try(s, "deal", {"target": t, "choice": _choice(s, t, "deal")}):
 						break
-		"lust":
+		"lust" when every:
 			if _can_spend(s, "allure"):
 				var a: int
 				var b: int
@@ -503,7 +712,7 @@ func _gambit(s) -> void:
 		"envy":
 			if _can_spend(s, "grasp"):
 				_grasp(s, me, lead)
-		"pride":
+		"pride" when every:
 			if p.points >= 300 and _can_spend(s, "superiority"):
 				_try(s, "superiority", {})
 		"gluttony":
@@ -513,15 +722,38 @@ func _gambit(s) -> void:
 					best = j
 			if best >= 0:
 				_try(s, "feast", {"index": best})
-			if _can_spend(s, "bite"):
+			if every and _can_spend(s, "bite"):
 				for t in lead:
 					if _try(s, "bite", {"target": t}):
 						break
-		"sloth":
+		"sloth" when every:
 			if _can_spend(s, "aura"):
 				for t in lead:
 					if _try(s, "aura", {"target": t}):
 						break
+
+
+## The final round: [its leader when it began (-1: none), knocked (that leader is now under 1000), begun just now].
+func _final_watch(s, fseat: int, fknocked: bool) -> Array:
+	var now := Rules.final_leader(s)
+	var begun := false
+	if fseat < 0 and now >= 0:
+		fseat = now
+		begun = true
+	if fseat >= 0 and s.seats[fseat].points < int(s.cfg.win):
+		fknocked = true
+	return [fseat, fknocked, begun]
+
+
+## A Purgatory run ends (or the match does): counted by dice at entry. True if it was 3 or more missed turns.
+func _close_ep(eps: Dictionary, e: Array) -> bool:
+	var d: int = mini(5, maxi(2, e[0]))
+	if not eps.has(d):
+		eps[d] = [0, 0, 0]
+	eps[d][0] += 1
+	eps[d][1] += e[1]
+	eps[d][2] += e[1] - 1
+	return e[1] >= 3
 
 
 # ---- deals (docs/deal-options.md, the smallest version), played around the unchanged rules
