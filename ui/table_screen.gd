@@ -83,7 +83,7 @@ const HOWTO := [
 	"If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On a later turn, one die showing 1, 2 or 3 gets you out.",
 	"After rolling you can buy one die a turn for 20.",
 	"Each Sin has two abilities. Tap a Sin's name to read them.",
-	"You can use each ability once on your turn.",
+	"One ability a turn, before or after you roll.",
 	"Talk and make deals. Promises are not binding.",
 	"Then pass the phone.",
 ]
@@ -174,6 +174,12 @@ var last_log = null             # the last finished or abandoned match's log, ke
 var last_names: Array = []      # ... with its players' names
 var last_points: Array = []     # ... and points at its end
 var shown_log = null            # the log on the log card now: this match's, or the last match's
+var confirm_from_menu := false  # the confirm card was asked from the Menu (Cancel goes back to it)
+var result_card: Control        # 0.27.0: after every ability, who used what on whom and what changed; tap to continue
+var result_title: Label
+var result_text: Label
+var result_changes: Label
+var result_btn: Button
 var final_seen := ""            # the final round's leader and score last written in the match log
 var event_label: RichTextLabel
 var title: Label
@@ -361,6 +367,7 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	log_card.visible = false
 	game_menu.visible = false
 	confirm_card.visible = false
+	result_card.visible = false
 	rules_only = false
 	_refresh()
 
@@ -737,6 +744,39 @@ func _on_main_rules() -> void:
 	_on_help()
 
 
+## The result card: full screen, the ability's name, what happened, what changed, and the whole card is the button.
+func _build_result() -> void:
+	result_card = ColorRect.new()
+	result_card.color = BG
+	result_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(result_card)
+	var rv := _page(result_card, page_top + 60, page_bottom, 30)
+	result_title = _serif(_label("", SIZE_POINTS, GOLD))
+	result_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rv.add_child(result_title)
+	result_text = _label("", SIZE_NAME, TEXT)
+	result_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rv.add_child(result_text)
+	result_changes = _label("", SIZE_TEXT, GOLD)
+	result_changes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rv.add_child(result_changes)
+	var rsp := Control.new()
+	rsp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rv.add_child(rsp)
+	var tap := _label("Tap to continue", SIZE_TEXT, DIM)
+	tap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rv.add_child(tap)
+	result_btn = Button.new()
+	result_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	result_btn.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		result_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	result_btn.pressed.connect(_on_result_ok)
+	result_btn.set_meta("key", "result_ok")
+	result_card.add_child(result_btn)
+	result_card.visible = false
+
+
 ## The main menu's buttons go under the splash's title, wherever cover-fitting puts it on this screen.
 func _place_menu() -> void:
 	if menu_col == null or main_menu == null:
@@ -774,6 +814,8 @@ func _ask(t: String, words: String, yes: String, then: Callable) -> void:
 	confirm_text.text = words
 	confirm_yes_btn.text = yes
 	confirm_then = then
+	confirm_from_menu = game_menu.visible
+	game_menu.visible = false   # the Menu is hidden while the confirm card is up
 	confirm_card.visible = true
 	_raise(confirm_card)
 	_refresh()
@@ -790,6 +832,9 @@ func _on_confirm_yes() -> void:
 
 func _on_confirm_no() -> void:
 	confirm_card.visible = false
+	if confirm_from_menu:
+		game_menu.visible = true
+		_raise(game_menu)
 	_refresh()
 
 
@@ -872,7 +917,7 @@ func _on_sin(i: int) -> void:
 	var t1: Dictionary = Sins.INFO[sn].t1
 	var t2: Dictionary = Sins.INFO[sn].t2
 	sin_title.text = "%s: %s" % [seat_name(i), sin_name(i)]
-	sin_text.text = "Tier 1, free: %s\n%s\n\nTier 2, costs %d: %s\n%s\n\nTier 2 opens when you reach %d points and stays open. Each ability at most once on your turn. No abilities in Purgatory.%s" % [
+	sin_text.text = "Tier 1, free: %s\n%s\n\nTier 2, costs %d: %s\n%s\n\nTier 2 opens when you reach %d points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory.%s" % [
 		t1.name, Sins.text(t1.key, s.seats.size()), Sins.cost(s.cfg, t2.key), t2.name, Sins.text(t2.key, s.seats.size()), int(s.cfg.tier2_at),
 		("\n\n%s is free in the final round, and when you are within %d points of the leader and not the leader." % [t2.name, int(s.cfg.free_gap)]) if Rules.FREE_KEYS.has(t2.key) else ""]
 	sin_card.visible = true
@@ -1071,8 +1116,12 @@ func _step() -> void:
 	var by: int = act.by
 	var args := act_args()
 	var pts := []
+	var rolls_before := []
+	var dice_before := []
 	for q in s.seats:
 		pts.append(q.points)
+		rolls_before.append(q.last_roll.duplicate())
+		dice_before.append(q.dice)
 	# a Whisper copied by Jealous Grasp: what it refuses is read before the swap changes the dice
 	var copy_refused: Array = refused_swaps(by, true) if act.key == "grasp" and str(args.get("key", "")) == "whisper" else []
 	var r: Dictionary = Rules.use(s, act.key, args)
@@ -1107,8 +1156,35 @@ func _step() -> void:
 				log.count(by, Sins.ability_name(act.key), s.seats[by].points - pts[by], others)
 	if away:
 		event += " Pass the phone back to %s." % seat_name(s.turn)
+	var used_key: String = act.key
 	view = str(act.back)
 	act = {}
+	_show_result(used_key, pts, rolls_before, dice_before)
+
+
+## 0.27.0: the result card after an ability: who used what on whom, the dice and points that changed; tap to continue.
+func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Array) -> void:
+	result_title.text = Sins.ability_name(key)
+	result_text.text = event
+	var lines := []
+	for i in s.seats.size():
+		var q = s.seats[i]
+		if q.points != pts[i]:
+			lines.append("%s: %d to %d points (%s)" % [seat_name(i), pts[i], q.points, MatchLog.signed(q.points - pts[i])])
+		if q.dice != dice_before[i]:
+			lines.append("%s: %s to %s" % [seat_name(i), dice_text(dice_before[i]), dice_text(q.dice)])
+		if q.last_roll != rolls_before[i] and not rolls_before[i].is_empty():
+			lines.append("%s's roll: %s, now %s" % [seat_name(i), faces_text(rolls_before[i]), faces_text(q.last_roll)])
+		if i == s.turn and q.glance > 0:
+			lines.append("%s's next roll: one die shows %d" % [seat_name(i), q.glance])
+	result_changes.text = "\n".join(lines) if not lines.is_empty() else "No points or dice changed."
+	result_card.visible = true
+	_raise(result_card)
+	_refresh()
+
+
+func _on_result_ok() -> void:
+	result_card.visible = false
 	_refresh()
 
 
@@ -1121,7 +1197,7 @@ func _refresh() -> void:
 
 ## What changed since the last redraw is shown moving: a new view, a new last move, a card put up.
 func _transitions() -> void:
-	var cards := [howto.visible and howto.get_index() > main_menu.get_index(), sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible]
+	var cards := [howto.visible and howto.get_index() > main_menu.get_index(), sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible, false]   # the result card: no animation yet
 	if animate and main_menu.visible and not seen_menu:
 		_menu_in()
 	seen_menu = main_menu.visible
@@ -1141,7 +1217,7 @@ func _transitions() -> void:
 			var t := event_box.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_property(event_box, "modulate:a", 1.0, ANIM_EVENT)
 			t.tween_property(event_box, "scale", Vector2.ONE, ANIM_EVENT)
-		var nodes := [howto, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card]
+		var nodes := [howto, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card, result_card]
 		for i in nodes.size():
 			if cards[i] and not (seen_cards.size() > i and seen_cards[i]):
 				_card_in(nodes[i])
@@ -1203,7 +1279,9 @@ func _redraw() -> void:
 	got_btn.visible = dealt or rules_only
 	got_btn.text = "Close" if rules_only else "Got it"
 	pick_card.visible = picking
-	if confirm_card.visible:
+	if result_card.visible:
+		btn = {"result_ok": result_btn}
+	elif confirm_card.visible:
 		btn = {"confirm_yes": confirm_yes_btn, "confirm_no": confirm_no_btn}
 	elif log_card.visible:
 		btn = {"copy_log": copy_btn, "close_log": log_close_btn}
@@ -1337,8 +1415,12 @@ func _refresh_panel(i: int) -> void:
 		n.roll.add_child(none)
 		n.scored.text = ""
 	else:
+		var shown: int = p.last_roll.size() + p.bought
 		for f in p.last_roll:
-			n.roll.add_child(_die(f, die_px(p.last_roll.size())))
+			n.roll.add_child(_die(f, die_px(shown)))
+		# 0.27.0: a die bought this turn shows at once, greyed, marked as rolled from the next turn
+		for k in p.bought:
+			n.roll.add_child(_ghost_die(die_px(shown)))
 		_pop_dice(i, p.last_roll)
 		# with what an ability added to it: "scored 210 (Glance +60)"
 		n.scored.text = "scored %d" % (p.last_score + int(shares[i][1])) + ("\n(%s)" % shares[i][0] if shares[i][0] != "" else "")
@@ -1403,9 +1485,27 @@ func _pop_dice(i: int, roll: Array) -> void:
 		k += 1
 
 
-## The dice on a seat's row (not "no roll yet").
+## The dice on a seat's row (not "no roll yet", not a bought die waiting for next turn).
 func n_dice(i: int) -> Array:
-	return panels[i].roll.get_children().filter(func(c): return c is PanelContainer and not c.is_queued_for_deletion())
+	return panels[i].roll.get_children().filter(func(c): return c is PanelContainer and not c.is_queued_for_deletion() and not c.has_meta("ghost"))
+
+
+## A die bought this turn, on the card at once: greyed, with "next turn" on it (it is rolled from the next turn).
+func _ghost_die(px: int) -> Control:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(BUTTON_OFF, 0.5)
+	sb.border_color = DIM
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.custom_minimum_size = Vector2(px, px)
+	pc.set_meta("ghost", true)
+	var l := _label("next\nturn", maxi(16, px / 5), DIM)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pc.add_child(l)
+	return pc
 
 
 ## FINAL ROUND: while someone out of Purgatory is on the goal, the round is the last; say so, with the score to beat.
@@ -1455,7 +1555,12 @@ func _view_fate() -> void:
 	if p.sin == "pride":
 		_add(_ability_button("hubris", "Declare Hubris: beat %d to score %d more, or score 0" % [Rules.hubris_target(s), int(s.cfg.hubris_win_add)]))
 	elif p.sin == "envy":
-		_add(_ability_button("glance", "Green-Eyed Glance: copy a die in place of one of yours"))
+		# 0.27.0: Glance takes the die itself; the button says which
+		var gp := Rules.glance_pick(s, s.turn)
+		var gwords := "Green-Eyed Glance: copy the highest die shown"
+		if not gp.is_empty():
+			gwords = "Green-Eyed Glance: copy %s's %d%s" % [seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]], " (a low die frees you)" if p.purgatory else " in place of one of your dice"]
+		_add(_ability_button("glance", gwords))
 	var n: int = p.dice - (1 if p.glance > 0 else 0)
 	_add(_button("roll", "Roll %s" % dice_text(n) + (", plus the copied %d" % p.glance if p.glance > 0 else ""), _on_roll, true))
 
@@ -1563,7 +1668,20 @@ func _view_ability() -> void:
 		_add(_row([b1, b2]))
 	elif k == "allure" and not a.has("a"):
 		text.text += "\nChoose 2 players. The phone is passed to each to pick a die of their last roll in secret."
-		_add(_row(others.map(func(i): return _target_button(i, Rules.block(s, "allure", {"a": i}), act.pair.has(i)))))
+		# 0.27.0: only two players who share a die value; the others are greyed with the reason
+		var allure_why := func(i: int) -> String:
+			if act.pair.has(i):
+				return ""
+			var w := Rules.block(s, "allure", {"a": i})
+			if w != "":
+				return w
+			if act.pair.size() == 1 and not Rules.shares_value(s, act.pair[0], i):
+				return "No value in common with %s" % seat_name(act.pair[0])
+			var any := false
+			for pr in Rules.allure_pairs(s, by):
+				any = any or pr.has(i)
+			return "" if any else "Shares no value"
+		_add(_row(others.map(func(i): return _target_button(i, allure_why.call(i), act.pair.has(i)))))
 		var why := "Choose 2 players." if act.pair.size() < 2 else Rules.block(s, "allure", {"a": act.pair[0], "b": act.pair[1]})
 		_add(_row([_button("back", "Back", _on_back), _button("use", "Use on these two", _on_pair, true, why != "")]))
 	elif k == "allure" and not (a.has("pick_a") and a.has("pick_b")):
@@ -1943,6 +2061,7 @@ func _build() -> void:
 	confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fv.add_child(confirm_text)
 	confirm_no_btn = _button("confirm_no", "Cancel", _on_confirm_no)
+	_build_result()
 	confirm_yes_btn = _button("confirm_yes", "", _on_confirm_yes, true)
 	fv.add_child(_row([confirm_no_btn, confirm_yes_btn]))
 	confirm_card.visible = false

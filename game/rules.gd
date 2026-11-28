@@ -44,6 +44,11 @@
 ## points is a leader). Whisper of Desire is not used on two turns running, like Green-Eyed Glance and Feast (a Whisper
 ## copied by Jealous Grasp follows the same rest, as a copied Feast does). One die showing 1-3 frees you from Purgatory
 ## (cfg.escape_lows). Cut a Deal 50, Feast 90, Slow Drip under 120, a won Hubris 80 more, Jealous Grasp 20 (config.gd).
+##
+## 0.27.0 (Ben, 2026-11-29): one ability a turn in all, before or after the roll (ONE_A_TURN; a Jealous Grasp copy is
+## that one; buying is not an ability; Wrath's Spark of Rage on another player's turn is not Wrath's turn and does not
+## count). Entangling Allure only on two players who share a die value (allure_pairs). Green-Eyed Glance takes its die
+## itself (glance_pick): the highest die another player shows; in Purgatory it may be used and takes a low die (1-3).
 extends RefCounted
 
 const Config = preload("res://game/config.gd")
@@ -62,6 +67,8 @@ const TWO_RUNNING := "Not on two turns running: open again next turn."
 ## Why Spark of Rage cannot be used when no other player's last roll has a die it could reroll.
 const NO_SPARK := "No die showing 5 or 6."
 const FREE_KEYS := ["strike", "aura", "superiority", "bite"]   # free in the final round and close behind the leader
+const ONE_A_TURN := "One ability a turn: you have used yours."
+const NO_SHARED := "No two players share a die value."
 
 
 ## Why a Whisper of Desire swap is refused when it is what would take the player to the goal.
@@ -70,7 +77,7 @@ static func whisper_cross_text(cfg: Dictionary) -> String:
 
 ## The choices every use(s, key, args) needs.
 const NEEDS := {"spark": ["target", "index"], "strike": ["target", "choice"], "deal": ["target", "choice"],
-	"whisper": ["mine", "target", "theirs"], "allure": ["a", "b", "pick_a", "pick_b"], "glance": ["target", "index"],
+	"whisper": ["mine", "target", "theirs"], "allure": ["a", "b", "pick_a", "pick_b"], "glance": [],
 	"grasp": ["key"], "vig": [], "hubris": [], "superiority": [], "feast": ["index"], "bite": ["target"], "aura": ["target"], "drip": []}
 
 
@@ -175,7 +182,7 @@ static func roll(s) -> Dictionary:
 		p.glance = 0
 	p.last_roll = faces
 	var extra := {"aura": aura, "glance": glanced}
-	if p.sin == "lust" and not p.purgatory and not p.used_t1 and not whisper_pairs(s, s.turn).is_empty() \
+	if p.sin == "lust" and not p.purgatory and not p.used_t1 and p.used.is_empty() and not whisper_pairs(s, s.turn).is_empty() \
 			and s.turn_count - int(p.last_used.get("whisper", -99)) > s.seats.size():
 		s.phase = SWAP
 		extra.merge({"faces": faces, "pending": true})
@@ -417,6 +424,50 @@ static func spark_open(s, seat: int) -> bool:
 	return false
 
 
+## Do these two players' last rolls share a die value?
+static func shares_value(s, a: int, b: int) -> bool:
+	for f in s.seats[a].last_roll:
+		if s.seats[b].last_roll.has(f):
+			return true
+	return false
+
+
+## The pairs Entangling Allure may be used on now (0.27.0: they share a die value): [a, b] with a before b. At two
+## players Lust is one of the two.
+static func allure_pairs(s, seat: int) -> Array:
+	var n: int = s.seats.size()
+	var out := []
+	for x in n:
+		for y in range(x + 1, n):
+			if n > 2 and (x == seat or y == seat):
+				continue
+			if n == 2 and x != seat and y != seat:
+				continue
+			if not s.seats[x].last_roll.is_empty() and not s.seats[y].last_roll.is_empty() and shares_value(s, x, y):
+				out.append([x, y])
+	return out
+
+
+## The die Green-Eyed Glance copies for this seat (0.27.0): [seat, index] of the highest die another player shows; in
+## Purgatory the highest low die (1-3) another player shows. [] if there is none. Ties: the first in seat order after this seat.
+static func glance_pick(s, seat: int) -> Array:
+	var n: int = s.seats.size()
+	var low: bool = s.seats[seat].purgatory
+	var best := []
+	var best_f := 0
+	for k in range(1, n):
+		var i: int = (seat + k) % n
+		var roll: Array = s.seats[i].last_roll
+		for j in roll.size():
+			var f: int = roll[j]
+			if low and f > int(s.cfg.low_max):
+				continue
+			if f > best_f:
+				best_f = f
+				best = [i, j]
+	return best
+
+
 ## The Tier 1 abilities used in the last round (since this player's last turn), newest first, each once: what Jealous Grasp sees.
 static func grasp_seen(s) -> Array:
 	var out := []
@@ -443,7 +494,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 	var cfg: Dictionary = s.cfg
 	if not copy and Sins.sin_of(key) != p.sin:
 		return "Not this Sin's ability."
-	if p.purgatory:
+	if p.purgatory and key != "glance":
 		return "No abilities in Purgatory."
 	if Sins.PASSIVE.has(key) and not copy:
 		return "Always on."
@@ -465,6 +516,8 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 		# Ben, 2026-11-25: every ability at most once per turn by the player whose turn it is.
 		if p.used.has(key):
 			return "Already used this turn."
+		if not copy and not p.used.is_empty():
+			return ONE_A_TURN
 		if copy:
 			pass
 		elif Sins.tier(key) == 1:
@@ -538,6 +591,11 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 						return "Choose a die."
 			if a.has("a") and a.has("b") and a.a == a.b:
 				return "Choose two different players."
+			# 0.27.0: only two players who share a die value
+			if a.has("a") and a.has("b") and not shares_value(s, a.a, a.b):
+				return "They share no die value."
+			if not a.has("a") and allure_pairs(s, seat).is_empty():
+				return NO_SHARED
 			if a.has("take") and a.take == seat:
 				return "You cannot take your own die."
 			if a.has("take") and (not [a.get("a", -1), a.get("b", -1)].has(a.take) or not spare(s, a.take)):
@@ -545,11 +603,9 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 		"glance":
 			if s.turn_count - int(p.last_used.get(key, -99)) <= s.seats.size():
 				return TWO_RUNNING
-			if tp != null:
-				if tp.last_roll.is_empty():
-					return "They have not rolled yet."
-				if a.has("index") and (a.index < 0 or a.index >= tp.last_roll.size()):
-					return "Choose a die."
+			# 0.27.0: the die is taken for you (glance_pick)
+			if glance_pick(s, seat).is_empty():
+				return "No die showing 1, 2 or 3 to copy." if p.purgatory else "No one has rolled yet."
 		"grasp":
 			if a.has("key"):
 				if not Sins.GRASP_OK.has(a.key):
@@ -680,7 +736,9 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 				pb.last_roll[a.pick_b] = fa
 			r.merge({"a": a.a, "b": a.b, "face_a": fa, "face_b": fb, "match": fa == fb, "take": take})
 		"glance":
-			p.glance = s.seats[t].last_roll[a.index]
+			var gp := glance_pick(s, seat)
+			t = gp[0]
+			p.glance = s.seats[t].last_roll[gp[1]]
 			p.last_used[key] = s.turn_count
 			r.merge({"target": t, "face": p.glance})
 		"grasp":

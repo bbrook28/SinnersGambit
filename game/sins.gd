@@ -11,9 +11,9 @@ const INFO := {
 		"t2": {"key": "deal", "name": "Cut a Deal", "text": "Target chooses: pay you 50, or give you 1 die for 1 full round. Not the same target twice running."}},
 	"lust": {
 		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before scoring, swap one of your dice with a higher die of another player's. Not if the swap is what takes you to 1000. Not on two turns running."},
-		"t2": {"key": "allure", "name": "Entangling Allure", "text": "Choose 2 players; each secretly picks 1 die. Match: you take one. No match: they swap."}},
+		"t2": {"key": "allure", "name": "Entangling Allure", "text": "2 players who share a value each secretly pick 1 die. Match: you take one. No match: they swap."}},
 	"envy": {
-		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll, copy any die an opponent just rolled: one of your dice is not rolled and shows that number. Not on two turns running."},
+		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll: one of your dice is not rolled and shows an opponent's highest die (in Purgatory, a low one). Not on two turns running."},
 		"t2": {"key": "grasp", "name": "Jealous Grasp", "text": "Copy any Tier 1 ability used this round. Not the same one twice running."}},
 	"pride": {
 		"t1": {"key": "hubris", "name": "Hubris", "text": "Before you roll, declare. Beat the previous player's total and score 80 more for the roll; fail and it is 0. First player must beat 50."},
@@ -31,7 +31,7 @@ const INFO := {
 const TWO := {
 	"strike": "The other player chooses: lose 50, or give you 1 die for 2 full rounds. Not on two turns running.",
 	"deal": "The other player chooses: pay you 50, or give you 1 die for 1 full round. Not on two turns running.",
-	"allure": "You and the other player each secretly pick 1 of your own dice. Match: you take theirs. No match: the two dice swap.",
+	"allure": "If you share a value with the other player, you each secretly pick 1 of your own dice. Match: you take theirs. No match: they swap.",
 	"grasp": "Copy any Tier 1 ability used this round. Not the same one on two turns running.",
 	"bite": "Steal 20 from the other player. Not on two turns running.",
 }

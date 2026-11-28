@@ -48,6 +48,7 @@ func _init() -> void:
 	test_final_round()
 	test_free_attacks()
 	test_whisper_rest()
+	test_one_a_turn()
 	test_turn_order()
 	test_tier2()
 	test_once_a_turn()
@@ -324,6 +325,70 @@ func test_free_attacks() -> void:
 	rolled(s)
 	r = Rules.use(s, "aura", {"target": 1})
 	check("a free Lethargic Aura: the 10 is gained, the 30 not paid", r.get("free", false) and s.seats[0].points == 360 + 40 + 40 + 10)
+
+
+## 0.27.0 (Ben, 2026-11-29): one ability a turn in all; Entangling Allure only on two players who share a die value;
+## Green-Eyed Glance takes the highest die itself, and in Purgatory a low one.
+func test_one_a_turn() -> void:
+	# one ability a turn: Pride declares Hubris, then cannot arm Superiority
+	var s = sg(["pride", "", "", ""], [6, 1, 1])
+	Rules.add_points(s, 0, 400)
+	Rules.use(s, "hubris")
+	rolled(s)
+	check("after Hubris, Superiority is refused: one ability a turn", Rules.block(s, "superiority") == Rules.ONE_A_TURN and Rules.use(s, "superiority").is_empty())
+	check("buying a die is not an ability", Rules.buy(s, 1))
+	# Gluttony: Feast, then no Bite
+	s = sg(["gluttony", "", "", ""], [6, 4, 1])
+	Rules.add_points(s, 0, 400)
+	rolled(s)
+	Rules.use(s, "feast", {"index": 0})
+	check("after Feast, Voracious Bite is refused", Rules.block(s, "bite", {"target": 1}) == Rules.ONE_A_TURN)
+	# Envy: a Jealous Grasp copy is the one
+	s = sg(["sloth", "envy", "", ""], [4, 1, 1,  4, 1, 1])
+	play(s)
+	Rules.add_points(s, 1, 400)
+	rolled(s)
+	Rules.use(s, "grasp", {"key": "drip"})
+	check("a Jealous Grasp copy uses the turn's one ability", Rules.block(s, "glance") != "" and not s.seats[1].used.is_empty() and Rules.block(s, "grasp") == "Already used this turn.")
+	# Wrath's Spark of Rage on another player's turn does not use Wrath's one
+	s = sg(["wrath", "", "", ""], [4, 4, 1,  6, 5, 1,  2])
+	Rules.add_points(s, 0, 400)
+	rolled(s)
+	Rules.use(s, "strike", {"target": 1, "choice": "points"})
+	Rules.pass_turn(s)
+	rolled(s)
+	check("Spark of Rage on Player 2's turn is allowed after Wrath used Vengeful Strike on Wrath's own", not Rules.use(s, "spark", {"by": 0, "target": 1, "index": 0}).is_empty())
+	# Allure: only on two players who share a die value
+	s = sg(["lust", "", "", ""])
+	Rules.add_points(s, 0, 400)
+	s.seats[1].last_roll = [6, 5, 4]
+	s.seats[2].last_roll = [3, 2, 1]
+	s.seats[3].last_roll = [1, 1, 2]
+	s.seats[0].last_roll = [4, 4, 4]
+	s.phase = Rules.GAMBIT
+	check("only the pair that shares a value is offered", Rules.allure_pairs(s, 0) == [[2, 3]])
+	check("a pair with no value in common is refused, and says why", Rules.block(s, "allure", {"a": 1, "b": 2}) == "They share no die value." and Rules.block(s, "allure", {"a": 2, "b": 3}) == "")
+	s.seats[3].last_roll = [6, 6, 6]
+	s.seats[1].last_roll = [5, 5, 4]
+	check("when no two share a value the button is off with the reason", Rules.block(s, "allure") == Rules.NO_SHARED)
+	# Glance in Purgatory takes a low die, and so frees you
+	s = sg(["", "envy", "", ""], [6, 3, 1,  1, 1, 1,  4, 4, 4,  4, 4, 4,  6, 3, 1,  5, 6])
+	play(s)
+	Rules.roll(s)
+	check("Envy into Purgatory", s.seats[1].purgatory)
+	Rules.pass_turn(s)
+	play(s, 3)
+	check("in Purgatory Glance may be used", Rules.block(s, "glance") == "")
+	var r: Dictionary = Rules.use(s, "glance")
+	check("and takes the highest low die shown, the 3", r.get("face", 0) == 3)
+	r = Rules.roll(s)
+	check("the copied low die frees Envy, and the 5 and 6 score 110", not s.seats[1].purgatory and r.escaped and r.scored == 110)
+	s = sg(["", "envy", "", ""], [6, 5, 4,  1, 1, 1])
+	play(s)
+	Rules.roll(s)
+	Rules.pass_turn(s)
+	play(s, 3)
+	check("in Purgatory with no low die on the table Glance is off, and says why", Rules.block(s, "glance") == "No die showing 1, 2 or 3 to copy.")
 
 
 ## 0.26.0 (Ben, 2026-11-29): Whisper of Desire is not used on two of Lust's turns running.
@@ -702,6 +767,7 @@ func test_allure() -> void:
 	check("still 18 dice in all", Rules.total_dice(s) == 18)
 	s.seats[0].used_t2 = false
 	s.seats[0].used = {}
+	s.seats[1].last_roll = [5, 5, 3]   # 0.27.0: the two must share a value to be chosen at all
 	check("a player on 2 dice cannot have theirs taken", Rules.block(s, "allure", {"a": 1, "b": 2, "take": 2}).contains("below 2"))
 
 
@@ -737,12 +803,11 @@ func test_glance() -> void:
 	Rules.use(s, "glance", {"target": 0, "index": 0})
 	r = Rules.roll(s)
 	check("on 2 dice one is rolled and the other is the copy", s.seats[1].last_roll == [2, 6] and s.seats[1].points == 60)
-	# a copied low die can leave every die low: Purgatory
+	# 0.27.0: Glance takes the highest die itself, whatever is asked for
 	s = sg(["", "envy", "", ""], [6, 1, 1,  1, 2])
 	play(s)
-	Rules.use(s, "glance", {"target": 0, "index": 1})
-	r = Rules.roll(s)
-	check("copying a 1 onto a roll of 1, 2 is Purgatory", s.seats[1].last_roll == [1, 2, 1] and r.purgatory)
+	r = Rules.use(s, "glance", {"target": 0, "index": 1})
+	check("Glance takes the highest die shown, the 6, not the 1 asked for", r.get("face", 0) == 6 and s.seats[1].glance == 6)
 	# two players: the same rule
 	s = Rules.new_match(Config.merged({"seats": 2}), Faces.new([6, 1, 1,  1, 2]), ["", "envy"])
 	play(s)

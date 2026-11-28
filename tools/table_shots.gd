@@ -336,6 +336,9 @@ func tap(key: String) -> void:
 		quit(1)
 		return
 	h.btn[key].pressed.emit()
+	# 0.27.0: the result card after an ability is tapped away, so each shot is the view behind it
+	if key != "result_ok" and h.result_card.visible:
+		h.btn["result_ok"].pressed.emit()
 
 
 func _shot(name: String) -> void:
