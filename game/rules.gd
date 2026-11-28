@@ -33,6 +33,11 @@
 ## on two of Envy's turns running.
 ##
 ## The three gifts (give points, lend a die, buy a die for another player) were cut by Ben on 2026-11-26.
+##
+## The end of the match (Ben, 2026-11-28, in 0.25.0): no win on the spot. The match ends at the end of a round (after the
+## last seat's turn, in pass_turn) in which a player not in Purgatory is on the goal (1000) or more; the highest such
+## score wins; a tie goes to the later seat. If no one qualifies then, play goes on. The same at every table size.
+## Whisper of Desire's limit is unchanged: a swap still cannot be what takes the player to the goal.
 extends RefCounted
 
 const Config = preload("res://game/config.gd")
@@ -171,7 +176,7 @@ static func roll(s) -> Dictionary:
 
 
 ## Score the roll on the table and end the Fate Phase (after roll, or after Lust's swap or refusal).
-## Returns {faces, scored, purgatory (in it after the roll), escaped (freed by this roll), won,
+## Returns {faces, scored, purgatory (in it after the roll), escaped (freed by this roll),
 ## hubris ("" not declared, "won", "lost"), beat (what Hubris had to beat), drip (Slow Drip paid), aura, glance}.
 static func settle(s, extra := {}) -> Dictionary:
 	var p = s.seats[s.turn]
@@ -212,13 +217,9 @@ static func settle(s, extra := {}) -> Dictionary:
 		drip = true
 		add_points(s, s.turn, int(s.cfg.drip_gain))
 		_log(s, "drip")
-	# The win check, at the end of the Fate Phase; no one wins while in Purgatory.
-	if p.points >= int(s.cfg.win) and not p.purgatory:
-		s.winner = s.turn
-		s.phase = OVER
-	else:
-		s.phase = END if p.purgatory else GAMBIT
-	var r := {"faces": faces.duplicate(), "scored": scored, "purgatory": p.purgatory, "escaped": escaped, "won": s.winner == s.turn,
+	# No win here: the match ends at the end of a round (pass_turn, final_leader).
+	s.phase = END if p.purgatory else GAMBIT
+	var r := {"faces": faces.duplicate(), "scored": scored, "purgatory": p.purgatory, "escaped": escaped,
 		"hubris": hubris, "beat": beat, "drip": drip, "aura": false, "glance": 0}
 	r.merge(extra, true)
 	return r
@@ -256,7 +257,34 @@ static func buy(s, n: int) -> bool:
 	return true
 
 
+## The seat that would win if the round ended now: the highest score of the goal or more, out of Purgatory; a tie goes to
+## the later seat. -1 if no one qualifies. While it is not -1 the round is the final round.
+static func final_leader(s) -> int:
+	var best := -1
+	for i in s.seats.size():
+		var q = s.seats[i]
+		if q.purgatory or q.points < int(s.cfg.win):
+			continue
+		if best < 0 or q.points >= s.seats[best].points:
+			best = i
+	return best
+
+
+## Would the final leader win on the tie-break: another qualifying seat, earlier in turn order, has the same score?
+static func final_tied(s) -> bool:
+	var w := final_leader(s)
+	if w < 0:
+		return false
+	for i in w:
+		var q = s.seats[i]
+		if not q.purgatory and q.points == s.seats[w].points:
+			return true
+	return false
+
+
 ## End the turn; the next seat's Fate Phase begins. False before the roll and after a win.
+## At the end of a round (the last seat's turn) the match ends if final_leader names a seat: s.winner, phase OVER, and
+## s.tie if the tie-break decided it. It still returns true.
 static func pass_turn(s) -> bool:
 	if s.phase != GAMBIT and s.phase != END:
 		return false
@@ -273,6 +301,13 @@ static func pass_turn(s) -> bool:
 			s.seats[l.taker].held -= 1
 			s.seats[l.owner].dice += 1
 			s.loans.erase(l)
+	if s.turn == s.seats.size() - 1:
+		var w := final_leader(s)
+		if w >= 0:
+			s.tie = final_tied(s)
+			s.winner = w
+			s.phase = OVER
+			return true
 	s.turn = (s.turn + 1) % s.seats.size()
 	s.turn_count += 1
 	if s.turn == 0:

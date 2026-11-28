@@ -10,6 +10,7 @@ const Rules = preload("res://game/rules.gd")
 const Config = preload("res://game/config.gd")
 const Sins = preload("res://game/sins.gd")
 const MatchLog = preload("res://ui/match_log.gd")
+const Version = preload("res://ui/version.gd")
 
 const FELL_FILE := preload("res://assets/fonts/IMFellEnglish-NoDigits.ttf")
 const DIGITS_TEXT := preload("res://assets/fonts/Digits-Text.ttf")
@@ -71,7 +72,7 @@ const ROOMY := {
 const FILL_MAX := 100
 ## The How to play card: shown before the first turn of each match, and from the How to play button at any time.
 const HOWTO := [
-	"First to 1000 points wins.",
+	"Reach 1000 and that round is the last: then the highest score of 1000 or more wins.",
 	"On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60.",
 	"If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On a later turn, two or more dice showing 1, 2 or 3 get you out.",
 	"After rolling you can buy one die a turn for 20.",
@@ -140,6 +141,9 @@ var pick_title: Label
 var pick_list: VBoxContainer
 var pick_back_btn: Button
 var event_box: PanelContainer
+var final_box: PanelContainer   # FINAL ROUND and the score to beat (0.25.0)
+var final_label: Label
+var final_seen := ""            # the final round's leader and score last written in the match log
 var event_label: RichTextLabel
 var title: Label
 var title_gap: MarginContainer # holds the heading; its top margin is the roomy size's extra gap above it
@@ -295,8 +299,10 @@ func new_match(chosen: Array = [], card := true) -> void:
 		c.queue_free()
 	panels = []
 	log = MatchLog.new()
+	_log_header(chosen.size() == seats)
 	shares = []
 	copied = ""
+	final_seen = ""
 	seen_points = []
 	seen_rolls = []
 	for t in counting.values():
@@ -323,9 +329,32 @@ func new_match(chosen: Array = [], card := true) -> void:
 
 # ---- the match log
 
-## A move by a seat, with what it did to that seat's points since before.
-func _log(seat: int, words: String, before: int) -> void:
-	log.add(s.round_number, who(seat), words, s.seats[seat].points - before, s.seats[seat].points)
+## A move by a seat, with what it did to that seat's points since before. snap: every seat's points before the move;
+## any other player whose points changed goes in the same bracket.
+func _log(seat: int, words: String, before: int, snap := []) -> void:
+	log.add(s.round_number, who(seat), words, s.seats[seat].points - before, s.seats[seat].points, _others_changed(seat, snap))
+
+
+## [[name, change, total], ...] for each seat but this one whose points differ from snap.
+func _others_changed(seat: int, snap: Array) -> Array:
+	var out := []
+	for i in snap.size():
+		if i != seat and s.seats[i].points != snap[i]:
+			out.append([seat_name(i), s.seats[i].points - snap[i], s.seats[i].points])
+	return out
+
+
+## Every seat's points now.
+func _points() -> Array:
+	return s.seats.map(func(q): return q.points)
+
+
+## The log's first line: "Sinners' Gambit 0.25.0, 4 players, Sins picked: P1 Wrath, P2 Lust, P3 Gluttony, P4 Pride".
+func _log_header(picked: bool) -> void:
+	var names := []
+	for i in s.seats.size():
+		names.append("P%d %s" % [i + 1, sin_name(i) if s.seats[i].sin != "" else "no Sin"])
+	log.header = "Sinners' Gambit %s, %d players, Sins %s: %s" % [Version.VERSION, s.seats.size(), "picked" if picked else "dealt", ", ".join(names)]
 
 
 ## An ability changed what this roll scored: count it, show it beside the score, and return the words for the log.
@@ -361,8 +390,6 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 	elif r.purgatory:
 		words += ", into Purgatory"
 	_log(seat, words, roll_before)
-	if r.won:
-		log.add(s.round_number, who(seat), "wins with %d points" % s.seats[seat].points, 0, s.seats[seat].points)
 
 
 func _on_log() -> void:
@@ -683,10 +710,11 @@ func _on_settle() -> void:
 
 func _on_buy() -> void:
 	var before: int = s.seats[s.turn].points
+	var snap := _points()
 	if Rules.buy(s, 1):
 		note = "You bought a die for %d. You roll it from your next turn." % int(s.cfg.die_cost)
 		event = ""
-		_log(s.turn, "bought a die for %d" % int(s.cfg.die_cost), before)
+		_log(s.turn, "bought a die for %d" % int(s.cfg.die_cost), before, snap)
 		var g := Rules.vig_seat(s, s.turn)
 		if g >= 0:
 			event = "The Vig: %s gained %d from the die %s bought." % [who(g), int(s.cfg.vig), seat_name(s.turn)]
@@ -706,6 +734,13 @@ func _on_pass() -> void:
 		view = "handover"
 		note = ""
 		event = ""
+		if s.phase == Rules.OVER:
+			# the round has ended with someone on the goal: the match is over (0.25.0)
+			view = "turn"
+			var w: int = s.winner
+			log.add(s.round_number, who(w), "wins at the end of round %d with %d points" % [s.round_number, s.seats[w].points], 0, s.seats[w].points)
+			if s.tie:
+				log.add(s.round_number, who(w), "tie at %d: the later player wins" % s.seats[w].points, 0, s.seats[w].points)
 	_refresh()
 
 
@@ -850,7 +885,7 @@ func _step() -> void:
 			_log_roll(r, r.scored - (0 if Rules.lows(s.cfg, plain) == plain.size() else Rules.score(s.cfg, plain)))
 		else:
 			event += _log_refused(by, copy_refused, pts[by])
-			_log(by, words, pts[by])
+			_log(by, words, pts[by], pts)
 			# Spark of Rage rerolled a die of the target's roll: the score shown is no longer the one the share was part of.
 			if r.get("copied", act.key) == "spark":
 				shares[r.target] = ["", 0]
@@ -916,7 +951,8 @@ func _card_in(card: Control) -> void:
 
 func _redraw() -> void:
 	# two lines at SIZE_NOTE, broken where it reads best rather than wherever the width runs out
-	header.text = "Round %d   ·   First to %d wins\nSupply: %s" % [s.round_number, int(s.cfg.win), dice_text(s.supply)]
+	header.text = "Round %d   ·   Goal %d\nSupply: %s" % [s.round_number, int(s.cfg.win), dice_text(s.supply)]
+	_final_round()
 	for c in buttons.get_children():
 		buttons.remove_child(c)
 		c.queue_free()
@@ -978,6 +1014,10 @@ func _redraw() -> void:
 		for c in log_list.get_children():
 			log_list.remove_child(c)
 			c.queue_free()
+		if log.header != "":
+			var hd := _label(log.header, 30, GOLD)
+			hd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			log_list.add_child(hd)
 		# newest first
 		for i in range(log.entries.size() - 1, -1, -1):
 			var row := _label(MatchLog.line(log.entries[i]), 30, TEXT)
@@ -1112,6 +1152,25 @@ func n_dice(i: int) -> Array:
 	return panels[i].roll.get_children().filter(func(c): return c is PanelContainer and not c.is_queued_for_deletion())
 
 
+## FINAL ROUND: while someone out of Purgatory is on the goal, the round is the last; say so, with the score to beat.
+## The match log gets a line when it starts and each time the score to beat changes.
+func _final_round() -> void:
+	var w := Rules.final_leader(s)
+	final_box.visible = w >= 0 and s.phase != Rules.OVER
+	if not final_box.visible:
+		if w < 0:
+			final_seen = ""
+		return
+	var last := seat_name(s.seats.size() - 1)
+	var pts: int = s.seats[w].points
+	final_label.text = "FINAL ROUND   ·   Score to beat: %d, %s\nThe match ends after %s's turn. The highest score of %d or more wins; a tie goes to the later player." % [
+		pts, seat_name(w), last, int(s.cfg.win)]
+	var key := "%d:%d:%d" % [s.round_number, w, pts]
+	if key != final_seen:
+		log.add(s.round_number, who(w), ("FINAL ROUND: on %d, the score to beat" if final_seen == "" else "the score to beat is now %d") % pts, 0, pts)
+		final_seen = key
+
+
 func _view_handover() -> void:
 	var p = s.seats[s.turn]
 	title.text = "Pass the phone to %s" % seat_name(s.turn)
@@ -1192,7 +1251,9 @@ func _view_end() -> void:
 
 func _view_over() -> void:
 	title.text = "%s wins!" % seat_name(s.winner)
-	text.text = "%s\n%s ended a Fate Phase on %d points, out of Purgatory. First to %d wins." % [note, seat_name(s.winner), s.seats[s.winner].points, int(s.cfg.win)]
+	text.text = "The round is over. %s has %d, the highest score of %d or more, out of Purgatory." % [seat_name(s.winner), s.seats[s.winner].points, int(s.cfg.win)]
+	if s.tie:
+		text.text += " Another player has %d too: a tie goes to the later player." % s.seats[s.winner].points
 	_add(_row([_button("log_win", "Match log", _on_log), _button("new", "New match", new_match, true)]))
 
 
@@ -1371,6 +1432,21 @@ func _build() -> void:
 	head.add_child(log_btn)
 	head.add_child(help_btn)
 	v.add_child(head)
+	# FINAL ROUND: shown while someone out of Purgatory is on the goal, until the round ends (_final_round)
+	var fb := StyleBoxFlat.new()
+	fb.bg_color = PANEL_NEAR
+	fb.border_color = GOLD
+	fb.set_border_width_all(3)
+	fb.set_corner_radius_all(12)
+	fb.set_content_margin_all(14)
+	fb.set_content_margin(SIDE_LEFT, 24)
+	final_box = PanelContainer.new()
+	final_box.add_theme_stylebox_override("panel", fb)
+	final_label = _label("", SIZE_NOTE, TEXT)
+	final_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	final_box.add_child(final_label)
+	final_box.visible = false
+	v.add_child(final_box)
 	panel_box = VBoxContainer.new()
 	panel_box.add_theme_constant_override("separation", ROW_GAP)
 	v.add_child(panel_box)
@@ -1427,7 +1503,7 @@ func _build() -> void:
 	howto.color = BG
 	howto.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(howto)
-	var cv := _page(howto, top + 30, bottom, 30)
+	var cv := _page(howto, top + 30, bottom, 24)   # 24, not 30, since 0.25.0: the end-of-match line takes two lines
 	cv.add_child(_serif(_label("How to play", SIZE_POINTS, GOLD)))
 	for line in HOWTO:
 		var l := _label(line, SIZE_NAME, TEXT)

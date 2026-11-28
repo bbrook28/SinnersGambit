@@ -36,5 +36,6 @@ var round_number := 1      # goes up each time the turn comes back to seat 0
 var turn_count := 0        # turns passed so far
 var phase := "fate"        # a Rules phase: FATE, SWAP, GAMBIT, END or OVER
 var winner := -1           # the winning seat, or -1
+var tie := false           # the winner was decided by the tie-break: an earlier seat had the same score (0.25.0)
 var loans: Array = []      # dice taken for a time: {owner, taker, left (the taker's turns still to end), fresh (taken this turn)}
 var t1_log: Array = []     # Tier 1 abilities used: {turn (turn_count then), key}; Jealous Grasp reads the last round of it

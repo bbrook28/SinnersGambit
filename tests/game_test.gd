@@ -45,6 +45,7 @@ func _init() -> void:
 	test_floor()
 	test_win()
 	test_win_only_on_your_own_fate_phase()
+	test_final_round()
 	test_turn_order()
 	test_tier2()
 	test_once_a_turn()
@@ -221,40 +222,87 @@ func test_floor() -> void:
 	check("gaining works as written", Rules.add_points(s, 2, 70) == 70 and s.seats[2].points == 70)
 
 
+## The end of the match (Ben, 2026-11-28, 0.25.0): no win on the spot; at the end of a round the highest score of 1000
+## or more, out of Purgatory, wins; a tie goes to the later seat; if no one qualifies, play goes on.
 func test_win() -> void:
 	var s = game([6, 1, 1])
 	s.seats[0].points = 940
-	var r: Dictionary = Rules.roll(s)
-	check("ending your Fate Phase on 1000 wins at once", s.winner == 0 and s.phase == Rules.OVER and r.won)
-	check("nothing more can happen", Rules.roll(s).is_empty() and not Rules.buy(s, 1) and not Rules.pass_turn(s) and s.turn == 0)
+	Rules.roll(s)
+	check("ending your Fate Phase on 1000 is not a win on the spot: the turn goes on", s.winner == -1 and s.phase == Rules.GAMBIT and s.seats[0].points == 1000)
+	check("the final round: seat 0 would win if the round ended now", Rules.final_leader(s) == 0 and not Rules.final_tied(s))
+	check("seat 0's turn goes on: it can still buy", Rules.max_buy(s) == 1)
+	Rules.pass_turn(s)
+	play(s, 3)
+	check("at the end of the round, after seat 3's turn, seat 0 wins with 1000", s.winner == 0 and s.phase == Rules.OVER and s.turn == 3 and not s.tie)
+	check("nothing more can happen", Rules.roll(s).is_empty() and not Rules.buy(s, 1) and not Rules.pass_turn(s) and s.turn == 3)
 	s = game([5, 1, 1])
 	s.seats[0].points = 940
 	Rules.roll(s)
-	check("990 is not a win", s.winner == -1 and s.phase == Rules.GAMBIT)
+	check("990 starts no final round", s.winner == -1 and Rules.final_leader(s) == -1)
+
+
+func test_final_round() -> void:
+	# seat 0 reaches 1000; seat 2 passes it later in the same round: seat 2 wins
+	var s = game([6, 1, 1,  1, 1, 4,  6, 6, 6,  1, 1, 4])
+	s.seats[0].points = 940
+	s.seats[2].points = 900
+	play(s, 3)
+	check("a later seat with a higher score takes the lead in the final round", Rules.final_leader(s) == 2 and s.winner == -1)
+	play(s)
+	check("and wins at the end of the round, 1080 to 1000", s.winner == 2 and s.seats[2].points == 1080)
+	# a tie goes to the later seat
+	s = game([6, 1, 1,  1, 1, 4,  6, 1, 1,  1, 1, 4])
+	s.seats[0].points = 940
+	s.seats[2].points = 940
+	play(s, 3)
+	check("a tie in the final round names the later seat", Rules.final_leader(s) == 2 and Rules.final_tied(s))
+	play(s)
+	check("seat 2 wins the tie at 1000, and the tie-break is marked", s.winner == 2 and s.tie)
+	# the round's last seat reaches 1000: the match ends at once, at the end of that turn
+	s = game([4, 1, 1,  4, 1, 1,  4, 1, 1,  6, 1, 1])
+	s.seats[3].points = 940
+	play(s, 3)
+	Rules.roll(s)
+	check("the last seat reaches 1000: no win until its turn ends", s.winner == -1 and s.phase == Rules.GAMBIT)
+	Rules.pass_turn(s)
+	check("its turn ends the round and the match", s.winner == 3 and s.phase == Rules.OVER)
+	# the leader drops below 1000 before the round ends: no one qualifies, play goes on
+	s = game([6, 1, 1,  4, 1, 1,  4, 1, 1,  4, 1, 1])
+	s.seats[0].points = 940
+	Rules.roll(s)
+	Rules.pass_turn(s)
+	Rules.add_points(s, 0, -50)
+	play(s, 3)
+	check("below 1000 at the end of the round: no winner, play goes on into round 2", s.winner == -1 and s.round_number == 2 and s.turn == 0 and s.phase == Rules.FATE)
+	# 2 players: the same rule
+	s = Rules.new_match(Config.merged({"seats": 2}), Faces.new([6, 1, 1,  4, 1, 1]), ["", ""])
+	s.seats[0].points = 940
+	play(s)
+	check("2 players: 1000 is not a win on the spot", s.winner == -1 and Rules.final_leader(s) == 0)
+	play(s)
+	check("2 players: the round ends after the second seat, seat 0 wins", s.winner == 0)
 
 
 func test_win_only_on_your_own_fate_phase() -> void:
-	var s = game([4, 4, 4,  1, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6, 6, 2,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 1, 5])
+	# points reached outside a roll count at the end of the round, like any other
+	var s = game([4, 4, 4,  1, 1, 1,  4, 4, 4,  4, 4, 4])
 	Rules.add_points(s, 1, 1000)
+	play(s)
 	Rules.roll(s)
-	check("points reached outside your own Fate Phase do not win yet", s.winner == -1)
-	Rules.pass_turn(s)
-	Rules.roll(s)
-	check("you cannot win while in Purgatory: 1000 points and a roll into Purgatory is no win", s.winner == -1 and s.phase == Rules.END and s.seats[1].purgatory)
-	for i in 4:
-		Rules.pass_turn(s)
-		Rules.roll(s)
-	check("a failed escape at 1000 is no win either", s.winner == -1 and s.seats[1].purgatory and s.turn == 1)
-	for i in 4:
-		Rules.pass_turn(s)
-		Rules.roll(s)
-	check("the roll that frees you wins", s.winner == 1 and s.phase == Rules.OVER and not s.seats[1].purgatory)
-	s = game([4, 4, 4,  5, 1, 1])
+	check("1000 points and a roll into Purgatory: out of the running", s.winner == -1 and s.phase == Rules.END and s.seats[1].purgatory and Rules.final_leader(s) == -1)
+	play(s, 3)
+	check("no one out of Purgatory on 1000 at the end of the round: play goes on", s.winner == -1 and s.round_number == 2)
+	s = game([4, 4, 4,  5, 1, 1,  4, 4, 4,  4, 4, 4])
 	Rules.add_points(s, 1, 1000)
-	Rules.roll(s)
-	Rules.pass_turn(s)
-	Rules.roll(s)
-	check("free at the end of your Fate Phase with 1000: you win", s.winner == 1)
+	play(s, 4)
+	check("free with 1000 at the end of the round: you win", s.winner == 1)
+	# Purgatory at 1000, then the escape roll frees you: you are back in the running
+	s = game([4, 4, 4,  1, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 1, 5,  4, 4, 4,  4, 4, 4])
+	Rules.add_points(s, 1, 1000)
+	play(s, 4)
+	check("in Purgatory at the end of round 1: no win", s.winner == -1 and s.seats[1].purgatory)
+	play(s, 4)
+	check("freed in round 2 with 1000 or more: wins at its end", s.winner == 1 and not s.seats[1].purgatory)
 
 
 func test_turn_order() -> void:
@@ -528,7 +576,7 @@ func test_whisper() -> void:
 		and Rules.use(s, "whisper", {"mine": 1, "target": 0, "theirs": 0}).is_empty() and s.phase == Rules.SWAP and s.seats[1].last_roll == [4, 1, 1] and s.seats[0].last_roll == [6, 5, 1])
 	check("a smaller swap that stops at 990 is allowed", Rules.block(s, "whisper", {"mine": 1, "target": 0, "theirs": 1}) == "" and Rules.block(s, "whisper") == "")
 	r = Rules.use(s, "whisper", {"mine": 1, "target": 0, "theirs": 1})
-	check("it scores 90: 990, no win", r.get("ok", false) and s.seats[1].points == 990 and s.winner == -1 and s.phase == Rules.GAMBIT)
+	check("it scores 90: 990, no final round", r.get("ok", false) and s.seats[1].points == 990 and Rules.final_leader(s) == -1 and s.phase == Rules.GAMBIT)
 	# Lust on 950 rolls 5,1,1: 1000 without the swap, so the swap is not what gets there
 	s = sg(["", "lust", "", ""], [6, 5, 1,  5, 1, 1])
 	play(s)
@@ -536,7 +584,7 @@ func test_whisper() -> void:
 	Rules.roll(s)
 	check("a roll that reaches 1000 as it is can still be swapped", s.phase == Rules.SWAP and Rules.block(s, "whisper", {"mine": 1, "target": 0, "theirs": 0}) == "")
 	r = Rules.use(s, "whisper", {"mine": 1, "target": 0, "theirs": 0})
-	check("and it wins with the better die: 950 + 110", r.get("ok", false) and s.winner == 1 and s.seats[1].points == 1060)
+	check("and it takes the better die: 950 + 110, the final round's score to beat", r.get("ok", false) and Rules.final_leader(s) == 1 and s.seats[1].points == 1060)
 	# Lust on 990 rolls 1,2,3: Purgatory as it is; either higher die would be a win
 	s = sg(["", "lust", "", ""], [6, 5, 1,  1, 2, 3])
 	play(s)
@@ -545,7 +593,7 @@ func test_whisper() -> void:
 	check("when every swap would reach 1000 Whisper is off, with the same reason as a refused die", s.phase == Rules.SWAP and Rules.block(s, "whisper") == cross
 		and Rules.block(s, "whisper", {"mine": 0, "target": 0, "theirs": 1}).contains("1000") and Rules.use(s, "whisper", {"mine": 0, "target": 0, "theirs": 1}).is_empty() and not Rules.whisper_open(s, 1))
 	Rules.settle(s)
-	check("the roll is scored as it is: Purgatory, no win", s.seats[1].purgatory and s.winner == -1 and s.seats[1].points == 990)
+	check("the roll is scored as it is: Purgatory, no final round", s.seats[1].purgatory and Rules.final_leader(s) == -1 and s.seats[1].points == 990)
 	# far from the goal nothing changed
 	s = sg(["", "lust", "", ""], [6, 5, 1,  1, 2, 3])
 	play(s)
@@ -1013,8 +1061,14 @@ func _match(s, rng, wild: bool, used: Dictionary, broken: Array, tag: String) ->
 			Rules.pass_turn(s)
 	if s.winner == -1:
 		broken.append("%s: no winner" % tag)
-	elif s.seats[s.winner].points < int(s.cfg.win) or s.winner != s.turn or s.seats[s.winner].purgatory:
+	elif s.seats[s.winner].points < int(s.cfg.win) or s.turn != n - 1 or s.seats[s.winner].purgatory:
 		broken.append("%s: a wrong winner" % tag)
+	else:
+		# the highest score of the goal or more out of Purgatory; a tie to the later seat
+		for i in n:
+			var q = s.seats[i]
+			if not q.purgatory and q.points >= int(s.cfg.win) and (q.points > s.seats[s.winner].points or (q.points == s.seats[s.winner].points and i > s.winner)):
+				broken.append("%s: seat %d should have won" % [tag, i])
 	return purgatories
 
 

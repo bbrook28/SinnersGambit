@@ -2,13 +2,15 @@
 ## Display only: it records what the rules did and never changes the match.
 extends RefCounted
 
-var entries: Array = []   # {round, who, text, delta, total}, oldest first
+var header := ""          # the first line on screen and in the copy: version, players, how the Sins were given out
+var entries: Array = []   # {round, who, text, delta, total, others}, oldest first
 var tally := {}           # seat -> {ability name -> {uses, mine, others}}
 
 
 ## One move. who: "Player 1 (Wrath)". delta: what it did to that player's points; total: their points after it.
-func add(round_number: int, who: String, text: String, delta: int, total: int) -> void:
-	entries.append({"round": round_number, "who": who, "text": text, "delta": delta, "total": total})
+## others: [[name, delta, total], ...] for each other player whose points the move changed.
+func add(round_number: int, who: String, text: String, delta: int, total: int, others := []) -> void:
+	entries.append({"round": round_number, "who": who, "text": text, "delta": delta, "total": total, "others": others})
 
 
 ## One use of an ability by a seat: the points it gave the user, and what it did to the other players' points.
@@ -27,9 +29,13 @@ static func signed(n: int) -> String:
 	return "+%d" % n if n >= 0 else str(n)
 
 
-## An entry as one line of plain text: the same words on screen and in the copy.
+## An entry as one line of plain text: the same words on screen and in the copy. Another player's change goes in the
+## same bracket: "[+0, total 70; Player 2 -50, total 430]".
 static func line(e: Dictionary) -> String:
-	return "R%d %s: %s [%s, total %d]" % [e.round, e.who, e.text, signed(e.delta), e.total]
+	var parts := ["%s, total %d" % [signed(e.delta), e.total]]
+	for o in e.get("others", []):
+		parts.append("%s %s, total %d" % [o[0], signed(o[1]), o[2]])
+	return "R%d %s: %s [%s]" % [e.round, e.who, e.text, "; ".join(parts)]
 
 
 ## Every move, oldest first.
@@ -52,6 +58,6 @@ func totals(names: Array, points: Array) -> Array:
 	return out
 
 
-## The whole match as plain text: one line a move, oldest first, then the totals.
+## The whole match as plain text: the header, one line a move, oldest first, then the totals.
 func copy_text(names: Array, points: Array) -> String:
-	return "\n".join(lines() + ["Totals"] + totals(names, points))
+	return "\n".join(([header] if header != "" else []) + lines() + ["Totals"] + totals(names, points))
