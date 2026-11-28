@@ -71,7 +71,9 @@ var due_base := 50        # the Master's due before the perks
 var tempted := {}    # honest seats that were where an opportunist breaks its promise (partner on 850+, level or ahead), this match
 var attack_mode := "all"  # all: every attack whenever allowed (the bots of the earlier reports); weigh: only when worth it (_value)
 var arow := "A"           # attack rows: A as built, B cheaper, C harder, D free late (see the top of the file)
-var by_round := {}        # this match: round -> [attacks used, abilities used]
+var by_round := {}
+var whisper_rest := false # whisper_rest=1: Lust's Whisper rests every other turn (sim only)
+var whisper_last := {}    # this match: seat -> turn_count of its last own Whisper        # this match: round -> [attacks used, abilities used]
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "allure"]   # the abilities that hurt another player
 
 
@@ -101,6 +103,7 @@ func _initialize() -> void:
 			"pacts": pact_list = Array(kv[1].split(","))
 			"attack": attack_mode = kv[1]
 			"arows": arow_list = Array(kv[1].split(","))
+			"whisper_rest": whisper_rest = kv[1] == "1"
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -192,6 +195,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		var out_at := 0
 		var turns := 0
 		by_round = {}
+		whisper_last = {}
 		var fseat := -1         # the final round's leader when it began, this round
 		var fknocked := false
 		var ep := {}            # seat -> [dice at entry, turns missed] while in Purgatory
@@ -320,8 +324,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var fair := 100.0 / n
 	var lines := PackedStringArray()
 	lines.append("")
-	lines.append("== %d players, %s, attack %s, row %s, mode %s, deals %s, pacts %s: ties %d; rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
-		n, ps, attack_mode, arow, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
+	lines.append("== %d players, %s, attack %s, row %s, whisper rest %s, mode %s, deals %s, pacts %s: ties %d; rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
+		n, ps, attack_mode, arow, whisper_rest, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
 		100.0 * supply_out / matches, float(supply_out_round) / maxi(1, supply_out), 100.0 * lead4_wins / maxi(1, lead4), float(margins) / matches])
 	lines.append("   per player per round: attacks %.2f in the first third of a match, %.2f in the last third; all abilities %.2f and %.2f; final rounds begun %.2f a match, the leader knocked under 1000 in %.0f%% of them" % [
 		float(use_first[0]) / maxi(1, third_turns), float(use_last[0]) / maxi(1, third_turns), float(use_first[1]) / maxi(1, third_turns), float(use_last[1]) / maxi(1, third_turns),
@@ -486,11 +490,16 @@ func _before_roll(s) -> void:
 ## Lust's swap before scoring: the biggest gain allowed. The settled roll, or {} if none.
 func _whisper(s) -> Dictionary:
 	var me: int = s.turn
+	# whisper_rest=1 (a rule change, not a number: Ben to rule): Lust's own Whisper not on two of Lust's turns running,
+	# as Green-Eyed Glance and Feast rest
+	if whisper_rest and s.turn_count - int(whisper_last.get(me, -99)) <= s.seats.size():
+		return {}
 	var mine: Array = s.seats[me].last_roll
 	var pairs: Array = Rules.whisper_pairs(s, me).filter(func(pr): return not (pact.has(me) and pact[me].partner == pr[1]))
 	pairs.sort_custom(func(x, y): return s.seats[x[1]].last_roll[x[2]] - mine[x[0]] > s.seats[y[1]].last_roll[y[2]] - mine[y[0]])
 	for pr in pairs:
 		if _try(s, "whisper", {"mine": pr[0], "target": pr[1], "theirs": pr[2]}):
+			whisper_last[me] = s.turn_count
 			return last_use
 	return {}
 
