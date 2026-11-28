@@ -1,4 +1,4 @@
-## The game's first screen: step 1, four players passing one phone (ui/table_screen.gd).
+## The game's first screen: the main menu of step 1 (ui/table_screen.gd), 2 to 4 players passing one phone.
 ## Dice poker (ui/dice_screen.gd) stays in the repo, unused.
 extends Control
 
@@ -8,5 +8,6 @@ const TableScreen = preload("res://ui/table_screen.gd")
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var t := TableScreen.new()
+	t.menu_first = true   # 0.27.0: the app opens on the main menu
 	t.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(t)

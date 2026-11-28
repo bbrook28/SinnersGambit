@@ -70,7 +70,7 @@ func tap(key: String) -> void:
 func acts() -> int:
 	var n := 0
 	for k in h.btn:
-		if k != "help" and k != "log" and not k.begins_with("sin") and not k.begins_with("spark"):
+		if k != "menu" and k != "log" and not k.begins_with("sin") and not k.begins_with("spark"):
 			n += 1
 	return n
 
@@ -114,6 +114,7 @@ func _initialize() -> void:
 	await test_fill()
 	await test_transitions()
 	await test_free()
+	await test_menus()
 	await test_whole_match()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -135,8 +136,9 @@ func test_howto() -> void:
 	await process_frame
 	check("the card fits the screen (buttons end at %d of 1920)" % int(h.start_row.get_global_rect().end.y), h.start_row.get_global_rect().end.y <= 1920.0)
 	tap("deal")
-	check("Deal them out shows the table: pass the phone to Player 1", not h.howto.visible and can_tap("ready") and can_tap("help") and h.panels[0].sin.text == "Wrath")
-	tap("help")
+	check("Deal them out shows the table: pass the phone to Player 1", not h.howto.visible and can_tap("ready") and can_tap("menu") and h.panels[0].sin.text == "Wrath")
+	tap("menu")
+	tap("menu_rules")
 	check("How to play brings the card back; before the first turn the players and the Sins can still be changed, and Got it closes it", h.howto.visible and can_tap("got_it") and can_tap("seats2")
 		and can_tap("deal") and can_tap("pick") and acts() == 6)
 	await frames()
@@ -144,7 +146,8 @@ func test_howto() -> void:
 	tap("got_it")
 	tap("ready")
 	tap("roll")
-	tap("help")
+	tap("menu")
+	tap("menu_rules")
 	check("once a turn has begun the card has one button: the players and the Sins are fixed", can_tap("got_it") and acts() == 1 and not h.count_row.is_visible_in_tree() and not h.start_row.is_visible_in_tree())
 	tap("got_it")
 	check("the card can be read mid-turn and nothing changes", can_tap("pass") and can_tap("buy") and h.panels[0].points.text == "90")
@@ -192,7 +195,8 @@ func test_picker() -> void:
 		got.append(h.panels[i].sin.text)
 	check("after the last pick the table opens with those Sins in seat order (%s)" % ", ".join(got), not h.pick_card.visible and not h.howto.visible and h.title.text == "Pass the phone to Player 1"
 		and got == ["Gluttony", "Envy", "Wrath", "Sloth"] and h.s.seats[3].sin == "sloth" and h.s.seats[0].points == 0)
-	tap("help")
+	tap("menu")
+	tap("menu_rules")
 	check("before the first turn the card still offers Deal them out and Pick Sins, and Got it keeps the picks", can_tap("got_it") and can_tap("deal") and can_tap("pick"))
 	tap("got_it")
 	tap("ready")
@@ -314,9 +318,9 @@ func test_win() -> void:
 	turns(1)
 	check("the winner screen names the winner at the end of the round, and FINAL ROUND is gone", h.title.text == "Player 1 wins!" and h.panels[0].tag.text.contains("WINNER") and shown().contains("1000")
 		and not h.final_box.visible)
-	check("the winner screen has two buttons: Match log and New match", can_tap("new") and can_tap("log_win") and acts() == 2)
-	tap("new")
-	check("a new match opens on the How to play card again, with the number of players and the Sins to choose", can_tap("deal") and can_tap("pick") and can_tap("seats2") and acts() == 5)
+	check("the winner screen offers Match log, Restart match, Sin selection and Main menu", can_tap("log_win") and can_tap("end_restart") and can_tap("end_sins") and can_tap("end_menu") and acts() == 4)
+	tap("end_sins")
+	check("a new match opens on the How to play card again, with the number of players, the Sins to choose, Main menu and the finished match's log (%s)" % ", ".join(h.btn.keys()), can_tap("deal") and can_tap("pick") and can_tap("seats2") and can_tap("sins_menu") and can_tap("last_log") and acts() == 6)   # acts() leaves out keys starting "sin"
 	tap("deal")
 	var fresh := true
 	for i in 4:
@@ -476,6 +480,88 @@ func test_fill() -> void:
 		h.fill < was and h.buttons.get_global_rect().end.y <= 2340.0 - h.page_bottom + 1.0)
 
 
+## A match with one move logged, then the Menu: returns the logged line.
+func _one_move() -> String:
+	await screen([4, 5, 1])
+	tap("ready")
+	tap("roll")
+	return h.log.lines()[0]
+
+
+## 0.27.0: the main menu, the Menu in a match with a confirm before each way out, and the last match's log kept across
+## all three until the next match's first roll.
+func test_menus() -> void:
+	# the main menu, as the app opens
+	await screen([], 1, true)
+	h.main_menu.visible = true
+	h._refresh()
+	check("the main menu: Play, How to play and the version; no Last match log before any match", can_tap("play") and can_tap("main_rules") and not can_tap("last_log") and acts() == 2
+		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and _texts(h.main_menu).has("Sinners' Gambit"))
+	tap("main_rules")
+	check("How to play from the main menu: the rules and Close only", h.howto.is_visible_in_tree() and can_tap("got_it") and h.got_btn.text == "Close" and acts() == 1)
+	tap("got_it")
+	check("Close goes back to the main menu", can_tap("play") and h.main_menu.visible)
+	tap("play")
+	check("Play opens Sin selection: the players, Deal them out, Pick Sins and Main menu", can_tap("deal") and can_tap("pick") and can_tap("seats3") and can_tap("sins_menu") and not h.main_menu.visible)
+
+	# Restart match
+	var line: String = await _one_move()
+	tap("menu")
+	check("Menu in a match: Restart match, Back to Sin selection, Main menu, How to play and Close", can_tap("menu_restart") and can_tap("menu_sins") and can_tap("menu_main") and can_tap("menu_rules") and can_tap("menu_close") and acts() == 5)
+	tap("menu_restart")
+	check("Restart asks first", h.confirm_card.is_visible_in_tree() and can_tap("confirm_yes") and can_tap("confirm_no") and h.confirm_title.text == "Restart the match?")
+	tap("confirm_no")
+	check("Cancel keeps the match as it was", h.log.lines() == [line] and h.game_menu.visible and h.s.seats[0].points == 90)
+	tap("menu_restart")
+	tap("confirm_yes")
+	check("Restart: the same Sins and seats from the start, and the last match's log kept", h.s.seats[0].points == 0 and h.s.seats[0].sin == "wrath" and h.s.seats.size() == 4 and h.log.entries.is_empty()
+		and h.last_log != null and h.last_log.lines() == [line] and h.title.text == "Pass the phone to Player 1")
+	tap("ready")
+	tap("roll")
+	check("the new match's first roll lets the last match's log go", h.last_log == null and h.log.lines().size() == 1)
+
+	# Back to Sin selection
+	line = await _one_move()
+	tap("menu")
+	tap("menu_sins")
+	tap("confirm_yes")
+	check("Back to Sin selection keeps the log, and Sin selection shows Last match log", h.howto.visible and can_tap("deal") and can_tap("last_log") and h.last_log.lines() == [line])
+	tap("last_log")
+	check("Last match log shows that match", h.log_card.is_visible_in_tree() and log_shown().has(line))
+	tap("close_log")
+	tap("deal")
+	tap("ready")
+	tap("roll")
+	check("and the first roll of the next match lets it go", h.last_log == null)
+
+	# Main menu
+	line = await _one_move()
+	tap("menu")
+	tap("menu_main")
+	tap("confirm_yes")
+	check("Main menu keeps the log, and the main menu shows Last match log", h.main_menu.visible and can_tap("last_log") and can_tap("play") and h.last_log.lines() == [line])
+	tap("last_log")
+	tap("copy_log")
+	check("Copy log there copies the last match", h.copied.contains(line) and h.copied.begins_with("Sinners' Gambit"))
+	tap("close_log")
+	tap("play")
+	check("Play: Sin selection still offers the last match's log", can_tap("last_log") and can_tap("deal"))
+	tap("deal")
+	tap("ready")
+	tap("roll")
+	check("until the next match's first roll", h.last_log == null)
+
+
+## Every Label's words under a node.
+func _texts(n: Node) -> Array:
+	var out := []
+	for c in n.get_children():
+		if c is Label:
+			out.append(c.text)
+		out.append_array(_texts(c))
+	return out
+
+
 ## 0.26.0: a free attack says FREE on its button and "(free)" in the log; FINAL ROUND still fits a 1920 screen.
 func test_free() -> void:
 	await screen([4, 1, 1])
@@ -524,7 +610,8 @@ func test_transitions() -> void:
 	check("a second later all is at rest: points %s, the column at %d / %d alpha %.2f, the dice still, the cards in place" % [h.panels[0].points.text, int(h.lower_col.offset_top), int(h.lower_col.offset_bottom), h.lower_col.modulate.a],
 		h.panels[0].points.text == "130" and h.lower_col.offset_top == 0.0 and h.lower_col.offset_bottom == 0.0 and h.lower_col.modulate.a == 1.0 and dice_still
 		and h.panels[0].points.modulate == Color.WHITE and h.panels[0].points.scale == Vector2.ONE and h.howto.offset_top == 0.0)
-	tap("help")
+	tap("menu")
+	tap("menu_rules")
 	tap("got_it")
 	tap("sin1")
 	await create_timer(0.5).timeout
@@ -603,7 +690,8 @@ func test_abilities() -> void:
 	check("one line says who did what to whom", h.event_box.is_visible_in_tree() and h.event.contains("Player 1 (Wrath) used Spark of Rage on Player 2") and h.event.contains("came up 2") and h.event.contains("Player 2 lost 70"))
 	check("the points and the roll changed, and Player 2 plays on", h.panels[1].points.text == "40" and can_tap("pass") and h.title.text.contains("Player 2"))
 	check("once a round: the button is gone", not h.btn.has("spark1"))
-	tap("help")
+	tap("menu")
+	tap("menu_rules")
 	tap("got_it")
 	check("the line stays while nothing is done", h.event.contains("Spark of Rage"))
 	tap("buy")
@@ -989,8 +1077,8 @@ func test_log() -> void:
 	tap("log_win")
 	check("Match log on the winner screen opens the log, the header then the win on top", h.log_card.is_visible_in_tree() and log_shown()[0] == h.log.header and log_shown()[1].contains("wins at the end of round 1"))
 	tap("close_log")
-	check("and Close goes back to the winner screen", h.title.text == "Player 2 wins!" and can_tap("new"))
-	tap("new")
+	check("and Close goes back to the winner screen", h.title.text == "Player 2 wins!" and can_tap("end_sins"))
+	tap("end_sins")
 	check("a new match starts with an empty log", h.log.entries.is_empty())
 
 	# staying in Purgatory, and out of it
@@ -1149,7 +1237,7 @@ func test_whole_match() -> void:
 			taps += 1
 			var keys := []
 			for k in h.btn:
-				if can_tap(k) and k != "help" and not k.begins_with("sin"):
+				if can_tap(k) and k != "menu" and not k.begins_with("sin"):
 					keys.append(k)
 			if keys.is_empty():
 				stuck = "no button to tap: %s" % shown()
@@ -1168,4 +1256,4 @@ func test_whole_match() -> void:
 				await process_frame
 		check("seed %d, %d players: a whole match by random taps ends in a winner (%d taps, round %d, %s; %s)" % [seed_value, c[1], taps, h.s.round_number,
 			", ".join(h.s.seats.map(func(p): return p.sin)), stuck], stuck == "" and h.s.winner >= 0)
-		check("seed %d: the winner screen is up" % seed_value, h.title.text.contains("wins!") and can_tap("new"))
+		check("seed %d: the winner screen is up" % seed_value, h.title.text.contains("wins!") and can_tap("end_sins"))

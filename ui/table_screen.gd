@@ -144,6 +144,27 @@ var event_box: PanelContainer
 var final_box: PanelContainer   # FINAL ROUND and the score to beat (0.25.0)
 var final_label: Label
 var final_title: Label          # "FINAL ROUND", large (0.26.0)
+# Menus (0.27.0): the main menu the app opens on, the Menu in a match, and a confirm before leaving a match.
+var menu_first := false         # open on the main menu (ui/main.gd sets it; the tests start on the table)
+var main_menu: Control          # title, Play, How to play, Last match log, the version
+var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
+var confirm_card: Control       # "Restart the match?" and the like: Cancel or go on
+var confirm_title: Label
+var confirm_text: Label
+var confirm_then: Callable      # what the confirm card's go-on button does
+var confirm_yes_btn: Button
+var confirm_no_btn: Button
+var menu_btn: Button            # on the table, where How to play was
+var menu_log_btn: Button        # "Last match log" on the main menu
+var sins_menu_btn: Button       # "Main menu" on Sin selection
+var sins_log_btn: Button        # "Last match log" on Sin selection
+var side_row: HBoxContainer     # Sin selection: Main menu and Last match log
+var rules_only := false         # the How to play card opened from the main menu: the rules and Close, nothing else
+var picked := false             # this match's Sins were picked (for the log's header and a restart)
+var last_log = null             # the last finished or abandoned match's log, kept until a new match's first roll
+var last_names: Array = []      # ... with its players' names
+var last_points: Array = []     # ... and points at its end
+var shown_log = null            # the log on the log card now: this match's, or the last match's
 var final_seen := ""            # the final round's leader and score last written in the match log
 var event_label: RichTextLabel
 var title: Label
@@ -184,6 +205,9 @@ func _ready() -> void:
 	# The page's minimum height is what its content needs: checked whenever it changes, not at a guessed moment.
 	page.minimum_size_changed.connect(_fit)
 	new_match()
+	if menu_first:
+		main_menu.visible = true
+		_refresh()
 
 
 ## The roomy size for this match and this screen: the share of ROOMY the height to spend allows, rounded down.
@@ -285,7 +309,7 @@ func _fill() -> void:
 
 
 ## chosen: the Sins the players picked, one a seat; else they are dealt. card: open on the How to play card.
-func new_match(chosen: Array = [], card := true) -> void:
+func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
@@ -300,7 +324,8 @@ func new_match(chosen: Array = [], card := true) -> void:
 		c.queue_free()
 	panels = []
 	log = MatchLog.new()
-	_log_header(chosen.size() == seats)
+	picked = was_picked or (chosen.size() == seats and card)
+	_log_header(picked)
 	shares = []
 	copied = ""
 	final_seen = ""
@@ -325,6 +350,9 @@ func new_match(chosen: Array = [], card := true) -> void:
 	dealt = not howto.visible
 	sin_card.visible = false
 	log_card.visible = false
+	game_menu.visible = false
+	confirm_card.visible = false
+	rules_only = false
 	_refresh()
 
 
@@ -394,9 +422,39 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 
 
 func _on_log() -> void:
+	shown_log = log
 	log_card.visible = true
+	_raise(log_card)
 	copy_btn.text = "Copy log"
 	_refresh()
+
+
+## The last finished or abandoned match's log, from the main menu or Sin selection.
+func _on_last_log() -> void:
+	if last_log == null:
+		return
+	shown_log = last_log
+	log_card.visible = true
+	_raise(log_card)
+	copy_btn.text = "Copy log"
+	_refresh()
+
+
+## Keep this match's log as the last match's, if anything happened: at the end of a match, and on leaving one.
+func _keep_log() -> void:
+	if log.entries.is_empty():
+		return
+	last_log = log
+	last_names = []
+	last_points = []
+	for i in s.seats.size():
+		last_names.append(who(i))
+		last_points.append(s.seats[i].points)
+
+
+## A card drawn above the others (the log over the main menu, How to play over the Menu).
+func _raise(card: Control) -> void:
+	move_child(card, get_child_count() - 1)
 
 
 func _on_close_log() -> void:
@@ -411,7 +469,12 @@ func _on_copy_log() -> void:
 	for i in s.seats.size():
 		names.append(who(i))
 		points.append(s.seats[i].points)
-	copied = log.copy_text(names, points)
+	var lg = log
+	if shown_log != null and shown_log != log:
+		lg = shown_log
+		names = last_names
+		points = last_points
+	copied = lg.copy_text(names, points)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 		DisplayServer.clipboard_set(copied)
 		copy_btn.text = "Copied"
@@ -624,12 +687,115 @@ func only_other(seat: int) -> int:
 
 func _on_help() -> void:
 	howto.visible = true
+	_raise(howto)
 	_refresh()
 
 
 func _on_got_it() -> void:
+	if rules_only and main_menu.visible:
+		# from the main menu: the card is also Sin selection under the menu, so it goes back under it, still up
+		rules_only = false
+		move_child(howto, main_menu.get_index())
+		_refresh()
+		return
 	howto.visible = false
+	rules_only = false
 	_refresh()
+
+
+# ---- menus (0.27.0)
+
+func _on_menu() -> void:
+	game_menu.visible = true
+	_raise(game_menu)
+	_refresh()
+
+
+func _on_menu_close() -> void:
+	game_menu.visible = false
+	_refresh()
+
+
+## How to play from the Menu: as the How to play button was.
+func _on_menu_rules() -> void:
+	game_menu.visible = false
+	_on_help()
+
+
+## How to play from the main menu: the rules and Close.
+func _on_main_rules() -> void:
+	rules_only = true
+	_on_help()
+
+
+func _on_play() -> void:
+	main_menu.visible = false
+	_refresh()
+
+
+## Ask first; go on with then. title and words say what will happen.
+func _ask(t: String, words: String, yes: String, then: Callable) -> void:
+	confirm_title.text = t
+	confirm_text.text = words
+	confirm_yes_btn.text = yes
+	confirm_then = then
+	confirm_card.visible = true
+	_raise(confirm_card)
+	_refresh()
+
+
+func _on_confirm_yes() -> void:
+	confirm_card.visible = false
+	game_menu.visible = false
+	var then := confirm_then
+	confirm_then = Callable()
+	if then.is_valid():
+		then.call()
+
+
+func _on_confirm_no() -> void:
+	confirm_card.visible = false
+	_refresh()
+
+
+const LEAVE := "The match so far ends here. Its log stays under Last match log until the next match's first roll."
+
+func _ask_restart() -> void:
+	_ask("Restart the match?", "Same players, same Sins, everyone back to the start. " + LEAVE, "Restart", restart_match)
+
+
+func _ask_sins() -> void:
+	_ask("Back to Sin selection?", "Choose the players and the Sins again. " + LEAVE, "Sin selection", to_sin_selection)
+
+
+func _ask_main() -> void:
+	_ask("Back to the main menu?", LEAVE, "Main menu", to_main_menu)
+
+
+## Restart: the same seats and Sins, from the start. The log is kept as the last match's.
+func restart_match() -> void:
+	_keep_log()
+	var sins_now: Array = s.seats.map(func(q): return q.sin)
+	new_match(sins_now, false, picked)
+
+
+## Back to Sin selection: the How to play card with the players and the Sins to choose.
+func to_sin_selection() -> void:
+	_keep_log()
+	new_match()
+
+
+## The main menu, over a fresh Sin selection (Play shows it).
+func to_main_menu() -> void:
+	_keep_log()
+	new_match()
+	main_menu.visible = true
+	_refresh()
+
+
+## Sin selection's Main menu: nothing has been played yet, so no confirm unless a match was under way.
+func _ask_main_from_sins() -> void:
+	to_main_menu()
 
 
 ## Before the first turn: deal the Sins at random, one each (a test's fixed Sins stay as they are), and show the table.
@@ -685,9 +851,12 @@ func _on_close() -> void:
 
 func _on_roll() -> void:
 	roll_before = s.seats[s.turn].points
+	var first: bool = log.entries.is_empty()
 	var r: Dictionary = Rules.roll(s)
 	if r.is_empty():
 		return
+	if first:
+		last_log = null   # a new match's first roll: the last match's log goes
 	event = ""
 	shares[s.turn] = ["", 0]
 	swap_refused = []
@@ -743,6 +912,7 @@ func _on_pass() -> void:
 			log.add(s.round_number, who(w), "wins at the end of round %d with %d points" % [s.round_number, s.seats[w].points], 0, s.seats[w].points)
 			if s.tie:
 				log.add(s.round_number, who(w), "tie at %d: the later player wins" % s.seats[w].points, 0, s.seats[w].points)
+			_keep_log()
 	_refresh()
 
 
@@ -916,7 +1086,7 @@ func _refresh() -> void:
 
 ## What changed since the last redraw is shown moving: a new view, a new last move, a card put up.
 func _transitions() -> void:
-	var cards := [howto.visible, sin_card.visible, log_card.visible, pick_card.visible]
+	var cards := [howto.visible and howto.get_index() > main_menu.get_index(), sin_card.visible, log_card.visible, pick_card.visible, main_menu.visible, game_menu.visible, confirm_card.visible]
 	if animate:
 		if title.text != seen_title:
 			lower_col.modulate.a = 0.0
@@ -933,7 +1103,7 @@ func _transitions() -> void:
 			var t := event_box.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_property(event_box, "modulate:a", 1.0, ANIM_EVENT)
 			t.tween_property(event_box, "scale", Vector2.ONE, ANIM_EVENT)
-		var nodes := [howto, sin_card, log_card, pick_card]
+		var nodes := [howto, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card]
 		for i in nodes.size():
 			if cards[i] and not (seen_cards.size() > i and seen_cards[i]):
 				_card_in(nodes[i])
@@ -986,12 +1156,32 @@ func _redraw() -> void:
 	for c in pick_list.get_children():
 		pick_list.remove_child(c)
 		c.queue_free()
-	count_row.visible = fresh
-	start_row.visible = fresh
+	count_row.visible = fresh and not rules_only
+	start_row.visible = fresh and not rules_only
+	side_row.visible = fresh and not dealt and not rules_only   # Sin selection itself, before the deal
+	sins_log_btn.visible = last_log != null
+	menu_log_btn.visible = last_log != null
 	# Before the table has been shown the card closes by dealing or picking; after that, with Got it.
-	got_btn.visible = dealt
+	got_btn.visible = dealt or rules_only
+	got_btn.text = "Close" if rules_only else "Got it"
 	pick_card.visible = picking
-	if picking:
+	if confirm_card.visible:
+		btn = {"confirm_yes": confirm_yes_btn, "confirm_no": confirm_no_btn}
+	elif log_card.visible:
+		btn = {"copy_log": copy_btn, "close_log": log_close_btn}
+		_fill_log()
+	elif howto.visible and rules_only and main_menu.visible:
+		btn = {"got_it": got_btn}
+	elif game_menu.visible:
+		btn = {}
+		for c in _buttons_in(game_menu):
+			btn[_key_of(c)] = c
+	elif main_menu.visible:
+		btn = {}
+		for c in _buttons_in(main_menu):
+			if c.visible:
+				btn[_key_of(c)] = c
+	elif picking:
 		btn = {"pick_back": pick_back_btn}
 		pick_title.text = "%s: pick your Sin" % seat_name(picks.size())
 		for sin in Config.SINS:
@@ -1000,9 +1190,13 @@ func _redraw() -> void:
 		btn = {}
 		if dealt:
 			btn["got_it"] = got_btn
-		if fresh:
+		if fresh and not rules_only:
 			btn["deal"] = deal_btn
 			btn["pick"] = pick_btn
+			if not dealt:
+				btn["sins_menu"] = sins_menu_btn
+				if last_log != null:
+					btn["last_log"] = sins_log_btn
 			# before the first turn: how many players (the chosen number is the bright one)
 			var l := _label("Players", SIZE_NAME, GOLD)
 			l.custom_minimum_size = Vector2(220, 0)
@@ -1013,25 +1207,42 @@ func _redraw() -> void:
 				count_row.add_child(b)
 	elif sin_card.visible:
 		btn = {"close": close_btn}
-	elif log_card.visible:
-		btn = {"copy_log": copy_btn, "close_log": log_close_btn}
-		for c in log_list.get_children():
-			log_list.remove_child(c)
-			c.queue_free()
-		if log.header != "":
-			var hd := _label(log.header, 30, GOLD)
-			hd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			log_list.add_child(hd)
-		# newest first
-		for i in range(log.entries.size() - 1, -1, -1):
-			var row := _label(MatchLog.line(log.entries[i]), 30, TEXT)
-			row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			log_list.add_child(row)
-		if log.entries.is_empty():
-			log_list.add_child(_label("Nothing has happened yet.", SIZE_SMALL, DIM))
 	else:
-		btn["help"] = help_btn
+		btn["menu"] = help_btn
 		btn["log"] = log_btn
+
+
+## The log card's list: the shown log's header, then its moves newest first.
+func _fill_log() -> void:
+	var lg = shown_log if shown_log != null else log
+	for c in log_list.get_children():
+		log_list.remove_child(c)
+		c.queue_free()
+	if lg.header != "":
+		var hd := _label(lg.header, 30, GOLD)
+		hd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		log_list.add_child(hd)
+	for i in range(lg.entries.size() - 1, -1, -1):
+		var row := _label(MatchLog.line(lg.entries[i]), 30, TEXT)
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		log_list.add_child(row)
+	if lg.entries.is_empty():
+		log_list.add_child(_label("Nothing has happened yet.", SIZE_SMALL, DIM))
+
+
+## Every Button under a card, in order.
+func _buttons_in(n: Node) -> Array:
+	var out := []
+	for c in n.get_children():
+		if c is Button:
+			out.append(c)
+		out.append_array(_buttons_in(c))
+	return out
+
+
+## The key a button was made with (btn keeps the last one made under each key; the cards' buttons are made once).
+func _key_of(b: Button) -> String:
+	return str(b.get_meta("key", ""))
 
 
 func _refresh_panel(i: int) -> void:
@@ -1262,7 +1473,9 @@ func _view_over() -> void:
 	text.text = "The round is over. %s has %d, the highest score of %d or more, out of Purgatory." % [seat_name(s.winner), s.seats[s.winner].points, int(s.cfg.win)]
 	if s.tie:
 		text.text += " Another player has %d too: a tie goes to the later player." % s.seats[s.winner].points
-	_add(_row([_button("log_win", "Match log", _on_log), _button("new", "New match", new_match, true)]))
+	# 0.27.0: the Menu's three exits, with no confirm: the match is over
+	_add(_row([_button("log_win", "Match log", _on_log), _button("end_restart", "Restart match", restart_match, true)]))
+	_add(_row([_button("end_sins", "Sin selection", to_sin_selection), _button("end_menu", "Main menu", to_main_menu)]))
 
 
 ## The next choice an ability needs: what to copy, a player, the target's own choice, a die, or a secret die.
@@ -1428,9 +1641,10 @@ func _build() -> void:
 	header = _label("", SIZE_NOTE, DIM)
 	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help_btn = _button("help", "How to play", _on_help)
+	help_btn = _button("menu", "Menu", _on_menu)   # 0.27.0: Menu, where How to play was (How to play is in it)
 	help_btn.custom_minimum_size = Vector2(210, 84)
 	help_btn.add_theme_font_size_override("font_size", SIZE_SMALL)
+	menu_btn = help_btn
 	log_btn = _button("log", "Match log", _on_log)
 	log_btn.custom_minimum_size = Vector2(180, 84)
 	log_btn.add_theme_font_size_override("font_size", SIZE_SMALL)
@@ -1532,6 +1746,10 @@ func _build() -> void:
 	pick_btn = _button("pick", "Pick Sins", _on_pick_sins, true)
 	start_row = _row([deal_btn, pick_btn])
 	cv.add_child(start_row)
+	sins_menu_btn = _button("sins_menu", "Main menu", _ask_main_from_sins)
+	sins_log_btn = _button("last_log", "Last match log", _on_last_log)
+	side_row = _row([sins_menu_btn, sins_log_btn])
+	cv.add_child(side_row)
 	got_btn = _button("got_it", "Got it", _on_got_it, true)
 	cv.add_child(got_btn)
 
@@ -1595,6 +1813,63 @@ func _build() -> void:
 	pv.add_child(psp)
 	pick_back_btn = _button("pick_back", "Back", _on_pick_back)
 	pv.add_child(pick_back_btn)
+
+	# the main menu (0.27.0): the app opens on it
+	main_menu = ColorRect.new()
+	main_menu.color = BG
+	main_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(main_menu)
+	var mv := _page(main_menu, top + 200, bottom, 24)
+	var mt: Label = _serif(_label("Sinners' Gambit", 120, GOLD))
+	mt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mv.add_child(mt)
+	var msp := Control.new()
+	msp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mv.add_child(msp)
+	mv.add_child(_button("play", "Play", _on_play, true))
+	mv.add_child(_button("main_rules", "How to play", _on_main_rules))
+	menu_log_btn = _button("last_log", "Last match log", _on_last_log)
+	mv.add_child(menu_log_btn)
+	var mver := _label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], SIZE_NOTE, DIM)
+	mver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mv.add_child(mver)
+	main_menu.visible = false
+
+	# the Menu in a match
+	game_menu = ColorRect.new()
+	game_menu.color = BG
+	game_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(game_menu)
+	var gv := _page(game_menu, top + 30, bottom, 16)
+	gv.add_child(_serif(_label("Menu", SIZE_POINTS, GOLD)))
+	var gsp := Control.new()
+	gsp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gv.add_child(gsp)
+	for it in [["menu_restart", "Restart match", _ask_restart], ["menu_sins", "Back to Sin selection", _ask_sins],
+			["menu_main", "Main menu", _ask_main], ["menu_rules", "How to play", _on_menu_rules]]:
+		gv.add_child(_button(it[0], it[1], it[2]))
+	gv.add_child(_button("menu_close", "Close", _on_menu_close, true))
+	game_menu.visible = false
+
+	# Are you sure?
+	confirm_card = ColorRect.new()
+	confirm_card.color = BG
+	confirm_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(confirm_card)
+	var fv := _page(confirm_card, top + 30, bottom, 24)
+	confirm_title = _serif(_label("", SIZE_POINTS, GOLD))
+	confirm_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fv.add_child(confirm_title)
+	confirm_text = _label("", SIZE_NAME, TEXT)
+	confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fv.add_child(confirm_text)
+	var fsp := Control.new()
+	fsp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	fv.add_child(fsp)
+	confirm_no_btn = _button("confirm_no", "Cancel", _on_confirm_no)
+	confirm_yes_btn = _button("confirm_yes", "", _on_confirm_yes, true)
+	fv.add_child(_row([confirm_no_btn, confirm_yes_btn]))
+	confirm_card.visible = false
 
 
 ## A centred column of the content width inside parent, between the safe margins.
@@ -1859,5 +2134,6 @@ func _button(key: String, label: String, then: Callable, main := false, off := f
 		b.add_theme_color_override(c, ink)
 	b.add_theme_color_override("font_disabled_color", DIM)
 	b.pressed.connect(then)
+	b.set_meta("key", key)
 	btn[key] = b
 	return b

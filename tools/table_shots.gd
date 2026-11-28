@@ -325,7 +325,8 @@ func _two() -> void:
 	await _shot("bite_refused_the_turn_after")
 	tap("back")
 	await _shot("gambit_gluttony_2_dice")
-	tap("help")
+	tap("menu")
+	tap("menu_rules")
 	await _shot("how_to_play_mid_match")
 
 
