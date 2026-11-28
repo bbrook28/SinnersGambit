@@ -30,6 +30,12 @@
 ## Pact paid them; else it lands twice (Bite steals 40, Strike and Cut a Deal take twice the points or keep the die twice
 ## as long, Spark of Rage rerolls two dice; Lethargic Aura lands once: the rules have no "two dice"). Either way the Pact
 ## ends. Whisper of Desire, Entangling Allure and Jealous Grasp never betray in the sim: a bound bot leaves its partner out.
+## Pact kinds (pacts=small,E30,E60,F30,F60):
+## - small: as above (docs/deal-options.md, the smallest version): non-leaders only, betrayal lands twice, Master's due 50.
+## - E<stake>: the leader may offer too (to the free non-leader with the most points), and pays that stake to the partner
+##   when it is sealed, kept by the partner however the Pact ends. A betrayal lands the ability once; caught on a 1 or 2:
+##   it does nothing and the betrayer pays the Master's due, 50 plus the perks the Pact paid them.
+## - F<stake>: as E, with the Master's due 20 plus the perks.
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -47,6 +53,9 @@ var habit := []      # a seat: "honest" or "opportunist" (this match)
 var pact := {}       # a seat -> {partner, offerer, perks: {seat: points paid}}: both seats point to the same Dictionary
 var dstat := {}      # deal counts for the row
 var betrayed := {}   # seats that broke a promise this match
+var pact_kind := "small"  # small, E or F
+var stake := 0            # E, F: what the leader pays up front for the promise
+var due_base := 50        # the Master's due before the perks
 var tempted := {}    # honest seats that were where an opportunist breaks its promise (partner on 850+, level or ahead), this match     # ability -> [uses, points to the user, points taken from others]
 
 
@@ -57,7 +66,8 @@ func _initialize() -> void:
 	var passes := ["full", "lean", "plain"]
 	var modes := ["A"]
 	var name := "table"
-	var deal_list := ["none"]   # out=<name>: the report goes to build/sim_step1/<name>_<seed>.txt
+	var deal_list := ["none"]
+	var pact_list := ["small"]   # out=<name>: the report goes to build/sim_step1/<name>_<seed>.txt
 	var over := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
@@ -71,6 +81,7 @@ func _initialize() -> void:
 			"modes": modes = Array(kv[1].split(","))
 			"out": name = kv[1]
 			"deals": deal_list = Array(kv[1].split(","))
+			"pacts": pact_list = Array(kv[1].split(","))
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -80,10 +91,14 @@ func _initialize() -> void:
 		for ps in passes:
 			for md in modes:
 				for dl in deal_list:
-					deals = dl if n == 4 else "none"
-					if dl != "none" and n != 4:
-						continue
-					out.append_array(_row(n, ps, matches, seed_value, over, md))
+					for pk in (pact_list if dl != "none" else ["small"]):
+						deals = dl if n == 4 else "none"
+						if dl != "none" and n != 4:
+							continue
+						pact_kind = pk.substr(0, 1) if pk != "small" else "small"
+						stake = int(pk.substr(1)) if pk != "small" else 0
+						due_base = 20 if pact_kind == "F" else 50
+						out.append_array(_row(n, ps, matches, seed_value, over, md))
 	var text := "\n".join(out)
 	print(text)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/sim_step1"))
@@ -96,7 +111,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var spot: bool = mode == "S"
 	var reverse: bool = mode == "C"
 	var ties := 0
-	dstat = {"sealed": 0, "trades": 0, "broken": 0, "caught": 0, "kept": 0}
+	dstat = {"sealed": 0, "trades": 0, "broken": 0, "caught": 0, "kept": 0, "leader": 0, "leader_broken": 0}
 	var habit_wins := {"honest": 0, "opportunist": 0}
 	var habit_seen := {"honest": 0, "opportunist": 0}
 	var betrayer_wins := 0
@@ -227,17 +242,18 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var fair := 100.0 / n
 	var lines := PackedStringArray()
 	lines.append("")
-	lines.append("== %d players, %s, mode %s, deals %s: ties %d; rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
-		n, ps, mode, deals, ties, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
+	lines.append("== %d players, %s, mode %s, deals %s, pacts %s: ties %d; rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
+		n, ps, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
 		100.0 * supply_out / matches, float(supply_out_round) / maxi(1, supply_out), 100.0 * lead4_wins / maxi(1, lead4), float(margins) / matches])
 	var by_seat := []
 	for i in n:
 		by_seat.append("%d: %.1f%%" % [i + 1, 100.0 * seat_wins[i] / matches])
 	lines.append("   wins by seat (fair %.1f%%): %s" % [fair, ", ".join(by_seat)])
 	if deals != "none":
-		lines.append("   deals a match: sealed %.2f, with a trade %.2f, kept %.2f, broken %.2f (caught %.2f); share broken %.0f%%" % [
+		lines.append("   deals a match: sealed %.2f, with a trade %.2f, kept %.2f, broken %.2f (caught %.2f); share broken %.0f%%; Pacts with the leader %.0f%%, of them broken %.0f%%" % [
 			float(dstat.sealed) / matches, float(dstat.trades) / matches, float(dstat.kept) / matches, float(dstat.broken) / matches,
-			float(dstat.caught) / matches, 100.0 * dstat.broken / maxi(1, dstat.sealed)])
+			float(dstat.caught) / matches, 100.0 * dstat.broken / maxi(1, dstat.sealed), 100.0 * dstat.leader / maxi(1, dstat.sealed),
+			100.0 * dstat.leader_broken / maxi(1, dstat.leader)])
 		var hw := []
 		for hb in ["honest", "opportunist"]:
 			if habit_seen[hb] > 0:
@@ -537,7 +553,10 @@ func _offer(s) -> void:
 	var me: int = s.turn
 	var n: int = s.seats.size()
 	var top := _leader(s, -1)
-	if pact.has(me) or me == top or s.seats[me].purgatory:
+	var leads: bool = me == top
+	if pact.has(me) or s.seats[me].purgatory or (leads and pact_kind == "small"):
+		return
+	if leads and s.seats[me].points < stake:
 		return
 	var best := -1
 	for i in n:
@@ -547,11 +566,14 @@ func _offer(s) -> void:
 			best = i
 	if best < 0:
 		return
-	var pc := {"partner": best, "offerer": me, "perks": {}}
-	var mirror := {"partner": me, "offerer": me, "perks": pc.perks}
+	var pc := {"partner": best, "offerer": me, "perks": {}, "leader": leads}
+	var mirror := {"partner": me, "offerer": me, "perks": pc.perks, "leader": leads}
 	pact[me] = pc
 	pact[best] = mirror
 	dstat.sealed += 1
+	if leads:
+		dstat.leader += 1
+		Rules.add_points(s, best, -Rules.add_points(s, me, -stake))   # E, F: the leader's stake, to the partner, for good
 	# the trade inside it, when the supply is empty
 	if s.supply == 0:
 		var price := 40
@@ -580,10 +602,12 @@ func _wants_betray(s, me: int, t: int, key: String) -> bool:
 		return false
 	if stop:
 		return true
-	# worth more than it costs on average: V x (1 - 2c) - c x P, c = 1/3
+	# worth more than it costs on average, against using the ability on another player: (1 - c) x k x V - c x P - V,
+	# c = 1/3, k = how many times it lands (2 in small, 1 in E and F, where this is never above 0)
 	var v := {"strike": 50, "deal": 50, "bite": 20, "spark": 37, "aura": 20}
-	var penalty: int = 50 + int(pact[me].perks.get(me, 0))
-	return v.get(key, 0) * (1.0 - 2.0 / 3.0) - penalty / 3.0 > 0.0
+	var penalty: int = due_base + int(pact[me].perks.get(me, 0))
+	var k := 2.0 if pact_kind == "small" else 1.0
+	return (2.0 / 3.0) * k * v.get(key, 0) - penalty / 3.0 - v.get(key, 0) > 0.0
 
 
 ## Break the seal: one die; caught on 1 or 2. Either way the Pact ends.
@@ -595,6 +619,8 @@ func _betray(s, me: int, t: int, key: String, a: Dictionary) -> void:
 	pact.erase(t)
 	betrayed[me] = true
 	dstat.broken += 1
+	if pc.get("leader", false):
+		dstat.leader_broken += 1
 	var p = s.seats[me]
 	if rng.randi_range(1, 6) <= 2:
 		dstat.caught += 1
@@ -610,11 +636,13 @@ func _betray(s, me: int, t: int, key: String, a: Dictionary) -> void:
 			p.used[key] = true
 		p.last_target[key] = t
 		Rules._targeted(s, me, t, {"superiority": []})
-		var due: int = -Rules.add_points(s, me, -(50 + int(pc.perks.get(me, 0))))
+		var due: int = -Rules.add_points(s, me, -(due_base + int(pc.perks.get(me, 0))))
 		Rules.add_points(s, t, due)
 		return
 	if not _try(s, key, a):
 		return
+	if pact_kind != "small":
+		return   # E, F: the ability lands once
 	var tp = s.seats[t]
 	match key:
 		"bite":
