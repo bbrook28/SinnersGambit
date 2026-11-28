@@ -14,12 +14,12 @@ const MatchLog = preload("res://ui/match_log.gd")
 const FELL_FILE := preload("res://assets/fonts/IMFellEnglish-NoDigits.ttf")
 const DIGITS_TEXT := preload("res://assets/fonts/Digits-Text.ttf")
 
-const BG := Color("14161c")
-const PANEL := Color("22262f")
+const BG := Color("181b22")
+const PANEL := Color("272c37")
 const PANEL_TURN := Color("343b4b")
 const PANEL_NEAR := Color("5a4310")   # a player within NEAR_GAP points of the goal
 const TEXT := Color("f2ead8")
-const DIM := Color("9aa0ad")
+const DIM := Color("c3c8d2")   # 9aa0ad before 0.24.0: under 4.5 to 1 on the turn box
 const GOLD := Color("e8c06a")
 const DARK := Color("14161c")
 const BAD := Color("ff6b5e")
@@ -126,7 +126,8 @@ var picking := false         # the players are picking their Sins, in seat order
 var picks: Array = []        # the Sins picked so far: picks[i] is seat i's
 var swap_refused: Array = [] # Lust's roll waiting to be scored: the swaps Whisper of Desire refuses, as [gave, got] faces
 
-var serif: FontVariation
+var serif: FontVariation      # IM Fell English: the players' and Sins' names and the headings (_serif)
+var plain: Font              # everything else, to be read at a glance: Godot's own font (Ben, 2026-11-28; was IM Fell before 0.24.0)
 var header: Label
 var panels: Array = []       # one Dictionary of nodes a seat
 var panel_box: VBoxContainer # the seats' boxes: rebuilt for each match's number of players
@@ -169,6 +170,7 @@ func _init() -> void:
 	serif = FontVariation.new()
 	serif.base_font = FELL_FILE
 	serif.fallbacks = [DIGITS_TEXT]
+	plain = ThemeDB.fallback_font
 
 
 func _ready() -> void:
@@ -216,7 +218,7 @@ func _space() -> void:
 		n.col.add_theme_constant_override("separation", ROW_LINES + grown("lines"))
 		n.box.set_content_margin(SIDE_TOP, ROW_PAD + grown("pad"))
 		n.box.set_content_margin(SIDE_BOTTOM, ROW_PAD + grown("pad"))
-		n.dice.custom_minimum_size = Vector2(230, die_px())   # the line is as tall in every box, whatever its dice
+		n.dice.custom_minimum_size = Vector2(220, die_px())   # the line is as tall in every box, whatever its dice
 		var d := die_px(n.roll.get_child_count())
 		for c in n.roll.get_children():
 			if c is PanelContainer:   # a die
@@ -1333,7 +1335,7 @@ func _view_ability() -> void:
 func _build() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var th := Theme.new()
-	th.default_font = serif
+	th.default_font = plain
 	th.default_font_size = SIZE_TEXT
 	th.set_color("font_color", "Label", TEXT)
 	theme = th
@@ -1405,6 +1407,7 @@ func _build() -> void:
 	lower_col = lv0
 	lv0.minimum_size_changed.connect(func(): lower.custom_minimum_size = Vector2(0, lv0.get_combined_minimum_size().y))
 	title = _label("", SIZE_TITLE, GOLD)
+	_serif(title)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_gap = MarginContainer.new()   # no margin, so no height of its own, until _space gives it one
 	title_gap.add_child(title)
@@ -1425,7 +1428,7 @@ func _build() -> void:
 	howto.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(howto)
 	var cv := _page(howto, top + 30, bottom, 30)
-	cv.add_child(_label("How to play", SIZE_POINTS, GOLD))
+	cv.add_child(_serif(_label("How to play", SIZE_POINTS, GOLD)))
 	for line in HOWTO:
 		var l := _label(line, SIZE_NAME, TEXT)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1450,6 +1453,7 @@ func _build() -> void:
 	add_child(sin_card)
 	var sv := _page(sin_card, top + 30, bottom, 30)
 	sin_title = _label("", SIZE_POINTS, GOLD)
+	_serif(sin_title)
 	sv.add_child(sin_title)
 	sin_text = _label("", SIZE_NAME, TEXT)
 	sin_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1466,7 +1470,7 @@ func _build() -> void:
 	log_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(log_card)
 	var lv := _page(log_card, top + 30, bottom, 20)
-	lv.add_child(_label("Match log", SIZE_POINTS, GOLD))
+	lv.add_child(_serif(_label("Match log", SIZE_POINTS, GOLD)))
 	var log_hint := _label("Every move, newest first. R is the round; in brackets, the change to that player's points and their total.", SIZE_SMALL, DIM)
 	log_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lv.add_child(log_hint)
@@ -1489,6 +1493,7 @@ func _build() -> void:
 	add_child(pick_card)
 	var pv := _page(pick_card, top + 30, bottom, 12)
 	pick_title = _label("", SIZE_TITLE, GOLD)
+	_serif(pick_title)
 	pv.add_child(pick_title)
 	var pick_hint := _label("Pass the phone in seat order. Each player taps a free Sin.", SIZE_SMALL, DIM)
 	pick_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1541,7 +1546,7 @@ func _panel(i: int) -> Control:
 	var top_sep := 14
 	top.add_theme_constant_override("separation", top_sep)
 	v.add_child(top)
-	top.add_child(_label(seat_name(i), SIZE_NAME, SEAT_COLORS[i]))
+	top.add_child(_serif(_label(seat_name(i), SIZE_NAME, SEAT_COLORS[i])))
 	# a wider gap after the name only: the row's separation on each side of this, and the rest here
 	var name_gap := Control.new()
 	name_gap.custom_minimum_size = Vector2(NAME_GAP - 2 * top_sep, 0)
@@ -1549,6 +1554,7 @@ func _panel(i: int) -> Control:
 	var sin_btn := _button("sin%d" % i, "", _on_sin.bind(i))
 	sin_btn.custom_minimum_size = Vector2(190, 72)
 	sin_btn.add_theme_font_size_override("font_size", SIZE_SMALL)
+	_serif(sin_btn)
 	top.add_child(sin_btn)
 	var tag := _label("", 28, GOLD)
 	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1556,12 +1562,13 @@ func _panel(i: int) -> Control:
 	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top.add_child(tag)
 	var points := _label("0", SIZE_POINTS, TEXT)
+	points.custom_minimum_size.y = 100   # the line IM Fell's digits took before 0.24.0, so the boxes keep their size (tests/table_test.gd)
 	top.add_child(points)
 	var low := HBoxContainer.new()
 	low.add_theme_constant_override("separation", 14)
 	v.add_child(low)
 	var dice := _label("", SIZE_TEXT, TEXT)
-	dice.custom_minimum_size = Vector2(230, DIE)
+	dice.custom_minimum_size = Vector2(220, DIE)
 	dice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	low.add_child(dice)
 	var roll := HFlowContainer.new()
@@ -1575,7 +1582,7 @@ func _panel(i: int) -> Control:
 	scored.size_flags_vertical = Control.SIZE_FILL
 	low.add_child(scored)
 	var spark := _button("spark%d" % i, "Spark\nof Rage", func(): _on_ability("spark", wrath_seat(), {"target": i}))
-	spark.custom_minimum_size = Vector2(130, DIE)
+	spark.custom_minimum_size = Vector2(120, DIE)
 	spark.add_theme_font_size_override("font_size", 26)
 	spark.visible = false
 	low.add_child(spark)
@@ -1606,7 +1613,7 @@ func _die(face: int, px: int) -> Control:
 func _dice_row(seat: int, allowed: Callable, why := Callable()) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
-	var l := _label(seat_name(seat), SIZE_TEXT, SEAT_COLORS[seat])
+	var l: Label = _serif(_label(seat_name(seat), SIZE_TEXT, SEAT_COLORS[seat]))
 	l.custom_minimum_size = Vector2(190, PICK)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(l)
@@ -1654,7 +1661,7 @@ func _pick_entry(sin: String) -> Control:
 	pc.add_child(v)
 	var t1: Dictionary = Sins.INFO[sin].t1
 	var t2: Dictionary = Sins.INFO[sin].t2
-	v.add_child(_label(sin.capitalize() + ("%staken by %s" % [TAG_SEP, seat_name(by)] if taken else ""), SIZE_TEXT, DIM if taken else GOLD))
+	v.add_child(_serif(_label(sin.capitalize() + ("%staken by %s" % [TAG_SEP, seat_name(by)] if taken else ""), SIZE_TEXT, DIM if taken else GOLD)))
 	for line in ["%s: %s" % [t1.name, Sins.text(t1.key, seats)], "%s (%d): %s" % [t2.name, Sins.cost(s.cfg, t2.key), Sins.text(t2.key, seats)]]:
 		var l := _label(line, 26, DIM if taken else TEXT)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1714,6 +1721,12 @@ func _ability_button(key: String, label: String) -> Button:
 		b.add_theme_stylebox_override("disabled", off)
 		b.add_theme_color_override("font_disabled_color", GOLD if used else DIM)
 	return b
+
+
+## Sets a name or a heading in IM Fell English.
+func _serif(c: Control) -> Control:
+	c.add_theme_font_override("font", serif)
+	return c
 
 
 func _label(t: String, size_px: int, color: Color) -> Label:
