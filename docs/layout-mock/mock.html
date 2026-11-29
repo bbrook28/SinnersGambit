@@ -3,263 +3,108 @@
 <head>
 <meta charset="utf-8">
 <title>Turn screen mock</title>
-<!-- Phase 3a mock for Ben (not game code). Real window art and the game's fonts and colours; each phone is 393 x 852 pt
-     (an iPhone 15), safe area 59 pt top and 34 pt bottom shaded. Rendered to PNGs by tools/render_mock.js. -->
+<!-- Phase 3a mock for Ben (not game code), written by a generator from one game state so every sum adds up.
+     Real window art and the game's fonts and colours; each phone is 393 x 852 pt, safe area 59 pt top and 34 pt bottom shaded.
+     Rendered to PNGs (and checked for overflow and text sizes) by tools/render_mock.js. -->
 <style>
 @font-face { font-family: Cinzel; src: url(../../assets/fonts/Cinzel.ttf); font-weight: 400 900; }
 @font-face { font-family: Garamond; src: url(../../assets/fonts/EBGaramond.ttf); font-weight: 400 800; }
-:root {
-  --bg: #15121a; --panel: #231c24; --bone: #efe6d2; --gold: #d8b15a; --ox: #a8383c; --muted: #b9b0a6;
-  --off: #958d8a; --red: #e06a62; --purg: #6a2226; --line: #4a3f48;
-  --p1: #ff8a7a; --p2: #6fb8ff; --p3: #7fe08a; --p4: #ffd24a;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: #0b090d; display: flex; flex-wrap: wrap; gap: 40px; padding: 40px; font-family: Garamond, serif; color: var(--bone); }
-.phone { width: 393px; height: 852px; background: var(--bg); position: relative; overflow: hidden; border-radius: 0; }
-.safe-top, .safe-bot { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 6px, transparent 6px 12px); }
-.safe-top { top: 0; height: 59px; } .safe-bot { bottom: 0; height: 34px; }
-.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 126px; height: 37px; border-radius: 20px; background: #000; }
-.homebar { position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.55); }
-.content { position: absolute; top: 59px; bottom: 34px; left: 16px; right: 16px; display: flex; flex-direction: column; }
-.cz { font-family: Cinzel, serif; font-weight: 700; letter-spacing: .02em; }
-.cz6 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .04em; }
-.g { font-family: Garamond, serif; font-size: 17px; line-height: 1.2; }
-.small { font-size: 16px; }
-/* the top bar: round, the pot (always on), Log and Menu */
-.top { height: 44px; display: flex; align-items: center; gap: 8px; }
-.top .round { flex: 1; font-size: 13px; color: var(--muted); white-space: nowrap; }
-.pot { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 16px; font-size: 14px; color: var(--bone); }
-.pot .pd { width: 16px; height: 16px; border-radius: 4px; background: var(--bone); }
-.pot.bump { border-color: var(--gold); box-shadow: 0 0 12px rgba(216,177,90,.55); color: var(--gold); }
-.iconbtn { height: 32px; min-width: 44px; padding: 0 10px; border: 1px solid #6b5e68; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
-/* the rivals: the windows, shown off */
-.rivals { display: flex; justify-content: space-between; margin-top: 6px; }
-.rival { width: 112px; display: flex; flex-direction: column; align-items: center; position: relative; }
-.win { position: relative; width: 104px; height: 133px; border-radius: 52px 52px 6px 6px; overflow: hidden; border: 2px solid #3a3038; background: #2b2230; }
-.win img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.win.lead { border-color: var(--gold); }
-.win.dim img { filter: grayscale(.8) brightness(.45); }
-.win.target { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(216,177,90,.35), 0 0 22px rgba(216,177,90,.45); }
-.win.hit img { filter: brightness(.75) sepia(.3) hue-rotate(-20deg) saturate(1.6); }
-.win.purg { border-color: var(--purg); }
-.win.purg img { filter: grayscale(.55) brightness(.5) sepia(.6) hue-rotate(-30deg) saturate(2.2); }
-.plate { margin-top: -14px; z-index: 2; min-width: 96px; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
-.plate.gold { background: var(--gold); color: var(--bg); border-color: var(--gold); }
-.plate .n { font-size: 11px; white-space: nowrap; } .plate .s { font-size: 17px; }
-.minidice { display: flex; gap: 3px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
-.d { width: 20px; height: 20px; border-radius: 5px; background: var(--bone); color: var(--bg); font-family: Cinzel; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; }
-.d.lo { background: transparent; color: var(--muted); border: 1.5px solid #7a6e78; }
-.badge { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); padding: 4px 9px; border-radius: 12px; background: rgba(21,18,26,.88); border: 1px solid var(--gold); color: var(--gold); font-size: 15px; white-space: nowrap; z-index: 3; }
-.badge.red { border-color: var(--red); color: var(--red); font-size: 26px; padding: 2px 12px; top: 40px; }
-.why { margin-top: 4px; font-size: 16px; color: var(--off); }
-/* the active player: dice, the roll and the choices, front and centre */
-.me { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--panel); border: 2px solid var(--ox); }
-.me.purgp { border-color: var(--purg); background: #1d1418; }
-.mehead { display: flex; gap: 12px; align-items: center; }
-.mewin { width: 92px; height: 118px; border-radius: 46px 46px 6px 6px; }
-.mehead .who { font-size: 20px; color: var(--p1); }
-.mehead .sub { color: var(--muted); }
-.roll { font-size: 54px; color: var(--gold); line-height: 1; margin-top: 4px; }
-.total { color: var(--muted); font-size: 17px; margin-top: 2px; }
-.tray { display: flex; justify-content: center; gap: 9px; margin-top: 14px; flex-wrap: wrap; }
-.D { width: 58px; height: 58px; border-radius: 12px; background: var(--bone); color: var(--bg); font-family: Cinzel; font-weight: 700; font-size: 32px; display: flex; align-items: center; justify-content: center; position: relative; }
-.D.lo { background: transparent; color: var(--muted); border: 2px solid #7a6e78; }
-.D.bad { color: var(--red); border-color: var(--red); box-shadow: 0 0 0 2px rgba(224,106,98,.25), 0 0 18px rgba(224,106,98,.55); }
-.D.empty { background: transparent; border: 2px dashed var(--line); }
-.D.fly { position: absolute; width: 40px; height: 40px; font-size: 22px; border-radius: 9px; box-shadow: 0 0 18px rgba(216,177,90,.8); z-index: 5; }
-.hint { text-align: center; margin: 10px 0 8px; color: var(--bone); }
-/* the ability buttons: the live outcome on each; first tap arms, second fires */
-.acts { display: flex; flex-direction: column; gap: 8px; }
-.act { height: 52px; border: 1px solid #6b5e68; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; background: transparent; }
-.act .nm { font-size: 15px; }
-.act .out { font-size: 16px; color: var(--muted); }
-.act .out b { color: var(--bone); font-weight: 600; }
-.act.armed { border: 2px solid var(--gold); background: rgba(216,177,90,.10); }
-.act.armed .nm, .act.armed .out { color: var(--gold); }
-.act.off { opacity: .45; }
-.free { font-size: 12px; color: var(--bg); background: var(--gold); padding: 1px 5px; border-radius: 4px; margin-left: 6px; vertical-align: 2px; }
-.primary { margin-top: auto; height: 56px; border-radius: 12px; background: var(--gold); color: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 18px; }
-.secondary { height: 48px; border-radius: 12px; border: 1px solid #6b5e68; display: flex; align-items: center; justify-content: center; font-size: 15px; margin-top: 8px; }
-.banner { text-align: center; margin-top: 10px; font-size: 34px; color: var(--red); letter-spacing: .12em; text-shadow: 0 0 18px rgba(224,106,98,.6); }
-.path { position: absolute; border-top: 2px dashed rgba(216,177,90,.7); transform-origin: 0 0; z-index: 4; }
-.cap { position: absolute; left: 0; right: 0; bottom: -2px; }
-.label { font-family: Cinzel; font-weight: 600; font-size: 13px; color: #8d8490; margin: 0 0 8px 2px; letter-spacing: .06em; }
-/* the Sin pick screen */
-.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 8px; margin-top: 10px; }
-.cell { display: flex; flex-direction: column; align-items: center; }
-.cell .win { width: 82px; height: 105px; border-radius: 41px 41px 5px 5px; }
-.cell .nm { font-size: 13px; margin-top: 5px; }
-.cell.taken .nm { color: var(--off); }
-.cell .tk { font-size: 16px; color: var(--off); margin-top: 1px; }
-.sheet { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--panel); border: 2px solid var(--gold); }
-.sheet h3 { font-family: Cinzel; font-weight: 700; font-size: 22px; color: var(--gold); }
-.ab { margin-top: 10px; }
-.ab .an { font-family: Cinzel; font-weight: 700; font-size: 15px; }
-.ab .tier { font-family: Garamond; font-size: 16px; color: var(--muted); margin-left: 6px; }
-.ab p { font-size: 17px; line-height: 1.22; margin-top: 2px; }
+:root { --bg:#15121a; --panel:#231c24; --bone:#efe6d2; --gold:#d8b15a; --ox:#a8383c; --muted:#b9b0a6; --off:#958d8a;
+  --red:#e06a62; --purg:#6a2226; --line:#4a3f48; --p1:#ff8a7a; --p2:#6fb8ff; --p3:#7fe08a; --p4:#ffd24a; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:#0b090d; display:flex; flex-wrap:wrap; gap:40px; padding:40px; font-family:Garamond, serif; color:var(--bone); }
+.phone { width:393px; height:852px; background:var(--bg); position:relative; overflow:hidden; }
+.safe-top,.safe-bot { position:absolute; left:0; right:0; background:repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 6px,transparent 6px 12px); }
+.safe-top { top:0; height:59px; } .safe-bot { bottom:0; height:34px; }
+.island { position:absolute; top:11px; left:50%; transform:translateX(-50%); width:126px; height:37px; border-radius:20px; background:#000; }
+.homebar { position:absolute; bottom:9px; left:50%; transform:translateX(-50%); width:134px; height:5px; border-radius:3px; background:rgba(255,255,255,.55); }
+.content { position:absolute; top:59px; bottom:34px; left:16px; right:16px; display:flex; flex-direction:column; }
+.cz { font-family:Cinzel, serif; font-weight:700; letter-spacing:.02em; }
+.cz6 { font-family:Cinzel, serif; font-weight:600; letter-spacing:.04em; }
+.g { font-family:Garamond, serif; font-size:17px; line-height:1.2; }
+.g16 { font-family:Garamond, serif; font-size:16px; line-height:1.2; }
+.top { height:44px; display:flex; align-items:center; gap:8px; }
+.round { flex:1; font-size:13px; color:var(--muted); white-space:nowrap; }
+.pot { display:flex; align-items:center; gap:6px; height:32px; padding:0 10px; border:1px solid var(--line); border-radius:16px; font-size:14px; }
+.pot .pd { width:16px; height:16px; border-radius:4px; background:var(--bone); }
+.pot.bump { border-color:var(--gold); box-shadow:0 0 12px rgba(216,177,90,.55); color:var(--gold); }
+.iconbtn { height:32px; min-width:44px; padding:0 10px; border:1px solid #6b5e68; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; }
+.rivals { display:flex; justify-content:space-between; margin-top:6px; }
+.rival { width:112px; display:flex; flex-direction:column; align-items:center; position:relative; }
+.win { position:relative; width:104px; height:133px; border-radius:52px 52px 6px 6px; overflow:hidden; border:2px solid #3a3038; background:#2b2230; }
+.win img { width:100%; height:100%; object-fit:cover; display:block; }
+.win.lead { border-color:var(--gold); }
+.win.dim img { filter:grayscale(.8) brightness(.45); }
+.win.target { border-color:var(--gold); box-shadow:0 0 0 3px rgba(216,177,90,.35),0 0 22px rgba(216,177,90,.45); }
+.win.hit img { filter:brightness(.75) sepia(.3) hue-rotate(-20deg) saturate(1.6); }
+.win.purg { border-color:var(--purg); }
+.win.purg img { filter:grayscale(.55) brightness(.5) sepia(.6) hue-rotate(-30deg) saturate(2.2); }
+.win.choose { border-color:var(--p2); box-shadow:0 0 0 3px rgba(111,184,255,.35),0 0 22px rgba(111,184,255,.45); }
+.plate { margin-top:-14px; z-index:2; min-width:100px; padding:3px 8px; border-radius:6px; background:var(--panel); border:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
+.plate.gold { background:var(--gold); color:var(--bg); border-color:var(--gold); }
+.plate .n { font-size:11px; white-space:nowrap; } .plate .s { font-size:17px; }
+/* the fixed space under each plate: last roll or a reason, never more, so arming moves nothing */
+.under { height:48px; width:112px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:6px; overflow:hidden; text-align:center; }
+.minidice { display:flex; gap:3px; flex-wrap:wrap; justify-content:center; }
+.d { width:20px; height:20px; border-radius:5px; background:var(--bone); color:var(--bg); font-family:Cinzel; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center; }
+.d.lo { background:transparent; color:var(--muted); border:1.5px solid #7a6e78; }
+.d.out { background:transparent; border:1.5px dashed var(--p2); color:var(--p2); }
+.why { font-size:16px; color:var(--off); line-height:1.15; }
+.badge { position:absolute; top:46px; left:50%; transform:translateX(-50%); padding:3px 9px; border-radius:12px; background:rgba(21,18,26,.9); border:1px solid var(--gold); color:var(--gold); font-size:16px; white-space:nowrap; z-index:3; }
+.badge.red { border-color:var(--red); color:var(--red); font-size:26px; padding:2px 12px; top:40px; }
+.choices { position:absolute; left:4px; right:4px; bottom:18px; display:flex; flex-direction:column; gap:6px; z-index:3; }
+.choice { height:46px; border-radius:8px; background:rgba(21,18,26,.92); border:2px solid var(--p2); color:var(--bone); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:13px; line-height:1.1; }
+.choice small { font-family:Garamond; font-weight:400; font-size:16px; letter-spacing:0; color:var(--muted); }
+.me { margin-top:6px; padding:12px; border-radius:12px; background:var(--panel); border:2px solid var(--ox); position:relative; }
+.me.purgp { border-color:var(--purg); background:#1d1418; }
+.mehead { display:flex; gap:12px; align-items:center; }
+.mewin { width:92px; height:118px; border-radius:46px 46px 6px 6px; }
+.who { font-size:20px; } .sub { color:var(--muted); }
+.roll { font-size:54px; color:var(--gold); line-height:1; margin-top:4px; }
+.total { color:var(--muted); font-size:17px; margin-top:2px; }
+.tray { display:flex; justify-content:center; gap:9px; margin-top:14px; flex-wrap:wrap; }
+.D { width:58px; height:58px; border-radius:12px; background:var(--bone); color:var(--bg); font-family:Cinzel; font-weight:700; font-size:32px; display:flex; align-items:center; justify-content:center; position:relative; }
+.D.lo { background:transparent; color:var(--muted); border:2px solid #7a6e78; }
+.D.bad { color:var(--red); border-color:var(--red); box-shadow:0 0 0 2px rgba(224,106,98,.25),0 0 18px rgba(224,106,98,.55); }
+.D.empty { background:transparent; border:2px dashed var(--line); }
+.D.gone { opacity:.2; }
+.D.loan { box-shadow:0 0 0 3px var(--p2); }
+.D .tag { position:absolute; top:-9px; right:-9px; background:var(--p2); color:var(--bg); font-size:11px; padding:2px 5px; border-radius:7px; white-space:nowrap; }
+.fly { position:absolute; width:40px; height:40px; font-size:22px; border-radius:9px; box-shadow:0 0 18px rgba(216,177,90,.8); z-index:5; }
+.path { position:absolute; border-top:2px dashed rgba(216,177,90,.7); transform-origin:0 0; z-index:4; }
+.note { text-align:center; margin:10px 0 0; }
+.banner { text-align:center; margin-top:10px; font-size:34px; color:var(--red); letter-spacing:.12em; text-shadow:0 0 18px rgba(224,106,98,.6); }
+.acts { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+.act { height:52px; border:1px solid #6b5e68; border-radius:10px; display:flex; align-items:center; justify-content:space-between; padding:0 14px; }
+.act .nm { font-size:15px; } .act .out { font-size:16px; color:var(--muted); } .act .out b { color:var(--bone); font-weight:600; }
+.act .cx { font-size:15px; color:var(--gold); }
+.act.armed { border:2px solid var(--gold); background:rgba(216,177,90,.10); } .act.armed .nm { color:var(--gold); }
+.act.off { opacity:.45; }
+.primary { margin-top:auto; min-height:56px; border-radius:12px; background:var(--gold); color:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:18px; padding:6px 0; }
+.primary small { font-family:Garamond; font-weight:500; font-size:16px; letter-spacing:0; }
+.primary.dim { opacity:.45; }
+.grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px 8px; margin-top:10px; }
+.cell { display:flex; flex-direction:column; align-items:center; }
+.cell .win { width:82px; height:105px; border-radius:41px 41px 5px 5px; }
+.cell .nm { font-size:13px; margin-top:5px; } .cell.taken .nm { color:var(--off); }
+.cell .tk { font-size:16px; color:var(--off); margin-top:1px; }
+.sheet { margin-top:14px; padding:14px; border-radius:12px; background:var(--panel); border:2px solid var(--gold); }
+.sheet h3 { font-family:Cinzel; font-weight:700; font-size:22px; color:var(--gold); }
+.ab { margin-top:10px; } .ab .an { font-family:Cinzel; font-weight:700; font-size:15px; }
+.ab .tier { font-family:Garamond; font-size:16px; color:var(--muted); margin-left:6px; }
+.ab p { font-size:17px; line-height:1.22; margin-top:2px; }
 </style>
 </head>
 <body>
-
-<!-- 1. The turn screen: Gluttony on 5 dice after the roll -->
-<div class="phone" id="turn">
-  <div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div>
-  <div class="content">
-    <div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div>
-    <div class="rivals">
-      <div class="rival"><div class="win lead"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">830</span></div><div class="minidice"><span class="d lo">2</span><span class="d lo">2</span><span class="d">6</span></div></div>
-      <div class="rival"><div class="win"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p3)">PLAYER 3</span><span class="s">610</span></div><div class="minidice"><span class="d lo">1</span><span class="d lo">3</span><span class="d">5</span></div></div>
-      <div class="rival"><div class="win"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p4)">PLAYER 4</span><span class="s">640</span></div><div class="minidice"><span class="d">6</span><span class="d">6</span><span class="d">4</span></div></div>
-    </div>
-    <div class="me">
-      <div class="mehead">
-        <div class="win mewin"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div>
-        <div><div class="who cz">PLAYER 1</div><div class="g sub">Gluttony · your turn</div><div class="roll cz">+150</div><div class="total">630 → 780</div></div>
-      </div>
-      <div class="tray"><div class="D">6</div><div class="D">5</div><div class="D">4</div><div class="D lo">2</div><div class="D lo">1</div></div>
-    </div>
-    <div class="g hint">One ability, then end your turn.</div>
-    <div class="acts">
-      <div class="act"><span class="nm cz">Feast</span><span class="out g"><b>+90</b>, your 4 goes to the pot</span></div>
-      <div class="act"><span class="nm cz">Voracious Bite</span><span class="out g"><b>+20</b> from a player, costs 20</span></div>
-      <div class="act"><span class="nm cz">Buy a die</span><span class="out g"><b>-50</b>, 6 dice next turn</span></div>
-    </div>
-    <div class="primary cz">End turn</div>
-  </div>
-</div>
-
-<!-- 2. An ability armed: Bite tapped once; the rival windows are the targets, each showing what it does -->
-<div class="phone" id="armed">
-  <div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div>
-  <div class="content">
-    <div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div>
-    <div class="rivals">
-      <div class="rival"><div class="win target"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="badge g">you +20, P2 -20</div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">830</span></div><div class="minidice"><span class="d lo">2</span><span class="d lo">2</span><span class="d">6</span></div></div>
-      <div class="rival"><div class="win dim"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="plate cz"><span class="n" style="color:var(--off)">PLAYER 3</span><span class="s" style="color:var(--off)">610</span></div><div class="why g">Hit last time</div></div>
-      <div class="rival"><div class="win target"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="badge g">you 0, P4 -20</div><div class="plate cz"><span class="n" style="color:var(--p4)">PLAYER 4</span><span class="s">640</span></div><div class="why g" style="color:var(--gold)">Armed: you lose 20</div></div>
-    </div>
-    <div class="me">
-      <div class="mehead">
-        <div class="win mewin"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div>
-        <div><div class="who cz">PLAYER 1</div><div class="g sub">Gluttony · your turn</div><div class="roll cz">+150</div><div class="total">630 → 780</div></div>
-      </div>
-      <div class="tray"><div class="D">6</div><div class="D">5</div><div class="D">4</div><div class="D lo">2</div><div class="D lo">1</div></div>
-    </div>
-    <div class="g hint" style="color:var(--gold)">Tap a window to bite.</div>
-    <div class="acts">
-      <div class="act off"><span class="nm cz">Feast</span><span class="out g"><b>+90</b>, your 4 goes to the pot</span></div>
-      <div class="act armed"><span class="nm cz">Voracious Bite</span><span class="out cz" style="font-size:15px">Cancel</span></div>
-      <div class="act off"><span class="nm cz">Buy a die</span><span class="out g"><b>-50</b>, 6 dice next turn</span></div>
-    </div>
-    <div class="primary cz" style="opacity:.45">End turn</div>
-  </div>
-</div>
-
-<!-- 3. The result plays on the window: Bite landed on Player 2; a die leaves for the pot (Feast, a later turn) -->
-<div class="phone" id="result">
-  <div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div>
-  <div class="content">
-    <div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz bump"><span class="pd"></span>POT 7</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div>
-    <div class="rivals">
-      <div class="rival"><div class="win hit"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="badge red cz">-20</div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">810</span></div><div class="minidice"><span class="d lo">2</span><span class="d lo">2</span><span class="d">6</span></div></div>
-      <div class="rival"><div class="win"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p3)">PLAYER 3</span><span class="s">610</span></div><div class="minidice"><span class="d lo">1</span><span class="d lo">3</span><span class="d">5</span></div></div>
-      <div class="rival"><div class="win"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p4)">PLAYER 4</span><span class="s">640</span></div><div class="minidice"><span class="d">6</span><span class="d">6</span><span class="d">4</span></div></div>
-    </div>
-    <div class="me" style="position:relative">
-      <div class="mehead">
-        <div class="win mewin"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div>
-        <div><div class="who cz">PLAYER 1</div><div class="g sub">Gluttony · your turn</div><div class="roll cz" style="color:var(--bone)">800</div><div class="total" style="color:var(--gold)">+20 from Player 2</div></div>
-      </div>
-      <div class="tray"><div class="D">6</div><div class="D">5</div><div class="D" style="opacity:.2">4</div><div class="D lo">2</div><div class="D lo">1</div></div>
-    </div>
-    <div class="D fly" style="left:214px; top:150px;">4</div>
-    <div class="path" style="left:200px; top:330px; width:262px; transform: rotate(-80deg);"></div>
-    <div class="g hint">Bite took 20 from Player 2. The 4 you fed goes to the pot.</div>
-    <div class="acts">
-      <div class="act off"><span class="nm cz">Feast</span><span class="out g">used this turn</span></div>
-      <div class="act off"><span class="nm cz">Voracious Bite</span><span class="out g">one ability a turn</span></div>
-      <div class="act"><span class="nm cz">Buy a die</span><span class="out g"><b>-50</b>, 5 dice next turn</span></div>
-    </div>
-    <div class="primary cz">End turn</div>
-  </div>
-</div>
-
-<!-- 4. Purgatory: the lows were lit first, then the window darkens and the banner drops -->
-<div class="phone" id="purgatory">
-  <div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div>
-  <div class="content">
-    <div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div>
-    <div class="rivals">
-      <div class="rival"><div class="win"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p1)">PLAYER 1</span><span class="s">800</span></div><div class="minidice"><span class="d">6</span><span class="d">5</span><span class="d lo">2</span><span class="d lo">1</span></div></div>
-      <div class="rival"><div class="win lead"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">810</span></div><div class="minidice"><span class="d lo">2</span><span class="d lo">2</span><span class="d">6</span></div></div>
-      <div class="rival"><div class="win"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p3)">PLAYER 3</span><span class="s">610</span></div><div class="minidice"><span class="d lo">1</span><span class="d lo">3</span><span class="d">5</span></div></div>
-    </div>
-    <div class="me purgp" style="position:relative">
-      <div class="mehead">
-        <div class="win mewin purg"><img src="../../assets/art/runtime/sins/pride_window.png"></div>
-        <div><div class="who cz" style="color:var(--p4)">PLAYER 4</div><div class="g sub">Pride · your turn</div><div class="roll cz" style="color:var(--red)">+0</div><div class="total">640, no score</div></div>
-      </div>
-      <div class="banner cz">PURGATORY</div>
-      <div class="tray"><div class="D lo bad">1</div><div class="D lo bad">3</div><div class="D lo bad">2</div><div class="D lo bad">2</div></div>
-          </div>
-    <div class="g hint">Every die shows 1, 2 or 3. Next turn, roll at least one 1, 2 or 3 to get out.</div>
-    <div class="acts">
-      <div class="act off"><span class="nm cz">Hubris</span><span class="out g">no abilities in Purgatory</span></div>
-      <div class="act off"><span class="nm cz">Buy a die</span><span class="out g">no buying in Purgatory</span></div>
-    </div>
-    <div class="primary cz">End turn</div>
-  </div>
-</div>
-
-<!-- 5. Before the roll, an ability with odds: Hubris armed (first tap); a second tap declares -->
-<div class="phone" id="hubris">
-  <div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div>
-  <div class="content">
-    <div class="top"><div class="round cz6">ROUND 5 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 5</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div>
-    <div class="rivals">
-      <div class="rival"><div class="win"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p1)">PLAYER 1</span><span class="s">800</span></div><div class="minidice"><span class="d">6</span><span class="d">5</span><span class="d lo">2</span><span class="d lo">1</span></div></div>
-      <div class="rival"><div class="win lead"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">810</span></div><div class="minidice"><span class="d lo">2</span><span class="d lo">2</span><span class="d">6</span></div></div>
-      <div class="rival"><div class="win"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="badge g">bar to beat</div><div class="plate cz"><span class="n" style="color:var(--p3)">PLAYER 3</span><span class="s">830</span></div><div class="minidice"><span class="d">6</span><span class="d">6</span><span class="d">5</span><span class="d">5</span><span class="d lo">3</span></div></div>
-    </div>
-    <div class="me">
-      <div class="mehead">
-        <div class="win mewin"><img src="../../assets/art/runtime/sins/pride_window.png"></div>
-        <div><div class="who cz" style="color:var(--p4)">PLAYER 4</div><div class="g sub">Pride · before your roll</div><div class="roll cz" style="color:var(--bone)">700</div><div class="total">5 dice ready</div></div>
-      </div>
-      <div class="tray"><div class="D empty"></div><div class="D empty"></div><div class="D empty"></div><div class="D empty"></div><div class="D empty"></div></div>
-    </div>
-    <div class="g hint" style="color:var(--gold)">Win and your roll scores 80 more. Lose and it scores 0.</div>
-    <div class="acts">
-      <div style="display:flex; gap:8px"><div class="act armed" style="flex:1; height:64px; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px"><span class="nm cz" style="white-space:nowrap">Confirm Hubris</span><span class="out g">Beat 220: about 4%</span></div><div class="act" style="width:96px; height:64px; justify-content:center"><span class="nm cz">Cancel</span></div></div>
-      <div class="act off"><span class="nm cz">Superiority</span><span class="out g">-40, the first attacker loses 20</span></div>
-    </div>
-    <div class="primary cz">Roll 5 dice</div>
-  </div>
-</div>
-
-<!-- 6. Sin pick: the seven windows, the chosen Sin's two abilities at reading size -->
-<div class="phone" id="pick">
-  <div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div>
-  <div class="content">
-    <div class="top"><div class="round cz6" style="color:var(--gold); font-size:15px">PLAYER 2 · PICK YOUR SIN</div><div class="iconbtn cz">Back</div></div>
-    <div class="g small" style="color:var(--muted)">Tap a window to read it. Pass the phone in seat order.</div>
-    <div class="grid">
-      <div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="nm cz">WRATH</div></div>
-      <div class="cell taken"><div class="win dim"><img src="../../assets/art/runtime/sins/greed_window.png"></div><div class="nm cz">GREED</div><div class="tk g">Player 1</div></div>
-      <div class="cell"><div class="win target"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="nm cz" style="color:var(--gold)">LUST</div></div>
-      <div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/envy_window.png"></div><div class="nm cz">ENVY</div></div>
-      <div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="nm cz">PRIDE</div></div>
-      <div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div class="nm cz">GLUTTONY</div></div>
-      <div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/sloth_window.png"></div><div class="nm cz">SLOTH</div></div>
-    </div>
-    <div class="sheet">
-      <h3>LUST</h3>
-      <div class="ab"><span class="an">Whisper of Desire</span><span class="tier">free</span><p>Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running.</p></div>
-      <div class="ab"><span class="an">Entangling Allure</span><span class="tier">10, from 350 points</span><p>Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them.</p></div>
-    </div>
-    <div class="primary cz">Take Lust</div>
-  </div>
-</div>
-
+<div class="phone" id="turn"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div><div class="rivals"><div class="rival"><div class="win lead"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">830</span></div><div class="under"><div class="minidice"><span class="d lo">2</span><span class="d lo">2</span><span class="d">6</span></div></div></div><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p3)">PLAYER 3</span><span class="s">610</span></div><div class="under"><div class="minidice"><span class="d lo">1</span><span class="d lo">3</span><span class="d">5</span></div></div></div><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p4)">PLAYER 4</span><span class="s">640</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">6</span><span class="d">4</span></div><div class="why" style="color:var(--gold)">Armed</div></div></div></div><div class="me"><div class="mehead"><div class="win mewin"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div><div class="who cz" style="color:var(--p1)">PLAYER 1</div><div class="g sub">Gluttony · your turn</div><div class="roll cz" style="color:var(--gold)">+150</div><div class="total">630 → 780</div></div></div><div class="tray"><div class="D">6</div><div class="D">5</div><div class="D">4</div><div class="D lo">2</div><div class="D lo">1</div></div></div><div class="acts"><div class="act "><span class="nm cz">Feast</span><span class="out g16"><b>+90</b>, your 4 goes to the pot</span></div><div class="act "><span class="nm cz">Voracious Bite</span><span class="out g16">pay 20, take 20 from a player</span></div><div class="act "><span class="nm cz">Buy a die</span><span class="out g16"><b>-50</b>, 6 dice next turn</span></div></div><div class="primary cz">End turn</div></div></div>
+<div class="phone" id="armed"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div><div class="rivals"><div class="rival"><div class="win target"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="badge g16">you 0, P2 -20</div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">830</span></div><div class="under"><div class="minidice"><span class="d lo">2</span><span class="d lo">2</span><span class="d">6</span></div></div></div><div class="rival"><div class="win dim"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="plate cz"><span class="n" style="color:var(--off)">PLAYER 3</span><span class="s">610</span></div><div class="under"><div class="why">Hit last time</div></div></div><div class="rival"><div class="win target"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="badge g16">you -20, P4 -20</div><div class="plate cz"><span class="n" style="color:var(--p4)">PLAYER 4</span><span class="s">640</span></div><div class="under"><div class="why" style="color:var(--gold)">Armed: you lose 20 more</div></div></div></div><div class="me"><div class="mehead"><div class="win mewin"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div><div class="who cz" style="color:var(--p1)">PLAYER 1</div><div class="g sub">Gluttony · your turn</div><div class="roll cz" style="color:var(--gold)">+150</div><div class="total">630 → 780</div></div></div><div class="tray"><div class="D">6</div><div class="D">5</div><div class="D">4</div><div class="D lo">2</div><div class="D lo">1</div></div></div><div class="acts"><div class="act off"><span class="nm cz">Feast</span><span class="out g16"><b>+90</b>, your 4 goes to the pot</span></div><div class="act armed"><span class="nm cz">Voracious Bite</span><span class="cx cz">Cancel</span></div><div class="act off"><span class="nm cz">Buy a die</span><span class="out g16"><b>-50</b>, 6 dice next turn</span></div></div><div class="primary cz dim">Tap a window to bite</div></div></div>
+<div class="phone" id="result_bite"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div><div class="rivals"><div class="rival"><div class="win hit"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="badge red cz">-20</div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">810</span></div><div class="under"><div class="minidice"><span class="d lo">2</span><span class="d lo">2</span><span class="d">6</span></div></div></div><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p3)">PLAYER 3</span><span class="s">610</span></div><div class="under"><div class="minidice"><span class="d lo">1</span><span class="d lo">3</span><span class="d">5</span></div></div></div><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p4)">PLAYER 4</span><span class="s">640</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">6</span><span class="d">4</span></div><div class="why" style="color:var(--gold)">Armed</div></div></div></div><div class="me"><div class="mehead"><div class="win mewin"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div><div class="who cz" style="color:var(--p1)">PLAYER 1</div><div class="g sub">Gluttony · your turn</div><div class="roll cz" style="color:var(--bone)">780</div><div class="total">paid 20, took 20 from Player 2</div></div></div><div class="tray"><div class="D">6</div><div class="D">5</div><div class="D">4</div><div class="D lo">2</div><div class="D lo">1</div></div></div><div class="acts"><div class="act off"><span class="nm cz">Feast</span><span class="out g16">one ability a turn</span></div><div class="act off"><span class="nm cz">Voracious Bite</span><span class="out g16">used this turn</span></div><div class="act "><span class="nm cz">Buy a die</span><span class="out g16"><b>-50</b>, 6 dice next turn</span></div></div><div class="primary cz">End turn</div></div></div>
+<div class="phone" id="result_feast"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz bump"><span class="pd"></span>POT 7</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div><div class="rivals"><div class="rival"><div class="win lead"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">830</span></div><div class="under"><div class="minidice"><span class="d lo">2</span><span class="d lo">2</span><span class="d">6</span></div></div></div><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p3)">PLAYER 3</span><span class="s">610</span></div><div class="under"><div class="minidice"><span class="d lo">1</span><span class="d lo">3</span><span class="d">5</span></div></div></div><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p4)">PLAYER 4</span><span class="s">640</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">6</span><span class="d">4</span></div><div class="why" style="color:var(--gold)">Armed</div></div></div></div><div class="me"><div class="mehead"><div class="win mewin"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div><div class="who cz" style="color:var(--p1)">PLAYER 1</div><div class="g sub">Gluttony · your turn</div><div class="roll cz" style="color:var(--bone)">870</div><div class="total">780 + 90 from Feast</div></div></div><div class="tray"><div class="D">6</div><div class="D">5</div><div class="D gone">4</div><div class="D lo">2</div><div class="D lo">1</div></div></div><div class="acts"><div class="act off"><span class="nm cz">Feast</span><span class="out g16">used this turn</span></div><div class="act off"><span class="nm cz">Voracious Bite</span><span class="out g16">one ability a turn</span></div><div class="act "><span class="nm cz">Buy a die</span><span class="out g16"><b>-50</b>, 5 dice next turn</span></div></div><div class="primary cz">End turn</div></div><div class="D fly" style="left:250px; top:150px;">4</div><div class="path" style="left:200px; top:420px; width:330px; transform:rotate(-74deg);"></div></div>
+<div class="phone" id="strike"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div><div class="rivals"><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p1)">PLAYER 1</span><span class="s">780</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">5</span><span class="d">4</span><span class="d lo">2</span><span class="d lo">1</span></div></div></div><div class="rival"><div class="win choose"><img src="../../assets/art/runtime/sins/lust_window.png"><div class="choices"><div class="choice cz">Lose 50</div><div class="choice cz">Lend a die<small>2 turns</small></div></div></div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">860</span></div><div class="under"><div class="why" style="color:var(--p2)">Player 2 chooses</div></div></div><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p4)">PLAYER 4</span><span class="s">640</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">6</span><span class="d">4</span></div><div class="why" style="color:var(--gold)">Armed</div></div></div></div><div class="me"><div class="mehead"><div class="win mewin"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div><div class="who cz" style="color:var(--p3)">PLAYER 3</div><div class="g sub">Wrath · your turn</div><div class="roll cz" style="color:var(--gold)">+170</div><div class="total">610 → 780, Strike -50: 730</div></div></div><div class="tray"><div class="D">6</div><div class="D">6</div><div class="D">5</div></div></div><div class="g note" style="color:var(--p2)">Player 2: tap your choice on your window.</div><div class="acts"><div class="act off"><span class="nm cz">Spark of Rage</span><span class="out g16">one ability a turn</span></div><div class="act armed"><span class="nm cz">Vengeful Strike</span><span class="out g16">waiting for Player 2</span></div></div><div class="primary cz dim">End turn</div></div></div>
+<div class="phone" id="hubris"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div><div class="rivals"><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p1)">PLAYER 1</span><span class="s">780</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">5</span><span class="d">4</span><span class="d lo">2</span><span class="d lo">1</span></div></div></div><div class="rival"><div class="win lead"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">860</span></div><div class="under"><div class="minidice"><span class="d">5</span><span class="d lo">1</span><span class="d lo">1</span></div><div class="why" style="color:var(--p2)">1 die out</div></div></div><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="badge g16">bar: 170</div><div class="plate cz"><span class="n" style="color:var(--p3)">PLAYER 3</span><span class="s">730</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">6</span><span class="d">5</span></div></div></div></div><div class="me"><div class="mehead"><div class="win mewin"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div><div class="who cz" style="color:var(--p4)">PLAYER 4</div><div class="g sub">Pride · before your roll</div><div class="roll cz" style="color:var(--bone)">640</div><div class="total">5 dice ready</div></div></div><div class="tray"><div class="D empty"></div><div class="D empty"></div><div class="D empty"></div><div class="D empty"></div><div class="D empty"></div></div></div><div class="acts"><div class="act armed"><span class="nm cz">Hubris</span><span class="cx cz">Cancel</span></div><div class="act off"><span class="nm cz">Superiority</span><span class="out g16">one ability a turn</span></div></div><div class="primary cz">Roll with Hubris<small>Beat 170: about 19%. Win +80, lose: 0.</small></div></div></div>
+<div class="phone" id="purgatory"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6">ROUND 4 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div><div class="rivals"><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p1)">PLAYER 1</span><span class="s">780</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">5</span><span class="d">4</span><span class="d lo">2</span><span class="d lo">1</span></div></div></div><div class="rival"><div class="win lead"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">860</span></div><div class="under"><div class="minidice"><span class="d">5</span><span class="d lo">1</span><span class="d lo">1</span></div><div class="why" style="color:var(--p2)">1 die out</div></div></div><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p3)">PLAYER 3</span><span class="s">730</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">6</span><span class="d">5</span></div></div></div></div><div class="me purgp"><div class="mehead"><div class="win mewin purg"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div><div class="who cz" style="color:var(--p4)">PLAYER 4</div><div class="g sub">Pride · your turn</div><div class="roll cz" style="color:var(--red)">+0</div><div class="total">640, no score</div></div></div><div class="banner cz">PURGATORY</div><div class="tray"><div class="D lo bad">1</div><div class="D lo bad">3</div><div class="D lo bad">2</div><div class="D lo bad">2</div><div class="D lo bad">1</div></div></div><div class="g note">Every die shows 1, 2 or 3. Next turn, roll at least one 1, 2 or 3 to get out.</div><div class="acts"><div class="act off"><span class="nm cz">Hubris</span><span class="out g16">no abilities in Purgatory</span></div><div class="act off"><span class="nm cz">Buy a die</span><span class="out g16">no buying in Purgatory</span></div></div><div class="primary cz">End turn</div></div></div>
+<div class="phone" id="loan"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6">ROUND 5 · TO 1000</div><div class="pot cz"><span class="pd"></span>POT 6</div><div class="iconbtn cz">Log</div><div class="iconbtn cz">Menu</div></div><div class="rivals"><div class="rival"><div class="win "><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p1)">PLAYER 1</span><span class="s">880</span></div><div class="under"><div class="minidice"><span class="d">6</span><span class="d">4</span><span class="d lo">1</span><span class="d lo">1</span><span class="d lo">2</span></div></div></div><div class="rival"><div class="win lead"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="plate gold cz"><span class="n">PLAYER 2</span><span class="s">900</span></div><div class="under"><div class="minidice"><span class="d">4</span><span class="d lo">1</span></div><div class="why" style="color:var(--p2)">1 die out</div></div></div><div class="rival"><div class="win purg"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="plate cz"><span class="n" style="color:var(--p4)">PLAYER 4</span><span class="s">640</span></div><div class="under"><div class="why" style="color:var(--red)">In Purgatory</div></div></div></div><div class="me"><div class="mehead"><div class="win mewin"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div><div class="who cz" style="color:var(--p3)">PLAYER 3</div><div class="g sub">Wrath · your turn</div><div class="roll cz" style="color:var(--gold)">+150</div><div class="total">730 → 880</div></div></div><div class="tray"><div class="D">6</div><div class="D">4</div><div class="D lo">2</div><div class="D loan">5<span class="tag cz">P2 · 1 MORE</span></div></div></div><div class="g note">The blue die is Player 2's. It goes back after your next turn.</div><div class="acts"><div class="act "><span class="nm cz">Spark of Rage</span><span class="out g16">make Player 1 reroll a 6</span></div><div class="act "><span class="nm cz">Vengeful Strike</span><span class="out g16"><b>-50</b>, they lose 50 or lend a die</span></div></div><div class="primary cz">End turn</div></div></div>
+<div class="phone" id="pick"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6" style="color:var(--gold); font-size:15px">PLAYER 2 · PICK YOUR SIN</div><div class="iconbtn cz">Back</div></div><div class="g16" style="color:var(--muted)">Tap a window to read it. Pass the phone in seat order.</div><div class="grid"><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="nm cz">WRATH</div></div><div class="cell taken"><div class="win dim"><img src="../../assets/art/runtime/sins/greed_window.png"></div><div class="nm cz">GREED</div><div class="tk g16">Player 1</div></div><div class="cell"><div class="win target"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="nm cz" style="color:var(--gold)">LUST</div></div><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/envy_window.png"></div><div class="nm cz">ENVY</div></div><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="nm cz">PRIDE</div></div><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div class="nm cz">GLUTTONY</div></div><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/sloth_window.png"></div><div class="nm cz">SLOTH</div></div></div><div class="sheet"><h3>LUST</h3><div class="ab"><span class="an">Whisper of Desire</span><span class="tier">free</span><p>Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running.</p></div><div class="ab"><span class="an">Entangling Allure</span><span class="tier">10, from 350 points</span><p>Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them.</p></div></div><div class="primary cz">Take Lust</div></div></div>
+<div class="phone" id="pick_envy"><div class="safe-top"><div class="island"></div></div><div class="safe-bot"><div class="homebar"></div></div><div class="content"><div class="top"><div class="round cz6" style="color:var(--gold); font-size:15px">PLAYER 2 · PICK YOUR SIN</div><div class="iconbtn cz">Back</div></div><div class="g16" style="color:var(--muted)">Tap a window to read it. Pass the phone in seat order.</div><div class="grid"><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/wrath_window.png"></div><div class="nm cz">WRATH</div></div><div class="cell taken"><div class="win dim"><img src="../../assets/art/runtime/sins/greed_window.png"></div><div class="nm cz">GREED</div><div class="tk g16">Player 1</div></div><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/lust_window.png"></div><div class="nm cz">LUST</div></div><div class="cell"><div class="win target"><img src="../../assets/art/runtime/sins/envy_window.png"></div><div class="nm cz" style="color:var(--gold)">ENVY</div></div><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/pride_window.png"></div><div class="nm cz">PRIDE</div></div><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/gluttony_window.png"></div><div class="nm cz">GLUTTONY</div></div><div class="cell"><div class="win"><img src="../../assets/art/runtime/sins/sloth_window.png"></div><div class="nm cz">SLOTH</div></div></div><div class="sheet"><h3>ENVY</h3><div class="ab"><span class="an">Green-Eyed Glance</span><span class="tier">free</span><p>Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running.</p></div><div class="ab"><span class="an">Jealous Grasp</span><span class="tier">20, from 350 points</span><p>Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running.</p></div></div><div class="primary cz">Take Envy</div></div></div>
 </body>
 </html>

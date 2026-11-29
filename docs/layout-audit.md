@@ -1,6 +1,6 @@
 # Layout audit (0.29.0) and the mock for 0.30.0
 
-Phase 3a, for Ben's OK before anything is built. No game code changed. The mock is `docs/layout-mock/mock.html` (real window art, the game's own fonts and colours), rendered to `docs/layout-mock/*.png` by `node tools/render_mock.js`. Each phone is 393 x 852 pt (an iPhone 15) with the safe area shaded: 59 pt at the top, 34 pt at the bottom.
+Phase 3a, for Ben's OK before anything is built. No game code changed. The mock is `docs/layout-mock/mock.html`, written by `python3 tools/gen_mock.py` from one game state so every score adds up (round 4, then round 5), with the real window art and the game's own fonts and colours. `node tools/render_mock.js` renders each phone to `docs/layout-mock/<screen>.png` and checks each one: nothing outside the safe area, nothing cut off or running into the bottom button, no Garamond under 16, and the active panel and buttons at the same height on the turn and armed screens. `docs/layout-mock/sheet.png` has all ten screens, 3 across. Each phone is 393 x 852 pt (an iPhone 15) with the safe area shaded: 59 pt at the top, 34 pt at the bottom.
 
 ## 1. The turn screen today
 
@@ -73,7 +73,10 @@ What they share, and what we take:
 - Embellished: dice drop into the tray and settle; the roll value counts up from 0; a scoring die lifts as it counts; the leader's window has a gold rim; points that change pop over the window they changed, gold or red.
 
 ### An ability in use (no new screen)
-- First tap arms: the button turns gold and says in words what a second tap on it does. Targeted abilities (Spark, Strike, Deal, Whisper, Allure, Bite, Aura, a Grasp copy of one) read "Cancel" on the armed button; targets that can be picked get a gold ring and a badge with their outcome ("you +20, P2 -20"), those that cannot are dimmed with the reason under the plate, and a tap on a window fires. Untargeted abilities (Feast, Hubris, Superiority, Glance) read "Confirm" plus the name ("Confirm Hubris") with the outcome, and a separate Cancel button sits beside it.
+- Arming moves nothing. Each rival has a fixed space under its plate (48 pt) for its last roll or one short reason ("Hit last time", "Armed", "1 die out"), so the active panel and the buttons sit at the same height whether an ability is armed or not.
+- First tap arms, and the armed button says in words what a second tap on it does. Targeted abilities (Spark, Strike, Deal, Whisper, Allure, Bite, Aura, a Grasp copy of one) read "Cancel"; targets that can be picked get a gold ring and a badge with their outcome (Bite, which costs 20 and steals 20: "you 0, P2 -20"; on an armed Pride: "you -20, P4 -20"), those that cannot are dimmed with the reason under the plate, and a tap on a window fires. The bottom button says "Tap a window to bite" and is off until then.
+- Hubris and Glance work on the roll: when armed, the ability button reads "Cancel" and the bottom button reads "Roll with Hubris" (or "Roll with Glance") with the odds line under it ("Beat 170: about 19%. Win +80, lose: 0."). Feast and Superiority keep "Confirm" plus the name on their own armed button, with the outcome, and a separate Cancel beside it.
+- Vengeful Strike and Cut a Deal: the target's two choices appear on the target's window, each at least 44 pt tall (`strike.png`: "Lose 50" and "Lend a die, 2 turns"); the target taps one, or says it and the player holding the phone taps it.
 - The result plays on the window it hit: the number pops there, the window flinches, the score ticks. The result card from 0.27.0 goes away; the log keeps the sentence.
 - Secret picks (Entangling Allure) still pass the phone, as now.
 
@@ -83,6 +86,7 @@ What they share, and what we take:
 
 ### A die that moves
 - A die taken by Allure, lent by Strike or Deal, given up by Feast, or bought flies as a small die along a short arc from where it was to where it goes (a window, your tray, or the pot), about 0.5 s; the pot or the window it lands on bumps and its count changes as it lands. The pot is always on screen in the top bar.
+- A borrowed die sits in the borrower's tray ringed in the lender's colour, with a tag naming the lender and the turns left ("P2 · 1 MORE"), and one line under the tray says when it goes back. The lender's window shows "1 die out" under the plate (`loan.png`).
 
 ### Pass the phone (between turns)
 - Always on: the next player's window large, their name and score, one line, the big button. Log and Menu stay.
@@ -99,15 +103,15 @@ What they share, and what we take:
 
 | Ben's point | Where in the mock |
 |---|---|
-| Your dice, roll value and choices front and centre; everything else stripped back | `turn.png`: the dice at 58 pt, +150 at 54 pt in gold, three ability rows and End turn at the bottom. The hint line, roll note and status words are gone or folded into the buttons. |
+| Your dice, roll value and choices front and centre; everything else stripped back | `turn.png`: the dice at 58 pt, +150 at 54 pt in gold, three ability rows and End turn at the bottom. No hint line in round 4 (it would say nothing new); the roll note and status words are gone or folded into the buttons. |
 | The art and the other players still shown off | Three rival windows at 104 x 133 pt across the top, your own at 92 x 118. |
-| Using an ability never leaves the turn screen | `armed.png` (Bite armed, rival windows are targets) and `result.png` (the -20 on Player 2's window). |
-| You know what an ability will do before using it | Every ability row shows its live outcome ("+90, your 4 goes to the pot", "-50, 6 dice next turn"); armed targets show "you +20, P2 -20" and "you 0, P4 -20" (Pride armed). `hubris.png`: "Beat 220: about 4%, then +80" (the exact chance for 5 dice from `tools/ability_audit.py`). First tap arms, second fires. |
+| Using an ability never leaves the turn screen | `armed.png` (Bite armed, rival windows are targets; nothing moves), `result_bite.png` (the -20 on Player 2's window; Gluttony stays on 780: paid 20, took 20) and `strike.png` (the target chooses on their window). One ability a turn: `result_feast.png` is the other choice for the same turn, not a second ability. |
+| You know what an ability will do before using it | Every ability row shows its live outcome ("+90, your 4 goes to the pot", "pay 20, take 20 from a player", "-50, 6 dice next turn"); armed targets show "you 0, P2 -20" and, on an armed Pride, "you -20, P4 -20". `hubris.png`: "Roll with Hubris" with "Beat 170: about 19%" (the exact chance for 5 dice, from `tools/ability_audit.py`). First tap arms, second fires. |
 | Purgatory animated, the offending dice lit first | `purgatory.png` is the last frame; the order and times are in section 3. |
-| A stolen or returned die travels; the pot always on screen | `result.png`: the fed 4 flies to the pot, which reads POT 7 and glows. The pot is in the top bar of every screen. |
+| A stolen or returned die travels; the pot always on screen | `result_feast.png`: the fed 4 flies to the pot, which reads POT 7 and glows; `loan.png`: the borrowed die is tagged with its lender and turns left. The pot is in the top bar of every screen. |
 | The title host animated in engine, slow, smooth, 60 FPS | Section 3, Title. Not drawn in the mock (it moves). |
 | Fonts as now; the safe area respected | Cinzel Bold for names, numbers, dice and buttons; EB Garamond 16 to 17 for sentences; nothing in the shaded safe area. |
-| The Sin pick screen shows off the windows | `pick.png`. |
+| The Sin pick screen shows off the windows | `pick.png` (Lust) and `pick_envy.png` (Envy, the longest card texts): the proposed Glance and Jealous Grasp words at Garamond 17 fit with no scrolling, nothing cut off and nothing in the safe area. |
 | The phone passed hand to hand, the active player holding it | Everything you tap is in the bottom half, under the thumb; the rivals are at the top, for looking and for targets. Nothing needs the phone put down. |
 
 ## 5. Wording slips (listed, not fixed)
@@ -155,7 +159,7 @@ The two-player cards (`TWO` in `game/sins.gd`):
 Two words change across all cards if approved: "target" becomes "the player you pick", and "Passive" becomes "Always on" (Superiority drops it). Tests that read the card words (`tests/table_test.gd`, the Sin card checks) change with them.
 
 ## 7. Questions for Ben before building
-1. Vengeful Strike and Cut a Deal: the target chooses (points or a die). It is not secret, so in the mock it would stay on the turn screen: the two choices appear on the target's window and the target taps or says it. Or should the phone still go to them?
-2. The full-screen result card (0.27.0) goes away in favour of the result on the window. Keep a short line under the dice ("Bite took 20 from Player 2") as in `result.png`?
+1. Vengeful Strike and Cut a Deal: the mock puts the target's choice on their window (`strike.png`). Or should the phone still go to them?
+2. The full-screen result card (0.27.0) goes away in favour of the result on the window and the score line in the active panel (`result_bite.png`: "paid 20, took 20 from Player 2"). Enough?
 3. Log in the top bar, or inside Menu? The mock keeps it in the bar.
 4. The hint line: kept only while it says something new (first turns, an armed ability, Purgatory)?
