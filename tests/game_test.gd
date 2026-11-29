@@ -659,7 +659,7 @@ func test_deal() -> void:
 	check("a target with under 50 points cannot choose to pay", Rules.block(s, "deal", {"target": 2, "choice": "points"}).contains("50"))
 	check("a target with neither 50 points nor a spare die cannot be chosen", Rules.block(s, "deal", {"target": 3}).contains("neither"))
 	var r: Dictionary = Rules.use(s, "deal", {"target": 1, "choice": "points"})
-	check("Cut a Deal costs 10; the target chose to pay Greed 50", r.get("ok", false) and s.seats[0].points == 560 and s.seats[1].points == 30)
+	check("Cut a Deal costs 30 (Ben, 2026-11-29); the target chose to pay Greed 50", r.get("ok", false) and s.seats[0].points == 540 and s.seats[1].points == 30)
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)

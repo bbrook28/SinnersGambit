@@ -22,7 +22,7 @@ const DEFAULTS := {
 	"strike_loss": 50,
 	"strike_rounds": 2,
 	"vig": 20,                # The Vig: of a die's price, to Greed
-	"deal_cost": 10,          # Ben, 2026-11-29, in 0.29.0: 10 (it was 50 from 0.26.0, 70 from 2026-11-25; the audit: the target hands over a die for one round, worth about 25). Cut a Deal (Ben, 2026-11-25: a starting value under test; the card says 50)
+	"deal_cost": 30,          # Ben, 2026-11-29, after the 0.30.0 playtests: 30 (Greed won both matches; 6 Deals, Greed +190, the others -250). In 0.29.0: 10 (it was 50 from 0.26.0, 70 from 2026-11-25; the audit: the target hands over a die for one round, worth about 25). Cut a Deal (Ben, 2026-11-25: a starting value under test; the card says 50)
 	"deal_pay": 50,
 	"deal_rounds": 1,
 	"allure_cost": 10,        # Ben, 2026-11-29, in 0.29.0: 10 (it was 40). Entangling Allure

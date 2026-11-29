@@ -9,12 +9,16 @@ A running list of rules questions for Ben to decide. Nothing here is to be built
    - Status: OPEN
 2. Superiority costs 40 to take 20 off an attacker.
    - Evidence: audit, Pride: Superiority paid -40 at every dice count; the attacker loses 20 only if Pride is attacked before Pride's next turn.
+   - Evidence, 0.30.0 playtests (Ben, 2026-11-29): never used in two matches. It costs 40, and it pays back only if someone uses an ability on Pride before Pride's next turn, and then only 20.
+   - Question for Ben: cheaper, a bigger loss for the attacker, or a payout that does not need Pride to be targeted? No number changed.
    - Status: OPEN
 3. Allure: targets can always avoid a match, and a no-match swap moves no points.
    - Evidence: audit, Lust: Entangling Allure with targets who avoid a match -10 at the 0.29.0 cost (it was -40); a swap changes dice in rolls already scored (rules.gd header).
    - Status: OPEN
 4. Feast + buy-a-die loop: +38 every other turn at die_cost 50, and it is the only way Gluttony's kit works.
    - Evidence: audit, E (0.29.0): buy + Feast +38 at 4 dice; Feast without the buy back -10 to -22 with 4 rounds left.
+   - Evidence, 0.30.0 playtests (Ben, 2026-11-29): Feast was used once in two matches. It gains 90, but the die it gives up costs 50 to buy back and the turns played a die short cost about 25, so it nets about +15 if the die is bought back at once.
+   - Question for Ben: is Feast worth its die, or does it need more than 90 (or a cheaper way back to the die)? No number changed.
    - Status: OPEN
 5. Free Aura still pays +10 (rules.gd:814).
    - Evidence: 0.28.2 log: free Lethargic Aura took Sloth from 460 to 470 in R4; `game/rules.gd:814` adds `aura_gain` whatever the cost.
@@ -36,6 +40,11 @@ A running list of rules questions for Ben to decide. Nothing here is to be built
    - Evidence: 0.30.0 build; the cards say so.
    - Status: OPEN
 
+11. The Vig paid Greed 140 from 7 buys in the 0.30.0 playtests (Ben, 2026-11-29), on top of Cut a Deal, and Greed won both matches.
+   - Evidence: 0.30.0 playtest logs: 7 dice bought by other players, 20 each to Greed (`vig` 20 of the 50 a die costs, `game/config.gd:24`).
+   - Question for Ben: with Cut a Deal now at 30, does The Vig still need a change (less than 20 a buy, or only once a round)? No number changed.
+   - Status: OPEN
+
 ## Open calls for Ben (review round 4, not built)
 
 Each item says what the code does at 63bd3b6 (line numbers as in the working tree), then the question. Nothing here is to be built until Ben rules on it.
@@ -52,6 +61,7 @@ Each item says what the code does at 63bd3b6 (line numbers as in the working tre
 
 - 0.29.0 (Ben, 2026-11-29): a die costs 50 (was 20). Audit: Buy a die with 4 rounds left, 4 dice, +82 to +52; the Feast loop +66 to +38.
 - 0.29.0 (Ben, 2026-11-29): Cut a Deal costs 10 (was 50). Audit: rival on 4 dice, -24 to +16; rival on 2 dice, +0 to +40.
+- After the 0.30.0 playtests (Ben, 2026-11-29): Cut a Deal costs 30 (was 10). Greed won both 0.30.0 matches; 6 Deals, Greed +190, the others -250. What the target pays (50) and the loan (1 turn) are unchanged.
 - 0.29.0 (Ben, 2026-11-29): Entangling Allure costs 10 (was 40). Audit: random picks, rivals on 4 dice, -22 to +8.
 - Rejected (Ben, 2026-11-29): Hubris reward 80 to 60. Hubris stays as it is (see 8).
 - Rejected (Ben, 2026-11-29): Slow Drip under 120 to 160. Slow Drip stays as it is (see 9).

@@ -137,6 +137,8 @@ var seen_points := []        # a seat: the points shown at the last redraw
 var seen_rolls := []         # a seat: the last roll shown at the last redraw
 var counting := {}           # a seat: its points still counting to the new total (a Tween)
 var seats := 4               # players in the next match: chosen on the How to play card before the first turn
+var player_names: Array = ["", "", "", ""]   # typed on setup, up to NAME_MAX; "" is "Player n". Kept across matches
+const NAME_MAX := 10
 var fresh := true            # no turn has begun: the number of players can still be changed
 var s                        # the match (game/state.gd)
 var rng = null               # set before the screen enters the tree to script the dice; else random
@@ -369,7 +371,7 @@ func _points() -> Array:
 func _log_header(picked: bool) -> void:
 	var names := []
 	for i in s.seats.size():
-		names.append("P%d %s" % [i + 1, sin_name(i) if s.seats[i].sin != "" else "no Sin"])
+		names.append("%s %s" % [seat_tag(i), sin_name(i) if s.seats[i].sin != "" else "no Sin"])
 	log.header = "Sinners' Gambit %s, %d players, Sins %s: %s" % [Version.VERSION, s.seats.size(), "picked" if picked else "dealt", ", ".join(names)]
 
 
@@ -479,7 +481,14 @@ func spent(p, key: String) -> bool:
 # ---- names and sentences
 
 func seat_name(i: int) -> String:
-	return "Player %d" % (i + 1)
+	var n: String = str(player_names[i]).strip_edges() if i >= 0 and i < player_names.size() else ""
+	return n if n != "" else "Player %d" % (i + 1)
+
+
+## The short tag where "P1" is used: a typed name's first 3 letters in capitals, else Pn.
+func seat_tag(i: int) -> String:
+	var n: String = str(player_names[i]).strip_edges().replace(" ", "") if i >= 0 and i < player_names.size() else ""
+	return n.left(3).to_upper() if n != "" else "P%d" % (i + 1)
 
 
 func sin_name(i: int) -> String:
@@ -1082,7 +1091,7 @@ func _on_buy() -> void:
 		note = "You bought a die for %d. You roll it from your next turn." % int(s.cfg.die_cost)
 		event = ""
 		_log(s.turn, "bought a die for %d" % int(s.cfg.die_cost), before, snap)
-		flies.append({"from": "pot", "to": "tray", "face": 0})
+		flies.append({"from": "pot", "to": "bought", "face": 0})
 		var g := Rules.vig_seat(s, s.turn)
 		if g >= 0:
 			flash[g] = "+%d" % int(s.cfg.vig)
@@ -2045,9 +2054,11 @@ func _active_panel(i: int) -> Control:
 		if idx >= 0 and idx < shown_dice.size():
 			_loan_tag(shown_dice[idx], mine[k])
 	for k in p.bought:
-		flow.add_child(_die(-1, d))
+		var bd := _die(-1, d)
+		bd.set_meta("bought", true)   # a bought die's slot: the first open one after the dice (where the buy flies to)
+		flow.add_child(bd)
 	for o in incoming:
-		var dd := _die(-1, d, -1, ("FROM\nP%d" % (o + 1)) if o >= 0 else "NEXT\nTURN")
+		var dd := _die(-1, d, -1, ("FROM\n%s" % seat_tag(o)) if o >= 0 else "NEXT\nTURN")
 		dd.set_meta("arriving", o)
 		flow.add_child(dd)
 	for dd in flow.get_children():
@@ -2786,7 +2797,7 @@ func _plate(i: int, w: int, name_size: float, score_size: float) -> Control:
 		cr.custom_minimum_size = Vector2(px(11), px(8))
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nr.add_child(cr)
-	var nm := _cinzel_label(seat_name(i).to_upper() if w >= px(100) else "P%d" % (i + 1), name_size, DARK if leader else (BONE if p.purgatory else SEAT_COLORS[i]), true)
+	var nm := _cinzel_label(seat_name(i).to_upper() if w >= px(100) else seat_tag(i), name_size, DARK if leader else (BONE if p.purgatory else SEAT_COLORS[i]), true)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
@@ -3459,9 +3470,9 @@ func _badge_words(k: String, i: int) -> String:
 	match k:
 		"bite":
 			var stolen: int = mini(int(s.cfg.bite_steal), q.points)
-			return "you %s, P%d\u00a0-%d" % [_sgn(stolen - cost - sup), i + 1, stolen]   # the player and their loss on one line
+			return "you %s, %s\u00a0-%d" % [_sgn(stolen - cost - sup), seat_tag(i), stolen]   # the player and their loss on one line
 		"aura":
-			return "you %s, P%d\u00a0slowed" % [_sgn(int(s.cfg.aura_gain) - cost - sup), i + 1]
+			return "you %s, %s\u00a0slowed" % [_sgn(int(s.cfg.aura_gain) - cost - sup), seat_tag(i)]
 		"strike":
 			return "-%d or a die" % int(s.cfg.strike_loss)
 		"deal":
@@ -4032,6 +4043,50 @@ func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 
 
 ## A borrowed die in the tray: ringed blue, tagged with its lender and the turns left.
+## The die Feast will give up, while Feast is armed: a bone frame 4 points outside it and a bone tag across its top
+## saying where it goes and what it gains ("TO POT +90", or "POT" over "+90" on a smaller die).
+func _feast_tag(d: Control) -> void:
+	d.set_meta("feast_pick", true)
+	var frame := Panel.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), BONE, px(3), 12, Vector2.ZERO))
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.offset_left = -px(4)
+	frame.offset_top = -px(4)
+	frame.offset_right = px(4)
+	frame.offset_bottom = px(4)
+	frame.set_meta("feast_frame", true)
+	d.add_child(frame)
+	var tag_pt := 13.0 if pt_on else 11.0
+	var fs: int = px(tag_pt)
+	var room: float = d.custom_minimum_size.x - px(4) - 2 * px(3)
+	var gain := int(s.cfg.feast_gain)
+	var words := "POT\n+%d" % gain   # two lines when one does not fit across the die
+	for w in ["TO POT +%d" % gain, "POT +%d" % gain]:
+		if cinzel_bold.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room:
+			words = w
+			break
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _box(BONE, Color(0, 0, 0, 0), 0, 4 if pt_on else px(4), Vector2(px(3), 0)))
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.clip_contents = true
+	var lab := _cinzel_label(words, tag_pt, DARK, true)
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(lab)
+	pc.set_meta("feast_words", words)
+	d.add_child(pc)
+	# across the die's top: a borrowed die's own tag is across its foot
+	pc.anchor_left = 0.0
+	pc.anchor_right = 1.0
+	pc.anchor_top = 0.0
+	pc.anchor_bottom = 0.0
+	pc.offset_left = px(2)
+	pc.offset_right = -px(2)
+	pc.offset_top = px(2)
+	pc.offset_bottom = px(2) + lab.get_minimum_size().y
+
+
 func _loan_tag(d: Control, l: Dictionary) -> void:
 	_ring(d, BORROWED, px(3))
 	var after: int = l.left - (0 if l.fresh else 1)
@@ -4039,8 +4094,9 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 	var tag_pt := 13.0 if pt_on else 11.0
 	var fs: int = px(tag_pt)
 	var room: float = d.custom_minimum_size.x - px(4) - 2 * px(3)
-	var words: String = "P%d" % (l.owner + 1)
-	for w in ["P%d · %s" % [l.owner + 1, "LAST" if after <= 0 else "%d MORE" % after], "P%d · %s" % [l.owner + 1, "LAST" if after <= 0 else str(after)]]:
+	var tg := seat_tag(l.owner)
+	var words: String = tg
+	for w in ["%s · %s" % [tg, "LAST" if after <= 0 else "%d MORE" % after], "%s · %s" % [tg, "LAST" if after <= 0 else str(after)]]:
 		if cinzel_bold.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room:
 			words = w
 			break
@@ -4064,7 +4120,7 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 	pc.offset_bottom = -px(2)
 	pc.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	pc.set_meta("loan_tag", words)
-	d.set_meta("loan", "P%d" % (l.owner + 1))
+	d.set_meta("loan", seat_tag(l.owner))
 	if d.has_meta("pips"):
 		d.get_meta("pips").cut = px(2) + lab.get_minimum_size().y   # the pips stay above the tag
 
@@ -4132,6 +4188,16 @@ func _effects() -> void:
 func _place(where: String) -> Rect2:
 	if where == "pot" and pot_chip != null:
 		return pot_chip.get_global_rect()
+	if tray != null and is_instance_valid(tray) and tray is Container:
+		# lay the row out now: on a phone the tap is handled at the start of a frame and the fly can start before the
+		# row's deferred sort has run, when every slot still sits at the row's left end (Ben, 0.30.0: the bought die
+		# landed in the first slot)
+		tray.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	if where == "bought" and tray != null:
+		var slots: Array = tray.get_children().filter(func(c): return c.has_meta("bought") and not c.is_queued_for_deletion())
+		if not slots.is_empty():
+			return slots[-1].get_global_rect()
+		where = "tray"
 	if where == "gone" and tray != null:
 		for c in tray.get_children():
 			if c.has_meta("gone"):
@@ -4181,6 +4247,7 @@ func _fly(f: Dictionary) -> void:
 	var tw := d.create_tween()
 	tw.tween_property(d, "global_position", to.get_center() - d.custom_minimum_size / 2.0, ANIM_FLY).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(d.queue_free)
+	last_fly_to = to
 	var target_node: Control = pot_chip if f.to == "pot" else (tray if f.to == "tray" else null)
 	if str(f.to).begins_with("arrive") and tray != null:
 		target_node = tray
@@ -4191,6 +4258,10 @@ func _fly(f: Dictionary) -> void:
 		target_node = panels[int(str(f.to).substr(4))].window
 	if f.to == "tray" and v2_on and tray != null and tray.get_child_count() > 0:
 		target_node = tray.get_child(tray.get_child_count() - 1)
+	if f.to == "bought" and tray != null:
+		for c in tray.get_children():
+			if c.has_meta("bought"):
+				target_node = c
 	if target_node != null:
 		get_tree().create_timer(ANIM_FLY).timeout.connect(_bump_if.bind(target_node))
 	if str(f.from) == "gone" and tray != null:
@@ -4907,6 +4978,7 @@ var final_shown := ""     # the FINAL ROUND banner's words as last shown ("" for
 var feast_index := -1    # the die Feast gave up (its place in the row), for its flight
 var reveal_at := 0.0      # seconds until the last die of a new roll has landed
 var score_label: Label    # the table's big number
+var last_fly_to := Rect2()   # where the last die to fly was sent (the tests read it)
 var later: Array = []     # the counts and pops to start once the turn screen is in the tree
 var plate_long := false   # this row's plates say PLAYER n (every one fits), else Pn: one form for the whole row
 
@@ -4941,7 +5013,7 @@ func _plate_v2(i: int) -> Control:
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nr.add_child(cr)
 	var wide: bool = plate_long
-	var nm := _cinzel_label(seat_name(i).to_upper() if wide else "P%d" % (i + 1), 13, DARK if leader else (BONE if purg else SEAT_COLORS[i]), true)
+	var nm := _cinzel_label(seat_name(i).to_upper() if wide else seat_tag(i), 13, DARK if leader else (BONE if purg else SEAT_COLORS[i]), true)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
@@ -5178,6 +5250,8 @@ func _table_v2(i: int) -> Control:
 	for fl in flies:
 		if fl.get("from", "") == "gone" and animate:
 			gone_at = int(fl.index)
+	# Feast armed (or a Grasp copy of it): the die it will give up is marked before Confirm, with the points it gains
+	var feast_j: int = _feast_die(i) if not act.is_empty() and act.by == i and act_key() == "feast" and s.phase != Rules.FATE else -1
 	var fi := 0
 	for f in faces:
 		if fi == gone_at:
@@ -5193,6 +5267,8 @@ func _table_v2(i: int) -> Control:
 			_ring(dd, DANGER, px(2), true)
 		elif last_r.get("escaped", false) and f <= int(s.cfg.low_max):
 			_ring(dd, BONE, px(2), true)
+		if fi - 1 == feast_j:
+			_feast_tag(dd)
 		shown_dice.append(dd)
 		flow.add_child(dd)
 	for k in empty:
@@ -5205,9 +5281,11 @@ func _table_v2(i: int) -> Control:
 		if idx >= 0 and idx < shown_dice.size():
 			_loan_tag(shown_dice[idx], mine[k])
 	for k in p.bought:
-		flow.add_child(_die(-1, d))
+		var bd := _die(-1, d)
+		bd.set_meta("bought", true)   # a bought die's slot: the first open one after the dice (where the buy flies to)
+		flow.add_child(bd)
 	for o in incoming:
-		var dd := _die(-1, d, -1, ("FROM\nP%d" % (o + 1)) if o >= 0 else "NEXT\nTURN")
+		var dd := _die(-1, d, -1, ("FROM\n%s" % seat_tag(o)) if o >= 0 else "NEXT\nTURN")
 		dd.set_meta("arriving", o)
 		flow.add_child(dd)
 	for dd in flow.get_children():
@@ -5312,7 +5390,8 @@ func _tokens() -> bool:
 					btn[key] = c
 					slots.append(c)
 				else:
-					slots.append(_token(key, short, "Armed", "armed", Callable(), name + " · Armed", _armed_hint()))
+					# a second tap on the armed token backs out, as Cancel does (Ben, 0.30.0 playtest; _on_ability)
+					slots.append(_token(key, short, "Armed", "armed", _on_ability.bind(key, s.turn), name + " · Armed", _armed_hint()))
 				any = true
 				continue
 			var why := Rules.block(s, key)
@@ -5374,7 +5453,7 @@ func _token(key: String, name: String, sub: String, state: String, then: Callabl
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, lay.tokens.size.y * pt_k)
-	b.disabled = ["off", "armed", "passive"].has(state)
+	b.disabled = ["off", "passive"].has(state)   # an armed token can be tapped: it backs out
 	var clear := Color(0, 0, 0, 0)
 	var name_col := BONE
 	var sub_col := MUTED
@@ -5542,7 +5621,7 @@ func _table_card() -> Control:
 		var ps: String = "" if no_points == "" else _short(k, no_points)
 		items.append(["choose_points", pn, ps, no_points != "", _on_choice.bind("points"), pn + (" · " + ps if ps != "" else "")])
 		var n: int = int(s.cfg[k + "_rounds"])
-		var ds: String = ("P%d's next turn" % (act.by + 1) if n == 1 else "P%d's next %d turns" % [act.by + 1, n]) if no_die == "" else "2 dice left"
+		var ds: String = ("%s's next turn" % seat_tag(act.by) if n == 1 else "%s's next %d turns" % [seat_tag(act.by), n]) if no_die == "" else "2 dice left"
 		items.append(["choose_die", "Lend a die", ds, no_die != "", _on_choice.bind("die"), "Lend a die · " + ds])
 		card_hint = "%s used %s on %s." % [seat_name(act.by), Sins.ability_name(act.key), seat_name(who_i)]
 	else:
@@ -6039,6 +6118,10 @@ func _fill_howto() -> void:
 		pick_btn = _pb_button("pick", "Pick Sins", _on_pick_sins, "main")
 		start_row = _pb_row([deal_btn, pick_btn])
 		v.add_child(start_row)
+		if not rules:
+			# the names under the start buttons: How to play takes their place when it opens, so the players and the start
+			# buttons never move and the eight rules keep their room
+			v.add_child(_name_fields())
 	if rules:
 		# the title and the rules in one group, 6 apart; the rules 8 apart, or less where the screen is short (the SE, the
 		# Duo folded), so all eight show whole above Back with nothing to scroll; the type stays 16
@@ -6094,6 +6177,59 @@ func _rules_gap(setup: bool) -> float:
 	else:
 		room -= 52.0 + 12.0   # Close or Got it
 	return clampf(floorf((room - need - 1.0) / float(HOWTO.size() - 1) * 2.0) / 2.0, 2.0, 8.0)
+
+
+## Setup: a name field for each seat, two to a row, empty by default ("Player n" shows in it, greyed), up to NAME_MAX
+## characters, Cinzel Bold. A name is kept as it is typed; nothing is redrawn, so the keyboard stays up.
+const NAME_H := 44.0
+const NAME_GAP := 8.0
+
+
+func _names_h() -> float:
+	var rows: int = int(ceil(seats / 2.0))
+	return rows * NAME_H + (rows - 1) * NAME_GAP
+
+
+var name_fields := {}   # seat -> its name field on setup
+
+
+func _name_fields() -> GridContainer:
+	name_fields = {}
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", px(NAME_GAP))
+	g.add_theme_constant_override("v_separation", px(NAME_GAP))
+	for i in seats:
+		var e := LineEdit.new()
+		e.max_length = NAME_MAX
+		e.text = str(player_names[i])
+		e.placeholder_text = "Player %d" % (i + 1)
+		e.custom_minimum_size = Vector2(0, NAME_H * pt_k)
+		e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		e.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		e.add_theme_font_override("font", cinzel_bold)
+		e.add_theme_font_size_override("font_size", fpx(16))
+		e.add_theme_color_override("font_color", BONE)
+		e.add_theme_color_override("font_placeholder_color", MUTED)
+		e.add_theme_color_override("caret_color", GOLD)
+		for st in ["normal", "read_only"]:
+			e.add_theme_stylebox_override(st, _box(Color(0, 0, 0, 0), LINE2, px(1.5), 10, Vector2(px(8), 0)))
+		e.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), BONE, px(2), 10, Vector2(px(8), 0)))
+		e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
+		e.select_all_on_focus = true
+		e.text_changed.connect(_on_name.bind(i))
+		e.text_submitted.connect(func(_t): e.release_focus())
+		e.set_meta("key", "name%d" % i)
+		name_fields[i] = e   # not in btn: btn holds buttons only
+		g.add_child(e)
+	return g
+
+
+func _on_name(t: String, i: int) -> void:
+	while player_names.size() <= i:
+		player_names.append("")
+	player_names[i] = t.left(NAME_MAX)
+	_log_header(picked)   # the header names the players as they are now
 
 
 var rules_scroll: ScrollContainer   # the rules' box (setup, How to play)
@@ -6193,7 +6329,7 @@ func _fill_pick() -> void:
 		b.set_meta("key", "pick_" + sin)
 		btn["pick_" + sin] = b
 		e.add_child(b)
-		var tag := _cinzel_label("P%d" % (by + 1) if by >= 0 else " ", 13, MUTED, true)
+		var tag := _cinzel_label(seat_tag(by) if by >= 0 else " ", 13, MUTED, true)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.custom_minimum_size = Vector2(0, 16 * pt_k)
 		e.add_child(tag)

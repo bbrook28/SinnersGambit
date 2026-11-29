@@ -194,6 +194,10 @@ func _initialize() -> void:
 	await test_roll_reveal()
 	await test_reveal_card()
 	await test_item10()
+	await test_bought_slot()
+	await test_feast_preview()
+	await test_armed_tap_backs_out()
+	await test_names()
 	await test_no_leaks()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -410,8 +414,8 @@ func test_abilities() -> void:
 	tap("ready")
 	check("Pride's Hubris row shows the bar and the odds before the roll (%s)" % words("hubris"), can_tap("hubris") and words("hubris") == "Hubris · Beat 50: about 63%, +80 or 0" and h.title.text == "Roll your dice.")
 	tap("hubris")
-	check("armed: the bottom button rolls with it and shows the odds; the row says Cancel (%s)" % words("roll"), words("roll") == "Roll with Hubris · Beat 50: about 63%. Win: +80. Lose: 0."
-		and words("hubris") == "Hubris · Armed" and words("back") == "Cancel" and not can_tap("hubris") and can_tap("roll") and h.s.seats[0].hubris == false
+	check("armed: the bottom button rolls with it and shows the odds; the row says Cancel, and the armed token backs out (%s)" % words("roll"), words("roll") == "Roll with Hubris · Beat 50: about 63%. Win: +80. Lose: 0."
+		and words("hubris") == "Hubris · Armed" and words("back") == "Cancel" and can_tap("hubris") and can_tap("roll") and h.s.seats[0].hubris == false
 		and h.title.text == "Beat 50 and the roll scores 80 more; fail and it scores 0.")
 	tap("back")
 	check("Cancel: nothing declared, the plain Roll is back", h.act.is_empty() and h.btn.roll.text == "Roll 3 dice" and h.log.entries.is_empty())
@@ -580,7 +584,7 @@ func test_abilities() -> void:
 	tap("roll")
 	tap("strike")
 	tap("target2")
-	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and acts() == 3
+	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel or the armed token (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and can_tap("strike") and acts() == 4
 		and h.btn.choose_points.custom_minimum_size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · P1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
 	check("they lent a die: Wrath holds 4 dice, the lender's strip says Die lent", h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).contains("Die lent")
@@ -2873,3 +2877,170 @@ func test_item10() -> void:
 	h.s.loans[0].left = 1
 	h._refresh()
 	check("item 10: a die lent with 1 turn left, Buy names one die more: 4 dice (%s)" % words("buy"), words("buy") == "Buy a die · -50, 4 dice next turn")
+
+
+## A bought die flies from the pot to the first open slot of the buyer's row (Ben, 0.30.0 playtest: it went to the first
+## slot, with 3 and with 4 dice). On a phone the tap is handled at the start of a frame, so the fly can start before the
+## row's deferred sort: process_frame is emitted here straight after the tap, as it then comes.
+func test_bought_slot() -> void:
+	for c in [{"n": 3}, {"n": 4}, {"n": 5}, {"n": 4, "held": true}, {"n": 3, "arriving": true}]:
+		await screen([])
+		h.s.seats[0].dice = c.n
+		if c.get("held", false):
+			h.s.seats[0].held = 1
+			h.s.seats[1].dice -= 1
+			h.s.loans = [{"owner": 1, "taker": 0, "left": 1, "fresh": false}]
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		if c.get("arriving", false):
+			h.s.seats[0].dice += 1
+			h.s.seats[0].held += 1
+			h.s.seats[1].dice -= 1
+			h.s.loans = [{"owner": 1, "taker": 0, "left": 1, "fresh": true}]
+			h._refresh()
+		h.animate = true
+		tap("buy")
+		process_frame.emit()   # the frame's process step, before the deferred sort
+		var to: Rect2 = h.last_fly_to
+		h.animate = false
+		await process_frame
+		await process_frame
+		var slot: Control = null
+		var first: Control = h.tray.get_child(0)
+		for d in h.tray.get_children():
+			if d.has_meta("ghost") and slot == null:
+				slot = d
+		var name := "%d dice%s%s" % [c.n, ", one borrowed" if c.get("held", false) else "", ", one arriving next turn" if c.get("arriving", false) else ""]
+		var ok: bool = slot != null and to.size != Vector2.ZERO and to.get_center().distance_to(slot.get_global_rect().get_center()) < 2.0
+		check("bought die, %s: flies to the first open slot (slot %d of %d; sent to x %d, slot at x %d, first slot at x %d)" % [name,
+			slot.get_index() + 1 if slot else -1, h.tray.get_child_count(), int(to.get_center().x), int(slot.get_global_rect().get_center().x) if slot else -1,
+			int(first.get_global_rect().get_center().x)], ok)
+
+
+## Feast: before Confirm the player sees on the table which die goes to the pot and what it gains (Ben, 0.30.0 playtest).
+func test_feast_preview() -> void:
+	await screen([6, 5, 4], 1, false, ["gluttony", "wrath", "pride", "envy"])
+	tap("ready")
+	tap("roll")
+	var pts: int = h.s.seats[0].points
+	var pot: int = h.s.supply
+	tap("feast")
+	var marked := []
+	var words := ""
+	for j in h.tray.get_child_count():
+		var d: Control = h.tray.get_child(j)
+		if d.has_meta("feast_pick"):
+			marked.append(j)
+			for c in d.get_children():
+				if c.has_meta("feast_words"):
+					words = str(c.get_meta("feast_words"))
+	check("Feast armed: only the 4 (the third die) is marked to go (marked %s)" % str(marked), marked == [2] and h.s.seats[0].last_roll[2] == 4)
+	check("Feast armed: the mark says it goes to the pot and gains 90 (%s)" % words, words.contains("POT") and words.contains("+90"))
+	check("Feast armed: nothing has happened yet (points %d, pot %d)" % [h.s.seats[0].points, h.s.supply], h.s.seats[0].points == pts and h.s.supply == pot and h.s.seats[0].dice == 3)
+	tap("feast")   # Confirm
+	check("Feast confirmed: +90, the die is in the pot, the mark is gone", h.s.seats[0].points == pts + 90 and h.s.supply == pot + 1 and h.s.seats[0].dice == 2
+		and h.tray.get_children().filter(func(c): return c.has_meta("feast_pick")).is_empty())
+
+
+## A second tap on an armed ability's own token backs out, as Cancel does (Ben, 0.30.0 playtest), for every ability that
+## arms. Feast, Superiority and a Grasp copy of Feast arm as Confirm in that place: a tap there confirms, Cancel backs out.
+func test_armed_tap_backs_out() -> void:
+	var cases := [["wrath", "spark"], ["wrath", "strike"], ["greed", "deal"], ["lust", "whisper"], ["lust", "allure"],
+		["envy", "glance"], ["envy", "grasp"], ["pride", "hubris"], ["pride", "superiority"], ["gluttony", "feast"],
+		["gluttony", "bite"], ["sloth", "aura"]]
+	for c in cases:
+		var sin: String = c[0]
+		var key: String = c[1]
+		var others: Array = ["wrath", "greed", "lust", "envy", "pride", "gluttony", "sloth"].filter(func(x): return x != sin).slice(0, 3)
+		await screen([4, 5, 6], 1, false, [sin] + others)
+		Rules.add_points(h.s, 0, 400)
+		for i in [1, 2, 3]:
+			Rules.add_points(h.s, i, 200)
+			h.s.seats[i].last_roll = [6, 6, 4]
+		if key == "grasp":
+			h.s.t1_log.append({"turn": h.s.turn_count, "key": "feast"})
+		h._refresh()
+		tap("ready")
+		if key != "hubris" and key != "glance":
+			tap("roll")
+		if key != "whisper" and can_tap("settle"):
+			tap("settle")
+		if not can_tap(key):
+			check("%s: can be armed in this set-up (on screen: %s)" % [key, ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], false)
+			continue
+		tap(key)
+		var armed: bool = not h.act.is_empty() and h.act.key == key
+		if str(h.btn[key].get_meta("token", "")) == "confirm":   # Feast, Superiority, a Grasp copy of Feast
+			check("%s: armed, it shows Confirm in its place and Cancel backs out" % key, armed and can_tap("back"))
+			tap("back")
+		else:
+			check("%s: armed, its token can be tapped (%s)" % [key, words(key)], armed and can_tap(key))
+			tap(key)
+		check("%s: the second tap backs out, nothing used (act %s, used %s)" % [key, str(h.act), str(h.s.seats[0].used)], h.act.is_empty() and h.s.seats[0].used.is_empty() and can_tap(key))
+
+
+## Player names (Ben, 0.30.0 playtest): a field for each seat on setup, empty by default, up to 10 characters. The name
+## takes the place of "Player n" everywhere, its first 3 letters in capitals that of "Pn", and it is kept across matches.
+func type_name(i: int, t: String) -> void:
+	var e: LineEdit = h.name_fields[i]
+	e.grab_focus()
+	e.caret_column = e.text.length()
+	e.insert_text_at_caret(t)   # max_length holds as when typed
+	e.text_changed.emit(e.text)  # what each key typed fires (insert_text_at_caret does not)
+
+
+func test_names() -> void:
+	await screen([6, 6, 6, 4, 4, 4], 1, true)
+	if h.get("name_fields") == null or not h.has_method("seat_tag"):
+		check("setup has name fields and a name tag for each seat", false)
+		return
+	var fields: Array = []
+	for i in 4:
+		fields.append(h.name_fields.has(i) and is_instance_valid(h.name_fields[i]) and h.name_fields[i].is_visible_in_tree())
+	check("setup: a name field for each of the 4 seats, empty, \"Player n\" greyed in it, Cinzel Bold", fields == [true, true, true, true]
+		and h.name_fields[0].text == "" and h.name_fields[2].placeholder_text == "Player 3" and h.name_fields[0].get_theme_font("font") == h.cinzel_bold)
+	tap("seats2")
+	check("setup at 2 players: 2 name fields", h.name_fields[1].is_visible_in_tree() and not (h.name_fields.has(2) and is_instance_valid(h.name_fields[2]) and h.name_fields[2].is_visible_in_tree()))
+	tap("seats4")
+	type_name(0, "Benjamin")
+	type_name(1, "Alexandrina")
+	type_name(3, "Zoe")
+	check("a name stops at 10 characters (%s)" % h.name_fields[1].text, h.name_fields[1].text == "Alexandrin" and h.player_names[1] == "Alexandrin")
+	check("names: typed or Player n; tags: first 3 letters in capitals or Pn (%s, %s, %s, %s)" % [h.seat_tag(0), h.seat_tag(1), h.seat_tag(2), h.seat_tag(3)],
+		h.seat_name(0) == "Benjamin" and h.seat_name(2) == "Player 3" and h.seat_tag(0) == "BEN" and h.seat_tag(1) == "ALE" and h.seat_tag(2) == "P3" and h.seat_tag(3) == "ZOE")
+	tap("deal")
+	check("the pass page names the player (%s)" % h.pass_name.text, pass_to(0) == false and h.pass_name.text == "Benjamin" and shown().contains("Benjamin"))
+	tap("ready")
+	var plates := " ".join(_seen(h.view_root))
+	check("the turn screen's plates show the names or their tags, never Player n or Pn for a named seat", (plates.contains("BENJAMIN") or plates.contains("BEN"))
+		and (plates.contains("ALEXANDRIN") or plates.contains("ALE")) and (plates.contains("PLAYER 3") or plates.contains("P3")) and not plates.contains("PLAYER 1") and not plates.contains("P1 "))
+	check("the log header uses the tags (%s)" % h.log.header, h.log.header.contains("BEN Wrath") and h.log.header.contains("P3 "))
+	tap("roll")
+	check("the match log names the player (%s)" % h.log.lines()[-1], h.log.lines()[-1].contains("Benjamin (Wrath)"))
+	# a choice card: Strike, Alexandrin chooses
+	Rules.add_points(h.s, 0, 400)
+	h._refresh()
+	tap("strike")
+	tap("target1")
+	check("the choice card names who chooses (%s)" % shown().substr(0, 0), shown().contains("Alexandrin"))
+	tap("back")
+	h._on_copy_log()
+	check("Copy log names the players", h.copied.contains("Benjamin (Wrath)") and h.copied.contains("Alexandrin") and h.copied.contains("Player 3"))
+	tap("menu")
+	tap("menu_restart")
+	tap("confirm_yes")
+	check("Restart match keeps the names", h.seat_name(0) == "Benjamin" and h.seat_name(1) == "Alexandrin" and h.seat_name(3) == "Zoe")
+	tap("ready")
+	tap("menu")
+	tap("menu_sins")
+	tap("confirm_yes")
+	check("Back to Sin selection keeps the names, in their fields", h.seat_name(0) == "Benjamin" and h.name_fields[0].text == "Benjamin" and h.name_fields[1].text == "Alexandrin")
+	tap("deal")
+	h.s.seats[0].points = 940
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	tap("pass")
+	turns(3)
+	check("the winner screen names the winner (%s)" % h.title.text, h.title.text == "Benjamin wins")
