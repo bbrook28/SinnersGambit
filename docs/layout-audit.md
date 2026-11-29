@@ -121,7 +121,40 @@ What they share, and what we take:
 - How to play says "On a later turn" for getting out of Purgatory; it is the next turn.
 - How to play does not say that Tier 2 opens at 350 points, though the buttons do ("At 350").
 
-## 6. Questions for Ben before building
+## 6. Card text: proposed rewrites (not applied)
+
+Each card in `game/sins.gd`, checked against what `game/rules.gd` does and against the human-writing skill. No rule changes: where a card says something the code does not do, the new words say what the code does, and the Why column says so. Proposed only; nothing is changed until Ben approves.
+
+| Card | Now | Proposed | Why |
+|---|---|---|---|
+| Spark of Rage | Make a player reroll one die showing 5 or 6. If it comes up 1-3 they score 0 for it and lose 10. | Pick a 5 or 6 in another player's roll. They reroll it. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. | "it" could be the die or the roll. "Once a round" is the rule (rules.gd: spark_used) and is not on the card. |
+| Vengeful Strike | Target chooses: lose 50, or give you 1 die for 2 full rounds. Not the same target twice running. | The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running. | "Target" is game jargon. "2 full rounds" is your next 2 turns in code (a loan ends after the taker's 2 turns); "lend" says the die comes back. |
+| The Vig | Passive. When an opponent buys a die, 20 of its price goes to you. | Always on. When another player buys a die, 20 of its price goes to you. | "Passive" is jargon; the buttons already say "Always on". |
+| Cut a Deal | Target chooses: pay you 50, or give you 1 die for 1 full round. Not the same target twice running. | The player you pick chooses: pay you 50, or lend you a die for your next turn. Not the same player twice running. | As Vengeful Strike. |
+| Whisper of Desire | Before scoring, swap one of your dice with a higher die of another player's. Not if the swap is what takes you to 1000. Not on two turns running. | Before your roll is scored, pick a player: your lowest die swaps for their highest. Not if the swap takes you to 1000. Not two turns running. | Says what 0.29.0 does (the swap is picked for you). If that swap would reach 1000 it takes the next best; the card's short form leaves that out. |
+| Entangling Allure | 2 players who share a value each secretly pick 1 die. Match: you take one. No match: they swap. | Pick 2 players who rolled the same number. Each picks one of their dice in secret. Same number: you take one of those dice to keep. Different: they swap them. | "Share a value" is unclear; "you take one" does not say the die is yours for good (rules.gd: no loan). |
+| Green-Eyed Glance | Before you roll: one of your dice is not rolled and shows an opponent's highest die (in Purgatory, a low one). Not on two turns running. | Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies a 1, 2 or 3 instead. Not two turns running. | "A low one" is the game's word, not the player's. |
+| Jealous Grasp | Copy any Tier 1 ability used this round. Not the same one twice running. | Copy Spark of Rage, Whisper of Desire, Feast or Slow Drip if someone used it since your last turn. Not the same one twice running. | "Any" is wrong: Hubris, Glance and the Vig cannot be copied (sins.gd GRASP_OK). "Tier 1" and "this round" are jargon. |
+| Hubris | Before you roll, declare. Beat the previous player's total and score 80 more for the roll; fail and it is 0. First player must beat 50. | Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50. | "Total" reads as their points; it is their last roll's score (rules.gd hubris_target). |
+| Superiority | Passive. The first time you are targeted each round, the attacker loses 20. | Pay 40 to arm it until your next turn. The first player who targets you loses 20. | It is not passive: it costs 40 and is a button. It lasts until Pride's next turn and fires once (rules.gd: armed, _targeted). |
+| Feast | Give one of your scoring dice (4-6) to the supply and gain 90. Not on two turns running. | Put one of your 4s, 5s or 6s in the pot and gain 90. Not two turns running. | "Supply" becomes "pot" if the pot goes on screen (3b); "scoring dice (4-6)" said twice. |
+| Voracious Bite | Steal 20 from a player. Not the same target twice running. | Steal 20 from a player. Not the same player twice running. | One word: "target" to "player", as the others. |
+| Slow Drip | If you score under 120 this turn, gain 40 more. | Always on. When your roll scores under 120 and you are not in Purgatory, gain 40 more. | "Always on" as the Vig. The Purgatory case is the rule (rules.gd settle) and is not on the card. |
+| Lethargic Aura | Next turn the target rolls 1 die twice and keeps the lower. You gain 10. | On their next turn, the player you pick rolls one of their dice twice and keeps the lower. You gain 10. | "Next turn" could be yours; "the target" is jargon. |
+
+The two-player cards (`TWO` in `game/sins.gd`):
+
+| Card | Now | Proposed |
+|---|---|---|
+| Vengeful Strike | The other player chooses: lose 50, or give you 1 die for 2 full rounds. Not on two turns running. | The other player chooses: lose 50, or lend you a die for your next 2 turns. Not two turns running. |
+| Cut a Deal | The other player chooses: pay you 50, or give you 1 die for 1 full round. Not on two turns running. | The other player chooses: pay you 50, or lend you a die for your next turn. Not two turns running. |
+| Entangling Allure | If you share a value with the other player, you each secretly pick 1 of your own dice. Match: you take theirs. No match: they swap. | If you and the other player rolled the same number, you each pick one of your dice in secret. Same number: you take theirs to keep. Different: you swap them. |
+| Jealous Grasp | Copy any Tier 1 ability used this round. Not the same one on two turns running. | Copy Spark of Rage, Whisper of Desire, Feast or Slow Drip if the other player used it since your last turn. Not two turns running. |
+| Voracious Bite | Steal 20 from the other player. Not on two turns running. | No change. |
+
+Two words change across all cards if approved: "target" becomes "the player you pick", and "Passive" becomes "Always on" (Superiority drops it). Tests that read the card words (`tests/table_test.gd`, the Sin card checks) change with them.
+
+## 7. Questions for Ben before building
 1. Vengeful Strike and Cut a Deal: the target chooses (points or a die). It is not secret, so in the mock it would stay on the turn screen: the two choices appear on the target's window and the target taps or says it. Or should the phone still go to them?
 2. The full-screen result card (0.27.0) goes away in favour of the result on the window. Keep a short line under the dice ("Bite took 20 from Player 2") as in `result.png`?
 3. Log in the top bar, or inside Menu? The mock keeps it in the bar.
