@@ -1,6 +1,6 @@
 # Layout v2: the turn screen as a table
 
-Status: Phase A (the turn screen), proposed and being built on `feat/layout-v2`. Phase B (win screen, pass page, one Sin card, setup, log and confirm sizes, title) waits for approval of Phase A. Phase B screens keep today's sizes; this page is about the turn screen only.
+Status: Phase A (the turn screen) and Phase B (every other page: the pass page, the win screen, the Sin card, setup and the Sin pick, the log, the confirm, the Menu, Test notes, the title, the secret pick), on `feat/layout-v2`. Both follow the same rules and the same point scale.
 
 ## The idea
 The page splits into the board (the seats and the table) and the controls (the top bar, one hint line, the ability tokens, the bottom button). All players sit in one fixed row in seat order and never move; the player whose turn it is lights up in place, and there is no second portrait. The middle of the board is the table, one swappable surface holding the score, the dice (drawn with pips) and the pot, which dice visibly fly to and from. Nothing is drawn on the window art: previews, results, Spark and status sit in a strip under each window. An effects layer lies above the board and below the controls and banners; flying dice use it.
@@ -58,10 +58,24 @@ One node (`TableSurface`) with a flat placeholder fill and rim: swapping it for 
 - Gold has one job: the one thing to press now (the bottom button, Confirm, the armed token). The score is bone.
 
 ## Motion
-- A roll: the dice pop in one after another on the table; the screen does not fade within a turn.
-- A die lent or taken flies on the effects layer from the lender's window to its own dashed slot, which bumps when it lands.
-- Feast: the die flies from the row into the pot; the pot's number changes when it lands.
+- A roll: the dice pop in one after another on the table; the screen does not fade within a turn. The score, its line, the tokens and the bottom button show the result only once the last die has landed.
+- A die lent or taken flies on the effects layer from the lender's window to its own dashed slot. Only that slot bumps when it lands: the row does not move or grow past the table.
+- Feast: the die given up is the one that flies into the pot; its place in the row stays open while it flies, so the other dice do not move, then closes. The pot's number changes when the die lands.
+- Points count up or down on the plates once the page is on screen.
 - Purgatory: each low die's outline turns red one after another, then the window darkens, then PURGATORY fades in on the band.
+
+## Phase B: the other pages
+Every page is one column at most 430 points wide, centred, from 6 points under the top of the safe area to 8 above its bottom, built again at each redraw in layout points (the same scale as the turn screen). Buttons are 52 tall (44 for Menu, Back, Test notes), Cinzel Bold 16; titles Cinzel Bold 20 (names on the pass page and the winner 40); sentences Garamond 16. Gold fills only the one button to press next; a page may have none. Long text (the rules, the log, a Sin card, Test notes) scrolls inside its box, so the buttons under it are always on screen.
+
+- Pass page: Menu at the top right; "Pass the phone to", the player's window (as tall as the page leaves room for, 80 to 300), the name, their Sin and points, then up to 3 lines of what happened to them since their last turn (an ability used on them, The Vig, their lent die coming back), then the one button, "I'm Player n", whole at every size. No pot, round or Test notes on it.
+- Win screen: the pass page's layout. The winner's window, "Player n wins", the rule in one line (and the tie rule when it decided), the standings with each score once, then Match log, Sins and Menu in a row and Restart match (gold). No round, pot or Armed.
+- Sin card: one card for the Sin pick and a tapped window: the window art in its arch, the name, the two abilities in the cards' words. A tapped window shows it with Close.
+- Setup: New match, the players (2, 3 or 4), Deal them out and Pick Sins (gold) first; How to play opens the rules on the same card with Back; Main menu and the last match's log under them.
+- Sin pick: whose pick and Back; one line; the seven windows in one row (a taken one dimmed with its player under it); the tapped Sin's card; Take once a Sin is tapped (no label stands in for it before).
+- Match log: the title, one line on how to read it, the moves newest first in a scrolling list at 16, Copy log and Close.
+- Confirm, Menu and Test notes: a card in the middle of the dimmed screen, at most 360 wide: the title at 20, the words at 16, the buttons (the confirm's go-on button in oxblood).
+- Title: the picture fills the screen; the name in Cinzel Bold where the picture leaves room for it, sized to the width; Play (gold), How to play, Last match log, Test notes and the version under it, moved up where the screen is too short so all of it stays in the safe area.
+- Secret pick (Entangling Allure): who picks, "Pick 1 of your dice in secret.", their dice (56, pips) to tap, the other picker's dice (24), what is at stake, then Lock in (gold once a die is chosen); Cancel when Lust picks first at two players.
 
 ## Wording
 - Grasp with more than one to copy: "Pick a copy".
