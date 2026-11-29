@@ -139,7 +139,7 @@ var garamond: FontVariation   # EB Garamond
 var squeeze := false            # this turn's dice do not fit at the screen's level: one row, as large as the panel allows
 ## The tallest turn screen each level draws (5 dice each, the final round, Hubris armed, Purgatory's three lines), in
 ## points of that level's width; measured, 0.30.0 fix. A screen gets the largest level whose height holds it.
-const LEVEL_NEED := {"normal": 830.0, "crowded": 732.0, "small": 628.0}
+const LEVEL_NEED := {"normal": 825.0, "crowded": 717.0, "small": 620.0}
 var level := "normal"        # the size of the turn screen now (LEVELS)
 var own_w := 0.0             # the own window's width in points this redraw (0: the level's); grows to OWN_MAX where there is room
 var extra_gap := 0.0         # pixels added to each gap of the turn screen: the spare height spread evenly
@@ -1610,13 +1610,6 @@ func _page_turn() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size = Vector2(px(300), px(20))
-	var p_now = s.seats[focus]
-	if p_now.purgatory and s.phase == Rules.END:
-		# PURGATORY takes the line's place (the panel says how to get out)
-		banner = _cinzel_label("PURGATORY", 20, RED_TEXT, true)
-		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(banner)
-		title.visible = false
 	v.add_child(title)
 	var bottom := VBoxContainer.new()
 	bottom.add_theme_constant_override("separation", px(L().gap))
@@ -1675,7 +1668,7 @@ func _seat_tile(i: int) -> Control:
 	zone.clip_contents = true
 	zone.add_theme_constant_override("separation", px(2))
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, px(4))
+	gap.custom_minimum_size = Vector2(0, px(2))
 	zone.add_child(gap)
 	var roll := HFlowContainer.new()
 	roll.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -1721,16 +1714,15 @@ func _seat_tile(i: int) -> Control:
 	var other_armed: bool = not act.is_empty() and not (act.key == "spark" and act.by == i)
 	if p.sin == "wrath" and i != s.turn and s.phase != Rules.OVER and view == "turn" and not info.get("choose", false) and not other_armed:
 		var why := Rules.block(s, "spark", {"by": i})
-		if why == "" or why == Rules.NO_SPARK:
-			var armed_here: bool = not act.is_empty() and act.key == "spark" and act.by == i
-			spark = _choice_button("spark_out", "Cancel" if armed_here else "Spark", "" if why == "" or armed_here else "No 5 or 6",
-				why != "" and not armed_here, func(): _on_ability("spark", i))
+		var armed_here: bool = not act.is_empty() and act.key == "spark" and act.by == i
+		if why == "" or armed_here:
+			spark = _choice_button("spark_out", "Cancel" if armed_here else "Spark", "", false, func(): _on_ability("spark", i))
 			if armed_here:
 				btn["back"] = spark
 				for st in ["normal", "hover", "pressed"]:
 					spark.add_theme_stylebox_override(st, _box(Color(BG, 0.94), GOLD, px(2), 8, Vector2(px(4), px(2))))
 			win.add_child(spark)
-			_pin_bottom(spark, px(44), px(5))
+			_pin_bottom(spark, px(44), px(14))   # 4 points above the plate, which covers the window's foot
 	var pts: Label = plate.get_meta("points")
 	panels[i] = {"tile": col, "node": col, "sin": win.get_meta("button"), "points": pts, "roll": roll, "tag": tag, "spark": spark, "window": win, "plate": plate}
 	_show_points(i, p.points)
@@ -1856,13 +1848,18 @@ func _active_panel(i: int) -> Control:
 		var rs := _roll_short(i)
 		if rs != "":
 			line += " · " + rs
+	banner = null
 	var score := _cinzel_label(big, lv.score, big_col, true)
 	info_col.add_child(score)
+	if p.purgatory and s.phase == Rules.END:
+		# PURGATORY is the big word, where the roll's value would be: no row of its own
+		score.text = "PURGATORY"
+		score.add_theme_font_size_override("font_size", px(26))
+		banner = score
 	text = _garamond_label(line, 17, line_col)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(0, px(42))   # two lines, always: what is written there never moves the page
 	info_col.add_child(text)
-	banner = null
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(0, extra_gap)
 	v.add_child(sp)
@@ -2035,9 +2032,9 @@ func _short(key: String, why: String) -> String:
 	if why == "No abilities in Purgatory.":
 		return "In Purgatory"
 	if why == "Already used this turn.":
-		return "Used"
+		return "used this turn"
 	if why == Rules.ONE_A_TURN:
-		return "1 a turn"
+		return "one ability a turn"
 	if why == Rules.NO_SPARK:
 		return "No 5 or 6"
 	if why == Rules.NO_SHARED:
@@ -2065,7 +2062,7 @@ func _short(key: String, why: String) -> String:
 	if why == "Wait for the roll to be scored.":
 		return "After scoring"
 	if why == "One Tier 1 a turn." or why == "One Tier 2 a turn.":
-		return "1 a turn"
+		return "one ability a turn"
 	if why.begins_with("They do not have") or why.begins_with("They have neither"):
 		return "Can't pay"
 	if why == "They have not rolled yet.":
@@ -2164,6 +2161,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top.add_child(header)
+	top.add_child(_pot())
 	help_btn = _small_button("menu", "Menu", _on_menu)
 	menu_btn = help_btn
 	top.add_child(help_btn)
@@ -3620,20 +3618,36 @@ func _window_marks(win: Control, i: int, info: Dictionary) -> void:
 		red = words.begins_with("-")
 	if words != "":
 		var pc := PanelContainer.new()
-		pc.add_theme_stylebox_override("panel", _box(Color(BG, 0.9), RED_TEXT if red else GOLD, px(1), px(12), Vector2(px(8), px(2))))
+		var is_result: bool = info.get("badge", "") == "" and flash.has(i)
+		var head: String = words.split(" ")[0]
+		var number: bool = (head.begins_with("-") or head.begins_with("+")) and head.substr(1).is_valid_int()
+		var col: Color = RED_TEXT if red else GOLD
+		pc.add_theme_stylebox_override("panel", _box(Color(BG, 0.95 if is_result else 0.9), col, px(2) if is_result else px(1), px(12), Vector2(px(10), px(3))))
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var number: bool = words.is_valid_int() or ((words.begins_with("-") or words.begins_with("+")) and words.substr(1).is_valid_int())
-		var l: Label = _cinzel_label(words, 22, RED_TEXT if red else GOLD, true) if number else _garamond_label(words, 16, RED_TEXT if red else GOLD)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		if not number:
+		var col_v := VBoxContainer.new()
+		col_v.add_theme_constant_override("separation", 0)
+		col_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pc.add_child(col_v)
+		if number and is_result:
+			# the change itself, large and bright, as the mock draws it; anything else it did in a small line under
+			var big := _cinzel_label(head, 30, RED_TEXT if head.begins_with("-") else GOLD, true)
+			big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			col_v.add_child(big)
+			var rest := words.substr(head.length()).strip_edges()
+			if rest != "":
+				var rl := _garamond_label(rest, 16, BONE)
+				rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				col_v.add_child(rl)
+		else:
+			var l: Label = _garamond_label(words, 16, col)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.custom_minimum_size = Vector2(win.custom_minimum_size.x - px(22), 0)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pc.add_child(l)
+			l.custom_minimum_size = Vector2(win.custom_minimum_size.x - px(24), 0)
+			col_v.add_child(l)
 		win.add_child(pc)
 		pc.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
-		pc.offset_top += win.custom_minimum_size.y * 0.3
-		pc.offset_bottom += win.custom_minimum_size.y * 0.3
+		pc.offset_top += win.custom_minimum_size.y * 0.28
+		pc.offset_bottom += win.custom_minimum_size.y * 0.28
 		pc.set_meta("badge", words)
 	if info.get("target", false) or info.get("picked", false):
 		btn["target%d" % i] = win.get_meta("button")
@@ -3649,7 +3663,7 @@ func _window_marks(win: Control, i: int, info: Dictionary) -> void:
 		box.add_child(_choice_button("choose_points", ("Lose %d" if k == "strike" else "Pay %d") % loss, "", no_points != "", _on_choice.bind("points")))
 		var turns: int = int(s.cfg[k + "_rounds"])
 		box.add_child(_choice_button("choose_die", "Lend a die", ("%d turns" % turns if turns != 1 else "1 turn") if no_die == "" else "2 dice left", no_die != "", _on_choice.bind("die")))
-		_pin_bottom(box, px(44) * 2 + px(8), px(5))
+		_pin_bottom(box, px(44) * 2 + px(8), px(13))
 
 
 ## One of Strike's or Deal's choices, on the target's window: at least 44 points tall.
@@ -3705,7 +3719,7 @@ func _pot() -> Control:
 func _ability_rows() -> bool:
 	var p = s.seats[s.turn]
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", px(6 if level == "small" else 8))
+	col.add_theme_constant_override("separation", px(4 if level == "small" else 8))
 	var any := false
 	var armed_key := act_key() if not act.is_empty() and act.by == s.turn else ""
 	if Sins.INFO.has(p.sin):
@@ -3934,7 +3948,7 @@ func _primary2(key: String, label: String, small: String, then: Callable) -> But
 		var l := _garamond_label(small, 16, DARK)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
-		b.custom_minimum_size.y = maxf(px(L().btn), px(54))
+		b.custom_minimum_size.y = px(L().btn)   # two lines inside the button's own height (fix 6: no taller button)
 	b.set_meta("words", label + (" · " + small if small != "" else ""))
 	b.set_meta("label", label)
 	return b

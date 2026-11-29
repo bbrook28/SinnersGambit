@@ -348,7 +348,7 @@ func test_abilities() -> void:
 	check("Wrath's own turn with no 5 or 6 on the table: Spark is off and says No 5 or 6", not can_tap("spark") and words("spark") == "Spark of Rage · No 5 or 6")
 	tap("pass")
 	tap("ready")
-	check("before Player 2 rolls, Wrath's Spark says No 5 or 6", h.btn.has("spark_out") and not can_tap("spark_out") and words("spark_out") == "Spark · No 5 or 6")
+	check("before Player 2 rolls, with no 5 or 6 shown, Wrath's Spark is not on the window", not h.btn.has("spark_out"))
 	tap("roll")
 	check("a roll with a 5 or 6: Wrath's Spark is on Wrath's window", can_tap("spark_out") and words("spark_out") == "Spark")
 	tap("spark_out")
@@ -475,7 +475,7 @@ func test_abilities() -> void:
 	tap("feast")
 	check("armed: Confirm Feast with what it does, and a Cancel beside it", can_tap("confirm") and words("confirm") == "Confirm Feast · +90, your 4 goes to the pot" and can_tap("back") and not can_tap("pass"))
 	tap("confirm")
-	check("Feast is used for this turn: its row says Used", not can_tap("feast") and words("feast") == "Feast · Used")
+	check("Feast is used for this turn: its row says used this turn", not can_tap("feast") and words("feast") == "Feast · used this turn")
 	check("the 4 went to the pot for 90", h.panels[0].points.text == "190" and h.s.seats[0].dice == 2 and h.s.seats[0].last_roll == [6, 1] and h.event.contains("for 90 points") and h.s.supply == 7 and h.pot_label.text == "POT 7")
 	tap("pass")
 	give(1, 400)
@@ -517,7 +517,7 @@ func test_abilities() -> void:
 		and not h.btn.has("target0") and can_tap("back") and words("bite") == "Voracious Bite · Cancel" and words("target1") == "you +0, P2 -20" and not can_tap("pass") and h.btn.pass.text == "Tap a window for Bite")
 	tap("target1")
 	check("Voracious Bite: 20 paid, 20 stolen", h.panels[0].points.text == "520" and h.panels[1].points.text == "80" and h.event.contains("used Voracious Bite on Player 2: stole 20"))
-	check("once a turn: the row says Used; the change is on Player 2's window and the line says what it cost (%s)" % h.flash_line, not can_tap("bite") and words("bite") == "Voracious Bite · Used"
+	check("once a turn: the row says used this turn; the change is on Player 2's window and the line says what it cost (%s)" % h.flash_line, not can_tap("bite") and words("bite") == "Voracious Bite · used this turn"
 		and h.flash.get(1, "") == "-20" and h.flash_line == "Stole 20 from Player 2. It cost 20.")
 
 	# Superiority, then Lethargic Aura into it
@@ -724,7 +724,7 @@ func test_display() -> void:
 	tap("roll")
 	tap("bite")
 	tap("target1")
-	check("one ability a turn (0.27.0): after Voracious Bite, Feast says 1 a turn (%s)" % words("feast"), not can_tap("feast") and words("feast") == "Feast · 1 a turn")
+	check("one ability a turn (0.27.0): after Voracious Bite, Feast says one ability a turn (%s)" % words("feast"), not can_tap("feast") and words("feast") == "Feast · one ability a turn")
 
 
 ## Every visible piece of the page inside the screen, no label cut off, every button 44 points or taller.
@@ -946,6 +946,9 @@ func test_result_card() -> void:
 	check("no card covers the table: the turn goes on at once (%s)" % ", ".join(h.btn.keys()), not h.result_card.visible and can_tap("pass") and can_tap("buy"))
 	check("the change is on Player 2's window, the frame red, and the line says what happened (%s / %s)" % [str(h.flash), h.flash_line], h.flash.get(1, "") == "-50"
 		and h.btn.sin1.get_meta("state") == "hit" and h.flash_line == "Player 2 chose to lose 50." and h.log.lines()[-1].contains("Vengeful Strike (free)"))
+	var big: Array = h.btn.sin1.find_children("*", "Label", true, false).filter(func(l): return l.text == "-50")
+	check("the change on the window is large and bright: -50 in Cinzel Bold at 30 points, red", big.size() == 1 and big[0].get_theme_font_size("font_size") == h.px(30)
+		and big[0].get_theme_color("font_color") == h.RED_TEXT)
 	tap("buy")
 	check("the next tap clears the marks", h.flash.is_empty() and h.flash_line == "")
 	tap("pass")
@@ -1066,6 +1069,20 @@ func test_fixes_030() -> void:
 			sizes.append([h.level, h.own_win.size, h.btn.sin1.size])
 		check("at %d: the level, the own window and the rival windows are the same at 3, 5 and 9 dice (%s)" % [tall, str(sizes)], sizes[0] == sizes[1] and sizes[1] == sizes[2])
 	TableScreen.fake_safe = false
+	# Spark out of turn: only when usable, a slim bar clear of the plate; the pot on the pass page
+	await screen([4, 4, 4,  6, 5, 1])
+	tap("ready")
+	tap("roll")
+	tap("pass")
+	check("the pass page shows the pot (%s)" % shown(), shown().contains("POT 6"))
+	tap("ready")
+	check("before Player 2 rolls nobody shows a 5 or 6 but Player 1's 4s: no Spark bar", not h.btn.has("spark_out"))
+	tap("roll")
+	await frames()
+	var bar: Rect2 = h.btn.spark_out.get_global_rect()
+	var plate: Rect2 = h.panels[0].plate.get_global_rect()
+	check("Player 2 rolled a 6: the Spark bar is on Wrath's window, 44 points or taller, clear of the plate (bar ends %d, plate starts %d)" % [int(bar.end.y), int(plate.position.y)],
+		can_tap("spark_out") and bar.size.y >= h.px(44) - 1 and bar.end.y <= plate.position.y - 1 and h.btn.sin0.get_global_rect().encloses(bar))
 	# greyed rows give the real reason while an ability is armed
 	await screen([4, 4, 4], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	give(0, 400)
