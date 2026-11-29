@@ -4,7 +4,7 @@ extends RefCounted
 
 const INFO := {
 	"wrath": {
-		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Pick a 5 or 6 in another player's roll. They reroll it. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round."},
+		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round."},
 		"t2": {"key": "strike", "name": "Vengeful Strike", "text": "The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running."}},
 	"greed": {
 		"t1": {"key": "vig", "name": "The Vig", "text": "Always on. When another player buys a die, 20 of its price goes to you."},
@@ -19,7 +19,7 @@ const INFO := {
 		"t1": {"key": "hubris", "name": "Hubris", "text": "Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50."},
 		"t2": {"key": "superiority", "name": "Superiority", "text": "Pay 40 to arm it until your next turn. The first player who uses an ability on you loses 20."}},
 	"gluttony": {
-		"t1": {"key": "feast", "name": "Feast", "text": "Put one of your 4s, 5s or 6s in the pot and gain 90. Not two turns running."},
+		"t1": {"key": "feast", "name": "Feast", "text": "Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running."},
 		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 from a player. Not the same player twice running."}},
 	"sloth": {
 		"t1": {"key": "drip", "name": "Slow Drip", "text": "Always on. When your roll scores under 120 and you are not in Purgatory, gain 40 more."},

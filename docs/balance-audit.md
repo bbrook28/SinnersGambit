@@ -32,6 +32,10 @@ A running list of rules questions for Ben to decide. Nothing here is to be built
    - Evidence: audit, Sloth: Slow Drip +29 at 2 dice, +12 at 6, +5 at 8.
    - Status: OPEN
 
+10. Spark of Rage and Feast pick the die for the player in 0.30.0 (Spark rerolls the target's 6, else their 5; Feast gives your lowest 4, 5 or 6). These are always the best picks, so no value is lost, but the player no longer chooses. Ben to confirm in play.
+   - Evidence: 0.30.0 build; the cards say so.
+   - Status: OPEN
+
 ## Decided
 
 - 0.29.0 (Ben, 2026-11-29): a die costs 50 (was 20). Audit: Buy a die with 4 rounds left, 4 dice, +82 to +52; the Feast loop +66 to +38.
