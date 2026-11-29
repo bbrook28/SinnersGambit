@@ -2931,14 +2931,14 @@ Facts checked once and used below:
 | CLAUDE.md:19 | "`ui/main.tscn` opens dice poker (`ui/dice_screen.gd`, ...)" | main.tscn opens ui/main.gd -> TableScreen main menu (ui/main.gd:1-13). Nothing opens dice_screen.gd in the app. |
 | CLAUDE.md:19 | "`tests/ui_test.gd` (`BANNED`) fails on draw, throw, wild, lone, hosts, Straight, Full house, high die, seal, snuff" | BANNED also has "snuffs"; entries are lower case and matched case-insensitively (tests/ui_test.gd:485, 506-508). Minor. |
 | CLAUDE.md:22 | "An ability is armed by its row (the row then says Cancel)" | The armed row is the ability's name with what to tap in a gold outline (not a button) and a separate Cancel button beside it (`_armed_row` TS:4026-4044; Confirm rows TS:4065-4076). |
-| CLAUDE.md:22 | "The cards reworded (section 6)" | Two cards differ from docs/layout-audit.md section 6's proposals: Spark (S:65 vs layout-audit.md:134) and Feast (S:80 vs layout-audit.md:144). The other 12 and the 5 two-player cards match. |
+| CLAUDE.md:22 | "The cards reworded (section 6)" | Two cards differ from docs/layout-audit.md section 6's proposals: Spark (S:7 vs layout-audit.md:134) and Feast (S:22 vs layout-audit.md:144). The other 12 and the 5 two-player cards match. |
 | CLAUDE.md:22 | "Latest build: 0.30.0 ... from `feat/step1-abilities`" | VERSION is 0.30.0 (ui/version.gd); this checkout is on feat/layout-v2 (git status). |
 
 ## docs/step1-rules.md
 
 | file:line | Quoted text | What the code does instead |
 |---|---|---|
-| step1-rules.md:29 | "While you are in Purgatory you cannot buy or use abilities." | Green-Eyed Glance works in Purgatory (R:521-522; also step1-rules.md:40 and S:74). |
+| step1-rules.md:29 | "While you are in Purgatory you cannot buy or use abilities." | Green-Eyed Glance works in Purgatory (R:521-522; also step1-rules.md:40 and S:16). |
 | step1-rules.md:38 | "Feast gains 120, not 150" | feast_gain 90 (C:41). (Line 42 gives 90; line 42 says "The older rulings below" while the Feast and Glance rulings sit above it.) |
 | step1-rules.md:40 | "a bought die shows on its owner's card at once, greyed and marked "next turn"" | Dashed outline labelled "NEW" (TS:1960-1961, 2826). |
 | step1-rules.md:40 | "after every ability a full-screen result card says who used what on whom and what changed, and a tap closes it" | No result card; a badge on the window it hit and a gold line over the rows (TS:1367-1409, 1647-1649, 3703-3756). |
@@ -2996,8 +2996,8 @@ Section 1 ("The turn screen today") and section 5 ("Wording slips") describe 0.2
 | layout-audit.md:89 | "A borrowed die sits in the borrower's tray ringed in the lender's colour" | Ringed SEAT_COLORS[1] (blue) for every lender (TS:1716, 4233, 4244). |
 | layout-audit.md:92 | "the next player's window large, their name and score, one line, the big button. Log and Menu stay." | Pass page: Menu only (no Log), Test notes row while on (TS:2215-2229). |
 | layout-audit.md:97 | "Today the picker has no art and its ability text is about 12 pt." | The picker shows the window art (TS:3532-3538) and card text at 47 px of 1080 (TS:4292). |
-| layout-audit.md:118-126 | Section 5 slips ("Superiority's card says "Passive"", "rules.gd:229 comment ... under 60", "How to play says "On a later turn"", "How to play does not say that Tier 2 opens at 350") | All fixed: S:78; R:229 says drip_under (120); HOWTO TS:75 "On your next turn"; TS:77 "The second opens at 350 points."; step1-rules.md:24 and :34 updated. |
-| layout-audit.md:132-156 | Section 6 "Now" column | The "Now" texts are gone; sins.gd has the "Proposed" texts except Spark (S:65 "Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6...") and Feast (S:80 "Your lowest 4, 5 or 6 goes to the pot and you gain 90...") which differ from the proposals at :134 and :144. |
+| layout-audit.md:118-126 | Section 5 slips ("Superiority's card says "Passive"", "rules.gd:229 comment ... under 60", "How to play says "On a later turn"", "How to play does not say that Tier 2 opens at 350") | All fixed: S:20; R:229 says drip_under (120); HOWTO TS:75 "On your next turn"; TS:77 "The second opens at 350 points."; step1-rules.md:24 and :34 updated. |
+| layout-audit.md:132-156 | Section 6 "Now" column | The "Now" texts are gone; sins.gd has the "Proposed" texts except Spark (S:7 "Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6...") and Feast (S:22 "Your lowest 4, 5 or 6 goes to the pot and you gain 90...") which differ from the proposals at :134 and :144. |
 | layout-audit.md:163 | "The full-screen result card (0.27.0) goes away" | Done (never shown). |
 | layout-audit.md:164 | "Log in the top bar, or inside Menu? The mock keeps it in the bar." | Built inside the Menu (TS:3420). |
 

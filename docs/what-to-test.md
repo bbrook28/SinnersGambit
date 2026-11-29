@@ -1,4 +1,4 @@
-0.30.0, layout v2, iPhone only, upright only: the turn screen is now a table. Play 4 players passing one phone, with Greed, Gluttony, Envy and Pride.
+0.30.0, layout v2, iPhone only, upright only: the turn screen is now a table. Play two matches of 4 players passing one phone: one with Greed, Gluttony, Envy and Pride, and one with Wrath and Lust at the table.
 - The players sit in one row at the top and never move. The one whose turn it is lights up. Could you always tell whose turn it was?
 - Your score, your dice and the pot are on the table in the middle. Did you see dice fly to and from the pot?
 - Abilities are the row of three above the big button: tap one, then tap a window. Hold one to read it, or tap a greyed one to see why it is off. Could you tell what it would do before you used it?
