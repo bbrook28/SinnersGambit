@@ -13,7 +13,7 @@ const DEFAULTS := {
 	"escape_lows": 1,    # Ben, 2026-11-29, in 0.26.0: one (it was two). dice showing 1..low_max that free you from Purgatory
 	"die_cost": 50,      # Ben, 2026-11-29, in 0.29.0: 50 (it was 20; docs/ability-audit.md: a 20-point die paid for itself in one roll). points for one die from the supply
 	"buys_a_turn": 1,    # dice a player can buy in one turn (Ben, 2026-11-25); the die that replaces a Feasted one counts
-	"win": 1000,         # end your own Fate Phase on this or more, out of Purgatory, and you win (Ben, 2026-11-25: a starting value under test; the rulebook says 3000)
+	"win": 1000,         # the match ends at the end of a round in which a player out of Purgatory is on this or more; the highest such score wins, a tie goes to the later seat (Ben, 2026-11-28, in 0.25.0). Ben, 2026-11-25: a starting value under test; the rulebook says 3000
 	# Abilities (the Sin cards as written in docs/step1-rules.md; the words are in game/sins.gd)
 	"tier2_at": 350,          # reach this and Tier 2 opens, and stays open
 	"spark_min": 5,           # Spark of Rage: the die must show this or more
@@ -28,8 +28,9 @@ const DEFAULTS := {
 	"allure_cost": 10,        # Ben, 2026-11-29, in 0.29.0: 10 (it was 40). Entangling Allure
 	"grasp_cost": 20,         # Ben, 2026-11-29, in 0.26.0: 20 (it was 30). Jealous Grasp
 	"hubris_first": 50,       # Hubris: what the match's first roll must beat
-	# Ben, 2026-11-26: a won Hubris scores the roll plus 50; the card said the score doubles (Pride won 46% of sim matches
-	# at a five-Sin table with doubling). A starting value under test. The Sin card (game/sins.gd) and the screen say "50 more".
+	# Ben, 2026-11-26: a won Hubris scores the roll plus a fixed number (50 then, 80 since 0.26.0: hubris_win_add); the card
+	# said the score doubles (Pride won 46% of sim matches at a five-Sin table with doubling). A starting value under test.
+	# The Sin card (game/sins.gd) and the screen say "80 more".
 	# The other keys are the options the sim compared, off at these values.
 	"hubris_win_pct": 100,    # a won Hubris scores this percent of the roll (200: doubled, the card as first written)
 	"hubris_win_add": 80,     # Ben, 2026-11-29, in 0.26.0: 80 (it was 50). ... plus this many points

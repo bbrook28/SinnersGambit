@@ -1,3 +1,5 @@
+Dice poker, not the current game. The current game's rules are `docs/step1-rules.md`.
+
 # Sinners' Gambit: the rules as built
 
 Date: 2026-11-23, for 0.14.1. This page states only what the code does, with the file and line for each rule. It holds no reasons and no design: those are in `docs/superpowers/specs/`. If this page and the code disagree, the code is right and this page is out of date.

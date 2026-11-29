@@ -1,0 +1,336 @@
+# Standing requirements
+
+Every audit and review ends with the table at the bottom: each requirement, pass / fail / not checked, with the screenshot or file line that proves it. Numbers are stable: add new lines at the end of their group, never renumber.
+
+## Devices
+
+1. iPhone 393x852
+2. iPhone 375x667
+3. Dynamic Island
+4. Home bar
+5. iPad
+6. iPhone Duo
+
+## Look
+
+7. Must never look AI-made
+8. Gothic manuscript and stained glass
+9. One HD painted style
+10. Balatro and Inscryption as the bar
+11. No text on wax seals
+12. No text that reads as an overlay
+13. Sin windows large
+14. Depth on every screen, including the main menu
+15. Every art piece a fixed swappable slot
+16. Ready for final art and VFX
+
+## Play screen
+
+17. Dice front and centre
+18. No bloat
+19. Abilities never leave the turn screen
+20. A player knows what an ability will do before using it, without walls of text
+21. Every player's total always visible
+22. Pot count always visible
+23. Stolen, lent and returned dice visibly travel
+24. Bought dice show at once, marked active next turn
+25. Ability results play out visually
+26. Purgatory entry animated with the offending dice highlighted
+27. Final round obvious
+28. Targets' dice and points visible while choosing
+
+## Approachable
+
+29. Someone who has never played a game understands it
+30. Rules reference in game
+31. Minimal reading
+32. A lead-in before a match starts
+
+## Motion and sound
+
+33. Every state change has a transition
+34. Title host animated, slow, 60 FPS
+35. Sin windows animated
+36. Spoken lines slow enough to read
+37. Gothic audio, not realistic
+38. No silent screens
+39. Every action has a sound and a haptic
+
+## Pass and play
+
+40. Players not holding the phone have something to watch or do
+
+## Type and touch
+
+41. Cinzel Bold for titles, names, numbers, dice, buttons
+42. EB Garamond for sentences, 16 pt or more
+43. Nothing under 13 pt
+44. Taps 44 pt
+45. Safe areas
+46. Nothing moves between states
+
+## App shell
+
+47. Own splash
+48. Main menu
+49. Options
+50. Restart and back to Sin pick
+51. Match log kept on restart
+52. Test notes in game
+53. Version shown
+
+## Resilience
+
+54. A match survives closing the app, a call and auto-lock
+55. The screen stays awake during play
+
+## Access
+
+56. Reduce motion honoured
+57. No meaning by colour alone
+58. Text contrast passes
+
+## Truth
+
+59. Card text, hints, How to play and the rules doc all match the code
+
+## Ship
+
+60. Nothing from the old game ships
+61. Credits and licences in app
+62. Local and CI builds match
+
+## From CLAUDE.md and docs/
+
+63. Still a dice game with the Seven Sins in stained glass; everything else is open. (CLAUDE.md:2)
+64. Step 1 is 2 to 4 players passing one phone; the player count is chosen on the How to play card. (CLAUDE.md:5, CLAUDE.md:10; docs/step1-rules.md:8)
+65. Build exactly what docs/step1-rules.md says; ask Ben about any gap. (CLAUDE.md:6; docs/step1-build.md:10)
+66. If something is missing or two lines of the rules disagree, stop and ask Ben; do not fill the gap yourself. (docs/step1-build.md:10)
+67. Where Ben's PDF rulebook and the Google Doc differ, the PDF wins. (docs/step1-rules.md:4)
+68. The UI does all the work: every rule the player meets is shown and explained on screen. (CLAUDE.md:37)
+69. Every rule the player meets is shown on screen in plain words. (docs/step1-build.md:46)
+70. Every feature must serve one of the five moments: push-your-luck with an audience; promises made and broken; Purgatory; fast and easy to understand; messing with others through abilities. (docs/fun-brief.md:7-12)
+71. The goal is a race to the point cap with two valid ways to win: straight play, or deals and betrayal. (docs/fun-brief.md:5)
+72. Drop the V5 additions (bets, chains, Master's call, comeback offers) unless one clearly serves a moment. (docs/fun-brief.md:14)
+73. Not in step 1: Tier 3, the chain multiplier, bets, the Master's call, comeback offers, temptations, marks, claims, bots, new art. (docs/step1-rules.md:77; CLAUDE.md:11; docs/step1-build.md:43)
+74. No gifts; deals are talk only. (docs/step1-rules.md:26)
+75. Points never go below 0, and you cannot pay a cost you do not have. (docs/step1-rules.md:12)
+76. Each player's last roll stays on screen until they roll again. (docs/step1-rules.md:13)
+77. Spark of Rage out of turn: the phone is not passed to Wrath and there is no hidden prompt. (docs/step1-rules.md:61)
+78. Entangling Allure's picks are secret: each picker's screen shows nothing to the others, then both picks are shown together. (docs/step1-rules.md:65)
+79. Pass-and-play hides only what is secret; the rest stays on one shared screen. (docs/layout-audit.md:66)
+80. Every number of the step 1 game lives in game/config.gd; the Sin cards' words in game/sins.gd; game/ has no UI. (CLAUDE.md:7; game/config.gd:1)
+81. Rules in their own folder with no UI, every number in one config, the screen built in code, a test that drives the screen as taps would. (docs/step1-build.md:23)
+82. Card text is checked against what game/rules.gd does; where they differ the words change to say what the code does, with no rule change unless Ben rules. (docs/layout-audit.md:130; docs/step1-rules.md:46)
+83. Dice poker (ui/dice_screen.gd, dice/) stays in the repo, unused; nothing in dice/ applies to step 1. (CLAUDE.md:13; docs/step1-build.md:24)
+84. Dice poker shown words stay plain; tests/ui_test.gd fails on draw, throw, wild, lone, hosts, straight, full house, high die, seal, snuff(s). (CLAUDE.md:19; tests/ui_test.gd:485)
+85. Dice poker code names keep the old words; the screen says roll and "counts as". (CLAUDE.md:19; docs/rules.md:5)
+86. In dice poker, which face a Sin names is only paint: a new Sin needs a new shape. (CLAUDE.md:25)
+87. Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. (CLAUDE.md:17)
+88. Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). (CLAUDE.md:12)
+89. The layout must survive a fold or unfold mid-match. (CLAUDE.md:12)
+90. Until the art and layout pass, the stopgap layout stays phone-only. (CLAUDE.md:12)
+91. Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. (CLAUDE.md:8)
+92. EB Garamond for every sentence, never under 16. (CLAUDE.md:8; docs/layout-audit.md:3, :96, :113)
+93. Nothing outside the safe area, nothing cut off or running into the bottom button. (docs/layout-audit.md:3, :113; CLAUDE.md:22)
+94. Only the look moves: every tap changes the match at once; transitions are off while TableScreen.still (tests, screenshots) or headless. (CLAUDE.md:8; docs/layout-audit.md:85)
+95. Using an ability never leaves the turn screen, except Allure's secret picks. (docs/layout-audit.md:108; CLAUDE.md:22)
+96. Arming an ability moves nothing: a fixed space under each plate for the last roll or a reason. (docs/layout-audit.md:76; CLAUDE.md:22)
+97. Ability rows always in the same order (the Sin's two, then Buy a die), each with what it does or why not. (CLAUDE.md:22)
+98. You know what an ability will do before using it: each row and target shows its live outcome. (docs/layout-audit.md:109)
+99. Strike and Deal choices on the target's window are each at least 44 pt tall (every button 44 points or taller in tests). (docs/layout-audit.md:79; tests/table_test.gd:737-741)
+100. An effect plays where it lands; anything that moves travels there and what it lands on bumps. (docs/layout-audit.md:63-64)
+101. Rules text sits behind a tap; the button or card itself carries the number you need. (docs/layout-audit.md:65)
+102. Everything you tap is in the bottom half, under the thumb; nothing needs the phone put down. (docs/layout-audit.md:115)
+103. The title host animates at 60 FPS; nothing jumps; nothing loops faster than every 6 s. (docs/layout-audit.md:100)
+104. The pot is always on screen in the top bar. (docs/layout-audit.md:88; CLAUDE.md:22)
+105. The concept comes first: interview Ben and get a one-page pitch approved before any game code. (CLAUDE.md:33)
+106. Plan first and get Ben's OK; small steps, then stop for Ben to play. (CLAUDE.md:34; docs/step1-build.md:34)
+107. Short replies, one recommendation. (CLAUDE.md:34)
+108. Commit locally; push only when Ben says (the repo is public). (CLAUDE.md:35; docs/step1-build.md:44)
+109. Never commit project.godot. (CLAUDE.md:35; docs/step1-build.md:17, :50)
+110. Never commit .claude/. (docs/step1-build.md:50)
+111. Add files to git by name; `git commit -a` picks up project.godot. (docs/step1-build.md:50)
+112. No TestFlight build without Ben's word. (docs/step1-build.md:44)
+113. Bump the minor of VERSION in ui/version.gd for each build Ben plays (the patch for fixes to it). (CLAUDE.md:18; ui/version.gd:1-2)
+114. No version bump until Ben asks for a build. (docs/step1-build.md:44)
+115. `bash tests/run_all.sh` and tests/load_check.gd pass before each commit; CI runs both before the export. (docs/step1-build.md:45; CLAUDE.md:18)
+116. Tests and the load check: `bash tests/run_all.sh`. (CLAUDE.md:28)
+117. Never grade your own visual work: send evidence (screenshots at device size, clips) without a verdict. (CLAUDE.md:36; docs/step1-build.md:47)
+118. Nothing is done without evidence. (CLAUDE.md:36)
+119. Screenshots at phone size, `--resolution 1080x2340`. (docs/step1-build.md:47; CLAUDE.md:8)
+120. Ben judges feel himself; Claude writes the code and Ben reviews it. (CLAUDE.md:40)
+121. `TableScreen.test_notes` is the one switch for Test notes: off for a release build. (CLAUDE.md:22; ui/table_screen.gd:103)
+122. docs/what-to-test.md is bundled by the export and is always the TestFlight What to Test text, set by ios.yml. (CLAUDE.md:22; .github/workflows/ios.yml:177-185)
+123. Keep docs/rules.md (dice poker) true when one of its rules changes; it states only what the code does, and if it disagrees with the code the code is right. (CLAUDE.md:22; docs/rules.md:3)
+124. Updating CLAUDE.md for step 1 is part of the build; show Ben the change. (docs/step1-build.md:11)
+125. The old game is at tag archive/sinners-gambit-v1: read it with git show, copy ideas and small pieces, never restore it wholesale. (CLAUDE.md:3; docs/step1-build.md:26)
+126. Scripts use preload consts, not class_name, so headless --script runs work. (docs/step1-build.md:51)
+127. A broken --script pops a modal alert on Windows: try one run before starting several. (docs/step1-build.md:52)
+128. git autocrlf is on: keep each file's line endings when editing. (docs/step1-build.md:53)
+129. Run Godot jobs longer than about two minutes in the background. (docs/step1-build.md:54)
+130. Two untracked files in docs/superpowers/ belong to another project: leave them. (docs/step1-build.md:55)
+131. Leave the existing dice poker tests in place. (docs/step1-build.md:56)
+132. Balance calls in docs/balance-audit.md are not built until Ben rules on them. (docs/balance-audit.md:3; CLAUDE.md:22)
+133. The Pact and Seal a Pact stay on paper: no code. (docs/pact-options.md:8; docs/deal-options.md:3)
+134. Superseded: "No rebalancing. Costs, numbers and abilities are built as written." (docs/step1-build.md:42), now overridden by Ben's dated rulings (docs/step1-rules.md:34-46).
+135. Superseded: "Flat blockout: plain boxes and text. No new art. No SpriteCook credits." (docs/step1-build.md:41); the kept window art is on (CLAUDE.md:8). "No new art" still stands (docs/step1-rules.md:77).
+136. Every text colour passes 4.5:1 on BG and PANEL; oxblood only for frames and fills, red words use RED_TEXT. (ui/table_screen.gd:28-29)
+137. A greyed row gives the rules' own reason, never a vague "Not now". (ui/table_screen.gd:2142)
+138. A badge on a window is two lines at most (the layout test counts them). (ui/table_screen.gd:3742)
+139. Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing")
+
+## Parked: listed, not to be built
+
+- Grammar pass
+- Tier 3
+- Deals / Pact
+- 2-player balance
+- Solo bots
+- Final font
+
+## Audit table: full inventory, 2026-11-29
+
+This audit is an inventory, and chat judges, so every line is "not checked" here. The last column points to where the evidence is in docs/full-inventory.md and the artifact.
+
+| # | Requirement | Pass / fail / not checked | Evidence to look at |
+|---|---|---|---|
+| 1 | iPhone 393x852 | not checked | screens *_393 |
+| 2 | iPhone 375x667 | not checked | screens *_375 |
+| 3 | Dynamic Island | not checked | section 9; fake safe bars on *_393 |
+| 4 | Home bar | not checked | section 9 |
+| 5 | iPad | not checked | section 9, device captures |
+| 6 | iPhone Duo | not checked | section 9, device captures; fold not captured |
+| 7 | Must never look AI-made | not checked | - |
+| 8 | Gothic manuscript and stained glass | not checked | - |
+| 9 | One HD painted style | not checked | - |
+| 10 | Balatro and Inscryption as the bar | not checked | - |
+| 11 | No text on wax seals | not checked | - |
+| 12 | No text that reads as an overlay | not checked | - |
+| 13 | Sin windows large | not checked | - |
+| 14 | Depth on every screen, including the main menu | not checked | - |
+| 15 | Every art piece a fixed swappable slot | not checked | section 20 seams |
+| 16 | Ready for final art and VFX | not checked | - |
+| 17 | Dice front and centre | not checked | - |
+| 18 | No bloat | not checked | - |
+| 19 | Abilities never leave the turn screen | not checked | - |
+| 20 | A player knows what an ability will do before using it, without walls of text | not checked | SC20, SC24, SC33, SC36 badges and rows |
+| 21 | Every player's total always visible | not checked | plates on every turn screen |
+| 22 | Pot count always visible | not checked | top bar POT on turn screens |
+| 23 | Stolen, lent and returned dice visibly travel | not checked | MO10, MO11, MO14, MO15 |
+| 24 | Bought dice show at once, marked active next turn | not checked | SC16 |
+| 25 | Ability results play out visually | not checked | - |
+| 26 | Purgatory entry animated with the offending dice highlighted | not checked | MO16, SC48 |
+| 27 | Final round obvious | not checked | SC50 |
+| 28 | Targets' dice and points visible while choosing | not checked | SC20, SC24 |
+| 29 | Someone who has never played a game understands it | not checked | - |
+| 30 | Rules reference in game | not checked | SC04, SC56 |
+| 31 | Minimal reading | not checked | - |
+| 32 | A lead-in before a match starts | not checked | SC07 |
+| 33 | Every state change has a transition | not checked | section 4 and the no-motion list |
+| 34 | Title host animated, slow, 60 FPS | not checked | MO02 |
+| 35 | Sin windows animated | not checked | - |
+| 36 | Spoken lines slow enough to read | not checked | - |
+| 37 | Gothic audio, not realistic | not checked | - |
+| 38 | No silent screens | not checked | section 5 |
+| 39 | Every action has a sound and a haptic | not checked | section 5; section 5 |
+| 40 | Players not holding the phone have something to watch or do | not checked | pass page SC12, SC22 |
+| 41 | Cinzel Bold for titles, names, numbers, dice, buttons | not checked | section 6 fonts |
+| 42 | EB Garamond for sentences, 16 pt or more | not checked | section 6 fonts |
+| 43 | Nothing under 13 pt | not checked | section 6 sizes |
+| 44 | Taps 44 pt | not checked | element tables (tap targets) |
+| 45 | Safe areas | not checked | - |
+| 46 | Nothing moves between states | not checked | table_test test_still |
+| 47 | Own splash | not checked | SC01 |
+| 48 | Main menu | not checked | - |
+| 49 | Options | not checked | section 7 |
+| 50 | Restart and back to Sin pick | not checked | SC57, SC58 |
+| 51 | Match log kept on restart | not checked | SC57, SC58; section 8 restart row |
+| 52 | Test notes in game | not checked | SC05, SC13 |
+| 53 | Version shown | not checked | SC02 |
+| 54 | A match survives closing the app, a call and auto-lock | not checked | section 12, 13 |
+| 55 | The screen stays awake during play | not checked | section 13 |
+| 56 | Reduce motion honoured | not checked | section 15 |
+| 57 | No meaning by colour alone | not checked | section 15 |
+| 58 | Text contrast passes | not checked | contrast table |
+| 59 | Card text, hints, How to play and the rules doc all match the code | not checked | section 16, Part 4 |
+| 60 | Nothing from the old game ships | not checked | section 17, Part 4 F14 |
+| 61 | Credits and licences in app | not checked | section 19 |
+| 62 | Local and CI builds match | not checked | section 18 |
+| 63 | Still a dice game with the Seven Sins in stained glass; everything else is open. | not checked | - |
+| 64 | Step 1 is 2 to 4 players passing one phone; the player count is chosen on the How to play card. | not checked | - |
+| 65 | Build exactly what docs/step1-rules.md says; ask Ben about any gap. | not checked | - |
+| 66 | If something is missing or two lines of the rules disagree, stop and ask Ben; do not fill the gap yourself. | not checked | - |
+| 67 | Where Ben's PDF rulebook and the Google Doc differ, the PDF wins. | not checked | - |
+| 68 | The UI does all the work: every rule the player meets is shown and explained on screen. | not checked | - |
+| 69 | Every rule the player meets is shown on screen in plain words. | not checked | - |
+| 70 | Every feature must serve one of the five moments: push-your-luck with an audience; promises made and broken; Purgatory; fast and easy to understand; messing with others through abilities. | not checked | - |
+| 71 | The goal is a race to the point cap with two valid ways to win: straight play, or deals and betrayal. | not checked | - |
+| 72 | Drop the V5 additions (bets, chains, Master's call, comeback offers) unless one clearly serves a moment. | not checked | - |
+| 73 | Not in step 1: Tier 3, the chain multiplier, bets, the Master's call, comeback offers, temptations, marks, claims, bots, new art. | not checked | - |
+| 74 | No gifts; deals are talk only. | not checked | - |
+| 75 | Points never go below 0, and you cannot pay a cost you do not have. | not checked | - |
+| 76 | Each player's last roll stays on screen until they roll again. | not checked | - |
+| 77 | Spark of Rage out of turn: the phone is not passed to Wrath and there is no hidden prompt. | not checked | - |
+| 78 | Entangling Allure's picks are secret: each picker's screen shows nothing to the others, then both picks are shown together. | not checked | - |
+| 79 | Pass-and-play hides only what is secret; the rest stays on one shared screen. | not checked | - |
+| 80 | Every number of the step 1 game lives in game/config.gd; the Sin cards' words in game/sins.gd; game/ has no UI. | not checked | - |
+| 81 | Rules in their own folder with no UI, every number in one config, the screen built in code, a test that drives the screen as taps would. | not checked | - |
+| 82 | Card text is checked against what game/rules.gd does; where they differ the words change to say what the code does, with no rule change unless Ben rules. | not checked | - |
+| 83 | Dice poker (ui/dice_screen.gd, dice/) stays in the repo, unused; nothing in dice/ applies to step 1. | not checked | - |
+| 84 | Dice poker shown words stay plain; tests/ui_test.gd fails on draw, throw, wild, lone, hosts, straight, full house, high die, seal, snuff(s). | not checked | - |
+| 85 | Dice poker code names keep the old words; the screen says roll and "counts as". | not checked | - |
+| 86 | In dice poker, which face a Sin names is only paint: a new Sin needs a new shape. | not checked | - |
+| 87 | Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. | not checked | section 9, device captures; SC20, SC24 |
+| 88 | Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). | not checked | section 9, device captures; section 9, device captures; fold not captured |
+| 89 | The layout must survive a fold or unfold mid-match. | not checked | - |
+| 90 | Until the art and layout pass, the stopgap layout stays phone-only. | not checked | - |
+| 91 | Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. | not checked | screens *_375 |
+| 92 | EB Garamond for every sentence, never under 16. | not checked | section 6 fonts |
+| 93 | Nothing outside the safe area, nothing cut off or running into the bottom button. | not checked | - |
+| 94 | Only the look moves: every tap changes the match at once; transitions are off while TableScreen.still (tests, screenshots) or headless. | not checked | section 4 and the no-motion list |
+| 95 | Using an ability never leaves the turn screen, except Allure's secret picks. | not checked | - |
+| 96 | Arming an ability moves nothing: a fixed space under each plate for the last roll or a reason. | not checked | - |
+| 97 | Ability rows always in the same order (the Sin's two, then Buy a die), each with what it does or why not. | not checked | - |
+| 98 | You know what an ability will do before using it: each row and target shows its live outcome. | not checked | SC20, SC24, SC33, SC36 badges and rows |
+| 99 | Strike and Deal choices on the target's window are each at least 44 pt tall (every button 44 points or taller in tests). | not checked | element tables (tap targets) |
+| 100 | An effect plays where it lands; anything that moves travels there and what it lands on bumps. | not checked | MO10, MO11, MO14, MO15 |
+| 101 | Rules text sits behind a tap; the button or card itself carries the number you need. | not checked | - |
+| 102 | Everything you tap is in the bottom half, under the thumb; nothing needs the phone put down. | not checked | - |
+| 103 | The title host animates at 60 FPS; nothing jumps; nothing loops faster than every 6 s. | not checked | MO02 |
+| 104 | The pot is always on screen in the top bar. | not checked | - |
+| 105 | The concept comes first: interview Ben and get a one-page pitch approved before any game code. | not checked | - |
+| 106 | Plan first and get Ben's OK; small steps, then stop for Ben to play. | not checked | - |
+| 107 | Short replies, one recommendation. | not checked | - |
+| 108 | Commit locally; push only when Ben says (the repo is public). | not checked | - |
+| 109 | Never commit project.godot. | not checked | - |
+| 110 | Never commit .claude/. | not checked | - |
+| 111 | Add files to git by name; `git commit -a` picks up project.godot. | not checked | - |
+| 112 | No TestFlight build without Ben's word. | not checked | - |
+| 113 | Bump the minor of VERSION in ui/version.gd for each build Ben plays (the patch for fixes to it). | not checked | SC02 |
+| 114 | No version bump until Ben asks for a build. | not checked | SC02 |
+| 115 | `bash tests/run_all.sh` and tests/load_check.gd pass before each commit; CI runs both before the export. | not checked | - |
+| 116 | Tests and the load check: `bash tests/run_all.sh`. | not checked | - |
+| 117 | Never grade your own visual work: send evidence (screenshots at device size, clips) without a verdict. | not checked | - |
+| 118 | Nothing is done without evidence. | not checked | - |
+| 119 | Screenshots at phone size, `--resolution 1080x2340`. | not checked | - |
+| 120 | Ben judges feel himself; Claude writes the code and Ben reviews it. | not checked | - |
+| 121 | `TableScreen.test_notes` is the one switch for Test notes: off for a release build. | not checked | SC05, SC13 |
+| 122 | docs/what-to-test.md is bundled by the export and is always the TestFlight What to Test text, set by ios.yml. | not checked | - |
+| 123 | Keep docs/rules.md (dice poker) true when one of its rules changes; it states only what the code does, and if it disagrees with the code the code is right. | not checked | - |
+| 124 | Updating CLAUDE.md for step 1 is part of the build; show Ben the change. | not checked | - |
+| 125 | The old game is at tag archive/sinners-gambit-v1: read it with git show, copy ideas and small pieces, never restore it wholesale. | not checked | section 17, Part 4 F14 |
+| 126 | Scripts use preload consts, not class_name, so headless --script runs work. | not checked | - |
+| 127 | A broken --script pops a modal alert on Windows: try one run before starting several. | not checked | - |
+| 128 | git autocrlf is on: keep each file's line endings when editing. | not checked | - |
+| 129 | Run Godot jobs longer than about two minutes in the background. | not checked | - |
+| 130 | Two untracked files in docs/superpowers/ belong to another project: leave them. | not checked | - |
+| 131 | Leave the existing dice poker tests in place. | not checked | - |
+| 132 | Balance calls in docs/balance-audit.md are not built until Ben rules on them. | not checked | - |
+| 133 | The Pact and Seal a Pact stay on paper: no code. | not checked | - |
+| 134 | Superseded: "No rebalancing. Costs, numbers and abilities are built as written." (docs/step1-build.md:42), now overridden by Ben's dated rulings (docs/step1-rules.md:34-46). | not checked | - |
+| 135 | Superseded: "Flat blockout: plain boxes and text. No new art. No SpriteCook credits." (docs/step1-build.md:41); the kept window art is on (CLAUDE.md:8). "No new art" still stands (docs/step1-rules.md:77). | not checked | - |
+| 136 | Every text colour passes 4.5:1 on BG and PANEL; oxblood only for frames and fills, red words use RED_TEXT. | not checked | section 15 |
+| 137 | A greyed row gives the rules' own reason, never a vague "Not now". | not checked | - |
+| 138 | A badge on a window is two lines at most (the layout test counts them). | not checked | - |
+| 139 | Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing") | not checked | - |

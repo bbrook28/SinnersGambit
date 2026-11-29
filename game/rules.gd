@@ -7,7 +7,8 @@
 ##   Grasp included; Wrath's Spark of Rage on another player's turn is not a use on Wrath's turn (once a round covers it).
 ## - A round, for "once a round", "each round" and "this round", runs from the start of your turn to the start of your next.
 ## - A die taken "for N full rounds" is rolled by the taker on their next N turns, then goes back to its owner.
-## - In Purgatory no ability works, the passive ones included. A player in Purgatory can be a target.
+## - In Purgatory no ability works, the passive ones included, except Green-Eyed Glance (since 0.27.0). A player in
+##   Purgatory can be a target.
 ## - "Targeted" (Superiority) is being chosen by Spark of Rage, Vengeful Strike, Cut a Deal, Whisper of Desire,
 ##   Entangling Allure, Voracious Bite or Lethargic Aura; not by Green-Eyed Glance, which only copies.
 ## - A die changed after its roll was scored (Spark of Rage, a copied Whisper) changes that roll's score by the difference.
@@ -28,7 +29,7 @@
 ## which is not rolled (it was an extra die); and it cannot be used on two of Envy's turns running, at any table size.
 ## Jealous Grasp cannot copy it, as before: it works before the roll, and Grasp is used after it.
 ##
-## Feast (Ben, 2026-11-26, after the 0.21.0 playtest): it gains 120 (it was 150), and it cannot be used on two of the
+## Feast (Ben, 2026-11-26, after the 0.21.0 playtest): it gained 120 until 0.26.0 (it was 150; now 90), and it cannot be used on two of the
 ## player's turns running, at any table size. A Feast copied by Jealous Grasp follows the same rest: Envy cannot Feast
 ## on two of Envy's turns running.
 ##
@@ -43,7 +44,8 @@
 ## and for a player within cfg.free_gap (150) of the leader who is not the leader (free_attack; a player tied for the most
 ## points is a leader). Whisper of Desire is not used on two turns running, like Green-Eyed Glance and Feast (a Whisper
 ## copied by Jealous Grasp follows the same rest, as a copied Feast does). One die showing 1-3 frees you from Purgatory
-## (cfg.escape_lows). Cut a Deal 50, Feast 90, Slow Drip under 120, a won Hubris 80 more, Jealous Grasp 20 (config.gd).
+## (cfg.escape_lows). Cut a Deal 50 (10 since 0.29.0), Feast 90, Slow Drip under 120, a won Hubris 80 more, Jealous
+## Grasp 20 (config.gd).
 ##
 ## 0.27.0 (Ben, 2026-11-29): one ability a turn in all, before or after the roll (ONE_A_TURN; a Jealous Grasp copy is
 ## that one; buying is not an ability; Wrath's Spark of Rage on another player's turn is not Wrath's turn and does not
@@ -215,8 +217,8 @@ static func settle(s, extra := {}) -> Dictionary:
 		if not p.purgatory:
 			hubris = "won" if scored > beat else "lost"
 			if hubris == "won":
-				# As ruled (Ben, 2026-11-26): 100 percent of the roll plus 50. The 50 is for the roll, not per die, so a die
-				# changed after the roll (Spark of Rage) counts once and the 50 stays. last_mult stays whole: at 150 percent
+				# As ruled (Ben, 2026-11-26; 80 since 0.26.0): 100 percent of the roll plus hubris_win_add (80). The 80 is for
+				# the roll, not per die, so a die changed after the roll (Spark of Rage) counts once and the 80 stays. last_mult stays whole: at 150 percent
 				# such a die would count once, not one and a half times.
 				p.last_mult = int(s.cfg.hubris_win_pct) / 100
 				scored = scored * int(s.cfg.hubris_win_pct) / 100 + int(s.cfg.hubris_win_add)
