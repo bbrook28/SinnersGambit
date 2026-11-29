@@ -2685,7 +2685,7 @@ func _sin_window(i: int, sz: Vector2, state: String) -> Control:
 	fr.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), frame, width, 0, Vector2(0, 0)))
 	b.add_child(fr)
 	if state == "purgatory" or state == "dimmed" or state == "hit":
-		b.modulate = Color(0.55, 0.5, 0.52)
+		art.modulate = Color(0.55, 0.5, 0.52)   # only the art: a result or badge on the window stays bright
 	b.pressed.connect(_on_window.bind(i))
 	b.set_meta("key", "sin%d" % i)
 	b.set_meta("button", b)
@@ -3645,9 +3645,16 @@ func _window_marks(win: Control, i: int, info: Dictionary) -> void:
 			l.custom_minimum_size = Vector2(win.custom_minimum_size.x - px(24), 0)
 			col_v.add_child(l)
 		win.add_child(pc)
-		pc.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
-		pc.offset_top += win.custom_minimum_size.y * 0.28
-		pc.offset_bottom += win.custom_minimum_size.y * 0.28
+		# centred on the window: anchored to its middle and growing both ways, whatever its width turns out to be
+		pc.anchor_left = 0.5
+		pc.anchor_right = 0.5
+		pc.anchor_top = 0.0
+		pc.anchor_bottom = 0.0
+		pc.offset_left = 0.0
+		pc.offset_right = 0.0
+		pc.offset_top = win.custom_minimum_size.y * 0.28
+		pc.offset_bottom = win.custom_minimum_size.y * 0.28
+		pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		pc.set_meta("badge", words)
 	if info.get("target", false) or info.get("picked", false):
 		btn["target%d" % i] = win.get_meta("button")
@@ -4130,12 +4137,13 @@ func _purgatory_sequence() -> void:
 		tw.tween_interval(t)
 		tw.tween_property(r, "modulate:a", 1.0, 0.12)
 		t += ANIM_PURG_STEP
-	if own_win != null:
-		var end: Color = own_win.modulate
-		own_win.modulate = Color.WHITE
-		var tw2 := own_win.create_tween()
+	if own_win != null and own_win.get_child_count() > 0:
+		var art: Control = own_win.get_child(0)   # the window's art darkens; what is drawn on it does not
+		var end: Color = art.modulate
+		art.modulate = Color.WHITE
+		var tw2 := art.create_tween()
 		tw2.tween_interval(t)
-		tw2.tween_property(own_win, "modulate", end, 0.4)
+		tw2.tween_property(art, "modulate", end, 0.4)
 	t += 0.4
 	if banner != null:
 		banner.modulate.a = 0.0
