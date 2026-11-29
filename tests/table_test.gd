@@ -198,6 +198,7 @@ func _initialize() -> void:
 	await test_feast_preview()
 	await test_armed_tap_backs_out()
 	await test_names()
+	await test_name_fit()
 	await test_no_leaks()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -585,7 +586,7 @@ func test_abilities() -> void:
 	tap("strike")
 	tap("target2")
 	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel or the armed token (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and can_tap("strike") and acts() == 4
-		and h.btn.choose_points.custom_minimum_size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · P1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
+		and h.btn.choose_points.custom_minimum_size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · for 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
 	check("they lent a die: Wrath holds 4 dice, the lender's strip says Die lent", h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).contains("Die lent")
 		and h.event.contains("chose to lend a die for their next 2 turns") and can_tap("pass") and h.flash.get(2, "") == "Die lent")
@@ -1962,9 +1963,14 @@ func tall_of(device: String) -> int:
 
 ## The mock's table at a faked device: points 630, 830, 610, 640 and their last rolls, round 4; seat to play next,
 ## with these dice to come.
+var fit_names: Array = []   # names table_at gives the players (test_name_fit); empty: Player n
+
+
 func table_at(device: String, seat: int, faces: Array, sins := ["gluttony", "lust", "wrath", "pride"], more := Callable()) -> void:
 	TableScreen.fake_device = device
 	await screen([], 1, false, sins.slice(0, 4), tall_of(device))
+	if not fit_names.is_empty():
+		h.player_names = fit_names.duplicate()
 	var n: int = sins.size()
 	if n != 4:
 		h.seats = n
@@ -2982,6 +2988,7 @@ func test_armed_tap_backs_out() -> void:
 
 ## Player names (Ben, 0.30.0 playtest): a field for each seat on setup, empty by default, up to 10 characters. The name
 ## takes the place of "Player n" everywhere, its first 3 letters in capitals that of "Pn", and it is kept across matches.
+## Up to 8 characters (Ben, 2026-11-29; it was 10).
 func type_name(i: int, t: String) -> void:
 	var e: LineEdit = h.name_fields[i]
 	e.grab_focus()
@@ -3006,7 +3013,7 @@ func test_names() -> void:
 	type_name(0, "Benjamin")
 	type_name(1, "Alexandrina")
 	type_name(3, "Zoe")
-	check("a name stops at 10 characters (%s)" % h.name_fields[1].text, h.name_fields[1].text == "Alexandrin" and h.player_names[1] == "Alexandrin")
+	check("a name stops at 8 characters (%s)" % h.name_fields[1].text, h.name_fields[1].text == "Alexandr" and h.player_names[1] == "Alexandr")
 	check("names: typed or Player n; tags: first 3 letters in capitals or Pn (%s, %s, %s, %s)" % [h.seat_tag(0), h.seat_tag(1), h.seat_tag(2), h.seat_tag(3)],
 		h.seat_name(0) == "Benjamin" and h.seat_name(2) == "Player 3" and h.seat_tag(0) == "BEN" and h.seat_tag(1) == "ALE" and h.seat_tag(2) == "P3" and h.seat_tag(3) == "ZOE")
 	tap("deal")
@@ -3014,7 +3021,7 @@ func test_names() -> void:
 	tap("ready")
 	var plates := " ".join(_seen(h.view_root))
 	check("the turn screen's plates show the names or their tags, never Player n or Pn for a named seat", (plates.contains("BENJAMIN") or plates.contains("BEN"))
-		and (plates.contains("ALEXANDRIN") or plates.contains("ALE")) and (plates.contains("PLAYER 3") or plates.contains("P3")) and not plates.contains("PLAYER 1") and not plates.contains("P1 "))
+		and (plates.contains("ALEXANDR") or plates.contains("ALE")) and (plates.contains("PLAYER 3") or plates.contains("P3")) and not plates.contains("PLAYER 1") and not plates.contains("P1 "))
 	check("the log header uses the tags (%s)" % h.log.header, h.log.header.contains("BEN Wrath") and h.log.header.contains("P3 "))
 	tap("roll")
 	check("the match log names the player (%s)" % h.log.lines()[-1], h.log.lines()[-1].contains("Benjamin (Wrath)"))
@@ -3023,19 +3030,19 @@ func test_names() -> void:
 	h._refresh()
 	tap("strike")
 	tap("target1")
-	check("the choice card names who chooses (%s)" % shown().substr(0, 0), shown().contains("Alexandrin"))
+	check("the choice card names who chooses (%s)" % shown().substr(0, 0), shown().contains("Alexandr"))
 	tap("back")
 	h._on_copy_log()
-	check("Copy log names the players", h.copied.contains("Benjamin (Wrath)") and h.copied.contains("Alexandrin") and h.copied.contains("Player 3"))
+	check("Copy log names the players", h.copied.contains("Benjamin (Wrath)") and h.copied.contains("Alexandr") and h.copied.contains("Player 3"))
 	tap("menu")
 	tap("menu_restart")
 	tap("confirm_yes")
-	check("Restart match keeps the names", h.seat_name(0) == "Benjamin" and h.seat_name(1) == "Alexandrin" and h.seat_name(3) == "Zoe")
+	check("Restart match keeps the names", h.seat_name(0) == "Benjamin" and h.seat_name(1) == "Alexandr" and h.seat_name(3) == "Zoe")
 	tap("ready")
 	tap("menu")
 	tap("menu_sins")
 	tap("confirm_yes")
-	check("Back to Sin selection keeps the names, in their fields", h.seat_name(0) == "Benjamin" and h.name_fields[0].text == "Benjamin" and h.name_fields[1].text == "Alexandrin")
+	check("Back to Sin selection keeps the names, in their fields", h.seat_name(0) == "Benjamin" and h.name_fields[0].text == "Benjamin" and h.name_fields[1].text == "Alexandr")
 	tap("deal")
 	h.s.seats[0].points = 940
 	h._refresh()
@@ -3044,3 +3051,118 @@ func test_names() -> void:
 	tap("pass")
 	turns(3)
 	check("the winner screen names the winner (%s)" % h.title.text, h.title.text == "Benjamin wins")
+
+
+## A name never widens the page or moves anything else (Ben, 2026-11-29): wherever it is drawn it has a fixed most width,
+## and a wider name steps its size down, never under 13 and never cut. "MMMMMMMM" (the widest 8) in every seat at all
+## 11 sizes: every turn-screen state, the choice cards, the pass page, the win screen, the log, setup and the Sin pick,
+## each built with no names and then with the names, and compared.
+var fit_mode := ""          # "base": record where things are; "names": check against it
+var fit_base := {}          # state -> {key: rect}
+var fit_probs := {}         # state -> problems
+
+
+func _fit_rects() -> Dictionary:
+	var out := {}
+	for k in h.btn:
+		if is_instance_valid(h.btn[k]) and h.btn[k].is_visible_in_tree():
+			out["button " + str(k)] = h.btn[k].get_global_rect()
+	for i in h.panels.size():
+		for part in ["window", "plate"]:
+			if h.panels[i] is Dictionary and h.panels[i].has(part) and h.panels[i][part] != null and is_instance_valid(h.panels[i][part]) and h.panels[i][part].is_visible_in_tree():
+				out["%s %d" % [part, i]] = h.panels[i][part].get_global_rect()
+	return out
+
+
+func _name_probs() -> Array:
+	var out := []
+	var scr := Rect2(h.global_position, h.size)
+	var zoom: float = float(h.lay.get("zoom", 1.0)) if h.lay is Dictionary else 1.0
+	for c in h.find_children("*", "Control", true, false):
+		if not c.is_visible_in_tree() or not (c is Label or c is Button):
+			continue
+		var t: String = c.text
+		if not t.to_lower().contains("mm"):
+			continue
+		var r: Rect2 = c.get_global_rect()
+		if not scr.intersects(r):
+			continue   # a page not on screen
+		var font: Font = c.get_theme_font("font")
+		var fs: int = c.get_theme_font_size("font_size")
+		if fs / h.pt_k * zoom < 13.0 - 0.01:
+			out.append("'%s' at %.1f pt" % [t.left(24), fs / h.pt_k * zoom])
+		if not scr.grow(1.0).encloses(r):
+			out.append("'%s' outside the safe area" % t.left(24))
+		var room: float = r.size.x
+		if c is Button:
+			var sb: StyleBox = c.get_theme_stylebox("normal")
+			if sb:
+				room -= sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
+		if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			for wd in t.split(" "):
+				if font.get_string_size(wd, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room + 2.0:
+					out.append("'%s' broken inside a word" % t.left(24))
+		else:
+			var w := 0.0
+			for ln in t.split("\n"):
+				w = maxf(w, font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+			if w > room + 2.0:
+				out.append("'%s' cut (%d > %d)" % [t.left(24), int(w), int(room)])
+	return out
+
+
+func _fit_look(name: String) -> void:
+	await frames()
+	if fit_mode == "base":
+		fit_base[name] = _fit_rects()
+		return
+	var p: Array = layout_problems() + _name_probs()
+	var now := _fit_rects()
+	var was: Dictionary = fit_base.get(name, {})
+	for k in was:
+		if now.has(k) and (now[k].position.distance_to(was[k].position) > 1.0 or now[k].size.distance_to(was[k].size) > 1.0):
+			p.append("%s moved (%s to %s)" % [k, str(was[k]), str(now[k])])
+	if not p.is_empty():
+		fit_probs[name] = p
+
+
+func _fit_pages(device: String) -> void:
+	await table_at(device, 0, [6, 5, 4])
+	tap("roll")
+	tap("pass")
+	await _fit_look("pass page")
+	await table_at(device, 1, [6, 5, 4])
+	h.s.winner = 1
+	h.s.phase = Rules.OVER
+	h._refresh()
+	await _fit_look("win screen")
+	tap("log_win")
+	await _fit_look("log")
+	TableScreen.fake_device = device
+	await screen([], 1, true, ["gluttony", "lust", "wrath", "pride"], tall_of(device))
+	if not fit_names.is_empty():
+		h.player_names = fit_names.duplicate()
+	h.new_match()
+	await _fit_look("setup")
+	tap("pick")
+	await _fit_look("Sin pick")
+	tap("pick_wrath")
+	await _fit_look("Sin pick, a card open")
+
+
+func test_name_fit() -> void:
+	for device in TableScreen.DEVICES:
+		fit_base = {}
+		fit_probs = {}
+		for mode in ["base", "names"]:
+			fit_mode = mode
+			fit_names = [] if mode == "base" else ["MMMMMMMM", "MMMMMMMM", "MMMMMMMM", "MMMMMMMM"]
+			await v2_states(device, _fit_look, true)
+			await _fit_pages(device)
+		var lines := []
+		for k in fit_probs:
+			lines.append("%s: %s" % [k, "; ".join(fit_probs[k].slice(0, 3))])
+		check("names MMMMMMMM at %s: no name under 13 pt or cut, nothing outside the safe area, nothing moved (%s)" % [device, " | ".join(lines)], fit_probs.is_empty() and fit_base.size() >= 20)
+	fit_names = []
+	fit_mode = ""
+	TableScreen.fake_device = ""

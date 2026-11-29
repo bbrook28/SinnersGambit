@@ -138,7 +138,7 @@ var seen_rolls := []         # a seat: the last roll shown at the last redraw
 var counting := {}           # a seat: its points still counting to the new total (a Tween)
 var seats := 4               # players in the next match: chosen on the How to play card before the first turn
 var player_names: Array = ["", "", "", ""]   # typed on setup, up to NAME_MAX; "" is "Player n". Kept across matches
-const NAME_MAX := 10
+const NAME_MAX := 8   # Ben, 2026-11-29 (it was 10)
 var fresh := true            # no turn has begun: the number of players can still be changed
 var s                        # the match (game/state.gd)
 var rng = null               # set before the screen enters the tree to script the dice; else random
@@ -489,6 +489,31 @@ func seat_name(i: int) -> String:
 func seat_tag(i: int) -> String:
 	var n: String = str(player_names[i]).strip_edges().replace(" ", "") if i >= 0 and i < player_names.size() else ""
 	return n.left(3).to_upper() if n != "" else "P%d" % (i + 1)
+
+
+## A name, or words holding one, drawn in Cinzel Bold no wider than max_px (Ben, 2026-11-29): from pts its size steps
+## down 1 point at a time until it fits, never under 13, so a name never widens the page or moves anything else.
+## c is a Label (its font and size are set) or a Button. Returns true if it fits.
+func _fit_name(c: Control, pts: float, max_px: float) -> bool:
+	var words: String = c.text
+	var p := pts
+	while p > 13.0 and _cinzel_w(words, p) > max_px:
+		p -= 1.0
+	var fs := fpx(p)
+	if c is Label:
+		c.add_theme_font_override("font", _tight(cinzel_bold, fs, 0.2, 0.25))
+	else:
+		c.add_theme_font_override("font", cinzel_bold)
+	c.add_theme_font_size_override("font_size", fs)
+	c.set_meta("name_max_px", max_px)
+	return _cinzel_w(words, p) <= max_px
+
+
+func _cinzel_w(words: String, p: float) -> float:
+	var w := 0.0
+	for ln in words.split("\n"):
+		w = maxf(w, cinzel_bold.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(p)).x)
+	return w
 
 
 func sin_name(i: int) -> String:
@@ -5017,6 +5042,15 @@ func _plate_v2(i: int) -> Control:
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
+	# what the plate leaves the name: its width less the margins, the gap, the score and the crown. A tag that does not
+	# fit there even at 13 shows as many of its letters as fit (2, then 1), so it is never cut (Ben, 2026-11-29)
+	var room_px: float = lay.cols[i].plate.size.x * pt_k - px(10) - px(3) - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + px(3) if leader else 0) - 2.0
+	if not _fit_name(nm, 13, room_px) and not wide:
+		var tg := seat_tag(i)
+		for n in [2, 1]:
+			nm.text = tg.left(n)
+			if _fit_name(nm, 13, room_px):
+				break
 	nr.add_child(nm)
 	var pts := _cinzel_label(str(_shown_pts(i)), 13, DARK if leader else BONE, true)
 	pts.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -5621,7 +5655,8 @@ func _table_card() -> Control:
 		var ps: String = "" if no_points == "" else _short(k, no_points)
 		items.append(["choose_points", pn, ps, no_points != "", _on_choice.bind("points"), pn + (" · " + ps if ps != "" else "")])
 		var n: int = int(s.cfg[k + "_rounds"])
-		var ds: String = ("%s's next turn" % seat_tag(act.by) if n == 1 else "%s's next %d turns" % [seat_tag(act.by), n]) if no_die == "" else "2 dice left"
+		# no name here: the card's width must not depend on one (Ben, 2026-11-29); the hint says who used it
+		var ds: String = ("for 1 turn" if n == 1 else "for %d turns" % n) if no_die == "" else "2 dice left"
 		items.append(["choose_die", "Lend a die", ds, no_die != "", _on_choice.bind("die"), "Lend a die · " + ds])
 		card_hint = "%s used %s on %s." % [seat_name(act.by), Sins.ability_name(act.key), seat_name(who_i)]
 	else:
@@ -5635,8 +5670,13 @@ func _table_card() -> Control:
 	card.add_child(row)
 	var hl := _cinzel_label(head, 13, col, true)
 	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hl.clip_text = true
 	row.add_child(hl)
-	var w_px: float = 2.0 * px(10) + cinzel_bold.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x + 2.0   # the card's width: what is on it
+	# the head has one fixed width, the widest 8-letter name's at 13 ("MMMMMMMM"), so a name never changes the card
+	var head_px: float = _cinzel_w("MMMMMMMM", 13) + 2.0
+	_fit_name(hl, 13, head_px)
+	hl.custom_minimum_size.x = head_px
+	var w_px: float = 2.0 * px(10) + head_px   # the card's width: what is on it
 	for it in items:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
@@ -5912,6 +5952,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	v.add_child(_pb_art(s.seats[seat].sin, minf(art_h * WINDOW_RATIO, _pb_width())))
 	var nm := _cinzel_label(seat_name(seat), 40, SEAT_COLORS[seat], true)
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fit_name(nm, 40, _pb_width() * pt_k)
 	v.add_child(nm)
 	pass_name = nm
 	text = _pb_text(sub, MUTED)
@@ -5924,6 +5965,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 		v.add_child(l)
 	_pb_spacer(v)
 	buttons = _pb_button(key, label, then, "main")
+	_fit_name(buttons, 16, _pb_width() * pt_k - 2.0 * px(8))   # "I'm <name>" inside the button's margins
 	v.add_child(buttons)
 	pt_on = false
 
@@ -5946,6 +5988,7 @@ func _page_win() -> void:
 	v.add_child(_pb_art(s.seats[w].sin, minf(art_h * WINDOW_RATIO, _pb_width())))
 	title = _cinzel_label("%s wins" % seat_name(w), 40, SEAT_COLORS[w], true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fit_name(title, 40, _pb_width() * pt_k)
 	v.add_child(title)
 	var rule := _pb_text("The highest score of %d or more wins.%s" % [int(s.cfg.win), " A tie goes to the later player." if s.tie else ""], MUTED)
 	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5958,8 +6001,9 @@ func _page_win() -> void:
 		var nl := _cinzel_label("%s · %s" % [seat_name(i).to_upper(), sin_name(i).to_upper()], 16, SEAT_COLORS[i], true)
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nl.clip_text = true
-		row.add_child(nl)
 		var pl := _cinzel_label(str(s.seats[i].points), 16, BONE, true)
+		_fit_name(nl, 16, _pb_width() * pt_k - px(8) - _cinzel_w(pl.text, 16))
+		row.add_child(nl)
 		row.add_child(pl)
 		v.add_child(row)
 		panels[i] = {"node": row, "points": pl}
@@ -5983,6 +6027,8 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 	var v := _pb_col(root, 6.0)
 	v.add_child(_cinzel_label("ENTANGLING ALLURE", 13, MUTED, true))
 	title = _pb_title(seat_name(t), SEAT_COLORS[t])
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_fit_name(title, 20, _pb_width() * pt_k)
 	v.add_child(title)
 	text = _pb_text("Pick 1 of your dice in secret.")
 	v.add_child(text)
@@ -6250,7 +6296,8 @@ func _fill_pick() -> void:
 	pick_title = _cinzel_label("%s · PICK YOUR SIN" % seat_name(picks.size()).to_upper(), 16, BONE, true)
 	pick_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pick_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pick_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pick_title.clip_text = true   # one line: a long name steps the size down rather than wrapping and moving the windows
+	_fit_name(pick_title, 16, (_pb_width() - 72.0 - 8.0) * pt_k)
 	head.add_child(pick_title)
 	pick_back_btn = _pb_button("pick_back", "Back", _on_pick_back, "outline", 44)
 	pick_back_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
