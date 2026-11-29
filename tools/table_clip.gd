@@ -46,10 +46,12 @@ func _initialize() -> void:
 	await hold(0.8)
 	tap("settle")
 	await hold(1.0)
-	tap("spark1")
+	tap("spark_out")
 	await hold(0.8)
 	tap("d1_0")
 	await hold(1.4)
+	tap("result_ok")   # 0.27.0: the result card after an ability
+	await hold(0.8)
 	tap("sin1")
 	await hold(0.8)
 	tap("close")
