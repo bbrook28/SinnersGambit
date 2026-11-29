@@ -17,7 +17,7 @@ const INFO := {
 		"t2": {"key": "grasp", "name": "Jealous Grasp", "text": "Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running."}},
 	"pride": {
 		"t1": {"key": "hubris", "name": "Hubris", "text": "Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50."},
-		"t2": {"key": "superiority", "name": "Superiority", "text": "Pay 40 to arm it until your next turn. The first player who uses an ability on you loses 20."}},
+		"t2": {"key": "superiority", "name": "Superiority", "text": "Armed until your next turn. The first player who uses an ability on you loses 20."}},
 	"gluttony": {
 		"t1": {"key": "feast", "name": "Feast", "text": "Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running."},
 		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 from a player. Not the same player twice running."}},

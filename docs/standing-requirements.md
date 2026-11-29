@@ -179,6 +179,7 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 137. A greyed row gives the rules' own reason, never a vague "Not now". (ui/table_screen.gd:2142)
 138. A badge on a window is two lines at most (the layout test counts them). (ui/table_screen.gd:3742)
 139. Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing")
+140. Portrait only (Ben, 2026-11-29): no landscape layout, capture or test; the sizes are the 11 portrait ones in docs/layout-v2.md (iPhones, iPad portrait and its half and third windows, iPhone Duo folded and unfolded). (docs/layout-v2.md, "Portrait only")
 
 ## Parked: listed, not to be built
 
@@ -334,3 +335,4 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 137 | A greyed row gives the rules' own reason, never a vague "Not now". | not checked | - |
 | 138 | A badge on a window is two lines at most (the layout test counts them). | not checked | - |
 | 139 | Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing") | not checked | - |
+| 140 | Portrait only (Ben, 2026-11-29): no landscape layout, capture or test; 11 portrait sizes. | not checked | - |

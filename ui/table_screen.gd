@@ -114,15 +114,14 @@ static var fake_safe := false   # DEBUG switch (off): an iPhone's safe area on d
 ## DEBUG (off): a named device's point size and safe area (DEVICES), for the tests and screenshots; the unsafe zones drawn red.
 static var fake_device := ""
 ## Points and insets (top, bottom, left, right) of the devices the turn screen is laid out for (docs/layout-v2.md).
+## Portrait only (Ben, 2026-11-29): no landscape sizes; an iPad window is tested in its portrait shapes.
 const DEVICES := {
 	"iphone": {"w": 393.0, "h": 852.0, "t": 59.0, "b": 34.0, "l": 0.0, "r": 0.0},
 	"se": {"w": 375.0, "h": 667.0, "t": 20.0, "b": 0.0, "l": 0.0, "r": 0.0},
 	"iphone_max": {"w": 440.0, "h": 956.0, "t": 62.0, "b": 34.0, "l": 0.0, "r": 0.0},
 	"iphone17": {"w": 402.0, "h": 874.0, "t": 62.0, "b": 34.0, "l": 0.0, "r": 0.0},
 	"mini_p": {"w": 756.0, "h": 1158.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
-	"mini_l": {"w": 1158.0, "h": 756.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"pro_p": {"w": 1032.0, "h": 1376.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
-	"pro_l": {"w": 1376.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"pro_half": {"w": 688.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"pro_third": {"w": 459.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"mini_half": {"w": 378.0, "h": 1158.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
@@ -4525,6 +4524,13 @@ func _page_turn() -> void:
 	# a new roll: until its last die has landed the roller's plate keeps the total it had, the crown and FINAL ROUND
 	# stay as they were, and the score, its line, the tokens and the bottom button are hidden and take no taps
 	reveal_at = _reveal_time(focus)
+	var now_ms := Time.get_ticks_msec()
+	if reveal_at > 0.0:
+		reveal_until_ms = now_ms + int(reveal_at * 1000.0)
+		reveal_turn = s.turn_count
+	elif animate and reveal_turn == s.turn_count and now_ms < reveal_until_ms:
+		# built again before the dice have landed (a Sin card opened and closed, a resize): the rest of the wait still holds
+		reveal_at = (reveal_until_ms - now_ms) / 1000.0
 	holding = reveal_at > 0.0
 	plate_long = _plates_fit()
 	# the seats: one fixed row in seat order; the player whose turn it is lights up in place
@@ -4872,6 +4878,8 @@ class _Arch extends Control:
 
 
 var page_gen := 0         # counts turn-screen builds: a reveal timer from an older build does nothing
+var reveal_until_ms := 0  # when the last die of the latest roll lands (Time.get_ticks_msec)
+var reveal_turn := -1     # the turn (s.turn_count) that roll belongs to
 var holding := false      # a new roll is still landing: plates, crown and FINAL ROUND show what they did before it
 var roll_purg := false    # the turn player was in Purgatory before their roll
 var locked: Array = []    # the buttons switched off until the roll has landed
@@ -5640,7 +5648,9 @@ var confirm_words := ["", "", ""]   # the confirm card: title, words, the go-on 
 var sin_show: Array = []        # the Sin card: title, sin, words
 var rules_open := false         # setup: the rules opened from it (How to play), Back closes them
 var pick_ww := 0.0              # the Sin pick's window width (points)
-const PICK_CARD_MIN := 190.0    # the Sin pick: the height kept for the tapped Sin's card (it scrolls inside)
+var pick_card_h := 0.0          # the Sin pick: the tallest Sin card at this width (points), the room kept for the tapped one
+var pick_scroll: ScrollContainer   # the Sin pick: the tapped card's box
+const PICK_MIN := 64.0          # the Sin pick's windows are never narrower (points)
 const PICK_GAP := 8.0           # between the Sin pick's windows
 
 
@@ -5982,8 +5992,8 @@ func _fill_howto() -> void:
 	var rules: bool = rules_only or dealt or rules_open
 	if setup:
 		v.add_child(_pb_title("New match"))
-		if not rules:
-			v.add_child(_pb_text("Choose how many play, then deal the Sins out or let each player pick one.", MUTED))
+		# the line stays when the rules open, so the players and the two start buttons never move
+		v.add_child(_pb_text("Choose how many play, then deal the Sins out or let each player pick one.", MUTED))
 		count_row = HBoxContainer.new()
 		count_row.add_theme_constant_override("separation", px(8))
 		var pl := _cinzel_label("PLAYERS", 13, MUTED, true)
@@ -6055,14 +6065,19 @@ func _fill_pick() -> void:
 	var line := "Tap a window to read its Sin. Pass the phone in seat order."
 	v.add_child(_pb_text(line, MUTED))
 	# the seven windows in two rows, 4 then 3, as large as the page allows: the width of the screen (on an iPad wider than
-	# the column), and the height left over once the card keeps PICK_CARD_MIN and Take its place; never under 44 wide
+	# the column), and the height left once the tallest of the seven Sin cards at this width (measured) and Take have
+	# their room, so any tapped card shows whole and tapping one moves no window; never under PICK_MIN wide (where that
+	# leaves the card too little room, on the shortest screens, the card scrolls)
 	var cw := _pb_width()
 	var gw: float = lay.w - 32.0
-	var line_h: float = 22.0 * _lines_of(line, cw, 16.0)
-	var room_h: float = lay.h - 6.0 - 8.0 - 44.0 - line_h - PICK_CARD_MIN - 52.0 - 12.0 * 4.0
+	var line_h: float = _text_h(_pb_text(line, MUTED), cw)
+	pick_card_h = 0.0
+	for sn in Config.SINS:
+		pick_card_h = maxf(pick_card_h, _sin_card_h(sn, seats, cw))
+	var room_h: float = lay.h - 6.0 - 8.0 - 44.0 - line_h - pick_card_h - 52.0 - 12.0 * 4.0
 	var row_h: float = (room_h - PICK_GAP - 2.0 * 18.0) / 2.0
 	var ww: float = floorf(minf((gw - 3.0 * PICK_GAP) / 4.0, row_h * WINDOW_RATIO))
-	ww = maxf(ww, 44.0)
+	ww = maxf(ww, PICK_MIN)
 	pick_ww = ww
 	var grid_h: float = 2.0 * (ww / WINDOW_RATIO + 18.0) + PICK_GAP
 	var grid_w: float = 4.0 * ww + 3.0 * PICK_GAP
@@ -6123,6 +6138,7 @@ func _fill_pick() -> void:
 		var sc := ScrollContainer.new()
 		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		pick_scroll = sc
 		var card := _sin_view(pick_sel, pick_sel.capitalize(), seats)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc.add_child(card)
@@ -6137,6 +6153,36 @@ func _fill_pick() -> void:
 		take_btn.visible = false   # nothing tapped yet: no Take, and no label standing in for it
 		take_btn.disabled = true
 		v.add_child(take_btn)
+
+
+## A wrapped label's height in points at this width (points): its lines at its own font and size, as the label sets them.
+func _text_h(l: Label, wpt: float) -> float:
+	var f: Font = l.get_theme_font("font")
+	var fs: int = l.get_theme_font_size("font_size")
+	var one: float = f.get_height(fs)
+	var hh: float = f.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, px(wpt), fs, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y
+	var lines: int = maxi(1, int(round(hh / one)))
+	l.free()
+	return (lines * one + (lines - 1) * l_spacing()) / pt_k
+
+
+## A label's line spacing (the theme's), in pixels.
+func l_spacing() -> float:
+	var l := Label.new()
+	var v: float = l.get_theme_constant("line_spacing")
+	l.free()
+	return v
+
+
+## The height in points of a Sin's card (_sin_view) at this width: the padding, then the art or the words, whichever is
+## taller (the title, then each ability's name over its line).
+func _sin_card_h(sin: String, n: int, wpt: float) -> float:
+	var inner: float = wpt - 2.0 * 12.0 - 80.0 - 12.0
+	var h: float = _text_h(_pb_title(sin.capitalize()), inner)
+	for ab in sin_card_words(sin, n):
+		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
+		h += 8.0 + _text_h(_pb_title(ab[0], BONE, 16.0), inner) + 2.0 + _text_h(_pb_text(line), inner)
+	return 2.0 * 12.0 + maxf(80.0 / WINDOW_RATIO, h) + 2.0
 
 
 ## The Sin card's words, the same on the Sin pick and a tapped window: [name, what it costs and when, the card's text]

@@ -189,7 +189,9 @@ func _initialize() -> void:
 	await test_resize()
 	await test_phase_b()
 	await test_review_b()
+	await test_review_c()
 	await test_roll_reveal()
+	await test_reveal_card()
 	await test_no_leaks()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -2233,7 +2235,7 @@ func test_frames_doc() -> void:
 						bad.append("%s %dp %s: %s, doc %s" % [device, seats_n, k, str(vals.map(func(v): return snappedf(v, 0.1))), str(w)])
 						break
 	TableScreen.fake_device = ""
-	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 576)
+	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 526)   # 11 portrait sizes (Ben, 2026-11-29: portrait only)
 
 
 func _rect_of(cell: String) -> Array:
@@ -2323,7 +2325,7 @@ func test_resize() -> void:
 	tap("bite")
 	var match_before := [h.s.turn, h.s.phase, h.act.duplicate(true), h.s.seats.map(func(p): return [p.points, p.dice, p.last_roll.duplicate()]), h.log.lines().size()]
 	var bad := []
-	var shapes := [["duo_open", tall_of("duo_open")], ["duo_folded", tall_of("duo_folded")], ["mini_l", tall_of("mini_l")], ["mini_p", tall_of("mini_p")]]
+	var shapes := [["duo_open", tall_of("duo_open")], ["duo_folded", tall_of("duo_folded")], ["pro_half", tall_of("pro_half")], ["mini_p", tall_of("mini_p")]]
 	for sh in shapes:
 		TableScreen.fake_device = sh[0]
 		frame.size = Vector2(1080, sh[1])
@@ -2334,7 +2336,7 @@ func test_resize() -> void:
 		var want := Rect2((f.table.position) * h.pt_k + h.global_position, f.table.size * h.pt_k)
 		if (tbl.position - want.position).length() > 1.0 or (tbl.size - want.size).length() > 1.0:
 			bad.append("%s: the table %s, not %s" % [sh[0], str(tbl), str(want)])
-		if f.land != (sh[0] == "mini_l"):
+		if f.land:
 			bad.append("%s: landscape %s" % [sh[0], str(f.land)])
 		var p := layout_problems() + type_problems()
 		if not p.is_empty():
@@ -2342,7 +2344,7 @@ func test_resize() -> void:
 		if not (can_tap("target1") and can_tap("back")):
 			bad.append("%s: Bite no longer armed" % sh[0])
 	var match_after := [h.s.turn, h.s.phase, h.act.duplicate(true), h.s.seats.map(func(p): return [p.points, p.dice, p.last_roll.duplicate()]), h.log.lines().size()]
-	check("resized mid-turn (folded, unfolded, folded, iPad landscape, portrait): redrawn at each size, Bite still armed, the match the same (%s)" % " | ".join(bad), bad.is_empty() and match_before == match_after)
+	check("resized mid-turn (folded, unfolded, folded, an iPad half window, iPad portrait; portrait only): redrawn at each size, Bite still armed, the match the same (%s)" % " | ".join(bad), bad.is_empty() and match_before == match_after)
 	tap("target1")
 	check("and the turn goes on: the Bite lands after the resizes (%s)" % h.flash_line, h.act.is_empty() and h.flash_line.begins_with("Stole") and h.log.lines()[-1].contains("Voracious Bite"))
 	TableScreen.fake_device = ""
@@ -2519,7 +2521,7 @@ func pick_problems() -> Array:
 		var b: Button = h.btn["pick_" + sin]
 		if absf(b.size.x - w0) > 0.5:
 			out.append("%s %.0f wide, not %.0f" % [sin, b.size.x, w0])
-	if w0 < h.pt(44) - 0.5:
+	if w0 < h.pt(h.PICK_MIN) - 0.5:
 		out.append("windows %.1f points wide" % (w0 / h.pt_k))
 	var r0: Rect2 = rows[0].get_global_rect()
 	var r1: Rect2 = rows[1].get_global_rect()
@@ -2702,4 +2704,69 @@ func test_roll_reveal() -> void:
 		h.panels[0].points.text == str(pts) and h.panels[0].plate.get_meta("leader") and not h.panels[1].plate.get_meta("leader") and can_tap("pass"))
 	await finger(centre("pass"))
 	check("then a real tap on End turn ends the turn", h.s.turn == 1)
+	TableScreen.fake_device = ""
+
+
+## Phase B fix round 2, at all 11 sizes: setup's players and start buttons stay put when the rules open; every Sin's
+## card shows whole on the Sin pick (its bottom above Take, nothing to scroll) except on the two shortest screens, and
+## tapping a Sin moves no window.
+func test_review_c() -> void:
+	var moved := []
+	var cut := []
+	var shifted := []
+	for device in TableScreen.DEVICES:
+		TableScreen.fake_device = device
+		await screen([4, 5, 1], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
+		await frames()
+		var before := {}
+		for k in ["seats2", "seats3", "seats4", "deal", "pick"]:
+			before[k] = h.btn[k].get_global_rect().position
+		tap("setup_rules")
+		await frames()
+		for k in before:
+			if h.btn[k].get_global_rect().position.distance_to(before[k]) > 0.5:
+				moved.append("%s %s: %s to %s" % [device, k, str((before[k] / h.pt_k).round()), str((h.btn[k].get_global_rect().position / h.pt_k).round())])
+		tap("got_it")
+		tap("pick")
+		await frames()
+		var win0: Rect2 = h.btn.pick_wrath.get_global_rect()
+		for sin in h.Config.SINS:
+			tap("pick_" + sin)
+			await frames()
+			if h.btn.pick_wrath.get_global_rect() != win0:
+				shifted.append("%s %s" % [device, sin])
+			var sc: ScrollContainer = h.pick_scroll
+			var need: float = sc.get_child(0).get_combined_minimum_size().y
+			var card_end: float = sc.get_global_rect().position.y + need
+			var take_top: float = h.take_btn.get_global_rect().position.y
+			var whole: bool = need <= sc.size.y + 0.5 and card_end <= take_top + 0.5
+			if not whole and device != "se" and device != "duo_folded":
+				cut.append("%s %s: card needs %.0f, has %.0f" % [device, sin, need / h.pt_k, sc.size.y / h.pt_k])
+		print("Sin pick at %s: windows %.0f wide, tallest card %.0f" % [device, h.pick_ww, h.pick_card_h])
+	check("setup: opening How to play moves neither the players nor Deal them out nor Pick Sins, at all 11 sizes (%s)" % "; ".join(moved.slice(0, 4)), moved.is_empty() and TableScreen.DEVICES.size() == 11)
+	check("Sin pick: every Sin's card whole above Take with nothing to scroll, all sizes but the SE and Duo folded (%s)" % "; ".join(cut.slice(0, 4)), cut.is_empty())
+	check("Sin pick: tapping a Sin moves no window (%s)" % ", ".join(shifted.slice(0, 4)), shifted.is_empty())
+	TableScreen.fake_device = ""
+
+
+## During the roll reveal a Sin window can still be tapped: opening and closing its card does not show the new total,
+## the crown or End turn before the dice have landed.
+func test_reveal_card() -> void:
+	TableScreen.fake_device = "se"
+	await screen([6, 6, 5, 4, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of("se"))
+	h.animate = true
+	give(1, 100)
+	tap("ready")
+	await frames()
+	tap("roll")
+	var pts: int = h.s.seats[0].points
+	tap("sin1")
+	await frames(2)
+	tap("close")
+	await frames(2)
+	check("a Sin card opened and closed while the dice land: the plate still 0, the crown on Player 2, End turn off (%s, %s, %s)" % [h.panels[0].points.text, str(h.panels[1].plate.get_meta("leader")), str(can_tap("pass"))],
+		h.panels[0].points.text == "0" and h.panels[1].plate.get_meta("leader") and not can_tap("pass") and h.holding)
+	await create_timer(h.reveal_at + h.ANIM_POINTS + 0.15).timeout
+	check("then, once landed, the plate shows %d (%s), the crown moves and End turn is on" % [pts, h.panels[0].points.text],
+		h.panels[0].points.text == str(pts) and h.panels[0].plate.get_meta("leader") and can_tap("pass"))
 	TableScreen.fake_device = ""

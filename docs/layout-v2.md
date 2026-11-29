@@ -17,8 +17,7 @@ The page splits into the board (the seats and the table) and the controls (the t
 Every size on this page is in layout points. The game reads the screen's size in real points (on a phone or tablet: the window's pixels divided by the screen's scale; in the tests and screenshots: the faked device) and picks the layout scale from it:
 
 - scale = the larger of 1 and the smaller of (width / 393, height / 852). A phone keeps its own points (393 x 852 and 375 x 667 are drawn 1 to 1). A squarer or larger screen is drawn at a scale that makes it 852 layout points tall, so it is wider than 393, never wider than the screen. The scale is never under 1, so nothing is drawn smaller than its size in real points.
-- If the safe height at that scale is under what the turn screen needs (633 points portrait, 431 landscape), the scale is lowered until it fits. No size on the list below needs this.
-- The layout is portrait when the screen is at least as tall as it is wide, landscape when it is wider.
+- If the safe height at that scale is under what the turn screen needs (633 points), the scale is lowered until it fits. No size on the list below needs this.
 - A screen under 800 layout points tall uses the tight sizes: a window zone 118 tall, tokens 52, the bottom button 48. Taller ones use 150, 56 and 52. Where the table would be under 162 (its tight layout), the window zone gives up the difference, down to 100 (the iPhone SE: 114).
 - On a desktop with no faked device the point size is guessed from the shape: 393 wide for a screen at least 1.95 times as tall as wide, 375 wide from 1.7, else 852 tall. The tests use this at 1080 x 2340 (393 x 851.7) and 1080 x 1920 (375 x 666.7).
 
@@ -29,8 +28,8 @@ Page: 16 pt sides; 6 pt below the top safe area, 8 pt above the bottom one; 8 pt
 
 The top bar, the seat row and the table use the whole width. The controls (hint, tokens, bottom button) are at most 430 wide and centred.
 
-## Zones, landscape
-The controls column is on the right: 30% of the safe width, at least 320 and at most 400. The top bar is at its top; the bottom button at its bottom, the tokens over it, the hint over them. The board is on the left: the seat row from the top, the table under it. The window zone is what the height allows with at least 260 left for the table: at least 118, at most 220 (and no taller than a two-player window can use). The table takes what is left, up to 360.
+## Portrait only
+Portrait only (Ben, 2026-11-29). The game is locked to portrait, so no landscape size is laid out, captured or tested; an iPad is tested in portrait and in its portrait-shaped split windows (half and third). The code still has the landscape arrangement (controls in a column on the right) for a screen wider than tall; nothing reaches it on a device.
 
 ## Seats
 Equal columns, 8 pt apart, across the board. Each window is as wide as its column allows, capped by the window zone's height (shape 0.78, the art's), centred and standing on the plate line; so windows grow at 2 and 3 players while the zone keeps its height. The plate, the rival dice and the strip are as wide as the window plus 40, at most the column.
@@ -58,7 +57,7 @@ One node (`TableSurface`) with a flat placeholder fill and rim: swapping it for 
 - Gold has one job: the one thing to press now (the bottom button, Confirm, the armed token). The score is bone.
 
 ## Motion
-- A roll: the dice pop in one after another on the table; the screen does not fade within a turn. The score, its line, the tokens and the bottom button show the result only once the last die has landed, and until then they take no taps (a second tap on Roll lands on nothing). The roller's plate keeps its old total, and the leader's crown and FINAL ROUND stay as they were, until the same moment; then the total counts up.
+- A roll: the dice pop in one after another on the table; the screen does not fade within a turn. The score, its line, the tokens and the bottom button show the result only once the last die has landed, and until then they take no taps (a second tap on Roll lands on nothing). The roller's plate keeps its old total, and the leader's crown and FINAL ROUND stay as they were, until the same moment; then the total counts up. A page built again before then (a Sin window tapped and its card closed) keeps the same deadline.
 - A die lent or taken flies on the effects layer from the lender's window to its own dashed slot. Only that slot bumps when it lands: the row does not move or grow past the table.
 - Feast: the die given up is the one that flies into the pot; its place in the row stays open while it flies, so the other dice do not move, then closes. The pot's number changes when the die lands.
 - Points count up or down on the plates once the page is on screen.
@@ -70,8 +69,8 @@ Every page is one column at most 430 points wide, centred, from 6 points under t
 - Pass page: Menu at the top right; "Pass the phone to", the player's window (as tall as the page leaves room for, 80 to 300), the name, their Sin and points, then up to 3 lines of what happened to them since their last turn (an ability used on them, The Vig, their lent die coming back), then the one button, "I'm Player n", whole at every size. No pot, round or Test notes on it.
 - Win screen: the pass page's layout. The winner's window, "Player n wins", the rule in one line (and the tie rule when it decided), the standings with each score once, then Match log, Sins and Menu in a row and Restart match (gold). No round, pot or Armed.
 - Sin card: one card, with the same words, for the Sin pick and a tapped window: the window art in its arch, the name, then each ability's name (Cinzel Bold 16) over one Garamond line: what it costs and when (Free.; Costs n. Opens when you reach 350 points., and for Strike, Aura, Superiority and Bite: Free in the final round, or when you trail the leader by 150 or less.), then the card's own words. A tapped window shows it with Close.
-- Setup: New match, the players (2, 3 or 4), Deal them out and Pick Sins (gold) first; How to play opens the rules on the same card, and Back takes How to play's place, so Main menu and the last match's log under them do not move.
-- Sin pick: whose pick and Back; one line; the seven windows in two rows, 4 then 3 (a taken one dimmed with its player under it), as large as the page allows: 4 across the screen's width (wider than the column on an iPad), and no taller than what is left once the card keeps 190 and Take its place; never under 44 wide; the tapped Sin's card; Take once a Sin is tapped (no label stands in for it before). Tapping a Sin moves no window.
+- Setup: New match, one line on what to do, the players (2, 3 or 4), Deal them out and Pick Sins (gold) first; How to play opens the rules on the same card under them (the line stays, so nothing above the rules moves), and Back takes How to play's place, so Main menu and the last match's log under them do not move.
+- Sin pick: whose pick and Back; one line; the seven windows in two rows, 4 then 3 (a taken one dimmed with its player under it), as large as the page allows: 4 across the screen's width (wider than the column on an iPad), and no taller than what is left once the tallest of the seven Sin cards at that width (measured, about 290 to 360 points) and Take have their room; never under 64 wide; the tapped Sin's card, whole, with nothing to scroll; Take once a Sin is tapped (no label stands in for it before). Only on the iPhone SE and the Duo folded, where 64-wide windows leave the card too little room, does the card scroll. Tapping a Sin moves no window.
 - Match log: the title, one line on how to read it, the moves newest first in a scrolling list at 16, Copy log and Close.
 - Confirm, Menu and Test notes: a card in the middle of the dimmed screen, at most 360 wide: the title at 20, the words at 16, the buttons (the confirm's go-on button in oxblood).
 - Title: the picture fills the screen; the name in Cinzel Bold where the picture leaves room for it, sized to the width; Play (gold), How to play, Last match log, Test notes and the version under it, moved up where the screen is too short so all of it stays in the safe area.
@@ -302,49 +301,6 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real poin
 | P3 | 286.1, 75.7, 117 x 150 | 282.1, 229.7, 125.1 x 22 | 282.1, 255.7, 125.1 x 51 | 282.1, 310.7, 125.1 x 44 |
 | P4 | 419.2, 75.7, 117 x 150 | 415.2, 229.7, 125.1 x 22 | 415.2, 255.7, 125.1 x 51 | 415.2, 310.7, 125.1 x 44 |
 
-### iPad mini, landscape, 1158 x 756 (`mini_l`)
-
-Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real points a layout point, so the layout is 1158 x 756 points; landscape: board left, controls right. Window zone 220 tall.
-
-| Zone | x, y, w x h |
-|---|---|
-| top bar | 794.6, 30, 347.4 x 44 |
-| seat row | 16, 30, 770.6 x 349 |
-| table | 16, 387, 770.6 x 341 |
-| bottom button | 794.6, 680, 347.4 x 48 |
-| tokens | 794.6, 620, 347.4 x 52 |
-| hint | 794.6, 568, 347.4 x 44 |
-| table: name | 30, 401, 678.6 x 20 |
-| table: score | 30, 423, 678.6 x 44 |
-| table: line | 30, 473, 742.6 x 22 |
-| table: band (card, PURGATORY) | 30, 499, 742.6 x 44 |
-| table: pot | 716.6, 401, 56 x 56 |
-| table: dice (die 56) | 30, 658, 742.6 x 56 |
-
-2 players:
-
-| Seat | window | plate | rival dice | strip |
-|---|---|---|---|---|
-| P1 | 120.9, 30, 171.6 x 220 | 100.9, 254, 211.6 x 22 | 100.9, 280, 211.6 x 51 | 100.9, 335, 211.6 x 44 |
-| P2 | 510.2, 30, 171.6 x 220 | 490.2, 254, 211.6 x 22 | 490.2, 280, 211.6 x 51 | 490.2, 335, 211.6 x 44 |
-
-3 players:
-
-| Seat | window | plate | rival dice | strip |
-|---|---|---|---|---|
-| P1 | 56, 30, 171.6 x 220 | 36, 254, 211.6 x 22 | 36, 280, 211.6 x 51 | 36, 335, 211.6 x 44 |
-| P2 | 315.5, 30, 171.6 x 220 | 295.5, 254, 211.6 x 22 | 295.5, 280, 211.6 x 51 | 295.5, 335, 211.6 x 44 |
-| P3 | 575, 30, 171.6 x 220 | 555, 254, 211.6 x 22 | 555, 280, 211.6 x 51 | 555, 335, 211.6 x 44 |
-
-4 players:
-
-| Seat | window | plate | rival dice | strip |
-|---|---|---|---|---|
-| P1 | 23.5, 30, 171.6 x 220 | 16, 254, 186.7 x 22 | 16, 280, 186.7 x 51 | 16, 335, 186.7 x 44 |
-| P2 | 218.2, 30, 171.6 x 220 | 210.7, 254, 186.7 x 22 | 210.7, 280, 186.7 x 51 | 210.7, 335, 186.7 x 44 |
-| P3 | 412.8, 30, 171.6 x 220 | 405.3, 254, 186.7 x 22 | 405.3, 280, 186.7 x 51 | 405.3, 335, 186.7 x 44 |
-| P4 | 607.5, 30, 171.6 x 220 | 600, 254, 186.7 x 22 | 600, 280, 186.7 x 51 | 600, 335, 186.7 x 44 |
-
 ### iPad Pro 13", portrait, 1032 x 1376 (`pro_p`)
 
 Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real points a layout point, so the layout is 639 x 852 points (insets 14.9, 12.4, 0, 0); portrait. Window zone 150 tall.
@@ -387,49 +343,6 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | P2 | 184.1, 72.9, 117 x 150 | 169.8, 226.9, 145.8 x 22 | 169.8, 252.9, 145.8 x 51 | 169.8, 307.9, 145.8 x 44 |
 | P3 | 337.9, 72.9, 117 x 150 | 323.5, 226.9, 145.8 x 22 | 323.5, 252.9, 145.8 x 51 | 323.5, 307.9, 145.8 x 44 |
 | P4 | 491.6, 72.9, 117 x 150 | 477.2, 226.9, 145.8 x 22 | 477.2, 252.9, 145.8 x 51 | 477.2, 307.9, 145.8 x 44 |
-
-### iPad Pro 13", landscape, 1376 x 1032 (`pro_l`)
-
-Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real points a layout point, so the layout is 1136 x 852 points (insets 19.8, 16.5, 0, 0); landscape: board left, controls right. Window zone 220 tall.
-
-| Zone | x, y, w x h |
-|---|---|
-| top bar | 779.2, 25.8, 340.8 x 44 |
-| seat row | 16, 25.8, 755.2 x 349 |
-| table | 16, 382.8, 755.2 x 360 |
-| bottom button | 779.2, 775.5, 340.8 x 52 |
-| tokens | 779.2, 711.5, 340.8 x 56 |
-| hint | 779.2, 659.5, 340.8 x 44 |
-| table: name | 30, 396.8, 663.2 x 20 |
-| table: score | 30, 418.8, 663.2 x 44 |
-| table: line | 30, 468.8, 727.2 x 22 |
-| table: band (card, PURGATORY) | 30, 494.8, 727.2 x 44 |
-| table: pot | 701.2, 396.8, 56 x 56 |
-| table: dice (die 56) | 30, 672.8, 727.2 x 56 |
-
-2 players:
-
-| Seat | window | plate | rival dice | strip |
-|---|---|---|---|---|
-| P1 | 117, 25.8, 171.6 x 220 | 97, 249.8, 211.6 x 22 | 97, 275.8, 211.6 x 51 | 97, 330.8, 211.6 x 44 |
-| P2 | 498.6, 25.8, 171.6 x 220 | 478.6, 249.8, 211.6 x 22 | 478.6, 275.8, 211.6 x 51 | 478.6, 330.8, 211.6 x 44 |
-
-3 players:
-
-| Seat | window | plate | rival dice | strip |
-|---|---|---|---|---|
-| P1 | 53.4, 25.8, 171.6 x 220 | 33.4, 249.8, 211.6 x 22 | 33.4, 275.8, 211.6 x 51 | 33.4, 330.8, 211.6 x 44 |
-| P2 | 307.8, 25.8, 171.6 x 220 | 287.8, 249.8, 211.6 x 22 | 287.8, 275.8, 211.6 x 51 | 287.8, 330.8, 211.6 x 44 |
-| P3 | 562.2, 25.8, 171.6 x 220 | 542.2, 249.8, 211.6 x 22 | 542.2, 275.8, 211.6 x 51 | 542.2, 330.8, 211.6 x 44 |
-
-4 players:
-
-| Seat | window | plate | rival dice | strip |
-|---|---|---|---|---|
-| P1 | 21.6, 25.8, 171.6 x 220 | 16, 249.8, 182.8 x 22 | 16, 275.8, 182.8 x 51 | 16, 330.8, 182.8 x 44 |
-| P2 | 212.4, 25.8, 171.6 x 220 | 206.8, 249.8, 182.8 x 22 | 206.8, 275.8, 182.8 x 51 | 206.8, 330.8, 182.8 x 44 |
-| P3 | 403.2, 25.8, 171.6 x 220 | 397.6, 249.8, 182.8 x 22 | 397.6, 275.8, 182.8 x 51 | 397.6, 330.8, 182.8 x 44 |
-| P4 | 594, 25.8, 171.6 x 220 | 588.4, 249.8, 182.8 x 22 | 588.4, 275.8, 182.8 x 51 | 588.4, 330.8, 182.8 x 44 |
 
 ### iPad Pro 13" landscape, half window, 688 x 1032 (`pro_half`)
 
