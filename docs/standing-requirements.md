@@ -126,8 +126,8 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 84. Dice poker shown words stay plain; tests/ui_test.gd fails on draw, throw, wild, lone, hosts, straight, full house, high die, seal, snuff(s). (CLAUDE.md:19; tests/ui_test.gd:485)
 85. Dice poker code names keep the old words; the screen says roll and "counts as". (CLAUDE.md:19; docs/rules.md:5)
 86. In dice poker, which face a Sin names is only paint: a new Sin needs a new shape. (CLAUDE.md:25)
-87. Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. (CLAUDE.md:17)
-88. Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). (CLAUDE.md:12)
+87. Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. (CLAUDE.md:17) The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked.
+88. Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). (CLAUDE.md:12) The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked.
 89. The layout must survive a fold or unfold mid-match. (CLAUDE.md:12)
 90. Until the art and layout pass, the stopgap layout stays phone-only. (CLAUDE.md:12)
 91. Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. (CLAUDE.md:8)
@@ -282,8 +282,8 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 84 | Dice poker shown words stay plain; tests/ui_test.gd fails on draw, throw, wild, lone, hosts, straight, full house, high die, seal, snuff(s). | not checked | - |
 | 85 | Dice poker code names keep the old words; the screen says roll and "counts as". | not checked | - |
 | 86 | In dice poker, which face a Sin names is only paint: a new Sin needs a new shape. | not checked | - |
-| 87 | Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. | not checked | section 9, device captures; SC20, SC24 |
-| 88 | Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). | not checked | section 9, device captures; section 9, device captures; fold not captured |
+| 87 | Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. | not checked | section 9, device captures; SC20, SC24; The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked. |
+| 88 | Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). | not checked | section 9, device captures; section 9, device captures; fold not captured; The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked. |
 | 89 | The layout must survive a fold or unfold mid-match. | not checked | - |
 | 90 | Until the art and layout pass, the stopgap layout stays phone-only. | not checked | - |
 | 91 | Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. | not checked | screens *_375 |

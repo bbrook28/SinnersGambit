@@ -76,6 +76,10 @@ Every page is one column at most 430 points wide, centred, from 6 points under t
 - Title: the picture fills the screen; the name in Cinzel Bold where the picture leaves room for it, sized to the width; Play (gold), How to play, Last match log, Test notes and the version under it, moved up where the screen is too short so all of it stays in the safe area.
 - Secret pick (Entangling Allure): who picks, "Pick 1 of your dice in secret.", their dice (56, pips) to tap, each in a 64 x 82 slot; the chosen one gets a bone frame 4 points outside it (a dark gap between, so it shows on a bone die and an outlined one) and PICKED under it, the others dim to 45% (shape, a word and brightness, not colour alone; not gold); the other picker's dice (24), what is at stake, then Lock in (gold once a die is chosen); Cancel when Lust picks first at two players.
 
+### Phase B review
+
+Round 3 approved at `bb1a04d` on stills and tests (Ben, 2026-11-29). Still not checked: motion (the card fade while scrolling, the roll reveal), a real device and a real fold, the Sin pick with Sins already taken (the P1/P2 tags), and reduce motion (the game does not read it).
+
 ## Wording
 - Grasp with more than one to copy: "Pick a copy".
 - Results in a strip: "Die taken" and "Die lent", capitalised.
