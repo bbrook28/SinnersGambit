@@ -45,6 +45,7 @@ func _initialize() -> void:
 	if true:   # every state
 		await _pass()
 		await _confirm()
+		await _notes()
 	quit(0)
 
 
@@ -169,6 +170,21 @@ func _confirm() -> void:
 	tap("menu")
 	tap("menu_restart")
 	await _shot("11_confirm")
+
+
+
+## 0.28.1: the Test notes card, open over the pass page.
+func _notes() -> void:
+	await _table([4, 5, 1])
+	tap("ready")
+	tap("roll")
+	tap("pass")
+	tap("notes")
+	await _shot("12_test_notes")
+	tap("notes_close")
+	h.main_menu.visible = true
+	h._refresh()
+	await _shot("13_main_menu")
 
 
 func tap(key: String, keep_result := false) -> void:

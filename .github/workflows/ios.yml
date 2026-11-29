@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       notes:
-        description: "TestFlight What to Test text (empty: leave it)"
+        description: "TestFlight What to Test text (empty: docs/what-to-test.md)"
         type: string
         default: ""
   push:
@@ -174,18 +174,20 @@ jobs:
             -authenticationKeyIssuerID "$ISSUER"
 
       - name: TestFlight notes (What to Test)
-        if: inputs.notes != ''
+        if: inputs.notes != '' || hashFiles('docs/what-to-test.md') != ''
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           NOTES: ${{ inputs.notes }}
         run: |
           # Waits for App Store Connect to list the uploaded build, then sets its
-          # "What to Test" text (en-US). Internal testing only: nothing is sent
+          # "What to Test" text (en-US): the run's notes input, else docs/what-to-test.md
+          # (the same file the game shows under Test notes). Internal testing only: nothing is sent
           # for beta or App Store review.
           python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" -q install pyjwt cryptography requests
           "$RUNNER_TEMP/asc/bin/python" - <<'PY'
           import os, time, jwt, requests
+          notes = os.environ["NOTES"].strip() or open("docs/what-to-test.md", encoding="utf-8").read().strip()
           key = open(os.environ["ASC_KEY_PATH"]).read()
           def token():
               now = int(time.time())
@@ -211,10 +213,10 @@ jobs:
           en = [l for l in locs if l["attributes"]["locale"] == "en-US"]
           if en:
               call("PATCH", f"/betaBuildLocalizations/{en[0]['id']}", json={"data": {"type": "betaBuildLocalizations",
-                   "id": en[0]["id"], "attributes": {"whatsNew": os.environ["NOTES"]}}})
+                   "id": en[0]["id"], "attributes": {"whatsNew": notes}}})
           else:
               call("POST", "/betaBuildLocalizations", json={"data": {"type": "betaBuildLocalizations",
-                   "attributes": {"locale": "en-US", "whatsNew": os.environ["NOTES"]},
+                   "attributes": {"locale": "en-US", "whatsNew": notes},
                    "relationships": {"build": {"data": {"type": "builds", "id": build}}}}})
           print("Notes set on build", os.environ["BUILD"])
           PY

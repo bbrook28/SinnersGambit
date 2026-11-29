@@ -98,6 +98,8 @@ const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": 
 	"feast": "Feast", "bite": "Bite", "drip": "Slow Drip", "aura": "Aura"}
 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
+static var test_notes := true   # ONE switch (on for now, Ben 2026-11-29): the Test notes button on the main menu and the pass-the-phone page; off for a release build
+const NOTES_FILE := "res://docs/what-to-test.md"   # the testers' notes, bundled by the export's include_filter; also the TestFlight What to Test text (ios.yml)
 static var real_art := true  # ONE switch (on by default, Ben 2026-11-29): the real window art (<sin>_window.png) in every Sin window slot; else a flat fill and the Sin's name
 var animate := true          # transitions on; off while still or headless (_init)
 var seen_view := ""          # the view at the last redraw: a new one fades in
@@ -175,6 +177,10 @@ var last_names: Array = []      # ... with its players' names
 var last_points: Array = []     # ... and points at its end
 var shown_log = null            # the log on the log card now: this match's, or the last match's
 var confirm_from_menu := false  # the confirm card was asked from the Menu (Cancel goes back to it)
+var notes_card: Control         # Test notes: docs/what-to-test.md on a centred card, scrollable, Close
+var notes_scroll: ScrollContainer
+var notes_text: Label
+var notes_close_btn: Button
 var result_card: Control        # after every ability: who used what on whom and what changed; tap to continue
 var result_title: Label
 var result_text: Label          # the one line of what happened
@@ -624,6 +630,27 @@ func _on_menu() -> void:
 	game_menu.visible = true
 	_raise(game_menu)
 	_refresh()
+
+
+## Test notes: the card over whatever is on screen; nothing in the match changes.
+func _on_notes() -> void:
+	notes_card.visible = true
+	_raise(notes_card)
+	var fs: int = notes_text.get_theme_font_size("font_size")
+	var tall: float = notes_text.get_theme_font("font").get_multiline_string_size(notes_text.text, HORIZONTAL_ALIGNMENT_LEFT, 800, fs).y
+	notes_scroll.custom_minimum_size = Vector2(840, minf(tall + 8, size.y - 620))
+	_refresh()
+
+
+func _on_notes_close() -> void:
+	notes_card.visible = false
+	_refresh()
+
+
+## The notes as the build carries them.
+static func notes_words() -> String:
+	var t := FileAccess.get_file_as_string(NOTES_FILE).strip_edges()
+	return t if t != "" else "No test notes in this build."
 
 
 func _on_menu_close() -> void:
@@ -1750,6 +1777,9 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	top.add_child(log_btn)
 	top.add_child(help_btn)
 	v.add_child(top)
+	if test_notes:   # its own row under Log and Menu: the top bar has no room for a third
+		var nb := _small_button("notes", "Test notes", _on_notes)
+		v.add_child(nb)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(sp)
@@ -2627,7 +2657,9 @@ func _cards() -> void:
 	got_btn.visible = dealt or rules_only
 	got_btn.text = "Close" if rules_only else "Got it"
 	pick_card.visible = picking
-	if result_card.visible:
+	if notes_card.visible:
+		btn = {"notes_close": notes_close_btn}
+	elif result_card.visible:
 		_fill_result()
 		btn = {"result_ok": result_btn}
 	elif confirm_card.visible:
@@ -2675,7 +2707,7 @@ func _cards() -> void:
 
 ## What changed since the last redraw is shown moving: a new view fades in, a card put up rises.
 func _transitions() -> void:
-	var cards := [howto.visible and howto.get_index() > main_menu.get_index(), sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible, false]   # the result card: no animation yet
+	var cards := [howto.visible and howto.get_index() > main_menu.get_index(), sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible, false, notes_card.visible]   # the result card: no animation yet
 	if animate and main_menu.visible and not seen_menu:
 		_menu_in()
 	seen_menu = main_menu.visible
@@ -2686,7 +2718,7 @@ func _transitions() -> void:
 		t.tween_property(page, "modulate:a", 1.0, ANIM_VIEW).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	seen_view = vkey
 	if animate:
-		var nodes := [howto, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card, result_card]
+		var nodes := [howto, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card, result_card, notes_card]
 		for i in nodes.size():
 			if cards[i] and not (seen_cards.size() > i and seen_cards[i]):
 				_card_in(nodes[i])
@@ -2876,6 +2908,10 @@ func _build() -> void:
 	mv.add_child(_button("main_rules", "How to play", _on_main_rules))
 	menu_log_btn = _button("last_log", "Last match log", _on_last_log)
 	mv.add_child(menu_log_btn)
+	var mnotes := _small_button("notes", "Test notes", _on_notes)
+	mnotes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mnotes.visible = test_notes
+	mv.add_child(mnotes)
 	var mver := _card_label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], SIZE_NOTE, DIM)
 	mver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mv.add_child(mver)
@@ -2931,6 +2967,27 @@ func _build() -> void:
 		confirm_no_btn.add_theme_stylebox_override(st, sb)
 	fv.add_child(confirm_no_btn)
 	confirm_card.visible = false
+
+	# Test notes (0.28.1): docs/what-to-test.md on the confirm card's dark screen and card; scrolls; Close only
+	notes_card = ColorRect.new()
+	notes_card.color = Color(0.03, 0.02, 0.04, 0.9)
+	notes_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(notes_card)
+	var nv := _compact_card(notes_card)
+	var nt := _card_label("Test notes", SIZE_TITLE, GOLD, true)
+	nt.add_theme_font_override("font", cinzel_bold)
+	nv.add_child(nt)
+	notes_scroll = ScrollContainer.new()
+	notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nv.add_child(notes_scroll)
+	notes_text = _card_label(notes_words(), px(17), TEXT)
+	notes_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notes_text.custom_minimum_size = Vector2(800, 0)
+	notes_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notes_scroll.add_child(notes_text)
+	notes_close_btn = _button("notes_close", "Close", _on_notes_close, true)
+	nv.add_child(notes_close_btn)
+	notes_card.visible = false
 	_build_result()
 
 

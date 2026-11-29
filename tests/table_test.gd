@@ -79,7 +79,7 @@ var results: Array = []
 func acts() -> int:
 	var n := 0
 	for k in h.btn:
-		if k != "menu" and k != "log" and not k.begins_with("sin") and not k.begins_with("spark_out") and can_tap(k):
+		if k != "menu" and k != "log" and k != "notes" and not k.begins_with("sin") and not k.begins_with("spark_out") and can_tap(k):
 			n += 1
 	return n
 
@@ -165,6 +165,7 @@ func _initialize() -> void:
 	await test_menus()
 	await test_result_card()
 	await test_bought_die()
+	await test_notes()
 	await test_allure_pairs()
 	await test_whole_match()
 	print("table_test: %d failure(s)" % _fails)
@@ -913,6 +914,32 @@ func test_result_card() -> void:
 	tap("result_ok")
 	auto_result = true
 
+
+## Test notes (0.28.1): on the main menu and the pass page; the card shows docs/what-to-test.md, Close only; nothing changes.
+func test_notes() -> void:
+	await screen([], 1, true)
+	h.main_menu.visible = true
+	h._refresh()
+	var file := FileAccess.get_file_as_string("res://docs/what-to-test.md").strip_edges()
+	check("the main menu has Test notes", can_tap("notes"))
+	tap("notes")
+	check("Test notes: the file's text on the card, Close only", h.notes_card.is_visible_in_tree() and h.notes_text.text == file and file.begins_with("0.28.1") and h.btn.keys() == ["notes_close"])
+	tap("notes_close")
+	check("Close goes back to the main menu", not h.notes_card.visible and can_tap("play"))
+	await screen([4, 5, 1])
+	tap("ready")
+	tap("roll")
+	tap("pass")
+	var before: Array = [h.view, h.s.turn, h.s.phase, h.log.lines().duplicate(), h.s.seats.map(func(p): return p.points)]
+	check("the pass page has Test notes", can_tap("notes") and can_tap("ready"))
+	tap("notes")
+	check("the card over the pass page", h.notes_card.is_visible_in_tree() and can_tap("notes_close") and not can_tap("ready"))
+	tap("notes_close")
+	check("opening and closing it changes nothing in the match", can_tap("ready") and before == [h.view, h.s.turn, h.s.phase, h.log.lines(), h.s.seats.map(func(p): return p.points)])
+	h.test_notes = false
+	h._refresh()
+	check("the switch off: no Test notes on the pass page", not can_tap("notes") and can_tap("ready"))
+	h.test_notes = true
 
 ## 0.27.0: a die bought shows at once, dashed and marked New next turn, until that turn.
 func test_bought_die() -> void:
