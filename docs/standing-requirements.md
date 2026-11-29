@@ -189,18 +189,18 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 - Solo bots
 - Final font
 
-## Audit table: full inventory, 2026-11-29
+## Audit table: full inventory, 2026-11-29 (follow-up)
 
-This audit is an inventory, and chat judges, so every line is "not checked" here. The last column points to where the evidence is in docs/full-inventory.md and the artifact.
+This audit is an inventory, and chat judges, so every line is "not checked" here. The last column points to where the evidence is in docs/full-inventory.md and the artifact; screen captures are named <row>_<size> (twelve sizes, build/audit/inv).
 
 | # | Requirement | Pass / fail / not checked | Evidence to look at |
 |---|---|---|---|
-| 1 | iPhone 393x852 | not checked | screens *_393 |
-| 2 | iPhone 375x667 | not checked | screens *_375 |
-| 3 | Dynamic Island | not checked | section 9; fake safe bars on *_393 |
-| 4 | Home bar | not checked | section 9 |
-| 5 | iPad | not checked | section 9, device captures |
-| 6 | iPhone Duo | not checked | section 9, device captures; fold not captured |
+| 1 | iPhone 393x852 | not checked | screens *_393, native 1179 x 2556; also *_402 and *_440 (follow-up) |
+| 2 | iPhone 375x667 | not checked | screens *_375, native 750 x 1334 |
+| 3 | Dynamic Island | not checked | section 9; safe areas 59/34 (*_393) and 62/34 (*_402, *_440) applied through the game's inset code, bands drawn by the capture tool |
+| 4 | Home bar | not checked | section 9; bottom band on *_393, *_402, *_440 |
+| 5 | iPad | not checked | section 9: start and finish per size (item 8); *_ipadmini_p/l, *_ipadpro_p/l, *_pro_half, *_pro_third |
+| 6 | iPhone Duo | not checked | section 9 (item 8); *_duo_outer, *_duo_inner; fold not captured |
 | 7 | Must never look AI-made | not checked | - |
 | 8 | Gothic manuscript and stained glass | not checked | - |
 | 9 | One HD painted style | not checked | - |
@@ -215,19 +215,19 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 18 | No bloat | not checked | - |
 | 19 | Abilities never leave the turn screen | not checked | - |
 | 20 | A player knows what an ability will do before using it, without walls of text | not checked | SC20, SC24, SC33, SC36 badges and rows |
-| 21 | Every player's total always visible | not checked | plates on every turn screen |
+| 21 | Every player's total always visible | not checked | plates on every turn screen; the count does not run (item 9, MO12C) |
 | 22 | Pot count always visible | not checked | top bar POT on turn screens |
-| 23 | Stolen, lent and returned dice visibly travel | not checked | MO10, MO11, MO14, MO15 |
+| 23 | Stolen, lent and returned dice visibly travel | not checked | MO10, MO11, MO14, MO15; loan tags SC28 |
 | 24 | Bought dice show at once, marked active next turn | not checked | SC16 |
 | 25 | Ability results play out visually | not checked | - |
-| 26 | Purgatory entry animated with the offending dice highlighted | not checked | MO16, SC48 |
-| 27 | Final round obvious | not checked | SC50 |
+| 26 | Purgatory entry animated with the offending dice highlighted | not checked | MO16, SC48; SC48, SC49, SC65 |
+| 27 | Final round obvious | not checked | SC50; tie SC92 |
 | 28 | Targets' dice and points visible while choosing | not checked | SC20, SC24 |
 | 29 | Someone who has never played a game understands it | not checked | - |
-| 30 | Rules reference in game | not checked | SC04, SC56 |
+| 30 | Rules reference in game | not checked | SC04, SC56, SC81 (2 players); Sin cards SC68-SC74, SC82-SC88 |
 | 31 | Minimal reading | not checked | - |
 | 32 | A lead-in before a match starts | not checked | SC07 |
-| 33 | Every state change has a transition | not checked | section 4 and the no-motion list |
+| 33 | Every state change has a transition | not checked | section 4, the no-motion list; MO05 has none (item 9) |
 | 34 | Title host animated, slow, 60 FPS | not checked | MO02 |
 | 35 | Sin windows animated | not checked | - |
 | 36 | Spoken lines slow enough to read | not checked | - |
@@ -237,22 +237,22 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 40 | Players not holding the phone have something to watch or do | not checked | pass page SC12, SC22 |
 | 41 | Cinzel Bold for titles, names, numbers, dice, buttons | not checked | section 6 fonts |
 | 42 | EB Garamond for sentences, 16 pt or more | not checked | section 6 fonts |
-| 43 | Nothing under 13 pt | not checked | section 6 sizes |
+| 43 | Nothing under 13 pt | not checked | section 6 sizes; the 217 code texts rechecked (item 5) |
 | 44 | Taps 44 pt | not checked | element tables (tap targets) |
 | 45 | Safe areas | not checked | - |
 | 46 | Nothing moves between states | not checked | table_test test_still |
 | 47 | Own splash | not checked | SC01 |
 | 48 | Main menu | not checked | - |
 | 49 | Options | not checked | section 7 |
-| 50 | Restart and back to Sin pick | not checked | SC57, SC58 |
-| 51 | Match log kept on restart | not checked | SC57, SC58; section 8 restart row |
+| 50 | Restart and back to Sin pick | not checked | SC57, SC58; SC09-SC11, SC75-SC80, SC89 |
+| 51 | Match log kept on restart | not checked | SC57, SC58; section 8 restart row; SC06, SC66 (last match), SC55, SC67 (this match) |
 | 52 | Test notes in game | not checked | SC05, SC13 |
-| 53 | Version shown | not checked | SC02 |
+| 53 | Version shown | not checked | SC02; log header SC91 |
 | 54 | A match survives closing the app, a call and auto-lock | not checked | section 12, 13 |
 | 55 | The screen stays awake during play | not checked | section 13 |
 | 56 | Reduce motion honoured | not checked | section 15 |
 | 57 | No meaning by colour alone | not checked | section 15 |
-| 58 | Text contrast passes | not checked | contrast table |
+| 58 | Text contrast passes | not checked | contrast table, redone (item 7) |
 | 59 | Card text, hints, How to play and the rules doc all match the code | not checked | section 16, Part 4 |
 | 60 | Nothing from the old game ships | not checked | section 17, Part 4 F14 |
 | 61 | Credits and licences in app | not checked | section 19 |
@@ -264,7 +264,7 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 67 | Where Ben's PDF rulebook and the Google Doc differ, the PDF wins. | not checked | - |
 | 68 | The UI does all the work: every rule the player meets is shown and explained on screen. | not checked | - |
 | 69 | Every rule the player meets is shown on screen in plain words. | not checked | - |
-| 70 | Every feature must serve one of the five moments: push-your-luck with an audience; promises made and broken; Purgatory; fast and easy to understand; messing with others through abilities. | not checked | - |
+| 70 | Every feature must serve one of the five moments: push-your-luck with an audience; promises made and broken; Purgatory; fast and easy to understand; messing with others through abilities. | not checked | SC48, SC49, SC65 |
 | 71 | The goal is a race to the point cap with two valid ways to win: straight play, or deals and betrayal. | not checked | - |
 | 72 | Drop the V5 additions (bets, chains, Master's call, comeback offers) unless one clearly serves a moment. | not checked | - |
 | 73 | Not in step 1: Tier 3, the chain multiplier, bets, the Master's call, comeback offers, temptations, marks, claims, bots, new art. | not checked | - |
@@ -272,29 +272,29 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 75 | Points never go below 0, and you cannot pay a cost you do not have. | not checked | - |
 | 76 | Each player's last roll stays on screen until they roll again. | not checked | - |
 | 77 | Spark of Rage out of turn: the phone is not passed to Wrath and there is no hidden prompt. | not checked | - |
-| 78 | Entangling Allure's picks are secret: each picker's screen shows nothing to the others, then both picks are shown together. | not checked | - |
+| 78 | Entangling Allure's picks are secret: each picker's screen shows nothing to the others, then both picks are shown together. | not checked | SC09-SC11, SC75-SC80, SC89 |
 | 79 | Pass-and-play hides only what is secret; the rest stays on one shared screen. | not checked | - |
-| 80 | Every number of the step 1 game lives in game/config.gd; the Sin cards' words in game/sins.gd; game/ has no UI. | not checked | - |
+| 80 | Every number of the step 1 game lives in game/config.gd; the Sin cards' words in game/sins.gd; game/ has no UI. | not checked | SC68-SC74, SC82-SC88 |
 | 81 | Rules in their own folder with no UI, every number in one config, the screen built in code, a test that drives the screen as taps would. | not checked | - |
 | 82 | Card text is checked against what game/rules.gd does; where they differ the words change to say what the code does, with no rule change unless Ben rules. | not checked | - |
 | 83 | Dice poker (ui/dice_screen.gd, dice/) stays in the repo, unused; nothing in dice/ applies to step 1. | not checked | - |
 | 84 | Dice poker shown words stay plain; tests/ui_test.gd fails on draw, throw, wild, lone, hosts, straight, full house, high die, seal, snuff(s). | not checked | - |
 | 85 | Dice poker code names keep the old words; the screen says roll and "counts as". | not checked | - |
 | 86 | In dice poker, which face a Sin names is only paint: a new Sin needs a new shape. | not checked | - |
-| 87 | Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. | not checked | section 9, device captures; SC20, SC24 |
-| 88 | Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). | not checked | section 9, device captures; section 9, device captures; fold not captured |
+| 87 | Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. | not checked | section 9: start and finish per size (item 8); *_ipadmini_p/l, *_ipadpro_p/l, *_pro_half, *_pro_third; SC20, SC24 |
+| 88 | Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). | not checked | section 9: start and finish per size (item 8); *_ipadmini_p/l, *_ipadpro_p/l, *_pro_half, *_pro_third; section 9 (item 8); *_duo_outer, *_duo_inner; fold not captured |
 | 89 | The layout must survive a fold or unfold mid-match. | not checked | - |
 | 90 | Until the art and layout pass, the stopgap layout stays phone-only. | not checked | - |
-| 91 | Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. | not checked | screens *_375 |
+| 91 | Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. | not checked | screens *_375, native 750 x 1334 |
 | 92 | EB Garamond for every sentence, never under 16. | not checked | section 6 fonts |
 | 93 | Nothing outside the safe area, nothing cut off or running into the bottom button. | not checked | - |
-| 94 | Only the look moves: every tap changes the match at once; transitions are off while TableScreen.still (tests, screenshots) or headless. | not checked | section 4 and the no-motion list |
-| 95 | Using an ability never leaves the turn screen, except Allure's secret picks. | not checked | - |
+| 94 | Only the look moves: every tap changes the match at once; transitions are off while TableScreen.still (tests, screenshots) or headless. | not checked | section 4, the no-motion list; MO05 has none (item 9) |
+| 95 | Using an ability never leaves the turn screen, except Allure's secret picks. | not checked | SC09-SC11, SC75-SC80, SC89 |
 | 96 | Arming an ability moves nothing: a fixed space under each plate for the last roll or a reason. | not checked | - |
 | 97 | Ability rows always in the same order (the Sin's two, then Buy a die), each with what it does or why not. | not checked | - |
 | 98 | You know what an ability will do before using it: each row and target shows its live outcome. | not checked | SC20, SC24, SC33, SC36 badges and rows |
 | 99 | Strike and Deal choices on the target's window are each at least 44 pt tall (every button 44 points or taller in tests). | not checked | element tables (tap targets) |
-| 100 | An effect plays where it lands; anything that moves travels there and what it lands on bumps. | not checked | MO10, MO11, MO14, MO15 |
+| 100 | An effect plays where it lands; anything that moves travels there and what it lands on bumps. | not checked | MO10, MO11, MO14, MO15; loan tags SC28 |
 | 101 | Rules text sits behind a tap; the button or card itself carries the number you need. | not checked | - |
 | 102 | Everything you tap is in the bottom half, under the thumb; nothing needs the phone put down. | not checked | - |
 | 103 | The title host animates at 60 FPS; nothing jumps; nothing loops faster than every 6 s. | not checked | MO02 |
@@ -305,10 +305,10 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 108 | Commit locally; push only when Ben says (the repo is public). | not checked | - |
 | 109 | Never commit project.godot. | not checked | - |
 | 110 | Never commit .claude/. | not checked | - |
-| 111 | Add files to git by name; `git commit -a` picks up project.godot. | not checked | - |
+| 111 | Add files to git by name; `git commit -a` picks up project.godot. | not checked | SC09-SC11, SC75-SC80, SC89 |
 | 112 | No TestFlight build without Ben's word. | not checked | - |
-| 113 | Bump the minor of VERSION in ui/version.gd for each build Ben plays (the patch for fixes to it). | not checked | SC02 |
-| 114 | No version bump until Ben asks for a build. | not checked | SC02 |
+| 113 | Bump the minor of VERSION in ui/version.gd for each build Ben plays (the patch for fixes to it). | not checked | SC02; log header SC91 |
+| 114 | No version bump until Ben asks for a build. | not checked | SC02; log header SC91 |
 | 115 | `bash tests/run_all.sh` and tests/load_check.gd pass before each commit; CI runs both before the export. | not checked | - |
 | 116 | Tests and the load check: `bash tests/run_all.sh`. | not checked | - |
 | 117 | Never grade your own visual work: send evidence (screenshots at device size, clips) without a verdict. | not checked | - |

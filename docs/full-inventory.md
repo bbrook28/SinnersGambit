@@ -1,76 +1,246 @@
 # Sinners' Gambit: full inventory
 
-Built from the project files at commit 63bd3b6 (code identical on feat/layout-v2) on 2026-11-29. Every screen row was captured in the running game; proofs are file:line. Status: Phase A or Phase B of docs/layout-v2.md, else NOT COVERED. No grading here.
+Built from the project files at commit 5a25ee9 (feat/step1-abilities; the game code is the same as at 63bd3b6 apart from comments in game/config.gd and game/rules.gd) on 2026-11-29, follow-up version. Every screen row was captured in the running game at native pixels on twelve screen sizes; proofs are file:line. Status: Phase A or Phase B of docs/layout-v2.md, else NOT COVERED. No grading here.
+
+## Changes in this version (follow-up, 2026-11-29)
+
+- Every screen row captured again at native pixels, one file per size: 94 rows at 12 sizes, 1,128 PNG files in build/audit/inv (for example SC15_393.png is 1179 x 2556, SC15_375.png is 750 x 1334). The old composite sheets of ten sizes are gone.
+- Two sizes added to every row: 402 x 874 (iPhone 16 Pro / 17, safe area 62/34) and 440 x 956 (Pro Max, 62/34).
+- SC06 and SC55 captured for real from a 45-move and a 32-move match played by taps, each at the top and scrolled to the end (SC66, SC67).
+- New rows: the seven Sin cards at four players (SC68 to SC74) and at two players (SC82 to SC88), the Sin pick with each Sin tapped (SC75 to SC80, Greed is SC10), How to play at two players (SC81), the Sin pick at two players (SC89), and six states behind texts no capture showed (SC91 to SC96).
+- The 217 "text in code not seen" rows checked one by one: each is now captured (with the capture), not shown on screen, unreachable (with the reason and file:line), or not captured (with the reason). A crawl of 32 random matches added 47 captures (TX001 to TX047, 393 only).
+- The contrast table redone: text under a dimming card skipped, the background sampled from the image inside the text's own box.
+- Device section rebuilt: per size, whether a match can be started and finished, with the buttons that are off screen.
+- MO12 captured again every 1/30 s with the numbers read off the screen (MO12C); MO05 checked frame by frame.
+- Proposals for the Hubris odds under Lethargic Aura and for "N dice next turn" with loans (not applied), with the maths and a run that shows the gap.
+- Orphan nodes and engine warnings measured at start, middle and end of a full match, with their causes in the code.
+- No game code changed. The capture tool (build/audit/inventory_capture.gd, git-ignored) gained the modes for these.
+
+## Follow-up answers, item by item
+
+### Item 1: where the repo lives, and where 63bd3b6 and 5a25ee9 exist
+
+- This work runs in a Linux cloud container (host name "vm"), not on Ben's PC. The repo is at /home/user/sinnersgambit; this follow-up worked only in the git worktree /home/user/sg_step1 (branch feat/step1-abilities).
+- origin is https://github.com/bbrook28/sinnersgambit.
+- Both commits are on GitHub. `git ls-remote origin` (run 2026-11-29) shows refs/heads/feat/step1-abilities at 5a25ee9c6e53993368b3c903d8f5ca1f6367fb5d. `gh api repos/bbrook28/sinnersgambit/commits/<sha>` returns 63bd3b628f582b6de1440b8c53aa0f162fd3f101 (committed 2026-11-29T05:13:52Z) and 5a25ee9c6e53993368b3c903d8f5ca1f6367fb5d (2026-11-29T06:07:58Z). `git branch -r --contains` lists origin/feat/step1-abilities and origin/feat/layout-v2 for both.
+- Ben's PC cannot be seen from here, so whether either commit is on it is unknown. If his clone has fetched feat/step1-abilities since 06:08 UTC, it has both.
+- The commit made by this follow-up exists only in the container until someone pushes it.
+
+### Item 2: native pixels, one file per size
+
+Each row is a separate PNG per size in build/audit/inv, named <row>_<size>.png, rendered with the window set to the device's pixel size: 393 (1179 x 2556), 375 (750 x 1334), 402 (1206 x 2622), 440 (1320 x 2868), iPad mini portrait (1512 x 2316) and landscape (2316 x 1512), iPad Pro 13" portrait (2064 x 2752) and landscape (2752 x 2064), 13" half (1376 x 2064), 13" third (918 x 2064), Duo folded (1398 x 2034), Duo unfolded (2007 x 2853). The artifact copies are JPEG quality 85. Each row in the artifact shows one 300-pixel-wide thumbnail per size; each opens that size's page with the native image.
+
+### Item 3: 402 x 874 and 440 x 956
+
+Captured in every row. The safe area is not the game's fake_safe (which can only give 59/34). The capture tool makes a subclass of the screen whose safe_insets returns 62/34 for these two sizes (59/34 at 393, 20/0 at 375), so the game's own _apply_safe insets the layout as it would on a device that reports those insets. No game code changed. The red bands over the unsafe zones are drawn by the capture tool, not by the game.
+
+### Item 4: SC06 and SC55
+
+Why they were the same: both were the log of the same scripted table (the mock's 4-player table and one roll by Player 1), so the header and the one line were identical, and the log card draws both logs the same way (_fill_log, ui/table_screen.gd:3232).
+
+Now: a match played by taps with real dice (seed 5). SC55 is this match's log from the Menu after 32 moves, at the top; SC67 is the same scrolled to the end. Then 12 more moves, Main menu, and the last match's log from the main menu: SC06 (45 moves, top) and SC66 (scrolled to the end).
+
+Found on the way: the log card's list is built once (ui/table_screen.gd:3333) and _fill_log does not reset its scroll, so opening a log again opens it where the last one was left. SC06 first came out mid-list for that reason; the capture now scrolls to the top itself.
+
+### Item 5: the 217 texts the first inventory did not see
+
+All 217 are in section 6, second table, each with its status. Totals: 125 captured, 70 unreachable, 17 not shown on screen, 5 not captured. Matching is by pattern (%s any text, %d a number; the first letter of a row's line in either case, since _row_button capitalises it, ui/table_screen.gd:3974), against every text on every capture at every size, so a pattern can also match inside a longer sentence.
+
+The unreachable ones, by cause:
+
+- The ability page (_view_ability, ui/table_screen.gd:2458) is entered only for Entangling Allure (ui/table_screen.gd:1096 and 1216), so its branches for the target's choice, Jealous Grasp, picking a player, picking a pair, taking the die, Feast, Whisper and Spark never show (21 rows).
+- `note` is written at ui/table_screen.gd:1004, 1017, 1027 and 1340 and read nowhere: the long roll sentences (roll_note, 516 to 534, and 1001) and "You bought a die" are never drawn (not shown on screen, 12 rows); two more go only to `event` after the line on screen is chosen (ui/table_screen.gd:503, 1034).
+- _gold_line (ui/table_screen.gd:1990) has no caller (6 rows).
+- The result card is never made visible (only `result_card.visible = false`, ui/table_screen.gd:311 and 817) (2 rows).
+- The reasons Rules.block returns are compared in _short and replaced by a short line, so the long form is not display text (24 rows), and five short lines have no path to the screen (ui/table_screen.gd:2082, 2121, 2131, 2133, 2135).
+- p.glance is above 0 only inside the Roll tap (2 rows); the Glance result line is cleared in the same tap (ui/table_screen.gd:988). _roll_short's two Purgatory bits need a case _active_panel handles first (ui/table_screen.gd:1867). A refused ability (ui/table_screen.gd:1331-1332) cannot be offered, Test notes always load, and every captured display has a clipboard.
+- Two texts are in comments (ui/table_screen.gd:169, 2142).
+- The Copy log totals (ui/match_log.gd:56-57) go to the clipboard only (not shown on screen, 3 rows).
+
+Not captured (5): "no Sin" in the log header (no match started with a seat lacking a Sin), the two-player Allure no-take line (ui/table_screen.gd:578), Glance's "No low die" (Envy in Purgatory with no 1, 2 or 3 on the table), the armed row's "Tap 2 windows" (dropped when it does not fit; SC93 shows that step), and the long loan tag "P2 · 1 MORE" (it fits on no die at any captured size; SC28 shows "P2 · 1" at all twelve).
+
+### Item 6: Sin cards, Sin pick, two players
+
+Seven Sin cards at four players: SC68 Wrath, SC69 Greed, SC70 Lust, SC71 Envy, SC72 Pride, SC73 Gluttony, SC74 Sloth (SC53 is Lust again, from the first inventory). At two players: SC82 to SC88 in the same order; Wrath, Greed, Lust, Envy and Gluttony carry the two-player words (game/sins.gd:32-36). Sin pick with each Sin tapped: SC75 Wrath, SC10 Greed, SC76 Lust, SC77 Envy, SC78 Pride, SC79 Gluttony, SC80 Sloth; at two players SC89 (Wrath). How to play at two players: SC81; its text is the same as at four players (SC56): the HOWTO lines do not depend on the player count.
+
+### Item 7: contrast
+
+Redone at the end of this document. 157 text elements under a dimming card (Menu, confirm, Test notes) are skipped, lines of a scrolling list that run under the buttons below are skipped, the background is the most common colour inside the text's own box in the native 393 image (a button's fill, a panel, the art), and a disabled button's text is taken in its disabled colour.
+
+### Item 8: can a match be started and finished at each size
+
+| Size | Started | Finished | Button that stops it |
+|---|---|---|---|
+| 393, 375, 402, 440 | yes | yes | none: every button on screen inside the safe area |
+| iPad Pro 13" third window (459 x 1032) | yes | yes | none |
+| iPad mini portrait (756 x 1158) | yes | no | I'm Player n partly off (y 1129-1230 of 1158 pt); Roll and End turn off screen (y 1174-1274) |
+| iPad mini landscape (1158 x 756) | yes | no | I'm Player n off screen (y 1712-1866 of 756 pt), and Roll, End turn, Buy a die |
+| iPad Pro 13" portrait (1032 x 1376) | yes | no | I'm Player n off screen (y 1539-1676 of 1376 pt); Roll and End turn off |
+| iPad Pro 13" landscape (1376 x 1032) | yes | no | I'm Player n off screen (y 2038-2221 of 1032 pt), and every turn button |
+| iPad Pro 13" half window (688 x 1032) | yes | no | I'm Player n partly off (y 1028-1120 of 1032 pt: 4 pt showing); Roll and End turn off |
+| Duo folded (466 x 678) | yes | no | I'm Player n off screen (y 695-757 of 678 pt); Roll and End turn off |
+| Duo unfolded (669 x 951) | yes | no | I'm Player n off screen (y 996-1085 of 951 pt); Roll and End turn off |
+
+Started means Play, the player count, Pick Sins or Deal them out, the Sin windows and Take were on screen. Take is on screen at both landscape sizes in this capture (SC10_ipadmini_l, SC10_ipadpro_l), unlike the first inventory's landscape captures, which used window sizes in points rather than pixels. The turn screen and the pass page do not scroll (the only scroll containers are the log and Test notes, ui/table_screen.gd:3333 and 3466), so an off-screen button cannot be reached. The iPad and Duo runs have no safe area; a device's would push the buttons further down. Full table per path in section 9.
+
+### Item 9: MO12 and MO05
+
+MO12C: Voracious Bite on Player 2, frames every 1/30 s from the tap to 0.60 s, with every number of 100 or more read off the screen at each frame and its colour. Player 2's plate reads 810 from the first frame (0.00 s) to the last (0.60 s), and no number has a gold or red tint at any frame: the 0.35 s count (ANIM_POINTS, ui/table_screen.gd:88) and the 0.5 s flash (ANIM_FLASH, ui/table_screen.gd:89) did not run. Cause in the code: _show_points returns early when its label is not in the scene tree (ui/table_screen.gd:2676), and it is called while the seat's tile is still being built (ui/table_screen.gd:1753, inside _seat_tile; the tile is added to the screen later, ui/table_screen.gd:1621), so it never is; the own panel's call (ui/table_screen.gd:1984) is made before that panel is added as well. The same early return records the new total as seen, so no later redraw counts it either. What moves in MO12 is the badge on the window.
+
+MO05 (Play on the main menu): ten frames from the tap to 0.30 s. The first frame after the tap already shows the whole setup card, and frames 2 to 10 are identical to it (pixel difference 0). There is no transition: _on_play hides the main menu and redraws (ui/table_screen.gd:847-849).
+
+### Item 10: two proposals (not applied)
+
+Hubris odds ignore Lethargic Aura. hubris_odds (ui/table_screen.gd:3955-3968) gives every die a 1 in 6 chance of each face. Under Lethargic Aura the first die is rolled twice and the lower kept (game/rules.gd:172-180), so its faces have chances (13 - 2f)/36: 1 is 11/36, 2 is 9/36, 3 is 7/36, 4 is 5/36, 5 is 3/36, 6 is 1/36. Exact odds of scoring more than the bar (faces 4, 5, 6 score 40, 50, 60):
+
+| Dice | Beat | Shown now | True under Lethargic Aura |
+|---|---|---|---|
+| 3 | 50 | 63% | 51% |
+| 3 | 100 | 25% | 15% |
+| 4 | 100 | 44% | 33% |
+| 4 | 170 | 7% | 3% |
+| 5 | 100 | 60% | 51% |
+| 5 | 170 | 19% | 12% |
+| 6 | 170 | 34% | 26% |
+
+The "shown now" column is what the game's own hubris_odds returns (build/audit/proof_item10.log).
+
+| Old | New |
+|---|---|
+| `func hubris_odds(n: int, bar: int) -> int:` | `func hubris_odds(n: int, bar: int, lethargic := false) -> int:` |
+| `next[v] = next.get(v, 0.0) + dist[sc] / 6.0` | `var w: float = (13.0 - 2.0 * f) / 36.0 if k == 0 and lethargic else 1.0 / 6.0` then `next[v] = next.get(v, 0.0) + dist[sc] * w` |
+| callers `hubris_odds(p.dice, bar)` (ui/table_screen.gd:2164 and 3935) | `hubris_odds(p.dice, bar, p.lethargic)` |
+
+"N dice next turn" ignores loans. The Buy row says `"-%d, %s next turn" % [die_cost, dice_text(p.dice + 1)]` (ui/table_screen.gd:3859). At the end of a turn, a die the player holds on loan goes back when its last turn is used up, and a die the player lent comes home at the end of the taker's turn (game/rules.gd:328-339). A run with the real rules (build/audit/proof_item10.gd, log build/audit/proof_item10.log): Wrath holds Player 2's die with one turn left, the row says "7 dice next turn", Wrath buys, and the next turn starts with 6. Player 4 lent a die to Player 3 with one turn left, the row says "5 dice next turn", Player 4 buys, and Player 4's next turn starts with 6.
+
+| Old | New |
+|---|---|
+| `dice_text(p.dice + 1)` | `dice_text(next_dice(s.turn) + 1)` |
+| (none) | `func next_dice(i: int) -> int:` the seat's dice, minus each loan it holds that is not fresh and has 1 turn left (it goes back at the end of this turn), plus each loan it gave that is not fresh and has 1 turn left (the taker's turn comes before this seat's next one): `for l in s.loans: if l.taker == i and not l.fresh and l.left <= 1: n -= 1 elif l.owner == i and not l.fresh and l.left <= 1: n += 1` |
+
+A die taken from the player before their next turn (Strike, Deal, Allure on another's turn) cannot be known when the row is drawn; the proposed line counts only what is already decided.
+
+### Item 11: orphan nodes and engine warnings
+
+Measured through a full 4-player match played by taps (seed 9, 58 log lines, about 140 taps to the win; build/audit/inv/report_orphans.json):
+
+| Point | Log lines | Orphan nodes | Nodes in the tree | "Non-equal opposite anchors" warnings so far |
+|---|---|---|---|---|
+| Start (setup card) | 0 | 56 | 138 | 1 |
+| After 60 taps | 32 | 640 | 227 | 108 |
+| After 120 taps | 56 | 1,188 | 232 | 216 |
+| End (win screen) | 58 | 1,223 | 228 | 223 |
+
+Both grow with every redraw for the whole match. The tree stays near 230 nodes; the orphans are nodes built and never added or freed. At the end they are (counted with Node.get_orphan_node_ids): 748 empty Labels, 182 PanelContainers holding an empty Label, 74 empty HFlowContainers, 12 Labels reading "ROUND 7 · TO 1000".
+
+- 748 empty Labels: each seat's tag (_seat_tile, ui/table_screen.gd:1704) is added only when it has text (ui/table_screen.gd:1734); otherwise it is left unparented, one per seat per redraw.
+- 74 HFlowContainers: each seat's roll row (ui/table_screen.gd:1692) is added only when the seat is not in Purgatory (ui/table_screen.gd:1718).
+- 182 PanelContainers with a Label: the FINAL ROUND box (ui/table_screen.gd:1596-1602) is built on every turn-screen redraw and added only in the final round (ui/table_screen.gd:1604-1606).
+- 12 "ROUND ..." Labels: the header (ui/table_screen.gd:1591) is built on every redraw and added only when it is not the final round (ui/table_screen.gd:1607-1608).
+- The seat tiles themselves (orphans, ui/table_screen.gd:1554) are freed at the next build (ui/table_screen.gd:1544-1547), and the "off_page" label (ui/table_screen.gd:1977) too, so they do not grow.
+
+The warnings: every one is "Nodes with non-equal opposite anchors will have their size overridden after _ready()", from `page.size = size` in _fits (ui/table_screen.gd:1522), called by _redraw (ui/table_screen.gd:1484) and by _spread (ui/table_screen.gd:1513). One per _fits call, so they grow with every redraw: 223 in this match (126 from _redraw, 97 from _spread). The first inventory's 38 was a shorter run. The full screen-capture run at 393 logged 699.
+
 
 ## 1. Screens and states
 
 | # | Screen | State | Players | Status | Screenshots |
 |---|---|---|---|---|---|
-| SC01 | Splash | boot splash image before the game loads (engine, not a scene) | - | NOT COVERED | SC01_393, SC01_375, devices |
-| SC02 | Title / main menu | first launch, no last match | - | Phase B | SC02_393, SC02_375, devices |
-| SC03 | Title / main menu | after leaving a match: Last match log offered | - | Phase B | SC03_393, SC03_375, devices |
-| SC04 | How to play | from the main menu (rules only, Close) | - | Phase B | SC04_393, SC04_375, devices |
-| SC05 | Test notes | from the main menu | - | Phase B | SC05_393, SC05_375, devices |
-| SC06 | Match log | the last match, from the main menu | 4p | Phase B | SC06_393, SC06_375, devices |
-| SC07 | Setup: How to play + players + Deal/Pick | first card of a match (Sin selection) | 4p | Phase B | SC07_393, SC07_375, devices |
-| SC08 | Setup: player count | 2 players chosen | 2p | Phase B | SC08_393, SC08_375, devices |
-| SC09 | Sin pick | Player 1, nothing tapped (Take reads "Tap a window") | 4p | Phase B | SC09_393, SC09_375, devices |
-| SC10 | Sin pick | Greed tapped: its two abilities, Take Greed | 4p | Phase B | SC10_393, SC10_375, devices |
-| SC11 | Sin pick | Player 2 picking, Greed taken by Player 1 | 4p | Phase B | SC11_393, SC11_375, devices |
-| SC12 | Pass page | first hand-off, Player 1 | 4p | Phase B | SC12_393, SC12_375, devices |
-| SC13 | Test notes | from the pass page | 4p | Phase B | SC13_393, SC13_375, devices |
-| SC14 | Turn screen | round 1, before the roll ("Roll your dice.") | 4p | Phase A | SC14_393, SC14_375, devices |
-| SC15 | Turn screen | after the roll | 4p | Phase A | SC15_393, SC15_375, devices |
-| SC16 | Turn screen | a die bought (dashed NEW die) | 4p | Phase A | SC16_393, SC16_375, devices |
-| SC17 | Turn screen | empty pot (Buy off: The pot is empty) | 4p | Phase A | SC17_393, SC17_375, devices |
-| SC18 | Turn screen / Feast | armed: Confirm Feast + Cancel | 4p | Phase A | SC18_393, SC18_375, devices |
-| SC19 | Turn screen / Feast | result: a die to the pot, +90 | 4p | Phase A | SC19_393, SC19_375, devices |
-| SC20 | Turn screen / Voracious Bite | armed: target picking, badges | 4p | Phase A | SC20_393, SC20_375, devices |
-| SC21 | Turn screen / Voracious Bite | result on the bitten window | 4p | Phase A | SC21_393, SC21_375, devices |
-| SC22 | Pass page | after an ability | 4p | Phase B | SC22_393, SC22_375, devices |
-| SC23 | Turn screen | next player before the roll: the rival's result as they see it | 4p | Phase A | SC23_393, SC23_375, devices |
-| SC24 | Turn screen / Vengeful Strike | armed: target picking | 4p | Phase A | SC24_393, SC24_375, devices |
-| SC25 | Turn screen / Vengeful Strike | the target chooses on its window | 4p | Phase A | SC25_393, SC25_375, devices |
-| SC26 | Turn screen / Vengeful Strike | result: the lent die waits as a dashed FROM slot | 4p | Phase A | SC26_393, SC26_375, devices |
-| SC27 | Turn screen / Cut a Deal | the target chooses on its window | 4p | Phase A | SC27_393, SC27_375, devices |
-| SC28 | Turn screen | after the roll with a borrowed die (ring and tag) | 4p | Phase A | SC28_393, SC28_375, devices |
-| SC29 | Turn screen / Hubris | before the roll, not armed | 4p | Phase A | SC29_393, SC29_375, devices |
-| SC30 | Turn screen / Hubris | armed: Roll with Hubris and the odds | 4p | Phase A | SC30_393, SC30_375, devices |
-| SC31 | Turn screen / Green-Eyed Glance | armed before the roll | 4p | Phase A | SC31_393, SC31_375, devices |
-| SC32 | Turn screen / Superiority | armed: Confirm Superiority + Cancel | 4p | Phase A | SC32_393, SC32_375, devices |
-| SC33 | Turn screen / Lethargic Aura | armed: target picking | 4p | Phase A | SC33_393, SC33_375, devices |
-| SC34 | Turn screen | Sloth's turn (Slow Drip always on) | 4p | Phase A | SC34_393, SC34_375, devices |
-| SC35 | Turn screen / Whisper of Desire | Lust before scoring (Score the roll) | 4p | Phase A | SC35_393, SC35_375, devices |
-| SC36 | Turn screen / Whisper of Desire | armed: target picking | 4p | Phase A | SC36_393, SC36_375, devices |
-| SC37 | Turn screen / Jealous Grasp | armed with two to copy | 4p | Phase A | SC37_393, SC37_375, devices |
-| SC38 | Turn screen / Spark of Rage | another's turn: Spark idle on Wrath's window | 4p | Phase A | SC38_393, SC38_375, devices |
-| SC39 | Turn screen / Spark of Rage | another's turn, no 5 or 6 shown: Spark hidden | 4p | Phase A | SC39_393, SC39_375, devices |
-| SC40 | Turn screen / Spark of Rage | armed out of turn | 4p | Phase A | SC40_393, SC40_375, devices |
-| SC41 | Turn screen / Entangling Allure | one of two players picked | 4p | Phase A | SC41_393, SC41_375, devices |
-| SC42 | Pass page / Entangling Allure | secret-pick hand-off | 4p | Phase B | SC42_393, SC42_375, devices |
-| SC43 | Allure secret pick | a die selected, Lock in | 4p | NOT COVERED | SC43_393, SC43_375, devices |
-| SC44 | Pass page / Entangling Allure | hand back to Lust | 4p | Phase B | SC44_393, SC44_375, devices |
-| SC45 | Turn screen / Entangling Allure | a match: tap whose die you take | 4p | Phase A | SC45_393, SC45_375, devices |
-| SC46 | Turn screen / Entangling Allure | result: the taken die waits | 4p | Phase A | SC46_393, SC46_375, devices |
-| SC47 | Allure at 2 players | Lust picks first (the ability page) | 2p | NOT COVERED | SC47_393, SC47_375, devices |
-| SC48 | Turn screen / Purgatory | every die 1-3: PURGATORY | 4p | Phase A | SC48_393, SC48_375, devices |
-| SC49 | Turn screen / Purgatory | next turn, before the escape roll | 4p | Phase A | SC49_393, SC49_375, devices |
-| SC65 | Turn screen / Purgatory | everyone in Purgatory, before the roll | 4p | Phase A | SC65_393, SC65_375, devices |
-| SC50 | Turn screen / final round | FINAL ROUND banner, score to beat | 4p | Phase A | SC50_393, SC50_375, devices |
-| SC51 | Turn screen | 6 dice | 4p | Phase A | SC51_393, SC51_375, devices |
-| SC52 | Turn screen | 9 dice (max reachable from the pot) | 4p | Phase A | SC52_393, SC52_375, devices |
-| SC53 | Sin card | opened by tapping a window | 4p | Phase B | SC53_393, SC53_375, devices |
-| SC54 | Menu | open over the turn screen | 4p | NOT COVERED | SC54_393, SC54_375, devices |
-| SC55 | Match log | this match, from the Menu | 4p | Phase B | SC55_393, SC55_375, devices |
-| SC64 | Match log | after Copy log ("Copied") | 4p | Phase B | SC64_393, SC64_375, devices |
-| SC56 | How to play | from the Menu during a match (Got it) | 4p | Phase B | SC56_393, SC56_375, devices |
-| SC57 | Confirm | Restart the match? | 4p | Phase B | SC57_393, SC57_375, devices |
-| SC58 | Confirm | Back to Sin selection? | 4p | Phase B | SC58_393, SC58_375, devices |
-| SC59 | Confirm | Back to the main menu? | 4p | Phase B | SC59_393, SC59_375, devices |
-| SC60 | Win screen | Player 2 wins | 4p | Phase B | SC60_393, SC60_375, devices |
-| SC61 | Win screen | a tie, the later seat wins | 4p | Phase B | SC61_393, SC61_375, devices |
-| SC62 | Turn screen | after the roll | 3p | Phase A | SC62_393, SC62_375, devices |
-| SC63 | Turn screen | after the roll | 2p | Phase A | SC63_393, SC63_375, devices |
+| SC01 | Splash | boot splash image before the game loads (engine, not a scene) | - | NOT COVERED | none: drawn by the engine before the game runs (Could not do) |
+| SC02 | Title / main menu | first launch, no last match | - | Phase B | SC02_<size> at 12 sizes |
+| SC03 | Title / main menu | after leaving a match: Last match log offered | - | Phase B | SC03_<size> at 12 sizes |
+| SC04 | How to play | from the main menu (rules only, Close) | - | Phase B | SC04_<size> at 12 sizes |
+| SC05 | Test notes | from the main menu | - | Phase B | SC05_<size> at 12 sizes |
+| SC06 | Match log | the last match, from the main menu, top (45 moves) | 4p | Phase B | SC06_<size> at 12 sizes |
+| SC07 | Setup: How to play + players + Deal/Pick | first card of a match (Sin selection) | 4p | Phase B | SC07_<size> at 12 sizes |
+| SC08 | Setup: player count | 2 players chosen | 2p | Phase B | SC08_<size> at 12 sizes |
+| SC09 | Sin pick | Player 1, nothing tapped (Take reads "Tap a window") | 4p | Phase B | SC09_<size> at 12 sizes |
+| SC10 | Sin pick | Greed tapped: its two abilities, Take Greed | 4p | Phase B | SC10_<size> at 12 sizes |
+| SC11 | Sin pick | Player 2 picking, Greed taken by Player 1 | 4p | Phase B | SC11_<size> at 12 sizes |
+| SC12 | Pass page | first hand-off, Player 1 | 4p | Phase B | SC12_<size> at 12 sizes |
+| SC13 | Test notes | from the pass page | 4p | Phase B | SC13_<size> at 12 sizes |
+| SC14 | Turn screen | round 1, before the roll ("Roll your dice.") | 4p | Phase A | SC14_<size> at 12 sizes |
+| SC15 | Turn screen | after the roll | 4p | Phase A | SC15_<size> at 12 sizes |
+| SC16 | Turn screen | a die bought (dashed NEW die) | 4p | Phase A | SC16_<size> at 12 sizes |
+| SC17 | Turn screen | empty pot (Buy off: The pot is empty) | 4p | Phase A | SC17_<size> at 12 sizes |
+| SC18 | Turn screen / Feast | armed: Confirm Feast + Cancel | 4p | Phase A | SC18_<size> at 12 sizes |
+| SC19 | Turn screen / Feast | result: a die to the pot, +90 | 4p | Phase A | SC19_<size> at 12 sizes |
+| SC20 | Turn screen / Voracious Bite | armed: target picking, badges | 4p | Phase A | SC20_<size> at 12 sizes |
+| SC21 | Turn screen / Voracious Bite | result on the bitten window | 4p | Phase A | SC21_<size> at 12 sizes |
+| SC22 | Pass page | after an ability | 4p | Phase B | SC22_<size> at 12 sizes |
+| SC23 | Turn screen | next player before the roll: the rival's result as they see it | 4p | Phase A | SC23_<size> at 12 sizes |
+| SC24 | Turn screen / Vengeful Strike | armed: target picking | 4p | Phase A | SC24_<size> at 12 sizes |
+| SC25 | Turn screen / Vengeful Strike | the target chooses on its window | 4p | Phase A | SC25_<size> at 12 sizes |
+| SC26 | Turn screen / Vengeful Strike | result: the lent die waits as a dashed FROM slot | 4p | Phase A | SC26_<size> at 12 sizes |
+| SC27 | Turn screen / Cut a Deal | the target chooses on its window | 4p | Phase A | SC27_<size> at 12 sizes |
+| SC28 | Turn screen | after the roll with a borrowed die (ring and tag) | 4p | Phase A | SC28_<size> at 12 sizes |
+| SC29 | Turn screen / Hubris | before the roll, not armed | 4p | Phase A | SC29_<size> at 12 sizes |
+| SC30 | Turn screen / Hubris | armed: Roll with Hubris and the odds | 4p | Phase A | SC30_<size> at 12 sizes |
+| SC31 | Turn screen / Green-Eyed Glance | armed before the roll | 4p | Phase A | SC31_<size> at 12 sizes |
+| SC32 | Turn screen / Superiority | armed: Confirm Superiority + Cancel | 4p | Phase A | SC32_<size> at 12 sizes |
+| SC33 | Turn screen / Lethargic Aura | armed: target picking | 4p | Phase A | SC33_<size> at 12 sizes |
+| SC34 | Turn screen | Sloth's turn (Slow Drip always on) | 4p | Phase A | SC34_<size> at 12 sizes |
+| SC35 | Turn screen / Whisper of Desire | Lust before scoring (Score the roll) | 4p | Phase A | SC35_<size> at 12 sizes |
+| SC36 | Turn screen / Whisper of Desire | armed: target picking | 4p | Phase A | SC36_<size> at 12 sizes |
+| SC37 | Turn screen / Jealous Grasp | armed with two to copy | 4p | Phase A | SC37_<size> at 12 sizes |
+| SC38 | Turn screen / Spark of Rage | another's turn: Spark idle on Wrath's window | 4p | Phase A | SC38_<size> at 12 sizes |
+| SC39 | Turn screen / Spark of Rage | another's turn, no 5 or 6 shown: Spark hidden | 4p | Phase A | SC39_<size> at 12 sizes |
+| SC40 | Turn screen / Spark of Rage | armed out of turn | 4p | Phase A | SC40_<size> at 12 sizes |
+| SC41 | Turn screen / Entangling Allure | one of two players picked | 4p | Phase A | SC41_<size> at 12 sizes |
+| SC42 | Pass page / Entangling Allure | secret-pick hand-off | 4p | Phase B | SC42_<size> at 12 sizes |
+| SC43 | Allure secret pick | a die selected, Lock in | 4p | NOT COVERED | SC43_<size> at 12 sizes |
+| SC44 | Pass page / Entangling Allure | hand back to Lust | 4p | Phase B | SC44_<size> at 12 sizes |
+| SC45 | Turn screen / Entangling Allure | a match: tap whose die you take | 4p | Phase A | SC45_<size> at 12 sizes |
+| SC46 | Turn screen / Entangling Allure | result: the taken die waits | 4p | Phase A | SC46_<size> at 12 sizes |
+| SC47 | Allure at 2 players | Lust picks first (the ability page) | 2p | NOT COVERED | SC47_<size> at 12 sizes |
+| SC48 | Turn screen / Purgatory | every die 1-3: PURGATORY | 4p | Phase A | SC48_<size> at 12 sizes |
+| SC49 | Turn screen / Purgatory | next turn, before the escape roll | 4p | Phase A | SC49_<size> at 12 sizes |
+| SC65 | Turn screen / Purgatory | everyone in Purgatory, before the roll | 4p | Phase A | SC65_<size> at 12 sizes |
+| SC50 | Turn screen / final round | FINAL ROUND banner, score to beat | 4p | Phase A | SC50_<size> at 12 sizes |
+| SC51 | Turn screen | 6 dice | 4p | Phase A | SC51_<size> at 12 sizes |
+| SC52 | Turn screen | 9 dice (max reachable from the pot) | 4p | Phase A | SC52_<size> at 12 sizes |
+| SC53 | Sin card | opened by tapping a window | 4p | Phase B | SC53_<size> at 12 sizes |
+| SC54 | Menu | open over the turn screen | 4p | NOT COVERED | SC54_<size> at 12 sizes |
+| SC55 | Match log | this match, from the Menu, top (32 moves) | 4p | Phase B | SC55_<size> at 12 sizes |
+| SC64 | Match log | after Copy log ("Copied") | 4p | Phase B | SC64_<size> at 12 sizes |
+| SC56 | How to play | from the Menu during a match (Got it) | 4p | Phase B | SC56_<size> at 12 sizes |
+| SC57 | Confirm | Restart the match? | 4p | Phase B | SC57_<size> at 12 sizes |
+| SC58 | Confirm | Back to Sin selection? | 4p | Phase B | SC58_<size> at 12 sizes |
+| SC59 | Confirm | Back to the main menu? | 4p | Phase B | SC59_<size> at 12 sizes |
+| SC60 | Win screen | Player 2 wins | 4p | Phase B | SC60_<size> at 12 sizes |
+| SC61 | Win screen | a tie, the later seat wins | 4p | Phase B | SC61_<size> at 12 sizes |
+| SC62 | Turn screen | after the roll | 3p | Phase A | SC62_<size> at 12 sizes |
+| SC63 | Turn screen | after the roll | 2p | Phase A | SC63_<size> at 12 sizes |
+| SC66 | Match log | the last match, from the main menu, scrolled to the end (45 moves) | 4p | Phase B | SC66_<size> at 12 sizes |
+| SC67 | Match log | this match, from the Menu, scrolled to the end (32 moves) | 4p | Phase B | SC67_<size> at 12 sizes |
+| SC68 | Sin card | Wrath, opened by tapping its window | 4p | Phase B | SC68_<size> at 12 sizes |
+| SC69 | Sin card | Greed, opened by tapping its window | 4p | Phase B | SC69_<size> at 12 sizes |
+| SC70 | Sin card | Lust, opened by tapping its window | 4p | Phase B | SC70_<size> at 12 sizes |
+| SC71 | Sin card | Envy, opened by tapping its window | 4p | Phase B | SC71_<size> at 12 sizes |
+| SC72 | Sin card | Pride, opened by tapping its window | 4p | Phase B | SC72_<size> at 12 sizes |
+| SC73 | Sin card | Gluttony, opened by tapping its window | 4p | Phase B | SC73_<size> at 12 sizes |
+| SC74 | Sin card | Sloth, opened by tapping its window | 4p | Phase B | SC74_<size> at 12 sizes |
+| SC75 | Sin pick | Wrath tapped: its two abilities, Take Wrath | 4p | Phase B | SC75_<size> at 12 sizes |
+| SC76 | Sin pick | Lust tapped: its two abilities, Take Lust | 4p | Phase B | SC76_<size> at 12 sizes |
+| SC77 | Sin pick | Envy tapped: its two abilities, Take Envy | 4p | Phase B | SC77_<size> at 12 sizes |
+| SC78 | Sin pick | Pride tapped: its two abilities, Take Pride | 4p | Phase B | SC78_<size> at 12 sizes |
+| SC79 | Sin pick | Gluttony tapped: its two abilities, Take Gluttony | 4p | Phase B | SC79_<size> at 12 sizes |
+| SC80 | Sin pick | Sloth tapped: its two abilities, Take Sloth | 4p | Phase B | SC80_<size> at 12 sizes |
+| SC81 | How to play | from the Menu during a match | 2p | Phase B | SC81_<size> at 12 sizes |
+| SC82 | Sin card | Wrath at two players | 2p | Phase B | SC82_<size> at 12 sizes |
+| SC83 | Sin card | Greed at two players | 2p | Phase B | SC83_<size> at 12 sizes |
+| SC84 | Sin card | Lust at two players | 2p | Phase B | SC84_<size> at 12 sizes |
+| SC85 | Sin card | Envy at two players | 2p | Phase B | SC85_<size> at 12 sizes |
+| SC86 | Sin card | Pride at two players | 2p | Phase B | SC86_<size> at 12 sizes |
+| SC87 | Sin card | Gluttony at two players | 2p | Phase B | SC87_<size> at 12 sizes |
+| SC88 | Sin card | Sloth at two players | 2p | Phase B | SC88_<size> at 12 sizes |
+| SC89 | Sin pick | Wrath tapped at two players (the two-player words) | 2p | Phase B | SC89_<size> at 12 sizes |
+| SC91 | Match log | before any move ("Nothing has happened yet.") | 4p | Phase B | SC91_<size> at 12 sizes |
+| SC92 | Match log | a tie at the end of the round: the later player wins | 4p | Phase B | SC92_<size> at 12 sizes |
+| SC93 | Turn screen / Entangling Allure | armed, before any window is tapped ("Tap 2 windows") | 4p | Phase A | SC93_<size> at 12 sizes |
+| SC94 | Turn screen / Entangling Allure | a match, but both are on 2 dice: no die taken | 4p | Phase A | SC94_<size> at 12 sizes |
+| SC95 | Match log | the Allure line with no die taken | 4p | Phase B | SC95_<size> at 12 sizes |
+| SC96 | Turn screen / Cut a Deal | armed: a player who can neither pay nor lend (Can't pay) | 4p | Phase A | SC96_<size> at 12 sizes |
 
 
 ## 2. Overlays, popups, banners, toasts, confirms
@@ -275,6 +445,36 @@ Step 1 plays no sound and no haptic anywhere: ui/table_screen.gd has no AudioStr
 | Win screen (SC61) | silent | none | Phase B |
 | Turn screen (SC62) | silent | none | Phase A |
 | Turn screen (SC63) | silent | none | Phase A |
+| Match log (SC66) | silent | none | Phase B |
+| Match log (SC67) | silent | none | Phase B |
+| Sin card (SC68) | silent | none | Phase B |
+| Sin card (SC69) | silent | none | Phase B |
+| Sin card (SC70) | silent | none | Phase B |
+| Sin card (SC71) | silent | none | Phase B |
+| Sin card (SC72) | silent | none | Phase B |
+| Sin card (SC73) | silent | none | Phase B |
+| Sin card (SC74) | silent | none | Phase B |
+| Sin pick (SC75) | silent | none | Phase B |
+| Sin pick (SC76) | silent | none | Phase B |
+| Sin pick (SC77) | silent | none | Phase B |
+| Sin pick (SC78) | silent | none | Phase B |
+| Sin pick (SC79) | silent | none | Phase B |
+| Sin pick (SC80) | silent | none | Phase B |
+| How to play (SC81) | silent | none | Phase B |
+| Sin card (SC82) | silent | none | Phase B |
+| Sin card (SC83) | silent | none | Phase B |
+| Sin card (SC84) | silent | none | Phase B |
+| Sin card (SC85) | silent | none | Phase B |
+| Sin card (SC86) | silent | none | Phase B |
+| Sin card (SC87) | silent | none | Phase B |
+| Sin card (SC88) | silent | none | Phase B |
+| Sin pick (SC89) | silent | none | Phase B |
+| Match log (SC91) | silent | none | Phase B |
+| Match log (SC92) | silent | none | Phase B |
+| Turn screen / Entangling Allure (SC93) | silent | none | Phase A |
+| Turn screen / Entangling Allure (SC94) | silent | none | Phase A |
+| Match log (SC95) | silent | none | Phase B |
+| Turn screen / Cut a Deal (SC96) | silent | none | Phase A |
 
 | Player action | Sound | Haptic | Status |
 |---|---|---|---|
@@ -326,55 +526,76 @@ Audio files in the repo (old game only):
 | Text | Font | Size | Width | Seen on |
 |---|---|---|---|---|
 | +100 | Cinzel 700 | 31.9 | 375 | SC38, SC40 |
-| +100 | Cinzel 700 | 42.2 | 393 | SC38, SC40 |
+| +100 | Cinzel 700 | 42.2 | 393 | SC38, SC40, TX032, TX038 |
+| +10: your 4 for 5 | EBGaramond | 16.0 | 393 | TX034 |
+| +110 | Cinzel 700 | 42.2 | 393 | TX020 |
+| +120 | Cinzel 700 | 42.2 | 393 | TX021 |
 | +140 | Cinzel 700 | 31.9 | 375 | SC33, SC34 |
 | +140 | Cinzel 700 | 42.2 | 393 | SC33, SC34 |
-| +150 | Cinzel 700 | 31.9 | 375 | SC15, SC16, SC17, SC18, SC20, SC27, SC28, SC37, SC50, SC54, SC57, SC58, SC59, SC62, SC63 |
-| +150 | Cinzel 700 | 42.2 | 393 | SC15, SC16, SC17, SC18, SC20, SC27, SC28, SC37, SC50, SC54, SC57, SC58, SC59, SC62, SC63 |
+| +150 | Cinzel 700 | 31.9 | 375 | SC15, SC16, SC17, SC18, SC20, SC27, SC28, SC37, SC50, SC54, SC57, SC58, SC59, SC62, SC63, SC96 |
+| +150 | Cinzel 700 | 42.2 | 393 | SC15, SC16, SC17, SC18, SC20, SC27, SC28, SC37, SC50, SC54, SC57, SC58, SC59, SC62, SC63, SC96, TX023 |
 | +160 | Cinzel 700 | 31.9 | 375 | SC32 |
 | +160 | Cinzel 700 | 42.2 | 393 | SC32 |
 | +170 | Cinzel 700 | 31.9 | 375 | SC24, SC25 |
 | +170 | Cinzel 700 | 42.2 | 393 | SC24, SC25 |
-| +200 | Cinzel 700 | 31.9 | 375 | SC41, SC45 |
-| +200 | Cinzel 700 | 42.2 | 393 | SC41, SC45 |
+| +180 | Cinzel 700 | 42.2 | 393 | TX042 |
+| +200 | Cinzel 700 | 31.9 | 375 | SC41, SC45, SC93 |
+| +200 | Cinzel 700 | 42.2 | 393 | SC41, SC45, SC93, TX014, TX033 |
 | +210 | Cinzel 700 | 31.9 | 375 | SC51 |
-| +210 | Cinzel 700 | 42.2 | 393 | SC51 |
+| +210 | Cinzel 700 | 42.2 | 393 | SC51, TX047 |
+| +220 | Cinzel 700 | 42.2 | 393 | TX013 |
+| +260 | Cinzel 700 | 42.2 | 393 | TX007 |
 | +300 | Cinzel 700 | 31.9 | 375 | SC52 |
 | +300 | Cinzel 700 | 42.2 | 393 | SC52 |
+| +50 | Cinzel 700 | 42.2 | 393 | TX018 |
 | +50: your 1 for 5 | EBGaramond | 16.0 | 375 | SC36 |
 | +50: your 1 for 5 | EBGaramond | 16.0 | 393 | SC36 |
+| +60 | Cinzel 700 | 42.2 | 393 | TX003, TX004 |
 | +60: your 1 for 6 | EBGaramond | 16.0 | 375 | SC36 |
-| +60: your 1 for 6 | EBGaramond | 16.0 | 393 | SC36 |
+| +60: your 1 for 6 | EBGaramond | 16.0 | 393 | SC36, TX005 |
 | +80 | Cinzel 700 | 31.9 | 375 | SC39 |
 | +80 | Cinzel 700 | 42.2 | 393 | SC39 |
 | +90 | EBGaramond | 16.0 | 375 | SC18 |
 | +90 | EBGaramond | 16.0 | 393 | SC18 |
+| +90 | Cinzel 700 | 42.2 | 393 | TX040 |
 | +90, your 4 goes to the pot | EBGaramond | 16.0 | 375 | SC15, SC16, SC17, SC37, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63 |
 | +90, your 4 goes to the pot | EBGaramond | 16.0 | 393 | SC15, SC16, SC17, SC37, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63 |
 | -10: 2 who share a number | EBGaramond | 16.0 | 375 | SC38, SC39 |
-| -10: 2 who share a number | EBGaramond | 16.0 | 393 | SC38, SC39 |
+| -10: 2 who share a number | EBGaramond | 16.0 | 393 | SC38, SC39, TX014 |
 | -20 | Cinzel 700 | 29.9 | 375 | SC21 |
 | -20 | Cinzel 700 | 30.2 | 393 | SC21 |
+| -20: copy a free ability | EBGaramond | 16.0 | 393 | TX035 |
+| -20: copy Slow Drip | EBGaramond | 16.0 | 393 | TX040 |
+| -30: they roll worse, you +10 | EBGaramond | 16.0 | 393 | TX038 |
+| -40: first attacker loses 20 | EBGaramond | 16.0 | 393 | TX013 |
+| -50 | Cinzel 700 | 30.2 | 393 | TX022 |
 | -50 or a die | EBGaramond | 16.0 | 375 | SC24 |
-| -50 or a die | EBGaramond | 16.0 | 393 | SC24 |
+| -50 or a die | EBGaramond | 16.0 | 393 | SC24, TX023 |
 | -50, 10 dice next turn | EBGaramond | 16.0 | 375 | SC52 |
 | -50, 10 dice next turn | EBGaramond | 16.0 | 393 | SC52 |
 | -50, 4 dice next turn | EBGaramond | 16.0 | 375 | SC34, SC38, SC39, SC62, SC63 |
-| -50, 4 dice next turn | EBGaramond | 16.0 | 393 | SC34, SC38, SC39, SC62, SC63 |
+| -50, 4 dice next turn | EBGaramond | 16.0 | 393 | SC34, SC38, SC39, SC62, SC63, TX003, TX032, TX038, TX039, TX040 |
 | -50, 5 dice next turn | EBGaramond | 16.0 | 375 | SC19, SC26, SC28 |
-| -50, 5 dice next turn | EBGaramond | 16.0 | 393 | SC19, SC26, SC28 |
-| -50, 6 dice next turn | EBGaramond | 16.0 | 375 | SC15, SC21, SC50, SC54, SC57, SC58, SC59 |
-| -50, 6 dice next turn | EBGaramond | 16.0 | 393 | SC15, SC21, SC50, SC54, SC57, SC58, SC59 |
+| -50, 5 dice next turn | EBGaramond | 16.0 | 393 | SC19, SC26, SC28, TX042 |
+| -50, 6 dice next turn | EBGaramond | 16.0 | 375 | SC15, SC21, SC50, SC54, SC57, SC58, SC59, SC94 |
+| -50, 6 dice next turn | EBGaramond | 16.0 | 393 | SC15, SC21, SC50, SC54, SC57, SC58, SC59, SC94 |
 | -50, 7 dice next turn | EBGaramond | 16.0 | 375 | SC46, SC51 |
-| -50, 7 dice next turn | EBGaramond | 16.0 | 393 | SC46, SC51 |
+| -50, 7 dice next turn | EBGaramond | 16.0 | 393 | SC46, SC51, TX007 |
+| -60 | Cinzel 700 | 30.2 | 393 | TX019, TX035 |
+| 0 → 10 | EBGaramond | 17.1 | 393 | TX004 |
+| 0 → 100 · The copied 6 counted. | EBGaramond | 17.1 | 393 | TX032 |
+| 0 → 60 | EBGaramond | 17.1 | 393 | TX003 |
 | 0.30.0: new layout. Play 4 players passing one phone, with Greed, Gluttony, Envy and Pride. / - Abilities now happen on the turn screen: tap the ability, then tap a window. Could you tell what it would do before you fired it? / - The pot is in the top bar. Did you see dice travel to and from it? / - Purgatory: was it clear why you went in and how to get out? / - A borrowed die is blue. Did you know whose it was and when it goes back? / - Strike and Deal: the picked player taps their choice on their own window. Any wrong taps? / - Spark and Feast now choose the die for you. Did you ever want to choose it yourself? / - Sin pick screen and card wording: anything unclear? / - Balance: does Greed run away? Are Gluttony or Envy dead? Is Hubris worth calling? Is a die at 50 a real choice? / - Tell us the match length and whether the phone was passed or laid flat. | EBGaramond | 16.3 | 375 | SC13 |
 | 0.30.0: new layout. Play 4 players passing one phone, with Greed, Gluttony, Envy and Pride. / - Abilities now happen on the turn screen: tap the ability, then tap a window. Could you tell what it would do before you fired it? / - The pot is in the top bar. Did you see dice travel to and from it? / - Purgatory: was it clear why you went in and how to get out? / - A borrowed die is blue. Did you know whose it was and when it goes back? / - Strike and Deal: the picked player taps their choice on their own window. Any wrong taps? / - Spark and Feast now choose the die for you. Did you ever want to choose it yourself? / - Sin pick screen and card wording: anything unclear? / - Balance: does Greed run away? Are Gluttony or Envy dead? Is Hubris worth calling? Is a die at 50 a real choice? / - Tell us the match length and whether the phone was passed or laid flat. | EBGaramond | 17.1 | 393 | SC13 |
 | 1 die out | EBGaramond | 16.0 | 375 | SC26, SC28 |
-| 1 die out | EBGaramond | 16.0 | 393 | SC26, SC28 |
+| 1 die out | EBGaramond | 16.0 | 393 | SC26, SC28, TX024, TX026, TX027, TX035 |
 | 1 turn | EBGaramond | 16.0 | 375 | SC27 |
-| 1 turn | EBGaramond | 16.0 | 393 | SC27 |
-| 10, from 350 points | EBGaramond | 15.3 | 375 | SC10 |
-| 10, from 350 points | EBGaramond | 16.0 | 393 | SC10 |
+| 1 turn | EBGaramond | 16.0 | 393 | SC27, TX021 |
+| 10 | Cinzel 700 | 14.9 | 393 | TX005, TX018, TX019 |
+| 10 | Cinzel 700 | 42.2 | 393 | TX019 |
+| 10 → 70 | EBGaramond | 17.1 | 393 | TX020 |
+| 10, from 350 points | EBGaramond | 15.3 | 375 | SC10, SC76 |
+| 10, from 350 points | EBGaramond | 16.0 | 393 | SC10, SC76 |
 | 1010 | Cinzel 700 | 13.5 | 375 | SC50 |
 | 1010 | Cinzel 700 | 14.9 | 393 | SC50 |
 | 1050 | Cinzel 700 | 13.5 | 375 | SC61 |
@@ -382,46 +603,107 @@ Audio files in the repo (old game only):
 | 1050 | Cinzel 700 | 14.9 | 393 | SC61 |
 | 1050 | Cinzel 700 | 42.2 | 393 | SC61 |
 | 1090 | Cinzel 700 | 31.9 | 375 | SC60 |
-| 1090 | Cinzel 700 | 42.2 | 393 | SC60 |
+| 1090 | Cinzel 700 | 42.2 | 393 | SC60, TX015, TX016 |
+| 110 | Cinzel 700 | 14.9 | 393 | TX032 |
+| 1110 | Cinzel 700 | 14.9 | 393 | TX047 |
+| 1120 | Cinzel 700 | 42.2 | 393 | TX029 |
+| 130 | Cinzel 700 | 14.9 | 393 | TX032 |
+| 160 | Cinzel 700 | 14.9 | 393 | TX007 |
+| 160 → 160 · Out of Purgatory. | EBGaramond | 17.1 | 393 | TX009 |
+| 160, no score this turn | EBGaramond | 17.1 | 393 | TX006 |
+| 180 | Cinzel 700 | 14.9 | 393 | TX032 |
+| 2 dice left | EBGaramond | 16.0 | 393 | TX047 |
+| 2 dice out | EBGaramond | 16.0 | 393 | TX029 |
 | 2 turns | EBGaramond | 16.0 | 375 | SC25 |
 | 2 turns | EBGaramond | 16.0 | 393 | SC25 |
+| 20 | Cinzel 700 | 13.5 | 375 | SC96 |
+| 20 | Cinzel 700 | 14.9 | 393 | SC96 |
+| 20 → 70 | EBGaramond | 17.1 | 393 | TX018 |
+| 20, from 350 points | EBGaramond | 15.3 | 375 | SC77, SC79 |
+| 20, from 350 points | EBGaramond | 16.0 | 393 | SC77, SC79 |
+| 220 | Cinzel 700 | 14.9 | 393 | TX012 |
+| 220 → 440 | EBGaramond | 17.1 | 393 | TX013 |
+| 250 | Cinzel 700 | 14.9 | 393 | TX021, TX022 |
+| 250 → 370 | EBGaramond | 17.1 | 393 | TX021 |
+| 250 → 450 | EBGaramond | 17.1 | 393 | TX033 |
+| 290 | Cinzel 700 | 14.9 | 393 | TX006 |
+| 290 → 550 | EBGaramond | 17.1 | 393 | TX007 |
 | 3 dice ready | EBGaramond | 17.0 | 375 | SC14, SC23 |
-| 3 dice ready | EBGaramond | 17.1 | 393 | SC14, SC23 |
+| 3 dice ready | EBGaramond | 17.1 | 393 | SC14, SC23, TX002 |
+| 30, from 350 points | EBGaramond | 15.3 | 375 | SC80 |
+| 30, from 350 points | EBGaramond | 16.0 | 393 | SC80 |
+| 350 | Cinzel 700 | 14.9 | 393 | TX023, TX024, TX025, TX026 |
+| 350, no score this turn | EBGaramond | 17.1 | 393 | TX045 |
+| 370 | Cinzel 700 | 42.2 | 393 | TX027 |
+| 370 → 370 · Hubris lost: the roll scores 0. | EBGaramond | 17.1 | 393 | TX044 |
+| 390 | Cinzel 700 | 42.2 | 393 | TX026 |
+| 390 | Cinzel 700 | 14.9 | 393 | TX027 |
+| 40, from 350 points | EBGaramond | 15.3 | 375 | SC78 |
+| 40, from 350 points | EBGaramond | 16.0 | 393 | SC78 |
+| 400 | Cinzel 700 | 14.9 | 393 | TX014, TX015, TX016, TX033 |
+| 410 | Cinzel 700 | 42.2 | 393 | TX022 |
+| 410 | Cinzel 700 | 14.9 | 393 | TX023, TX024 |
+| 410 → 400 | EBGaramond | 17.1 | 393 | TX025 |
+| 460 | Cinzel 700 | 14.9 | 393 | TX033 |
+| 480 | Cinzel 700 | 14.9 | 393 | TX034 |
 | 5 dice ready | EBGaramond | 17.0 | 375 | SC29, SC30, SC31 |
-| 5 dice ready | EBGaramond | 17.1 | 393 | SC29, SC30, SC31 |
-| 610 | Cinzel 700 | 13.5 | 375 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC27, SC31, SC32, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC65 |
-| 610 | Cinzel 700 | 14.9 | 393 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC27, SC31, SC32, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC65 |
+| 5 dice ready | EBGaramond | 17.1 | 393 | SC29, SC30, SC31, TX027 |
+| 5 → 1 | EBGaramond | 16.0 | 393 | TX019 |
+| 5 → 2 | EBGaramond | 16.0 | 393 | TX035 |
+| 50 | Cinzel 700 | 14.9 | 393 | TX020 |
+| 50, from 350 points | EBGaramond | 15.3 | 375 | SC75, SC89 |
+| 50, from 350 points | EBGaramond | 16.0 | 393 | SC75, SC89 |
+| 500 | Cinzel 700 | 14.9 | 393 | TX009, TX033 |
+| 580 | Cinzel 700 | 14.9 | 393 | TX035 |
+| 580 → 730 | EBGaramond | 17.1 | 393 | TX023 |
+| 590 | Cinzel 700 | 42.2 | 393 | TX035 |
+| 600 | Cinzel 700 | 14.9 | 393 | TX022, TX034 |
+| 610 | Cinzel 700 | 13.5 | 375 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC27, SC31, SC32, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC65, SC93, SC94 |
+| 610 | Cinzel 700 | 14.9 | 393 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC27, SC31, SC32, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC65, SC93, SC94 |
 | 610 → 750 · Slow Drip: 40 more. | EBGaramond | 17.0 | 375 | SC33, SC34 |
 | 610 → 750 · Slow Drip: 40 more. | EBGaramond | 17.1 | 393 | SC33, SC34 |
 | 610 → 760 | EBGaramond | 17.0 | 375 | SC28 |
 | 610 → 760 | EBGaramond | 17.1 | 393 | SC28 |
 | 610 → 780 | EBGaramond | 17.0 | 375 | SC24, SC25 |
 | 610 → 780 | EBGaramond | 17.1 | 393 | SC24, SC25 |
+| 620 | Cinzel 700 | 14.9 | 393 | TX044 |
 | 630 | Cinzel 700 | 13.5 | 375 | SC24, SC25, SC26, SC28, SC29, SC30, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC48, SC60, SC61 |
 | 630 | Cinzel 700 | 31.9 | 375 | SC31, SC49, SC65 |
-| 630 | Cinzel 700 | 14.9 | 393 | SC24, SC25, SC26, SC28, SC29, SC30, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC48, SC60, SC61 |
-| 630 | Cinzel 700 | 42.2 | 393 | SC31, SC49, SC65 |
+| 630 | Cinzel 700 | 14.9 | 393 | SC24, SC25, SC26, SC28, SC29, SC30, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC48, SC60, SC61, TX029 |
+| 630 | Cinzel 700 | 42.2 | 393 | SC31, SC49, SC65, TX034 |
 | 630 → 730 | EBGaramond | 17.0 | 375 | SC16 |
 | 630 → 730 | EBGaramond | 17.1 | 393 | SC16 |
-| 630 → 780 | EBGaramond | 17.0 | 375 | SC15, SC17, SC18, SC20, SC27, SC37, SC50, SC54, SC57, SC58, SC59, SC62, SC63 |
-| 630 → 780 | EBGaramond | 17.1 | 393 | SC15, SC17, SC18, SC20, SC27, SC37, SC50, SC54, SC57, SC58, SC59, SC62, SC63 |
-| 630 → 830 | EBGaramond | 17.0 | 375 | SC41, SC45 |
-| 630 → 830 | EBGaramond | 17.1 | 393 | SC41, SC45 |
+| 630 → 780 | EBGaramond | 17.0 | 375 | SC15, SC17, SC18, SC20, SC27, SC37, SC50, SC54, SC57, SC58, SC59, SC62, SC63, SC96 |
+| 630 → 780 | EBGaramond | 17.1 | 393 | SC15, SC17, SC18, SC20, SC27, SC37, SC50, SC54, SC57, SC58, SC59, SC62, SC63, SC96 |
+| 630 → 830 | EBGaramond | 17.0 | 375 | SC41, SC45, SC93 |
+| 630 → 830 | EBGaramond | 17.1 | 393 | SC41, SC45, SC93 |
 | 630 → 840 | EBGaramond | 17.0 | 375 | SC51 |
 | 630 → 840 | EBGaramond | 17.1 | 393 | SC51 |
 | 630 → 930 | EBGaramond | 17.0 | 375 | SC52 |
 | 630 → 930 | EBGaramond | 17.1 | 393 | SC52 |
-| 640 | Cinzel 700 | 13.5 | 375 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC31, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC65 |
+| 640 | Cinzel 700 | 13.5 | 375 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC31, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC65, SC93, SC94, SC96 |
 | 640 | Cinzel 700 | 31.9 | 375 | SC29, SC30 |
-| 640 | Cinzel 700 | 14.9 | 393 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC31, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC65 |
+| 640 | Cinzel 700 | 14.9 | 393 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC31, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC65, SC93, SC94, SC96 |
 | 640 | Cinzel 700 | 42.2 | 393 | SC29, SC30 |
 | 640 → 800 | EBGaramond | 17.0 | 375 | SC32 |
 | 640 → 800 | EBGaramond | 17.1 | 393 | SC32 |
 | 640, no score this turn | EBGaramond | 17.0 | 375 | SC48 |
 | 640, no score this turn | EBGaramond | 17.1 | 393 | SC48 |
+| 650 | Cinzel 700 | 14.9 | 393 | TX021 |
+| 670 | Cinzel 700 | 14.9 | 393 | TX029 |
+| 680 | Cinzel 700 | 42.2 | 393 | TX024 |
+| 680 | Cinzel 700 | 14.9 | 393 | TX025, TX026 |
+| 690 | Cinzel 700 | 14.9 | 393 | TX034 |
+| 700 → 800 · Slow Drip: 40 more. | EBGaramond | 17.1 | 393 | TX038 |
+| 710 | Cinzel 700 | 14.9 | 393 | TX045, TX047 |
+| 730 | Cinzel 700 | 14.9 | 393 | TX040 |
+| 740 | Cinzel 700 | 14.9 | 393 | TX044 |
+| 750 → 930 · Hubris won: 80 more. | EBGaramond | 17.1 | 393 | TX042 |
+| 760 | Cinzel 700 | 14.9 | 393 | TX038, TX039, TX044 |
+| 760 → 850 · Lethargic: one die rolled twice. | EBGaramond | 17.1 | 393 | TX040 |
 | 780 | Cinzel 700 | 31.9 | 375 | SC26 |
 | 780 | Cinzel 700 | 13.5 | 375 | SC29, SC30, SC48 |
-| 780 | Cinzel 700 | 42.2 | 393 | SC26 |
+| 780 | Cinzel 700 | 42.2 | 393 | SC26, TX039 |
 | 780 | Cinzel 700 | 14.9 | 393 | SC29, SC30, SC48 |
 | 800 | Cinzel 700 | 31.9 | 375 | SC21 |
 | 800 | Cinzel 700 | 13.5 | 375 | SC23 |
@@ -429,40 +711,50 @@ Audio files in the repo (old game only):
 | 800 | Cinzel 700 | 14.9 | 393 | SC23 |
 | 810 | Cinzel 700 | 13.5 | 375 | SC21 |
 | 810 | Cinzel 700 | 31.9 | 375 | SC23 |
-| 810 | Cinzel 700 | 14.9 | 393 | SC21 |
+| 810 | Cinzel 700 | 14.9 | 393 | SC21, TX042 |
 | 810 | Cinzel 700 | 42.2 | 393 | SC23 |
-| 820 | Cinzel 700 | 31.9 | 375 | SC46 |
-| 820 | Cinzel 700 | 42.2 | 393 | SC46 |
-| 830 | Cinzel 700 | 13.5 | 375 | SC15, SC16, SC17, SC18, SC19, SC20, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC37, SC41, SC45, SC46, SC48, SC49, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
+| 820 | Cinzel 700 | 31.9 | 375 | SC46, SC94 |
+| 820 | Cinzel 700 | 42.2 | 393 | SC46, SC94 |
+| 830 | Cinzel 700 | 13.5 | 375 | SC15, SC16, SC17, SC18, SC19, SC20, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC37, SC41, SC45, SC46, SC48, SC49, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65, SC93, SC94, SC96 |
 | 830 | Cinzel 700 | 31.9 | 375 | SC35, SC36 |
-| 830 | Cinzel 700 | 14.9 | 393 | SC15, SC16, SC17, SC18, SC19, SC20, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC37, SC41, SC45, SC46, SC48, SC49, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
+| 830 | Cinzel 700 | 14.9 | 393 | SC15, SC16, SC17, SC18, SC19, SC20, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC37, SC41, SC45, SC46, SC48, SC49, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65, SC93, SC94, SC96 |
 | 830 | Cinzel 700 | 42.2 | 393 | SC35, SC36 |
 | 830 → 910 | EBGaramond | 17.0 | 375 | SC39 |
 | 830 → 910 | EBGaramond | 17.1 | 393 | SC39 |
 | 830 → 930 | EBGaramond | 17.0 | 375 | SC38, SC40 |
 | 830 → 930 | EBGaramond | 17.1 | 393 | SC38, SC40 |
+| 840 | Cinzel 700 | 14.9 | 393 | TX035, TX042 |
 | 870 | Cinzel 700 | 31.9 | 375 | SC19 |
 | 870 | Cinzel 700 | 42.2 | 393 | SC19 |
-| After rolling you can buy one die a turn for 50. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56 |
-| After rolling you can buy one die a turn for 50. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56 |
+| 870 | Cinzel 700 | 14.9 | 393 | TX035 |
+| 870 → 1080 | EBGaramond | 17.1 | 393 | TX047 |
+| 920 | Cinzel 700 | 42.2 | 393 | TX012 |
+| 920 | Cinzel 700 | 14.9 | 393 | TX013, TX027 |
+| 920 → 1120 | EBGaramond | 17.1 | 393 | TX014 |
+| 990 | Cinzel 700 | 14.9 | 393 | TX045 |
+| After rolling you can buy one die a turn for 50. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56, SC81 |
+| After rolling you can buy one die a turn for 50. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56, SC81 |
 | After your roll | EBGaramond | 16.0 | 375 | SC14, SC23, SC29, SC35 |
-| After your roll | EBGaramond | 16.0 | 393 | SC14, SC23, SC29, SC35 |
-| Allure is armed | EBGaramond | 16.0 | 375 | SC41, SC45 |
-| Allure is armed | EBGaramond | 16.0 | 393 | SC41, SC45 |
+| After your roll | EBGaramond | 16.0 | 393 | SC14, SC23, SC29, SC35, TX002, TX027 |
+| Allure is armed | EBGaramond | 16.0 | 375 | SC41, SC45, SC93 |
+| Allure is armed | EBGaramond | 16.0 | 393 | SC41, SC45, SC93 |
 | Always on. When another player buys a die, 20 of its price goes to you. | EBGaramond | 16.3 | 375 | SC10 |
 | Always on. When another player buys a die, 20 of its price goes to you. | EBGaramond | 17.1 | 393 | SC10 |
-| Always on: +20 a buy | EBGaramond | 16.0 | 375 | SC27 |
-| Always on: +20 a buy | EBGaramond | 16.0 | 393 | SC27 |
+| Always on. When your roll scores under 120 and you are not in Purgatory, gain 40 more. | EBGaramond | 16.3 | 375 | SC80 |
+| Always on. When your roll scores under 120 and you are not in Purgatory, gain 40 more. | EBGaramond | 17.1 | 393 | SC80 |
+| Always on: +20 a buy | EBGaramond | 16.0 | 375 | SC27, SC96 |
+| Always on: +20 a buy | EBGaramond | 16.0 | 393 | SC27, SC96, TX018, TX019, TX021, TX022, TX025, TX026, TX027, TX047 |
 | Always on: +40 under 120 | EBGaramond | 16.0 | 375 | SC33, SC34 |
-| Always on: +40 under 120 | EBGaramond | 16.0 | 393 | SC33, SC34 |
+| Always on: +40 under 120 | EBGaramond | 16.0 | 393 | SC33, SC34, TX038, TX039 |
 | Armed | EBGaramond | 16.0 | 375 | SC15, SC16, SC17, SC18, SC19, SC21, SC23, SC25, SC26, SC28, SC38, SC39, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60 |
-| Armed | EBGaramond | 16.0 | 393 | SC15, SC16, SC17, SC18, SC19, SC21, SC23, SC25, SC26, SC28, SC38, SC39, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60 |
+| Armed | EBGaramond | 16.0 | 393 | SC15, SC16, SC17, SC18, SC19, SC21, SC23, SC25, SC26, SC28, SC38, SC39, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, TX014, TX047 |
 | Armed: -20 | EBGaramond | 16.0 | 375 | SC20, SC24, SC40 |
 | Armed: -20 | EBGaramond | 16.0 | 393 | SC20, SC24, SC40 |
+| At 350 | EBGaramond | 16.0 | 393 | TX003, TX004, TX009, TX019 |
 | Aura is armed | EBGaramond | 16.0 | 375 | SC33 |
 | Aura is armed | EBGaramond | 16.0 | 393 | SC33 |
-| Back | Cinzel 700 | 13.5 | 375 | SC09, SC10, SC11 |
-| Back | Cinzel 700 | 14.2 | 393 | SC09, SC10, SC11 |
+| Back | Cinzel 700 | 13.5 | 375 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| Back | Cinzel 700 | 14.2 | 393 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | Back to Sin selection | Cinzel 700 | 13.9 | 375 | SC54 |
 | Back to Sin selection | Cinzel 700 | 14.6 | 393 | SC54 |
 | Back to Sin selection? | Cinzel 600 | 18.8 | 375 | SC58 |
@@ -476,9 +768,14 @@ Audio files in the repo (old game only):
 | Beat 170: about 19%. Win: +80. Lose: 0. | EBGaramond | 16.0 | 375 | SC30 |
 | Beat 170: about 19%. Win: +80. Lose: 0. | EBGaramond | 16.0 | 393 | SC30 |
 | Beat 50: about 63%, +80 or 0 | EBGaramond | 16.0 | 375 | SC14 |
-| Beat 50: about 63%, +80 or 0 | EBGaramond | 16.0 | 393 | SC14 |
-| Before scoring | EBGaramond | 16.0 | 375 | SC23, SC38, SC39, SC46 |
-| Before scoring | EBGaramond | 16.0 | 393 | SC23, SC38, SC39, SC46 |
+| Beat 50: about 63%, +80 or 0 | EBGaramond | 16.0 | 393 | SC14, TX002 |
+| Before scoring | EBGaramond | 16.0 | 375 | SC23, SC38, SC39, SC46, SC94 |
+| Before scoring | EBGaramond | 16.0 | 393 | SC23, SC38, SC39, SC46, SC94, TX007, TX012, TX014, TX015 |
+| Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running. | EBGaramond | 16.3 | 375 | SC77 |
+| Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running. | EBGaramond | 17.1 | 393 | SC77 |
+| Before your roll | EBGaramond | 16.0 | 393 | TX003, TX004, TX009, TX013, TX032, TX033, TX035, TX040, TX042, TX044 |
+| Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running. | EBGaramond | 16.3 | 375 | SC76 |
+| Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running. | EBGaramond | 17.1 | 393 | SC76 |
 | Bite is armed | EBGaramond | 16.0 | 375 | SC20 |
 | Bite is armed | EBGaramond | 16.0 | 393 | SC20 |
 | Both picked a 4: tap whose die you keep. | EBGaramond | 17.0 | 375 | SC45 |
@@ -486,19 +783,21 @@ Audio files in the repo (old game only):
 | Both picks are in. Hand the phone back. | EBGaramond | 17.0 | 375 | SC44 |
 | Both picks are in. Hand the phone back. | EBGaramond | 17.1 | 393 | SC44 |
 | Bought this turn | EBGaramond | 16.0 | 375 | SC16 |
-| Bought this turn | EBGaramond | 16.0 | 393 | SC16 |
-| Buy a die | Cinzel 700 | 14.9 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
-| Buy a die | Cinzel 700 | 15.3 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
-| Cancel | Cinzel 700 | 14.9 | 375 | SC18, SC20, SC24, SC25, SC27, SC30, SC31, SC32, SC33, SC36, SC37, SC41, SC45, SC47 |
+| Bought this turn | EBGaramond | 16.0 | 393 | SC16, TX004 |
+| Buy a die | Cinzel 700 | 14.9 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65, SC93, SC94, SC96 |
+| Buy a die | Cinzel 700 | 15.3 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65, SC93, SC94, SC96, TX002, TX003, TX004, TX005, TX006, TX007, TX009, TX012, TX013, TX014, TX015, TX018, TX019, TX020, TX021, TX022, TX023, TX024, TX025, TX026, TX027, TX029, TX032, TX033, TX034, TX035, TX038, TX039, TX040, TX042, TX044, TX045, TX047 |
+| Can't pay | EBGaramond | 16.0 | 375 | SC96 |
+| Can't pay | EBGaramond | 16.0 | 393 | SC96 |
+| Cancel | Cinzel 700 | 14.9 | 375 | SC18, SC20, SC24, SC25, SC27, SC30, SC31, SC32, SC33, SC36, SC37, SC41, SC45, SC47, SC93, SC96 |
 | Cancel | Cinzel 700 | 12.2 | 375 | SC40 |
-| Cancel | Cinzel 700 | 15.3 | 393 | SC18, SC20, SC24, SC25, SC27, SC30, SC31, SC32, SC33, SC36, SC37, SC41, SC45, SC47 |
-| Cancel | Cinzel 700 | 12.0 | 393 | SC40 |
+| Cancel | Cinzel 700 | 15.3 | 393 | SC18, SC20, SC24, SC25, SC27, SC30, SC31, SC32, SC33, SC36, SC37, SC41, SC45, SC47, SC93, SC96, TX005, TX010, TX020, TX021, TX023, TX025, TX034, TX047 |
+| Cancel | Cinzel 700 | 12.0 | 393 | SC40, TX018 |
 | Choose the players and the Sins again. The match so far ends here. Its log stays under Last match log until the next match's first roll. | EBGaramond | 13.9 | 375 | SC58 |
 | Choose the players and the Sins again. The match so far ends here. Its log stays under Last match log until the next match's first roll. | EBGaramond | 14.6 | 393 | SC58 |
 | Choosing | EBGaramond | 16.0 | 375 | SC25, SC27 |
-| Choosing | EBGaramond | 16.0 | 393 | SC25, SC27 |
-| Close | Cinzel 700 | 13.9 | 375 | SC04, SC06, SC13, SC53, SC54, SC55, SC64 |
-| Close | Cinzel 700 | 14.6 | 393 | SC04, SC06, SC13, SC53, SC54, SC55, SC64 |
+| Choosing | EBGaramond | 16.0 | 393 | SC25, SC27, TX021, TX047 |
+| Close | Cinzel 700 | 13.9 | 375 | SC04, SC06, SC13, SC53, SC54, SC55, SC64, SC66, SC67, SC68, SC69, SC70, SC71, SC72, SC73, SC74, SC82, SC83, SC84, SC85, SC86, SC87, SC88, SC91, SC92, SC95 |
+| Close | Cinzel 700 | 14.6 | 393 | SC04, SC06, SC13, SC53, SC54, SC55, SC64, SC66, SC67, SC68, SC69, SC70, SC71, SC72, SC73, SC74, SC82, SC83, SC84, SC85, SC86, SC87, SC88, SC91, SC92, SC95, TX017, TX030, TX031, TX036, TX037, TX041, TX043, TX046 |
 | Confirm Feast | Cinzel 700 | 14.9 | 375 | SC18 |
 | Confirm Feast | Cinzel 700 | 15.3 | 393 | SC18 |
 | Confirm or cancel above | Cinzel 700 | 17.0 | 375 | SC18, SC32 |
@@ -511,52 +810,67 @@ Audio files in the repo (old game only):
 | Copy below | EBGaramond | 16.0 | 393 | SC37 |
 | Copy Feast | Cinzel 700 | 14.9 | 375 | SC37 |
 | Copy Feast | Cinzel 700 | 15.3 | 393 | SC37 |
-| Copy log | Cinzel 700 | 13.9 | 375 | SC06, SC55 |
-| Copy log | Cinzel 700 | 14.6 | 393 | SC06, SC55 |
+| Copy log | Cinzel 700 | 13.9 | 375 | SC06, SC55, SC66, SC67, SC91, SC92, SC95 |
+| Copy log | Cinzel 700 | 14.6 | 393 | SC06, SC55, SC66, SC67, SC91, SC92, SC95, TX017, TX030, TX031, TX036, TX037, TX041, TX043, TX046 |
 | Copy Spark | Cinzel 700 | 14.9 | 375 | SC37 |
 | Copy Spark | Cinzel 700 | 15.3 | 393 | SC37 |
+| Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running. | EBGaramond | 16.3 | 375 | SC77 |
+| Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running. | EBGaramond | 17.1 | 393 | SC77 |
 | Cut a Deal | Cinzel 700 | 14.2 | 375 | SC10 |
-| Cut a Deal | Cinzel 700 | 13.9 | 375 | SC27 |
+| Cut a Deal | Cinzel 700 | 13.9 | 375 | SC27, SC96 |
 | Cut a Deal | Cinzel 700 | 14.9 | 393 | SC10 |
-| Cut a Deal | Cinzel 700 | 14.2 | 393 | SC27 |
-| Cut a Deal is armed | EBGaramond | 16.0 | 375 | SC27 |
-| Cut a Deal is armed | EBGaramond | 16.0 | 393 | SC27 |
+| Cut a Deal | Cinzel 700 | 14.2 | 393 | SC27, SC96, TX021, TX025, TX047 |
+| Cut a Deal | Cinzel 700 | 15.3 | 393 | TX018, TX019, TX022, TX026, TX027 |
+| Cut a Deal is armed | EBGaramond | 16.0 | 375 | SC27, SC96 |
+| Cut a Deal is armed | EBGaramond | 16.0 | 393 | SC27, SC96, TX021, TX025, TX047 |
 | Deal them out | Cinzel 700 | 13.9 | 375 | SC07, SC08 |
 | Deal them out | Cinzel 700 | 14.6 | 393 | SC07, SC08 |
+| Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50. | EBGaramond | 16.3 | 375 | SC78 |
+| Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50. | EBGaramond | 17.1 | 393 | SC78 |
 | die lent | EBGaramond | 16.0 | 375 | SC26 |
-| die lent | EBGaramond | 16.0 | 393 | SC26 |
+| die lent | EBGaramond | 16.0 | 393 | SC26, TX024, TX026, TX029 |
 | die taken | EBGaramond | 16.0 | 375 | SC46 |
 | die taken | EBGaramond | 16.0 | 393 | SC46 |
-| Each Sin has two abilities. Tap a Sin's window to read them. The second opens at 350 points. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56 |
-| Each Sin has two abilities. Tap a Sin's window to read them. The second opens at 350 points. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56 |
-| End turn | Cinzel 700 | 17.0 | 375 | SC15, SC16, SC17, SC19, SC21, SC26, SC28, SC34, SC38, SC39, SC46, SC48, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63 |
-| End turn | Cinzel 700 | 17.1 | 393 | SC15, SC16, SC17, SC19, SC21, SC26, SC28, SC34, SC38, SC39, SC46, SC48, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63 |
-| Entangling Allure | Cinzel 700 | 14.9 | 375 | SC23, SC35, SC36, SC38, SC39, SC40, SC46 |
-| Entangling Allure | Cinzel 700 | 13.9 | 375 | SC41, SC45 |
+| Each Sin has two abilities. Tap a Sin's window to read them. The second opens at 350 points. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56, SC81 |
+| Each Sin has two abilities. Tap a Sin's window to read them. The second opens at 350 points. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56, SC81 |
+| End turn | Cinzel 700 | 17.0 | 375 | SC15, SC16, SC17, SC19, SC21, SC26, SC28, SC34, SC38, SC39, SC46, SC48, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC94 |
+| End turn | Cinzel 700 | 17.1 | 393 | SC15, SC16, SC17, SC19, SC21, SC26, SC28, SC34, SC38, SC39, SC46, SC48, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC94, TX003, TX004, TX006, TX007, TX009, TX012, TX013, TX014, TX015, TX019, TX022, TX024, TX026, TX029, TX032, TX033, TX035, TX038, TX039, TX040, TX042, TX044, TX045 |
+| End your turn. | EBGaramond | 17.1 | 393 | TX004 |
+| Entangling Allure | Cinzel 700 | 14.9 | 375 | SC23, SC35, SC36, SC38, SC39, SC40, SC46, SC94 |
+| Entangling Allure | Cinzel 700 | 13.9 | 375 | SC41, SC45, SC93 |
 | ENTANGLING ALLURE | Cinzel 600 | 12.2 | 375 | SC43, SC47 |
-| Entangling Allure | Cinzel 700 | 15.3 | 393 | SC23, SC35, SC36, SC38, SC39, SC40, SC46 |
-| Entangling Allure | Cinzel 700 | 14.2 | 393 | SC41, SC45 |
-| ENTANGLING ALLURE | Cinzel 600 | 12.0 | 393 | SC43, SC47 |
-| ENVY | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11 |
+| Entangling Allure | Cinzel 700 | 14.2 | 375 | SC76 |
+| Entangling Allure | Cinzel 700 | 15.3 | 393 | SC23, SC35, SC36, SC38, SC39, SC40, SC46, SC94, TX005, TX007, TX012, TX014, TX015, TX034 |
+| Entangling Allure | Cinzel 700 | 14.2 | 393 | SC41, SC45, SC93 |
+| ENTANGLING ALLURE | Cinzel 600 | 12.0 | 393 | SC43, SC47, TX010 |
+| Entangling Allure | Cinzel 700 | 14.9 | 393 | SC76 |
+| ENVY | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | Envy | EBGaramond | 17.0 | 375 | SC31, SC37 |
-| ENVY | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11 |
+| ENVY | Cinzel 700 | 20.8 | 375 | SC77 |
+| ENVY | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| ENVY | Cinzel 700 | 21.8 | 393 | SC77 |
 | Envy · before your roll | EBGaramond | 17.1 | 393 | SC31 |
-| Envy · your turn | EBGaramond | 17.1 | 393 | SC37 |
+| Envy · your turn | EBGaramond | 17.1 | 393 | SC37, TX032, TX033, TX035, TX040 |
 | Every die shows 1, 2 or 3. Next turn, roll at least one 1, 2 or 3 to get out. | EBGaramond | 17.0 | 375 | SC48 |
-| Every die shows 1, 2 or 3. Next turn, roll at least one 1, 2 or 3 to get out. | EBGaramond | 17.1 | 393 | SC48 |
+| Every die shows 1, 2 or 3. Next turn, roll at least one 1, 2 or 3 to get out. | EBGaramond | 17.1 | 393 | SC48, TX006 |
 | Every move | EBGaramond | 16.0 | 375 | SC60, SC61 |
-| Every move | EBGaramond | 16.0 | 393 | SC60, SC61 |
-| Every move, newest first. R is the round; in brackets, the change to that player's points and their total. | EBGaramond | 11.8 | 375 | SC06, SC55, SC64 |
-| Every move, newest first. R is the round; in brackets, the change to that player's points and their total. | EBGaramond | 12.4 | 393 | SC06, SC55, SC64 |
+| Every move | EBGaramond | 16.0 | 393 | SC60, SC61, TX016 |
+| Every move, newest first. R is the round; in brackets, the change to that player's points and their total. | EBGaramond | 11.8 | 375 | SC06, SC55, SC64, SC66, SC67, SC91, SC92, SC95 |
+| Every move, newest first. R is the round; in brackets, the change to that player's points and their total. | EBGaramond | 12.4 | 393 | SC06, SC55, SC64, SC66, SC67, SC91, SC92, SC95, TX017, TX030, TX031, TX036, TX037, TX041, TX043, TX046 |
 | Feast | Cinzel 700 | 14.9 | 375 | SC15, SC16, SC17, SC19, SC20, SC21, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
+| Feast | Cinzel 700 | 14.2 | 375 | SC79 |
 | Feast | Cinzel 700 | 15.3 | 393 | SC15, SC16, SC17, SC19, SC20, SC21, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
+| Feast | Cinzel 700 | 14.9 | 393 | SC79 |
 | Feast is armed | EBGaramond | 16.0 | 375 | SC18 |
 | Feast is armed | EBGaramond | 16.0 | 393 | SC18 |
 | FINAL ROUND · BEAT 1010 | Cinzel 700 | 13.1 | 393 | SC50 |
+| FINAL ROUND · BEAT 1090 | Cinzel 700 | 13.1 | 393 | TX015 |
+| FINAL ROUND · BEAT 1110 | Cinzel 700 | 13.1 | 393 | TX047 |
+| FINAL ROUND · BEAT 1120 | Cinzel 700 | 13.1 | 393 | TX014, TX029 |
 | FINAL · BEAT 1010 | Cinzel 700 | 12.8 | 375 | SC50 |
-| free | EBGaramond | 15.3 | 375 | SC10 |
+| free | EBGaramond | 15.3 | 375 | SC10, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | Free | EBGaramond | 16.0 | 375 | SC32 |
-| free | EBGaramond | 16.0 | 393 | SC10 |
+| free | EBGaramond | 16.0 | 393 | SC10, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | Free | EBGaramond | 16.0 | 393 | SC32 |
 | Free: take 20 from a player | EBGaramond | 16.0 | 375 | SC15, SC16, SC17, SC50, SC54, SC57, SC58, SC59, SC62, SC63 |
 | Free: take 20 from a player | EBGaramond | 16.0 | 393 | SC15, SC16, SC17, SC50, SC54, SC57, SC58, SC59, SC62, SC63 |
@@ -568,131 +882,176 @@ Audio files in the repo (old game only):
 | FROM / P2 | Cinzel 700 | 10.4 | 375 | SC46 |
 | FROM / P2 | Cinzel 700 | 11.3 | 393 | SC26 |
 | FROM / P2 | Cinzel 700 | 10.2 | 393 | SC46 |
+| FROM / P2 | Cinzel 700 | 9.1 | 393 | TX024 |
+| FROM / P3 | Cinzel 700 | 11.3 | 393 | TX026 |
+| FROM / P3 | Cinzel 700 | 9.1 | 393 | TX029 |
 | Glance is armed | EBGaramond | 16.0 | 375 | SC31 |
 | Glance is armed | EBGaramond | 16.0 | 393 | SC31 |
-| GLUTTONY | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11 |
+| GLUTTONY | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | Gluttony | EBGaramond | 17.0 | 375 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC49, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
-| GLUTTONY | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11 |
+| GLUTTONY | Cinzel 700 | 20.8 | 375 | SC79 |
+| GLUTTONY | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| GLUTTONY | Cinzel 700 | 21.8 | 393 | SC79 |
+| Gluttony · 390 points | EBGaramond | 17.1 | 393 | TX028 |
 | Gluttony · before your roll | EBGaramond | 17.1 | 393 | SC49, SC65 |
 | Gluttony · your last turn | EBGaramond | 17.1 | 393 | SC50 |
 | Gluttony · your turn | EBGaramond | 17.1 | 393 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63 |
-| Got it | Cinzel 700 | 13.9 | 375 | SC56 |
-| Got it | Cinzel 700 | 14.6 | 393 | SC56 |
-| GREED | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11 |
+| Got it | Cinzel 700 | 13.9 | 375 | SC56, SC81 |
+| Got it | Cinzel 700 | 14.6 | 393 | SC56, SC81 |
+| GREED | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | GREED | Cinzel 700 | 20.8 | 375 | SC10 |
-| Greed | EBGaramond | 17.0 | 375 | SC27 |
-| GREED | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11 |
+| Greed | EBGaramond | 17.0 | 375 | SC27, SC96 |
+| GREED | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | GREED | Cinzel 700 | 21.8 | 393 | SC10 |
-| Greed · your turn | EBGaramond | 17.1 | 393 | SC27 |
+| Greed · before your roll | EBGaramond | 17.1 | 393 | TX027 |
+| Greed · your last turn | EBGaramond | 17.1 | 393 | TX047 |
+| Greed · your turn | EBGaramond | 17.1 | 393 | SC27, SC96, TX018, TX019, TX021, TX022, TX025, TX026 |
 | Green-Eyed Glance | Cinzel 700 | 13.9 | 375 | SC31 |
+| Green-Eyed Glance | Cinzel 700 | 14.2 | 375 | SC77 |
 | Green-Eyed Glance | Cinzel 700 | 14.2 | 393 | SC31 |
+| Green-Eyed Glance | Cinzel 700 | 14.9 | 393 | SC77 |
+| Green-Eyed Glance | Cinzel 700 | 15.3 | 393 | TX032, TX033, TX035, TX040 |
 | How to play | Cinzel 700 | 13.9 | 375 | SC02, SC03, SC05, SC54 |
-| How to play | Cinzel 600 | 25.0 | 375 | SC04, SC07, SC08, SC56 |
+| How to play | Cinzel 600 | 25.0 | 375 | SC04, SC07, SC08, SC56, SC81 |
 | How to play | Cinzel 700 | 14.6 | 393 | SC02, SC03, SC05, SC54 |
-| How to play | Cinzel 600 | 26.2 | 393 | SC04, SC07, SC08, SC56 |
+| How to play | Cinzel 600 | 26.2 | 393 | SC04, SC07, SC08, SC56, SC81 |
 | Hubris | Cinzel 700 | 14.9 | 375 | SC14, SC29, SC32, SC48 |
 | Hubris | Cinzel 700 | 13.9 | 375 | SC30 |
-| Hubris | Cinzel 700 | 15.3 | 393 | SC14, SC29, SC32, SC48 |
+| Hubris | Cinzel 700 | 14.2 | 375 | SC78 |
+| Hubris | Cinzel 700 | 15.3 | 393 | SC14, SC29, SC32, SC48, TX002, TX003, TX004, TX006, TX009, TX013, TX042, TX044, TX045 |
 | Hubris | Cinzel 700 | 14.2 | 393 | SC30 |
+| Hubris | Cinzel 700 | 14.9 | 393 | SC78 |
 | Hubris is armed | EBGaramond | 16.0 | 375 | SC30 |
 | Hubris is armed | EBGaramond | 16.0 | 393 | SC30 |
 | I'm Player 1 | Cinzel 700 | 17.0 | 375 | SC12, SC13, SC44 |
-| I'm Player 1 | Cinzel 700 | 17.1 | 393 | SC12, SC13, SC44 |
+| I'm Player 1 | Cinzel 700 | 17.1 | 393 | SC12, SC13, SC44, TX001, TX008, TX011 |
 | I'm Player 2 | Cinzel 700 | 17.0 | 375 | SC22, SC42 |
 | I'm Player 2 | Cinzel 700 | 17.1 | 393 | SC22, SC42 |
-| If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On your next turn, one die showing 1, 2 or 3 gets you out. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56 |
-| If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On your next turn, one die showing 1, 2 or 3 gets you out. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56 |
+| I'm Player 3 | Cinzel 700 | 17.1 | 393 | TX028 |
+| If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On your next turn, one die showing 1, 2 or 3 gets you out. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56, SC81 |
+| If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On your next turn, one die showing 1, 2 or 3 gets you out. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56, SC81 |
 | In Purgatory | EBGaramond | 17.0 | 375 | SC49, SC65 |
 | In Purgatory | EBGaramond | 16.0 | 375 | SC65 |
 | In Purgatory | EBGaramond | 17.1 | 393 | SC49, SC65 |
-| In Purgatory | EBGaramond | 16.0 | 393 | SC65 |
+| In Purgatory | EBGaramond | 16.0 | 393 | SC65, TX007, TX021, TX022, TX033, TX042, TX045 |
 | Jealous Grasp | Cinzel 700 | 14.9 | 375 | SC31 |
 | Jealous Grasp | Cinzel 700 | 13.9 | 375 | SC37 |
-| Jealous Grasp | Cinzel 700 | 15.3 | 393 | SC31 |
+| Jealous Grasp | Cinzel 700 | 14.2 | 375 | SC77 |
+| Jealous Grasp | Cinzel 700 | 15.3 | 393 | SC31, TX032, TX033, TX035, TX040 |
 | Jealous Grasp | Cinzel 700 | 14.2 | 393 | SC37 |
+| Jealous Grasp | Cinzel 700 | 14.9 | 393 | SC77 |
 | Keep playing | Cinzel 700 | 13.9 | 375 | SC57, SC58, SC59 |
 | Keep playing | Cinzel 700 | 14.6 | 393 | SC57, SC58, SC59 |
+| Keep the screen hidden. Player 1 picks next. | EBGaramond | 17.1 | 393 | TX010 |
 | Keep the screen hidden. Player 2 picks next. | EBGaramond | 17.0 | 375 | SC47 |
 | Keep the screen hidden. Player 2 picks next. | EBGaramond | 17.1 | 393 | SC47 |
 | Keep the screen hidden. Player 3 picks next. | EBGaramond | 17.0 | 375 | SC43 |
 | Keep the screen hidden. Player 3 picks next. | EBGaramond | 17.1 | 393 | SC43 |
 | Last match log | Cinzel 700 | 13.9 | 375 | SC03 |
 | Last match log | Cinzel 700 | 14.6 | 393 | SC03 |
+| Last target | EBGaramond | 16.0 | 393 | TX025 |
 | Lend a die | Cinzel 700 | 12.2 | 375 | SC25, SC27 |
-| Lend a die | Cinzel 700 | 12.0 | 393 | SC25, SC27 |
+| Lend a die | Cinzel 700 | 12.0 | 393 | SC25, SC27, TX021, TX047 |
+| Lethargic | EBGaramond | 16.0 | 393 | TX039 |
 | Lethargic Aura | Cinzel 700 | 13.9 | 375 | SC33 |
 | Lethargic Aura | Cinzel 700 | 14.9 | 375 | SC34 |
+| Lethargic Aura | Cinzel 700 | 14.2 | 375 | SC80 |
 | Lethargic Aura | Cinzel 700 | 14.2 | 393 | SC33 |
-| Lethargic Aura | Cinzel 700 | 15.3 | 393 | SC34 |
+| Lethargic Aura | Cinzel 700 | 15.3 | 393 | SC34, TX038, TX039 |
+| Lethargic Aura | Cinzel 700 | 14.9 | 393 | SC80 |
 | Lock in the 4 | Cinzel 700 | 17.0 | 375 | SC43 |
 | Lock in the 4 | Cinzel 700 | 17.1 | 393 | SC43 |
 | Lose 50 | Cinzel 700 | 12.2 | 375 | SC25 |
 | Lose 50 | Cinzel 700 | 12.0 | 393 | SC25 |
-| LUST | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11 |
-| Lust | EBGaramond | 17.0 | 375 | SC23, SC35, SC36, SC38, SC39, SC40, SC41, SC45, SC46, SC60 |
-| LUST | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11 |
+| LUST | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| Lust | EBGaramond | 17.0 | 375 | SC23, SC35, SC36, SC38, SC39, SC40, SC41, SC45, SC46, SC60, SC93, SC94 |
+| LUST | Cinzel 700 | 20.8 | 375 | SC76 |
+| LUST | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| LUST | Cinzel 700 | 21.8 | 393 | SC76 |
 | Lust · 810 points | EBGaramond | 17.0 | 375 | SC22 |
 | Lust · 810 points | EBGaramond | 17.1 | 393 | SC22 |
 | Lust · before your roll | EBGaramond | 17.1 | 393 | SC23 |
-| Lust · the winner | EBGaramond | 17.1 | 393 | SC60 |
-| Lust · your turn | EBGaramond | 17.1 | 393 | SC35, SC36, SC38, SC39, SC40, SC41, SC45, SC46 |
+| Lust · the winner | EBGaramond | 17.1 | 393 | SC60, TX016 |
+| Lust · your last turn | EBGaramond | 17.1 | 393 | TX014, TX015 |
+| Lust · your turn | EBGaramond | 17.1 | 393 | SC35, SC36, SC38, SC39, SC40, SC41, SC45, SC46, SC93, SC94, TX005, TX007, TX012, TX034 |
 | Main menu | Cinzel 700 | 13.9 | 375 | SC07, SC08, SC54, SC59 |
 | Main menu | EBGaramond | 16.0 | 375 | SC60, SC61 |
 | Main menu | Cinzel 700 | 14.6 | 393 | SC07, SC08, SC54, SC59 |
-| Main menu | EBGaramond | 16.0 | 393 | SC60, SC61 |
+| Main menu | EBGaramond | 16.0 | 393 | SC60, SC61, TX016 |
 | Match and Lust keeps one of these dice. No match and you two swap them. | EBGaramond | 17.0 | 375 | SC43 |
 | Match and Lust keeps one of these dice. No match and you two swap them. | EBGaramond | 17.1 | 393 | SC43 |
 | Match and you keep their die. No match and you two swap them. | EBGaramond | 17.0 | 375 | SC47 |
-| Match and you keep their die. No match and you two swap them. | EBGaramond | 17.1 | 393 | SC47 |
-| Match log | Cinzel 600 | 25.0 | 375 | SC06, SC55, SC64 |
+| Match and you keep their die. No match and you two swap them. | EBGaramond | 17.1 | 393 | SC47, TX010 |
+| Match log | Cinzel 600 | 25.0 | 375 | SC06, SC55, SC64, SC66, SC67, SC91, SC92, SC95 |
 | Match log | Cinzel 700 | 13.9 | 375 | SC54, SC60, SC61 |
-| Match log | Cinzel 600 | 26.2 | 393 | SC06, SC55, SC64 |
+| Match log | Cinzel 600 | 26.2 | 393 | SC06, SC55, SC64, SC66, SC67, SC91, SC92, SC95, TX017, TX030, TX031, TX036, TX037, TX041, TX043, TX046 |
 | Match log | Cinzel 700 | 14.6 | 393 | SC54 |
-| Match log | Cinzel 700 | 14.2 | 393 | SC60, SC61 |
-| Menu | Cinzel 700 | 13.9 | 375 | SC12, SC13, SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65 |
+| Match log | Cinzel 700 | 14.2 | 393 | SC60, SC61, TX016 |
+| Menu | Cinzel 700 | 13.9 | 375 | SC12, SC13, SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65, SC93, SC94, SC96 |
 | Menu | Cinzel 600 | 25.0 | 375 | SC54 |
-| Menu | Cinzel 700 | 14.2 | 393 | SC12, SC13, SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65 |
+| Menu | Cinzel 700 | 14.2 | 393 | SC12, SC13, SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65, SC93, SC94, SC96, TX001, TX002, TX003, TX004, TX005, TX006, TX007, TX008, TX009, TX011, TX012, TX013, TX014, TX015, TX016, TX018, TX019, TX020, TX021, TX022, TX023, TX024, TX025, TX026, TX027, TX028, TX029, TX032, TX033, TX034, TX035, TX038, TX039, TX040, TX042, TX044, TX045, TX047 |
 | Menu | Cinzel 600 | 26.2 | 393 | SC54 |
+| Need 50 | EBGaramond | 16.0 | 393 | TX019 |
 | NEW | Cinzel 700 | 10.4 | 375 | SC16 |
 | NEW | Cinzel 700 | 10.2 | 393 | SC16 |
+| NEW | Cinzel 700 | 11.3 | 393 | TX004, TX020 |
 | NEXT / TURN | Cinzel 700 | 11.1 | 375 | SC61 |
 | NEXT / TURN | Cinzel 700 | 11.3 | 393 | SC61 |
+| No 1, 2 or 3: still in. Next turn, roll at least one 1, 2 or 3 to get out. | EBGaramond | 17.1 | 393 | TX045 |
+| No 5 or 6 | EBGaramond | 16.0 | 393 | TX020 |
 | No abilities in Purgatory | EBGaramond | 16.0 | 375 | SC48, SC49, SC65 |
-| No abilities in Purgatory | EBGaramond | 16.0 | 393 | SC48, SC49, SC65 |
+| No abilities in Purgatory | EBGaramond | 16.0 | 393 | SC48, SC49, SC65, TX006, TX045 |
 | No buying in Purgatory | EBGaramond | 16.0 | 375 | SC48, SC49, SC65 |
-| No buying in Purgatory | EBGaramond | 16.0 | 393 | SC48, SC49, SC65 |
-| On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56 |
-| On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56 |
+| No buying in Purgatory | EBGaramond | 16.0 | 393 | SC48, SC49, SC65, TX006, TX045 |
+| No higher die | EBGaramond | 16.0 | 393 | TX034 |
+| No pair | EBGaramond | 16.0 | 393 | TX007 |
+| No roll yet | EBGaramond | 16.0 | 393 | TX018 |
+| Nothing has happened yet. | EBGaramond | 11.8 | 375 | SC91 |
+| Nothing has happened yet. | EBGaramond | 12.4 | 393 | SC91 |
+| Nothing to copy | EBGaramond | 16.0 | 393 | TX033 |
+| On their next turn, the player you pick rolls one of their dice twice and keeps the lower. You gain 10. | EBGaramond | 16.3 | 375 | SC80 |
+| On their next turn, the player you pick rolls one of their dice twice and keeps the lower. You gain 10. | EBGaramond | 17.1 | 393 | SC80 |
+| On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56, SC81 |
+| On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56, SC81 |
 | One ability a turn | EBGaramond | 16.0 | 375 | SC19, SC21, SC26 |
-| One ability a turn | EBGaramond | 16.0 | 393 | SC19, SC21, SC26 |
-| One ability a turn, before or after you roll. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56 |
-| One ability a turn, before or after you roll. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56 |
+| One ability a turn | EBGaramond | 16.0 | 393 | SC19, SC21, SC26, TX024, TX029, TX032, TX042, TX044 |
+| One ability a turn, before or after you roll. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56, SC81 |
+| One ability a turn, before or after you roll. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56, SC81 |
+| One ability, then end your turn. | EBGaramond | 17.1 | 393 | TX003, TX038, TX040 |
 | One die shows Player 2's 6. | EBGaramond | 16.0 | 375 | SC31 |
 | One die shows Player 2's 6. | EBGaramond | 16.0 | 393 | SC31 |
 | One of your dice shows Player 2's 6 and is not rolled. | EBGaramond | 17.0 | 375 | SC31 |
 | One of your dice shows Player 2's 6 and is not rolled. | EBGaramond | 17.1 | 393 | SC31 |
 | P1 | Cinzel 700 | 11.1 | 375 | SC23, SC24, SC25, SC26, SC28, SC29, SC30, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC48, SC60, SC61 |
-| P1 | Cinzel 700 | 10.9 | 393 | SC23, SC24, SC25, SC26, SC28, SC29, SC30, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC48, SC60, SC61 |
-| P2 | Cinzel 700 | 11.1 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC37, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC61, SC62, SC63, SC65 |
-| P2 | Cinzel 700 | 10.9 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC37, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC61, SC62, SC63, SC65 |
+| P1 | Cinzel 700 | 10.9 | 393 | SC23, SC24, SC25, SC26, SC28, SC29, SC30, SC32, SC33, SC34, SC35, SC36, SC38, SC39, SC40, SC48, SC60, SC61, TX005, TX007, TX012, TX014, TX015, TX016, TX018, TX019, TX021, TX022, TX025, TX026, TX027, TX032, TX033, TX035, TX040, TX044, TX045, TX047 |
+| P2 | Cinzel 700 | 11.1 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC37, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC61, SC62, SC63, SC65, SC93, SC94, SC96 |
+| P2 | Cinzel 700 | 10.9 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC37, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC61, SC62, SC63, SC65, SC93, SC94, SC96, TX002, TX003, TX004, TX006, TX009, TX013, TX020, TX023, TX024, TX029, TX032, TX033, TX034, TX035, TX038, TX039, TX042, TX044, TX045, TX047 |
 | P2 · 1 | Cinzel 700 | 11.1 | 375 | SC28 |
 | P2 · 1 | Cinzel 700 | 10.9 | 393 | SC28 |
-| P3 | Cinzel 700 | 11.1 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC27, SC29, SC30, SC31, SC32, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC65 |
-| P3 | Cinzel 700 | 10.9 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC27, SC29, SC30, SC31, SC32, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC65 |
-| P4 | Cinzel 700 | 11.1 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC31, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC65 |
-| P4 | Cinzel 700 | 10.9 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC31, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC65 |
+| P3 | Cinzel 700 | 11.1 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC27, SC29, SC30, SC31, SC32, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC65, SC93, SC94, SC96 |
+| P3 | Cinzel 700 | 10.9 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC27, SC29, SC30, SC31, SC32, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC65, SC93, SC94, SC96, TX018, TX019, TX020, TX021, TX022, TX023, TX024, TX025, TX026, TX027, TX029, TX032, TX033, TX034, TX035, TX042, TX044 |
+| P4 | Cinzel 700 | 11.1 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC31, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC65, SC93, SC94, SC96 |
+| P4 | Cinzel 700 | 10.9 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC23, SC24, SC25, SC26, SC27, SC28, SC31, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC65, SC93, SC94, SC96, TX034 |
 | Pass the phone to | EBGaramond | 17.0 | 375 | SC12, SC13, SC22, SC42, SC44 |
-| Pass the phone to | EBGaramond | 17.1 | 393 | SC12, SC13, SC22, SC42, SC44 |
+| Pass the phone to | EBGaramond | 17.1 | 393 | SC12, SC13, SC22, SC42, SC44, TX001, TX008, TX011, TX028 |
 | Pay 20, take 20 from a player | EBGaramond | 16.0 | 375 | SC51, SC52 |
 | Pay 20, take 20 from a player | EBGaramond | 16.0 | 393 | SC51, SC52 |
+| Pay 40 to arm it until your next turn. The first player who uses an ability on you loses 20. | EBGaramond | 16.3 | 375 | SC78 |
+| Pay 40 to arm it until your next turn. The first player who uses an ability on you loses 20. | EBGaramond | 17.1 | 393 | SC78 |
 | Pay 50 | Cinzel 700 | 12.2 | 375 | SC27 |
-| Pay 50 | Cinzel 700 | 12.0 | 393 | SC27 |
+| Pay 50 | Cinzel 700 | 12.0 | 393 | SC27, TX021, TX047 |
+| Pay 50 or a die | EBGaramond | 16.0 | 375 | SC96 |
+| Pay 50 or a die | EBGaramond | 16.0 | 393 | SC96, TX025 |
 | Pick 1 of your dice in secret. | EBGaramond | 17.0 | 375 | SC43, SC47 |
-| Pick 1 of your dice in secret. | EBGaramond | 17.1 | 393 | SC43, SC47 |
+| Pick 1 of your dice in secret. | EBGaramond | 17.1 | 393 | SC43, SC47, TX010 |
+| Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them. | EBGaramond | 16.3 | 375 | SC76 |
+| Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them. | EBGaramond | 17.1 | 393 | SC76 |
 | Pick a die | Cinzel 700 | 17.0 | 375 | SC47 |
-| Pick a die | Cinzel 700 | 17.1 | 393 | SC47 |
+| Pick a die | Cinzel 700 | 17.1 | 393 | SC47, TX010 |
+| Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. | EBGaramond | 16.3 | 375 | SC75, SC89 |
+| Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. | EBGaramond | 17.1 | 393 | SC75, SC89 |
 | Pick again | EBGaramond | 16.0 | 375 | SC60, SC61 |
-| Pick again | EBGaramond | 16.0 | 393 | SC60, SC61 |
+| Pick again | EBGaramond | 16.0 | 393 | SC60, SC61, TX016 |
 | Pick Sins | Cinzel 700 | 13.9 | 375 | SC07, SC08 |
 | Pick Sins | Cinzel 700 | 14.6 | 393 | SC07, SC08 |
 | Pick what to copy | Cinzel 700 | 17.0 | 375 | SC37 |
@@ -705,80 +1064,501 @@ Audio files in the repo (old game only):
 | Play | Cinzel 700 | 14.6 | 393 | SC02, SC03, SC05 |
 | Player 1 | EBGaramond | 16.0 | 375 | SC11 |
 | Player 1 | Cinzel 700 | 34.0 | 375 | SC12, SC13, SC44 |
-| Player 1 | Cinzel 700 | 20.1 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC27, SC31, SC37, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
+| Player 1 | Cinzel 700 | 20.1 | 375 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC27, SC31, SC37, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65, SC93, SC94, SC96 |
 | Player 1 | Cinzel 600 | 24.0 | 375 | SC47 |
 | Player 1 | EBGaramond | 16.0 | 393 | SC11 |
-| Player 1 | Cinzel 700 | 34.2 | 393 | SC12, SC13, SC44 |
-| Player 1 | Cinzel 700 | 20.0 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC27, SC31, SC37, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
+| Player 1 | Cinzel 700 | 34.2 | 393 | SC12, SC13, SC44, TX001, TX008, TX011 |
+| Player 1 | Cinzel 700 | 20.0 | 393 | SC14, SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC27, SC31, SC37, SC41, SC45, SC46, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65, SC93, SC94, SC96, TX002, TX003, TX004, TX006, TX009, TX013, TX020, TX023, TX024, TX029, TX034, TX038, TX039, TX042 |
 | Player 1 | Cinzel 600 | 24.0 | 393 | SC47 |
+| Player 1 chooses on their window | Cinzel 700 | 17.1 | 393 | TX021 |
+| Player 1 chooses on their window: pay you 50, or lend you a die for your next turn. | EBGaramond | 17.1 | 393 | TX021 |
+| Player 1 chose to pay 50. It cost 10. | EBGaramond | 17.1 | 393 | TX022 |
+| Player 1 is using Spark | EBGaramond | 16.0 | 393 | TX018 |
 | Player 1 used Entangling Allure. Your pick is secret: keep the screen to yourself. | EBGaramond | 17.0 | 375 | SC42 |
 | Player 1 used Entangling Allure. Your pick is secret: keep the screen to yourself. | EBGaramond | 17.1 | 393 | SC42 |
-| PLAYER 1 · PICK YOUR SIN | Cinzel 600 | 14.6 | 375 | SC09, SC10 |
-| PLAYER 1 · PICK YOUR SIN | Cinzel 600 | 15.3 | 393 | SC09, SC10 |
+| PLAYER 1 · PICK YOUR SIN | Cinzel 600 | 14.6 | 375 | SC09, SC10, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| PLAYER 1 · PICK YOUR SIN | Cinzel 600 | 15.3 | 393 | SC09, SC10, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| Player 1's dice | Cinzel 700 | 14.2 | 393 | TX010 |
+| Player 1: Player 2's 5 was rerolled: it came up 1. | EBGaramond | 17.1 | 393 | TX019 |
+| Player 1: tap a window with a 5 or 6. | EBGaramond | 17.1 | 393 | TX018 |
 | Player 2 | Cinzel 700 | 34.0 | 375 | SC22, SC42 |
 | Player 2 | Cinzel 700 | 20.1 | 375 | SC23, SC35, SC36, SC38, SC39, SC40, SC60 |
 | Player 2 | Cinzel 600 | 24.0 | 375 | SC43 |
 | Player 2 | Cinzel 700 | 34.2 | 393 | SC22, SC42 |
-| Player 2 | Cinzel 700 | 20.0 | 393 | SC23, SC35, SC36, SC38, SC39, SC40, SC60 |
-| Player 2 | Cinzel 600 | 24.0 | 393 | SC43 |
+| Player 2 | Cinzel 700 | 20.0 | 393 | SC23, SC35, SC36, SC38, SC39, SC40, SC60, TX005, TX007, TX012, TX014, TX015, TX016, TX018, TX019, TX021, TX022, TX025, TX026, TX027, TX040 |
+| Player 2 | Cinzel 600 | 24.0 | 393 | SC43, TX010 |
 | Player 2 chooses on their window | Cinzel 700 | 17.0 | 375 | SC25 |
-| Player 2 chooses on their window | Cinzel 700 | 17.1 | 393 | SC25 |
+| Player 2 chooses on their window | Cinzel 700 | 17.1 | 393 | SC25, TX047 |
 | Player 2 chooses on their window: lose 50, or lend you a die for your next 2 turns. | EBGaramond | 17.0 | 375 | SC25 |
 | Player 2 chooses on their window: lose 50, or lend you a die for your next 2 turns. | EBGaramond | 17.1 | 393 | SC25 |
+| Player 2 chooses on their window: pay you 50, or lend you a die for your next turn. | EBGaramond | 17.1 | 393 | TX047 |
 | Player 2 gave a die for 2 full rounds. | EBGaramond | 17.0 | 375 | SC26 |
 | Player 2 gave a die for 2 full rounds. | EBGaramond | 17.1 | 393 | SC26 |
+| Player 2 gave a die for 2 full rounds. It cost 50. | EBGaramond | 17.1 | 393 | TX024 |
+| Player 2 used Entangling Allure. Your pick is secret: keep the screen to yourself. | EBGaramond | 17.1 | 393 | TX011 |
 | Player 2 wins with 1090, the highest score of 1000 or more. | EBGaramond | 17.0 | 375 | SC60 |
-| Player 2 wins with 1090, the highest score of 1000 or more. | EBGaramond | 17.1 | 393 | SC60 |
+| Player 2 wins with 1090, the highest score of 1000 or more. | EBGaramond | 17.1 | 393 | SC60, TX016 |
 | PLAYER 2 · PICK YOUR SIN | Cinzel 600 | 14.6 | 375 | SC11 |
 | PLAYER 2 · PICK YOUR SIN | Cinzel 600 | 15.3 | 393 | SC11 |
 | Player 2's dice | Cinzel 700 | 13.9 | 375 | SC47 |
 | Player 2's dice | Cinzel 700 | 14.2 | 393 | SC47 |
-| Player 2: Lust | Cinzel 600 | 25.0 | 375 | SC53 |
-| Player 2: Lust | Cinzel 600 | 26.2 | 393 | SC53 |
+| Player 2's next roll: one die rolled twice, the lower kept. It cost 30. | EBGaramond | 17.1 | 393 | TX039 |
+| Player 2: Envy | Cinzel 600 | 25.0 | 375 | SC71, SC85 |
+| Player 2: Envy | Cinzel 600 | 26.2 | 393 | SC71, SC85 |
+| Player 2: Gluttony | Cinzel 600 | 25.0 | 375 | SC73, SC87 |
+| Player 2: Gluttony | Cinzel 600 | 26.2 | 393 | SC73, SC87 |
+| Player 2: Greed | Cinzel 600 | 25.0 | 375 | SC69, SC83 |
+| Player 2: Greed | Cinzel 600 | 26.2 | 393 | SC69, SC83 |
+| Player 2: Lust | Cinzel 600 | 25.0 | 375 | SC53, SC70, SC84 |
+| Player 2: Lust | Cinzel 600 | 26.2 | 393 | SC53, SC70, SC84 |
+| Player 2: Pride | Cinzel 600 | 25.0 | 375 | SC72, SC86 |
+| Player 2: Pride | Cinzel 600 | 26.2 | 393 | SC72, SC86 |
+| Player 2: Sloth | Cinzel 600 | 25.0 | 375 | SC74, SC88 |
+| Player 2: Sloth | Cinzel 600 | 26.2 | 393 | SC74, SC88 |
+| Player 2: Wrath | Cinzel 600 | 25.0 | 375 | SC68, SC82 |
+| Player 2: Wrath | Cinzel 600 | 26.2 | 393 | SC68, SC82 |
 | Player 3 | Cinzel 700 | 20.1 | 375 | SC24, SC25, SC26, SC28, SC33, SC34 |
-| Player 3 | Cinzel 700 | 20.0 | 393 | SC24, SC25, SC26, SC28, SC33, SC34 |
+| Player 3 | Cinzel 700 | 20.0 | 393 | SC24, SC25, SC26, SC28, SC33, SC34, TX045, TX047 |
+| Player 3 | Cinzel 700 | 34.2 | 393 | TX028 |
 | Player 3 chooses on their window | Cinzel 700 | 17.0 | 375 | SC27 |
 | Player 3 chooses on their window | Cinzel 700 | 17.1 | 393 | SC27 |
 | Player 3 chooses on their window: pay you 50, or lend you a die for your next turn. | EBGaramond | 17.0 | 375 | SC27 |
 | Player 3 chooses on their window: pay you 50, or lend you a die for your next turn. | EBGaramond | 17.1 | 393 | SC27 |
+| Player 3 gave a die for 1 full round. It cost 10. | EBGaramond | 17.1 | 393 | TX026 |
+| Player 3 gave a die for 2 full rounds. | EBGaramond | 17.1 | 393 | TX029 |
 | Player 3 is using Spark | EBGaramond | 16.0 | 375 | SC40 |
 | Player 3 is using Spark | EBGaramond | 16.0 | 393 | SC40 |
 | Player 3's dice | Cinzel 700 | 13.9 | 375 | SC43 |
 | Player 3's dice | Cinzel 700 | 14.2 | 393 | SC43 |
+| Player 3's die went back to them. | EBGaramond | 17.1 | 393 | TX028 |
+| Player 3: Player 4's 5 was rerolled: it came up 2. | EBGaramond | 17.1 | 393 | TX035 |
 | Player 3: tap a window with a 5 or 6. | EBGaramond | 17.0 | 375 | SC40 |
 | Player 3: tap a window with a 5 or 6. | EBGaramond | 17.1 | 393 | SC40 |
 | Player 4 | Cinzel 700 | 20.1 | 375 | SC29, SC30, SC32, SC48, SC61 |
-| Player 4 | Cinzel 700 | 20.0 | 393 | SC29, SC30, SC32, SC48, SC61 |
+| Player 4 | Cinzel 700 | 20.0 | 393 | SC29, SC30, SC32, SC48, SC61, TX032, TX033, TX035, TX044 |
 | Player 4 wins with 1050, the highest score of 1000 or more. A tie goes to the later player. | EBGaramond | 17.0 | 375 | SC61 |
 | Player 4 wins with 1050, the highest score of 1000 or more. A tie goes to the later player. | EBGaramond | 17.1 | 393 | SC61 |
 | Players | Cinzel 600 | 16.7 | 375 | SC07, SC08 |
 | Players | Cinzel 600 | 17.5 | 393 | SC07, SC08 |
 | POT 0 | Cinzel 700 | 13.9 | 375 | SC17 |
-| POT 0 | Cinzel 700 | 14.2 | 393 | SC17 |
+| POT 0 | Cinzel 700 | 14.2 | 393 | SC17, TX008, TX009, TX011, TX012, TX013, TX014, TX015, TX016, TX021, TX022, TX023, TX024, TX025, TX026, TX027, TX028, TX029, TX033, TX034, TX035, TX044, TX045, TX047 |
+| POT 1 | Cinzel 700 | 14.2 | 393 | TX006, TX007 |
+| POT 3 | Cinzel 700 | 14.2 | 393 | TX020, TX032 |
 | POT 5 | Cinzel 700 | 13.9 | 375 | SC16 |
-| POT 5 | Cinzel 700 | 14.2 | 393 | SC16 |
-| POT 6 | Cinzel 700 | 13.9 | 375 | SC12, SC13, SC14, SC15, SC18, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65 |
-| POT 6 | Cinzel 700 | 14.2 | 393 | SC12, SC13, SC14, SC15, SC18, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65 |
+| POT 5 | Cinzel 700 | 14.2 | 393 | SC16, TX004, TX005, TX018, TX019, TX040, TX042 |
+| POT 6 | Cinzel 700 | 13.9 | 375 | SC12, SC13, SC14, SC15, SC18, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65, SC93, SC94, SC96 |
+| POT 6 | Cinzel 700 | 14.2 | 393 | SC12, SC13, SC14, SC15, SC18, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC28, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65, SC93, SC94, SC96, TX001, TX002, TX003, TX038, TX039 |
 | POT 7 | Cinzel 700 | 13.9 | 375 | SC19 |
 | POT 7 | Cinzel 700 | 14.2 | 393 | SC19 |
-| PRIDE | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11 |
+| PRIDE | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | Pride | EBGaramond | 17.0 | 375 | SC14, SC29, SC30, SC32, SC48, SC61 |
-| PRIDE | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11 |
+| PRIDE | Cinzel 700 | 20.8 | 375 | SC78 |
+| PRIDE | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| PRIDE | Cinzel 700 | 21.8 | 393 | SC78 |
 | Pride · 0 points | EBGaramond | 17.0 | 375 | SC12, SC13 |
-| Pride · 0 points | EBGaramond | 17.1 | 393 | SC12, SC13 |
-| Pride · before your roll | EBGaramond | 17.1 | 393 | SC14, SC29, SC30 |
+| Pride · 0 points | EBGaramond | 17.1 | 393 | SC12, SC13, TX001 |
+| Pride · 160 points · in Purgatory | EBGaramond | 17.1 | 393 | TX008 |
+| Pride · before your roll | EBGaramond | 17.1 | 393 | SC14, SC29, SC30, TX002 |
 | Pride · the winner | EBGaramond | 17.1 | 393 | SC61 |
-| Pride · your turn | EBGaramond | 17.1 | 393 | SC32, SC48 |
+| Pride · your turn | EBGaramond | 17.1 | 393 | SC32, SC48, TX003, TX004, TX006, TX009, TX013, TX042, TX044, TX045 |
 | PURGATORY | Cinzel 700 | 26.0 | 375 | SC48 |
-| PURGATORY | Cinzel 700 | 26.2 | 393 | SC48 |
-| R4 Player 1 (Gluttony): rolled 6, 5, 4, 2, 1, scored 150 [+150, total 780] | EBGaramond | 10.4 | 375 | SC06, SC55, SC64 |
-| R4 Player 1 (Gluttony): rolled 6, 5, 4, 2, 1, scored 150 [+150, total 780] | EBGaramond | 10.9 | 393 | SC06, SC55, SC64 |
-| Reach 1000 and that round is the last: then the highest score of 1000 or more wins. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56 |
-| Reach 1000 and that round is the last: then the highest score of 1000 or more wins. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56 |
+| PURGATORY | Cinzel 700 | 26.2 | 393 | SC48, TX006, TX045 |
+| R1 Player 1 (Gluttony): bought a die for 50 [-50, total 140; Player 2 +20, total 20] | EBGaramond | 10.9 | 393 | TX046 |
+| R1 Player 1 (Gluttony): bought a die for 50 [-50, total 140; Player 4 +20, total 20] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 1 (Gluttony): bought a die for 50 [-50, total 140; Player 4 +20, total 20] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R1 Player 1 (Gluttony): rolled 6, 4, 2, scored 100 [+100, total 100] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 1 (Gluttony): rolled 6, 4, 2, scored 100 [+100, total 100] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67, TX046 |
+| R1 Player 1 (Gluttony): used Feast: a 4 went to the supply for 90 points. [+90, total 190] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 1 (Gluttony): used Feast: a 4 went to the supply for 90 points. [+90, total 190] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67, TX046 |
+| R1 Player 1 (Lust): rolled 1, 4, 1, scored 40 [+40, total 40] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R1 Player 1 (Pride): armed Superiority (free): the first player to target them before their next turn loses 20. [+0, total 800] | EBGaramond | 10.9 | 393 | TX043 |
+| R1 Player 1 (Pride): bought a die for 50 [-50, total 10] | EBGaramond | 10.9 | 393 | TX017 |
+| R1 Player 1 (Pride): bought a die for 50 [-50, total 750; Player 3 +20, total 840] | EBGaramond | 10.9 | 393 | TX043 |
+| R1 Player 1 (Pride): rolled 1, 3, 6, scored 60 [+60, total 60] | EBGaramond | 10.9 | 393 | TX017 |
+| R1 Player 1 (Pride): rolled 1, 6, 4, scored 100 [+100, total 800] | EBGaramond | 10.9 | 393 | TX043 |
+| R1 Player 1 (Sloth): bought a die for 50 [-50, total 730] | EBGaramond | 10.9 | 393 | TX041 |
+| R1 Player 1 (Sloth): rolled 3, 6, 2, scored 60, Slow Drip +40 [+100, total 800] | EBGaramond | 10.9 | 393 | TX041 |
+| R1 Player 1 (Sloth): used Lethargic Aura on Player 2: on their next roll one die is rolled twice and the lower kept. [-20, total 780] | EBGaramond | 10.9 | 393 | TX041 |
+| R1 Player 1 (Wrath): bought a die for 50 [-50, total 10; Player 2 +20, total 20] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R1 Player 1 (Wrath): rolled 3, 6, 1, scored 60 [+60, total 60] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R1 Player 1 (Wrath): used Spark of Rage on Player 2: a 5 was rerolled and came up 1. Player 2 lost 60. [+0, total 10; Player 2 -60, total 10] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R1 Player 2 (Envy): bought a die for 50 [-50, total 800] | EBGaramond | 10.9 | 393 | TX041 |
+| R1 Player 2 (Envy): rolled 1, 4, 5, scored 90, Lethargic Aura (one die rolled twice, the lower kept) [+90, total 850] | EBGaramond | 10.9 | 393 | TX041 |
+| R1 Player 2 (Gluttony): bought a die for 50 [-50, total 100] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R1 Player 2 (Gluttony): rolled 1, 3, 6, scored 60 [+60, total 60] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R1 Player 2 (Gluttony): used Feast: a 6 went to the supply for 90 points. [+90, total 150] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R1 Player 2 (Greed): bought a die for 50 [-50, total 70] | EBGaramond | 10.9 | 393 | TX046 |
+| R1 Player 2 (Greed): rolled 1, 2, 5, scored 50 [+50, total 70] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R1 Player 2 (Greed): rolled 6, 3, 4, scored 100 [+100, total 120] | EBGaramond | 10.9 | 393 | TX046 |
+| R1 Player 2 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 20] | EBGaramond | 10.9 | 393 | TX030, TX031, TX046 |
+| R1 Player 2 (Greed): The Vig: gained 20 from the die Player 3 bought [+20, total 30] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R1 Player 2 (Lust): bought a die for 50 [-50, total 70] | EBGaramond | 10.9 | 393 | TX017 |
+| R1 Player 2 (Lust): rolled 2, 1, 5, scored 50 [+50, total 810] | EBGaramond | 10.9 | 393 | TX043 |
+| R1 Player 2 (Lust): rolled 2, 6, 6, scored 120, Whisper +60 [+120, total 120] | EBGaramond | 10.9 | 393 | TX017 |
+| R1 Player 2 (Lust): used Whisper of Desire on Player 1: swapped a 1 for their 6. [+0, total 0] | EBGaramond | 10.9 | 393 | TX017 |
+| R1 Player 2 (Sloth): bought a die for 50 [-50, total 90; Player 4 +20, total 40] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 2 (Sloth): bought a die for 50 [-50, total 90; Player 4 +20, total 40] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R1 Player 2 (Sloth): rolled 4, 1, 6, scored 100, Slow Drip +40 [+140, total 140] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 2 (Sloth): rolled 4, 1, 6, scored 100, Slow Drip +40 [+140, total 140] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R1 Player 3 (Gluttony): bought a die for 50 [-50, total 0; Player 2 +20, total 30] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R1 Player 3 (Gluttony): rolled 5, 2, 2, scored 50 [+50, total 50] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R1 Player 3 (Greed): rolled 1, 2, 3, scored 0, into Purgatory [+0, total 840] | EBGaramond | 10.9 | 393 | TX043 |
+| R1 Player 3 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 840] | EBGaramond | 10.9 | 393 | TX043 |
+| R1 Player 3 (Pride): declared Hubris: beat 100 and the roll scores 80 more; fail and it is 0. [+0, total 0] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 3 (Pride): declared Hubris: beat 100 and the roll scores 80 more; fail and it is 0. [+0, total 0] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67, TX046 |
+| R1 Player 3 (Pride): rolled 5, 3, 2, scored 0, Hubris -50 [+0, total 0] | EBGaramond | 10.9 | 393 | TX046 |
+| R1 Player 3 (Pride): rolled 6, 5, 5, scored 240, Hubris +80 [+240, total 240] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 3 (Pride): rolled 6, 5, 5, scored 240, Hubris +80 [+240, total 240] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R1 Player 3 (Wrath): bought a die for 50 [-50, total 90] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R1 Player 3 (Wrath): rolled 4, 4, 6, scored 140 [+140, total 140] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R1 Player 3 (Wrath): used Spark of Rage on Player 4: a 5 was rerolled and came up 3. Player 4 lost 50. [+0, total 90; Player 4 -50, total 0] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R1 Player 4 (Envy): rolled 1, 1, 5, scored 50 [+50, total 50] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R1 Player 4 (Greed): bought a die for 50 [-50, total 50] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 4 (Greed): bought a die for 50 [-50, total 50] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R1 Player 4 (Greed): rolled 6, 2, 3, scored 60 [+60, total 100] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 4 (Greed): rolled 6, 2, 3, scored 60 [+60, total 100] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R1 Player 4 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 20] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 4 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 20] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R1 Player 4 (Greed): The Vig: gained 20 from the die Player 2 bought [+20, total 40] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R1 Player 4 (Greed): The Vig: gained 20 from the die Player 2 bought [+20, total 40] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R10 Player 1 (Wrath): FINAL ROUND: on 1120, the score to beat [+0, total 1120] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R10 Player 1 (Wrath): rolled 1, 2, 6, 4, 3, 6, scored 160 [+160, total 1120] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R10 Player 1 (Wrath): used Spark of Rage on Player 2: a 5 was rerolled and came up 5. [+0, total 1120] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R10 Player 1 (Wrath): used Vengeful Strike (free) on Player 3, who chose to give a die for 2 full rounds. [+0, total 1120] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R10 Player 1 (Wrath): wins at the end of round 10 with 1120 points [+0, total 1120] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R10 Player 2 (Greed): rolled 3, 5, 2, 2, 3, 3, scored 50 [+50, total 720] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R10 Player 2 (Greed): used Cut a Deal on Player 1, who chose to give a die for 1 full round. [-10, total 710] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R10 Player 3 (Gluttony): rolled 3, 4, 5, scored 90 [+90, total 720] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R10 Player 3 (Gluttony): used Voracious Bite (free) on Player 2: stole 20. [+20, total 740; Player 2 -20, total 690] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 1 (Gluttony): bought a die for 50 [-50, total 180; Player 2 +20, total 90] | EBGaramond | 10.9 | 393 | TX046 |
+| R2 Player 1 (Gluttony): bought a die for 50 [-50, total 180; Player 4 +20, total 70] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 1 (Gluttony): bought a die for 50 [-50, total 180; Player 4 +20, total 70] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 1 (Gluttony): rolled 3, 4, 5, scored 90 [+90, total 230] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 1 (Gluttony): rolled 3, 4, 5, scored 90 [+90, total 230] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 1 (Gluttony): rolled 4, 5, 2, scored 90 [+90, total 230] | EBGaramond | 10.9 | 393 | TX046 |
+| R2 Player 1 (Lust): bought a die for 50 [-50, total 110] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R2 Player 1 (Lust): rolled 3, 6, 6, scored 120, Whisper +60 [+120, total 160] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R2 Player 1 (Lust): used Whisper of Desire on Player 3: swapped a 1 for their 6. [+0, total 40] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R2 Player 1 (Pride): bought a die for 50 [-50, total 880] | EBGaramond | 10.9 | 393 | TX043 |
+| R2 Player 1 (Pride): declared Hubris: beat 0 and the roll scores 80 more; fail and it is 0. [+0, total 750] | EBGaramond | 10.9 | 393 | TX043 |
+| R2 Player 1 (Pride): rolled 2, 5, 4, 1, scored 90 [+90, total 100] | EBGaramond | 10.9 | 393 | TX017 |
+| R2 Player 1 (Pride): rolled 3, 3, 5, 5, scored 180, Hubris +80 [+180, total 930] | EBGaramond | 10.9 | 393 | TX043 |
+| R2 Player 1 (Sloth): bought a die for 50 [-50, total 830] | EBGaramond | 10.9 | 393 | TX041 |
+| R2 Player 1 (Sloth): rolled 3, 6, 3, 5, scored 110, Slow Drip +40 [+150, total 880] | EBGaramond | 10.9 | 393 | TX041 |
+| R2 Player 1 (Wrath): bought a die for 50 [-50, total 70; Player 2 +20, total 50] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 1 (Wrath): rolled 3, 6, 5, 2, scored 110 [+110, total 120] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 1 (Wrath): used Spark of Rage on Player 3: a 5 was rerolled and came up 3. [+0, total 70] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 2 (Envy): bought a die for 50 [-50, total 830] | EBGaramond | 10.9 | 393 | TX041 |
+| R2 Player 2 (Envy): paid for Jealous Grasp. Player 2 (Envy) copied Slow Drip: 40 more. [+20, total 880] | EBGaramond | 10.9 | 393 | TX041 |
+| R2 Player 2 (Envy): rolled 1, 6, 1, 3, scored 60 [+60, total 860] | EBGaramond | 10.9 | 393 | TX041 |
+| R2 Player 2 (Gluttony): bought a die for 50 [-50, total 180] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R2 Player 2 (Gluttony): rolled 4, 5, 4, scored 130 [+130, total 230] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R2 Player 2 (Greed): bought a die for 50 [-50, total 170] | EBGaramond | 10.9 | 393 | TX046 |
+| R2 Player 2 (Greed): rolled 1, 4, 5, scored 90 [+90, total 140] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 2 (Greed): rolled 4, 5, 4, 3, scored 130 [+130, total 220] | EBGaramond | 10.9 | 393 | TX046 |
+| R2 Player 2 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 50] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 2 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 90] | EBGaramond | 10.9 | 393 | TX046 |
+| R2 Player 2 (Greed): The Vig: gained 20 from the die Player 3 bought [+20, total 160] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 2 (Greed): The Vig: gained 20 from the die Player 3 bought [+20, total 190] | EBGaramond | 10.9 | 393 | TX046 |
+| R2 Player 2 (Lust): bought a die for 50 [-50, total 70] | EBGaramond | 10.9 | 393 | TX017 |
+| R2 Player 2 (Lust): bought a die for 50 [-50, total 860] | EBGaramond | 10.9 | 393 | TX043 |
+| R2 Player 2 (Lust): rolled 2, 6, 5, scored 110 [+110, total 920] | EBGaramond | 10.9 | 393 | TX043 |
+| R2 Player 2 (Lust): rolled 3, 1, 5, 1, scored 50 [+50, total 120] | EBGaramond | 10.9 | 393 | TX017 |
+| R2 Player 2 (Lust): used Entangling Allure on Player 1 and Player 3: they picked a 5 and a 1. No match: the two dice swapped. [-10, total 910] | EBGaramond | 10.9 | 393 | TX043 |
+| R2 Player 2 (Sloth): bought a die for 50 [-50, total 130; Player 4 +20, total 90] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 2 (Sloth): bought a die for 50 [-50, total 130; Player 4 +20, total 90] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 2 (Sloth): rolled 3, 1, 1, 5, scored 50, Slow Drip +40 [+90, total 180] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 2 (Sloth): rolled 3, 1, 1, 5, scored 50, Slow Drip +40 [+90, total 180] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 3 (Gluttony): bought a die for 50 [-50, total 0; Player 2 +20, total 160] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 3 (Gluttony): rolled 3, 3, 3, 5, scored 50 [+50, total 50] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 3 (Gluttony): used Feast: a 5 went to the supply for 90 points. [+90, total 90] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R2 Player 3 (Greed): bought a die for 50 [-50, total 830] | EBGaramond | 10.9 | 393 | TX043 |
+| R2 Player 3 (Greed): rolled 3, 3, 1, scored 0, out of Purgatory [+0, total 840] | EBGaramond | 10.9 | 393 | TX043 |
+| R2 Player 3 (Greed): used Cut a Deal on Player 1, who chose to pay 50. [+40, total 880; Player 1 -50, total 830] | EBGaramond | 10.9 | 393 | TX043 |
+| R2 Player 3 (Pride): bought a die for 50 [-50, total 290; Player 4 +20, total 110] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 3 (Pride): bought a die for 50 [-50, total 290; Player 4 +20, total 110] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 3 (Pride): bought a die for 50 [-50, total 70; Player 2 +20, total 190] | EBGaramond | 10.9 | 393 | TX046 |
+| R2 Player 3 (Pride): rolled 1, 4, 6, scored 100 [+100, total 340] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 3 (Pride): rolled 1, 4, 6, scored 100 [+100, total 340] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 3 (Pride): rolled 6, 6, 2, scored 120 [+120, total 120] | EBGaramond | 10.9 | 393 | TX046 |
+| R2 Player 3 (Wrath): rolled 4, 2, 1, 2, scored 40 [+40, total 130] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R2 Player 4 (Envy): rolled 4, 1, 6, scored 100, Glance +60 [+100, total 100] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R2 Player 4 (Envy): used Green-Eyed Glance: one die of the next roll is not rolled and shows 6, copied from Player 1. [+0, total 0] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R2 Player 4 (Greed): bought a die for 50 [-50, total 160] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 4 (Greed): bought a die for 50 [-50, total 160] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 4 (Greed): rolled 5, 1, 5, 3, scored 100 [+100, total 210] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 4 (Greed): rolled 5, 1, 5, 3, scored 100 [+100, total 210] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 4 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 70] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 4 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 70] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 4 (Greed): The Vig: gained 20 from the die Player 2 bought [+20, total 90] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 4 (Greed): The Vig: gained 20 from the die Player 2 bought [+20, total 90] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R2 Player 4 (Greed): The Vig: gained 20 from the die Player 3 bought [+20, total 110] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R2 Player 4 (Greed): The Vig: gained 20 from the die Player 3 bought [+20, total 110] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R3 Player 1 (Gluttony): bought a die for 50 [-50, total 280; Player 2 +20, total 210] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 1 (Gluttony): bought a die for 50 [-50, total 320; Player 4 +20, total 180] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R3 Player 1 (Gluttony): bought a die for 50 [-50, total 320; Player 4 +20, total 180] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R3 Player 1 (Gluttony): rolled 4, 3, 6, 2, scored 100 [+100, total 280] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R3 Player 1 (Gluttony): rolled 4, 3, 6, 2, scored 100 [+100, total 280] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R3 Player 1 (Gluttony): rolled 5, 5, 2, 5, scored 150 [+150, total 330] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 1 (Gluttony): used Feast: a 4 went to the supply for 90 points. [+90, total 370] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R3 Player 1 (Gluttony): used Feast: a 4 went to the supply for 90 points. [+90, total 370] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R3 Player 1 (Gluttony): used Feast: a 5 went to the supply for 90 points. [+90, total 370] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 1 (Lust): bought a die for 50 [-50, total 90] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 1 (Lust): rolled 4, 3, 6, 3, scored 100 [+100, total 210] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 1 (Pride): bought a die for 50 [-50, total 160] | EBGaramond | 10.9 | 393 | TX017 |
+| R3 Player 1 (Pride): bought a die for 50 [-50, total 960; Player 3 +20, total 850] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 1 (Pride): declared Hubris: beat 0 and the roll scores 80 more; fail and it is 0. [+0, total 830] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 1 (Pride): FINAL ROUND: on 1010, the score to beat [+0, total 1010] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 1 (Pride): rolled 1, 2, 6, 3, 4, scored 180, Hubris +80 [+180, total 1010] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 1 (Pride): rolled 5, 6, 1, 3, scored 110 [+110, total 210] | EBGaramond | 10.9 | 393 | TX017 |
+| R3 Player 1 (Sloth): bought a die for 50 [-50, total 900] | EBGaramond | 10.9 | 393 | TX041 |
+| R3 Player 1 (Sloth): rolled 2, 1, 5, 5, 2, scored 100, Slow Drip +40 [+140, total 970] | EBGaramond | 10.9 | 393 | TX041 |
+| R3 Player 1 (Sloth): used Lethargic Aura on Player 2: on their next roll one die is rolled twice and the lower kept. [-20, total 950] | EBGaramond | 10.9 | 393 | TX041 |
+| R3 Player 1 (Wrath): bought a die for 50 [-50, total 200; Player 2 +20, total 170] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R3 Player 1 (Wrath): rolled 1, 2, 6, 6, 6, scored 180 [+180, total 250] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R3 Player 1 (Wrath): used Spark of Rage on Player 2: a 5 was rerolled and came up 4. Player 2 lost 10. [+0, total 250; Player 2 -10, total 150] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R3 Player 2 (Envy): bought a die for 50 [-50, total 980] | EBGaramond | 10.9 | 393 | TX041 |
+| R3 Player 2 (Envy): FINAL ROUND: on 1030, the score to beat [+0, total 1030] | EBGaramond | 10.9 | 393 | TX041 |
+| R3 Player 2 (Envy): rolled 3, 6, 4, 6, 4, scored 200, Lethargic Aura (one die rolled twice, the lower kept) [+200, total 1030] | EBGaramond | 10.9 | 393 | TX041 |
+| R3 Player 2 (Gluttony): bought a die for 50 [-50, total 230] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 2 (Gluttony): rolled 1, 4, 6, 1, scored 100 [+100, total 280] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 2 (Gluttony): used Feast: a 4 went to the supply for 90 points. [+90, total 320] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 2 (Greed): bought a die for 50 [-50, total 160] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R3 Player 2 (Greed): bought a die for 50 [-50, total 320] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 2 (Greed): rolled 2, 3, 4, scored 40 [+40, total 210] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R3 Player 2 (Greed): rolled 2, 6, 6, 3, 4, scored 160 [+160, total 370] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 2 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 170] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R3 Player 2 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 210] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 2 (Greed): The Vig: gained 20 from the die Player 3 bought [+20, total 330] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 2 (Greed): used Cut a Deal on Player 1, who chose to give a die for 1 full round. [-10, total 310] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 2 (Lust): bought a die for 50 [-50, total 290] | EBGaramond | 10.9 | 393 | TX017 |
+| R3 Player 2 (Lust): bought a die for 50 [-50, total 920; Player 3 +20, total 870] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 2 (Lust): rolled 5, 6, 3, 2, scored 110, Whisper +0 [+110, total 970] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 2 (Lust): rolled 6, 4, 5, 6, 6, scored 270, Whisper +60 [+270, total 340] | EBGaramond | 10.9 | 393 | TX017 |
+| R3 Player 2 (Lust): used Whisper of Desire on Player 1: swapped a 1 for their 6. [+0, total 70] | EBGaramond | 10.9 | 393 | TX017 |
+| R3 Player 2 (Lust): used Whisper of Desire on Player 3: swapped a 1 for their 3. [+0, total 860] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 2 (Lust): Whisper of Desire refused: a 1 for a 6 or 4; a 2 for a 6 or 4. A swap cannot be what takes you to 1000. [+0, total 860] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 2 (Sloth): rolled 3, 4, 4, 1, 4, scored 120 [+120, total 250] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R3 Player 2 (Sloth): rolled 3, 4, 4, 1, 4, scored 120 [+120, total 250] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R3 Player 3 (Gluttony): rolled 4, 1, 3, 2, scored 40 [+40, total 130] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R3 Player 3 (Greed): FINAL ROUND: on 1020, the score to beat [+0, total 1020] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 3 (Greed): rolled 1, 6, 1, 5, scored 110 [+110, total 980] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 3 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 850] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 3 (Greed): The Vig: gained 20 from the die Player 2 bought [+20, total 870] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 3 (Greed): used Cut a Deal on Player 2, who chose to pay 50. [+40, total 1020; Player 2 -50, total 870] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 3 (Greed): wins at the end of round 3 with 1020 points [+0, total 1020] | EBGaramond | 10.9 | 393 | TX043 |
+| R3 Player 3 (Pride): armed Superiority: the first player to target them before their next turn loses 20. [-40, total 350] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R3 Player 3 (Pride): armed Superiority: the first player to target them before their next turn loses 20. [-40, total 350] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R3 Player 3 (Pride): bought a die for 50 [-50, total 20; Player 2 +20, total 330] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 3 (Pride): declared Hubris: beat 160 and the roll scores 80 more; fail and it is 0. [+0, total 70] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 3 (Pride): rolled 1, 4, 5, 6, scored 0, Hubris -150 [+0, total 70] | EBGaramond | 10.9 | 393 | TX046 |
+| R3 Player 3 (Pride): rolled 4, 3, 6, 3, scored 100 [+100, total 390] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R3 Player 3 (Pride): rolled 4, 3, 6, 3, scored 100 [+100, total 390] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R3 Player 3 (Wrath): bought a die for 50 [-50, total 130] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 3 (Wrath): rolled 2, 1, 1, 5, scored 50 [+50, total 180] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 3 (Wrath): used Spark of Rage on Player 1: a 6 was rerolled and came up 2. Player 1 lost 70. [+0, total 130; Player 1 -70, total 140] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 3 (Wrath): used Spark of Rage on Player 2: a 6 was rerolled and came up 4. Player 2 lost 20. [+0, total 180; Player 2 -20, total 300] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 4 (Envy): bought a die for 50 [-50, total 150] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 4 (Envy): rolled 2, 5, 5, scored 100 [+100, total 200] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R3 Player 4 (Greed): rolled 3, 3, 3, 6, 2, scored 60 [+60, total 240] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R3 Player 4 (Greed): rolled 3, 3, 3, 6, 2, scored 60 [+60, total 240] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R3 Player 4 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 180] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R3 Player 4 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 180] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R4 Player 1 (Gluttony): rolled 3, 1, 3, scored 0, into Purgatory [+0, total 370] | EBGaramond | 10.9 | 393 | TX046 |
+| R4 Player 1 (Gluttony): rolled 3, 2, 2, 5, scored 50 [+50, total 370] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R4 Player 1 (Gluttony): rolled 3, 2, 2, 5, scored 50 [+50, total 370] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R4 Player 1 (Gluttony): rolled 6, 5, 4, 2, 1, scored 150 [+150, total 780] | EBGaramond | 10.4 | 375 | SC64 |
+| R4 Player 1 (Gluttony): rolled 6, 5, 4, 2, 1, scored 150 [+150, total 780] | EBGaramond | 10.9 | 393 | SC64 |
+| R4 Player 1 (Gluttony): used Voracious Bite on Player 2: stole 20. [+0, total 370; Player 2 -20, total 230] | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| R4 Player 1 (Gluttony): used Voracious Bite on Player 2: stole 20. [+0, total 370; Player 2 -20, total 230] | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| R4 Player 1 (Lust): rolled 4, 4, 4, 4, 4, scored 200 [+200, total 830] | EBGaramond | 10.4 | 375 | SC95 |
+| R4 Player 1 (Lust): rolled 4, 4, 4, 4, 4, scored 200 [+200, total 830] | EBGaramond | 10.9 | 393 | SC95 |
+| R4 Player 1 (Lust): rolled 6, 6, 4, 5, 5, scored 260, Whisper +50 [+260, total 350] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R4 Player 1 (Lust): used Entangling Allure on Player 2 and Player 3: they picked a 4 and a 4. A match, but neither can go below 2 dice: no die taken. [-10, total 820] | EBGaramond | 10.4 | 375 | SC95 |
+| R4 Player 1 (Lust): used Entangling Allure on Player 2 and Player 3: they picked a 4 and a 4. A match, but neither can go below 2 dice: no die taken. [-10, total 820] | EBGaramond | 10.9 | 393 | SC95 |
+| R4 Player 1 (Lust): used Whisper of Desire on Player 3: swapped a 2 for their 5. [+0, total 90] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R4 Player 1 (Pride): rolled 3, 1, 1, 1, 1, scored 0, into Purgatory [+0, total 160] | EBGaramond | 10.9 | 393 | TX017 |
+| R4 Player 1 (Sloth): FINAL ROUND: on 1040, the score to beat [+0, total 1040] | EBGaramond | 10.9 | 393 | TX041 |
+| R4 Player 1 (Sloth): rolled 1, 1, 6, 3, 4, 3, scored 100, Slow Drip +40 [+140, total 1040] | EBGaramond | 10.9 | 393 | TX041 |
+| R4 Player 1 (Sloth): the score to beat is now 1050 [+0, total 1050] | EBGaramond | 10.9 | 393 | TX041 |
+| R4 Player 1 (Sloth): used Lethargic Aura (free) on Player 2: on their next roll one die is rolled twice and the lower kept. [+10, total 1050] | EBGaramond | 10.9 | 393 | TX041 |
+| R4 Player 1 (Wrath): rolled 5, 4, 5, 6, 2, 5, scored 250 [+250, total 450] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R4 Player 2 (Envy): rolled 1, 2, 2, 5, 6, 6, scored 170, Lethargic Aura (one die rolled twice, the lower kept) [+170, total 1150] | EBGaramond | 10.9 | 393 | TX041 |
+| R4 Player 2 (Envy): the score to beat is now 1150 [+0, total 1150] | EBGaramond | 10.9 | 393 | TX041 |
+| R4 Player 2 (Envy): wins at the end of round 4 with 1150 points [+0, total 1150] | EBGaramond | 10.9 | 393 | TX041 |
+| R4 Player 2 (Gluttony): rolled 3, 2, 4, 5, scored 90 [+90, total 390] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R4 Player 2 (Greed): bought a die for 50 [-50, total 150] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R4 Player 2 (Greed): rolled 4, 2, 2, 1, scored 40 [+40, total 200] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R4 Player 2 (Greed): rolled 6, 1, 3, 2, 3, 4, 2, scored 100 [+100, total 430] | EBGaramond | 10.9 | 393 | TX046 |
+| R4 Player 2 (Lust): bought a die for 50 [-50, total 500] | EBGaramond | 10.9 | 393 | TX017 |
+| R4 Player 2 (Lust): FINAL ROUND: on 1000, the score to beat [+0, total 1000] | EBGaramond | 10.4 | 375 | SC92 |
+| R4 Player 2 (Lust): FINAL ROUND: on 1000, the score to beat [+0, total 1000] | EBGaramond | 10.9 | 393 | SC92 |
+| R4 Player 2 (Lust): rolled 6, 5, 5, 6, 2, 4, scored 260 [+260, total 550] | EBGaramond | 10.9 | 393 | TX017 |
+| R4 Player 2 (Sloth): rolled 3, 4, 6, 6, 3, scored 160 [+160, total 390] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R4 Player 2 (Sloth): rolled 3, 4, 6, 6, 3, scored 160 [+160, total 390] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R4 Player 2 (Sloth): used Lethargic Aura on Player 1: on their next roll one die is rolled twice and the lower kept. [-20, total 370] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R4 Player 2 (Sloth): used Lethargic Aura on Player 1: on their next roll one die is rolled twice and the lower kept. [-20, total 370] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R4 Player 3 (Gluttony): rolled 4, 5, 4, 6, scored 190 [+190, total 320] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R4 Player 3 (Pride): armed Superiority: the first player to target them before their next turn loses 20. [-40, total 370] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R4 Player 3 (Pride): armed Superiority: the first player to target them before their next turn loses 20. [-40, total 370] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R4 Player 3 (Pride): rolled 1, 2, 1, 5, 6, scored 110 [+110, total 130] | EBGaramond | 10.9 | 393 | TX046 |
+| R4 Player 3 (Pride): rolled 6, 3, 3, 3, scored 60 [+60, total 410] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R4 Player 3 (Pride): rolled 6, 3, 3, 3, scored 60 [+60, total 410] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R4 Player 3 (Wrath): rolled 2, 6, 5, 5, 5, scored 210 [+210, total 340] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R4 Player 3 (Wrath): used Spark of Rage on Player 2: a 5 was rerolled and came up 6. Player 2 gained 10. [+0, total 340; Player 2 +10, total 400] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R4 Player 4 (Envy): rolled 3, 6, 2, 4, scored 100 [+100, total 250] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R4 Player 4 (Greed): rolled 1, 4, 3, 5, 1, scored 90 [+90, total 330] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R4 Player 4 (Greed): rolled 1, 4, 3, 5, 1, scored 90 [+90, total 330] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R4 Player 4 (Pride): rolled 6, 4, scored 100 [+100, total 1000] | EBGaramond | 10.4 | 375 | SC92 |
+| R4 Player 4 (Pride): rolled 6, 4, scored 100 [+100, total 1000] | EBGaramond | 10.9 | 393 | SC92 |
+| R4 Player 4 (Pride): the score to beat is now 1000 [+0, total 1000] | EBGaramond | 10.4 | 375 | SC92 |
+| R4 Player 4 (Pride): the score to beat is now 1000 [+0, total 1000] | EBGaramond | 10.9 | 393 | SC92 |
+| R4 Player 4 (Pride): tie at 1000: the later player wins [+0, total 1000] | EBGaramond | 10.4 | 375 | SC92 |
+| R4 Player 4 (Pride): tie at 1000: the later player wins [+0, total 1000] | EBGaramond | 10.9 | 393 | SC92 |
+| R4 Player 4 (Pride): wins at the end of round 4 with 1000 points [+0, total 1000] | EBGaramond | 10.4 | 375 | SC92 |
+| R4 Player 4 (Pride): wins at the end of round 4 with 1000 points [+0, total 1000] | EBGaramond | 10.9 | 393 | SC92 |
+| R5 Player 1 (Gluttony): bought a die for 50 [-50, total 460; Player 4 +20, total 350] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R5 Player 1 (Gluttony): bought a die for 50 [-50, total 460; Player 4 +20, total 350] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R5 Player 1 (Gluttony): bought a die for 50 [-50, total 470; Player 2 +20, total 450] | EBGaramond | 10.9 | 393 | TX046 |
+| R5 Player 1 (Gluttony): rolled 2, 2, 5, 2, scored 50, Lethargic Aura (one die rolled twice, the lower kept) [+50, total 420] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R5 Player 1 (Gluttony): rolled 2, 2, 5, 2, scored 50, Lethargic Aura (one die rolled twice, the lower kept) [+50, total 420] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R5 Player 1 (Gluttony): rolled 3, 2, 6, 1, scored 60, out of Purgatory [+60, total 430] | EBGaramond | 10.9 | 393 | TX046 |
+| R5 Player 1 (Gluttony): used Feast: a 5 went to the supply for 90 points. [+90, total 510] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R5 Player 1 (Gluttony): used Feast: a 5 went to the supply for 90 points. [+90, total 510] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R5 Player 1 (Gluttony): used Feast: a 6 went to the supply for 90 points. [+90, total 520] | EBGaramond | 10.9 | 393 | TX046 |
+| R5 Player 1 (Lust): rolled 5, 6, 1, 1, 6, scored 170 [+170, total 520] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R5 Player 1 (Lust): used Entangling Allure on Player 4 and Player 2: they picked a 4 and a 6. No match: the two dice swapped. [-10, total 510] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R5 Player 1 (Pride): rolled 1, 2, 3, 2, 2, scored 0, out of Purgatory [+0, total 160] | EBGaramond | 10.9 | 393 | TX017 |
+| R5 Player 1 (Wrath): rolled 1, 2, 5, 1, 1, 5, scored 100 [+100, total 550] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R5 Player 1 (Wrath): used Spark of Rage on Player 3: a 6 was rerolled and came up 1. Player 3 lost 70. [+0, total 550; Player 3 -70, total 250] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R5 Player 2 (Gluttony): rolled 1, 1, 2, 3, scored 0, into Purgatory [+0, total 400] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R5 Player 2 (Greed): rolled 4, 2, 2, 2, 5, scored 90 [+90, total 240] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R5 Player 2 (Greed): rolled 6, 5, 6, 1, 3, 1, scored 170 [+170, total 620] | EBGaramond | 10.9 | 393 | TX046 |
+| R5 Player 2 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 450] | EBGaramond | 10.9 | 393 | TX046 |
+| R5 Player 2 (Greed): used Cut a Deal on Player 3, who chose to pay 50. [+40, total 660; Player 3 -50, total 80] | EBGaramond | 10.9 | 393 | TX046 |
+| R5 Player 2 (Lust): rolled 6, 3, 4, 6, 1, 6, 3, scored 220, Whisper +0 [+220, total 720] | EBGaramond | 10.9 | 393 | TX017 |
+| R5 Player 2 (Lust): used Whisper of Desire on Player 1: swapped a 1 for their 3. [+0, total 500] | EBGaramond | 10.9 | 393 | TX017 |
+| R5 Player 2 (Sloth): rolled 2, 4, 1, 1, 1, scored 40, Slow Drip +40 [+80, total 450] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R5 Player 2 (Sloth): rolled 2, 4, 1, 1, 1, scored 40, Slow Drip +40 [+80, total 450] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R5 Player 2 (Sloth): used Lethargic Aura (free) on Player 3: on their next roll one die is rolled twice and the lower kept. Superiority: Player 2 lost 20 for targeting Player 3. [-10, total 440] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R5 Player 2 (Sloth): used Lethargic Aura (free) on Player 3: on their next roll one die is rolled twice and the lower kept. Superiority: Player 2 lost 20 for targeting Player 3. [-10, total 440] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R5 Player 3 (Gluttony): rolled 3, 1, 3, 2, scored 0, into Purgatory [+0, total 250] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R5 Player 3 (Pride): declared Hubris: beat 40 and the roll scores 80 more; fail and it is 0. [+0, total 370] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R5 Player 3 (Pride): declared Hubris: beat 40 and the roll scores 80 more; fail and it is 0. [+0, total 370] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R5 Player 3 (Pride): rolled 4, 6, 1, 4, scored 220, Hubris +80, Lethargic Aura (one die rolled twice, the lower kept) [+220, total 590] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R5 Player 3 (Pride): rolled 4, 6, 1, 4, scored 220, Hubris +80, Lethargic Aura (one die rolled twice, the lower kept) [+220, total 590] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R5 Player 3 (Pride): rolled 6, 4, 5, 6, 3, scored 210 [+210, total 290] | EBGaramond | 10.9 | 393 | TX046 |
+| R5 Player 3 (Wrath): rolled 5, 5, 5, 1, 6, scored 210 [+210, total 550] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R5 Player 3 (Wrath): used Spark of Rage on Player 4: a 6 was rerolled and came up 4. Player 4 lost 20. [+0, total 500; Player 4 -20, total 430] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R5 Player 3 (Wrath): used Vengeful Strike on Player 1, who chose to lose points: 50 lost. [-50, total 500; Player 1 -50, total 460] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R5 Player 4 (Envy): paid for Jealous Grasp. Player 4 (Envy) used Spark of Rage on Player 1: a 6 was rerolled and came up 6. [-20, total 410] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R5 Player 4 (Envy): rolled 6, 5, 4, 5, scored 200 [+200, total 450] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R5 Player 4 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 350] | EBGaramond | 10.4 | 375 | SC06, SC66 |
+| R5 Player 4 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 350] | EBGaramond | 10.9 | 393 | SC06, SC66 |
+| R6 Player 1 (Gluttony): rolled 5, 5, 4, 6, scored 200 [+200, total 670] | EBGaramond | 10.9 | 393 | TX046 |
+| R6 Player 1 (Gluttony): used Voracious Bite on Player 2: stole 20. [+0, total 670; Player 2 -20, total 640] | EBGaramond | 10.9 | 393 | TX046 |
+| R6 Player 1 (Lust): rolled 5, 3, 1, 1, 6, scored 110 [+110, total 570] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R6 Player 1 (Pride): rolled 2, 1, 1, 3, 6, scored 60 [+60, total 220] | EBGaramond | 10.9 | 393 | TX017 |
+| R6 Player 1 (Wrath): rolled 2, 1, 2, 4, 3, 6, scored 100 [+100, total 650] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R6 Player 1 (Wrath): used Spark of Rage on Player 2: a 5 was rerolled and came up 6. Player 2 gained 10. [+0, total 650; Player 2 +10, total 250] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R6 Player 2 (Gluttony): bought a die for 50 [-50, total 480] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R6 Player 2 (Gluttony): rolled 4, 2, 3, 3, scored 40, out of Purgatory [+40, total 440] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R6 Player 2 (Gluttony): used Feast: a 4 went to the supply for 90 points. [+90, total 530] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R6 Player 2 (Greed): rolled 2, 6, 6, 1, 3, scored 120 [+120, total 370] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R6 Player 2 (Greed): rolled 3, 2, 3, 3, 3, 5, scored 50 [+50, total 690] | EBGaramond | 10.9 | 393 | TX046 |
+| R6 Player 2 (Greed): used Cut a Deal on Player 1, who chose to pay 50. [+40, total 410; Player 1 -50, total 600] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R6 Player 2 (Greed): used Cut a Deal on Player 1, who chose to pay 50. [+40, total 730; Player 1 -50, total 620] | EBGaramond | 10.9 | 393 | TX046 |
+| R6 Player 2 (Lust): rolled 2, 2, 5, 1, 4, 6, 6, scored 210 [+210, total 930] | EBGaramond | 10.9 | 393 | TX017 |
+| R6 Player 2 (Lust): used Entangling Allure on Player 1: Player 2 picked a 4 and Player 1 a 1. No match: the two dice swapped. [-10, total 920] | EBGaramond | 10.9 | 393 | TX017 |
+| R6 Player 3 (Gluttony): rolled 3, 5, 5, 1, scored 100, out of Purgatory [+100, total 350] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R6 Player 3 (Gluttony): used Voracious Bite on Player 1: stole 20. [+0, total 350; Player 1 -20, total 580] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R6 Player 3 (Pride): armed Superiority: the first player to target them before their next turn loses 20. [-40, total 400] | EBGaramond | 10.9 | 393 | TX046 |
+| R6 Player 3 (Pride): rolled 2, 5, 4, 6, 3, scored 150 [+150, total 440] | EBGaramond | 10.9 | 393 | TX046 |
+| R6 Player 3 (Wrath): rolled 3, 5, 6, 1, 5, scored 160 [+160, total 660] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R6 Player 3 (Wrath): used Spark of Rage on Player 1: a 6 was rerolled and came up 1. Player 1 lost 70. [+0, total 660; Player 1 -70, total 500] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R6 Player 4 (Envy): bought a die for 50 [-50, total 570] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R6 Player 4 (Envy): paid for Jealous Grasp. Player 4 (Envy) used Feast: a 4 went to the supply for 90 points. [+70, total 620] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R6 Player 4 (Envy): rolled 2, 4, 5, 5, scored 140 [+140, total 550] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R7 Player 1 (Gluttony): rolled 1, 2, 5, 4, scored 90 [+90, total 710] | EBGaramond | 10.9 | 393 | TX046 |
+| R7 Player 1 (Lust): rolled 3, 5, 5, 6, 5, scored 210 [+210, total 710] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R7 Player 1 (Lust): used Entangling Allure on Player 2 and Player 3: they picked a 3 and a 1. No match: the two dice swapped. [-10, total 700] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R7 Player 1 (Pride): armed Superiority: the first player to target them before their next turn loses 20. [-40, total 400] | EBGaramond | 10.9 | 393 | TX017 |
+| R7 Player 1 (Pride): rolled 4, 4, 5, 4, 5, scored 220 [+220, total 440] | EBGaramond | 10.9 | 393 | TX017 |
+| R7 Player 1 (Wrath): rolled 6, 1, 3, 2, 4, 5, scored 150 [+150, total 730] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R7 Player 1 (Wrath): used Spark of Rage on Player 2: a 6 was rerolled and came up 2. Player 2 lost 70. [+0, total 680; Player 2 -70, total 400] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R7 Player 1 (Wrath): used Vengeful Strike on Player 2, who chose to give a die for 2 full rounds. [-50, total 680] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R7 Player 2 (Gluttony): rolled 2, 1, 3, 2, scored 0, into Purgatory [+0, total 480] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R7 Player 2 (Greed): rolled 4, 1, 1, 3, 2, 6, scored 100 [+100, total 830] | EBGaramond | 10.9 | 393 | TX046 |
+| R7 Player 2 (Greed): rolled 6, 2, 2, 3, scored 60 [+60, total 470] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R7 Player 2 (Greed): used Cut a Deal on Player 3, who chose to give a die for 1 full round. [-10, total 390] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R7 Player 2 (Lust): FINAL ROUND: on 1120, the score to beat [+0, total 1120] | EBGaramond | 10.9 | 393 | TX017 |
+| R7 Player 2 (Lust): rolled 2, 1, 1, 4, 5, 5, 6, scored 200 [+200, total 1120] | EBGaramond | 10.9 | 393 | TX017 |
+| R7 Player 2 (Lust): the score to beat is now 1090 [+0, total 1090] | EBGaramond | 10.9 | 393 | TX017 |
+| R7 Player 2 (Lust): used Entangling Allure on Player 1: Player 2 picked a 1 and Player 1 a 4. No match: the two dice swapped. Superiority: Player 2 lost 20 for targeting Player 1. [-30, total 1090] | EBGaramond | 10.9 | 393 | TX017 |
+| R7 Player 2 (Lust): wins at the end of round 7 with 1090 points [+0, total 1090] | EBGaramond | 10.9 | 393 | TX017 |
+| R7 Player 3 (Gluttony): rolled 1, 5, 5, scored 100 [+100, total 450] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R7 Player 3 (Gluttony): used Voracious Bite on Player 2: stole 20. [+0, total 450; Player 2 -20, total 370] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R7 Player 3 (Pride): rolled 3, 3, 3, 2, 1, scored 0, into Purgatory [+0, total 400] | EBGaramond | 10.9 | 393 | TX046 |
+| R7 Player 3 (Wrath): rolled 2, 4, 1, 5, 6, scored 150 [+150, total 810] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R7 Player 3 (Wrath): used Spark of Rage on Player 1: a 6 was rerolled and came up 2. Player 1 lost 70. [+0, total 760; Player 1 -70, total 630] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R7 Player 3 (Wrath): used Vengeful Strike on Player 2, who chose to give a die for 2 full rounds. [-50, total 760] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R7 Player 4 (Envy): paid for Jealous Grasp. Player 4 (Envy) used Spark of Rage on Player 3: a 6 was rerolled and came up 2. Player 3 lost 70. [-20, total 600; Player 3 -70, total 690] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R7 Player 4 (Envy): rolled 3, 5, 2, 1, scored 50 [+50, total 620] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R8 Player 1 (Gluttony): rolled 1, 3, 2, 1, scored 0, into Purgatory [+0, total 710] | EBGaramond | 10.9 | 393 | TX046 |
+| R8 Player 1 (Lust): rolled 4, 6, 4, 5, 5, scored 240 [+240, total 870] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R8 Player 1 (Wrath): rolled 4, 4, 6, 5, 3, 5, 3, scored 240 [+240, total 920] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R8 Player 1 (Wrath): used Spark of Rage on Player 3: a 5 was rerolled and came up 1. Player 3 lost 60. [+0, total 920; Player 3 -60, total 390] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R8 Player 2 (Gluttony): bought a die for 50 [-50, total 580] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R8 Player 2 (Gluttony): rolled 6, 2, 3, scored 60, out of Purgatory [+60, total 540] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R8 Player 2 (Gluttony): used Feast: a 6 went to the supply for 90 points. [+90, total 630] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R8 Player 2 (Greed): rolled 1, 1, 2, 6, 3, 6, scored 120 [+120, total 950] | EBGaramond | 10.9 | 393 | TX046 |
+| R8 Player 2 (Greed): rolled 1, 3, 3, 5, 3, scored 50 [+50, total 420] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R8 Player 2 (Greed): The Vig: gained 20 from the die Player 3 bought [+20, total 480] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R8 Player 2 (Greed): used Cut a Deal on Player 1, who chose to pay 50. [+40, total 460; Player 1 -50, total 870] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R8 Player 2 (Greed): used Cut a Deal on Player 3, who chose to pay 50. [+40, total 990; Player 3 -50, total 350] | EBGaramond | 10.9 | 393 | TX046 |
+| R8 Player 3 (Gluttony): bought a die for 50 [-50, total 530; Player 2 +20, total 480] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R8 Player 3 (Gluttony): rolled 4, 1, 6, 3, scored 100 [+100, total 490] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R8 Player 3 (Gluttony): used Feast: a 4 went to the supply for 90 points. [+90, total 580] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R8 Player 3 (Pride): rolled 4, 4, 4, 4, 4, scored 0, stays in Purgatory [+0, total 350] | EBGaramond | 10.9 | 393 | TX046 |
+| R8 Player 3 (Wrath): rolled 6, 3, 3, 2, 4, 5, scored 150 [+150, total 840] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R8 Player 3 (Wrath): used Spark of Rage on Player 4: a 5 was rerolled and came up 2. Player 4 lost 60. [+0, total 840; Player 4 -60, total 590] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R8 Player 4 (Envy): rolled 2, 3, 3, 5, scored 50 [+50, total 650] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 1 (Gluttony): bought a die for 50 [-50, total 850; Player 2 +20, total 1010] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 1 (Gluttony): rolled 5, 5, 3, 2, scored 100, out of Purgatory [+100, total 810] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 1 (Gluttony): used Feast: a 5 went to the supply for 90 points. [+90, total 900] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 1 (Lust): rolled 1, 5, 6, 1, 3, scored 110 [+110, total 980] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 1 (Lust): used Entangling Allure on Player 2 and Player 3: they picked a 3 and a 6. No match: the two dice swapped. [-10, total 970] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 1 (Lust): Whisper of Desire refused: a 1 for a 6 or 4 or 5; a 3 for a 6 or 4 or 5. A swap cannot be what takes you to 1000. [+0, total 870] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 1 (Wrath): rolled 1, 6, 3, 2, 1, 5, 3, scored 110 [+110, total 980] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R9 Player 1 (Wrath): used Spark of Rage on Player 3: a 6 was rerolled and came up 6. [+0, total 980] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R9 Player 2 (Gluttony): rolled 5, 2, 4, scored 90 [+90, total 670] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 2 (Gluttony): used Voracious Bite on Player 4: stole 20. [+0, total 670; Player 4 -20, total 570] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 2 (Greed): FINAL ROUND: on 1010, the score to beat [+0, total 1010] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 2 (Greed): rolled 5, 2, 5, 6, 4, scored 200 [+200, total 680] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R9 Player 2 (Greed): rolled 6, 5, 1, 3, 6, 4, scored 210 [+210, total 1220] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 2 (Greed): the score to beat is now 1220 [+0, total 1220] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 2 (Greed): the score to beat is now 1260 [+0, total 1260] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 2 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 1010] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 2 (Greed): used Cut a Deal on Player 1, who chose to pay 50. [+40, total 1260; Player 1 -50, total 800] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 2 (Greed): used Cut a Deal on Player 3, who chose to give a die for 1 full round. [-10, total 670] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R9 Player 2 (Greed): wins at the end of round 9 with 1260 points [+0, total 1260] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 3 (Gluttony): rolled 5, 5, 1, scored 100 [+100, total 630] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R9 Player 3 (Gluttony): used Voracious Bite on Player 1: stole 20. [+0, total 630; Player 1 -20, total 960] | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| R9 Player 3 (Pride): armed Superiority (free): the first player to target them before their next turn loses 20. [+0, total 520] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 3 (Pride): rolled 4, 4, 4, 5, 3, scored 170, out of Purgatory [+170, total 520] | EBGaramond | 10.9 | 393 | TX046 |
+| R9 Player 3 (Wrath): FINAL ROUND: on 1010, the score to beat [+0, total 1010] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 3 (Wrath): rolled 2, 6, 1, 1, 6, 5, scored 170 [+170, total 1010] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 3 (Wrath): used Spark of Rage on Player 2: a 5 was rerolled and came up 5. [+0, total 1010] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 3 (Wrath): wins at the end of round 9 with 1010 points [+0, total 1010] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| R9 Player 4 (Envy): rolled 1, 5, 6, 3, scored 110 [+110, total 680] | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| Reach 1000 and that round is the last: then the highest score of 1000 or more wins. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56, SC81 |
+| Reach 1000 and that round is the last: then the highest score of 1000 or more wins. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56, SC81 |
 | Reroll P1's 6 | EBGaramond | 16.0 | 375 | SC40 |
 | Reroll P1's 6 | EBGaramond | 16.0 | 393 | SC40 |
+| Reroll P2's 5 | EBGaramond | 16.0 | 393 | TX018 |
 | Reroll P2's 6 | EBGaramond | 16.0 | 375 | SC40 |
 | Reroll P2's 6 | EBGaramond | 16.0 | 393 | SC40 |
+| Reroll P3's 5 | EBGaramond | 16.0 | 393 | TX020 |
 | Reroll P4's 6 / Wrath -20 | EBGaramond | 16.0 | 375 | SC40 |
 | Reroll P4's 6 / Wrath -20 | EBGaramond | 16.0 | 393 | SC40 |
 | Restart | Cinzel 700 | 13.9 | 375 | SC57 |
@@ -786,13 +1566,13 @@ Audio files in the repo (old game only):
 | Restart match | Cinzel 700 | 13.9 | 375 | SC54 |
 | Restart match | Cinzel 700 | 17.0 | 375 | SC60, SC61 |
 | Restart match | Cinzel 700 | 14.6 | 393 | SC54 |
-| Restart match | Cinzel 700 | 17.1 | 393 | SC60, SC61 |
+| Restart match | Cinzel 700 | 17.1 | 393 | SC60, SC61, TX016 |
 | Restart the match? | Cinzel 600 | 18.8 | 375 | SC57 |
 | Restart the match? | Cinzel 600 | 19.6 | 393 | SC57 |
 | Roll 3 dice | Cinzel 700 | 17.0 | 375 | SC14, SC23 |
-| Roll 3 dice | Cinzel 700 | 17.1 | 393 | SC14, SC23 |
+| Roll 3 dice | Cinzel 700 | 17.1 | 393 | SC14, SC23, TX002 |
 | Roll 5 dice | Cinzel 700 | 17.0 | 375 | SC29 |
-| Roll 5 dice | Cinzel 700 | 17.1 | 393 | SC29 |
+| Roll 5 dice | Cinzel 700 | 17.1 | 393 | SC29, TX027 |
 | Roll at least one 1, 2 or 3 to get out. | EBGaramond | 17.0 | 375 | SC49, SC65 |
 | Roll at least one 1, 2 or 3 to get out. | EBGaramond | 17.1 | 393 | SC49, SC65 |
 | Roll below | EBGaramond | 16.0 | 375 | SC30 |
@@ -804,13 +1584,17 @@ Audio files in the repo (old game only):
 | Roll with Hubris | Cinzel 700 | 17.0 | 375 | SC30 |
 | Roll with Hubris | Cinzel 700 | 17.1 | 393 | SC30 |
 | Roll your dice. | EBGaramond | 17.0 | 375 | SC14 |
-| Roll your dice. | EBGaramond | 17.1 | 393 | SC14 |
+| Roll your dice. | EBGaramond | 17.1 | 393 | SC14, TX002 |
 | ROUND 1 · TO 1000 | Cinzel 600 | 12.8 | 375 | SC12, SC13, SC14 |
-| ROUND 1 · TO 1000 | Cinzel 600 | 13.1 | 393 | SC12, SC13, SC14 |
-| ROUND 4 · TO 1000 | Cinzel 600 | 12.8 | 375 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65 |
-| ROUND 4 · TO 1000 | Cinzel 600 | 13.1 | 393 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65 |
+| ROUND 1 · TO 1000 | Cinzel 600 | 13.1 | 393 | SC12, SC13, SC14, TX001, TX002, TX003, TX004, TX005, TX018, TX019, TX038, TX039, TX040 |
+| ROUND 2 · TO 1000 | Cinzel 600 | 13.1 | 393 | TX020, TX032, TX042 |
+| ROUND 4 · TO 1000 | Cinzel 600 | 12.8 | 375 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65, SC93, SC94, SC96 |
+| ROUND 4 · TO 1000 | Cinzel 600 | 13.1 | 393 | SC15, SC16, SC17, SC18, SC19, SC20, SC21, SC22, SC23, SC24, SC25, SC26, SC27, SC29, SC30, SC31, SC32, SC33, SC34, SC35, SC36, SC37, SC38, SC39, SC40, SC41, SC42, SC44, SC45, SC46, SC48, SC49, SC51, SC52, SC54, SC57, SC58, SC59, SC60, SC61, SC62, SC63, SC65, SC93, SC94, SC96, TX006, TX007 |
 | ROUND 5 · TO 1000 | Cinzel 600 | 12.8 | 375 | SC28 |
-| ROUND 5 · TO 1000 | Cinzel 600 | 13.1 | 393 | SC28 |
+| ROUND 5 · TO 1000 | Cinzel 600 | 13.1 | 393 | SC28, TX008, TX009, TX033 |
+| ROUND 6 · TO 1000 | Cinzel 600 | 13.1 | 393 | TX011, TX012, TX021, TX022, TX044 |
+| ROUND 7 · TO 1000 | Cinzel 600 | 13.1 | 393 | TX013, TX016, TX023, TX024, TX025, TX026 |
+| ROUND 8 · TO 1000 | Cinzel 600 | 13.1 | 393 | TX027, TX028, TX034, TX035, TX045 |
 | Same players, same Sins, everyone back to the start. The match so far ends here. Its log stays under Last match log until the next match's first roll. | EBGaramond | 13.9 | 375 | SC57 |
 | Same players, same Sins, everyone back to the start. The match so far ends here. Its log stays under Last match log until the next match's first roll. | EBGaramond | 14.6 | 393 | SC57 |
 | Score the roll | Cinzel 700 | 17.0 | 375 | SC35 |
@@ -823,125 +1607,209 @@ Audio files in the repo (old game only):
 | Sin selection | Cinzel 700 | 14.6 | 393 | SC58 |
 | Sinners' Gambit | IMFellEnglish-NoDigits | 41.0 | 375 | SC02, SC03, SC05 |
 | Sinners' Gambit | IMFellEnglish-NoDigits | 52.4 | 393 | SC02, SC03, SC05 |
-| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Gluttony, P2 Lust, P3 Wrath, P4 Pride | EBGaramond | 10.4 | 375 | SC06, SC55, SC64 |
-| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Gluttony, P2 Lust, P3 Wrath, P4 Pride | EBGaramond | 10.9 | 393 | SC06, SC55, SC64 |
+| Sinners' Gambit 0.30.0, 2 players, Sins dealt: P1 Pride, P2 Lust | EBGaramond | 10.9 | 393 | TX017 |
+| Sinners' Gambit 0.30.0, 2 players, Sins picked: P1 Sloth, P2 Envy | EBGaramond | 10.9 | 393 | TX041 |
+| Sinners' Gambit 0.30.0, 3 players, Sins dealt: P1 Gluttony, P2 Greed, P3 Pride | EBGaramond | 10.9 | 393 | TX046 |
+| Sinners' Gambit 0.30.0, 3 players, Sins picked: P1 Pride, P2 Lust, P3 Greed | EBGaramond | 10.9 | 393 | TX043 |
+| Sinners' Gambit 0.30.0, 3 players, Sins picked: P1 Wrath, P2 Greed, P3 Gluttony | EBGaramond | 10.9 | 393 | TX030, TX031 |
+| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Gluttony, P2 Lust, P3 Wrath, P4 Pride | EBGaramond | 10.4 | 375 | SC64, SC92 |
+| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Gluttony, P2 Lust, P3 Wrath, P4 Pride | EBGaramond | 10.9 | 393 | SC64, SC92 |
+| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Gluttony, P2 Sloth, P3 Pride, P4 Greed | EBGaramond | 10.4 | 375 | SC06, SC55, SC66, SC67 |
+| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Gluttony, P2 Sloth, P3 Pride, P4 Greed | EBGaramond | 10.9 | 393 | SC06, SC55, SC66, SC67 |
+| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Lust, P2 Gluttony, P3 Wrath, P4 Envy | EBGaramond | 10.9 | 393 | TX036, TX037 |
+| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Lust, P2 Pride, P3 Gluttony, P4 Envy | EBGaramond | 10.4 | 375 | SC95 |
+| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Lust, P2 Pride, P3 Gluttony, P4 Envy | EBGaramond | 10.9 | 393 | SC95 |
+| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Pride, P2 Wrath, P3 Greed, P4 Lust | EBGaramond | 10.4 | 375 | SC91 |
+| Sinners' Gambit 0.30.0, 4 players, Sins dealt: P1 Pride, P2 Wrath, P3 Greed, P4 Lust | EBGaramond | 10.9 | 393 | SC91 |
 | Sins | Cinzel 700 | 13.9 | 375 | SC60, SC61 |
-| Sins | Cinzel 700 | 14.2 | 393 | SC60, SC61 |
-| SLOTH | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11 |
+| Sins | Cinzel 700 | 14.2 | 393 | SC60, SC61, TX016 |
+| SLOTH | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | Sloth | EBGaramond | 17.0 | 375 | SC33, SC34 |
-| SLOTH | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11 |
-| Sloth · your turn | EBGaramond | 17.1 | 393 | SC33, SC34 |
+| SLOTH | Cinzel 700 | 20.8 | 375 | SC80 |
+| SLOTH | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| SLOTH | Cinzel 700 | 21.8 | 393 | SC80 |
+| Sloth · your turn | EBGaramond | 17.1 | 393 | SC33, SC34, TX038, TX039 |
 | Slow Drip | Cinzel 700 | 14.9 | 375 | SC33, SC34 |
-| Slow Drip | Cinzel 700 | 15.3 | 393 | SC33, SC34 |
+| Slow Drip | Cinzel 700 | 14.2 | 375 | SC80 |
+| Slow Drip | Cinzel 700 | 15.3 | 393 | SC33, SC34, TX038, TX039 |
+| Slow Drip | Cinzel 700 | 14.9 | 393 | SC80 |
+| slowed | EBGaramond | 16.0 | 393 | TX039 |
 | Spark | Cinzel 700 | 12.2 | 375 | SC15, SC16, SC17, SC19, SC21, SC23, SC29, SC38, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63 |
-| Spark | Cinzel 700 | 12.0 | 393 | SC15, SC16, SC17, SC19, SC21, SC23, SC29, SC38, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63 |
+| Spark | Cinzel 700 | 12.0 | 393 | SC15, SC16, SC17, SC19, SC21, SC23, SC29, SC38, SC48, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, TX032, TX033, TX044 |
+| Spark is armed | EBGaramond | 16.0 | 393 | TX020 |
 | Spark of Rage | Cinzel 700 | 14.9 | 375 | SC24, SC25, SC26, SC28 |
-| Spark of Rage | Cinzel 700 | 15.3 | 393 | SC24, SC25, SC26, SC28 |
+| Spark of Rage | Cinzel 700 | 14.2 | 375 | SC75, SC89 |
+| Spark of Rage | Cinzel 700 | 15.3 | 393 | SC24, SC25, SC26, SC28, TX023, TX024, TX029 |
+| Spark of Rage | Cinzel 700 | 14.9 | 393 | SC75, SC89 |
+| Spark of Rage | Cinzel 700 | 14.2 | 393 | TX020 |
+| Steal 20 from a player. Not the same player twice running. | EBGaramond | 16.3 | 375 | SC79 |
+| Steal 20 from a player. Not the same player twice running. | EBGaramond | 17.1 | 393 | SC79 |
 | Stole 20 from Player 2. | EBGaramond | 17.0 | 375 | SC21 |
 | Stole 20 from Player 2. | EBGaramond | 17.1 | 393 | SC21 |
 | Strike is armed | EBGaramond | 16.0 | 375 | SC24, SC25 |
-| Strike is armed | EBGaramond | 16.0 | 393 | SC24, SC25 |
+| Strike is armed | EBGaramond | 16.0 | 393 | SC24, SC25, TX023 |
 | Superiority | Cinzel 700 | 14.9 | 375 | SC14, SC29, SC30, SC48 |
-| Superiority | Cinzel 700 | 15.3 | 393 | SC14, SC29, SC30, SC48 |
+| Superiority | Cinzel 700 | 14.2 | 375 | SC78 |
+| Superiority | Cinzel 700 | 15.3 | 393 | SC14, SC29, SC30, SC48, TX002, TX003, TX004, TX006, TX009, TX013, TX042, TX044, TX045 |
+| Superiority | Cinzel 700 | 14.9 | 393 | SC78 |
 | Superiority is armed | EBGaramond | 16.0 | 375 | SC32 |
 | Superiority is armed | EBGaramond | 16.0 | 393 | SC32 |
 | Swap a die before scoring, or score the roll. | EBGaramond | 17.0 | 375 | SC35 |
 | Swap a die before scoring, or score the roll. | EBGaramond | 17.1 | 393 | SC35 |
 | Swap before scoring | EBGaramond | 17.0 | 375 | SC35, SC36 |
-| Swap before scoring | EBGaramond | 17.1 | 393 | SC35, SC36 |
+| Swap before scoring | EBGaramond | 17.1 | 393 | SC35, SC36, TX005, TX034 |
+| Take Envy | Cinzel 700 | 13.9 | 375 | SC77 |
+| Take Envy | Cinzel 700 | 14.6 | 393 | SC77 |
+| Take Gluttony | Cinzel 700 | 13.9 | 375 | SC79 |
+| Take Gluttony | Cinzel 700 | 14.6 | 393 | SC79 |
 | Take Greed | Cinzel 700 | 13.9 | 375 | SC10 |
 | Take Greed | Cinzel 700 | 14.6 | 393 | SC10 |
+| Take Lust | Cinzel 700 | 13.9 | 375 | SC76 |
+| Take Lust | Cinzel 700 | 14.6 | 393 | SC76 |
+| Take Pride | Cinzel 700 | 13.9 | 375 | SC78 |
+| Take Pride | Cinzel 700 | 14.6 | 393 | SC78 |
+| Take Sloth | Cinzel 700 | 13.9 | 375 | SC80 |
+| Take Sloth | Cinzel 700 | 14.6 | 393 | SC80 |
 | Take the 4 | EBGaramond | 16.0 | 375 | SC45 |
 | Take the 4 | EBGaramond | 16.0 | 393 | SC45 |
-| Talk and make deals. Promises are not binding. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56 |
-| Talk and make deals. Promises are not binding. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56 |
+| Take Wrath | Cinzel 700 | 13.9 | 375 | SC75, SC89 |
+| Take Wrath | Cinzel 700 | 14.6 | 393 | SC75, SC89 |
+| Talk and make deals. Promises are not binding. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56, SC81 |
+| Talk and make deals. Promises are not binding. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56, SC81 |
 | Tap 1 more window | Cinzel 700 | 17.0 | 375 | SC41 |
 | Tap 1 more window | Cinzel 700 | 17.1 | 393 | SC41 |
+| Tap 2 more windows | Cinzel 700 | 17.0 | 375 | SC93 |
+| Tap 2 more windows | Cinzel 700 | 17.1 | 393 | SC93 |
 | Tap a player to take 20 of their points. | EBGaramond | 17.0 | 375 | SC20 |
 | Tap a player to take 20 of their points. | EBGaramond | 17.1 | 393 | SC20 |
+| Tap a player with a 5 or 6: they reroll it. | EBGaramond | 17.1 | 393 | TX020 |
 | Tap a player: next turn they roll one die twice and keep the lower, and you gain 10. | EBGaramond | 17.0 | 375 | SC33 |
 | Tap a player: next turn they roll one die twice and keep the lower, and you gain 10. | EBGaramond | 17.1 | 393 | SC33 |
 | Tap a player: they lose 50 or lend you a die for your next 2 turns. | EBGaramond | 17.0 | 375 | SC24 |
-| Tap a player: they lose 50 or lend you a die for your next 2 turns. | EBGaramond | 17.1 | 393 | SC24 |
+| Tap a player: they lose 50 or lend you a die for your next 2 turns. | EBGaramond | 17.1 | 393 | SC24, TX023 |
+| Tap a player: they pay you 50 or lend you a die for your next turn. | EBGaramond | 17.0 | 375 | SC96 |
+| Tap a player: they pay you 50 or lend you a die for your next turn. | EBGaramond | 17.1 | 393 | SC96, TX025 |
 | Tap a player: your lowest die swaps for their highest one before your roll is scored. | EBGaramond | 17.0 | 375 | SC36 |
-| Tap a player: your lowest die swaps for their highest one before your roll is scored. | EBGaramond | 17.1 | 393 | SC36 |
+| Tap a player: your lowest die swaps for their highest one before your roll is scored. | EBGaramond | 17.1 | 393 | SC36, TX005, TX034 |
 | Tap a Sin's window to read its two abilities. | EBGaramond | 16.3 | 375 | SC09, SC11 |
 | Tap a Sin's window to read its two abilities. | EBGaramond | 17.1 | 393 | SC09, SC11 |
 | Tap a window | Cinzel 700 | 13.9 | 375 | SC09, SC11 |
-| Tap a window | EBGaramond | 16.0 | 375 | SC20, SC33 |
+| Tap a window | EBGaramond | 16.0 | 375 | SC20, SC33, SC96 |
 | Tap a window | Cinzel 700 | 14.6 | 393 | SC09, SC11 |
-| Tap a window | EBGaramond | 16.0 | 393 | SC20, SC24, SC33, SC36 |
+| Tap a window | EBGaramond | 16.0 | 393 | SC20, SC24, SC33, SC36, SC96, TX005, TX020, TX023, TX025, TX034 |
 | Tap a window for Aura | Cinzel 700 | 17.0 | 375 | SC33 |
 | Tap a window for Aura | Cinzel 700 | 17.1 | 393 | SC33 |
 | Tap a window for Bite | Cinzel 700 | 17.0 | 375 | SC20 |
 | Tap a window for Bite | Cinzel 700 | 17.1 | 393 | SC20 |
+| Tap a window for Cut a Deal | Cinzel 700 | 17.0 | 375 | SC96 |
+| Tap a window for Cut a Deal | Cinzel 700 | 17.1 | 393 | SC96, TX025 |
 | Tap a window for Spark | Cinzel 700 | 17.0 | 375 | SC40 |
-| Tap a window for Spark | Cinzel 700 | 17.1 | 393 | SC40 |
+| Tap a window for Spark | Cinzel 700 | 17.1 | 393 | SC40, TX018, TX020 |
 | Tap a window for Strike | Cinzel 700 | 17.0 | 375 | SC24 |
-| Tap a window for Strike | Cinzel 700 | 17.1 | 393 | SC24 |
+| Tap a window for Strike | Cinzel 700 | 17.1 | 393 | SC24, TX023 |
 | Tap a window for Whisper | Cinzel 700 | 17.0 | 375 | SC36 |
-| Tap a window for Whisper | Cinzel 700 | 17.1 | 393 | SC36 |
-| Tap a window to read it. Pass the phone in seat order. | EBGaramond | 15.3 | 375 | SC09, SC10, SC11 |
-| Tap a window to read it. Pass the phone in seat order. | EBGaramond | 16.0 | 393 | SC09, SC10, SC11 |
-| Tap two players who share a number: on a secret match you keep one die, else they swap. | EBGaramond | 17.0 | 375 | SC41 |
-| Tap two players who share a number: on a secret match you keep one die, else they swap. | EBGaramond | 17.1 | 393 | SC41 |
+| Tap a window for Whisper | Cinzel 700 | 17.1 | 393 | SC36, TX005, TX034 |
+| Tap a window to read it. Pass the phone in seat order. | EBGaramond | 15.3 | 375 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| Tap a window to read it. Pass the phone in seat order. | EBGaramond | 16.0 | 393 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| Tap two players who share a number: on a secret match you keep one die, else they swap. | EBGaramond | 17.0 | 375 | SC41, SC93 |
+| Tap two players who share a number: on a secret match you keep one die, else they swap. | EBGaramond | 17.1 | 393 | SC41, SC93 |
 | Tap whose die you take | Cinzel 700 | 17.0 | 375 | SC45 |
 | Tap whose die you take | Cinzel 700 | 17.1 | 393 | SC45 |
 | Test notes | Cinzel 700 | 13.5 | 375 | SC02, SC03, SC05 |
 | Test notes | Cinzel 700 | 13.9 | 375 | SC12, SC13, SC22, SC42, SC44 |
 | Test notes | Cinzel 700 | 18.8 | 375 | SC13 |
-| Test notes | Cinzel 700 | 14.2 | 393 | SC02, SC03, SC05, SC12, SC13, SC22, SC42, SC44 |
+| Test notes | Cinzel 700 | 14.2 | 393 | SC02, SC03, SC05, SC12, SC13, SC22, SC42, SC44, TX001, TX008, TX011, TX028 |
 | Test notes | Cinzel 700 | 19.6 | 393 | SC13 |
 | The blue die is Player 2's. It goes back after your next turn. | EBGaramond | 17.0 | 375 | SC28 |
 | The blue die is Player 2's. It goes back after your next turn. | EBGaramond | 17.1 | 393 | SC28 |
+| The blue die is Player 3's. It goes back after this turn. | EBGaramond | 17.1 | 393 | TX027 |
 | The first player to target you loses 20. | EBGaramond | 17.0 | 375 | SC32 |
 | The first player to target you loses 20. | EBGaramond | 17.1 | 393 | SC32 |
 | The match so far ends here. Its log stays under Last match log until the next match's first roll. | EBGaramond | 13.9 | 375 | SC59 |
 | The match so far ends here. Its log stays under Last match log until the next match's first roll. | EBGaramond | 14.6 | 393 | SC59 |
+| The other player chooses: lose 50, or lend you a die for your next 2 turns. Not two turns running. | EBGaramond | 16.3 | 375 | SC89 |
+| The other player chooses: lose 50, or lend you a die for your next 2 turns. Not two turns running. | EBGaramond | 17.1 | 393 | SC89 |
+| The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running. | EBGaramond | 16.3 | 375 | SC75 |
+| The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running. | EBGaramond | 17.1 | 393 | SC75 |
 | The player you pick chooses: pay you 50, or lend you a die for your next turn. Not the same player twice running. | EBGaramond | 16.3 | 375 | SC10 |
 | The player you pick chooses: pay you 50, or lend you a die for your next turn. Not the same player twice running. | EBGaramond | 17.1 | 393 | SC10 |
 | The pot is empty | EBGaramond | 16.0 | 375 | SC17 |
-| The pot is empty | EBGaramond | 16.0 | 393 | SC17 |
+| The pot is empty | EBGaramond | 16.0 | 393 | SC17, TX009, TX012, TX013, TX014, TX015, TX022, TX024, TX026, TX029, TX033, TX035, TX044 |
 | The Vig | Cinzel 700 | 14.2 | 375 | SC10 |
-| The Vig | Cinzel 700 | 14.9 | 375 | SC27 |
+| The Vig | Cinzel 700 | 14.9 | 375 | SC27, SC96 |
 | The Vig | Cinzel 700 | 14.9 | 393 | SC10 |
-| The Vig | Cinzel 700 | 15.3 | 393 | SC27 |
-| Then pass the phone. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56 |
-| Then pass the phone. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56 |
+| The Vig | Cinzel 700 | 15.3 | 393 | SC27, SC96, TX018, TX019, TX021, TX022, TX025, TX026, TX027, TX047 |
+| Then pass the phone. | EBGaramond | 16.7 | 375 | SC04, SC07, SC08, SC56, SC81 |
+| Then pass the phone. | EBGaramond | 17.5 | 393 | SC04, SC07, SC08, SC56, SC81 |
 | They choose | EBGaramond | 16.0 | 375 | SC25, SC27 |
-| They choose | EBGaramond | 16.0 | 393 | SC25, SC27 |
+| They choose | EBGaramond | 16.0 | 393 | SC25, SC27, TX021, TX047 |
+| They picked a 1 and a 4. No match: the two dice swapped. Superiority: 20 lost for targeting Player 1. It cost 10. | EBGaramond | 17.1 | 393 | TX015 |
+| They picked a 4 and a 1. No match: the two dice swapped. It cost 10. | EBGaramond | 17.1 | 393 | TX012 |
+| They picked a 4 and a 4. A match, but no die could be taken. It cost 10. | EBGaramond | 17.0 | 375 | SC94 |
+| They picked a 4 and a 4. A match, but no die could be taken. It cost 10. | EBGaramond | 17.1 | 393 | SC94 |
 | They picked a 4 and a 4. A match: you took the die from Player 2. It cost 10. | EBGaramond | 17.0 | 375 | SC46 |
 | They picked a 4 and a 4. A match: you took the die from Player 2. It cost 10. | EBGaramond | 17.1 | 393 | SC46 |
 | They reroll their 6 | EBGaramond | 16.0 | 375 | SC28, SC37 |
 | They reroll their 6 | EBGaramond | 16.0 | 393 | SC28, SC37 |
-| Tier 1, free: Whisper of Desire / Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running. /  / Tier 2, costs 10: Entangling Allure / Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 16.7 | 375 | SC53 |
-| Tier 1, free: Whisper of Desire / Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running. /  / Tier 2, costs 10: Entangling Allure / Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 17.5 | 393 | SC53 |
-| Used this turn | EBGaramond | 16.0 | 375 | SC19, SC21, SC26, SC46 |
-| Used this turn | EBGaramond | 16.0 | 393 | SC19, SC21, SC26, SC46 |
+| Tier 1, free: Feast / Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running. /  / Tier 2, costs 20: Voracious Bite / Steal 20 from a player. Not the same player twice running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Voracious Bite is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 16.7 | 375 | SC73 |
+| Tier 1, free: Feast / Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running. /  / Tier 2, costs 20: Voracious Bite / Steal 20 from a player. Not the same player twice running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Voracious Bite is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 17.5 | 393 | SC73 |
+| Tier 1, free: Feast / Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running. /  / Tier 2, costs 20: Voracious Bite / Steal 20 from the other player. Not on two turns running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Voracious Bite is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 16.7 | 375 | SC87 |
+| Tier 1, free: Feast / Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running. /  / Tier 2, costs 20: Voracious Bite / Steal 20 from the other player. Not on two turns running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Voracious Bite is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 17.5 | 393 | SC87 |
+| Tier 1, free: Green-Eyed Glance / Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running. /  / Tier 2, costs 20: Jealous Grasp / Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 16.7 | 375 | SC71 |
+| Tier 1, free: Green-Eyed Glance / Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running. /  / Tier 2, costs 20: Jealous Grasp / Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 17.5 | 393 | SC71 |
+| Tier 1, free: Green-Eyed Glance / Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running. /  / Tier 2, costs 20: Jealous Grasp / Copy Spark of Rage, Whisper of Desire or Feast if the other player used it since your last turn, or Slow Drip if it paid out since then. Not two turns running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 16.7 | 375 | SC85 |
+| Tier 1, free: Green-Eyed Glance / Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running. /  / Tier 2, costs 20: Jealous Grasp / Copy Spark of Rage, Whisper of Desire or Feast if the other player used it since your last turn, or Slow Drip if it paid out since then. Not two turns running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 17.5 | 393 | SC85 |
+| Tier 1, free: Hubris / Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50. /  / Tier 2, costs 40: Superiority / Pay 40 to arm it until your next turn. The first player who uses an ability on you loses 20. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Superiority is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 16.7 | 375 | SC72, SC86 |
+| Tier 1, free: Hubris / Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50. /  / Tier 2, costs 40: Superiority / Pay 40 to arm it until your next turn. The first player who uses an ability on you loses 20. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Superiority is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 17.5 | 393 | SC72, SC86 |
+| Tier 1, free: Slow Drip / Always on. When your roll scores under 120 and you are not in Purgatory, gain 40 more. /  / Tier 2, costs 30: Lethargic Aura / On their next turn, the player you pick rolls one of their dice twice and keeps the lower. You gain 10. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Lethargic Aura is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 16.7 | 375 | SC74, SC88 |
+| Tier 1, free: Slow Drip / Always on. When your roll scores under 120 and you are not in Purgatory, gain 40 more. /  / Tier 2, costs 30: Lethargic Aura / On their next turn, the player you pick rolls one of their dice twice and keeps the lower. You gain 10. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Lethargic Aura is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 17.5 | 393 | SC74, SC88 |
+| Tier 1, free: Spark of Rage / Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. /  / Tier 2, costs 50: Vengeful Strike / The other player chooses: lose 50, or lend you a die for your next 2 turns. Not two turns running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Vengeful Strike is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 16.7 | 375 | SC82 |
+| Tier 1, free: Spark of Rage / Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. /  / Tier 2, costs 50: Vengeful Strike / The other player chooses: lose 50, or lend you a die for your next 2 turns. Not two turns running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Vengeful Strike is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 17.5 | 393 | SC82 |
+| Tier 1, free: Spark of Rage / Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. /  / Tier 2, costs 50: Vengeful Strike / The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Vengeful Strike is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 16.7 | 375 | SC68 |
+| Tier 1, free: Spark of Rage / Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. /  / Tier 2, costs 50: Vengeful Strike / The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. /  / Vengeful Strike is free in the final round, and when you are within 150 points of the leader and not the leader. | EBGaramond | 17.5 | 393 | SC68 |
+| Tier 1, free: The Vig / Always on. When another player buys a die, 20 of its price goes to you. /  / Tier 2, costs 10: Cut a Deal / The other player chooses: pay you 50, or lend you a die for your next turn. Not two turns running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 16.7 | 375 | SC83 |
+| Tier 1, free: The Vig / Always on. When another player buys a die, 20 of its price goes to you. /  / Tier 2, costs 10: Cut a Deal / The other player chooses: pay you 50, or lend you a die for your next turn. Not two turns running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 17.5 | 393 | SC83 |
+| Tier 1, free: The Vig / Always on. When another player buys a die, 20 of its price goes to you. /  / Tier 2, costs 10: Cut a Deal / The player you pick chooses: pay you 50, or lend you a die for your next turn. Not the same player twice running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 16.7 | 375 | SC69 |
+| Tier 1, free: The Vig / Always on. When another player buys a die, 20 of its price goes to you. /  / Tier 2, costs 10: Cut a Deal / The player you pick chooses: pay you 50, or lend you a die for your next turn. Not the same player twice running. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 17.5 | 393 | SC69 |
+| Tier 1, free: Whisper of Desire / Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running. /  / Tier 2, costs 10: Entangling Allure / If you and the other player both rolled the same number, you each pick one of your dice in secret. If your picks match, you keep theirs. If not, you swap them. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 16.7 | 375 | SC84 |
+| Tier 1, free: Whisper of Desire / Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running. /  / Tier 2, costs 10: Entangling Allure / If you and the other player both rolled the same number, you each pick one of your dice in secret. If your picks match, you keep theirs. If not, you swap them. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 17.5 | 393 | SC84 |
+| Tier 1, free: Whisper of Desire / Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running. /  / Tier 2, costs 10: Entangling Allure / Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 16.7 | 375 | SC53, SC70 |
+| Tier 1, free: Whisper of Desire / Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running. /  / Tier 2, costs 10: Entangling Allure / Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them. /  / Tier 2 opens when you reach 350 points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory. | EBGaramond | 17.5 | 393 | SC53, SC70 |
+| Used this turn | EBGaramond | 16.0 | 375 | SC19, SC21, SC26, SC46, SC94 |
+| Used this turn | EBGaramond | 16.0 | 393 | SC19, SC21, SC26, SC46, SC94, TX012, TX015, TX022, TX024, TX026, TX029, TX039 |
 | Vengeful Strike | Cinzel 700 | 13.9 | 375 | SC24, SC25 |
 | Vengeful Strike | Cinzel 700 | 14.9 | 375 | SC26, SC28 |
-| Vengeful Strike | Cinzel 700 | 14.2 | 393 | SC24, SC25 |
-| Vengeful Strike | Cinzel 700 | 15.3 | 393 | SC26, SC28 |
+| Vengeful Strike | Cinzel 700 | 14.2 | 375 | SC75, SC89 |
+| Vengeful Strike | Cinzel 700 | 14.2 | 393 | SC24, SC25, TX023 |
+| Vengeful Strike | Cinzel 700 | 15.3 | 393 | SC26, SC28, TX020, TX024, TX029 |
+| Vengeful Strike | Cinzel 700 | 14.9 | 393 | SC75, SC89 |
 | Version 0.30.0 | EBGaramond | 15.3 | 375 | SC02, SC03, SC05 |
 | Version 0.30.0 | EBGaramond | 16.0 | 393 | SC02, SC03, SC05 |
 | Voracious Bite | Cinzel 700 | 14.9 | 375 | SC15, SC16, SC17, SC18, SC19, SC21, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
 | Voracious Bite | Cinzel 700 | 13.9 | 375 | SC20 |
+| Voracious Bite | Cinzel 700 | 14.2 | 375 | SC79 |
 | Voracious Bite | Cinzel 700 | 15.3 | 393 | SC15, SC16, SC17, SC18, SC19, SC21, SC49, SC50, SC51, SC52, SC54, SC57, SC58, SC59, SC62, SC63, SC65 |
 | Voracious Bite | Cinzel 700 | 14.2 | 393 | SC20 |
+| Voracious Bite | Cinzel 700 | 14.9 | 393 | SC79 |
 | Whisper is armed | EBGaramond | 16.0 | 375 | SC36 |
-| Whisper is armed | EBGaramond | 16.0 | 393 | SC36 |
-| Whisper of Desire | Cinzel 700 | 14.9 | 375 | SC23, SC35, SC38, SC39, SC40, SC41, SC45, SC46 |
+| Whisper is armed | EBGaramond | 16.0 | 393 | SC36, TX005, TX034 |
+| Whisper of Desire | Cinzel 700 | 14.9 | 375 | SC23, SC35, SC38, SC39, SC40, SC41, SC45, SC46, SC93, SC94 |
 | Whisper of Desire | Cinzel 700 | 13.9 | 375 | SC36 |
-| Whisper of Desire | Cinzel 700 | 15.3 | 393 | SC23, SC35, SC38, SC39, SC40, SC41, SC45, SC46 |
-| Whisper of Desire | Cinzel 700 | 14.2 | 393 | SC36 |
+| Whisper of Desire | Cinzel 700 | 14.2 | 375 | SC76 |
+| Whisper of Desire | Cinzel 700 | 15.3 | 393 | SC23, SC35, SC38, SC39, SC40, SC41, SC45, SC46, SC93, SC94, TX007, TX012, TX014, TX015 |
+| Whisper of Desire | Cinzel 700 | 14.2 | 393 | SC36, TX005, TX034 |
+| Whisper of Desire | Cinzel 700 | 14.9 | 393 | SC76 |
 | Wins with 1050 | EBGaramond | 17.0 | 375 | SC61 |
 | Wins with 1050 | EBGaramond | 17.1 | 393 | SC61 |
 | Wins with 1090 | EBGaramond | 17.0 | 375 | SC60 |
-| Wins with 1090 | EBGaramond | 17.1 | 393 | SC60 |
-| WRATH | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11 |
+| Wins with 1090 | EBGaramond | 17.1 | 393 | SC60, TX016 |
+| WRATH | Cinzel 700 | 12.8 | 375 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
 | Wrath | EBGaramond | 17.0 | 375 | SC24, SC25, SC26, SC28 |
-| WRATH | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11 |
-| Wrath · your turn | EBGaramond | 17.1 | 393 | SC24, SC25, SC26, SC28 |
+| WRATH | Cinzel 700 | 20.8 | 375 | SC75, SC89 |
+| WRATH | Cinzel 700 | 13.1 | 393 | SC09, SC10, SC11, SC75, SC76, SC77, SC78, SC79, SC80, SC89 |
+| WRATH | Cinzel 700 | 21.8 | 393 | SC75, SC89 |
+| Wrath · your last turn | EBGaramond | 17.1 | 393 | TX029 |
+| Wrath · your turn | EBGaramond | 17.1 | 393 | SC24, SC25, SC26, SC28, TX020, TX023, TX024 |
 | You +10, P1 slowed | EBGaramond | 16.0 | 375 | SC33 |
 | You +10, P1 slowed | EBGaramond | 16.0 | 393 | SC33 |
 | You +10, P2 slowed | EBGaramond | 16.0 | 375 | SC33 |
@@ -954,6 +1822,7 @@ Audio files in the repo (old game only):
 | You +20, P3 -20 | EBGaramond | 16.0 | 393 | SC20 |
 | You 0, P4 -20 | EBGaramond | 16.0 | 375 | SC20 |
 | You 0, P4 -20 | EBGaramond | 16.0 | 393 | SC20 |
+| You hold the score to beat. | EBGaramond | 17.1 | 393 | TX014 |
 | You need 231 more to win. | EBGaramond | 17.0 | 375 | SC50 |
 | You need 231 more to win. | EBGaramond | 17.1 | 393 | SC50 |
 | Your 4 goes to the pot for 90. | EBGaramond | 17.0 | 375 | SC18 |
@@ -961,230 +1830,232 @@ Audio files in the repo (old game only):
 | Your 4 went to the pot for 90. | EBGaramond | 17.0 | 375 | SC19 |
 | Your 4 went to the pot for 90. | EBGaramond | 17.1 | 393 | SC19 |
 | your last turn | EBGaramond | 17.0 | 375 | SC50 |
+| Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running. | EBGaramond | 16.3 | 375 | SC79 |
+| Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running. | EBGaramond | 17.1 | 393 | SC79 |
 | Your lowest for a higher die | EBGaramond | 16.0 | 375 | SC35 |
 | Your lowest for a higher die | EBGaramond | 16.0 | 393 | SC35 |
 
-Text in the code not seen on any captured screen (font and size not measured):
+The 217 texts in the code that the first inventory did not see on a captured screen, checked again (item 5). Each is matched as a pattern (%s any text, %d a number) against every text on every capture, the crawl captures (TX) included. Status: captured (the captures that show it), not shown on screen (it goes to the clipboard), unreachable (the reason, with file:line), or not captured. Totals: captured 125, unreachable 70, not shown on screen 17, not captured 5.
 
-| Where | Text |
-|---|---|
-| ui/table_screen.gd:126 | Glance +60 |
-| ui/table_screen.gd:169 | Restart match? |
-| ui/table_screen.gd:342 | no Sin |
-| ui/table_screen.gd:371 | , Lethargic Aura (one die rolled twice, the lower kept) |
-| ui/table_screen.gd:373 | , out of Purgatory |
-| ui/table_screen.gd:375 | , stays in Purgatory |
-| ui/table_screen.gd:377 | , into Purgatory |
-| ui/table_screen.gd:439 | No clipboard here |
-| ui/table_screen.gd:465 | %d dice |
-| ui/table_screen.gd:469 | 1 full round |
-| ui/table_screen.gd:469 | %d full rounds |
-| ui/table_screen.gd:502 | Whisper of Desire refused: %s. %s |
-| ui/table_screen.gd:503 |  Whisper of Desire refused some swaps. %s |
-| ui/table_screen.gd:516 | You rolled %s. %s showing 1, 2 or 3: you are out of Purgatory, and the roll scores %d. |
-| ui/table_screen.gd:518 | You rolled %s. No die showing 1, 2 or 3: you need one. You stay in Purgatory and score nothing. |
-| ui/table_screen.gd:520 | You rolled %s. Every die shows 1, 2 or 3: Purgatory. You score 0 and your turn ends. You cannot win while in Purgatory. |
-| ui/table_screen.gd:522 | You rolled %s. Every die shows 1, 2 or 3: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out. |
-| ui/table_screen.gd:524 | You rolled %s and scored %d. |
-| ui/table_screen.gd:526 |  Green-Eyed Glance: the last die is the copied %d, not rolled. |
-| ui/table_screen.gd:528 |  Lethargic Aura: your first die was rolled twice and the lower kept. |
-| ui/table_screen.gd:530 |  Hubris: it beat %d, so the score includes %d more. |
-| ui/table_screen.gd:532 |  Hubris: it did not beat %d, so the roll scores 0. |
-| ui/table_screen.gd:534 |  Slow Drip: under %d, so %d more. |
-| ui/table_screen.gd:548 | %s used %s on %s: a %d was rerolled and came up %d. |
-| ui/table_screen.gd:551 |  %s lost %d. |
-| ui/table_screen.gd:553 |  %s gained %d. |
-| ui/table_screen.gd:556 | %s used %s on %s, who chose to give a die for %s. |
-| ui/table_screen.gd:558 | %s used %s on %s, who chose to lose points: %d lost. |
-| ui/table_screen.gd:561 | %s used %s on %s, who chose to give a die for %s. |
-| ui/table_screen.gd:563 | %s used %s on %s, who chose to pay %d. |
-| ui/table_screen.gd:565 | %s used %s on %s: swapped a %d for their %d. |
-| ui/table_screen.gd:570 | %s used %s on %s: %s picked a %d and %s a %d. |
-| ui/table_screen.gd:572 | %s used %s on %s and %s: they picked a %d and a %d. |
-| ui/table_screen.gd:574 |  No match: the two dice swapped. |
-| ui/table_screen.gd:578 |  A match, but no one can go below %d dice: no die taken. |
-| ui/table_screen.gd:580 |  A match, but neither can go below %d dice: no die taken. |
-| ui/table_screen.gd:582 | %s used %s: one die of the next roll is not rolled and shows %d, copied from %s. |
-| ui/table_screen.gd:584 | %s paid for %s. %s |
-| ui/table_screen.gd:586 | %s declared %s: beat %d and the roll scores %d more; fail and it is 0. |
-| ui/table_screen.gd:588 | %s armed %s: the first player to target them before their next turn loses %d. |
-| ui/table_screen.gd:590 | %s used %s: a %d went to the supply for %d points. |
-| ui/table_screen.gd:592 | %s used %s on %s: stole %d. |
-| ui/table_screen.gd:594 | %s used %s on %s: on their next roll one die is rolled twice and the lower kept. |
-| ui/table_screen.gd:596 | %s copied %s: %d more. |
-| ui/table_screen.gd:598 |  Superiority: %s lost %d for targeting %s. |
-| ui/table_screen.gd:690 | No test notes in this build. |
-| ui/table_screen.gd:974 | \n\n%s is free in the final round, and when you are within %d points of the leader and not the leader. |
-| ui/table_screen.gd:1001 | You rolled %s. |
-| ui/table_screen.gd:1027 | You bought a die for %d. You roll it from your next turn. |
-| ui/table_screen.gd:1029 | bought a die for %d |
-| ui/table_screen.gd:1034 | The Vig: %s gained %d from the die %s bought. |
-| ui/table_screen.gd:1042 | The Vig: gained %d from the die %s bought |
-| ui/table_screen.gd:1060 | %s's die went back to them. |
-| ui/table_screen.gd:1069 | wins at the end of round %d with %d points |
-| ui/table_screen.gd:1071 | tie at %d: the later player wins |
-| ui/table_screen.gd:1331 | Nothing happened: %s |
-| ui/table_screen.gd:1332 | tried %s: refused. %s |
-| ui/table_screen.gd:1336 |  (free) |
-| ui/table_screen.gd:1418 | %s's %d was rerolled: it came up %d. |
-| ui/table_screen.gd:1421 | %s gave a die for %s. |
-| ui/table_screen.gd:1423 | %s chose to %s %d. |
-| ui/table_screen.gd:1429 | No match: the two dice swapped. |
-| ui/table_screen.gd:1433 | A match, but no die could be taken. |
-| ui/table_screen.gd:1435 | Your next roll: one die shows %d, copied from %s. |
-| ui/table_screen.gd:1445 | %s's next roll: one die rolled twice, the lower kept. |
-| ui/table_screen.gd:1447 | %d more. |
-| ui/table_screen.gd:1449 |  Superiority: %d lost for targeting %s. |
-| ui/table_screen.gd:1766 | Superiority armed |
-| ui/table_screen.gd:1772 | %d die out |
-| ui/table_screen.gd:1772 | %d dice out |
-| ui/table_screen.gd:1834 | %s · your turn |
-| ui/table_screen.gd:1836 | %s · the winner |
-| ui/table_screen.gd:1838 | %s · before your roll |
-| ui/table_screen.gd:1840 | %s · your last turn |
-| ui/table_screen.gd:1861 | %s ready |
-| ui/table_screen.gd:1861 | , plus a copied %d |
-| ui/table_screen.gd:1871 | %d, no score this turn |
-| ui/table_screen.gd:1993 | WINS WITH %d |
-| ui/table_screen.gd:1995 | IN PURGATORY |
-| ui/table_screen.gd:1998 | %d DICE READY |
-| ui/table_screen.gd:1998 |  + COPIED %d |
-| ui/table_screen.gd:2000 | SWAP BEFORE SCORING |
-| ui/table_screen.gd:2001 | %s THIS ROLL |
-| ui/table_screen.gd:2011 | Hubris won: %d more. |
-| ui/table_screen.gd:2013 | Hubris lost: the roll scores 0. |
-| ui/table_screen.gd:2015 | The copied %d counted. |
-| ui/table_screen.gd:2019 | Lethargic: one die rolled twice. |
-| ui/table_screen.gd:2021 | Out of Purgatory. |
-| ui/table_screen.gd:2023 | No 1, 2 or 3: still in Purgatory. |
-| ui/table_screen.gd:2025 | Every die 1 to 3: Purgatory. |
-| ui/table_screen.gd:2077 | %d points |
-| ui/table_screen.gd:2082 | Copy a %d |
-| ui/table_screen.gd:2084 | Before you roll. |
-| ui/table_screen.gd:2086 | After your roll. |
-| ui/table_screen.gd:2088 | Before scoring. |
-| ui/table_screen.gd:2092 | Already used this turn. |
-| ui/table_screen.gd:2093 | used this turn |
-| ui/table_screen.gd:2095 | one ability a turn |
-| ui/table_screen.gd:2099 | No pair |
-| ui/table_screen.gd:2104 | Costs  |
-| ui/table_screen.gd:2105 | Need %d |
-| ui/table_screen.gd:2108 | No other player shows |
-| ui/table_screen.gd:2108 | No die higher than |
-| ui/table_screen.gd:2109 | No higher die |
-| ui/table_screen.gd:2110 | No Tier 1 |
-| ui/table_screen.gd:2111 | Nothing to copy |
-| ui/table_screen.gd:2112 | No die showing 1, 2 or 3 |
-| ui/table_screen.gd:2113 | No low die |
-| ui/table_screen.gd:2114 | No die showing 4, 5 or 6 |
-| ui/table_screen.gd:2116 | No one can go below |
-| ui/table_screen.gd:2117 | 2 dice left |
-| ui/table_screen.gd:2118 | Not the same target twice running. |
-| ui/table_screen.gd:2119 | Last target |
-| ui/table_screen.gd:2120 | Wait for the roll to be scored. |
-| ui/table_screen.gd:2121 | After scoring |
-| ui/table_screen.gd:2122 | One Tier 1 a turn. |
-| ui/table_screen.gd:2122 | One Tier 2 a turn. |
-| ui/table_screen.gd:2123 | one ability a turn |
-| ui/table_screen.gd:2124 | They do not have |
-| ui/table_screen.gd:2124 | They have neither |
-| ui/table_screen.gd:2125 | Can't pay |
-| ui/table_screen.gd:2126 | They have not rolled yet. |
-| ui/table_screen.gd:2127 | No roll yet |
-| ui/table_screen.gd:2128 | They share no die value. |
-| ui/table_screen.gd:2130 | You scored |
-| ui/table_screen.gd:2131 | Scored %d+ |
-| ui/table_screen.gd:2132 | Not used this round. |
-| ui/table_screen.gd:2133 | Not used |
-| ui/table_screen.gd:2134 | Not your turn. |
-| ui/table_screen.gd:2135 | Not your turn |
-| ui/table_screen.gd:2136 | Already armed. |
-| ui/table_screen.gd:2138 | No one has rolled yet. |
-| ui/table_screen.gd:2139 | No roll yet |
-| ui/table_screen.gd:2140 | Once a round. |
-| ui/table_screen.gd:2141 | Once a round |
-| ui/table_screen.gd:2142 | Not now |
-| ui/table_screen.gd:2147 | %s · %d points%s |
-| ui/table_screen.gd:2147 |  · in Purgatory |
-| ui/table_screen.gd:2172 |  + copied %d |
-| ui/table_screen.gd:2198 | %s wins with %d, the highest score of %d or more. |
-| ui/table_screen.gd:2463 | , copying %s |
-| ui/table_screen.gd:2473 | %s used Entangling Allure. Your pick is secret: keep the screen to yourself. |
-| ui/table_screen.gd:2481 | PASS THE PHONE TO |
-| ui/table_screen.gd:2481 | %s used %s on you. Choose one. |
-| ui/table_screen.gd:2488 | Give a die |
-| ui/table_screen.gd:2488 | 2 dice left |
-| ui/table_screen.gd:2518 | %s's dice |
-| ui/table_screen.gd:2541 |  %s picks next. |
-| ui/table_screen.gd:2558 | Copy a Tier 1 ability used this round. |
-| ui/table_screen.gd:2561 | Nothing was used this round. |
-| ui/table_screen.gd:2564 | Copy it |
-| ui/table_screen.gd:2567 | Pick 1 player. |
-| ui/table_screen.gd:2574 | Pick 2 players who share a die value. |
-| ui/table_screen.gd:2582 | No match with %s |
-| ui/table_screen.gd:2595 | Bright dice are the values they share. |
-| ui/table_screen.gd:2597 | Each picks 1 die in secret. |
-| ui/table_screen.gd:2597 | Match: you take one of them. |
-| ui/table_screen.gd:2597 | No match: they swap dice. |
-| ui/table_screen.gd:2600 | Entangle these two |
-| ui/table_screen.gd:2608 | PASS THE PHONE BACK TO %s |
-| ui/table_screen.gd:2613 | Tap one of your dice showing 4, 5 or 6. |
-| ui/table_screen.gd:2621 | Pick a player: your lowest die swaps for their highest. |
-| ui/table_screen.gd:2636 | Swap one of your dice for a higher die of another player's. |
-| ui/table_screen.gd:2636 | Not if the swap is what takes you to %d. |
-| ui/table_screen.gd:2640 | Tap a die showing 5 or 6. |
-| ui/table_screen.gd:2665 | FINAL ROUND: on %d, the score to beat |
-| ui/table_screen.gd:2665 | the score to beat is now %d |
-| ui/table_screen.gd:3093 | No points changed. |
-| ui/table_screen.gd:3111 | Continue as %s |
-| ui/table_screen.gd:3173 | %s · PICK YOUR SIN |
-| ui/table_screen.gd:3246 | Nothing has happened yet. |
-| ui/table_screen.gd:3633 | take the %d |
-| ui/table_screen.gd:3633 | 2 dice left |
-| ui/table_screen.gd:3642 | shares a %d |
-| ui/table_screen.gd:3651 | No roll yet |
-| ui/table_screen.gd:3687 | reroll P%d's %d |
-| ui/table_screen.gd:3770 | %d turns |
-| ui/table_screen.gd:3770 | 2 dice left |
-| ui/table_screen.gd:3871 | Need %d |
-| ui/table_screen.gd:3922 | your lowest for a higher die |
-| ui/table_screen.gd:3927 | copy the highest die |
-| ui/table_screen.gd:3932 | a free ability |
-| ui/table_screen.gd:3937 | first attacker loses %d |
-| ui/table_screen.gd:4058 | Tap 2 windows |
-| ui/table_screen.gd:4089 | %s chooses on their window |
-| ui/table_screen.gd:4161 | Tap a player with a 5 or 6: they reroll it. |
-| ui/table_screen.gd:4165 | %s chooses on their window: %s, or lend you a die for %s. |
-| ui/table_screen.gd:4189 | %s: tap a window with a 5 or 6. |
-| ui/table_screen.gd:4192 | No 1, 2 or 3: still in. |
-| ui/table_screen.gd:4204 | after this turn |
-| ui/table_screen.gd:4207 | You hold the score to beat. |
-| ui/table_screen.gd:4212 | One ability, then end your turn. |
-| ui/table_screen.gd:4212 | End your turn. |
-| ui/table_screen.gd:4239 | %d MORE |
-| ui/table_screen.gd:4288 | %d, from %d points |
-| ui/table_screen.gd:4471 | %s is using %s |
-| ui/table_screen.gd:4472 | %s is armed |
-| game/sins.gd:7 | Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. |
-| game/sins.gd:8 | The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running. |
-| game/sins.gd:16 | Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running. |
-| game/sins.gd:17 | Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running. |
-| game/sins.gd:19 | Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50. |
-| game/sins.gd:20 | Pay 40 to arm it until your next turn. The first player who uses an ability on you loses 20. |
-| game/sins.gd:22 | Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running. |
-| game/sins.gd:23 | Steal 20 from a player. Not the same player twice running. |
-| game/sins.gd:25 | Always on. When your roll scores under 120 and you are not in Purgatory, gain 40 more. |
-| game/sins.gd:26 | On their next turn, the player you pick rolls one of their dice twice and keeps the lower. You gain 10. |
-| game/sins.gd:32 | The other player chooses: lose 50, or lend you a die for your next 2 turns. Not two turns running. |
-| game/sins.gd:33 | The other player chooses: pay you 50, or lend you a die for your next turn. Not two turns running. |
-| game/sins.gd:34 | If you and the other player both rolled the same number, you each pick one of your dice in secret. If your picks match, you keep theirs. If not, you swap them. |
-| game/sins.gd:35 | Copy Spark of Rage, Whisper of Desire or Feast if the other player used it since your last turn, or Slow Drip if it paid out since then. Not two turns running. |
-| game/sins.gd:36 | Steal 20 from the other player. Not on two turns running. |
-| ui/match_log.gd:35 | %s, total %d |
-| ui/match_log.gd:37 | %s %s, total %d |
-| ui/match_log.gd:56 |  (others %s) |
-| ui/match_log.gd:57 | %s, %d points: %s |
-| ui/match_log.gd:57 | no abilities used |
+| Where | Text | Status | Captured on, or why not |
+|---|---|---|---|
+| ui/table_screen.gd:126 | Glance +60 | captured | TX036, TX037 |
+| ui/table_screen.gd:169 | Restart match? | unreachable | in a comment (TS:169), not display text; the confirm card title is "Restart the match?" (SC57) |
+| ui/table_screen.gd:342 | no Sin | not captured | the log header names a seat with no Sin (TS:342) only if a match starts before every seat has one; every match start in the captures and the crawl (dealt and picked) had all Sins, see SC91 |
+| ui/table_screen.gd:371 | , Lethargic Aura (one die rolled twice, the lower kept) | captured | SC06, SC66, TX041 |
+| ui/table_screen.gd:373 | , out of Purgatory | captured | TX017, TX030 ... |
+| ui/table_screen.gd:375 | , stays in Purgatory | captured | TX046 |
+| ui/table_screen.gd:377 | , into Purgatory | captured | TX017, TX030 ... |
+| ui/table_screen.gd:439 | No clipboard here | unreachable | only where the display has no clipboard (TS:435, DisplayServer.FEATURE_CLIPBOARD); iOS has one, and so did the capture display (SC64 shows "Copied") |
+| ui/table_screen.gd:465 | %d dice | captured | SC14, SC15, SC19, SC21, TX002, TX003 ... |
+| ui/table_screen.gd:469 | 1 full round | captured | TX026, TX030 ... |
+| ui/table_screen.gd:469 | %d full rounds | captured | SC26, TX024, TX029 ... |
+| ui/table_screen.gd:502 | Whisper of Desire refused: %s. %s | captured | TX036, TX037 ... |
+| ui/table_screen.gd:503 |  Whisper of Desire refused some swaps. %s | not shown on screen | appended to `note` (TS:1017, TS:1340) or to `event` after the log line is written (TS:1347); neither is drawn: the result line comes from result_line when the ability did something (TS:1389). The log line itself (TS:502) is "Whisper of Desire refused: ..." |
+| ui/table_screen.gd:516 | You rolled %s. %s showing 1, 2 or 3: you are out of Purgatory, and the roll scores %d. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:518 | You rolled %s. No die showing 1, 2 or 3: you need one. You stay in Purgatory and score nothing. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:520 | You rolled %s. Every die shows 1, 2 or 3: Purgatory. You score 0 and your turn ends. You cannot win while in Purgatory. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:522 | You rolled %s. Every die shows 1, 2 or 3: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:524 | You rolled %s and scored %d. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:526 |  Green-Eyed Glance: the last die is the copied %d, not rolled. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:528 |  Lethargic Aura: your first die was rolled twice and the lower kept. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:530 |  Hubris: it beat %d, so the score includes %d more. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:532 |  Hubris: it did not beat %d, so the roll scores 0. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:534 |  Slow Drip: under %d, so %d more. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:548 | %s used %s on %s: a %d was rerolled and came up %d. | captured | TX030, TX031 ... |
+| ui/table_screen.gd:551 |  %s lost %d. | captured | TX030, TX031 ... |
+| ui/table_screen.gd:553 |  %s gained %d. | captured | TX030, TX031 ... |
+| ui/table_screen.gd:556 | %s used %s on %s, who chose to give a die for %s. | captured | TX030, TX031 ... |
+| ui/table_screen.gd:558 | %s used %s on %s, who chose to lose points: %d lost. | captured | TX036, TX037 |
+| ui/table_screen.gd:561 | %s used %s on %s, who chose to give a die for %s. | captured | TX030, TX031 ... |
+| ui/table_screen.gd:563 | %s used %s on %s, who chose to pay %d. | captured | TX030, TX031 ... |
+| ui/table_screen.gd:565 | %s used %s on %s: swapped a %d for their %d. | captured | TX017, TX036 ... |
+| ui/table_screen.gd:570 | %s used %s on %s: %s picked a %d and %s a %d. | captured | TX017 |
+| ui/table_screen.gd:572 | %s used %s on %s and %s: they picked a %d and a %d. | captured | SC95, TX036, TX037 ... |
+| ui/table_screen.gd:574 |  No match: the two dice swapped. | captured | TX012, TX015 ... |
+| ui/table_screen.gd:578 |  A match, but no one can go below %d dice: no die taken. | not captured | the two-player form of the line (event_line, TS:576-578): Lust and the other player match but the other is on 2 dice; not reached. The four-player form (TS:580) is on SC95 |
+| ui/table_screen.gd:580 |  A match, but neither can go below %d dice: no die taken. | captured | SC95 |
+| ui/table_screen.gd:582 | %s used %s: one die of the next roll is not rolled and shows %d, copied from %s. | captured | TX036, TX037 |
+| ui/table_screen.gd:584 | %s paid for %s. %s | captured | TX036, TX037 ... |
+| ui/table_screen.gd:586 | %s declared %s: beat %d and the roll scores %d more; fail and it is 0. | captured | SC06, SC55, SC66, SC67, TX043, TX046 |
+| ui/table_screen.gd:588 | %s armed %s: the first player to target them before their next turn loses %d. | captured | SC06, SC55, SC66, SC67, TX017, TX043 ... |
+| ui/table_screen.gd:590 | %s used %s: a %d went to the supply for %d points. | captured | SC06, SC55, SC66, SC67, TX030, TX031 ... |
+| ui/table_screen.gd:592 | %s used %s on %s: stole %d. | captured | SC06, SC55, SC66, SC67, TX030, TX031 ... |
+| ui/table_screen.gd:594 | %s used %s on %s: on their next roll one die is rolled twice and the lower kept. | captured | SC06, SC66, TX041 |
+| ui/table_screen.gd:596 | %s copied %s: %d more. | captured | TX041 |
+| ui/table_screen.gd:598 |  Superiority: %s lost %d for targeting %s. | captured | SC06, SC66, TX017 |
+| ui/table_screen.gd:690 | No test notes in this build. | unreachable | only when docs/what-to-test.md cannot be read (TS:688-690); the build bundles it (export_presets.cfg include_filter) and SC05 shows it |
+| ui/table_screen.gd:974 | \n\n%s is free in the final round, and when you are within %d points of the leader and not the leader. | captured | SC68, SC72, SC73, SC74 ... |
+| ui/table_screen.gd:1001 | You rolled %s. | not shown on screen | the sentence goes to `note` (TS:120), set at TS:1004, TS:1017 and TS:1340 and read nowhere in ui/table_screen.gd; the log has its own roll line (_log_roll) and the screen the short form (_roll_short, TS:2005) |
+| ui/table_screen.gd:1027 | You bought a die for %d. You roll it from your next turn. | not shown on screen | goes to `note` (TS:1027), which nothing reads; the log line is "bought a die for 50" (TS:1029) |
+| ui/table_screen.gd:1029 | bought a die for %d | captured | SC06, SC55, SC66, SC67, TX017, TX030 ... |
+| ui/table_screen.gd:1034 | The Vig: %s gained %d from the die %s bought. | not shown on screen | goes to `event` (TS:1034); after a purchase nothing draws `event` (it is read only at TS:1337 and TS:1389, inside an ability). The Vig shows as a +20 badge on Greed's window and in the log (TS:1042) |
+| ui/table_screen.gd:1042 | The Vig: gained %d from the die %s bought | captured | SC06, SC55, SC66, SC67, TX030, TX031 ... |
+| ui/table_screen.gd:1060 | %s's die went back to them. | captured | TX028 |
+| ui/table_screen.gd:1069 | wins at the end of round %d with %d points | captured | SC92, TX017, TX030 ... |
+| ui/table_screen.gd:1071 | tie at %d: the later player wins | captured | SC92 |
+| ui/table_screen.gd:1331 | Nothing happened: %s | unreachable | only when Rules.use refuses an ability the screen offered; every offer is checked first with Rules.block (rows TS:3849-3855, windows TS:3653) |
+| ui/table_screen.gd:1332 | tried %s: refused. %s | unreachable | the log line for the same refused case as TS:1331 |
+| ui/table_screen.gd:1336 |  (free) | captured | SC06, SC66, TX030, TX031 ... |
+| ui/table_screen.gd:1418 | %s's %d was rerolled: it came up %d. | captured | TX019, TX035 |
+| ui/table_screen.gd:1421 | %s gave a die for %s. | captured | SC26, TX024, TX026 ... |
+| ui/table_screen.gd:1423 | %s chose to %s %d. | captured | TX022, TX030 ... |
+| ui/table_screen.gd:1429 | No match: the two dice swapped. | captured | TX012, TX015 ... |
+| ui/table_screen.gd:1433 | A match, but no die could be taken. | captured | SC94 |
+| ui/table_screen.gd:1435 | Your next roll: one die shows %d, copied from %s. | unreachable | Green-Eyed Glance is used in the Roll tap (TS:986-987) and the result line is cleared in the same tap (TS:988, _clear_flash) before anything is drawn |
+| ui/table_screen.gd:1445 | %s's next roll: one die rolled twice, the lower kept. | captured | TX039 |
+| ui/table_screen.gd:1447 | %d more. | captured | SC33, SC34, SC72, SC74, TX038, TX041 ... |
+| ui/table_screen.gd:1449 |  Superiority: %d lost for targeting %s. | captured | TX015 |
+| ui/table_screen.gd:1766 | Superiority armed | captured | SC15, SC16, SC17, SC18 ... |
+| ui/table_screen.gd:1772 | %d die out | captured | SC26, SC28, TX024, TX026 ... |
+| ui/table_screen.gd:1772 | %d dice out | captured | TX029 |
+| ui/table_screen.gd:1834 | %s · your turn | captured | SC15, SC16, SC17, SC18, TX003, TX004 ... |
+| ui/table_screen.gd:1836 | %s · the winner | captured | SC60, SC61, TX016 |
+| ui/table_screen.gd:1838 | %s · before your roll | captured | SC14, SC23, SC29, SC30, TX002, TX027 ... |
+| ui/table_screen.gd:1840 | %s · your last turn | captured | SC50, TX014, TX015 ... |
+| ui/table_screen.gd:1861 | %s ready | captured | SC14, SC23, SC29, SC30, TX002, TX027 ... |
+| ui/table_screen.gd:1861 | , plus a copied %d | unreachable | p.glance is above 0 only inside the Roll tap: set by Rules.use (rules.gd:776) at TS:987 and cleared by Rules.roll (rules.gd:184) at TS:991 |
+| ui/table_screen.gd:1871 | %d, no score this turn | captured | SC48, TX006, TX045 |
+| ui/table_screen.gd:1993 | WINS WITH %d | unreachable | _gold_line (TS:1990) has no caller in ui/table_screen.gd |
+| ui/table_screen.gd:1995 | IN PURGATORY | unreachable | _gold_line (TS:1990) has no caller in ui/table_screen.gd |
+| ui/table_screen.gd:1998 | %d DICE READY | unreachable | _gold_line (TS:1990) has no caller in ui/table_screen.gd |
+| ui/table_screen.gd:1998 |  + COPIED %d | unreachable | _gold_line (TS:1990) has no caller in ui/table_screen.gd |
+| ui/table_screen.gd:2000 | SWAP BEFORE SCORING | unreachable | _gold_line (TS:1990) has no caller in ui/table_screen.gd |
+| ui/table_screen.gd:2001 | %s THIS ROLL | unreachable | _gold_line (TS:1990) has no caller in ui/table_screen.gd |
+| ui/table_screen.gd:2011 | Hubris won: %d more. | captured | TX042 |
+| ui/table_screen.gd:2013 | Hubris lost: the roll scores 0. | captured | TX044 |
+| ui/table_screen.gd:2015 | The copied %d counted. | captured | TX032 |
+| ui/table_screen.gd:2019 | Lethargic: one die rolled twice. | captured | TX040 |
+| ui/table_screen.gd:2021 | Out of Purgatory. | captured | TX009 |
+| ui/table_screen.gd:2023 | No 1, 2 or 3: still in Purgatory. | unreachable | _roll_short is called only from the last branch of _active_panel (TS:1877), which runs when the player is not in Purgatory (TS:1867 takes that case); this bit needs a roll that left them in Purgatory |
+| ui/table_screen.gd:2025 | Every die 1 to 3: Purgatory. | unreachable | as TS:2023: needs a roll that put them in Purgatory, a case _active_panel handles before calling _roll_short |
+| ui/table_screen.gd:2077 | %d points | captured | SC04, SC06, SC07, SC08, TX001, TX008 ... |
+| ui/table_screen.gd:2082 | Copy a %d | unreachable | _short's no-reason branch for Glance; every call passes a reason (TS:2487, 2570, 2580, 2635, 3638, 3654 and TS:3854 only when why is not empty), and TS:2564 shows "Copy it" instead |
+| ui/table_screen.gd:2084 | Before you roll. | unreachable | not display text: a reason Rules.block returns (rules.gd:541), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2086 | After your roll. | unreachable | not display text: a reason Rules.block returns (rules.gd:541), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2088 | Before scoring. | unreachable | not display text: a reason Rules.block returns (rules.gd:541), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2092 | Already used this turn. | unreachable | not display text: a reason Rules.block returns (rules.gd:544), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2093 | used this turn | captured | SC19, SC21, SC26, SC46, TX012, TX015 ... |
+| ui/table_screen.gd:2095 | one ability a turn | captured | SC04, SC07, SC08, SC19, TX024, TX029 ... |
+| ui/table_screen.gd:2099 | No pair | captured | TX007 |
+| ui/table_screen.gd:2104 | Costs  | unreachable | not display text: a reason Rules.block returns (rules.gd:560), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2105 | Need %d | captured | TX019 |
+| ui/table_screen.gd:2108 | No other player shows | unreachable | not display text: a reason Rules.block returns (rules.gd:597, rules.gd:606), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2108 | No die higher than | unreachable | not display text: a reason Rules.block returns (rules.gd:597, rules.gd:606), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2109 | No higher die | captured | TX034 |
+| ui/table_screen.gd:2110 | No Tier 1 | unreachable | not display text: a reason Rules.block returns (rules.gd:663), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2111 | Nothing to copy | captured | TX033 |
+| ui/table_screen.gd:2112 | No die showing 1, 2 or 3 | unreachable | not display text: a reason Rules.block returns (rules.gd:643), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2113 | No low die | not captured | Glance's row when Envy is in Purgatory and no other player shows a 1, 2 or 3 (rules.gd:643, TS:2112-2113); not reached by the captures or the crawl |
+| ui/table_screen.gd:2114 | No die showing 4, 5 or 6 | unreachable | not display text: a reason Rules.block returns (rules.gd:673), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2116 | No one can go below | unreachable | not display text: a reason Rules.block returns (rules.gd:583, rules.gd:592), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2117 | 2 dice left | captured | TX047 |
+| ui/table_screen.gd:2118 | Not the same target twice running. | unreachable | not display text: a reason Rules.block returns (rules.gd:567), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2119 | Last target | captured | TX025 |
+| ui/table_screen.gd:2120 | Wait for the roll to be scored. | unreachable | not display text: a reason Rules.block returns (rules.gd:529), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2121 | After scoring | unreachable | the short form of "Wait for the roll to be scored." (Spark out of turn during Lust's swap); Spark's button on Wrath's window appears only when that reason is empty (TS:1741-1743), and the rows are the turn player's own |
+| ui/table_screen.gd:2122 | One Tier 1 a turn. | unreachable | not display text: a reason Rules.block returns (rules.gd:551, rules.gd:558), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2122 | One Tier 2 a turn. | unreachable | not display text: a reason Rules.block returns (rules.gd:551, rules.gd:558), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2123 | one ability a turn | captured | SC04, SC07, SC08, SC19, TX024, TX029 ... |
+| ui/table_screen.gd:2124 | They do not have | unreachable | not display text: a reason Rules.block returns (rules.gd:588, rules.gd:590), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2124 | They have neither | unreachable | not display text: a reason Rules.block returns (rules.gd:588, rules.gd:590), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2125 | Can't pay | captured | SC96 |
+| ui/table_screen.gd:2126 | They have not rolled yet. | unreachable | not display text: a reason Rules.block returns (rules.gd:623), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2127 | No roll yet | captured | TX018 |
+| ui/table_screen.gd:2128 | They share no die value. | unreachable | not display text: a reason Rules.block returns (rules.gd:631), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2130 | You scored | unreachable | not display text: a reason Rules.block returns (rules.gd:678), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2131 | Scored %d+ | unreachable | Slow Drip is passive: its row shows _row_out (TS:3835), not _short; the only other caller that could pass this reason is the ability page for Jealous Grasp (TS:2564), which is not reached (see TS:2558) |
+| ui/table_screen.gd:2132 | Not used this round. | unreachable | not display text: a reason Rules.block returns (rules.gd:649), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2133 | Not used | unreachable | only from the ability page for Jealous Grasp (TS:2564), not reached; the turn screen offers only the copies that can be used (TS:3892) |
+| ui/table_screen.gd:2134 | Not your turn. | unreachable | not display text: a reason Rules.block returns (rules.gd:534), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2135 | Not your turn | unreachable | the rows are always the turn player's (TS:3825), and Spark out of turn is checked without this reason (rules.gd:527-531) |
+| ui/table_screen.gd:2136 | Already armed. | unreachable | not display text: a reason Rules.block returns (rules.gd:666), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2138 | No one has rolled yet. | unreachable | not display text: a reason Rules.block returns (rules.gd:643), compared in _short and replaced by its short line on screen |
+| ui/table_screen.gd:2139 | No roll yet | captured | TX018 |
+| ui/table_screen.gd:2140 | Once a round. | captured | SC68, SC75, SC82, SC89 |
+| ui/table_screen.gd:2141 | Once a round | captured | SC68, SC75, SC82, SC89 |
+| ui/table_screen.gd:2142 | Not now | unreachable | in a comment (TS:2142), not display text |
+| ui/table_screen.gd:2147 | %s · %d points%s | captured | TX008 |
+| ui/table_screen.gd:2147 |  · in Purgatory | captured | TX008 |
+| ui/table_screen.gd:2172 |  + copied %d | unreachable | as TS:1861: p.glance is above 0 only inside the Roll tap |
+| ui/table_screen.gd:2198 | %s wins with %d, the highest score of %d or more. | captured | SC60, SC61, TX016 |
+| ui/table_screen.gd:2463 | , copying %s | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2473 | %s used Entangling Allure. Your pick is secret: keep the screen to yourself. | captured | SC42, TX011 |
+| ui/table_screen.gd:2481 | PASS THE PHONE TO | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2481 | %s used %s on you. Choose one. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2488 | Give a die | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2488 | 2 dice left | captured | TX047 |
+| ui/table_screen.gd:2518 | %s's dice | captured | SC43, SC47, TX010 |
+| ui/table_screen.gd:2541 |  %s picks next. | captured | SC43, SC47, TX010 |
+| ui/table_screen.gd:2558 | Copy a Tier 1 ability used this round. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2561 | Nothing was used this round. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2564 | Copy it | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2567 | Pick 1 player. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2574 | Pick 2 players who share a die value. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2582 | No match with %s | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2595 | Bright dice are the values they share. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2597 | Each picks 1 die in secret. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2597 | Match: you take one of them. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2597 | No match: they swap dice. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2600 | Entangle these two | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2608 | PASS THE PHONE BACK TO %s | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2613 | Tap one of your dice showing 4, 5 or 6. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2621 | Pick a player: your lowest die swaps for their highest. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2636 | Swap one of your dice for a higher die of another player's. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2636 | Not if the swap is what takes you to %d. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2640 | Tap a die showing 5 or 6. | unreachable | a branch of _view_ability (TS:2458) that is never taken: view becomes "ability" only for Entangling Allure (TS:1096 at two players, TS:1216 after two windows), which reaches only the secret-pick pass page and pick (TS:2470, SC42, SC43, SC47) |
+| ui/table_screen.gd:2665 | FINAL ROUND: on %d, the score to beat | captured | SC92, TX017, TX030 ... |
+| ui/table_screen.gd:2665 | the score to beat is now %d | captured | SC92, TX017, TX041 ... |
+| ui/table_screen.gd:3093 | No points changed. | unreachable | the result card is never shown: result_card.visible is only ever set to false (TS:311, TS:817); 0.30.0 replaced it with a badge and the hint line |
+| ui/table_screen.gd:3111 | Continue as %s | unreachable | as TS:3093: the result card is never shown |
+| ui/table_screen.gd:3173 | %s · PICK YOUR SIN | captured | SC09, SC10, SC11, SC75 ... |
+| ui/table_screen.gd:3246 | Nothing has happened yet. | captured | SC91 |
+| ui/table_screen.gd:3633 | take the %d | captured | SC45 |
+| ui/table_screen.gd:3633 | 2 dice left | captured | TX047 |
+| ui/table_screen.gd:3642 | shares a %d | captured | SC41 |
+| ui/table_screen.gd:3651 | No roll yet | captured | TX018 |
+| ui/table_screen.gd:3687 | reroll P%d's %d | captured | SC40, TX018, TX020 |
+| ui/table_screen.gd:3770 | %d turns | captured | SC24, SC25, SC68, SC75, TX023 ... |
+| ui/table_screen.gd:3770 | 2 dice left | captured | TX047 |
+| ui/table_screen.gd:3871 | Need %d | captured | TX019 |
+| ui/table_screen.gd:3922 | your lowest for a higher die | captured | SC35 |
+| ui/table_screen.gd:3927 | copy the highest die | unreachable | Glance's row line when no die can be copied; then Rules.block gives a reason (rules.gd:643) and the row shows the reason instead (TS:3854) |
+| ui/table_screen.gd:3932 | a free ability | captured | TX035 |
+| ui/table_screen.gd:3937 | first attacker loses %d | captured | TX013 |
+| ui/table_screen.gd:4058 | Tap 2 windows | not captured | the armed row's note is dropped when it does not fit beside the name (TS:4031-4034); SC93 shows the same step with the note dropped and the bottom button saying "Tap 2 more windows" (TS:4094) |
+| ui/table_screen.gd:4089 | %s chooses on their window | captured | SC25, SC27, TX021, TX047 |
+| ui/table_screen.gd:4161 | Tap a player with a 5 or 6: they reroll it. | captured | TX020 |
+| ui/table_screen.gd:4165 | %s chooses on their window: %s, or lend you a die for %s. | captured | SC25, SC27, TX021, TX047 |
+| ui/table_screen.gd:4189 | %s: tap a window with a 5 or 6. | captured | SC40, TX018 |
+| ui/table_screen.gd:4192 | No 1, 2 or 3: still in. | captured | TX045 |
+| ui/table_screen.gd:4204 | after this turn | captured | TX027 |
+| ui/table_screen.gd:4207 | You hold the score to beat. | captured | TX014 |
+| ui/table_screen.gd:4212 | One ability, then end your turn. | captured | TX003, TX038 ... |
+| ui/table_screen.gd:4212 | End your turn. | captured | TX004 |
+| ui/table_screen.gd:4239 | %d MORE | not captured | the long loan tag "P2 · 1 MORE" is used only when it fits across the die (TS:4237-4241); at every captured size only the short "P2 · 1" fits (SC28 at all twelve sizes) |
+| ui/table_screen.gd:4288 | %d, from %d points | captured | SC10, SC75, SC76, SC77 ... |
+| ui/table_screen.gd:4471 | %s is using %s | captured | SC40, TX018 |
+| ui/table_screen.gd:4472 | %s is armed | captured | SC18, SC20, SC24, SC25, TX005, TX020 ... |
+| game/sins.gd:7 | Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. | captured | SC68, SC75, SC82, SC89 |
+| game/sins.gd:8 | The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running. | captured | SC68, SC75 |
+| game/sins.gd:16 | Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running. | captured | SC71, SC77, SC85 |
+| game/sins.gd:17 | Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running. | captured | SC71, SC77 |
+| game/sins.gd:19 | Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50. | captured | SC72, SC78, SC86 |
+| game/sins.gd:20 | Pay 40 to arm it until your next turn. The first player who uses an ability on you loses 20. | captured | SC72, SC78, SC86 |
+| game/sins.gd:22 | Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running. | captured | SC73, SC79, SC87 |
+| game/sins.gd:23 | Steal 20 from a player. Not the same player twice running. | captured | SC73, SC79 |
+| game/sins.gd:25 | Always on. When your roll scores under 120 and you are not in Purgatory, gain 40 more. | captured | SC74, SC80, SC88 |
+| game/sins.gd:26 | On their next turn, the player you pick rolls one of their dice twice and keeps the lower. You gain 10. | captured | SC74, SC80, SC88 |
+| game/sins.gd:32 | The other player chooses: lose 50, or lend you a die for your next 2 turns. Not two turns running. | captured | SC82, SC89 |
+| game/sins.gd:33 | The other player chooses: pay you 50, or lend you a die for your next turn. Not two turns running. | captured | SC83 |
+| game/sins.gd:34 | If you and the other player both rolled the same number, you each pick one of your dice in secret. If your picks match, you keep theirs. If not, you swap them. | captured | SC84 |
+| game/sins.gd:35 | Copy Spark of Rage, Whisper of Desire or Feast if the other player used it since your last turn, or Slow Drip if it paid out since then. Not two turns running. | captured | SC85 |
+| game/sins.gd:36 | Steal 20 from the other player. Not on two turns running. | captured | SC87 |
+| ui/match_log.gd:35 | %s, total %d | captured | SC06, SC55, SC64, SC66, TX017, TX030 ... |
+| ui/match_log.gd:37 | %s %s, total %d | captured | SC06, SC55, SC64, SC66, TX017, TX030 ... |
+| ui/match_log.gd:56 |  (others %s) | not shown on screen | part of the Copy log text (match_log.gd:47-57, totals), which goes to the clipboard (TS:434-436), never on screen; SC64 shows the Copied button |
+| ui/match_log.gd:57 | %s, %d points: %s | not shown on screen | as match_log.gd:56: the Copy log text, clipboard only |
+| ui/match_log.gd:57 | no abilities used | not shown on screen | as match_log.gd:56: the Copy log text, clipboard only |
 
 
 ## 7. Options
@@ -1231,25 +2102,61 @@ Text in the code not seen on any captured screen (font and size not measured):
 
 ## 9. Devices
 
+The twelve capture sizes. Each row of section 1 was captured at each size, at native pixels (window size = the pixel size). Safe area: the capture replaces the OS safe area with these numbers through the game's own inset code (a subclass of the screen in the capture tool overrides safe_insets; no game code changed) and draws the unsafe zones as translucent red bands. iPad and Duo sizes run without a safe area, as before.
+
+| Size | Pixels | Safe area top/bottom (pt) | Captures | Short match reached the win screen in the check |
+|---|---|---|---|---|
+| iPhone 15/16, 393 x 852 @3 | 1179x2556 | 59/34 | SC*_393 | True |
+| iPhone SE, 375 x 667 @2 | 750x1334 | 20/0 | SC*_375 | True |
+| iPhone 16 Pro / 17, 402 x 874 @3 | 1206x2622 | 62/34 | SC*_402 | True |
+| iPhone 16/17 Pro Max, 440 x 956 @3 | 1320x2868 | 62/34 | SC*_440 | True |
+| iPad mini, 756 x 1158 @2, portrait | 1512x2316 | none (not modelled) | SC*_ipadmini_p | True |
+| iPad mini, 1158 x 756 @2, landscape | 2316x1512 | none (not modelled) | SC*_ipadmini_l | True |
+| iPad Pro 13", 1032 x 1376 @2, portrait | 2064x2752 | none (not modelled) | SC*_ipadpro_p | True |
+| iPad Pro 13", 1376 x 1032 @2, landscape | 2752x2064 | none (not modelled) | SC*_ipadpro_l | True |
+| iPad Pro 13" half window, 688 x 1032 @2 | 1376x2064 | none (not modelled) | SC*_pro_half | True |
+| iPad Pro 13" third window, 459 x 1032 @2 | 918x2064 | none (not modelled) | SC*_pro_third | True |
+| iPhone Duo folded, 466 x 678 @3 | 1398x2034 | none (not modelled) | SC*_duo_outer | True |
+| iPhone Duo unfolded, 669 x 951 @3 | 2007x2853 | none (not modelled) | SC*_duo_inner | True |
+
+Can a match be started and finished at each size (item 8). A short match was driven by taps from the main menu (everyone set to 900 points after the Sins are chosen so it ends within a round or two). A button counts as on screen when its whole rectangle is inside the window and the modelled safe area. The taps were sent to the buttons whether on screen or not, so the run goes on to the end; a player could not press a button that is off screen: the turn screen and the pass page have no scroll container (only the match log and Test notes scroll: ui/table_screen.gd:3333, ui/table_screen.gd:3466).
+
+| Size | Path | Match can be started (Play, players, Pick or Deal, Take on screen) | Match can be finished | Buttons not fully on screen (y range in pt, of the screen height) |
+|---|---|---|---|---|
+| iPhone 15/16, 393 x 852 @3 | Pick Sins, 2 players | yes | yes: every button the match needed was on screen | none |
+| iPhone 15/16, 393 x 852 @3 | Deal, 4 players | yes | yes: every button the match needed was on screen | none |
+| iPhone SE, 375 x 667 @2 | Pick Sins, 2 players | yes | yes: every button the match needed was on screen | none |
+| iPhone SE, 375 x 667 @2 | Deal, 4 players | yes | yes: every button the match needed was on screen | none |
+| iPhone 16 Pro / 17, 402 x 874 @3 | Pick Sins, 2 players | yes | yes: every button the match needed was on screen | none |
+| iPhone 16 Pro / 17, 402 x 874 @3 | Deal, 4 players | yes | yes: every button the match needed was on screen | none |
+| iPhone 16/17 Pro Max, 440 x 956 @3 | Pick Sins, 2 players | yes | yes: every button the match needed was on screen | none |
+| iPhone 16/17 Pro Max, 440 x 956 @3 | Deal, 4 players | yes | yes: every button the match needed was on screen | none |
+| iPad mini, 756 x 1158 @2, portrait | Pick Sins, 2 players | yes | no: Roll, End turn off screen, and the turn screen does not scroll | End turn off screen (y 1174-1274 of 1158 pt); I'm Player n partly off screen (y 1129-1230 of 1158 pt); Roll off screen (y 1174-1274 of 1158 pt) |
+| iPad mini, 756 x 1158 @2, portrait | Deal, 4 players | yes | no: Roll, End turn off screen, and the turn screen does not scroll | End turn off screen (y 1174-1274 of 1158 pt); I'm Player n partly off screen (y 1129-1230 of 1158 pt); Roll off screen (y 1174-1274 of 1158 pt) |
+| iPad mini, 1158 x 756 @2, landscape | Pick Sins, 2 players | no | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Cancel off screen (y 1473-1609 of 756 pt); Buy a die off screen (y 1622-1757 of 756 pt); Deal them out / Cut a Deal off screen (y 1473-1609 of 756 pt); Menu (win screen) off screen (y 1325-1480 of 756 pt); Restart match (win screen) off screen (y 1504-1659 of 756 pt); Sins (win screen) off screen (y 1325-1480 of 756 pt); Match log (win screen) off screen (y 1325-1480 of 756 pt); End turn off screen (y 1782-1936 of 756 pt); I'm Player n off screen (y 1712-1866 of 756 pt); Roll off screen (y 1782-1936 of 756 pt) |
+| iPad mini, 1158 x 756 @2, landscape | Deal, 4 players | no | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Buy a die off screen (y 1622-1757 of 756 pt); Confirm (Feast, Superiority) off screen (y 1473-1609 of 756 pt); Deal them out / Cut a Deal off screen (y 1473-1609 of 756 pt); Menu (win screen) off screen (y 1325-1480 of 756 pt); Restart match (win screen) off screen (y 1504-1659 of 756 pt); Sins (win screen) off screen (y 1325-1480 of 756 pt); Match log (win screen) off screen (y 1325-1480 of 756 pt); End turn off screen (y 1782-1936 of 756 pt); I'm Player n off screen (y 1712-1866 of 756 pt); Roll off screen (y 1782-1936 of 756 pt); Superiority row off screen (y 1473-1609 of 756 pt) |
+| iPad Pro 13", 1032 x 1376 @2, portrait | Pick Sins, 2 players | no | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Cancel partly off screen (y 1326-1447 of 1376 pt); Buy a die off screen (y 1458-1579 of 1376 pt); Deal them out / Cut a Deal partly off screen (y 1326-1447 of 1376 pt); Restart match (win screen) partly off screen (y 1353-1491 of 1376 pt); End turn off screen (y 1600-1738 of 1376 pt); I'm Player n off screen (y 1539-1676 of 1376 pt); Roll off screen (y 1600-1738 of 1376 pt) |
+| iPad Pro 13", 1032 x 1376 @2, portrait | Deal, 4 players | no | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Buy a die off screen (y 1458-1579 of 1376 pt); Confirm (Feast, Superiority) partly off screen (y 1326-1447 of 1376 pt); Deal them out / Cut a Deal partly off screen (y 1326-1447 of 1376 pt); Restart match (win screen) partly off screen (y 1353-1491 of 1376 pt); End turn off screen (y 1600-1738 of 1376 pt); I'm Player n off screen (y 1539-1676 of 1376 pt); Roll off screen (y 1600-1738 of 1376 pt); Superiority row partly off screen (y 1326-1447 of 1376 pt) |
+| iPad Pro 13", 1376 x 1032 @2, landscape | Pick Sins, 2 players | no | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Cancel off screen (y 1752-1914 of 1032 pt); Buy a die off screen (y 1928-2089 of 1032 pt); Deal them out / Cut a Deal off screen (y 1752-1914 of 1032 pt); Menu (win screen) off screen (y 1576-1760 of 1032 pt); Restart match (win screen) off screen (y 1789-1972 of 1032 pt); Sins (win screen) off screen (y 1576-1760 of 1032 pt); Match log (win screen) off screen (y 1576-1760 of 1032 pt); End turn off screen (y 2118-2302 of 1032 pt); I'm Player n off screen (y 2038-2221 of 1032 pt); Roll off screen (y 2118-2302 of 1032 pt) |
+| iPad Pro 13", 1376 x 1032 @2, landscape | Deal, 4 players | no | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Buy a die off screen (y 1928-2089 of 1032 pt); Confirm (Feast, Superiority) off screen (y 1752-1914 of 1032 pt); Deal them out / Cut a Deal off screen (y 1752-1914 of 1032 pt); Menu (win screen) off screen (y 1576-1760 of 1032 pt); Restart match (win screen) off screen (y 1789-1972 of 1032 pt); Sins (win screen) off screen (y 1576-1760 of 1032 pt); Match log (win screen) off screen (y 1576-1760 of 1032 pt); End turn off screen (y 2118-2302 of 1032 pt); I'm Player n off screen (y 2038-2221 of 1032 pt); Roll off screen (y 2118-2302 of 1032 pt); Superiority row off screen (y 1752-1914 of 1032 pt) |
+| iPad Pro 13" half window, 688 x 1032 @2 | Pick Sins, 2 players | yes | no: Roll, End turn off screen, and the turn screen does not scroll | Buy a die partly off screen (y 975-1056 of 1032 pt); End turn off screen (y 1071-1163 of 1032 pt); I'm Player n partly off screen (y 1028-1120 of 1032 pt); Roll off screen (y 1071-1163 of 1032 pt) |
+| iPad Pro 13" half window, 688 x 1032 @2 | Deal, 4 players | yes | no: Roll, End turn off screen, and the turn screen does not scroll | Buy a die partly off screen (y 975-1056 of 1032 pt); End turn off screen (y 1071-1163 of 1032 pt); I'm Player n partly off screen (y 1028-1120 of 1032 pt); Roll off screen (y 1071-1163 of 1032 pt) |
+| iPad Pro 13" third window, 459 x 1032 @2 | Pick Sins, 2 players | yes | yes: every button the match needed was on screen | none |
+| iPad Pro 13" third window, 459 x 1032 @2 | Deal, 4 players | yes | yes: every button the match needed was on screen | none |
+| iPhone Duo folded, 466 x 678 @3 | Pick Sins, 2 players | yes | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Buy a die partly off screen (y 660-715 of 678 pt); End turn off screen (y 725-787 of 678 pt); I'm Player n off screen (y 695-757 of 678 pt); Roll off screen (y 725-787 of 678 pt) |
+| iPhone Duo folded, 466 x 678 @3 | Deal, 4 players | yes | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Buy a die partly off screen (y 660-715 of 678 pt); End turn off screen (y 725-787 of 678 pt); I'm Player n off screen (y 695-757 of 678 pt); Roll off screen (y 725-787 of 678 pt) |
+| iPhone Duo unfolded, 669 x 951 @3 | Pick Sins, 2 players | yes | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Buy a die partly off screen (y 946-1024 of 951 pt); Restart match (win screen) partly off screen (y 878-967 of 951 pt); End turn off screen (y 1038-1127 of 951 pt); I'm Player n off screen (y 996-1085 of 951 pt); Roll off screen (y 1038-1127 of 951 pt) |
+| iPhone Duo unfolded, 669 x 951 @3 | Deal, 4 players | yes | no: I'm Player n, Roll, End turn off screen, and the turn screen does not scroll | Buy a die partly off screen (y 946-1024 of 951 pt); Restart match (win screen) partly off screen (y 878-967 of 951 pt); End turn off screen (y 1038-1127 of 951 pt); I'm Player n off screen (y 996-1085 of 951 pt); Roll off screen (y 1038-1127 of 951 pt) |
+
+Other device facts:
+
 | Device | How it behaves today | Proof / screenshots | Status |
 |---|---|---|---|
-| 393 x 852 (iPhone 15/16) | captured, every screen row, fake safe area 59/34 | SC*_393 | Phase A |
-| 375 x 667 (iPhone SE) | captured, every screen row, fake status bar 20 | SC*_375 | Phase A |
-| Dynamic Island | the whole screen is inset by the OS safe area (get_display_safe_area); faked here | ui/table_screen.gd:718 | Phase A |
+| Dynamic Island | the whole screen is inset by the OS safe area (get_display_safe_area) | ui/table_screen.gd:718 | Phase A |
 | Home bar | same inset, bottom | ui/table_screen.gd:741 | Phase A |
 | Reduce motion | not read: transitions run whatever the OS setting | ui/table_screen.gd:242 | NOT COVERED |
 | Larger text (Dynamic Type) | not read: sizes are fixed points scaled by width | ui/table_screen.gd:1460 | NOT COVERED |
 | Colour-only meaning | seat colours name players; gold frame = leader and target; blue = choices, loans and P2; red = Purgatory and loss; greyed = off (also has a reason word) | ui/table_screen.gd:44 | Phase A |
-| iPad mini (A20 Pro), portrait 756 x 1158 | Scaled to the width as if a 393-pt phone: the page is about 790 of those points tall on a screen of about 602, so the lower rows and End turn are below the screen edge on every turn-screen row. No safe area applied in the capture. | ipadmini_p | NOT COVERED |
-| iPad mini, landscape 1158 x 756 | Locked to portrait in project.godot, but a resizable iPadOS 26 window can be landscape (TN3192). Scaled to the width: only the top bar, the seats and part of the panel show; rows and buttons are off-screen. | ipadmini_l | NOT COVERED |
-| iPad Pro 13" (M5), portrait 1032 x 1376 | Same as the mini in portrait: screen about 524 phone points tall; lower rows and End turn cut off. | ipadpro_p | NOT COVERED |
-| iPad Pro 13", landscape 1376 x 1032 | As the mini in landscape: most of the turn screen off-screen. | ipadpro_l | NOT COVERED |
-| iPad Pro 13" landscape, half-width window 688 x 1032 (width derived) | Screen about 589 phone points tall: Buy and End turn cut off. | pro_half | NOT COVERED |
-| iPad Pro 13" landscape, one-third window 459 x 1032 (width derived) | Tall shape (about 2.25:1): the whole turn screen fits, End turn on screen. | pro_third | NOT COVERED |
-| iPhone Duo, folded outer screen 466 x 678 | Screen about 572 phone points tall: rows and End turn cut off. The 84-pt trailing rail (third-party source) is not modelled. | duo_outer | NOT COVERED |
-| iPhone Duo, unfolded inner screen 669 x 951 | Screen about 559 phone points tall: rows and End turn cut off. | duo_inner | NOT COVERED |
-
-Device sizes and sources: see the device table in the artifact (from Apple and reference sites, gathered 2026-11-29).
 
 
 ## 10. Leftovers
@@ -1446,9 +2353,9 @@ Software rendering: xvfb-run with Mesa llvmpipe (LLVM 20.1.2), `--rendering-driv
 | Static memory | measured | `Performance.MEMORY_STATIC` 61.1 / 62.9 MB at the end; `MEMORY_STATIC_MAX` 70.7 MB. |
 | Video / texture memory | measured | RENDER_VIDEO_MEM_USED 67.8-70.5 MB; RENDER_TEXTURE_MEM_USED 61.4-64.1 MB. |
 | Node count | measured | 203 nodes on the turn screen after ready; 225-226 at the end; OBJECT_COUNT about 2,720. |
-| Orphan nodes | measured | `OBJECT_ORPHAN_NODE_COUNT` 226-270 at the end of the run. |
+| Orphan nodes | measured | First inventory: `OBJECT_ORPHAN_NODE_COUNT` 226-270 at the end of the capture run. Follow-up (item 11): 56 at the setup card, 1,223 at the end of one full match, growing with every redraw; causes with file:line there. |
 | Draw calls | measured | 62-64 in the last frame on the turn view. |
-| Engine warnings during the run | measured | 38 "Nodes with non-equal opposite anchors will have their size overridden after _ready()" warnings per run, from `_fits` TS:1522 via `_redraw` (TS:1484/1487) on settle/pass. |
+| Engine warnings during the run | measured | First inventory: 38 "Nodes with non-equal opposite anchors will have their size overridden after _ready()" warnings in its run, from `_fits` TS:1522. Follow-up (item 11): one per `_fits` call (via `_redraw` TS:1484 and `_spread` TS:1513), 223 in one full match, growing with every redraw. |
 
 ## 23 Tests
 
@@ -2291,65 +3198,99 @@ Outside the grep scope, also "supply": docs/step1-build.md:28 (history), docs/de
 
 | Section | Rows |
 |---|---|
-| Screens and states | 65 |
+| Screens and states | 95 |
 | Overlays | 20 |
 | Navigation rows | 47 |
 | Motion rows | 21 |
 | State changes with no motion | 20 |
-| Sound rows (screens + actions) | 90 |
-| Texts (measured, per width) | 638 |
-| Texts in code not captured | 217 |
+| Sound rows (screens + actions) | 120 |
+| Texts (measured, per width) | 1309 |
+| Texts in code (first inventory not seen), rechecked | 217 |
 | Options | 17 |
 | Edge cases | 13 |
-| Device rows | 15 |
+| Capture sizes | 12 |
+| Device check rows | 24 |
 | Leftovers | 9 |
-| Text/background pairs | 42 |
+| Text/background pairs | 53 |
 
 
-## Contrast: every text and background pair measured at 393 (WCAG ratio; 4.5:1 is the AA line for body text, 3:1 for large)
+## Contrast, redone (item 7): every text and background pair at 393 (WCAG ratio; 4.5:1 is the AA line for body text, 3:1 for large)
 
-| Text colour | Background (as composited) | Lowest ratio | Size pt | Example | Screen |
-|---|---|---|---|---|---|
-| #15121a | #15121a | 1.0:1 | 14.6 | Play | SC02 |
-| #efe6d2 | #efe6d2 | 1.0:1 | 14.6 | Main menu | SC54 |
-| #15121a | #09060c | 1.1:1 | 17.1 | I'm Player 1 | SC13 |
-| #15121a | #231c24 | 1.1:1 | 14.6 | Close | SC13 |
-| #b9b0a6 | #d8b15a | 1.1:1 | 16.0 | +90, your 4 goes to the pot | SC54 |
-| #15121a | #08070a | 1.1:1 | 17.1 | End turn | SC54 |
-| #efe6d2 | #d8b15a | 1.6:1 | 15.3 | Feast | SC54 |
-| #b9b0a6 | #a8383c | 3.0:1 | 30.9 | 2 | SC57 |
-| #e06a62 | #1d1418 | 5.5:1 | 26.2 | PURGATORY | SC48 |
-| #958d8a | #15121a | 5.7:1 | 13.1 | GREED | SC11 |
-| #e06a62 | #15121a | 5.7:1 | 30.2 | -20 | SC21 |
-| #b9b0a6 | #2d2522 | 7.0:1 | 16.0 | +90 | SC18 |
-| #c29f51 | #1c171e | 7.0:1 | 16.0 | Always on: +20 a buy | SC27 |
-| #d8b15a | #2d2522 | 7.4:1 | 15.3 | Confirm Feast | SC18 |
-| #b9b0a6 | #231c24 | 7.8:1 | 17.1 | Tap a Sin's window to read its two abili | SC09 |
-| #6fb8ff | #231c24 | 7.9:1 | 10.9 | P2 | SC14 |
-| #d8b15a | #231c24 | 8.2:1 | 21.8 | GREED | SC10 |
-| #ff9d8f | #231c24 | 8.3:1 | 34.2 | Player 1 | SC13 |
-| #b9b0a6 | #1c171e | 8.3:1 | 15.3 | The Vig | SC27 |
-| #b9b0a6 | #1d1418 | 8.4:1 | 17.1 | Pride · your turn | SC48 |
-| #b9b0a6 | #15121a | 8.7:1 | 16.0 | Version 0.30.0 | SC02 |
-| #6fb8ff | #15121a | 8.8:1 | 34.2 | Player 2 | SC22 |
-| #15121a | #6fb8ff | 8.8:1 | 10.9 | P2 · 1 | SC28 |
-| #ff9d8f | #1d1418 | 9.0:1 | 20.0 | Player 1 | SC49 |
-| #efe6d2 | #6a2226 | 9.0:1 | 10.9 | P3 | SC65 |
-| #d8b15a | #15121a | 9.1:1 | 52.4 | Sinners' Gambit | SC02 |
-| #15121a | #d8b15a | 9.1:1 | 10.9 | P2 | SC15 |
-| #d8b15a | #16131b | 9.1:1 | 16.0 | Reroll P2's 6 | SC40 |
-| #ff9d8f | #15121a | 9.2:1 | 34.2 | Player 1 | SC12 |
-| #b9b0a6 | #09060c | 9.4:1 | 13.1 | ROUND 1 · TO 1000 | SC13 |
-| #b9b0a6 | #08070a | 9.4:1 | 13.1 | ROUND 4 · TO 1000 | SC54 |
-| #d8b15a | #09060c | 9.9:1 | 16.0 | Armed | SC57 |
-| #7fe08a | #231c24 | 10.2:1 | 10.9 | P3 | SC14 |
-| #7fe08a | #15121a | 11.4:1 | 14.2 | Player 3's dice | SC43 |
-| #ffd24a | #231c24 | 11.5:1 | 10.9 | P4 | SC14 |
-| #ffd24a | #1d1418 | 12.5:1 | 20.0 | Player 4 | SC48 |
-| #efe6d2 | #231c24 | 13.4:1 | 14.9 | The Vig | SC10 |
-| #efe6d2 | #1d1418 | 14.5:1 | 42.2 | 630 | SC49 |
-| #efe6d2 | #15121a | 14.9:1 | 14.6 | How to play | SC02 |
-| #15121a | #efe6d2 | 14.9:1 | 8.4 | 6 | SC15 |
-| #efe6d2 | #09060c | 16.2:1 | 14.2 | POT 6 | SC13 |
-| #efe6d2 | #08070a | 16.2:1 | 14.2 | POT 6 | SC54 |
+Text under a dimming card (the Menu, a confirm, Test notes) is skipped (157 text elements). The background is sampled from the native 393 image inside the text's own rectangle: the most common colour there (so a button's fill, a panel, or the window art behind a label), not the page colour. The text colour is the one the code sets, its alpha laid over that background. 0 elements had no usable sample (a rectangle under 2 px). 259 lines of a scrolling list that run under the buttons below it (clipped on screen) are skipped. A disabled button's text is taken in its disabled colour (OFF, the font_disabled_color the code sets). Lowest ratio per pair; the example is the text and screen where it is lowest.
+
+| Text colour | Background (sampled) | Lowest ratio | Size pt | Element | Example | Screen |
+|---|---|---|---|---|---|---|
+| #b9b0a6 | #884341 | 3.4:1 | 30.9 | Label | 1 | SC48 |
+| #efe6d2 | #a8383c | 5.1:1 | 14.6 | Button | Restart | SC57 |
+| #e06a62 | #1d1418 | 5.5:1 | 26.2 | Label | PURGATORY | SC48 |
+| #958d8a | #15121a | 5.7:1 | 14.6 | Button | Tap a window | SC09 |
+| #e06a62 | #171119 | 5.7:1 | 30.2 | Label | -20 | SC21 |
+| #e06a62 | #15121a | 5.7:1 | 16.0 | Label | In Purgatory | SC65 |
+| #b9b0a6 | #2c2521 | 7.0:1 | 16.0 | Label | +90 | SC18 |
+| #c29f51 | #1c171e | 7.0:1 | 16.0 | Label | Always on: +20 a buy | SC27 |
+| #d8b15a | #2c2521 | 7.4:1 | 15.3 | Label | Confirm Feast | SC18 |
+| #d8b15a | #2d2120 | 7.7:1 | 16.0 | Label | -50 or a die | SC24 |
+| #d8b15a | #2c2120 | 7.7:1 | 16.0 | Label | Reroll P2's 6 | SC40 |
+| #b9b0a6 | #231c24 | 7.8:1 | 17.1 | Label | Tap a Sin's window to read its two abili | SC09 |
+| #6fb8ff | #231c24 | 7.9:1 | 20.0 | Label | Player 2 | SC23 |
+| #d8b15a | #2d1d1f | 7.9:1 | 16.0 | Label | You +10, P2 slowed | SC33 |
+| #d8b15a | #2a1f1e | 7.9:1 | 16.0 | Label | Reroll P4's 6 / Wrath -20 | SC40 |
+| #d8b15a | #231c24 | 8.2:1 | 21.8 | Label | GREED | SC10 |
+| #ff9d8f | #231c24 | 8.3:1 | 20.0 | Label | Player 1 | SC14 |
+| #b9b0a6 | #1c171e | 8.3:1 | 15.3 | Label | The Vig | SC27 |
+| #b9b0a6 | #1d1418 | 8.4:1 | 17.1 | Label | Pride · your turn | SC48 |
+| #d8b15a | #20191d | 8.5:1 | 16.0 | Label | die lent | SC26 |
+| #b9b0a6 | #15121a | 8.7:1 | 12.4 | Label | Every move, newest first. R is the round | SC06 |
+| #d8b15a | #271217 | 8.7:1 | 16.0 | Label | You +20, P3 -20 | SC20 |
+| #6fb8ff | #15121a | 8.8:1 | 34.2 | Label | Player 2 | SC22 |
+| #15121a | #6fb8ff | 8.8:1 | 10.9 | Label | P2 · 1 | SC28 |
+| #ff9d8f | #1d1418 | 9.0:1 | 20.0 | Label | Player 1 | SC49 |
+| #15121a | #d8b15a | 9.1:1 | 14.6 | Button | Play | SC02 |
+| #d8b15a | #15121a | 9.1:1 | 26.2 | Label | How to play | SC04 |
+| #ff9d8f | #15121a | 9.2:1 | 34.2 | Label | Player 1 | SC12 |
+| #d8b15a | #161017 | 9.2:1 | 16.0 | Label | You +10, P1 slowed | SC33 |
+| #d8b15a | #141119 | 9.2:1 | 16.0 | Label | die taken | SC46 |
+| #d8b15a | #23080b | 9.3:1 | 52.4 | Label | Sinners' Gambit | SC02 |
+| #d8b15a | #151018 | 9.3:1 | 16.0 | Label | You +20, P2 -20 | SC20 |
+| #d8b15a | #141018 | 9.3:1 | 16.0 | Label | You 0, P4 -20 | SC20 |
+| #d8b15a | #151017 | 9.3:1 | 16.0 | Label | -50 or a die | SC24 |
+| #d8b15a | #141019 | 9.3:1 | 16.0 | Label | You +10, P4 slowed | SC33 |
+| #d8b15a | #121016 | 9.3:1 | 16.0 | Label | Shares a 6 | SC41 |
+| #b9b0a6 | #0d0304 | 9.5:1 | 16.0 | Label | Version 0.30.0 | SC02 |
+| #b9b0a6 | #090203 | 9.6:1 | 16.0 | Label | Version 0.30.0 | SC03 |
+| #7fe08a | #231c24 | 10.2:1 | 20.0 | Label | Player 3 | SC24 |
+| #efe6d2 | #670b11 | 10.4:1 | 10.9 | Label | R3 Player 1 (Gluttony): rolled 4, 3, 6,  | SC06 |
+| #d8b15a | #000000 | 10.4:1 | 10.9 | Label | Sinners' Gambit 0.30.0, 4 players, Sins  | SC66 |
+| #7fe08a | #15121a | 11.4:1 | 14.2 | Label | Player 3's dice | SC43 |
+| #ffd24a | #231c24 | 11.5:1 | 20.0 | Label | Player 4 | SC29 |
+| #15121a | #e3c990 | 11.5:1 | 40.4 | Button | 4 | SC43 |
+| #ffd24a | #1d1418 | 12.5:1 | 20.0 | Label | Player 4 | SC48 |
+| #efe6d2 | #231c24 | 13.4:1 | 14.6 | Button | How to play | SC02 |
+| #efe6d2 | #1d1418 | 14.5:1 | 42.2 | Label | 630 | SC49 |
+| #efe6d2 | #15121a | 14.9:1 | 17.5 | Label | Reach 1000 and that round is the last: t | SC04 |
+| #15121a | #efe6d2 | 14.9:1 | 14.6 | Button | 4 | SC07 |
+| #efe6d2 | #191118 | 14.9:1 | 12.0 | Label | Cancel | SC40 |
+| #efe6d2 | #130406 | 16.1:1 | 14.2 | Button | Test notes | SC02 |
+| #efe6d2 | #0c0304 | 16.4:1 | 14.2 | Button | Test notes | SC03 |
+| #efe6d2 | #000000 | 16.9:1 | 10.9 | Label | R2 Player 4 (Greed): bought a die for 50 | SC06 |
+
+
+## Could not do (follow-up)
+
+- The boot splash (SC01) is drawn by the engine before the game runs, so it cannot be captured in-game. It is not in the native set; the picture is assets/icons/splash.png.
+- iPad and iPhone Duo safe areas are not modelled: those ten-size rows run with no inset. On a device iPadOS adds about 24 pt top and 20 pt bottom (not re-confirmed for the current models), and the Duo's folded screen has a trailing rail (third-party source). That would push the off-screen buttons of item 8 further down.
+- The 62/34 safe area at 402 and 440 is applied by the capture tool's subclass of the screen, through the game's own inset code, not by the game's fake_safe switch (which can give only 59/34). No game code was changed.
+- Duo fold and unfold mid-match: not captured. The first inventory's attempt left the window at one size; it was not tried again.
+- Five of the 217 texts are not captured (section 6): "no Sin" in the log header, the two-player Allure no-take line (ui/table_screen.gd:578), Glance's "No low die", the armed row's "Tap 2 windows" (dropped for room; SC93 shows the step), and the long loan tag "P2 · 1 MORE" (fits on no die at any captured size).
+- The crawl for item 5 was stopped after 32 of the 60 planned matches: its new texts stopped growing after match 25 (92 hits, then none new). The six states it did not reach were set up by hand (SC91 to SC96).
+- The crawl captures (TX001 to TX047) and SC91 to SC96 are the only rows not in the first set of 89; TX captures are at 393 only.
+- Native images in the artifact: 1,175 native JPEGs (about 400 MB) cannot go in one artifact (511 files and 256 MB a version). They are split into one folder per size plus one for the crawl, each published as its own artifact; the main page links to them once their links are known.
+- Motion is captured at 393 only, at a fixed 60 frames a second under a software renderer (llvmpipe, compatibility driver). Frame timing on a phone is not measured.
+- The orphan and warning counts come from one scripted match on desktop (software renderer); a device was not measured.
+- Sound and haptics: there are none in step 1, so nothing could be recorded.
+- Backgrounding, an incoming call, auto-lock and low power mode cannot be exercised on desktop. Those rows rest on the code: there is no lifecycle handler at all.
+- VoiceOver was not run. The accessibility rows rest on the code (no accessibility names set).
+- Whether 63bd3b6 and 5a25ee9 are on Ben's PC cannot be checked from this container.
+- The first inventory's "landscape shows no Take button" was not reproduced: at the native landscape sizes Take is on screen (SC10_ipadmini_l, SC10_ipadpro_l). What stops a landscape match is the pass page's I'm Player button.
+
 
