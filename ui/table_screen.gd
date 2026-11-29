@@ -285,6 +285,8 @@ func _ready() -> void:
 	resized.connect(func(): if s != null: _refresh())
 	resized.connect(_place_bars)
 	get_viewport().size_changed.connect(_apply_safe)
+	if get_parent() is Control:
+		get_parent().resized.connect(_apply_safe)   # a holder that changes shape (a split window, the tests) is a resize too
 	_apply_safe()
 	_apply_safe.call_deferred()   # a phone may report its safe area only once the window is up
 	new_match()
@@ -4261,7 +4263,10 @@ func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 	var r := Panel.new()
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := _box(Color(0, 0, 0, 0), color, width, maxi(2, int(d.custom_minimum_size.x * 0.12)), Vector2(0, 0))
+	var rad: int = maxi(2, int(d.custom_minimum_size.x * 0.12))
+	if pt_on:
+		rad = 4 if d.custom_minimum_size.x < px(30) else 10   # layout v2: the dice's own corner (points)
+	var sb := _box(Color(0, 0, 0, 0), color, width, rad, Vector2(0, 0))
 	if glow:
 		sb.shadow_color = Color(color, 0.55)
 		sb.shadow_size = maxi(2, int(d.custom_minimum_size.x * 0.18))
@@ -4975,7 +4980,10 @@ func _plate_v2(i: int) -> Control:
 		cr.custom_minimum_size = Vector2(px(11), px(8))
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nr.add_child(cr)
-	var wide: bool = lay.cols[i].plate.size.x >= 100.0
+	# the full name where it fits beside the score (and the crown), else P1 to P4
+	var fs13 := px(13)
+	var need: float = cinzel_bold.get_string_size(seat_name(i).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + cinzel_bold.get_string_size(str(p.points), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + px(3) + px(10) + px(4) + (px(14) if leader else 0)
+	var wide: bool = need <= lay.cols[i].plate.size.x * pt_k
 	var nm := _cinzel_label(seat_name(i).to_upper() if wide else "P%d" % (i + 1), 13, DARK if leader else (BONE if p.purgatory else SEAT_COLORS[i]), true)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

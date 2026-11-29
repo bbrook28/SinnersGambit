@@ -179,6 +179,11 @@ func _initialize() -> void:
 	await test_notes()
 	await test_allure_pairs()
 	await test_whole_match()
+	await test_frames_doc()
+	await test_all_sizes()
+	await test_seats_fixed()
+	await test_token_hint()
+	await test_resize()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -1921,3 +1926,314 @@ func _buttons_of(n: Node) -> Array:
 			out.append(c)
 		out.append_array(_buttons_of(c))
 	return out
+
+
+# ---- layout v2 (docs/layout-v2.md): every size, every turn-screen state
+
+## The height of a 1080-wide frame shaped like this device.
+func tall_of(device: String) -> int:
+	var d: Dictionary = TableScreen.DEVICES[device]
+	return int(round(1080.0 * d.h / d.w))
+
+
+## The mock's table at a faked device: points 630, 830, 610, 640 and their last rolls, round 4; seat to play next,
+## with these dice to come.
+func table_at(device: String, seat: int, faces: Array, sins := ["gluttony", "lust", "wrath", "pride"], more := Callable()) -> void:
+	TableScreen.fake_device = device
+	await screen([], 1, false, sins.slice(0, 4), tall_of(device))
+	var n: int = sins.size()
+	if n != 4:
+		h.seats = n
+		h.sins = sins
+		h.new_match(sins.duplicate(), false)
+		h.view = "handover"
+	var pts := [630, 830, 610, 640]
+	var rolls := [[6, 5, 4, 2, 1], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
+	var dice := [5, 3, 3, 5]
+	for i in n:
+		Rules.add_points(h.s, i, pts[i])
+		h.s.seats[i].last_roll = rolls[i]
+		h.s.seats[i].dice = dice[i]
+	h.s.seats[seat].dice = faces.size()
+	h.s.round_number = 4
+	h.s.turn = seat
+	h.s.turn_count = 12 + seat
+	if more.is_valid():
+		more.call()
+	h.s.rng = Faces.new(faces)
+	h._refresh()
+	tap("ready")
+
+
+## Font sizes (layout points) of every visible label and button text on the turn screen, and what is wrong with them:
+## under 13, Garamond under 16.
+func type_problems() -> Array:
+	var sizes := {}
+	var bad := []
+	for c in h.view_root.find_children("*", "Control", true, false):
+		if not c.is_visible_in_tree():
+			continue
+		var txt := ""
+		if c is Label:
+			txt = c.text
+		elif c is Button:
+			txt = c.text
+		if txt.strip_edges() == "":
+			continue
+		var pt: float = c.get_theme_font_size("font_size") / h.pt_k
+		sizes[snappedf(pt, 1.0)] = true
+		var f: Font = c.get_theme_font("font")
+		var garamond: bool = f is FontVariation and (f.base_font == h.GARAMOND_FILE or (f.base_font is FontVariation and f.base_font.base_font == h.GARAMOND_FILE))
+		if pt < 12.6:
+			bad.append("'%s' %.1f pt" % [txt.left(20), pt])
+		elif garamond and pt < 15.6:
+			bad.append("sentence '%s' %.1f pt" % [txt.left(20), pt])
+	if sizes.size() > 5:
+		bad.append("%d font sizes %s" % [sizes.size(), str(sizes.keys())])
+	return bad
+
+
+var v2_probs := {}
+
+
+## Records the layout and type problems of the turn screen now, under this name.
+func v2_at(name: String) -> void:
+	await frames()
+	var p := layout_problems() + type_problems()
+	if not h.v2_on:
+		p.append("not the v2 turn screen")
+	if not p.is_empty():
+		v2_probs[name] = p
+
+
+## Every size (TableScreen.DEVICES, with its insets) and every turn-screen state: nothing off screen or in the unsafe
+## areas, nothing cut off, every button 44 points or taller, no text under 13, sentences 16 or more, five sizes at most.
+func test_all_sizes() -> void:
+	for device in TableScreen.DEVICES:
+		v2_probs = {}
+		await table_at(device, 0, [6, 5, 4, 2, 1])
+		await v2_at("before the roll")
+		tap("roll")
+		await v2_at("after the roll")
+		tap("feast")
+		await v2_at("Feast armed (Confirm, Cancel)")
+		tap("back")
+		tap("bite")
+		await v2_at("Bite armed: picking a target")
+		tap("target1")
+		await v2_at("Bite result")
+		await table_at(device, 2, [6, 6, 5])
+		tap("roll")
+		tap("strike")
+		tap("target1")
+		await v2_at("Strike: the target chooses")
+		await table_at(device, 3, [1, 3, 2, 2, 1])
+		tap("roll")
+		await v2_at("Purgatory")
+		await table_at(device, 0, [6, 6, 4, 2, 1])
+		tap("roll")
+		await v2_at("Spark out of turn")
+		tap("spark_out")
+		await v2_at("Spark out of turn, armed")
+		await table_at(device, 2, [6, 6, 5, 4], ["gluttony", "lust", "wrath", "pride"], func():
+			h.s.loans.append({"owner": 1, "taker": 2, "left": 2, "fresh": false})
+			h.s.seats[2].held = 1
+			h.s.seats[1].dice = 2
+			h.s.seats[1].last_roll = [2, 6])
+		tap("roll")
+		await v2_at("a borrowed die")
+		await table_at(device, 0, [6, 5, 4, 2, 1], ["envy", "gluttony", "wrath", "pride"], func():
+			h.s.t1_log.append({"turn": h.s.turn_count - 2, "key": "spark"})
+			h.s.t1_log.append({"turn": h.s.turn_count - 1, "key": "feast"}))
+		tap("roll")
+		tap("grasp")
+		await v2_at("Grasp: two copies")
+		await table_at(device, 0, [6, 5, 4, 2, 1], ["gluttony", "lust", "wrath", "pride"], func(): h.s.seats[1].points = 1010)
+		tap("roll")
+		await v2_at("final round")
+		await table_at(device, 0, [6, 5, 4, 2, 1], ["gluttony", "wrath"])
+		tap("roll")
+		await v2_at("2 players")
+		await table_at(device, 0, [6, 5, 4, 2, 1], ["gluttony", "wrath", "pride"])
+		tap("roll")
+		await v2_at("3 players")
+		var lines := []
+		for k in v2_probs:
+			lines.append("%s: %s" % [k, "; ".join(v2_probs[k].slice(0, 3))])
+		check("v2 at %s (%s layout points): every state on screen, inside the safe area, nothing cut off, buttons 44+, text 13+, sentences 16+, at most 5 sizes (%s)" % [device, str((h.size / h.pt_k).round()), " | ".join(lines)], v2_probs.is_empty())
+	TableScreen.fake_device = ""
+
+
+## docs/layout-v2.md's frame tables are the code's: every zone and seat frame of every size, at 2, 3 and 4 players.
+func test_frames_doc() -> void:
+	var doc := FileAccess.get_file_as_string("res://docs/layout-v2.md")
+	var dev := ""
+	var n := 4
+	var want := {}   # [device, n, row name] -> [x, y, w, h]
+	for line in doc.split("\n"):
+		if line.begins_with("## ") and dev != "":
+			break   # the frames end where the swatches begin
+		if line.begins_with("### ") and line.contains("(`"):
+			dev = line.get_slice("(`", 1).get_slice("`", 0)
+			n = 4
+		elif line.ends_with(" players:") and dev != "":
+			n = int(line.left(1))
+		elif dev != "" and line.begins_with("| ") and not line.begins_with("| Zone") and not line.begins_with("| Seat") and not line.begins_with("|---"):
+			var cells: Array = Array(line.split("|")).map(func(c): return c.strip_edges()).filter(func(c): return c != "")
+			if cells.size() == 2:
+				want[[dev, 4, cells[0]]] = _rect_of(cells[1])
+			elif cells.size() == 5:
+				for j in 4:
+					want[[dev, n, "%s %s" % [cells[0], ["window", "plate", "dice", "strip"][j]]]] = _rect_of(cells[j + 1])
+	var bad := []
+	var counted := 0
+	for device in TableScreen.DEVICES:
+		for seats_n in [2, 3, 4]:
+			TableScreen.fake_device = device
+			await screen([], 1, false, ["gluttony", "lust", "wrath", "pride"].slice(0, seats_n), tall_of(device))
+			if seats_n != 4:
+				h.seats = seats_n
+				h.sins = ["gluttony", "lust", "wrath", "pride"].slice(0, seats_n)
+				h.new_match(h.sins.duplicate(), false)
+			tap("ready")
+			var f: Dictionary = h._frames()
+			var o: Vector2 = Vector2(h.safe_l, h.safe_t) / h.pt_k
+			var got := {}
+			if seats_n == 4:
+				var names := {"top bar": "bar", "seat row": "seats", "table": "table", "hint": "hint", "tokens": "tokens", "bottom button": "bottom"}
+				for k in names:
+					got[k] = f[names[k]]
+				var tp: Vector2 = f.table.position
+				for k in ["name", "score", "line", "pot", "card"]:
+					got["table: " + k] = Rect2(tp + f["t_" + k].position, f["t_" + k].size) if k != "card" else f.card
+				got["table: dice (die %d)" % int(f.die)] = Rect2(tp + f.t_dice.position, f.t_dice.size)
+			for i in seats_n:
+				for part in ["window", "plate", "dice", "strip"]:
+					got["P%d %s" % [i + 1, part]] = f.cols[i][part]
+			for k in got:
+				var key := [device, seats_n, k]
+				if not want.has(key):
+					bad.append("%s %dp %s missing in the doc" % [device, seats_n, k])
+					continue
+				var r: Rect2 = got[k]
+				var w: Array = want[key]
+				var vals := [r.position.x + o.x, r.position.y + o.y, r.size.x, r.size.y]
+				counted += 1
+				for j in 4:
+					if absf(vals[j] - w[j]) > 0.6:
+						bad.append("%s %dp %s: %s, doc %s" % [device, seats_n, k, str(vals.map(func(v): return snappedf(v, 0.1))), str(w)])
+						break
+	TableScreen.fake_device = ""
+	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 576)
+
+
+func _rect_of(cell: String) -> Array:
+	var a := cell.replace(" x ", ", ").split(", ")
+	return [float(a[0]), float(a[1]), float(a[2]), float(a[3])]
+
+
+## All players sit in one fixed row in seat order and never reshuffle: each seat's column and window stay where they
+## are whoever's turn it is, and only the active seat lights up.
+func test_seats_fixed() -> void:
+	TableScreen.fake_safe = true
+	await screen([4, 5, 1, 6, 6, 6, 4, 4, 4, 5, 5, 5], 1, false, ["wrath", "pride", "gluttony", "envy"], 2340)
+	var first := []
+	var bad := []
+	for turn in 8:
+		tap("ready")
+		var at := []
+		var lit := []
+		for i in 4:
+			at.append([h.panels[i].tile.get_global_rect(), h.btn["sin%d" % i].get_meta("sin")])
+			if str(h.btn["sin%d" % i].get_meta("state")).begins_with("active"):
+				lit.append(i)
+		if first.is_empty():
+			first = at
+		for i in 4:
+			if (at[i][0].position - first[i][0].position).length() > 0.5 or at[i][1] != first[i][1]:
+				bad.append("turn %d seat %d moved" % [turn, i])
+		if lit != [h.s.turn]:
+			bad.append("turn %d lit %s, turn is %d" % [turn, str(lit), h.s.turn])
+		tap("roll")
+		if can_tap("settle"):
+			tap("settle")
+		tap("pass")
+	check("8 turns: every seat stays in its place in seat order, and only the player whose turn it is lights up (%s)" % ", ".join(bad), bad.is_empty())
+	TableScreen.fake_safe = false
+
+
+## A press and release, as a finger gives it, on a token; held: seconds between them.
+func press(key: String, held := 0.0) -> void:
+	var b: Button = h.btn[key]
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	b.gui_input.emit(down)
+	if held > 0.0:
+		await create_timer(held).timeout
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	b.gui_input.emit(up)
+	if not b.disabled and not h.long_done:
+		b.pressed.emit()
+	elif not b.disabled:
+		b.pressed.emit()   # the release a held button still gives: it must do nothing after a long press
+
+
+## Tokens: name and cost only; a tap on a dimmed token puts its reason in the hint, a long press its detail (and does
+## not fire it); no row only says why it is off.
+func test_token_hint() -> void:
+	TableScreen.fake_safe = true
+	await screen([4, 5, 1], 1, false, ["gluttony", "pride", "wrath", "envy"], 2340)
+	tap("ready")
+	check("before the roll Feast is a dimmed token, name and cost only (%s)" % str(_texts(h.btn.feast)), not can_tap("feast") and h.btn.feast.modulate.a < 0.5 and _texts(h.btn.feast) == ["Feast", "Free"])
+	await press("feast")
+	check("a tap on the dimmed Feast puts the reason in the hint (%s)" % h.title.text, h.title.text == "Feast: After your roll.")
+	await press("bite")
+	check("and on Bite, with the rules' own reason (%s)" % h.title.text, h.title.text == "Voracious Bite: " + h.Rules.block(h.s, "bite") and not can_tap("bite"))
+	tap("roll")
+	var before: int = h.s.seats[0].points
+	await press("feast", 0.6)
+	check("a long press on Feast shows what it does and does not use it (%s)" % h.title.text, h.title.text == "Feast: +90, your 4 goes to the pot." and h.act.is_empty() and h.s.seats[0].points == before)
+	await press("buy", 0.6)
+	check("a long press on Buy a die shows its detail (%s)" % h.title.text, h.title.text.begins_with("Buy a die: 50 points") and h.s.seats[0].bought == 0)
+	await press("feast")
+	check("a short tap on Feast arms it: the gold Confirm, Cancel in the third place", can_tap("confirm") and h.token_row.get_child(2) == h.btn.back and h.btn.confirm.get_theme_stylebox("normal").bg_color == h.GOLD)
+	TableScreen.fake_safe = false
+
+
+## Folding, unfolding and turning the device mid-match: the turn screen is drawn again at the new size, the match
+## is not touched, and nothing is off screen at either size.
+func test_resize() -> void:
+	TableScreen.fake_device = "duo_folded"
+	await screen([6, 5, 4, 2, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of("duo_folded"))
+	give(0, 400)
+	tap("ready")
+	tap("roll")
+	tap("bite")
+	var match_before := [h.s.turn, h.s.phase, h.act.duplicate(true), h.s.seats.map(func(p): return [p.points, p.dice, p.last_roll.duplicate()]), h.log.lines().size()]
+	var bad := []
+	var shapes := [["duo_open", tall_of("duo_open")], ["duo_folded", tall_of("duo_folded")], ["mini_l", tall_of("mini_l")], ["mini_p", tall_of("mini_p")]]
+	for sh in shapes:
+		TableScreen.fake_device = sh[0]
+		frame.size = Vector2(1080, sh[1])
+		h._apply_safe()
+		await frames()
+		var f: Dictionary = h._frames()
+		var tbl: Rect2 = h.table_node.get_global_rect()
+		var want := Rect2((f.table.position) * h.pt_k + h.global_position, f.table.size * h.pt_k)
+		if (tbl.position - want.position).length() > 1.0 or (tbl.size - want.size).length() > 1.0:
+			bad.append("%s: the table %s, not %s" % [sh[0], str(tbl), str(want)])
+		if f.land != (sh[0] == "mini_l"):
+			bad.append("%s: landscape %s" % [sh[0], str(f.land)])
+		var p := layout_problems() + type_problems()
+		if not p.is_empty():
+			bad.append("%s: %s" % [sh[0], "; ".join(p.slice(0, 3))])
+		if not (can_tap("target1") and can_tap("back")):
+			bad.append("%s: Bite no longer armed" % sh[0])
+	var match_after := [h.s.turn, h.s.phase, h.act.duplicate(true), h.s.seats.map(func(p): return [p.points, p.dice, p.last_roll.duplicate()]), h.log.lines().size()]
+	check("resized mid-turn (folded, unfolded, folded, iPad landscape, portrait): redrawn at each size, Bite still armed, the match the same (%s)" % " | ".join(bad), bad.is_empty() and match_before == match_after)
+	tap("target1")
+	check("and the turn goes on: the Bite lands after the resizes (%s)" % h.flash_line, h.act.is_empty() and h.flash_line.begins_with("Stole") and h.log.lines()[-1].contains("Voracious Bite"))
+	TableScreen.fake_device = ""
