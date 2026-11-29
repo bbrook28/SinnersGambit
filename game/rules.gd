@@ -226,7 +226,7 @@ static func settle(s, extra := {}) -> Dictionary:
 				add_points(s, s.turn, -int(s.cfg.hubris_fail_loss))
 	p.last_score = scored
 	add_points(s, s.turn, scored)
-	# Slow Drip: a free Sloth who scores under 60 gains 40 more.
+	# Slow Drip: a free Sloth who scores under drip_under (120) gains drip_gain (40) more.
 	var drip := false
 	if p.sin == "sloth" and not p.purgatory and scored < int(s.cfg.drip_under):
 		drip = true

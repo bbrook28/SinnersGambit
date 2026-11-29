@@ -142,7 +142,6 @@ func _allure() -> void:
 	tap("target2")
 	await _shot("07_allure_pick_players")
 	tap("target3")
-	tap("use")
 	tap("ready")
 	tap("d2_1")
 	await _shot("08_secret_pick")
@@ -156,8 +155,8 @@ func _result() -> void:
 	tap("roll")
 	tap("strike")
 	tap("target1")
-	tap("choose_points", true)
-	await _shot("09_result_card")
+	tap("choose_points")
+	await _shot("09_result_on_window")
 
 
 func _pass() -> void:
@@ -205,10 +204,12 @@ func _pick() -> void:
 	await process_frame
 	tap("pick")
 	tap("pick_greed")
+	tap("take")
+	tap("pick_lust")
 	await _shot("14_pick_sins")
 
 
-## 0.29.0: the target picker (Voracious Bite): Player 2 on 6 dice, Player 3 off (not the same target twice running).
+## 0.29.0, on the windows in 0.30.0: Voracious Bite armed: Player 2 on 6 dice a target, Player 3 off (not the same target twice running).
 func _targets() -> void:
 	await _table([4, 5, 1], ["gluttony", "lust", "wrath", "pride"])
 	h.s.seats[1].dice = 6
@@ -225,8 +226,6 @@ func tap(key: String, keep_result := false) -> void:
 		quit(1)
 		return
 	h.btn[key].pressed.emit()
-	if not keep_result and key != "result_ok" and h.result_card.visible:
-		h.btn["result_ok"].pressed.emit()
 
 
 func _shot(name: String) -> void:

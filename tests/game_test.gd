@@ -409,7 +409,7 @@ func test_whisper_rest() -> void:
 	play(s, 3)
 	Rules.roll(s)
 	check("and on the turn after it is open again", s.phase == Rules.SWAP and Rules.block(s, "whisper", {"mine": 0, "target": 1, "theirs": 0}) == "")
-	check("the card says so", Sins.card("whisper").text.contains("Not on two turns running"))
+	check("the card says so", Sins.card("whisper").text.contains("Not two turns running"))
 
 
 func test_win_only_on_your_own_fate_phase() -> void:
@@ -696,7 +696,7 @@ func test_whisper() -> void:
 	check("after scoring it is too late", Rules.block(s, "whisper") == "Before scoring.")
 	# Ben, 2026-11-26: a swap is refused if it is what takes the player to 1000 or more
 	var cross: String = Rules.whisper_cross_text(Config.DEFAULTS)
-	check("the reason names the goal", cross.contains("1000") and Sins.card("whisper").text.contains("takes you to %d" % int(Config.DEFAULTS.win)))
+	check("the reason names the goal", cross.contains("1000") and Sins.card("whisper").text.contains("take you to %d" % int(Config.DEFAULTS.win)))
 	# seat 0 shows 6,5,1; Lust on 900 rolls 4,1,1: 940 as it is, 1000 with the 6, 990 with the 5
 	s = sg(["", "lust", "", ""], [6, 5, 1,  4, 1, 1])
 	play(s)
@@ -913,7 +913,7 @@ func test_hubris() -> void:
 	check("Hubris is declared before the roll; the first player must beat 50", r.get("ok", false) and r.beat == 50)
 	r = Rules.roll(s)
 	check("60 beats 50: the roll scores 80 more, 140", r.hubris == "won" and s.seats[0].points == 140 and s.seats[0].last_score == 140)
-	check("the Hubris card says the number the rules use", Sins.card("hubris").text.contains("score %d more" % int(s.cfg.hubris_win_add)) and int(s.cfg.hubris_win_pct) == 100)
+	check("the Hubris card says the number the rules use", Sins.card("hubris").text.contains("scores %d more" % int(s.cfg.hubris_win_add)) and int(s.cfg.hubris_win_pct) == 100)
 	check("after the roll it is too late", Rules.block(s, "hubris") != "")
 	s = sg(["pride", "", "", ""], [5, 1, 1])
 	Rules.use(s, "hubris")
@@ -990,7 +990,7 @@ func test_feast() -> void:
 	check("the die must show 4, 5 or 6", Rules.use(s, "feast", {"index": 2}).is_empty())
 	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
 	check("Feast: the 6 goes to the supply for 90", r.get("ok", false) and r.gain == 90 and s.seats[0].points == 190 and s.seats[0].dice == 2 and s.supply == 7 and s.seats[0].last_roll == [4, 1])
-	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("gain %d." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("Not on two turns running"))
+	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("gain %d." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("Not two turns running"))
 	check("still 18 dice in all", Rules.total_dice(s) == 18)
 	check("once a turn", Rules.block(s, "feast") == "Already used this turn.")
 	Rules.buy(s, 1)
