@@ -228,7 +228,7 @@ var banner: Label               # PURGATORY in the active panel
 var pick_sel := ""              # the Sin tapped on the pick screen, not yet taken
 var arrivals: Array = []        # round 4: dice taken this turn that the taker rolls from next turn: {seat, from}
 var returned := ""              # the pass page's line when a lent die went back at the end of the turn
-var pick_grid: GridContainer
+var pick_grid: VBoxContainer   # the Sin pick: two rows of windows, 4 and 3
 var pick_sheet_title: Label
 var pick_sheet: VBoxContainer
 var take_btn: Button
@@ -1010,12 +1010,7 @@ func _on_sin(i: int) -> void:
 	var sn: String = s.seats[i].sin
 	if not Sins.INFO.has(sn):
 		return
-	var t1: Dictionary = Sins.INFO[sn].t1
-	var t2: Dictionary = Sins.INFO[sn].t2
 	sin_show = ["%s: %s" % [seat_name(i), sin_name(i)], sn]
-	sin_show.append("Tier 1, free: %s\n%s\n\nTier 2, costs %d: %s\n%s\n\nTier 2 opens when you reach %d points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory.%s" % [
-		t1.name, Sins.text(t1.key, s.seats.size()), Sins.cost(s.cfg, t2.key), t2.name, Sins.text(t2.key, s.seats.size()), int(s.cfg.tier2_at),
-		("\n\n%s is free in the final round, and when you are within %d points of the leader and not the leader." % [t2.name, int(s.cfg.free_gap)]) if Rules.FREE_KEYS.has(t2.key) else ""])
 	sin_card.visible = true
 	_refresh()
 
@@ -1031,6 +1026,7 @@ func _on_roll() -> void:
 		_step()
 	_clear_flash()
 	roll_before = s.seats[s.turn].points
+	roll_purg = s.seats[s.turn].purgatory
 	var first: bool = log.entries.is_empty()
 	var r: Dictionary = Rules.roll(s)
 	if r.is_empty():
@@ -1843,16 +1839,19 @@ func _lent(i: int) -> int:
 
 
 ## The seat with the most points, alone; -1 if none or tied at the top.
-func _leader() -> int:
+func _leader(shown := false) -> int:
 	var best := -1
 	var tied := false
+	var pts: Array = []
 	for i in s.seats.size():
-		if best < 0 or s.seats[i].points > s.seats[best].points:
+		pts.append(_shown_pts(i) if shown else s.seats[i].points)
+	for i in s.seats.size():
+		if best < 0 or pts[i] > pts[best]:
 			best = i
 			tied = false
-		elif s.seats[i].points == s.seats[best].points:
+		elif pts[i] == pts[best]:
 			tied = true
-	return -1 if tied or best < 0 or s.seats[best].points == 0 else best
+	return -1 if tied or best < 0 or pts[best] == 0 else best
 
 
 ## The active player: their window on the left, name, "Wrath · your turn", the score and the gold line; the dice below.
@@ -4522,6 +4521,11 @@ func _page_turn() -> void:
 	fx_layer = _layer(root, "effects")
 	var ui := _layer(root, "controls")
 	var focus: int = s.turn
+	page_gen += 1
+	# a new roll: until its last die has landed the roller's plate keeps the total it had, the crown and FINAL ROUND
+	# stay as they were, and the score, its line, the tokens and the bottom button are hidden and take no taps
+	reveal_at = _reveal_time(focus)
+	holding = reveal_at > 0.0
 	plate_long = _plates_fit()
 	# the seats: one fixed row in seat order; the player whose turn it is lights up in place
 	for i in s.seats.size():
@@ -4575,6 +4579,104 @@ func _page_turn() -> void:
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
 				tw.tween_property(n, "modulate:a", 1.0, 0.15)
+		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
+		# the table, so a second tap on Roll lands on nothing
+		locked = []
+		for b in _buttons_in(buttons):
+			if not b.disabled:
+				b.disabled = true
+				locked.append(b)
+		reveal_block = Control.new()
+		reveal_block.mouse_filter = Control.MOUSE_FILTER_STOP
+		reveal_block.set_meta("reveal_lock", true)
+		_put(ui, reveal_block, Rect2(lay.table.position, lay.table.size))
+		var cover := Control.new()
+		cover.mouse_filter = Control.MOUSE_FILTER_STOP
+		cover.set_meta("reveal_lock", true)
+		reveal_block.add_child(cover)
+		cover.position = (ctl.position - lay.table.position) * pt_k
+		cover.size = ctl.size * pt_k
+		get_tree().create_timer(reveal_at).timeout.connect(_reveal_now.bind(page_gen))
+
+
+## FINAL ROUND · BEAT n in the top bar (FINAL · BEAT n where that does not fit), or the round; while a roll is still
+## landing, what it said before the roll.
+func _final_banner() -> void:
+	var words := ""
+	if holding:
+		words = final_shown
+	else:
+		var fl := Rules.final_leader(s)
+		if fl >= 0:
+			words = "FINAL ROUND · BEAT %d" % s.seats[fl].points
+			if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x > px(lay.bar.size.x - 72 - 20):
+				words = "FINAL · BEAT %d" % s.seats[fl].points
+		final_shown = words
+	final_box.visible = words != ""
+	header.visible = words == ""
+	final_label.text = words
+
+
+## Seconds until the last die of a new roll of this seat has landed (0 when nothing is landing).
+func _reveal_time(i: int) -> float:
+	if not animate or s.phase == Rules.FATE or seen_rolls.size() <= i:
+		return 0.0
+	var faces: Array = s.seats[i].last_roll
+	var was_r: Array = seen_rolls[i]
+	if was_r == faces or was_r.size() == faces.size() + 1:
+		return 0.0   # unchanged, or a die left the row (Feast, a die lent)
+	var changed := 0
+	for j in faces.size():
+		if not (j < was_r.size() and was_r[j] == faces[j] and was_r.size() == faces.size()):
+			changed += 1
+	return (changed - 1) * ANIM_DIE_STEP + ANIM_DIE if changed > 0 else 0.0
+
+
+## The total a plate shows: the turn player's from before the roll while it is still landing.
+func _shown_pts(i: int) -> int:
+	if holding and i == s.turn and seen_points.size() > i:
+		return seen_points[i]
+	return s.seats[i].points
+
+
+func _shown_purg(i: int) -> bool:
+	if holding and i == s.turn:
+		return roll_purg
+	return s.seats[i].purgatory
+
+
+## The roll has landed: the plates take the new totals (counted up), the crown and FINAL ROUND follow, and the tokens and
+## the bottom button take taps again. Nothing else is rebuilt.
+func _reveal_now(gen: int) -> void:
+	if gen != page_gen or not holding or page == null or not is_instance_valid(page):
+		return
+	holding = false
+	pt_on = true
+	for i in s.seats.size():
+		var old: Control = panels[i].get("plate")
+		if old == null or not is_instance_valid(old):
+			continue
+		var nw := _plate_v2(i)
+		var par := old.get_parent()
+		par.add_child(nw)
+		par.move_child(nw, old.get_index())
+		nw.position = old.position
+		nw.size = old.size
+		par.remove_child(old)
+		old.queue_free()
+		panels[i].plate = nw
+		panels[i].points = nw.get_meta("points")
+		_show_points(i, s.seats[i].points)
+	if final_box != null and is_instance_valid(final_box):
+		_final_banner()
+	pt_on = false
+	for b in locked:
+		if is_instance_valid(b):
+			b.disabled = false
+	locked = []
+	if reveal_block != null and is_instance_valid(reveal_block):
+		reveal_block.queue_free()
+	reveal_block = null
 
 
 ## The top bar: ROUND 4 · TO 1000, or FINAL ROUND · BEAT 1040 in its place; Menu on the right.
@@ -4590,13 +4692,7 @@ func _top_bar(ui: Control) -> void:
 	final_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	final_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	final_box.add_child(final_label)
-	final_box.visible = fl >= 0
-	if final_box.visible:
-		header.visible = false
-		var words := "FINAL ROUND · BEAT %d" % s.seats[fl].points
-		if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x > px(bar.size.x - 72 - 20):
-			words = "FINAL · BEAT %d" % s.seats[fl].points
-		final_label.text = words
+	_final_banner()
 	_put(ui, final_box, Rect2(bar.position + Vector2(0, 6), Vector2(bar.size.x - 72, bar.size.y - 12)))   # always in the tree (hidden when not the final round): nothing built is left over
 	help_btn = _outline_button("menu", "Menu", _on_menu)
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
@@ -4671,7 +4767,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 	if i == focus:
 		own_win = win
 	# counted and popped once the page is in the tree (a node not yet on screen does not animate)
-	later.append(_show_points.bind(i, p.points))
+	later.append(_show_points.bind(i, _shown_pts(i)))
 	if i != focus:
 		later.append(_pop_dice.bind(i, faces, roll))
 	return col
@@ -4775,6 +4871,12 @@ class _Arch extends Control:
 			draw_polyline(p, edge, width, true)
 
 
+var page_gen := 0         # counts turn-screen builds: a reveal timer from an older build does nothing
+var holding := false      # a new roll is still landing: plates, crown and FINAL ROUND show what they did before it
+var roll_purg := false    # the turn player was in Purgatory before their roll
+var locked: Array = []    # the buttons switched off until the roll has landed
+var reveal_block: Control # lies over the table and the controls until then
+var final_shown := ""     # the FINAL ROUND banner's words as last shown ("" for none)
 var feast_index := -1    # the die Feast gave up (its place in the row), for its flight
 var reveal_at := 0.0      # seconds until the last die of a new roll has landed
 var score_label: Label    # the table's big number
@@ -4795,8 +4897,9 @@ func _plates_fit() -> bool:
 ## Plate (v2): the name and the score, 13. The leader's: leader silver with a small crown and dark words; in Purgatory, dark red.
 func _plate_v2(i: int) -> Control:
 	var p = s.seats[i]
-	var leader := _leader() == i
-	var bg := LEADER if leader else (PURG if p.purgatory else Color(0, 0, 0, 0))   # a plain plate is words only: no box
+	var leader := _leader(true) == i
+	var purg: bool = _shown_purg(i)
+	var bg := LEADER if leader else (PURG if purg else Color(0, 0, 0, 0))   # a plain plate is words only: no box
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", _box(bg, Color(0, 0, 0, 0), 0, 4, Vector2(px(5), 0)))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4811,12 +4914,12 @@ func _plate_v2(i: int) -> Control:
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nr.add_child(cr)
 	var wide: bool = plate_long
-	var nm := _cinzel_label(seat_name(i).to_upper() if wide else "P%d" % (i + 1), 13, DARK if leader else (BONE if p.purgatory else SEAT_COLORS[i]), true)
+	var nm := _cinzel_label(seat_name(i).to_upper() if wide else "P%d" % (i + 1), 13, DARK if leader else (BONE if purg else SEAT_COLORS[i]), true)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
 	nr.add_child(nm)
-	var pts := _cinzel_label(str(p.points), 13, DARK if leader else BONE, true)
+	var pts := _cinzel_label(str(_shown_pts(i)), 13, DARK if leader else BONE, true)
 	pts.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nr.add_child(pts)
 	pc.set_meta("points", pts)
@@ -5089,17 +5192,6 @@ func _table_v2(i: int) -> Control:
 		gap2.set_meta("gone", true)
 		flow.add_child(gap2)
 		flow.move_child(gap2, faces.size())
-	# a new roll: the score, its line, the tokens and the bottom button show it once the last die has landed
-	reveal_at = 0.0
-	if animate and s.phase != Rules.FATE and seen_rolls.size() > i and seen_rolls[i] != faces:
-		var was_r: Array = seen_rolls[i]
-		var changed := 0
-		for j in faces.size():
-			if not (j < was_r.size() and was_r[j] == faces[j] and was_r.size() == faces.size()):
-				changed += 1
-		var only_gone: bool = was_r.size() == faces.size() + 1
-		if changed > 0 and not only_gone:
-			reveal_at = (changed - 1) * ANIM_DIE_STEP + ANIM_DIE
 	score_label = score
 	tray = flow
 	panels[i].roll = flow
@@ -5547,6 +5639,9 @@ var copy_words := "Copy log"    # the log card's copy button
 var confirm_words := ["", "", ""]   # the confirm card: title, words, the go-on button
 var sin_show: Array = []        # the Sin card: title, sin, words
 var rules_open := false         # setup: the rules opened from it (How to play), Back closes them
+var pick_ww := 0.0              # the Sin pick's window width (points)
+const PICK_CARD_MIN := 190.0    # the Sin pick: the height kept for the tapped Sin's card (it scrolls inside)
+const PICK_GAP := 8.0           # between the Sin pick's windows
 
 
 ## A line for this seat's pass page.
@@ -5774,19 +5869,37 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 	var sel: int = act.get("sel", -1)
 	var row := HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("h_separation", px(10))
-	row.add_theme_constant_override("v_separation", px(10))
+	row.add_theme_constant_override("h_separation", px(4))
+	row.add_theme_constant_override("v_separation", px(6))
 	for j in roll.size():
+		# each die sits in a 64 x 82 slot: the die, room for a frame 4 points outside it, and a tag line under it, so a
+		# choice moves nothing. The chosen die gets the frame (clear of the die by a dark gap, so it shows on a bone die
+		# and an outlined one alike) and PICKED under it; the others dim. Shape, words and brightness: not colour alone.
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(56, 56) * pt_k
+		b.custom_minimum_size = Vector2(64, 82) * pt_k
 		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		var d := _die(roll[j], int(56 * pt_k))
-		d.position = Vector2.ZERO
+		d.position = Vector2(4, 4) * pt_k
 		b.add_child(d)
+		var tag := _cinzel_label("PICKED" if j == sel else "", 13, BONE, true)
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.position = Vector2(-8, 66) * pt_k
+		tag.size = Vector2(80, 16) * pt_k
+		b.add_child(tag)
 		if j == sel:
-			_ring(d, BONE, px(3))
+			var frame := Panel.new()
+			frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			frame.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), BONE, px(3), 10, Vector2.ZERO))
+			frame.position = Vector2.ZERO
+			frame.size = Vector2(64, 64) * pt_k
+			frame.set_meta("picked_frame", true)
+			b.add_child(frame)
+			b.set_meta("picked", true)
+		elif sel >= 0:
+			d.modulate.a = 0.45
 		b.pressed.connect(_on_select.bind(j))
 		b.set_meta("key", "d%d_%d" % [t, j])
 		btn["d%d_%d" % [t, j]] = b
@@ -5898,8 +6011,13 @@ func _fill_howto() -> void:
 		v.add_child(sc)
 	else:
 		_pb_spacer(v)
+	var back_here: bool = setup and rules_open and not dealt and not rules_only
 	if setup and not rules:
 		v.add_child(_pb_button("setup_rules", "How to play", _on_setup_rules))
+	elif back_here:
+		# Back takes How to play's place, so Main menu and the last log stay where they were
+		got_btn = _pb_button("got_it", "Back", _on_got_it)
+		v.add_child(got_btn)
 	if setup and not dealt:
 		sins_menu_btn = _pb_button("sins_menu", "Main menu", _ask_main_from_sins)
 		var side: Array = [sins_menu_btn]
@@ -5908,7 +6026,7 @@ func _fill_howto() -> void:
 			side.append(sins_log_btn)
 		side_row = _pb_row(side)
 		v.add_child(side_row)
-	if dealt or rules_only or rules_open:
+	if (dealt or rules_only or rules_open) and not back_here:
 		got_btn = _pb_button("got_it", "Close" if rules_only else ("Back" if rules_open and not dealt else "Got it"), _on_got_it, "outline" if setup else "main")
 		v.add_child(got_btn)
 
@@ -5934,15 +6052,38 @@ func _fill_pick() -> void:
 	pick_back_btn.custom_minimum_size.x = 72 * pt_k
 	head.add_child(pick_back_btn)
 	v.add_child(head)
-	v.add_child(_pb_text("Tap a window to read its Sin. Pass the phone in seat order.", MUTED))
+	var line := "Tap a window to read its Sin. Pass the phone in seat order."
+	v.add_child(_pb_text(line, MUTED))
+	# the seven windows in two rows, 4 then 3, as large as the page allows: the width of the screen (on an iPad wider than
+	# the column), and the height left over once the card keeps PICK_CARD_MIN and Take its place; never under 44 wide
 	var cw := _pb_width()
-	var ww: float = minf(floorf((cw - 6.0 * 6.0) / 7.0), 64.0)
-	pick_grid = GridContainer.new()
-	pick_grid.columns = 7
-	pick_grid.add_theme_constant_override("h_separation", px(6))
-	var grid_box := CenterContainer.new()
-	grid_box.add_child(pick_grid)
+	var gw: float = lay.w - 32.0
+	var line_h: float = 22.0 * _lines_of(line, cw, 16.0)
+	var room_h: float = lay.h - 6.0 - 8.0 - 44.0 - line_h - PICK_CARD_MIN - 52.0 - 12.0 * 4.0
+	var row_h: float = (room_h - PICK_GAP - 2.0 * 18.0) / 2.0
+	var ww: float = floorf(minf((gw - 3.0 * PICK_GAP) / 4.0, row_h * WINDOW_RATIO))
+	ww = maxf(ww, 44.0)
+	pick_ww = ww
+	var grid_h: float = 2.0 * (ww / WINDOW_RATIO + 18.0) + PICK_GAP
+	var grid_w: float = 4.0 * ww + 3.0 * PICK_GAP
+	var grid_box := Control.new()   # holds the rows at their own width, centred on the screen (wider than the column on an iPad)
+	grid_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid_box.custom_minimum_size = Vector2(0, grid_h * pt_k)
 	v.add_child(grid_box)
+	pick_grid = VBoxContainer.new()
+	pick_grid.add_theme_constant_override("separation", px(PICK_GAP))
+	pick_grid.position = Vector2((cw - grid_w) / 2.0, 0) * pt_k
+	pick_grid.size = Vector2(grid_w, grid_h) * pt_k
+	grid_box.add_child(pick_grid)
+	var rows: Array = []
+	for r in 2:
+		var hb := HBoxContainer.new()
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hb.add_theme_constant_override("separation", px(PICK_GAP))
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pick_grid.add_child(hb)
+		rows.append(hb)
+	var k := 0
 	for sin in Config.SINS:
 		var by: int = picks.find(sin)
 		var e := VBoxContainer.new()
@@ -5974,16 +6115,15 @@ func _fill_pick() -> void:
 		e.add_child(b)
 		var tag := _cinzel_label("P%d" % (by + 1) if by >= 0 else " ", 13, MUTED, true)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.custom_minimum_size = Vector2(0, 16 * pt_k)
 		e.add_child(tag)
-		pick_grid.add_child(e)
+		rows[0 if k < 4 else 1].add_child(e)
+		k += 1
 	if pick_sel != "":
 		var sc := ScrollContainer.new()
 		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		var t1: Dictionary = Sins.INFO[pick_sel].t1
-		var t2: Dictionary = Sins.INFO[pick_sel].t2
-		var words := "%s, free\n%s\n\n%s, %d from %d points\n%s" % [t1.name, Sins.text(t1.key, seats), t2.name, Sins.cost(s.cfg, t2.key), int(s.cfg.tier2_at), Sins.text(t2.key, seats)]
-		var card := _sin_view(pick_sel, pick_sel.capitalize(), words)
+		var card := _sin_view(pick_sel, pick_sel.capitalize(), seats)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc.add_child(card)
 		v.add_child(sc)
@@ -5999,8 +6139,28 @@ func _fill_pick() -> void:
 		v.add_child(take_btn)
 
 
-## The Sin card, one for the Sin pick and a tapped window: the window art, the name, the two abilities.
-func _sin_view(sin: String, head: String, words: String) -> Control:
+## The Sin card's words, the same on the Sin pick and a tapped window: [name, what it costs and when, the card's text]
+## for each ability, at a table of n players.
+func sin_card_words(sin: String, n: int) -> Array:
+	var out := []
+	if not Sins.INFO.has(sin):
+		return out
+	var t1: Dictionary = Sins.INFO[sin].t1
+	var t2: Dictionary = Sins.INFO[sin].t2
+	out.append([t1.name, "" if Sins.PASSIVE.has(t1.key) else "Free.", Sins.text(t1.key, n)])
+	var price := "Costs %d. Opens when you reach %d points." % [Sins.cost(s.cfg, t2.key), int(s.cfg.tier2_at)]
+	if Rules.FREE_KEYS.has(t2.key):
+		price += " Free in the final round, or when you trail the leader by %d or less." % int(s.cfg.free_gap)
+	out.append([t2.name, price, Sins.text(t2.key, n)])
+	return out
+
+
+var sin_words := ""   # the Sin card's words as shown, joined (the tests read it)
+
+
+## The Sin card, one for the Sin pick and a tapped window: the window art, the name, the two abilities (each name in
+## Cinzel Bold, its cost and its card text in Garamond).
+func _sin_view(sin: String, head: String, n: int) -> Control:
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", _box(PANEL, Color(0, 0, 0, 0), 0, 10, Vector2(px(12), px(12))))
 	var h := HBoxContainer.new()
@@ -6015,8 +6175,19 @@ func _sin_view(sin: String, head: String, words: String) -> Control:
 	h.add_child(col)
 	sin_title = _pb_title(head)
 	col.add_child(sin_title)
-	sin_text = _pb_text(words)
-	col.add_child(sin_text)
+	var all: Array = [head]
+	for ab in sin_card_words(sin, n):
+		var blk := VBoxContainer.new()
+		blk.add_theme_constant_override("separation", px(2))
+		var nm := _pb_title(ab[0], BONE, 16.0)
+		blk.add_child(nm)
+		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
+		sin_text = _pb_text(line)
+		blk.add_child(sin_text)
+		col.add_child(blk)
+		all.append(ab[0])
+		all.append(line)
+	sin_words = " ".join(all)
 	return pc
 
 
@@ -6026,7 +6197,7 @@ func _fill_sin_card() -> void:
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var card := _sin_view(str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", str(sin_show[2]) if sin_show.size() > 2 else "")
+	var card := _sin_view(str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", s.seats.size())
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(card)
 	v.add_child(sc)

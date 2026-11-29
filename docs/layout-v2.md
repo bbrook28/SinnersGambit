@@ -58,7 +58,7 @@ One node (`TableSurface`) with a flat placeholder fill and rim: swapping it for 
 - Gold has one job: the one thing to press now (the bottom button, Confirm, the armed token). The score is bone.
 
 ## Motion
-- A roll: the dice pop in one after another on the table; the screen does not fade within a turn. The score, its line, the tokens and the bottom button show the result only once the last die has landed.
+- A roll: the dice pop in one after another on the table; the screen does not fade within a turn. The score, its line, the tokens and the bottom button show the result only once the last die has landed, and until then they take no taps (a second tap on Roll lands on nothing). The roller's plate keeps its old total, and the leader's crown and FINAL ROUND stay as they were, until the same moment; then the total counts up.
 - A die lent or taken flies on the effects layer from the lender's window to its own dashed slot. Only that slot bumps when it lands: the row does not move or grow past the table.
 - Feast: the die given up is the one that flies into the pot; its place in the row stays open while it flies, so the other dice do not move, then closes. The pot's number changes when the die lands.
 - Points count up or down on the plates once the page is on screen.
@@ -69,13 +69,13 @@ Every page is one column at most 430 points wide, centred, from 6 points under t
 
 - Pass page: Menu at the top right; "Pass the phone to", the player's window (as tall as the page leaves room for, 80 to 300), the name, their Sin and points, then up to 3 lines of what happened to them since their last turn (an ability used on them, The Vig, their lent die coming back), then the one button, "I'm Player n", whole at every size. No pot, round or Test notes on it.
 - Win screen: the pass page's layout. The winner's window, "Player n wins", the rule in one line (and the tie rule when it decided), the standings with each score once, then Match log, Sins and Menu in a row and Restart match (gold). No round, pot or Armed.
-- Sin card: one card for the Sin pick and a tapped window: the window art in its arch, the name, the two abilities in the cards' words. A tapped window shows it with Close.
-- Setup: New match, the players (2, 3 or 4), Deal them out and Pick Sins (gold) first; How to play opens the rules on the same card with Back; Main menu and the last match's log under them.
-- Sin pick: whose pick and Back; one line; the seven windows in one row (a taken one dimmed with its player under it); the tapped Sin's card; Take once a Sin is tapped (no label stands in for it before).
+- Sin card: one card, with the same words, for the Sin pick and a tapped window: the window art in its arch, the name, then each ability's name (Cinzel Bold 16) over one Garamond line: what it costs and when (Free.; Costs n. Opens when you reach 350 points., and for Strike, Aura, Superiority and Bite: Free in the final round, or when you trail the leader by 150 or less.), then the card's own words. A tapped window shows it with Close.
+- Setup: New match, the players (2, 3 or 4), Deal them out and Pick Sins (gold) first; How to play opens the rules on the same card, and Back takes How to play's place, so Main menu and the last match's log under them do not move.
+- Sin pick: whose pick and Back; one line; the seven windows in two rows, 4 then 3 (a taken one dimmed with its player under it), as large as the page allows: 4 across the screen's width (wider than the column on an iPad), and no taller than what is left once the card keeps 190 and Take its place; never under 44 wide; the tapped Sin's card; Take once a Sin is tapped (no label stands in for it before). Tapping a Sin moves no window.
 - Match log: the title, one line on how to read it, the moves newest first in a scrolling list at 16, Copy log and Close.
 - Confirm, Menu and Test notes: a card in the middle of the dimmed screen, at most 360 wide: the title at 20, the words at 16, the buttons (the confirm's go-on button in oxblood).
 - Title: the picture fills the screen; the name in Cinzel Bold where the picture leaves room for it, sized to the width; Play (gold), How to play, Last match log, Test notes and the version under it, moved up where the screen is too short so all of it stays in the safe area.
-- Secret pick (Entangling Allure): who picks, "Pick 1 of your dice in secret.", their dice (56, pips) to tap, the other picker's dice (24), what is at stake, then Lock in (gold once a die is chosen); Cancel when Lust picks first at two players.
+- Secret pick (Entangling Allure): who picks, "Pick 1 of your dice in secret.", their dice (56, pips) to tap, each in a 64 x 82 slot; the chosen one gets a bone frame 4 points outside it (a dark gap between, so it shows on a bone die and an outlined one) and PICKED under it, the others dim to 45% (shape, a word and brightness, not colour alone; not gold); the other picker's dice (24), what is at stake, then Lock in (gold once a die is chosen); Cancel when Lust picks first at two players.
 
 ## Wording
 - Grasp with more than one to copy: "Pick a copy".

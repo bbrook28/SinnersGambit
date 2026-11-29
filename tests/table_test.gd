@@ -188,6 +188,8 @@ func _initialize() -> void:
 	await test_token_hint()
 	await test_resize()
 	await test_phase_b()
+	await test_review_b()
+	await test_roll_reveal()
 	await test_no_leaks()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -437,7 +439,7 @@ func test_abilities() -> void:
 	tap("ready")
 	check("and on the turn after that it can be used again", can_tap("glance"))
 	tap("sin1")
-	check("Envy's card has the new words", h.sin_text.text.contains("copies the highest die another player shows") and h.sin_text.text.contains("Not two turns running") and not h.sin_text.text.contains("temporary"))
+	check("Envy's card has the new words", h.sin_words.contains("copies the highest die another player shows") and h.sin_words.contains("Not two turns running") and not h.sin_words.contains("temporary"))
 	tap("close")
 
 	# Whisper of Desire, before scoring
@@ -525,7 +527,7 @@ func test_abilities() -> void:
 	tap("roll")
 	check("and on the turn after that it can be used again", can_tap("feast"))
 	tap("sin0")
-	check("Gluttony's card has the new words", h.sin_text.text.contains("gain 90") and h.sin_text.text.contains("Not two turns running") and not h.sin_text.text.contains("gain 150") and h.sin_text.text.contains("Voracious Bite is free in the final round"))
+	check("Gluttony's card has the new words", h.sin_words.contains("gain 90") and h.sin_words.contains("Not two turns running") and not h.sin_words.contains("gain 150") and h.sin_words.contains("Voracious Bite") and h.sin_words.contains("Free in the final round"))
 	tap("close")
 
 	# Voracious Bite: pick the target
@@ -650,10 +652,10 @@ func test_two_players() -> void:
 	tap("ready")
 	check("2 players: one rival window and the active panel, with their Sins", sin_of(0) == "Lust" and sin_of(1) == "Gluttony" and h.panels[1].points.is_visible_in_tree() and h.s.supply == 6)
 	tap("sin0")
-	check("2 players: Lust's card says Entangling Allure is between the two of you", h.sin_text.text.contains("you each pick one of your dice in secret") and not h.sin_text.text.contains("Choose 2 players"))
+	check("2 players: Lust's card says Entangling Allure is between the two of you", h.sin_words.contains("you each pick one of your dice in secret") and not h.sin_words.contains("Choose 2 players"))
 	tap("close")
 	tap("sin1")
-	check("2 players: Gluttony's card says not on two turns running", h.sin_text.text.contains("Not on two turns running") and not h.sin_text.text.contains("same target"))
+	check("2 players: Gluttony's card says not on two turns running", h.sin_words.contains("Not on two turns running") and not h.sin_words.contains("same target"))
 	tap("close")
 	give(0, 400)
 	give(1, 400)
@@ -756,7 +758,7 @@ func test_display() -> void:
 	check("one ability a turn (0.27.0): after Voracious Bite, Feast says one ability a turn (%s)" % words("feast"), not can_tap("feast") and words("feast") == "Feast · One ability a turn")
 
 
-## Every visible piece of the page inside the screen, no label cut off, every button 44 points or taller.
+## Every visible piece of the page inside the screen, no label cut off, every button 44 points or more each way.
 func layout_problems() -> Array:
 	var out := []
 	var scr := Rect2(h.global_position, h.size)   # the safe area: the screen less its insets (none but with fake_safe)
@@ -798,8 +800,8 @@ func _walk(n: Node, scr: Rect2, min_btn: float, out: Array) -> void:
 					out.append("%s cut off (%d > %d)" % [_name(c), int(w), int(r.size.x)])
 			elif need.y > r.size.y + 2.0:
 				out.append("%s cut off below (%d > %d)" % [_name(c), int(need.y), int(r.size.y)])
-		if c is Button and c.get_parent() is Control and r.size.y < min_btn and not c.get_parent() is ScrollContainer:
-			out.append("%s only %d tall (%d)" % [_name(c), int(r.size.y), int(min_btn)])
+		if c is Button and c.get_parent() is Control and (r.size.y < min_btn or r.size.x < min_btn) and not c.get_parent() is ScrollContainer:
+			out.append("%s only %d x %d (%d)" % [_name(c), int(r.size.x), int(r.size.y), int(min_btn)])
 		_walk(c, scr, min_btn, out)
 
 
@@ -978,7 +980,10 @@ func test_transitions() -> void:
 	check("with transitions on, Deal them out still shows the table at once", can_tap("ready") and not h.howto.visible)
 	tap("ready")
 	tap("roll")
-	check("the roll is scored at the tap: 150 in the match, and End turn can be tapped (points shown %s)" % h.panels[0].points.text, h.s.seats[0].points == 150 and can_tap("pass") and can_tap("buy"))
+	check("the roll is scored at the tap: 150 in the match; while the dice land End turn and Buy take no taps and the plate still says 0 (points shown %s)" % h.panels[0].points.text,
+		h.s.seats[0].points == 150 and not can_tap("pass") and not can_tap("buy") and h.panels[0].points.text == "0")
+	await create_timer(h.reveal_at + 0.05).timeout
+	check("once the last die lands End turn and Buy take taps again", can_tap("pass") and can_tap("buy"))
 	tap("buy")
 	await create_timer(1.0).timeout
 	var dice_still := true
@@ -1057,7 +1062,7 @@ func test_notes() -> void:
 	var file := FileAccess.get_file_as_string("res://docs/what-to-test.md").strip_edges()
 	check("the main menu has Test notes", can_tap("notes"))
 	tap("notes")
-	check("Test notes: the file's text on the card, Close only", h.notes_card.is_visible_in_tree() and h.notes_text.text == file and file.begins_with("0.30.0") and h.btn.keys() == ["notes_close"])
+	check("Test notes: the file's text on the card, Close only", h.notes_card.is_visible_in_tree() and h.notes_text.text == file and file.begins_with(preload("res://ui/version.gd").VERSION) and h.btn.keys() == ["notes_close"])
 	tap("notes_close")
 	check("Close goes back to the main menu", not h.notes_card.visible and can_tap("play"))
 	await screen([4, 5, 1])
@@ -1298,7 +1303,7 @@ func test_picker() -> void:
 		and free and can_tap("pick_back") and not can_tap("take") and acts() == 8)
 	check("each window is the Sin's art", h.btn.pick_wrath.get_child(0).get("tex") != null)
 	check("tapping a window shows its Sin card, the two abilities in the cards' words, and Take names it (%s)" % entry("wrath"), entry("wrath") ==
-		"Wrath | Spark of Rage, free\n%s\n\nVengeful Strike, 50 from 350 points\n%s" % [h.Sins.card("spark").text, h.Sins.card("strike").text] and h.take_btn.text == "Take Wrath" and can_tap("take"))
+		"Wrath Spark of Rage Free. %s Vengeful Strike Costs 50. Opens when you reach 350 points. Free in the final round, or when you trail the leader by 150 or less. %s" % [h.Sins.card("spark").text, h.Sins.card("strike").text] and h.take_btn.text == "Take Wrath" and can_tap("take"))
 	await frames()
 	var wide := 0.0
 	for sin in h.Config.SINS:
@@ -1547,13 +1552,13 @@ func test_sin_card() -> void:
 	tap("ready")
 	check("each player's Sin is a button", can_tap("sin0") and can_tap("sin1") and can_tap("sin2") and can_tap("sin3"))
 	tap("sin0")
-	var card: String = h.sin_title.text + " " + h.sin_text.text
-	check("tapping it shows the Sin's two abilities and the cost", h.sin_card.is_visible_in_tree() and card.contains("Wrath") and card.contains("Spark of Rage") and card.contains("Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6.")
-		and card.contains("Vengeful Strike") and card.contains("costs 50") and card.contains("350") and card.contains("One ability on your turn"))
+	var card: String = h.sin_words
+	check("tapping it shows the Sin's two abilities and the cost (%s)" % card, h.sin_card.is_visible_in_tree() and card.contains("Wrath") and card.contains("Spark of Rage") and card.contains("Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6.")
+		and card.contains("Vengeful Strike") and card.contains("Costs 50") and card.contains("350") and card.contains("Free in the final round"))
 	check("with one button, Close", can_tap("close") and acts() == 1)
 	tap("close")
 	tap("sin3")
-	check("another player's Sin can be read too", (h.sin_title.text + h.sin_text.text).contains("Envy") and h.sin_text.text.contains("Jealous Grasp") and h.sin_text.text.contains("costs 20"))
+	check("another player's Sin can be read too", h.sin_words.contains("Envy") and h.sin_words.contains("Jealous Grasp") and h.sin_words.contains("Costs 20"))
 	tap("close")
 	check("Close shows the table again", not h.sin_card.visible and can_tap("roll"))
 	var texts_ok := true
@@ -1632,7 +1637,7 @@ func _one_move() -> String:
 ## The words of one Sin's entry in the picker.
 func entry(sin: String) -> String:
 	tap("pick_" + sin)
-	return " | ".join(_seen(h.pick_sheet))
+	return h.sin_words
 
 
 ## The match log, from the Menu (0.30.0: Log left the top bar).
@@ -2405,8 +2410,14 @@ func pb_pages(device: String) -> void:
 	tap("got_it")
 	tap("pick")
 	await pb_at("Sin pick")
+	var pk := pick_problems()
+	if not pk.is_empty():
+		pb_probs["Sin pick: the windows"] = pk
+	pick_sizes[device] = h.pick_ww
 	tap("pick_wrath")
 	await pb_at("Sin pick, a Sin tapped")
+	if absf(h.pick_ww - pick_sizes[device]) > 0.01 or not pick_problems().is_empty():
+		pb_probs["Sin pick: tapping a Sin moved the windows"] = pick_problems()
 	tap("take")
 	tap("pick_lust")
 	await pb_at("Sin pick, Player 2, one taken")
@@ -2449,8 +2460,16 @@ func pb_pages(device: String) -> void:
 	h.view = "turn"
 	h._refresh()
 	await pb_at("win screen")
+	h.s.seats[1].points = 1040
+	h.s.seats[0].points = 1040   # a real tie: the later seat wins it
 	h.s.tie = true
 	h._refresh()
+	var tied := 0
+	for i in h.s.seats.size():
+		if h.panels[i].points.text == "1040":
+			tied += 1
+	if tied != 2:
+		pb_probs["win screen, a tie: scores"] = ["%d plates on 1040" % tied]
 	await pb_at("win screen, a tie")
 	await table_at(device, 1, [4, 4, 4])
 	tap("roll")
@@ -2464,6 +2483,9 @@ func pb_pages(device: String) -> void:
 	await pb_at("secret pick")
 	tap("d0_0")
 	await pb_at("secret pick, a die chosen")
+	var mk := secret_mark_problems(0, 0)
+	if not mk.is_empty():
+		pb_probs["secret pick: the chosen die"] = mk
 	tap("lock")
 	tap("ready")
 	tap("d3_0")
@@ -2475,6 +2497,80 @@ func pb_pages(device: String) -> void:
 		tap("settle")
 	tap("allure")
 	await pb_at("2-player Allure: Lust picks first")
+	tap("d0_1")
+	await pb_at("2-player Allure: Lust's die chosen")
+	var mk2 := secret_mark_problems(0, 1)
+	if not mk2.is_empty():
+		pb_probs["2-player secret pick: the chosen die"] = mk2
+
+
+var pick_sizes := {}
+
+
+## The Sin pick's windows: two rows, 4 then 3, all the same size and at least 44 points wide, the second row centred
+## under the first, all above the card.
+func pick_problems() -> Array:
+	var out := []
+	var rows: Array = h.pick_grid.get_children()
+	if rows.size() != 2 or rows[0].get_child_count() != 4 or rows[1].get_child_count() != 3:
+		return ["not two rows of 4 and 3"]
+	var w0: float = h.btn.pick_wrath.size.x
+	for sin in h.Config.SINS:
+		var b: Button = h.btn["pick_" + sin]
+		if absf(b.size.x - w0) > 0.5:
+			out.append("%s %.0f wide, not %.0f" % [sin, b.size.x, w0])
+	if w0 < h.pt(44) - 0.5:
+		out.append("windows %.1f points wide" % (w0 / h.pt_k))
+	var r0: Rect2 = rows[0].get_global_rect()
+	var r1: Rect2 = rows[1].get_global_rect()
+	var c0: float = (rows[0].get_child(0).get_global_rect().position.x + rows[0].get_child(3).get_global_rect().end.x) / 2.0
+	var c1: float = (rows[1].get_child(0).get_global_rect().position.x + rows[1].get_child(2).get_global_rect().end.x) / 2.0
+	if absf(c0 - c1) > 1.5 or r1.position.y < r0.end.y:
+		out.append("second row not centred under the first")
+	if h.take_btn.visible and h.take_btn.get_global_rect().position.y < r1.end.y:
+		out.append("Take over the windows")
+	return out
+
+
+## The secret pick's chosen die (seat t, die j) differs from the others by more than colour: a frame clear of the die
+## (not gold), PICKED under it, the others dimmed; the slots the same size, so nothing moves.
+func secret_mark_problems(t: int, j: int) -> Array:
+	var out := []
+	var n: int = h.s.seats[t].last_roll.size()
+	var sz := []
+	for k in n:
+		var key := "d%d_%d" % [t, k]
+		if not h.btn.has(key):
+			out.append("no %s" % key)
+			continue
+		var b: Button = h.btn[key]
+		sz.append(b.size)
+		var frames: Array = b.get_children().filter(func(c): return c.has_meta("picked_frame") and c.is_visible_in_tree())
+		var words: Array = b.get_children().filter(func(c): return c is Label and c.text == "PICKED" and c.is_visible_in_tree())
+		var die: Control = b.get_children().filter(func(c): return c.has_meta("face"))[0]
+		if k == j:
+			if frames.size() != 1 or words.size() != 1:
+				out.append("chosen die: frame %d, PICKED %d" % [frames.size(), words.size()])
+			else:
+				var sb: StyleBoxFlat = frames[0].get_theme_stylebox("panel")
+				var fr: Rect2 = frames[0].get_global_rect()
+				var dr: Rect2 = die.get_global_rect()
+				if sb.border_color == h.GOLD or sb.border_width_left < h.pt(2) - 0.5:
+					out.append("frame gold or thin")
+				if not (fr.encloses(dr) and dr.position.x - fr.position.x >= h.pt(3)):
+					out.append("frame not clear of the die (%s around %s)" % [str(fr), str(dr)])
+			if die.modulate.a < 0.99:
+				out.append("chosen die dimmed")
+		else:
+			if not frames.is_empty() or not words.is_empty():
+				out.append("die %d marked too" % k)
+			if die.modulate.a > 0.6:
+				out.append("die %d not dimmed" % k)
+	for v in sz:
+		if v != sz[0]:
+			out.append("slots differ in size %s" % str(sz))
+			break
+	return out
 
 
 ## Phase B at all 13 sizes: every page and state on screen, inside the safe area, nothing cut off, taps 44+, text
@@ -2524,3 +2620,86 @@ func test_no_leaks() -> void:
 	var orphans_b: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	OS.remove_logger(wc)
 	check("12 more turns: orphan nodes %d then %d, warnings %d then %d (%s)" % [orphans_a, orphans_b, warns_a, wc.n, "; ".join(wc.seen)], orphans_b <= orphans_a + 5 and wc.n == warns_a)
+
+
+## A finger's tap at the middle of a button's place on screen (a press and a release through the viewport), wherever
+## the button now is: what is under the finger gets it, as on a phone.
+func finger(at: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		root.push_input(e, true)
+		await process_frame
+
+
+func centre(key: String) -> Vector2:
+	return h.btn[key].get_global_rect().get_center()
+
+
+## Phase B review: Back takes How to play's place on setup and Main menu stays where it was; one wording on the Sin
+## pick's card and a tapped window's card, ability names in Cinzel Bold.
+func test_review_b() -> void:
+	for device in ["iphone", "se", "pro_p"]:
+		TableScreen.fake_device = device
+		await screen([4, 5, 1], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
+		await frames()
+		var menu_at: Rect2 = h.btn.sins_menu.get_global_rect()
+		var rules_at: Rect2 = h.btn.setup_rules.get_global_rect()
+		tap("setup_rules")
+		await frames()
+		var menu_now: Rect2 = h.btn.sins_menu.get_global_rect()
+		var back_now: Rect2 = h.btn.got_it.get_global_rect()
+		check("%s: with the rules open Main menu stays put (%s then %s) and Back is where How to play was (%s, %s)" % [device, str(menu_at.position), str(menu_now.position), str(rules_at.position), str(back_now.position)],
+			menu_at.position.distance_to(menu_now.position) < 1.0 and rules_at.position.distance_to(back_now.position) < 1.0 and h.btn.got_it.text == "Back")
+		tap("got_it")
+		tap("pick")
+		tap("pick_wrath")
+		await frames()
+		var pick_words: String = h.sin_words.trim_prefix("Wrath ")
+		var bold_names := true
+		for l in h.pick_card.find_children("*", "Label", true, false):
+			if l.text == "Spark of Rage" or l.text == "Vengeful Strike":
+				var f: Font = l.get_theme_font("font")
+				bold_names = bold_names and f is FontVariation and f.variation_opentype == h.cinzel_bold.variation_opentype and f.base_font == h.cinzel_bold.base_font
+		tap("pick_back")
+		tap("deal")
+		tap("ready")
+		tap("sin0")
+		await frames()
+		var match_words: String = h.sin_words.trim_prefix("Player 1: Wrath ")
+		check("%s: the Sin pick's card and the in-match card say the same (%d and %d words), ability names in Cinzel Bold (%s)" % [device, pick_words.split(" ").size(), match_words.split(" ").size(), "" if pick_words == match_words and bold_names else "%s | %s | bold %s" % [pick_words.left(60), match_words.left(60), str(bold_names)]],
+			pick_words == match_words and bold_names and match_words.contains("Spark of Rage"))
+		tap("close")
+	TableScreen.fake_device = ""
+
+
+## A roll with the transitions on: until the last die has landed the roller's plate keeps its old total, and a second
+## tap on Roll (or a tap on a token) does nothing; then the total counts up and the controls take taps.
+func test_roll_reveal() -> void:
+	TableScreen.fake_device = "se"   # 1080 x 1921: the whole screen inside the test window, so a pushed tap reaches it
+	await screen([6, 6, 5, 4, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of("se"))
+	h.animate = true
+	give(1, 100)   # Player 2 leads before the roll; Player 1's roll takes the lead
+	tap("ready")
+	await frames()
+	var roll_at := centre("roll")
+	var buy_at := centre("buy")
+	var leader_before: bool = h.panels[1].plate.get_meta("leader")
+	await finger(roll_at)
+	var after_roll: int = h.log.entries.size()
+	var pts: int = h.s.seats[0].points
+	check("a real tap on Roll rolls (log %d, points %d) and the plate still shows 0, the crown still on Player 2 (%s, %s)" % [after_roll, pts, h.panels[0].points.text, str(leader_before)],
+		pts > 100 and h.panels[0].points.text == "0" and h.panels[1].plate.get_meta("leader") and h.reveal_at > 0.0)
+	await finger(roll_at)
+	await finger(buy_at)
+	check("a second tap on Roll and a tap on Buy while the dice land do nothing (turn %d, log %d, bought %d)" % [h.s.turn, h.log.entries.size(), h.s.seats[0].bought],
+		h.s.turn == 0 and h.log.entries.size() == after_roll and h.s.seats[0].bought == 0 and h.s.seats[0].points == pts)
+	await create_timer(h.reveal_at + h.ANIM_POINTS + 0.1).timeout
+	check("once landed the plate shows %d (%s), the crown moves to Player 1, and End turn takes a tap" % [pts, h.panels[0].points.text],
+		h.panels[0].points.text == str(pts) and h.panels[0].plate.get_meta("leader") and not h.panels[1].plate.get_meta("leader") and can_tap("pass"))
+	await finger(centre("pass"))
+	check("then a real tap on End turn ends the turn", h.s.turn == 1)
+	TableScreen.fake_device = ""

@@ -1,10 +1,13 @@
-0.30.0: new layout. Play 4 players passing one phone, with Greed, Gluttony, Envy and Pride.
-- Abilities now happen on the turn screen: tap the ability, then tap a window. Could you tell what it would do before you fired it?
-- The pot is in the top bar. Did you see dice travel to and from it?
-- Purgatory: was it clear why you went in and how to get out?
-- A borrowed die is blue. Did you know whose it was and when it goes back?
-- Strike and Deal: the picked player taps their choice on their own window. Any wrong taps?
-- Spark and Feast now choose the die for you. Did you ever want to choose it yourself?
-- Sin pick screen and card wording: anything unclear?
+0.30.0, layout v2: the turn screen is now a table. Play 4 players passing one phone, with Greed, Gluttony, Envy and Pride.
+- The players sit in one row at the top and never move. The one whose turn it is lights up. Could you always tell whose turn it was?
+- Your score, your dice and the pot are on the table in the middle. Did you see dice fly to and from the pot?
+- Abilities are the row of three above the big button: tap one, then tap a window. Hold one to read it, or tap a greyed one to see why it is off. Could you tell what it would do before you used it?
+- A borrowed die has an orange ring and a tag with whose it is and how many turns are left. Did you know when it goes back?
+- Strike and Deal: the player picked chooses on a card on the table. Any wrong taps?
+- Entangling Allure: the die you pick in secret gets a frame and the word PICKED. Was it clear which one you had?
+- After a roll, the totals and the buttons wait until the last die has landed. Did that feel slow?
+- The pass screen says what happened to you since your last turn. Did you read it?
+- Sin pick: the seven windows are in two rows. Was anything on the cards unclear?
+- On an iPad, does it still read well? Try a split screen too.
 - Balance: does Greed run away? Are Gluttony or Envy dead? Is Hubris worth calling? Is a die at 50 a real choice?
 - Tell us the match length and whether the phone was passed or laid flat.
