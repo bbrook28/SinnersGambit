@@ -8,7 +8,8 @@ The page splits into the board (the seats and the table) and the controls (the t
 ## Rules the frames keep
 - Every zone has a fixed frame for a given screen and player count: no state moves anything (armed, results, Purgatory, loans, a die joining or leaving, the final round).
 - Taps 44 pt or more. The safe areas hold nothing but the background.
-- Type: Cinzel Bold for titles, names, numbers, the bottom button and tokens; EB Garamond for sentences. Four sizes on the turn screen (five at most): 13 (labels, plates, tokens, die tags), 16 (sentences: the hint, the strips, the score's line; the name on the table), 20 (the bottom button), 40 (the score and PURGATORY). No text under 13, no Garamond under 16.
+- Type: Cinzel Bold for titles, names, numbers, the bottom button and tokens; EB Garamond for sentences. Four sizes on the turn screen (five at most): 13 (labels, plates, tokens, die tags, the card), 16 (sentences: the hint, the strips, the score's line; the name on the table), 20 (the bottom button), 40 (the score and PURGATORY). No text under 13.0 points and no Garamond under 16.0, in real points at every size: font pixel sizes are rounded up, never down.
+- Boxes: no turn-screen state draws more than 26 rounded rectangles at 4 players (dice, tokens, buttons, strips with a frame, filled plates, the table, the card). A plain plate is words with no box, the pot is a round dish, and a ring on a die is the die's own outline, not a second box.
 - Three corner sizes: 4 (rival dice, tags), 10 (tokens, buttons, strips, cards, table dice, the pot), 18 (the table).
 - One job per colour (swatches below).
 
@@ -16,9 +17,9 @@ The page splits into the board (the seats and the table) and the controls (the t
 Every size on this page is in layout points. The game reads the screen's size in real points (on a phone or tablet: the window's pixels divided by the screen's scale; in the tests and screenshots: the faked device) and picks the layout scale from it:
 
 - scale = the larger of 1 and the smaller of (width / 393, height / 852). A phone keeps its own points (393 x 852 and 375 x 667 are drawn 1 to 1). A squarer or larger screen is drawn at a scale that makes it 852 layout points tall, so it is wider than 393, never wider than the screen. The scale is never under 1, so nothing is drawn smaller than its size in real points.
-- If the safe height at that scale is under what the turn screen needs (647 points portrait, 427 landscape), the scale is lowered until it fits. No size on the list below needs this.
+- If the safe height at that scale is under what the turn screen needs (633 points portrait, 431 landscape), the scale is lowered until it fits. No size on the list below needs this.
 - The layout is portrait when the screen is at least as tall as it is wide, landscape when it is wider.
-- A screen under 800 layout points tall uses the tight sizes: a window zone 118 tall, tokens 52, the bottom button 48. Taller ones use 150, 56 and 52.
+- A screen under 800 layout points tall uses the tight sizes: a window zone 118 tall, tokens 52, the bottom button 48. Taller ones use 150, 56 and 52. Where the table would be under 162 (its tight layout), the window zone gives up the difference, down to 100 (the iPhone SE: 114).
 - On a desktop with no faked device the point size is guessed from the shape: 393 wide for a screen at least 1.95 times as tall as wide, 375 wide from 1.7, else 852 tall. The tests use this at 1080 x 2340 (393 x 851.7) and 1080 x 1920 (375 x 666.7).
 
 Every resize (a fold or unfold, a rotation, an iPad window changing size) reads the size and the safe area again and draws the turn screen at the new size. The match is not touched by a resize.
@@ -35,35 +36,43 @@ The controls column is on the right: 30% of the safe width, at least 320 and at 
 Equal columns, 8 pt apart, across the board. Each window is as wide as its column allows, capped by the window zone's height (shape 0.78, the art's), centred and standing on the plate line; so windows grow at 2 and 3 players while the zone keeps its height. The plate, the rival dice and the strip are as wide as the window plus 40, at most the column.
 
 - Window: the art masked to its arch (the art's corners are clear; no square frame is drawn). The active seat lights up in place: an arch outline in its seat colour. A seat you can fire on gets the targetable outline; one that cannot be picked is dimmed; in Purgatory the art darkens and the outline is danger red.
-- Plate: the name (P1 to P4 in a narrow column) and the score, 13. The leader's plate is filled leader silver with a small crown and dark words; in Purgatory, dark red.
+- Plate: the name and the score, 13. One form for the whole row: PLAYER 1 to PLAYER 4 where every plate has room, else P1 to P4 on all of them. A plain plate is words only; the leader's is filled leader silver with a small crown and dark words; in Purgatory, dark red.
 - Rival dice: 24 pt with pips, 3 pt apart, two rows at most; past what two rows hold they shrink to fit. The active seat's dice are on the table, so its own row is empty. A borrowed die is ringed in the borrowed orange.
 - Strip (44 tall): one thing at a time, in this order: Spark of Rage on another's turn (a 44 pt button), what firing would do (framed in the targetable colour), Picked, why it cannot be picked, Choosing, what the last ability did to this seat, else the seat's status (Your turn, In Purgatory, Armed, Lethargic, 1 die out). Garamond 16 on up to two lines; words that would take three are set in Cinzel Bold 13.
 
 ## Table
 One node (`TableSurface`) with a flat placeholder fill and rim: swapping it for art changes nothing else.
 
-- Roomy (a table 212 or taller): 14 pt padding; the name and Sin (16) on the top line; the score under it (40: the roll's value in gold after the roll, your total before it, PURGATORY in danger red); the line under the score (16, two lines: 880 → 1000 and what the roll did); the pot at the top right (56 x 56); the dice along the bottom (56 pt).
-- Tight (under 212): 8 pt padding, the score frame 44, the line one line, the pot 48, the dice 48.
-- Dice: 1 to 5 at full size, left to right from the same place; 6 or more in the same row, smaller. Dice taken or lent this turn wait as dashed slots marked FROM P2 (or NEXT TURN); a die bought waits dashed, marked NEW. A borrowed die is ringed orange with a tag (P2 · turns left) along its foot, its pips drawn above the tag.
-- Strike's and Deal's two choices, and Jealous Grasp's copies, appear as a card over the table (8 pt in from its edge) in the chooser's seat colour: a short title and two (or three) buttons, each 44 pt or taller.
+- Roomy (a table 230 or taller): 14 pt padding; the name and Sin (16) on the top line; the score under it (40, bone: the roll's value after the roll, your total before it, 0 in Purgatory); the line under the score (16, one line: 880 → 1000 and what the roll did); the band (44); the pot at the top right (a round dish, 56); the dice along the bottom (56 pt).
+- Tight (under 230): 8 pt padding; the score (120 wide) with the line beside it on two lines; no name line (the lit seat and its plate name the player); the band; the pot 48; the dice 48.
+- The band is the only place a card or PURGATORY goes, so nothing ever covers the pot, the score, the line or the rolled dice. Empty, it is part of the table.
+- Dice: 1 to 5 at full size, left to right from the same place; 6 or more in the same row, smaller. Dice taken or lent this turn wait as dashed slots marked FROM P2 (or NEXT TURN); a die bought waits dashed, marked NEW. A borrowed die has an orange outline and a tag (P2 · turns left) along its foot, its pips drawn above the tag.
+- Choice card (Strike, Deal, Grasp copies): in the band, in the chooser's seat colour, as wide as what is on it and centred: who chooses (or Copy) then two or three 44 pt buttons. It is written for the player who chooses: Lose 50 or Pay 50; Lend a die, P1's next 2 turns. While it is up the hint says what happened (Player 1 used Vengeful Strike on Player 2.), not the choice again.
 
 ## Controls
-- Hint: the only instruction on screen, two lines of Garamond 16. After an ability it says what happened until the next tap. A long press on a token, or a tap on a dimmed one, puts that token's detail or reason in it.
+- Hint: the only instruction on screen, two lines of Garamond 16. After an ability it says what happened until the next tap. While a choice card is up it says what led to it. A long press on a token, or a tap on a dimmed one, puts that token's detail or reason in it.
 - Tokens: the Sin's two abilities and Buy a die, in one row, each a third of the column less the gaps. Name and cost only (Cinzel Bold 13 on two lines). An ability that cannot be used now is dimmed (45% opacity), not explained in a row. The Vig and Slow Drip say Always on.
 - Armed: the armed token gets a gold outline and says Armed; Feast and Superiority (and a Grasp copy of Feast) become the gold Confirm instead; Cancel, outlined, takes the third place (Buy a die's). Gold fill is only on Confirm and the bottom button.
 - Bottom button: the turn's action (Roll, Roll to escape, Score the roll, End turn, Roll with Hubris, Roll with Glance). While an armed ability waits for a tap on a window, a choice or a confirm, it is not shown; its space is kept.
-- Spark of Rage on another's turn is a button in Wrath's strip; armed, it says Cancel.
+- Spark of Rage on another's turn is a button in Wrath's strip with a neutral outline; armed, it says Cancel.
+- Gold has one job: the one thing to press now (the bottom button, Confirm, the armed token). The score is bone.
+
+## Motion
+- A roll: the dice pop in one after another on the table; the screen does not fade within a turn.
+- A die lent or taken flies on the effects layer from the lender's window to its own dashed slot, which bumps when it lands.
+- Feast: the die flies from the row into the pot; the pot's number changes when it lands.
+- Purgatory: each low die's outline turns red one after another, then the window darkens, then PURGATORY fades in on the band.
 
 ## Wording
 - Grasp with more than one to copy: "Pick a copy".
 - Results in a strip: "Die taken" and "Die lent", capitalised.
-- Loan length, one phrase everywhere, as the cards say it: "for your next 2 turns" or "for your next turn" (their next, when another player reads it).
+- Loan length, one phrase everywhere, as the cards say it: "next 2 turns" or "next turn". The hint before a Strike reads "lend you a die for your next 2 turns"; the card the target reads says "P1's next 2 turns". No screen uses "you" and "their" for the same loan.
 
 ## Debug sizes
-`TableScreen.fake_device` names one of the devices below for the tests and screenshots: its point size and its insets are faked and the unsafe zones drawn red. `fake_safe` alone keeps today's iPhone behaviour (59/34 on a tall shape, 20 on an SE shape). The iPad insets are 24 top and 20 bottom (as measured on Face ID iPads, not confirmed for the newest models). The iPhone Duo insets are not published; the folded screen is faked with the 84 pt side rail one third-party source reports and nothing at the top or bottom, the unfolded one with 24 and 20. On the device the game reads the real safe area.
+`TableScreen.fake_device` names one of the devices below (the 440 x 956 iPhone Pro Max class is faked with 62 top and 34 bottom) for the tests and screenshots: its point size and its insets are faked and the unsafe zones drawn red. `fake_safe` alone keeps today's iPhone behaviour (59/34 on a tall shape, 20 on an SE shape). The iPad insets are 24 top and 20 bottom (as measured on Face ID iPads, not confirmed for the newest models). The iPhone Duo insets are not published; the folded screen is faked with the 84 pt side rail one third-party source reports and nothing at the top or bottom, the unfolded one with 24 and 20. On the device the game reads the real safe area.
 
 ## Frames (layout points, from the screen's top-left, safe areas included)
-Seat frames are given for each player count; the zones do not depend on it. The table's parts are on the table. Grasp's card and Strike's card use the card frame.
+Seat frames are given for each player count; the zones do not depend on it. The table's parts are on the table. The band holds Strike's, Deal's or Grasp's card (as wide as what is on it, centred) or PURGATORY.
 
 ### iPhone 15/16, 393 x 852 (`iphone`)
 
@@ -78,11 +87,11 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | tokens | 16, 694, 361 x 56 |
 | bottom button | 16, 758, 361 x 52 |
 | table: name | 30, 418, 269 x 20 |
-| table: score | 30, 442, 269 x 48 |
-| table: line | 30, 494, 333 x 44 |
+| table: score | 30, 440, 269 x 44 |
+| table: line | 30, 490, 333 x 22 |
+| table: band (card, PURGATORY) | 30, 516, 333 x 44 |
 | table: pot | 307, 418, 56 x 56 |
 | table: dice (die 56) | 30, 564, 333 x 56 |
-| table: card | 24, 412, 345 x 214 |
 
 2 players:
 
@@ -110,46 +119,88 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 
 ### iPhone SE, 375 x 667 (`se`)
 
-Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real points a layout point, so the layout is 375 x 667 points; portrait. Window zone 118 tall.
+Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real points a layout point, so the layout is 375 x 667 points; portrait. Window zone 114 tall.
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 26, 343 x 44 |
-| seat row | 16, 78, 343 x 247 |
-| table | 16, 333, 343 x 158 |
+| seat row | 16, 78, 343 x 243 |
+| table | 16, 329, 343 x 162 |
 | hint | 16, 499, 343 x 44 |
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
-| table: name | 24, 341, 271 x 20 |
-| table: score | 24, 363, 271 x 44 |
-| table: line | 24, 409, 327 x 22 |
-| table: pot | 303, 341, 48 x 48 |
+| table: score | 24, 337, 120 x 44 |
+| table: line | 152, 337, 143 x 44 |
+| table: band (card, PURGATORY) | 24, 387, 327 x 44 |
+| table: pot | 303, 337, 48 x 48 |
 | table: dice (die 48) | 24, 435, 327 x 48 |
-| table: card | 24, 341, 327 x 142 |
 
 2 players:
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 53.7, 78, 92 x 118 | 33.7, 200, 132 x 22 | 33.7, 226, 132 x 51 | 33.7, 281, 132 x 44 |
-| P2 | 229.2, 78, 92 x 118 | 209.2, 200, 132 x 22 | 209.2, 226, 132 x 51 | 209.2, 281, 132 x 44 |
+| P1 | 55.3, 78, 88.9 x 114 | 35.3, 196, 128.9 x 22 | 35.3, 222, 128.9 x 51 | 35.3, 277, 128.9 x 44 |
+| P2 | 230.8, 78, 88.9 x 114 | 210.8, 196, 128.9 x 22 | 210.8, 222, 128.9 x 51 | 210.8, 277, 128.9 x 44 |
 
 3 players:
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 24.5, 78, 92 x 118 | 16, 200, 109 x 22 | 16, 226, 109 x 51 | 16, 281, 109 x 44 |
-| P2 | 141.5, 78, 92 x 118 | 133, 200, 109 x 22 | 133, 226, 109 x 51 | 133, 281, 109 x 44 |
-| P3 | 258.5, 78, 92 x 118 | 250, 200, 109 x 22 | 250, 226, 109 x 51 | 250, 281, 109 x 44 |
+| P1 | 26, 78, 88.9 x 114 | 16, 196, 109 x 22 | 16, 222, 109 x 51 | 16, 277, 109 x 44 |
+| P2 | 143, 78, 88.9 x 114 | 133, 196, 109 x 22 | 133, 222, 109 x 51 | 133, 277, 109 x 44 |
+| P3 | 260, 78, 88.9 x 114 | 250, 196, 109 x 22 | 250, 222, 109 x 51 | 250, 277, 109 x 44 |
 
 4 players:
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 16, 93.8, 79.8 x 102.2 | 16, 200, 79.8 x 22 | 16, 226, 79.8 x 51 | 16, 281, 79.8 x 44 |
-| P2 | 103.8, 93.8, 79.8 x 102.2 | 103.8, 200, 79.8 x 22 | 103.8, 226, 79.8 x 51 | 103.8, 281, 79.8 x 44 |
-| P3 | 191.5, 93.8, 79.8 x 102.2 | 191.5, 200, 79.8 x 22 | 191.5, 226, 79.8 x 51 | 191.5, 281, 79.8 x 44 |
-| P4 | 279.2, 93.8, 79.8 x 102.2 | 279.2, 200, 79.8 x 22 | 279.2, 226, 79.8 x 51 | 279.2, 281, 79.8 x 44 |
+| P1 | 16, 89.8, 79.8 x 102.2 | 16, 196, 79.8 x 22 | 16, 222, 79.8 x 51 | 16, 277, 79.8 x 44 |
+| P2 | 103.8, 89.8, 79.8 x 102.2 | 103.8, 196, 79.8 x 22 | 103.8, 222, 79.8 x 51 | 103.8, 277, 79.8 x 44 |
+| P3 | 191.5, 89.8, 79.8 x 102.2 | 191.5, 196, 79.8 x 22 | 191.5, 222, 79.8 x 51 | 191.5, 277, 79.8 x 44 |
+| P4 | 279.2, 89.8, 79.8 x 102.2 | 279.2, 196, 79.8 x 22 | 279.2, 222, 79.8 x 51 | 279.2, 277, 79.8 x 44 |
+
+### iPhone 16/17 Pro Max class, 440 x 956 (`iphone_max`)
+
+Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real points a layout point, so the layout is 393 x 853.9 points (insets 55.4, 30.4, 0, 0); portrait. Window zone 150 tall.
+
+| Zone | x, y, w x h |
+|---|---|
+| top bar | 16, 61.4, 361 x 44 |
+| seat row | 16, 113.4, 361 x 279 |
+| table | 16, 400.4, 361 x 239.1 |
+| hint | 16, 647.5, 361 x 44 |
+| tokens | 16, 699.5, 361 x 56 |
+| bottom button | 16, 763.5, 361 x 52 |
+| table: name | 30, 414.4, 269 x 20 |
+| table: score | 30, 436.4, 269 x 44 |
+| table: line | 30, 486.4, 333 x 22 |
+| table: band (card, PURGATORY) | 30, 512.4, 333 x 44 |
+| table: pot | 307, 414.4, 56 x 56 |
+| table: dice (die 56) | 30, 569.5, 333 x 56 |
+
+2 players:
+
+| Seat | window | plate | rival dice | strip |
+|---|---|---|---|---|
+| P1 | 45.8, 113.4, 117 x 150 | 25.8, 267.4, 157 x 22 | 25.8, 293.4, 157 x 51 | 25.8, 348.4, 157 x 44 |
+| P2 | 230.2, 113.4, 117 x 150 | 210.2, 267.4, 157 x 22 | 210.2, 293.4, 157 x 51 | 210.2, 348.4, 157 x 44 |
+
+3 players:
+
+| Seat | window | plate | rival dice | strip |
+|---|---|---|---|---|
+| P1 | 16, 115.9, 115 x 147.4 | 16, 267.4, 115 x 22 | 16, 293.4, 115 x 51 | 16, 348.4, 115 x 44 |
+| P2 | 139, 115.9, 115 x 147.4 | 139, 267.4, 115 x 22 | 139, 293.4, 115 x 51 | 139, 348.4, 115 x 44 |
+| P3 | 262, 115.9, 115 x 147.4 | 262, 267.4, 115 x 22 | 262, 293.4, 115 x 51 | 262, 348.4, 115 x 44 |
+
+4 players:
+
+| Seat | window | plate | rival dice | strip |
+|---|---|---|---|---|
+| P1 | 16, 155.4, 84.2 x 108 | 16, 267.4, 84.2 x 22 | 16, 293.4, 84.2 x 51 | 16, 348.4, 84.2 x 44 |
+| P2 | 108.2, 155.4, 84.2 x 108 | 108.2, 267.4, 84.2 x 22 | 108.2, 293.4, 84.2 x 51 | 108.2, 348.4, 84.2 x 44 |
+| P3 | 200.5, 155.4, 84.2 x 108 | 200.5, 267.4, 84.2 x 22 | 200.5, 293.4, 84.2 x 51 | 200.5, 348.4, 84.2 x 44 |
+| P4 | 292.8, 155.4, 84.2 x 108 | 292.8, 267.4, 84.2 x 22 | 292.8, 293.4, 84.2 x 51 | 292.8, 348.4, 84.2 x 44 |
 
 ### iPhone 17, 402 x 874 (`iphone17`)
 
@@ -164,11 +215,11 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
 | table: name | 30, 419.6, 269 x 20 |
-| table: score | 30, 443.6, 269 x 48 |
-| table: line | 30, 495.6, 333 x 44 |
+| table: score | 30, 441.6, 269 x 44 |
+| table: line | 30, 491.6, 333 x 22 |
+| table: band (card, PURGATORY) | 30, 517.6, 333 x 44 |
 | table: pot | 307, 419.6, 56 x 56 |
 | table: dice (die 56) | 30, 567.2, 333 x 56 |
-| table: card | 24, 413.6, 345 x 215.6 |
 
 2 players:
 
@@ -207,11 +258,11 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real poin
 | tokens | 63.1, 713.3, 430 x 56 |
 | bottom button | 63.1, 777.3, 430 x 52 |
 | table: name | 30, 376.7, 432.2 x 20 |
-| table: score | 30, 400.7, 432.2 x 48 |
-| table: line | 30, 452.7, 496.2 x 44 |
+| table: score | 30, 398.7, 432.2 x 44 |
+| table: line | 30, 448.7, 496.2 x 22 |
+| table: band (card, PURGATORY) | 30, 474.7, 496.2 x 44 |
 | table: pot | 470.2, 376.7, 56 x 56 |
 | table: dice (die 56) | 30, 583.3, 496.2 x 56 |
-| table: card | 24, 370.7, 508.2 x 274.6 |
 
 2 players:
 
@@ -250,11 +301,11 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | tokens | 794.6, 620, 347.4 x 52 |
 | hint | 794.6, 568, 347.4 x 44 |
 | table: name | 30, 401, 678.6 x 20 |
-| table: score | 30, 425, 678.6 x 48 |
-| table: line | 30, 477, 742.6 x 44 |
+| table: score | 30, 423, 678.6 x 44 |
+| table: line | 30, 473, 742.6 x 22 |
+| table: band (card, PURGATORY) | 30, 499, 742.6 x 44 |
 | table: pot | 716.6, 401, 56 x 56 |
 | table: dice (die 56) | 30, 658, 742.6 x 56 |
-| table: card | 24, 395, 754.6 x 325 |
 
 2 players:
 
@@ -293,11 +344,11 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
 | table: name | 30, 373.9, 515 x 20 |
-| table: score | 30, 397.9, 515 x 48 |
-| table: line | 30, 449.9, 579 x 44 |
+| table: score | 30, 395.9, 515 x 44 |
+| table: line | 30, 445.9, 579 x 22 |
+| table: band (card, PURGATORY) | 30, 471.9, 579 x 44 |
 | table: pot | 553, 373.9, 56 x 56 |
 | table: dice (die 56) | 30, 585.6, 579 x 56 |
-| table: card | 24, 367.9, 591 x 279.8 |
 
 2 players:
 
@@ -336,11 +387,11 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | tokens | 779.2, 711.5, 340.8 x 56 |
 | hint | 779.2, 659.5, 340.8 x 44 |
 | table: name | 30, 396.8, 663.2 x 20 |
-| table: score | 30, 420.8, 663.2 x 48 |
-| table: line | 30, 472.8, 727.2 x 44 |
+| table: score | 30, 418.8, 663.2 x 44 |
+| table: line | 30, 468.8, 727.2 x 22 |
+| table: band (card, PURGATORY) | 30, 494.8, 727.2 x 44 |
 | table: pot | 701.2, 396.8, 56 x 56 |
 | table: dice (die 56) | 30, 672.8, 727.2 x 56 |
-| table: card | 24, 390.8, 739.2 x 344 |
 
 2 players:
 
@@ -379,11 +430,11 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
 | table: name | 30, 378.8, 444 x 20 |
-| table: score | 30, 402.8, 444 x 48 |
-| table: line | 30, 454.8, 508 x 44 |
+| table: score | 30, 400.8, 444 x 44 |
+| table: line | 30, 450.8, 508 x 22 |
+| table: band (card, PURGATORY) | 30, 476.8, 508 x 44 |
 | table: pot | 482, 378.8, 56 x 56 |
 | table: dice (die 56) | 30, 581.5, 508 x 56 |
-| table: card | 24, 372.8, 520 x 270.7 |
 
 2 players:
 
@@ -422,11 +473,11 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | tokens | 16, 742.5, 361 x 56 |
 | bottom button | 16, 806.5, 361 x 52 |
 | table: name | 30, 379.5, 269 x 20 |
-| table: score | 30, 403.5, 269 x 48 |
-| table: line | 30, 455.5, 333 x 44 |
+| table: score | 30, 401.5, 269 x 44 |
+| table: line | 30, 451.5, 333 x 22 |
+| table: band (card, PURGATORY) | 30, 477.5, 333 x 44 |
 | table: pot | 307, 379.5, 56 x 56 |
 | table: dice (die 56) | 30, 612.5, 333 x 56 |
-| table: card | 24, 373.5, 345 x 300.9 |
 
 2 players:
 
@@ -465,11 +516,11 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | tokens | 16, 1014, 346 x 56 |
 | bottom button | 16, 1078, 346 x 52 |
 | table: name | 30, 383, 254 x 20 |
-| table: score | 30, 407, 254 x 48 |
-| table: line | 30, 459, 318 x 44 |
+| table: score | 30, 405, 254 x 44 |
+| table: line | 30, 455, 318 x 22 |
+| table: band (card, PURGATORY) | 30, 481, 318 x 44 |
 | table: pot | 292, 383, 56 x 56 |
 | table: dice (die 56) | 30, 659, 318 x 56 |
-| table: card | 24, 377, 330 x 344 |
 
 2 players:
 
@@ -507,12 +558,11 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 | hint | 16, 510, 350 x 44 |
 | tokens | 16, 562, 350 x 52 |
 | bottom button | 16, 622, 350 x 48 |
-| table: name | 24, 321, 278 x 20 |
-| table: score | 24, 343, 278 x 44 |
-| table: line | 24, 389, 334 x 22 |
+| table: score | 24, 321, 120 x 44 |
+| table: line | 152, 321, 150 x 44 |
+| table: band (card, PURGATORY) | 24, 371, 334 x 44 |
 | table: pot | 310, 321, 48 x 48 |
 | table: dice (die 48) | 24, 446, 334 x 48 |
-| table: card | 24, 321, 334 x 173 |
 
 2 players:
 
@@ -551,11 +601,11 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
 | table: name | 30, 380.5, 475.4 x 20 |
-| table: score | 30, 404.5, 475.4 x 48 |
-| table: line | 30, 456.5, 539.4 x 44 |
+| table: score | 30, 402.5, 475.4 x 44 |
+| table: line | 30, 452.5, 539.4 x 22 |
+| table: band (card, PURGATORY) | 30, 478.5, 539.4 x 44 |
 | table: pot | 513.4, 380.5, 56 x 56 |
 | table: dice (die 56) | 30, 580.1, 539.4 x 56 |
-| table: card | 24, 374.5, 551.4 x 267.6 |
 
 2 players:
 
@@ -580,6 +630,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | P2 | 169.3, 79.5, 117 x 150 | 159.8, 233.5, 135.8 x 22 | 159.8, 259.5, 135.8 x 51 | 159.8, 314.5, 135.8 x 44 |
 | P3 | 313.1, 79.5, 117 x 150 | 303.7, 233.5, 135.8 x 22 | 303.7, 259.5, 135.8 x 51 | 303.7, 314.5, 135.8 x 44 |
 | P4 | 456.9, 79.5, 117 x 150 | 447.5, 233.5, 135.8 x 22 | 447.5, 259.5, 135.8 x 51 | 447.5, 314.5, 135.8 x 44 |
+
 ## Colour swatches (proposed)
 
 | Swatch | Hex | Job | Contrast on ink | on table |

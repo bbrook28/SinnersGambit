@@ -117,6 +117,7 @@ static var fake_device := ""
 const DEVICES := {
 	"iphone": {"w": 393.0, "h": 852.0, "t": 59.0, "b": 34.0, "l": 0.0, "r": 0.0},
 	"se": {"w": 375.0, "h": 667.0, "t": 20.0, "b": 0.0, "l": 0.0, "r": 0.0},
+	"iphone_max": {"w": 440.0, "h": 956.0, "t": 62.0, "b": 34.0, "l": 0.0, "r": 0.0},
 	"iphone17": {"w": 402.0, "h": 874.0, "t": 62.0, "b": 34.0, "l": 0.0, "r": 0.0},
 	"mini_p": {"w": 756.0, "h": 1158.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"mini_l": {"w": 1158.0, "h": 756.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
@@ -1435,9 +1436,9 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 	elif k == "feast":
 		flies.append({"from": "tray", "to": "pot", "face": r.get("face", 6)})
 	elif (k == "strike" or k == "deal") and r.get("choice", "") == "die":
-		flies.append({"from": "seat%d" % r.target, "to": "tray" if by == s.turn else "seat%d" % by, "face": 0})
+		flies.append({"from": "seat%d" % r.target, "to": "arrive%d" % r.target if by == s.turn else "seat%d" % by, "face": 0})
 	elif k == "allure" and r.get("take", -1) >= 0:
-		flies.append({"from": "seat%d" % r.take, "to": "tray" if by == s.turn else "seat%d" % by, "face": r.face_a})
+		flies.append({"from": "seat%d" % r.take, "to": "arrive%d" % r.take if by == s.turn else "seat%d" % by, "face": r.face_a})
 		arrivals.append({"seat": by, "from": r.take})
 	if away and k == "allure" and view == "turn":
 		view = "handback"
@@ -1497,6 +1498,13 @@ func px(n: float) -> int:
 	if pt_on:
 		return int(round(n * pt_k))
 	return int(round(n * size.x / float(LEVELS[level].u)))
+
+
+## A font's pixel size: on the turn screen rounded up, so no text is ever under its size in points (13, 16) at any scale.
+func fpx(n: float) -> int:
+	if pt_on:
+		return int(ceil(n * pt_k - 0.001))
+	return px(n)
 
 
 func L() -> Dictionary:
@@ -3042,8 +3050,8 @@ func _box(fill: Color, border: Color, width: int, radius: int, margin: Vector2) 
 func _cinzel_label(t: String, pts: float, color: Color, bold := false) -> Label:
 	var l := Label.new()
 	l.text = t
-	l.add_theme_font_override("font", _tight(cinzel_bold if bold else cinzel, px(pts), 0.2, 0.25))
-	l.add_theme_font_size_override("font_size", px(pts))
+	l.add_theme_font_override("font", _tight(cinzel_bold if bold else cinzel, fpx(pts), 0.2, 0.25))
+	l.add_theme_font_size_override("font_size", fpx(pts))
 	l.add_theme_color_override("font_color", color)
 	return l
 
@@ -3072,7 +3080,7 @@ func _tight(base: Font, size_px: int, top: float, bottom: float) -> Font:
 func _garamond_label(t: String, pts: float, color: Color) -> Label:
 	var l := Label.new()
 	l.text = t
-	var fs := px(maxf(pts, 16.0) if pts >= 14.0 else pts)
+	var fs := fpx(maxf(pts, 16.0) if pts >= 14.0 else pts)
 	l.add_theme_font_override("font", _tight(garamond, fs, 0.12, 0.08))
 	l.add_theme_font_size_override("font_size", fs)
 	l.add_theme_color_override("font_color", color)
@@ -3248,6 +3256,8 @@ func _transitions() -> void:
 		_menu_in()
 	seen_menu = main_menu.visible
 	var vkey := "%s:%s:%d" % [view, s.phase, s.turn]
+	if v2_on:
+		vkey = "%s:%d" % [view, s.turn]   # layout v2: the turn screen stays put through a turn; only its dice and numbers move
 	if animate and vkey != seen_view and page != null:
 		page.modulate.a = 0.0
 		var t := page.create_tween()
@@ -4260,6 +4270,18 @@ func _hint_now(any_ability: bool) -> String:
 
 ## A ring on a die: Purgatory's red on the low dice, a borrowed die's blue, the gold of the die that frees you.
 func _ring(d: Control, color: Color, width: int, glow := false) -> void:
+	if pt_on and d is Panel and d.get_theme_stylebox("panel") is StyleBoxFlat:
+		# layout v2: the die's own outline takes the colour (no second box); Purgatory's sequence tweens it in
+		var own: StyleBoxFlat = d.get_theme_stylebox("panel").duplicate()
+		d.set_meta("ring_from", own.border_color if own.border_width_left > 0 else Color(color, 0.0))
+		own.border_color = color
+		own.set_border_width_all(width)
+		if glow:
+			own.shadow_color = Color(color, 0.45)
+			own.shadow_size = px(4)
+		d.add_theme_stylebox_override("panel", own)
+		d.set_meta("ringed", own)
+		return
 	var r := Panel.new()
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4350,11 +4372,21 @@ func _effects() -> void:
 	var pending := flies
 	flies = []
 	var supply_changed: bool = seen_supply >= 0 and s.supply != seen_supply
+	var supply_was := seen_supply
 	seen_supply = s.supply
 	if not animate or view != "turn" or page == null:
 		return
 	for f in pending:
-		_fly(f)
+		if v2_on:
+			get_tree().process_frame.connect(_fly.bind(f), CONNECT_ONE_SHOT)   # once the row is laid out: the slot's real place
+		else:
+			_fly(f)
+		if v2_on and f.to == "pot" and supply_changed and pot_label != null:
+			# the pot's number changes when the die lands in it
+			pot_label.text = "POT %d" % supply_was
+			var lbl := pot_label
+			var now: int = s.supply
+			get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if is_instance_valid(lbl): lbl.text = "POT %d" % now)
 	if supply_changed and pending.is_empty() and pot_chip != null:
 		_bump(pot_chip)
 	var p = s.seats[s.turn]
@@ -4367,6 +4399,12 @@ func _effects() -> void:
 func _place(where: String) -> Rect2:
 	if where == "pot" and pot_chip != null:
 		return pot_chip.get_global_rect()
+	if where.begins_with("arrive") and tray != null:
+		# the dashed slot the die waits in (its lender's), else the last place in the row
+		for c in tray.get_children():
+			if c.has_meta("arriving") and str(c.get_meta("arriving")) == where.substr(6) and not c.is_queued_for_deletion():
+				return c.get_global_rect()
+		where = "tray"
 	if where == "tray" and tray != null and v2_on:
 		var kids: Array = tray.get_children().filter(func(c): return not c.is_queued_for_deletion())
 		if not kids.is_empty():
@@ -4405,7 +4443,7 @@ func _fly(f: Dictionary) -> void:
 	var tw := d.create_tween()
 	tw.tween_property(d, "global_position", to.get_center() - d.custom_minimum_size / 2.0, ANIM_FLY).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(d.queue_free)
-	var target_node: Control = pot_chip if f.to == "pot" else (tray if f.to == "tray" else panels[int(str(f.to).substr(4))].window)
+	var target_node: Control = pot_chip if f.to == "pot" else (tray if (f.to == "tray" or str(f.to).begins_with("arrive")) else panels[int(str(f.to).substr(4))].window)
 	if target_node != null:
 		get_tree().create_timer(ANIM_FLY).timeout.connect(_bump_if.bind(target_node))
 
@@ -4432,10 +4470,25 @@ func _purgatory_sequence() -> void:
 				lows.append(d.get_meta("ringed"))
 	var t := 0.3
 	for r in lows:
-		r.modulate.a = 0.0
-		var tw: Tween = r.create_tween()
-		tw.tween_interval(t)
-		tw.tween_property(r, "modulate:a", 1.0, 0.12)
+		if r is StyleBoxFlat:
+			# layout v2: the die's own outline turns red
+			var to: Color = r.border_color
+			var d: Control = null
+			for c in tray.get_children():
+				if c.has_meta("ringed") and c.get_meta("ringed") == r:
+					d = c
+			r.border_color = d.get_meta("ring_from") if d != null else to
+			var shade: Color = r.shadow_color
+			r.shadow_color = Color(shade, 0.0)
+			var tw0: Tween = tray.create_tween()
+			tw0.tween_interval(t)
+			tw0.tween_property(r, "border_color", to, 0.12)
+			tw0.parallel().tween_property(r, "shadow_color", shade, 0.12)
+		else:
+			r.modulate.a = 0.0
+			var tw: Tween = r.create_tween()
+			tw.tween_interval(t)
+			tw.tween_property(r, "modulate:a", 1.0, 0.12)
 		t += ANIM_PURG_STEP
 	if own_win != null and own_win.get_child_count() > 0:
 		var art: Control = own_win.get_child(0)   # the window's art darkens; what is drawn on it does not
@@ -4593,7 +4646,7 @@ func _frames() -> Dictionary:
 	var B: float = safe_b / real_k
 	var zoom: float = maxf(1.0, minf(pts.x / 393.0, pts.y / 852.0))
 	var land: bool = pts.x > pts.y
-	var need: float = (6.0 + 118.0 + 129.0 + 8.0 + 158.0 + 8.0) if land else (6.0 + 44.0 + 8.0 + 118.0 + 129.0 + 8.0 + 158.0 + 8.0 + 44.0 + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
+	var need: float = (6.0 + 118.0 + 129.0 + 8.0 + 162.0 + 8.0) if land else (6.0 + 44.0 + 8.0 + 100.0 + 129.0 + 8.0 + 162.0 + 8.0 + 44.0 + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
 	if (pts.y - T - B) / zoom < need:
 		zoom = (pts.y - T - B) / need
 	pt_k = real_k * zoom
@@ -4616,8 +4669,8 @@ func _frames() -> Dictionary:
 		bw = ws - 32.0
 		seats_h = win + 129.0
 		var rest: float = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
-		if rest < 158.0 and win > 118.0:
-			win = maxf(118.0, win - (158.0 - rest))
+		if rest < 162.0:
+			win = maxf(100.0, win - (162.0 - rest))   # the table keeps the 162 its tight layout needs
 			seats_h = win + 129.0
 			rest = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
 		var table: float = minf(rest, TABLE_MAX)
@@ -4667,21 +4720,28 @@ func _frames() -> Dictionary:
 	# the table's parts, from the table's own top-left
 	var tw: float = f.table.size.x
 	var th: float = f.table.size.y
-	var roomy: bool = th >= 212.0
+	# roomy (230 or taller): name, score, line, the band, the dice, the pot top right. Tight: the score with the line
+	# beside it (no name: the lit seat names the player), the band, the dice. The band holds a choice card or PURGATORY,
+	# so neither ever covers the pot, the score, the line or the dice.
+	var roomy: bool = th >= 229.5
 	var pad: float = 14.0 if roomy else 8.0
 	var pot: float = 56.0 if roomy else 48.0
 	f.die = 56.0 if roomy else 48.0
 	var iw: float = tw - 2.0 * pad
-	var sc_y: float = pad + 20.0 + (4.0 if roomy else 2.0)
-	var sc_h: float = 48.0 if roomy else 44.0
-	var ln_y: float = sc_y + sc_h + (4.0 if roomy else 2.0)
 	f.roomy = roomy
-	f.t_name = Rect2(pad, pad, iw - pot - 8.0, 20)
-	f.t_score = Rect2(pad, sc_y, iw - pot - 8.0, sc_h)
-	f.t_line = Rect2(pad, ln_y, iw, 44.0 if roomy else 22.0)
+	if roomy:
+		f.t_name = Rect2(pad, pad, iw - pot - 8.0, 20)
+		f.t_score = Rect2(pad, pad + 22.0, iw - pot - 8.0, 44)
+		f.t_line = Rect2(pad, pad + 72.0, iw, 22)
+		f.t_band = Rect2(pad, pad + 98.0, iw, 44)
+	else:
+		f.t_name = Rect2()
+		f.t_score = Rect2(pad, pad, 120, 44)
+		f.t_line = Rect2(pad + 128.0, pad, iw - 128.0 - pot - 8.0, 44)
+		f.t_band = Rect2(pad, pad + 50.0, iw, 44)
 	f.t_pot = Rect2(tw - pad - pot, pad, pot, pot)
 	f.t_dice = Rect2(pad, th - pad - f.die, iw, f.die)
-	f.card = Rect2(f.table.position + Vector2(8, 8), Vector2(tw - 16.0, th - 16.0))
+	f.card = Rect2(f.table.position + f.t_band.position, f.t_band.size)
 	return f
 
 
@@ -4714,6 +4774,7 @@ func _page_turn() -> void:
 		return
 	pt_on = true
 	lay = _frames()
+	later = []
 	var root := Control.new()
 	root.name = "turn"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -4724,6 +4785,7 @@ func _page_turn() -> void:
 	fx_layer = _layer(root, "effects")
 	var ui := _layer(root, "controls")
 	var focus: int = s.turn
+	plate_long = _plates_fit()
 	# the seats: one fixed row in seat order; the player whose turn it is lights up in place
 	for i in s.seats.size():
 		_put(board, _seat_v2(i, focus), lay.cols[i].column)
@@ -4734,7 +4796,7 @@ func _page_turn() -> void:
 	# Strike's or Deal's choice, or Jealous Grasp's copies: a card on the table, in the chooser's seat colour
 	var card := _table_card()
 	if card != null:
-		_put(ui, card, lay.card)
+		_place_card(ui, card)
 	# the one instruction: the hint line
 	title = _garamond_label("", 16, BONE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4758,12 +4820,17 @@ func _page_turn() -> void:
 	title.text = _hint_now(any)
 	if s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and ["hubris", "glance"].has(act_key()):
 		title.text = _armed_hint()
+	if card_hint != "":
+		title.text = card_hint   # the card is the instruction: the hint says what happened
 	if flash_line != "":
 		title.text = flash_line   # what the last ability did, in full, until the next tap
 	if hint_override != "":
 		title.text = hint_override
 		hint_override = ""
 	pt_on = false
+	for f in later:
+		f.call()
+	later = []
 
 
 ## The top bar: ROUND 4 · TO 1000, or FINAL ROUND · BEAT 1040 in its place; Menu on the right.
@@ -4783,12 +4850,13 @@ func _top_bar(ui: Control) -> void:
 	if final_box.visible:
 		header.visible = false
 		var words := "FINAL ROUND · BEAT %d" % s.seats[fl].points
-		if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px(13)).x > px(bar.size.x - 72 - 20):
+		if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x > px(bar.size.x - 72 - 20):
 			words = "FINAL · BEAT %d" % s.seats[fl].points
 		final_label.text = words
 		_put(ui, final_box, Rect2(bar.position + Vector2(0, 6), Vector2(bar.size.x - 72, bar.size.y - 12)))
 	help_btn = _outline_button("menu", "Menu", _on_menu)
-	help_btn.add_theme_font_size_override("font_size", px(13))
+	help_btn.add_theme_font_size_override("font_size", fpx(13))
+	help_btn.add_theme_font_override("font", cinzel_bold)
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		help_btn.add_theme_stylebox_override(st, _box(Color(0, 0, 0, 0) if st != "pressed" else PANEL, LINE2, px(1.5), 10, Vector2(px(6), 0)))
 	menu_btn = help_btn
@@ -4858,9 +4926,10 @@ func _seat_v2(i: int, focus: int) -> Control:
 	panels[i] = dict
 	if i == focus:
 		own_win = win
-	_show_points(i, p.points)
+	# counted and popped once the page is in the tree (a node not yet on screen does not animate)
+	later.append(_show_points.bind(i, p.points))
 	if i != focus:
-		_pop_dice(i, faces, roll)
+		later.append(_pop_dice.bind(i, faces, roll))
 	return col
 
 
@@ -4962,11 +5031,25 @@ class _Arch extends Control:
 			draw_polyline(p, edge, width, true)
 
 
+var later: Array = []     # the counts and pops to start once the turn screen is in the tree
+var plate_long := false   # this row's plates say PLAYER n (every one fits), else Pn: one form for the whole row
+
+
+## Do all the plates have room for PLAYER n beside the score (and the leader's crown)?
+func _plates_fit() -> bool:
+	var fs13 := fpx(13)
+	for i in s.seats.size():
+		var need: float = cinzel_bold.get_string_size(seat_name(i).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + cinzel_bold.get_string_size(str(s.seats[i].points), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + px(3) + px(10) + px(4) + px(14)
+		if need > lay.cols[i].plate.size.x * pt_k:
+			return false
+	return true
+
+
 ## Plate (v2): the name and the score, 13. The leader's: leader silver with a small crown and dark words; in Purgatory, dark red.
 func _plate_v2(i: int) -> Control:
 	var p = s.seats[i]
 	var leader := _leader() == i
-	var bg := LEADER if leader else (PURG if p.purgatory else PANEL)
+	var bg := LEADER if leader else (PURG if p.purgatory else Color(0, 0, 0, 0))   # a plain plate is words only: no box
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", _box(bg, Color(0, 0, 0, 0), 0, 4, Vector2(px(5), 0)))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4980,10 +5063,7 @@ func _plate_v2(i: int) -> Control:
 		cr.custom_minimum_size = Vector2(px(11), px(8))
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nr.add_child(cr)
-	# the full name where it fits beside the score (and the crown), else P1 to P4
-	var fs13 := px(13)
-	var need: float = cinzel_bold.get_string_size(seat_name(i).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + cinzel_bold.get_string_size(str(p.points), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + px(3) + px(10) + px(4) + (px(14) if leader else 0)
-	var wide: bool = need <= lay.cols[i].plate.size.x * pt_k
+	var wide: bool = plate_long
 	var nm := _cinzel_label(seat_name(i).to_upper() if wide else "P%d" % (i + 1), 13, DARK if leader else (BONE if p.purgatory else SEAT_COLORS[i]), true)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -5017,10 +5097,10 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 			var b := Button.new()
 			b.focus_mode = Control.FOCUS_NONE
-			var edge: Color = LINE2 if armed_here else GOLD
+			var edge: Color = LINE2   # neutral when idle as when armed: gold is only for the one thing to press now
 			for st in ["normal", "hover", "pressed"]:
 				b.add_theme_stylebox_override(st, _box(Color(0, 0, 0, 0) if st != "pressed" else PANEL, edge, px(1.5), 10, Vector2(px(4), 0)))
-			var bl := _cinzel_label("Cancel" if armed_here else "Spark", 13, BONE if armed_here else GOLD, true)
+			var bl := _cinzel_label("Cancel" if armed_here else "Spark", 13, BONE, true)
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			bl.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -5092,7 +5172,7 @@ func _fit_label(words: String, wpt: float, col: Color) -> Label:
 
 ## Lines these words take at this width (points) in Garamond at this size, wrapped word by word (explicit breaks kept).
 func _lines_of(words: String, wpt: float, size_pt: float) -> int:
-	var fs := px(size_pt)
+	var fs := fpx(size_pt)
 	var n := 0
 	for para in words.split("\n"):
 		var line := ""
@@ -5117,13 +5197,15 @@ func _table_v2(i: int) -> Control:
 	t.add_theme_stylebox_override("panel", _box(TABLE_FILL, TABLE_RIM, px(2), 18, Vector2.ZERO))
 	t.set_meta("surface", true)
 	table_node = t
-	var nm := _cinzel_label("%s · %s" % [seat_name(i), sin_name(i)], 16, SEAT_COLORS[i], true)
-	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nm.clip_text = true
-	_put(t, nm, lay.t_name)
-	# the big number: the roll's value after it (gold), else your points (gold); PURGATORY; the line under it
+	if lay.roomy:
+		var nm := _cinzel_label("%s · %s" % [seat_name(i), sin_name(i)], 16, SEAT_COLORS[i], true)
+		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nm.clip_text = true
+		_put(t, nm, lay.t_name)
+	# the big number (bone: gold is only for what to press): the roll's value after it, else your points; the line;
+	# PURGATORY in the band
 	var big := str(p.points)
-	var big_col := GOLD
+	var big_col := BONE
 	var line := ""
 	var line_col := MUTED
 	if s.phase == Rules.FATE:
@@ -5135,8 +5217,7 @@ func _table_v2(i: int) -> Control:
 	elif flash_line != "":
 		line = ""   # the result's sentence is the hint; the score stays here
 	elif p.purgatory:
-		big = "PURGATORY"
-		big_col = DANGER
+		big = "0"
 		line = "%d, no score this turn" % p.points
 		line_col = DANGER
 	else:
@@ -5149,25 +5230,28 @@ func _table_v2(i: int) -> Control:
 	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	score.set_meta("score", true)
 	_put(t, score, lay.t_score)
-	banner = score if big == "PURGATORY" else null
+	banner = null
+	if p.purgatory and s.phase == Rules.END:
+		banner = _cinzel_label("PURGATORY", 40, DANGER, true)
+		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_put(t, banner, lay.t_band)
 	text = _garamond_label(line, 16, line_col)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP if lay.roomy else VERTICAL_ALIGNMENT_CENTER
 	_put(t, text, lay.t_line)
 	# the pot: the spare dice, an object dice fly to and from
-	var pot := Panel.new()
+	var pot := _Bowl.new()   # a round dish, drawn: not one more box on the table
 	pot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pot.add_theme_stylebox_override("panel", _box(Color(BG, 0.55), TABLE_RIM.lightened(0.25), px(1.5), 10, Vector2.ZERO))
+	pot.fill = Color(BG, 0.55)
+	pot.rim = TABLE_RIM.lightened(0.25)
+	pot.width = px(1.5)
 	pot.set_meta("key", "pot")
 	_put(t, pot, lay.t_pot)
-	var pd := _die(5, px(20))
-	pd.position = Vector2((lay.t_pot.size.x - 20.0) / 2.0, 6.0) * pt_k
-	pd.size = pd.custom_minimum_size
-	pot.add_child(pd)
 	pot_label = _cinzel_label("POT %d" % s.supply, 13, BONE, true)
 	pot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_put(pot, pot_label, Rect2(0, lay.t_pot.size.y - 22.0, lay.t_pot.size.x, 18))
+	_put(pot, pot_label, Rect2(Vector2.ZERO, lay.t_pot.size))
 	pot_chip = pot
 	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
 	var faces: Array = []
@@ -5243,7 +5327,7 @@ func _table_v2(i: int) -> Control:
 	panels[i].node = t
 	panels[i].active = true
 	panels[i].table = t
-	_pop_dice(i, faces if s.phase != Rules.FATE else [], flow)
+	later.append(_pop_dice.bind(i, faces if s.phase != Rules.FATE else [], flow))
 	return t
 
 
@@ -5513,7 +5597,7 @@ func _primary_v2(key: String, label: String, then: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = label
 	b.add_theme_font_override("font", cinzel_bold)
-	b.add_theme_font_size_override("font_size", px(20))
+	b.add_theme_font_size_override("font_size", fpx(20))
 	for st in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(st, _box(GOLD if st != "pressed" else GOLD.darkened(0.15), Color(0, 0, 0, 0), 0, 10, Vector2(px(8), 0)))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
@@ -5525,9 +5609,14 @@ func _primary_v2(key: String, label: String, then: Callable) -> Button:
 	return b
 
 
-## The card on the table: Strike's or Deal's two choices for the target, or Jealous Grasp's copies, in the chooser's
-## seat colour; null when neither is up.
+## The card on the table, in its band (never over the pot, the score, the line or the dice): Strike's or Deal's two
+## choices, written for the player who chooses, or Jealous Grasp's copies; in the chooser's seat colour, as wide as
+## what is on it. card_hint: the hint while it is up (what happened, not the choice again). null when neither is up.
+var card_hint := ""
+
+
 func _table_card() -> Control:
+	card_hint = ""
 	if act.is_empty() or view != "turn":
 		return null
 	var a: Dictionary = act.args
@@ -5540,46 +5629,44 @@ func _table_card() -> Control:
 		if opts.size() < 2:
 			return null
 		who_i = act.by
-		head = "Pick a copy"
+		head = "Copy"
 		for x in opts:
-			items.append(["copy_" + x, "Copy " + SHORT.get(x, x), "", false, _on_grasp_key.bind(x), "Copy %s · %s" % [SHORT.get(x, x), _row_out(x)]])
+			items.append(["copy_" + x, SHORT.get(x, x), "", false, _on_grasp_key.bind(x), "Copy %s · %s" % [SHORT.get(x, x), _row_out(x)]])
+		var c: int = Rules.cost_now(s, s.turn, "grasp")
+		card_hint = "Jealous Grasp%s: a copy works as it does for its owner." % ((" costs %d" % c) if c > 0 else "")
 	elif ["strike", "deal"].has(k) and a.has("target") and not a.has("choice"):
 		who_i = a.target
-		head = "%s chooses" % seat_name(who_i)
+		head = seat_name(who_i)
 		var no_points := Rules.block(s, act.key, act_args({"choice": "points"}))
 		var no_die := Rules.block(s, act.key, act_args({"choice": "die"}))
 		var loss: int = int(s.cfg.strike_loss) if k == "strike" else int(s.cfg.deal_pay)
 		var pn: String = ("Lose %d" if k == "strike" else "Pay %d") % loss
 		var ps: String = "" if no_points == "" else _short(k, no_points)
 		items.append(["choose_points", pn, ps, no_points != "", _on_choice.bind("points"), pn + (" · " + ps if ps != "" else "")])
-		var ds: String = loan_words(int(s.cfg[k + "_rounds"]), "their") if no_die == "" else "2 dice left"
+		var n: int = int(s.cfg[k + "_rounds"])
+		var ds: String = ("P%d's next turn" % (act.by + 1) if n == 1 else "P%d's next %d turns" % [act.by + 1, n]) if no_die == "" else "2 dice left"
 		items.append(["choose_die", "Lend a die", ds, no_die != "", _on_choice.bind("die"), "Lend a die · " + ds])
+		card_hint = "%s used %s on %s." % [seat_name(act.by), Sins.ability_name(act.key), seat_name(who_i)]
 	else:
 		return null
 	var col: Color = SEAT_COLORS[who_i]
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _box(TABLE_FILL.lerp(col, 0.14), col, px(2), 10, Vector2(px(12), px(10))))
+	card.add_theme_stylebox_override("panel", _box(TABLE_FILL.lerp(col, 0.18), Color(0, 0, 0, 0), 0, 10, Vector2(px(10), 0)))
 	card.set_meta("table_card", true)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", px(8))
-	card.add_child(v)
-	var hl := _cinzel_label(head, 16, col, true)
-	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(hl)
-	var sp := Control.new()
-	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(sp)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", px(8))
-	v.add_child(row)
-	var bh: float = minf(64.0, lay.card.size.y - 20.0 - 22.0 - 8.0)
+	card.add_child(row)
+	var hl := _cinzel_label(head, 13, col, true)
+	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(hl)
+	var w_px: float = 2.0 * px(10) + cinzel_bold.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x + 2.0   # the card's width: what is on it
 	for it in items:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.disabled = it[3]
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, bh * pt_k)
+		var w: float = maxf(cinzel_bold.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x, garamond.get_string_size(it[2], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x if it[2] != "" else 0.0)
+		b.custom_minimum_size = Vector2(ceilf(maxf(w + px(20), px(64))), lay.card.size.y * pt_k)
+		w_px += px(8) + b.custom_minimum_size.x
 		for st in ["normal", "hover", "pressed", "disabled"]:
 			b.add_theme_stylebox_override(st, _box(BG if st != "pressed" else PANEL, LINE2 if st == "disabled" else col, px(1.5), 10, Vector2(px(4), 0)))
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
@@ -5588,13 +5675,13 @@ func _table_card() -> Control:
 		var bv := VBoxContainer.new()
 		bv.set_anchors_preset(Control.PRESET_FULL_RECT)
 		bv.alignment = BoxContainer.ALIGNMENT_CENTER
-		bv.add_theme_constant_override("separation", px(2))
+		bv.add_theme_constant_override("separation", 0)
 		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(bv)
-		var n := _cinzel_label(it[1], 16, BONE, true)
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bv.add_child(n)
+		var nl := _cinzel_label(it[1], 13, BONE, true)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bv.add_child(nl)
 		if str(it[2]) != "":
 			var l := _garamond_label(it[2], 16, MUTED)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5605,7 +5692,15 @@ func _table_card() -> Control:
 		b.set_meta("words", it[5])
 		btn[it[0]] = b
 		row.add_child(b)
+	card.set_meta("w_pt", w_px / pt_k)
 	return card
+
+
+## Puts the card in the table's band, as wide as what is on it (at most the band), centred.
+func _place_card(ui: Control, card: Control) -> void:
+	var band: Rect2 = lay.card
+	var w: float = minf(float(card.get_meta("w_pt")), band.size.x)
+	_put(ui, card, Rect2(band.position + Vector2((band.size.x - w) / 2.0, 0), Vector2(w, band.size.y)))
 
 
 ## The one phrase for how long a lent die stays: "for your next 2 turns", "for their next turn" (the cards' words).
@@ -5616,3 +5711,15 @@ func loan_words(n: int, whose := "your") -> String:
 ## Layout points to viewport units on the turn screen (the tests measure with it).
 func pt(n: float) -> float:
 	return n * pt_k
+
+
+
+## The pot: a round dish (fill and rim), drawn.
+class _Bowl extends Control:
+	var fill := Color.BLACK
+	var rim := Color.WHITE
+	var width := 1.0
+	func _draw() -> void:
+		var r: float = minf(size.x, size.y) / 2.0
+		draw_circle(size / 2.0, r, fill, true, -1.0, true)
+		draw_arc(size / 2.0, r - width / 2.0, 0.0, TAU, 48, rim, width, true)
