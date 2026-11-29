@@ -57,6 +57,7 @@ func _init() -> void:
 	test_vig()
 	test_deal()
 	test_whisper()
+	test_whisper_best()
 	test_allure()
 	test_glance()
 	test_grasp()
@@ -198,10 +199,10 @@ func test_buy() -> void:
 	check("180 points could pay for 9 dice, but only one die a turn", Rules.max_buy(s) == 1)
 	check("buying 2 dice at once is refused, and nothing changes", not Rules.buy(s, 2) and p.points == 180 and p.dice == 3 and s.supply == 6)
 	check("buying 1 die", Rules.buy(s, 1))
-	check("costs 20: 180 - 20 = 160", p.points == 160)
+	check("costs 50: 180 - 50 = 130", p.points == 130)
 	check("the die comes from the supply: 4 dice, supply 5", p.dice == 4 and s.supply == 5)
 	check("still 18 dice in all", Rules.total_dice(s) == 18)
-	check("no second die in the same turn", Rules.max_buy(s) == 0 and not Rules.buy(s, 1) and p.dice == 4 and p.points == 160)
+	check("no second die in the same turn", Rules.max_buy(s) == 0 and not Rules.buy(s, 1) and p.dice == 4 and p.points == 130)
 	Rules.pass_turn(s)
 	play(s, 3)
 	Rules.roll(s)
@@ -218,11 +219,11 @@ func test_buy() -> void:
 
 
 func test_buy_limits() -> void:
-	var s = game([4, 1, 1])
+	var s = game([6, 5, 1])
 	check("no buying before you roll", not Rules.buy(s, 1))
 	Rules.roll(s)
-	check("40 points could pay for 2, but only one die a turn", Rules.max_buy(s) == 1)
-	check("a die you cannot pay for is refused, and nothing changes", not Rules.buy(s, 3) and s.seats[0].points == 40 and s.seats[0].dice == 3 and s.supply == 6)
+	check("110 points could pay for 2, but only one die a turn", Rules.max_buy(s) == 1)
+	check("a die you cannot pay for is refused, and nothing changes", not Rules.buy(s, 3) and s.seats[0].points == 110 and s.seats[0].dice == 3 and s.supply == 6)
 	check("buying 0 or fewer is refused", not Rules.buy(s, 0) and not Rules.buy(s, -1))
 	s.supply = 1
 	check("an empty supply limits the buy", Rules.max_buy(s) == 1 and not Rules.buy(s, 2) and Rules.buy(s, 1))
@@ -633,12 +634,12 @@ func test_vig() -> void:
 	var s = sg(["", "greed", "", ""], [6, 6, 6])
 	rolled(s)
 	Rules.buy(s, 1)
-	check("The Vig: an opponent buys a die, Greed gains 20", s.seats[1].points == 20 and s.seats[0].points == 160)
+	check("The Vig: an opponent buys a die for 50, Greed gains 20 of it", s.seats[1].points == 20 and s.seats[0].points == 130)
 	Rules.pass_turn(s)
 	rolled(s)
 	var before: int = s.seats[1].points
 	Rules.buy(s, 1)
-	check("Greed's own die pays no Vig", s.seats[1].points == before - 20)
+	check("Greed's own die pays no Vig", s.seats[1].points == before - 50)
 	s = sg(["", "greed", "", ""], [6, 6, 6])
 	s.seats[1].purgatory = true
 	rolled(s)
@@ -658,7 +659,7 @@ func test_deal() -> void:
 	check("a target with under 50 points cannot choose to pay", Rules.block(s, "deal", {"target": 2, "choice": "points"}).contains("50"))
 	check("a target with neither 50 points nor a spare die cannot be chosen", Rules.block(s, "deal", {"target": 3}).contains("neither"))
 	var r: Dictionary = Rules.use(s, "deal", {"target": 1, "choice": "points"})
-	check("Cut a Deal costs 50; the target chose to pay Greed 50", r.get("ok", false) and s.seats[0].points == 520 and s.seats[1].points == 30)
+	check("Cut a Deal costs 10; the target chose to pay Greed 50", r.get("ok", false) and s.seats[0].points == 560 and s.seats[1].points == 30)
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
@@ -742,6 +743,25 @@ func test_whisper() -> void:
 	check("below that it is allowed", Rules.block(s, "grasp", {"key": "whisper", "mine": 0, "target": 0, "theirs": 0}) == "")
 
 
+## 0.29.0: the swap Whisper of Desire takes with the player chosen: the most points, then the lowest own die for their
+## highest; never one the 1000 limit refuses.
+func test_whisper_best() -> void:
+	var s = sg(["", "lust", "", ""], [4, 4, 4])
+	s.seats[0].last_roll = [6, 5, 1]
+	s.seats[1].last_roll = [4, 2, 1]
+	check("whisper_best: the 1 for the 6", Rules.whisper_best(s, 1, 0) == [2, 0])
+	s.seats[0].last_roll = [3, 2, 2]
+	s.seats[1].last_roll = [1, 2, 6]
+	check("whisper_best: no points to gain, so the lowest die for their highest: the 1 for the 3", Rules.whisper_best(s, 1, 0) == [0, 0])
+	s.seats[0].last_roll = [1, 1]
+	s.seats[1].last_roll = [4, 5]
+	check("whisper_best: no higher die, no swap", Rules.whisper_best(s, 1, 0) == [] and Rules.block(s, "whisper", {"by": 1, "target": 0}) != "")
+	s.seats[0].last_roll = [6, 5, 1]
+	s.seats[1].last_roll = [4, 1, 1]
+	s.seats[1].points = 900
+	check("whisper_best: the 6 would make 1000, so the 1 for the 5", Rules.whisper_best(s, 1, 0) == [1, 1])
+
+
 func test_allure() -> void:
 	var s = sg(["lust", "", "", ""], [4, 4, 4])
 	Rules.add_points(s, 0, 400)
@@ -754,7 +774,7 @@ func test_allure() -> void:
 	var before: int = s.seats[0].points
 	check("two different other players", Rules.block(s, "allure", {"a": 1, "b": 1}) != "" and Rules.block(s, "allure", {"a": 0, "b": 1}) != "")
 	var r: Dictionary = Rules.use(s, "allure", {"a": 1, "b": 2, "pick_a": 2, "pick_b": 0})
-	check("Entangling Allure costs 40", r.get("ok", false) and s.seats[0].points == before - 40)
+	check("Entangling Allure costs 10", r.get("ok", false) and s.seats[0].points == before - 10)
 	check("a 2 and a 5 do not match: they swap", not r.match and s.seats[1].last_roll == [5, 5, 5] and s.seats[2].last_roll == [2, 3, 3])
 	check("the swap changes no one's points", s.seats[1].points == 100 and s.seats[2].points == 50)
 	Rules.pass_turn(s)
@@ -1121,7 +1141,7 @@ func test_two_players() -> void:
 	var theirs: int = s.seats[1].points
 	var r: Dictionary = Rules.use(s, "allure", {"a": 0, "b": 1, "pick_a": 0, "pick_b": 2})
 	check("2 players: a 4 and a 2 do not match: the two dice swap", r.get("ok", false) and not r.match and s.seats[0].last_roll == [2, 5, 1] and s.seats[1].last_roll == [5, 5, 4])
-	check("2 players: it costs 40 and the swap changes no one's points", s.seats[0].points == before - 40 and s.seats[1].points == theirs)
+	check("2 players: it costs 10 and the swap changes no one's points", s.seats[0].points == before - 10 and s.seats[1].points == theirs)
 	Rules.pass_turn(s)
 	play(s)
 	rolled(s)

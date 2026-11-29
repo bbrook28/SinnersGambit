@@ -11,7 +11,7 @@ const DEFAULTS := {
 	"low_max": 3,        # faces 1..low_max score nothing; every higher face scores face x face_points
 	"face_points": 10,   # a 4, 5 or 6 scores 40, 50 or 60
 	"escape_lows": 1,    # Ben, 2026-11-29, in 0.26.0: one (it was two). dice showing 1..low_max that free you from Purgatory
-	"die_cost": 20,      # points for one die from the supply
+	"die_cost": 50,      # Ben, 2026-11-29, in 0.29.0: 50 (it was 20; docs/ability-audit.md: a 20-point die paid for itself in one roll). points for one die from the supply
 	"buys_a_turn": 1,    # dice a player can buy in one turn (Ben, 2026-11-25); the die that replaces a Feasted one counts
 	"win": 1000,         # end your own Fate Phase on this or more, out of Purgatory, and you win (Ben, 2026-11-25: a starting value under test; the rulebook says 3000)
 	# Abilities (the Sin cards as written in docs/step1-rules.md; the words are in game/sins.gd)
@@ -22,10 +22,10 @@ const DEFAULTS := {
 	"strike_loss": 50,
 	"strike_rounds": 2,
 	"vig": 20,                # The Vig: of a die's price, to Greed
-	"deal_cost": 50,          # Ben, 2026-11-29, in 0.26.0: 50 (it was 70 from 2026-11-25). Cut a Deal (Ben, 2026-11-25: a starting value under test; the card says 50)
+	"deal_cost": 10,          # Ben, 2026-11-29, in 0.29.0: 10 (it was 50 from 0.26.0, 70 from 2026-11-25; the audit: the target hands over a die for one round, worth about 25). Cut a Deal (Ben, 2026-11-25: a starting value under test; the card says 50)
 	"deal_pay": 50,
 	"deal_rounds": 1,
-	"allure_cost": 40,        # Entangling Allure
+	"allure_cost": 10,        # Ben, 2026-11-29, in 0.29.0: 10 (it was 40). Entangling Allure
 	"grasp_cost": 20,         # Ben, 2026-11-29, in 0.26.0: 20 (it was 30). Jealous Grasp
 	"hubris_first": 50,       # Hubris: what the match's first roll must beat
 	# Ben, 2026-11-26: a won Hubris scores the roll plus 50; the card said the score doubles (Pride won 46% of sim matches

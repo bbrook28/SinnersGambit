@@ -413,6 +413,30 @@ static func whisper_open(s, seat: int, copy := false) -> bool:
 	return false
 
 
+## The swap Whisper of Desire takes with target t (0.29.0: the player chooses only whose die): [mine, theirs], indices in
+## the two last rolls, of the allowed swap (their die higher, not refused by whisper_crosses) that gains the most
+## points; on a tie, your lowest die for their highest. [] if there is none.
+static func whisper_best(s, seat: int, t: int, copy := false) -> Array:
+	var mine: Array = s.seats[seat].last_roll
+	var theirs: Array = s.seats[t].last_roll
+	var best := []
+	var key := []
+	for i in mine.size():
+		for j in theirs.size():
+			if theirs[j] <= mine[i] or whisper_crosses(s, seat, mine[i], theirs[j], copy):
+				continue
+			var k := [face_score(s.cfg, theirs[j]) - face_score(s.cfg, mine[i]), -mine[i], theirs[j]]
+			var better: bool = best.is_empty()
+			for x in 3:
+				if better or k[x] != key[x]:
+					better = better or k[x] > key[x]
+					break
+			if better:
+				best = [i, j]
+				key = k
+	return best
+
+
 ## Does any player but this seat show a die Spark of Rage could reroll (5 or 6) in their last roll?
 static func spark_open(s, seat: int) -> bool:
 	for i in s.seats.size():
@@ -571,6 +595,15 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 				return "No other player shows a die higher than one of yours."
 			if not whisper_open(s, seat, copy):
 				return whisper_cross_text(cfg)
+			if tp != null and not a.has("mine"):
+				var higher := false
+				for g in tp.last_roll:
+					for f in p.last_roll:
+						higher = higher or g > f
+				if not higher:
+					return "No die higher than one of yours."
+				if whisper_best(s, seat, t, copy).is_empty():
+					return whisper_cross_text(cfg)
 			if tp != null and a.has("mine") and a.has("theirs"):
 				if a.mine < 0 or a.mine >= p.last_roll.size() or a.theirs < 0 or a.theirs >= tp.last_roll.size():
 					return "Choose a die."

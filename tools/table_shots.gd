@@ -49,6 +49,8 @@ func _initialize() -> void:
 		await _pass()
 		await _confirm()
 		await _notes()
+		await _pick()
+		await _targets()
 	quit(0)
 
 
@@ -189,6 +191,33 @@ func _notes() -> void:
 	h._refresh()
 	await _shot("13_main_menu")
 
+
+
+## 0.29.0: Sin selection's picker, with Greed already taken (the second player picks).
+func _pick() -> void:
+	if h != null:
+		h.queue_free()
+		await process_frame
+	h = TableScreen.new()
+	h.rng = Faces.new([])
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(h)
+	await process_frame
+	tap("pick")
+	tap("pick_greed")
+	await _shot("14_pick_sins")
+
+
+## 0.29.0: the target picker (Voracious Bite): Player 2 on 6 dice, Player 3 off (not the same target twice running).
+func _targets() -> void:
+	await _table([4, 5, 1], ["gluttony", "lust", "wrath", "pride"])
+	h.s.seats[1].dice = 6
+	h.s.seats[1].last_roll = [6, 5, 4, 2, 2, 1]
+	h.s.seats[0].last_target["bite"] = 2
+	tap("ready")
+	tap("roll")
+	tap("bite")
+	await _shot("15_target_picker")
 
 func tap(key: String, keep_result := false) -> void:
 	if not h.btn.has(key) or h.btn[key].disabled:

@@ -1,8 +1,10 @@
-# Step 1 ability audit (0.28.2)
+# Step 1 ability audit
 
-Made by `python3 tools/ability_audit.py --md <file>` (exact enumeration of every roll; Allure's picks by Monte Carlo, 200k pairs; cross-checks at the end). Any `game/config.gd` key can be overridden (`die_cost=50`) to price a change. Cells are net own points for one use against using nothing; points the target loses are in their own column, not in the cell. DEAD under +5, HOT over double the median OK cell (median 28, so HOT is over 56).
+First run on 0.28.2; the tables below are re-run at the 0.29.0 numbers (die 50, Cut a Deal 10, Entangling Allure 10). The Top section, G and the proposals are from the 0.28.2 run.
 
-## Top
+Made by `python3 tools/ability_audit.py --md <file>` (exact enumeration of every roll; Allure's picks by Monte Carlo, 200k pairs; cross-checks at the end). Any `game/config.gd` key can be overridden (`die_cost=50`) to price a change. Cells are net own points for one use against using nothing; points the target loses are in their own column, not in the cell. DEAD under +5, HOT over double the median OK cell (0.28.2: median 28, HOT over 56; 0.29.0: median 24, HOT over 48).
+
+## Top (0.28.2)
 - Worst dead: Entangling Allure -40 (targets who pick to avoid a match) or -7 to -23 (random picks), and a no-match swap changes no points; Cut a Deal -19 to -25 (the target always hands over a die for one round, worth about 25, rather than pay 50); Feast without buying the die back -10 to -22 with 4 rounds left.
 - Attacks never gain their user points: Spark 0, Strike -50 paid (0 free), Aura -20 paid (+10 free), Superiority -40 paid, Bite 0 paid (+20 free). Their value is the target's loss: Strike 50, Spark 20 to 34, Aura 14 to 17, Bite 20.
 - Worst hot: buying a die, +80 with 4 rounds left and +155 with 7 (a 20-point die scores about 25 a roll, so it pays for itself in one roll); Hubris against a 2-dice bar, +57 to +74 at 5 to 8 dice.
@@ -12,7 +14,9 @@ Made by `python3 tools/ability_audit.py --md <file>` (exact enumeration of every
 ## G. The free Lethargic Aura that gave Sloth +10
 By the rules, not a bug. 0.26.0 made Aura free in the final round and within 150 of the leader, and the card's "You gain 10" was not changed. In code: `game/rules.gd:676` `add_points(s, seat, -cost_now(s, seat, key))` pays 0 when `free_attack` says so (`FREE_KEYS` at `game/rules.gd:69` includes "aura"), then `game/rules.gd:779` `add_points(s, seat, int(cfg.aura_gain))` adds the 10 either way. R8's -10 is the same rule plus Superiority: 0 cost, +10 gain, -20 to the attacker (`_targeted`). If a free attack should never gain points, that is a rule change for Ben (gain only when paid), not a fix.
 
-## Proposed number changes (not applied)
+## Proposed number changes (0.28.2)
+Ben, 2026-11-29: 1, 2 and 5 approved and in 0.29.0; 3 and 4 rejected.
+
 | # | Change | Cell | Before | After |
 |---|---|---|---|---|
 | 1 | Die price `die_cost` 20 to 50 | Buy a die, 4 dice, 4 rounds left | HOT +82 | OK +52 |
@@ -29,6 +33,22 @@ By the rules, not a bug. 0.26.0 made Aura free in the final round and within 150
 
 Not fixable by a number: Allure (targets can always avoid a match, and a no-match swap moves no points), Superiority (its only value is 20 off an attacker), and the attacks, which by design cost their user and hurt the target. Those need a rule change if Ben wants them to pay their user. The Vig stays 20 under change 1 (it is "20 of its price").
 
+## 0.29.0 re-run: the cells that changed (own dice 2 / 4 / 6 / 8)
+| Ability | Before (0.28.2) | After (0.29.0) |
+|---|---|---|
+| Buy a die, 7 rounds left | +182 / +159 / +155 / +155 | +152 / +129 / +125 / +125 |
+| Buy a die, 4 rounds left | +96 / +82 / +80 / +80 | +66 / +52 / +50 / +50 |
+| Buy a die, 1 round left | +9 / +6 / +5 / +5 | -21 / -24 / -25 / -25 |
+| Feast + buy it back (loop) | n/a / +66 / +69 / +70 | n/a / +38 / +39 / +40 |
+| Cut a Deal, rival on 2 dice | +0 at every count | +40 at every count |
+| Cut a Deal, rival on 4 or 6 dice | -21 / -24 / -25 / -25 | +19 / +16 / +15 / +15 |
+| Entangling Allure, rivals on 2 dice, random picks | -2 / -7 / -7 / -7 | +28 / +23 / +23 / +23 |
+| Entangling Allure, rivals on 4 dice, random picks | -19 / -22 / -22 / -22 | +11 / +8 / +8 / +8 |
+| Entangling Allure, rivals on 6 dice, random picks | -21 / -23 / -23 / -23 | +9 / +7 / +7 / +7 |
+| Entangling Allure, targets avoid a match | -40 | -10 |
+
+Nothing else moved: no other ability uses the die price, and the Vig is a flat 20.
+
 ## A. Baseline per dice count
 
 | Dice | E[roll] | P(Purgatory) | Rate a turn (Purgatory included) | One more die, a roll | Purgatory costs |
@@ -44,18 +64,18 @@ Not fixable by a number: Allure (targets can always avoid a match, and a no-matc
 
 ## C. A die gained or lost, by rounds left (= rounds x one more die)
 
-| Dice before | 7 left | 4 left | 1 left | Bought for 20: net at 7, 4, 1 |
+| Dice before | 7 left | 4 left | 1 left | Bought for 50: net at 7, 4, 1 |
 |---|---|---|---|---|
-| 1 | 219 | 125 | 31 | +199, +105, +11 |
-| 2 | 202 | 116 | 29 | +182, +96, +9 |
-| 3 | 186 | 106 | 27 | +166, +86, +7 |
-| 4 | 179 | 102 | 26 | +159, +82, +6 |
-| 5 | 176 | 101 | 25 | +156, +81, +5 |
-| 6 | 175 | 100 | 25 | +155, +80, +5 |
-| 7 | 175 | 100 | 25 | +155, +80, +5 |
-| 8 | 175 | 100 | 25 | +155, +80, +5 |
+| 1 | 219 | 125 | 31 | +169, +75, -19 |
+| 2 | 202 | 116 | 29 | +152, +66, -21 |
+| 3 | 186 | 106 | 27 | +136, +56, -23 |
+| 4 | 179 | 102 | 26 | +129, +52, -24 |
+| 5 | 176 | 101 | 25 | +126, +51, -25 |
+| 6 | 175 | 100 | 25 | +125, +50, -25 |
+| 7 | 175 | 100 | 25 | +125, +50, -25 |
+| 8 | 175 | 100 | 25 | +125, +50, -25 |
 
-## B. Per Sin: net own points for one use, by own dice count (DEAD under +5, HOT over 56 = double the median OK cell 28)
+## B. Per Sin: net own points for one use, by own dice count (DEAD under +5, HOT over 48 = double the median OK cell 24)
 
 ### Wrath
 
@@ -76,21 +96,21 @@ Not fixable by a number: Allure (targets can always avoid a match, and a no-matc
 | Ability | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Rival loses | Note |
 |---|---|---|---|---|---|---|---|---|---|---|
 | The Vig (per opponent buy) | OK +20 | OK +20 | OK +20 | OK +20 | OK +20 | OK +20 | OK +20 | OK +20 |  | passive |
-| Cut a Deal (rival 2) | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | 50 | target gives points; never free |
-| Cut a Deal (rival 4) | DEAD -19 | DEAD -21 | DEAD -23 | DEAD -24 | DEAD -25 | DEAD -25 | DEAD -25 | DEAD -25 | 27 | target gives die; never free |
-| Cut a Deal (rival 6) | DEAD -19 | DEAD -21 | DEAD -23 | DEAD -24 | DEAD -25 | DEAD -25 | DEAD -25 | DEAD -25 | 25 | target gives die; never free |
+| Cut a Deal (rival 2) | OK +40 | OK +40 | OK +40 | OK +40 | OK +40 | OK +40 | OK +40 | OK +40 | 50 | target gives points; never free |
+| Cut a Deal (rival 4) | OK +21 | OK +19 | OK +17 | OK +16 | OK +15 | OK +15 | OK +15 | OK +15 | 27 | target gives die; never free |
+| Cut a Deal (rival 6) | OK +21 | OK +19 | OK +17 | OK +16 | OK +15 | OK +15 | OK +15 | OK +15 | 25 | target gives die; never free |
 
 ### Lust
 
 | Ability | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Rival loses | Note |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Whisper of Desire (rival 2) | OK +31 | OK +35 | OK +36 | OK +37 | OK +38 | OK +38 | OK +38 | OK +38 | 0 | best swap, before scoring |
-| Whisper of Desire (rival 4) | OK +40 | OK +46 | OK +48 | OK +49 | OK +50 | OK +50 | OK +50 | OK +51 | 0 | best swap, before scoring |
-| Whisper of Desire (rival 6) | OK +44 | OK +50 | OK +52 | OK +53 | OK +54 | OK +55 | OK +55 | OK +55 | 0 | best swap, before scoring |
-| Entangling Allure (rivals 2, random picks) | DEAD +1 | DEAD -2 | DEAD -5 | DEAD -7 | DEAD -7 | DEAD -7 | DEAD -7 | DEAD -7 | 0 | P(match) 0.33 |
-| Entangling Allure (rivals 4, random picks) | DEAD -18 | DEAD -19 | DEAD -21 | DEAD -22 | DEAD -22 | DEAD -22 | DEAD -22 | DEAD -22 | 19 | P(match) 0.18 |
-| Entangling Allure (rivals 6, random picks) | DEAD -19 | DEAD -21 | DEAD -22 | DEAD -23 | DEAD -23 | DEAD -23 | DEAD -23 | DEAD -23 | 17 | P(match) 0.17 |
-| Entangling Allure (targets avoid a match) | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 |  |  |
+| Whisper of Desire (rival 4) | OK +40 | OK +46 | HOT +48 | HOT +49 | HOT +50 | HOT +50 | HOT +50 | HOT +51 | 0 | best swap, before scoring |
+| Whisper of Desire (rival 6) | OK +44 | HOT +50 | HOT +52 | HOT +53 | HOT +54 | HOT +55 | HOT +55 | HOT +55 | 0 | best swap, before scoring |
+| Entangling Allure (rivals 2, random picks) | OK +31 | OK +28 | OK +25 | OK +23 | OK +23 | OK +23 | OK +23 | OK +23 | 0 | P(match) 0.33 |
+| Entangling Allure (rivals 4, random picks) | OK +12 | OK +11 | OK +9 | OK +8 | OK +8 | OK +8 | OK +8 | OK +8 | 19 | P(match) 0.18 |
+| Entangling Allure (rivals 6, random picks) | OK +11 | OK +9 | OK +8 | OK +7 | OK +7 | OK +7 | OK +7 | OK +7 | 17 | P(match) 0.17 |
+| Entangling Allure (targets avoid a match) | DEAD -10 | DEAD -10 | DEAD -10 | DEAD -10 | DEAD -10 | DEAD -10 | DEAD -10 | DEAD -10 |  |  |
 
 ### Envy
 
@@ -108,8 +128,8 @@ Not fixable by a number: Allure (targets can always avoid a match, and a no-matc
 
 | Ability | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Rival loses | Note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Hubris (bar: rival 2) | OK +13 | OK +25 | OK +37 | OK +48 | HOT +57 | HOT +65 | HOT +71 | HOT +74 |  | declared only when it pays |
-| Hubris (bar: rival 4) | DEAD +4 | OK +9 | OK +15 | OK +21 | OK +30 | OK +39 | OK +47 | OK +55 |  | declared only when it pays |
+| Hubris (bar: rival 2) | OK +13 | OK +25 | OK +37 | HOT +48 | HOT +57 | HOT +65 | HOT +71 | HOT +74 |  | declared only when it pays |
+| Hubris (bar: rival 4) | DEAD +4 | OK +9 | OK +15 | OK +21 | OK +30 | OK +39 | OK +47 | HOT +55 |  | declared only when it pays |
 | Hubris (bar: rival 6) | DEAD +1 | DEAD +3 | OK +5 | OK +8 | OK +13 | OK +18 | OK +24 | OK +32 |  | declared only when it pays |
 | Superiority paid | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 | DEAD -40 | 20 | rival loss only if Pride is attacked |
 | Superiority free | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | 20 | rival loss only if Pride is attacked |
@@ -120,8 +140,8 @@ Not fixable by a number: Allure (targets can always avoid a match, and a no-matc
 |---|---|---|---|---|---|---|---|---|---|---|
 | Feast (7 rounds left) | n/a n/a | n/a n/a | DEAD -98 | DEAD -90 | DEAD -86 | DEAD -85 | DEAD -85 | DEAD -85 |  | die not bought back |
 | Feast (4 rounds left) | n/a n/a | n/a n/a | DEAD -22 | DEAD -15 | DEAD -12 | DEAD -11 | DEAD -10 | DEAD -10 |  | die not bought back |
-| Feast (1 rounds left) | n/a n/a | n/a n/a | OK +53 | HOT +59 | HOT +62 | HOT +64 | HOT +64 | HOT +65 |  | die not bought back |
-| Feast + buy it back (loop) | n/a n/a | n/a n/a | HOT +61 | HOT +66 | HOT +68 | HOT +69 | HOT +69 | HOT +70 |  | every other turn |
+| Feast (1 rounds left) | n/a n/a | n/a n/a | HOT +53 | HOT +59 | HOT +62 | HOT +64 | HOT +64 | HOT +65 |  | die not bought back |
+| Feast + buy it back (loop) | n/a n/a | n/a n/a | OK +35 | OK +38 | OK +39 | OK +39 | OK +40 | OK +40 |  | every other turn |
 | Voracious Bite paid | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | DEAD +0 | 20 |  |
 | Voracious Bite free | OK +20 | OK +20 | OK +20 | OK +20 | OK +20 | OK +20 | OK +20 | OK +20 | 20 |  |
 
@@ -141,9 +161,9 @@ Not fixable by a number: Allure (targets can always avoid a match, and a no-matc
 
 | Ability | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Rival loses | Note |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Buy a die (7 rounds left) | HOT +199 | HOT +182 | HOT +166 | HOT +159 | HOT +156 | HOT +155 | HOT +155 | HOT +155 |  |  |
-| Buy a die (4 rounds left) | HOT +105 | HOT +96 | HOT +86 | HOT +82 | HOT +81 | HOT +80 | HOT +80 | HOT +80 |  |  |
-| Buy a die (1 rounds left) | OK +11 | OK +9 | OK +7 | OK +6 | OK +5 | OK +5 | OK +5 | OK +5 |  |  |
+| Buy a die (7 rounds left) | HOT +169 | HOT +152 | HOT +136 | HOT +129 | HOT +126 | HOT +125 | HOT +125 | HOT +125 |  |  |
+| Buy a die (4 rounds left) | HOT +75 | HOT +66 | HOT +56 | HOT +52 | HOT +51 | HOT +50 | HOT +50 | HOT +50 |  |  |
+| Buy a die (1 rounds left) | DEAD -19 | DEAD -21 | DEAD -23 | DEAD -24 | DEAD -25 | DEAD -25 | DEAD -25 | DEAD -25 |  |  |
 
 ## D. Hubris: P(win) and net, own dice 3-6 against a bar from a rival rolling 3-6
 
@@ -162,12 +182,12 @@ Each cell: P(win), net always declaring (net declaring only when the bar makes i
 |---|---|---|
 | 1 | n/a | n/a |
 | 2 | n/a | n/a |
-| 3 | +61 | HOT |
-| 4 | +66 | HOT |
-| 5 | +68 | HOT |
-| 6 | +69 | HOT |
-| 7 | +69 | HOT |
-| 8 | +70 | HOT |
+| 3 | +35 | OK |
+| 4 | +38 | OK |
+| 5 | +39 | OK |
+| 6 | +39 | OK |
+| 7 | +40 | OK |
+| 8 | +40 | OK |
 
 ## Monte Carlo cross-checks (200000 rolls each)
 
@@ -203,4 +223,4 @@ Each cell: P(win), net always declaring (net declaring only when the bar makes i
 - One ability a turn (0.27.0) is not priced as an opportunity cost: each cell is that ability alone against using nothing.
 - The 1000 limit on Whisper, the final round, and Tier 2's 350 points are ignored (cells assume the ability is open).
 - Free attacks (0.26.0) are priced at cost 0, as rules.gd cost_now does; their gains (Aura's +10, Bite's steal) are unchanged.
-- docs/step1-rules.md's Abilities paragraph still says Cut a Deal costs 70; config.gd says 50 (0.26.0). The audit uses config.gd.
+- The numbers are read from game/config.gd at run time (0.28.2 run: die 20, Cut a Deal 50, Allure 40; 0.29.0: 50, 10, 10). docs/step1-rules.md said Cut a Deal cost 70 until 0.29.0 fixed it.

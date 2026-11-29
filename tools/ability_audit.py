@@ -445,7 +445,7 @@ ASSUMPTIONS = [
     "One ability a turn (0.27.0) is not priced as an opportunity cost: each cell is that ability alone against using nothing.",
     "The 1000 limit on Whisper, the final round, and Tier 2's 350 points are ignored (cells assume the ability is open).",
     "Free attacks (0.26.0) are priced at cost 0, as rules.gd cost_now does; their gains (Aura's +10, Bite's steal) are unchanged.",
-    "docs/step1-rules.md's Abilities paragraph still says Cut a Deal costs 70; config.gd says 50 (0.26.0). The audit uses config.gd.",
+    "The numbers are read from game/config.gd at run time (0.28.2 run: die 20, Cut a Deal 50, Allure 40; 0.29.0: 50, 10, 10). docs/step1-rules.md said Cut a Deal cost 70 until 0.29.0 fixed it.",
 ]
 
 

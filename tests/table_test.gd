@@ -147,6 +147,8 @@ func gold() -> String:
 func _initialize() -> void:
 	await test_howto()
 	await test_picker()
+	await test_pick_after_rules()
+	await test_target_rows()
 	await test_first_turn()
 	await test_purgatory()
 	await test_buy()
@@ -179,7 +181,7 @@ func test_howto() -> void:
 		and can_tap("seats2") and can_tap("seats3") and can_tap("seats4") and acts() == 5 and h.seats == 4 and not h.got_btn.is_visible_in_tree())
 	var all := " ".join(h.HOWTO)
 	check("the card is at most eight lines", h.HOWTO.size() <= 8)
-	var facts := ["1000", "40, 50 or 60", "Purgatory", "one die showing 1, 2 or 3", "20", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "One ability a turn"]
+	var facts := ["1000", "40, 50 or 60", "Purgatory", "one die showing 1, 2 or 3", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "One ability a turn"]
 	var missing := []
 	for f in facts:
 		if not all.contains(f):
@@ -221,8 +223,8 @@ func test_first_turn() -> void:
 	check("the old explanations are gone from the page: no Supply line, no LEADING or TIER tags", not shown().contains("Supply") and not shown().contains("LEADING") and not shown().contains("TIER"))
 	tap("roll")
 	check("the roll: +90 THIS ROLL and three dice, the 4 and 5 scoring (%s)" % gold(), gold().contains("+90 THIS ROLL") and h.panels[0].points.text == "90" and h.n_dice(0).size() == 3)
-	check("after the roll: Buy die (20 points), Spark (No 5 or 6: Wrath's own turn), Strike (At 350), End turn (%s, %s, %s)" % [words("buy"), words("spark"), words("strike")],
-		can_tap("buy") and can_tap("pass") and words("buy") == "Buy die · 20 points" and words("strike") == "Strike · At 350" and words("spark") == "Spark · No 5 or 6"
+	check("after the roll: Buy die (50 points), Spark (No 5 or 6: Wrath's own turn), Strike (At 350), End turn (%s, %s, %s)" % [words("buy"), words("spark"), words("strike")],
+		can_tap("buy") and can_tap("pass") and words("buy") == "Buy die · 50 points" and words("strike") == "Strike · At 350" and words("spark") == "Spark · No 5 or 6"
 		and h.btn.pass.text == "End turn" and h.title.text == "Use 1 ability, or end your turn." and acts() == 2)
 	tap("pass")
 	check("passing asks for the phone to go to Player 2", pass_to(2))
@@ -266,17 +268,17 @@ func test_purgatory() -> void:
 
 
 func test_buy() -> void:
-	await screen([4, 1, 1,  1, 1, 5])
+	await screen([4, 5, 1,  1, 1, 5])
 	tap("ready")
 	tap("roll")
 	tap("buy")
-	check("Buy takes 20 points and adds a die, shown dashed: New next turn", h.panels[0].points.text == "20" and h.s.seats[0].dice == 4 and h.s.supply == 5
+	check("Buy takes 50 points and adds a die, shown dashed: New next turn", h.panels[0].points.text == "40" and h.s.seats[0].dice == 4 and h.s.supply == 5
 		and h.panels[0].roll.get_children().filter(func(c): return c.has_meta("ghost")).size() == 1)
 	check("after one die the Buy button is off and says Bought", not can_tap("buy") and words("buy") == "Buy die · Bought")
 	h.s.seats[0].bought = 0
 	h.s.seats[0].points = 0
 	h._refresh()
-	check("with 0 points the Buy button is off and says Need 20", h.panels[0].points.text == "0" and not can_tap("buy") and words("buy") == "Buy die · Need 20")
+	check("with 0 points the Buy button is off and says Need 50", h.panels[0].points.text == "0" and not can_tap("buy") and words("buy") == "Buy die · Need 50")
 	h.s.supply = 0
 	h.s.seats[0].points = 100
 	h._refresh()
@@ -358,6 +360,8 @@ func test_abilities() -> void:
 	tap("menu_rules")
 	tap("got_it")
 	check("the line stays while nothing is done", h.event.contains("Spark of Rage"))
+	h.s.seats[1].points = 100   # a die costs 50 (0.29.0): enough to buy one
+	h._refresh()
 	tap("buy")
 	check("and goes at the next action", h.event == "")
 	await screen([4, 4, 4,  4, 3, 1,  6, 5, 1])
@@ -415,9 +419,9 @@ func test_abilities() -> void:
 	check("Lust's roll stops before scoring: swap, or score it as it is (%s)" % h.title.text, h.title.text == "Swap a die before scoring, or score the roll." and can_tap("whisper") and can_tap("settle")
 		and h.btn.settle.text == "Score the roll" and h.panels[1].points.text == "0" and gold().contains("SWAP BEFORE SCORING"))
 	tap("whisper")
-	tap("d1_0")
-	check("then a higher die of another player's", can_tap("d0_0") and can_tap("d0_1") and not can_tap("d0_2"))
-	tap("d0_0")
+	check("0.29.0: Whisper asks only whose die: a row for each player who has rolled (%s)" % shown(), can_tap("target0") and not h.btn.has("target2") and not h.btn.has("d1_0")
+		and shown().contains("your lowest die swaps for their highest"))
+	tap("target0")
 	check("swapped, then scored: 60 and no Purgatory", h.panels[1].points.text == "60" and h.event.contains("swapped a 1 for their 6") and can_tap("pass") and gold().contains("+60 THIS ROLL"))
 
 	# Whisper of Desire cannot be what takes Lust to 1000: Player 1 shows 6, 5, 1; Lust on 900 rolls 4, 1, 1
@@ -428,14 +432,8 @@ func test_abilities() -> void:
 	tap("roll")
 	tap("whisper")
 	check("the swap page states the limit (%s)" % shown(), shown().contains("Not if the swap is what takes you to 1000."))
-	tap("d1_1")
-	check("the 6 would make 1000: it is switched off and marked with the reason; the 5 can be taken; the 1 is off with no mark", not can_tap("d0_0") and mark("d0_0") == "to 1000" and can_tap("d0_1") and mark("d0_1") == ""
-		and not can_tap("d0_2") and mark("d0_2") == "")
-	await frames()
-	var die: Rect2 = h.btn.d0_0.get_global_rect()
-	var tag: Rect2 = h.btn.d0_0.get_child(0).get_global_rect()
-	check("the reason sits inside its die (die %s, mark %s)" % [str(die), str(tag)], die.encloses(tag) and h.buttons.get_global_rect().end.y <= 1920.0)
-	tap("d0_1")
+	check("the 6 would make 1000, so the swap taken is a 1 for the 5", can_tap("target0") and h.Rules.whisper_best(h.s, 1, 0) == [1, 1])
+	tap("target0")
 	check("swapped for the 5: 990 and no winner", h.panels[1].points.text == "990" and h.s.winner == -1 and can_tap("pass"))
 	check("the match log says which swap was refused, before the swap and the roll (%s)" % " | ".join(h.log.lines().slice(-3)), h.log.lines().slice(-3) == [
 		"R1 Player 2 (Lust): Whisper of Desire refused: a 1 for a 6. A swap cannot be what takes you to 1000. [+0, total 900]",
@@ -447,7 +445,7 @@ func test_abilities() -> void:
 	tap("ready")
 	tap("roll")
 	tap("whisper")
-	check("the 2 and the 1 would reach 1000 with any higher die: off and marked; the 4 can go", can_tap("d1_0") and not can_tap("d1_1") and mark("d1_1") == "to 1000" and not can_tap("d1_2") and mark("d1_2") == "to 1000")
+	check("the 2 and the 1 would reach 1000 with any higher die, and the 4 for the 6 too: the swap offered is the 4 for the 5", can_tap("target0") and h.Rules.whisper_best(h.s, 1, 0) == [0, 1])
 	tap("back")
 	tap("settle")
 	check("scored as it is, the log still says what was refused (%s)" % h.log.lines()[-2], h.log.lines()[-2] ==
@@ -509,8 +507,8 @@ func test_abilities() -> void:
 	tap("ready")
 	tap("roll")
 	tap("bite")
-	check("the player picks the target: a row for each other player, Tap to pick, and Cancel", can_tap("target1") and can_tap("target2") and can_tap("target3") and not h.btn.has("target0") and can_tap("back")
-		and shown().contains("Tap to pick") and shown().contains("Pick 1 player.") and shown().contains("PLAYER 1 · GLUTTONY"))
+	check("the player picks the target: a row for each other player (the row is the button, no Tap to pick), and Cancel", can_tap("target1") and can_tap("target2") and can_tap("target3") and not h.btn.has("target0") and can_tap("back")
+		and not shown().contains("Tap to pick") and shown().contains("Pick 1 player.") and shown().contains("PLAYER 1 · GLUTTONY"))
 	tap("target1")
 	check("Voracious Bite: 20 paid, 20 stolen", h.panels[0].points.text == "520" and h.panels[1].points.text == "80" and h.event.contains("used Voracious Bite on Player 2: stole 20"))
 	check("once a turn: the button says Used", not can_tap("bite") and words("bite") == "Bite · Used")
@@ -573,7 +571,7 @@ func test_abilities() -> void:
 	tap("allure")
 	check("no use until 2 players are chosen: the button says Pick 2 more players (%s)" % h.btn.use.text, not can_tap("use") and h.btn.use.text == "Pick 2 more players")
 	tap("target1")
-	check("one picked: a gold frame and Picked; Pick 1 more player", h.btn.use.text == "Pick 1 more player" and words("target1").begins_with("Player 2") and shown().contains("Picked"))
+	check("one picked: a gold frame and a tick; Pick 1 more player", h.btn.use.text == "Pick 1 more player" and words("target1").begins_with("Player 2") and _metas(h.btn.target1, "mark").any(func(m): return m.on))
 	tap("target2")
 	tap("use")
 	check("the phone goes to the first, who is told to keep it secret", pass_to(2) and acts() == 1 and shown().contains("secret"))
@@ -587,6 +585,12 @@ func test_abilities() -> void:
 	tap("d2_0")
 	tap("lock")
 	check("a match: the phone goes back to Lust to take one of the two (%s)" % shown(), shown().contains("PASS THE PHONE BACK TO PLAYER 1") and can_tap("take1") and can_tap("take2") and shown().contains("a match"))
+	var both := true
+	for i in [1, 2]:
+		var row: Control = h.btn["take%d" % i]
+		var faces: Array = row.find_children("*", "Label", true, false).filter(func(c): return c.text.is_valid_int() and c.text.length() == 1)
+		both = both and _metas(row, "score").size() == 1 and _metas(row, "score")[0].text == str(h.s.seats[i].points) and faces.size() == h.s.seats[i].last_roll.size()
+	check("0.29.0: on the take step both players stay on screen with their scores and dice, and each row is a Take button", both)
 	tap("take2")
 	check("Lust took Player 3's die", h.s.seats[0].dice == 4 and h.s.seats[2].dice == 2 and h.event.contains("A match: Player 1 took that die from Player 3"))
 
@@ -636,7 +640,7 @@ func test_two_players() -> void:
 	tap("lock")
 	check("2 players: a 4 and a 4 match: Lust takes the other player's die, and the phone goes back", h.s.seats[0].dice == 4 and h.s.seats[1].dice == 2
 		and h.event.contains("Player 1 picked a 4 and Player 2 a 4") and h.event.contains("A match: Player 1 took that die from Player 2") and h.event.contains("Pass the phone back to Player 1") and can_tap("pass"))
-	check("2 players: Lust paid 40", h.panels[0].points.text == str(400 + 120 - 20 + 120 - 40))
+	check("2 players: Lust paid 10", h.panels[0].points.text == str(400 + 120 - 20 + 120 - 10))
 	tap("pass")
 	tap("ready")
 	tap("roll")
@@ -690,8 +694,7 @@ func test_display() -> void:
 	tap("ready")
 	tap("roll")
 	tap("whisper")
-	tap("d1_0")
-	tap("d0_0")
+	tap("target0")
 	check("Whisper of Desire: +60 THIS ROLL, Whisper +60., and the log has the swap then the roll (%s)" % gold(), gold().contains("+60 THIS ROLL") and gold().contains("Whisper +60.")
 		and h.log.lines().slice(-2) == ["R1 Player 2 (Lust): used Whisper of Desire on Player 1: swapped a 1 for their 6. [+0, total 0]", "R1 Player 2 (Lust): rolled 6, 2, 3, scored 60, Whisper +60 [+60, total 60]"])
 	tap("spark_out")
@@ -877,7 +880,7 @@ func test_transitions() -> void:
 	for d in h.n_dice(0):
 		dice_still = dice_still and d.scale == Vector2.ONE and d.modulate.a == 1.0
 	check("a second later all is at rest: points %s, the page alpha %.2f, the dice still" % [h.panels[0].points.text, h.page.modulate.a],
-		h.panels[0].points.text == "130" and h.page.modulate.a == 1.0 and dice_still and h.panels[0].points.modulate == Color.WHITE and h.howto.offset_top == 0.0)
+		h.panels[0].points.text == "100" and h.page.modulate.a == 1.0 and dice_still and h.panels[0].points.modulate == Color.WHITE and h.howto.offset_top == 0.0)
 	tap("menu")
 	tap("menu_rules")
 	tap("got_it")
@@ -951,7 +954,7 @@ func test_notes() -> void:
 	var file := FileAccess.get_file_as_string("res://docs/what-to-test.md").strip_edges()
 	check("the main menu has Test notes", can_tap("notes"))
 	tap("notes")
-	check("Test notes: the file's text on the card, Close only", h.notes_card.is_visible_in_tree() and h.notes_text.text == file and file.begins_with("0.28.2") and h.btn.keys() == ["notes_close"])
+	check("Test notes: the file's text on the card, Close only", h.notes_card.is_visible_in_tree() and h.notes_text.text == file and file.begins_with("0.29.0") and h.btn.keys() == ["notes_close"])
 	tap("notes_close")
 	check("Close goes back to the main menu", not h.notes_card.visible and can_tap("play"))
 	await screen([4, 5, 1])
@@ -1008,6 +1011,73 @@ func test_allure_pairs() -> void:
 	h.s.seats[1].last_roll = [5, 5, 4]
 	h._refresh()
 	check("when no two players share a value the button is off and says No pair (%s)" % words("allure"), not can_tap("allure") and words("allure") == "Allure · No pair")
+## The nodes under n carrying this meta.
+func _metas(n: Node, key: String) -> Array:
+	var out := []
+	for c in n.get_children():
+		if c.has_meta(key):
+			out.append(c)
+		out.append_array(_metas(c, key))
+	return out
+
+
+## 0.29.0: a target row is the button: the name with the score, the reason it is off on its own line under the name,
+## and every die inside the row, a target on 8 dice included.
+func test_target_rows() -> void:
+	for tall in [1920, 2340]:
+		await screen([4, 4, 4], 1, false, ["gluttony", "pride", "wrath", "envy"], tall)
+		give(0, 400)
+		give(1, 470)
+		h.s.seats[1].dice = 8
+		h.s.seats[1].last_roll = [6, 5, 4, 4, 3, 2, 1, 6]
+		tap("ready")
+		tap("roll")
+		h.s.seats[0].last_target["bite"] = 2   # Voracious Bite: not the same target twice running
+		tap("bite")
+		await frames()
+		var r1: Control = h.btn.target1
+		var r2: Control = h.btn.target2
+		var dice: Array = r1.find_children("*", "Label", true, false).filter(func(c): return c.text.is_valid_int() and c.text.length() == 1)
+		var inside := true
+		for l in dice:
+			inside = inside and r1.get_global_rect().grow(1.0).encloses(l.get_global_rect())
+		check("at %d: the 8-dice row shows the score by the name (%s) and all 8 dice inside the row" % [tall, ", ".join(_metas(r1, "score").map(func(l): return l.text))],
+			_metas(r1, "score").size() == 1 and _metas(r1, "score")[0].text == str(h.s.seats[1].points) and dice.size() == 8 and inside)
+		check("at %d: the row that cannot be picked says why on its own line under the name, and has no tick or ring" % tall,
+			r2.disabled and _metas(r2, "why").size() == 1 and _metas(r2, "why")[0].text != "" and _metas(r2, "mark").is_empty() and not _metas(r1, "mark").is_empty())
+		var p := layout_problems()
+		check("at %d: nothing off screen or cut off on the target page (%s)" % [tall, "; ".join(p.slice(0, 3))], p.is_empty())
+
+
+## 0.29.0 (Ben's bug): Pick Sins after How to play had been opened showed nothing and Deal them out dealt the Sins.
+## The How to play card had been moved above the picker; the picker must be the top card, and four picks start the match.
+func test_pick_after_rules() -> void:
+	for path in ["main menu", "Menu"]:
+		await screen([], 1, true)
+		if path == "main menu":
+			h.main_menu.visible = true
+			h._refresh()
+			tap("main_rules")
+			tap("got_it")
+			tap("play")
+		else:
+			tap("deal")
+			tap("menu")
+			tap("menu_rules")
+			tap("got_it")
+			h.to_sin_selection()
+		tap("pick")
+		var top: Control = null
+		for c in h.get_children():
+			if c is Control and c.visible:
+				top = c
+		check("Pick Sins after How to play (%s): the picker is the top card" % path, top == h.pick_card)
+		for sin in ["greed", "gluttony", "envy", "pride"]:
+			tap("pick_" + sin)
+		check("... four picks start the match with those Sins, seat by seat (%s)" % path,
+			h.s.seats.map(func(q): return q.sin) == ["greed", "gluttony", "envy", "pride"] and h.picked and not h.picking and can_tap("ready"))
+
+
 ## Sin picking (Ben, 2026-11-26): the phone goes round in seat order and each player taps a free Sin.
 func test_picker() -> void:
 	await screen([], 1, true, [])
@@ -1151,7 +1221,7 @@ func test_log() -> void:
 	tap("roll")
 	var want := [
 		"R1 Player 1 (Wrath): rolled 4, 5, 1, scored 90 [+90, total 90]",
-		"R1 Player 1 (Wrath): bought a die for 20 [-20, total 70]",
+		"R1 Player 1 (Wrath): bought a die for 50 [-50, total 40]",
 		"R1 Player 2 (Pride): declared Hubris: beat 90 and the roll scores 80 more; fail and it is 0. [+0, total 0]",
 		"R1 Player 2 (Pride): rolled 6, 6, 6, scored 260, Hubris +80 [+260, total 260]",
 	]
@@ -1167,7 +1237,7 @@ func test_log() -> void:
 	moves.reverse()
 	check("Copy log: the header first, then one line a move, oldest first, matching the lines on screen", copy[0] == h.log.header and at == want.size() + 1 and [copy[0]] + moves == log_shown())
 	check("then each player's totals: uses and points for each ability (got: %s)" % " | ".join(copy.slice(at + 1)), copy.slice(at + 1) == [
-		"Player 1 (Wrath), 70 points: no abilities used", "Player 2 (Pride), 260 points: Hubris x1 +80",
+		"Player 1 (Wrath), 40 points: no abilities used", "Player 2 (Pride), 260 points: Hubris x1 +80",
 		"Player 3 (Gluttony), 0 points: no abilities used", "Player 4 (Envy), 0 points: no abilities used"])
 	check("the Copy log button says what happened", h.copy_btn.text != "Copy log")
 	tap("close_log")
@@ -1213,7 +1283,7 @@ func test_log() -> void:
 	tap("roll")
 	tap("buy")
 	check("The Vig is logged for Greed", h.log.lines()[-1] == "R1 Player 2 (Greed): The Vig: gained 20 from the die Player 1 bought [+20, total 20]")
-	check("and the buy shows Greed's gain in the same bracket (%s)" % h.log.lines()[-2], h.log.lines()[-2] == "R1 Player 1 (Wrath): bought a die for 20 [-20, total 160; Player 2 +20, total 20]")
+	check("and the buy shows Greed's gain in the same bracket (%s)" % h.log.lines()[-2], h.log.lines()[-2] == "R1 Player 1 (Wrath): bought a die for 50 [-50, total 130; Player 2 +20, total 20]")
 	tap("log")
 	tap("copy_log")
 	check("the totals count The Vig for Greed", h.copied.contains("Player 2 (Greed), 20 points: The Vig x1 +20"))
@@ -1240,10 +1310,10 @@ func test_log() -> void:
 	tap("lock")
 	tap("take2")
 	check("once both are picked it is logged, with the picks (%s)" % h.log.lines()[-1], h.log.lines()[-1] ==
-		"R2 Player 1 (Lust): used Entangling Allure on Player 2 and Player 3: they picked a 4 and a 4. A match: Player 1 took that die from Player 3, to keep. [-40, total 600]")
+		"R2 Player 1 (Lust): used Entangling Allure on Player 2 and Player 3: they picked a 4 and a 4. A match: Player 1 took that die from Player 3, to keep. [-10, total 630]")
 	tap("log")
 	tap("copy_log")
-	check("the totals count its cost", h.copied.contains("Player 1 (Lust), 600 points: Entangling Allure x1 -40"))
+	check("the totals count its cost", h.copied.contains("Player 1 (Lust), 630 points: Entangling Allure x1 -10"))
 
 	# Spark of Rage: counted for Wrath with what it did to the other player
 	await screen([4, 4, 4,  6, 5, 1,  2])

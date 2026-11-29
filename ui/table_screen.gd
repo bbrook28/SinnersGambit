@@ -73,7 +73,7 @@ const HOWTO := [
 	"Reach 1000 and that round is the last: then the highest score of 1000 or more wins.",
 	"On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60.",
 	"If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On a later turn, one die showing 1, 2 or 3 gets you out.",
-	"After rolling you can buy one die a turn for 20.",
+	"After rolling you can buy one die a turn for 50.",
 	"Each Sin has two abilities. Tap a Sin's window to read them.",
 	"One ability a turn, before or after you roll.",
 	"Talk and make deals. Promises are not binding.",
@@ -898,6 +898,7 @@ func _on_pick_sins() -> void:
 		return
 	picking = true
 	picks = []
+	_raise(pick_card)   # How to play may sit above it (opened from the main menu or the Menu): the picker goes on top
 	_refresh()
 
 
@@ -1041,6 +1042,15 @@ func _on_target(i: int) -> void:
 		_refresh()
 		return
 	act.args["target"] = i
+	if act_key() == "whisper":
+		# 0.29.0: the best swap with this player, taken for you
+		var best := Rules.whisper_best(s, act.by, i, act.key == "grasp")
+		if best.is_empty():
+			act.args.erase("target")
+			_refresh()
+			return
+		act.args["mine"] = best[0]
+		act.args["theirs"] = best[1]
 	if ["strike", "deal"].has(act_key()):
 		act.away = true   # the phone goes to the target for their choice
 	_step()
@@ -1077,12 +1087,6 @@ func _on_die(seat: int, index: int) -> void:
 			a["index"] = index
 		"feast":
 			a["index"] = index
-		"whisper":
-			if not a.has("mine"):
-				a["mine"] = index
-			else:
-				a["target"] = seat
-				a["theirs"] = index
 		"allure":
 			a["pick_b" if a.has("pick_a") else "pick_a"] = index
 			act.ready = false
@@ -1782,7 +1786,7 @@ func _short(key: String, why: String) -> String:
 		return "Need %d" % Sins.cost(s.cfg, key)
 	if why == Rules.whisper_cross_text(s.cfg):
 		return "To %d" % int(s.cfg.win)
-	if why.begins_with("No other player shows"):
+	if why.begins_with("No other player shows") or why.begins_with("No die higher than"):
 		return "No higher die"
 	if why.begins_with("No Tier 1"):
 		return "Nothing to copy"
@@ -1943,7 +1947,7 @@ func _rule_box(v: VBoxContainer, lines: Array) -> void:
 
 ## One big row a player (132 tall): their small window, name, dice at 36; the row is the button (key target<seat>).
 ## why: the reason they cannot be picked ("" when they can). chosen: picked. bright(face): a die drawn bone.
-func _target_row(i: int, why: String, chosen: bool, bright: Callable, then: Callable) -> Control:
+func _target_row(i: int, why: String, chosen: bool, bright: Callable, then: Callable, key := "") -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.disabled = why != ""
@@ -1952,9 +1956,11 @@ func _target_row(i: int, why: String, chosen: bool, bright: Callable, then: Call
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, _box(PANEL, frame, px(2) if chosen else px(1), 10, Vector2(0, 0)))
 	b.pressed.connect(then)
-	b.set_meta("key", "target%d" % i)
+	if key == "":
+		key = "target%d" % i
+	b.set_meta("key", key)
 	b.set_meta("words", seat_name(i) + (" · " + why if why != "" else ""))
-	btn["target%d" % i] = b
+	btn[key] = b
 	var h := HBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
 	h.offset_left = px(12)
@@ -1971,33 +1977,46 @@ func _target_row(i: int, why: String, chosen: bool, bright: Callable, then: Call
 	mid.add_theme_constant_override("separation", px(6))
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(mid)
-	mid.add_child(_cinzel_label(seat_name(i), 16, SEAT_COLORS[i] if why == "" else OFF, true))
-	var dice := HBoxContainer.new()
-	dice.add_theme_constant_override("separation", px(5))
-	dice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for f in s.seats[i].last_roll:
-		var d := _die(f, px(36), 1 if bright.call(f) else 0)
-		dice.add_child(d)
-	mid.add_child(dice)
-	var right := HBoxContainer.new()
-	right.add_theme_constant_override("separation", px(8))
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(right)
-	var words := why if why != "" else ("Picked" if chosen else "Tap to pick")
-	var rl := _garamond_label(words, 16, OFF if why != "" else (GOLD if chosen else MUTED))
-	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	rl.size_flags_vertical = Control.SIZE_FILL
-	rl.custom_minimum_size = Vector2(px(84), 0)
-	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(rl)
+	# the name and the score on one line (0.29.0): the row itself is the button, so no "Tap to pick"
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", px(8))
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(_cinzel_label(seat_name(i), 16, SEAT_COLORS[i] if why == "" else OFF, true))
+	var sc := _cinzel_label(str(s.seats[i].points), 16, BONE if why == "" else OFF, true)
+	sc.set_meta("score", true)
+	top.add_child(sc)
+	mid.add_child(top)
+	if why != "":
+		var rl := _garamond_label(why, 16, OFF)   # why it cannot be picked, on its own line under the name
+		rl.set_meta("why", true)
+		mid.add_child(rl)
+	# the dice in rows of up to 5 (two even rows past 5), as large as 36 where the row's width allows
+	var roll: Array = s.seats[i].last_roll
+	var per_row: int = roll.size() if roll.size() <= 5 else int(ceil(roll.size() / 2.0))
+	var room: float = float(L().u) - 32.0 - float(L().row_win) - 12.0 - 12.0 - 24.0 - 12.0 - 8.0
+	var dpt: float = minf(36.0, (room - 5.0 * (per_row - 1)) / float(maxi(per_row, 1)))
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", px(5))
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dice: HBoxContainer = null
+	for j in roll.size():
+		if j % maxi(per_row, 1) == 0:
+			dice = HBoxContainer.new()
+			dice.add_theme_constant_override("separation", px(5))
+			dice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rows.add_child(dice)
+		dice.add_child(_die(roll[j], px(dpt), 1 if bright.call(roll[j]) else 0))
+	mid.add_child(rows)
 	if why == "":
-		var mark := _Mark.new()
+		var mark := _Mark.new()   # a tick in a gold disc once picked, an empty ring before
 		mark.on = chosen
 		mark.color = GOLD if chosen else MUTED
 		mark.custom_minimum_size = Vector2(px(24), px(24))
 		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		right.add_child(mark)
+		mark.set_meta("mark", true)
+		h.add_child(mark)
+	# the row is as tall as what is in it, at least the level's row
+	b.custom_minimum_size.y = maxf(px(L().row), h.get_combined_minimum_size().y + px(16))
 	var pad := Control.new()
 	pad.custom_minimum_size = Vector2(px(12), 0)   # 12 to the right of the tick and the ring
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2220,44 +2239,37 @@ func _view_ability() -> void:
 		_ability_bottom(v, true, go)
 	elif k == "allure":
 		# a match, and both can spare the die: Lust chooses
-		_ability_head(v, "PASS THE PHONE BACK TO %s" % seat_name(by).to_upper(), name, "Both picked a %d: a match. Take one of the two dice, to keep." % s.seats[a.a].last_roll[a.pick_a], SEAT_COLORS[by])
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", px(8))
-		row.add_child(_action_button("take%d" % a.a, "Take", "from %s" % seat_name(a.a), false, _on_take.bind(a.a)))
-		row.add_child(_action_button("take%d" % a.b, "Take", "from %s" % seat_name(a.b), false, _on_take.bind(a.b)))
-		v.add_child(row)
+		# 0.29.0: both players stay on screen, their scores and dice with the matched value lit; the row is the Take button
+		var face: int = s.seats[a.a].last_roll[a.pick_a]
+		_ability_head(v, "PASS THE PHONE BACK TO %s" % seat_name(by).to_upper(), name, "Both picked a %d: a match. Tap the player whose die you take, to keep." % face, SEAT_COLORS[by])
+		for i in [a.a, a.b]:
+			v.add_child(_target_row(i, "", false, func(f): return f == face, _on_take.bind(i), "take%d" % i))
 		_ability_bottom(v, false)
 	elif k == "feast":
 		_ability_head(v, small, name, "Tap one of your dice showing 4, 5 or 6.", SEAT_COLORS[by])
 		v.add_child(_dice_row(by, func(f): return Rules.face_score(s.cfg, f) > 0))
 		_rule_box(v, [Sins.text("feast", s.seats.size())])
 		_ability_bottom(v)
-	elif k == "whisper" and not a.has("mine"):
-		_ability_head(v, small, name, "First tap the die of yours to swap away.", SEAT_COLORS[by])
-		var copy: bool = act.key == "grasp"
-		var can_go := func(f: int) -> bool:
-			for i in others:
-				for g in s.seats[i].last_roll:
-					if g > f and not Rules.whisper_crosses(s, by, f, g, copy):
-						return true
-			return false
-		var why_go := func(f: int) -> String:
-			for i in others:
-				for g in s.seats[i].last_roll:
-					if g > f:
-						return cross_mark()
-			return ""
-		v.add_child(_dice_row(by, can_go, why_go))
-		_rule_box(v, ["Swap one of your dice for a higher die of another player's.", "Not if the swap is what takes you to %d." % int(s.cfg.win)])
-		_ability_bottom(v)
 	elif k == "whisper":
-		var mine: int = s.seats[by].last_roll[a.mine]
-		_ability_head(v, small, name, "Your %d goes. Now tap a higher die of another player's." % mine, SEAT_COLORS[by])
-		var copied: bool = act.key == "grasp"
+		# 0.29.0: the swap is taken for you (Rules.whisper_best: your lowest die for their highest it may take); you
+		# choose only whose die. Each row lights the die you would get; a row with no swap says why.
+		var copy: bool = act.key == "grasp"
+		_ability_head(v, small, name, "Pick a player: your lowest die swaps for their highest.", SEAT_COLORS[by])
 		for i in others:
-			if not s.seats[i].last_roll.is_empty():
-				v.add_child(_dice_row(i, func(f): return f > mine and not Rules.whisper_crosses(s, by, mine, f, copied),
-					func(f): return cross_mark() if f > mine else ""))
+			if s.seats[i].last_roll.is_empty():
+				continue
+			var why := Rules.block(s, act.key, act_args({"target": i}))
+			var best := Rules.whisper_best(s, by, i, copy)
+			var got: int = s.seats[i].last_roll[best[1]] if not best.is_empty() else -1
+			var lit := [false]
+			var bright := func(f: int) -> bool:
+				# light one die only: the first showing the face you would get
+				if f == got and not lit[0]:
+					lit[0] = true
+					return true
+				return false
+			v.add_child(_target_row(i, _short(k, why) if why != "" else "", false, bright, _on_target.bind(i)))
+		_rule_box(v, ["Swap one of your dice for a higher die of another player's.", "Not if the swap is what takes you to %d." % int(s.cfg.win)])
 		_ability_bottom(v)
 	else:
 		# spark: a die showing 5 or 6 of another player's last roll

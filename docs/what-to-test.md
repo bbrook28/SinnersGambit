@@ -1,21 +1,21 @@
-0.28.2 — 4-player pass-and-play, new layout
+0.29.0, dice and Deal prices, Pick Sins fix
 
-Play one full match with 4 players: Greed, Gluttony, Envy, Pride.
-Try it with the phone flat in the middle of the table, nobody passing it.
+Play one full 4-player match. Pick these Sins: Greed, Gluttony, Envy, Pride.
 
-New this build:
-- One ability per turn (Grasp copy counts, buying a die doesn't)
-- Allure only works on two players sharing a die value
-- Glance auto-takes the highest die (lowest in Purgatory)
-- Full layout pass: rival windows on top, bigger dice, one gold main button
+Changed this build:
+- A die costs 50 now (it was 20). The Vig still pays Greed 20 of it.
+- Cut a Deal costs 10 now (it was 50). The target still pays 50 or lends a die.
+- Entangling Allure costs 10 now (it was 40).
+- Pick Sins opens the Sin picker again. After How to play had been opened, the picker stayed hidden and the Sins got dealt.
+- When you pick a player, the whole row is the button. Each row shows the player's score, and a player you can't pick says why under their name.
+- Entangling Allure: when you take a die, both players stay on screen with their scores and dice.
+- Whisper of Desire picks the swap for you (your lowest die for their highest). You only pick the player.
 - These notes are in the game: tap "Test notes"
-- Screen now stays clear of the Dynamic Island and home bar. Tell us if anything is still covered.
 
 Tell us:
-- Can you read the screen in the hand? Can others read the roll across the table?
-- Does one ability a turn feel like a real choice?
-- Does Greed run away with it?
+- Does Greed run away?
 - Do Gluttony or Envy feel useless?
-- Does Purgatory hurt enough?
+- Is Hubris worth calling?
+- Is buying a die a real decision?
 - How long did the match take?
-- Anything odd on the splash screen at launch?
+- Anything cut off or under the Dynamic Island?
