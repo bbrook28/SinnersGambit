@@ -5593,6 +5593,16 @@ func pt(n: float) -> float:
 
 
 
+## The foot of a box that scrolls, fading into the page colour while more is below (drawn: no art).
+class _Fade extends Control:
+	var color := Color.BLACK
+	func _draw() -> void:
+		var w: float = size.x
+		var hh: float = size.y
+		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, hh), Vector2(0, hh)]),
+			PackedColorArray([Color(color, 0.0), Color(color, 0.0), color, color]))
+
+
 ## The pot: a round dish (fill and rim), drawn.
 class _Bowl extends Control:
 	var fill := Color.BLACK
@@ -5651,6 +5661,9 @@ var pick_ww := 0.0              # the Sin pick's window width (points)
 var pick_card_h := 0.0          # the Sin pick: the tallest Sin card at this width (points), the room kept for the tapped one
 var pick_scroll: ScrollContainer   # the Sin pick: the tapped card's box
 const PICK_MIN := 64.0          # the Sin pick's windows are never narrower (points)
+var pick_fade: Control           # the Sin pick: the fade at the card box's foot
+const PICK_FADE := 36.0          # its height (points)
+var pick_tight := false         # the Sin pick on a short screen: windows at PICK_MIN, gaps tightened, the card may scroll
 const PICK_GAP := 8.0           # between the Sin pick's windows
 
 
@@ -5993,7 +6006,7 @@ func _fill_howto() -> void:
 	if setup:
 		v.add_child(_pb_title("New match"))
 		# the line stays when the rules open, so the players and the two start buttons never move
-		v.add_child(_pb_text("Choose how many play, then deal the Sins out or let each player pick one.", MUTED))
+		v.add_child(_pb_text(SETUP_LINE, MUTED))
 		count_row = HBoxContainer.new()
 		count_row.add_theme_constant_override("separation", px(8))
 		var pl := _cinzel_label("PLAYERS", 13, MUTED, true)
@@ -6008,17 +6021,25 @@ func _fill_howto() -> void:
 		start_row = _pb_row([deal_btn, pick_btn])
 		v.add_child(start_row)
 	if rules:
-		v.add_child(_pb_title("How to play"))
+		# the title and the rules in one group, 6 apart; the rules 8 apart, or less where the screen is short (the SE, the
+		# Duo folded), so all eight show whole above Back with nothing to scroll; the type stays 16
+		var rg := VBoxContainer.new()
+		rg.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		rg.add_theme_constant_override("separation", px(6))
+		var rt := _pb_title("How to play")
+		rg.add_child(rt)
 		var sc := ScrollContainer.new()
 		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		rules_scroll = sc
 		var lv := VBoxContainer.new()
 		lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lv.add_theme_constant_override("separation", px(8))
+		lv.add_theme_constant_override("separation", px(_rules_gap(setup)))
 		for line in HOWTO:
 			lv.add_child(_pb_text(line))
 		sc.add_child(lv)
-		v.add_child(sc)
+		rg.add_child(sc)
+		v.add_child(rg)
 	else:
 		_pb_spacer(v)
 	var back_here: bool = setup and rules_open and not dealt and not rules_only
@@ -6039,6 +6060,25 @@ func _fill_howto() -> void:
 	if (dealt or rules_only or rules_open) and not back_here:
 		got_btn = _pb_button("got_it", "Close" if rules_only else ("Back" if rules_open and not dealt else "Got it"), _on_got_it, "outline" if setup else "main")
 		v.add_child(got_btn)
+
+
+## The gap between the rule lines (points): 8 where they fit, else what is left shared out (never under 2). On setup the
+## room is the column less New match, its line, the players, the start buttons, the title, Back and Main menu.
+func _rules_gap(setup: bool) -> float:
+	var cw := _pb_width()
+	var need := 0.0
+	for line in HOWTO:
+		need += _text_h(_pb_text(line), cw)
+	var room: float = lay.h - 6.0 - 8.0 - _text_h(_pb_title("How to play"), cw) - 6.0
+	if setup:
+		room -= _text_h(_pb_title("New match"), cw) + _text_h(_pb_text(SETUP_LINE, MUTED), cw) + 52.0 * 4.0 + 12.0 * 6.0
+	else:
+		room -= 52.0 + 12.0   # Close or Got it
+	return clampf(floorf((room - need - 1.0) / float(HOWTO.size() - 1) * 2.0) / 2.0, 2.0, 8.0)
+
+
+var rules_scroll: ScrollContainer   # the rules' box (setup, How to play)
+const SETUP_LINE := "Choose how many play, then deal the Sins out or let each player pick one."
 
 
 func _on_setup_rules() -> void:
@@ -6077,16 +6117,22 @@ func _fill_pick() -> void:
 	var room_h: float = lay.h - 6.0 - 8.0 - 44.0 - line_h - pick_card_h - 52.0 - 12.0 * 4.0
 	var row_h: float = (room_h - PICK_GAP - 2.0 * 18.0) / 2.0
 	var ww: float = floorf(minf((gw - 3.0 * PICK_GAP) / 4.0, row_h * WINDOW_RATIO))
+	# on the shortest screens the windows stop at PICK_MIN: the page's gaps tighten (12 to 8, the rows 8 to 4) to give the
+	# card the room back, and the card scrolls only if it still needs more
+	pick_tight = ww < PICK_MIN
+	var rgap: float = 4.0 if pick_tight else PICK_GAP
+	if pick_tight:
+		v.add_theme_constant_override("separation", px(8))
 	ww = maxf(ww, PICK_MIN)
 	pick_ww = ww
-	var grid_h: float = 2.0 * (ww / WINDOW_RATIO + 18.0) + PICK_GAP
+	var grid_h: float = 2.0 * (ww / WINDOW_RATIO + 18.0) + rgap
 	var grid_w: float = 4.0 * ww + 3.0 * PICK_GAP
 	var grid_box := Control.new()   # holds the rows at their own width, centred on the screen (wider than the column on an iPad)
 	grid_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grid_box.custom_minimum_size = Vector2(0, grid_h * pt_k)
 	v.add_child(grid_box)
 	pick_grid = VBoxContainer.new()
-	pick_grid.add_theme_constant_override("separation", px(PICK_GAP))
+	pick_grid.add_theme_constant_override("separation", px(rgap))
 	pick_grid.position = Vector2((cw - grid_w) / 2.0, 0) * pt_k
 	pick_grid.size = Vector2(grid_w, grid_h) * pt_k
 	grid_box.add_child(pick_grid)
@@ -6142,7 +6188,25 @@ func _fill_pick() -> void:
 		var card := _sin_view(pick_sel, pick_sel.capitalize(), seats)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc.add_child(card)
-		v.add_child(sc)
+		# the box holds the scroll and, over its foot, a fade into the page colour shown only while more of the card is
+		# below (so no line is cut hard); the scroll bar shows only when the card does not fit
+		var box := Control.new()
+		box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(sc)
+		sc.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pick_fade = _Fade.new()
+		pick_fade.color = BG
+		pick_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pick_fade.set_meta("fade", true)
+		box.add_child(pick_fade)
+		pick_fade.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		pick_fade.offset_top = -px(PICK_FADE)
+		pick_fade.visible = false
+		var vb := sc.get_v_scroll_bar()
+		vb.changed.connect(_pick_fade_now)
+		vb.value_changed.connect(func(_v): _pick_fade_now())
+		v.add_child(box)
 		pick_sheet = sin_text.get_parent()
 		pick_list = pick_sheet
 		take_btn = _pb_button("take", "Take %s" % pick_sel.capitalize(), _on_take_sin, "main")
@@ -6153,6 +6217,14 @@ func _fill_pick() -> void:
 		take_btn.visible = false   # nothing tapped yet: no Take, and no label standing in for it
 		take_btn.disabled = true
 		v.add_child(take_btn)
+
+
+## The Sin pick's fade shows while more of the card is below what the box shows.
+func _pick_fade_now() -> void:
+	if pick_scroll == null or not is_instance_valid(pick_scroll) or pick_fade == null or not is_instance_valid(pick_fade):
+		return
+	var vb := pick_scroll.get_v_scroll_bar()
+	pick_fade.visible = vb.max_value - vb.page - vb.value > 1.0
 
 
 ## A wrapped label's height in points at this width (points): its lines at its own font and size, as the label sets them.

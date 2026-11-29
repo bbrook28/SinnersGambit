@@ -190,6 +190,7 @@ func _initialize() -> void:
 	await test_phase_b()
 	await test_review_b()
 	await test_review_c()
+	await test_review_d()
 	await test_roll_reveal()
 	await test_reveal_card()
 	await test_no_leaks()
@@ -2769,4 +2770,52 @@ func test_reveal_card() -> void:
 	await create_timer(h.reveal_at + h.ANIM_POINTS + 0.15).timeout
 	check("then, once landed, the plate shows %d (%s), the crown moves and End turn is on" % [pts, h.panels[0].points.text],
 		h.panels[0].points.text == str(pts) and h.panels[0].plate.get_meta("leader") and can_tap("pass"))
+	TableScreen.fake_device = ""
+
+
+## Phase B fix round 3. Setup with the rules open, all 11 sizes: the eight rules need no scrolling and the last ends above
+## Back. The Sin pick on the SE and the Duo folded: the cards that fit have nothing to scroll, no scroll bar and no fade;
+## the others fade at the foot, and scrolled to the end their last line shows above Take, the fade gone.
+func test_review_d() -> void:
+	var bad_rules := []
+	for device in TableScreen.DEVICES:
+		TableScreen.fake_device = device
+		await screen([4, 5, 1], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
+		tap("setup_rules")
+		await frames()
+		var sc: ScrollContainer = h.rules_scroll
+		var lv: Control = sc.get_child(0)
+		var need: float = lv.get_combined_minimum_size().y
+		var last: Label = lv.get_child(lv.get_child_count() - 1)
+		var end_y: float = last.get_global_rect().end.y
+		var back_y: float = h.btn.got_it.get_global_rect().position.y
+		if need > sc.size.y + 0.5 or end_y > back_y + 0.5 or sc.get_v_scroll_bar().visible or lv.get_child_count() != h.HOWTO.size():
+			bad_rules.append("%s: need %.1f, box %.1f, last ends %.1f, Back %.1f" % [device, need / h.pt_k, sc.size.y / h.pt_k, end_y / h.pt_k, back_y / h.pt_k])
+	check("setup, rules open: all eight rules whole above Back with nothing to scroll, at all 11 sizes (%s)" % "; ".join(bad_rules), bad_rules.is_empty())
+	var bad := []
+	var fits := {"se": ["greed", "gluttony"], "duo_folded": ["greed", "gluttony", "sloth"]}
+	for device in fits:
+		TableScreen.fake_device = device
+		await screen([4, 5, 1], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
+		tap("pick")
+		for sin in h.Config.SINS:
+			tap("pick_" + sin)
+			await frames()
+			var sc: ScrollContainer = h.pick_scroll
+			var vb := sc.get_v_scroll_bar()
+			var need: float = sc.get_child(0).get_combined_minimum_size().y
+			if fits[device].has(sin):
+				if need > sc.size.y + 0.5 or vb.visible or h.pick_fade.visible:
+					bad.append("%s %s should fit: need %.1f, box %.1f, bar %s, fade %s" % [device, sin, need / h.pt_k, sc.size.y / h.pt_k, str(vb.visible), str(h.pick_fade.visible)])
+			else:
+				if not h.pick_fade.visible:
+					bad.append("%s %s: no fade with more below" % [device, sin])
+				vb.value = vb.max_value
+				await frames()
+				var labels: Array = sc.find_children("*", "Label", true, false)
+				var last: Label = labels[labels.size() - 1]
+				var r: Rect2 = last.get_global_rect()
+				if r.end.y > sc.get_global_rect().end.y + 0.5 or r.end.y > h.take_btn.get_global_rect().position.y + 0.5 or h.pick_fade.visible:
+					bad.append("%s %s scrolled to the end: last line ends %.1f, box ends %.1f, fade %s" % [device, sin, r.end.y / h.pt_k, sc.get_global_rect().end.y / h.pt_k, str(h.pick_fade.visible)])
+	check("Sin pick on the SE and Duo folded: the cards that fit need no scrolling, no bar, no fade; the rest fade and scroll to their last line above Take (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())
 	TableScreen.fake_device = ""
