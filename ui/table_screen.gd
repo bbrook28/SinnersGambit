@@ -100,6 +100,7 @@ const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
 static var test_notes := true   # ONE switch (on for now, Ben 2026-11-29): the Test notes button on the main menu and the pass-the-phone page; off for a release build
 const NOTES_FILE := "res://docs/what-to-test.md"   # the testers' notes, bundled by the export's include_filter; also the TestFlight What to Test text (ios.yml)
+static var fake_safe := false   # DEBUG switch (off): an iPhone's safe area on desktop (59 pt top, 34 pt bottom of a 393x852 pt screen), the unsafe zones drawn as red bars
 static var real_art := true  # ONE switch (on by default, Ben 2026-11-29): the real window art (<sin>_window.png) in every Sin window slot; else a flat fill and the Sin's name
 var animate := true          # transitions on; off while still or headless (_init)
 var seen_view := ""          # the view at the last redraw: a new one fades in
@@ -190,7 +191,14 @@ var final_seen := ""            # the final round's leader and score last writte
 var title: Label             # the page's heading: the hint line on the turn screen, the title of a page
 var text: Label              # the line under it: the roll's short note on the turn screen, the instruction on a page
 var buttons: Control         # the page's buttons at the bottom
-var page_top := MARGIN_TOP   # the page's margins, safe area included
+var safe_l := 0.0              # the safe area's insets, in viewport units (_apply_safe): this whole screen sits inside them,
+var safe_t := 0.0              # ... and only the backgrounds and dimmers (bleeds) reach out under the status bar and home bar
+var safe_r := 0.0
+var safe_b := 0.0
+var safe_set := false          # the insets have been applied once (a screen with none is never moved)
+var bleeds: Array = []         # the fills that reach the screen's edges
+var safe_bars: CanvasLayer     # fake_safe: the unsafe zones in translucent red
+var page_top := MARGIN_TOP   # the page's margins inside the safe area
 var page_bottom := MARGIN_BOTTOM
 var howto: Control           # the How to play card, over everything
 var help_btn: Button
@@ -226,6 +234,10 @@ func _init() -> void:
 func _ready() -> void:
 	_build()
 	resized.connect(func(): if s != null: _refresh())
+	resized.connect(_place_bars)
+	get_viewport().size_changed.connect(_apply_safe)
+	_apply_safe()
+	_apply_safe.call_deferred()   # a phone may report its safe area only once the window is up
 	new_match()
 	if menu_first:
 		main_menu.visible = true
@@ -670,11 +682,104 @@ func _on_main_rules() -> void:
 	_on_help()
 
 
+## The safe area (status bar, Dynamic Island, home bar, a notch in landscape), in this viewport's units: the
+## display's safe rect in screen pixels, scaled by the stretch. Only on a phone or tablet: a desktop's "safe area" is
+## its work area, so a desktop gets none (or fake_safe's iPhone).
+func safe_insets() -> Array:
+	if fake_safe:
+		var full: Vector2 = get_parent_area_size()
+		var k: float = full.x / 393.0   # points of a 393x852 pt iPhone
+		return [0.0, 59.0 * k, 0.0, 34.0 * k]
+	if not OS.has_feature("mobile"):
+		return [0.0, 0.0, 0.0, 0.0]
+	var win := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if win.x <= 0 or win.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
+		return [0.0, 0.0, 0.0, 0.0]
+	var vp := get_viewport_rect().size
+	var kx: float = vp.x / win.x
+	var ky: float = vp.y / win.y
+	return [maxf(0.0, safe.position.x * kx), maxf(0.0, safe.position.y * ky),
+		maxf(0.0, (win.x - safe.end.x) * kx), maxf(0.0, (win.y - safe.end.y) * ky)]
+
+
+## The one place the safe area is applied: this screen (every page, card and overlay in it) is inset by it, and the
+## fills in bleeds reach back out to the screen's edges. Again at every resize and rotation.
+func _apply_safe() -> void:
+	var ins := safe_insets()
+	if not safe_set and ins == [0.0, 0.0, 0.0, 0.0]:
+		return   # nothing to keep clear: the screen stays exactly as it is laid out
+	if safe_set and ins == [safe_l, safe_t, safe_r, safe_b]:
+		return
+	safe_set = true
+	safe_l = ins[0]
+	safe_t = ins[1]
+	safe_r = ins[2]
+	safe_b = ins[3]
+	anchor_left = 0.0
+	anchor_top = 0.0
+	anchor_right = 1.0
+	anchor_bottom = 1.0
+	offset_left = safe_l
+	offset_top = safe_t
+	offset_right = -safe_r
+	offset_bottom = -safe_b
+	for n in bleeds:
+		_set_bleed(n)
+	_place_menu()
+	_place_bars()
+
+
+## A fill that reaches the screen's edges from inside the safe area.
+func _bleed(n: Control) -> Control:
+	n.set_anchors_preset(Control.PRESET_FULL_RECT)
+	n.set_meta("bleed", true)
+	bleeds.append(n)
+	_set_bleed(n)
+	return n
+
+
+func _set_bleed(n: Control) -> void:
+	n.offset_left = -safe_l
+	n.offset_top = -safe_t
+	n.offset_right = safe_r
+	n.offset_bottom = safe_b
+
+
+## A card or dimmer over everything: a plain holder inside the safe area, its fill reaching the screen's edges.
+func _overlay(fill: Color) -> Control:
+	var c := Control.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var r := ColorRect.new()
+	r.color = fill
+	c.add_child(_bleed(r))
+	return c
+
+
+## fake_safe: the unsafe zones as translucent red bars over everything.
+func _place_bars() -> void:
+	if not fake_safe or not is_inside_tree():
+		return
+	if safe_bars == null:
+		safe_bars = CanvasLayer.new()
+		safe_bars.layer = 100
+		add_child(safe_bars)
+		for i in 2:
+			var r := ColorRect.new()
+			r.color = Color(1, 0, 0, 0.35)
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			safe_bars.add_child(r)
+	var g := global_position
+	var w := size.x + safe_l + safe_r
+	safe_bars.get_child(0).position = Vector2(g.x - safe_l, g.y - safe_t)
+	safe_bars.get_child(0).size = Vector2(w, safe_t)
+	safe_bars.get_child(1).position = Vector2(g.x - safe_l, g.y + size.y)
+	safe_bars.get_child(1).size = Vector2(w, safe_b)
+
+
 ## The result card is drawn over the table (_fill_result); built empty here.
 func _build_result() -> void:
-	result_card = ColorRect.new()
-	result_card.color = BG
-	result_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	result_card = _overlay(BG)
 	add_child(result_card)
 	result_card.visible = false
 
@@ -684,13 +789,14 @@ func _place_menu() -> void:
 	if menu_col == null or main_menu == null:
 		return
 	var sz: Vector2 = main_menu.size if main_menu.size.y > 0 else size
-	var k: float = maxf(sz.x / SPLASH_SIZE.x, sz.y / SPLASH_SIZE.y)
-	var title_end: float = sz.y / 2.0 + (SPLASH_TITLE_END - SPLASH_SIZE.y / 2.0) * k
+	var full := sz + Vector2(safe_l + safe_r, safe_t + safe_b)   # the picture is cover-fitted to the whole screen
+	var k: float = maxf(full.x / SPLASH_SIZE.x, full.y / SPLASH_SIZE.y)
+	var title_end: float = full.y / 2.0 + (SPLASH_TITLE_END - SPLASH_SIZE.y / 2.0) * k - safe_t
 	var fs := int(round(SPLASH_TITLE_SIZE * k))
 	menu_title.add_theme_font_size_override("font_size", fs)
-	var baseline: float = sz.y / 2.0 + (SPLASH_TITLE_BASELINE - SPLASH_SIZE.y / 2.0) * k
-	menu_title.position = Vector2(0, baseline - serif.get_ascent(fs))
-	menu_title.size = Vector2(sz.x, serif.get_height(fs))
+	var baseline: float = full.y / 2.0 + (SPLASH_TITLE_BASELINE - SPLASH_SIZE.y / 2.0) * k - safe_t
+	menu_title.position = Vector2(-safe_l, baseline - serif.get_ascent(fs))
+	menu_title.size = Vector2(full.x, serif.get_height(fs))
 	menu_col.position = Vector2((sz.x - W) / 2.0, title_end + 40)
 	menu_col.size = Vector2(W, maxf(0.0, sz.y - title_end - 40 - page_bottom))
 	menu_col.custom_minimum_size = Vector2(W, 0)
@@ -1183,7 +1289,7 @@ func _refresh() -> void:
 func _redraw() -> void:
 	btn = {}
 	_final_round()
-	var order: Array = ["normal", "crowded", "small"] if size.y >= 2.0 * size.x else ["small"]
+	var order: Array = ["normal", "crowded", "small"] if size.y + safe_t + safe_b >= 2.0 * (size.x + safe_l + safe_r) else ["small"]   # by the screen's shape; the fit decides in the safe area
 	own_w = 0.0
 	extra_gap = 0.0
 	for lv in order:
@@ -2555,6 +2661,8 @@ func _garamond_label(t: String, pts: float, color: Color) -> Label:
 ## target's (dimmed, red frame), the change huge, from and to, one short line, and Continue.
 func _fill_result() -> void:
 	for c in result_card.get_children():
+		if c.has_meta("bleed"):
+			continue
 		result_card.remove_child(c)
 		c.queue_free()
 	if result.is_empty():
@@ -2780,16 +2888,9 @@ func _build() -> void:
 	theme = th
 	var bg := ColorRect.new()
 	bg.color = BG
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	var top := MARGIN_TOP
+	add_child(_bleed(bg))
+	var top := MARGIN_TOP   # inside the safe area: _apply_safe insets the whole screen
 	var bottom := MARGIN_BOTTOM
-	var safe := DisplayServer.get_display_safe_area()
-	var screen := DisplayServer.screen_get_size()
-	if screen.y > 0 and safe.size.y > 0:
-		var k := get_viewport_rect().size.y / float(screen.y)
-		top = maxi(top, int(safe.position.y * k) + 8)
-		bottom = maxi(bottom, int((screen.y - safe.end.y) * k) + 8)
 	page_top = top
 	page_bottom = bottom
 	view_root = Control.new()
@@ -2797,9 +2898,7 @@ func _build() -> void:
 	add_child(view_root)
 
 	# the How to play card
-	howto = ColorRect.new()
-	howto.color = BG
-	howto.set_anchors_preset(Control.PRESET_FULL_RECT)
+	howto = _overlay(BG)
 	add_child(howto)
 	var cv := _page(howto, top + 30, bottom, 24)
 	cv.add_child(_card_label("How to play", SIZE_POINTS, GOLD, true))
@@ -2825,9 +2924,7 @@ func _build() -> void:
 	cv.add_child(got_btn)
 
 	# a Sin's abilities
-	sin_card = ColorRect.new()
-	sin_card.color = BG
-	sin_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sin_card = _overlay(BG)
 	add_child(sin_card)
 	var sv := _page(sin_card, top + 30, bottom, 30)
 	sin_title = _card_label("", SIZE_POINTS, GOLD, true)
@@ -2842,9 +2939,7 @@ func _build() -> void:
 	sv.add_child(close_btn)
 
 	# the match log: every move, newest first, in a list that scrolls
-	log_card = ColorRect.new()
-	log_card.color = BG
-	log_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	log_card = _overlay(BG)
 	add_child(log_card)
 	var lv := _page(log_card, top + 30, bottom, 20)
 	lv.add_child(_card_label("Match log", SIZE_POINTS, GOLD, true))
@@ -2864,9 +2959,7 @@ func _build() -> void:
 	lv.add_child(_row([copy_btn, log_close_btn]))
 
 	# the Sin picker: one entry a Sin, tapped by each player in seat order
-	pick_card = ColorRect.new()
-	pick_card.color = BG
-	pick_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pick_card = _overlay(BG)
 	add_child(pick_card)
 	var pv := _page(pick_card, top + 30, bottom, 12)
 	pick_title = _card_label("", SIZE_TITLE, GOLD, true)
@@ -2889,7 +2982,7 @@ func _build() -> void:
 	add_child(main_menu)
 	var art := TextureRect.new()
 	art.texture = SPLASH_BG
-	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bleed(art)   # the picture fills the screen; the title and buttons stay in the safe area
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2919,9 +3012,7 @@ func _build() -> void:
 	_place_menu()
 
 	# the Menu in a match: a compact card in the middle, over the table dimmed
-	game_menu = ColorRect.new()
-	game_menu.color = Color(0, 0, 0, 0.62)
-	game_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	game_menu = _overlay(Color(0, 0, 0, 0.62))
 	add_child(game_menu)
 	var gv := _compact_card(game_menu)
 	var gt := _card_label("Menu", SIZE_POINTS, GOLD, true)
@@ -2935,9 +3026,7 @@ func _build() -> void:
 
 	# Are you sure? A dark screen, one centred card: the question, a sentence or two, the destructive button in oxblood,
 	# then Keep playing.
-	confirm_card = ColorRect.new()
-	confirm_card.color = Color(0.03, 0.02, 0.04, 0.9)
-	confirm_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	confirm_card = _overlay(Color(0.03, 0.02, 0.04, 0.9))
 	add_child(confirm_card)
 	var fv := _compact_card(confirm_card)
 	confirm_title = _card_label("", SIZE_TITLE, GOLD, true)
@@ -2969,9 +3058,7 @@ func _build() -> void:
 	confirm_card.visible = false
 
 	# Test notes (0.28.1): docs/what-to-test.md on the confirm card's dark screen and card; scrolls; Close only
-	notes_card = ColorRect.new()
-	notes_card.color = Color(0.03, 0.02, 0.04, 0.9)
-	notes_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	notes_card = _overlay(Color(0.03, 0.02, 0.04, 0.9))
 	add_child(notes_card)
 	var nv := _compact_card(notes_card)
 	var nt := _card_label("Test notes", SIZE_TITLE, GOLD, true)

@@ -159,6 +159,7 @@ func _initialize() -> void:
 	await test_layout(2340)
 	await test_layout(1920)
 	await test_spread(2340)
+	await test_safe()
 	await test_spread(1920)
 	await test_transitions()
 	await test_free()
@@ -710,7 +711,7 @@ func test_display() -> void:
 ## Every visible piece of the page inside the screen, no label cut off, every button 44 points or taller.
 func layout_problems() -> Array:
 	var out := []
-	var scr := Rect2(Vector2.ZERO, h.size)
+	var scr := Rect2(h.global_position, h.size)   # the safe area: the screen less its insets (none but with fake_safe)
 	var min_btn: float = h.px(44) - 1.0
 	_walk(h, scr, min_btn, out)
 	return out
@@ -721,6 +722,10 @@ func _walk(n: Node, scr: Rect2, min_btn: float, out: Array) -> void:
 		if not (c is Control) or not c.is_visible_in_tree():
 			continue
 		var r: Rect2 = c.get_global_rect()
+		if c is ScrollContainer:   # what scrolls is clipped to it: the box itself must be on screen, not its contents
+			if not scr.grow(1.0).encloses(r):
+				out.append("%s off screen %s" % [_name(c), str(r)])
+			continue
 		if c is Label or c is Button:
 			if r.size.x > 0 and not scr.grow(1.0).encloses(r):
 				out.append("%s off screen %s" % [_name(c), str(r)])
@@ -760,6 +765,29 @@ func at(name: String) -> void:
 		probs[name] = p
 	if shots_dir != "":
 		pass
+
+
+
+## 0.28.2: an iPhone's safe area (fake_safe: 59 pt top, 34 pt bottom): the screen sits inside it, only the fills reach
+## out; every state of the layout test keeps clear of the unsafe zones (layout_problems measures against the inset rect).
+func test_safe() -> void:
+	TableScreen.fake_safe = true
+	await test_layout(2340)
+	var k := 1080.0 / 393.0
+	check("fake safe area: the screen inset 59 pt at the top and 34 pt at the bottom, the background still the whole screen",
+		absf(h.global_position.y - 59.0 * k) < 1.0 and absf(h.size.y - (2340.0 - 93.0 * k)) < 1.0
+		and h.get_child(0).get_global_rect().size.y >= 2339.0 and h.safe_bars != null)
+	print("safe area: the turn screen at level ", h.level)
+	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], 2340)
+	tap("ready")
+	tap("roll")
+	tap("pass")
+	tap("notes")
+	await frames()
+	var p := layout_problems()
+	check("fake safe area: the Test notes card over the pass page, inside it (%s)" % "; ".join(p.slice(0, 3)), h.notes_card.visible and p.is_empty())
+	tap("notes_close")
+	TableScreen.fake_safe = false
 
 
 var shots_dir := ""
@@ -923,7 +951,7 @@ func test_notes() -> void:
 	var file := FileAccess.get_file_as_string("res://docs/what-to-test.md").strip_edges()
 	check("the main menu has Test notes", can_tap("notes"))
 	tap("notes")
-	check("Test notes: the file's text on the card, Close only", h.notes_card.is_visible_in_tree() and h.notes_text.text == file and file.begins_with("0.28.1") and h.btn.keys() == ["notes_close"])
+	check("Test notes: the file's text on the card, Close only", h.notes_card.is_visible_in_tree() and h.notes_text.text == file and file.begins_with("0.28.2") and h.btn.keys() == ["notes_close"])
 	tap("notes_close")
 	check("Close goes back to the main menu", not h.notes_card.visible and can_tap("play"))
 	await screen([4, 5, 1])

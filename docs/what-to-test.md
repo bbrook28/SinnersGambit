@@ -1,4 +1,4 @@
-0.28.1 — 4-player pass-and-play, new layout
+0.28.2 — 4-player pass-and-play, new layout
 
 Play one full match with 4 players: Greed, Gluttony, Envy, Pride.
 Try it with the phone flat in the middle of the table, nobody passing it.
@@ -9,6 +9,7 @@ New this build:
 - Glance auto-takes the highest die (lowest in Purgatory)
 - Full layout pass: rival windows on top, bigger dice, one gold main button
 - These notes are in the game: tap "Test notes"
+- Screen now stays clear of the Dynamic Island and home bar. Tell us if anything is still covered.
 
 Tell us:
 - Can you read the screen in the hand? Can others read the roll across the table?

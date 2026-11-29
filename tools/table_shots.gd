@@ -3,6 +3,7 @@
 ## godot --path . --resolution 1080x2340 --script res://tools/table_shots.gd   ->  build/table_shots/*.png
 ## A 375x667-shaped screen: --resolution 1080x1920 and add  -- dir=table_shots_1920
 ## The real window art is on (TableScreen.real_art); the flat slots with the Sins' names: add  -- flat=1
+## An iPhone's safe area faked, the unsafe zones in red (TableScreen.fake_safe): add  -- safe=1  (and dir=table_shots_safe)
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -28,6 +29,8 @@ func _initialize() -> void:
 			dir = a.substr(4)
 		if a == "flat=1":
 			flat = true
+		if a == "safe=1":
+			TableScreen.fake_safe = true
 	TableScreen.real_art = not flat
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/" + dir))
 	if true:   # every state
