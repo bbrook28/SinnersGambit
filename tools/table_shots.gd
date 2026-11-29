@@ -2,7 +2,7 @@
 ## Needs a window (not --headless):
 ## godot --path . --resolution 1080x2340 --script res://tools/table_shots.gd   ->  build/table_shots/*.png
 ## A 375x667-shaped screen: --resolution 1080x1920 and add  -- dir=table_shots_1920
-## The real window art in the slots: add  -- art=1 (only the turn screen and the result card, named *_art)
+## The real window art is on (TableScreen.real_art); the flat slots with the Sins' names: add  -- flat=1
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -10,7 +10,7 @@ const Rules = preload("res://game/rules.gd")
 
 var h
 var dir := "table_shots"   # build/<dir>
-var art := false           # -- art=1: the two real-art shots only
+var flat := false          # -- flat=1: the slots without the window art
 
 
 class Faces:
@@ -26,15 +26,15 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("dir="):
 			dir = a.substr(4)
-		if a == "art=1":
-			art = true
-	TableScreen.real_art = art
+		if a == "flat=1":
+			flat = true
+	TableScreen.real_art = not flat
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/" + dir))
-	if not art:
+	if true:   # every state
 		for f in DirAccess.get_files_at("res://build/" + dir):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("res://build/%s/%s" % [dir, f]))
 	await _turn_after_roll("01_turn_after_roll")
-	if not art:
+	if true:   # every state
 		await _before_roll()
 		await _final_round()
 		await _purgatory()
@@ -42,7 +42,7 @@ func _initialize() -> void:
 		await _turn_after_roll("06_small_screen_turn")
 		await _allure()
 	await _result()
-	if not art:
+	if true:   # every state
 		await _pass()
 		await _confirm()
 	quit(0)
@@ -78,7 +78,7 @@ func _turn_after_roll(name: String) -> void:
 	tap("buy")
 	h.s.seats[0].points = 780
 	h._refresh()
-	await _shot(name + ("_art" if art else ""))
+	await _shot(name)
 
 
 func _before_roll() -> void:
@@ -151,7 +151,7 @@ func _result() -> void:
 	tap("strike")
 	tap("target1")
 	tap("choose_points", true)
-	await _shot("09_result_card" + ("_art" if art else ""))
+	await _shot("09_result_card")
 
 
 func _pass() -> void:

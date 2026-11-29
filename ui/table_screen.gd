@@ -64,6 +64,9 @@ const LEVELS := {
 	"small": {"u": 375.0, "rival": Vector2(88, 113), "own": Vector2(75, 96), "die": 60, "die5": 52, "small_die": 20, "btn": 52,
 		"score": 44, "plate": 22, "gap": 5, "pad": 8, "row": 108, "row_win": 62},
 }
+const OWN_MAX := 140.0       # the own window grows up to this wide where there is room (Ben, 2026-11-29)
+const OWN_TEXT_MIN := 170.0  # ... keeping at least this for the text beside it
+const GAP_MAX := 40.0        # no empty gap on the turn screen taller than this
 const WINDOW_RATIO := 0.78   # width / height of the Sin window art (assets/art/runtime/sins/<sin>_window.png, 640x820)
 ## The How to play card: shown before the first turn of each match, and from the How to play button at any time.
 const HOWTO := [
@@ -95,7 +98,7 @@ const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": 
 	"feast": "Feast", "bite": "Bite", "drip": "Slow Drip", "aura": "Aura"}
 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
-static var real_art := false # ONE switch: the real window art (<sin>_window.png) in every Sin window slot; else a flat fill and the Sin's name
+static var real_art := true  # ONE switch (on by default, Ben 2026-11-29): the real window art (<sin>_window.png) in every Sin window slot; else a flat fill and the Sin's name
 var animate := true          # transitions on; off while still or headless (_init)
 var seen_view := ""          # the view at the last redraw: a new one fades in
 var seen_cards := []         # which cards were up at the last redraw
@@ -125,9 +128,14 @@ var swap_refused: Array = [] # Lust's roll waiting to be scored: the swaps Whisp
 var result := {}             # what the result card shows: key, by, target, free, change, from, to, line, away
 
 var serif: FontVariation      # IM Fell English: the main menu's title
-var cinzel: FontVariation     # Cinzel
+var cinzel: FontVariation     # Cinzel (600): titles, the top bar, the banner, short labels
+var cinzel_bold: FontVariation   # Cinzel Bold (700): scores, plate scores, dice numbers, the big result number, player names, button labels
 var garamond: FontVariation   # EB Garamond
 var level := "normal"        # the size of the turn screen now (LEVELS)
+var own_w := 0.0             # the own window's width in points this redraw (0: the level's); grows to OWN_MAX where there is room
+var extra_gap := 0.0         # pixels added to each gap of the turn screen: the spare height spread evenly
+var own_win: Control         # the active panel's window and the text beside it (measured by _redraw)
+var own_info: Control
 var header: Label            # the top bar: ROUND 4 · GOAL 1000
 var panels: Array = []       # one Dictionary of nodes a seat: window (sin), points, roll, tag (status), spark
 var view_root: Control       # holds the page on screen now: rebuilt at every redraw
@@ -199,7 +207,12 @@ func _init() -> void:
 	serif.fallbacks = [DIGITS_TEXT]
 	cinzel = FontVariation.new()
 	cinzel.base_font = CINZEL_FILE
-	cinzel.variation_opentype = {"wght": 600}
+	# the weight axis by its tag number: Godot ignores the "wght" name as a key, and the font then draws at 400
+	var wght := TextServerManager.get_primary_interface().name_to_tag("wght")
+	cinzel.variation_opentype = {wght: 600}
+	cinzel_bold = FontVariation.new()
+	cinzel_bold.base_font = CINZEL_FILE
+	cinzel_bold.variation_opentype = {wght: 700}
 	garamond = FontVariation.new()
 	garamond.base_font = GARAMOND_FILE
 
@@ -1144,12 +1157,42 @@ func _redraw() -> void:
 	btn = {}
 	_final_round()
 	var order: Array = ["normal", "crowded", "small"] if size.y >= 2.0 * size.x else ["small"]
+	own_w = 0.0
+	extra_gap = 0.0
 	for lv in order:
 		level = lv
 		_build_view()
 		if _fits():
 			break
+	if view == "turn" and own_win != null and is_instance_valid(own_win) and own_win.is_inside_tree():
+		_spread()
 	_cards()
+
+
+## The turn screen fits with room to spare: the own window grows up to OWN_MAX wide (keeping OWN_TEXT_MIN for the text
+## beside it), then what is left is spread evenly over the gaps, none taller than GAP_MAX.
+func _spread() -> void:
+	var lv := L()
+	var spare: float = size.y - page_top - page_bottom - page.get_combined_minimum_size().y
+	if spare <= 1.0:
+		return
+	var k: float = size.x / float(lv.u)   # pixels a point
+	var inner: float = float(lv.u) - 32.0 - 2.0 * float(lv.pad) - 4.0   # the panel's inside width, in points
+	var max_w: float = minf(OWN_MAX, inner - 14.0 - OWN_TEXT_MIN)
+	var base_w: float = float(lv.own.x)
+	var row_h: float = maxf(own_win.get_combined_minimum_size().y, own_info.get_combined_minimum_size().y)
+	var w: float = clampf((row_h + spare) / k * WINDOW_RATIO, base_w, maxf(base_w, max_w))
+	var grow: float = maxf(0.0, w / WINDOW_RATIO * k - row_h)
+	var left: float = spare - grow
+	var gaps: int = page.get_child(0).get_children().filter(func(c): return c.visible).size() - 1 + 1   # the page's gaps, and the one above the gold line
+	var e: float = minf(px(GAP_MAX) - px(lv.gap), maxf(0.0, left) / float(maxi(gaps, 1)))
+	own_w = w
+	extra_gap = floorf(maxf(0.0, e))
+	_build_view()
+	if not _fits():
+		own_w = 0.0
+		extra_gap = 0.0
+		_build_view()
 
 
 ## Does the page fit between the margins?
@@ -1216,6 +1259,7 @@ func _page_col(gap: float) -> VBoxContainer:
 
 func _page_turn() -> void:
 	var v := _page_col(L().gap)
+	v.add_theme_constant_override("separation", px(L().gap) + int(extra_gap))
 	var p = s.seats[s.turn]
 	# top bar
 	var top := HBoxContainer.new()
@@ -1360,21 +1404,22 @@ func _active_panel(i: int) -> Control:
 	var lv := L()
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", _box(PANEL, OXBLOOD, px(2), 10, Vector2(px(lv.pad), px(lv.pad))))
-	pc.size_flags_vertical = Control.SIZE_EXPAND_FILL   # the height the windows leave goes to the dice
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", px(lv.gap))
 	pc.add_child(v)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", px(14))
 	v.add_child(top)
-	var own: Vector2 = lv.own
+	var ow: float = own_w if own_w > 0.0 else float(lv.own.x)
 	var state := "purgatory" if p.purgatory else ("leader" if _leader() == i else "normal")
-	top.add_child(_sin_window(i, Vector2(px(own.x), px(own.x / WINDOW_RATIO)), state))
+	own_win = _sin_window(i, Vector2(px(ow), px(ow / WINDOW_RATIO)), state)
+	top.add_child(own_win)
 	var info := VBoxContainer.new()
+	own_info = info
 	info.add_theme_constant_override("separation", 0)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(info)
-	info.add_child(_cinzel_label(seat_name(i), 20, SEAT_COLORS[i]))
+	info.add_child(_cinzel_label(seat_name(i), 20, SEAT_COLORS[i], true))
 	var sub := "%s · your turn" % sin_name(i) if p.sin != "" else "your turn"
 	if s.phase == Rules.OVER:
 		sub = "%s · the winner" % sin_name(i)
@@ -1383,10 +1428,11 @@ func _active_panel(i: int) -> Control:
 	elif Rules.final_leader(s) >= 0:
 		sub = "%s · your last turn" % sin_name(i)
 	info.add_child(_garamond_label(sub, 17, MUTED))
-	var score := _cinzel_label(str(p.points), lv.score, BONE)
+	var g4 := Control.new()
+	g4.custom_minimum_size = Vector2(0, px(4))   # 4 between the name line and the number
+	info.add_child(g4)
+	var score := _cinzel_label(str(p.points), lv.score, BONE, true)
 	info.add_child(score)
-	var line := _cinzel_label(_gold_line(i), 15, RED_TEXT if p.purgatory else GOLD)
-	info.add_child(line)
 	text = _garamond_label(_roll_short(i), 16, MUTED)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.visible = text.text != ""
@@ -1396,9 +1442,14 @@ func _active_panel(i: int) -> Control:
 		var stl := _garamond_label(st, 16, MUTED)
 		info.add_child(stl)
 		panels[i].tag = stl
+	# the spare height of the screen, spread over the gaps (_redraw sets extra_gap)
 	var sp := Control.new()
-	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sp.custom_minimum_size = Vector2(0, extra_gap)
 	v.add_child(sp)
+	# +90 THIS ROLL / 3 DICE READY / IN PURGATORY, centred directly above the dice
+	var line := _cinzel_label(_gold_line(i), 22, RED_TEXT if p.purgatory else GOLD)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(line)
 	# the dice: 1 to 4 at the big size in one row, 5 or more smaller in rows of 5
 	var faces: Array = []
 	var empty := 0
@@ -1551,7 +1602,7 @@ func _passive_label(key: String) -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 0)
 	pc.add_child(v)
-	var n := _cinzel_label(SHORT[key], 14, MUTED)
+	var n := _cinzel_label(SHORT[key], 14, MUTED, true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(n)
 	var l := _garamond_label("Always on", 16, MUTED)
@@ -1686,6 +1737,19 @@ func _view_over() -> void:
 ## "Pass the phone to", the next player's window, their name, a line about them, and the one button.
 func _page_pass(seat: int, sub: String, key: String, label: String, then: Callable) -> void:
 	var v := _page_col(14)
+	# the top bar: Log and Menu (How to play from the Menu)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", px(8))
+	header = _cinzel_label("ROUND %d · GOAL %d" % [s.round_number, int(s.cfg.win)], 13, MUTED)
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top.add_child(header)
+	log_btn = _small_button("log", "Log", _on_log)
+	help_btn = _small_button("menu", "Menu", _on_menu)
+	menu_btn = help_btn
+	top.add_child(log_btn)
+	top.add_child(help_btn)
+	v.add_child(top)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(sp)
@@ -1695,7 +1759,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	var c := CenterContainer.new()
 	c.add_child(_sin_window(seat, Vector2(px(220), px(220 / WINDOW_RATIO)), "leader"))
 	v.add_child(c)
-	var nm := _cinzel_label(seat_name(seat), 34, SEAT_COLORS[seat])
+	var nm := _cinzel_label(seat_name(seat), 34, SEAT_COLORS[seat], true)
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(nm)
 	text = _garamond_label(sub, 17, MUTED)
@@ -1758,7 +1822,7 @@ func _target_row(i: int, why: String, chosen: bool, bright: Callable, then: Call
 	var h := HBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
 	h.offset_left = px(12)
-	h.offset_right = -px(12)
+	h.offset_right = 0
 	h.add_theme_constant_override("separation", px(12))
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
@@ -1771,7 +1835,7 @@ func _target_row(i: int, why: String, chosen: bool, bright: Callable, then: Call
 	mid.add_theme_constant_override("separation", px(6))
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(mid)
-	mid.add_child(_cinzel_label(seat_name(i), 16, SEAT_COLORS[i] if why == "" else OFF))
+	mid.add_child(_cinzel_label(seat_name(i), 16, SEAT_COLORS[i] if why == "" else OFF, true))
 	var dice := HBoxContainer.new()
 	dice.add_theme_constant_override("separation", px(5))
 	dice.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1788,7 +1852,7 @@ func _target_row(i: int, why: String, chosen: bool, bright: Callable, then: Call
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	rl.size_flags_vertical = Control.SIZE_FILL
-	rl.custom_minimum_size = Vector2(px(92), 0)
+	rl.custom_minimum_size = Vector2(px(84), 0)
 	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right.add_child(rl)
 	if why == "":
@@ -1798,6 +1862,10 @@ func _target_row(i: int, why: String, chosen: bool, bright: Callable, then: Call
 		mark.custom_minimum_size = Vector2(px(24), px(24))
 		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		right.add_child(mark)
+	var pad := Control.new()
+	pad.custom_minimum_size = Vector2(px(12), 0)   # 12 to the right of the tick and the ring
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(pad)
 	return b
 
 
@@ -1831,7 +1899,7 @@ func _dice_row(seat: int, allowed: Callable, why := Callable()) -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", px(6))
 	h.add_child(col)
-	col.add_child(_cinzel_label(seat_name(seat), 16, SEAT_COLORS[seat]))
+	col.add_child(_cinzel_label(seat_name(seat), 16, SEAT_COLORS[seat], true))
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", px(8))
 	flow.add_theme_constant_override("v_separation", px(8))
@@ -1856,7 +1924,7 @@ func _die_button(key: String, face: int, off: bool, d: int, then: Callable, mark
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, _box(fill if st != "disabled" else Color(0, 0, 0, 0), border, px(3) if picked else px(1.5), 8, Vector2(0, 0)))
 	b.text = str(face)
-	b.add_theme_font_override("font", cinzel)
+	b.add_theme_font_override("font", cinzel_bold)
 	b.add_theme_font_size_override("font_size", int(d * 0.5))
 	var ink := DARK if (high and not off) else BONE
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
@@ -2216,8 +2284,11 @@ func _plate(i: int, w: int, name_size: float, score_size: float) -> Control:
 		cr.custom_minimum_size = Vector2(px(13), px(9))
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nr.add_child(cr)
-	nr.add_child(_cinzel_label(seat_name(i), name_size, DARK if leader else (BONE if p.purgatory else SEAT_COLORS[i])))
-	var pts := _cinzel_label(str(p.points), score_size, DARK if leader else BONE)
+	nr.add_child(_cinzel_label(seat_name(i), name_size, DARK if leader else (BONE if p.purgatory else SEAT_COLORS[i]), true))
+	var gap4 := Control.new()
+	gap4.custom_minimum_size = Vector2(0, px(4))   # 4 between the name line and the number
+	v.add_child(gap4)
+	var pts := _cinzel_label(str(p.points), score_size, DARK if leader else BONE, true)
 	pts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(pts)
 	pc.set_meta("points", pts)
@@ -2268,7 +2339,7 @@ func _die(face: int, d: int, lit := -1) -> Control:
 	if face != 0:
 		var l := Label.new()
 		l.text = str(shown)
-		l.add_theme_font_override("font", cinzel)
+		l.add_theme_font_override("font", cinzel_bold)
 		l.add_theme_font_size_override("font_size", int(d * 0.55))
 		l.add_theme_color_override("font_color", DARK if high else MUTED)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2321,7 +2392,7 @@ func _action_button(key: String, name: String, line: String, off: bool, then: Ca
 	v.add_theme_constant_override("separation", 0)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var n := _cinzel_label(name, 14, OFF if off else BONE)
+	var n := _cinzel_label(name, 14, OFF if off else BONE, true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(n)
@@ -2350,7 +2421,7 @@ func _primary(key: String, label: String, then: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = label
 	b.custom_minimum_size = Vector2(0, px(L().btn))
-	b.add_theme_font_override("font", cinzel)
+	b.add_theme_font_override("font", cinzel_bold)
 	b.add_theme_font_size_override("font_size", px(17))
 	for st in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(st, _box(GOLD if st != "pressed" else GOLD.darkened(0.15), Color(0, 0, 0, 0), 0, 8, Vector2(px(8), px(4))))
@@ -2371,7 +2442,7 @@ func _outline_button(key: String, label: String, then: Callable) -> Button:
 	b.text = label
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, px(L().btn))
-	b.add_theme_font_override("font", cinzel)
+	b.add_theme_font_override("font", cinzel_bold)
 	b.add_theme_font_size_override("font_size", px(15))
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, _box(Color(0, 0, 0, 0) if st != "pressed" else PANEL, LINE.lightened(0.3), px(1), 8, Vector2(px(10), px(4))))
@@ -2408,10 +2479,10 @@ func _box(fill: Color, border: Color, width: int, radius: int, margin: Vector2) 
 	return sb
 
 
-func _cinzel_label(t: String, pts: float, color: Color) -> Label:
+func _cinzel_label(t: String, pts: float, color: Color, bold := false) -> Label:
 	var l := Label.new()
 	l.text = t
-	l.add_theme_font_override("font", _tight(cinzel, px(pts), 0.2, 0.25))
+	l.add_theme_font_override("font", _tight(cinzel_bold if bold else cinzel, px(pts), 0.2, 0.25))
 	l.add_theme_font_size_override("font_size", px(pts))
 	l.add_theme_color_override("font_color", color)
 	return l
@@ -2427,6 +2498,10 @@ func _tight(base: Font, size_px: int, top: float, bottom: float) -> Font:
 	if not tight_fonts.has(k):
 		var f := FontVariation.new()
 		f.base_font = base
+		if base is FontVariation:
+			# a variation of a variation drops the inner one's weight: carry the font file and the weight over
+			f.base_font = base.base_font
+			f.variation_opentype = base.variation_opentype
 		f.spacing_top = -int(round(size_px * top))
 		f.spacing_bottom = -int(round(size_px * bottom))
 		tight_fonts[k] = f
@@ -2493,7 +2568,7 @@ func _fill_result() -> void:
 		row.add_child(_result_seat(x, w, "hit" if x == result.shown and result.change < 0 else "normal"))
 	v.add_child(row)
 	if result.change != 0:
-		var big := _cinzel_label(MatchLog.signed(result.change).replace("-", "−"), 96, BONE)
+		var big := _cinzel_label(MatchLog.signed(result.change).replace("-", "−"), 96, BONE, true)
 		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(big)
 		result_changes = _garamond_label("%d → %d" % [result.from, result.to], 20, MUTED)
@@ -2528,7 +2603,7 @@ func _result_seat(i: int, w: float, state: String) -> Control:
 	win.disabled = true
 	win.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(win)
-	var n := _cinzel_label(seat_name(i), 15, SEAT_COLORS[i])
+	var n := _cinzel_label(seat_name(i), 15, SEAT_COLORS[i], true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(n)
 	return col
@@ -2967,7 +3042,7 @@ func _button(key: String, label: String, then: Callable, main := false, off := f
 	b.disabled = off
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, BUTTON_H)
-	b.add_theme_font_override("font", cinzel)
+	b.add_theme_font_override("font", cinzel_bold)
 	b.add_theme_font_size_override("font_size", SIZE_TEXT)
 	var fill := GOLD if main else (BONE if chosen else PANEL)
 	var ink := DARK if (main or chosen) else TEXT

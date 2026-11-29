@@ -121,7 +121,7 @@ func _seen(n: Node) -> Array:
 
 ## The pass-the-phone page is up, for this player.
 func pass_to(n: int) -> bool:
-	return can_tap("ready") and shown().begins_with("Pass the phone to") and h.pass_name.text == "Player %d" % n
+	return can_tap("ready") and shown().contains("Pass the phone to") and h.pass_name.text == "Player %d" % n
 
 
 ## A seat's Sin, from its window.
@@ -158,6 +158,8 @@ func _initialize() -> void:
 	await test_display()
 	await test_layout(2340)
 	await test_layout(1920)
+	await test_spread(2340)
+	await test_spread(1920)
 	await test_transitions()
 	await test_free()
 	await test_menus()
@@ -1308,3 +1310,41 @@ func mark(key: String) -> String:
 func frames(n := 3) -> void:
 	for i in n:
 		await process_frame
+
+## Ben, 2026-11-29: the own panel has no dead band (the window grows to 140, the gold line sits on the dice, no gap over
+## 40), Cinzel Bold on dice, scores and names, and Log and Menu on the pass-the-phone page.
+func test_spread(height: int) -> void:
+	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], height)
+	check("at %d pass the phone has Log and Menu, and How to play opens from the Menu" % height, pass_to(1) and can_tap("log") and can_tap("menu"))
+	tap("menu")
+	tap("menu_rules")
+	check("at %d before the first turn the card still offers Deal them out and Pick Sins" % height, can_tap("got_it") and can_tap("deal") and can_tap("pick"))
+	tap("got_it")
+	tap("ready")
+	tap("roll")
+	await frames()
+	var k: float = h.size.x / float(h.LEVELS[h.level].u)
+	var win_w: float = h.own_win.size.x / k
+	var text_w: float = h.own_info.size.x / k
+	check("at %d the own window is at most 140 wide (%.0f) and the text beside it at least 170 (%.0f)" % [height, win_w, text_w], win_w <= 140.5 and text_w >= 169.5)
+	# the gold line: centred, directly above the dice
+	var line: Label = null
+	for c in h.panels[0].node.get_child(0).get_children():
+		if c is Label:
+			line = c
+	var dice: Rect2 = h.panels[0].roll.get_global_rect()
+	check("at %d +90 THIS ROLL is centred directly above the dice at 22" % height, line != null and line.text == "+90 THIS ROLL" and line.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER
+		and line.get_global_rect().end.y <= dice.position.y and dice.position.y - line.get_global_rect().end.y <= h.px(h.LEVELS[h.level].gap) + 2 and line.get_theme_font_size("font_size") == h.px(22))
+	# no empty gap taller than 40 between the page's parts, nor between the text and the gold line
+	var worst := 0.0
+	var parts: Array = h.page.get_child(0).get_children().filter(func(c): return c.visible)
+	for j in range(1, parts.size()):
+		worst = maxf(worst, parts[j].get_global_rect().position.y - parts[j - 1].get_global_rect().end.y)
+	var top_end: float = maxf(h.own_win.get_global_rect().end.y, h.own_info.get_global_rect().end.y)
+	worst = maxf(worst, line.get_global_rect().position.y - top_end)
+	check("at %d no empty gap on the turn screen is taller than 40 (tallest %.0f points)" % [height, worst / k], worst <= h.px(40) + 1.0)
+	var die_font: Font = h.n_dice(0)[0].get_child(0).get_theme_font("font")
+	var score_font: Font = h.panels[0].points.get_theme_font("font")
+	check("at %d dice numbers and scores are Cinzel Bold (700)" % height, die_font == h.cinzel_bold and score_font.base_font == h.CINZEL_FILE and score_font.variation_opentype == h.cinzel_bold.variation_opentype
+		and h.cinzel_bold.base_font == h.CINZEL_FILE and h.cinzel_bold.variation_opentype.get(TextServerManager.get_primary_interface().name_to_tag("wght")) == 700
+		and h.cinzel_bold.get_string_size("WAMBER", HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x > h.cinzel.get_string_size("WAMBER", HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x)
