@@ -1,15 +1,13 @@
-0.30.0, layout v2, iPhone only, upright only: the turn screen is now a table. Play two matches of 4 players passing one phone: one with Greed, Gluttony, Envy and Pride, and one with Wrath and Lust at the table.
-- The players sit in one row at the top and never move. The one whose turn it is lights up. Could you always tell whose turn it was?
-- Your score, your dice and the pot are on the table in the middle. Did you see dice fly to and from the pot?
-- Abilities are the row of three above the big button: tap one, then tap a window. Hold one to read it, or tap a greyed one to see why it is off. Could you tell what it would do before you used it?
-- A borrowed die has an orange ring and a tag with whose it is and how many turns are left. Did you know when it goes back?
-- Strike and Deal: the player picked chooses on a card on the table. Any wrong taps?
-- Entangling Allure: the die you pick in secret gets a frame and the word PICKED. Was it clear which one you had?
-- After a roll, the totals and the buttons wait until the last die has landed. Did that feel slow? Did anything jump, flicker or cover the dice while they landed?
-- The pass screen says what happened to you since your last turn. Did you read it?
-- New match: tap How to play. Are all eight rules on screen at once, with nothing cut off? Was any rule unclear?
-- Sin pick: tap each of the seven windows. Is the whole card readable above the Take button? After Player 1 picks, can the next player tell which Sins are gone and who took them?
-- Turn the phone on its side. The game should stay upright.
-- Anything too small to read or too small to tap? Say which screen.
-- Balance: does Greed run away? Are Gluttony or Envy dead? Is Hubris worth calling? Is a die at 50 a real choice?
-- Tell us the match length, which iPhone you used, and whether the phone was passed or laid flat.
+0.31.0, iPhone only, upright only. Play two matches of 4 players passing one phone: one with Greed, Gluttony, Envy and Pride, one with Wrath and Lust at the table. Bring one person who has never played.
+- Setup: enter a name for each player. Do the names show everywhere? Is any name cut off?
+- How to play: swipe through the eight cards. Was any rule unclear? Did the dice beside the rules help?
+- When it is your move, something pulses. Did it show you what to tap? Did the new player know when to end their turn? Was the pulse ever distracting?
+- Picking a player to attack: did the pulsing windows read as "tap one of these"?
+- Tap an armed ability again: does it back out?
+- Feast: can you see which die goes to the pot before you confirm?
+- Buy a die: does it land in the open slot every time?
+- Strike and Deal: the picked player chooses on a card. Is it clear what each choice costs? Did you miss seeing the score while the card was up?
+- Cut a Deal now costs 30. Does Greed still run away?
+- Is Feast worth using? Did anyone use Superiority?
+- Anything too small to read or tap? Say which screen.
+- Tell us the match length and which iPhone you used.
