@@ -41,7 +41,15 @@ const DARK := BG                      # words on gold
 const TEXT := BONE                    # older names, kept for the cards
 const DIM := MUTED
 const BAD := RED_TEXT
-const SEAT_COLORS := [Color("ff9d8f"), Color("6fb8ff"), Color("7fe08a"), Color("ffd24a")]
+const SEAT_COLORS := [Color("ff8fc7"), Color("6fb8ff"), Color("7fe08a"), Color("c3a0ff")]   # layout v2: P1 pink, P4 violet (no seat is gold)
+## Layout v2 colours (docs/layout-v2.md): one job each.
+const TABLE_FILL := Color("241b22")   # the table surface placeholder
+const TABLE_RIM := Color("3b2c35")    # the table's edge
+const LINE2 := Color("6b5e68")        # outlines of tokens, Menu, Cancel; a non-scoring die's edge
+const LEADER := Color("c9cfdb")       # the leader's crown and plate, nothing else
+const TARGETABLE := Color("3fd6c1")   # a seat you can fire on
+const BORROWED := Color("ff9f43")     # a borrowed or arriving die
+const DANGER := Color("ff5c57")       # Purgatory, a loss, an off-limits reason
 
 const W := 992           # the cards' content width (How to play, a Sin, the log, the picker, the menus): 16 points each side, as the turn screen
 const SIZE_SMALL := 34   # the cards' text sizes, in pixels of the 1080-wide screen
@@ -103,6 +111,23 @@ static var still := false    # no transitions at all: set by the tests and the s
 static var test_notes := true   # ONE switch (on for now, Ben 2026-11-29): the Test notes button on the main menu and the pass-the-phone page; off for a release build
 const NOTES_FILE := "res://docs/what-to-test.md"   # the testers' notes, bundled by the export's include_filter; also the TestFlight What to Test text (ios.yml)
 static var fake_safe := false   # DEBUG switch (off): an iPhone's safe area on desktop (59 pt top, 34 pt bottom of a 393x852 pt screen), the unsafe zones drawn as red bars
+## DEBUG (off): a named device's point size and safe area (DEVICES), for the tests and screenshots; the unsafe zones drawn red.
+static var fake_device := ""
+## Points and insets (top, bottom, left, right) of the devices the turn screen is laid out for (docs/layout-v2.md).
+const DEVICES := {
+	"iphone": {"w": 393.0, "h": 852.0, "t": 59.0, "b": 34.0, "l": 0.0, "r": 0.0},
+	"se": {"w": 375.0, "h": 667.0, "t": 20.0, "b": 0.0, "l": 0.0, "r": 0.0},
+	"iphone17": {"w": 402.0, "h": 874.0, "t": 62.0, "b": 34.0, "l": 0.0, "r": 0.0},
+	"mini_p": {"w": 756.0, "h": 1158.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"mini_l": {"w": 1158.0, "h": 756.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"pro_p": {"w": 1032.0, "h": 1376.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"pro_l": {"w": 1376.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"pro_half": {"w": 688.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"pro_third": {"w": 459.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"mini_half": {"w": 378.0, "h": 1158.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"duo_folded": {"w": 466.0, "h": 678.0, "t": 0.0, "b": 0.0, "l": 0.0, "r": 84.0},   # insets not published: the 84 pt side rail of one third-party source
+	"duo_open": {"w": 669.0, "h": 951.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},   # insets not published: an iPad's
+}
 static var real_art := true  # ONE switch (on by default, Ben 2026-11-29): the real window art (<sin>_window.png) in every Sin window slot; else a flat fill and the Sin's name
 var animate := true          # transitions on; off while still or headless (_init)
 var seen_view := ""          # the view at the last redraw: a new one fades in
@@ -553,12 +578,12 @@ func event_line(r: Dictionary, key := "") -> String:
 				out += " %s gained %d." % [t, change]
 		"strike":
 			if r.choice == "die":
-				out = "%s used %s on %s, who chose to give a die for %s." % [me, ab, t, rounds_text(int(s.cfg.strike_rounds))]
+				out = "%s used %s on %s, who chose to lend a die %s." % [me, ab, t, loan_words(int(s.cfg.strike_rounds), "their")]
 			else:
 				out = "%s used %s on %s, who chose to lose points: %d lost." % [me, ab, t, r.paid]
 		"deal":
 			if r.choice == "die":
-				out = "%s used %s on %s, who chose to give a die for %s." % [me, ab, t, rounds_text(int(s.cfg.deal_rounds))]
+				out = "%s used %s on %s, who chose to lend a die %s." % [me, ab, t, loan_words(int(s.cfg.deal_rounds), "their")]
 			else:
 				out = "%s used %s on %s, who chose to pay %d." % [me, ab, t, r.paid]
 		"whisper":
@@ -716,6 +741,10 @@ func _on_main_rules() -> void:
 ## display's safe rect in screen pixels, scaled by the stretch. Only on a phone or tablet: a desktop's "safe area" is
 ## its work area, so a desktop gets none (or fake_safe's iPhone).
 func safe_insets() -> Array:
+	if fake_device != "" and DEVICES.has(fake_device):
+		var d: Dictionary = DEVICES[fake_device]
+		var kd: float = get_parent_area_size().x / float(d.w)   # viewport units a point of this device
+		return [d.l * kd, d.t * kd, d.r * kd, d.b * kd]
 	if fake_safe:
 		var full: Vector2 = get_parent_area_size()
 		if full.y < 2.0 * full.x:
@@ -791,13 +820,13 @@ func _overlay(fill: Color) -> Control:
 
 ## fake_safe: the unsafe zones as translucent red bars over everything.
 func _place_bars() -> void:
-	if not fake_safe or not is_inside_tree():
+	if not (fake_safe or fake_device != "") or not is_inside_tree():
 		return
 	if safe_bars == null:
 		safe_bars = CanvasLayer.new()
 		safe_bars.layer = 100
 		add_child(safe_bars)
-		for i in 2:
+		for i in 4:
 			var r := ColorRect.new()
 			r.color = Color(1, 0, 0, 0.35)
 			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -808,6 +837,10 @@ func _place_bars() -> void:
 	safe_bars.get_child(0).size = Vector2(w, safe_t)
 	safe_bars.get_child(1).position = Vector2(g.x - safe_l, g.y + size.y)
 	safe_bars.get_child(1).size = Vector2(w, safe_b)
+	safe_bars.get_child(2).position = Vector2(g.x - safe_l, g.y - safe_t)
+	safe_bars.get_child(2).size = Vector2(safe_l, size.y + safe_t + safe_b)
+	safe_bars.get_child(3).position = Vector2(g.x + size.x, g.y - safe_t)
+	safe_bars.get_child(3).size = Vector2(safe_r, size.y + safe_t + safe_b)
 
 
 ## The result card is drawn over the table (_fill_result); built empty here.
@@ -1376,7 +1409,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		if d != 0:
 			bits.append(MatchLog.signed(d).replace("−", "-"))
 		if s.seats[i].dice < dice_before[i]:
-			bits.append("die lent" if k == "strike" or k == "deal" else "die taken")
+			bits.append("Die lent" if k == "strike" or k == "deal" else "Die taken")
 		if r.get("target", -1) == i:
 			if k == "aura":
 				bits.append("slowed")
@@ -1385,7 +1418,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 			elif k == "whisper":
 				bits.append("swapped")
 		if not bits.is_empty():
-			flash[i] = " ".join(bits)
+			flash[i] = " · ".join(bits)
 	var line: String = result_line(r, k) if not r.is_empty() else event
 	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0:
 		line += " It cost %d." % Sins.cost(s.cfg, key)
@@ -1418,7 +1451,7 @@ func result_line(r: Dictionary, k: String) -> String:
 			out = "%s's %d was rerolled: it came up %d." % [t, r.was, r.face]
 		"strike", "deal":
 			if r.choice == "die":
-				out = "%s gave a die for %s." % [t, rounds_text(int(s.cfg[k + "_rounds"]))]
+				out = "%s lent a die %s." % [t, loan_words(int(s.cfg[k + "_rounds"]), "your" if r.by == s.turn else "their")]
 			else:
 				out = "%s chose to %s %d." % [t, "lose" if k == "strike" else "pay", r.paid]
 		"whisper":
@@ -1457,7 +1490,10 @@ func _on_result_ok() -> void:
 # ---- drawing (0.28.0)
 
 ## Points to pixels: points of a 390-wide screen (375 at the small level), scaled by this screen's width.
+## Layout v2: while the turn screen is drawn (pt_on), points are layout points of this screen (pt_k, _frames).
 func px(n: float) -> int:
+	if pt_on:
+		return int(round(n * pt_k))
 	return int(round(n * size.x / float(LEVELS[level].u)))
 
 
@@ -1481,6 +1517,9 @@ func _redraw() -> void:
 	extra_gap = 0.0
 	squeeze = false
 	_build_view()
+	if v2_on:
+		_cards()
+		return
 	if not _fits():
 		squeeze = true
 		_build_view()
@@ -1549,9 +1588,11 @@ func _build_view() -> void:
 	panels = []
 	for i in s.seats.size():
 		panels.append({})
-	for i in s.seats.size():
-		var tile := _seat_tile(i)
-		orphans.append(tile)
+	v2_on = view == "turn" and s.phase != Rules.OVER
+	if not v2_on:
+		for i in s.seats.size():
+			var tile := _seat_tile(i)
+			orphans.append(tile)
 	if view == "handover":
 		_view_handover()
 	elif view == "handback":
@@ -1580,9 +1621,9 @@ func _page_col(gap: float) -> VBoxContainer:
 	return v
 
 
-# ---- the turn screen
+# ---- the turn screen before layout v2 (the win screen still uses it: Phase B)
 
-func _page_turn() -> void:
+func _page_turn_old() -> void:
 	var v := _page_col(L().gap)
 	v.add_theme_constant_override("separation", px(L().gap) + int(extra_gap))
 	# the top bar: the round, the pot (always on), Menu (the match log is in it)
@@ -1713,7 +1754,7 @@ func _seat_tile(i: int) -> Control:
 		for j in n:
 			var dd := _die(p.last_roll[j], sd)
 			if j >= n - borrowed:
-				_ring(dd, SEAT_COLORS[1], px(1.5))
+				_ring(dd, BORROWED, px(1.5))
 			roll.add_child(dd)
 		zone.add_child(roll)
 		if info.has("why"):
@@ -1730,7 +1771,7 @@ func _seat_tile(i: int) -> Control:
 			if p.armed:
 				tag.add_theme_color_override("font_color", GOLD)
 			elif _lent(i) > 0:
-				tag.add_theme_color_override("font_color", SEAT_COLORS[1])
+				tag.add_theme_color_override("font_color", BORROWED)
 	if tag.text != "":
 		zone.add_child(tag)
 	col.add_child(_hold(zone, px(lv.zone), px(wsize.x)))
@@ -2146,7 +2187,7 @@ func _view_handover() -> void:
 	var p = s.seats[s.turn]
 	_page_pass(s.turn, "%s · %d points%s" % [sin_name(s.turn), p.points, " · in Purgatory" if p.purgatory else ""], "ready", "I'm %s" % seat_name(s.turn), _on_ready)
 	if returned != "":
-		var rl := _garamond_label(returned, 17, SEAT_COLORS[1])
+		var rl := _garamond_label(returned, 17, BORROWED)
 		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		rl.set_meta("returned", true)
@@ -2477,7 +2518,7 @@ func _view_ability() -> void:
 		var t: int = a.target
 		var v := _page_col(14)
 		var cost: int = int(s.cfg.strike_loss) if k == "strike" else int(s.cfg.deal_pay)
-		var rounds := rounds_text(int(s.cfg[k + "_rounds"]))
+		var rounds := loan_words(int(s.cfg[k + "_rounds"]), "their")
 		_ability_head(v, "PASS THE PHONE TO", seat_name(t), "%s used %s on you. Choose one." % [who(by), card.name], SEAT_COLORS[t])
 		title.add_theme_color_override("font_color", SEAT_COLORS[t])
 		var no_points := Rules.block(s, act.key, act_args({"choice": "points"}))
@@ -2485,7 +2526,7 @@ func _view_ability() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", px(8))
 		row.add_child(_action_button("choose_points", "Lose %d" % cost if k == "strike" else "Pay %d" % cost, "points" if no_points == "" else _short(k, no_points), no_points != "", _on_choice.bind("points")))
-		row.add_child(_action_button("choose_die", "Give a die", "for %s" % rounds if no_die == "" else "2 dice left", no_die != "", _on_choice.bind("die")))
+		row.add_child(_action_button("choose_die", "Lend a die", rounds if no_die == "" else "2 dice left", no_die != "", _on_choice.bind("die")))
 		v.add_child(row)
 		_ability_bottom(v, false)
 		return
@@ -2824,6 +2865,8 @@ class _Crown extends Control:
 ## bought (face -1: dashed outline, "New next turn", or "New" when small). A face below -1 is a non-scoring look for the
 ## face -2 - face (a die that cannot make a pair).
 func _die(face: int, d: int, lit := -1, label := "NEW") -> Control:
+	if pt_on:
+		return _die_v2(face, d, label)
 	var pc := Panel.new()
 	pc.custom_minimum_size = Vector2(d, d)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3684,7 +3727,7 @@ func _badge_words(k: String, i: int) -> String:
 		"spark":
 			# read by whoever holds the phone (on another's turn, not Wrath): names, never "you" or "their"; what an armed
 			# Pride's Superiority costs on a line of its own, and nothing when it costs nothing
-			var words := "reroll P%d's %d" % [i + 1, q.last_roll[_spark_die(i)]]
+			var words := "reroll %d" % q.last_roll[_spark_die(i)]   # under the seat's own window: the seat is where it is shown
 			if sup > 0:
 				words += "\n%s -%d" % ([sin_name(by), sup] if by != s.turn else ["you", sup])
 			return words
@@ -4049,7 +4092,7 @@ func _armed_note() -> String:
 	var k := act_key()
 	var a: Dictionary = act.args
 	if act.key == "grasp" and not a.has("key"):
-		return "Copy below"
+		return "Pick a copy"
 	if k == "hubris" or k == "glance":
 		return "Roll below"
 	if k == "allure":
@@ -4081,12 +4124,12 @@ func _armed_primary(key: String, label: String, then: Callable) -> Button:
 	if act.is_empty():
 		return _primary(key, label, then)
 	var k := act_key()
-	var words := "Pick what to copy"
+	var words := "Pick a copy"
 	var a: Dictionary = act.args
 	if act.key == "grasp" and not a.has("key"):
-		words = "Pick what to copy"
+		words = "Pick a copy"
 	elif ["strike", "deal"].has(k) and a.has("target"):
-		words = "%s chooses on their window" % seat_name(a.target)
+		words = "%s chooses on the table" % seat_name(a.target)
 	elif k == "allure":
 		if a.has("pick_a") and a.has("pick_b"):
 			words = "Tap whose die you take"
@@ -4141,10 +4184,10 @@ func _armed_hint() -> String:
 	var p = s.seats[s.turn]
 	var k := act_key()
 	var a: Dictionary = act.args
-	var turns := func(n: int) -> String: return "your next turn" if n == 1 else "your next %d turns" % n
+	var turns := func(n: int) -> String: return loan_words(n, "your")
 	if act.key == "grasp" and not a.has("key"):
 		var c: int = Rules.cost_now(s, s.turn, "grasp")
-		return "Pick what to copy%s: it works as it does for its owner." % ((", for %d" % c) if c > 0 else "")
+		return "Pick a copy%s: it works as it does for its owner." % ((", for %d" % c) if c > 0 else "")
 	match k:
 		"feast":
 			var j := _feast_die(s.turn)
@@ -4162,8 +4205,8 @@ func _armed_hint() -> String:
 		"strike", "deal":
 			var lose := ("lose %d" if k == "strike" else "pay you %d") % int(s.cfg.strike_loss if k == "strike" else s.cfg.deal_pay)
 			if a.has("target"):
-				return "%s chooses on their window: %s, or lend you a die for %s." % [seat_name(a.target), lose.replace("pay you", "pay you"), turns.call(int(s.cfg[k + "_rounds"]))]
-			return "Tap a player: they %s or lend you a die for %s." % [lose, turns.call(int(s.cfg[k + "_rounds"]))]
+				return "%s chooses on the table: %s, or lend you a die %s." % [seat_name(a.target), lose, turns.call(int(s.cfg[k + "_rounds"]))]
+			return "Tap a player: they %s or lend you a die %s." % [lose, turns.call(int(s.cfg[k + "_rounds"]))]
 		"allure":
 			if a.has("pick_a") and a.has("pick_b"):
 				return "Both picked a %d: tap whose die you keep." % s.seats[a.a].last_roll[a.pick_a]
@@ -4202,7 +4245,7 @@ func _hint_now(any_ability: bool) -> String:
 		if l.taker == s.turn:
 			var after: int = l.left - (0 if l.fresh else 1)
 			var when := "after this turn" if after <= 0 else ("after your next turn" if after == 1 else "after %d more turns" % after)
-			return "The blue die is %s's. It goes back %s." % [seat_name(l.owner), when]
+			return "The ringed die is %s's. It goes back %s." % [seat_name(l.owner), when]
 	if fl >= 0 and (s.phase == Rules.FATE or s.phase == Rules.GAMBIT):
 		return "You hold the score to beat." if fl == s.turn else "You need %d more to win." % need_to_win(s.turn)
 	if s.round_number == 1 and act.is_empty():
@@ -4230,10 +4273,11 @@ func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 
 ## A borrowed die in the tray: ringed blue, tagged with its lender and the turns left.
 func _loan_tag(d: Control, l: Dictionary) -> void:
-	_ring(d, SEAT_COLORS[1], px(3))
+	_ring(d, BORROWED, px(3))
 	var after: int = l.left - (0 if l.fresh else 1)
 	# 11 points at least: the longest words that fit across the die (the hint over the rows says when it goes back)
-	var fs: int = px(11)
+	var tag_pt := 13.0 if pt_on else 11.0
+	var fs: int = px(tag_pt)
 	var room: float = d.custom_minimum_size.x - px(4) - 2 * px(3)
 	var words: String = "P%d" % (l.owner + 1)
 	for w in ["P%d · %s" % [l.owner + 1, "LAST" if after <= 0 else "%d MORE" % after], "P%d · %s" % [l.owner + 1, "LAST" if after <= 0 else str(after)]]:
@@ -4241,10 +4285,10 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 			words = w
 			break
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _box(SEAT_COLORS[1], Color(0, 0, 0, 0), 0, px(4), Vector2(px(3), 0)))
+	pc.add_theme_stylebox_override("panel", _box(BORROWED, Color(0, 0, 0, 0), 0, 4 if pt_on else px(4), Vector2(px(3), 0)))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.clip_contents = true
-	var lab := _cinzel_label(words, 11, DARK, true)
+	var lab := _cinzel_label(words, tag_pt, DARK, true)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(lab)
@@ -4261,6 +4305,8 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 	pc.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	pc.set_meta("loan_tag", words)
 	d.set_meta("loan", "P%d" % (l.owner + 1))
+	if d.has_meta("pips"):
+		d.get_meta("pips").cut = px(2) + lab.get_minimum_size().y   # the pips stay above the tag
 
 
 ## The picked Sin's two abilities on the pick screen, at reading size.
@@ -4316,6 +4362,11 @@ func _effects() -> void:
 func _place(where: String) -> Rect2:
 	if where == "pot" and pot_chip != null:
 		return pot_chip.get_global_rect()
+	if where == "tray" and tray != null and v2_on:
+		var kids: Array = tray.get_children().filter(func(c): return not c.is_queued_for_deletion())
+		if not kids.is_empty():
+			return kids[-1].get_global_rect()
+		return Rect2(tray.get_global_rect().position, Vector2(tray.size.y, tray.size.y))
 	if where == "tray" and tray != null:
 		var r := tray.get_global_rect()
 		return Rect2(r.end - Vector2(r.size.y, r.size.y), Vector2(r.size.y, r.size.y))
@@ -4332,10 +4383,19 @@ func _fly(f: Dictionary) -> void:
 	var to := _place(str(f.to))
 	if from.size == Vector2.ZERO or to.size == Vector2.ZERO:
 		return
-	var d := _die(int(f.face) if int(f.face) > 0 else 6, px(40))
-	d.top_level = true
-	d.z_index = 50
-	add_child(d)
+	var d: Control
+	if v2_on and fx_layer != null and is_instance_valid(fx_layer):
+		# layout v2: the die flies on the effects layer, over the board and under the controls
+		pt_on = true
+		d = _die(int(f.face) if int(f.face) > 0 else 6, int(lay.die * pt_k * 0.8))
+		pt_on = false
+		fx_layer.add_child(d)
+	else:
+		d = _die(int(f.face) if int(f.face) > 0 else 6, px(40))
+		d.top_level = true
+		d.z_index = 50
+		add_child(d)
+	d.set_meta("flying", true)
 	d.global_position = from.get_center() - d.custom_minimum_size / 2.0
 	var tw := d.create_tween()
 	tw.tween_property(d, "global_position", to.get_center() - d.custom_minimum_size / 2.0, ANIM_FLY).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
@@ -4479,3 +4539,1072 @@ func _screen_level() -> String:
 		if avail / (size.x / float(LEVELS[lv].u)) >= LEVEL_NEED[lv] - 0.5:
 			return lv
 	return "small"
+
+
+# ---- layout v2: the turn screen (docs/layout-v2.md)
+# The page is three layers over the whole screen: the board (the seats and the table), the effects layer (flying dice),
+# then the controls (the top bar, the hint, the tokens, the bottom button, the cards on the table). Every zone has a
+# fixed frame for this screen and player count (_frames), in layout points (pt_k viewport units each).
+
+const TABLE_MAX := 360.0     # the table is at most this tall; spare height sits between it and the controls
+const CONTROLS_MAX := 430.0  # the controls column is at most this wide (portrait), centred
+var pt_on := false           # px() is in layout points: the turn screen is being drawn
+var v2_on := false           # this redraw's page is the layout v2 turn screen
+var pt_k := 1.0              # viewport units a layout point (the turn screen)
+var lay := {}                # this redraw's frames (_frames)
+var fx_layer: Control        # the effects layer: flying dice
+var token_row: HBoxContainer # the tokens
+var table_node: Control      # the table surface (one node: TableSurface)
+var hint_override := ""      # shown once in the hint, at the next redraw
+var press_key := ""          # a token held down (long press)
+var long_done := false       # ... and its long press has shown the detail: the release does nothing
+
+
+## The screen in real points: the faked device, the phone's own (pixels over its scale), else guessed from its shape.
+func screen_points(full: Vector2) -> Vector2:
+	var a: float = full.y / maxf(full.x, 1.0)
+	if fake_device != "" and DEVICES.has(fake_device):
+		var d: Dictionary = DEVICES[fake_device]
+		return Vector2(d.w, d.w * a)
+	if OS.has_feature("mobile"):
+		var sc: float = DisplayServer.screen_get_scale()
+		var win := Vector2(DisplayServer.window_get_size())
+		if sc >= 1.5 and win.x > 0.0:
+			return Vector2(win.x / sc, win.x / sc * a)
+	if a >= 1.95:
+		return Vector2(393.0, 393.0 * a)
+	if a >= 1.7:
+		return Vector2(375.0, 375.0 * a)
+	return Vector2(852.0 / a, 852.0)
+
+
+## The frames of docs/layout-v2.md for this screen and table size, in layout points from the safe area's top-left.
+## Sets pt_k. The model is the doc's, line for line.
+func _frames() -> Dictionary:
+	var full: Vector2 = size + Vector2(safe_l + safe_r, safe_t + safe_b)
+	var pts := screen_points(full)
+	var real_k: float = full.x / pts.x   # viewport units a real point
+	var T: float = safe_t / real_k
+	var B: float = safe_b / real_k
+	var zoom: float = maxf(1.0, minf(pts.x / 393.0, pts.y / 852.0))
+	var land: bool = pts.x > pts.y
+	var need: float = (6.0 + 118.0 + 129.0 + 8.0 + 158.0 + 8.0) if land else (6.0 + 44.0 + 8.0 + 118.0 + 129.0 + 8.0 + 158.0 + 8.0 + 44.0 + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
+	if (pts.y - T - B) / zoom < need:
+		zoom = (pts.y - T - B) / need
+	pt_k = real_k * zoom
+	var H: float = pts.y / zoom
+	var ws: float = size.x / pt_k   # the safe area, in layout points
+	var hs: float = size.y / pt_k
+	var tight: bool = H < 800.0
+	var tok: float = 52.0 if tight else 56.0
+	var btn_h: float = 48.0 if tight else 52.0
+	var y0 := 6.0
+	var y1: float = hs - 8.0
+	var f := {"land": land, "tight": tight, "zoom": zoom, "w": ws, "h": hs}
+	var bw: float
+	var bx := 16.0
+	var sy: float
+	var win: float
+	var seats_h: float
+	if not land:
+		win = 118.0 if tight else 150.0
+		bw = ws - 32.0
+		seats_h = win + 129.0
+		var rest: float = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
+		if rest < 158.0 and win > 118.0:
+			win = maxf(118.0, win - (158.0 - rest))
+			seats_h = win + 129.0
+			rest = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
+		var table: float = minf(rest, TABLE_MAX)
+		var spare: float = rest - table
+		var cw: float = minf(bw, CONTROLS_MAX)
+		var cx: float = 16.0 + (bw - cw) / 2.0
+		var y := y0
+		f.bar = Rect2(16, y, bw, 44)
+		y += 52.0
+		f.seats = Rect2(16, y, bw, seats_h)
+		sy = y
+		y += seats_h + 8.0
+		f.table = Rect2(16, y, bw, table)
+		y += table + 8.0 + spare
+		f.hint = Rect2(cx, y, cw, 44)
+		y += 52.0
+		f.tokens = Rect2(cx, y, cw, tok)
+		y += tok + 8.0
+		f.bottom = Rect2(cx, y, cw, btn_h)
+	else:
+		var ctl: float = clampf(ws * 0.3, 320.0, 400.0)
+		bw = ws - 32.0 - 8.0 - ctl
+		var cx2: float = 16.0 + bw + 8.0
+		var avail: float = y1 - y0
+		win = minf(minf(220.0, maxf(118.0, avail - 129.0 - 8.0 - 260.0)), (bw - 8.0) / 2.0 / WINDOW_RATIO)
+		seats_h = win + 129.0
+		var rest2: float = avail - seats_h - 8.0
+		sy = y0
+		f.bar = Rect2(cx2, y0, ctl, 44)
+		f.seats = Rect2(bx, y0, bw, seats_h)
+		f.table = Rect2(bx, y0 + seats_h + 8.0, bw, minf(rest2, TABLE_MAX))
+		f.bottom = Rect2(cx2, y1 - btn_h, ctl, btn_h)
+		f.tokens = Rect2(cx2, y1 - btn_h - 8.0 - tok, ctl, tok)
+		f.hint = Rect2(cx2, y1 - btn_h - 8.0 - tok - 8.0 - 44.0, ctl, 44)
+	f.win = win
+	var n: int = s.seats.size()
+	var colw: float = (bw - (n - 1) * 8.0) / n
+	var ww: float = minf(colw, win * WINDOW_RATIO)
+	var wh: float = ww / WINDOW_RATIO
+	var sw: float = minf(colw, ww + 40.0)
+	f.cols = []
+	for i in n:
+		var c: float = bx + i * (colw + 8.0)
+		var sx: float = c + (colw - sw) / 2.0
+		f.cols.append({"column": Rect2(c, sy, colw, seats_h), "window": Rect2(c + (colw - ww) / 2.0, sy + win - wh, ww, wh),
+			"plate": Rect2(sx, sy + win + 4.0, sw, 22), "dice": Rect2(sx, sy + win + 30.0, sw, 51), "strip": Rect2(sx, sy + win + 85.0, sw, 44)})
+	# the table's parts, from the table's own top-left
+	var tw: float = f.table.size.x
+	var th: float = f.table.size.y
+	var roomy: bool = th >= 212.0
+	var pad: float = 14.0 if roomy else 8.0
+	var pot: float = 56.0 if roomy else 48.0
+	f.die = 56.0 if roomy else 48.0
+	var iw: float = tw - 2.0 * pad
+	var sc_y: float = pad + 20.0 + (4.0 if roomy else 2.0)
+	var sc_h: float = 48.0 if roomy else 44.0
+	var ln_y: float = sc_y + sc_h + (4.0 if roomy else 2.0)
+	f.roomy = roomy
+	f.t_name = Rect2(pad, pad, iw - pot - 8.0, 20)
+	f.t_score = Rect2(pad, sc_y, iw - pot - 8.0, sc_h)
+	f.t_line = Rect2(pad, ln_y, iw, 44.0 if roomy else 22.0)
+	f.t_pot = Rect2(tw - pad - pot, pad, pot, pot)
+	f.t_dice = Rect2(pad, th - pad - f.die, iw, f.die)
+	f.card = Rect2(f.table.position + Vector2(8, 8), Vector2(tw - 16.0, th - 16.0))
+	return f
+
+
+## A full-screen layer of the turn screen; it takes no taps itself.
+func _layer(parent: Control, name: String) -> Control:
+	var c := Control.new()
+	c.name = name
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(c)
+	return c
+
+
+## Puts a node at a frame given in layout points (its parent's own).
+func _put(parent: Control, n: Control, r: Rect2) -> Control:
+	if n.get_parent() != null:
+		n.get_parent().remove_child(n)
+	parent.add_child(n)
+	n.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	n.custom_minimum_size = r.size * pt_k
+	n.position = r.position * pt_k
+	n.size = r.size * pt_k
+	return n
+
+
+## The turn screen (layout v2). The win screen keeps the old one until Phase B.
+func _page_turn() -> void:
+	if s.phase == Rules.OVER:
+		_page_turn_old()
+		return
+	pt_on = true
+	lay = _frames()
+	var root := Control.new()
+	root.name = "turn"
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_root.add_child(root)
+	page = root
+	var board := _layer(root, "board")
+	fx_layer = _layer(root, "effects")
+	var ui := _layer(root, "controls")
+	var focus: int = s.turn
+	# the seats: one fixed row in seat order; the player whose turn it is lights up in place
+	for i in s.seats.size():
+		_put(board, _seat_v2(i, focus), lay.cols[i].column)
+	# the table: the score, the dice and the pot on one surface
+	_put(board, _table_v2(focus), lay.table)
+	# the top bar: the round (or FINAL ROUND), Menu
+	_top_bar(ui)
+	# Strike's or Deal's choice, or Jealous Grasp's copies: a card on the table, in the chooser's seat colour
+	var card := _table_card()
+	if card != null:
+		_put(ui, card, lay.card)
+	# the one instruction: the hint line
+	title = _garamond_label("", 16, BONE)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.set_meta("hint", true)
+	_put(ui, title, lay.hint)
+	# the tokens and the bottom button
+	buttons = Control.new()
+	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ctl: Rect2 = lay.tokens.merge(lay.bottom)
+	_put(ui, buttons, ctl)
+	token_row = HBoxContainer.new()
+	token_row.add_theme_constant_override("separation", px(8))
+	token_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(buttons, token_row, Rect2(lay.tokens.position - ctl.position, lay.tokens.size))
+	var any := _tokens()
+	var bottom := _bottom_v2()
+	if bottom != null:
+		_put(buttons, bottom, Rect2(lay.bottom.position - ctl.position, lay.bottom.size))
+	title.text = _hint_now(any)
+	if s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and ["hubris", "glance"].has(act_key()):
+		title.text = _armed_hint()
+	if flash_line != "":
+		title.text = flash_line   # what the last ability did, in full, until the next tap
+	if hint_override != "":
+		title.text = hint_override
+		hint_override = ""
+	pt_on = false
+
+
+## The top bar: ROUND 4 · TO 1000, or FINAL ROUND · BEAT 1040 in its place; Menu on the right.
+func _top_bar(ui: Control) -> void:
+	var bar: Rect2 = lay.bar
+	header = _cinzel_label("ROUND %d · TO %d" % [s.round_number, int(s.cfg.win)], 13, MUTED, true)
+	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_put(ui, header, Rect2(bar.position, Vector2(bar.size.x - 72, bar.size.y)))
+	var fl := Rules.final_leader(s)
+	final_box = PanelContainer.new()
+	final_box.add_theme_stylebox_override("panel", _box(Color(BONE, 0.06), BONE, px(1.5), 10, Vector2(px(8), 0)))
+	final_label = _cinzel_label("", 13, BONE, true)
+	final_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	final_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	final_box.add_child(final_label)
+	final_box.visible = fl >= 0
+	if final_box.visible:
+		header.visible = false
+		var words := "FINAL ROUND · BEAT %d" % s.seats[fl].points
+		if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px(13)).x > px(bar.size.x - 72 - 20):
+			words = "FINAL · BEAT %d" % s.seats[fl].points
+		final_label.text = words
+		_put(ui, final_box, Rect2(bar.position + Vector2(0, 6), Vector2(bar.size.x - 72, bar.size.y - 12)))
+	help_btn = _outline_button("menu", "Menu", _on_menu)
+	help_btn.add_theme_font_size_override("font_size", px(13))
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		help_btn.add_theme_stylebox_override(st, _box(Color(0, 0, 0, 0) if st != "pressed" else PANEL, LINE2, px(1.5), 10, Vector2(px(6), 0)))
+	menu_btn = help_btn
+	_put(ui, help_btn, Rect2(Vector2(bar.end.x - 64, bar.position.y), Vector2(64, 44)))
+
+
+## A seat (v2): a column of fixed frames, the arched window, the plate, the rival dice, the strip. Nothing on the art.
+func _seat_v2(i: int, focus: int) -> Control:
+	var p = s.seats[i]
+	var c: Dictionary = lay.cols[i]
+	var o: Vector2 = c.column.position
+	var col := Control.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.set_meta("seat", i)
+	var info := _arm_info(i)
+	var state := "normal"
+	if i == focus:
+		state = "active"
+	if p.purgatory:
+		state = "purgatory" if i != focus else "active_purgatory"
+	if info.has("why"):
+		state = "dimmed"
+	elif info.get("picked", false):
+		state = "picked"
+	elif info.get("target", false):
+		state = "target"
+	elif info.get("choose", false):
+		state = "choose"
+	elif flash.has(i) and str(flash[i]).begins_with("-") and i != focus:
+		state = "hit"
+	var win := _arch_window(i, c.window.size, state)
+	_put(col, win, Rect2(c.window.position - o, c.window.size))
+	if info.get("target", false) or info.get("picked", false):
+		btn["target%d" % i] = win
+		var bw := str(info.get("badge", ""))
+		win.set_meta("words", bw.left(1).to_upper() + bw.substr(1))
+	var plate := _plate_v2(i)
+	_put(col, plate, Rect2(c.plate.position - o, c.plate.size))
+	# the rival dice: 24 pt with pips, up to what two rows hold; smaller only past that. The active seat's are on the table.
+	var hold := Control.new()
+	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(col, hold, Rect2(c.dice.position - o, c.dice.size))
+	var roll := HFlowContainer.new()
+	roll.alignment = FlowContainer.ALIGNMENT_CENTER
+	roll.add_theme_constant_override("h_separation", px(3))
+	roll.add_theme_constant_override("v_separation", px(3))
+	roll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hold.add_child(roll)
+	var faces: Array = [] if i == focus else p.last_roll
+	var per: int = int(floor((c.dice.size.x + 3.0) / 27.0))
+	var dpt := 24.0
+	if faces.size() > per * 2:
+		var need: int = int(ceil(faces.size() / 2.0))
+		dpt = floorf((c.dice.size.x - (need - 1) * 3.0) / need)
+	for j in faces.size():
+		var dd := _die(faces[j], px(dpt))
+		if j >= faces.size() - p.held:
+			_ring(dd, BORROWED, maxi(1, px(1.5)))
+		roll.add_child(dd)
+	# the strip: Spark, a preview, a reason, a result or the seat's status; never on the art
+	var strip := _strip(i, info, focus)
+	_put(col, strip, Rect2(c.strip.position - o, c.strip.size))
+	var pts: Label = plate.get_meta("points")
+	var dict := {"tile": col, "node": col, "sin": win, "points": pts, "roll": roll, "tag": strip.get_meta("label") if strip.has_meta("label") else null,
+		"spark": btn.get("spark_out") if btn.has("spark_out") and strip.is_ancestor_of(btn.spark_out) else null, "window": win, "plate": plate, "strip": strip}
+	panels[i] = dict
+	if i == focus:
+		own_win = win
+	_show_points(i, p.points)
+	if i != focus:
+		_pop_dice(i, faces, roll)
+	return col
+
+
+## The Sin window (v2): the art masked to its arch, no square frame; the state is drawn as an arch outline.
+## States: normal, active (its seat colour), active_purgatory, purgatory, target, picked, choose, dimmed, hit.
+func _arch_window(i: int, sz: Vector2, state: String) -> Button:
+	var sn: String = s.seats[i].sin
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.disabled = not Sins.INFO.has(sn)
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var art := _Arch.new()
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if real_art and sn != "":
+		art.tex = load("res://assets/art/runtime/sins/%s_window.png" % sn)
+	else:
+		art.fill = Color("2b2230")
+		var nl := _cinzel_label(sin_name(i).to_upper() if sn != "" else "", 13, MUTED, true)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.add_child(nl)
+	b.add_child(art)
+	var edge := _Arch.new()
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.set_anchors_preset(Control.PRESET_FULL_RECT)
+	edge.outline_only = true
+	match state:
+		"active":
+			edge.edge = SEAT_COLORS[i]
+			edge.width = px(3)
+			edge.glow = true
+		"active_purgatory":
+			edge.edge = DANGER
+			edge.width = px(3)
+			edge.glow = true
+		"purgatory":
+			edge.edge = DANGER
+			edge.width = px(1.5)
+		"target", "picked":
+			edge.edge = TARGETABLE
+			edge.width = px(3)
+			edge.glow = state == "picked"
+		"choose":
+			edge.edge = SEAT_COLORS[i]
+			edge.width = px(3)
+		"hit":
+			edge.edge = DANGER
+			edge.width = px(2)
+	b.add_child(edge)
+	if state == "dimmed":
+		art.modulate = Color(1, 1, 1, 0.4)
+	elif state == "purgatory" or state == "active_purgatory":
+		art.modulate = Color(0.55, 0.5, 0.52)
+	b.pressed.connect(_on_window.bind(i))
+	b.set_meta("key", "sin%d" % i)
+	b.set_meta("button", b)
+	b.set_meta("sin", sn)
+	b.set_meta("state", state)
+	b.set_meta("arch", true)
+	btn["sin%d" % i] = b
+	return b
+
+
+## The window art in its arch (the art's corners are already clear), or a flat arch; or only the arch's outline.
+class _Arch extends Control:
+	var tex: Texture2D
+	var fill := Color(0, 0, 0, 0)
+	var edge := Color(0, 0, 0, 0)
+	var width := 0.0
+	var glow := false
+	var outline_only := false
+	func arch(inset: float) -> PackedVector2Array:
+		var r: float = size.x / 2.0 - inset
+		var c := Vector2(size.x / 2.0, size.x / 2.0)
+		var pts := PackedVector2Array()
+		pts.append(Vector2(inset, size.y - inset))
+		for k in 33:
+			var a: float = PI + PI * k / 32.0
+			pts.append(c + Vector2(cos(a), sin(a)) * r)
+		pts.append(Vector2(size.x - inset, size.y - inset))
+		return pts
+	func _draw() -> void:
+		if not outline_only:
+			if tex != null:
+				draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
+			elif fill.a > 0.0:
+				draw_colored_polygon(arch(0.0), fill)
+		if width > 0.0 and edge.a > 0.0:
+			var p := arch(width / 2.0)
+			p.append(p[0])
+			if glow:
+				var g := arch(-width * 0.5)
+				g.append(g[0])
+				draw_polyline(g, Color(edge, 0.3), width * 1.6, true)
+			draw_polyline(p, edge, width, true)
+
+
+## Plate (v2): the name and the score, 13. The leader's: leader silver with a small crown and dark words; in Purgatory, dark red.
+func _plate_v2(i: int) -> Control:
+	var p = s.seats[i]
+	var leader := _leader() == i
+	var bg := LEADER if leader else (PURG if p.purgatory else PANEL)
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _box(bg, Color(0, 0, 0, 0), 0, 4, Vector2(px(5), 0)))
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var nr := HBoxContainer.new()
+	nr.add_theme_constant_override("separation", px(3))
+	nr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(nr)
+	if leader:
+		var cr := _Crown.new()
+		cr.color = DARK
+		cr.custom_minimum_size = Vector2(px(11), px(8))
+		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		nr.add_child(cr)
+	var wide: bool = lay.cols[i].plate.size.x >= 100.0
+	var nm := _cinzel_label(seat_name(i).to_upper() if wide else "P%d" % (i + 1), 13, DARK if leader else (BONE if p.purgatory else SEAT_COLORS[i]), true)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nm.clip_text = true
+	nr.add_child(nm)
+	var pts := _cinzel_label(str(p.points), 13, DARK if leader else BONE, true)
+	pts.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nr.add_child(pts)
+	pc.set_meta("points", pts)
+	pc.set_meta("leader", leader)
+	return pc
+
+
+## The strip under a window (v2): one thing at a time, in this order. Spark of Rage on another's turn (a button);
+## what firing would do, framed in the targetable colour; Picked; why it cannot be picked; Choosing; what the last
+## ability did to this seat; else the seat's status.
+func _strip(i: int, info: Dictionary, focus: int) -> Control:
+	var p = s.seats[i]
+	var sz: Vector2 = lay.cols[i].strip.size
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame := Color(0, 0, 0, 0)
+	var fill := Color(0, 0, 0, 0)
+	var words := ""
+	var col := BONE
+	var other_armed: bool = not act.is_empty() and not (act.key == "spark" and act.by == i)
+	if p.sin == "wrath" and i != s.turn and not info.get("choose", false) and not other_armed:
+		var why := Rules.block(s, "spark", {"by": i})
+		var armed_here: bool = not act.is_empty() and act.key == "spark" and act.by == i
+		if why == "" or armed_here:
+			box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+			var b := Button.new()
+			b.focus_mode = Control.FOCUS_NONE
+			var edge: Color = LINE2 if armed_here else GOLD
+			for st in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(st, _box(Color(0, 0, 0, 0) if st != "pressed" else PANEL, edge, px(1.5), 10, Vector2(px(4), 0)))
+			var bl := _cinzel_label("Cancel" if armed_here else "Spark", 13, BONE if armed_here else GOLD, true)
+			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			bl.set_anchors_preset(Control.PRESET_FULL_RECT)
+			bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(bl)
+			b.pressed.connect(_on_ability.bind("spark", i))
+			b.set_meta("key", "spark_out")
+			b.set_meta("words", bl.text)
+			btn["spark_out"] = b
+			if armed_here:
+				btn["back"] = b
+			box.add_child(b)
+			return box
+	if info.has("badge") and str(info.badge) != "":
+		words = str(info.badge)
+		frame = TARGETABLE
+	elif info.get("picked", false):
+		words = "Picked"
+		frame = TARGETABLE
+		fill = Color(TARGETABLE, 0.16)
+	elif info.has("why"):
+		words = str(info.why)
+		col = MUTED
+	elif info.get("choose", false):
+		words = "Choosing"
+		col = SEAT_COLORS[i]
+	elif flash.has(i) and i != focus:
+		words = str(flash[i])
+		col = DANGER if words.begins_with("-") else BONE
+	else:
+		words = _status(i)
+		if s.winner == i:
+			col = GOLD
+		elif i == focus:
+			words = "Your turn" if words == "" else words
+			col = SEAT_COLORS[i]
+		elif p.purgatory:
+			words = "In Purgatory" if words == "" else "In Purgatory · " + words
+			col = DANGER
+		elif _lent(i) > 0 and not p.armed:
+			col = BORROWED
+	box.add_theme_stylebox_override("panel", _box(fill, frame, px(1.5) if frame.a > 0 else 0, 10, Vector2(px(3), 0)))
+	if words != "":
+		words = words.left(1).to_upper() + words.substr(1)
+		var l := _fit_label(words, sz.x - 8.0, col)
+		l.set_meta("badge_text", true)
+		box.add_child(l)
+		box.set_meta("label", l)
+		box.set_meta("badge", words)
+		if frame == TARGETABLE:
+			box.set_meta("badge_box", true)
+	box.set_meta("strip", true)
+	return box
+
+
+## Short words in a strip: Garamond 16 on up to two lines; words that would take three, Cinzel Bold 13.
+func _fit_label(words: String, wpt: float, col: Color) -> Label:
+	var l: Label
+	if _lines_of(words, wpt, 16.0) > 2:
+		l = _cinzel_label(words, 13, col, true)
+	else:
+		l = _garamond_label(words, 16, col)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return l
+
+
+## Lines these words take at this width (points) in Garamond at this size, wrapped word by word (explicit breaks kept).
+func _lines_of(words: String, wpt: float, size_pt: float) -> int:
+	var fs := px(size_pt)
+	var n := 0
+	for para in words.split("\n"):
+		var line := ""
+		n += 1
+		for wd in para.split(" "):
+			var t: String = wd if line == "" else line + " " + wd
+			if garamond.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > px(wpt) and line != "":
+				n += 1
+				line = wd
+			else:
+				line = t
+	return n
+
+
+## The table (v2): one surface (TableSurface) with the active player's name and Sin, the score, the line under it, the
+## pot, and their dice along the bottom.
+func _table_v2(i: int) -> Control:
+	var p = s.seats[i]
+	var t := Panel.new()
+	t.name = "TableSurface"
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_theme_stylebox_override("panel", _box(TABLE_FILL, TABLE_RIM, px(2), 18, Vector2.ZERO))
+	t.set_meta("surface", true)
+	table_node = t
+	var nm := _cinzel_label("%s · %s" % [seat_name(i), sin_name(i)], 16, SEAT_COLORS[i], true)
+	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nm.clip_text = true
+	_put(t, nm, lay.t_name)
+	# the big number: the roll's value after it (gold), else your points (gold); PURGATORY; the line under it
+	var big := str(p.points)
+	var big_col := GOLD
+	var line := ""
+	var line_col := MUTED
+	if s.phase == Rules.FATE:
+		var n: int = p.dice - (1 if p.glance > 0 else 0)
+		line = "In Purgatory" if p.purgatory else "%s ready" % dice_text(n) + (", plus a copied %d" % p.glance if p.glance > 0 else "")
+		line_col = DANGER if p.purgatory else MUTED
+	elif s.phase == Rules.SWAP:
+		line = "Swap before scoring"
+	elif flash_line != "":
+		line = ""   # the result's sentence is the hint; the score stays here
+	elif p.purgatory:
+		big = "PURGATORY"
+		big_col = DANGER
+		line = "%d, no score this turn" % p.points
+		line_col = DANGER
+	else:
+		big = _sgn(p.last_score + int(shares[i][1]))
+		line = "%d → %d" % [roll_before, p.points]
+		var rs := _roll_short(i)
+		if rs != "":
+			line += " · " + rs
+	var score := _cinzel_label(big, 40, big_col, true)
+	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	score.set_meta("score", true)
+	_put(t, score, lay.t_score)
+	banner = score if big == "PURGATORY" else null
+	text = _garamond_label(line, 16, line_col)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_put(t, text, lay.t_line)
+	# the pot: the spare dice, an object dice fly to and from
+	var pot := Panel.new()
+	pot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pot.add_theme_stylebox_override("panel", _box(Color(BG, 0.55), TABLE_RIM.lightened(0.25), px(1.5), 10, Vector2.ZERO))
+	pot.set_meta("key", "pot")
+	_put(t, pot, lay.t_pot)
+	var pd := _die(5, px(20))
+	pd.position = Vector2((lay.t_pot.size.x - 20.0) / 2.0, 6.0) * pt_k
+	pd.size = pd.custom_minimum_size
+	pot.add_child(pd)
+	pot_label = _cinzel_label("POT %d" % s.supply, 13, BONE, true)
+	pot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_put(pot, pot_label, Rect2(0, lay.t_pot.size.y - 22.0, lay.t_pot.size.x, 18))
+	pot_chip = pot
+	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
+	var faces: Array = []
+	var empty := 0
+	if s.phase == Rules.FATE:
+		empty = p.dice - (1 if p.glance > 0 else 0)
+		if p.glance > 0:
+			faces = [p.glance]
+	else:
+		faces = p.last_roll
+	# dice that arrive next turn (taken with Allure, or lent by a Strike or a Deal this turn): dashed slots, labelled
+	var incoming: Array = []
+	if s.phase != Rules.FATE:
+		var n_in: int = maxi(0, p.dice - faces.size() - p.bought)
+		var fresh_loans: Array = s.loans.filter(func(l): return l.taker == i and l.fresh)
+		for l in fresh_loans.slice(maxi(0, fresh_loans.size() - n_in)):
+			incoming.append(l.owner)
+		for ar in arrivals:
+			if ar.seat == i and incoming.size() < n_in:
+				incoming.append(ar.from)
+		while incoming.size() < n_in:
+			incoming.append(-1)
+	var count: int = faces.size() + empty + p.bought + incoming.size()
+	var room: float = lay.t_dice.size.x
+	var gpt := 8.0
+	var dpt: float = lay.die
+	if count > 5:
+		gpt = 6.0
+		dpt = minf(dpt, floorf((room - (count - 1) * gpt) / float(count)))
+	var d: int = px(dpt)
+	var flow := HBoxContainer.new()
+	flow.add_theme_constant_override("separation", px(gpt))
+	flow.alignment = BoxContainer.ALIGNMENT_BEGIN
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(t, flow, lay.t_dice)
+	var mine: Array = []
+	for l in s.loans:
+		if l.taker == i:
+			mine.append(l)
+	for k in incoming.size():
+		for l in mine:
+			if l.fresh and l.owner == incoming[k]:
+				mine.erase(l)   # taken this turn: it waits in a dashed slot, not on a rolled die
+				break
+	var shown_dice := []
+	for f in faces:
+		var dd := _die(f, d)
+		if p.purgatory and s.phase != Rules.FATE and f <= int(s.cfg.low_max):
+			_ring(dd, DANGER, px(2), true)
+		elif last_r.get("escaped", false) and f <= int(s.cfg.low_max):
+			_ring(dd, BONE, px(2), true)
+		shown_dice.append(dd)
+		flow.add_child(dd)
+	for k in empty:
+		var dd := _die(0, d)
+		shown_dice.append(dd)
+		flow.add_child(dd)
+	# the borrowed dice are the last ones rolled (or waiting)
+	for k in mine.size():
+		var idx: int = shown_dice.size() - mine.size() + k
+		if idx >= 0 and idx < shown_dice.size():
+			_loan_tag(shown_dice[idx], mine[k])
+	for k in p.bought:
+		flow.add_child(_die(-1, d))
+	for o in incoming:
+		var dd := _die(-1, d, -1, ("FROM\nP%d" % (o + 1)) if o >= 0 else "NEXT\nTURN")
+		dd.set_meta("arriving", o)
+		flow.add_child(dd)
+	for dd in flow.get_children():
+		dd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tray = flow
+	panels[i].roll = flow
+	panels[i].node = t
+	panels[i].active = true
+	panels[i].table = t
+	_pop_dice(i, faces if s.phase != Rules.FATE else [], flow)
+	return t
+
+
+## Dice with pips (v2): a scoring die (4 to 6) bone with dark pips; 1 to 3 outlined with muted pips; an unrolled die an
+## empty outline; a die bought or arriving (face -1) a dashed outline with its label.
+func _die_v2(face: int, d: int, label: String) -> Control:
+	var pc := Panel.new()
+	pc.custom_minimum_size = Vector2(d, d)
+	pc.size = pc.custom_minimum_size
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var radius: float = 4.0 if d < px(30) else 10.0
+	if face == -1:
+		pc.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		var arriving: bool = label.begins_with("FROM") or label.begins_with("NEXT")
+		var dash := _Dashed.new()
+		dash.color = BORROWED if arriving else MUTED
+		dash.radius = px(radius)
+		dash.set_anchors_preset(Control.PRESET_FULL_RECT)
+		dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pc.add_child(dash)
+		var nl := _cinzel_label(label, 13, BORROWED if arriving else MUTED, true)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pc.add_child(nl)
+		pc.set_meta("face", -1)
+		pc.set_meta("ghost", true)
+		return pc
+	var shown: int = face if face > -2 else -2 - face
+	var high: bool = shown > int(s.cfg.low_max) and face > 0
+	pc.add_theme_stylebox_override("panel", _box(BONE if high else Color(0, 0, 0, 0), Color(0, 0, 0, 0) if high else (LINE2 if face == 0 else MUTED), 0 if high else maxi(1, px(1.5)), radius, Vector2.ZERO))
+	if face != 0:
+		var pips := _Pips.new()
+		pips.face = shown
+		pips.color = DARK if high else MUTED
+		pips.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pc.add_child(pips)
+		pc.set_meta("pips", pips)
+	pc.set_meta("face", shown)
+	return pc
+
+
+## A die's pips, drawn (cut: the height kept clear at its foot, for a loan tag).
+class _Pips extends Control:
+	var face := 1
+	var color := Color.BLACK
+	var cut := 0.0
+	const AT := {1: [Vector2(0.5, 0.5)], 2: [Vector2(0.27, 0.27), Vector2(0.73, 0.73)],
+		3: [Vector2(0.27, 0.27), Vector2(0.5, 0.5), Vector2(0.73, 0.73)],
+		4: [Vector2(0.27, 0.27), Vector2(0.73, 0.27), Vector2(0.27, 0.73), Vector2(0.73, 0.73)],
+		5: [Vector2(0.27, 0.27), Vector2(0.73, 0.27), Vector2(0.5, 0.5), Vector2(0.27, 0.73), Vector2(0.73, 0.73)],
+		6: [Vector2(0.27, 0.25), Vector2(0.73, 0.25), Vector2(0.27, 0.5), Vector2(0.73, 0.5), Vector2(0.27, 0.75), Vector2(0.73, 0.75)]}
+	func _draw() -> void:
+		var h: float = size.y - cut
+		var side: float = minf(size.x, h)
+		var o := Vector2((size.x - side) / 2.0, (h - side) / 2.0)
+		var r: float = side * 0.095
+		for at in AT.get(face, []):
+			draw_circle(o + at * side, r, color, true, -1.0, true)
+
+
+## The tokens (v2): the Sin's two abilities and Buy a die, in one row, name and cost only. Armed: a gold outline
+## (Armed), or the gold Confirm; Cancel takes Buy a die's place. Off: dimmed. Returns whether any ability can be used.
+func _tokens() -> bool:
+	var p = s.seats[s.turn]
+	var any := false
+	var mine: bool = not act.is_empty() and act.by == s.turn
+	var slots: Array = []
+	if Sins.INFO.has(p.sin):
+		for tk in ["t1", "t2"]:
+			var key: String = Sins.INFO[p.sin][tk].key
+			var name: String = Sins.ability_name(key)
+			var short: String = SHORT.get(key, name)
+			if Sins.PASSIVE.has(key):
+				var out := _row_out(key)
+				slots.append(_token(key, short, "Always on", "passive", Callable(), name + " · " + out.left(1).to_upper() + out.substr(1), "%s: %s." % [name, out.trim_prefix("Always on: ")]))
+				continue
+			if mine and act.key == key:
+				var k := act_key()
+				if ["feast", "superiority", "drip"].has(k):
+					var c := _token("confirm", "Confirm", SHORT.get(k, k), "confirm", _on_confirm, "Confirm %s · %s" % [Sins.ability_name(k), _confirm_out(k)], _armed_hint())
+					btn[key] = c
+					slots.append(c)
+				else:
+					slots.append(_token(key, short, "Armed", "armed", Callable(), name + " · Armed", _armed_hint()))
+				any = true
+				continue
+			var why := Rules.block(s, key)
+			var reason := ""
+			var detail := ""
+			if not act.is_empty():
+				why = "armed"
+				reason = _armed_reason()
+				detail = reason + "."
+			elif why != "":
+				reason = _short(key, why)
+				detail = why
+			else:
+				var o2 := _row_out(key)
+				detail = o2.left(1).to_upper() + o2.substr(1) + "."
+			var words := name + " · " + (reason.left(1).to_upper() + reason.substr(1) if why != "" else _row_out(key).left(1).to_upper() + _row_out(key).substr(1))
+			slots.append(_token(key, short, _cost_words(key), "off" if why != "" else "on", _on_ability.bind(key, s.turn), words, "%s: %s" % [name, detail]))
+			any = any or why == ""
+	if mine:
+		slots.append(_token("back", "Cancel", "", "cancel", _on_back, "Cancel", "Cancel: nothing is used."))
+	else:
+		var off := Rules.max_buy(s) == 0 or not act.is_empty()
+		var line := "-%d, %s next turn" % [int(s.cfg.die_cost), dice_text(p.dice + 1)]
+		var detail := ""
+		if not act.is_empty():
+			line = _armed_reason()
+		elif p.purgatory:
+			line = "No buying in Purgatory"
+		elif s.phase == Rules.FATE or s.phase == Rules.SWAP:
+			line = "After your roll"
+		elif p.bought >= int(s.cfg.buys_a_turn):
+			line = "Bought this turn"
+		elif s.supply < 1:
+			line = "The pot is empty"
+		elif p.points < int(s.cfg.die_cost):
+			line = "Need %d" % int(s.cfg.die_cost)
+		detail = "Buy a die: %s." % (line if off else "%d points, and you roll %s from your next turn" % [int(s.cfg.die_cost), dice_text(p.dice + 1)])
+		slots.append(_token("buy", "Buy a die", _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
+		any = any or not off
+	for b in slots:
+		token_row.add_child(b)
+	return any
+
+
+## A token's cost: Free, or its points now.
+func _cost_words(key: String) -> String:
+	if key == "buy":
+		return "%d points" % int(s.cfg.die_cost)
+	if Sins.tier(key) == 2:
+		var c: int = Rules.cost_now(s, s.turn, key)
+		return "Free" if c == 0 else "%d points" % c
+	return "Free"
+
+
+## A token: the name over the cost (Cinzel Bold 13). States: on, off (dimmed, a tap says why), armed (gold outline),
+## confirm (gold fill), cancel (outlined), passive (always on). A long press puts its detail in the hint.
+func _token(key: String, name: String, sub: String, state: String, then: Callable, words: String, detail: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(0, lay.tokens.size.y * pt_k)
+	b.disabled = ["off", "armed", "passive"].has(state)
+	var clear := Color(0, 0, 0, 0)
+	var name_col := BONE
+	var sub_col := MUTED
+	var normal: StyleBoxFlat = _box(clear, LINE2, px(1.5), 10, Vector2.ZERO)
+	var pressed: StyleBoxFlat = _box(PANEL, LINE2, px(1.5), 10, Vector2.ZERO)
+	match state:
+		"armed":
+			normal = _box(Color(GOLD, 0.10), GOLD, px(2), 10, Vector2.ZERO)
+			name_col = GOLD
+			sub_col = GOLD
+		"confirm":
+			normal = _box(GOLD, clear, 0, 10, Vector2.ZERO)
+			pressed = _box(GOLD.darkened(0.15), clear, 0, 10, Vector2.ZERO)
+			name_col = DARK
+			sub_col = DARK
+		"passive":
+			normal = _box(Color("1c171e"), clear, 0, 10, Vector2.ZERO)
+			name_col = MUTED
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", normal)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("disabled", normal)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	if state == "off":
+		b.modulate = Color(1, 1, 1, 0.45)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", px(2))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var n := _cinzel_label(name, 13, name_col, true)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(n)
+	if sub != "":
+		var l := _cinzel_label(sub, 13, sub_col, true)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	if then.is_valid():
+		b.pressed.connect(_on_token_pressed.bind(then))
+	b.gui_input.connect(_on_token_input.bind(key))
+	b.set_meta("key", key)
+	b.set_meta("words", words)
+	b.set_meta("detail", detail)
+	b.set_meta("token", state)
+	btn[key] = b
+	return b
+
+
+## A tap on a token: its action, unless the press was a long one (that showed the detail).
+func _on_token_pressed(then: Callable) -> void:
+	if long_done:
+		long_done = false
+		return
+	then.call()
+
+
+## Long press on any token, and a tap on a dimmed one: the detail or the reason in the hint.
+func _on_token_input(ev: InputEvent, key: String) -> void:
+	if not (ev is InputEventMouseButton) or ev.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if ev.pressed:
+		press_key = key
+		long_done = false
+		get_tree().create_timer(0.45).timeout.connect(_token_long.bind(key))
+	else:
+		if press_key == key and not long_done and btn.has(key) and is_instance_valid(btn[key]) and btn[key].disabled:
+			token_tell(key)
+		press_key = ""
+
+
+func _token_long(key: String) -> void:
+	if press_key == key and not long_done:
+		long_done = true
+		token_tell(key)
+
+
+## Puts a token's detail (what it does, or why it is off) in the hint line, until the next redraw.
+func token_tell(key: String) -> void:
+	if not btn.has(key) or title == null or not is_instance_valid(title):
+		return
+	title.text = str(btn[key].get_meta("detail", ""))
+	title.add_theme_color_override("font_color", BONE)
+
+
+## The bottom button (v2): the turn's action; none while an armed ability waits for a window, a choice or a confirm.
+func _bottom_v2() -> Control:
+	var p = s.seats[s.turn]
+	var k := act_key() if not act.is_empty() and act.by == s.turn else ""
+	if s.phase == Rules.FATE:
+		if k == "hubris":
+			var bar := Rules.hubris_target(s)
+			var b := _primary_v2("roll", "Roll with Hubris", _on_roll)
+			b.set_meta("words", "Roll with Hubris · Beat %d: about %d%%. Win: +%d. Lose: 0." % [bar, hubris_odds(p.dice, bar), int(s.cfg.hubris_win_add)])
+			return b
+		if k == "glance":
+			var gp := Rules.glance_pick(s, s.turn)
+			var g: String = "One die shows %s's %d." % [seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]]] if not gp.is_empty() else ""
+			var b2 := _primary_v2("roll", "Roll with Glance", _on_roll)
+			b2.set_meta("words", "Roll with Glance · " + g)
+			return b2
+		if not act.is_empty():
+			return null
+		var n: int = p.dice - (1 if p.glance > 0 else 0)
+		return _primary_v2("roll", ("Roll to escape" if p.purgatory else "Roll %s" % dice_text(n)) + (" + copied %d" % p.glance if p.glance > 0 else ""), _on_roll)
+	if not act.is_empty():
+		return null
+	if s.phase == Rules.SWAP:
+		return _primary_v2("settle", "Score the roll", _on_settle)
+	return _primary_v2("pass", "End turn", _on_pass)
+
+
+## The bottom button's look: gold, dark words in Cinzel Bold 20.
+func _primary_v2(key: String, label: String, then: Callable) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = label
+	b.add_theme_font_override("font", cinzel_bold)
+	b.add_theme_font_size_override("font_size", px(20))
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, _box(GOLD if st != "pressed" else GOLD.darkened(0.15), Color(0, 0, 0, 0), 0, 10, Vector2(px(8), 0)))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, DARK)
+	b.pressed.connect(then)
+	b.set_meta("key", key)
+	btn[key] = b
+	return b
+
+
+## The card on the table: Strike's or Deal's two choices for the target, or Jealous Grasp's copies, in the chooser's
+## seat colour; null when neither is up.
+func _table_card() -> Control:
+	if act.is_empty() or view != "turn":
+		return null
+	var a: Dictionary = act.args
+	var k := act_key()
+	var who_i := -1
+	var head := ""
+	var items: Array = []   # [key, name, sub, off, then, words]
+	if act.key == "grasp" and not a.has("key") and act.by == s.turn:
+		var opts := _grasp_options()
+		if opts.size() < 2:
+			return null
+		who_i = act.by
+		head = "Pick a copy"
+		for x in opts:
+			items.append(["copy_" + x, "Copy " + SHORT.get(x, x), "", false, _on_grasp_key.bind(x), "Copy %s · %s" % [SHORT.get(x, x), _row_out(x)]])
+	elif ["strike", "deal"].has(k) and a.has("target") and not a.has("choice"):
+		who_i = a.target
+		head = "%s chooses" % seat_name(who_i)
+		var no_points := Rules.block(s, act.key, act_args({"choice": "points"}))
+		var no_die := Rules.block(s, act.key, act_args({"choice": "die"}))
+		var loss: int = int(s.cfg.strike_loss) if k == "strike" else int(s.cfg.deal_pay)
+		var pn: String = ("Lose %d" if k == "strike" else "Pay %d") % loss
+		var ps: String = "" if no_points == "" else _short(k, no_points)
+		items.append(["choose_points", pn, ps, no_points != "", _on_choice.bind("points"), pn + (" · " + ps if ps != "" else "")])
+		var ds: String = loan_words(int(s.cfg[k + "_rounds"]), "their") if no_die == "" else "2 dice left"
+		items.append(["choose_die", "Lend a die", ds, no_die != "", _on_choice.bind("die"), "Lend a die · " + ds])
+	else:
+		return null
+	var col: Color = SEAT_COLORS[who_i]
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _box(TABLE_FILL.lerp(col, 0.14), col, px(2), 10, Vector2(px(12), px(10))))
+	card.set_meta("table_card", true)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(8))
+	card.add_child(v)
+	var hl := _cinzel_label(head, 16, col, true)
+	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hl)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(sp)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", px(8))
+	v.add_child(row)
+	var bh: float = minf(64.0, lay.card.size.y - 20.0 - 22.0 - 8.0)
+	for it in items:
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.disabled = it[3]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, bh * pt_k)
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, _box(BG if st != "pressed" else PANEL, LINE2 if st == "disabled" else col, px(1.5), 10, Vector2(px(4), 0)))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		if it[3]:
+			b.modulate = Color(1, 1, 1, 0.45)
+		var bv := VBoxContainer.new()
+		bv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bv.alignment = BoxContainer.ALIGNMENT_CENTER
+		bv.add_theme_constant_override("separation", px(2))
+		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(bv)
+		var n := _cinzel_label(it[1], 16, BONE, true)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bv.add_child(n)
+		if str(it[2]) != "":
+			var l := _garamond_label(it[2], 16, MUTED)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bv.add_child(l)
+		b.pressed.connect(it[4])
+		b.set_meta("key", it[0])
+		b.set_meta("words", it[5])
+		btn[it[0]] = b
+		row.add_child(b)
+	return card
+
+
+## The one phrase for how long a lent die stays: "for your next 2 turns", "for their next turn" (the cards' words).
+func loan_words(n: int, whose := "your") -> String:
+	return "for %s next turn" % whose if n == 1 else "for %s next %d turns" % [whose, n]
+
+
+## Layout points to viewport units on the turn screen (the tests measure with it).
+func pt(n: float) -> float:
+	return n * pt_k
