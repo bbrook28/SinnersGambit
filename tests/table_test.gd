@@ -2443,6 +2443,7 @@ func pb_pages(device: String) -> void:
 	await pb_at("How to play from the title")
 	tap("got_it")
 	h.main_menu.visible = false
+	h.howto.visible = false   # Sin selection stays up under the title: the win screen is tested on its own
 	h.s.winner = 1
 	h.s.phase = Rules.OVER
 	h.view = "turn"
