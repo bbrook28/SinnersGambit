@@ -163,3 +163,15 @@ Two words change across all cards if approved: "target" becomes "the player you 
 2. The full-screen result card (0.27.0) goes away in favour of the result on the window and the score line in the active panel (`result_bite.png`: "paid 20, took 20 from Player 2"). Enough?
 3. Log in the top bar, or inside Menu? The mock keeps it in the bar.
 4. The hint line: kept only while it says something new (first turns, an armed ability, Purgatory)?
+
+## 8. Before art pass (logged in review round 4, 2026-11-29, not fixed)
+
+- Win screen (shot 36): the page shifts against the turn screen, 1090 is said twice (big number and "Wins with 1090"), the top bar keeps Round 4 and the rivals keep "Armed", and the winner's portrait is small.
+- The Sin card opened from a window (shot 26) does not match the Sin pick card (shot 19): different layout and type.
+- At 375: ability rows are 43 pt tall, only 10 pt sits above End turn, and in the final round the Sin's name is dropped beside the player's name.
+- Badges and buttons on the rival windows (Spark, Strike and Deal choices, results) cover the faces in the art.
+- Rival windows do not grow at 2 or 3 players.
+- Match log wording: "supply" (the screen says pot) and "Sins dealt".
+- "Slow Drip: 40 more." wording in the panel line.
+- Purgatory dice numbers are faint.
+- Secret pick: the die style, and the contrast of the picked die (bone fill under a gold glow).

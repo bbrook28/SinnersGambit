@@ -165,6 +165,9 @@ func _initialize() -> void:
 	await test_safe()
 	await test_still(1920)
 	await test_still(2340)
+	await test_badges(1920)
+	await test_badges(2340)
+	await test_armed_rows()
 	await test_spread(1920)
 	await test_transitions()
 	await test_free()
@@ -355,7 +358,7 @@ func test_abilities() -> void:
 	check("a roll with a 5 or 6: Wrath's Spark is on Wrath's window", can_tap("spark_out") and words("spark_out") == "Spark")
 	tap("spark_out")
 	check("armed: the window with a 5 or 6 (Player 2's, the active player's own) is the target, its badge says what Spark does, and the button says Cancel",
-		can_tap("target1") and not h.btn.has("target2") and words("target1") == "reroll P2's 6" and words("spark_out") == "Cancel" and can_tap("back") and not can_tap("pass"))
+		can_tap("target1") and not h.btn.has("target2") and words("target1") == "Reroll P2's 6" and words("spark_out") == "Cancel" and can_tap("back") and not can_tap("pass"))
 	tap("target1")
 	check("one line says who did what to whom", h.event.contains("Player 1 (Wrath) used Spark of Rage on Player 2") and h.event.contains("came up 2") and h.event.contains("Player 2 lost 70"))
 	check("the points and the roll changed, the change on Player 2's window, and Player 2 plays on (%s)" % str(h.flash), h.panels[1].points.text == "40" and can_tap("pass") and seat_text(1).contains("Player 2")
@@ -386,8 +389,9 @@ func test_abilities() -> void:
 	check("Pride's Hubris row shows the bar and the odds before the roll (%s)" % words("hubris"), can_tap("hubris") and words("hubris") == "Hubris · Beat 50: about 63%, +80 or 0" and h.title.text == "Roll your dice.")
 	tap("hubris")
 	check("armed: the bottom button rolls with it and shows the odds; the row says Cancel (%s)" % words("roll"), words("roll") == "Roll with Hubris · Beat 50: about 63%. Win: +80. Lose: 0."
-		and words("hubris") == "Hubris · Cancel" and can_tap("roll") and h.s.seats[0].hubris == false)
-	tap("hubris")
+		and words("hubris") == "Hubris · Roll below" and words("back") == "Cancel" and not can_tap("hubris") and can_tap("roll") and h.s.seats[0].hubris == false
+		and h.title.text == "Beat 50 and the roll scores 80 more; fail and it scores 0.")
+	tap("back")
 	check("Cancel: nothing declared, the plain Roll is back", h.act.is_empty() and h.btn.roll.text == "Roll 3 dice" and h.log.entries.is_empty())
 	tap("hubris")
 	tap("roll")
@@ -401,7 +405,7 @@ func test_abilities() -> void:
 	tap("ready")
 	check("the Glance row says which die it takes (%s)" % words("glance"), words("glance") == "Green-Eyed Glance · Copy Player 1's 6")
 	tap("glance")
-	check("armed: Roll with Glance, and the die it copies (%s)" % words("roll"), words("roll") == "Roll with Glance · One die shows Player 1's 6." and words("glance") == "Green-Eyed Glance · Cancel")
+	check("armed: Roll with Glance, and the die it copies (%s)" % words("roll"), words("roll") == "Roll with Glance · One die shows Player 1's 6." and words("glance").begins_with("Green-Eyed Glance") and not words("glance").contains("Cancel") and words("back") == "Cancel")
 	tap("roll")
 	check("1, 2 and the copied 6: 60, not Purgatory, and still three dice", h.panels[1].points.text == "60" and h.n_dice(1).size() == 3 and can_tap("pass") and gold().contains("The copied 6 counted."))
 	check("the match log has the use: who was copied and which face", h.log.lines().slice(-2) == [
@@ -516,7 +520,8 @@ func test_abilities() -> void:
 	tap("roll")
 	tap("bite")
 	check("armed: every other window is a target with what the Bite does there; the row says Cancel; the turn waits (%s)" % words("target1"), can_tap("target1") and can_tap("target2") and can_tap("target3")
-		and not h.btn.has("target0") and can_tap("back") and words("bite") == "Voracious Bite · Cancel" and words("target1") == "you 0, P2 -20" and not can_tap("pass") and h.btn.pass.text == "Tap a window for Bite")
+		and not h.btn.has("target0") and can_tap("back") and words("bite") == "Voracious Bite · Tap a window" and words("target1") == "You 0, P2\u00a0-20"
+		and h.title.text == "Tap a player to take 20 of their points." and not can_tap("pass") and h.btn.pass.text == "Tap a window for Bite")
 	tap("target1")
 	check("Voracious Bite: 20 paid, 20 stolen", h.panels[0].points.text == "520" and h.panels[1].points.text == "80" and h.event.contains("used Voracious Bite on Player 2: stole 20"))
 	check("once a turn: the row says used this turn; the change is on Player 2's window and the line says what it cost (%s)" % h.flash_line, not can_tap("bite") and words("bite") == "Voracious Bite · Used this turn"
@@ -538,7 +543,7 @@ func test_abilities() -> void:
 	check("Slow Drip is always on: its row says so and cannot be tapped", not can_tap("drip") and words("drip") == "Slow Drip · Always on: +40 under 120")
 	tap("roll")
 	tap("aura")
-	check("armed against an armed Pride: the badge counts the 20 Superiority takes (%s)" % words("target0"), words("target0") == "you -40, P1 slowed" and seat_text(0).contains("Armed: -20"))
+	check("armed against an armed Pride: the badge counts the 20 Superiority takes (%s)" % words("target0"), words("target0") == "You -40, P1\u00a0slowed" and seat_text(0).contains("Armed: -20"))
 	tap("target0")
 	check("the attacker loses 20, and the line says so", h.event.contains("Lethargic Aura on Player 1") and h.event.contains("Superiority: Player 2 lost 20") and h.panels[1].points.text == str(520 - 30 + 10 - 20))
 	check("the target shows Lethargic, and is no longer Armed (%s)" % seat_text(0), seat_text(0).contains("Lethargic") and not seat_text(0).contains("Armed"))
@@ -550,7 +555,7 @@ func test_abilities() -> void:
 	tap("roll")
 	tap("strike")
 	tap("target2")
-	check("the target's two choices are on their own window, each 44 points or taller; the striker can still cancel (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and acts() == 4
+	check("the target's two choices are on their own window, each 44 points or taller; the striker can still cancel (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and acts() == 3
 		and h.btn.choose_points.custom_minimum_size.y >= h.px(44) and words("choose_die") == "Lend a die · 2 turns" and h.panels[2].window.is_ancestor_of(h.btn.choose_points))
 	tap("choose_die")
 	check("they lent a die: Wrath holds 4 dice, the lender shows 1 die out, the borrowed die is tagged", h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).contains("1 die out")
@@ -592,7 +597,7 @@ func test_abilities() -> void:
 	tap("allure")
 	check("armed: the windows of players who share a number are targets; the bottom button says how many to tap (%s)" % h.btn.pass.text, can_tap("target1") and can_tap("target2") and h.btn.pass.text == "Tap 2 more windows")
 	tap("target1")
-	check("one picked: its badge says so; Tap 1 more window (%s)" % words("target2"), h.btn.pass.text == "Tap 1 more window" and words("target1") == "picked" and words("target2") == "shares a 4")
+	check("one picked: its badge says so; Tap 1 more window (%s)" % words("target2"), h.btn.pass.text == "Tap 1 more window" and words("target1") == "Picked" and words("target2") == "Shares a 4")
 	tap("target2")
 	check("the second window fires it: the phone goes to the first, who is told to keep it secret", pass_to(2) and acts() == 1 and shown().contains("secret"))
 	tap("ready")
@@ -606,7 +611,7 @@ func test_abilities() -> void:
 	tap("lock")
 	check("both picks in: the phone goes back to Lust before anything is shown (%s)" % shown(), pass_to(1) and shown().contains("Both picks are in"))
 	tap("ready")
-	check("a match both can spare: Lust taps whose die to take, on their windows (%s)" % words("target1"), can_tap("target1") and can_tap("target2") and words("target1") == "take the 4" and h.btn.pass.text == "Tap whose die you take")
+	check("a match both can spare: Lust taps whose die to take, on their windows (%s)" % words("target1"), can_tap("target1") and can_tap("target2") and words("target1") == "Take the 4" and h.btn.pass.text == "Tap whose die you take")
 	tap("target2")
 	check("Lust took Player 3's die", h.s.seats[0].dice == 4 and h.s.seats[2].dice == 2 and h.event.contains("A match: Player 1 took that die from Player 3"))
 
@@ -635,7 +640,7 @@ func test_two_players() -> void:
 	tap("ready")
 	tap("roll")
 	tap("bite")
-	check("2 players: the one other player is the target (%s)" % words("target0"), can_tap("target0") and not h.btn.has("target1") and words("target0") == "you 0, P1 -20")
+	check("2 players: the one other player is the target (%s)" % words("target0"), can_tap("target0") and not h.btn.has("target1") and words("target0") == "You 0, P1\u00a0-20")
 	tap("target0")
 	check("2 players: Voracious Bite stole 20", h.event.contains("used Voracious Bite on Player 1: stole 20"))
 	tap("pass")
@@ -698,7 +703,7 @@ func test_display() -> void:
 	turns(1)
 	tap("ready")
 	tap("glance")
-	check("Glance armed: its row says Cancel; Grasp still says when it works (%s)" % words("grasp"), words("glance") == "Green-Eyed Glance · Cancel" and words("grasp") == "Jealous Grasp · After your roll")
+	check("Glance armed: its row says what to tap, Cancel beside it; Grasp says Glance is armed (%s)" % words("grasp"), words("glance").begins_with("Green-Eyed Glance") and not words("glance").contains("Cancel") and words("back") == "Cancel" and words("grasp") == "Jealous Grasp · Glance is armed")
 	tap("roll")
 	check("the score shows the copied die: +60, The copied 6 counted. (%s)" % gold(), gold().contains("+60") and gold().contains("The copied 6 counted."))
 
@@ -755,6 +760,8 @@ func _walk(n: Node, scr: Rect2, min_btn: float, out: Array) -> void:
 			out.append("%s clipped by its fixed box (%s in %s)" % [_name(c), str(r), str(c.get_parent().get_global_rect())])
 		if r.size.x > 0 and r.size.y > 0 and not scr.grow(1.0).encloses(r):
 			out.append("%s off screen %s" % [_name(c), str(r)])
+		if c.has_meta("badge_box") and not c.get_parent().get_global_rect().grow(0.5).encloses(r):
+			out.append("badge '%s' wider than its window (%s in %s)" % [c.get_meta("badge"), str(r), str(c.get_parent().get_global_rect())])
 		if c is Label and c.has_meta("badge_text") and c.get_line_count() > 2:
 			out.append("badge '%s' on %d lines" % [c.text, c.get_line_count()])
 		if c is Label and c.text != "":
@@ -920,7 +927,7 @@ func test_layout(height: int) -> void:
 	tap("spark_out")
 	await at("Spark out of turn")
 	check("at %d Spark on another's turn: no you or their, Wrath's loss to the armed Pride on its own line, no +0 (%s / %s)" % [height, words("target1"), words("target3")],
-		words("target1") == "reroll P2's 6" and words("target3") == "reroll P4's 6\nWrath -20")
+		words("target1") == "Reroll P2's 6" and words("target3") == "Reroll P4's 6\nWrath -20")
 	# the result on the window and the confirm card
 	await screen([4, 1, 1,  6, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], height)
 	give(0, 360)
@@ -1078,7 +1085,7 @@ func test_allure_pairs() -> void:
 	check("Player 2 shares no value with anyone: greyed with the reason under the window; Players 3 and 4 can be tapped (%s)" % seat_text(1), not can_tap("target1") and seat_text(1).contains("No match")
 		and can_tap("target2") and can_tap("target3"))
 	tap("target2")
-	check("with Player 3 picked, only players who share a value with them stay open (%s)" % words("target3"), can_tap("target3") and not can_tap("target1") and words("target2") == "picked" and words("target3") == "shares a 2")
+	check("with Player 3 picked, only players who share a value with them stay open (%s)" % words("target3"), can_tap("target3") and not can_tap("target1") and words("target2") == "Picked" and words("target3") == "Shares a 2")
 	tap("back")
 	tap("allure")
 	tap("target2")
@@ -1218,7 +1225,7 @@ func test_target_rows() -> void:
 		for d in faces:
 			inside = inside and zone.grow(1.0).encloses(d.get_global_rect())
 		check("at %d: the 8-dice player is a target with the Bite's outcome, and all 8 dice sit inside the space under the plate (%s)" % [tall, words("target1")],
-			can_tap("target1") and words("target1") == "you 0, P2 -20" and faces.size() == 8 and inside)
+			can_tap("target1") and words("target1") == "You 0, P2\u00a0-20" and faces.size() == 8 and inside)
 		check("at %d: the window that cannot be picked is greyed with the reason under it (%s)" % [tall, seat_text(2)], not can_tap("target2") and seat_text(2).contains("Last target")
 			and h.btn.sin2.get_meta("state") == "dimmed")
 		var lp := layout_problems()
@@ -1760,6 +1767,9 @@ func test_still(tall: int) -> void:
 		moved.append("Strike, the target chooses: " + w3)
 	tap("choose_die")
 	await frames()
+	var slot: Array = h.tray.get_children().filter(func(d): return d.has_meta("arriving"))
+	check("at %d the die lent by the Strike waits on Wrath's row as a dashed slot, labelled FROM P1 (%d)" % [tall, slot.size()],
+		slot.size() == 1 and int(slot[0].get_meta("arriving")) == 0 and slot[0].find_children("*", "Label", true, false)[0].text == "FROM\nP1")
 	var w4 := _same(base, sig())
 	if w4 != "":
 		moved.append("Strike result: " + w4)
@@ -1779,3 +1789,135 @@ func test_still(tall: int) -> void:
 	check("at %d nothing moves: rivals, panel, dice size and place, rows and the bottom button the same for 1 to 5 dice, before the roll, Feast armed and done, Strike's choice and result, and a borrowed die (die %.0f pt; %s)" % [tall, base.die.size.x / k, " | ".join(moved)],
 		moved.is_empty() and loaned)
 	TableScreen.fake_safe = false
+
+
+## Round 4: the badges on the windows (Bite, Spark, Whisper, Aura, Allure, Strike) sit inside their window, in one box
+## of the same size whether the words take one line or two, at 393 and 375 with the iPhone insets.
+func _badge_boxes(n: Node, out: Array) -> void:
+	for c in n.get_children():
+		if c is Control and c.is_visible_in_tree() and c.has_meta("badge_box") and c.get_parent().get_meta("words", "") != "":
+			out.append(c)
+		_badge_boxes(c, out)
+
+
+func test_badges(tall: int) -> void:
+	TableScreen.fake_safe = true
+	var bad := []
+	var heights := {}
+	var seen := [0]
+	var look := func(state: String) -> void:
+		await frames()
+		var boxes := []
+		_badge_boxes(h, boxes)
+		for b in boxes:
+			seen[0] += 1
+			var win: Rect2 = b.get_parent().get_global_rect()
+			var r: Rect2 = b.get_global_rect()
+			heights[int(round(r.size.y))] = state + " '" + str(b.get_meta("badge")) + "'"
+			if not win.grow(0.5).encloses(r):
+				bad.append("%s: '%s' %s outside %s" % [state, b.get_meta("badge"), str(r), str(win)])
+			for l in b.find_children("*", "Label", true, false):
+				if l.get_line_count() > 2:
+					bad.append("%s: '%s' on %d lines" % [state, l.text, l.get_line_count()])
+	# Bite (with an armed Pride), Aura, Strike
+	await screen([4, 4, 4], 1, false, ["gluttony", "sloth", "wrath", "pride"], tall)
+	for i in 4:
+		give(i, 400)
+	h.s.seats[3].armed = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	tap("bite")
+	await look.call("Bite")
+	tap("back")
+	tap("pass")
+	tap("ready")
+	tap("roll")
+	tap("aura")
+	await look.call("Aura")
+	tap("back")
+	tap("pass")
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	await look.call("Strike")
+	# Whisper and Allure (Lust), Spark out of turn
+	await screen([1, 4, 2], 1, false, ["lust", "pride", "gluttony", "wrath"], tall)
+	for i in 4:
+		give(i, 400)
+	h.s.seats[1].last_roll = [6, 4, 2]
+	h.s.seats[2].last_roll = [4, 3, 1]
+	h.s.seats[3].last_roll = [6, 6, 5]
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	tap("whisper")
+	await look.call("Whisper")
+	tap("back")
+	if can_tap("settle"):
+		tap("settle")
+	tap("allure")
+	await look.call("Allure")
+	tap("target1")
+	await look.call("Allure, one picked")
+	tap("back")
+	tap("spark_out")
+	await look.call("Spark out of turn")
+	check("at %d every window badge sits inside its window, two lines at most, all in one box size (%d badges, heights %s; %s)" % [tall, seen[0], str(heights), " | ".join(bad.slice(0, 4))],
+		seen[0] >= 10 and bad.is_empty() and heights.size() == 1)
+	TableScreen.fake_safe = false
+
+
+## Round 4: one armed-row pattern for every ability. Armed, its row names the ability and is not a button (or is the
+## gold Confirm), a separate Cancel button sits on its right, and no gold-filled button ever says Cancel.
+func test_armed_rows() -> void:
+	var bad := []
+	var done := []
+	for sin in ["wrath", "greed", "lust", "envy", "pride", "gluttony", "sloth"]:
+		for tk in ["t1", "t2"]:
+			var key: String = h.Sins.INFO[sin][tk].key
+			if h.Sins.PASSIVE.has(key):
+				continue
+			await screen([1, 4, 6], 1, false, [sin, "wrath", "gluttony", "pride"] if sin != "wrath" else [sin, "lust", "gluttony", "pride"])
+			for i in 4:
+				give(i, 400)
+			h.s.seats[1].last_roll = [6, 4, 2]
+			h.s.seats[2].last_roll = [4, 3, 5]
+			h.s.seats[3].last_roll = [6, 6, 4]
+			h.s.t1_log.append({"turn": h.s.turn_count - 2, "key": "spark"})
+			h.s.t1_log.append({"turn": h.s.turn_count - 1, "key": "feast"})
+			h._refresh()
+			tap("ready")
+			if not ["hubris", "glance"].has(key):
+				h.s.rng = Faces.new([1, 4, 6])
+				tap("roll")
+				if key != "whisper" and can_tap("settle"):
+					tap("settle")
+			if not can_tap(key):
+				bad.append("%s: could not arm (%s)" % [key, words(key)])
+				continue
+			tap(key)
+			await frames()
+			done.append(key)
+			var row: Button = h.btn.get(key)
+			var back: Button = h.btn.get("back")
+			var ok: bool = row != null and back != null and row != back and back.get_parent() == row.get_parent() and back.get_index() > row.get_index()
+			ok = ok and not words(key).contains("Cancel") and words(key).begins_with("Confirm" if ["feast", "superiority"].has(key) else h.Sins.ability_name(key))
+			ok = ok and back.text == "" and words("back") == "Cancel" and back.get_theme_stylebox("normal").bg_color.a == 0.0
+			for b in _buttons_of(h):
+				var sb = b.get_theme_stylebox("disabled" if b.disabled else "normal")
+				if sb is StyleBoxFlat and sb.bg_color.a > 0.05 and sb.bg_color.r > 0.3 and sb.bg_color.g > 0.25 and str(b.get_meta("words", b.text)).contains("Cancel"):
+					ok = false
+			if not ok:
+				bad.append("%s: %s / %s" % [key, words(key), words("back")])
+	check("armed rows: every ability (%d) names itself on the left, its own Cancel button on the right, no gold row means cancel (%s)" % [done.size(), " | ".join(bad)],
+		bad.is_empty() and done.size() == 12)
+
+
+func _buttons_of(n: Node) -> Array:
+	var out := []
+	for c in n.get_children():
+		if c is Button and c.is_visible_in_tree():
+			out.append(c)
+		out.append_array(_buttons_of(c))
+	return out

@@ -200,6 +200,7 @@ var pot_label: Label
 var tray: Control               # the active player's dice
 var banner: Label               # PURGATORY in the active panel
 var pick_sel := ""              # the Sin tapped on the pick screen, not yet taken
+var arrivals: Array = []        # round 4: dice taken this turn that the taker rolls from next turn: {seat, from}
 var returned := ""              # the pass page's line when a lent die went back at the end of the turn
 var pick_grid: GridContainer
 var pick_sheet_title: Label
@@ -1050,6 +1051,7 @@ func _on_handback_done() -> void:
 func _on_pass() -> void:
 	_clear_flash()
 	act = {}
+	arrivals = []
 	var loans_before: Array = s.loans.duplicate()
 	if Rules.pass_turn(s):
 		returned = ""
@@ -1154,8 +1156,10 @@ func _spark_die(t: int) -> int:
 func _spark_face() -> int:
 	var best := int(s.cfg.spark_min)
 	for t in s.seats.size():
-		if t == s.turn or s.seats[t].last_roll.is_empty() or Rules.block(s, "spark", {"target": t}) != "":
+		if t == s.turn or s.seats[t].last_roll.is_empty():
 			continue
+		if s.seats[s.turn].sin == "wrath" and Rules.block(s, "spark", {"target": t}) != "":
+			continue   # Wrath's own row: only the players Spark can reach now (a Grasp copy reads the dice shown)
 		var j := _spark_die(t)
 		if j >= 0:
 			best = maxi(best, s.seats[t].last_roll[j])
@@ -1399,6 +1403,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		flies.append({"from": "seat%d" % r.target, "to": "tray" if by == s.turn else "seat%d" % by, "face": 0})
 	elif k == "allure" and r.get("take", -1) >= 0:
 		flies.append({"from": "seat%d" % r.take, "to": "tray" if by == s.turn else "seat%d" % by, "face": r.face_a})
+		arrivals.append({"seat": by, "from": r.take})
 	if away and k == "allure" and view == "turn":
 		view = "handback"
 	_refresh()
@@ -1900,7 +1905,19 @@ func _active_panel(i: int) -> Control:
 			faces = [p.glance]
 	else:
 		faces = p.last_roll
-	var count: int = faces.size() + empty + p.bought
+	# dice that arrive next turn (taken with Allure, or lent by a Strike or a Deal this turn): dashed slots, labelled
+	var incoming: Array = []
+	if s.phase != Rules.FATE:
+		var n_in: int = maxi(0, p.dice - faces.size() - p.bought)
+		var fresh_loans: Array = s.loans.filter(func(l): return l.taker == i and l.fresh)
+		for l in fresh_loans.slice(maxi(0, fresh_loans.size() - n_in)):
+			incoming.append(l.owner)
+		for ar in arrivals:
+			if ar.seat == i and incoming.size() < n_in:
+				incoming.append(ar.from)
+		while incoming.size() < n_in:
+			incoming.append(-1)
+	var count: int = faces.size() + empty + p.bought + incoming.size()
 	var edge: float = maxf(0.0, 8.0 - float(lv.pad))
 	var room: float = float(lv.u) - 32.0 - 2.0 * float(lv.pad) - 2.0 * edge
 	var gpt: float = maxf(6.0, float(lv.gap))
@@ -1917,6 +1934,11 @@ func _active_panel(i: int) -> Control:
 	for l in s.loans:
 		if l.taker == i:
 			mine.append(l)
+	for k in incoming.size():
+		for l in mine:
+			if l.fresh and l.owner == incoming[k]:
+				mine.erase(l)   # taken this turn: it waits in a dashed slot, not on a rolled die
+				break
 	var shown_dice := []
 	for f in faces:
 		var dd := _die(f, d)
@@ -1937,6 +1959,10 @@ func _active_panel(i: int) -> Control:
 			_loan_tag(shown_dice[idx], mine[k])
 	for k in p.bought:
 		flow.add_child(_die(-1, d))
+	for o in incoming:
+		var dd := _die(-1, d, -1, ("FROM\nP%d" % (o + 1)) if o >= 0 else "NEXT\nTURN")
+		dd.set_meta("arriving", o)
+		flow.add_child(dd)
 	for dd in flow.get_children():
 		dd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var dice_box := MarginContainer.new()
@@ -2797,7 +2823,7 @@ class _Crown extends Control:
 ## Die: scoring (bone fill, dark number), non-scoring (outline, muted number), unrolled (face 0: an empty outline),
 ## bought (face -1: dashed outline, "New next turn", or "New" when small). A face below -1 is a non-scoring look for the
 ## face -2 - face (a die that cannot make a pair).
-func _die(face: int, d: int, lit := -1) -> Control:
+func _die(face: int, d: int, lit := -1, label := "NEW") -> Control:
 	var pc := Panel.new()
 	pc.custom_minimum_size = Vector2(d, d)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2815,7 +2841,7 @@ func _die(face: int, d: int, lit := -1) -> Control:
 		dash.set_anchors_preset(Control.PRESET_FULL_RECT)
 		dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pc.add_child(dash)
-		var nl := _cinzel_label("NEW", maxf(9.0, d / float(maxi(px(1), 1)) * 0.22), MUTED, true)
+		var nl := _cinzel_label(label, maxf(9.0, d / float(maxi(px(1), 1)) * 0.22), MUTED, true)
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nl.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3648,9 +3674,9 @@ func _badge_words(k: String, i: int) -> String:
 	match k:
 		"bite":
 			var stolen: int = mini(int(s.cfg.bite_steal), q.points)
-			return "you %s, P%d -%d" % [_sgn(stolen - cost - sup), i + 1, stolen]
+			return "you %s, P%d\u00a0-%d" % [_sgn(stolen - cost - sup), i + 1, stolen]   # the player and their loss on one line
 		"aura":
-			return "you %s, P%d slowed" % [_sgn(int(s.cfg.aura_gain) - cost - sup), i + 1]
+			return "you %s, P%d\u00a0slowed" % [_sgn(int(s.cfg.aura_gain) - cost - sup), i + 1]
 		"strike":
 			return "-%d or a die" % int(s.cfg.strike_loss)
 		"deal":
@@ -3676,6 +3702,8 @@ func _badge_words(k: String, i: int) -> String:
 ## The marks on a window: the target badge, the result of the last ability, Strike's or Deal's two choices.
 func _window_marks(win: Control, i: int, info: Dictionary) -> void:
 	var words := str(info.get("badge", ""))
+	if words != "":
+		words = words.left(1).to_upper() + words.substr(1)   # a capital first letter, as on the rows
 	var red := false
 	if words == "" and flash.has(i):
 		words = str(flash[i])
@@ -3686,7 +3714,7 @@ func _window_marks(win: Control, i: int, info: Dictionary) -> void:
 		var head: String = words.split(" ")[0]
 		var number: bool = (head.begins_with("-") or head.begins_with("+")) and head.substr(1).is_valid_int()
 		var col: Color = RED_TEXT if red else GOLD
-		pc.add_theme_stylebox_override("panel", _box(Color(BG, 0.95 if is_result else 0.9), col, px(2) if is_result else px(1), px(12), Vector2(px(6), px(3))))
+		pc.add_theme_stylebox_override("panel", _box(Color(BG, 0.95 if is_result else 0.9), col, px(2) if is_result else px(1), px(10), Vector2(px(3), px(3))))
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var col_v := VBoxContainer.new()
 		col_v.add_theme_constant_override("separation", 0)
@@ -3704,25 +3732,28 @@ func _window_marks(win: Control, i: int, info: Dictionary) -> void:
 				rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				col_v.add_child(rl)
 		else:
+			# round 4: one fixed box, two lines tall whether the words take one line or two, never wider than the window
 			var l: Label = _garamond_label(words, 16, col)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			# a little wider than the window (8 points each side, inside the gap between windows): two lines at most
-			l.custom_minimum_size = Vector2(win.custom_minimum_size.x + px(16) - 2 * px(6), 0)
+			l.custom_minimum_size = Vector2(0, _lines_h(2, 16))
+			l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			l.set_meta("badge_text", true)   # two lines at most (the layout test counts them)
 			col_v.add_child(l)
 		win.add_child(pc)
-		# centred on the window: anchored to its middle and growing both ways, whatever its width turns out to be
-		pc.anchor_left = 0.5
-		pc.anchor_right = 0.5
+		# inside the window, 2 points from each side; a target's box the same size for every badge
+		pc.anchor_left = 0.0
+		pc.anchor_right = 1.0
 		pc.anchor_top = 0.0
 		pc.anchor_bottom = 0.0
-		pc.offset_left = 0.0
-		pc.offset_right = 0.0
+		pc.offset_left = px(2)
+		pc.offset_right = -px(2)
 		pc.offset_top = win.custom_minimum_size.y * 0.28
 		pc.offset_bottom = win.custom_minimum_size.y * 0.28
-		pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		pc.clip_contents = false
 		pc.set_meta("badge", words)
+		pc.set_meta("badge_box", true)
 	if info.get("target", false) or info.get("picked", false):
 		btn["target%d" % i] = win.get_meta("button")
 		win.set_meta("words", words)
@@ -3805,21 +3836,19 @@ func _ability_rows() -> bool:
 				continue
 			var mine: bool = armed_key != "" and act.key == key
 			if mine:
+				# round 4, one pattern for every armed ability: the ability on the left (gold: Confirm where a tap
+				# confirms it, else a gold outline saying what to tap), and its own Cancel button on the right
 				var k := act_key()
-				if act.key == "grasp" and not act.args.has("key"):
-					col.add_child(_row_button(key, name, "Cancel", false, _on_ability.bind(key, s.turn), true))
-				elif ["feast", "superiority", "drip"].has(k):
+				if ["feast", "superiority", "drip"].has(k):
 					col.add_child(_confirm_row(key, "Confirm " + Sins.ability_name(k), _confirm_out(k)))
 				else:
-					col.add_child(_row_button(key, name, "Cancel", false, _on_ability.bind(key, s.turn), true))
-				if not btn.has("back"):
-					btn["back"] = btn[key]
+					col.add_child(_armed_row(key, name, _armed_note()))
 				any = true
 				continue
 			var why := Rules.block(s, key)
 			var out := ""
-			if not act.is_empty() and why == "":
-				why = "armed"
+			if not act.is_empty():
+				why = "armed"   # round 4: while anything is armed, the other rows say so (not "After your roll")
 				out = _armed_reason()
 			else:
 				out = _row_out(key) if why == "" else _short(key, why)
@@ -3828,7 +3857,7 @@ func _ability_rows() -> bool:
 	# Buy a die
 	var off := Rules.max_buy(s) == 0 or not act.is_empty()
 	var line := "-%d, %s next turn" % [int(s.cfg.die_cost), dice_text(p.dice + 1)]
-	if not act.is_empty() and Rules.max_buy(s) > 0:
+	if not act.is_empty():
 		line = _armed_reason()
 	elif p.purgatory:
 		line = "No buying in Purgatory"
@@ -3849,7 +3878,7 @@ func _ability_rows() -> bool:
 		var opts: Array = _grasp_options()
 		var slots: Array = []
 		for r in col.get_children():
-			if r != btn.get("grasp"):
+			if r != btn.get("grasp") and not r.is_ancestor_of(btn.get("grasp")):
 				slots.append(r)
 		var per: int = int(ceil(opts.size() / float(maxi(slots.size(), 1))))
 		var n := 0
@@ -3860,7 +3889,7 @@ func _ability_rows() -> bool:
 			row.add_theme_constant_override("separation", px(8))
 			row.custom_minimum_size = Vector2(0, px(L().act))
 			for x in opts.slice(n, n + per):
-				var b := _row_button("copy_" + x, "Copy " + SHORT.get(x, x), "", false, _on_grasp_key.bind(x))
+				var b := _row_button("copy_" + x, "Copy " + SHORT.get(x, x), _row_out(x) if per == 1 else "", false, _on_grasp_key.bind(x), false, 0, per > 1)
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				row.add_child(b)
 			n += per
@@ -3992,6 +4021,46 @@ func _row_button(key: String, name: String, right: String, off: bool, then: Call
 	return b
 
 
+## An armed ability that waits for a tap elsewhere (a window, the bottom button, a Copy row): its name and what to tap,
+## in a gold outline that is not a button, and Cancel beside it (the same split as Confirm and Cancel).
+func _armed_row(key: String, name: String, note: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", px(8))
+	row.custom_minimum_size = Vector2(0, px(L().act))
+	# the note only where it fits beside the name (the hint over the rows always says it in full)
+	var room: float = size.x - 2 * px(16) - px(96) - px(8) - 2 * px(10) - px(8)
+	var need: float = cinzel_bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px(14)).x + garamond.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, px(16)).x
+	if need > room - px(4):
+		note = ""
+	var a := _row_button(key, name, note, false, func(): pass, true, 0, true)
+	a.disabled = true
+	a.add_theme_stylebox_override("disabled", _box(Color(0, 0, 0, 0), GOLD, px(2), 10, Vector2(0, 0)))
+	a.set_meta("armed", true)
+	row.add_child(a)
+	var x := _row_button("back", "Cancel", "", false, _on_back)
+	x.size_flags_horizontal = Control.SIZE_FILL
+	x.custom_minimum_size = Vector2(px(96), px(L().act))
+	row.add_child(x)
+	return row
+
+
+## What an armed row says to do next.
+func _armed_note() -> String:
+	var k := act_key()
+	var a: Dictionary = act.args
+	if act.key == "grasp" and not a.has("key"):
+		return "Copy below"
+	if k == "hubris" or k == "glance":
+		return "Roll below"
+	if k == "allure":
+		if a.has("pick_a") and a.has("pick_b"):
+			return "Tap a window"
+		return "Tap 2 windows"
+	if ["strike", "deal"].has(k) and a.has("target"):
+		return "They choose"
+	return "Tap a window"
+
+
 ## Feast and Superiority armed: Confirm, with what it does, and a Cancel beside it.
 func _confirm_row(key: String, label: String, out: String) -> Control:
 	var row := HBoxContainer.new()
@@ -4067,6 +4136,46 @@ func _confirm_out(k: String) -> String:
 	return ""
 
 
+## Round 4: while an ability is armed, the hint says in one sentence what it does.
+func _armed_hint() -> String:
+	var p = s.seats[s.turn]
+	var k := act_key()
+	var a: Dictionary = act.args
+	var turns := func(n: int) -> String: return "your next turn" if n == 1 else "your next %d turns" % n
+	if act.key == "grasp" and not a.has("key"):
+		var c: int = Rules.cost_now(s, s.turn, "grasp")
+		return "Pick what to copy%s: it works as it does for its owner." % ((", for %d" % c) if c > 0 else "")
+	match k:
+		"feast":
+			var j := _feast_die(s.turn)
+			return "Your %d goes to the pot for %d." % [p.last_roll[j], int(s.cfg.feast_gain)] if j >= 0 else ""
+		"superiority":
+			return "The first player to target you loses %d." % int(s.cfg.superiority_loss)
+		"bite":
+			return "Tap a player to take %d of their points." % int(s.cfg.bite_steal)
+		"aura":
+			return "Tap a player: next turn they roll one die twice and keep the lower, and you gain %d." % int(s.cfg.aura_gain)
+		"whisper":
+			return "Tap a player: your lowest die swaps for their highest one before your roll is scored."
+		"spark":
+			return "Tap a player with a 5 or 6: they reroll it."
+		"strike", "deal":
+			var lose := ("lose %d" if k == "strike" else "pay you %d") % int(s.cfg.strike_loss if k == "strike" else s.cfg.deal_pay)
+			if a.has("target"):
+				return "%s chooses on their window: %s, or lend you a die for %s." % [seat_name(a.target), lose.replace("pay you", "pay you"), turns.call(int(s.cfg[k + "_rounds"]))]
+			return "Tap a player: they %s or lend you a die for %s." % [lose, turns.call(int(s.cfg[k + "_rounds"]))]
+		"allure":
+			if a.has("pick_a") and a.has("pick_b"):
+				return "Both picked a %d: tap whose die you keep." % s.seats[a.a].last_roll[a.pick_a]
+			return "Tap two players who share a number: on a secret match you keep one die, else they swap."
+		"hubris":
+			return "Beat %d and the roll scores %d more; fail and it scores 0." % [Rules.hubris_target(s), int(s.cfg.hubris_win_add)]
+		"glance":
+			var gp := Rules.glance_pick(s, s.turn)
+			return "One of your dice shows %s's %d and is not rolled." % [seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]]] if not gp.is_empty() else ""
+	return ""
+
+
 ## A change of points as the screen writes it: +20, -20, and 0 (never +0).
 func _sgn(n: int) -> String:
 	return "0" if n == 0 else MatchLog.signed(n).replace("−", "-")
@@ -4081,10 +4190,10 @@ func _hint_now(any_ability: bool) -> String:
 	if p.purgatory and s.phase != Rules.FATE and s.phase != Rules.OVER and not p.last_roll.is_empty():
 		var went_in: bool = Rules.lows(s.cfg, p.last_roll) == p.last_roll.size()
 		return ("Every die shows 1, 2 or 3." if went_in else "No 1, 2 or 3: still in.") + " Next turn, roll at least one 1, 2 or 3 to get out."
-	if not act.is_empty() and act.by == s.turn and act_key() == "feast" and _feast_die(s.turn) >= 0:
-		return "Your %d goes to the pot for %d." % [p.last_roll[_feast_die(s.turn)], int(s.cfg.feast_gain)]
-	if not act.is_empty() and act.by == s.turn and act_key() == "superiority":
-		return "The first player to target you loses %d." % int(s.cfg.superiority_loss)
+	if not act.is_empty() and act.by == s.turn:
+		var ah := _armed_hint()
+		if ah != "":
+			return ah
 	if s.phase == Rules.FATE and p.purgatory:
 		return "Roll at least one 1, 2 or 3 to get out."
 	if s.phase == Rules.SWAP and act.is_empty():
