@@ -321,8 +321,10 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 		if t.is_valid():
 			t.kill()
 	counting = {}
+	news = []
 	for i in seats:
 		shares.append(["", 0])
+		news.append([])
 	view = "handover"
 	note = ""
 	event = ""
@@ -332,6 +334,7 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	swap_refused = []
 	howto.visible = card and chosen.size() != seats
 	dealt = not howto.visible
+	rules_open = false
 	sin_card.visible = false
 	log_card.visible = false
 	game_menu.visible = false
@@ -410,7 +413,7 @@ func _on_log() -> void:
 	shown_log = log
 	log_card.visible = true
 	_raise(log_card)
-	copy_btn.text = "Copy log"
+	copy_words = "Copy log"
 	_refresh()
 
 
@@ -421,7 +424,7 @@ func _on_last_log() -> void:
 	shown_log = last_log
 	log_card.visible = true
 	_raise(log_card)
-	copy_btn.text = "Copy log"
+	copy_words = "Copy log"
 	_refresh()
 
 
@@ -462,9 +465,11 @@ func _on_copy_log() -> void:
 	copied = lg.copy_text(names, points)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 		DisplayServer.clipboard_set(copied)
-		copy_btn.text = "Copied"
+		copy_words = "Copied"
 	else:
-		copy_btn.text = "No clipboard here"
+		copy_words = "No clipboard here"
+	if copy_btn != null and is_instance_valid(copy_btn):
+		copy_btn.text = copy_words
 
 
 ## Has the player used this ability for this turn? (Spark of Rage: for this round.)
@@ -653,6 +658,8 @@ func act_args(more := {}) -> Dictionary:
 
 func _on_ready() -> void:
 	returned = ""
+	if news.size() > s.turn:
+		news[s.turn] = []   # seen: the list starts again from this turn
 	view = "turn"
 	fresh = false
 	_refresh()
@@ -678,6 +685,11 @@ func _on_help() -> void:
 
 
 func _on_got_it() -> void:
+	if rules_open and not dealt and not rules_only:
+		rules_open = false   # setup's rules: back to setup
+		_refresh()
+		return
+	rules_open = false
 	if rules_only and main_menu.visible:
 		# from the main menu: the card is also Sin selection under the menu, so it goes back under it, still up
 		rules_only = false
@@ -701,9 +713,6 @@ func _on_menu() -> void:
 func _on_notes() -> void:
 	notes_card.visible = true
 	_raise(notes_card)
-	var fs: int = notes_text.get_theme_font_size("font_size")
-	var tall: float = notes_text.get_theme_font("font").get_multiline_string_size(notes_text.text, HORIZONTAL_ALIGNMENT_LEFT, 800, fs).y
-	notes_scroll.custom_minimum_size = Vector2(840, minf(tall + 8, size.y - 620))
 	_refresh()
 
 
@@ -855,6 +864,7 @@ func _build_result() -> void:
 
 ## The main menu's buttons go under the splash's title, wherever cover-fitting puts it on this screen.
 func _place_menu() -> void:
+	return   # layout v2 Phase B: the main menu is laid out at each redraw (_fill_main)
 	if menu_col == null or main_menu == null:
 		return
 	var sz: Vector2 = main_menu.size if main_menu.size.y > 0 else size
@@ -873,7 +883,7 @@ func _place_menu() -> void:
 
 ## The main menu's buttons fade in (the splash under them stays as it is).
 func _menu_in() -> void:
-	if not animate:
+	if not animate or menu_col == null or not is_instance_valid(menu_col):
 		return
 	menu_col.modulate.a = 0.0
 	var t := menu_col.create_tween()
@@ -887,9 +897,7 @@ func _on_play() -> void:
 
 ## Ask first; go on with then. title and words say what will happen.
 func _ask(t: String, words: String, yes: String, then: Callable) -> void:
-	confirm_title.text = t
-	confirm_text.text = words
-	confirm_yes_btn.text = yes
+	confirm_words = [t, words, yes]
 	confirm_then = then
 	confirm_from_menu = game_menu.visible
 	game_menu.visible = false   # the Menu is hidden while the confirm card is up
@@ -1004,10 +1012,10 @@ func _on_sin(i: int) -> void:
 		return
 	var t1: Dictionary = Sins.INFO[sn].t1
 	var t2: Dictionary = Sins.INFO[sn].t2
-	sin_title.text = "%s: %s" % [seat_name(i), sin_name(i)]
-	sin_text.text = "Tier 1, free: %s\n%s\n\nTier 2, costs %d: %s\n%s\n\nTier 2 opens when you reach %d points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory.%s" % [
+	sin_show = ["%s: %s" % [seat_name(i), sin_name(i)], sn]
+	sin_show.append("Tier 1, free: %s\n%s\n\nTier 2, costs %d: %s\n%s\n\nTier 2 opens when you reach %d points and stays open. One ability on your turn, before or after the roll. No abilities in Purgatory.%s" % [
 		t1.name, Sins.text(t1.key, s.seats.size()), Sins.cost(s.cfg, t2.key), t2.name, Sins.text(t2.key, s.seats.size()), int(s.cfg.tier2_at),
-		("\n\n%s is free in the final round, and when you are within %d points of the leader and not the leader." % [t2.name, int(s.cfg.free_gap)]) if Rules.FREE_KEYS.has(t2.key) else ""]
+		("\n\n%s is free in the final round, and when you are within %d points of the leader and not the leader." % [t2.name, int(s.cfg.free_gap)]) if Rules.FREE_KEYS.has(t2.key) else ""])
 	sin_card.visible = true
 	_refresh()
 
@@ -1067,6 +1075,7 @@ func _on_buy() -> void:
 		var g := Rules.vig_seat(s, s.turn)
 		if g >= 0:
 			flash[g] = "+%d" % int(s.cfg.vig)
+			_news(g, "The Vig: +%d when %s bought a die." % [int(s.cfg.vig), seat_name(s.turn)])
 			event = "The Vig: %s gained %d from the die %s bought." % [who(g), int(s.cfg.vig), seat_name(s.turn)]
 			_log_vig(g, s.turn)
 	_refresh()
@@ -1094,6 +1103,7 @@ func _on_pass() -> void:
 		for l in loans_before:
 			if not s.loans.has(l):
 				returned += ("" if returned == "" else " ") + "%s's die went back to them." % seat_name(l.owner)
+				_news(l.owner, "Your die came back from %s." % seat_name(l.taker))
 		view = "handover"
 		note = ""
 		event = ""
@@ -1423,6 +1433,8 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 				bits.append("swapped")
 		if not bits.is_empty():
 			flash[i] = " · ".join(bits)
+	for i in flash:
+		_news(i, "%s's %s: %s." % [seat_name(by), SHORT.get(k, Sins.ability_name(k)), str(flash[i])])
 	var line: String = result_line(r, k) if not r.is_empty() else event
 	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0:
 		line += " It cost %d." % Sins.cost(s.cfg, key)
@@ -1528,7 +1540,7 @@ func _redraw() -> void:
 	extra_gap = 0.0
 	squeeze = false
 	_build_view()
-	if v2_on:
+	if true:   # layout v2: every page has fixed frames in layout points; nothing is fitted after the build
 		_cards()
 		return
 	if not _fits():
@@ -1599,11 +1611,7 @@ func _build_view() -> void:
 	panels = []
 	for i in s.seats.size():
 		panels.append({})
-	v2_on = view == "turn" and s.phase != Rules.OVER
-	if not v2_on:
-		for i in s.seats.size():
-			var tile := _seat_tile(i)
-			orphans.append(tile)
+	v2_on = view == "turn" and s.phase != Rules.OVER   # the turn screen (layout v2, Phase A); every other page is Phase B
 	if view == "handover":
 		_view_handover()
 	elif view == "handback":
@@ -2209,14 +2217,8 @@ func _short(key: String, why: String) -> String:
 
 func _view_handover() -> void:
 	var p = s.seats[s.turn]
-	_page_pass(s.turn, "%s · %d points%s" % [sin_name(s.turn), p.points, " · in Purgatory" if p.purgatory else ""], "ready", "I'm %s" % seat_name(s.turn), _on_ready)
-	if returned != "":
-		var rl := _garamond_label(returned, 17, BORROWED)
-		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		rl.set_meta("returned", true)
-		text.get_parent().add_child(rl)
-		text.get_parent().move_child(rl, text.get_index() + 1)
+	var lines: Array = news[s.turn].slice(maxi(0, news[s.turn].size() - 3)) if news.size() > s.turn else []
+	_page_pass(s.turn, "%s · %d points%s" % [sin_name(s.turn), p.points, " · in Purgatory" if p.purgatory else ""], "ready", "I'm %s" % seat_name(s.turn), _on_ready, lines)
 
 
 func _view_fate() -> void:
@@ -2273,49 +2275,6 @@ func _view_over() -> void:
 
 
 # ---- pass the phone
-
-## "Pass the phone to", the next player's window, their name, a line about them, and the one button.
-func _page_pass(seat: int, sub: String, key: String, label: String, then: Callable) -> void:
-	var v := _page_col(14)
-	# the top bar: Log and Menu (How to play from the Menu)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", px(8))
-	header = _cinzel_label("ROUND %d · TO %d" % [s.round_number, int(s.cfg.win)], 13, MUTED)
-	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	top.add_child(header)
-	top.add_child(_pot())
-	help_btn = _small_button("menu", "Menu", _on_menu)
-	menu_btn = help_btn
-	top.add_child(help_btn)
-	v.add_child(top)
-	if test_notes:   # its own row under Log and Menu: the top bar has no room for a third
-		var nb := _small_button("notes", "Test notes", _on_notes)
-		v.add_child(nb)
-	var sp := Control.new()
-	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(sp)
-	title = _garamond_label("Pass the phone to", 17, MUTED)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	var c := CenterContainer.new()
-	c.add_child(_sin_window(seat, Vector2(px(220), px(220 / WINDOW_RATIO)), "leader"))
-	v.add_child(c)
-	var nm := _cinzel_label(seat_name(seat), 34, SEAT_COLORS[seat], true)
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(nm)
-	text = _garamond_label(sub, 17, MUTED)
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(text)
-	var sp2 := Control.new()
-	sp2.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(sp2)
-	buttons = VBoxContainer.new()
-	v.add_child(buttons)
-	buttons.add_child(_primary(key, label, then))
-	pass_name = nm
-
 
 var pass_name: Label   # the pass-the-phone page's name
 
@@ -2555,68 +2514,8 @@ func _view_ability() -> void:
 		_ability_bottom(v, false)
 		return
 	if k == "allure" and a.has("a") and not (a.has("pick_a") and a.has("pick_b")):
-		# the secret pick (mock: select a die, then lock it in)
-		var t: int = a.b if a.has("pick_a") else a.a
-		var v := _page_col(16)
-		_ability_head(v, "ENTANGLING ALLURE", seat_name(t), "Pick 1 of your dice in secret.")
-		title.add_theme_color_override("font_color", SEAT_COLORS[t])
-		var c := CenterContainer.new()
-		c.add_child(_sin_window(t, Vector2(px(110), px(110 / WINDOW_RATIO)), "normal"))
-		v.add_child(c)
-		# your dice as the turn screen draws them (4 to 6 filled, 1 to 3 outlined); the one picked has a gold ring
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", px(12))
-		var roll: Array = s.seats[t].last_roll
-		var sel: int = act.get("sel", -1)
-		var d: int = px(80) if roll.size() <= 3 else px(56)
-		for j in roll.size():
-			var db := _die_button("d%d_%d" % [t, j], roll[j], false, d, _on_select.bind(j), "", j == sel)
-			if j == sel:
-				_ring(db, GOLD, px(3), true)
-			row.add_child(db)
-		v.add_child(row)
-		# the other picker's last roll, and what is at stake, in one line
-		var o: int = a.a if t == a.b else a.b
-		var other := VBoxContainer.new()
-		other.add_theme_constant_override("separation", px(6))
-		var ol := _cinzel_label("%s's dice" % seat_name(o), 14, SEAT_COLORS[o], true)
-		ol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		other.add_child(ol)
-		var orow := HBoxContainer.new()
-		orow.alignment = BoxContainer.ALIGNMENT_CENTER
-		orow.add_theme_constant_override("separation", px(8))
-		for f in s.seats[o].last_roll:
-			orow.add_child(_die(f, px(40)))
-		other.add_child(orow)
-		orow.set_meta("other_roll", o)
-		v.add_child(other)
-		var stake_words := "Match and %s keeps one of these dice. No match and you two swap them." % sin_name(by)
-		if t == by:
-			stake_words = "Match and you keep their die. No match and you two swap them."
-		elif o == by:
-			stake_words = "Match and %s keeps your die. No match and you two swap them." % sin_name(by)
-		var stakes := _garamond_label(stake_words, 17, BONE)
-		stakes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stakes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		stakes.set_meta("stakes", true)
-		v.add_child(stakes)
-		var next_words := "Keep the screen hidden."
-		if not a.has("pick_a"):
-			next_words += " %s picks next." % seat_name(a.b)
-		var nl := _garamond_label(next_words, 17, MUTED)
-		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(nl)
-		var sp := Control.new()
-		sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		v.add_child(sp)
-		buttons = VBoxContainer.new()
-		v.add_child(buttons)
-		var lock := _primary("lock", "Lock in the %d" % roll[sel] if sel >= 0 else "Pick a die", _on_lock)
-		lock.disabled = sel < 0
-		buttons.add_child(lock)
-		if two and t == by:
-			buttons.add_child(_outline_button("back", "Cancel", _on_back))
+		# the secret pick (layout v2 Phase B): select a die, then lock it in
+		_page_secret(a.b if a.has("pick_a") else a.a, a, by, two)
 		return
 	var v := _page_col(12)
 	if act.key == "grasp" and not a.has("key"):
@@ -3205,72 +3104,45 @@ func _result_seat(i: int, w: float, state: String) -> Control:
 
 # ---- the cards over the table (built once)
 
-## A card covers the table: while it is up, its buttons are the only ones.
+## A card covers the table: while it is up, its buttons are the only ones. Layout v2 Phase B: the card on top is filled
+## again at each redraw, in layout points (_fill_*), and only its buttons are in btn.
 func _cards() -> void:
-	for c in count_row.get_children():
-		count_row.remove_child(c)
-		c.queue_free()
-	for c in pick_list.get_children():
-		pick_list.remove_child(c)
-		c.queue_free()
-	for c in pick_grid.get_children():
-		pick_grid.remove_child(c)
-		c.queue_free()
-	count_row.visible = fresh and not rules_only
-	start_row.visible = fresh and not rules_only
-	side_row.visible = fresh and not dealt and not rules_only   # Sin selection itself, before the deal
-	sins_log_btn.visible = last_log != null
-	menu_log_btn.visible = last_log != null
-	got_btn.visible = dealt or rules_only
-	got_btn.text = "Close" if rules_only else "Got it"
 	pick_card.visible = picking
+	var top: Control = null
 	if notes_card.visible:
-		btn = {"notes_close": notes_close_btn}
-	elif result_card.visible:
-		_fill_result()
-		btn = {"result_ok": result_btn}
+		top = notes_card
 	elif confirm_card.visible:
-		btn = {"confirm_yes": confirm_yes_btn, "confirm_no": confirm_no_btn}
+		top = confirm_card
 	elif log_card.visible:
-		btn = {"copy_log": copy_btn, "close_log": log_close_btn}
-		_fill_log()
+		top = log_card
 	elif howto.visible and rules_only and main_menu.visible:
-		btn = {"got_it": got_btn}
+		top = howto
 	elif game_menu.visible:
-		btn = {}
-		for c in _buttons_in(game_menu):
-			btn[_key_of(c)] = c
+		top = game_menu
 	elif main_menu.visible:
-		btn = {}
-		for c in _buttons_in(main_menu):
-			if c.visible:
-				btn[_key_of(c)] = c
+		top = main_menu
 	elif picking:
-		btn = {"pick_back": pick_back_btn, "take": take_btn}
-		pick_title.text = "%s · PICK YOUR SIN" % seat_name(picks.size()).to_upper()
-		for sin in Config.SINS:
-			pick_grid.add_child(_pick_entry(sin))
-		_fill_pick_sheet()
+		top = pick_card
 	elif howto.visible:
-		btn = {}
-		if dealt:
-			btn["got_it"] = got_btn
-		if fresh and not rules_only:
-			btn["deal"] = deal_btn
-			btn["pick"] = pick_btn
-			if not dealt:
-				btn["sins_menu"] = sins_menu_btn
-				if last_log != null:
-					btn["last_log"] = sins_log_btn
-			var l := _card_label("Players", SIZE_NAME, GOLD, true)
-			l.custom_minimum_size = Vector2(220, 0)
-			count_row.add_child(l)
-			for n in SEAT_CHOICES:
-				var b := _button("seats%d" % n, str(n), _on_seats.bind(n), false, false, n == seats)
-				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				count_row.add_child(b)
+		top = howto
 	elif sin_card.visible:
-		btn = {"close": close_btn}
+		top = sin_card
+	if top == null:
+		return
+	btn = {}
+	pt_on = true
+	lay = _frames()
+	_pb_clear(top)
+	match top:
+		notes_card: _fill_notes()
+		confirm_card: _fill_confirm()
+		log_card: _fill_log_card()
+		game_menu: _fill_game_menu()
+		main_menu: _fill_main()
+		pick_card: _fill_pick()
+		howto: _fill_howto()
+		sin_card: _fill_sin_card()
+	pt_on = false
 
 
 ## What changed since the last redraw is shown moving: a new view fades in, a card put up rises.
@@ -3305,24 +3177,6 @@ func _card_in(card: Control) -> void:
 	t.tween_property(card, "modulate:a", 1.0, ANIM_CARD)
 	t.tween_property(card, "offset_top", 0.0, ANIM_CARD)
 	t.tween_property(card, "offset_bottom", 0.0, ANIM_CARD)
-
-
-## The log card's list: the shown log's header, then its moves newest first.
-func _fill_log() -> void:
-	var lg = shown_log if shown_log != null else log
-	for c in log_list.get_children():
-		log_list.remove_child(c)
-		c.queue_free()
-	if lg.header != "":
-		var hd := _card_label(lg.header, 30, GOLD)
-		hd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		log_list.add_child(hd)
-	for i in range(lg.entries.size() - 1, -1, -1):
-		var row := _card_label(MatchLog.line(lg.entries[i]), 30, TEXT)
-		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		log_list.add_child(row)
-	if lg.entries.is_empty():
-		log_list.add_child(_card_label("Nothing has happened yet.", SIZE_SMALL, DIM))
 
 
 ## Every Button under a card, in order.
@@ -3360,99 +3214,15 @@ func _build() -> void:
 	view_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(view_root)
 
-	# the How to play card
+	# the cards: empty overlays, filled at each redraw in layout points (layout v2 Phase B, _cards)
 	howto = _overlay(BG)
 	add_child(howto)
-	var cv := _page(howto, top + 30, bottom, 24)
-	cv.add_child(_card_label("How to play", SIZE_POINTS, GOLD, true))
-	for line in HOWTO:
-		var l := _card_label(line, SIZE_NAME, TEXT)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cv.add_child(l)
-	var csp := Control.new()
-	csp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cv.add_child(csp)
-	count_row = HBoxContainer.new()
-	count_row.add_theme_constant_override("separation", 12)
-	cv.add_child(count_row)
-	deal_btn = _button("deal", "Deal them out", _on_deal)
-	pick_btn = _button("pick", "Pick Sins", _on_pick_sins, true)
-	start_row = _row([deal_btn, pick_btn])
-	cv.add_child(start_row)
-	sins_menu_btn = _button("sins_menu", "Main menu", _ask_main_from_sins)
-	sins_log_btn = _button("last_log", "Last match log", _on_last_log)
-	side_row = _row([sins_menu_btn, sins_log_btn])
-	cv.add_child(side_row)
-	got_btn = _button("got_it", "Got it", _on_got_it, true)
-	cv.add_child(got_btn)
-
-	# a Sin's abilities
 	sin_card = _overlay(BG)
 	add_child(sin_card)
-	var sv := _page(sin_card, top + 30, bottom, 30)
-	sin_title = _card_label("", SIZE_POINTS, GOLD, true)
-	sv.add_child(sin_title)
-	sin_text = _card_label("", SIZE_NAME, TEXT)
-	sin_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sv.add_child(sin_text)
-	var ssp := Control.new()
-	ssp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sv.add_child(ssp)
-	close_btn = _button("close", "Close", _on_close, true)
-	sv.add_child(close_btn)
-
-	# the match log: every move, newest first, in a list that scrolls
 	log_card = _overlay(BG)
 	add_child(log_card)
-	var lv := _page(log_card, top + 30, bottom, 20)
-	lv.add_child(_card_label("Match log", SIZE_POINTS, GOLD, true))
-	var log_hint := _card_label("Every move, newest first. R is the round; in brackets, the change to that player's points and their total.", SIZE_SMALL, DIM)
-	log_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lv.add_child(log_hint)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	lv.add_child(scroll)
-	log_list = VBoxContainer.new()
-	log_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	log_list.add_theme_constant_override("separation", 18)
-	scroll.add_child(log_list)
-	copy_btn = _button("copy_log", "Copy log", _on_copy_log)
-	log_close_btn = _button("close_log", "Close", _on_close_log, true)
-	lv.add_child(_row([copy_btn, log_close_btn]))
-
-	# the Sin picker (0.30.0, as mocked): the seven windows, 4 across; the tapped Sin's abilities at reading size; Take
 	pick_card = _overlay(BG)
 	add_child(pick_card)
-	var pv := _page(pick_card, top, bottom, 12)
-	var ph := HBoxContainer.new()
-	pick_title = _card_label("", 42, GOLD, true)
-	pick_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pick_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ph.add_child(pick_title)
-	pick_back_btn = _small_button("pick_back", "Back", _on_pick_back)
-	ph.add_child(pick_back_btn)
-	pick_back_btn.custom_minimum_size = Vector2(170, 128)   # the cards are in pixels of the 1080-wide screen: 46 points
-	pv.add_child(ph)
-	pv.add_child(_card_label("Tap a window to read it. Pass the phone in seat order.", 44, DIM))
-	pick_grid = GridContainer.new()
-	pick_grid.columns = 4
-	pick_grid.add_theme_constant_override("h_separation", 22)
-	pick_grid.add_theme_constant_override("v_separation", 24)
-	pv.add_child(pick_grid)
-	var sheet_box := PanelContainer.new()
-	sheet_box.add_theme_stylebox_override("panel", _box(PANEL, GOLD, 5, 32, Vector2(38, 34)))
-	pick_sheet = VBoxContainer.new()
-	pick_sheet.add_theme_constant_override("separation", 10)
-	sheet_box.add_child(pick_sheet)
-	pv.add_child(sheet_box)
-	pick_list = pick_sheet
-	var psp := Control.new()
-	psp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	pv.add_child(psp)
-	take_btn = _button("take", "Take", _on_take_sin, true)
-	pv.add_child(take_btn)
-
 	# the main menu (0.27.0): the splash picture, the title as live text, the buttons under it
 	main_menu = Control.new()
 	main_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3465,93 +3235,15 @@ func _build() -> void:
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	main_menu.add_child(art)
 	_animate_host(art)
-	menu_title = _card_label("Sinners' Gambit", SPLASH_TITLE_SIZE, GOLD)
-	menu_title.add_theme_font_override("font", serif)
-	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	main_menu.add_child(menu_title)
-	menu_col = VBoxContainer.new()
-	menu_col.add_theme_constant_override("separation", 18)
-	main_menu.add_child(menu_col)
-	main_menu.resized.connect(_place_menu)
-	var mv := menu_col
-	mv.add_child(_button("play", "Play", _on_play, true))
-	mv.add_child(_button("main_rules", "How to play", _on_main_rules))
-	menu_log_btn = _button("last_log", "Last match log", _on_last_log)
-	mv.add_child(menu_log_btn)
-	var mnotes := _small_button("notes", "Test notes", _on_notes)
-	mnotes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	mnotes.visible = test_notes
-	mv.add_child(mnotes)
-	var mver := _card_label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], 44, DIM)   # 16 points
-	mver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mv.add_child(mver)
 	main_menu.visible = false
-	_place_menu()
-
-	# the Menu in a match: a compact card in the middle, over the table dimmed
 	game_menu = _overlay(Color(0, 0, 0, 0.62))
 	add_child(game_menu)
-	var gv := _compact_card(game_menu)
-	var gt := _card_label("Menu", SIZE_POINTS, GOLD, true)
-	gt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gv.add_child(gt)
-	for it in [["menu_log", "Match log", _on_menu_log], ["menu_restart", "Restart match", _ask_restart], ["menu_sins", "Back to Sin selection", _ask_sins],
-			["menu_main", "Main menu", _ask_main], ["menu_rules", "How to play", _on_menu_rules]]:
-		gv.add_child(_button(it[0], it[1], it[2]))
-	gv.add_child(_button("menu_close", "Close", _on_menu_close, true))
 	game_menu.visible = false
-
-	# Are you sure? A dark screen, one centred card: the question, a sentence or two, the destructive button in oxblood,
-	# then Keep playing.
 	confirm_card = _overlay(Color(0.03, 0.02, 0.04, 0.9))
 	add_child(confirm_card)
-	var fv := _compact_card(confirm_card)
-	confirm_title = _card_label("", SIZE_TITLE, GOLD, true)
-	confirm_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	fv.add_child(confirm_title)
-	confirm_text = _card_label("", SIZE_TEXT, TEXT)
-	confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	fv.add_child(confirm_text)
-	confirm_yes_btn = _button("confirm_yes", "", _on_confirm_yes)
-	for st in ["normal", "hover", "pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = OXBLOOD if st != "pressed" else OXBLOOD.darkened(0.2)
-		sb.set_corner_radius_all(16)
-		sb.set_content_margin_all(8)
-		confirm_yes_btn.add_theme_stylebox_override(st, sb)
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		confirm_yes_btn.add_theme_color_override(c, BONE)
-	fv.add_child(confirm_yes_btn)
-	confirm_no_btn = _button("confirm_no", "Keep playing", _on_confirm_no)
-	for st in ["normal", "hover", "pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0, 0, 0, 0) if st != "pressed" else PANEL.lightened(0.1)
-		sb.border_color = LINE.lightened(0.3)
-		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(16)
-		sb.set_content_margin_all(8)
-		confirm_no_btn.add_theme_stylebox_override(st, sb)
-	fv.add_child(confirm_no_btn)
 	confirm_card.visible = false
-
-	# Test notes (0.28.1): docs/what-to-test.md on the confirm card's dark screen and card; scrolls; Close only
 	notes_card = _overlay(Color(0.03, 0.02, 0.04, 0.9))
 	add_child(notes_card)
-	var nv := _compact_card(notes_card)
-	var nt := _card_label("Test notes", SIZE_TITLE, GOLD, true)
-	nt.add_theme_font_override("font", cinzel_bold)
-	nv.add_child(nt)
-	notes_scroll = ScrollContainer.new()
-	notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	nv.add_child(notes_scroll)
-	notes_text = _card_label(notes_words(), px(17), TEXT)
-	notes_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	notes_text.custom_minimum_size = Vector2(800, 0)
-	notes_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notes_scroll.add_child(notes_text)
-	notes_close_btn = _button("notes_close", "Close", _on_notes_close, true)
-	nv.add_child(notes_close_btn)
 	notes_card.visible = false
 	_build_result()
 
@@ -4587,6 +4279,7 @@ void fragment() {
 	dust.scale_amount_min = 2.0
 	dust.scale_amount_max = 4.0
 	dust.color = Color(0.95, 0.88, 0.7, 0.22)
+	dust.set_meta("keep", true)
 	main_menu.add_child(dust)
 	main_menu.resized.connect(func():
 		dust.position = main_menu.size / 2.0
@@ -4814,7 +4507,7 @@ func _put(parent: Control, n: Control, r: Rect2) -> Control:
 ## The turn screen (layout v2). The win screen keeps the old one until Phase B.
 func _page_turn() -> void:
 	if s.phase == Rules.OVER:
-		_page_turn_old()
+		_page_win()
 		return
 	pt_on = true
 	lay = _frames()
@@ -4904,7 +4597,7 @@ func _top_bar(ui: Control) -> void:
 		if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x > px(bar.size.x - 72 - 20):
 			words = "FINAL · BEAT %d" % s.seats[fl].points
 		final_label.text = words
-		_put(ui, final_box, Rect2(bar.position + Vector2(0, 6), Vector2(bar.size.x - 72, bar.size.y - 12)))
+	_put(ui, final_box, Rect2(bar.position + Vector2(0, 6), Vector2(bar.size.x - 72, bar.size.y - 12)))   # always in the tree (hidden when not the final round): nothing built is left over
 	help_btn = _outline_button("menu", "Menu", _on_menu)
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
 	help_btn.add_theme_font_override("font", cinzel_bold)
@@ -5843,3 +5536,566 @@ func shape_counts(root: Node) -> Dictionary:
 				out.box += 1
 	out.rounded_rects = out.die + out.plate + out.box + out.dashed
 	return out
+
+
+# ---- layout v2, Phase B: every other page (docs/layout-v2.md): the pass page, the win screen, the Sin card, setup,
+# the Sin pick, the log, the confirm, the Menu, Test notes, the title and the secret pick. Each is built again at
+# every redraw, in layout points, in one column at most 430 wide; buttons 52 tall (44 for small ones).
+
+var news: Array = []            # a seat: what happened to them since their last turn (the pass page shows the last 3)
+var copy_words := "Copy log"    # the log card's copy button
+var confirm_words := ["", "", ""]   # the confirm card: title, words, the go-on button
+var sin_show: Array = []        # the Sin card: title, sin, words
+var rules_open := false         # setup: the rules opened from it (How to play), Back closes them
+
+
+## A line for this seat's pass page.
+func _news(i: int, line: String) -> void:
+	if i >= 0 and i < news.size():
+		news[i].append(line)
+		if news[i].size() > 6:
+			news[i].pop_front()
+
+
+## Frees a card's content (its background and the title's moving parts stay).
+func _pb_clear(card: Control) -> void:
+	for c in card.get_children():
+		if c.has_meta("bleed") or c.has_meta("keep"):
+			continue
+		card.remove_child(c)
+		c.queue_free()
+
+
+## The page's column: at most 430 wide, centred, from y (points) to 8 above the safe area's bottom.
+func _pb_col(parent: Control, y := 6.0, gap := 12.0) -> VBoxContainer:
+	var cw: float = minf(lay.w - 32.0, CONTROLS_MAX)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(gap))
+	_put(parent, v, Rect2((lay.w - cw) / 2.0, y, cw, lay.h - y - 8.0))
+	return v
+
+
+func _pb_width() -> float:
+	return minf(lay.w - 32.0, CONTROLS_MAX)
+
+
+func _pb_spacer(v: Control) -> void:
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(sp)
+
+
+## A title (Cinzel Bold) or a sentence (Garamond 16, wrapped).
+func _pb_title(words: String, col := BONE, pt := 20.0) -> Label:
+	var l := _cinzel_label(words, pt, col, true)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+func _pb_text(words: String, col := BONE) -> Label:
+	var l := _garamond_label(words, 16, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+## A button: main (gold: the one thing to press), outline, chosen (a picked option), danger (oxblood). Cinzel Bold 16.
+func _pb_button(key: String, label: String, then: Callable, kind := "outline", h := 52.0) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = label
+	b.custom_minimum_size = Vector2(0, h * pt_k)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_override("font", cinzel_bold)
+	b.add_theme_font_size_override("font_size", fpx(16))
+	var fill := Color(0, 0, 0, 0)
+	var edge := LINE2
+	var ink := BONE
+	match kind:
+		"main":
+			fill = GOLD
+			edge = Color(0, 0, 0, 0)
+			ink = DARK
+		"chosen":
+			fill = PANEL
+			edge = BONE
+		"danger":
+			fill = OXBLOOD
+			edge = Color(0, 0, 0, 0)
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, _box(fill if st != "pressed" else (fill.darkened(0.15) if fill.a > 0 else PANEL), edge, px(2) if kind == "chosen" else (px(1.5) if edge.a > 0 else 0), 10, Vector2(px(8), 0)))
+	b.add_theme_stylebox_override("disabled", _box(Color(0, 0, 0, 0), LINE2, px(1.5), 10, Vector2(px(8), 0)))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, ink)
+	b.add_theme_color_override("font_disabled_color", MUTED)
+	b.pressed.connect(then)
+	b.set_meta("key", key)
+	btn[key] = b
+	return b
+
+
+func _pb_row(items: Array) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", px(8))
+	for c in items:
+		r.add_child(c)
+	return r
+
+
+## A card in the middle of a dimmed screen (the Menu, the confirm, Test notes): returns its column.
+func _pb_compact(parent: Control) -> VBoxContainer:
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(parent, holder, Rect2(0, 0, lay.w, lay.h))
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _box(PANEL, LINE2, px(1.5), 10, Vector2(px(20), px(20))))
+	holder.add_child(pc)
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(minf(lay.w - 72.0, 360.0) * pt_k, 0)
+	v.add_theme_constant_override("separation", px(10))
+	pc.add_child(v)
+	return v
+
+
+## The window art of a seat or a Sin, in its arch, not a button.
+func _pb_art(sin: String, w: float) -> Control:
+	var a := _Arch.new()
+	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if real_art and sin != "":
+		a.tex = load("res://assets/art/runtime/sins/%s_window.png" % sin)
+	else:
+		a.fill = Color("2b2230")
+	a.custom_minimum_size = Vector2(w, w / WINDOW_RATIO) * pt_k
+	var c := CenterContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(a)
+	return c
+
+
+## The pass-the-phone page (Phase B): Menu; "Pass the phone to", the player's window, name and a line about them; what
+## happened to them since their last turn (up to 3 lines); the one button, whole at every size.
+func _page_pass(seat: int, sub: String, key: String, label: String, then: Callable, lines: Array = []) -> void:
+	pt_on = true
+	lay = _frames()
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_root.add_child(root)
+	page = root
+	help_btn = _pb_button("menu", "Menu", _on_menu, "outline", 44)
+	help_btn.add_theme_font_size_override("font_size", fpx(13))
+	menu_btn = help_btn
+	_put(root, help_btn, Rect2(lay.w - 16.0 - 72.0, 6, 72, 44))
+	var v := _pb_col(root, 58.0)
+	title = _pb_text("Pass the phone to", MUTED)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var fixed: float = 22.0 + 46.0 + 22.0 * 2.0 + 22.0 * lines.size() + 52.0 + 12.0 * (5 + lines.size())
+	var art_h: float = clampf(lay.h - 66.0 - fixed - 20.0, 80.0, 300.0)
+	v.add_child(_pb_art(s.seats[seat].sin, minf(art_h * WINDOW_RATIO, _pb_width())))
+	var nm := _cinzel_label(seat_name(seat), 40, SEAT_COLORS[seat], true)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nm)
+	pass_name = nm
+	text = _pb_text(sub, MUTED)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(text)
+	for ln in lines:
+		var l := _pb_text(ln)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.set_meta("news", true)
+		v.add_child(l)
+	_pb_spacer(v)
+	buttons = _pb_button(key, label, then, "main")
+	v.add_child(buttons)
+	pt_on = false
+
+
+## The win screen (Phase B, on the pass page's layout): the winner's window large, who won, the rule in one line, the
+## standings (each score once), then Restart match and the three ways out.
+func _page_win() -> void:
+	pt_on = true
+	lay = _frames()
+	var w: int = s.winner
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_root.add_child(root)
+	page = root
+	var v := _pb_col(root, 6.0)
+	var n: int = s.seats.size()
+	var fixed: float = 46.0 + 44.0 + 22.0 * n + 52.0 * 2.0 + 12.0 * (6 + n)
+	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, 300.0)
+	v.add_child(_pb_art(s.seats[w].sin, minf(art_h * WINDOW_RATIO, _pb_width())))
+	title = _cinzel_label("%s wins" % seat_name(w), 40, SEAT_COLORS[w], true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var rule := _pb_text("The highest score of %d or more wins.%s" % [int(s.cfg.win), " A tie goes to the later player." if s.tie else ""], MUTED)
+	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(rule)
+	var order: Array = range(n)
+	order.sort_custom(func(a, b): return s.seats[a].points > s.seats[b].points or (s.seats[a].points == s.seats[b].points and a == w))
+	for i in order:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", px(8))
+		var nl := _cinzel_label("%s · %s" % [seat_name(i).to_upper(), sin_name(i).to_upper()], 16, SEAT_COLORS[i], true)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.clip_text = true
+		row.add_child(nl)
+		var pl := _cinzel_label(str(s.seats[i].points), 16, BONE, true)
+		row.add_child(pl)
+		v.add_child(row)
+		panels[i] = {"node": row, "points": pl}
+	_pb_spacer(v)
+	v.add_child(_pb_row([_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Sins", to_sin_selection), _pb_button("end_menu", "Menu", to_main_menu)]))
+	buttons = _pb_button("end_restart", "Restart match", restart_match, "main")
+	v.add_child(buttons)
+	pt_on = false
+
+
+## Entangling Allure's secret pick (Phase B): who picks, the one instruction, their dice to tap, the other's dice, what is
+## at stake, Lock in.
+func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
+	pt_on = true
+	lay = _frames()
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_root.add_child(root)
+	page = root
+	var v := _pb_col(root, 6.0)
+	v.add_child(_cinzel_label("ENTANGLING ALLURE", 13, MUTED, true))
+	title = _pb_title(seat_name(t), SEAT_COLORS[t])
+	v.add_child(title)
+	text = _pb_text("Pick 1 of your dice in secret.")
+	v.add_child(text)
+	var roll: Array = s.seats[t].last_roll
+	var sel: int = act.get("sel", -1)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", px(10))
+	row.add_theme_constant_override("v_separation", px(10))
+	for j in roll.size():
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(56, 56) * pt_k
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		var d := _die(roll[j], int(56 * pt_k))
+		d.position = Vector2.ZERO
+		b.add_child(d)
+		if j == sel:
+			_ring(d, BONE, px(3))
+		b.pressed.connect(_on_select.bind(j))
+		b.set_meta("key", "d%d_%d" % [t, j])
+		btn["d%d_%d" % [t, j]] = b
+		row.add_child(b)
+	v.add_child(row)
+	var o: int = a.a if t == a.b else a.b
+	var ol := _cinzel_label("%s's dice" % seat_name(o), 13, SEAT_COLORS[o], true)
+	ol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(ol)
+	var orow := HBoxContainer.new()
+	orow.alignment = BoxContainer.ALIGNMENT_CENTER
+	orow.add_theme_constant_override("separation", px(4))
+	for f in s.seats[o].last_roll:
+		orow.add_child(_die(f, int(24 * pt_k)))
+	orow.set_meta("other_roll", o)
+	v.add_child(orow)
+	var stake_words := "Match and %s keeps one of these dice. No match and you two swap them." % sin_name(by)
+	if t == by:
+		stake_words = "Match and you keep their die. No match and you two swap them."
+	elif o == by:
+		stake_words = "Match and %s keeps your die. No match and you two swap them." % sin_name(by)
+	var stakes := _pb_text(stake_words)
+	stakes.set_meta("stakes", true)
+	v.add_child(stakes)
+	var next_words := "Keep the screen hidden."
+	if not a.has("pick_a"):
+		next_words += " %s picks next." % seat_name(a.b)
+	v.add_child(_pb_text(next_words, MUTED))
+	_pb_spacer(v)
+	if two and t == by:
+		v.add_child(_pb_button("back", "Cancel", _on_back))
+	var lock := _pb_button("lock", "Lock in the %d" % roll[sel] if sel >= 0 else "Pick a die", _on_lock, "main" if sel >= 0 else "outline")
+	lock.disabled = sel < 0
+	buttons = lock
+	v.add_child(lock)
+	pt_on = false
+
+
+## The title (main menu): the picture, the name in Cinzel Bold where the picture leaves room for it, then Play, How to
+## play, the last match's log, Test notes and the version, kept inside the safe area.
+func _fill_main() -> void:
+	var cw: float = minf(_pb_width(), 360.0)
+	var items: Array = [_pb_button("play", "Play", _on_play, "main"), _pb_button("main_rules", "How to play", _on_main_rules)]
+	if last_log != null:
+		menu_log_btn = _pb_button("last_log", "Last match log", _on_last_log)
+		items.append(menu_log_btn)
+	if test_notes:
+		items.append(_pb_button("notes", "Test notes", _on_notes, "outline", 44))
+	var col_h: float = 52.0 * 2.0 + (52.0 if last_log != null else 0.0) + (44.0 if test_notes else 0.0) + 22.0 + 8.0 * items.size()
+	# where the picture's title space falls on this screen (cover-fitted to the whole screen), in layout points
+	var full: Vector2 = (size + Vector2(safe_l + safe_r, safe_t + safe_b))
+	var k: float = maxf(full.x / SPLASH_SIZE.x, full.y / SPLASH_SIZE.y)
+	var base_pt: float = (full.y / 2.0 + (SPLASH_TITLE_BASELINE - SPLASH_SIZE.y / 2.0) * k - safe_t) / pt_k
+	var fs_pt: float = clampf(SPLASH_TITLE_SIZE * k / pt_k * 0.72, 20.0, 64.0)
+	var tw: float = cinzel_bold.get_string_size("Sinners' Gambit", HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs_pt * pt_k)).x / pt_k
+	if tw > lay.w - 32.0:
+		fs_pt = maxf(20.0, fs_pt * (lay.w - 32.0) / tw)
+	var th: float = fs_pt * 1.1
+	var col_y: float = clampf(base_pt + 16.0, 6.0 + th + 8.0, lay.h - 8.0 - col_h)
+	var title_y: float = clampf(base_pt - th, 6.0, col_y - th - 8.0)
+	menu_title = _cinzel_label("Sinners' Gambit", fs_pt, BONE, true)
+	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	menu_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(main_menu, menu_title, Rect2(16, title_y, lay.w - 32.0, th))
+	menu_col = VBoxContainer.new()
+	menu_col.add_theme_constant_override("separation", px(8))
+	_put(main_menu, menu_col, Rect2((lay.w - cw) / 2.0, col_y, cw, col_h))
+	for b in items:
+		menu_col.add_child(b)
+	var ver := _pb_text("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], MUTED)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_col.add_child(ver)
+
+
+## Setup (Sin selection) and How to play: the players and Deal or Pick first; the rules on demand.
+func _fill_howto() -> void:
+	var v := _pb_col(howto)
+	var setup: bool = fresh and not rules_only
+	var rules: bool = rules_only or dealt or rules_open
+	if setup:
+		v.add_child(_pb_title("New match"))
+		if not rules:
+			v.add_child(_pb_text("Choose how many play, then deal the Sins out or let each player pick one.", MUTED))
+		count_row = HBoxContainer.new()
+		count_row.add_theme_constant_override("separation", px(8))
+		var pl := _cinzel_label("PLAYERS", 13, MUTED, true)
+		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pl.custom_minimum_size = Vector2(72 * pt_k, 0)
+		count_row.add_child(pl)
+		for n in SEAT_CHOICES:
+			count_row.add_child(_pb_button("seats%d" % n, str(n), _on_seats.bind(n), "chosen" if n == seats else "outline"))
+		v.add_child(count_row)
+		deal_btn = _pb_button("deal", "Deal them out", _on_deal)
+		pick_btn = _pb_button("pick", "Pick Sins", _on_pick_sins, "main")
+		start_row = _pb_row([deal_btn, pick_btn])
+		v.add_child(start_row)
+	if rules:
+		v.add_child(_pb_title("How to play"))
+		var sc := ScrollContainer.new()
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		var lv := VBoxContainer.new()
+		lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lv.add_theme_constant_override("separation", px(8))
+		for line in HOWTO:
+			lv.add_child(_pb_text(line))
+		sc.add_child(lv)
+		v.add_child(sc)
+	else:
+		_pb_spacer(v)
+	if setup and not rules:
+		v.add_child(_pb_button("setup_rules", "How to play", _on_setup_rules))
+	if setup and not dealt:
+		sins_menu_btn = _pb_button("sins_menu", "Main menu", _ask_main_from_sins)
+		var side: Array = [sins_menu_btn]
+		if last_log != null:
+			sins_log_btn = _pb_button("last_log", "Last match log", _on_last_log)
+			side.append(sins_log_btn)
+		side_row = _pb_row(side)
+		v.add_child(side_row)
+	if dealt or rules_only or rules_open:
+		got_btn = _pb_button("got_it", "Close" if rules_only else ("Back" if rules_open and not dealt else "Got it"), _on_got_it, "outline" if setup else "main")
+		v.add_child(got_btn)
+
+
+func _on_setup_rules() -> void:
+	rules_open = true
+	_refresh()
+
+
+## The Sin pick: whose pick, the seven windows in one row, the tapped Sin's card (the same card a tapped window opens),
+## and Take once one is tapped.
+func _fill_pick() -> void:
+	var v := _pb_col(pick_card)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", px(8))
+	pick_title = _cinzel_label("%s · PICK YOUR SIN" % seat_name(picks.size()).to_upper(), 16, BONE, true)
+	pick_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pick_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pick_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.add_child(pick_title)
+	pick_back_btn = _pb_button("pick_back", "Back", _on_pick_back, "outline", 44)
+	pick_back_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	pick_back_btn.custom_minimum_size.x = 72 * pt_k
+	head.add_child(pick_back_btn)
+	v.add_child(head)
+	v.add_child(_pb_text("Tap a window to read its Sin. Pass the phone in seat order.", MUTED))
+	var cw := _pb_width()
+	var ww: float = minf(floorf((cw - 6.0 * 6.0) / 7.0), 64.0)
+	pick_grid = GridContainer.new()
+	pick_grid.columns = 7
+	pick_grid.add_theme_constant_override("h_separation", px(6))
+	var grid_box := CenterContainer.new()
+	grid_box.add_child(pick_grid)
+	v.add_child(grid_box)
+	for sin in Config.SINS:
+		var by: int = picks.find(sin)
+		var e := VBoxContainer.new()
+		e.add_theme_constant_override("separation", px(2))
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.disabled = by >= 0
+		b.custom_minimum_size = Vector2(ww, ww / WINDOW_RATIO) * pt_k
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		var art := _Arch.new()
+		art.tex = load("res://assets/art/runtime/sins/%s_window.png" % sin)
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(art)
+		if sin == pick_sel:
+			var edge := _Arch.new()
+			edge.outline_only = true
+			edge.edge = BONE
+			edge.width = px(2)
+			edge.set_anchors_preset(Control.PRESET_FULL_RECT)
+			edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(edge)
+		if by >= 0:
+			art.modulate = Color(1, 1, 1, 0.35)
+		b.pressed.connect(_on_pick.bind(sin))
+		b.set_meta("key", "pick_" + sin)
+		btn["pick_" + sin] = b
+		e.add_child(b)
+		var tag := _cinzel_label("P%d" % (by + 1) if by >= 0 else " ", 13, MUTED, true)
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		e.add_child(tag)
+		pick_grid.add_child(e)
+	if pick_sel != "":
+		var sc := ScrollContainer.new()
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		var t1: Dictionary = Sins.INFO[pick_sel].t1
+		var t2: Dictionary = Sins.INFO[pick_sel].t2
+		var words := "%s, free\n%s\n\n%s, %d from %d points\n%s" % [t1.name, Sins.text(t1.key, seats), t2.name, Sins.cost(s.cfg, t2.key), int(s.cfg.tier2_at), Sins.text(t2.key, seats)]
+		var card := _sin_view(pick_sel, pick_sel.capitalize(), words)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.add_child(card)
+		v.add_child(sc)
+		pick_sheet = sin_text.get_parent()
+		pick_list = pick_sheet
+		take_btn = _pb_button("take", "Take %s" % pick_sel.capitalize(), _on_take_sin, "main")
+		v.add_child(take_btn)
+	else:
+		_pb_spacer(v)
+		take_btn = _pb_button("take", "Take", _on_take_sin, "main")
+		take_btn.visible = false   # nothing tapped yet: no Take, and no label standing in for it
+		take_btn.disabled = true
+		v.add_child(take_btn)
+
+
+## The Sin card, one for the Sin pick and a tapped window: the window art, the name, the two abilities.
+func _sin_view(sin: String, head: String, words: String) -> Control:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _box(PANEL, Color(0, 0, 0, 0), 0, 10, Vector2(px(12), px(12))))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", px(12))
+	pc.add_child(h)
+	var art := _pb_art(sin, 80.0)
+	art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(art)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", px(8))
+	h.add_child(col)
+	sin_title = _pb_title(head)
+	col.add_child(sin_title)
+	sin_text = _pb_text(words)
+	col.add_child(sin_text)
+	return pc
+
+
+## A window tapped in a match: its Sin card, Close.
+func _fill_sin_card() -> void:
+	var v := _pb_col(sin_card)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var card := _sin_view(str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", str(sin_show[2]) if sin_show.size() > 2 else "")
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(card)
+	v.add_child(sc)
+	close_btn = _pb_button("close", "Close", _on_close, "main")
+	v.add_child(close_btn)
+
+
+## The match log card: every move, newest first, scrolling; Copy log and Close.
+func _fill_log_card() -> void:
+	var v := _pb_col(log_card)
+	v.add_child(_pb_title("Match log"))
+	v.add_child(_pb_text("Every move, newest first. R is the round; in brackets, the change to that player's points and their total.", MUTED))
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	log_list = VBoxContainer.new()
+	log_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_list.add_theme_constant_override("separation", px(10))
+	sc.add_child(log_list)
+	v.add_child(sc)
+	_fill_log()
+	copy_btn = _pb_button("copy_log", copy_words, _on_copy_log)
+	log_close_btn = _pb_button("close_log", "Close", _on_close_log, "main")
+	v.add_child(_pb_row([copy_btn, log_close_btn]))
+
+
+## The log card's list: the shown log's header, then its moves newest first (Garamond 16).
+func _fill_log() -> void:
+	var lg = shown_log if shown_log != null else log
+	if lg.header != "":
+		log_list.add_child(_pb_text(lg.header, MUTED))
+	for i in range(lg.entries.size() - 1, -1, -1):
+		log_list.add_child(_pb_text(MatchLog.line(lg.entries[i])))
+	if lg.entries.is_empty():
+		log_list.add_child(_pb_text("Nothing has happened yet.", MUTED))
+
+
+func _fill_confirm() -> void:
+	var v := _pb_compact(confirm_card)
+	confirm_title = _pb_title(str(confirm_words[0]))
+	v.add_child(confirm_title)
+	confirm_text = _pb_text(str(confirm_words[1]))
+	v.add_child(confirm_text)
+	confirm_yes_btn = _pb_button("confirm_yes", str(confirm_words[2]), _on_confirm_yes, "danger")
+	v.add_child(confirm_yes_btn)
+	confirm_no_btn = _pb_button("confirm_no", "Keep playing", _on_confirm_no)
+	v.add_child(confirm_no_btn)
+
+
+func _fill_game_menu() -> void:
+	var v := _pb_compact(game_menu)
+	var t := _pb_title("Menu")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	for it in [["menu_log", "Match log", _on_menu_log], ["menu_restart", "Restart match", _ask_restart], ["menu_sins", "Back to Sin selection", _ask_sins],
+			["menu_main", "Main menu", _ask_main], ["menu_rules", "How to play", _on_menu_rules], ["menu_close", "Close", _on_menu_close]]:
+		v.add_child(_pb_button(it[0], it[1], it[2]))
+
+
+func _fill_notes() -> void:
+	var v := _pb_compact(notes_card)
+	v.add_child(_pb_title("Test notes"))
+	notes_scroll = ScrollContainer.new()
+	notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	notes_text = _pb_text(notes_words())
+	notes_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notes_scroll.add_child(notes_text)
+	var room: float = lay.h - 20.0 - 40.0 - 28.0 - 52.0 - 30.0
+	notes_scroll.custom_minimum_size = Vector2(0, room * pt_k)
+	v.add_child(notes_scroll)
+	notes_close_btn = _pb_button("notes_close", "Close", _on_notes_close, "main")
+	v.add_child(notes_close_btn)

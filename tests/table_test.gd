@@ -126,7 +126,9 @@ func pass_to(n: int) -> bool:
 
 ## A seat's Sin, from its window.
 func sin_of(i: int) -> String:
-	return str(h.btn["sin%d" % i].get_meta("sin")).capitalize() if h.btn.has("sin%d" % i) else ""
+	if h.btn.has("sin%d" % i):
+		return str(h.btn["sin%d" % i].get_meta("sin")).capitalize()
+	return str(h.s.seats[i].sin).capitalize() if h.view == "handover" and h.pass_name != null and h.pass_name.text == h.seat_name(i) else ""   # the pass page shows that player's art
 
 
 ## The words shown for a seat: its tile, or the active panel.
@@ -185,14 +187,20 @@ func _initialize() -> void:
 	await test_seats_fixed()
 	await test_token_hint()
 	await test_resize()
+	await test_phase_b()
+	await test_no_leaks()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
 
 func test_howto() -> void:
 	await screen([4, 5, 1], 1, true)
-	check("a match opens on the How to play card: 2, 3 or 4 players with 4 chosen, Deal them out and Pick Sins, and no Got it yet", h.howto.is_visible_in_tree() and can_tap("deal") and can_tap("pick")
-		and can_tap("seats2") and can_tap("seats3") and can_tap("seats4") and acts() == 5 and h.seats == 4 and not h.got_btn.is_visible_in_tree())
+	check("a match opens on setup: 2, 3 or 4 players with 4 chosen, Deal them out and Pick Sins first, How to play on demand, Main menu, no Got it yet", h.howto.is_visible_in_tree() and can_tap("deal") and can_tap("pick")
+		and can_tap("seats2") and can_tap("seats3") and can_tap("seats4") and can_tap("setup_rules") and can_tap("sins_menu") and acts() == 6 and h.seats == 4 and not h.btn.has("got_it"))
+	tap("setup_rules")
+	check("How to play opens the rules on setup, with Back (%s)" % words("got_it"), h.btn.has("got_it") and h.btn.got_it.text == "Back" and shown_cards().contains(h.HOWTO[0]) and can_tap("deal"))
+	tap("got_it")
+	check("Back closes them: setup again", can_tap("setup_rules") and not h.btn.has("got_it"))
 	var all := " ".join(h.HOWTO)
 	check("the card is at most eight lines", h.HOWTO.size() <= 8)
 	var facts := ["1000", "40, 50 or 60", "Purgatory", "one die showing 1, 2 or 3", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "One ability a turn"]
@@ -209,7 +217,7 @@ func test_howto() -> void:
 	tap("ready")
 	tap("menu")
 	tap("menu_rules")
-	check("How to play from the Menu: once a turn has begun the card has one button, the players and the Sins are fixed", can_tap("got_it") and acts() == 1 and not h.count_row.is_visible_in_tree() and not h.start_row.is_visible_in_tree())
+	check("How to play from the Menu: once a turn has begun the card has one button, the players and the Sins are fixed", can_tap("got_it") and acts() == 1 and not can_tap("seats2") and not can_tap("deal"))
 	await frames()
 	check("with Got it the card still fits the screen (it ends at %d of 1920)" % int(h.got_btn.get_global_rect().end.y), h.got_btn.get_global_rect().end.y <= 1920.0)
 	tap("got_it")
@@ -315,8 +323,8 @@ func test_win() -> void:
 	turns(1)
 	check("FINAL ROUND stays up until the round ends", h.s.winner == -1 and pass_to(4))
 	turns(1)
-	check("the winner screen names the winner at the end of the round, and FINAL ROUND is gone (%s)" % h.title.text, h.title.text.begins_with("Player 1 wins with 1000") and seat_text(0).contains("Wins with 1000")
-		and not h.final_box.visible)
+	check("the winner screen names the winner at the end of the round, the score once in the standings, and FINAL ROUND is gone (%s)" % h.title.text, h.title.text == "Player 1 wins" and seat_text(0).contains("1000")
+		and not shown().contains("FINAL") and not shown().contains("POT") and not shown().contains("ROUND") and _seen(h.view_root).filter(func(w): return w == "1000").size() == 1)
 	check("the winner screen offers Match log, Sins, Menu and Restart match", can_tap("log_win") and can_tap("end_restart") and can_tap("end_sins") and can_tap("end_menu") and acts() == 4)
 	tap("end_sins")
 	check("a new match opens on the How to play card again, with the number of players, the Sins to choose, Main menu and the finished match's log", can_tap("deal") and can_tap("pick") and can_tap("seats2") and can_tap("sins_menu") and can_tap("last_log"))
@@ -752,7 +760,7 @@ func test_display() -> void:
 func layout_problems() -> Array:
 	var out := []
 	var scr := Rect2(h.global_position, h.size)   # the safe area: the screen less its insets (none but with fake_safe)
-	var min_btn: float = (h.pt(44) if h.v2_on else float(h.px(44))) - 1.0
+	var min_btn: float = h.pt(44) - 1.0   # every page is in layout points (layout v2)
 	_walk(h, scr, min_btn, out)
 	return out
 
@@ -829,13 +837,12 @@ func test_safe() -> void:
 		and h.get_child(0).get_global_rect().size.y >= 2339.0 and h.safe_bars != null)
 	print("safe area: the turn screen at level ", h.level)
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], 2340)
-	tap("ready")
-	tap("roll")
-	tap("pass")
+	h.main_menu.visible = true
+	h._refresh()
 	tap("notes")
 	await frames()
 	var p := layout_problems()
-	check("fake safe area: the Test notes card over the pass page, inside it (%s)" % "; ".join(p.slice(0, 3)), h.notes_card.visible and p.is_empty())
+	check("fake safe area: the Test notes card over the main menu, inside it (%s)" % "; ".join(p.slice(0, 3)), h.notes_card.visible and p.is_empty())
 	tap("notes_close")
 	TableScreen.fake_safe = false
 
@@ -1057,15 +1064,11 @@ func test_notes() -> void:
 	tap("ready")
 	tap("roll")
 	tap("pass")
-	var before: Array = [h.view, h.s.turn, h.s.phase, h.log.lines().duplicate(), h.s.seats.map(func(p): return p.points)]
-	check("the pass page has Test notes", can_tap("notes") and can_tap("ready"))
-	tap("notes")
-	check("the card over the pass page", h.notes_card.is_visible_in_tree() and can_tap("notes_close") and not can_tap("ready"))
-	tap("notes_close")
-	check("opening and closing it changes nothing in the match", can_tap("ready") and before == [h.view, h.s.turn, h.s.phase, h.log.lines(), h.s.seats.map(func(p): return p.points)])
+	check("Phase B: the pass page has no Test notes (the main menu has them)", not can_tap("notes") and can_tap("ready"))
 	h.test_notes = false
+	h.main_menu.visible = true
 	h._refresh()
-	check("the switch off: no Test notes on the pass page", not can_tap("notes") and can_tap("ready"))
+	check("the switch off: no Test notes on the main menu", not can_tap("notes") and can_tap("play"))
 	h.test_notes = true
 
 ## 0.27.0: a die bought shows at once, dashed and marked New next turn, until that turn.
@@ -1164,7 +1167,7 @@ func test_fixes_030() -> void:
 	tap("ready")
 	tap("roll")
 	tap("pass")
-	check("the pass page shows the pot (%s)" % shown(), shown().contains("POT 6"))
+	check("the pass page has no pot, round or Test notes (%s)" % shown(), not shown().contains("POT") and not shown().contains("ROUND") and not h.btn.has("notes"))
 	tap("ready")
 	check("before Player 2 rolls nobody shows a 5 or 6 but Player 1's 4s: no Spark bar", not h.btn.has("spark_out"))
 	tap("roll")
@@ -1213,7 +1216,7 @@ func test_fixes_030() -> void:
 	tap("ready")
 	tap("roll")
 	tap("pass")
-	check("the die went back at the end of Wrath's turn: the pass page says so (%s)" % shown(), shown().contains("Player 2's die went back to them.") and h.s.loans.is_empty())
+	check("the die went back at the end of Wrath's turn: the lender's pass page says so (%s)" % shown(), shown().contains("Your die came back from Player 1.") and h.s.loans.is_empty())
 	tap("ready")
 	check("and Player 2 no longer shows a die out (%s)" % seat_text(1), not seat_text(1).contains("die out") and h.returned == "")
 
@@ -1293,9 +1296,9 @@ func test_picker() -> void:
 		free = free and can_tap("pick_" + sin)
 	check("Pick Sins opens the picker for Player 1: the seven windows, all free, Back, and Take off until one is tapped", h.pick_card.is_visible_in_tree() and h.pick_title.text == "PLAYER 1 · PICK YOUR SIN"
 		and free and can_tap("pick_back") and not can_tap("take") and acts() == 8)
-	check("each window is the Sin's art (%s)" % h.btn.pick_wrath.get_child(0).get_class(), h.btn.pick_wrath.get_child(0) is TextureRect)
-	check("tapping a window shows its two abilities in the cards' words, and Take names it (%s)" % entry("wrath"), entry("wrath") ==
-		"WRATH | Spark of Rage | free | %s | Vengeful Strike | 50, from 350 points | %s" % [h.Sins.card("spark").text, h.Sins.card("strike").text] and h.take_btn.text == "Take Wrath" and can_tap("take"))
+	check("each window is the Sin's art", h.btn.pick_wrath.get_child(0).get("tex") != null)
+	check("tapping a window shows its Sin card, the two abilities in the cards' words, and Take names it (%s)" % entry("wrath"), entry("wrath") ==
+		"Wrath | Spark of Rage, free\n%s\n\nVengeful Strike, 50 from 350 points\n%s" % [h.Sins.card("spark").text, h.Sins.card("strike").text] and h.take_btn.text == "Take Wrath" and can_tap("take"))
 	await frames()
 	var wide := 0.0
 	for sin in h.Config.SINS:
@@ -1305,7 +1308,7 @@ func test_picker() -> void:
 		h.take_btn.get_global_rect().end.y <= 1920.0 and wide <= 1080.0 and lp.is_empty())
 	pick("lust")
 	check("then Player 2 picks; Lust is taken: switched off, and says by whom", h.pick_title.text == "PLAYER 2 · PICK YOUR SIN" and not can_tap("pick_lust")
-		and " ".join(_seen(h.pick_grid)).contains("Player 1") and can_tap("pick_wrath") and h.picks == ["lust"] and not can_tap("take"))
+		and " ".join(_seen(h.pick_grid)).contains("P1") and can_tap("pick_wrath") and h.picks == ["lust"] and not can_tap("take"))
 	h._on_pick("lust")
 	check("a taken Sin cannot be picked again", h.picks == ["lust"] and h.pick_sel == "" and h.pick_title.text == "PLAYER 2 · PICK YOUR SIN")
 	tap("pick_back")
@@ -1318,7 +1321,7 @@ func test_picker() -> void:
 	pick("sloth")
 	var got := []
 	for i in 4:
-		got.append(sin_of(i))
+		got.append(str(h.s.seats[i].sin).capitalize())
 	check("after the last pick the table opens with those Sins in seat order (%s)" % ", ".join(got), not h.pick_card.visible and not h.howto.visible and pass_to(1)
 		and got == ["Gluttony", "Envy", "Wrath", "Sloth"] and h.s.seats[3].sin == "sloth" and h.s.seats[0].points == 0)
 	tap("ready")
@@ -1474,7 +1477,7 @@ func test_log() -> void:
 	tap("log_win")
 	check("Match log on the winner screen opens the log, the header then the win on top", h.log_card.is_visible_in_tree() and log_shown()[0] == h.log.header and log_shown()[1].contains("wins at the end of round 1"))
 	tap("close_log")
-	check("and Close goes back to the winner screen", h.title.text.begins_with("Player 2 wins with 1000") and can_tap("end_sins"))
+	check("and Close goes back to the winner screen", h.title.text == "Player 2 wins" and can_tap("end_sins"))
 	tap("end_sins")
 	check("a new match starts with an empty log", h.log.entries.is_empty())
 
@@ -1596,7 +1599,7 @@ func test_whole_match() -> void:
 				await process_frame
 		check("seed %d, %d players: a whole match by random taps ends in a winner (%d taps, round %d, %s; %s)" % [seed_value, c[1], taps, h.s.round_number,
 			", ".join(h.s.seats.map(func(p): return p.sin)), stuck], stuck == "" and h.s.winner >= 0)
-		check("seed %d: the winner screen is up" % seed_value, h.title.text.contains("wins with") and can_tap("end_sins"))
+		check("seed %d: the winner screen is up" % seed_value, h.title.text.ends_with(" wins") and can_tap("end_sins"))
 
 
 
@@ -1647,7 +1650,7 @@ func pick(sin: String) -> void:
 ## layout_problems for a card over the table.
 func layout_problems_in(n: Node) -> Array:
 	var out := []
-	_walk(n, Rect2(h.global_position, h.size), (h.pt(44) if h.v2_on else float(h.px(44))) - 1.0, out)
+	_walk(n, Rect2(h.global_position, h.size), h.pt(44) - 1.0, out)
 	return out
 
 
@@ -1975,10 +1978,12 @@ func table_at(device: String, seat: int, faces: Array, sins := ["gluttony", "lus
 
 ## Font sizes (layout points) of every visible label and button text on the turn screen, and what is wrong with them:
 ## under 13, Garamond under 16.
-func type_problems() -> Array:
+func type_problems(root: Node = null) -> Array:
 	var sizes := {}
 	var bad := []
-	for c in h.view_root.find_children("*", "Control", true, false):
+	if root == null:
+		root = h.view_root
+	for c in root.find_children("*", "Control", true, false):
 		if not c.is_visible_in_tree():
 			continue
 		var txt := ""
@@ -2336,3 +2341,185 @@ func test_resize() -> void:
 	tap("target1")
 	check("and the turn goes on: the Bite lands after the resizes (%s)" % h.flash_line, h.act.is_empty() and h.flash_line.begins_with("Stole") and h.log.lines()[-1].contains("Voracious Bite"))
 	TableScreen.fake_device = ""
+
+
+
+## Every word on the cards now (what is drawn over the page).
+func shown_cards() -> String:
+	var out := []
+	for c in [h.howto, h.sin_card, h.log_card, h.pick_card, h.game_menu, h.confirm_card, h.notes_card, h.main_menu]:
+		if c.is_visible_in_tree():
+			out.append_array(_seen(c))
+	return " ".join(out)
+
+
+
+# ---- layout v2, Phase B: every other page at every size
+
+var pb_probs := {}
+var pb_counts := {}
+
+
+## The card or page on top now.
+func top_root() -> Control:
+	for c in [h.notes_card, h.confirm_card, h.log_card, h.game_menu, h.main_menu, h.pick_card, h.howto, h.sin_card]:
+		if c.is_visible_in_tree() and c.get_index() == _top_index():
+			return c
+	return h.view_root
+
+
+func _top_index() -> int:
+	var best := -1
+	for c in [h.notes_card, h.confirm_card, h.log_card, h.game_menu, h.main_menu, h.pick_card, h.howto, h.sin_card]:
+		if c.is_visible_in_tree():
+			best = maxi(best, c.get_index())
+	return best
+
+
+## Layout, type, box and gold problems of the page on top, recorded under this name; its shapes counted.
+func pb_at(name: String) -> void:
+	await frames()
+	var root := top_root()
+	var p := layout_problems() + type_problems(root)
+	var sh: Dictionary = h.shape_counts(root)
+	if sh.rounded_rects > 26:
+		p.append("%d rounded rectangles" % sh.rounded_rects)
+	var gold := 0
+	for b in root.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and not b.disabled and b.get_theme_stylebox("normal") is StyleBoxFlat and b.get_theme_stylebox("normal").bg_color == h.GOLD:
+			gold += 1
+	if gold > 1:
+		p.append("%d gold buttons" % gold)
+	if not p.is_empty():
+		pb_probs[name] = p
+	pb_counts[name] = sh
+
+
+## Every Phase B page and state at this device.
+func pb_pages(device: String) -> void:
+	TableScreen.fake_device = device
+	await screen([4, 5, 1, 6, 6, 6], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
+	await pb_at("setup")
+	tap("setup_rules")
+	await pb_at("setup, rules open")
+	tap("got_it")
+	tap("pick")
+	await pb_at("Sin pick")
+	tap("pick_wrath")
+	await pb_at("Sin pick, a Sin tapped")
+	tap("take")
+	tap("pick_lust")
+	await pb_at("Sin pick, Player 2, one taken")
+	tap("pick_back")
+	tap("deal")
+	await pb_at("pass page")
+	h.news[0] = ["Player 4's Bite: -20.", "The Vig: +20 when Player 2 bought a die.", "Your die came back from Player 3."]
+	h._refresh()
+	await pb_at("pass page, three lines of news")
+	h.s.seats[0].purgatory = true
+	h._refresh()
+	await pb_at("pass page, in Purgatory")
+	h.s.seats[0].purgatory = false
+	tap("ready")
+	tap("roll")
+	tap("sin1")
+	await pb_at("Sin card")
+	tap("close")
+	tap("menu")
+	await pb_at("Menu")
+	tap("menu_restart")
+	await pb_at("confirm")
+	tap("confirm_no")
+	tap("menu_log")
+	await pb_at("match log")
+	tap("close_log")
+	h.main_menu.visible = true
+	h._refresh()
+	await pb_at("title")
+	tap("notes")
+	await pb_at("Test notes")
+	tap("notes_close")
+	tap("main_rules")
+	await pb_at("How to play from the title")
+	tap("got_it")
+	h.main_menu.visible = false
+	h.s.winner = 1
+	h.s.phase = Rules.OVER
+	h.view = "turn"
+	h._refresh()
+	await pb_at("win screen")
+	h.s.tie = true
+	h._refresh()
+	await pb_at("win screen, a tie")
+	await table_at(device, 1, [4, 4, 4])
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	tap("allure")
+	tap("target0")
+	tap("target3")
+	await pb_at("pass page, a secret pick")
+	tap("ready")
+	await pb_at("secret pick")
+	tap("d0_0")
+	await pb_at("secret pick, a die chosen")
+	tap("lock")
+	tap("ready")
+	tap("d3_0")
+	tap("lock")
+	await pb_at("pass page, hand back")
+	await table_at(device, 0, [2, 2, 6], ["lust", "gluttony"])
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	tap("allure")
+	await pb_at("2-player Allure: Lust picks first")
+
+
+## Phase B at all 13 sizes: every page and state on screen, inside the safe area, nothing cut off, taps 44+, text
+## 13.0+, sentences 16.0+, at most 5 sizes, at most 26 rounded rectangles, at most one gold button.
+func test_phase_b() -> void:
+	for device in TableScreen.DEVICES:
+		pb_probs = {}
+		pb_counts = {}
+		await pb_pages(device)
+		var lines := []
+		for k in pb_probs:
+			lines.append("%s: %s" % [k, "; ".join(pb_probs[k].slice(0, 3))])
+		check("Phase B at %s: every page on screen and safe, nothing cut off, taps 44+, text 13.0+, sentences 16.0+, at most 5 sizes and 26 boxes, one gold button (%s)" % [device, " | ".join(lines)], pb_probs.is_empty() and pb_counts.size() >= 22)
+		if device == "iphone":
+			var all := []
+			for k in pb_counts:
+				var c: Dictionary = pb_counts[k]
+				all.append("%s %d (die %d, plate %d, box %d, dashed %d, circle %d, arch %d)" % [k, c.rounded_rects, c.die, c.plate, c.box, c.dashed, c.circle, c.arch])
+			print("Phase B shapes at 393: ", ", ".join(all))
+	TableScreen.fake_device = ""
+
+
+## Counts the engine's warnings while a test runs.
+class WarnCount extends Logger:
+	var n := 0
+	var seen: Array = []
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			n += 1
+			if seen.size() < 3:
+				seen.append(code + " " + rationale)
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
+
+
+## A whole scripted match: the orphan nodes do not grow with each redraw, and no warning is raised per redraw.
+func test_no_leaks() -> void:
+	var wc := WarnCount.new()
+	OS.add_logger(wc)
+	await screen([], 3, false, ["wrath", "pride", "gluttony", "envy"])
+	turns(2)
+	await frames(4)
+	var orphans_a: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var warns_a: int = wc.n
+	turns(12)
+	await frames(4)
+	var orphans_b: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	OS.remove_logger(wc)
+	check("12 more turns: orphan nodes %d then %d, warnings %d then %d (%s)" % [orphans_a, orphans_b, warns_a, wc.n, "; ".join(wc.seen)], orphans_b <= orphans_a + 5 and wc.n == warns_a)
