@@ -126,8 +126,8 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 84. Dice poker shown words stay plain; tests/ui_test.gd fails on draw, throw, wild, lone, hosts, straight, full house, high die, seal, snuff(s). (CLAUDE.md:19; tests/ui_test.gd:485)
 85. Dice poker code names keep the old words; the screen says roll and "counts as". (CLAUDE.md:19; docs/rules.md:5)
 86. In dice poker, which face a Sin names is only paint: a new Sin needs a new shape. (CLAUDE.md:25)
-87. Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. (CLAUDE.md:17) The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked.
-88. Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). (CLAUDE.md:12) The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked.
+87. Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. (CLAUDE.md:17) The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked. Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures.
+88. Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). (CLAUDE.md:12) The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked. Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures.
 89. The layout must survive a fold or unfold mid-match. (CLAUDE.md:12)
 90. Until the art and layout pass, the stopgap layout stays phone-only. (CLAUDE.md:12)
 91. Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. (CLAUDE.md:8)
@@ -179,7 +179,19 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 137. A greyed row gives the rules' own reason, never a vague "Not now". (ui/table_screen.gd:2142)
 138. A badge on a window is two lines at most (the layout test counts them). (ui/table_screen.gd:3742)
 139. Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing")
-140. Portrait only (Ben, 2026-11-29): no landscape layout, capture or test; the sizes are the 11 portrait ones in docs/layout-v2.md (iPhones, iPad portrait and its half and third windows, iPhone Duo folded and unfolded). (docs/layout-v2.md, "Portrait only")
+140. Portrait only (Ben, 2026-11-29): no landscape layout, capture or test; the sizes are the 11 portrait ones in docs/layout-v2.md (iPhones, iPad portrait and its half and third windows, iPhone Duo folded and unfolded). (docs/layout-v2.md, "Portrait only") Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures.
+
+## Supported sizes (Ben, 2026-11-29)
+
+Everything must be right at three sizes: 393 x 852 (`iphone`), 402 x 874 (`iphone17`) and 440 x 956 (`iphone_max`); `TableScreen.SUPPORTED`. The tests and captures run at these three only, and the default test screen is the 393 x 852 shape (`tests/table_test.gd`, `TALL`).
+
+Sizes that left the tests and captures (still in `TableScreen.DEVICES` for the layout code, not checked): 375 x 667 (`se`), 756 x 1158 (`mini_p`), 1032 x 1376 (`pro_p`), 688 x 1032 (`pro_half`), 459 x 1032 (`pro_third`), 378 x 1158 (`mini_half`), 466 x 678 (`duo_folded`), 669 x 951 (`duo_open`).
+
+Removed with the SE (nothing at the three sizes used them): the Sin pick's short-screen form (`pick_tight`: windows held at `PICK_MIN`, the page's gaps tightened), the Sin card's scroll box on the Sin pick (`pick_scroll`), and its fade at the foot (`pick_fade`, `_pick_fade_now`, the `_Fade` class). The rules' adaptive line gap on setup (`_rules_gap`) went with How to play leaving setup.
+
+## Release list (before 1.0)
+
+- Check a match can be finished on the iPhone SE (375 x 667).
 
 ## Parked: listed, not to be built
 
@@ -282,8 +294,8 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 84 | Dice poker shown words stay plain; tests/ui_test.gd fails on draw, throw, wild, lone, hosts, straight, full house, high die, seal, snuff(s). | not checked | - |
 | 85 | Dice poker code names keep the old words; the screen says roll and "counts as". | not checked | - |
 | 86 | In dice poker, which face a Sin names is only paint: a new Sin needs a new shape. | not checked | - |
-| 87 | Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. | not checked | section 9: start and finish per size (item 8); *_ipadmini_p/l, *_ipadpro_p/l, *_pro_half, *_pro_third; SC20, SC24; The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked. |
-| 88 | Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). | not checked | section 9: start and finish per size (item 8); *_ipadmini_p/l, *_ipadpro_p/l, *_pro_half, *_pro_third; section 9 (item 8); *_duo_outer, *_duo_inner; fold not captured; The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked. |
+| 87 | Godot 4.7 stable, standard build, GDScript, 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad; targets Android and iOS. | not checked | section 9: start and finish per size (item 8); *_ipadmini_p/l, *_ipadpro_p/l, *_pro_half, *_pro_third; SC20, SC24; The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked.; Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures. |
+| 88 | Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). | not checked | section 9: start and finish per size (item 8); *_ipadmini_p/l, *_ipadpro_p/l, *_pro_half, *_pro_third; section 9 (item 8); *_duo_outer, *_duo_inner; fold not captured; The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked.; Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures. |
 | 89 | The layout must survive a fold or unfold mid-match. | not checked | - |
 | 90 | Until the art and layout pass, the stopgap layout stays phone-only. | not checked | - |
 | 91 | Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. | not checked | screens *_375, native 750 x 1334 |
@@ -335,4 +347,4 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 137 | A greyed row gives the rules' own reason, never a vague "Not now". | not checked | - |
 | 138 | A badge on a window is two lines at most (the layout test counts them). | not checked | - |
 | 139 | Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing") | not checked | - |
-| 140 | Portrait only (Ben, 2026-11-29): no landscape layout, capture or test; 11 portrait sizes. | not checked | - |
+| 140 | Portrait only (Ben, 2026-11-29): no landscape layout, capture or test; 11 portrait sizes. | not checked | -; Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures. |

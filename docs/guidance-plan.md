@@ -1,103 +1,126 @@
-# Guidance plan: motion that shows a first-time player what to do
+# Guidance plan: one cue that shows a first-time player what to tap next
 
-Status: plan only, nothing built (Ben, 2026-11-29, after the second 0.30.0 playtest). A new player was confused in match two, and Ben wants more motion for highlights and for guiding the eye. This page says what is on screen today at each moment and proposes one cue for it. No verdicts on how anything looks: every cue is judged by Ben on a phone, and motion cannot be judged from stills.
+Status (Ben, 2026-11-29, second version): one "tap this next" cue everywhere, the edge pulse. Cues c, a and b are built (below, "Built"); the other moments are a plan, not built. No verdicts on how anything looks: Ben judges every cue on a phone, and motion cannot be judged from stills. The clips for c, a and b are local files under `build/cue_clips/` (gitignored), recorded at 440 x 956.
 
-Line numbers are of `ui/table_screen.gd` on `feat/layout-v2` at the commit that adds this page. Captures are local files under `build/` (gitignored, not in the repo), taken by `build/v2_capture.gd` before this change set; the name says the state and the size (`_iphone` is 393 x 852).
+Sizes: the three supported sizes only, 393 x 852, 402 x 874 and 440 x 956 (`TableScreen.SUPPORTED`). Line numbers are of `ui/table_screen.gd` at the commit that adds this version.
 
-## What every cue shares
+## The one cue
 
-- The game already has one switch for motion: `animate` (`ui/table_screen.gd:269`), off in the tests, the screenshots and headless runs. Every cue below runs only while it is on, and every cue changes only the look: a tap changes the match at once, as now.
-- A cue stops for good the moment anything is tapped, and starts again only for the next moment that needs it.
-- "Nothing tapped for a few seconds" means 4 s after the screen settled (after the roll reveal, `reveal_until_ms`, and after any die in flight, `ANIM_FLY`). The idle nudge then repeats every 4 s, at most 3 times a moment, so a player reading a card or talking is not nagged for ever.
-- One thing moves at a time. When two cues would run together, the earlier one in this page's order wins.
-- Reduce Motion: the game does not read the phone's setting yet. The plan is to read it at start and on every resume (if Godot 4.7 exposes it on iOS; else a Reduce motion switch in the Menu) and to give each cue a still form, listed with each cue. Still forms use what is already on screen: thicker outlines, a brighter colour, a word. Nothing loops and nothing moves position.
+- What moves: the edge of the thing to tap. A glow grows out of it and shrinks back, 0.9 s a cycle, 3 cycles (`cue_cycle`, `cue_cycles`). Target windows pulse their own arched edge (`_Arch.pulse`, `ui/table_screen.gd:5042`); tokens and the bottom button get a ring drawn round them that pulses the same way (`_Ring`, `ui/table_screen.gd:5009`). Nothing changes size or place, so a tap lands where the finger expects.
+- When it starts: when a new "tap this next" moment begins (`_cue_targets`, `ui/table_screen.gd:5110`; `_cue_update`, `ui/table_screen.gd:5160`, run after every redraw and when a roll has landed).
+- When it stops: on any tap (`_input` stops it at once; a tap that redraws the page leaves the same moment unpulsed).
+- When nothing is tapped: 4 s after the pulse (`cue_idle`) it pulses again, at most 3 times a moment (`CUE_IDLE_MAX`; `_cue_wait`, `ui/table_screen.gd:5209`).
+- While a card is up (a Sin card, the Menu, the log, How to play) or a roll is landing, it waits.
+- Reduce Motion: the game reads the phone's setting at start and on every resume (`DisplayServer.accessibility_should_reduce_animation`, `_read_reduce_motion`, `ui/table_screen.gd:5104`). With it on nothing pulses or repeats; the same things keep a still form while the moment lasts: a thicker edge with a fixed glow on a window, a fixed 2 pt outline on a token or the bottom button.
+- Dropped from the first version: the token lift, the light sweep on the bottom button and the glow swells. Flights stay, for "something happened" (a die or points moving), never for "tap this".
 
-## The three that must be solved
-
-### a. Using an ability
-
-Today:
-- The three tokens above the bottom button are built by `_token` (`ui/table_screen.gd:5451`). A usable one is an outline in LINE2 with its name and cost (state "on"); an unusable one is the same at 45% (`ui/table_screen.gd:5480`); nothing on a token moves. Capture: `build/v2shots/after_roll_iphone.png` (Feast Free, Bite Free, Buy a die 50 points, all three alike).
-- The hint line over the tokens says "One ability, then end your turn." only in round 1 (`_hint_now`, `ui/table_screen.gd:4011`); after round 1 it is empty unless something else needs saying.
-- Tapping a token arms it: the token turns gold-edged and says Armed (`ui/table_screen.gd:5462-5466`), a Cancel token appears, the hint says what to do (`_armed_hint`), and the rival windows that can be hit get a teal edge and a badge (`_window_marks`, `ui/table_screen.gd:3499`; the edge in `_arch_window`, `ui/table_screen.gd:4911-4914`). These all appear at once, with no motion. Capture: `build/v2shots/target_picking_iphone.png` (Strike Armed, three teal windows with "-50 or a die").
-- Hubris and Glance arm the bottom button instead ("Roll with Hubris"), and Feast and Superiority turn their token into Confirm: no motion either. Captures: `build/v2shots/hubris_armed_iphone.png`, `build/v2shots/armed_feast_iphone.png`.
-
-Proposed cue:
-- When the turn's tokens first become usable (after the roll lands, or at the start of the turn for Hubris and Glance), each usable token lifts 4 pt and settles back, one after another from left to right, 0.25 s each, 0.1 s apart. Unusable tokens do not move.
-- On arming: the armed token's gold edge draws in around it (0.2 s), then the first thing to tap next moves: for a target ability, the teal edges of the windows that can be hit pulse (see c); for Hubris and Glance, the bottom button (see b); for a Confirm, the Confirm token glows once (gold shadow 0 to 8 pt and back, 0.6 s).
-- Idle: with nothing armed, the usable tokens repeat the lift, once each, left to right. Armed, the next thing to tap repeats its own cue.
-- Reduce Motion: no lift; usable tokens get a 2 pt BONE outline in place of LINE2 for the first turn of each player; the next thing to tap after arming gets its still form (below).
-
-### b. The next move, and when to end the turn
-
-Today:
-- The bottom button is always gold, from the start of the turn: "Roll 3 dice", "Score the roll" (Lust), then "End turn" (`_bottom_v2`, `ui/table_screen.gd:5545-5568`; the look in `_primary_v2`, `ui/table_screen.gd:5572`). It looks the same when End turn is one choice among several and when it is the only thing left. Capture: `build/v2shots/after_roll_iphone.png` (End turn gold, three usable tokens over it).
-- After the turn's one ability is used, or when no token can be used, the tokens go to 45% with a reason (`ui/table_screen.gd:5480`), but nothing else changes: the screen does not say the turn is done. Capture: `build/v2shots/result_bite_iphone.png` (after Bite: tokens off, End turn as before).
-- In Purgatory, End turn is the only button and the hint says why (`_hint_now`, `ui/table_screen.gd:3989-3991`). Capture: `build/v2shots/purgatory_iphone.png`.
-
-Proposed cue:
-- Two looks for the bottom button. While anything else on the turn can still be done (a usable token, Buy), it keeps today's gold, still. When it is the only thing left (no usable token and no armed ability), it says "End turn" with a second line, "Nothing else to do", and a light sweeps across it from left to right (a 30% white band, 0.8 s), once when it becomes the only thing left.
-- Before the roll, the bottom button is the only thing to press: the same sweep runs once when the turn screen settles.
-- Idle: the sweep repeats on the bottom button when it is the only thing left; while tokens can still be used, the idle cue is a's (the tokens), never the bottom button, so End turn does not pull the eye away from a choice.
-- Reduce Motion: no sweep; when it is the only thing left the button gets the second line and a 2 pt BONE outline.
+## Built: the three that had to be solved
 
 ### c. Picking a player to attack
 
-Today:
-- The windows that can be hit get a 3 pt TARGETABLE (teal) edge with no glow (`_arch_window`, `ui/table_screen.gd:4911-4914`; the state from `_arm_info`, `ui/table_screen.gd:3413`, set in `_seat_v2`, `ui/table_screen.gd:4821`) and a badge under the plate saying what firing does (`_window_marks`, `ui/table_screen.gd:3499`). The ones that cannot be hit are dimmed to 40% with the reason (`ui/table_screen.gd:4922-4923`). Nothing moves; the teal edge looks like the active player's own edge in another colour. Capture: `build/v2shots/target_picking_iphone.png`; at 2 and 3 players `build/v2shots/target_picking_2p.png`, `build/v2shots/target_picking_3p.png`.
+Before: the windows that can be hit had a still 3 pt teal edge and a badge (`_arch_window`; `_window_marks`). Capture: `build/v2shots/target_picking_iphone.png`.
+Now: when an ability that needs a target is armed, the teal edges of the windows that can be hit pulse. Reduce Motion: the thicker teal edge. Test: `test_cues` ("c (the target windows)"). Clip: `build/cue_clips/cue_c.mp4`.
 
-Proposed cue:
-- On arming, the teal edges of the windows that can be hit pulse: the edge's glow goes from 0 to 10 pt and back, 0.9 s a cycle, all in step, for 3 cycles; then the glow stays at 4 pt. The windows themselves do not move or scale, so a tap lands where the finger expects.
-- The badge under each such window fades in after the first pulse (0.2 s), so the eye goes window, then words.
-- Idle: 3 more cycles of the pulse.
-- Reduce Motion: no pulse; the teal edge is 4 pt with a fixed 4 pt glow, and the hint line names the action ("Tap a teal window").
+### a. Using an ability
 
-## The other moments
+Before: usable tokens were still outlines like the others (`_token`). Capture: `build/v2shots/after_roll_iphone.png`.
+Now: when the turn's tokens can be used (after the roll lands; at the start of the turn for Hubris and Glance), the usable tokens pulse; off ones do not. Arming one moves the cue to what comes next (c, or b for Confirm). Reduce Motion: a fixed outline on the usable tokens. Test: `test_cues` ("a (the usable tokens)"). Clip: `build/cue_clips/cue_a.mp4`.
+
+### b. The next move, and when to end the turn
+
+Before: the bottom button was the same gold all turn, whether End turn was one choice of several or the only thing left (`_bottom_v2`). Capture: `build/v2shots/result_bite_iphone.png`.
+Now: the bottom button pulses when it is what to tap: Confirm for Feast, Superiority and a Grasp copy ("Feast: 4 to the pot, +90", `_confirm_primary`, `ui/table_screen.gd:5846`), Roll with Hubris or Glance, Roll before anything else is possible, and End turn when nothing else is left. While a token can still be used, the cue is on the tokens (a), never on End turn. Reduce Motion: a fixed outline on the bottom button. Tests: `test_cues` ("b (Confirm on the bottom button)", "b (End turn, the only thing left)"). Clips: `build/cue_clips/cue_b_confirm.mp4`, `build/cue_clips/cue_b_end.mp4`.
+
+## The other moments (plan, not built)
+
+Each uses the same pulse where something is to be tapped, and a flight where something happened. Reduce Motion: the still form, or the change shown at once.
+
+### Strike and Deal: the choice card
+
+Today: the chooser's name where the score was, and two buttons the table's width, each with a second line ("You lose 50 points"; "Back after <name>'s / next turn"), the score and its line hidden under it (`_choice_card`, `ui/table_screen.gd:5993`). The phone may still be in the striker's hand.
+Cue: both buttons pulse as the card comes up (the chooser must pick one); idle as above. Reduce Motion: the fixed outline on both.
 
 ### Whose turn it is after the pass
 
-Today: the pass page shows the player's Sin art, their name in 40 pt in their seat colour, what happened to them since their last turn, and one gold button, "I'm ..." (`_page_pass`, `ui/table_screen.gd:5894`). The page fades in and rises like every view (ANIM_VIEW 0.22 s). On the turn screen the active window has a 3 pt seat-colour edge with a glow (`_arch_window`, `ui/table_screen.gd:4900-4903`) and "Your turn" under its plate (`_strip`, `ui/table_screen.gd:5087`). Captures: `build/v2shots_b/pass_news_iphone.png`, `build/v2shots/before_roll_iphone.png`.
-
-Proposed cue: when the turn screen opens after the pass, the active window's glow swells once (0 to 12 pt and back, 0.6 s), and "Your turn" fades in after it (0.2 s). Idle: none (b's sweep on Roll covers it). Reduce Motion: no swell; the active edge stays at its 3 pt glow, as today.
+Today: the pass page (`_page_pass`, `ui/table_screen.gd:6260`) names the player in their colour over their Sin's window; "I'm <name>" is the one button.
+Cue: "I'm <name>" pulses; on the turn screen the cue goes straight to Roll (b). Reduce Motion: the fixed outline.
 
 ### Points moving between players (Deal, The Vig, Strike, Bite)
 
-Today: the plate's number counts from the old total to the new one in 0.35 s with a gold or red flash (`_show_points`, `ui/table_screen.gd:2659`; on feat/layout-v2 it reaches its tween, `docs/full-inventory.md`, item 9, checked again); the window hit gets a result badge ("-50") and a red edge until the next tap (`_window_marks`; state "hit", `ui/table_screen.gd:4918-4920`); the sentence goes to the hint line (`flash_line`). Nothing travels between the two players. The Vig, which pays Greed on another player's buy, shows only in the count on Greed's plate and the news on Greed's next pass page. Captures: `build/v2shots/result_bite_iphone.png`; motion strip `build/v2shots/MO_point_count.png`.
-
-Proposed cue: a small token with the amount ("50") flies from the payer's plate to the receiver's plate in 0.5 s, on the same layer and curve as a die (`_fly`, `ui/table_screen.gd:4228`); the payer's count starts as it leaves and the receiver's as it lands. For The Vig the token flies from the buyer's plate to Greed's. Idle: none. Reduce Motion: no flight; both counts change at once with their flash, as today, and the badge stays.
+Today: the plates count to the new totals with a gold or red flash (`_show_points`, `ui/table_screen.gd:2722`); the hit window shows the change.
+Cue: no pulse (nothing to tap). A flight: the amount flies from the payer's plate to the receiver's (0.5 s, as a die does, `_fly`, `ui/table_screen.gd:4295`). Reduce Motion: no flight; the counts change at once.
 
 ### A die leaving or arriving (buy, Feast, loan out and home, Allure, Glance)
 
-Today: a die flies 0.5 s from where it was to where it goes, and what it lands on bumps (`_fly`, `ui/table_screen.gd:4228`; `_bump`, `ui/table_screen.gd:4281`): a bought die from the pot to the first open slot of the row (fixed in this change set), a Feast die from its place to the pot (the place stays open, then closes), a lent die from the lender's window to the taker's dashed slot. A die going home at the end of a loan does not fly: it is gone from the taker's row at the next redraw. Glance's copied die appears in the row before the roll with no flight. Allure's swap moves no die on screen. Captures: `build/v2shots/bought_die_iphone.png`, `build/v2shots/borrowed_iphone.png`, `build/v2shots/allure_take_iphone.png`; strips `build/v2shots/MO_feast_to_pot.png`, `build/v2shots/MO_lent_die.png`.
-
-Proposed cue: keep the flights and add the missing ones with the same 0.5 s flight: a loan going home flies from the taker's row (or window) to the lender's window when the taker's turn ends; Glance's copy flies from the copied player's window into the row; Allure's swap flies the two dice past each other between the two windows. Idle: none. Reduce Motion: no flights; the die appears in its new place with a 2 pt BONE ring for one redraw.
+Today: buy, Feast and a lent die fly (`_fly`); a die going home, Glance's copy and Allure's swap do not.
+Cue: flights for the three that do not fly yet. Reduce Motion: the die appears in its new place.
 
 ### The roll landing and its score
 
-Today: the dice pop in one after another (ANIM_DIE 0.22 s, 0.06 s apart, `_pop_dice`, `ui/table_screen.gd:2678`); the totals, the crown, FINAL ROUND and the buttons wait until the last die has landed (`_reveal_time`, `ui/table_screen.gd:4717`; `_reveal_now`, `ui/table_screen.gd:4746`), then the plate counts up. The big "+150" in the table appears with the dice. Capture: strip `build/v2shots/MO_roll.png`.
-
-Proposed cue: the big score counts up from 0 as each scoring die lands (each 4, 5 or 6 adds its 40, 50 or 60 at its landing), so the eye follows die to number; the plate count follows at the end, as today. Idle: none. Reduce Motion: no pop and no count; the dice and the score appear together.
+Today: the dice pop in one after another and the totals wait until the last has landed (`_pop_dice`, `ui/table_screen.gd:2741`; `_reveal_now`, `ui/table_screen.gd:4815`).
+Cue: when the last die lands, the tokens or the bottom button pulse (a or b): that is built. Reduce Motion: no pop; the dice and totals at once.
 
 ### Purgatory in and out
 
-Today, in: the low dice light red one by one (0.15 s apart), the window darkens, then PURGATORY fades in, about 1.3 s in all (`_purgatory_sequence`, `ui/table_screen.gd:4289`; the word in the band, `ui/table_screen.gd:5184`). Out: the die that frees the player gets a bone ring with a glow (`ui/table_screen.gd:5268-5269`) and nothing moves. Captures: strip `build/v2shots/MO_purgatory.png`; `build/v2shots/purgatory_escape_roll_iphone.png`.
-
-Proposed cue: in, keep the sequence. Out, the freeing die's bone ring draws in (0.3 s), then the window's art goes from dark back to full (0.4 s), the reverse of going in. Idle: none. Reduce Motion: in, the red rings, the dark window and PURGATORY all at once; out, the ring and the full window at once.
+Today: the low dice light red one by one, the window darkens, PURGATORY fades in (`_purgatory_sequence`, `ui/table_screen.gd:4356`); End turn is the only button.
+Cue: End turn pulses (b, built). Out of Purgatory: the freeing die's ring draws in and the window brightens again. Reduce Motion: the end states at once.
 
 ### The final round and the score to beat
 
-Today: the top bar's ROUND line gives way to a gold box, "FINAL ROUND · BEAT 1040" (`_final_banner`, `ui/table_screen.gd:4700`), with no motion; the leader's plate is gold with a crown, and the hint says "You hold the score to beat." or "You need N more to win." (`_hint_now`). Capture: `build/v2shots/final_round_iphone.png`.
-
-Proposed cue: when the final round begins, the gold box drops in from the top bar's line (0.3 s) and the leader's crown bumps (`_bump`, 0.25 s); when the score to beat changes, its number counts to the new one (0.35 s). On each later player's turn the box glows once (0.6 s) when their turn screen opens. Idle: none. Reduce Motion: the box appears at once with a 2 pt BONE outline for the round's first turn.
+Today: the gold FINAL ROUND · BEAT n box takes the round's place in the top bar (`_final_banner`, `ui/table_screen.gd:4769`).
+Cue: no pulse (nothing to tap). The box drops in once when the final round begins. Reduce Motion: it appears.
 
 ### The win
 
-Today: the win page shows the winner's window large, "Name wins", the rule in one line and the standings, then Restart match and the ways out (`_page_win`, `ui/table_screen.gd:5933`); it fades in like every view. Captures: `build/v2shots_b/win_normal_iphone.png`, `build/v2shots_b/win_tie_iphone.png`; strip `build/v2shots_b/MO_win.png`.
+Today: the winner's window, "<name> wins", the standings, Restart match (`_page_win`, `ui/table_screen.gd:6301`).
+Cue: Restart match pulses once after the page settles; no idle repeats. Reduce Motion: the fixed outline.
 
-Proposed cue: the winner's window rises into place (0.4 s), its edge glow swells once (0.8 s), then the standings come in one row at a time (0.1 s apart), the winner's last. Idle: none. Reduce Motion: everything at once, as today.
+## Reading audit (the three sizes)
 
-## Order to build, if Ben approves
+Every place with more than two lines of sentence text (EB Garamond), measured on screen at 393 x 852, 402 x 874 and 440 x 956 (`build/reading_audit.gd`, `build/probe_lines.gd`, `build/probe_sincard.gd`; local). The line counts were the same at all three sizes. No turn-screen hint, pass-page line or log line runs past two lines in the tested states.
 
-1. c, then a, then b (the three that must be solved), each with a tap test that checks the cue starts, stops on any tap and repeats when idle, and each with a clip at device size for Ben (`tools/table_clip.gd`).
-2. Reduce Motion: read the setting (or the Menu switch) and the still forms, with a test for each.
-3. The other moments, in this page's order.
+| Where | Words | Lines | Scrolls |
+|---|---|---|---|
+| How to play, card 1 ("Reach 1000 and that round is the last ...") | 17 | 3 | no |
+| How to play, card 3 (Purgatory) | 32 | 4 | no |
+| How to play, card 5 ("Each Sin has two abilities ...") | 18 | 3 | no |
+| Sin card, Wrath: Spark of Rage | 38 | 4 | no |
+| Sin card, Wrath: Vengeful Strike | 46 | 6 | no |
+| Sin card, Greed: Cut a Deal | 31 | 5 | no |
+| Sin card, Lust: Whisper of Desire | 33 | 5 | no |
+| Sin card, Lust: Entangling Allure | 40 | 6 | no |
+| Sin card, Envy: Green-Eyed Glance | 43 | 6 | no |
+| Sin card, Envy: Jealous Grasp | 41 | 6 | no |
+| Sin card, Pride: Hubris | 35 | 5 | no |
+| Sin card, Pride: Superiority | 39 | 6 | no |
+| Sin card, Gluttony: Feast | 19 | 3 | no |
+| Sin card, Gluttony: Voracious Bite | 34 | 5 | no |
+| Sin card, Sloth: Slow Drip | 17 | 3 | no |
+| Sin card, Sloth: Lethargic Aura | 44 | 6 | no |
+| Confirm, Restart match ("Same players, same Sins ...") | 28 | 3 | no |
+| Test notes (the what-to-test text) | 365 | 45 | yes |
+
+The Sin card is the same on the Sin pick and on a tapped window; the in-match card sits in a scroll box, and at the three sizes no Sin's card needs it (every one fits). The Greed Vig line (15 words) is 2 lines.
+
+## A shorter Sin card (proposal, not applied)
+
+The card today is each ability's name, then its price line ("Free." for Tier 1; "Costs N. Opens when you reach 350 points." for Tier 2, plus "Free in the final round, or when you trail the leader by 150 or less." for Strike, Superiority, Bite and Aura), then the card text (`sin_card_words`; `game/sins.gd`). The proposal keeps every rule the code applies and moves the shared price words into one line under the Sin's name ("Second ability: opens at 350 points."), with each Tier 2 cost in its name ("Vengeful Strike (50)") and "Free late" as a short tag where it applies. Old words are as on screen; new words are a draft for Ben.
+
+| Ability | Old (as on screen) | New (draft) |
+|---|---|---|
+| Spark of Rage | Free. Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round. | Free. A player rerolls their highest 5 or 6. If it lands 1, 2 or 3 it scores nothing and they lose 10. Once a round. |
+| Vengeful Strike | Costs 50. Opens when you reach 350 points. Free in the final round, or when you trail the leader by 150 or less. The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running. | (50, free late) They choose: lose 50, or lend you a die for your next 2 turns. Not the same player twice running. |
+| The Vig | Always on. When another player buys a die, 20 of its price goes to you. | Always on. You get 20 of every die another player buys. |
+| Cut a Deal | Costs 30. Opens when you reach 350 points. The player you pick chooses: pay you 50, or lend you a die for your next turn. Not the same player twice running. | (30) They choose: pay you 50, or lend you a die for your next turn. Not the same player twice running. |
+| Whisper of Desire | Free. Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running. | Free. Before scoring, swap your lowest die for a player's highest (not if it takes you to 1000). Not two turns running. |
+| Entangling Allure | Costs 10. Opens when you reach 350 points. Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them. | (10) Two players who rolled the same number each pick a die in secret. A match: you keep one. No match: they swap them. |
+| Green-Eyed Glance | Free. Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running. | Free. Before you roll, one die copies the highest die shown (in Purgatory, the highest 1, 2 or 3) and is not rolled. Not two turns running. |
+| Jealous Grasp | Costs 20. Opens when you reach 350 points. Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running. | (20) Copy Spark, Whisper or Feast used since your last turn, or Slow Drip if it paid out. Not the same one twice running. |
+| Hubris | Free. Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50. | Free. Before you roll: beat the last roll of the player before you for 80 more, or score 0. The match's first roll must beat 50. |
+| Superiority | Costs 40. Opens when you reach 350 points. Free in the final round, or when you trail the leader by 150 or less. Armed until your next turn. The first player who uses an ability on you loses 20. | (40, free late) Until your next turn, the first player to use an ability on you loses 20. |
+| Feast | Free. Your lowest 4, 5 or 6 goes to the pot and you gain 90. Not two turns running. | Free. Your lowest 4, 5 or 6 goes to the pot for 90. Not two turns running. |
+| Voracious Bite | Costs 20. Opens when you reach 350 points. Free in the final round, or when you trail the leader by 150 or less. Steal 20 from a player. Not the same player twice running. | (20, free late) Steal 20 from a player. Not the same player twice running. |
+| Slow Drip | Always on. When your roll scores under 120 and you are not in Purgatory, gain 40 more. | Always on. A roll under 120 scores 40 more (not in Purgatory). |
+| Lethargic Aura | Costs 30. Opens when you reach 350 points. Free in the final round, or when you trail the leader by 150 or less. On their next turn, the player you pick rolls one of their dice twice and keeps the lower. You gain 10. | (30, free late) Next turn, a player rolls one die twice and keeps the lower. You gain 10. |
+
+"Free late" would be explained once, on the card's shared line: "Free late: in the final round, or when you trail the leader by 150 or less." Not applied: the card words (`game/sins.gd`) and the card layout are unchanged until Ben rules.

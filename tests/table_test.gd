@@ -9,6 +9,7 @@ const Rules = preload("res://game/rules.gd")
 var _fails := 0
 var h
 var frame: Control   # holds the screen when it is tested at a height other than 1920
+const TALL := 2341    # the default screen: 1080 wide at the 393 x 852 iPhone's shape (Ben, 2026-11-29: the SE is out of the tests)
 
 
 class Faces:
@@ -27,7 +28,7 @@ func check(name: String, ok: bool) -> void:
 
 ## A fresh screen on scripted dice (or random ones, seeded).
 ## tall: a screen of another height, as a taller phone gives (the screen fills a 1080 x tall frame).
-func screen(faces = null, seed_value := 1, card := false, sins := ["wrath", "pride", "gluttony", "envy"], tall := 1920) -> void:
+func screen(faces = null, seed_value := 1, card := false, sins := ["wrath", "pride", "gluttony", "envy"], tall := TALL, wide := 1080) -> void:
 	if h != null:
 		h.queue_free()
 	if frame != null:
@@ -40,12 +41,12 @@ func screen(faces = null, seed_value := 1, card := false, sins := ["wrath", "pri
 		h.rng = RandomNumberGenerator.new()
 		h.rng.seed = seed_value
 	h.sins = sins
-	h.size = Vector2(1080, tall)
+	h.size = Vector2(wide, tall)
 	if tall == 1920 and not TableScreen.fake_safe and TableScreen.fake_device == "":
 		root.add_child(h)
 	else:
 		frame = Control.new()
-		frame.size = Vector2(1080, tall)
+		frame.size = Vector2(wide, tall)
 		root.add_child(frame)
 		frame.add_child(h)
 	await process_frame
@@ -162,17 +163,11 @@ func _initialize() -> void:
 	await test_log()
 	await test_display()
 	await test_layout(2340)
-	await test_layout(1920)
 	await test_spread(2340)
 	await test_safe()
-	await test_still(1920)
 	await test_still(2340)
-	await test_still(1654, "mini_p")
-	await test_still(1571, "duo_folded")
-	await test_badges(1920)
 	await test_badges(2340)
 	await test_armed_rows()
-	await test_spread(1920)
 	await test_transitions()
 	await test_free()
 	await test_menus()
@@ -199,6 +194,7 @@ func _initialize() -> void:
 	await test_armed_tap_backs_out()
 	await test_names()
 	await test_name_fit()
+	await test_cues()
 	await test_no_leaks()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -209,9 +205,9 @@ func test_howto() -> void:
 	check("a match opens on setup: 2, 3 or 4 players with 4 chosen, Deal them out and Pick Sins first, How to play on demand, Main menu, no Got it yet", h.howto.is_visible_in_tree() and can_tap("deal") and can_tap("pick")
 		and can_tap("seats2") and can_tap("seats3") and can_tap("seats4") and can_tap("setup_rules") and can_tap("sins_menu") and acts() == 6 and h.seats == 4 and not h.btn.has("got_it"))
 	tap("setup_rules")
-	check("How to play opens the rules on setup, with Back (%s)" % words("got_it"), h.btn.has("got_it") and h.btn.got_it.text == "Back" and shown_cards().contains(h.HOWTO[0]) and can_tap("deal"))
-	tap("got_it")
-	check("Back closes them: setup again", can_tap("setup_rules") and not h.btn.has("got_it"))
+	check("How to play opens its own page from setup: the first rule, Next and Done (%s)" % h.rules_words.text, h.rules_page.visible and h.rules_words.text == h.HOWTO[0] and can_tap("rules_next") and can_tap("rules_done") and not can_tap("deal"))
+	tap("rules_done")
+	check("Done goes back to setup", can_tap("setup_rules") and can_tap("deal") and not h.rules_page.visible)
 	var all := " ".join(h.HOWTO)
 	check("the card is at most eight lines", h.HOWTO.size() <= 8)
 	var facts := ["1000", "40, 50 or 60", "Purgatory", "one die showing 1, 2 or 3", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "One ability a turn"]
@@ -222,20 +218,22 @@ func test_howto() -> void:
 	check("the card covers the goal, the roll, Purgatory, buying, the Sins, promises and passing (missing: %s)" % ", ".join(missing), missing.is_empty())
 	check("the card no longer speaks of the gifts that were cut", not all.contains("give points") and not all.contains("lend") and not all.contains("for someone"))
 	await process_frame
-	check("the card fits the screen (buttons end at %d of 1920)" % int(h.start_row.get_global_rect().end.y), h.start_row.get_global_rect().end.y <= 1920.0)
+	check("the card fits the screen (buttons end at %d of %d)" % [int(h.start_row.get_global_rect().end.y), int(h.get_global_rect().end.y)], h.start_row.get_global_rect().end.y <= h.get_global_rect().end.y + 0.5)
 	tap("deal")
 	check("Deal them out shows the table: pass the phone to Player 1, with Player 1's window (%s)" % shown(), not h.howto.visible and pass_to(1) and sin_of(0) == "Wrath" and acts() == 1)
 	tap("ready")
 	tap("menu")
 	tap("menu_rules")
-	check("How to play from the Menu: once a turn has begun the card has one button, the players and the Sins are fixed", can_tap("got_it") and acts() == 1 and not can_tap("seats2") and not can_tap("deal"))
+	check("How to play from the Menu: the rules page, the players and the Sins are fixed", h.rules_page.visible and can_tap("rules_done") and not can_tap("seats2") and not can_tap("deal"))
 	await frames()
-	check("with Got it the card still fits the screen (it ends at %d of 1920)" % int(h.got_btn.get_global_rect().end.y), h.got_btn.get_global_rect().end.y <= 1920.0)
-	tap("got_it")
+	check("the rules page fits the screen (Done ends at %d of %d)" % [int(h.btn.rules_done.get_global_rect().end.y), int(h.get_global_rect().end.y)], h.btn.rules_done.get_global_rect().end.y <= h.get_global_rect().end.y + 0.5)
+	tap("rules_done")
+	tap("menu_close")
 	tap("roll")
 	tap("menu")
 	tap("menu_rules")
-	tap("got_it")
+	tap("rules_done")
+	tap("menu_close")
 	check("the card can be read mid-turn and nothing changes", can_tap("pass") and can_tap("buy") and h.panels[0].points.text == "90")
 
 
@@ -393,7 +391,8 @@ func test_abilities() -> void:
 	check("once a round: the button is gone", not h.btn.has("spark_out"))
 	tap("menu")
 	tap("menu_rules")
-	tap("got_it")
+	tap("rules_done")
+	tap("menu_close")
 	check("the line stays while nothing is done", h.event.contains("Spark of Rage"))
 	h.s.seats[1].points = 100   # a die costs 50 (0.29.0): enough to buy one
 	h._refresh()
@@ -506,7 +505,7 @@ func test_abilities() -> void:
 	check("Tier 2 is off below 350 and says At 350", not can_tap("bite") and words("bite") == "Voracious Bite · At 350")
 	check("the Feast row says what it does: the lowest scoring die, the 4, goes (%s)" % words("feast"), words("feast") == "Feast · +90, your 4 goes to the pot")
 	tap("feast")
-	check("armed: Confirm Feast with what it does, and a Cancel beside it", can_tap("confirm") and words("confirm") == "Confirm Feast · +90" and h.title.text == "Your 4 goes to the pot for 90." and can_tap("back") and not can_tap("pass"))
+	check("armed: the bottom button confirms Feast with what it does, the row says Armed, and a Cancel beside it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: 4 to the pot, +90" and words("feast") == "Feast · Armed" and h.title.text == "Your 4 goes to the pot for 90." and can_tap("back") and not can_tap("pass"))
 	tap("confirm")
 	check("Feast is used for this turn: its row says used this turn", not can_tap("feast") and words("feast") == "Feast · Used this turn")
 	check("the 4 went to the pot for 90", h.panels[0].points.text == "190" and h.s.seats[0].dice == 2 and h.s.seats[0].last_roll == [6, 1] and h.event.contains("for 90 points") and h.s.supply == 7 and h.pot_label.text == "POT 7")
@@ -516,7 +515,7 @@ func test_abilities() -> void:
 	tap("roll")
 	check("at 400 Envy's Tier 2 is open: Grasp says its cost and what it copies (%s)" % words("grasp"), can_tap("grasp") and words("grasp") == "Jealous Grasp · -20: copy Feast")
 	tap("grasp")
-	check("one thing to copy: Grasp arms the copied Feast at once, with Confirm", can_tap("confirm") and words("confirm") == "Confirm Feast · +90")
+	check("one thing to copy: Grasp arms the copied Feast at once; the bottom button confirms it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: 4 to the pot, +90" and words("grasp") == "Jealous Grasp · Armed")
 	tap("confirm")
 	check("Envy paid 20, gave a 4 to the pot and gained 90", h.panels[1].points.text == str(400 + 90 + 90 - 20) and h.event.contains("Jealous Grasp") and h.event.contains("Feast"))
 	await screen([6, 4, 1], 1, false, ["gluttony", "pride", "wrath", "envy"])
@@ -561,12 +560,12 @@ func test_abilities() -> void:
 	tap("ready")
 	tap("roll")
 	tap("superiority")
-	check("armed: Confirm Superiority with what it does", can_tap("confirm") and words("confirm") == "Confirm Superiority · -40" and h.title.text == "The first player to target you loses 20.")
+	check("armed: the bottom button confirms Superiority with its cost (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Superiority: -40" and words("superiority") == "Superiority · Armed" and h.title.text == "The first player to target you loses 20.")
 	tap("confirm")
 	check("Superiority: 40 paid (%s)" % seat_text(0), h.panels[0].points.text == "480" and h.s.seats[0].armed)
 	tap("pass")
 	tap("ready")
-	check("Pride shows Armed under its window to the others (%s)" % seat_text(0), seat_text(0).contains("Armed"))
+	check("Pride shows Armed under its window to the others (%s)" % seat_text(0), seat_text(0).to_lower().contains("armed"))
 	check("Slow Drip is always on: its row says so and cannot be tapped", not can_tap("drip") and words("drip") == "Slow Drip · Always on: +40 under 120")
 	tap("roll")
 	tap("aura")
@@ -585,8 +584,9 @@ func test_abilities() -> void:
 	tap("roll")
 	tap("strike")
 	tap("target2")
+	await frames()
 	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel or the armed token (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and can_tap("strike") and acts() == 4
-		and h.btn.choose_points.custom_minimum_size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · for 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
+		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · Back after Player 1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
 	check("they lent a die: Wrath holds 4 dice, the lender's strip says Die lent", h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).contains("Die lent")
 		and h.event.contains("chose to lend a die for their next 2 turns") and can_tap("pass") and h.flash.get(2, "") == "Die lent")
@@ -711,7 +711,7 @@ func test_two_players() -> void:
 	check("2 players: on the turn after that it is open again", can_tap("target0"))
 	tap("target0")
 	await frames()
-	check("2 players: the buttons end inside the screen (%d of 1920)" % int(h.buttons.get_global_rect().end.y), h.buttons.get_global_rect().end.y <= 1920.0)
+	check("2 players: the buttons end inside the screen (%d of %d)" % [int(h.buttons.get_global_rect().end.y), int(h.get_global_rect().end.y)], h.buttons.get_global_rect().end.y <= h.get_global_rect().end.y + 0.5)
 
 
 ## The table's own words: who leads, what an ability added to a score, what is used up.
@@ -840,7 +840,6 @@ func at(name: String) -> void:
 ## out; every state of the layout test keeps clear of the unsafe zones (layout_problems measures against the inset rect).
 func test_safe() -> void:
 	TableScreen.fake_safe = true
-	await test_layout(1920)   # 375 wide: the status bar inset
 	await test_layout(2340)   # 393 wide: 59 pt top, 34 pt bottom
 	var k := 1080.0 / 393.0
 	check("fake safe area: the screen inset 59 pt at the top and 34 pt at the bottom, the background still the whole screen",
@@ -1002,7 +1001,8 @@ func test_transitions() -> void:
 		h.panels[0].points.text == "100" and h.page.modulate.a == 1.0 and dice_still and h.panels[0].points.modulate == Color.WHITE and h.howto.offset_top == 0.0)
 	tap("menu")
 	tap("menu_rules")
-	tap("got_it")
+	tap("rules_done")
+	tap("menu_close")
 	tap("sin1")
 	await create_timer(0.5).timeout
 	check("a Sin card opened with transitions on ends where it would be without (offset %d, alpha %.2f)" % [int(h.sin_card.offset_top), h.sin_card.modulate.a], h.sin_card.offset_top == 0.0 and h.sin_card.modulate.a == 1.0 and can_tap("close"))
@@ -1032,7 +1032,7 @@ func test_free() -> void:
 	h._refresh()
 	await frames()
 	check("FINAL ROUND at 1920: the banner is up, Strike is free, the buttons end inside the screen (%d)" % int(h.buttons.get_global_rect().end.y),
-		h.final_box.is_visible_in_tree() and h.buttons.get_global_rect().end.y <= 1920.0 and words("strike") == "Vengeful Strike · Free: they lose 50 or lend a die" and h._leader() == 1)
+		h.final_box.is_visible_in_tree() and h.buttons.get_global_rect().end.y <= h.get_global_rect().end.y + 0.5 and words("strike") == "Vengeful Strike · Free: they lose 50 or lend a die" and h._leader() == 1)
 
 
 ## 0.30.0: no result card. The result plays on the window it hit (the change as a badge, the frame red on a loss) and
@@ -1137,7 +1137,7 @@ func test_allure_pairs() -> void:
 ## 0.30.0 review fixes: Strike's choices inside the window, the same window sizes on every turn, real reasons on greyed
 ## rows, the loan tag inside the panel, and the pass page saying when a lent die went back.
 func test_fixes_030() -> void:
-	for tall in [1920, 2340]:
+	for tall in [2340]:
 		TableScreen.fake_safe = tall == 2340
 		# Strike: the two choices inside Player 2's window, 44 points or taller, 8 apart
 		await screen([6, 6, 5], 1, false, ["wrath", "lust", "gluttony", "pride"], tall)
@@ -1154,14 +1154,14 @@ func test_fixes_030() -> void:
 		var card: Control = h.btn.choose_points.get_parent().get_parent()
 		var cr: Rect2 = card.get_global_rect()
 		var clear := true
-		for n in [h.pot_chip, h.text] + h.tray.get_children() + h.table_node.get_children().filter(func(c): return c.has_meta("score")):
-			if cr.grow(-0.5).intersects(n.get_global_rect().grow(-0.5)):
+		for n in [h.pot_chip] + h.tray.get_children():
+			if a.grow(-0.5).intersects(n.get_global_rect().grow(-0.5)) or b.grow(-0.5).intersects(n.get_global_rect().grow(-0.5)):
 				clear = false
-		check("at %d: Strike's choices sit on a card in the table's band in the chooser's colour, clear of the pot, the score, the line and the dice, each %.0f and %.0f points tall, %.0f apart" % [tall, a.size.y / k, b.size.y / k, (b.position.x - a.end.x) / k],
-			table.grow(1.0).encloses(cr) and card.has_meta("table_card") and clear and a.size.y >= h.pt(44) - 1 and b.size.y >= h.pt(44) - 1 and b.position.x - a.end.x >= h.pt(8) - 1
+		check("at %d: Strike's choices sit on a card on the table in the chooser's colour, clear of the pot and the dice, the score and its line hidden under it, each %.0f and %.0f points tall, %.0f apart" % [tall, a.size.y / k, b.size.y / k, (b.position.x - a.end.x) / k],
+			table.grow(1.0).encloses(cr) and card.has_meta("table_card") and clear and not h.text.visible and a.size.y >= h.pt(44) - 1 and b.size.y >= h.pt(44) - 1 and b.position.x - a.end.x >= h.pt(8) - 1
 			and h.btn.choose_points.get_theme_stylebox("normal").bg_color.a == 1.0 and h.btn.choose_points.get_theme_stylebox("normal").border_color == h.SEAT_COLORS[1])
-		check("at %d: the card is as wide as what is on it (%.0f of the band's %.0f points), and the hint says what happened, not the choice (%s)" % [tall, cr.size.x / k, h.lay.card.size.x, h.title.text],
-			cr.size.x / k < h.lay.card.size.x - 20.0 and h.title.text == "Player 1 used Vengeful Strike on Player 2." and not h.title.text.contains("turns"))
+		check("at %d: each button has its second line (%s; %s), and the hint says what happened, not the choice (%s)" % [tall, words("choose_points"), words("choose_die"), h.title.text],
+			words("choose_points") == "Lose 50 · You lose 50 points" and words("choose_die") == "Lend a die · Back after Player 1's next 2 turns" and h.title.text == "Player 1 used Vengeful Strike on Player 2." and not h.title.text.contains("turns"))
 		var lp := layout_problems()
 		check("at %d: nothing cut off with the choices up (%s)" % [tall, "; ".join(lp.slice(0, 3))], lp.is_empty())
 		# the same window sizes whatever the dice count
@@ -1248,7 +1248,7 @@ func _metas(n: Node, key: String) -> Array:
 ## 0.29.0, on the windows in 0.30.0: a target's window shows what firing does; one that cannot be picked is greyed with the
 ## reason under it; a player on 8 dice keeps every die inside the fixed space under the plate.
 func test_target_rows() -> void:
-	for tall in [1920, 2340]:
+	for tall in [2340]:
 		await screen([4, 4, 4], 1, false, ["gluttony", "pride", "wrath", "envy"], tall)
 		give(0, 400)
 		give(1, 470)
@@ -1281,13 +1281,14 @@ func test_pick_after_rules() -> void:
 			h.main_menu.visible = true
 			h._refresh()
 			tap("main_rules")
-			tap("got_it")
+			tap("rules_done")
 			tap("play")
 		else:
 			tap("deal")
 			tap("menu")
 			tap("menu_rules")
-			tap("got_it")
+			tap("rules_done")
+			tap("menu_close")
 			h.to_sin_selection()
 		tap("pick")
 		var top: Control = null
@@ -1319,7 +1320,7 @@ func test_picker() -> void:
 		wide = maxf(wide, h.btn["pick_" + sin].get_global_rect().end.x)
 	var lp := layout_problems_in(h.pick_card)
 	check("the picker fits the screen (Take ends at %d of 1920, the windows at %d of 1080; %s)" % [int(h.take_btn.get_global_rect().end.y), int(wide), "; ".join(lp.slice(0, 3))],
-		h.take_btn.get_global_rect().end.y <= 1920.0 and wide <= 1080.0 and lp.is_empty())
+		h.take_btn.get_global_rect().end.y <= h.get_global_rect().end.y + 0.5 and wide <= 1080.0 and lp.is_empty())
 	pick("lust")
 	check("then Player 2 picks; Lust is taken: switched off, and says by whom", h.pick_title.text == "PLAYER 2 · PICK YOUR SIN" and not can_tap("pick_lust")
 		and " ".join(_seen(h.pick_grid)).contains("P1") and can_tap("pick_wrath") and h.picks == ["lust"] and not can_tap("take"))
@@ -1372,9 +1373,9 @@ func test_menus() -> void:
 	check("the main menu: the splash (the Master and the title), Play, How to play and the version; no Last match log before any match", can_tap("play") and can_tap("main_rules") and not can_tap("last_log") and acts() == 2
 		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0).texture == h.SPLASH_BG and h.menu_title.text == "Sinners' Gambit")
 	tap("main_rules")
-	check("How to play from the main menu: the rules and Close only", h.howto.is_visible_in_tree() and can_tap("got_it") and h.got_btn.text == "Close" and acts() == 1)
-	tap("got_it")
-	check("Close goes back to the main menu", can_tap("play") and h.main_menu.visible)
+	check("How to play from the main menu: the rules page, Next and Done", h.rules_page.visible and can_tap("rules_done") and can_tap("rules_next"))
+	tap("rules_done")
+	check("Done goes back to the main menu", can_tap("play") and h.main_menu.visible)
 	tap("play")
 	check("Play opens Sin selection: the players, Deal them out, Pick Sins and Main menu", can_tap("deal") and can_tap("pick") and can_tap("seats3") and can_tap("sins_menu") and not h.main_menu.visible)
 
@@ -1687,8 +1688,9 @@ func test_spread(height: int) -> void:
 	check("at %d pass the phone has Menu (the log is in it), and How to play opens from the Menu" % height, pass_to(1) and not h.btn.has("log") and can_tap("menu"))
 	tap("menu")
 	tap("menu_rules")
-	check("at %d before the first turn the card still offers Deal them out and Pick Sins" % height, can_tap("got_it") and can_tap("deal") and can_tap("pick"))
-	tap("got_it")
+	check("at %d How to play from the Menu is the rules page" % height, h.rules_page.visible and can_tap("rules_done"))
+	tap("rules_done")
+	tap("menu_close")
 	tap("ready")
 	tap("roll")
 	await frames()
@@ -1932,7 +1934,7 @@ func test_armed_rows() -> void:
 			var row: Button = h.btn.get(key)
 			var back: Button = h.btn.get("back")
 			var ok: bool = row != null and back != null and row != back and back.get_parent() == row.get_parent() and back.get_index() > row.get_index()
-			ok = ok and not words(key).contains("Cancel") and words(key).begins_with("Confirm" if ["feast", "superiority"].has(key) else h.Sins.ability_name(key))
+			ok = ok and not words(key).contains("Cancel") and words(key).begins_with(h.Sins.ability_name(key))
 			ok = ok and back.text == "" and words("back") == "Cancel" and back.get_theme_stylebox("normal").bg_color.a == 0.0
 			for b in _buttons_of(h):
 				var sb = b.get_theme_stylebox("disabled" if b.disabled else "normal")
@@ -2146,9 +2148,9 @@ func v2_states(device: String, look: Callable, all := true) -> void:
 ## areas, nothing cut off, every button 44 points or taller, no text under 13.0 real points, sentences 16.0 or more,
 ## five sizes at most, one plate form per row.
 func test_all_sizes() -> void:
-	for device in TableScreen.DEVICES:
+	for device in TableScreen.SUPPORTED:
 		v2_probs = {}
-		await v2_states(device, v2_at, device == "iphone" or device == "se" or device == "iphone_max")
+		await v2_states(device, v2_at, true)
 		var lines := []
 		for k in v2_probs:
 			lines.append("%s: %s" % [k, "; ".join(v2_probs[k].slice(0, 3))])
@@ -2209,7 +2211,7 @@ func test_frames_doc() -> void:
 					want[[dev, n, "%s %s" % [cells[0], ["window", "plate", "dice", "strip"][j]]]] = _rect_of(cells[j + 1])
 	var bad := []
 	var counted := 0
-	for device in TableScreen.DEVICES:
+	for device in TableScreen.SUPPORTED:
 		for seats_n in [2, 3, 4]:
 			TableScreen.fake_device = device
 			await screen([], 1, false, ["gluttony", "lust", "wrath", "pride"].slice(0, seats_n), tall_of(device))
@@ -2247,7 +2249,7 @@ func test_frames_doc() -> void:
 						bad.append("%s %dp %s: %s, doc %s" % [device, seats_n, k, str(vals.map(func(v): return snappedf(v, 0.1))), str(w)])
 						break
 	TableScreen.fake_device = ""
-	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 526)   # 11 portrait sizes (Ben, 2026-11-29: portrait only)
+	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 144)   # the 3 supported sizes (Ben, 2026-11-29)
 
 
 func _rect_of(cell: String) -> Array:
@@ -2329,15 +2331,15 @@ func test_token_hint() -> void:
 ## Folding, unfolding and turning the device mid-match: the turn screen is drawn again at the new size, the match
 ## is not touched, and nothing is off screen at either size.
 func test_resize() -> void:
-	TableScreen.fake_device = "duo_folded"
-	await screen([6, 5, 4, 2, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of("duo_folded"))
+	TableScreen.fake_device = "iphone"
+	await screen([6, 5, 4, 2, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of("iphone"))
 	give(0, 400)
 	tap("ready")
 	tap("roll")
 	tap("bite")
 	var match_before := [h.s.turn, h.s.phase, h.act.duplicate(true), h.s.seats.map(func(p): return [p.points, p.dice, p.last_roll.duplicate()]), h.log.lines().size()]
 	var bad := []
-	var shapes := [["duo_open", tall_of("duo_open")], ["duo_folded", tall_of("duo_folded")], ["pro_half", tall_of("pro_half")], ["mini_p", tall_of("mini_p")]]
+	var shapes := [["iphone_max", tall_of("iphone_max")], ["iphone17", tall_of("iphone17")], ["iphone", tall_of("iphone")]]
 	for sh in shapes:
 		TableScreen.fake_device = sh[0]
 		frame.size = Vector2(1080, sh[1])
@@ -2420,8 +2422,11 @@ func pb_pages(device: String) -> void:
 	await screen([4, 5, 1, 6, 6, 6], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
 	await pb_at("setup")
 	tap("setup_rules")
-	await pb_at("setup, rules open")
-	tap("got_it")
+	for i in h.HOWTO.size():
+		await pb_at("How to play, card %d" % (i + 1))
+		if i < h.HOWTO.size() - 1:
+			tap("rules_next")
+	tap("rules_done")
 	tap("pick")
 	await pb_at("Sin pick")
 	var pk := pick_problems()
@@ -2466,7 +2471,7 @@ func pb_pages(device: String) -> void:
 	tap("notes_close")
 	tap("main_rules")
 	await pb_at("How to play from the title")
-	tap("got_it")
+	tap("rules_done")
 	h.main_menu.visible = false
 	h.howto.visible = false   # Sin selection stays up under the title: the win screen is tested on its own
 	h.s.winner = 1
@@ -2533,7 +2538,7 @@ func pick_problems() -> Array:
 		var b: Button = h.btn["pick_" + sin]
 		if absf(b.size.x - w0) > 0.5:
 			out.append("%s %.0f wide, not %.0f" % [sin, b.size.x, w0])
-	if w0 < h.pt(h.PICK_MIN) - 0.5:
+	if w0 < h.pt(64.0) - 0.5:
 		out.append("windows %.1f points wide" % (w0 / h.pt_k))
 	var r0: Rect2 = rows[0].get_global_rect()
 	var r1: Rect2 = rows[1].get_global_rect()
@@ -2590,7 +2595,7 @@ func secret_mark_problems(t: int, j: int) -> Array:
 ## Phase B at all 13 sizes: every page and state on screen, inside the safe area, nothing cut off, taps 44+, text
 ## 13.0+, sentences 16.0+, at most 5 sizes, at most 26 rounded rectangles, at most one gold button.
 func test_phase_b() -> void:
-	for device in TableScreen.DEVICES:
+	for device in TableScreen.SUPPORTED:
 		pb_probs = {}
 		pb_counts = {}
 		await pb_pages(device)
@@ -2653,22 +2658,13 @@ func centre(key: String) -> Vector2:
 	return h.btn[key].get_global_rect().get_center()
 
 
-## Phase B review: Back takes How to play's place on setup and Main menu stays where it was; one wording on the Sin
+## Phase B review: one wording on the Sin
 ## pick's card and a tapped window's card, ability names in Cinzel Bold.
 func test_review_b() -> void:
-	for device in ["iphone", "se", "pro_p"]:
+	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
 		await screen([4, 5, 1], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
 		await frames()
-		var menu_at: Rect2 = h.btn.sins_menu.get_global_rect()
-		var rules_at: Rect2 = h.btn.setup_rules.get_global_rect()
-		tap("setup_rules")
-		await frames()
-		var menu_now: Rect2 = h.btn.sins_menu.get_global_rect()
-		var back_now: Rect2 = h.btn.got_it.get_global_rect()
-		check("%s: with the rules open Main menu stays put (%s then %s) and Back is where How to play was (%s, %s)" % [device, str(menu_at.position), str(menu_now.position), str(rules_at.position), str(back_now.position)],
-			menu_at.position.distance_to(menu_now.position) < 1.0 and rules_at.position.distance_to(back_now.position) < 1.0 and h.btn.got_it.text == "Back")
-		tap("got_it")
 		tap("pick")
 		tap("pick_wrath")
 		await frames()
@@ -2693,8 +2689,8 @@ func test_review_b() -> void:
 ## A roll with the transitions on: until the last die has landed the roller's plate keeps its old total, and a second
 ## tap on Roll (or a tap on a token) does nothing; then the total counts up and the controls take taps.
 func test_roll_reveal() -> void:
-	TableScreen.fake_device = "se"   # 1080 x 1921: the whole screen inside the test window, so a pushed tap reaches it
-	await screen([6, 6, 5, 4, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of("se"))
+	TableScreen.fake_device = "iphone"   # 786 x 1704 (twice its points): the whole screen inside the test window, so a pushed tap reaches it
+	await screen([6, 6, 5, 4, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], 1704, 786)
 	h.animate = true
 	give(1, 100)   # Player 2 leads before the roll; Player 1's roll takes the lead
 	tap("ready")
@@ -2719,26 +2715,28 @@ func test_roll_reveal() -> void:
 	TableScreen.fake_device = ""
 
 
-## Phase B fix round 2, at all 11 sizes: setup's players and start buttons stay put when the rules open; every Sin's
-## card shows whole on the Sin pick (its bottom above Take, nothing to scroll) except on the two shortest screens, and
-## tapping a Sin moves no window.
+## At the three supported sizes (Ben, 2026-11-29): setup has no ScrollContainer and opening How to play from it moves
+## nothing on it; every Sin's card shows whole on the Sin pick (its bottom above Take); tapping a Sin moves no window.
 func test_review_c() -> void:
 	var moved := []
 	var cut := []
 	var shifted := []
-	for device in TableScreen.DEVICES:
+	var scrolls := []
+	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
 		await screen([4, 5, 1], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
 		await frames()
+		if not h.howto.find_children("*", "ScrollContainer", true, false).is_empty():
+			scrolls.append(device)
 		var before := {}
-		for k in ["seats2", "seats3", "seats4", "deal", "pick"]:
+		for k in ["seats2", "seats3", "seats4", "deal", "pick", "setup_rules", "sins_menu"]:
 			before[k] = h.btn[k].get_global_rect().position
 		tap("setup_rules")
+		tap("rules_done")
 		await frames()
 		for k in before:
 			if h.btn[k].get_global_rect().position.distance_to(before[k]) > 0.5:
-				moved.append("%s %s: %s to %s" % [device, k, str((before[k] / h.pt_k).round()), str((h.btn[k].get_global_rect().position / h.pt_k).round())])
-		tap("got_it")
+				moved.append("%s %s" % [device, k])
 		tap("pick")
 		await frames()
 		var win0: Rect2 = h.btn.pick_wrath.get_global_rect()
@@ -2747,16 +2745,13 @@ func test_review_c() -> void:
 			await frames()
 			if h.btn.pick_wrath.get_global_rect() != win0:
 				shifted.append("%s %s" % [device, sin])
-			var sc: ScrollContainer = h.pick_scroll
-			var need: float = sc.get_child(0).get_combined_minimum_size().y
-			var card_end: float = sc.get_global_rect().position.y + need
-			var take_top: float = h.take_btn.get_global_rect().position.y
-			var whole: bool = need <= sc.size.y + 0.5 and card_end <= take_top + 0.5
-			if not whole and device != "se" and device != "duo_folded":
-				cut.append("%s %s: card needs %.0f, has %.0f" % [device, sin, need / h.pt_k, sc.size.y / h.pt_k])
-		print("Sin pick at %s: windows %.0f wide, tallest card %.0f" % [device, h.pick_ww, h.pick_card_h])
-	check("setup: opening How to play moves neither the players nor Deal them out nor Pick Sins, at all 11 sizes (%s)" % "; ".join(moved.slice(0, 4)), moved.is_empty() and TableScreen.DEVICES.size() == 11)
-	check("Sin pick: every Sin's card whole above Take with nothing to scroll, all sizes but the SE and Duo folded (%s)" % "; ".join(cut.slice(0, 4)), cut.is_empty())
+			var need: float = h.pick_box.get_combined_minimum_size().y
+			var card_end: float = h.pick_box.get_global_rect().position.y + need
+			if need > h.pick_box.size.y + 0.5 or card_end > h.take_btn.get_global_rect().position.y + 0.5:
+				cut.append("%s %s: card needs %.0f, has %.0f" % [device, sin, need / h.pt_k, h.pick_box.size.y / h.pt_k])
+	check("setup: no ScrollContainer at the three sizes (%s)" % ", ".join(scrolls), scrolls.is_empty())
+	check("setup: How to play opens and closes, and nothing on setup has moved (%s)" % "; ".join(moved.slice(0, 4)), moved.is_empty())
+	check("Sin pick: every Sin's card whole above Take at the three sizes (%s)" % "; ".join(cut.slice(0, 4)), cut.is_empty())
 	check("Sin pick: tapping a Sin moves no window (%s)" % ", ".join(shifted.slice(0, 4)), shifted.is_empty())
 	TableScreen.fake_device = ""
 
@@ -2764,8 +2759,8 @@ func test_review_c() -> void:
 ## During the roll reveal a Sin window can still be tapped: opening and closing its card does not show the new total,
 ## the crown or End turn before the dice have landed.
 func test_reveal_card() -> void:
-	TableScreen.fake_device = "se"
-	await screen([6, 6, 5, 4, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of("se"))
+	TableScreen.fake_device = "iphone"   # at 786 x 1704 (twice its points): the whole screen inside the test window
+	await screen([6, 6, 5, 4, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], 1704, 786)
 	h.animate = true
 	give(1, 100)
 	tap("ready")
@@ -2784,52 +2779,72 @@ func test_reveal_card() -> void:
 	TableScreen.fake_device = ""
 
 
-## Phase B fix round 3. Setup with the rules open, all 11 sizes: the eight rules need no scrolling and the last ends above
-## Back. The Sin pick on the SE and the Duo folded: the cards that fit have nothing to scroll, no scroll bar and no fade;
-## the others fade at the foot, and scrolled to the end their last line shows above Take, the fade gone.
+## How to play (Ben, 2026-11-29): its own page, one rule a card, the 8 of HOWTO in order and their words unchanged;
+## Next, Back, a tap and a swipe turn the cards; "n / 8"; dice drawn beside the rules about dice; Done goes back where it
+## opened (setup, the Menu, the main menu). At the three sizes every card is whole and nothing is off screen.
+func rules_swipe(dx: float) -> void:
+	var c: Control = h.rules_card
+	var at: Vector2 = c.size / 2.0
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.position = at + (Vector2(dx, 0) if not pressed else Vector2.ZERO)
+		c.gui_input.emit(e)
+
+
 func test_review_d() -> void:
-	var bad_rules := []
-	for device in TableScreen.DEVICES:
+	var bad := []
+	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
 		await screen([4, 5, 1], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
 		tap("setup_rules")
-		await frames()
-		var sc: ScrollContainer = h.rules_scroll
-		var lv: Control = sc.get_child(0)
-		var need: float = lv.get_combined_minimum_size().y
-		var last: Label = lv.get_child(lv.get_child_count() - 1)
-		var end_y: float = last.get_global_rect().end.y
-		var back_y: float = h.btn.got_it.get_global_rect().position.y
-		if need > sc.size.y + 0.5 or end_y > back_y + 0.5 or sc.get_v_scroll_bar().visible or lv.get_child_count() != h.HOWTO.size():
-			bad_rules.append("%s: need %.1f, box %.1f, last ends %.1f, Back %.1f" % [device, need / h.pt_k, sc.size.y / h.pt_k, end_y / h.pt_k, back_y / h.pt_k])
-	check("setup, rules open: all eight rules whole above Back with nothing to scroll, at all 11 sizes (%s)" % "; ".join(bad_rules), bad_rules.is_empty())
-	var bad := []
-	var fits := {"se": ["greed", "gluttony"], "duo_folded": ["greed", "gluttony", "sloth"]}
-	for device in fits:
-		TableScreen.fake_device = device
-		await screen([4, 5, 1], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
-		tap("pick")
-		for sin in h.Config.SINS:
-			tap("pick_" + sin)
+		for i in h.HOWTO.size():
 			await frames()
-			var sc: ScrollContainer = h.pick_scroll
-			var vb := sc.get_v_scroll_bar()
-			var need: float = sc.get_child(0).get_combined_minimum_size().y
-			if fits[device].has(sin):
-				if need > sc.size.y + 0.5 or vb.visible or h.pick_fade.visible:
-					bad.append("%s %s should fit: need %.1f, box %.1f, bar %s, fade %s" % [device, sin, need / h.pt_k, sc.size.y / h.pt_k, str(vb.visible), str(h.pick_fade.visible)])
-			else:
-				if not h.pick_fade.visible:
-					bad.append("%s %s: no fade with more below" % [device, sin])
-				vb.value = vb.max_value
-				await frames()
-				var labels: Array = sc.find_children("*", "Label", true, false)
-				var last: Label = labels[labels.size() - 1]
-				var r: Rect2 = last.get_global_rect()
-				if r.end.y > sc.get_global_rect().end.y + 0.5 or r.end.y > h.take_btn.get_global_rect().position.y + 0.5 or h.pick_fade.visible:
-					bad.append("%s %s scrolled to the end: last line ends %.1f, box ends %.1f, fade %s" % [device, sin, r.end.y / h.pt_k, sc.get_global_rect().end.y / h.pt_k, str(h.pick_fade.visible)])
-	check("Sin pick on the SE and Duo folded: the cards that fit need no scrolling, no bar, no fade; the rest fade and scroll to their last line above Take (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())
+			var lp := layout_problems()
+			if h.rules_words.text != h.HOWTO[i] or h.rules_count.text != "%d / %d" % [i + 1, h.HOWTO.size()] or not lp.is_empty():
+				bad.append("%s card %d: '%s' %s %s" % [device, i + 1, h.rules_words.text.left(20), h.rules_count.text, "; ".join(lp.slice(0, 2))])
+			if i < h.HOWTO.size() - 1:
+				tap("rules_next")
+		tap("rules_done")
+	check("How to play at the three sizes: 8 cards, one rule each in order, words unchanged, n / 8, nothing cut or off screen (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())
 	TableScreen.fake_device = ""
+	await screen([4, 5, 1], 1, true)
+	tap("setup_rules")
+	check("from setup: card 1, Back off, Next on, Done", h.rules_page.visible and h.rules_i == 0 and not can_tap("rules_back") and can_tap("rules_next") and can_tap("rules_done") and not can_tap("deal"))
+	rules_swipe(-200)
+	check("a swipe left turns to card 2 (%s)" % h.rules_count.text, h.rules_i == 1)
+	var dice: Array = []
+	for c in h.rules_card.find_children("*", "", true, false):
+		if c.has_meta("rules_dice"):
+			dice = c.get_meta("rules_dice")
+	check("card 2 (rolling, 4, 5 or 6 score) has the dice 4, 5 and 6 drawn beside it (%s)" % str(dice), dice == [4, 5, 6])
+	rules_swipe(200)
+	check("a swipe right turns back to card 1", h.rules_i == 0)
+	rules_swipe(0)
+	check("a tap on the card turns to the next", h.rules_i == 1)
+	tap("rules_back")
+	check("Back turns back", h.rules_i == 0)
+	for k in 10:
+		if can_tap("rules_next"):
+			tap("rules_next")
+	check("on the last card Next is off (%s)" % h.rules_count.text, h.rules_i == 7 and not can_tap("rules_next") and h.rules_count.text == "8 / 8")
+	tap("rules_done")
+	check("Done goes back to setup", not h.rules_page.visible and can_tap("deal") and can_tap("pick"))
+	tap("deal")
+	tap("ready")
+	tap("menu")
+	tap("menu_rules")
+	check("from the Menu: How to play over the match", h.rules_page.visible and can_tap("rules_done") and not can_tap("menu_close"))
+	tap("rules_done")
+	check("Done goes back to the Menu", not h.rules_page.visible and can_tap("menu_close"))
+	tap("menu_close")
+	h.to_main_menu()
+	await frames()
+	tap("main_rules")
+	check("from the main menu: How to play over it", h.rules_page.visible and can_tap("rules_done"))
+	tap("rules_done")
+	check("Done goes back to the main menu", not h.rules_page.visible and can_tap("play"))
 
 
 ## Item 10 of docs/full-inventory.md (Ben approved, 2026-11-29): the Hubris odds count Lethargic Aura, and the Buy
@@ -2944,13 +2959,14 @@ func test_feast_preview() -> void:
 	check("Feast armed: only the 4 (the third die) is marked to go (marked %s)" % str(marked), marked == [2] and h.s.seats[0].last_roll[2] == 4)
 	check("Feast armed: the mark says it goes to the pot and gains 90 (%s)" % words, words.contains("POT") and words.contains("+90"))
 	check("Feast armed: nothing has happened yet (points %d, pot %d)" % [h.s.seats[0].points, h.s.supply], h.s.seats[0].points == pts and h.s.supply == pot and h.s.seats[0].dice == 3)
-	tap("feast")   # Confirm
+	check("Feast armed: the bottom button confirms it and says what it does (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: 4 to the pot, +90" and h.buttons.is_ancestor_of(h.btn.confirm))
+	tap("confirm")
 	check("Feast confirmed: +90, the die is in the pot, the mark is gone", h.s.seats[0].points == pts + 90 and h.s.supply == pot + 1 and h.s.seats[0].dice == 2
 		and h.tray.get_children().filter(func(c): return c.has_meta("feast_pick")).is_empty())
 
 
 ## A second tap on an armed ability's own token backs out, as Cancel does (Ben, 0.30.0 playtest), for every ability that
-## arms. Feast, Superiority and a Grasp copy of Feast arm as Confirm in that place: a tap there confirms, Cancel backs out.
+## arms, with no exceptions (Ben, 2026-11-29): Feast, Superiority and a Grasp copy of Feast confirm on the bottom button.
 func test_armed_tap_backs_out() -> void:
 	var cases := [["wrath", "spark"], ["wrath", "strike"], ["greed", "deal"], ["lust", "whisper"], ["lust", "allure"],
 		["envy", "glance"], ["envy", "grasp"], ["pride", "hubris"], ["pride", "superiority"], ["gluttony", "feast"],
@@ -2977,12 +2993,10 @@ func test_armed_tap_backs_out() -> void:
 			continue
 		tap(key)
 		var armed: bool = not h.act.is_empty() and h.act.key == key
-		if str(h.btn[key].get_meta("token", "")) == "confirm":   # Feast, Superiority, a Grasp copy of Feast
-			check("%s: armed, it shows Confirm in its place and Cancel backs out" % key, armed and can_tap("back"))
-			tap("back")
-		else:
-			check("%s: armed, its token can be tapped (%s)" % [key, words(key)], armed and can_tap(key))
-			tap(key)
+		check("%s: armed, its token says Armed and can be tapped (%s)" % [key, words(key)], armed and can_tap(key) and str(h.btn[key].get_meta("token", "")) == "armed")
+		if key == "feast" or key == "superiority" or key == "grasp":
+			check("%s: the bottom button confirms it (%s)" % [key, words("confirm")], can_tap("confirm") and h.buttons.is_ancestor_of(h.btn.confirm))
+		tap(key)
 		check("%s: the second tap backs out, nothing used (act %s, used %s)" % [key, str(h.act), str(h.s.seats[0].used)], h.act.is_empty() and h.s.seats[0].used.is_empty() and can_tap(key))
 
 
@@ -3051,6 +3065,12 @@ func test_names() -> void:
 	tap("pass")
 	turns(3)
 	check("the winner screen names the winner (%s)" % h.title.text, h.title.text == "Benjamin wins")
+	# two tags that would match: both become 2 letters and the seat number (Ben, 2026-11-29)
+	h.player_names = ["Benjamin", "Benny", "", "Zoe"]
+	check("tag clash: Benjamin and Benny are BE1 and BE2; the others keep theirs (%s, %s, %s, %s)" % [h.seat_tag(0), h.seat_tag(1), h.seat_tag(2), h.seat_tag(3)],
+		h.seat_tag(0) == "BE1" and h.seat_tag(1) == "BE2" and h.seat_tag(2) == "P3" and h.seat_tag(3) == "ZOE")
+	h.player_names = ["Benjamin", "Bernard", "", ""]
+	check("no clash: Benjamin and Bernard keep BEN and BER (%s, %s)" % [h.seat_tag(0), h.seat_tag(1)], h.seat_tag(0) == "BEN" and h.seat_tag(1) == "BER")
 
 
 ## A name never widens the page or moves anything else (Ben, 2026-11-29): wherever it is drawn it has a fixed most width,
@@ -3151,7 +3171,7 @@ func _fit_pages(device: String) -> void:
 
 
 func test_name_fit() -> void:
-	for device in TableScreen.DEVICES:
+	for device in TableScreen.SUPPORTED:
 		fit_base = {}
 		fit_probs = {}
 		for mode in ["base", "names"]:
@@ -3166,3 +3186,102 @@ func test_name_fit() -> void:
 	fit_names = []
 	fit_mode = ""
 	TableScreen.fake_device = ""
+
+
+## The "tap this next" cue (Ben, 2026-11-29): one pulse, on the target windows (c), the usable tokens (a) and the bottom
+## button (b: Confirm, or the only thing left). It starts with the moment, stops on any tap, and with nothing tapped
+## pulses again at most 3 times. With Reduce Motion nothing pulses: the still form (a thicker edge) shows instead.
+func _pulsing(nodes: Array) -> bool:
+	for n in nodes:
+		if is_instance_valid(n) and float(n.pulse) > 0.0:
+			return true
+	return false
+
+
+func _cue_case(name: String, arm: Callable, want: String) -> void:
+	h.cue_cycle = 0.12
+	h.cue_cycles = 3
+	h.cue_idle = 0.15
+	await arm.call()
+	await create_timer(0.05).timeout
+	var started: bool = h.cue_key.begins_with(want) and h.cue_runs == 1 and _pulsing(h.cue_nodes) and not h.cue_nodes.is_empty()
+	check("%s: the cue starts with the moment (%s, %d pulsing, run %d)" % [name, h.cue_key, h.cue_nodes.size(), h.cue_runs], started)
+	tap("sin0")   # any tap: a Sin card opened and closed
+	tap("close")
+	await create_timer(0.02).timeout
+	check("%s: any tap stops it (pulsing %s, runs %d)" % [name, str(_pulsing(h.cue_nodes)), h.cue_runs], not _pulsing(h.cue_nodes) and h.cue_runs == 1 and h.cue_key.begins_with(want))
+	var one: float = h.cue_cycle * h.cue_cycles + h.cue_idle
+	await create_timer(one + 0.05).timeout
+	check("%s: nothing tapped: it pulses again (run %d)" % [name, h.cue_runs], h.cue_runs == 2 and _pulsing(h.cue_nodes))
+	await create_timer(one * 4.0).timeout
+	check("%s: at most 3 times when idle (runs %d, then still)" % [name, h.cue_runs], h.cue_runs == 4 and not _pulsing(h.cue_nodes))
+
+
+func test_cues() -> void:
+	await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	if not h.has_method("_cue_update"):
+		check("the turn screen has the tap-this-next cue", false)
+		return
+	give(0, 400)
+	give(1, 200)
+	h.animate = true
+	h.reduce_motion = false   # a headless run reports Reduce Motion on
+	tap("ready")
+	await create_timer(0.3).timeout
+	tap("roll")
+	await create_timer(1.2).timeout   # the roll lands
+	# a: after the roll, the usable tokens
+	await _cue_case("a (the usable tokens)", func(): await frames(1), "a:")
+	var tok := true
+	for n in h.cue_nodes:
+		tok = tok and n is Control and n.get_parent().has_meta("token")
+	check("a: the pulse is on the tokens (%d)" % h.cue_nodes.size(), tok and h.cue_nodes.size() >= 2)
+	# c: Bite armed, the windows that can be hit
+	await _cue_case("c (the target windows)", func(): tap("bite"), "c:")
+	var wins := true
+	for n in h.cue_nodes:
+		wins = wins and n.get_parent().has_meta("edge")
+	check("c: the pulse is on the windows' edges (%d)" % h.cue_nodes.size(), wins and h.cue_nodes.size() == 3)
+	tap("bite")   # backs out
+	# b: Feast armed, the bottom button confirms
+	await _cue_case("b (Confirm on the bottom button)", func(): tap("feast"), "b:confirm")
+	check("b: the pulse is on the bottom button", h.cue_nodes.size() == 1 and h.cue_nodes[0].get_parent() == h.btn.confirm)
+	tap("confirm")
+	# b: nothing else to do but End turn (Feast used, Bite once a turn gone, the die bought)
+	tap("buy")
+	await frames()
+	await _cue_case("b (End turn, the only thing left)", func(): await frames(1), "b:pass")
+	check("b: on End turn", h.cue_nodes.size() == 1 and h.cue_nodes[0].get_parent() == h.btn.pass)
+	# Reduce Motion: no pulse; the still form on the same things
+	h.reduce_motion = true
+	tap("pass")
+	tap("ready")
+	await create_timer(0.3).timeout
+	tap("roll")
+	await create_timer(1.2).timeout
+	await frames()
+	var rest := true
+	for n in h.cue_nodes:
+		rest = rest and float(n.rest) == 1.0 and float(n.pulse) == 0.0
+	check("Reduce Motion, a: the usable tokens have their still form and nothing pulses (%d)" % h.cue_nodes.size(), rest and not h.cue_nodes.is_empty() and h.cue_runs == 0)
+	await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	give(0, 400)
+	h.animate = true
+	h.reduce_motion = true
+	tap("ready")
+	tap("roll")
+	await create_timer(1.2).timeout
+	tap("bite")
+	await frames()
+	rest = h.cue_key.begins_with("c:") and h.cue_nodes.size() == 3
+	for n in h.cue_nodes:
+		rest = rest and float(n.rest) == 1.0 and float(n.pulse) == 0.0
+	check("Reduce Motion, c: the target windows have the thicker edge and nothing pulses", rest and h.cue_runs == 0)
+	tap("bite")
+	tap("feast")
+	await frames()
+	check("Reduce Motion, b: Confirm has its still outline and nothing pulses", h.cue_key.begins_with("b:confirm") and h.cue_nodes.size() == 1 and float(h.cue_nodes[0].rest) == 1.0 and float(h.cue_nodes[0].pulse) == 0.0 and h.cue_runs == 0)
+	await create_timer(1.0).timeout
+	check("Reduce Motion: nothing repeats when idle (runs %d)" % h.cue_runs, h.cue_runs == 0 and float(h.cue_nodes[0].pulse) == 0.0)
+	h.animate = false
+	h.reduce_motion = false
