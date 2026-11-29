@@ -1395,6 +1395,7 @@ func _step() -> void:
 	var used_key: String = act.key
 	view = "turn"
 	act = {}
+	feast_index = int(args.get("index", -1)) if r.get("copied", used_key) == "feast" else -1
 	_show_result(used_key, pts, rolls_before, dice_before, r, away)
 
 
@@ -1434,7 +1435,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 	if r.is_empty():
 		pass
 	elif k == "feast":
-		flies.append({"from": "tray", "to": "pot", "face": r.get("face", 6)})
+		flies.append({"from": "gone" if feast_index >= 0 else "tray", "to": "pot", "face": r.get("face", 6), "index": feast_index})
 	elif (k == "strike" or k == "deal") and r.get("choice", "") == "die":
 		flies.append({"from": "seat%d" % r.target, "to": "arrive%d" % r.target if by == s.turn else "seat%d" % by, "face": 0})
 	elif k == "allure" and r.get("take", -1) >= 0:
@@ -1991,7 +1992,20 @@ func _active_panel(i: int) -> Control:
 				mine.erase(l)   # taken this turn: it waits in a dashed slot, not on a rolled die
 				break
 	var shown_dice := []
+	var gone_at := -1
+	for fl in flies:
+		if fl.get("from", "") == "gone" and animate:
+			gone_at = int(fl.index)
+	var fi := 0
 	for f in faces:
+		if fi == gone_at:
+			# Feast: the place of the die given up stays open while it flies, then closes (the others do not jump)
+			var hole := Control.new()
+			hole.custom_minimum_size = Vector2(d, d)
+			hole.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hole.set_meta("gone", true)
+			flow.add_child(hole)
+		fi += 1
 		var dd := _die(f, d)
 		if p.purgatory and s.phase != Rules.FATE and f <= int(s.cfg.low_max):
 			_ring(dd, RED_TEXT, px(2), true)
@@ -2744,6 +2758,16 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 	if not animate or was == roll or not holder.is_inside_tree():
 		return
 	seen_rolls[i] = roll.duplicate()
+	if was.size() == roll.size() + 1:
+		var left: Array = was.duplicate()
+		var gone_only := true
+		for f in roll:
+			if left.has(f):
+				left.erase(f)
+			else:
+				gone_only = false
+		if gone_only:
+			return   # a die left the row (Feast, a die lent): the others stay as they are
 	var k := 0
 	var dice: Array = holder.get_children().filter(func(c): return c.has_meta("face") and int(c.get_meta("face")) > 0)
 	for j in dice.size():
@@ -4399,6 +4423,11 @@ func _effects() -> void:
 func _place(where: String) -> Rect2:
 	if where == "pot" and pot_chip != null:
 		return pot_chip.get_global_rect()
+	if where == "gone" and tray != null:
+		for c in tray.get_children():
+			if c.has_meta("gone"):
+				return c.get_global_rect()
+		where = "tray"
 	if where.begins_with("arrive") and tray != null:
 		# the dashed slot the die waits in (its lender's), else the last place in the row
 		for c in tray.get_children():
@@ -4443,9 +4472,24 @@ func _fly(f: Dictionary) -> void:
 	var tw := d.create_tween()
 	tw.tween_property(d, "global_position", to.get_center() - d.custom_minimum_size / 2.0, ANIM_FLY).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(d.queue_free)
-	var target_node: Control = pot_chip if f.to == "pot" else (tray if (f.to == "tray" or str(f.to).begins_with("arrive")) else panels[int(str(f.to).substr(4))].window)
+	var target_node: Control = pot_chip if f.to == "pot" else (tray if f.to == "tray" else null)
+	if str(f.to).begins_with("arrive") and tray != null:
+		target_node = tray
+		for c in tray.get_children():
+			if c.has_meta("arriving") and str(c.get_meta("arriving")) == str(f.to).substr(6):
+				target_node = c   # only the slot it lands in bumps: the row never moves or grows past the table
+	elif str(f.to).begins_with("seat"):
+		target_node = panels[int(str(f.to).substr(4))].window
+	if f.to == "tray" and v2_on and tray != null and tray.get_child_count() > 0:
+		target_node = tray.get_child(tray.get_child_count() - 1)
 	if target_node != null:
 		get_tree().create_timer(ANIM_FLY).timeout.connect(_bump_if.bind(target_node))
+	if str(f.from) == "gone" and tray != null:
+		for c in tray.get_children():
+			if c.has_meta("gone"):
+				var shut := c.create_tween()
+				shut.tween_interval(ANIM_FLY)
+				shut.tween_property(c, "custom_minimum_size:x", 0.0, 0.2)
 
 
 func _bump_if(n: Control) -> void:
@@ -4831,6 +4875,13 @@ func _page_turn() -> void:
 	for f in later:
 		f.call()
 	later = []
+	if reveal_at > 0.0:
+		for n in [score_label, text, token_row, bottom]:
+			if n != null and is_instance_valid(n):
+				n.modulate.a = 0.0
+				var tw: Tween = n.create_tween()
+				tw.tween_interval(reveal_at)
+				tw.tween_property(n, "modulate:a", 1.0, 0.15)
 
 
 ## The top bar: ROUND 4 · TO 1000, or FINAL ROUND · BEAT 1040 in its place; Menu on the right.
@@ -5031,6 +5082,9 @@ class _Arch extends Control:
 			draw_polyline(p, edge, width, true)
 
 
+var feast_index := -1    # the die Feast gave up (its place in the row), for its flight
+var reveal_at := 0.0      # seconds until the last die of a new roll has landed
+var score_label: Label    # the table's big number
 var later: Array = []     # the counts and pops to start once the turn screen is in the tree
 var plate_long := false   # this row's plates say PLAYER n (every one fits), else Pn: one form for the whole row
 
@@ -5297,7 +5351,20 @@ func _table_v2(i: int) -> Control:
 				mine.erase(l)   # taken this turn: it waits in a dashed slot, not on a rolled die
 				break
 	var shown_dice := []
+	var gone_at := -1
+	for fl in flies:
+		if fl.get("from", "") == "gone" and animate:
+			gone_at = int(fl.index)
+	var fi := 0
 	for f in faces:
+		if fi == gone_at:
+			# Feast: the place of the die given up stays open while it flies, then closes (the others do not jump)
+			var hole := Control.new()
+			hole.custom_minimum_size = Vector2(d, d)
+			hole.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hole.set_meta("gone", true)
+			flow.add_child(hole)
+		fi += 1
 		var dd := _die(f, d)
 		if p.purgatory and s.phase != Rules.FATE and f <= int(s.cfg.low_max):
 			_ring(dd, DANGER, px(2), true)
@@ -5322,6 +5389,25 @@ func _table_v2(i: int) -> Control:
 		flow.add_child(dd)
 	for dd in flow.get_children():
 		dd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if gone_at >= faces.size() and gone_at >= 0:
+		var gap2 := Control.new()
+		gap2.custom_minimum_size = Vector2(d, d)
+		gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gap2.set_meta("gone", true)
+		flow.add_child(gap2)
+		flow.move_child(gap2, faces.size())
+	# a new roll: the score, its line, the tokens and the bottom button show it once the last die has landed
+	reveal_at = 0.0
+	if animate and s.phase != Rules.FATE and seen_rolls.size() > i and seen_rolls[i] != faces:
+		var was_r: Array = seen_rolls[i]
+		var changed := 0
+		for j in faces.size():
+			if not (j < was_r.size() and was_r[j] == faces[j] and was_r.size() == faces.size()):
+				changed += 1
+		var only_gone: bool = was_r.size() == faces.size() + 1
+		if changed > 0 and not only_gone:
+			reveal_at = (changed - 1) * ANIM_DIE_STEP + ANIM_DIE
+	score_label = score
 	tray = flow
 	panels[i].roll = flow
 	panels[i].node = t
@@ -5723,3 +5809,37 @@ class _Bowl extends Control:
 		var r: float = minf(size.x, size.y) / 2.0
 		draw_circle(size / 2.0, r, fill, true, -1.0, true)
 		draw_arc(size / 2.0, r - width / 2.0, 0.0, TAU, 48, rim, width, true)
+
+
+## Outlined or filled shapes drawn under a node, by kind (the tests and the captures count them): die, plate, box (every
+## other rounded rectangle: tokens, buttons, strips, the table, cards), dashed (a die waiting), circle (the pot), arch (a
+## window's drawn outline). rounded_rects: die + plate + box + dashed.
+func shape_counts(root: Node) -> Dictionary:
+	var out := {"die": 0, "plate": 0, "box": 0, "dashed": 0, "circle": 0, "arch": 0}
+	for c in root.find_children("*", "Control", true, false):
+		if not c.is_visible_in_tree():
+			continue
+		if c is _Dashed:
+			out.dashed += 1
+			continue
+		if c is _Bowl or c is _Mark:
+			out.circle += 1
+			continue
+		if c is _Arch:
+			if c.outline_only and c.width > 0.0 and c.edge.a > 0.0:
+				out.arch += 1
+			continue
+		var sb = null
+		if c is Button:
+			sb = c.get_theme_stylebox("disabled" if c.disabled else "normal")
+		elif c is Panel or c is PanelContainer:
+			sb = c.get_theme_stylebox("panel")
+		if sb is StyleBoxFlat and sb.corner_radius_top_left > 0 and (sb.bg_color.a > 0.01 or (sb.border_width_left > 0 and sb.border_color.a > 0.01)):
+			if c.has_meta("face"):
+				out.die += 1
+			elif c.has_meta("leader"):
+				out.plate += 1
+			else:
+				out.box += 1
+	out.rounded_rects = out.die + out.plate + out.box + out.dashed
+	return out

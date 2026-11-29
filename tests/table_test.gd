@@ -2135,21 +2135,7 @@ func test_all_sizes() -> void:
 ## Rounded rectangles drawn on the turn screen now: every box with corners and a visible fill or outline (dice, plates,
 ## strips, tokens, buttons, the table, the card), and every dashed die.
 func count_rects() -> int:
-	var n := 0
-	for c in h.view_root.find_children("*", "Control", true, false):
-		if not c.is_visible_in_tree():
-			continue
-		if c.get_script() != null and c.get("radius") != null and c.get("color") != null:
-			n += 1   # a dashed die
-			continue
-		var sb = null
-		if c is Button:
-			sb = c.get_theme_stylebox("disabled" if c.disabled else "normal")
-		elif c is Panel or c is PanelContainer:
-			sb = c.get_theme_stylebox("panel")
-		if sb is StyleBoxFlat and sb.corner_radius_top_left > 0 and (sb.bg_color.a > 0.01 or (sb.border_width_left > 0 and sb.border_color.a > 0.01)):
-			n += 1
-	return n
+	return int(h.shape_counts(h.view_root).rounded_rects)
 
 
 var box_counts := {}
@@ -2157,7 +2143,7 @@ var box_counts := {}
 
 func _count_at(name: String) -> void:
 	await frames(1)
-	box_counts[name] = count_rects()
+	box_counts[name] = h.shape_counts(h.view_root)
 
 
 ## No turn-screen state draws more than 26 rounded rectangles at 4 players (393 x 852).
@@ -2167,9 +2153,10 @@ func test_box_budget() -> void:
 	var over := []
 	var all := []
 	for k in box_counts:
-		all.append("%s %d" % [k, box_counts[k]])
-		if box_counts[k] > 26 and not (k == "2 players" or k == "3 players"):
-			over.append("%s %d" % [k, box_counts[k]])
+		var c: Dictionary = box_counts[k]
+		all.append("%s %d (die %d, plate %d, box %d, dashed %d, circle %d, arch %d)" % [k, c.rounded_rects, c.die, c.plate, c.box, c.dashed, c.circle, c.arch])
+		if c.rounded_rects > 26 and not (k == "2 players" or k == "3 players"):
+			over.append("%s %d" % [k, c.rounded_rects])
 	print("rounded rectangles at 393: ", ", ".join(all))
 	check("at most 26 rounded rectangles in every 4-player state at 393 (%s)" % ", ".join(over), over.is_empty() and box_counts.size() >= 20)
 	TableScreen.fake_device = ""
