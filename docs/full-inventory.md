@@ -101,9 +101,14 @@ Checked in the code at 760a5c6 (feat/layout-v2), not captured. Line numbers are 
 - During a roll reveal, _shown_pts gives the roller the total shown before the roll (:4642-4645), so the queued call has `was == to` and returns at :2638 without changing what is recorded. When the last die lands, _reveal_now builds a new plate in the tree and calls `_show_points(i, s.seats[i].points)` (:4674-4675), so `was` is the old total and `to` the new one.
 - Answer: yes, on feat/layout-v2 the count and the flash now reach :2646 when a seat's total changes, on a device. They still return at :2638 whenever `animate` is false: `animate = not still and DisplayServer.get_name() != "headless"` (:267), so the tests, the headless runs and every capture made with `still` on never show it.
 
-### Item 10: two proposals (not applied)
+### Item 10: two proposals (applied)
 
-Re-pointed at feat/layout-v2 (0.30.0, 760a5c6) on 2026-11-29; the line numbers below are of that branch's ui/table_screen.gd. Still NOT applied.
+Re-pointed at feat/layout-v2 (0.30.0, 760a5c6) on 2026-11-29; the line numbers in the text and tables below are of that commit's ui/table_screen.gd.
+
+Applied on feat/layout-v2 (Ben approved both, 2026-11-29), display only, no change in game/. Line numbers of ui/table_screen.gd after the change:
+- `hubris_odds(n, bar, lethargic := false)` (ui/table_screen.gd:3742-3756): under Lethargic Aura the first die uses (13 - 2f)/36 (ui/table_screen.gd:3749). All three callers pass `p.lethargic`: ui/table_screen.gd:2245, 3720 and 5473.
+- `next_dice(i)` (ui/table_screen.gd:500-509). The Buy line uses `dice_text(next_dice(s.turn) + 1)` at ui/table_screen.gd:3644, 5338 and 5352.
+- Tests: test_item10 (tests/table_test.gd), driven by taps: 3 dice beat 50 shows 63% and 51% under the Aura, 4 dice beat 100 shows 44% and 33%, on the Hubris row and on Roll with Hubris; the Buy line names one die fewer while holding a die with 1 turn left, and one more after lending one with 1 turn left. With the fix switched off 6 of its 10 checks fail; with it on all pass.
 
 Hubris odds ignore Lethargic Aura. hubris_odds (ui/table_screen.gd:3724-3737) gives every die a 1 in 6 chance of each face. Under Lethargic Aura the first die is rolled twice and the lower kept (game/rules.gd:172-180), so its faces have chances (13 - 2f)/36: 1 is 11/36, 2 is 9/36, 3 is 7/36, 4 is 5/36, 5 is 3/36, 6 is 1/36. Exact odds of scoring more than the bar (faces 4, 5, 6 score 40, 50, 60):
 

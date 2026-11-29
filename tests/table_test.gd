@@ -193,6 +193,7 @@ func _initialize() -> void:
 	await test_review_d()
 	await test_roll_reveal()
 	await test_reveal_card()
+	await test_item10()
 	await test_no_leaks()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -2819,3 +2820,56 @@ func test_review_d() -> void:
 					bad.append("%s %s scrolled to the end: last line ends %.1f, box ends %.1f, fade %s" % [device, sin, r.end.y / h.pt_k, sc.get_global_rect().end.y / h.pt_k, str(h.pick_fade.visible)])
 	check("Sin pick on the SE and Duo folded: the cards that fit need no scrolling, no bar, no fade; the rest fade and scroll to their last line above Take (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())
 	TableScreen.fake_device = ""
+
+
+## Item 10 of docs/full-inventory.md (Ben approved, 2026-11-29): the Hubris odds count Lethargic Aura, and the Buy
+## line counts the dice that go back or come home at the end of this turn. Display only.
+func test_item10() -> void:
+	# 3 dice, the match's first roll, so beat 50: 63% on plain dice, 51% when the first die is rolled twice, lower kept
+	await screen([], 1, false, ["pride", "wrath", "gluttony", "envy"])
+	tap("ready")
+	check("item 10: Hubris row, 3 dice, beat 50: about 63%% (%s)" % words("hubris"), words("hubris").contains("Beat 50: about 63%"))
+	h.s.seats[0].lethargic = true
+	h._refresh()
+	check("item 10: Hubris row under Lethargic Aura: about 51%% (%s)" % words("hubris"), words("hubris").contains("Beat 50: about 51%"))
+	tap("hubris")
+	check("item 10: Roll with Hubris under Lethargic Aura: about 51%% (%s)" % words("roll"), words("roll").contains("Beat 50: about 51%"))
+	# 4 dice, beat 100 (Wrath's 4, 6, 1 before Pride): 44% plain, 33% under the Aura
+	await screen([4, 6, 1])
+	tap("ready")
+	tap("roll")
+	tap("pass")
+	tap("ready")
+	h.s.seats[1].dice = 4
+	h._refresh()
+	check("item 10: Hubris row, 4 dice, beat 100: about 44%% (%s)" % words("hubris"), words("hubris").contains("Beat 100: about 44%"))
+	h.s.seats[1].lethargic = true
+	h._refresh()
+	check("item 10: Hubris row, 4 dice, beat 100, under Lethargic Aura: about 33%% (%s)" % words("hubris"), words("hubris").contains("Beat 100: about 33%"))
+	tap("hubris")
+	check("item 10: Roll with Hubris, 4 dice, under Lethargic Aura: about 33%% (%s)" % words("roll"), words("roll").contains("Beat 100: about 33%"))
+	# the Buy line: Wrath holds Pride's die, then has lent one to Pride
+	await screen([4, 5, 6])
+	tap("ready")
+	tap("roll")
+	var w = h.s.seats[0]
+	var pr = h.s.seats[1]
+	w.dice = 4
+	w.held = 1
+	pr.dice = 2
+	h.s.loans = [{"owner": 1, "taker": 0, "left": 2, "fresh": false}]
+	h._refresh()
+	check("item 10: holding a die with 2 turns left, Buy says 5 dice (%s)" % words("buy"), words("buy") == "Buy a die · -50, 5 dice next turn")
+	h.s.loans[0].left = 1
+	h._refresh()
+	check("item 10: holding a die with 1 turn left, Buy names one die fewer: 4 dice (%s)" % words("buy"), words("buy") == "Buy a die · -50, 4 dice next turn")
+	w.dice = 2
+	w.held = 0
+	pr.dice = 4
+	pr.held = 1
+	h.s.loans = [{"owner": 0, "taker": 1, "left": 2, "fresh": false}]
+	h._refresh()
+	check("item 10: a die lent with 2 turns left, Buy says 3 dice (%s)" % words("buy"), words("buy") == "Buy a die · -50, 3 dice next turn")
+	h.s.loans[0].left = 1
+	h._refresh()
+	check("item 10: a die lent with 1 turn left, Buy names one die more: 4 dice (%s)" % words("buy"), words("buy") == "Buy a die · -50, 4 dice next turn")

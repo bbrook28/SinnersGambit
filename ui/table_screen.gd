@@ -493,6 +493,22 @@ func who(i: int) -> String:
 	return "%s (%s)" % [seat_name(i), sin_name(i)]
 
 
+## The dice a seat will have on its next turn, as far as is already decided: a die it holds on loan that is not fresh
+## with 1 turn left goes back at the end of this turn, and a die it lent that is not fresh with 1 turn left comes home
+## at the end of the taker's turn, which comes first (game/rules.gd, pass_turn). Dice taken from it before then
+## (Strike, Deal, Allure on another's turn) cannot be known yet.
+func next_dice(i: int) -> int:
+	var n: int = s.seats[i].dice
+	for l in s.loans:
+		if l.fresh or int(l.left) > 1:
+			continue
+		if l.taker == i:
+			n -= 1
+		elif l.owner == i:
+			n += 1
+	return n
+
+
 func dice_text(n: int) -> String:
 	return "1 die" if n == 1 else "%d dice" % n
 
@@ -2226,7 +2242,7 @@ func _view_fate() -> void:
 	var k := act_key() if not act.is_empty() and act.by == s.turn else ""
 	if k == "hubris":
 		var bar := Rules.hubris_target(s)
-		buttons.add_child(_primary2("roll", "Roll with Hubris", "Beat %d: about %d%%. Win: +%d. Lose: 0." % [bar, hubris_odds(p.dice, bar), int(s.cfg.hubris_win_add)], _on_roll))
+		buttons.add_child(_primary2("roll", "Roll with Hubris", "Beat %d: about %d%%. Win: +%d. Lose: 0." % [bar, hubris_odds(p.dice, bar, p.lethargic), int(s.cfg.hubris_win_add)], _on_roll))
 		return
 	if k == "glance":
 		var gp := Rules.glance_pick(s, s.turn)
@@ -3625,7 +3641,7 @@ func _ability_rows() -> bool:
 			any = any or why == ""
 	# Buy a die
 	var off := Rules.max_buy(s) == 0 or not act.is_empty()
-	var line := "-%d, %s next turn" % [int(s.cfg.die_cost), dice_text(p.dice + 1)]
+	var line := "-%d, %s next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)]
 	if not act.is_empty():
 		line = _armed_reason()
 	elif p.purgatory:
@@ -3701,7 +3717,7 @@ func _row_out(key: String) -> String:
 			return pay + "copy " + (", ".join(names) if not names.is_empty() else "a free ability")
 		"hubris":
 			var bar := Rules.hubris_target(s)
-			return "Beat %d: about %d%%, +%d or 0" % [bar, hubris_odds(p.dice, bar), int(cfg.hubris_win_add)]
+			return "Beat %d: about %d%%, +%d or 0" % [bar, hubris_odds(p.dice, bar, p.lethargic), int(cfg.hubris_win_add)]
 		"superiority":
 			return pay + "first attacker loses %d" % int(cfg.superiority_loss)
 		"feast":
@@ -3721,14 +3737,17 @@ func _row_out(key: String) -> String:
 
 
 ## The chance that n dice score more than bar (a roll of only 1-3 scores nothing and is not a win).
-func hubris_odds(n: int, bar: int) -> int:
+## lethargic: under Lethargic Aura the first die is rolled twice and the lower kept (game/rules.gd, roll), so face f
+## comes up with chance (13 - 2f)/36 on that die.
+func hubris_odds(n: int, bar: int, lethargic := false) -> int:
 	var dist := {0: 1.0}
 	for k in n:
 		var next := {}
 		for sc in dist:
 			for f in range(1, 7):
 				var v: int = sc + Rules.face_score(s.cfg, f)
-				next[v] = next.get(v, 0.0) + dist[sc] / 6.0
+				var w: float = (13.0 - 2.0 * f) / 36.0 if k == 0 and lethargic else 1.0 / 6.0
+				next[v] = next.get(v, 0.0) + dist[sc] * w
 		dist = next
 	var p := 0.0
 	for sc in dist:
@@ -5316,7 +5335,7 @@ func _tokens() -> bool:
 		slots.append(_token("back", "Cancel", "", "cancel", _on_back, "Cancel", "Cancel: nothing is used."))
 	else:
 		var off := Rules.max_buy(s) == 0 or not act.is_empty()
-		var line := "-%d, %s next turn" % [int(s.cfg.die_cost), dice_text(p.dice + 1)]
+		var line := "-%d, %s next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)]
 		var detail := ""
 		if not act.is_empty():
 			line = _armed_reason()
@@ -5330,7 +5349,7 @@ func _tokens() -> bool:
 			line = "The pot is empty"
 		elif p.points < int(s.cfg.die_cost):
 			line = "Need %d" % int(s.cfg.die_cost)
-		detail = "Buy a die: %s." % (line if off else "%d points, and you roll %s from your next turn" % [int(s.cfg.die_cost), dice_text(p.dice + 1)])
+		detail = "Buy a die: %s." % (line if off else "%d points, and you roll %s from your next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)])
 		slots.append(_token("buy", "Buy a die", _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
 		any = any or not off
 	for b in slots:
@@ -5451,7 +5470,7 @@ func _bottom_v2() -> Control:
 		if k == "hubris":
 			var bar := Rules.hubris_target(s)
 			var b := _primary_v2("roll", "Roll with Hubris", _on_roll)
-			b.set_meta("words", "Roll with Hubris · Beat %d: about %d%%. Win: +%d. Lose: 0." % [bar, hubris_odds(p.dice, bar), int(s.cfg.hubris_win_add)])
+			b.set_meta("words", "Roll with Hubris · Beat %d: about %d%%. Win: +%d. Lose: 0." % [bar, hubris_odds(p.dice, bar, p.lethargic), int(s.cfg.hubris_win_add)])
 			return b
 		if k == "glance":
 			var gp := Rules.glance_pick(s, s.turn)
