@@ -4,7 +4,15 @@
 ##   and at 430 x 932 (Ben's own phone), each with and without a last match and with Test notes on and off, and two crops of
 ##   the Master and two of the table's far edge (a square and the whole width) at 1320 x 2868, one screen pixel to one pixel;
 ##   build/room_shots/brightness.txt: the mean and peak brightness of the dice's box against the other areas;
-##   build/room_shots/contrast.txt: the contrast of each piece of lettering against what is under it
+##   build/room_shots/contrast.txt: the contrast of the version line against what is under it, and
+##   build/room_shots/contrast_frames/: each still with and without the painted lettering and places.json (where each
+##   piece is drawn and its mask)
+##   then: python build/room_tools/menu_contrast.py   (adds the painted pieces' contrast to contrast.txt: their letter
+##   faces against the ring around them and against what is under them, at the four sizes)
+## godot --path . --audio-driver Dummy --script res://tools/room_shots.gd -- letters=1   -> build/room_shots/letters_*_1320x2868.png:
+##   the painted lettering at 1320 x 2868, one screen pixel to one pixel: the title, the lower table (no last match, and a
+##   last match), "PLAY" held, a link held, and the shine half way across "PLAY" (the last three with motion on)
+##   and letters_glint.txt: what the candles' glint changes on each piece, in numbers
 ## godot --path . --fixed-fps 60 --audio-driver Dummy --script res://tools/room_shots.gd -- clip=motion   -> build/room_shots/clip_motion/%04d.jpg
 ##   and clip_motion_sounds.txt: the app from a cold launch at 430 x 932 (Ben's own phone), a last match kept and Test notes on.
 ##   The full entrance, 20 s of idle, a press and hold on each of the four tappable things (the finger then slides off,
@@ -74,6 +82,8 @@ func _initialize() -> void:
 		await _edge()
 	elif OS.get_cmdline_user_args().has("pressed=1"):
 		await _pressed()
+	elif OS.get_cmdline_user_args().has("letters=1"):
+		await _letters()
 	elif clip != "":
 		await _clip(clip)
 	elif perf:
@@ -132,6 +142,9 @@ func _shots() -> void:
 		var f := FileAccess.open("%s/%s%s.txt" % [DIR, nm[0], tag], FileAccess.WRITE)
 		f.store_string("\n".join(nm[1]) + "\n")
 		f.close()
+	var pf := FileAccess.open("%s/contrast_frames/places%s.json" % [DIR, tag], FileAccess.WRITE)
+	pf.store_string(JSON.stringify(places, "  "))
+	pf.close()
 
 
 var clines: PackedStringArray = []
@@ -148,61 +161,166 @@ func _rel(c: Color) -> float:
 	return 0.2126 * lin.call(c.r) + 0.7152 * lin.call(c.g) + 0.0722 * lin.call(c.b)
 
 
-## The contrast of each piece of lettering against what is under it (requirements 58 and 136), from the drawn pixels:
-## the still with the lettering, and the same still without it. A piece's ink is where the picture with the lettering
-## is the lettering's own color (each channel within 0.06: the letters' solid middles, not their blended edges); what is
-## under it is the picture without the lettering at those pixels. The contrast is WCAG's (L1 + 0.05) / (L2 + 0.05), given
-## against the mean of what is under the ink and against its brightest part (the level only 5% of those pixels pass).
-## For the title's two lines, also where the capitals' ink starts and ends, against where the code sets it.
+var places := {}   # a still's name -> {px_per_pt, pieces: {slot: {at: its picture's rect in the still, mask, off}}}
+
+
+## The lettering's contrast (requirements 58 and 136), from the drawn pixels.
+## - The version line (live text): its ink is where the still is its own color (each channel within 0.06: the letters'
+##   solid middles, not their blended edges); what is under it is the still without it at those pixels. WCAG's
+##   (L1 + 0.05) / (L2 + 0.05), against the mean of what is under the ink and against its brightest part (the level only
+##   5% of those pixels pass).
+## - The painted pieces have no one ink color: this saves the still with them and without them, and where each is drawn
+##   with its mask, for build/room_tools/menu_contrast.py (see the top of this file).
 func _contrast(device: String, state: String) -> void:
+	var room = h.room
+	var name := "%dx%d%s" % [vp.size.x, vp.size.y, "_last_match" if h.last_log != null else ""]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR + "/contrast_frames"))
 	var with: Image = vp.get_texture().get_image()
-	h.menu_col.visible = false
+	with.save_png(ProjectSettings.globalize_path("%s/contrast_frames/%s%s_with.png" % [DIR, name, tag]))
+	h.menu_version.visible = false
 	for i in 4:
 		await process_frame
 	var bare: Image = vp.get_texture().get_image()
-	h.menu_col.visible = true
+	var u: float = float(vp.size.x) / Room.W
+	var here := {}
+	for nm in room.letters:
+		var pic: Control = room.letters[nm].pic
+		var r: Rect2 = pic.get_global_rect()
+		here[nm] = {"at": [r.position.x, r.position.y, r.size.x, r.size.y], "mask": ProjectSettings.globalize_path(str(room.nodes[nm].get_meta("src")).trim_suffix(".png") + "_mask.png"),
+			"off": room.links_off.has(nm), "gain": room.letters[nm].gain}
+		room.nodes[nm].visible = false
+	room.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	for i in 4:
 		await process_frame
-	var u: float = float(vp.size.x) / Room.W
-	var pieces := [["title, SINNERS'", h.menu_title], ["title, GAMBIT", h.menu_title2], ["PLAY", h.menu_play]]
-	for key in h.menu_links:
-		pieces.append(["link %s%s" % [h.menu_links[key].word.text, "" if h.menu_links[key].rule != null else " (off)"], h.menu_links[key].word])
-	pieces.append(["version", h.menu_version])
+	vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("%s/contrast_frames/%s%s_bare.png" % [DIR, name, tag]))
+	for nm in room.letters:
+		room.nodes[nm].visible = true
+	h.menu_version.visible = true
+	room.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for i in 4:
+		await process_frame
+	places[name] = {"px_per_pt": u, "state": state, "device": device, "pieces": here}
 	csay("%s, %d x %d, %s:" % [device, vp.size.x, vp.size.y, state])
-	for p in pieces:
-		var l: Label = p[1]
-		var ink: Color = l.get_theme_color("font_color")
-		var r: Rect2 = l.get_global_rect()
-		var under: Array = []
-		var top := -1
-		var bottom := -1
-		for y in range(maxi(0, int(r.position.y)), mini(with.get_height(), int(ceil(r.end.y)))):
-			for x in range(maxi(0, int(r.position.x)), mini(with.get_width(), int(ceil(r.end.x)))):
-				var c: Color = with.get_pixel(x, y)
-				if absf(c.r - ink.r) < 0.06 and absf(c.g - ink.g) < 0.06 and absf(c.b - ink.b) < 0.06:
-					var b: Color = bare.get_pixel(x, y)
-					if absf(b.r - ink.r) < 0.06 and absf(b.g - ink.g) < 0.06 and absf(b.b - ink.b) < 0.06:
-						continue   # the picture is this color here without the lettering too: not ink
-					under.append(_rel(b))
-					if top < 0:
-						top = y
-					bottom = y
-		if under.is_empty():
-			csay("  %-24s no ink found" % p[0])
-			continue
-		under.sort()
-		var mean := 0.0
-		for v in under:
-			mean += v
-		mean /= under.size()
-		var hi: float = under[int((under.size() - 1) * 0.95)]
-		var li: float = _rel(ink)
-		var line := "  %-24s ink #%s  contrast %.1f : 1 against the mean under it, %.1f : 1 against the brightest under it  (%d ink pixels)" % [
-			p[0], ink.to_html(false), (li + 0.05) / (mean + 0.05), (maxf(li, hi) + 0.05) / (minf(li, hi) + 0.05), under.size()]
-		if l.has_meta("cap_top"):
-			var want: float = float(l.get_meta("cap_top")) + h.global_position.y / u   # the screen sits inside the safe area
-			line += "  capitals drawn from %.1f to %.1f pt, set to start at %.1f" % [top / u, (bottom + 1) / u, want]
-		csay(line)
+	var l: Label = h.menu_version
+	var ink: Color = l.get_theme_color("font_color")
+	var r: Rect2 = l.get_global_rect()
+	var under: Array = []
+	for y in range(maxi(0, int(r.position.y)), mini(with.get_height(), int(ceil(r.end.y)))):
+		for x in range(maxi(0, int(r.position.x)), mini(with.get_width(), int(ceil(r.end.x)))):
+			var c: Color = with.get_pixel(x, y)
+			if absf(c.r - ink.r) < 0.06 and absf(c.g - ink.g) < 0.06 and absf(c.b - ink.b) < 0.06:
+				var b: Color = bare.get_pixel(x, y)
+				if absf(b.r - ink.r) < 0.06 and absf(b.g - ink.g) < 0.06 and absf(b.b - ink.b) < 0.06:
+					continue   # the picture is this color here without the lettering too: not ink
+				under.append(_rel(b))
+	if under.is_empty():
+		csay("  %-24s no ink found" % "version")
+		return
+	under.sort()
+	var mean := 0.0
+	for v in under:
+		mean += v
+	mean /= under.size()
+	var hi: float = under[int((under.size() - 1) * 0.95)]
+	var li: float = _rel(ink)
+	csay("  %-24s ink #%s  contrast %.1f : 1 against the mean under it, %.1f : 1 against the brightest under it  (%d ink pixels)" % [
+		"version", ink.to_html(false), (li + 0.05) / (mean + 0.05), (maxf(li, hi) + 0.05) / (minf(li, hi) + 0.05), under.size()])
+
+
+## letters=1: see the top of the file.
+func _letters() -> void:
+	var cut := func(img: Image, name: String, from_y: int, tall: int) -> void:
+		img.get_region(Rect2i(0, from_y, img.get_width(), mini(tall, img.get_height() - from_y))).save_png(ProjectSettings.globalize_path("%s/letters_%s_1320x2868.png" % [DIR, name]))
+		print("crop letters_", name)
+	await _menu("iphone_max", true)
+	var u: float = float(vp.size.x) / Room.W
+	var ty: int = int(round(float(h.room.table.table_y) * u)) - 40
+	for last in [false, true]:
+		h.last_log = h.log if last else null
+		h._refresh()
+		for i in 6:
+			await process_frame
+		var img: Image = vp.get_texture().get_image()
+		if not last:
+			cut.call(img, "title", 0, 760)
+		cut.call(img, "lower_last_match" if last else "lower", ty, 99999)
+	# the glint, in numbers: the still with it and without it (GLINT 0), piece by piece: how many of the picture's pixels
+	# it changes and by how much (luma, 0 to 1), and the same for a flame at its brightest flicker against its dimmest
+	var out: PackedStringArray = ["The candles' glint on the lettering at 1320 x 2868, a last match (Room.GLINT %.2f, GLINT_EDGE %.1f pt). Luma is 0 to 1." % [Room.GLINT, Room.GLINT_EDGE]]
+	var room0 = h.room
+	var grab := func(glint: float, level: float) -> Image:
+		for m in room0.letter_mats:
+			m.set_shader_parameter("glint", glint)
+			m.set_shader_parameter("level0", level)
+			m.set_shader_parameter("level1", level)
+		room0.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		for i in 4:
+			await process_frame
+		return vp.get_texture().get_image()
+	var none: Image = await grab.call(0.0, 1.0)
+	var rest: Image = await grab.call(Room.GLINT, 1.0)
+	var low: Image = await grab.call(Room.GLINT, 0.84)
+	var high: Image = await grab.call(Room.GLINT, 1.16)
+	await grab.call(Room.GLINT, 1.0)
+	var luma := func(c: Color) -> float: return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+	for nm in room0.letters:
+		var r: Rect2 = room0.letters[nm].pic.get_global_rect()
+		var n := 0
+		var sum := 0.0
+		var most := 0.0
+		var n2 := 0
+		var most2 := 0.0
+		for y in range(maxi(0, int(r.position.y)), mini(none.get_height(), int(r.end.y))):
+			for x in range(maxi(0, int(r.position.x)), mini(none.get_width(), int(r.end.x))):
+				var d: float = luma.call(rest.get_pixel(x, y)) - luma.call(none.get_pixel(x, y))
+				if absf(d) > 0.004:
+					n += 1
+					sum += d
+					most = maxf(most, d)
+				var d2: float = absf(luma.call(high.get_pixel(x, y)) - luma.call(low.get_pixel(x, y)))
+				if d2 > 0.004:
+					n2 += 1
+					most2 = maxf(most2, d2)
+		out.append("  %-22s with the glint against without: %d pixels change (over 1/255), by %.3f on average, %.3f at the most; a flame at its brightest flicker against its dimmest: %d pixels change, %.3f at the most" % [nm, n, sum / maxi(1, n), most, n2, most2])
+	var gf := FileAccess.open(DIR + "/letters_glint.txt", FileAccess.WRITE)
+	gf.store_string("
+".join(out) + "
+")
+	gf.close()
+	for l in out:
+		print(l)
+	# with motion on: a press dips and shrinks the piece as well as lighting it, and the shine crosses "PLAY"
+	await _launch("iphone_max", false)
+	for i in 12:
+		await process_frame
+	var room = h.room
+	room.end_entrance()
+	room.set_process(false)   # the clock is set by hand from here: each frame is the moment asked for
+	room.clock = room.shine0 - 1.0
+	room._apply()
+	for th in [["play", "play_held"], ["main_rules", "link_held"]]:
+		_touch(h.btn[th[0]].get_global_rect().get_center(), true)
+		finger.visible = false
+		for i in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		cut.call(vp.get_texture().get_image(), th[1], ty, 99999)
+		print("  held: ", th[0], " look ", room.press_look("ui_play" if th[0] == "play" else "ui_how_to_play"))
+		_slide(Vector2(60, 420))
+		_touch(Vector2(60, 420), false)
+		room.clock += 1.0   # long past the ease back
+		room._apply()
+		room.clock -= 1.0
+	room.pressed = {}
+	room.clock = room.shine0 + 0.5 * Room.SHINE_S
+	room._apply()
+	for i in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	cut.call(vp.get_texture().get_image(), "shine_mid", ty, 99999)
+	print("  the shine at ", room.shine_pos(), " of the piece's inked width ", room.letters.ui_play_label.pic.get_meta("inked"))
+	room.set_process(true)
+	TableScreen.still = false
 
 
 ## The Master at 1320 x 2868, cut out of the still with no scaling: one pixel of the phone's screen is one pixel here.

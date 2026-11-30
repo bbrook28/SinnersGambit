@@ -19,30 +19,11 @@ const Version = preload("res://ui/version.gd")
 const CINZEL_FILE := preload("res://assets/fonts/Cinzel.ttf")          # titles, names, scores, dice, short button labels
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
-const LINK_RULE_ART := preload("res://assets/art/ui/divider_fleur.png")   # under each of the main menu's links: a thin rule with a fleur
 ## The home screen's sounds. Dice poker's files, used as placeholders: listed for replacement before 1.0 in
 ## docs/standing-requirements.md (Ben, 2026-11-30).
 const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": preload("res://assets/audio/dice_roll.wav"), "die_land": preload("res://assets/audio/die_land.wav")}
 const PRESS_BUZZ_MS := 10   # the haptic on a touch down
 const THROW_BUZZ_MS := 25   # ... and as the dice lift, on Play's release
-## The shine across "PLAY": a band of the word that is brighter at its middle. The room says where it is (Room.shine_pos):
-## at is the band's middle, in the word's widths from its left edge; -1 while there is none.
-const SHINE_SHADER := "shader_type canvas_item;
-uniform float at = -1.0;
-uniform float left = 0.0;
-uniform float wide = 1.0;
-uniform float band = 0.3;
-uniform float gain = 0.35;
-varying float lx;
-void vertex() {
-	lx = VERTEX.x;
-}
-void fragment() {
-	vec4 c = COLOR * texture(TEXTURE, UV);
-	float d = abs((lx - left) / wide - at);
-	c.rgb *= 1.0 + gain * (1.0 - smoothstep(0.0, band * 0.5, d)) * step(-0.5, at);
-	COLOR = c;
-}"
 
 # Colours (Ben, 2026-11-29). Every text colour passes 4.5:1 on BG and PANEL; oxblood is for frames and fills only (2.9:1
 # as text), so red words use RED_TEXT (5.7:1).
@@ -69,19 +50,12 @@ const LEADER := Color("c9cfdb")       # the leader's crown and plate, nothing el
 const TARGETABLE := Color("3fd6c1")   # a seat you can fire on
 const BORROWED := Color("ff9f43")     # a borrowed or arriving die
 const DANGER := Color("ff5c57")       # Purgatory, a loss, an off-limits reason
-## The main menu's lettering, over the room (no boxes). The dice are the brightest thing in the lower half, so the links
-## are a muted warm tan (the comp's) and only "PLAY" is near the dice's own level.
-const MENU_TITLE := ["SINNERS'", "GAMBIT"]   # two stacked lines
-const PLAY_INK := Color("f0deaa")     # "PLAY", under the dice
-const LINK_INK := Color("aa9678")     # a link's word
-const LINK_OFF := Color("948369")     # ... while it is off (it also loses its rule and ornament)
-## The version line (Ben, 2026-11-30): live text, EB Garamond at VERSION_PT, its color brightened from the off link's
-## until it is 4.5 : 1 or more against both the mean and the brightest of the painted table under it, at the three
+## The main menu's lettering is painted pieces in the room (ui/room.gd, the ui_title, ui_play_label and link label
+## slots; Ben, 2026-11-30). Only the version line is live text (Ben, 2026-11-30): EB Garamond at VERSION_PT, its color
+## set so it is 4.5 : 1 or more against both the mean and the brightest of the painted table under it, at the three
 ## supported sizes and 430 x 932 (measured by tools/room_shots.gd: contrast.txt). A new table picture needs it measured again.
 const VERSION_INK := Color("9d8b70")
 const VERSION_PT := 13.0
-const LINK_RULE_TINT := Color(0.75, 0.75, 0.75)   # the rule and ornament: this much of the picture's own light
-const CAP_EM := 0.70                  # the height of Cinzel's capitals, in ems (measured from assets/fonts/Cinzel.ttf)
 
 const W := 992           # the cards' content width (How to play, a Sin, the log, the picker, the menus): 16 points each side, as the turn screen
 const SIZE_SMALL := 34   # the cards' text sizes, in pixels of the 1080-wide screen
@@ -225,18 +199,12 @@ var final_box: Control       # FINAL ROUND · BEAT 1040, under the top bar
 var final_label: Label
 # Menus (0.27.0): the main menu the app opens on, the Menu in a match, and a confirm before leaving a match.
 var menu_first := false         # open on the main menu (ui/main.gd sets it; the tests start on the table)
-var main_menu: Control          # the room, and over it the title, Play's tap area, How to play, Last match, Test notes, the version
+var main_menu: Control          # the room (which draws the lettering), and over it Play's tap area, How to play, Last match, Test notes, the version
 var room: Control               # the room (ui/room.gd): the main menu's first child, reaching the screen's edges
-var menu_col: Control           # the main menu's title, buttons and version, over the room
-var menu_title: Label           # the title's first line, "SINNERS'", live text in Cinzel Bold
-var menu_title2: Label          # ... and its second, "GAMBIT"
-var menu_play: Label            # "PLAY", under the dice (Play's tap area is the Button under the key play)
-var menu_links := {}            # a link's key (main_rules, last_log, notes) -> {word: its Label, rule: its rule and ornament, null while it is off, look: what a press moves (the two), slot: its room slot}
-var menu_k := 1.0               # the main menu's units a point of the room (Room.W across the screen)
+var menu_col: Control           # the main menu's tap areas and version, over the room
 var press_slot := ""            # the tappable thing of the main menu under the finger now (its room slot); "" for none
 var fx_n := 0                   # sounds and haptics asked for so far (the tests count them)
 var fx_last: Array = []         # ... and the last: [sound, haptic ms]
-var shine_code: Shader          # SHINE_SHADER, compiled once
 var menu_version: Label         # the version, beneath the links
 var menu_block: Control         # lies over the menu while the camera pushes in on Play: no second tap
 var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
@@ -989,20 +957,17 @@ func _build_result() -> void:
 	result_card.visible = false
 
 
-## The main menu's title and buttons fade in (the room under them stays as it is). With Reduce Motion on they are
-## there at once (requirement 56). Not at the app's first showing: there the room's entrance brings the lettering in.
+## The main menu shown again (from a match or a card): its lettering fades in (the room under it stays as it is; the
+## room does it, on its clock: Room.letters_in). With Reduce Motion on it is there at once (requirement 56). Not at
+## the app's first showing: there the room's entrance brings the lettering in.
 func _menu_in() -> void:
-	if not animate or reduce_motion or menu_col == null or not is_instance_valid(menu_col):
+	if not animate or reduce_motion or room == null:
 		return
-	if room != null and room.entering():
-		return
-	menu_col.modulate.a = 0.0
-	var t := menu_col.create_tween()
-	t.tween_property(menu_col, "modulate:a", 1.0, 0.6).set_delay(0.25).set_trans(Tween.TRANS_SINE)
+	room.letters_in()
 
 
 ## Press feedback, the one helper for the main menu's four tappable things (Play, the three links). The look is the
-## room's (Room.press: the dice are drawn there, and the lettering follows it in _menu_look), changed in this call, so
+## room's (Room.press: the dice and the lettering are drawn there), changed in this call, so
 ## in the same frame as the touch. touch: this is the touch down itself, which also asks for the press sound and haptic.
 ## down false: let go, or the finger slid off the tap area (nothing else happens then).
 func _press(slot: String, down: bool, touch := false) -> void:
@@ -1046,28 +1011,12 @@ func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0) -> void:
 		Input.vibrate_handheld(ms)
 
 
-## The main menu's lettering as the room has it now (the room calls this each time it applies its clock, and at a press):
-## a pressed thing dipped, shrunk about its tap area's center and brighter, as the dice are in the room.
+## The version line as the room has its lettering now (the room calls this each time it applies its clock): the
+## entrance fades the lettering in, the throw fades it out, a menu shown again fades it in.
 func _menu_look() -> void:
-	if room == null or menu_play == null or not is_instance_valid(menu_play) or not menu_play.is_inside_tree():
+	if room == null or menu_version == null or not is_instance_valid(menu_version):
 		return
-	var look: Dictionary = room.press_look("ui_play")
-	menu_play.scale = Vector2.ONE * float(look.scale)
-	menu_play.position = Vector2(menu_play.get_meta("rest")) + Vector2(0.0, float(look.dip) * menu_k)
-	menu_play.modulate = Color(look.light, look.light, look.light, room.play_alpha())
-	if menu_play.material is ShaderMaterial:
-		menu_play.material.set_shader_parameter("at", room.shine_pos())
-	# the entrance fades the lettering in ("PLAY" last), the throw fades it out
-	var text_a: float = room.text_alpha()
-	for piece in [menu_title, menu_title2, menu_version]:
-		if piece != null and is_instance_valid(piece):
-			piece.modulate.a = text_a
-	for key in menu_links:
-		var holder: Control = menu_links[key].look
-		look = room.press_look(menu_links[key].slot)
-		holder.scale = Vector2.ONE * float(look.scale)
-		holder.position = Vector2(0.0, float(look.dip) * menu_k)
-		holder.modulate = Color(look.light, look.light, look.light, text_a)
+	menu_version.modulate.a = room.text_alpha()
 
 
 ## A sound the room says is due (the dice rolling in, landing, rattling, thrown): played only while the main menu is
@@ -6533,27 +6482,22 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 	pt_on = false
 
 
-## The title (main menu), over the room: each piece at its rect of the room's slot table (Room.layout, the ui_* slots:
-## points of a 393-wide screen from the screen's top-left). No piece has a box: the room is the picture.
-## - The title: two stacked lines in capitals, over the glass and his crown. The first line's capitals start at the
-##   rect's top; the second's start Room.TITLE_GAP under the first's foot.
-## - Play: a tap area over the dice and the word (a Button under the key play that draws nothing), and "PLAY" under the
-##   dice at ui_play_label.
-## - The three links: each a tap area that draws nothing, its word in capitals centered on its anchor, over a thin rule
-##   with a fleur. A link that is off (Last match with no last match) is dimmer and has no rule or ornament.
-## - The version beneath, above the home bar, in the off link's color (dimmer than the links).
-## Nothing moves between states: every tap area and every word has the same rect with or without a last match.
+## The main menu, over the room: each piece at its rect of the room's slot table (Room.layout, the ui_* slots: points of
+## a 393-wide screen from the screen's top-left). No piece has a box: the room is the picture, and it draws the
+## lettering itself (the title, "PLAY", the links' words with their rule and ornament: painted pieces in its slots).
+## - Play: a tap area over the dice and the word (a Button under the key play that draws nothing).
+## - The links: each a tap area that draws nothing, over its piece in the room. A link that is off (Last match with no
+##   last match) is told to the room, which dims its piece and leaves out its rule and ornament.
+## - The version beneath, above the home bar: live text.
+## Nothing moves between states: every tap area has the same rect with or without a last match.
 ## Test notes is a switch of the build, never changed while the app runs: on, three links across the row; off (the
 ## released game), HOW TO PLAY and LAST MATCH centered as a pair (Room.layout's notes; Ben, 2026-11-30).
 func _fill_main() -> void:
-	# what was held is gone with the old lettering: every press is let go
-	menu_play = null
-	menu_links = {}
+	# what was held is gone with the old tap areas: every press is let go
 	press_slot = ""
 	room.press_clear()
 	var was_k := pt_k
 	pt_k = (size.x + safe_l + safe_r) / Room.W   # this fill is in the room's points
-	menu_k = pt_k
 	var tbl: Dictionary = Room.layout(safe_t / pt_k, safe_b / pt_k, (size.y + safe_t + safe_b) / pt_k, test_notes)
 	var o: Vector2 = Vector2(safe_l, safe_t) / pt_k   # this screen sits inside the safe area
 	var at := func(name: String) -> Rect2:
@@ -6562,88 +6506,26 @@ func _fill_main() -> void:
 	menu_col = Control.new()
 	menu_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(main_menu, menu_col, Rect2(0, 0, size.x / pt_k, size.y / pt_k))
-	var tr: Rect2 = at.call("ui_title")
-	var cap_y: float = tr.position.y   # where this line's capitals start
-	var lines: Array = []
-	for i in MENU_TITLE.size():
-		var l := _cinzel_label(MENU_TITLE[i], Room.TITLE_PT[i], BONE, true)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var fs: int = fpx(Room.TITLE_PT[i])
-		var f: Font = _tight(cinzel_bold, fs, 0.2, 0.25)
-		# a Label draws its first line's baseline one ascent under its top: the label is set so the capitals start at cap_y
-		var lead: float = f.get_ascent(fs) / pt_k - CAP_EM * fs / pt_k
-		_put(menu_col, l, Rect2(tr.position.x, cap_y - lead, tr.size.x, f.get_height(fs) / pt_k))
-		l.set_meta("cap_top", cap_y)   # points, from this screen's top: the evidence tool measures the drawn ink against it
-		cap_y += CAP_EM * fs / pt_k + Room.TITLE_GAP
-		lines.append(l)
-	menu_title = lines[0]
-	menu_title2 = lines[1]
-	# Play: the tap area over the dice (the room draws them) and the word; a Button under the key "play", so a tap is a tap
+	# Play: the tap area over the dice and the word (the room draws both); a Button under the key "play", so a tap is a tap
 	var play := _pb_button("play", "", _on_play)
 	_flat(play)
 	play.set_meta("words", "PLAY")
 	_put(menu_col, play, at.call("ui_play"))
 	_press_wire(play, "ui_play")
-	menu_play = _cinzel_label("PLAY", Room.PLAY_PT, PLAY_INK, true)
-	menu_play.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_play.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	menu_play.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(menu_col, menu_play, at.call("ui_play_label"))
-	# pressed, the word shrinks about the tap area's center, with the dice
-	var play_at: Rect2 = at.call("ui_play")
-	var word_at: Rect2 = at.call("ui_play_label")
-	menu_play.pivot_offset = (play_at.get_center() - word_at.position) * pt_k
-	menu_play.set_meta("rest", menu_play.position)
-	# the shine: the band is measured across the word itself, which sits centered in its label
-	if shine_code == null:
-		shine_code = Shader.new()
-		shine_code.code = SHINE_SHADER
-	var shine := ShaderMaterial.new()
-	shine.shader = shine_code
-	var word_px: float = _cinzel_w("PLAY", Room.PLAY_PT)
-	shine.set_shader_parameter("left", (menu_play.size.x - word_px) / 2.0)
-	shine.set_shader_parameter("wide", word_px)
-	shine.set_shader_parameter("band", Room.SHINE_BAND)
-	shine.set_shader_parameter("gain", Room.SHINE_LIGHT)
-	menu_play.material = shine
-	# the links, in the table's order (a link's anchor is "link <its place>", whether or not the others are there)
+	# the links, in the table's order
 	var links: Array = [["main_rules", "HOW TO PLAY", _on_main_rules, true], ["last_log", "LAST MATCH", _on_last_log, last_log != null],
 		["notes", "TEST NOTES", _on_notes, true]]
-	menu_links = {}
 	for i in links.size():
 		var it: Array = links[i]
 		if it[0] == "notes" and not test_notes:
 			continue
-		var r: Rect2 = at.call(Room.LINKS[i])
 		var b := _pb_button(it[0], "", it[2])
 		_flat(b)
 		b.disabled = not it[3]
 		b.set_meta("words", it[1])
-		_put(menu_col, b, r)
+		_put(menu_col, b, at.call(Room.LINKS[i]))
 		_press_wire(b, Room.LINKS[i])
-		var holder := Control.new()   # the word and its rule and ornament: what a press dips, shrinks and brightens
-		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_put(b, holder, Rect2(Vector2.ZERO, r.size))
-		holder.pivot_offset = holder.size / 2.0
-		var ax: float = tbl.anchors["link %d" % i].x - o.x - r.position.x   # the word's center, from the tap area's left
-		var word := _cinzel_label(it[1], Room.LINK_PT, LINK_INK if it[3] else LINK_OFF, true)
-		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		word.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ww: float = _cinzel_w(it[1], Room.LINK_PT) / pt_k + 8.0
-		_put(holder, word, Rect2(ax - ww / 2.0, Room.LINK_WORD.position.y, ww, Room.LINK_WORD.size.y))
-		var rule: TextureRect = null
-		if it[3]:
-			rule = TextureRect.new()
-			rule.texture = LINK_RULE_ART
-			rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			rule.stretch_mode = TextureRect.STRETCH_SCALE
-			rule.modulate = LINK_RULE_TINT
-			rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_put(holder, rule, Rect2(Vector2(ax + Room.LINK_RULE.position.x, Room.LINK_RULE.position.y), Room.LINK_RULE.size))
-		menu_links[it[0]] = {"word": word, "rule": rule, "look": holder, "slot": Room.LINKS[i]}
+		room.set_link(Room.LABELS[i], it[3])
 	menu_log_btn = btn["last_log"]
 	menu_version = _garamond_label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], VERSION_PT, VERSION_INK)
 	menu_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -197,6 +197,7 @@ Removed with the SE (nothing at the three sizes used them): the Sin pick's short
 ## Art pass list
 
 - Play now throws the dice from the painted table into Sin selection, a flat dark page of outlined boxes. It is the most jarring cut in the app. (Ben, 2026-11-30)
+- TEST NOTES letters carry an embossed pattern the other two links lack. (Ben, 2026-11-30)
 
 ## Parked: listed, not to be built
 

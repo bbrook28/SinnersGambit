@@ -1374,7 +1374,7 @@ func test_menus() -> void:
 	h.main_menu.visible = true
 	h._refresh()
 	check("the main menu: the room, the title, Play, How to play and the version; no Last match before any match", can_tap("play") and can_tap("main_rules") and not can_tap("last_log") and acts() == 2
-		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0) == h.room and h.room.get_script() == h.Room and h.menu_title.text == "SINNERS'" and h.menu_title2.text == "GAMBIT")
+		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0) == h.room and h.room.get_script() == h.Room and h.room.letters.has("ui_title") and h.room.letters.has("ui_play_label"))
 	tap("main_rules")
 	check("How to play from the main menu: the rules page, Next and Done", h.rules_page.visible and can_tap("rules_done") and can_tap("rules_next"))
 	tap("rules_done")
@@ -1422,7 +1422,7 @@ func test_menus() -> void:
 	var main_words: String = h.confirm_text.text
 	tap("confirm_yes")
 	check("Main menu keeps the log, and the main menu shows Last match; its confirm card said Last match too", h.main_menu.visible and can_tap("last_log") and can_tap("play") and h.last_log.lines() == [line]
-		and h.menu_links.last_log.word.text == "LAST MATCH" and main_words == h.LEAVE and not main_words.contains("Last match log"))
+		and h.btn.last_log.get_meta("words") == "LAST MATCH" and h.room.letters.has("ui_last_match_label") and main_words == h.LEAVE and not main_words.contains("Last match log"))
 	tap("last_log")
 	tap("copy_log")
 	check("Copy log there copies the last match", h.copied.contains(line) and h.copied.begins_with("Sinners' Gambit"))
@@ -1440,8 +1440,9 @@ func test_menus() -> void:
 ## child is the room; every room slot is built as a node of its name at its rect with its depth and blend, and no picture
 ## is missing; the tap areas sit at the ui_* rects, 44 points or more each way, below the screen's middle, in the safe
 ## area, and at the same rect with or without a last match; a build without Test notes (the switch is set once per build)
-## has HOW TO PLAY and LAST MATCH centered as a pair and everything else where it was; the lettering (the
-## two-line title, PLAY, the three links over their rule and ornament, the version) is live text at its place; the camera drifts a slot by its depth, pushes in by 1 minus its depth and shakes every depth alike; the Master's
+## has HOW TO PLAY and LAST MATCH centered as a pair and everything else where it was; the lettering (the title, PLAY,
+## the three links over their rule and ornament) is painted pieces in room slots, each file with its mask and of its
+## slot's shape with the bleed, and the version is live text at its place; the camera drifts a slot by its depth, pushes in by 1 minus its depth and shakes every depth alike; the Master's
 ## motion stays inside his motion box and his foot under the table's far edge; the clock stays at zero and no particle
 ## emits with Reduce Motion on, while still and headless (animate off); with motion on the clock runs.
 func test_room() -> void:
@@ -1455,12 +1456,14 @@ func test_room() -> void:
 		"window_wrath_front": [230.5, 96, 62, 212.252, 1, "add"], "window_sloth_backing": [295.5, 96, 62, 212.252, 1, "add"], "window_sloth_glass": [295.5, 96, 62, 212.252, 1, "mix"],
 		"window_sloth_front": [295.5, 96, 62, 212.252, 1, "add"], "window_lust_backing": [360.5, 96, 62, 212.252, 1, "add"], "window_lust_glass": [360.5, 96, 62, 212.252, 1, "mix"],
 		"window_lust_front": [360.5, 96, 62, 212.252, 1, "add"], "chandelier": [136.5, 109, 120, 36, 0.8, "mix"], "fx_back": [0, 0, 393, 852, 0.7, "per effect"],
+		"ui_title": [16, 91, 361, 104.72, 1, "mix"],
 		"master": [-89, 170, 546, 546, 0.4, "mix"], "table_top": [0, 572, 393, 280, 0, "mix"], "table_light": [0, 572, 393, 280, 0, "add"],
+		"ui_play_label": [86.5, 708, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 756, 104, 20, 0, "mix"], "ui_last_match_label": [151.175, 756, 104, 20, 0, "mix"], "ui_test_notes_label": [283.225, 756, 104, 20, 0, "mix"],
 		"candle_left_body": [18.651, 412, 66.699, 190, 0, "mix"], "candle_left_flame": [36.702, 363.353, 30.29, 51.401, 0, "add"], "candle_left_glow": [7.33, 357.233, 91.787, 91.787, 0, "add"],
 		"candle_right_body": [330.549, 473, 50.902, 145, 0, "mix"], "candle_right_flame": [342.457, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.042, 431.205, 70.048, 70.048, 0, "add"],
 		"dice_five": [133, 609, 78, 78, 0, "mix"], "dice_two": [199, 629, 74, 74, 0, "mix"], "dice_skull": [179, 585, 58, 58, 0, "mix"],
 		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
-		"ui_title": [16, 91, 361, 104.72, 0, "mix"], "ui_play": [86.5, 586, 220, 162, 0, "mix"], "ui_play_label": [86.5, 708, 220, 40, 0, "mix"],
+		"ui_play": [86.5, 586, 220, 162, 0, "mix"],
 		"ui_how_to_play": [16, 752, 119.887, 44, 0, "mix"], "ui_last_match_log": [135.887, 752, 134.575, 44, 0, "mix"], "ui_test_notes": [270.462, 752, 106.538, 44, 0, "mix"],
 		"ui_version": [96.5, 796, 200, 22, 0, "mix"]}
 	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(172, 648), "dice two": Vector2(236, 666), "dice skull": Vector2(208, 614), "link 0": Vector2(64.45, 774), "link 1": Vector2(203.175, 774), "link 2": Vector2(335.225, 774), "crown": Vector2(184.547, 202.826), "eye socket L": Vector2(167.04, 271.212), "eye socket R": Vector2(203.695, 271.212), "fiddle": Vector2(239.257, 366.954), "bow hand": Vector2(91.541, 503.727)}
@@ -1477,7 +1480,7 @@ func test_room() -> void:
 		if not t0.anchors.has(name) or (t0.anchors[name] - anchors[name]).length() > 0.01:
 			off.append("anchor %s %s" % [name, str(t0.anchors.get(name, "missing"))])
 	var mo: Rect2 = Rect2(-94.718, 155.81, 557.435, 560.19)   # the sheet's motion box (it leaves out what his corners rise and dip as he sways)
-	check("room: the slot table gives the sheet's rects, depths and blends at 393 x 852 (46 slots, 21 anchors; %s)" % "; ".join(off.slice(0, 5)), off.is_empty() and t0.slots.size() == 46 and sheet.size() == 46
+	check("room: the slot table gives the sheet's rects, depths and blends at 393 x 852 (49 slots, 21 anchors; %s)" % "; ".join(off.slice(0, 5)), off.is_empty() and t0.slots.size() == 49 and sheet.size() == 49
 		and t0.anchors.size() == 21 and anchors.size() == 21 and t0.motion.grow(0.01).encloses(mo) and t0.motion.size.x - mo.size.x < 1.0 and t0.motion.size.y - mo.size.y < 6.0
 		and t0.table_y == 572.0 and t0.mid == 426.0 and Room.slot_of(t0, "table_top").src == Room.ART + "table_top.png" and Room.slot_of(t0, "dice_five").turn == -14.0)
 	# a build without Test notes (Ben, 2026-11-30): the two links centered as a pair, the same gap between the words; no
@@ -1487,22 +1490,26 @@ func test_room() -> void:
 	for name in sheet:
 		var sl: Dictionary = Room.slot_of(p0, name)
 		var w: Array = sheet[name]
-		if name == "ui_test_notes":
+		if name == "ui_test_notes" or name == "ui_test_notes_label":
 			if not sl.is_empty():
-				pair_off.append("ui_test_notes is there")
+				pair_off.append("%s is there" % name)
 			continue
 		if name == "ui_how_to_play":
 			w = [57.775, 752, 142.875, 44]
 		elif name == "ui_last_match_log":
 			w = [200.65, 752, 134.575, 44]
+		elif name == "ui_how_to_play_label":
+			w = [77.213, 756, 104, 20]
+		elif name == "ui_last_match_label":
+			w = [215.938, 756, 104, 20]
 		if sl.is_empty() or absf(sl.rect.position.x - w[0]) > 0.01 or absf(sl.rect.position.y - w[1]) > 0.01 or absf(sl.rect.size.x - w[2]) > 0.01 or absf(sl.rect.size.y - w[3]) > 0.01:
 			pair_off.append("%s %s" % [name, str(sl.get("rect", "missing"))])
 	var pl0: Rect2 = Room.slot_of(p0, "ui_how_to_play").rect
 	var pl1: Rect2 = Room.slot_of(p0, "ui_last_match_log").rect
 	# centered: the pair's tap areas are as far from the left edge as from the right and meet between the words, and the
 	# words are as far apart as in the three-link row (the same gap between them)
-	check("room, a build without Test notes: HOW TO PLAY and LAST MATCH centered as a pair with the three-link row's gap between the words, no third link, every other slot as it was (45 slots, 20 anchors; %s)" % "; ".join(pair_off.slice(0, 4)),
-		pair_off.is_empty() and p0.slots.size() == 45 and p0.anchors.size() == 20 and not p0.anchors.has("link 2")
+	check("room, a build without Test notes: HOW TO PLAY and LAST MATCH centered as a pair with the three-link row's gap between the words, no third link, every other slot as it was (47 slots, 20 anchors; %s)" % "; ".join(pair_off.slice(0, 4)),
+		pair_off.is_empty() and p0.slots.size() == 47 and p0.anchors.size() == 20 and not p0.anchors.has("link 2")
 		and absf((pl0.position.x + pl1.end.x) / 2.0 - 196.5) < 0.001 and absf(pl0.end.x - pl1.position.x) < 0.001
 		and (p0.anchors["link 0"] - Vector2(129.213, 774)).length() < 0.01 and (p0.anchors["link 1"] - Vector2(267.938, 774)).length() < 0.01
 		and absf((p0.anchors["link 1"].x - p0.anchors["link 0"].x) - (Room.LINK_MID[1] - Room.LINK_MID[0])) < 0.01)
@@ -1586,7 +1593,10 @@ func test_room() -> void:
 		var sorted := order.duplicate()
 		sorted.sort()
 		check("room at %s: every room slot is a node of its name at its rect, with its depth, blend and turn, drawn in the table's order, and no picture is missing (%d slots; %s; missing %s)" % [device, n_room, "; ".join(bad.slice(0, 4)), str(room.missing)],
-			bad.is_empty() and n_room == 39 and order == sorted and room.missing.is_empty() and room.rigs.table_top.get_index() > room.rigs.master.get_index())
+			bad.is_empty() and n_room == 44 and order == sorted and room.missing.is_empty() and room.rigs.table_top.get_index() > room.rigs.master.get_index()
+			# the title behind the Master; PLAY and the links on the table, under its pools, the candles and the dice
+			and room.rigs.ui_title.get_index() < room.rigs.master.get_index() and room.rigs.ui_play_label.get_index() > room.rigs.table_top.get_index()
+			and room.rigs.ui_test_notes_label.get_index() < room.rigs.table_light.get_index() and room.rigs.table_light.get_index() < room.rigs.dice_five.get_index())
 		var out := []
 		var ms: Control = room.nodes.master
 		var edge: float = room.table.table_y
@@ -1618,65 +1628,74 @@ func test_room() -> void:
 				ui_bad.append("%s has a box" % pair[0])
 		check("room at %s: Play's tap area, How to play, Last match and Test notes at their rects, 44 points or more, in the safe area, below the middle, no boxes; Last match off with no last match; no tap area has words of its own (%s)" % [device, "; ".join(ui_bad)],
 			ui_bad.is_empty() and h.btn.last_log.disabled and h.btn.play.text == "" and h.btn.main_rules.text == "" and h.btn.last_log.text == "" and h.btn.notes.text == "")
-		# the lettering (step 3 of build/table_blockout/paper_round.md): live text in Cinzel Bold, no boxes
-		var tr: Rect2 = Room.slot_of(want, "ui_title").rect
-		var bold := func(l: Label) -> bool:
-			var f: Font = l.get_theme_font("font")
-			return f is FontVariation and f.variation_opentype == h.cinzel_bold.variation_opentype and f.base_font == h.CINZEL_FILE
-		var pts := func(l: Label, n: float) -> bool: return l.get_theme_font_size("font_size") == int(ceil(n * kp - 0.001))
+		# the lettering (Ben, 2026-11-30: "A, gilded"): painted pieces in the room's slots. Each piece's picture is its
+		# slot's rect with the bleed, its file has that shape, and its mask is a file of the same size beside it
 		var letter_bad := []
-		var t1: Rect2 = h.menu_title.get_global_rect()
-		var t2: Rect2 = h.menu_title2.get_global_rect()
-		var fs1: float = h.menu_title.get_theme_font_size("font_size")
-		var fs2: float = h.menu_title2.get_theme_font_size("font_size")
-		var cap1: float = float(h.menu_title.get_meta("cap_top")) * kp + o.y
-		var cap2: float = float(h.menu_title2.get_meta("cap_top")) * kp + o.y
-		if h.menu_title.text != "SINNERS'" or h.menu_title2.text != "GAMBIT" or not bold.call(h.menu_title) or not bold.call(h.menu_title2) or not pts.call(h.menu_title, Room.TITLE_PT[0]) or not pts.call(h.menu_title2, Room.TITLE_PT[1]):
-			letter_bad.append("the title's words, font or sizes")
-		if absf(t1.position.x - tr.position.x * kp) > 1.0 or absf(t1.size.x - tr.size.x * kp) > 1.0 or absf(t2.position.x - t1.position.x) > 0.01 or absf(t2.size.x - t1.size.x) > 0.01:
-			letter_bad.append("the title's lines are not the rect's width (%s, %s)" % [str(t1), str(t2)])
-		# the first line's capitals start at the rect's top, the second's the gap under the first's foot, and they end
-		# inside the rect (above the Master's eyes); each label is set one ascent less the capitals' height above that
-		if absf(cap1 - tr.position.y * kp) > 0.5 or absf(cap2 - (cap1 + h.CAP_EM * fs1 + Room.TITLE_GAP * kp)) > 0.5 or cap2 + h.CAP_EM * fs2 > tr.end.y * kp + 0.5 or tr.end.y > want.anchors["eye socket L"].y:
-			letter_bad.append("the title's capitals start at %.1f and %.1f (rect %s)" % [cap1 / kp, cap2 / kp, str(tr)])
-		for l in [h.menu_title, h.menu_title2]:
-			var lead: float = l.get_theme_font("font").get_ascent(l.get_theme_font_size("font_size")) - h.CAP_EM * l.get_theme_font_size("font_size")
-			if absf(l.get_global_rect().position.y + lead - (float(l.get_meta("cap_top")) * kp + o.y)) > 0.5:
-				letter_bad.append("%s is not set by its capitals" % l.text)
-		var pr: Rect2 = Room.slot_of(want, "ui_play_label").rect
-		var pg: Rect2 = h.menu_play.get_global_rect()
-		if h.menu_play.text != "PLAY" or not bold.call(h.menu_play) or not pts.call(h.menu_play, Room.PLAY_PT) or (pg.position - pr.position * kp).length() > 1.0 or (pg.size - pr.size * kp).length() > 1.0 or not h.btn.play.get_global_rect().grow(0.5).encloses(pg) or h.menu_play.get_theme_color("font_color") != h.PLAY_INK:
-			letter_bad.append("PLAY at %s" % str(pg))
-		var link_words := {"main_rules": "HOW TO PLAY", "last_log": "LAST MATCH", "notes": "TEST NOTES"}
 		var link_keys := ["main_rules", "last_log", "notes"]
-		for i in link_keys.size():
-			var key: String = link_keys[i]
-			if not h.menu_links.has(key):
-				letter_bad.append("no link %s" % key)
+		for nm in ["ui_title", "ui_play_label"] + Room.LABELS:
+			var sl: Dictionary = Room.slot_of(room.table, nm)
+			if not room.letters.has(nm) or sl.is_empty():
+				letter_bad.append("no piece %s" % nm)
 				continue
-			var word: Label = h.menu_links[key].word
-			var rule = h.menu_links[key].rule
-			var area: Rect2 = h.btn[key].get_global_rect()
-			var ax: float = want.anchors["link %d" % i].x * kp
-			var wg: Rect2 = word.get_global_rect()
-			var is_off: bool = h.btn[key].disabled
-			if word.text != link_words[key] or not bold.call(word) or not pts.call(word, Room.LINK_PT) or absf(wg.get_center().x - ax) > 1.0 or wg.position.y < area.position.y - 0.5 or wg.end.y > area.end.y + 0.5:
-				letter_bad.append("link %s: '%s' at %s" % [key, word.text, str(wg)])
-			if word.get_theme_color("font_color") != (h.LINK_OFF if is_off else h.LINK_INK) or (rule == null) != is_off:
-				letter_bad.append("link %s: its color or its rule does not say whether it is off" % key)
-			if rule != null:
-				var rg: Rect2 = rule.get_global_rect()
-				if rule.texture != h.LINK_RULE_ART or absf(rg.get_center().x - ax) > 1.0 or (rg.size - Room.LINK_RULE.size * kp).length() > 1.0 or rg.position.y < wg.end.y - 0.5 or not area.grow(0.5).encloses(rg):
-					letter_bad.append("link %s: its rule at %s" % [key, str(rg)])
+			var lt: Dictionary = room.letters[nm]
+			var pic: TextureRect = lt.pic
+			var mask = lt.mat.get_shader_parameter("mask")
+			var mask_at: String = str(sl.src).trim_suffix(".png") + "_mask.png"
+			if sl.src != Room.ART + nm + ".png" or pic.texture == null or mask == null or not ResourceLoader.exists(mask_at) or mask != load(mask_at) or mask.get_size() != pic.texture.get_size():
+				letter_bad.append("%s: its file or its mask (%s)" % [nm, sl.src])
+				continue
+			if (pic.position + Vector2.ONE * Room.LETTER_BLEED).length() > 0.001 or (pic.size - sl.rect.size - Vector2.ONE * Room.LETTER_BLEED * 2.0).length() > 0.001 or lt.look.get_parent() != room.nodes[nm] or pic.get_parent() != lt.look:
+				letter_bad.append("%s: its picture at %s" % [nm, str(Rect2(pic.position, pic.size))])
+			var shape: float = pic.texture.get_width() / float(pic.texture.get_height())
+			if absf(shape / (pic.size.x / pic.size.y) - 1.0) > 0.005:
+				letter_bad.append("%s: its file is %d x %d, not the shape of its slot with the bleed (%s)" % [nm, pic.texture.get_width(), pic.texture.get_height(), str(pic.size)])
+			if not (lt.mat is ShaderMaterial) or lt.mat.shader.code != Room.LETTER_SHADER or pic.material != lt.mat or pic.modulate != Color.WHITE or lt.mat.get_shader_parameter("size_pt") != pic.size:
+				letter_bad.append("%s: not lit by the lettering's shader" % nm)
+			# the glint looks toward the two wicks, from the picture's own corner
+			if (lt.mat.get_shader_parameter("c0") - (room.table.anchors["wick left"] - sl.rect.position + Vector2.ONE * Room.LETTER_BLEED)).length() > 0.001 or lt.mat.get_shader_parameter("glint") != Room.GLINT or lt.mat.get_shader_parameter("level0") != 1.0 or not room.letter_mats.has(lt.mat):
+				letter_bad.append("%s: its glint" % nm)
+			var is_link: bool = Room.LABELS.has(nm)
+			# what a press moves turns about the piece's tap area's center; the title is not tapped
+			var tap: String = Room.LETTER_TAP.get(nm, "")
+			if lt.tap != tap or (tap != "" and (lt.look.pivot_offset - (Room.slot_of(room.table, tap).rect.get_center() - sl.rect.position)).length() > 0.001) or (nm == "ui_title") != (tap == ""):
+				letter_bad.append("%s: its press does not turn about its tap area's center" % nm)
+			if (lt.rule != null) != is_link or (is_link and lt.gain < 1.0) or (not is_link and lt.gain != 1.0) or lt.mat.get_shader_parameter("gain") != lt.gain:
+				letter_bad.append("%s: its rule or its level (gain %s)" % [nm, str(lt.gain)])
+			if is_link:
+				var i: int = Room.LABELS.find(nm)
+				var area: Rect2 = Room.slot_of(room.table, Room.LINKS[i]).rect
+				var anchor: Vector2 = room.table.anchors["link %d" % i]
+				var is_off: bool = h.btn[link_keys[i]].disabled
+				var rule: TextureRect = lt.rule
+				var rr := Rect2(sl.rect.position + rule.position, rule.size)
+				# the piece centered on the link's anchor, in its tap area's rows; its rule and ornament under the word, in the tap area
+				if absf(sl.rect.get_center().x - anchor.x) > 0.001 or sl.rect.position.y < area.position.y or sl.rect.end.y > area.end.y:
+					letter_bad.append("link %s at %s" % [nm, str(sl.rect)])
+				if rule.texture != load(Room.RULE_ART) or absf(rr.get_center().x - anchor.x) > 0.001 or (rr.size - Room.LINK_RULE.size).length() > 0.001 or rr.position.y < sl.rect.end.y - 0.001 or not area.grow(0.001).encloses(rr) or rule.get_parent() != lt.look:
+					letter_bad.append("link %s: its rule at %s" % [nm, str(rr)])
+				# off: dimmed by the shader, and no rule and ornament
+				if room.links_off.has(nm) != is_off or rule.visible == is_off or lt.mat.get_shader_parameter("dim") != (Room.LINK_OFF_DIM if is_off else 1.0):
+					letter_bad.append("link %s: its dimming or its rule does not say whether it is off" % nm)
+			elif lt.mat.get_shader_parameter("dim") != 1.0:
+				letter_bad.append("%s is dimmed" % nm)
+		var title_at: Rect2 = Room.slot_of(room.table, "ui_title").rect
+		var play_at: Rect2 = Room.slot_of(room.table, "ui_play_label").rect
+		if title_at.end.y > room.table.anchors["eye socket L"].y or not Room.slot_of(room.table, "ui_play").rect.grow(0.001).encloses(play_at):
+			letter_bad.append("the title ends under the Master's eyes, or PLAY is outside its tap area")
+		# the shine is measured across PLAY's inked width, read from the file: inside the picture and narrower than it
+		var inked: Rect2 = room.letters.ui_play_label.pic.get_meta("inked", Rect2())
+		var play_mat: ShaderMaterial = room.letters.ui_play_label.mat
+		if inked.size.x <= 0.0 or inked.size.x >= room.letters.ui_play_label.pic.size.x or inked.position.x <= 0.0 or play_mat.get_shader_parameter("shine_left") != inked.position.x or play_mat.get_shader_parameter("shine_wide") != inked.size.x:
+			letter_bad.append("the shine's width is not PLAY's inked width (%s)" % str(inked))
 		var vr: Rect2 = Room.slot_of(want, "ui_version").rect
 		if h.menu_version.text != "Version %s" % h.Version.VERSION or (h.menu_version.get_global_rect().position - vr.position * kp).length() > 1.0 or h.menu_version.get_theme_color("font_color") != h.VERSION_INK:
 			letter_bad.append("the version (its words, its place, or not its own color)")
-		# the version: EB Garamond at 13 points (Ben, 2026-11-30), brighter than the off link
+		# the version: EB Garamond at 13 points (Ben, 2026-11-30)
 		var vf: Font = h.menu_version.get_theme_font("font")
-		if not (vf is FontVariation and (vf.base_font == h.GARAMOND_FILE or (vf.base_font is FontVariation and vf.base_font.base_font == h.GARAMOND_FILE))) or absf(h.menu_version.get_theme_font_size("font_size") - h.VERSION_PT * kp) > 0.75 or h.VERSION_PT != 13.0 or _rel_lum(h.VERSION_INK) <= _rel_lum(h.LINK_OFF):
-			letter_bad.append("the version is not EB Garamond 13 pt (%d units) or not brighter than the off link" % h.menu_version.get_theme_font_size("font_size"))
-		check("room at %s: the title in two stacked lines of capitals set by their capitals, PLAY under the dice, the three links in capitals centered on their anchors over the rule and ornament (the off link dimmer, with none), the version: live text at its place, Cinzel Bold but the version (%s)" % [device, "; ".join(letter_bad)],
-			letter_bad.is_empty() and h.LINK_OFF != h.LINK_INK and _rel_lum(h.LINK_OFF) < _rel_lum(h.LINK_INK) and _rel_lum(h.LINK_INK) < _rel_lum(h.PLAY_INK))
+		if not (vf is FontVariation and (vf.base_font == h.GARAMOND_FILE or (vf.base_font is FontVariation and vf.base_font.base_font == h.GARAMOND_FILE))) or absf(h.menu_version.get_theme_font_size("font_size") - h.VERSION_PT * kp) > 0.75 or h.VERSION_PT != 13.0:
+			letter_bad.append("the version is not EB Garamond 13 pt (%d units)" % h.menu_version.get_theme_font_size("font_size"))
+		check("room at %s: the title, PLAY and the three links are painted pieces in their slots, each picture its slot's rect with the bleed, its file that shape, its mask beside it, lit by the lettering's shader; the links centered on their anchors over the rule and ornament (the off link dimmed, with none); the version live text at its place (%s)" % [device, "; ".join(letter_bad.slice(0, 4))],
+			letter_bad.is_empty() and room.letters.size() == 5 and Room.LINK_OFF_DIM < 1.0 and Room.LINK_OFF_DIM > 0.0 and Room.LETTER_BLEED > 0.0)
 		# nothing moves between states (requirement 46): every tap area and every piece of lettering has the same rect with
 		# or without a last match. Test notes is a switch of the build (set here as a build sets it, before the menu is
 		# drawn): on, three links; off, the two centered as a pair, and Play, the title and the version where they were
@@ -1689,32 +1708,36 @@ func test_room() -> void:
 			h._refresh()
 			await frames()
 			var want_b: Dictionary = Room.layout(d.t / u, d.b / u, tall_of(device) / kp, st[1])
-			var now := {"title 1": h.menu_title.get_global_rect(), "title 2": h.menu_title2.get_global_rect(), "PLAY": h.menu_play.get_global_rect(), "version": h.menu_version.get_global_rect()}
+			# a painted piece's rect is where its picture is drawn, in the room's own pixels
+			var now := {"title": h.room.letters.ui_title.pic.get_global_rect(), "PLAY": h.room.letters.ui_play_label.pic.get_global_rect(), "version": h.menu_version.get_global_rect()}
+			var key_i := 0
 			for key in ["play", "main_rules", "last_log", "notes"]:
 				if h.btn.has(key):
 					now["tap " + key] = h.btn[key].get_global_rect()
-				if h.menu_links.has(key):
-					now["word " + key] = h.menu_links[key].word.get_global_rect()
+				if key != "play":
+					if h.room.letters.has(Room.LABELS[key_i]):
+						now["word " + key] = h.room.letters[Room.LABELS[key_i]].pic.get_global_rect()
+					key_i += 1
 			if first.is_empty():
 				first = now
 			if not st[1] and first_pair.is_empty():
 				first_pair = now
 			# against the same build's first state: everything; against the other build: all but the links
 			var base: Dictionary = first if st[1] else first_pair
-			for key in ["tap play", "tap main_rules", "tap last_log", "word main_rules", "word last_log", "title 1", "title 2", "PLAY", "version"] + (["tap notes", "word notes"] if st[1] else []):
+			for key in ["tap play", "tap main_rules", "tap last_log", "word main_rules", "word last_log", "title", "PLAY", "version"] + (["tap notes", "word notes"] if st[1] else []):
 				if not now.has(key) or (now[key].position - base[key].position).length() > 0.01 or (now[key].size - base[key].size).length() > 0.01:
 					moved.append("%s: %s is %s, was %s" % [str(st), key, str(now.get(key, "missing")), str(base[key])])
-			for key in ["tap play", "title 1", "title 2", "PLAY", "version"]:
+			for key in ["tap play", "title", "PLAY", "version"]:
 				if (now[key].position - first[key].position).length() > 0.01 or (now[key].size - first[key].size).length() > 0.01:
 					moved.append("%s: %s differs between the two builds" % [str(st), key])
-			if now.has("tap notes") != st[1] or h.menu_links.has("notes") != st[1] or h.btn.last_log.disabled == st[0] or (h.menu_links.last_log.rule != null) != st[0] or can_tap("last_log") != st[0]:
+			if now.has("tap notes") != st[1] or h.room.letters.has("ui_test_notes_label") != st[1] or h.btn.last_log.disabled == st[0] or h.room.letters.ui_last_match_label.rule.visible != st[0] or h.room.links_off.has("ui_last_match_label") == st[0] or can_tap("last_log") != st[0]:
 				moved.append("%s: the wrong links are on" % str(st))
 			# each link's tap area at this build's rect, its word centered on this build's anchor, the room laid out the same
 			var link_keys_b := ["main_rules", "last_log", "notes"]
 			for i in (3 if st[1] else 2):
 				var lr: Rect2 = Room.slot_of(want_b, Room.LINKS[i]).rect
 				var lg: Rect2 = now["tap " + link_keys_b[i]]
-				if (lg.position - lr.position * kp).length() > 1.0 or (lg.size - lr.size * kp).length() > 1.0 or absf(now["word " + link_keys_b[i]].get_center().x - want_b.anchors["link %d" % i].x * kp) > 1.0:
+				if (lg.position - lr.position * kp).length() > 1.0 or (lg.size - lr.size * kp).length() > 1.0 or absf(now["word " + link_keys_b[i]].get_center().x / h.room.stage.scale.x - want_b.anchors["link %d" % i].x) > 0.01:
 					moved.append("%s: link %d at %s, not %s" % [str(st), i, str(lg), str(Rect2(lr.position * kp, lr.size * kp))])
 				if lg.size.x < 44.0 * kp - 0.5 or lg.size.y < 44.0 * kp - 0.5 or not Rect2(o, h.size).grow(0.5).encloses(lg):
 					moved.append("%s: link %d under 44 points or outside the safe area" % [str(st), i])
@@ -1727,7 +1750,7 @@ func test_room() -> void:
 		TableScreen.test_notes = true
 		h.last_log = null
 		h._refresh()
-		check("room at %s: with or without a last match nothing moves, in a build with Test notes (three links) and in one without (HOW TO PLAY and LAST MATCH centered as a pair on the screen's middle; Play, the title and the version where they were); Last match is on only with a last match, Test notes there only when on (%s)" % [device, "; ".join(moved.slice(0, 3))], moved.is_empty())
+		check("room at %s: with or without a last match nothing moves, in a build with Test notes (three links) and in one without (HOW TO PLAY and LAST MATCH centered as a pair on the screen's middle, the same two pieces; Play, the title and the version where they were); Last match is on only with a last match, Test notes there only when on (%s)" % [device, "; ".join(moved.slice(0, 3))], moved.is_empty())
 		var marks_bad := []
 		for name in room.marks:
 			if (room.anchor_at(name) - room.table.anchors[name] * room.k).length() > 0.5:
@@ -1769,6 +1792,27 @@ func test_room() -> void:
 		and tl.get_shader_parameter("dice_at") == Room.DICE_POOL and pool_code.contains("dice_level = 0.5") and pool_code.contains("candle_level = 0.2") and pool_code.contains("blend_add")
 		and room.candle_mats.size() == 2 and room.candle_mats.has(tl) and room.candle_mats.has(mm) and tl.get_shader_parameter("level0") == 1.0 and mm.get_shader_parameter("level1") == 1.0
 		and shadows and room.nodes.fx_room_top.get_child(0).name == "vignette" and room.nodes.back.get_child(0).material is ShaderMaterial)
+	# a link's level (Room.level_gain): the gain that brings a piece's faces up to a mean light on the screen, each pixel
+	# by the headroom rule, through the vignette where the piece lies. On a flat gold picture: 1 when it is there already,
+	# the gain that reaches the level when it has the room, the most when it cannot; and more gain under a darker veil.
+	var gold_img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	gold_img.fill(Color(0.5, 0.4, 0.1, 1.0))
+	var face_img := Image.create(8, 8, false, Image.FORMAT_L8)
+	face_img.fill(Color.WHITE)
+	var gold_tex := ImageTexture.create_from_image(gold_img)
+	var face_tex := ImageTexture.create_from_image(face_img)
+	var gold := PackedColorArray([gold_img.get_pixel(0, 0)])
+	var l1: float = Room.faces_light(gold, 1.0)
+	var g_up: float = Room.level_gain(gold_tex, face_tex, l1 * 1.5, 1.0, "test gold")
+	var g_there: float = Room.level_gain(gold_tex, face_tex, l1 * 0.9, 1.0, "test gold")
+	var g_far: float = Room.level_gain(gold_tex, face_tex, 2.0, 1.0, "test gold")
+	var g_veil: float = Room.level_gain(gold_tex, face_tex, l1, 0.8, "test gold")
+	var edge_veil: float = Room.veil_at(Vector2(64.45, 766), 852.0, 96.0)
+	check("room, a link's level: a flat gold picture is left alone when it is at the level (gain %.3f), raised to it when under (gain %.3f, light %.4f for %.4f), given the most when it cannot get there (%.1f), and raised more under the vignette (gain %.3f through 0.8); the vignette is %.2f dark at HOW TO PLAY and nothing at the screen's middle" % [g_there, g_up, Room.faces_light(gold, g_up), l1 * 1.5, g_far, g_veil, edge_veil],
+		g_there == 1.0 and g_up > 1.0 and g_up < 2.0 and absf(Room.faces_light(gold, g_up) / (l1 * 1.5) - 1.0) < 0.02 and g_far == Room.LEVEL_MOST
+		and absf(Room.faces_light(gold, 100.0) - Room.faces_light(gold, 3.0)) < 0.0001   # at the screen's limit more gain adds nothing: the color is kept
+		and g_veil > 1.0 and absf(Room.faces_light(gold, g_veil, 0.8) / l1 - 1.0) < 0.02 and edge_veil > 0.1 and edge_veil < 0.4 and Room.veil_at(Vector2(196.5, 766), 852.0, 96.0) < 0.05
+		and Room.LINK_LEVEL > 0.0 and Room.LINK_LEVEL < 1.0)
 	# the camera's offset is a fraction of a point; the engine rounds a Control's drawn origin to a whole unit while its
 	# viewport snaps Controls to pixels, so the room's viewport must not (the window's keeps the default). Headless draws
 	# nothing: the drawn pixels are measured by tools/room_shots.gd -- snap=1 (build/room_shots/snap_check.txt).
@@ -1782,10 +1826,11 @@ func test_room() -> void:
 	# the camera's rule: the drift by depth (the table and what stands on it do not drift, the arcade most)
 	var c_mid := Vector2(Room.W / 2.0, room.size.y / room.k / 2.0)
 	var still_rigs := true
-	for nm in ["table_top", "table_light", "candle_left_body", "candle_right_flame", "dice_five", "dice_two", "dice_skull", "fx_front", "fx_room_top"]:
+	for nm in ["table_top", "table_light", "ui_play_label", "ui_how_to_play_label", "ui_last_match_label", "ui_test_notes_label", "candle_left_body", "candle_right_flame", "dice_five", "dice_two", "dice_skull", "fx_front", "fx_room_top"]:
 		still_rigs = still_rigs and room.rigs[nm].position == Vector2.ZERO and room.rigs[nm].scale == Vector2.ONE
-	check("room, the drift: a depth 0 slot does not move, a depth 1 slot moves by the whole drift %s, the Master by 0.4 of it" % str(room.cam),
-		still_rigs and room.cam.length() > 1.0 and (room.rigs.back.position - room.cam).length() < 0.0001 and (room.rigs.window_pride_glass.position - room.cam).length() < 0.0001)
+	check("room, the drift: a depth 0 slot does not move (the table, and PLAY and the links on it), a depth 1 slot moves by the whole drift %s (the arcade, and the title with it), the Master by 0.4 of it" % str(room.cam),
+		still_rigs and room.cam.length() > 1.0 and (room.rigs.back.position - room.cam).length() < 0.0001 and (room.rigs.window_pride_glass.position - room.cam).length() < 0.0001
+		and (room.rigs.ui_title.position - room.cam).length() < 0.0001 and Room.TITLE_DEPTH == 1.0)
 	# ... the push-in at its full: by 1 minus depth, about the screen's center
 	room.push_at = room.clock - Room.PUSH_S
 	room._apply()
@@ -1794,6 +1839,7 @@ func test_room() -> void:
 	check("room, the push-in at its full: the table (depth 0) grows by %.3f about the screen's center, the arcade (depth 1) not at all, the Master by 0.6 of it (%.4f)" % [z0 - 1.0, zm],
 		room.push == 1.0 and absf(z0 - (1.0 + Room.PUSH)) < 0.00001 and (room.rigs.table_top.position - c_mid * (1.0 - z0)).length() < 0.0001
 		and room.rigs.back.scale == Vector2.ONE and (room.rigs.back.position - room.cam).length() < 0.0001
+		and room.rigs.ui_title.scale == Vector2.ONE and room.rigs.ui_play_label.scale == room.rigs.table_top.scale and room.rigs.ui_play_label.position == room.rigs.table_top.position
 		and absf(zm - (1.0 + Room.PUSH * 0.6)) < 0.00001 and (room.rigs.master.position - (c_mid * (1.0 - zm) + room.cam * 0.4)).length() < 0.0001)
 	room.push_at = -1.0
 	# ... a shake: the same at every depth
@@ -1825,15 +1871,16 @@ func test_room() -> void:
 	h.reduce_motion = true
 	h.main_menu.visible = true
 	h._refresh()
-	var a_first: float = h.menu_col.modulate.a
+	var a_first: float = room.text_alpha()
 	await frames(2)
-	check("menu, Reduce Motion on: the title and buttons are at alpha 1 on the first frame and stay there (%.2f, then %.2f)" % [a_first, h.menu_col.modulate.a], a_first == 1.0 and h.menu_col.modulate.a == 1.0)
+	check("menu, Reduce Motion on: the lettering is at alpha 1 on the first frame and stays there (%.2f, then %.2f)" % [a_first, room.text_alpha()], a_first == 1.0 and room.text_alpha() == 1.0 and room.play_alpha() == 1.0 and room.fade_at == -1.0 and h.menu_version.modulate.a == 1.0)
 	h.main_menu.visible = false
 	h._refresh()
 	h.reduce_motion = false
 	h.main_menu.visible = true
 	h._refresh()
-	check("menu, motion on: the title and buttons start at alpha 0 and fade in (%.2f)" % h.menu_col.modulate.a, h.menu_col.modulate.a == 0.0)
+	check("menu, motion on: the lettering starts at alpha 0 and fades in on the room's clock (%.2f)" % room.text_alpha(), room.text_alpha() == 0.0 and room.play_alpha() == 0.0 and room.fade_at == room.clock and h.menu_version.modulate.a == 0.0
+		and room.letters.ui_title.mat.get_shader_parameter("alpha") == 0.0 and Room.MENU_IN == [0.25, 0.85])
 	h.animate = false
 	h.main_menu.visible = false
 	h._refresh()
@@ -1904,20 +1951,25 @@ func slide(at: Vector2) -> void:
 
 
 ## The pressed look of one of the main menu's four tappable things, read from what is drawn: [light, scale, dip in
-## points]. Play: its word, and each die's picture in the room must be as bright and as small (else -1s). A link: its
-## word and rule.
+## points]. Its painted piece in the room (the light is its material's, by the headroom rule, never its modulate). Play:
+## each die's picture must be as bright and as small (else -1s). A link: its rule and ornament must move with the word
+## (they share what is moved) and be as much brighter.
 func press_seen(key: String) -> Array:
+	var room = h.room
+	var lt: Dictionary = room.letters[{"play": "ui_play_label", "main_rules": "ui_how_to_play_label", "last_log": "ui_last_match_label", "notes": "ui_test_notes_label"}[key]]
+	var out := [float(lt.mat.get_shader_parameter("light")), lt.look.scale.x, lt.look.position.y]
+	if lt.pic.modulate != Color.WHITE or absf(lt.look.scale.y - out[1]) > 0.0001:
+		return [-1.0, -1.0, -1.0]
 	if key == "play":
-		var l: Label = h.menu_play
-		var out := [l.modulate.r, l.scale.x, (l.position.y - Vector2(l.get_meta("rest")).y) / h.menu_k]
-		for nm in h.room.dice_pics:
-			var p: Control = h.room.dice_pics[nm]
+		for nm in room.dice_pics:
+			var p: Control = room.dice_pics[nm]
 			# a die's light is its own material's (Room.DIE_SHADER: warm, its color kept), never its modulate
 			if absf(float(p.material.get_shader_parameter("light")) - out[0]) > 0.0001 or p.modulate != Color.WHITE or absf(p.scale.x - out[1]) > 0.0001 or absf(p.scale.y - out[1]) > 0.0001:
 				return [-1.0, -1.0, -1.0]
 		return out
-	var holder: Control = h.menu_links[key].look
-	return [holder.modulate.r, holder.scale.x, holder.position.y / h.menu_k]
+	if lt.rule.get_parent() != lt.look or absf(lt.rule.modulate.r - h.Room.RULE_TINT * out[0]) > 0.0001 or lt.rule.modulate.r > 1.0:
+		return [-1.0, -1.0, -1.0]
+	return out
 
 
 ## Step 4 of build/table_blockout/paper_round.md: press feedback, sounds, haptics. A touch down on each of the main
@@ -1984,6 +2036,16 @@ func test_press() -> void:
 	check("press: each die's picture has the die shader (its light 1 at rest, the press's 1.25 its full, leaning %.2f toward the candles' color), which keeps a pixel's color at the screen's limit (%s)" % [Room.PRESS_WARM, ", ".join(die_bad)],
 		die_bad.is_empty() and room.dice_pics.size() == 3 and Room.DIE_SHADER.contains("min(light, 1.0 / max(m, 0.0001))") and Room.PRESS_WARM > 0.0 and Room.PRESS_WARM < 1.0
 		and Room.CANDLE_WARM.r >= Room.CANDLE_WARM.g and Room.CANDLE_WARM.g >= Room.CANDLE_WARM.b)
+	# the lettering held down: the same rule, in the lettering's shader (this replaces the plain 1.25 times that clipped
+	# "PLAY"). Its numbers are the room's, and a pixel takes only the light it has room for.
+	var letter_bad := []
+	for nm in room.letters:
+		var lm: ShaderMaterial = room.letters[nm].mat
+		if lm.shader.code != Room.LETTER_SHADER or lm.get_shader_parameter("full") != Room.PRESS_LIGHT or lm.get_shader_parameter("lean") != Room.PRESS_WARM or lm.get_shader_parameter("warm") != Room.CANDLE_WARM or lm.get_shader_parameter("light") != 1.0:
+			letter_bad.append(nm)
+	check("press: each painted piece has the lettering's shader (its light 1 at rest, the press's 1.25 its full, leaning %.2f toward the candles' color), which gives the press, the glint and the shine only the room a pixel has (%s)" % [Room.PRESS_WARM, ", ".join(letter_bad)],
+		letter_bad.is_empty() and room.letters.size() == 5 and Room.LETTER_SHADER.contains("float most = 1.0 / max(max(c.r, max(c.g, c.b)), 0.0001);")
+		and Room.LETTER_SHADER.contains("min(gain * light * (1.0 + glint * g) * (1.0 + shine_gain * band * face), most)") and Room.RULE_TINT * Room.PRESS_LIGHT <= 1.0)
 	# a whole tap on a link: one sound and haptic, and its card opens as before
 	var n1: int = h.fx_n
 	touch(centre("main_rules"), true)
@@ -2098,7 +2160,9 @@ func test_motion() -> void:
 	room.cue.connect(func(sound: String, db: float): cues.append([sound, db]))
 	var en: Dictionary = room.enter_now()
 	var lettering := func() -> Array:
-		return [h.menu_title.modulate.a, h.menu_title2.modulate.a, h.menu_links.main_rules.look.modulate.a, h.menu_links.last_log.look.modulate.a, h.menu_links.notes.look.modulate.a, h.menu_version.modulate.a, h.menu_play.modulate.a]
+		# what is drawn: each painted piece's own alpha (its material's), a link's rule, the version line; "PLAY" last
+		return [room.letters.ui_title.mat.get_shader_parameter("alpha"), room.letters.ui_how_to_play_label.mat.get_shader_parameter("alpha"), room.letters.ui_last_match_label.mat.get_shader_parameter("alpha"),
+			room.letters.ui_test_notes_label.mat.get_shader_parameter("alpha"), room.letters.ui_how_to_play_label.rule.modulate.a, h.menu_version.modulate.a, room.letters.ui_play_label.mat.get_shader_parameter("alpha")]
 	var lights := func() -> Array:
 		return [room.glow_mats[0].get_shader_parameter("level"), room.glow_mats[1].get_shader_parameter("level"), room.table_mat.get_shader_parameter("level0"), room.table_mat.get_shader_parameter("level1"),
 			room.master_mat.get_shader_parameter("level0"), room.master_mat.get_shader_parameter("level1"), room.master_mat.get_shader_parameter("own"), room.table_mat.get_shader_parameter("dice_on"),
@@ -2120,8 +2184,8 @@ func test_motion() -> void:
 	check("motion, held (headless, as with Reduce Motion or still): the clock at zero, the entrance skipped and used up, every light level at its end (%s), the lettering there (%s), the flames their size, the dice at rest, no shine, no sound asked for" % [str(lights.call()), str(lettering.call())],
 		room.hold and not room.running and room.clock == 0.0 and room.enter_at == -1.0 and not room.entering() and all_one.call(lights.call()) and all_one.call(lettering.call())
 		and en.flame == [1.0, 1.0] and en.pool == 1.0 and room.nodes.candle_left_flame.scale == Vector2.ONE and room.nodes.candle_right_flame.scale == Vector2.ONE and room.table_pic.modulate == Color(1, 1, 1, 1)
-		and dice_at_rest() and room.shine_pos() == -1.0 and h.menu_play.material.get_shader_parameter("at") == -1.0 and h.menu_play.get_theme_color("font_color") == h.PLAY_INK
-		and room.text_alpha() == 1.0 and room.play_alpha() == 1.0 and cues.is_empty() and h.fx_n == 0 and h.menu_col.modulate.a == 1.0)
+		and dice_at_rest() and room.shine_pos() == -1.0 and room.letters.ui_play_label.mat.get_shader_parameter("shine_at") == -1.0
+		and room.text_alpha() == 1.0 and room.play_alpha() == 1.0 and cues.is_empty() and h.fx_n == 0 and room.fade_at == -1.0)
 	# motion comes on after a held first showing: no entrance, the idle counted from now
 	h.animate = true
 	h.reduce_motion = false   # a headless run reports Reduce Motion on
@@ -2147,7 +2211,7 @@ func test_motion() -> void:
 		room.entering() and room.enter_at == 0.0 and room.clock == 0.0 and room.enter_now().flame == [0.0, 0.0]
 		and room.nodes.candle_left_flame.scale.length() < 0.001 and room.nodes.candle_right_flame.scale.length() < 0.001   # a Control's scale is never exactly zero (the engine keeps it a hair over)
 		and all_zero.call(start.slice(0, 8)) and away_right and all_zero.call(lettering.call())
-		and all_zero.call(start.slice(8)) and h.menu_col.modulate.a == 1.0
+		and all_zero.call(start.slice(8)) and room.fade_at == -1.0
 		and room.nodes.window_pride_glass.get_child(0).material.get_shader_parameter("dim") == Room.WINDOW_DIM and room.nodes.window_pride_glass.modulate == Color.WHITE)
 	go.call(0.40)
 	var over: float = room.enter_now().flame[0]
@@ -2188,7 +2252,7 @@ func test_motion() -> void:
 	go.call(1.85)
 	text.append(lettering.call() == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	go.call(2.05)
-	text.append(absf(room.text_alpha() - 0.5) < 0.0001 and room.play_alpha() == 0.0 and absf(h.menu_title.modulate.a - 0.5) < 0.0001 and h.menu_play.modulate.a == 0.0)
+	text.append(absf(room.text_alpha() - 0.5) < 0.0001 and room.play_alpha() == 0.0 and absf(lettering.call()[0] - 0.5) < 0.0001 and lettering.call()[6] == 0.0)
 	go.call(2.25)
 	text.append(room.text_alpha() == 1.0 and room.play_alpha() > 0.5 and room.play_alpha() < 1.0 and room.shine_pos() == -1.0)
 	go.call(2.401)
@@ -2196,11 +2260,11 @@ func test_motion() -> void:
 	var s0: float = room.shine_pos()
 	go.call(2.95)
 	var s1: float = room.shine_pos()
-	var s1_drawn: float = h.menu_play.material.get_shader_parameter("at")
+	var s1_drawn: float = room.letters.ui_play_label.mat.get_shader_parameter("shine_at")
 	go.call(3.51)
-	text.append(absf(s0 - (-Room.SHINE_BAND / 2.0)) < 0.01 and absf(s1 - 0.5) < 0.0001 and absf(s1_drawn - s1) < 0.000001 and room.shine_pos() == -1.0 and h.menu_play.material.get_shader_parameter("at") == -1.0)
+	text.append(absf(s0 - (-Room.SHINE_BAND / 2.0)) < 0.01 and absf(s1 - 0.5) < 0.0001 and absf(s1_drawn - s1) < 0.000001 and room.shine_pos() == -1.0 and room.letters.ui_play_label.mat.get_shader_parameter("shine_at") == -1.0)
 	check("entrance, 1.85 to 2.25 the title, links and version fade in, 2.05 to 2.40 PLAY, the last thing; at 2.40 it is over and every level is at its end; then the first shine crosses PLAY, 2.40 to 3.50 (%s)" % str(text), not text.has(false) and text.size() == 5 and cues.size() == 4
-		and h.menu_play.material.get_shader_parameter("band") == Room.SHINE_BAND and h.menu_play.material.get_shader_parameter("gain") == Room.SHINE_LIGHT)
+		and room.letters.ui_play_label.mat.get_shader_parameter("shine_band") == Room.SHINE_BAND and room.letters.ui_play_label.mat.get_shader_parameter("shine_gain") == Room.SHINE_LIGHT)
 	# the idle: a die rocks every 5.5 s (the five, the skull, the two), 2.75 s before each shine; the one rattle 8 s after the entrance
 	var idle := []
 	var peak: float = Room.ROCK[3] * 0.125   # the first swing's peak
@@ -2265,7 +2329,7 @@ func test_motion() -> void:
 	go.call(t0 + 0.25)
 	thrown.append(room.text_alpha() == 1.0 and die_drawn("dice_five").y < Room.slot_of(room.table, "dice_five").rect.get_center().y - 20.0)
 	go.call(t0 + 0.325)
-	thrown.append(absf(room.text_alpha() - 0.5) < 0.0001 and absf(h.menu_title.modulate.a - 0.5) < 0.0001 and absf(h.menu_play.modulate.a - 0.5) < 0.0001)
+	thrown.append(absf(room.text_alpha() - 0.5) < 0.0001 and absf(lettering.call()[0] - 0.5) < 0.0001 and absf(lettering.call()[6] - 0.5) < 0.0001)
 	go.call(t0 + 0.3999)
 	var mid_now := Vector2.ZERO
 	for d in Room.DICE:
@@ -2283,8 +2347,15 @@ func test_motion() -> void:
 	# back on the menu: no entrance, the dice at rest
 	h.main_menu.visible = true
 	h._refresh()
-	check("back on the menu from a match or a card: no entrance, the dice exactly at rest, the lettering there, and its 0.6 s fade as before (alpha %.2f)" % h.menu_col.modulate.a, room.running and room.enter_at == -1.0 and dice_at_rest()
-		and all_one.call(lettering.call()) and h.menu_col.modulate.a == 0.0 and all_one.call(lights.call()))
+	var back: Array = [room.running and room.enter_at == -1.0 and dice_at_rest() and all_one.call(lights.call()) and all_zero.call(lettering.call()) and room.fade_at == room.clock]
+	var back_at: float = room.fade_at
+	go.call(back_at + 0.25)
+	back.append(all_zero.call(lettering.call()))
+	go.call(back_at + 0.55)
+	back.append(absf(room.text_alpha() - 0.5) < 0.0001 and absf(lettering.call()[0] - 0.5) < 0.0001 and absf(lettering.call()[5] - 0.5) < 0.0001 and absf(lettering.call()[6] - 0.5) < 0.0001)
+	go.call(back_at + 0.851)
+	back.append(all_one.call(lettering.call()) and dice_at_rest())
+	check("back on the menu from a match or a card: no entrance, the dice exactly at rest, and the lettering's 0.6 s fade as before, now on the room's clock: nothing until 0.25 s, half at 0.55, there at 0.85 (%s)" % str(back), not back.has(false) and back.size() == 4)
 	# a touch anywhere during the entrance ends it at once; the tap areas work from 0.00
 	cold.call()
 	go.call(0.60)

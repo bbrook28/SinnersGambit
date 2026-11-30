@@ -1,7 +1,13 @@
 ## The room: the home screen's picture, "you sit at the Master's table" (Ben approved the layout on 2026-11-30; the
 ## slot sheet is build/table_blockout/slot_sheet.md). 2D layers with parallax, drawn in their own SubViewport so glow,
-## grade and shake reach only the room; the menu's title and tap areas are drawn over it by ui/table_screen.gd
-## (_fill_main), at the ui_* rects of the same table.
+## grade and shake reach only the room; the menu's tap areas and the version line are drawn over it by
+## ui/table_screen.gd (_fill_main), at the ui_* rects of the same table.
+## - The lettering (Ben, 2026-11-30: "A, gilded") is painted pieces in room slots, one file each with its letter mask
+##   beside it (<slot>_mask.png): the title behind the Master, "PLAY" and the links on the table under its pools and the
+##   dice. A piece's picture reaches LETTER_BLEED past its slot's rect and its file has that shape. LETTER_SHADER lights
+##   them: a link's faces are brought up to LINK_LEVEL, a link that is off is dimmed and has no rule and ornament, the
+##   edges that face a candle take a glint that follows its flame, a held piece is brighter, the shine crosses "PLAY";
+##   every one of these by the dice's headroom rule, so the gold keeps its color.
 ## - layout(t, b, H) is the one slot table: every number is points of a 393-wide screen, scaled by width. The arcade and
 ##   the title hang from the safe top; the table, the Master, the candles, the dice and everything tapped stand on the
 ##   safe bottom. Every room slot is built as a node of that name at that rect, with its depth and blend as meta; a
@@ -16,8 +22,8 @@
 ## - One clock (clock) feeds every shader and motion function: no tweens, no shader TIME. While hold is set (Reduce Motion,
 ##   TableScreen.still, headless) it stays at zero, where every slot sits exactly at its rect, and the dust is stopped.
 ## - Press feedback (press, press_look): a tappable thing held down dips, shrinks and is brighter, at once; let go, it is
-##   back at rest in PRESS_BACK_S. The room keeps this for all four tappable things, so the dice (drawn here) and the
-##   menu's lettering (drawn by the owner, on applied) move from the same clock. While hold is set it is the brighter look
+##   back at rest in PRESS_BACK_S. The room keeps this for all four tappable things: the dice and the lettering are both
+##   drawn here, from the same clock (the owner's version line follows on applied). While hold is set it is the brighter look
 ##   only, and the room asks for one new draw (a held room is drawn once).
 ## - A die's slot node stays at its rect and rest turn; what moves is its picture (dice_pics), about its own center.
 ## - Motion (Ben, 2026-11-30; the timings are build/table_blockout/paper_round.md's, "Timing of every motion"), all of it
@@ -84,6 +90,41 @@ const LINK_MID := [64.45, 203.175, 335.225]
 const PAIR_EDGES := [57.775, 200.65, 335.225]
 const PAIR_MID := [129.213, 267.938]
 const LINKS := ["ui_how_to_play", "ui_last_match_log", "ui_test_notes"]
+## The painted lettering (Ben, 2026-11-30: "A, gilded"; build/table_blockout/lettering_paper.md, section 2). Each piece
+## is a room slot whose file is assets/art/room/<slot>.png, with its letter faces in <slot>_mask.png (white on black, the
+## same canvas). The picture reaches LETTER_BLEED past the slot's rect on every side, and the file has that shape, so a
+## piece's outline has room and a piece is swapped by replacing its two files (build/room_tools/lettering_slots.py made
+## these from the options sheet's pieces: the painted letters as wide as the Cinzel Bold letters they replaced, the same
+## center).
+const LETTER_BLEED := 8.0
+const LABELS := ["ui_how_to_play_label", "ui_last_match_label", "ui_test_notes_label"]   # the links' pieces, in LINKS' order
+const LINK_LABEL_W := 104.0   # a link's piece: this wide, centered on the link's anchor, LINK_WORD's rows of its tap area
+## What a press on a tap area moves: the piece under it (the title is not tapped).
+const LETTER_TAP := {"ui_play_label": "ui_play", "ui_how_to_play_label": "ui_how_to_play", "ui_last_match_label": "ui_last_match_log", "ui_test_notes_label": "ui_test_notes"}
+## The title's depth: with the arcade it hangs in front of, so it does not slide against the windows and the push-in on
+## Play (which grows what is near) leaves it be, as it left the live title. It is drawn behind the Master.
+const TITLE_DEPTH := 1.0
+const RULE_ART := "res://assets/art/ui/divider_fleur.png"   # under each link that is on: a thin rule with a fleur
+const RULE_TINT := 0.75      # ... at this much of the picture's own light
+## A link's faces are brought up to this mean light on the screen (relative luminance, WCAG's) when they would be under
+## it: the three files are about as light as each other, but the vignette darkens the outer two where they lie (it took
+## HOW TO PLAY and TEST NOTES to about 0.6 of LAST MATCH's light). Each pixel is raised by the headroom rule, the gain
+## worked out once from the file, its mask and the vignette at the piece's middle (level_gain, veil_at). A piece at or
+## over the level is left as it is. Set so that every live link is 6.0 : 1 or more against what is under it at the three
+## supported sizes and 430 x 932 (Ben, 2026-11-30; measured by tools/room_shots.gd: contrast.txt). A new table picture or
+## a new link piece needs it measured again.
+const LINK_LEVEL := 0.30
+const LEVEL_MOST := 4.0      # the most gain looked for (past it every face pixel is at the screen's limit)
+## A link that is off (LAST MATCH with no last match): the same file at this much of its light, and no rule and ornament.
+## 4.5 : 1 or more against what is under it (same measure), and dimmer than a live link.
+const LINK_OFF_DIM := 0.8
+## The candles' glint on the gold: a face's edge that looks at a candle (no face GLINT_EDGE points toward it) is brighter
+## by GLINT times that candle's flame, by the headroom rule, leaning toward the candles' color.
+const GLINT := 0.6
+const GLINT_EDGE := 0.8
+## The menu shown again (from a match or a card): the lettering fades in over this stretch of the clock, sine. Not at
+## the app's first showing, where the entrance brings it in.
+const MENU_IN := [0.25, 0.85]
 ## Press feedback on a tappable thing (Ben, 2026-11-30): held down it dips, shrinks about its tap area's center and is
 ## brighter, in the same frame; let go (or the finger slid off) it is back at rest in PRESS_BACK_S, ease-out.
 const PRESS_DIP := 2.0       # points down
@@ -109,6 +150,56 @@ void fragment() {
 	float k = min(light, 1.0 / max(m, 0.0001));
 	float a = clamp((k - 1.0) / max(full - 1.0, 0.0001), 0.0, 1.0);
 	COLOR = vec4(c.rgb * k * mix(vec3(1.0), warm, lean * a), c.a);
+}"
+## A painted piece of lettering. Every light it is given goes by the dice's headroom rule (DIE_SHADER): a pixel takes as
+## much as it has room for with its three channels in step, so gold stays gold at the screen's limit.
+## - gain: the piece's own level (a link's, level_gain); dim: under 1 for a link that is off, a plain darkening.
+## - glint: the faces' edges that look at a candle (the mask is the faces; c0, c1 are the wicks in the picture's points),
+##   times that candle's flame (level0, level1, as on the Master and the table's pools).
+## - light: the press (1 at rest, full when held); shine_at: the band crossing the piece (-1: none), measured across
+##   shine_left to shine_left + shine_wide (the piece's inked width, in the picture's points), on the faces only.
+## What a pixel took over its rest level leans it toward the candles' color, by lean at the press's full.
+## alpha: the entrance's and the throw's fades (a uniform: the picture's own modulate is not read here).
+const LETTER_SHADER := "shader_type canvas_item;
+uniform sampler2D mask : filter_linear;
+uniform vec2 size_pt = vec2(100.0, 100.0);
+uniform vec2 c0;
+uniform vec2 c1;
+uniform float level0 = 1.0;
+uniform float level1 = 1.0;
+uniform float glint = 0.0;
+uniform float edge_pt = 0.8;
+uniform float gain = 1.0;
+uniform float dim = 1.0;
+uniform float light = 1.0;
+uniform float full = 1.25;
+uniform float lean = 0.25;
+uniform vec3 warm : source_color = vec3(1.0, 0.78, 0.5);
+uniform float alpha = 1.0;
+uniform float shine_at = -1.0;
+uniform float shine_left = 0.0;
+uniform float shine_wide = 1.0;
+uniform float shine_band = 0.3;
+uniform float shine_gain = 0.35;
+varying vec2 lp;
+void vertex() {
+	lp = VERTEX;
+}
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float face = texture(mask, UV).r;
+	float g = 0.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 d = (i == 0 ? c0 : c1) - lp;
+		vec2 toward = d / max(length(d), 0.001) * edge_pt / size_pt;
+		g += (i == 0 ? level0 : level1) * clamp(face - texture(mask, UV + toward).r, 0.0, 1.0);
+	}
+	float band = (1.0 - smoothstep(0.0, shine_band * 0.5, abs((lp.x - shine_left) / shine_wide - shine_at))) * step(-0.5, shine_at);
+	float most = 1.0 / max(max(c.r, max(c.g, c.b)), 0.0001);
+	float rest = min(gain, most);
+	float k = min(gain * light * (1.0 + glint * g) * (1.0 + shine_gain * band * face), most);
+	float took = clamp((k / rest - 1.0) / max(full - 1.0, 0.0001), 0.0, 1.0);
+	COLOR = vec4(c.rgb * k * dim * mix(vec3(1.0), warm, lean * took), c.a * alpha);
 }"
 ## The entrance: once, at the room's first showing with motion on. Seconds from its start. The arcade is there, dim, and
 ## everything else comes out of the dark.
@@ -385,6 +476,12 @@ var rock_skip := -1              # ... and that rock, if it is skipped (ROCK_CLE
 var master_mat: ShaderMaterial   # the Master's light (own: his own light, 0 to 1)
 var table_mat: ShaderMaterial    # the table's pools (dice_on: the dice's, 0 to 1)
 var table_pic: TextureRect       # the table's painted top
+var letters := {}                # a lettering slot's name -> {look: what a press moves, pic: its picture, mat: its material, rule: a link's rule and ornament or null, tap: its tap area's slot or "", gain}
+var letter_mats: Array = []      # the lettering's materials: they take the flames' brightness (level0, level1) for the glint
+var links_off := {}              # a link's piece (its slot name) that is off: dimmed, no rule and ornament (the owner sets it: set_link)
+var fade_at := -1.0              # the clock when the menu was shown again (-1: no fade): the lettering fades in over MENU_IN
+var fade_due := false            # ... asked for while the room was not running (letters_in)
+static var level_seen := {}      # a piece's file and the level asked -> its gain (level_gain), worked out once
 
 
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
@@ -411,11 +508,18 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionar
 	add.call("chandelier", Rect2(136.5, t + 50.0, 120, 36), "top center", 0.8, "mix", "empty")
 	a["chandelier hang"] = Vector2(196.5, t + 50.0)
 	add.call("fx_back", Rect2(0, 0, W, H), "center", 0.7, "per effect", "empty", "", true, true)
+	add.call("ui_title", Rect2(16, t + 32.0, 361, (TITLE_PT[0] + TITLE_PT[1]) * 0.78 + 8.0), "center", TITLE_DEPTH, "mix", "lettering", ART + "ui_title.png")   # behind the Master
 	var ms := MASTER_PT
 	var mx := -89.0
 	var mt := ty - 402.0
 	add.call("master", Rect2(mx, mt, ms, ms), "bottom center", 0.4, "mix", "master", MASTER_ART)
 	add.call("table_top", Rect2(0, ty, W, H - ty), "top center", 0.0, "mix", "table", ART + "table_top.png", true, true)
+	# the lettering on the table: gilding on the wood, under the pools, the candles and the dice
+	add.call("ui_play_label", Rect2(86.5, bot - 110.0, 220, 40), "center", 0.0, "mix", "lettering", ART + "ui_play_label.png")
+	var edges: Array = LINK_EDGES if notes else PAIR_EDGES
+	var mids: Array = LINK_MID if notes else PAIR_MID
+	for i in mids.size():
+		add.call(LABELS[i], Rect2(mids[i] - LINK_LABEL_W / 2.0, bot - 66.0 + LINK_WORD.position.y, LINK_LABEL_W, LINK_WORD.size.y), "center", 0.0, "mix", "lettering", ART + LABELS[i] + ".png")
 	add.call("table_light", Rect2(0, ty, W, H - ty), "top center", 0.0, "add", "table_light", "", true, true)
 	for side in CANDLES:
 		var c: Array = CANDLES[side]
@@ -436,11 +540,7 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionar
 	add.call("fx_front", Rect2(0, 0, W, H), "center", 0.0, "per effect", "empty", "", true, true)
 	add.call("haze_dust", Rect2(0, 0, W, ty), "center", 0.2, "mix", "haze_dust", "", true, true)   # above the table's far edge only
 	add.call("fx_room_top", Rect2(0, 0, W, H), "center", 0.0, "mix", "empty", "", true, true)   # the vignette
-	add.call("ui_title", Rect2(16, t + 32.0, 361, (TITLE_PT[0] + TITLE_PT[1]) * 0.78 + 8.0), "center", 0.0, "mix", "ui", "", false)
 	add.call("ui_play", Rect2(86.5, ty + 14.0, 220, bot - 70.0 - (ty + 14.0)), "center", 0.0, "mix", "ui", "", false)   # the tap area: the dice and the word
-	add.call("ui_play_label", Rect2(86.5, bot - 110.0, 220, 40), "center", 0.0, "mix", "ui", "", false)
-	var edges: Array = LINK_EDGES if notes else PAIR_EDGES
-	var mids: Array = LINK_MID if notes else PAIR_MID
 	for i in mids.size():
 		add.call(LINKS[i], Rect2(edges[i], bot - 66.0, edges[i + 1] - edges[i], 44), "center", 0.0, "mix", "ui", "", false)
 		a["link %d" % i] = Vector2(mids[i], bot - 44.0)
@@ -623,6 +723,8 @@ func _build() -> void:
 	timed = []
 	glow_mats = []
 	candle_mats = []
+	letters = {}
+	letter_mats = []
 	dice_pics = {}
 	missing = []
 	dust = null
@@ -674,6 +776,62 @@ func _build() -> void:
 				art.position = Vector2(-over, 0.0)
 				art.size = Vector2(wide, wide * tex.get_height() / float(tex.get_width()) if tex != null else n.size.y + over)
 				table_pic = art
+			"lettering":
+				# a painted piece: its picture reaches LETTER_BLEED past the slot's rect, and its file has that shape. What a
+				# press moves (look) turns about the piece's tap area's center, as the dice do about Play's.
+				var tex := _tex(sl.src)
+				var mask := _tex(sl.src.trim_suffix(".png") + "_mask.png")
+				var tap: String = LETTER_TAP.get(sl.name, "")
+				var look := Control.new()
+				look.name = "look"
+				_fill(n, look)
+				if tap != "":
+					look.pivot_offset = slot_of(table, tap).rect.get_center() - sl.rect.position
+				var pic := _picture(look, tex)
+				pic.name = "picture"
+				pic.position = -Vector2.ONE * LETTER_BLEED
+				pic.size = sl.rect.size + Vector2.ONE * LETTER_BLEED * 2.0
+				var lm := _mat(LETTER_SHADER)
+				lm.set_shader_parameter("mask", mask)
+				lm.set_shader_parameter("size_pt", pic.size)
+				lm.set_shader_parameter("c0", table.anchors["wick left"] - sl.rect.position - pic.position)
+				lm.set_shader_parameter("c1", table.anchors["wick right"] - sl.rect.position - pic.position)
+				lm.set_shader_parameter("glint", GLINT)
+				lm.set_shader_parameter("edge_pt", GLINT_EDGE)
+				lm.set_shader_parameter("full", PRESS_LIGHT)
+				lm.set_shader_parameter("lean", PRESS_WARM)
+				lm.set_shader_parameter("warm", CANDLE_WARM)
+				lm.set_shader_parameter("shine_band", SHINE_BAND)
+				lm.set_shader_parameter("shine_gain", SHINE_LIGHT)
+				var link: bool = LABELS.has(sl.name)
+				var gain: float = level_gain(tex, mask, LINK_LEVEL, 1.0 - veil_at(sl.rect.get_center(), H, slot_of(table, "window_envy_glass").rect.position.y), sl.src) if link else 1.0
+				lm.set_shader_parameter("gain", gain)
+				if sl.name == "ui_play_label":
+					# the shine is measured across the piece's inked width: what of the file is not see-through
+					var inked := Rect2(Vector2.ZERO, pic.size)
+					var img: Image = tex.get_image() if tex != null else null
+					if img != null and not img.is_empty():
+						var used: Rect2i = img.get_used_rect()
+						if used.size.x > 0:
+							inked = Rect2(Vector2(used.position) / Vector2(img.get_size()) * pic.size, Vector2(used.size) / Vector2(img.get_size()) * pic.size)
+					lm.set_shader_parameter("shine_left", inked.position.x)
+					lm.set_shader_parameter("shine_wide", inked.size.x)
+					pic.set_meta("inked", inked)
+				pic.material = lm
+				letter_mats.append(lm)
+				var rule: TextureRect = null
+				if link:
+					# its rule and ornament, under the word: from the link's anchor and its tap area's top
+					rule = TextureRect.new()
+					rule.name = "rule"
+					rule.texture = _tex(RULE_ART)
+					rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					rule.stretch_mode = TextureRect.STRETCH_SCALE
+					rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					look.add_child(rule)
+					rule.position = Vector2(sl.rect.size.x / 2.0 + LINK_RULE.position.x, LINK_RULE.position.y - LINK_WORD.position.y)
+					rule.size = LINK_RULE.size
+				letters[sl.name] = {"look": look, "pic": pic, "mat": lm, "rule": rule, "tap": tap, "gain": gain}
 			"table_light":
 				var m := _mat(TABLE_LIGHT_SHADER)
 				m.set_shader_parameter("origin", Vector2(-over, 0.0))
@@ -860,6 +1018,7 @@ func _sync() -> void:
 		touch_at = 0.0
 		rock_n = -1
 		rock_skip = -1
+		fade_at = -1.0
 		if enter_at >= 0.0:
 			enter_at = -1.0   # cut short: it does not start again
 		for name in pressed:
@@ -877,6 +1036,10 @@ func _sync() -> void:
 			enter_at = -1.0
 	elif running and not was:
 		_idle_from(clock)   # shown again, or motion back on: no entrance
+	if active:
+		if fade_due and running and enter_at < 0.0:
+			fade_at = clock
+		fade_due = false
 	_apply()
 	set_process(running)
 	if dust != null:
@@ -993,14 +1156,105 @@ func _text_out() -> float:
 	return 1.0 - _sine(_span(clock - push_at, [TEXT_OUT_AT, PUSH_S]))
 
 
-## How much of the title, the links and the version shows now (0 to 1): the entrance's fade, the throw's fade.
+## The menu is shown again (the owner says so, not at the app's first showing): the lettering fades in over MENU_IN.
+## While hold is set, or in the entrance, it is there at once. The owner may say so before or after it shows the room.
+func letters_in() -> void:
+	if running:
+		if enter_at < 0.0:
+			fade_at = clock
+			_apply()
+	else:
+		fade_due = true   # the room is not on screen yet: taken up as it starts to run (_sync), dropped if it is held then
+
+
+## That fade now, 0 to 1 (1: none).
+func _menu_fade() -> float:
+	if fade_at < 0.0 or hold:
+		return 1.0
+	return _sine(_span(clock - fade_at, MENU_IN))
+
+
+## How much of the title, the links and the version shows now (0 to 1): the entrance's fade, the throw's fade, and the
+## fade of a menu shown again.
 func text_alpha() -> float:
-	return float(enter_now().text) * _text_out()
+	return float(enter_now().text) * _text_out() * _menu_fade()
 
 
 ## ... and of "PLAY".
 func play_alpha() -> float:
-	return float(enter_now().play) * _text_out()
+	return float(enter_now().play) * _text_out() * _menu_fade()
+
+
+## A link's piece is on (it can be tapped) or off: off, it is dimmed and has no rule and ornament. name: its slot (LABELS).
+func set_link(name: String, on: bool) -> void:
+	if links_off.has(name) == on:
+		if on:
+			links_off.erase(name)
+		else:
+			links_off[name] = true
+		_apply()
+		_redraw()
+
+
+static func _lin(v: float) -> float:
+	return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+
+
+## How dark the vignette is at a place in the room (points), 0 to 1: VIGNETTE_SHADER's own sum (keep the two alike).
+## tall: the screen's height; win_top: the arcade's top.
+static func veil_at(p: Vector2, tall: float, win_top: float) -> float:
+	var c: Vector2 = (p - Vector2(196.5, tall * 0.56)) / Vector2(196.5 * 1.25, tall * 0.62)
+	var a: float = smoothstep(0.35, 1.25, c.dot(c))
+	return clampf(maxf(a, (1.0 - smoothstep(0.0, win_top * 0.9, p.y)) * 0.9), 0.0, 1.0)
+
+
+## The mean light (relative luminance) of face samples under a gain, each by the headroom rule, as it reaches the screen
+## through a veil (what the vignette lets through of each channel, 0 to 1). samples: colors.
+static func faces_light(samples: PackedColorArray, gain: float, veil := 1.0) -> float:
+	var sum := 0.0
+	for c in samples:
+		var k: float = minf(gain, 1.0 / maxf(maxf(c.r, maxf(c.g, c.b)), 0.0001)) * veil
+		sum += 0.2126 * _lin(c.r * k) + 0.7152 * _lin(c.g * k) + 0.0722 * _lin(c.b * k)
+	return sum / maxi(1, samples.size())
+
+
+## The gain (1 or more) that brings a piece's faces up to a mean light of want on the screen, through veil, each pixel by
+## the headroom rule; 1 if they are there already, LEVEL_MOST if they cannot get there. Read once from the file and its
+## mask (the face pixels on a grid of about 20,000 places), then kept under key.
+static func level_gain(tex: Texture2D, mask: Texture2D, want: float, veil: float, key: String) -> float:
+	key = "%s %.4f %.4f" % [key, want, veil]
+	if level_seen.has(key):
+		return level_seen[key]
+	var img: Image = tex.get_image() if tex != null else null
+	var faces: Image = mask.get_image() if mask != null else null
+	if img == null or faces == null or img.is_empty() or faces.is_empty() or img.get_size() != faces.get_size():
+		push_error("room: no pixels to level %s by (the piece and its mask must be the same size)" % key)
+		return 1.0
+	if img.is_compressed():
+		img.decompress()
+	if faces.is_compressed():
+		faces.decompress()
+	var step: int = maxi(1, int(sqrt(img.get_width() * img.get_height() / 20000.0)))
+	var samples := PackedColorArray()
+	for y in range(0, img.get_height(), step):
+		for x in range(0, img.get_width(), step):
+			if faces.get_pixel(x, y).r > 0.5:
+				var c: Color = img.get_pixel(x, y)
+				if c.a > 0.9:
+					samples.append(c)
+	var gain := 1.0
+	if not samples.is_empty() and faces_light(samples, 1.0, veil) < want:
+		var lo := 1.0
+		var hi := LEVEL_MOST
+		for i in 10:
+			var mid: float = (lo + hi) / 2.0
+			if faces_light(samples, mid, veil) < want:
+				lo = mid
+			else:
+				hi = mid
+		gain = hi
+	level_seen[key] = gain
+	return gain
 
 
 ## Where the shine's middle is on "PLAY" now, in the word's widths from its left edge (it starts and ends half a band
@@ -1215,7 +1469,7 @@ func _apply() -> void:
 		fn.modulate = Color(energy, energy, energy, 1.0) * (1.0 + f[2])
 		fn.modulate.a = 1.0
 		glow_mats[i].set_shader_parameter("level", (1.0 + f[2] * 2.0) * energy * float(en.lit[i]))
-		for cm in candle_mats:
+		for cm in candle_mats + letter_mats:
 			cm.set_shader_parameter("level%d" % i, (1.0 + f[2] * 2.0) * float(en.lit[i]))
 		var body_light: float = en.lit[i]
 		nodes["candle_%s_body" % side].modulate = Color(body_light, body_light, body_light, 1.0)
@@ -1244,6 +1498,25 @@ func _apply() -> void:
 		shade.position = Vector2(shade.get_meta("rest")) + Vector2(pose.ground).rotated(back)
 		shade.scale = Vector2.ONE * float(pose.shade)
 		shade.modulate.a = pose.shade_a
+	# the lettering: the press (the piece dips, shrinks about its tap area's center and is brighter), a link's off state,
+	# the entrance's and the throw's fades, and the shine on "PLAY"
+	var text_a := text_alpha()
+	for name in letters:
+		var lt: Dictionary = letters[name]
+		var look := {"dip": 0.0, "scale": 1.0, "light": 1.0} if lt.tap == "" else press_look(lt.tap)
+		lt.look.scale = Vector2.ONE * float(look.scale)
+		lt.look.position = Vector2(0.0, look.dip)
+		var off: bool = links_off.has(name)
+		var m: ShaderMaterial = lt.mat
+		m.set_shader_parameter("light", float(look.light))
+		m.set_shader_parameter("dim", LINK_OFF_DIM if off else 1.0)
+		m.set_shader_parameter("alpha", play_alpha() if name == "ui_play_label" else text_a)
+		if name == "ui_play_label":
+			m.set_shader_parameter("shine_at", shine_pos())
+		if lt.rule != null:
+			var rl: float = RULE_TINT * float(look.light)   # under 1 when held too: a plain multiply never clips it
+			lt.rule.visible = not off
+			lt.rule.modulate = Color(rl, rl, rl, text_a)
 	applied.emit()
 
 
