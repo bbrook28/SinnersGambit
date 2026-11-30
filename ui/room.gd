@@ -332,7 +332,6 @@ const MASTER_REACH := 120.0  # a candle's light on him falls off over this many 
 const MASTER_BOOST := 0.45   # the light from below at its most: this much over his picture's own level
 const CANDLE_SHADOW := 0.75  # the contact shadow where a candle's base meets the table: its darkest
 const DICE_POOL := Vector2(204.0, 78.0)   # the dice's pool on the table: its center, from the far edge's left end
-const TABLE_COLOR := Color(0.13, 0.095, 0.08)    # the table's placeholder fill
 const SRGB_SHADER := "shader_type canvas_item;
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
@@ -385,7 +384,7 @@ var rock_n := -1                 # the rock the clock is in or past (rock0 + roc
 var rock_skip := -1              # ... and that rock, if it is skipped (ROCK_CLEAR): settled once, as it comes due, so a later touch never starts it half way
 var master_mat: ShaderMaterial   # the Master's light (own: his own light, 0 to 1)
 var table_mat: ShaderMaterial    # the table's pools (dice_on: the dice's, 0 to 1)
-var table_fill: ColorRect        # the table's placeholder fill
+var table_pic: TextureRect       # the table's painted top
 
 
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
@@ -416,7 +415,7 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionar
 	var mx := -89.0
 	var mt := ty - 402.0
 	add.call("master", Rect2(mx, mt, ms, ms), "bottom center", 0.4, "mix", "master", MASTER_ART)
-	add.call("table_top", Rect2(0, ty, W, H - ty), "top center", 0.0, "mix", "table", "", true, true)   # no file until the art is approved: a flat dark fill
+	add.call("table_top", Rect2(0, ty, W, H - ty), "top center", 0.0, "mix", "table", ART + "table_top.png", true, true)
 	add.call("table_light", Rect2(0, ty, W, H - ty), "top center", 0.0, "add", "table_light", "", true, true)
 	for side in CANDLES:
 		var c: Array = CANDLES[side]
@@ -663,14 +662,18 @@ func _build() -> void:
 				art.material = m
 				_fill(n, art, over)
 			"table":
-				# the placeholder until the table's art is approved: a flat dark fill. Its far edge is its own top (no
-				# overscan there: the edge is where it is drawn); it runs off the sides and the bottom.
-				var art := ColorRect.new()
-				art.color = TABLE_COLOR
-				_fill(n, art, over)
-				art.position.y = 0.0
-				art.size.y = n.size.y + over
-				table_fill = art
+				# the table's painted top: the file's top row is the lip of its far edge, drawn at the slot's own top (no
+				# overscan there: the edge is where it is drawn). It is as wide as the slot with its overscan and keeps the
+				# file's shape, so it is never stretched: what of its height the screen does not need hangs below the
+				# screen. A file too short to reach the screen's bottom fails test_room. No light is added to it here: the
+				# pools are table_light's, over it.
+				var tex := _tex(sl.src)
+				var art := _picture(n, tex)
+				art.name = "picture"
+				var wide: float = n.size.x + over * 2.0
+				art.position = Vector2(-over, 0.0)
+				art.size = Vector2(wide, wide * tex.get_height() / float(tex.get_width()) if tex != null else n.size.y + over)
+				table_pic = art
 			"table_light":
 				var m := _mat(TABLE_LIGHT_SHADER)
 				m.set_shader_parameter("origin", Vector2(-over, 0.0))
@@ -1222,8 +1225,8 @@ func _apply() -> void:
 		master_mat.set_shader_parameter("own", float(en.master))
 	if table_mat != null:
 		table_mat.set_shader_parameter("dice_on", float(en.pool))
-	if table_fill != null:
-		table_fill.color = Color(TABLE_COLOR.r * amb, TABLE_COLOR.g * amb, TABLE_COLOR.b * amb, 1.0)
+	if table_pic != null:
+		table_pic.modulate = Color(amb, amb, amb, 1.0)   # out of the dark with the flames; at rest the file's own colors
 	nodes.haze_dust.modulate.a = amb
 	# the dice: each picture about its rest (its slot node keeps its rect and rest turn)
 	_rock_latch()

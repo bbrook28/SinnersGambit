@@ -1479,7 +1479,7 @@ func test_room() -> void:
 	var mo: Rect2 = Rect2(-94.718, 155.81, 557.435, 560.19)   # the sheet's motion box (it leaves out what his corners rise and dip as he sways)
 	check("room: the slot table gives the sheet's rects, depths and blends at 393 x 852 (46 slots, 21 anchors; %s)" % "; ".join(off.slice(0, 5)), off.is_empty() and t0.slots.size() == 46 and sheet.size() == 46
 		and t0.anchors.size() == 21 and anchors.size() == 21 and t0.motion.grow(0.01).encloses(mo) and t0.motion.size.x - mo.size.x < 1.0 and t0.motion.size.y - mo.size.y < 6.0
-		and t0.table_y == 572.0 and t0.mid == 426.0 and Room.slot_of(t0, "table_top").src == "" and Room.slot_of(t0, "dice_five").turn == -14.0)
+		and t0.table_y == 572.0 and t0.mid == 426.0 and Room.slot_of(t0, "table_top").src == Room.ART + "table_top.png" and Room.slot_of(t0, "dice_five").turn == -14.0)
 	# a build without Test notes (Ben, 2026-11-30): the two links centered as a pair, the same gap between the words; no
 	# third link or anchor; every other slot as it was (the sheet's own line, from blockout_table.py)
 	var p0: Dictionary = Room.layout(59.0, 34.0, 852.0, false)
@@ -1801,13 +1801,16 @@ func test_room() -> void:
 	# the overscan: a full-screen slot's picture covers the screen at the far end of its travel
 	var thin := []
 	for sl in room.table.slots:
-		if sl.room and sl.full and room.nodes[sl.name].get_child_count() > 0 and room.nodes[sl.name].get_child(0) is ColorRect:
+		if sl.room and sl.full and room.nodes[sl.name].get_child_count() > 0 and (room.nodes[sl.name].get_child(0) is ColorRect or room.nodes[sl.name].get_child(0) is TextureRect):
 			var art: Control = room.nodes[sl.name].get_child(0)
+			# the table's painted top keeps its file's shape (never stretched) and is the room's table_pic
+			if sl.name == "table_top" and (art != room.table_pic or art.texture == null or absf(art.size.y / art.size.x - art.texture.get_height() / float(art.texture.get_width())) > 0.001):
+				thin.append("table_top: not its file's shape")
 			var travel: float = Room.DRIFT * sl.depth + Room.SHAKE
 			var top_free: bool = sl.name == "table_top" or sl.name == "table_light"   # its far edge is its own top
 			if art.position.x > -travel + 0.001 or art.position.x + art.size.x < sl.rect.size.x + travel - 0.001 or art.position.y + art.size.y < sl.rect.size.y + travel - 0.001 or (not top_free and art.position.y > -travel + 0.001) or (top_free and art.position.y != 0.0):
 				thin.append(sl.name)
-	check("room: every full-screen slot's picture reaches past its rect by its travel (drift by depth, plus the shake); the table's far edge is its own top (%s)" % ", ".join(thin), thin.is_empty())
+	check("room: every full-screen slot's picture reaches past its rect by its travel (drift by depth, plus the shake); the table's far edge is its own top, and its painted top is there in its file's shape (%s)" % ", ".join(thin), thin.is_empty() and room.table_pic != null and room.nodes.table_top.get_child(0) == room.table_pic)
 	room.trauma = 0.0
 	room.clock = 0.0
 	room._apply()
@@ -2095,7 +2098,7 @@ func test_motion() -> void:
 	var lights := func() -> Array:
 		return [room.glow_mats[0].get_shader_parameter("level"), room.glow_mats[1].get_shader_parameter("level"), room.table_mat.get_shader_parameter("level0"), room.table_mat.get_shader_parameter("level1"),
 			room.master_mat.get_shader_parameter("level0"), room.master_mat.get_shader_parameter("level1"), room.master_mat.get_shader_parameter("own"), room.table_mat.get_shader_parameter("dice_on"),
-			room.nodes.candle_left_body.modulate.r, room.nodes.candle_right_body.modulate.r, room.table_fill.color.r / Room.TABLE_COLOR.r, room.nodes.haze_dust.modulate.a]
+			room.nodes.candle_left_body.modulate.r, room.nodes.candle_right_body.modulate.r, room.table_pic.modulate.r, room.nodes.haze_dust.modulate.a]
 	var all_one := func(a: Array) -> bool:
 		for v in a:
 			if absf(float(v) - 1.0) > 0.000001:
@@ -2112,7 +2115,7 @@ func test_motion() -> void:
 		return not room.entering() and now.flame == [1.0, 1.0] and now.lit == [1.0, 1.0] and now.master == 1.0 and now.ambient == 1.0 and now.pool == 1.0 and all_one.call(lights.call().slice(6))
 	check("motion, held (headless, as with Reduce Motion or still): the clock at zero, the entrance skipped and used up, every light level at its end (%s), the lettering there (%s), the flames their size, the dice at rest, no shine, no sound asked for" % [str(lights.call()), str(lettering.call())],
 		room.hold and not room.running and room.clock == 0.0 and room.enter_at == -1.0 and not room.entering() and all_one.call(lights.call()) and all_one.call(lettering.call())
-		and en.flame == [1.0, 1.0] and en.pool == 1.0 and room.nodes.candle_left_flame.scale == Vector2.ONE and room.nodes.candle_right_flame.scale == Vector2.ONE and room.table_fill.color == Room.TABLE_COLOR
+		and en.flame == [1.0, 1.0] and en.pool == 1.0 and room.nodes.candle_left_flame.scale == Vector2.ONE and room.nodes.candle_right_flame.scale == Vector2.ONE and room.table_pic.modulate == Color(1, 1, 1, 1)
 		and dice_at_rest() and room.shine_pos() == -1.0 and h.menu_play.material.get_shader_parameter("at") == -1.0 and h.menu_play.get_theme_color("font_color") == h.PLAY_INK
 		and room.text_alpha() == 1.0 and room.play_alpha() == 1.0 and cues.is_empty() and h.fx_n == 0 and h.menu_col.modulate.a == 1.0)
 	# motion comes on after a held first showing: no entrance, the idle counted from now

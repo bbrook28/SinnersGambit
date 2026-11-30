@@ -2,7 +2,7 @@
 ## window is clamped to the monitor) with the fake safe areas. Needs a window (not --headless).
 ## godot --path . --script res://tools/room_shots.gd                      -> build/room_shots/*.png: the menu at the three supported sizes
 ##   and at 430 x 932 (Ben's own phone), each with and without a last match and with Test notes on and off, and two crops of
-##   the Master at 1320 x 2868, one screen pixel to one pixel;
+##   the Master and two of the table's far edge (a square and the whole width) at 1320 x 2868, one screen pixel to one pixel;
 ##   build/room_shots/brightness.txt: the mean and peak brightness of the dice's box against the other areas;
 ##   build/room_shots/contrast.txt: the contrast of each piece of lettering against what is under it
 ## godot --path . --fixed-fps 60 --audio-driver Dummy --script res://tools/room_shots.gd -- clip=motion   -> build/room_shots/clip_motion/%04d.jpg
@@ -214,6 +214,13 @@ func _crops() -> void:
 		var at := Vector2i(clampi(int(mid.x) - CROP_PX / 2, 0, img.get_width() - CROP_PX), clampi(int(mid.y) - CROP_PX / 2, 0, img.get_height() - CROP_PX))
 		img.get_region(Rect2i(at, Vector2i(CROP_PX, CROP_PX))).save_png(ProjectSettings.globalize_path("%s/crop%s_%s_1320x2868.png" % [DIR, tag, name]))
 		print("crop ", name, " at ", at, ": the Master is drawn at %.3f times his file's pixels" % (mr.size.x * px_pt / 998.0))
+	# the table's far edge, where the Master's robe meets its lip: a square at the screen's middle, and the whole width
+	var ty: int = int(round(float(room.table.table_y) * px_pt))
+	var top: int = clampi(ty - CROP_PX / 2, 0, img.get_height() - CROP_PX)
+	img.get_region(Rect2i((img.get_width() - CROP_PX) / 2, top, CROP_PX, CROP_PX)).save_png(ProjectSettings.globalize_path("%s/crop%s_far_edge_1320x2868.png" % [DIR, tag]))
+	img.get_region(Rect2i(0, top, img.get_width(), CROP_PX)).save_png(ProjectSettings.globalize_path("%s/crop%s_far_edge_wide_1320x2868.png" % [DIR, tag]))
+	var tex: Texture2D = room.table_pic.texture
+	print("crop far_edge: the table's far edge at y %d px; its picture (%d x %d) is drawn at %.3f times its file's pixels" % [ty, tex.get_width(), tex.get_height(), room.table_pic.size.x * px_pt / tex.get_width()])
 
 
 ## The still frame's brightness, area by area (requirement: Play is the brightest thing in the lower half). The dice's box
