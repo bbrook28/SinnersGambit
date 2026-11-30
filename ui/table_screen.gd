@@ -194,7 +194,7 @@ var final_box: Control       # FINAL ROUND · BEAT 1040, under the top bar
 var final_label: Label
 # Menus (0.27.0): the main menu the app opens on, the Menu in a match, and a confirm before leaving a match.
 var menu_first := false         # open on the main menu (ui/main.gd sets it; the tests start on the table)
-var main_menu: Control          # the room, and over it the title, Play's tap area, How to play, Last match log, Test notes, the version
+var main_menu: Control          # the room, and over it the title, Play's tap area, How to play, Last match, Test notes, the version
 var room: Control               # the room (ui/room.gd): the main menu's first child, reaching the screen's edges
 var menu_col: Control           # the main menu's title, buttons and version, over the room
 var menu_title: Label           # the title's first line, "SINNERS'", live text in Cinzel Bold
@@ -211,10 +211,10 @@ var confirm_then: Callable      # what the confirm card's go-on button does
 var confirm_yes_btn: Button
 var confirm_no_btn: Button
 var menu_btn: Button            # on the table: Menu
-var menu_log_btn: Button        # "Last match log" on the main menu
+var menu_log_btn: Button        # "LAST MATCH" on the main menu
 var sins_menu_btn: Button       # "Main menu" on Sin selection
-var sins_log_btn: Button        # "Last match log" on Sin selection
-var side_row: HBoxContainer     # Sin selection: Main menu and Last match log
+var sins_log_btn: Button        # "Last match" on Sin selection
+var side_row: HBoxContainer     # Sin selection: Main menu and Last match
 var rules_page: Control         # How to play (Ben, 2026-11-29): its own page, one rule a card, over wherever it opened
 var rules_i := 0                # the card shown
 var rules_from := ""            # where it opened: setup, menu (the Menu, which comes back on Done) or main
@@ -1024,7 +1024,7 @@ func _on_confirm_no() -> void:
 	_refresh()
 
 
-const LEAVE := "The match so far ends here. Its log stays under Last match log until the next match's first roll."
+const LEAVE := "The match so far ends here. Its log stays under Last match until the next match's first roll."
 
 func _ask_restart() -> void:
 	_ask("Restart the match?", "Same players, same Sins, everyone back to the start. " + LEAVE, "Restart", restart_match)
@@ -6529,7 +6529,7 @@ func _fill_howto() -> void:
 	sins_menu_btn = _pb_button("sins_menu", "Main menu", _ask_main_from_sins)
 	var side: Array = [sins_menu_btn]
 	if last_log != null:
-		sins_log_btn = _pb_button("last_log", "Last match log", _on_last_log)
+		sins_log_btn = _pb_button("last_log", "Last match", _on_last_log)
 		side.append(sins_log_btn)
 	side_row = _pb_row(side)
 	v.add_child(side_row)

@@ -1371,7 +1371,7 @@ func test_menus() -> void:
 	await screen([], 1, true)
 	h.main_menu.visible = true
 	h._refresh()
-	check("the main menu: the room, the title, Play, How to play and the version; no Last match log before any match", can_tap("play") and can_tap("main_rules") and not can_tap("last_log") and acts() == 2
+	check("the main menu: the room, the title, Play, How to play and the version; no Last match before any match", can_tap("play") and can_tap("main_rules") and not can_tap("last_log") and acts() == 2
 		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0) == h.room and h.room.get_script() == h.Room and h.menu_title.text == "SINNERS'" and h.menu_title2.text == "GAMBIT")
 	tap("main_rules")
 	check("How to play from the main menu: the rules page, Next and Done", h.rules_page.visible and can_tap("rules_done") and can_tap("rules_next"))
@@ -1385,7 +1385,8 @@ func test_menus() -> void:
 	tap("menu")
 	check("Menu in a match: Restart match, Back to Sin selection, Main menu, How to play and Close", can_tap("menu_restart") and can_tap("menu_sins") and can_tap("menu_main") and can_tap("menu_rules") and can_tap("menu_close") and can_tap("menu_log") and acts() == 6)
 	tap("menu_restart")
-	check("Restart asks first", h.confirm_card.is_visible_in_tree() and can_tap("confirm_yes") and can_tap("confirm_no") and h.confirm_title.text == "Restart the match?")
+	check("Restart asks first, and says where the log stays in the menu's own words, Last match (%s)" % h.confirm_text.text, h.confirm_card.is_visible_in_tree() and can_tap("confirm_yes") and can_tap("confirm_no") and h.confirm_title.text == "Restart the match?"
+		and h.confirm_text.text.ends_with("Its log stays under Last match until the next match's first roll.") and not h.confirm_text.text.contains("Last match log"))
 	tap("confirm_no")
 	check("Cancel keeps the match as it was", h.log.lines() == [line] and h.game_menu.visible and h.s.seats[0].points == 90)
 	tap("menu_restart")
@@ -1400,10 +1401,12 @@ func test_menus() -> void:
 	line = await _one_move()
 	tap("menu")
 	tap("menu_sins")
+	var sins_words: String = h.confirm_text.text
 	tap("confirm_yes")
-	check("Back to Sin selection keeps the log, and Sin selection shows Last match log", h.howto.visible and can_tap("deal") and can_tap("last_log") and h.last_log.lines() == [line])
+	check("Back to Sin selection keeps the log, and Sin selection shows Last match, in those words; its confirm card said Last match too (%s)" % h.btn.last_log.text, h.howto.visible and can_tap("deal") and can_tap("last_log") and h.last_log.lines() == [line]
+		and h.btn.last_log.text == "Last match" and sins_words.contains("Its log stays under Last match until") and not sins_words.contains("Last match log"))
 	tap("last_log")
-	check("Last match log shows that match", h.log_card.is_visible_in_tree() and log_shown().has(line))
+	check("Last match shows that match", h.log_card.is_visible_in_tree() and log_shown().has(line))
 	tap("close_log")
 	tap("deal")
 	tap("ready")
@@ -1414,8 +1417,10 @@ func test_menus() -> void:
 	line = await _one_move()
 	tap("menu")
 	tap("menu_main")
+	var main_words: String = h.confirm_text.text
 	tap("confirm_yes")
-	check("Main menu keeps the log, and the main menu shows Last match log", h.main_menu.visible and can_tap("last_log") and can_tap("play") and h.last_log.lines() == [line])
+	check("Main menu keeps the log, and the main menu shows Last match; its confirm card said Last match too", h.main_menu.visible and can_tap("last_log") and can_tap("play") and h.last_log.lines() == [line]
+		and h.menu_links.last_log.word.text == "LAST MATCH" and main_words == h.LEAVE and not main_words.contains("Last match log"))
 	tap("last_log")
 	tap("copy_log")
 	check("Copy log there copies the last match", h.copied.contains(line) and h.copied.begins_with("Sinners' Gambit"))
