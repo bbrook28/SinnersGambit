@@ -1,11 +1,14 @@
-## The room: the home screen's picture (Ben approved the slot sheet on 2026-11-29). 2D layers with parallax, drawn in
-## their own SubViewport so glow, grade and shake reach only the room; the menu's title and buttons are drawn over it by
-## ui/table_screen.gd (_fill_main), at the ui_* rects of the same table.
-## - layout(t, b, H) is the one slot table: every number is points of a 393-wide screen, laid out from the safe top and
-##   the safe bottom and scaled by width. Every room slot is built as a node of that name at that rect, with its depth
-##   and blend as meta; a slot's picture is swapped by replacing its file (the path is in the table).
-## - One camera offset moves every slot by its depth: drift, shake and the push-in on Play. Full-screen slots carry
-##   overscan for that travel.
+## The room: the home screen's picture, "you sit at the Master's table" (Ben approved the layout on 2026-11-30; the
+## slot sheet is build/table_blockout/slot_sheet.md). 2D layers with parallax, drawn in their own SubViewport so glow,
+## grade and shake reach only the room; the menu's title and tap areas are drawn over it by ui/table_screen.gd
+## (_fill_main), at the ui_* rects of the same table.
+## - layout(t, b, H) is the one slot table: every number is points of a 393-wide screen, scaled by width. The arcade and
+##   the title hang from the safe top; the table, the Master, the candles, the dice and everything tapped stand on the
+##   safe bottom. Every room slot is built as a node of that name at that rect, with its depth and blend as meta; a
+##   slot's picture is swapped by replacing its file (the path is in the table).
+## - The table is the fixed plane (depth 0), where the player sits; the back wall is depth 1. One camera moves every
+##   slot: the drift by its depth, the push-in on Play by 1 minus its depth (the table grows most), a shake the same at
+##   every depth. Full-screen slots carry overscan for that travel.
 ## - One clock (clock) feeds every shader and motion function: no tweens, no shader TIME. While hold is set (Reduce Motion,
 ##   TableScreen.still, headless) it stays at zero, where every slot sits exactly at its rect, and the dust is stopped.
 extends Control
@@ -21,18 +24,15 @@ const DRIFT := 6.0         # the camera's drift, points at depth 1
 const DRIFT_X_S := 24.0    # ... across
 const DRIFT_Y_S := 31.0    # ... up and down
 const SHAKE := 4.0         # the most a shake moves it
-const PUSH := 0.06         # the push-in on Play, at depth 1
+const PUSH := 0.06         # the push-in on Play, at depth 0 (the table)
 const PUSH_S := 0.4        # ... and how long it takes
-const TRAVEL := DRIFT + SHAKE   # the overscan a full-screen slot carries, at depth 1
-const SWAY := 1.2          # the Master: degrees each way, about his bottom center
+const SWAY := 0.6          # the Master: degrees each way, about his bottom center (under the table)
 const SWAY_S := 12.0
-const BREATH := 0.03       # ... taller by this much
+const BREATH := 0.015      # ... taller by this much
 const BREATH_S := 8.0
 const RISE := 6.0          # ... and up by this many points
 const RISE_S := 16.0
 const STRIP_FPS := 8.0     # a frame strip of the Master's cut (frames side by side in one file), frames a second
-const TILE := W / 2.0      # a tile's width: 2 across
-const FLOOR_NARROW := 0.28 # the floor's back edge against its front edge
 const WINDOW_S := [9.0, 11.7, 10.3, 13.0, 9.7, 12.3, 11.0]   # each window's backing: seconds a brightness cycle
 const BODY_CUT := Rect2(0, 159, 218, 621)   # the part of candle_body.png the slot shows (the file keeps the flame's room above it)
 const BODY_WICK := Vector2(113, 160)        # the wick in candle_body.png
@@ -41,9 +41,21 @@ const FLAME_PX := Vector2(99, 168)
 ## Named places on the Master's picture, in its own 998 pixels.
 const MARKS := {"crown": Vector2(500, 60), "eye socket L": Vector2(468, 185), "eye socket R": Vector2(535, 185),
 	"fiddle": Vector2(600, 360), "bow hand": Vector2(330, 610)}
-const HAZE_ABOVE := 14.0   # the hem haze is fully opaque from this far above the Master's cut edge
-const HAZE_BELOW := 16.0   # ... to this far below it
-const HAZE_SIDE := 25.0    # ... and fades over this much at each side
+const MASTER_PT := 546.0   # the Master's square
+const TABLE_DROP := 246.0  # the table's far edge, above the safe bottom
+## The candles: center x, height, and how far below the table's far edge the foot stands. The right one is smaller and
+## stands further onto the table: its flame is below the Master's fiddle hand and right of his wrist.
+const CANDLES := {"left": [52.0, 190.0, 30.0], "right": [356.0, 145.0, 46.0]}
+## The dice: face file, size, turn at rest (degrees), center x, center below the table's far edge. In drawing order.
+const DICE := [["dice_five", "5", 78.0, -14.0, 172.0, 76.0], ["dice_two", "2", 74.0, 10.0, 236.0, 94.0], ["dice_skull", "skull", 58.0, 18.0, 208.0, 42.0]]
+const DICE_ART := "res://assets/art/runtime/dice/%s.png"
+const TITLE_PT := [53.5, 70.5]   # the title's two lines ("GAMBIT" 300 pt wide, "SINNERS'" at 0.76 of its size)
+## The three links' tap areas: their left edges and the right end, and each word's center. A tap area runs from the
+## middle of one gap between the words to the middle of the next (the words in Cinzel Bold 13 pt with the same gap
+## between them; measured by build/room_tools/blockout_table.py, which made the sheet).
+const LINK_EDGES := [16.0, 135.887, 270.462, 377.0]
+const LINK_MID := [64.45, 203.175, 335.225]
+const LINKS := ["ui_how_to_play", "ui_last_match_log", "ui_test_notes"]
 
 const NOISE := """
 float hash(vec2 p) {
@@ -59,56 +71,6 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 """
-## A tile, 2 across. stars > 0: star twinkle. A star is found by brightness in the tile. Its twinkle is a mix of three
-## fixed periods (7, 11 and 19 s) whose weights and phases come from smooth noise sampled at the un-wrapped position (p,
-## room points), not the wrapped tile UV: the two copies of the tile never pulse in step, and no star is split by a cell
-## edge. (A period read straight from the noise would let the pixels of one star drift apart as the clock grows.)
-const TILE_SHADER := "shader_type canvas_item;
-uniform sampler2D tile : source_color, repeat_enable, filter_linear_mipmap;
-uniform float t = 0.0;
-uniform vec2 origin;
-uniform vec2 size_pt;
-uniform float tile_pt = 196.5;
-uniform float stars = 0.0;
-uniform float star_from = 0.5;
-" + NOISE + "
-void fragment() {
-	vec2 p = origin + UV * size_pt;
-	vec3 c = texture(tile, p / tile_pt).rgb;
-	if (stars > 0.0) {
-		float star = smoothstep(star_from, star_from + 0.2, dot(c, vec3(0.299, 0.587, 0.114)));
-		vec2 q = p / 40.0;
-		float w1 = vnoise(q + 11.3);
-		float w2 = vnoise(q + 47.9);
-		float w3 = vnoise(q + 83.1);
-		float s = w1 * sin(6.28318 * (t / 7.0 + vnoise(q + 5.7))) + w2 * sin(6.28318 * (t / 11.0 + vnoise(q + 29.4))) + w3 * sin(6.28318 * (t / 19.0 + vnoise(q + 61.8)));
-		c *= 1.0 + stars * star * s / max(w1 + w2 + w3, 0.001);
-	}
-	COLOR = vec4(c, 1.0);
-}"
-## The floor: the wood tile laid flat, 2 across at the front edge, narrowing to FLOOR_NARROW at the wall. Its top edge is
-## at depth d0 (with the wall) and its front edge at depth d1: each row slides with the camera by its own depth.
-const FLOOR_SHADER := "shader_type canvas_item;
-uniform sampler2D tile : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform vec2 origin;
-uniform vec2 size_pt;
-uniform float top_y;
-uniform float tall;
-uniform float tile_pt = 196.5;
-uniform float narrow = 0.28;
-uniform float d0 = 0.25;
-uniform float d1 = 1.0;
-uniform vec2 cam = vec2(0.0);
-uniform float push = 0.0;
-void fragment() {
-	vec2 p = origin + UV * size_pt;
-	float v = (p.y - top_y) / (tall + cam.y * (d1 - d0));
-	float w = mix(narrow, 1.0, v);
-	float d = mix(d0, d1, clamp(v, 0.0, 1.0));
-	float x = (p.x - 196.5 - cam.x * (d - d0)) / (w * (1.0 + push * (d - d0)));
-	vec3 c = texture(tile, vec2(x / tile_pt, -tall / ((1.0 - narrow) * tile_pt * w))).rgb;
-	COLOR = vec4(c * mix(0.6, 1.0, clamp(v, 0.0, 1.0)), 1.0);
-}"
 ## A window's backing: light added behind the glass, only where the glass art is (its alpha), brighter and dimmer over
 ## its own period.
 const BACKING_SHADER := "shader_type canvas_item;
@@ -121,23 +83,6 @@ void fragment() {
 	float level = 0.42 + 0.12 * sin(6.28318 * t / period);
 	COLOR = vec4(light, texture(glass, UV).a * level * mix(1.0, 0.7, UV.y));
 }"
-## The hem haze: a mound over the Master's cut edge. Its edge does not move; only what is inside it drifts (40 s).
-const HAZE_SHADER := "shader_type canvas_item;
-uniform float t = 0.0;
-uniform vec2 size_pt;
-uniform float solid_from = 30.0;
-uniform float solid_to = 60.0;
-uniform float side = 25.0;
-uniform vec3 base : source_color = vec3(0.075, 0.065, 0.09);
-" + NOISE + "
-void fragment() {
-	vec2 p = UV * size_pt;
-	float ay = p.y < solid_from ? pow(p.y / solid_from, 1.6) : (p.y <= solid_to ? 1.0 : max(0.0, (size_pt.y - p.y) / (size_pt.y - solid_to)));
-	float ax = clamp(min(p.x, size_pt.x - p.x) / side, 0.0, 1.0);
-	vec2 drift = vec2(cos(6.28318 * t / 40.0), sin(6.28318 * t / 40.0)) * 0.7;
-	float n = vnoise(p / vec2(34.0, 19.0) + drift);
-	COLOR = vec4(base * (0.75 + 0.6 * n), ay * ax);
-}"
 ## The room's haze: a thin veil that drifts (40 s).
 const VEIL_SHADER := "shader_type canvas_item;
 uniform float t = 0.0;
@@ -147,7 +92,8 @@ uniform vec3 base : source_color = vec3(0.55, 0.5, 0.62);
 void fragment() {
 	vec2 p = UV * size_pt;
 	vec2 drift = vec2(cos(6.28318 * t / 40.0), sin(6.28318 * t / 40.0)) * 0.8;
-	COLOR = vec4(base, 0.07 * vnoise(p / vec2(120.0, 70.0) + drift) * mix(0.5, 1.0, UV.y));
+	// it thins out over its last 40 points: nothing of it lies on the table
+	COLOR = vec4(base, 0.07 * vnoise(p / vec2(120.0, 70.0) + drift) * mix(0.5, 1.0, UV.y) * clamp((size_pt.y - p.y) / 40.0, 0.0, 1.0));
 }"
 ## A candle's glow: a soft disc of added light, as bright as its flame (level).
 const GLOW_SHADER := "shader_type canvas_item;
@@ -161,6 +107,8 @@ void fragment() {
 ## With glow on (HDR 2D) the room's viewport holds linear light, and a TextureRect shows it as it is: this puts it back
 ## in sRGB for the screen (measured: without it every plain picture in the room came out dark). Every color a room shader
 ## reads is marked source_color, so it is in the same light as the plain pictures either way.
+const BACK_COLOR := Color(0.03, 0.025, 0.04)     # the dark behind the arcade
+const TABLE_COLOR := Color(0.13, 0.095, 0.08)    # the table's placeholder fill
 const SRGB_SHADER := "shader_type canvas_item;
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
@@ -173,7 +121,6 @@ var clock := 0.0             # the one room clock, seconds; zero while hold is s
 var hold := DisplayServer.get_name() == "headless"   # no motion at all: Reduce Motion, TableScreen.still, headless (the owner sets it)
 var active := true           # the room is on screen (the owner sets it): off, nothing is drawn or moved
 var running := false         # the clock is running
-var hem_haze := true         # switch: the hem haze over the Master's cut edge
 var glow := false            # switch (off by default): HDR 2D and glow on the room's viewport
 var safe_top := 0.0          # the screen's unsafe zones, in this node's units (the owner sets them)
 var safe_bottom := 0.0
@@ -182,7 +129,8 @@ var table := {}              # layout() for this screen
 var nodes := {}              # slot name -> its node
 var rigs := {}               # slot name -> the node the camera moves (the slot's parent)
 var marks := {}              # anchor name -> its node (it moves with what it is on)
-var cam := Vector2.ZERO      # the camera's offset now, points at depth 1
+var cam := Vector2.ZERO      # the camera's drift now, points at depth 1
+var jolt := Vector2.ZERO     # the shake's offset now, points at every depth
 var push := 0.0              # the push-in now, 0 to 1
 var push_at := -1.0          # the clock when Play was tapped (-1: none)
 var trauma := 0.0            # a shake, 1 to 0
@@ -192,75 +140,80 @@ var view: TextureRect
 var env_node: WorldEnvironment
 var dust: CPUParticles2D
 var timed: Array = []        # the materials that read the clock
-var floor_mat: ShaderMaterial
+var missing: Array = []      # the pictures a slot named that are not there (the test fails on any)
 var glow_mats: Array = []
 var master_frames := 1
 var built := ""              # the screen the slots were built for
 
 
-## The slot table (ported from build/room_tools/blockout3.py, the script behind the approved sheet). t, b: the safe top and
-## bottom; H: the screen's height; all in points of a 393-wide screen. Returns {slots, anchors, motion, cut_up, mb}.
-## A slot: name, rect, pivot, depth (depth_to: the floor's front edge), blend, kind, src, room (false: UI), full.
+var candle_mats: Array = []      # the materials that take the flames' brightness (level0, level1)
+
+
+## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
+## and bottom; H: the screen's height; all in points of a 393-wide screen. Returns {slots, anchors, motion, table_y, mid}.
+## A slot: name, rect, pivot, depth, blend, kind, src, room (false: UI), full (it fills the screen and carries overscan),
+## turn (degrees at rest).
 static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
 	var s: Array = []
 	var a := {}
-	var add := func(name: String, rect: Rect2, pivot: String, depth: float, blend: String, kind: String, src := "", room := true, full := false, depth_to := -1.0) -> void:
-		s.append({"name": name, "rect": rect, "pivot": pivot, "depth": depth, "depth_to": depth if depth_to < 0.0 else depth_to, "blend": blend,
-			"kind": kind, "src": src, "room": room, "full": full})
-	var ty := t + 4.0
-	var wy := ty + 44.0 + 45.0
-	var ww := 51.0
+	var add := func(name: String, rect: Rect2, pivot: String, depth: float, blend: String, kind: String, src := "", room := true, full := false, turn := 0.0) -> void:
+		s.append({"name": name, "rect": rect, "pivot": pivot, "depth": depth, "blend": blend, "kind": kind, "src": src, "room": room, "full": full, "turn": turn})
+	var bot := H - b
+	var ty := bot - TABLE_DROP   # the table's far edge
+	var wy := t + 37.0
+	var ww := 62.0
 	var wh := ww * 760.0 / 222.0
-	var col_y := H - b - 160.0
-	var ms := 283.0
-	var mb := col_y - 29.0
-	var mt := mb - ms
-	var mx := (W - ms) / 2.0
-	var floor_y := mb - 69.0
-	add.call("ceiling", Rect2(0, 0, W, wy - 6.0), "top center", 0.15, "opaque", "tile", ART + "sg-vault.webp", true, true)
-	add.call("wall", Rect2(0, wy - 6.0, W, floor_y - (wy - 6.0)), "center", 0.25, "opaque", "tile", ART + "sg-wall.webp", true, true)
+	add.call("back", Rect2(0, 0, W, H), "center", 1.0, "opaque", "back", "", true, true)
 	for i in SINS.size():
-		var x := 6.0 + i * 55.0
-		var r := Rect2(x, wy, ww, wh)
-		add.call("window_%s_backing" % SINS[i], r, "center", 0.25, "add", "backing", SIN_ART % SINS[i])
-		add.call("window_%s_glass" % SINS[i], r, "center", 0.25, "mix", "picture", SIN_ART % SINS[i])
-		add.call("window_%s_front" % SINS[i], r, "center", 0.25, "add", "empty")
+		var r := Rect2(-29.5 + i * 65.0, wy, ww, wh)   # seven, the outer two half cut by the screen
+		add.call("window_%s_backing" % SINS[i], r, "center", 1.0, "add", "backing", SIN_ART % SINS[i])
+		add.call("window_%s_glass" % SINS[i], r, "center", 1.0, "mix", "glass", SIN_ART % SINS[i])
+		add.call("window_%s_front" % SINS[i], r, "center", 1.0, "add", "empty")
 		a["window %s" % SINS[i]] = r.get_center()
-	add.call("chandelier", Rect2(136.5, ty + 46.0, 120, 36), "top center", 0.45, "mix", "empty")
-	a["chandelier hang"] = Vector2(196.5, ty + 46.0)
-	add.call("floor", Rect2(0, floor_y, W, H - floor_y), "top center", 0.25, "opaque", "floor", ART + "sg-wood.webp", true, true, 1.0)
-	add.call("fx_back", Rect2(0, 0, W, H), "center", 0.6, "per effect", "empty", "", true, true)
-	add.call("master", Rect2(mx, mt, ms, ms), "bottom center", 0.8, "mix", "master", MASTER_ART)
-	add.call("hem_haze", Rect2(30, mb - 44.0, 333, 80), "top center", 0.8, "mix", "haze")
-	var ck := 26.0 / 218.0
-	for side in ["left", "right"]:
-		var x: float = 16.0 if side == "left" else W - 16.0 - 26.0
-		var bh: float = BODY_CUT.size.y * ck
-		add.call("candle_%s_body" % side, Rect2(x, mb + 14.0 - bh, 26, bh), "bottom center", 0.8, "mix", "candle_body", ART + "candle_body.png")
-		var wx: float = x + (BODY_WICK.x * ck if side == "left" else 26.0 - BODY_WICK.x * ck)
-		var wyk: float = mb + 14.0 - 620.0 * ck
+	add.call("chandelier", Rect2(136.5, t + 50.0, 120, 36), "top center", 0.8, "mix", "empty")
+	a["chandelier hang"] = Vector2(196.5, t + 50.0)
+	add.call("fx_back", Rect2(0, 0, W, H), "center", 0.7, "per effect", "empty", "", true, true)
+	var ms := MASTER_PT
+	var mx := -89.0
+	var mt := ty - 402.0
+	add.call("master", Rect2(mx, mt, ms, ms), "bottom center", 0.4, "mix", "master", MASTER_ART)
+	add.call("table_top", Rect2(0, ty, W, H - ty), "top center", 0.0, "mix", "table", "", true, true)   # no file until the art is approved: a flat dark fill
+	add.call("table_light", Rect2(0, ty, W, H - ty), "top center", 0.0, "add", "table_light", "", true, true)
+	for side in CANDLES:
+		var c: Array = CANDLES[side]
+		var ck: float = c[1] / BODY_CUT.size.y
+		var cw: float = BODY_CUT.size.x * ck
+		var x: float = c[0] - cw / 2.0
+		var by: float = ty + c[2]
+		add.call("candle_%s_body" % side, Rect2(x, by - c[1], cw, c[1]), "bottom center", 0.0, "mix", "candle_body", ART + "candle_body.png")
+		var wx: float = x + (BODY_WICK.x * ck if side == "left" else cw - BODY_WICK.x * ck)
+		var wyk: float = by - 620.0 * ck
 		a["wick %s" % side] = Vector2(wx, wyk)
-		add.call("candle_%s_flame" % side, Rect2(wx - FLAME_WICK.x * ck, wyk - FLAME_WICK.y * ck, FLAME_PX.x * ck, FLAME_PX.y * ck), "the wick", 0.8, "add", "flame", ART + "candle_flame.png")
-		add.call("candle_%s_glow" % side, Rect2(wx - 16.0, wyk - 22.0, 32, 32), "center", 0.8, "add", "glow")
-	add.call("fx_front", Rect2(0, 0, W, H), "center", 0.9, "per effect", "empty", "", true, true)
-	add.call("haze_dust", Rect2(0, 0, W, H), "center", 1.0, "mix", "haze_dust", "", true, true)
-	add.call("fx_room_top", Rect2(0, 0, W, H), "center", 1.0, "per effect", "empty", "", true, true)
-	add.call("ui_title_backing", Rect2(16, ty - 2.0, 361, 48), "center", 0.0, "mix", "ui", "", false)
-	add.call("ui_title", Rect2(16, ty, 361, 44), "center", 0.0, "mix", "ui", "", false)
-	add.call("ui_play", Rect2(16, col_y, 361, 56), "center", 0.0, "mix", "ui", "", false)
-	add.call("ui_how_to_play", Rect2(16, col_y + 64.0, 176.5, 44), "center", 0.0, "mix", "ui", "", false)
-	add.call("ui_last_match_log", Rect2(200.5, col_y + 64.0, 176.5, 44), "center", 0.0, "mix", "ui", "", false)
-	add.call("ui_test_notes", Rect2(16, col_y + 116.0, 145, 44), "center", 0.0, "mix", "ui", "", false)
-	add.call("ui_version", Rect2(177, col_y + 116.0, 200, 44), "center", 0.0, "mix", "ui", "", false)
+		add.call("candle_%s_flame" % side, Rect2(wx - FLAME_WICK.x * ck, wyk - FLAME_WICK.y * ck, FLAME_PX.x * ck, FLAME_PX.y * ck), "the wick", 0.0, "add", "flame", ART + "candle_flame.png")
+		var g: float = 150.0 * ck
+		add.call("candle_%s_glow" % side, Rect2(wx - g, wyk - g * 1.2, g * 2.0, g * 2.0), "center", 0.0, "add", "glow")
+	for d in DICE:
+		add.call(d[0], Rect2(d[4] - d[2] / 2.0, ty + d[5] - d[2] / 2.0, d[2], d[2]), "center", 0.0, "mix", "die", DICE_ART % d[1], true, false, d[3])
+		a[str(d[0]).replace("_", " ")] = Vector2(d[4], ty + d[5])
+	add.call("fx_front", Rect2(0, 0, W, H), "center", 0.0, "per effect", "empty", "", true, true)
+	add.call("haze_dust", Rect2(0, 0, W, ty), "center", 0.2, "mix", "haze_dust", "", true, true)   # above the table's far edge only
+	add.call("fx_room_top", Rect2(0, 0, W, H), "center", 0.0, "mix", "empty", "", true, true)   # the vignette (step 2 of the build)
+	add.call("ui_title", Rect2(16, t + 32.0, 361, (TITLE_PT[0] + TITLE_PT[1]) * 0.78 + 8.0), "center", 0.0, "mix", "ui", "", false)
+	add.call("ui_play", Rect2(86.5, ty + 14.0, 220, bot - 70.0 - (ty + 14.0)), "center", 0.0, "mix", "ui", "", false)   # the tap area: the dice and the word
+	add.call("ui_play_label", Rect2(86.5, bot - 110.0, 220, 40), "center", 0.0, "mix", "ui", "", false)
+	for i in LINKS.size():
+		add.call(LINKS[i], Rect2(LINK_EDGES[i], bot - 66.0, LINK_EDGES[i + 1] - LINK_EDGES[i], 44), "center", 0.0, "mix", "ui", "", false)
+		a["link %d" % i] = Vector2(LINK_MID[i], bot - 44.0)
+	add.call("ui_version", Rect2(96.5, bot - 22.0, 200, 22), "center", 0.0, "mix", "ui", "", false)
 	var mk := ms / 998.0
 	for n in MARKS:
 		a[n] = Vector2(mx, mt) + MARKS[n] * mk
-	a["floor contact"] = Vector2(196.5, mb)
-	var half := ms / 2.0
-	var dx := ms * sin(deg_to_rad(SWAY))
-	var up := RISE + ms * BREATH + half * sin(deg_to_rad(SWAY))
-	var motion := Rect2(mx - ceilf(dx) - 1.0, mt - ceilf(up) - 1.0, ms + 2.0 * (ceilf(dx) + 1.0), ms + ceilf(up) + 1.0)
-	return {"slots": s, "anchors": a, "motion": motion, "cut_up": RISE + half * sin(deg_to_rad(SWAY)), "mb": mb}
+	# the Master's motion box: his square at every moment of his sway, breath and rise (his foot is hidden by the table)
+	var lean := ms * (1.0 + BREATH) * sin(deg_to_rad(SWAY))
+	var dip := ms / 2.0 * sin(deg_to_rad(SWAY))
+	var up := RISE + ms * BREATH + dip
+	var motion := Rect2(mx - lean, mt - up, ms + 2.0 * lean, ms + up + dip)
+	return {"slots": s, "anchors": a, "motion": motion, "table_y": ty, "mid": H / 2.0}
 
 
 ## One slot of a table, by name ({} if it has none).
@@ -316,13 +269,6 @@ func set_active(v: bool) -> void:
 	if v != active:
 		active = v
 		_sync()
-
-
-func set_hem_haze(v: bool) -> void:
-	hem_haze = v
-	if nodes.has("hem_haze"):
-		nodes.hem_haze.visible = v
-	_sync()
 
 
 func set_glow(v: bool) -> void:
@@ -393,6 +339,7 @@ func _add_mat() -> CanvasItemMaterial:
 func _tex(path: String) -> Texture2D:
 	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
 	if t == null:
+		missing.append(path)
 		push_error("room: no picture at %s" % path)
 	return t
 
@@ -415,6 +362,11 @@ func _picture(parent: Control, tex: Texture2D, flip := false) -> TextureRect:
 	return tr
 
 
+## The overscan a full-screen slot carries on each side: the camera's travel at its depth.
+static func over_of(sl: Dictionary) -> float:
+	return DRIFT * float(sl.depth) + SHAKE if sl.full else 0.0
+
+
 func _build() -> void:
 	for c in stage.get_children():
 		stage.remove_child(c)
@@ -424,15 +376,16 @@ func _build() -> void:
 	marks = {}
 	timed = []
 	glow_mats = []
-	floor_mat = null
+	candle_mats = []
+	missing = []
 	dust = null
 	var H: float = size.y / k
-	var back := ColorRect.new()   # behind everything, past the overscan
-	back.color = Color(0.03, 0.025, 0.04)
-	back.position = Vector2(-TRAVEL, -TRAVEL) * 2.0
-	back.size = Vector2(W, H) + Vector2(TRAVEL, TRAVEL) * 4.0
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(back)
+	var far := ColorRect.new()   # behind everything, past the overscan
+	far.color = BACK_COLOR
+	far.position = -Vector2.ONE * (DRIFT + SHAKE) * 2.0
+	far.size = Vector2(W, H) + Vector2.ONE * (DRIFT + SHAKE) * 4.0
+	far.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(far)
 	for sl in table.slots:
 		if not sl.room:
 			continue
@@ -446,38 +399,27 @@ func _build() -> void:
 		n.position = sl.rect.position
 		n.size = sl.rect.size
 		n.set_meta("depth", sl.depth)
-		n.set_meta("depth_to", sl.depth_to)
 		n.set_meta("blend", sl.blend)
 		n.set_meta("src", sl.src)
 		rig.add_child(n)
 		nodes[sl.name] = n
 		rigs[sl.name] = rig
-		var over: float = TRAVEL * sl.depth_to if sl.full else 0.0   # past its rect on every side, for the camera's travel
+		var over: float = over_of(sl)   # past its rect on every side, for the camera's travel
 		match sl.kind:
-			"tile":
-				var m := _mat(TILE_SHADER, sl.name == "ceiling")
-				m.set_shader_parameter("tile", _tex(sl.src))
-				m.set_shader_parameter("origin", sl.rect.position - Vector2(over, over))
-				m.set_shader_parameter("size_pt", sl.rect.size + Vector2(over, over) * 2.0)
-				m.set_shader_parameter("tile_pt", TILE)
-				m.set_shader_parameter("stars", 0.45 if sl.name == "ceiling" else 0.0)
+			"back":
 				var art := ColorRect.new()
-				art.material = m
+				art.color = BACK_COLOR
 				_fill(n, art, over)
-			"floor":
-				floor_mat = _mat(FLOOR_SHADER)
-				floor_mat.set_shader_parameter("tile", _tex(sl.src))
-				floor_mat.set_shader_parameter("origin", sl.rect.position - Vector2(over, over))
-				floor_mat.set_shader_parameter("size_pt", sl.rect.size + Vector2(over, over) * 2.0)
-				floor_mat.set_shader_parameter("top_y", sl.rect.position.y)
-				floor_mat.set_shader_parameter("tall", sl.rect.size.y)
-				floor_mat.set_shader_parameter("tile_pt", TILE)
-				floor_mat.set_shader_parameter("narrow", FLOOR_NARROW)
-				floor_mat.set_shader_parameter("d0", sl.depth)
-				floor_mat.set_shader_parameter("d1", sl.depth_to)
+			"table":
+				# the placeholder until the table's art is approved: a flat dark fill. Its far edge is its own top (no
+				# overscan there: the edge is where it is drawn); it runs off the sides and the bottom.
 				var art := ColorRect.new()
-				art.material = floor_mat
+				art.color = TABLE_COLOR
 				_fill(n, art, over)
+				art.position.y = 0.0
+				art.size.y = n.size.y + over
+			"table_light":
+				pass   # step 2 of the build: the three pools
 			"backing":
 				var m := _mat(BACKING_SHADER, true)
 				m.set_shader_parameter("glass", _tex(sl.src))
@@ -485,7 +427,7 @@ func _build() -> void:
 				var art := ColorRect.new()
 				art.material = m
 				_fill(n, art)
-			"picture":
+			"glass":
 				_picture(n, _tex(sl.src))
 			"master":
 				var tex := _tex(sl.src)
@@ -496,18 +438,6 @@ func _build() -> void:
 					at.region = Rect2(0, 0, tex.get_height(), tex.get_height())
 					tex = at
 				_picture(n, tex)
-				n.pivot_offset = Vector2(sl.rect.size.x / 2.0, sl.rect.size.y)
-			"haze":
-				var m := _mat(HAZE_SHADER, true)
-				m.set_shader_parameter("size_pt", sl.rect.size)
-				var cut: float = table.mb - sl.rect.position.y
-				m.set_shader_parameter("solid_from", cut - HAZE_ABOVE)
-				m.set_shader_parameter("solid_to", cut + HAZE_BELOW)
-				m.set_shader_parameter("side", HAZE_SIDE)
-				var art := ColorRect.new()
-				art.material = m
-				_fill(n, art)
-				n.visible = hem_haze
 			"candle_body":
 				var at := AtlasTexture.new()
 				at.atlas = _tex(sl.src)
@@ -527,6 +457,9 @@ func _build() -> void:
 				var art := ColorRect.new()
 				art.material = m
 				_fill(n, art)
+			"die":
+				_picture(n, _tex(sl.src))
+				n.rotation = deg_to_rad(sl.turn)
 			"haze_dust":
 				var m := _mat(VEIL_SHADER, true)
 				m.set_shader_parameter("size_pt", sl.rect.size + Vector2(over, over) * 2.0)
@@ -560,15 +493,19 @@ func _build() -> void:
 			n.pivot_offset = Vector2(sl.rect.size.x / 2.0, 0)
 		elif sl.pivot == "bottom center":
 			n.pivot_offset = Vector2(sl.rect.size.x / 2.0, sl.rect.size.y)
-	# the anchors: each a node on the thing it belongs to, so it moves with it
+	# the anchors: each a node on the thing it belongs to, so it moves with it (the links' are the menu's, not the room's)
 	for name in table.anchors:
 		var on := "master"
+		if name.begins_with("link "):
+			continue
 		if name.begins_with("window "):
 			on = "window_%s_glass" % name.get_slice(" ", 1)
 		elif name == "chandelier hang":
 			on = "chandelier"
 		elif name.begins_with("wick "):
 			on = "candle_%s_flame" % name.get_slice(" ", 1)
+		elif name.begins_with("dice "):
+			on = name.replace(" ", "_")
 		var mk := Control.new()
 		mk.name = "anchor_" + name.replace(" ", "_")
 		mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -640,19 +577,18 @@ func _apply() -> void:
 	if nodes.is_empty():
 		return
 	var t := clock
+	# the camera: the drift moves a slot by its depth (the table, depth 0, not at all); the push-in grows it by 1 minus
+	# its depth about the screen's center (the table most, the arcade not at all); a shake moves every slot alike
 	cam = Vector2(DRIFT * sin(TAU * t / DRIFT_X_S), DRIFT * sin(TAU * t / DRIFT_Y_S))
-	cam += SHAKE * trauma * trauma * Vector2(sin(t * 47.0), sin(t * 61.0 + 1.3))
+	jolt = SHAKE * trauma * trauma * Vector2(sin(t * 47.0), sin(t * 61.0 + 1.3))
 	var u: float = clampf((t - push_at) / PUSH_S, 0.0, 1.0) if push_at >= 0.0 else 0.0
 	push = u * u * (3.0 - 2.0 * u)
 	var c := Vector2(W / 2.0, size.y / k / 2.0)
 	for name in rigs:
 		var d: float = nodes[name].get_meta("depth")
-		var z: float = 1.0 + PUSH * push * d
+		var z: float = 1.0 + PUSH * push * (1.0 - d)
 		rigs[name].scale = Vector2(z, z)
-		rigs[name].position = c * (1.0 - z) + cam * d
-	if floor_mat != null:
-		floor_mat.set_shader_parameter("cam", cam)
-		floor_mat.set_shader_parameter("push", PUSH * push)
+		rigs[name].position = c * (1.0 - z) + cam * d + jolt
 	for m in timed:
 		m.set_shader_parameter("t", t)
 	var ms: Control = nodes.master
@@ -673,6 +609,8 @@ func _apply() -> void:
 		fn.modulate = Color(energy, energy, energy, 1.0) * (1.0 + f[2])
 		fn.modulate.a = 1.0
 		glow_mats[i].set_shader_parameter("level", (1.0 + f[2] * 2.0) * energy)
+		for cm in candle_mats:
+			cm.set_shader_parameter("level%d" % i, 1.0 + f[2] * 2.0)
 
 
 ## Where an anchor is now, in this node's units (the room's own, from its top-left).

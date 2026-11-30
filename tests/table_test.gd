@@ -1428,33 +1428,82 @@ func test_menus() -> void:
 	check("until the next match's first roll", h.last_log == null)
 
 
-## The home screen's room (ui/room.gd; the slot sheet Ben approved on 2026-11-29). The slot table gives the sheet's
-## numbers; the menu's first child is the room; every room slot is built as a node of its name at its rect with its depth
-## and blend; the title and buttons sit at the ui_* rects, every button 44 points or taller; nothing but the hem haze and
-## the full-screen layers enters the Master's motion box, and his motion stays inside it; the clock stays at zero and no
-## particle emits with Reduce Motion on, while still and headless (animate off); with motion on the clock runs.
+## The home screen's room (ui/room.gd), "you sit at the Master's table" (Ben approved the layout on 2026-11-30; the sheet
+## is build/table_blockout/slot_sheet.md). The slot table gives the sheet's numbers at the three sizes; the menu's first
+## child is the room; every room slot is built as a node of its name at its rect with its depth and blend, and no picture
+## is missing; the tap areas sit at the ui_* rects, 44 points or more each way, below the screen's middle, in the safe
+## area; the camera drifts a slot by its depth, pushes in by 1 minus its depth and shakes every depth alike; the Master's
+## motion stays inside his motion box and his foot under the table's far edge; the clock stays at zero and no particle
+## emits with Reduce Motion on, while still and headless (animate off); with motion on the clock runs.
 func test_room() -> void:
 	var Room = preload("res://ui/room.gd")
-	var sheet := {"ceiling": [0, 0, 393, 146], "wall": [0, 146, 393, 414], "window_envy_backing": [6, 152, 51, 174.6], "window_envy_glass": [6, 152, 51, 174.6],
-		"window_lust_front": [336, 152, 51, 174.6], "chandelier": [136.5, 109, 120, 36], "floor": [0, 560, 393, 292], "fx_back": [0, 0, 393, 852],
-		"master": [55, 346, 283, 283], "hem_haze": [30, 585, 333, 80], "candle_left_body": [16, 568.9, 26, 74.1], "candle_left_flame": [23, 550, 11.8, 20],
-		"candle_left_glow": [13.5, 547.1, 32, 32], "candle_right_body": [351, 568.9, 26, 74.1], "candle_right_flame": [357.1, 550, 11.8, 20],
-		"candle_right_glow": [347.5, 547.1, 32, 32], "fx_front": [0, 0, 393, 852], "haze_dust": [0, 0, 393, 852], "fx_room_top": [0, 0, 393, 852],
-		"ui_title_backing": [16, 61, 361, 48], "ui_title": [16, 63, 361, 44], "ui_play": [16, 658, 361, 56], "ui_how_to_play": [16, 722, 176.5, 44],
-		"ui_last_match_log": [200.5, 722, 176.5, 44], "ui_test_notes": [16, 774, 145, 44], "ui_version": [177, 774, 200, 44]}
+	# name -> x, y, w, h, depth, blend, at 393 x 852: from build/room_tools/blockout_table.py, which wrote the sheet
+	var sheet := {"back": [0, 0, 393, 852, 1, "opaque"], "window_envy_backing": [-29.5, 96, 62, 212.252, 1, "add"], "window_envy_glass": [-29.5, 96, 62, 212.252, 1, "mix"],
+		"window_envy_front": [-29.5, 96, 62, 212.252, 1, "add"], "window_gluttony_backing": [35.5, 96, 62, 212.252, 1, "add"], "window_gluttony_glass": [35.5, 96, 62, 212.252, 1, "mix"],
+		"window_gluttony_front": [35.5, 96, 62, 212.252, 1, "add"], "window_greed_backing": [100.5, 96, 62, 212.252, 1, "add"], "window_greed_glass": [100.5, 96, 62, 212.252, 1, "mix"],
+		"window_greed_front": [100.5, 96, 62, 212.252, 1, "add"], "window_pride_backing": [165.5, 96, 62, 212.252, 1, "add"], "window_pride_glass": [165.5, 96, 62, 212.252, 1, "mix"],
+		"window_pride_front": [165.5, 96, 62, 212.252, 1, "add"], "window_wrath_backing": [230.5, 96, 62, 212.252, 1, "add"], "window_wrath_glass": [230.5, 96, 62, 212.252, 1, "mix"],
+		"window_wrath_front": [230.5, 96, 62, 212.252, 1, "add"], "window_sloth_backing": [295.5, 96, 62, 212.252, 1, "add"], "window_sloth_glass": [295.5, 96, 62, 212.252, 1, "mix"],
+		"window_sloth_front": [295.5, 96, 62, 212.252, 1, "add"], "window_lust_backing": [360.5, 96, 62, 212.252, 1, "add"], "window_lust_glass": [360.5, 96, 62, 212.252, 1, "mix"],
+		"window_lust_front": [360.5, 96, 62, 212.252, 1, "add"], "chandelier": [136.5, 109, 120, 36, 0.8, "mix"], "fx_back": [0, 0, 393, 852, 0.7, "per effect"],
+		"master": [-89, 170, 546, 546, 0.4, "mix"], "table_top": [0, 572, 393, 280, 0, "mix"], "table_light": [0, 572, 393, 280, 0, "add"],
+		"candle_left_body": [18.651, 412, 66.699, 190, 0, "mix"], "candle_left_flame": [36.702, 363.353, 30.29, 51.401, 0, "add"], "candle_left_glow": [7.33, 357.233, 91.787, 91.787, 0, "add"],
+		"candle_right_body": [330.549, 473, 50.902, 145, 0, "mix"], "candle_right_flame": [342.457, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.042, 431.205, 70.048, 70.048, 0, "add"],
+		"dice_five": [133, 609, 78, 78, 0, "mix"], "dice_two": [199, 629, 74, 74, 0, "mix"], "dice_skull": [179, 585, 58, 58, 0, "mix"],
+		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
+		"ui_title": [16, 91, 361, 104.72, 0, "mix"], "ui_play": [86.5, 586, 220, 162, 0, "mix"], "ui_play_label": [86.5, 708, 220, 40, 0, "mix"],
+		"ui_how_to_play": [16, 752, 119.887, 44, 0, "mix"], "ui_last_match_log": [135.887, 752, 134.575, 44, 0, "mix"], "ui_test_notes": [270.462, 752, 106.538, 44, 0, "mix"],
+		"ui_version": [96.5, 796, 200, 22, 0, "mix"]}
+	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(172, 648), "dice two": Vector2(236, 666), "dice skull": Vector2(208, 614), "link 0": Vector2(64.45, 774), "link 1": Vector2(203.175, 774), "link 2": Vector2(335.225, 774), "crown": Vector2(184.547, 202.826), "eye socket L": Vector2(167.04, 271.212), "eye socket R": Vector2(203.695, 271.212), "fiddle": Vector2(239.257, 366.954), "bow hand": Vector2(91.541, 503.727)}
 	var t0: Dictionary = Room.layout(59.0, 34.0, 852.0)
 	var off := []
 	for name in sheet:
 		var sl: Dictionary = Room.slot_of(t0, name)
 		var w: Array = sheet[name]
-		if sl.is_empty() or absf(sl.rect.position.x - w[0]) > 0.06 or absf(sl.rect.position.y - w[1]) > 0.06 or absf(sl.rect.size.x - w[2]) > 0.06 or absf(sl.rect.size.y - w[3]) > 0.06:
+		if sl.is_empty() or absf(sl.rect.position.x - w[0]) > 0.01 or absf(sl.rect.position.y - w[1]) > 0.01 or absf(sl.rect.size.x - w[2]) > 0.01 or absf(sl.rect.size.y - w[3]) > 0.01:
 			off.append("%s %s" % [name, str(sl.get("rect", "missing"))])
-	var kinds := {}
-	for sl in t0.slots:
-		kinds["%s %s %s" % [sl.name.get_slice("_", 0) if sl.name.begins_with("window") else sl.name, str(sl.depth), sl.blend]] = true
-	check("room: the slot table gives the approved sheet's rects at 393 x 852 (44 slots, 16 anchors; %s)" % "; ".join(off), off.is_empty() and t0.slots.size() == 44 and t0.anchors.size() == 16
-		and t0.motion == Rect2(48, 327, 297, 302) and Room.slot_of(t0, "master").depth == 0.8 and Room.slot_of(t0, "floor").depth_to == 1.0 and Room.slot_of(t0, "ceiling").depth == 0.15
-		and Room.slot_of(t0, "window_pride_backing").blend == "add" and Room.slot_of(t0, "window_pride_glass").blend == "mix" and Room.slot_of(t0, "candle_left_flame").blend == "add")
+		elif sl.room and (absf(sl.depth - w[4]) > 0.0001 or (w[5] != "per effect" and sl.blend != w[5])):
+			off.append("%s depth %s blend %s" % [name, str(sl.depth), sl.blend])
+	for name in anchors:
+		if not t0.anchors.has(name) or (t0.anchors[name] - anchors[name]).length() > 0.01:
+			off.append("anchor %s %s" % [name, str(t0.anchors.get(name, "missing"))])
+	var mo: Rect2 = Rect2(-94.718, 155.81, 557.435, 560.19)   # the sheet's motion box (it leaves out what his corners rise and dip as he sways)
+	check("room: the slot table gives the sheet's rects, depths and blends at 393 x 852 (46 slots, 21 anchors; %s)" % "; ".join(off.slice(0, 5)), off.is_empty() and t0.slots.size() == 46 and sheet.size() == 46
+		and t0.anchors.size() == 21 and anchors.size() == 21 and t0.motion.grow(0.01).encloses(mo) and t0.motion.size.x - mo.size.x < 1.0 and t0.motion.size.y - mo.size.y < 6.0
+		and t0.table_y == 572.0 and t0.mid == 426.0 and Room.slot_of(t0, "table_top").src == "" and Room.slot_of(t0, "dice_five").turn == -14.0)
+	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top), the
+	# three links (w, w, w, h, top), the wicks (left, right), the crown, the title's bottom
+	var lines := {"iphone": [572, 220, 162, 586, 120, 135, 107, 44, 752, 412, 473, 203, 196], "iphone17": [588, 225, 166, 603, 123, 138, 109, 45, 772, 425, 487, 211, 202],
+		"iphone_max": [647, 246, 181, 662, 134, 151, 119, 49, 848, 468, 536, 233, 215]}
+	for device in TableScreen.SUPPORTED:
+		var d: Dictionary = TableScreen.DEVICES[device]
+		var u: float = d.w / 393.0
+		var tb: Dictionary = Room.layout(d.t / u, d.b / u, d.h / u)
+		var play: Rect2 = Room.slot_of(tb, "ui_play").rect
+		var l0: Rect2 = Room.slot_of(tb, "ui_how_to_play").rect
+		var l1: Rect2 = Room.slot_of(tb, "ui_last_match_log").rect
+		var l2: Rect2 = Room.slot_of(tb, "ui_test_notes").rect
+		var got := [tb.table_y * u, play.size.x * u, play.size.y * u, play.position.y * u, l0.size.x * u, l1.size.x * u, l2.size.x * u, l0.size.y * u, l0.position.y * u,
+			tb.anchors["wick left"].y * u, tb.anchors["wick right"].y * u, tb.anchors["crown"].y * u, Room.slot_of(tb, "ui_title").rect.end.y * u]
+		var diff := []
+		for i in got.size():
+			if absf(got[i] - lines[device][i]) > 0.5001:
+				diff.append("%d: %.1f, sheet %d" % [i, got[i], lines[device][i]])
+		# what the layout must hold at every supported size: everything tapped is 44 points or more each way, below the
+		# screen's middle and above the safe bottom; the left flame is above the middle (the right one may be below: Ben,
+		# 2026-11-30); the title ends above the Master's eyes; the links meet without a gap or an overlap
+		var rules := []
+		for nm in ["ui_play", "ui_how_to_play", "ui_last_match_log", "ui_test_notes"]:
+			var r: Rect2 = Room.slot_of(tb, nm).rect
+			if r.size.x * u < 44.0 or r.size.y * u < 44.0 or r.position.y < tb.mid or r.end.y > d.h / u - d.b / u + 0.001 or r.position.x < 0.0 or r.end.x > 393.0:
+				rules.append("%s %s" % [nm, str(r)])
+		if tb.anchors["wick left"].y >= tb.mid:
+			rules.append("the left wick below the middle")
+		if absf(l0.end.x - l1.position.x) > 0.001 or absf(l1.end.x - l2.position.x) > 0.001:
+			rules.append("the links do not meet")
+		if Room.slot_of(tb, "ui_title").rect.position.y < d.t / u or Room.slot_of(tb, "ui_version").rect.end.y > d.h / u - d.b / u + 0.001:
+			rules.append("the title or the version outside the safe area")
+		check("room at %s: the sheet's numbers for this size (%s), every tap area 44 points or more, below the middle, in the safe area (%s)" % [device, "; ".join(diff), "; ".join(rules)], diff.is_empty() and rules.is_empty())
 	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
 		var d: Dictionary = TableScreen.DEVICES[device]
@@ -1472,6 +1521,7 @@ func test_room() -> void:
 			and (Room.slot_of(room.table, "master").rect.position - Room.slot_of(want, "master").rect.position).length() < 0.05)
 		var bad := []
 		var n_room := 0
+		var order := []
 		for sl in room.table.slots:
 			if not sl.room:
 				continue
@@ -1480,34 +1530,35 @@ func test_room() -> void:
 			if n == null or not is_instance_valid(n) or n.name != sl.name:
 				bad.append("%s not built" % sl.name)
 				continue
-			if (n.position - sl.rect.position).length() > 0.01 or (n.size - sl.rect.size).length() > 0.01 or n.get_meta("depth") != sl.depth or n.get_meta("blend") != sl.blend or n.get_meta("depth_to") != sl.depth_to:
+			order.append(room.rigs[sl.name].get_index())
+			if (n.position - sl.rect.position).length() > 0.01 or (n.size - sl.rect.size).length() > 0.01 or n.get_meta("depth") != sl.depth or n.get_meta("blend") != sl.blend:
 				bad.append("%s %s depth %s %s" % [sl.name, str(Rect2(n.position, n.size)), str(n.get_meta("depth")), n.get_meta("blend")])
+			if absf(n.rotation - deg_to_rad(sl.turn)) > 0.0001 and sl.name != "master" and not sl.name.ends_with("_flame"):
+				bad.append("%s turned %.1f" % [sl.name, rad_to_deg(n.rotation)])
 			if sl.src != "" and not ResourceLoader.exists(sl.src):
 				bad.append("%s: no file %s" % [sl.name, sl.src])
-			if (n.get_global_rect().position - sl.rect.position * room.stage.scale.x).length() > 0.5:
-				bad.append("%s drawn at %s" % [sl.name, str(n.get_global_rect().position / room.stage.scale.x)])
-		check("room at %s: every room slot is a node of its name at its rect, with its depth and blend, and its file is there (%d slots; %s)" % [device, n_room, "; ".join(bad.slice(0, 4))], bad.is_empty() and n_room == 37)
-		var in_box := []
-		for sl in room.table.slots:
-			if sl.name != "master" and sl.rect.intersects(room.table.motion) and not (sl.name == "hem_haze" or sl.full):
-				in_box.append(sl.name)
-		check("room at %s: only the hem haze and the full-screen layers overlap the Master's motion box %s (%s)" % [device, str(room.table.motion), ", ".join(in_box)], in_box.is_empty())
+			# where it is drawn: its pivot (a turn does not move it) at its place in the room's own pixels
+			if (n.get_global_transform() * n.pivot_offset - (sl.rect.position + n.pivot_offset) * room.stage.scale.x).length() > 0.5:
+				bad.append("%s drawn at %s" % [sl.name, str(n.get_global_transform() * n.pivot_offset / room.stage.scale.x)])
+		var sorted := order.duplicate()
+		sorted.sort()
+		check("room at %s: every room slot is a node of its name at its rect, with its depth, blend and turn, drawn in the table's order, and no picture is missing (%d slots; %s; missing %s)" % [device, n_room, "; ".join(bad.slice(0, 4)), str(room.missing)],
+			bad.is_empty() and n_room == 39 and order == sorted and room.missing.is_empty() and room.rigs.table_top.get_index() > room.rigs.master.get_index())
 		var out := []
 		var ms: Control = room.nodes.master
+		var edge: float = room.table.table_y
 		for step in 200:
 			room.clock = step * 0.24   # 48 s: every period of his motion, more than once
 			room._apply()
 			for c in [Vector2.ZERO, Vector2(ms.size.x, 0), ms.size, Vector2(0, ms.size.y)]:
 				var p: Vector2 = ms.get_transform() * c
-				# his bottom corners dip under his cut edge as he sways (the pivot is its center): that part must be inside the hem
-				# haze's fully opaque band, which is what hides the edge
-				var box: Rect2 = room.table.motion.grow(0.01)
-				var under: bool = p.y > box.end.y and p.y <= room.table.mb + Room.HAZE_BELOW and p.x >= box.position.x and p.x <= box.end.x and Room.slot_of(room.table, "hem_haze").rect.has_point(p)
-				if not box.has_point(p) and not under and out.size() < 3:
+				var low: bool = c.y > 0.0
+				# his top corners stay in the box; his bottom corners stay under the table's far edge, which hides his cut edge
+				if (not room.table.motion.grow(0.01).has_point(p) or (low and p.y < edge + 100.0)) and out.size() < 3:
 					out.append("%.1f s: %s" % [room.clock, str(p)])
 		room.clock = 0.0
 		room._apply()
-		check("room at %s: the Master's sway, breath and rise stay inside his motion box, his cut edge inside the hem haze's opaque band (%s)" % [device, "; ".join(out)], out.is_empty())
+		check("room at %s: the Master's sway, breath and rise stay inside his motion box %s, his foot 100 points or more under the table's far edge (%s)" % [device, str(room.table.motion), "; ".join(out)], out.is_empty())
 		var ui_bad := []
 		var o: Vector2 = h.global_position
 		for pair in [["play", "ui_play"], ["main_rules", "ui_how_to_play"], ["last_log", "ui_last_match_log"], ["notes", "ui_test_notes"]]:
@@ -1518,18 +1569,20 @@ func test_room() -> void:
 			var g: Rect2 = h.btn[pair[0]].get_global_rect()
 			if (g.position - r.position * kp).length() > 1.0 or (g.size - r.size * kp).length() > 1.0:
 				ui_bad.append("%s at %s, not %s" % [pair[0], str(g), str(Rect2(r.position * kp, r.size * kp))])
-			if g.size.y < 44.0 * kp - 0.5 or g.size.x < 44.0 * kp - 0.5 or not Rect2(o, h.size).grow(0.5).encloses(g):
-				ui_bad.append("%s under 44 points or outside the safe area" % pair[0])
+			if g.size.y < 44.0 * kp - 0.5 or g.size.x < 44.0 * kp - 0.5 or not Rect2(o, h.size).grow(0.5).encloses(g) or g.position.y < tall_of(device) / 2.0:
+				ui_bad.append("%s under 44 points, outside the safe area or above the middle" % pair[0])
+			if not (h.btn[pair[0]].get_theme_stylebox("normal") is StyleBoxEmpty):
+				ui_bad.append("%s has a box" % pair[0])
 		var tr: Rect2 = Room.slot_of(want, "ui_title").rect
 		var f: Font = h.menu_title.get_theme_font("font")
-		check("room at %s: Play, How to play, Last match log and Test notes at their rects, 44 points or taller, in the safe area; the title live text in Cinzel Bold at its rect; Last match log off with no last match (%s)" % [device, "; ".join(ui_bad)],
+		check("room at %s: Play's tap area, How to play, Last match log and Test notes at their rects, 44 points or more, in the safe area, below the middle, no boxes; the title live text in Cinzel Bold at its rect; Last match log off with no last match (%s)" % [device, "; ".join(ui_bad)],
 			ui_bad.is_empty() and (h.menu_title.get_global_rect().position - tr.position * kp).length() < 1.0 and h.menu_title.text == "Sinners' Gambit"
-			and f is FontVariation and f.variation_opentype == h.cinzel_bold.variation_opentype and h.btn.last_log.disabled)
+			and f is FontVariation and f.variation_opentype == h.cinzel_bold.variation_opentype and h.btn.last_log.disabled and h.btn.play.text == "")
 		var marks_bad := []
-		for name in room.table.anchors:
+		for name in room.marks:
 			if (room.anchor_at(name) - room.table.anchors[name] * room.k).length() > 0.5:
 				marks_bad.append(name)
-		check("room at %s: the 16 anchors are nodes at their places (%s)" % [device, ", ".join(marks_bad)], marks_bad.is_empty() and room.marks.size() == 16)
+		check("room at %s: the 18 room anchors are nodes at their places (%s)" % [device, ", ".join(marks_bad)], marks_bad.is_empty() and room.marks.size() == 18 and room.marks.has("dice skull") and not room.marks.has("link 0"))
 	TableScreen.fake_device = ""
 	# the clock: at zero and no particle while nothing may move; running with motion on
 	await screen([], 1, true)
@@ -1545,10 +1598,44 @@ func test_room() -> void:
 	room.clock = 2.0
 	room._apply()
 	var rig_at: Vector2 = room.rigs.master.position
-	var want_at: Vector2 = room.cam * 0.8
+	var want_at: Vector2 = room.cam * 0.4
 	check("room: a rig follows a fractional camera offset (the master's rig at %s for a camera at %s), and the room's viewport does not snap Controls to whole units (the window's still does)" % [str(rig_at), str(room.cam)],
 		not room.vp.gui_snap_controls_to_pixels and root.gui_snap_controls_to_pixels and (rig_at - want_at).length() < 0.0001
 		and absf(rig_at.x - roundf(rig_at.x)) > 0.05 and absf(rig_at.y - roundf(rig_at.y)) > 0.05)
+	# the camera's rule: the drift by depth (the table and what stands on it do not drift, the arcade most)
+	var c_mid := Vector2(Room.W / 2.0, room.size.y / room.k / 2.0)
+	var still_rigs := true
+	for nm in ["table_top", "table_light", "candle_left_body", "candle_right_flame", "dice_five", "dice_two", "dice_skull", "fx_front", "fx_room_top"]:
+		still_rigs = still_rigs and room.rigs[nm].position == Vector2.ZERO and room.rigs[nm].scale == Vector2.ONE
+	check("room, the drift: a depth 0 slot does not move, a depth 1 slot moves by the whole drift %s, the Master by 0.4 of it" % str(room.cam),
+		still_rigs and room.cam.length() > 1.0 and (room.rigs.back.position - room.cam).length() < 0.0001 and (room.rigs.window_pride_glass.position - room.cam).length() < 0.0001)
+	# ... the push-in at its full: by 1 minus depth, about the screen's center
+	room.push_at = room.clock - Room.PUSH_S
+	room._apply()
+	var z0: float = room.rigs.table_top.scale.x
+	var zm: float = room.rigs.master.scale.x
+	check("room, the push-in at its full: the table (depth 0) grows by %.3f about the screen's center, the arcade (depth 1) not at all, the Master by 0.6 of it (%.4f)" % [z0 - 1.0, zm],
+		room.push == 1.0 and absf(z0 - (1.0 + Room.PUSH)) < 0.00001 and (room.rigs.table_top.position - c_mid * (1.0 - z0)).length() < 0.0001
+		and room.rigs.back.scale == Vector2.ONE and (room.rigs.back.position - room.cam).length() < 0.0001
+		and absf(zm - (1.0 + Room.PUSH * 0.6)) < 0.00001 and (room.rigs.master.position - (c_mid * (1.0 - zm) + room.cam * 0.4)).length() < 0.0001)
+	room.push_at = -1.0
+	# ... a shake: the same at every depth
+	room.trauma = 1.0
+	room._apply()
+	check("room, a shake: every slot moves by the same %s (the table, the Master less his drift, the arcade less its drift), 4 points at the most" % str(room.jolt),
+		room.jolt.length() > 0.01 and absf(room.jolt.x) <= Room.SHAKE and absf(room.jolt.y) <= Room.SHAKE and (room.rigs.table_top.position - room.jolt).length() < 0.0001
+		and (room.rigs.master.position - room.cam * 0.4 - room.jolt).length() < 0.0001 and (room.rigs.back.position - room.cam - room.jolt).length() < 0.0001)
+	# the overscan: a full-screen slot's picture covers the screen at the far end of its travel
+	var thin := []
+	for sl in room.table.slots:
+		if sl.room and sl.full and room.nodes[sl.name].get_child_count() > 0 and room.nodes[sl.name].get_child(0) is ColorRect:
+			var art: Control = room.nodes[sl.name].get_child(0)
+			var travel: float = Room.DRIFT * sl.depth + Room.SHAKE
+			var top_free: bool = sl.name == "table_top" or sl.name == "table_light"   # its far edge is its own top
+			if art.position.x > -travel + 0.001 or art.position.x + art.size.x < sl.rect.size.x + travel - 0.001 or art.position.y + art.size.y < sl.rect.size.y + travel - 0.001 or (not top_free and art.position.y > -travel + 0.001) or (top_free and art.position.y != 0.0):
+				thin.append(sl.name)
+	check("room: every full-screen slot's picture reaches past its rect by its travel (drift by depth, plus the shake); the table's far edge is its own top (%s)" % ", ".join(thin), thin.is_empty())
+	room.trauma = 0.0
 	room.clock = 0.0
 	room._apply()
 	# the menu's fade-in: with Reduce Motion on the title and buttons are there on the first frame; with it off they fade
@@ -1578,7 +1665,8 @@ func test_room() -> void:
 	h._refresh()
 	await create_timer(0.3).timeout
 	var moved: bool = room.nodes.master.rotation != 0.0 and room.rigs.master.position != Vector2.ZERO and room.nodes.candle_left_flame.rotation != 0.0
-	check("room, motion on: the clock runs (%.2f s), the dust emits, the Master, the camera and the flames move" % room.clock, room.clock > 0.1 and room.running and room.dust.emitting and moved)
+	var table_still: bool = room.rigs.table_top.position == Vector2.ZERO and room.rigs.dice_five.position == Vector2.ZERO and absf(room.nodes.dice_five.rotation - deg_to_rad(-14.0)) < 0.0001 and room.nodes.candle_left_body.rotation == 0.0
+	check("room, motion on: the clock runs (%.2f s), the dust emits, the Master, the camera and the flames move; the table, the candles' bodies and the dice do not" % room.clock, room.clock > 0.1 and room.running and room.dust.emitting and moved and table_still)
 	var c0: float = room.clock
 	h.reduce_motion = true
 	h._refresh()
@@ -1592,16 +1680,16 @@ func test_room() -> void:
 	h._refresh()
 	await frames(2)
 	check("room, still: the clock at zero and held, no particle emits", room.clock == 0.0 and not room.running and not room.dust.emitting)
-	# the switches
-	room.set_hem_haze(false)
-	var haze_off: bool = not room.nodes.hem_haze.visible
-	room.set_hem_haze(true)
+	# the switch
 	room.set_glow(true)
 	var glow_on: bool = room.vp.use_hdr_2d and room.env_node != null
 	room.set_glow(false)
 	await frames(2)
-	check("room: the hem haze switch hides its slot; the glow switch turns HDR 2D and glow on for the room's viewport only, and off again", haze_off and room.nodes.hem_haze.visible and glow_on and not room.vp.use_hdr_2d and room.env_node == null and not root.use_hdr_2d)
+	check("room: the glow switch turns HDR 2D and glow on for the room's viewport only, and off again", glow_on and not room.vp.use_hdr_2d and room.env_node == null and not root.use_hdr_2d)
 	# Play: at once while nothing may move; with motion on, after the camera's push-in
+	tap("play")
+	check("room, nothing may move: Play opens Sin selection at once", not h.main_menu.visible and can_tap("deal") and room.push_at < 0.0)
+	h.main_menu.visible = true
 	h.animate = true
 	h.reduce_motion = false
 	h._refresh()

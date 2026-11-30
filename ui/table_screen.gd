@@ -113,6 +113,7 @@ const DEVICES := {
 	"se": {"w": 375.0, "h": 667.0, "t": 20.0, "b": 0.0, "l": 0.0, "r": 0.0},
 	"iphone_max": {"w": 440.0, "h": 956.0, "t": 62.0, "b": 34.0, "l": 0.0, "r": 0.0},
 	"iphone17": {"w": 402.0, "h": 874.0, "t": 62.0, "b": 34.0, "l": 0.0, "r": 0.0},
+	"iphone15_max": {"w": 430.0, "h": 932.0, "t": 59.0, "b": 34.0, "l": 0.0, "r": 0.0},   # Ben's own phone: not a supported size, for the home screen's stills only (tools/room_shots.gd)
 	"mini_p": {"w": 756.0, "h": 1158.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"pro_p": {"w": 1032.0, "h": 1376.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"pro_half": {"w": 688.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
@@ -184,7 +185,7 @@ var final_box: Control       # FINAL ROUND · BEAT 1040, under the top bar
 var final_label: Label
 # Menus (0.27.0): the main menu the app opens on, the Menu in a match, and a confirm before leaving a match.
 var menu_first := false         # open on the main menu (ui/main.gd sets it; the tests start on the table)
-var main_menu: Control          # the room, and over it the title, Play, How to play, Last match log, Test notes, the version
+var main_menu: Control          # the room, and over it the title, Play's tap area, How to play, Last match log, Test notes, the version
 var room: Control               # the room (ui/room.gd): the main menu's first child, reaching the screen's edges
 var menu_col: Control           # the main menu's title, buttons and version, over the room
 var menu_title: Label           # "Sinners' Gambit", live text in Cinzel Bold
@@ -6392,9 +6393,11 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 
 
 ## The title (main menu), over the room: each piece at its rect of the room's slot table (Room.layout, the ui_* slots:
-## points of a 393-wide screen from the screen's top-left). The title in Cinzel Bold on its own backing, Play large, How to
-## play and Last match log side by side, Test notes with the version beside it. Nothing moves between states: Last match
-## log keeps its place and is off while there is no last match.
+## points of a 393-wide screen from the screen's top-left). No piece has a box: the room is the picture. Play is a tap
+## area over the dice that draws nothing. Nothing moves between states: Last match log keeps its place and is off while
+## there is no last match.
+## The lettering is not built yet (step 3 of build/table_blockout/paper_round.md): the title is still one line, the
+## links still say what they said, and the word under the dice (ui_play_label) is not drawn.
 func _fill_main() -> void:
 	var was_k := pt_k
 	pt_k = (size.x + safe_l + safe_r) / Room.W   # this fill is in the room's points
@@ -6406,10 +6409,6 @@ func _fill_main() -> void:
 	menu_col = Control.new()
 	menu_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(main_menu, menu_col, Rect2(0, 0, size.x / pt_k, size.y / pt_k))
-	var back := Panel.new()
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	back.add_theme_stylebox_override("panel", _box(Color(BG, 0.92), LINE2, px(1), 6, Vector2.ZERO))
-	_put(menu_col, back, at.call("ui_title_backing"))
 	var tr: Rect2 = at.call("ui_title")
 	var fs_pt := 40.0
 	while fs_pt > 20.0 and _cinzel_w("Sinners' Gambit", fs_pt) > (tr.size.x - 16.0) * pt_k:
@@ -6419,8 +6418,9 @@ func _fill_main() -> void:
 	menu_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	menu_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(menu_col, menu_title, tr)
-	var play := _pb_button("play", "Play", _on_play, "main")
-	play.add_theme_font_size_override("font_size", fpx(20))
+	# Play: the tap area over the dice (the room draws them); a Button under the key "play", so a tap is a tap
+	var play := _pb_button("play", "", _on_play)
+	_flat(play)
 	_put(menu_col, play, at.call("ui_play"))
 	var small: Array = [[_pb_button("main_rules", "How to play", _on_main_rules), "ui_how_to_play"]]
 	menu_log_btn = _pb_button("last_log", "Last match log", _on_last_log)
@@ -6431,9 +6431,7 @@ func _fill_main() -> void:
 	for it in small:
 		var b: Button = it[0]
 		b.add_theme_font_size_override("font_size", fpx(14))
-		# its own backing: the words are read over the room's floor
-		for st in ["normal", "hover", "pressed", "disabled"]:
-			b.add_theme_stylebox_override(st, _box(Color(PANEL if st == "pressed" else BG, 0.92), LINE2 if st != "disabled" else LINE, px(1.5), 10, Vector2(px(8), 0)))
+		_flat(b)
 		_put(menu_col, b, at.call(it[1]))
 	var ver := _garamond_label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], 16, MUTED)
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -6441,6 +6439,12 @@ func _fill_main() -> void:
 	ver.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(menu_col, ver, at.call("ui_version"))
 	pt_k = was_k
+
+
+## A button with no box in any state (the main menu's: its words, or nothing, over the room).
+func _flat(b: Button) -> void:
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 
 
 ## Setup (Sin selection) and How to play: the players and Deal or Pick first; the rules on demand.
