@@ -991,6 +991,7 @@ func _room_sync() -> void:
 	if room == null:
 		return
 	room.set_safe(safe_t, safe_b)
+	room.set_notes(test_notes)
 	room.set_hold(not animate or reduce_motion)
 	room.set_active(main_menu.visible)
 
@@ -6414,12 +6415,13 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 ## - The three links: each a tap area that draws nothing, its word in capitals centered on its anchor, over a thin rule
 ##   with a fleur. A link that is off (Last match with no last match) is dimmer and has no rule or ornament.
 ## - The version beneath, above the home bar, in the off link's color (dimmer than the links).
-## Nothing moves between states: every tap area and every word has the same rect with or without a last match and with
-## Test notes on or off (off, that link is not there; the others stay).
+## Nothing moves between states: every tap area and every word has the same rect with or without a last match.
+## Test notes is a switch of the build, never changed while the app runs: on, three links across the row; off (the
+## released game), HOW TO PLAY and LAST MATCH centered as a pair (Room.layout's notes; Ben, 2026-11-30).
 func _fill_main() -> void:
 	var was_k := pt_k
 	pt_k = (size.x + safe_l + safe_r) / Room.W   # this fill is in the room's points
-	var tbl: Dictionary = Room.layout(safe_t / pt_k, safe_b / pt_k, (size.y + safe_t + safe_b) / pt_k)
+	var tbl: Dictionary = Room.layout(safe_t / pt_k, safe_b / pt_k, (size.y + safe_t + safe_b) / pt_k, test_notes)
 	var o: Vector2 = Vector2(safe_l, safe_t) / pt_k   # this screen sits inside the safe area
 	var at := func(name: String) -> Rect2:
 		var r: Rect2 = Room.slot_of(tbl, name).rect

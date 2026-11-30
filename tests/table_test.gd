@@ -1432,7 +1432,8 @@ func test_menus() -> void:
 ## is build/table_blockout/slot_sheet.md). The slot table gives the sheet's numbers at the three sizes; the menu's first
 ## child is the room; every room slot is built as a node of its name at its rect with its depth and blend, and no picture
 ## is missing; the tap areas sit at the ui_* rects, 44 points or more each way, below the screen's middle, in the safe
-## area, and at the same rect in every state (with or without a last match, Test notes on or off); the lettering (the
+## area, and at the same rect with or without a last match; a build without Test notes (the switch is set once per build)
+## has HOW TO PLAY and LAST MATCH centered as a pair and everything else where it was; the lettering (the
 ## two-line title, PLAY, the three links over their rule and ornament, the version) is live text at its place; the camera drifts a slot by its depth, pushes in by 1 minus its depth and shakes every depth alike; the Master's
 ## motion stays inside his motion box and his foot under the table's far edge; the clock stays at zero and no particle
 ## emits with Reduce Motion on, while still and headless (animate off); with motion on the clock runs.
@@ -1472,6 +1473,32 @@ func test_room() -> void:
 	check("room: the slot table gives the sheet's rects, depths and blends at 393 x 852 (46 slots, 21 anchors; %s)" % "; ".join(off.slice(0, 5)), off.is_empty() and t0.slots.size() == 46 and sheet.size() == 46
 		and t0.anchors.size() == 21 and anchors.size() == 21 and t0.motion.grow(0.01).encloses(mo) and t0.motion.size.x - mo.size.x < 1.0 and t0.motion.size.y - mo.size.y < 6.0
 		and t0.table_y == 572.0 and t0.mid == 426.0 and Room.slot_of(t0, "table_top").src == "" and Room.slot_of(t0, "dice_five").turn == -14.0)
+	# a build without Test notes (Ben, 2026-11-30): the two links centered as a pair, the same gap between the words; no
+	# third link or anchor; every other slot as it was (the sheet's own line, from blockout_table.py)
+	var p0: Dictionary = Room.layout(59.0, 34.0, 852.0, false)
+	var pair_off := []
+	for name in sheet:
+		var sl: Dictionary = Room.slot_of(p0, name)
+		var w: Array = sheet[name]
+		if name == "ui_test_notes":
+			if not sl.is_empty():
+				pair_off.append("ui_test_notes is there")
+			continue
+		if name == "ui_how_to_play":
+			w = [57.775, 752, 142.875, 44]
+		elif name == "ui_last_match_log":
+			w = [200.65, 752, 134.575, 44]
+		if sl.is_empty() or absf(sl.rect.position.x - w[0]) > 0.01 or absf(sl.rect.position.y - w[1]) > 0.01 or absf(sl.rect.size.x - w[2]) > 0.01 or absf(sl.rect.size.y - w[3]) > 0.01:
+			pair_off.append("%s %s" % [name, str(sl.get("rect", "missing"))])
+	var pl0: Rect2 = Room.slot_of(p0, "ui_how_to_play").rect
+	var pl1: Rect2 = Room.slot_of(p0, "ui_last_match_log").rect
+	# centered: the pair's tap areas are as far from the left edge as from the right and meet between the words, and the
+	# words are as far apart as in the three-link row (the same gap between them)
+	check("room, a build without Test notes: HOW TO PLAY and LAST MATCH centered as a pair with the three-link row's gap between the words, no third link, every other slot as it was (45 slots, 20 anchors; %s)" % "; ".join(pair_off.slice(0, 4)),
+		pair_off.is_empty() and p0.slots.size() == 45 and p0.anchors.size() == 20 and not p0.anchors.has("link 2")
+		and absf((pl0.position.x + pl1.end.x) / 2.0 - 196.5) < 0.001 and absf(pl0.end.x - pl1.position.x) < 0.001
+		and (p0.anchors["link 0"] - Vector2(129.213, 774)).length() < 0.01 and (p0.anchors["link 1"] - Vector2(267.938, 774)).length() < 0.01
+		and absf((p0.anchors["link 1"].x - p0.anchors["link 0"].x) - (Room.LINK_MID[1] - Room.LINK_MID[0])) < 0.01)
 	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top), the
 	# three links (w, w, w, h, top), the wicks (left, right), the crown, the title's bottom
 	var lines := {"iphone": [572, 220, 162, 586, 120, 135, 107, 44, 752, 412, 473, 203, 196], "iphone17": [588, 225, 166, 603, 123, 138, 109, 45, 772, 425, 487, 211, 202],
@@ -1504,6 +1531,14 @@ func test_room() -> void:
 			rules.append("the links do not meet")
 		if Room.slot_of(tb, "ui_title").rect.position.y < d.t / u or Room.slot_of(tb, "ui_version").rect.end.y > d.h / u - d.b / u + 0.001:
 			rules.append("the title or the version outside the safe area")
+		# the same rules for the two links of a build without Test notes
+		var tp: Dictionary = Room.layout(d.t / u, d.b / u, d.h / u, false)
+		for nm in ["ui_how_to_play", "ui_last_match_log"]:
+			var r: Rect2 = Room.slot_of(tp, nm).rect
+			if r.size.x * u < 44.0 or r.size.y * u < 44.0 or r.position.y < tp.mid or r.end.y > d.h / u - d.b / u + 0.001 or r.position.x < 0.0 or r.end.x > 393.0:
+				rules.append("without Test notes: %s %s" % [nm, str(r)])
+		if absf(Room.slot_of(tp, "ui_how_to_play").rect.end.x - Room.slot_of(tp, "ui_last_match_log").rect.position.x) > 0.001:
+			rules.append("without Test notes: the links do not meet")
 		check("room at %s: the sheet's numbers for this size (%s), every tap area 44 points or more, below the middle, in the safe area (%s)" % [device, "; ".join(diff), "; ".join(rules)], diff.is_empty() and rules.is_empty())
 	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
@@ -1632,14 +1667,17 @@ func test_room() -> void:
 		check("room at %s: the title in two stacked lines of capitals set by their capitals, PLAY under the dice, the three links in capitals centered on their anchors over the rule and ornament (the off link dimmer, with none), the version: live text at its place, Cinzel Bold but the version (%s)" % [device, "; ".join(letter_bad)],
 			letter_bad.is_empty() and h.LINK_OFF != h.LINK_INK and _rel_lum(h.LINK_OFF) < _rel_lum(h.LINK_INK) and _rel_lum(h.LINK_INK) < _rel_lum(h.PLAY_INK))
 		# nothing moves between states (requirement 46): every tap area and every piece of lettering has the same rect with
-		# or without a last match and with Test notes on or off; off, the Test notes link is not there and the others stay
+		# or without a last match. Test notes is a switch of the build (set here as a build sets it, before the menu is
+		# drawn): on, three links; off, the two centered as a pair, and Play, the title and the version where they were
 		var moved := []
 		var first := {}
+		var first_pair := {}
 		for st in [[false, true], [true, true], [false, false], [true, false]]:
 			TableScreen.test_notes = st[1]
 			h.last_log = h.log if st[0] else null
 			h._refresh()
 			await frames()
+			var want_b: Dictionary = Room.layout(d.t / u, d.b / u, tall_of(device) / kp, st[1])
 			var now := {"title 1": h.menu_title.get_global_rect(), "title 2": h.menu_title2.get_global_rect(), "PLAY": h.menu_play.get_global_rect(), "version": h.menu_version.get_global_rect()}
 			for key in ["play", "main_rules", "last_log", "notes"]:
 				if h.btn.has(key):
@@ -1648,15 +1686,37 @@ func test_room() -> void:
 					now["word " + key] = h.menu_links[key].word.get_global_rect()
 			if first.is_empty():
 				first = now
+			if not st[1] and first_pair.is_empty():
+				first_pair = now
+			# against the same build's first state: everything; against the other build: all but the links
+			var base: Dictionary = first if st[1] else first_pair
 			for key in ["tap play", "tap main_rules", "tap last_log", "word main_rules", "word last_log", "title 1", "title 2", "PLAY", "version"] + (["tap notes", "word notes"] if st[1] else []):
-				if not now.has(key) or (now[key].position - first[key].position).length() > 0.01 or (now[key].size - first[key].size).length() > 0.01:
-					moved.append("%s: %s is %s, was %s" % [str(st), key, str(now.get(key, "missing")), str(first[key])])
-			if now.has("tap notes") != st[1] or h.btn.last_log.disabled == st[0] or (h.menu_links.last_log.rule != null) != st[0] or can_tap("last_log") != st[0]:
+				if not now.has(key) or (now[key].position - base[key].position).length() > 0.01 or (now[key].size - base[key].size).length() > 0.01:
+					moved.append("%s: %s is %s, was %s" % [str(st), key, str(now.get(key, "missing")), str(base[key])])
+			for key in ["tap play", "title 1", "title 2", "PLAY", "version"]:
+				if (now[key].position - first[key].position).length() > 0.01 or (now[key].size - first[key].size).length() > 0.01:
+					moved.append("%s: %s differs between the two builds" % [str(st), key])
+			if now.has("tap notes") != st[1] or h.menu_links.has("notes") != st[1] or h.btn.last_log.disabled == st[0] or (h.menu_links.last_log.rule != null) != st[0] or can_tap("last_log") != st[0]:
 				moved.append("%s: the wrong links are on" % str(st))
+			# each link's tap area at this build's rect, its word centered on this build's anchor, the room laid out the same
+			var link_keys_b := ["main_rules", "last_log", "notes"]
+			for i in (3 if st[1] else 2):
+				var lr: Rect2 = Room.slot_of(want_b, Room.LINKS[i]).rect
+				var lg: Rect2 = now["tap " + link_keys_b[i]]
+				if (lg.position - lr.position * kp).length() > 1.0 or (lg.size - lr.size * kp).length() > 1.0 or absf(now["word " + link_keys_b[i]].get_center().x - want_b.anchors["link %d" % i].x * kp) > 1.0:
+					moved.append("%s: link %d at %s, not %s" % [str(st), i, str(lg), str(Rect2(lr.position * kp, lr.size * kp))])
+				if lg.size.x < 44.0 * kp - 0.5 or lg.size.y < 44.0 * kp - 0.5 or not Rect2(o, h.size).grow(0.5).encloses(lg):
+					moved.append("%s: link %d under 44 points or outside the safe area" % [str(st), i])
+			if h.room.notes != st[1] or Room.slot_of(h.room.table, "ui_test_notes").is_empty() == st[1]:
+				moved.append("%s: the room's own table is the other build's" % str(st))
+			if not st[1]:
+				var pair_mid: float = (now["tap main_rules"].position.x + now["tap last_log"].end.x) / 2.0
+				if absf(pair_mid - 1080.0 / 2.0) > 1.0:
+					moved.append("%s: the pair is centered on %.1f, not the screen's middle" % [str(st), pair_mid])
 		TableScreen.test_notes = true
 		h.last_log = null
 		h._refresh()
-		check("room at %s: every tap area and every piece of lettering has the same rect in the four states (a last match or none, Test notes on or off); Last match is on only with a last match, Test notes there only when on (%s)" % [device, "; ".join(moved.slice(0, 3))], moved.is_empty())
+		check("room at %s: with or without a last match nothing moves, in a build with Test notes (three links) and in one without (HOW TO PLAY and LAST MATCH centered as a pair on the screen's middle; Play, the title and the version where they were); Last match is on only with a last match, Test notes there only when on (%s)" % [device, "; ".join(moved.slice(0, 3))], moved.is_empty())
 		var marks_bad := []
 		for name in room.marks:
 			if (room.anchor_at(name) - room.table.anchors[name] * room.k).length() > 0.5:

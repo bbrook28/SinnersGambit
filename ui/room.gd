@@ -64,6 +64,11 @@ const LINK_RULE := Rect2(-36, 25, 72, 72.0 * 109.0 / 464.0)   # ... and its rule
 ## between them; measured by build/room_tools/blockout_table.py, which made the sheet).
 const LINK_EDGES := [16.0, 135.887, 270.462, 377.0]
 const LINK_MID := [64.45, 203.175, 335.225]
+## A build without Test notes (TableScreen.test_notes off: the released game; Ben, 2026-11-30): HOW TO PLAY and LAST
+## MATCH sit centered as a pair, the same gap between the words, each tap area half a gap past its word on the outside.
+## Which of the two a build has is decided once, by that switch: it is never changed while the app runs.
+const PAIR_EDGES := [57.775, 200.65, 335.225]
+const PAIR_MID := [129.213, 267.938]
 const LINKS := ["ui_how_to_play", "ui_last_match_log", "ui_test_notes"]
 
 const NOISE := """
@@ -264,6 +269,7 @@ var running := false         # the clock is running
 var glow := false            # switch (off by default): HDR 2D and glow on the room's viewport
 var safe_top := 0.0          # the screen's unsafe zones, in this node's units (the owner sets them)
 var safe_bottom := 0.0
+var notes := true            # the build has the Test notes link (the owner sets it from TableScreen.test_notes)
 var k := 1.0                 # this node's units a point
 var table := {}              # layout() for this screen
 var nodes := {}              # slot name -> its node
@@ -292,8 +298,8 @@ var candle_mats: Array = []      # the materials that take the flames' brightnes
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
 ## and bottom; H: the screen's height; all in points of a 393-wide screen. Returns {slots, anchors, motion, table_y, mid}.
 ## A slot: name, rect, pivot, depth, blend, kind, src, room (false: UI), full (it fills the screen and carries overscan),
-## turn (degrees at rest).
-static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
+## turn (degrees at rest). notes: the build has the Test notes link (three links); without it, two, centered as a pair.
+static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionary:
 	var s: Array = []
 	var a := {}
 	var add := func(name: String, rect: Rect2, pivot: String, depth: float, blend: String, kind: String, src := "", room := true, full := false, turn := 0.0) -> void:
@@ -341,9 +347,11 @@ static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
 	add.call("ui_title", Rect2(16, t + 32.0, 361, (TITLE_PT[0] + TITLE_PT[1]) * 0.78 + 8.0), "center", 0.0, "mix", "ui", "", false)
 	add.call("ui_play", Rect2(86.5, ty + 14.0, 220, bot - 70.0 - (ty + 14.0)), "center", 0.0, "mix", "ui", "", false)   # the tap area: the dice and the word
 	add.call("ui_play_label", Rect2(86.5, bot - 110.0, 220, 40), "center", 0.0, "mix", "ui", "", false)
-	for i in LINKS.size():
-		add.call(LINKS[i], Rect2(LINK_EDGES[i], bot - 66.0, LINK_EDGES[i + 1] - LINK_EDGES[i], 44), "center", 0.0, "mix", "ui", "", false)
-		a["link %d" % i] = Vector2(LINK_MID[i], bot - 44.0)
+	var edges: Array = LINK_EDGES if notes else PAIR_EDGES
+	var mids: Array = LINK_MID if notes else PAIR_MID
+	for i in mids.size():
+		add.call(LINKS[i], Rect2(edges[i], bot - 66.0, edges[i + 1] - edges[i], 44), "center", 0.0, "mix", "ui", "", false)
+		a["link %d" % i] = Vector2(mids[i], bot - 44.0)
 	add.call("ui_version", Rect2(96.5, bot - 22.0, 200, 22), "center", 0.0, "mix", "ui", "", false)
 	var mk := ms / 998.0
 	for n in MARKS:
@@ -399,6 +407,12 @@ func set_safe(top: float, bottom: float) -> void:
 		fit()
 
 
+func set_notes(v: bool) -> void:
+	if v != notes:
+		notes = v
+		fit()
+
+
 func set_hold(v: bool) -> void:
 	if v != hold:
 		hold = v
@@ -444,13 +458,13 @@ func fit() -> void:
 	k = size.x / W
 	# the room's own pixels: this node's size on the screen (the window's stretch), so the art is not drawn soft
 	var px: Vector2 = size * get_viewport().get_stretch_transform().get_scale()
-	var key := "%s %s %.3f %.3f" % [str(size), str(px), safe_top, safe_bottom]
+	var key := "%s %s %.3f %.3f %s" % [str(size), str(px), safe_top, safe_bottom, str(notes)]
 	if key == built:
 		return
 	built = key
 	vp.size = Vector2i(maxi(1, int(round(px.x))), maxi(1, int(round(px.y))))
 	stage.scale = Vector2.ONE * (px.x / W)
-	table = layout(safe_top / k, safe_bottom / k, size.y / k)
+	table = layout(safe_top / k, safe_bottom / k, size.y / k, notes)
 	_build()
 	_sync()
 
