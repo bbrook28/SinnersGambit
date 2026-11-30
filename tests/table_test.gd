@@ -1669,8 +1669,12 @@ func test_room() -> void:
 				if rule.texture != h.LINK_RULE_ART or absf(rg.get_center().x - ax) > 1.0 or (rg.size - Room.LINK_RULE.size * kp).length() > 1.0 or rg.position.y < wg.end.y - 0.5 or not area.grow(0.5).encloses(rg):
 					letter_bad.append("link %s: its rule at %s" % [key, str(rg)])
 		var vr: Rect2 = Room.slot_of(want, "ui_version").rect
-		if h.menu_version.text != "Version %s" % h.Version.VERSION or (h.menu_version.get_global_rect().position - vr.position * kp).length() > 1.0 or h.menu_version.get_theme_color("font_color") != h.LINK_OFF:
-			letter_bad.append("the version (its words, its place, or not the off link's color)")
+		if h.menu_version.text != "Version %s" % h.Version.VERSION or (h.menu_version.get_global_rect().position - vr.position * kp).length() > 1.0 or h.menu_version.get_theme_color("font_color") != h.VERSION_INK:
+			letter_bad.append("the version (its words, its place, or not its own color)")
+		# the version: EB Garamond at 13 points (Ben, 2026-11-30), brighter than the off link
+		var vf: Font = h.menu_version.get_theme_font("font")
+		if not (vf is FontVariation and (vf.base_font == h.GARAMOND_FILE or (vf.base_font is FontVariation and vf.base_font.base_font == h.GARAMOND_FILE))) or absf(h.menu_version.get_theme_font_size("font_size") - h.VERSION_PT * kp) > 0.75 or h.VERSION_PT != 13.0 or _rel_lum(h.VERSION_INK) <= _rel_lum(h.LINK_OFF):
+			letter_bad.append("the version is not EB Garamond 13 pt (%d units) or not brighter than the off link" % h.menu_version.get_theme_font_size("font_size"))
 		check("room at %s: the title in two stacked lines of capitals set by their capitals, PLAY under the dice, the three links in capitals centered on their anchors over the rule and ornament (the off link dimmer, with none), the version: live text at its place, Cinzel Bold but the version (%s)" % [device, "; ".join(letter_bad)],
 			letter_bad.is_empty() and h.LINK_OFF != h.LINK_INK and _rel_lum(h.LINK_OFF) < _rel_lum(h.LINK_INK) and _rel_lum(h.LINK_INK) < _rel_lum(h.PLAY_INK))
 		# nothing moves between states (requirement 46): every tap area and every piece of lettering has the same rect with

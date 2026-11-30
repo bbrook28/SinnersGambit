@@ -70,6 +70,8 @@ func _initialize() -> void:
 	root.add_child(show)
 	if OS.get_cmdline_user_args().has("snap=1"):
 		await _snap()
+	elif OS.get_cmdline_user_args().has("edge=1"):
+		await _edge()
 	elif OS.get_cmdline_user_args().has("pressed=1"):
 		await _pressed()
 	elif clip != "":
@@ -471,6 +473,70 @@ func _pressed() -> void:
 	for l in out:
 		print(l)
 	TableScreen.still = false
+
+
+## edge=1 -> build/room_shots/edge_check.txt and edge_<case>_1320x2868.png: do the table picture's own left and right ends
+## ever come onto the screen? The room at 1320 x 2868 with the shake at its most to the right and to the left, at no
+## push-in, half of it and all of it. For each case: where the picture's two ends are (points; the screen is 0 to 393),
+## and the outermost screen columns over the table's rows compared with the columns just inside them (an end on screen
+## would show the dark behind the room, or a see-through end of the lip, in the outermost column).
+func _edge() -> void:
+	await _menu("iphone_max", true)
+	var room = h.room
+	var u: float = float(vp.size.x) / Room.W
+	var pic: Control = room.table_pic
+	var tex: Texture2D = pic.texture
+	var timg: Image = tex.get_image()
+	# the file's own lip: how far in from each end its first rows are see-through (a rounded end), in file pixels
+	var cap := [0, 0]
+	for y in range(0, 40):
+		for side in 2:
+			var n := 0
+			while n < 64 and timg.get_pixel(n if side == 0 else timg.get_width() - 1 - n, y).a < 0.5:
+				n += 1
+			if n < 64:
+				cap[side] = maxi(cap[side], n)
+	say("the table's picture %d x %d: its lip's see-through ends reach %d px in from the left and %d px in from the right (in its first 40 rows; 64 means a whole see-through row)" % [tex.get_width(), tex.get_height(), cap[0], cap[1]])
+	var worst := ""
+	var worst_in := -INF
+	for pu in [0.0, 0.5, 1.0]:
+		for dir in [1.0, -1.0]:
+			# the shake at its most: trauma 1 and the clock where sin(47 t) is dir (the jolt's x is SHAKE * dir)
+			# (four turns on, so the clock is past PUSH_S and a push-in can have started before it)
+			room.clock = ((PI / 2.0 if dir > 0.0 else 3.0 * PI / 2.0) + 8.0 * PI) / 47.0
+			room.trauma = 1.0
+			# the push-in pu of the way: its eased value is u*u*(3-2u); half way is half
+			room.push_at = room.clock - Room.PUSH_S * pu if pu > 0.0 else -1.0
+			room._apply()
+			room.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			for i in 4:
+				await process_frame
+			var x0: float = (pic.get_global_transform() * Vector2.ZERO).x / room.stage.scale.x
+			var x1: float = (pic.get_global_transform() * Vector2(pic.size.x, 0.0)).x / room.stage.scale.x
+			var img: Image = vp.get_texture().get_image()
+			var y0: int = int(ceil((room.rigs.table_top.get_global_transform() * Vector2(0.0, float(room.table.table_y) + 14.0)).y / room.stage.scale.x * u))
+			var diff := [0.0, 0.0]
+			for y in range(y0, img.get_height()):
+				for side in 2:
+					var a: Color = img.get_pixel(0 if side == 0 else img.get_width() - 1, y)
+					var b: Color = img.get_pixel(2 if side == 0 else img.get_width() - 3, y)
+					diff[side] = maxf(diff[side], maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))))
+			var name := "edge_push%d_shake_%s" % [int(pu * 100), "right" if dir > 0.0 else "left"]
+			var inside: float = maxf(x0, Room.W - x1)   # over 0: an end is on the screen by this many points
+			say("%-28s jolt %s push %.3f: the picture runs from %.3f to %.3f pt (an end on screen by %.3f pt: %s); outermost column against two columns in, the largest difference in any channel: left %.3f, right %.3f" % [
+				name, str(room.jolt), room.push, x0, x1, inside, "YES" if inside > 0.001 else "no", diff[0], diff[1]])
+			if inside > worst_in:
+				worst_in = inside
+				worst = name
+			img.save_png(ProjectSettings.globalize_path("%s/%s_1320x2868.png" % [DIR, name]))
+	say("the worst frame: %s (an end nearest the screen: %.3f pt; 0 is exactly at the screen's edge, under 0 is off it)" % [worst, worst_in])
+	room.trauma = 0.0
+	room.push_at = -1.0
+	room.clock = 0.0
+	room._apply()
+	var f := FileAccess.open(DIR + "/edge_check.txt", FileAccess.WRITE)
+	f.store_string("\n".join(lines) + "\n")
+	f.close()
 
 
 ## snap=1 -> build/room_shots/snap_check.txt: where a rig is DRAWN as the camera moves a pixel at a time (a third of a
