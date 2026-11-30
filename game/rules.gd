@@ -71,6 +71,9 @@ const NO_SPARK := "No die showing 5 or 6."
 const FREE_KEYS := ["strike", "aura", "superiority", "bite"]   # free in the final round and close behind the leader
 const ONE_A_TURN := "One ability a turn: you have used yours."
 const NO_SHARED := "No two players share a die value."
+## The abilities whose one choice of player block() tries for itself when none is given yet (Spark of Rage, Whisper of
+## Desire and Entangling Allure have their own checks: spark_open, whisper_open, allure_pairs).
+const NO_TARGET_YET := ["strike", "deal", "bite", "aura"]
 
 
 ## Why a Whisper of Desire swap is refused when it is what would take the player to the goal.
@@ -565,6 +568,22 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 			return "Choose another player."
 		if ["strike", "deal", "bite"].has(key) and p.last_target.get(key, -1) == t and _running(s, p, key):
 			return TWO_RUNNING if s.seats.size() == 2 else "Not the same target twice running."
+	elif NO_TARGET_YET.has(key):
+		# No player chosen yet: open only if at least one can be picked, else the reason the first one cannot. At two
+		# players that is TWO_RUNNING on the turn after a use; without this the screen armed it with no one to tap.
+		var first := ""
+		var open := false
+		for i in s.seats.size():
+			if i == seat or open:
+				continue
+			var with_target: Dictionary = a.duplicate()
+			with_target["target"] = i
+			var w := block(s, key, with_target)
+			open = w == ""
+			if first == "":
+				first = w
+		if not open and first != "":
+			return first
 	var tp = s.seats[t] if t >= 0 and t < s.seats.size() else null
 	match key:
 		"spark":
@@ -654,13 +673,17 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 				sub["copy"] = true
 				return block(s, a.key, sub)
 			else:
-				var any := false
+				# Nothing chosen to copy yet: open only if at least one ability seen this round can be copied now. Else the
+				# reason the newest copyable one cannot (Slow Drip when Envy scored 120 or more, Spark of Rage with no 5 or
+				# 6 shown, the one copied last turn); without this the screen armed it with nothing to pick.
+				var first := ""
 				for k in grasp_seen(s):
-					any = any or (Sins.GRASP_OK.has(k) and not (p.last_grasp == k and _running(s, p, "grasp")))
-				if not any:
-					if s.seats.size() == 2 and Sins.GRASP_OK.has(p.last_grasp) and grasp_seen(s).has(p.last_grasp):
-						return TWO_RUNNING
-					return "No Tier 1 ability to copy this round."
+					var w := block(s, "grasp", {"key": k})
+					if w == "":
+						return ""
+					if first == "" and Sins.GRASP_OK.has(k):
+						first = w
+				return first if first != "" else "No Tier 1 ability to copy this round."
 		"superiority":
 			if p.armed:
 				return "Already armed."

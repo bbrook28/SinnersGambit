@@ -5645,6 +5645,9 @@ class _Pips extends Control:
 			draw_circle(o + at * side, r, color, true, -1.0, true)
 
 
+const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
+
+
 ## The tokens (v2): the Sin's two abilities and Buy a die, in one row, name and cost only. Armed: a gold outline
 ## (Armed), or the gold Confirm; Cancel takes Buy a die's place. Off: dimmed. Returns whether any ability can be used.
 func _tokens() -> bool:
@@ -5658,6 +5661,10 @@ func _tokens() -> bool:
 			var name: String = Sins.ability_name(key)
 			var short: String = SHORT.get(key, name)
 			if Sins.PASSIVE.has(key):
+				if p.purgatory:
+					# neither pays in Purgatory (game/rules.gd: vig_seat, settle): the token says so in place of "Always on"
+					slots.append(_token(key, short, PASSIVE_OFF.replace(" in ", " in\n"), "passive", Callable(), name + " · " + PASSIVE_OFF, "%s: pays nothing while you are in Purgatory." % name))
+					continue
 				var out := _row_out(key)
 				slots.append(_token(key, short, "Always on", "passive", Callable(), name + " · " + out.left(1).to_upper() + out.substr(1), "%s: %s." % [name, out.trim_prefix("Always on: ")]))
 				continue

@@ -70,6 +70,9 @@ func _init() -> void:
 	test_two_players()
 	test_full_match()
 	test_small_tables()
+	test_grasp_dead_end()
+	test_no_target_dead_end()
+	test_vig_card()
 	print("game_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -1173,6 +1176,91 @@ func test_two_players() -> void:
 	for key in Sins.TWO:
 		check("2 players: the %s card has its own words" % key, Sins.text(key, 2) == Sins.TWO[key] and Sins.text(key, 3) == Sins.card(key).text and Sins.text(key, 2) != Sins.card(key).text)
 	check("2 players: the other cards are unchanged", Sins.text("feast", 2) == Sins.card("feast").text and Sins.TWO.size() == 5)
+
+
+## Jealous Grasp with no copy chosen yet is open only if at least one ability seen this round can be copied now
+## (0.31.0 audit: the row armed and said "Pick a copy" with nothing to pick).
+func test_grasp_dead_end() -> void:
+	# Slow Drip paid out for Sloth; Envy rolls 4, 4, 4 and scores 120, so the copy pays nothing
+	var s = sg(["sloth", "envy", "", ""], [4, 1, 1])
+	play(s)
+	Rules.add_points(s, 1, 400)
+	rolled(s)
+	var drip: String = Rules.block(s, "grasp", {"key": "drip"})
+	check("Slow Drip was seen, and Envy scored 120: that copy is refused (%s)" % drip, Rules.grasp_seen(s) == ["drip"] and drip == "You scored 120 or more this turn.")
+	check("so Jealous Grasp itself is refused, with the copy's reason (%s)" % Rules.block(s, "grasp"), Rules.block(s, "grasp") == drip)
+	s.t1_log.append({"turn": s.turn_count, "key": "feast"})
+	check("with a Feast seen too, one copy is open: Jealous Grasp is open", Rules.block(s, "grasp", {"key": "feast"}) == "" and Rules.block(s, "grasp") == "")
+	# Spark of Rage was seen, but no other player shows a 5 or 6
+	s = sg(["", "envy", "", ""])
+	play(s)
+	s.t1_log.append({"turn": s.turn_count, "key": "spark"})
+	Rules.add_points(s, 1, 400)
+	rolled(s)
+	check("Spark of Rage was seen, no 5 or 6 shown: Jealous Grasp is refused with that reason (%s)" % Rules.block(s, "grasp"), Rules.block(s, "grasp") == Rules.NO_SPARK and Rules.block(s, "grasp", {"key": "spark"}) == Rules.NO_SPARK)
+	s.seats[0].last_roll = [6, 4, 4]
+	check("a 6 on the table opens it", Rules.block(s, "grasp") == "")
+	# nothing seen: the reason it had before
+	s = sg(["", "envy", "", ""])
+	play(s)
+	Rules.add_points(s, 1, 400)
+	rolled(s)
+	check("nothing seen this round: the reason is unchanged", Rules.block(s, "grasp") == "No Tier 1 ability to copy this round.")
+
+
+## An ability that needs a target, asked with no target yet, is open only if at least one player can be picked
+## (0.31.0 audit: at 2 players Strike, Cut a Deal and Bite stayed live the turn after a use, with no one to pick).
+func test_no_target_dead_end() -> void:
+	var two: Dictionary = Config.merged({"seats": 2})
+	var bad := []
+	for c in [["wrath", "strike", {"target": 1, "choice": "points"}], ["greed", "deal", {"target": 1, "choice": "points"}], ["gluttony", "bite", {"target": 1}]]:
+		var s = Rules.new_match(two, Faces.new([]), [c[0], ""])
+		Rules.add_points(s, 0, 400)
+		Rules.add_points(s, 1, 400)
+		var got := []
+		for turn in 4:
+			rolled(s)
+			got.append(Rules.block(s, c[1]))
+			Rules.use(s, c[1], c[2])
+			Rules.pass_turn(s)
+			play(s)
+		if got != ["", Rules.TWO_RUNNING, "", Rules.TWO_RUNNING]:
+			bad.append("%s: %s" % [c[1], got])
+	check("2 players, no target given: Strike, Deal and Bite are refused on the turn after a use, and open again on the one after (wrong: %s)" % ", ".join(bad), bad.is_empty())
+	var s = Rules.new_match(two, Faces.new([]), ["sloth", ""])
+	Rules.add_points(s, 0, 400)
+	rolled(s)
+	Rules.use(s, "aura", {"target": 1})
+	Rules.pass_turn(s)
+	play(s)
+	rolled(s)
+	check("2 players: Lethargic Aura has no such rest and stays open", Rules.block(s, "aura") == "")
+	# at a bigger table one refused target leaves the others
+	s = sg(["gluttony", "", "", ""])
+	Rules.add_points(s, 0, 400)
+	rolled(s)
+	Rules.use(s, "bite", {"target": 1})
+	Rules.pass_turn(s)
+	play(s, 3)
+	rolled(s)
+	check("4 players: the last target is refused, the others are not, so Bite is open", Rules.block(s, "bite", {"target": 1}) != "" and Rules.block(s, "bite") == "")
+	# Cut a Deal with no one who can pay or spare a die
+	s = sg(["greed", "", "", ""])
+	Rules.add_points(s, 0, 400)
+	for i in [1, 2, 3]:
+		s.seats[i].dice = 2
+		s.supply += 1
+	rolled(s)
+	check("4 players: no one has 50 points or a spare die, so Cut a Deal is refused with that reason (%s)" % Rules.block(s, "deal"), Rules.block(s, "deal").contains("neither"))
+	Rules.add_points(s, 2, 50)
+	check("one player who can pay opens it", Rules.block(s, "deal") == "")
+
+
+## The Vig's card says what the rules do: nothing while Greed is in Purgatory (requirement 59).
+func test_vig_card() -> void:
+	var text: String = Sins.card("vig").text
+	check("The Vig's card (%s)" % text, text == "When another player buys a die, %d of its price goes to you. Not in Purgatory." % int(Config.DEFAULTS.vig))
+	check("docs/step1-rules.md has the same words", FileAccess.get_file_as_string("res://docs/step1-rules.md").contains("**The Vig:** " + text))
 
 
 ## One whole match: seats buy and use abilities (wild) at random, allowed or not. What broke goes in broken.

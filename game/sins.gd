@@ -7,7 +7,7 @@ const INFO := {
 		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Pick a player who rolled a 5 or 6. They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores nothing and they lose 10. Once a round."},
 		"t2": {"key": "strike", "name": "Vengeful Strike", "text": "The player you pick chooses: lose 50, or lend you a die for your next 2 turns. Not the same player twice running."}},
 	"greed": {
-		"t1": {"key": "vig", "name": "The Vig", "text": "Always on. When another player buys a die, 20 of its price goes to you."},
+		"t1": {"key": "vig", "name": "The Vig", "text": "When another player buys a die, 20 of its price goes to you. Not in Purgatory."},
 		"t2": {"key": "deal", "name": "Cut a Deal", "text": "The player you pick chooses: pay you 50, or lend you a die for your next turn. Not the same player twice running."}},
 	"lust": {
 		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running."},

@@ -196,6 +196,8 @@ func _initialize() -> void:
 	await test_name_fit()
 	await test_cues()
 	await test_no_leaks()
+	await test_dead_ends()
+	await test_vig_purgatory()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -700,9 +702,7 @@ func test_two_players() -> void:
 	tap("pass")
 	tap("ready")
 	tap("roll")
-	tap("bite")
-	check("2 players: the turn after a Bite the other player's window is greyed and says Next turn (%s)" % seat_text(0), not can_tap("target0") and seat_text(0).contains("Next turn"))
-	tap("back")
+	check("2 players: the turn after a Bite its token is dimmed and says Next turn: no window to tap (%s)" % words("bite"), not can_tap("bite") and words("bite") == "Voracious Bite · Next turn" and h.act.is_empty())
 	tap("pass")
 	turns(1)
 	tap("ready")
@@ -3186,6 +3186,134 @@ func test_name_fit() -> void:
 	fit_names = []
 	fit_mode = ""
 	TableScreen.fake_device = ""
+
+
+## Two dead ends from the 0.31.0 audit: a token that armed with nothing to tap. Jealous Grasp when every copy seen is
+## itself refused, and at 2 players Strike, Cut a Deal and Bite on the turn after a use. Each is now dimmed with the
+## rules' reason, and nothing on the turn screen moves when it dims (requirement 46).
+func test_dead_ends() -> void:
+	TableScreen.fake_safe = true
+	# Jealous Grasp: Slow Drip paid out for Sloth, and Envy scores 120
+	await screen([4, 1, 1], 1, false, ["sloth", "envy", "wrath", "pride"], 2340)
+	turns(1)
+	give(1, 400)
+	tap("ready")
+	tap("roll")
+	await frames()
+	var off := sig()
+	check("Grasp, the only copy refused: the token is dimmed with the copy's reason, and cannot be armed (%s)" % words("grasp"), not can_tap("grasp") and words("grasp") == "Jealous Grasp · Scored 120+"
+		and str(h.btn.grasp.get_meta("token")) == "off" and h.act.is_empty() and can_tap("pass"))
+	await press("grasp")
+	check("a tap on it puts the rules' reason in the hint (%s)" % h.title.text, h.title.text == "Jealous Grasp: You scored 120 or more this turn." and h.act.is_empty())
+	await frames()
+	var lp := layout_problems()
+	check("nothing cut off or off screen with Grasp dimmed (%s)" % "; ".join(lp.slice(0, 3)), lp.is_empty())
+	h.s.seats[1].last_score = 40   # the same turn with a roll under 120: the copy would pay
+	h._refresh()
+	await frames()
+	check("with the copy open the token is live (%s)" % words("grasp"), can_tap("grasp") and words("grasp") == "Jealous Grasp · -20: copy Slow Drip")
+	var moved := _same(off, sig())
+	check("Grasp dimmed or live: nothing on the turn screen moves (%s)" % moved, moved == "")
+	# 2 players: Strike and Bite, each the turn after its use
+	await screen([], 1, true, ["wrath", "gluttony"], 2340)
+	tap("seats2")
+	tap("deal")
+	give(0, 400)
+	give(1, 400)
+	tap("ready")
+	tap("roll")
+	await frames()
+	var live := sig()
+	check("2 players, first turn: Strike is live", can_tap("strike"))
+	tap("strike")
+	tap("target1")
+	tap("choose_points")
+	tap("pass")
+	tap("ready")
+	tap("roll")
+	tap("bite")
+	tap("target0")
+	tap("pass")
+	tap("ready")
+	tap("roll")
+	await frames()
+	check("2 players, the turn after a Strike: its token is dimmed and says Next turn (%s)" % words("strike"), not can_tap("strike") and words("strike") == "Vengeful Strike · Next turn" and can_tap("pass"))
+	await press("strike")
+	check("a tap on it gives the rules' reason (%s)" % h.title.text, h.title.text == "Vengeful Strike: " + Rules.TWO_RUNNING and h.act.is_empty())
+	await frames()
+	moved = _same(live, sig())
+	lp = layout_problems()
+	check("2 players, Strike dimmed or live: nothing moves, nothing cut off (%s; %s)" % [moved, "; ".join(lp.slice(0, 3))], moved == "" and lp.is_empty())
+	tap("pass")
+	tap("ready")
+	tap("roll")
+	check("2 players, the turn after a Bite: its token is dimmed and says Next turn (%s)" % words("bite"), not can_tap("bite") and words("bite") == "Voracious Bite · Next turn")
+	tap("pass")
+	tap("ready")
+	tap("roll")
+	check("2 players, the turn after that: Strike is live again", can_tap("strike"))
+	# 2 players: Cut a Deal
+	await screen([], 1, true, ["greed", "gluttony"], 2340)
+	tap("seats2")
+	tap("deal")
+	give(0, 400)
+	give(1, 400)
+	tap("ready")
+	tap("roll")
+	tap("deal")
+	tap("target1")
+	tap("choose_points")
+	tap("pass")
+	turns(1)
+	tap("ready")
+	tap("roll")
+	check("2 players, the turn after a Deal: its token is dimmed and says Next turn (%s)" % words("deal"), not can_tap("deal") and words("deal") == "Cut a Deal · Next turn")
+	tap("pass")
+	turns(1)
+	tap("ready")
+	tap("roll")
+	check("2 players, the turn after that: Cut a Deal is live again", can_tap("deal"))
+	TableScreen.fake_safe = false
+
+
+## The Vig pays nothing while Greed is in Purgatory: the card says so, and on Greed's own turn in Purgatory the token's
+## second line reads "Off in Purgatory" in place of "Always on". At the three sizes it fits, and nothing moves.
+func test_vig_purgatory() -> void:
+	for device in TableScreen.SUPPORTED:
+		TableScreen.fake_device = device
+		await screen([4, 4, 4,  1, 2, 3], 1, false, ["wrath", "greed", "gluttony", "envy"], tall_of(device))
+		turns(1)
+		tap("ready")
+		await frames()
+		var free := sig()
+		check("%s: a free Greed's token says Always on (%s)" % [device, str(_texts(h.btn.vig))], _texts(h.btn.vig) == ["The Vig", "Always on"] and words("vig") == "The Vig · Always on: +20 a buy")
+		tap("roll")
+		await frames()
+		check("%s: Greed in Purgatory: the token says Off in Purgatory (%s / %s)" % [device, str(_texts(h.btn.vig)), words("vig")], h.s.seats[1].purgatory and _texts(h.btn.vig) == ["The Vig", "Off in\nPurgatory"]
+			and words("vig") == "The Vig · Off in Purgatory" and not can_tap("vig"))
+		await press("vig")
+		check("%s: a tap on it says why (%s)" % [device, h.title.text], h.title.text == "The Vig: pays nothing while you are in Purgatory.")
+		await frames()
+		var lp := layout_problems() + type_problems()
+		var moved := _same(free, sig())
+		# the words inside the token's own box: a label wider or taller than its button draws over its neighbours
+		var box: Rect2 = h.btn.vig.get_global_rect()
+		for l in h.btn.vig.find_children("*", "Label", true, false):
+			var need: Vector2 = l.get_minimum_size()
+			if need.x > box.size.x - h.pt(4) or not box.grow(0.5).encloses(l.get_global_rect()):
+				lp.append("'%s' does not fit its token (%d of %d wide)" % [l.text, int(need.x), int(box.size.x)])
+		check("%s: it fits its token, and nothing moves (%s; %s)" % [device, "; ".join(lp.slice(0, 3)), moved], lp.is_empty() and moved == "")
+	TableScreen.fake_device = ""
+	# Slow Drip is the other always-on ability, and pays nothing in Purgatory either: the same line
+	await screen([1, 2, 3], 1, false, ["sloth", "wrath", "gluttony", "envy"])
+	tap("ready")
+	check("a free Sloth's token says Always on", _texts(h.btn.drip) == ["Slow Drip", "Always on"])
+	tap("roll")
+	check("Sloth in Purgatory: Slow Drip's token says Off in Purgatory too (%s)" % words("drip"), h.s.seats[0].purgatory and _texts(h.btn.drip) == ["Slow Drip", "Off in\nPurgatory"] and words("drip") == "Slow Drip · Off in Purgatory")
+	await screen([4, 4, 4])
+	tap("ready")
+	for seats_n in [4, 2]:
+		check("the Sin card has The Vig's new words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("20 of its price goes to you. Not in Purgatory."))
 
 
 ## The "tap this next" cue (Ben, 2026-11-29): one pulse, on the target windows (c), the usable tokens (a) and the bottom
