@@ -172,6 +172,7 @@ func _initialize() -> void:
 	await test_free()
 	await test_menus()
 	await test_room()
+	await test_press()
 	await test_result_card()
 	await test_bought_die()
 	await test_notes()
@@ -1873,6 +1874,168 @@ func test_room() -> void:
 	check("room: after the push-in the menu is gone, Sin selection is up, and the room is neither drawn nor moved", not h.main_menu.visible and can_tap("deal") and not room.active and not room.running and room.clock == 0.0
 		and room.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	h.animate = false
+
+
+## A touch going down or coming up, and a finger's move while it is down, at a place on screen: through the viewport,
+## so the button under it gets it as on a phone.
+func touch(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	e.global_position = at
+	root.push_input(e, true)
+
+
+func slide(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	e.position = at
+	e.global_position = at
+	root.push_input(e, true)
+
+
+## The pressed look of one of the main menu's four tappable things, read from what is drawn: [light, scale, dip in
+## points]. Play: its word, and each die's picture in the room must be as bright and as small (else -1s). A link: its
+## word and rule.
+func press_seen(key: String) -> Array:
+	if key == "play":
+		var l: Label = h.menu_play
+		var out := [l.modulate.r, l.scale.x, (l.position.y - Vector2(l.get_meta("rest")).y) / h.menu_k]
+		for nm in h.room.dice_pics:
+			var p: Control = h.room.dice_pics[nm]
+			if absf(p.modulate.r - out[0]) > 0.0001 or absf(p.scale.x - out[1]) > 0.0001 or absf(p.scale.y - out[1]) > 0.0001:
+				return [-1.0, -1.0, -1.0]
+		return out
+	var holder: Control = h.menu_links[key].look
+	return [holder.modulate.r, holder.scale.x, holder.position.y / h.menu_k]
+
+
+## Step 4 of build/table_blockout/paper_round.md: press feedback, sounds, haptics. A touch down on each of the main
+## menu's four tappable things (Play, the three links) changes its look in that same call and asks the sound and haptic
+## helper once (press.wav, 10 ms); the others stay as they are. Held, it stays so; the finger slid off, it goes back and
+## nothing else happens; let go off it, nothing is opened. While nothing may move (headless, as with Reduce Motion or
+## still) the look is the brighter one only, and the room, which is drawn once when held, asks for a new draw. With
+## motion on it also dips 2 points and shrinks to 0.97 about its tap area's center (the dice with the word), and is back
+## exactly at rest 0.12 s after it is let go. A link that is off gives nothing.
+func test_press() -> void:
+	var Room = preload("res://ui/room.gd")
+	TableScreen.fake_device = "iphone"   # 786 x 1704 (twice its points): the whole screen inside the test window, so a pushed touch reaches it
+	await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
+	h.last_log = h.log   # a last match: LAST MATCH is on
+	h.main_menu.visible = true
+	h._refresh()
+	await frames(4)
+	var room = h.room
+	var things := [["play", "ui_play"], ["main_rules", "ui_how_to_play"], ["last_log", "ui_last_match_log"], ["notes", "ui_test_notes"]]
+	var rest := [1.0, 1.0, 0.0]
+	var same := func(a: Array, b: Array) -> bool: return absf(a[0] - b[0]) < 0.0001 and absf(a[1] - b[1]) < 0.0001 and absf(a[2] - b[2]) < 0.0001
+	var away: Vector2 = h.global_position + Vector2(8, 8)   # off every tap area
+	var bad := []
+	for th in things:
+		var key: String = th[0]
+		var at := centre(key)
+		var n0: int = h.fx_n
+		var d0: int = room.redraws
+		touch(at, true)
+		if not same.call(press_seen(key), [Room.PRESS_LIGHT, 1.0, 0.0]) or room.press_amount(th[1]) != 1.0:
+			bad.append("%s down: %s" % [key, str(press_seen(key))])
+		if h.fx_n != n0 + 1 or h.fx_last != ["press", 10]:
+			bad.append("%s down: %d sounds and haptics asked for, the last %s" % [key, h.fx_n - n0, str(h.fx_last)])
+		if room.redraws != d0 + 1 or room.vp.render_target_update_mode != SubViewport.UPDATE_ONCE:
+			bad.append("%s down: the held room was not asked for a new draw (%d)" % [key, room.redraws - d0])
+		for other in things:
+			if other != th and not same.call(press_seen(other[0]), rest):
+				bad.append("%s down: %s changed too" % [key, other[0]])
+		slide(at + Vector2(3, 3))
+		if not same.call(press_seen(key), [Room.PRESS_LIGHT, 1.0, 0.0]):
+			bad.append("%s held: %s" % [key, str(press_seen(key))])
+		slide(away)
+		if not same.call(press_seen(key), rest) or h.fx_n != n0 + 1:
+			bad.append("%s, the finger slid off: %s" % [key, str(press_seen(key))])
+		slide(at)
+		if not same.call(press_seen(key), [Room.PRESS_LIGHT, 1.0, 0.0]) or h.fx_n != n0 + 1:
+			bad.append("%s, the finger slid back on: %s, %d asked" % [key, str(press_seen(key)), h.fx_n - n0])
+		slide(away)
+		touch(away, false)
+		await frames(1)
+		if not same.call(press_seen(key), rest) or h.fx_n != n0 + 1 or not h.main_menu.visible or h.rules_page.visible or h.log_card.visible or h.notes_card.visible or not can_tap("play"):
+			bad.append("%s let go off it: %s, or something opened" % [key, str(press_seen(key))])
+	check("press, nothing may move (headless): a touch down on Play and on each link is the brighter look at once (25%%) and nothing else, asks for the press sound and a 10 ms haptic once, and for one new draw of the held room; held it stays; slid off it goes back; let go off it nothing opens (%s)" % "; ".join(bad.slice(0, 4)),
+		bad.is_empty() and not room.running and room.hold and Room.PRESS_LIGHT == 1.25)
+	# a whole tap on a link: one sound and haptic, and its card opens as before
+	var n1: int = h.fx_n
+	touch(centre("main_rules"), true)
+	touch(centre("main_rules"), false)
+	await frames(1)
+	check("press: a whole tap on HOW TO PLAY asks once and opens How to play, and the link is at rest under it", h.fx_n == n1 + 1 and h.rules_page.visible and can_tap("rules_done") and same.call(press_seen("main_rules"), rest))
+	tap("rules_done")
+	# held, then the menu is drawn again: nothing is left pressed
+	touch(centre("play"), true)
+	h._refresh()
+	check("press: Play held while the menu is drawn again is let go (%s)" % str(press_seen("play")), same.call(press_seen("play"), rest) and room.press_amount("ui_play") == 0.0 and h.press_slot == "")
+	touch(away, false)
+	# a link that is off
+	h.last_log = null
+	h._refresh()
+	await frames(1)
+	n1 = h.fx_n
+	touch(h.btn.last_log.get_global_rect().get_center(), true)
+	var off_seen := press_seen("last_log")
+	touch(h.btn.last_log.get_global_rect().get_center(), false)
+	check("press: LAST MATCH while it is off gives no look, sound or haptic (%s)" % str(off_seen), h.btn.last_log.disabled and same.call(off_seen, rest) and h.fx_n == n1 and not h.log_card.visible)
+	h.last_log = h.log
+	# motion on: the dip and the shrink too, and back exactly at rest 0.12 s after it is let go
+	h.animate = true
+	h.reduce_motion = false   # a headless run reports Reduce Motion on
+	h._refresh()
+	await frames(2)
+	bad = []
+	var full := [Room.PRESS_LIGHT, Room.PRESS_SCALE, Room.PRESS_DIP]
+	for th in things:
+		var key: String = th[0]
+		var at := centre(key)
+		var n0: int = h.fx_n
+		touch(at, true)
+		if not same.call(press_seen(key), full):
+			bad.append("%s down: %s" % [key, str(press_seen(key))])
+		if h.fx_n != n0 + 1 or h.fx_last != ["press", 10]:
+			bad.append("%s down: %d asked" % [key, h.fx_n - n0])
+		if key == "play":
+			# each die's picture where the shrink about the tap area's center and the dip put it; its slot node at its rect
+			var mid: Vector2 = Room.slot_of(room.table, "ui_play").rect.get_center()
+			for d in Room.DICE:
+				var sl: Dictionary = Room.slot_of(room.table, d[0])
+				var pic: Control = room.dice_pics[d[0]]
+				var drawn: Vector2 = pic.get_global_transform() * pic.pivot_offset / room.stage.scale.x
+				var want_at: Vector2 = sl.rect.get_center() + (sl.rect.get_center() - mid) * (Room.PRESS_SCALE - 1.0) + Vector2(0, Room.PRESS_DIP)
+				if (drawn - want_at).length() > 0.01 or room.nodes[d[0]].position != sl.rect.position or absf(room.nodes[d[0]].rotation - deg_to_rad(sl.turn)) > 0.0001:
+					bad.append("%s drawn at %s, not %s" % [d[0], str(drawn), str(want_at)])
+		slide(away)
+		touch(away, false)
+		var let_go: float = room.pressed[th[1]].off_at
+		room.clock = let_go + Room.PRESS_BACK_S / 2.0   # half way back (the room reads its own clock: no waiting)
+		room._apply()
+		var half := press_seen(key)
+		if not same.call(half, [1.0 + (Room.PRESS_LIGHT - 1.0) * 0.125, 1.0 + (Room.PRESS_SCALE - 1.0) * 0.125, Room.PRESS_DIP * 0.125]):
+			bad.append("%s half way back: %s" % [key, str(half)])
+		room.clock = let_go + Room.PRESS_BACK_S
+		room._apply()
+		var done := press_seen(key)
+		if done != rest:
+			bad.append("%s 0.12 s after: %s" % [key, str(done)])
+		if key == "play":
+			for nm in room.dice_pics:
+				var pic: Control = room.dice_pics[nm]
+				if pic.position != Vector2.ZERO or pic.rotation != 0.0 or pic.scale != Vector2.ONE or pic.modulate != Color.WHITE:
+					bad.append("%s not exactly at rest" % nm)
+		if not h.main_menu.visible or not can_tap("play"):
+			bad.append("%s: something opened" % key)
+	check("press, motion on: a touch down dips each thing 2 points, shrinks it to 0.97 about its tap area's center and is 25%% brighter, in that call, asking once; the dice move with PLAY; let go, it eases out and is exactly at rest 0.12 s later (%s)" % "; ".join(bad.slice(0, 4)),
+		bad.is_empty() and room.running and Room.PRESS_DIP == 2.0 and Room.PRESS_SCALE == 0.97 and Room.PRESS_BACK_S == 0.12)
+	h.animate = false
+	h._refresh()
+	TableScreen.fake_device = ""
 
 
 ## The match log: every move, newest first on screen, and the same lines oldest first in the copy.

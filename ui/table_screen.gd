@@ -18,6 +18,10 @@ const CINZEL_FILE := preload("res://assets/fonts/Cinzel.ttf")          # titles,
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
 const LINK_RULE_ART := preload("res://assets/art/ui/divider_fleur.png")   # under each of the main menu's links: a thin rule with a fleur
+## The home screen's sounds. Dice poker's files, used as placeholders: listed for replacement before 1.0 in
+## docs/standing-requirements.md (Ben, 2026-11-30).
+const SFX := {"press": preload("res://assets/audio/press.wav")}
+const PRESS_BUZZ_MS := 10   # the haptic on a touch down
 
 # Colours (Ben, 2026-11-29). Every text colour passes 4.5:1 on BG and PANEL; oxblood is for frames and fills only (2.9:1
 # as text), so red words use RED_TEXT (5.7:1).
@@ -200,7 +204,11 @@ var menu_col: Control           # the main menu's title, buttons and version, ov
 var menu_title: Label           # the title's first line, "SINNERS'", live text in Cinzel Bold
 var menu_title2: Label          # ... and its second, "GAMBIT"
 var menu_play: Label            # "PLAY", under the dice (Play's tap area is the Button under the key play)
-var menu_links := {}            # a link's key (main_rules, last_log, notes) -> {word: its Label, rule: its rule and ornament, null while it is off}
+var menu_links := {}            # a link's key (main_rules, last_log, notes) -> {word: its Label, rule: its rule and ornament, null while it is off, look: what a press moves (the two), slot: its room slot}
+var menu_k := 1.0               # the main menu's units a point of the room (Room.W across the screen)
+var press_slot := ""            # the tappable thing of the main menu under the finger now (its room slot); "" for none
+var fx_n := 0                   # sounds and haptics asked for so far (the tests count them)
+var fx_last: Array = []         # ... and the last: [sound, haptic ms]
 var menu_version: Label         # the version, beneath the links
 var menu_block: Control         # lies over the menu while the camera pushes in on Play: no second tap
 var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
@@ -961,6 +969,67 @@ func _menu_in() -> void:
 	menu_col.modulate.a = 0.0
 	var t := menu_col.create_tween()
 	t.tween_property(menu_col, "modulate:a", 1.0, 0.6).set_delay(0.25).set_trans(Tween.TRANS_SINE)
+
+
+## Press feedback, the one helper for the main menu's four tappable things (Play, the three links). The look is the
+## room's (Room.press: the dice are drawn there, and the lettering follows it in _menu_look), changed in this call, so
+## in the same frame as the touch. touch: this is the touch down itself, which also asks for the press sound and haptic.
+## down false: let go, or the finger slid off the tap area (nothing else happens then).
+func _press(slot: String, down: bool, touch := false) -> void:
+	if touch:
+		_feedback("press", PRESS_BUZZ_MS)
+	if room != null:
+		room.press(slot, down)
+
+
+## Wires a tap area of the main menu to the press feedback. BaseButton.button_down and button_up are the engine's
+## signals for the touch down and the release (checked in the installed 4.7.2); a button that is off emits neither.
+## The motion in between says whether the finger is still on it (the button gets it until the release).
+func _press_wire(b: Button, slot: String) -> void:
+	b.button_down.connect(func():
+		press_slot = slot
+		_press(slot, true, true))
+	b.button_up.connect(func():
+		if press_slot == slot:
+			press_slot = ""
+		_press(slot, false))
+	b.gui_input.connect(func(ev: InputEvent):
+		if press_slot == slot and ev is InputEventMouseMotion:
+			_press(slot, Rect2(Vector2.ZERO, b.size).has_point(ev.position)))
+
+
+## The one helper for a sound and a haptic (the home screen's; the rest of the game has none yet): the sound with its
+## pitch varied by vary and at db, the haptic for ms on a phone. Counted, so a test can tell a touch asks once.
+func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0) -> void:
+	fx_n += 1
+	fx_last = [sound, ms]
+	if SFX.has(sound):
+		var p := AudioStreamPlayer.new()
+		p.stream = SFX[sound]
+		p.pitch_scale = 1.0 + randf_range(-vary, vary)
+		p.volume_db = db
+		add_child(p)
+		p.finished.connect(p.queue_free)
+		p.play()
+	if ms > 0 and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+
+## The main menu's lettering as the room has it now (the room calls this each time it applies its clock, and at a press):
+## a pressed thing dipped, shrunk about its tap area's center and brighter, as the dice are in the room.
+func _menu_look() -> void:
+	if room == null or menu_play == null or not is_instance_valid(menu_play) or not menu_play.is_inside_tree():
+		return
+	var look: Dictionary = room.press_look("ui_play")
+	menu_play.scale = Vector2.ONE * float(look.scale)
+	menu_play.position = Vector2(menu_play.get_meta("rest")) + Vector2(0.0, float(look.dip) * menu_k)
+	menu_play.modulate = Color(look.light, look.light, look.light, 1.0)
+	for key in menu_links:
+		var holder: Control = menu_links[key].look
+		look = room.press_look(menu_links[key].slot)
+		holder.scale = Vector2.ONE * float(look.scale)
+		holder.position = Vector2(0.0, float(look.dip) * menu_k)
+		holder.modulate = Color(look.light, look.light, look.light, 1.0)
 
 
 ## Play: with motion on the room's camera pushes in first (Room.PUSH_S), then the menu goes; else at once.
@@ -3337,6 +3406,7 @@ func _build() -> void:
 	room.active = false
 	main_menu.add_child(_bleed(room))
 	room.pushed.connect(_play_now)
+	room.applied.connect(_menu_look)
 	main_menu.visible = false
 	game_menu = _overlay(Color(0, 0, 0, 0.62))
 	add_child(game_menu)
@@ -6419,8 +6489,14 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 ## Test notes is a switch of the build, never changed while the app runs: on, three links across the row; off (the
 ## released game), HOW TO PLAY and LAST MATCH centered as a pair (Room.layout's notes; Ben, 2026-11-30).
 func _fill_main() -> void:
+	# what was held is gone with the old lettering: every press is let go
+	menu_play = null
+	menu_links = {}
+	press_slot = ""
+	room.press_clear()
 	var was_k := pt_k
 	pt_k = (size.x + safe_l + safe_r) / Room.W   # this fill is in the room's points
+	menu_k = pt_k
 	var tbl: Dictionary = Room.layout(safe_t / pt_k, safe_b / pt_k, (size.y + safe_t + safe_b) / pt_k, test_notes)
 	var o: Vector2 = Vector2(safe_l, safe_t) / pt_k   # this screen sits inside the safe area
 	var at := func(name: String) -> Rect2:
@@ -6452,11 +6528,17 @@ func _fill_main() -> void:
 	_flat(play)
 	play.set_meta("words", "PLAY")
 	_put(menu_col, play, at.call("ui_play"))
+	_press_wire(play, "ui_play")
 	menu_play = _cinzel_label("PLAY", Room.PLAY_PT, PLAY_INK, true)
 	menu_play.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_play.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	menu_play.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(menu_col, menu_play, at.call("ui_play_label"))
+	# pressed, the word shrinks about the tap area's center, with the dice
+	var play_at: Rect2 = at.call("ui_play")
+	var word_at: Rect2 = at.call("ui_play_label")
+	menu_play.pivot_offset = (play_at.get_center() - word_at.position) * pt_k
+	menu_play.set_meta("rest", menu_play.position)
 	# the links, in the table's order (a link's anchor is "link <its place>", whether or not the others are there)
 	var links: Array = [["main_rules", "HOW TO PLAY", _on_main_rules, true], ["last_log", "LAST MATCH", _on_last_log, last_log != null],
 		["notes", "TEST NOTES", _on_notes, true]]
@@ -6471,13 +6553,18 @@ func _fill_main() -> void:
 		b.disabled = not it[3]
 		b.set_meta("words", it[1])
 		_put(menu_col, b, r)
+		_press_wire(b, Room.LINKS[i])
+		var holder := Control.new()   # the word and its rule and ornament: what a press dips, shrinks and brightens
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_put(b, holder, Rect2(Vector2.ZERO, r.size))
+		holder.pivot_offset = holder.size / 2.0
 		var ax: float = tbl.anchors["link %d" % i].x - o.x - r.position.x   # the word's center, from the tap area's left
 		var word := _cinzel_label(it[1], Room.LINK_PT, LINK_INK if it[3] else LINK_OFF, true)
 		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ww: float = _cinzel_w(it[1], Room.LINK_PT) / pt_k + 8.0
-		_put(b, word, Rect2(ax - ww / 2.0, Room.LINK_WORD.position.y, ww, Room.LINK_WORD.size.y))
+		_put(holder, word, Rect2(ax - ww / 2.0, Room.LINK_WORD.position.y, ww, Room.LINK_WORD.size.y))
 		var rule: TextureRect = null
 		if it[3]:
 			rule = TextureRect.new()
@@ -6486,8 +6573,8 @@ func _fill_main() -> void:
 			rule.stretch_mode = TextureRect.STRETCH_SCALE
 			rule.modulate = LINK_RULE_TINT
 			rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_put(b, rule, Rect2(Vector2(ax + Room.LINK_RULE.position.x, Room.LINK_RULE.position.y), Room.LINK_RULE.size))
-		menu_links[it[0]] = {"word": word, "rule": rule}
+			_put(holder, rule, Rect2(Vector2(ax + Room.LINK_RULE.position.x, Room.LINK_RULE.position.y), Room.LINK_RULE.size))
+		menu_links[it[0]] = {"word": word, "rule": rule, "look": holder, "slot": Room.LINKS[i]}
 	menu_log_btn = btn["last_log"]
 	menu_version = _garamond_label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], 16, LINK_OFF)
 	menu_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -6495,6 +6582,7 @@ func _fill_main() -> void:
 	menu_version.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(menu_col, menu_version, at.call("ui_version"))
 	pt_k = was_k
+	_menu_look()
 
 
 ## A button with no box in any state (the main menu's: its words, or nothing, over the room).

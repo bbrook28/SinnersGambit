@@ -15,9 +15,15 @@
 ##   the flames; the dice's pool is steady.
 ## - One clock (clock) feeds every shader and motion function: no tweens, no shader TIME. While hold is set (Reduce Motion,
 ##   TableScreen.still, headless) it stays at zero, where every slot sits exactly at its rect, and the dust is stopped.
+## - Press feedback (press, press_look): a tappable thing held down dips, shrinks and is brighter, at once; let go, it is
+##   back at rest in PRESS_BACK_S. The room keeps this for all four tappable things, so the dice (drawn here) and the
+##   menu's lettering (drawn by the owner, on applied) move from the same clock. While hold is set it is the brighter look
+##   only, and the room asks for one new draw (a held room is drawn once).
+## - A die's slot node stays at its rect and rest turn; what moves is its picture (dice_pics), about its own center.
 extends Control
 
 signal pushed   # the push-in on Play has ended
+signal applied  # everything is where the clock says: the owner sets its lettering from the same values
 
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
 const ART := "res://assets/art/room/"
@@ -70,6 +76,12 @@ const LINK_MID := [64.45, 203.175, 335.225]
 const PAIR_EDGES := [57.775, 200.65, 335.225]
 const PAIR_MID := [129.213, 267.938]
 const LINKS := ["ui_how_to_play", "ui_last_match_log", "ui_test_notes"]
+## Press feedback on a tappable thing (Ben, 2026-11-30): held down it dips, shrinks about its tap area's center and is
+## brighter, in the same frame; let go (or the finger slid off) it is back at rest in PRESS_BACK_S, ease-out.
+const PRESS_DIP := 2.0       # points down
+const PRESS_SCALE := 0.97
+const PRESS_LIGHT := 1.25    # 25% brighter
+const PRESS_BACK_S := 0.12
 
 const NOISE := """
 float hash(vec2 p) {
@@ -293,6 +305,9 @@ var built := ""              # the screen the slots were built for
 
 
 var candle_mats: Array = []      # the materials that take the flames' brightness (level0, level1)
+var dice_pics := {}              # a die's slot name -> its picture (what moves; the slot node stays at its rect)
+var pressed := {}                # a tappable thing's slot name (ui_play, a link's) -> {on, off_at: the clock when let go}
+var redraws := 0                 # new draws asked for while held (the test reads it)
 
 
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
@@ -531,6 +546,7 @@ func _build() -> void:
 	timed = []
 	glow_mats = []
 	candle_mats = []
+	dice_pics = {}
 	missing = []
 	dust = null
 	var H: float = size.y / k
@@ -665,7 +681,10 @@ func _build() -> void:
 				n.add_child(shade)
 				shade.size = sl.rect.size * 1.5
 				shade.position = sl.rect.size * Vector2(0.5, 0.57) - shade.size / 2.0
-				_picture(n, _tex(sl.src))
+				var pic := _picture(n, _tex(sl.src))
+				pic.name = "picture"
+				pic.pivot_offset = sl.rect.size / 2.0
+				dice_pics[sl.name] = pic
 				n.rotation = deg_to_rad(sl.turn)
 			"haze_dust":
 				var m := _mat(VEIL_SHADER, true)
@@ -727,7 +746,8 @@ func _build() -> void:
 		mk.name = "anchor_" + name.replace(" ", "_")
 		mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mk.position = table.anchors[name] - nodes[on].position
-		nodes[on].add_child(mk)
+		# a die's anchor is on its picture (its center), so it follows the die when it moves
+		(dice_pics[on] if dice_pics.has(on) else nodes[on]).add_child(mk)
 		marks[name] = mk
 	_apply()
 
@@ -737,10 +757,14 @@ func _sync() -> void:
 	if vp == null:
 		return
 	running = active and not hold and is_inside_tree()
+	if not active:
+		pressed = {}
 	if hold or not active:
 		clock = 0.0
 		push_at = -1.0
 		trauma = 0.0
+		for name in pressed:
+			pressed[name].off_at = -1.0   # the clock is back at zero: what was let go is at rest
 		_apply()
 	set_process(running)
 	if dust != null:
@@ -777,6 +801,63 @@ func push_in() -> void:
 func end_push() -> void:
 	push_at = -1.0
 	_apply()
+
+
+## A tappable thing is held down (on) or let go: its look changes at once (the owner calls this on touch down, on
+## release, and when the finger slides off or back on). name: its slot (ui_play, or a link's).
+func press(name: String, on: bool) -> void:
+	if bool(pressed.get(name, {}).get("on", false)) == on:
+		return
+	pressed[name] = {"on": on, "off_at": clock if running else -1.0}
+	_apply()
+	_redraw()
+
+
+## Every press is let go, at rest at once (the owner rebuilt what was held).
+func press_clear() -> void:
+	if pressed.is_empty():
+		return
+	pressed = {}
+	_apply()
+	_redraw()
+
+
+## How far a thing is pressed now, 1 (held) to 0 (at rest).
+func press_amount(name: String) -> float:
+	var p: Dictionary = pressed.get(name, {})
+	if p.is_empty():
+		return 0.0
+	if p.on:
+		return 1.0
+	if not running or p.off_at < 0.0:
+		return 0.0
+	var u: float = clampf((clock - p.off_at) / PRESS_BACK_S, 0.0, 1.0)
+	return pow(1.0 - u, 3.0)   # ease-out
+
+
+## A thing's pressed look now: {dip: points down, scale, light: 1 is its own}. While hold is set, the brighter look only.
+func press_look(name: String) -> Dictionary:
+	var a := press_amount(name)
+	if hold:
+		return {"dip": 0.0, "scale": 1.0, "light": 1.0 + (PRESS_LIGHT - 1.0) * a}
+	return {"dip": PRESS_DIP * a, "scale": 1.0 + (PRESS_SCALE - 1.0) * a, "light": 1.0 + (PRESS_LIGHT - 1.0) * a}
+
+
+## A held room is drawn once: after a change that is not the clock's, it is drawn once more.
+func _redraw() -> void:
+	if vp != null and active and not running:
+		redraws += 1
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## A die's picture now, about its rest: {offset: points in the room, turn: degrees, scale: Vector2, light}.
+## i: its place in DICE.
+func die_pose(i: int) -> Dictionary:
+	var sl: Dictionary = slot_of(table, DICE[i][0])
+	var look := press_look("ui_play")   # Play's thing is the dice and the word: they shrink about the tap area's center
+	var mid: Vector2 = slot_of(table, "ui_play").rect.get_center()
+	var offset: Vector2 = (sl.rect.get_center() - mid) * (look.scale - 1.0) + Vector2(0.0, look.dip)
+	return {"offset": offset, "turn": 0.0, "scale": Vector2.ONE * float(look.scale), "light": float(look.light)}
 
 
 ## A flame at the clock: [turn in degrees, taller by, brightness]. The slow waver (7.3, 11.9, 17.1 s) and a small quick
@@ -828,6 +909,17 @@ func _apply() -> void:
 		glow_mats[i].set_shader_parameter("level", (1.0 + f[2] * 2.0) * energy)
 		for cm in candle_mats:
 			cm.set_shader_parameter("level%d" % i, 1.0 + f[2] * 2.0)
+	# the dice: each picture about its rest (its slot node keeps its rect and rest turn)
+	for i in DICE.size():
+		var pic: Control = dice_pics.get(DICE[i][0])
+		if pic == null:
+			continue
+		var pose := die_pose(i)
+		pic.position = Vector2(pose.offset).rotated(-deg_to_rad(DICE[i][3]))   # the slot node is turned: the offset is the room's
+		pic.rotation = deg_to_rad(pose.turn)
+		pic.scale = pose.scale
+		pic.modulate = Color(pose.light, pose.light, pose.light, 1.0)
+	applied.emit()
 
 
 ## Where an anchor is now, in this node's units (the room's own, from its top-left).
