@@ -90,6 +90,26 @@ const PRESS_DIP := 2.0       # points down
 const PRESS_SCALE := 0.97
 const PRESS_LIGHT := 1.25    # 25% brighter
 const PRESS_BACK_S := 0.12
+## The dice held down (Ben, 2026-11-30: they must brighten toward warm candlelight and keep their parchment color).
+## Their parchment is near full red in the file (0.94, 0.78, 0.49), so a plain 1.25 times ran the red into the screen's
+## limit while green and blue went on rising: paler and colder. DIE_SHADER gives each pixel as much of the press's light
+## as it has room for with its three channels kept in step (its own color; never darker than the file), and leans it
+## toward the candles' color by PRESS_WARM where it took the full press, less where it took less. A pixel already at the
+## limit stays as it is. At rest (light 1) the picture is the file's, untouched.
+const PRESS_WARM := 0.25
+const CANDLE_WARM := Color(1.0, 0.78, 0.5)   # the candles' light, as on the Master (MASTER_SHADER's warm)
+const DIE_SHADER := "shader_type canvas_item;
+uniform float light = 1.0;
+uniform float full = 1.25;
+uniform float lean = 0.25;
+uniform vec3 warm : source_color = vec3(1.0, 0.78, 0.5);
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float m = max(c.r, max(c.g, c.b));
+	float k = min(light, 1.0 / max(m, 0.0001));
+	float a = clamp((k - 1.0) / max(full - 1.0, 0.0001), 0.0, 1.0);
+	COLOR = vec4(c.rgb * k * mix(vec3(1.0), warm, lean * a), c.a);
+}"
 ## The entrance: once, at the room's first showing with motion on. Seconds from its start. The arcade is there, dim, and
 ## everything else comes out of the dark.
 const ENTER_FLAMES := [[0.20, 0.45], [0.45, 0.70]]   # the left flame lights, then the right: from, to
@@ -115,6 +135,7 @@ const ROCK := [3.0, 1.5, 2.0, 0.6]      # degrees each way, points of lift, fadi
 const RATTLE := [5.0, 2.5, 3.0, 0.45]   # the idle nudge: all three dice
 const RATTLE_AFTER := 8.0    # ... once, this long after the last touch (or the entrance's end)
 const RATTLE_DB := -8.0      # ... with the roll's sound at this level
+const ROCK_CLEAR := 1.0      # a rock that would start less than this before or after the rattle's start is skipped (Ben, 2026-11-30: the 10.65 s rock ran into the 10.40 s rattle)
 const SHINE_S := 1.1         # the shine: a band SHINE_BAND of the word wide crosses it left to right in this long,
 const SHINE_BAND := 0.30
 const SHINE_LIGHT := 0.35    # ... this much brighter at its middle
@@ -360,6 +381,8 @@ var shine0 := 0.0                # ... and at the first shine
 var touch_at := 0.0              # the clock at the last touch (or the entrance's end)
 var rattle_at := -1.0            # the clock at the rattle's start (-1: none yet)
 var rattled := false             # the rattle has played since the last touch
+var rock_n := -1                 # the rock the clock is in or past (rock0 + rock_n * IDLE_S is its start); -1: none looked at yet
+var rock_skip := -1              # ... and that rock, if it is skipped (ROCK_CLEAR): settled once, as it comes due, so a later touch never starts it half way
 var master_mat: ShaderMaterial   # the Master's light (own: his own light, 0 to 1)
 var table_mat: ShaderMaterial    # the table's pools (dice_on: the dice's, 0 to 1)
 var table_fill: ColorRect        # the table's placeholder fill
@@ -744,6 +767,11 @@ func _build() -> void:
 				var pic := _picture(n, _tex(sl.src))
 				pic.name = "picture"
 				pic.pivot_offset = sl.rect.size / 2.0
+				var dm := _mat(DIE_SHADER)   # its light when held down (press_look): warm, and its own color kept
+				dm.set_shader_parameter("full", PRESS_LIGHT)
+				dm.set_shader_parameter("lean", PRESS_WARM)
+				dm.set_shader_parameter("warm", CANDLE_WARM)
+				pic.material = dm
 				dice_pics[sl.name] = pic
 				n.rotation = deg_to_rad(sl.turn)
 			"haze_dust":
@@ -827,6 +855,8 @@ func _sync() -> void:
 		rattle_at = -1.0
 		rattled = false
 		touch_at = 0.0
+		rock_n = -1
+		rock_skip = -1
 		if enter_at >= 0.0:
 			enter_at = -1.0   # cut short: it does not start again
 		for name in pressed:
@@ -838,6 +868,8 @@ func _sync() -> void:
 			shine0 = clock + ENTER_S
 			rock0 = shine0 + SHINE_AFTER
 			touch_at = clock + ENTER_S
+			rock_n = -1
+			rock_skip = -1
 		else:
 			enter_at = -1.0
 	elif running and not was:
@@ -893,6 +925,8 @@ func _idle_from(at: float) -> void:
 	shine0 = at + IDLE_S
 	touch_at = at
 	rattled = false
+	rock_n = -1
+	rock_skip = -1
 
 
 ## Is the entrance playing?
@@ -973,6 +1007,24 @@ func shine_pos() -> float:
 		return -1.0
 	var u: float = fmod(clock - shine0, IDLE_S) / SHINE_S
 	return -SHINE_BAND / 2.0 + (1.0 + SHINE_BAND) * u if u < 1.0 else -1.0
+
+
+## Settles, as each rock comes due, whether it plays: a rock that would start less than ROCK_CLEAR before or after the
+## rattle's start is skipped, so the two never run into each other (a rock is shorter than ROCK_CLEAR). The rattle's
+## start is the one that has played (rattle_at) and the one now due (RATTLE_AFTER after the last touch). The die whose
+## turn it was is passed over: the next rock is the next die's.
+func _rock_latch() -> void:
+	if not running or enter_at >= 0.0 or clock < rock0:
+		return
+	var n: int = int(floor((clock - rock0) / IDLE_S))
+	if n == rock_n:
+		return
+	rock_n = n
+	var at: float = rock0 + n * IDLE_S
+	var near: bool = rattle_at >= 0.0 and absf(at - rattle_at) < ROCK_CLEAR
+	if not rattled and absf(at - (touch_at + RATTLE_AFTER)) < ROCK_CLEAR:
+		near = true
+	rock_skip = n if near else -1
 
 
 ## A swing that fades: n swings as u goes 0 to 1, ending at rest.
@@ -1083,7 +1135,7 @@ func die_pose(i: int) -> Dictionary:
 		# the idle: one die rocks every IDLE_S, in ROLL_ORDER; the rattle is all three
 		if clock >= rock0:
 			var n: int = int(floor((clock - rock0) / IDLE_S))
-			if ROLL_ORDER[n % ROLL_ORDER.size()] == i:
+			if ROLL_ORDER[n % ROLL_ORDER.size()] == i and n == rock_n and n != rock_skip:
 				var s: float = _swing((clock - rock0 - n * IDLE_S) / ROCK[3], ROCK[2])
 				turn += ROCK[0] * s
 				offset.y -= ROCK[1] * absf(s)
@@ -1174,6 +1226,7 @@ func _apply() -> void:
 		table_fill.color = Color(TABLE_COLOR.r * amb, TABLE_COLOR.g * amb, TABLE_COLOR.b * amb, 1.0)
 	nodes.haze_dust.modulate.a = amb
 	# the dice: each picture about its rest (its slot node keeps its rect and rest turn)
+	_rock_latch()
 	for i in DICE.size():
 		var pic: Control = dice_pics.get(DICE[i][0])
 		if pic == null:
@@ -1183,7 +1236,7 @@ func _apply() -> void:
 		pic.position = Vector2(pose.offset).rotated(back)
 		pic.rotation = deg_to_rad(pose.turn)
 		pic.scale = pose.scale
-		pic.modulate = Color(pose.light, pose.light, pose.light, 1.0)
+		pic.material.set_shader_parameter("light", float(pose.light))   # not modulate: a plain multiply clips the channels unevenly (DIE_SHADER)
 		var shade: Control = nodes[DICE[i][0]].get_child(0)   # its shadow stays on the table
 		shade.position = Vector2(shade.get_meta("rest")) + Vector2(pose.ground).rotated(back)
 		shade.scale = Vector2.ONE * float(pose.shade)

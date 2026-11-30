@@ -1905,7 +1905,8 @@ func press_seen(key: String) -> Array:
 		var out := [l.modulate.r, l.scale.x, (l.position.y - Vector2(l.get_meta("rest")).y) / h.menu_k]
 		for nm in h.room.dice_pics:
 			var p: Control = h.room.dice_pics[nm]
-			if absf(p.modulate.r - out[0]) > 0.0001 or absf(p.scale.x - out[1]) > 0.0001 or absf(p.scale.y - out[1]) > 0.0001:
+			# a die's light is its own material's (Room.DIE_SHADER: warm, its color kept), never its modulate
+			if absf(float(p.material.get_shader_parameter("light")) - out[0]) > 0.0001 or p.modulate != Color.WHITE or absf(p.scale.x - out[1]) > 0.0001 or absf(p.scale.y - out[1]) > 0.0001:
 				return [-1.0, -1.0, -1.0]
 		return out
 	var holder: Control = h.menu_links[key].look
@@ -1964,6 +1965,18 @@ func test_press() -> void:
 			bad.append("%s let go off it: %s, or something opened" % [key, str(press_seen(key))])
 	check("press, nothing may move (headless): a touch down on Play and on each link is the brighter look at once (25%%) and nothing else, asks for the press sound and a 10 ms haptic once, and for one new draw of the held room; held it stays; slid off it goes back; let go off it nothing opens (%s)" % "; ".join(bad.slice(0, 4)),
 		bad.is_empty() and not room.running and room.hold and Room.PRESS_LIGHT == 1.25)
+	# the dice held down (Ben, 2026-11-30): brighter toward the candles' color with their own color kept. Each die's picture
+	# has the room's die shader, set from the room's numbers; the shader gives a pixel only as much light as it has room for
+	# with its channels in step (a plain multiply clipped red first and the dice went pale). Headless draws nothing:
+	# the drawn colors are measured by tools/room_shots.gd -- pressed=1 (build/room_shots/pressed_brightness.txt).
+	var die_bad := []
+	for nm in room.dice_pics:
+		var dm = room.dice_pics[nm].material
+		if not (dm is ShaderMaterial) or dm.shader.code != Room.DIE_SHADER or dm.get_shader_parameter("full") != Room.PRESS_LIGHT or dm.get_shader_parameter("lean") != Room.PRESS_WARM or dm.get_shader_parameter("warm") != Room.CANDLE_WARM or dm.get_shader_parameter("light") != 1.0:
+			die_bad.append(nm)
+	check("press: each die's picture has the die shader (its light 1 at rest, the press's 1.25 its full, leaning %.2f toward the candles' color), which keeps a pixel's color at the screen's limit (%s)" % [Room.PRESS_WARM, ", ".join(die_bad)],
+		die_bad.is_empty() and room.dice_pics.size() == 3 and Room.DIE_SHADER.contains("min(light, 1.0 / max(m, 0.0001))") and Room.PRESS_WARM > 0.0 and Room.PRESS_WARM < 1.0
+		and Room.CANDLE_WARM.r >= Room.CANDLE_WARM.g and Room.CANDLE_WARM.g >= Room.CANDLE_WARM.b)
 	# a whole tap on a link: one sound and haptic, and its card opens as before
 	var n1: int = h.fx_n
 	touch(centre("main_rules"), true)
@@ -2028,7 +2041,7 @@ func test_press() -> void:
 		if key == "play":
 			for nm in room.dice_pics:
 				var pic: Control = room.dice_pics[nm]
-				if pic.position != Vector2.ZERO or pic.rotation != 0.0 or pic.scale != Vector2.ONE or pic.modulate != Color.WHITE:
+				if pic.position != Vector2.ZERO or pic.rotation != 0.0 or pic.scale != Vector2.ONE or pic.modulate != Color.WHITE or pic.material.get_shader_parameter("light") != 1.0:
 					bad.append("%s not exactly at rest" % nm)
 		if not h.main_menu.visible or not can_tap("play"):
 			bad.append("%s: something opened" % key)
@@ -2045,7 +2058,7 @@ func dice_at_rest() -> bool:
 	for nm in room.dice_pics:
 		var pic: Control = room.dice_pics[nm]
 		var shade: Control = room.nodes[nm].get_child(0)
-		if pic.position != Vector2.ZERO or pic.rotation != 0.0 or pic.scale != Vector2.ONE or pic.modulate != Color.WHITE:
+		if pic.position != Vector2.ZERO or pic.rotation != 0.0 or pic.scale != Vector2.ONE or pic.modulate != Color.WHITE or pic.material.get_shader_parameter("light") != 1.0:
 			return false
 		if shade.position != Vector2(shade.get_meta("rest")) or shade.scale != Vector2.ONE or shade.modulate.a != 1.0:
 			return false
@@ -2062,7 +2075,8 @@ func die_drawn(nm: String) -> Vector2:
 ## entrance is skipped and used up, every light level and the lettering are at their end values, the dice at rest, no
 ## shine, no sound. With motion on, driven through the room's own clock at the timings of "Timing of every motion": the
 ## entrance once (the flames, the Master, the dice rolling in, the lettering, "PLAY" last, then its shine), the idle (a
-## die rocks every 5.5 s in turn, the shine 2.75 s after it, one rattle 8 s after the last touch), and the throw on Play;
+## die rocks every 5.5 s in turn, the shine 2.75 s after it, one rattle 8 s after the last touch, and no rock within 1 s
+## either side of the rattle's start), and the throw on Play;
 ## every dice motion ends exactly at its rest rect and turn; a touch ends the entrance at once; the room's sounds are
 ## asked for once each, and not while a card is over the menu.
 func test_motion() -> void:
@@ -2197,22 +2211,35 @@ func test_motion() -> void:
 	for nm in room.dice_pics:
 		all_turned = all_turned and absf(absf(rad_to_deg(room.dice_pics[nm].rotation)) - 5.0 * (1.0 - 1.0 / 12.0)) < 0.0001
 	idle.append(room.rattled and all_turned and cues.size() == 5 and cues[4] == ["dice_roll", Room.RATTLE_DB] and h.fx_last == ["dice_roll", 0])
-	go.call(10.65 + peak)
-	idle.append(room.dice_pics.dice_skull.rotation != 0.0)
+	# the skull's rock would start at 10.65, 0.25 s after the rattle's start: skipped (Ben, 2026-11-30). Once the rattle has
+	# ended (10.85) every die is at rest, where that rock's second swing would have had the skull turned
+	go.call(10.875)
+	idle.append(dice_at_rest() and room.rock_skip == 1 and room.rock_n == 1)
 	go.call(11.26)
 	idle.append(dice_at_rest())
 	go.call(16.15 + peak)
 	idle.append(absf(rad_to_deg(room.dice_pics.dice_two.rotation) - 3.0 * 0.875) < 0.0001 and room.dice_pics.dice_five.rotation == 0.0 and room.dice_pics.dice_skull.rotation == 0.0)
 	go.call(26.0)
 	idle.append(cues.size() == 5 and dice_at_rest())   # no second rattle without a touch
+	# a touch at 30.65: the rattle is due at 38.65. The rock at 32.65 (the two) is 6 s clear of it and plays; the rock at
+	# 38.15 (the five) would start 0.5 s before the rattle's start and is skipped; the rock at 43.65 (the skull) plays
+	go.call(30.65)
 	room.touched()
-	go.call(33.99)
-	idle.append(cues.size() == 5)
-	go.call(34.01)
+	go.call(32.65 + peak)
+	idle.append(absf(rad_to_deg(room.dice_pics.dice_two.rotation) - 3.0 * 0.875) < 0.0001 and room.rock_skip == -1)
+	go.call(38.15 + peak)
+	idle.append(dice_at_rest() and room.rock_skip == 6 and cues.size() == 5)
+	go.call(38.64)
+	idle.append(cues.size() == 5 and dice_at_rest())
+	go.call(38.66)
 	idle.append(cues.size() == 6 and cues[5] == ["dice_roll", Room.RATTLE_DB])
-	go.call(34.5)
-	check("idle: the five rocks at 5.15 (3 degrees, 1.5 points of lift, fading, its shadow where it was), the skull at 10.65, the two at 16.15, each back exactly at rest; the shine again at 7.90; the rattle once at 10.40 (all three, 5 degrees, the roll's sound at -8 dB), not again until a touch and 8 s (%s)" % str(idle),
-		not idle.has(false) and idle.size() == 11 and Room.IDLE_S == 5.5 and Room.SHINE_AFTER == 2.75 and Room.RATTLE_AFTER == 8.0 and Room.ROCK == [3.0, 1.5, 2.0, 0.6] and Room.RATTLE == [5.0, 2.5, 3.0, 0.45])
+	go.call(43.65 + peak)
+	idle.append(absf(rad_to_deg(room.dice_pics.dice_skull.rotation) - 3.0 * 0.875) < 0.0001 and room.dice_pics.dice_five.rotation == 0.0 and room.rock_skip == -1)
+	go.call(44.3)
+	idle.append(dice_at_rest())
+	check("idle: the five rocks at 5.15 (3 degrees, 1.5 points of lift, fading, its shadow where it was) and the two at 16.15, each back exactly at rest; the shine again at 7.90; the rattle once at 10.40 (all three, 5 degrees, the roll's sound at -8 dB), not again until a touch and 8 s; a rock that would start less than 1 s after the rattle's start (the skull's, 10.65) or before it (38.15, the rattle at 38.65) is skipped, and the rocks clear of it play (%s)" % str(idle),
+		not idle.has(false) and idle.size() == 15 and Room.IDLE_S == 5.5 and Room.SHINE_AFTER == 2.75 and Room.RATTLE_AFTER == 8.0 and Room.ROCK == [3.0, 1.5, 2.0, 0.6] and Room.RATTLE == [5.0, 2.5, 3.0, 0.45]
+		and Room.ROCK_CLEAR == 1.0 and Room.ROCK[3] < Room.ROCK_CLEAR)
 	# the throw: Play, with motion on
 	var thrown := []
 	var n0: int = h.fx_n

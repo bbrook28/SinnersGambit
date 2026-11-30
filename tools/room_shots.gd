@@ -290,6 +290,21 @@ func _measure(img: Image, r: Rect2, u: float, skip: Rect2) -> Array:
 	return [sum / n, peak, top]
 
 
+## The mean color of the brightest tenth (by luma) of a rect (points) of the picture.
+func _bright_rgb(img: Image, r: Rect2, u: float) -> Color:
+	var px: Array = []
+	for y in range(clampi(int(round(r.position.y * u)), 0, img.get_height()), clampi(int(round(r.end.y * u)), 0, img.get_height())):
+		for x in range(clampi(int(round(r.position.x * u)), 0, img.get_width()), clampi(int(round(r.end.x * u)), 0, img.get_width())):
+			var c: Color = img.get_pixel(x, y)
+			px.append([0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, c])
+	px.sort_custom(func(a, b): return a[0] > b[0])
+	var n: int = maxi(1, px.size() / 10)
+	var sum := Vector3.ZERO
+	for i in n:
+		sum += Vector3(px[i][1].r, px[i][1].g, px[i][1].b)
+	return Color(sum.x / n, sum.y / n, sum.z / n)
+
+
 ## A touch going down or coming up at a place in the phone's picture (its pixels), through the phone's viewport: the
 ## button under it gets it as on a phone. The ring shows while it is down.
 func _touch(at: Vector2, down: bool) -> void:
@@ -432,6 +447,13 @@ func _pressed() -> void:
 				var a := _measure(rest_img, areas[th[0]], u, Rect2())
 				var b := _measure(img, areas[th[0]], u, Rect2())
 				out.append("  %-12s %s  at rest: mean %.3f  peak %.3f   held: mean %.3f  peak %.3f" % [th[1], "(the dice's box)" if th[0] == "play" else "(its tap area)  ", a[0], a[1], b[0], b[1]])
+				if th[0] == "play":
+					# the dice's own color, rest against held (Ben, 2026-11-30: warm, their parchment color kept): the mean of
+					# the box's brightest tenth (the parchment faces), as red, green, blue and as green and blue over red
+					var c0 := _bright_rgb(rest_img, box, u)
+					var c1 := _bright_rgb(img, box, u)
+					out.append("  the dice's parchment (the brightest tenth of the box): at rest r %.3f g %.3f b %.3f (g/r %.3f, b/r %.3f)   held: r %.3f g %.3f b %.3f (g/r %.3f, b/r %.3f)" % [
+						c0.r, c0.g, c0.b, c0.g / c0.r, c0.b / c0.r, c1.r, c1.g, c1.b, c1.g / c1.r, c1.b / c1.r])
 			_slide(Vector2(60, 420))
 			_touch(Vector2(60, 420), false)
 			for i in 12:
