@@ -171,6 +171,7 @@ func _initialize() -> void:
 	await test_transitions()
 	await test_free()
 	await test_menus()
+	await test_room()
 	await test_result_card()
 	await test_bought_die()
 	await test_notes()
@@ -1370,8 +1371,8 @@ func test_menus() -> void:
 	await screen([], 1, true)
 	h.main_menu.visible = true
 	h._refresh()
-	check("the main menu: the splash (the Master and the title), Play, How to play and the version; no Last match log before any match", can_tap("play") and can_tap("main_rules") and not can_tap("last_log") and acts() == 2
-		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0).texture == h.SPLASH_BG and h.menu_title.text == "Sinners' Gambit")
+	check("the main menu: the room, the title, Play, How to play and the version; no Last match log before any match", can_tap("play") and can_tap("main_rules") and not can_tap("last_log") and acts() == 2
+		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0) == h.room and h.room.get_script() == h.Room and h.menu_title.text == "Sinners' Gambit")
 	tap("main_rules")
 	check("How to play from the main menu: the rules page, Next and Done", h.rules_page.visible and can_tap("rules_done") and can_tap("rules_next"))
 	tap("rules_done")
@@ -1425,6 +1426,158 @@ func test_menus() -> void:
 	tap("ready")
 	tap("roll")
 	check("until the next match's first roll", h.last_log == null)
+
+
+## The home screen's room (ui/room.gd; the slot sheet Ben approved on 2026-11-29). The slot table gives the sheet's
+## numbers; the menu's first child is the room; every room slot is built as a node of its name at its rect with its depth
+## and blend; the title and buttons sit at the ui_* rects, every button 44 points or taller; nothing but the hem haze and
+## the full-screen layers enters the Master's motion box, and his motion stays inside it; the clock stays at zero and no
+## particle emits with Reduce Motion on, while still and headless (animate off); with motion on the clock runs.
+func test_room() -> void:
+	var Room = preload("res://ui/room.gd")
+	var sheet := {"ceiling": [0, 0, 393, 146], "wall": [0, 146, 393, 414], "window_envy_backing": [6, 152, 51, 174.6], "window_envy_glass": [6, 152, 51, 174.6],
+		"window_lust_front": [336, 152, 51, 174.6], "chandelier": [136.5, 109, 120, 36], "floor": [0, 560, 393, 292], "fx_back": [0, 0, 393, 852],
+		"master": [55, 346, 283, 283], "hem_haze": [30, 585, 333, 80], "candle_left_body": [16, 568.9, 26, 74.1], "candle_left_flame": [23, 550, 11.8, 20],
+		"candle_left_glow": [13.5, 547.1, 32, 32], "candle_right_body": [351, 568.9, 26, 74.1], "candle_right_flame": [357.1, 550, 11.8, 20],
+		"candle_right_glow": [347.5, 547.1, 32, 32], "fx_front": [0, 0, 393, 852], "haze_dust": [0, 0, 393, 852], "fx_room_top": [0, 0, 393, 852],
+		"ui_title_backing": [16, 61, 361, 48], "ui_title": [16, 63, 361, 44], "ui_play": [16, 658, 361, 56], "ui_how_to_play": [16, 722, 176.5, 44],
+		"ui_last_match_log": [200.5, 722, 176.5, 44], "ui_test_notes": [16, 774, 145, 44], "ui_version": [177, 774, 200, 44]}
+	var t0: Dictionary = Room.layout(59.0, 34.0, 852.0)
+	var off := []
+	for name in sheet:
+		var sl: Dictionary = Room.slot_of(t0, name)
+		var w: Array = sheet[name]
+		if sl.is_empty() or absf(sl.rect.position.x - w[0]) > 0.06 or absf(sl.rect.position.y - w[1]) > 0.06 or absf(sl.rect.size.x - w[2]) > 0.06 or absf(sl.rect.size.y - w[3]) > 0.06:
+			off.append("%s %s" % [name, str(sl.get("rect", "missing"))])
+	var kinds := {}
+	for sl in t0.slots:
+		kinds["%s %s %s" % [sl.name.get_slice("_", 0) if sl.name.begins_with("window") else sl.name, str(sl.depth), sl.blend]] = true
+	check("room: the slot table gives the approved sheet's rects at 393 x 852 (44 slots, 16 anchors; %s)" % "; ".join(off), off.is_empty() and t0.slots.size() == 44 and t0.anchors.size() == 16
+		and t0.motion == Rect2(48, 327, 297, 302) and Room.slot_of(t0, "master").depth == 0.8 and Room.slot_of(t0, "floor").depth_to == 1.0 and Room.slot_of(t0, "ceiling").depth == 0.15
+		and Room.slot_of(t0, "window_pride_backing").blend == "add" and Room.slot_of(t0, "window_pride_glass").blend == "mix" and Room.slot_of(t0, "candle_left_flame").blend == "add")
+	for device in TableScreen.SUPPORTED:
+		TableScreen.fake_device = device
+		var d: Dictionary = TableScreen.DEVICES[device]
+		await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
+		h.main_menu.visible = true
+		h._refresh()
+		await frames()
+		var room = h.room
+		var kp: float = 1080.0 / 393.0   # the frame's units a point
+		var u: float = d.w / 393.0
+		var want: Dictionary = Room.layout(d.t / u, d.b / u, tall_of(device) / kp)   # the test frame's height is a whole number of units
+		check("room at %s: the menu's first child is the room, on screen, laid out from this phone's safe top and bottom" % device, h.main_menu.get_child(0) == room and room.get_script() == Room
+			and room.is_visible_in_tree() and room.active and (room.get_global_rect().size - Vector2(1080, tall_of(device))).length() < 1.5
+			and (Room.slot_of(room.table, "ui_play").rect.position - Room.slot_of(want, "ui_play").rect.position).length() < 0.05
+			and (Room.slot_of(room.table, "master").rect.position - Room.slot_of(want, "master").rect.position).length() < 0.05)
+		var bad := []
+		var n_room := 0
+		for sl in room.table.slots:
+			if not sl.room:
+				continue
+			n_room += 1
+			var n: Control = room.nodes.get(sl.name)
+			if n == null or not is_instance_valid(n) or n.name != sl.name:
+				bad.append("%s not built" % sl.name)
+				continue
+			if (n.position - sl.rect.position).length() > 0.01 or (n.size - sl.rect.size).length() > 0.01 or n.get_meta("depth") != sl.depth or n.get_meta("blend") != sl.blend or n.get_meta("depth_to") != sl.depth_to:
+				bad.append("%s %s depth %s %s" % [sl.name, str(Rect2(n.position, n.size)), str(n.get_meta("depth")), n.get_meta("blend")])
+			if sl.src != "" and not ResourceLoader.exists(sl.src):
+				bad.append("%s: no file %s" % [sl.name, sl.src])
+			if (n.get_global_rect().position - sl.rect.position * room.stage.scale.x).length() > 0.5:
+				bad.append("%s drawn at %s" % [sl.name, str(n.get_global_rect().position / room.stage.scale.x)])
+		check("room at %s: every room slot is a node of its name at its rect, with its depth and blend, and its file is there (%d slots; %s)" % [device, n_room, "; ".join(bad.slice(0, 4))], bad.is_empty() and n_room == 37)
+		var in_box := []
+		for sl in room.table.slots:
+			if sl.name != "master" and sl.rect.intersects(room.table.motion) and not (sl.name == "hem_haze" or sl.full):
+				in_box.append(sl.name)
+		check("room at %s: only the hem haze and the full-screen layers overlap the Master's motion box %s (%s)" % [device, str(room.table.motion), ", ".join(in_box)], in_box.is_empty())
+		var out := []
+		var ms: Control = room.nodes.master
+		for step in 200:
+			room.clock = step * 0.24   # 48 s: every period of his motion, more than once
+			room._apply()
+			for c in [Vector2.ZERO, Vector2(ms.size.x, 0), ms.size, Vector2(0, ms.size.y)]:
+				var p: Vector2 = ms.get_transform() * c
+				# his bottom corners dip under his cut edge as he sways (the pivot is its center): that part must be inside the hem
+				# haze's fully opaque band, which is what hides the edge
+				var box: Rect2 = room.table.motion.grow(0.01)
+				var under: bool = p.y > box.end.y and p.y <= room.table.mb + Room.HAZE_BELOW and p.x >= box.position.x and p.x <= box.end.x and Room.slot_of(room.table, "hem_haze").rect.has_point(p)
+				if not box.has_point(p) and not under and out.size() < 3:
+					out.append("%.1f s: %s" % [room.clock, str(p)])
+		room.clock = 0.0
+		room._apply()
+		check("room at %s: the Master's sway, breath and rise stay inside his motion box, his cut edge inside the hem haze's opaque band (%s)" % [device, "; ".join(out)], out.is_empty())
+		var ui_bad := []
+		var o: Vector2 = h.global_position
+		for pair in [["play", "ui_play"], ["main_rules", "ui_how_to_play"], ["last_log", "ui_last_match_log"], ["notes", "ui_test_notes"]]:
+			var r: Rect2 = Room.slot_of(want, pair[1]).rect
+			if not h.btn.has(pair[0]):
+				ui_bad.append("no %s" % pair[0])
+				continue
+			var g: Rect2 = h.btn[pair[0]].get_global_rect()
+			if (g.position - r.position * kp).length() > 1.0 or (g.size - r.size * kp).length() > 1.0:
+				ui_bad.append("%s at %s, not %s" % [pair[0], str(g), str(Rect2(r.position * kp, r.size * kp))])
+			if g.size.y < 44.0 * kp - 0.5 or g.size.x < 44.0 * kp - 0.5 or not Rect2(o, h.size).grow(0.5).encloses(g):
+				ui_bad.append("%s under 44 points or outside the safe area" % pair[0])
+		var tr: Rect2 = Room.slot_of(want, "ui_title").rect
+		var f: Font = h.menu_title.get_theme_font("font")
+		check("room at %s: Play, How to play, Last match log and Test notes at their rects, 44 points or taller, in the safe area; the title live text in Cinzel Bold at its rect; Last match log off with no last match (%s)" % [device, "; ".join(ui_bad)],
+			ui_bad.is_empty() and (h.menu_title.get_global_rect().position - tr.position * kp).length() < 1.0 and h.menu_title.text == "Sinners' Gambit"
+			and f is FontVariation and f.variation_opentype == h.cinzel_bold.variation_opentype and h.btn.last_log.disabled)
+		var marks_bad := []
+		for name in room.table.anchors:
+			if (room.anchor_at(name) - room.table.anchors[name] * room.k).length() > 0.5:
+				marks_bad.append(name)
+		check("room at %s: the 16 anchors are nodes at their places (%s)" % [device, ", ".join(marks_bad)], marks_bad.is_empty() and room.marks.size() == 16)
+	TableScreen.fake_device = ""
+	# the clock: at zero and no particle while nothing may move; running with motion on
+	await screen([], 1, true)
+	h.main_menu.visible = true
+	h._refresh()
+	await frames(4)
+	var room = h.room
+	check("room, headless (animate off, as while still): the clock at zero, not running, no particle emits, glow off", room.clock == 0.0 and not room.running and room.hold and not room.dust.emitting and not room.dust.visible
+		and not room.is_processing() and not room.glow and not room.vp.use_hdr_2d)
+	h.animate = true
+	h.reduce_motion = false   # a headless run reports Reduce Motion on
+	h._refresh()
+	await create_timer(0.3).timeout
+	var moved: bool = room.nodes.master.rotation != 0.0 and room.rigs.master.position != Vector2.ZERO and room.nodes.candle_left_flame.rotation != 0.0
+	check("room, motion on: the clock runs (%.2f s), the dust emits, the Master, the camera and the flames move" % room.clock, room.clock > 0.1 and room.running and room.dust.emitting and moved)
+	var c0: float = room.clock
+	h.reduce_motion = true
+	h._refresh()
+	await frames(4)
+	check("room, Reduce Motion on: the clock back at zero and held (it was %.2f), no particle emits, every slot at rest" % c0, room.clock == 0.0 and not room.running and not room.dust.emitting and not room.dust.visible
+		and room.nodes.master.rotation == 0.0 and room.rigs.master.position == Vector2.ZERO and room.nodes.candle_left_flame.rotation == 0.0 and room.nodes.master.position == Room.slot_of(room.table, "master").rect.position)
+	h.reduce_motion = false
+	h._refresh()
+	await create_timer(0.1).timeout
+	h.animate = false   # what TableScreen.still and a headless run set
+	h._refresh()
+	await frames(2)
+	check("room, still: the clock at zero and held, no particle emits", room.clock == 0.0 and not room.running and not room.dust.emitting)
+	# the switches
+	room.set_hem_haze(false)
+	var haze_off: bool = not room.nodes.hem_haze.visible
+	room.set_hem_haze(true)
+	room.set_glow(true)
+	var glow_on: bool = room.vp.use_hdr_2d and room.env_node != null
+	room.set_glow(false)
+	await frames(2)
+	check("room: the hem haze switch hides its slot; the glow switch turns HDR 2D and glow on for the room's viewport only, and off again", haze_off and room.nodes.hem_haze.visible and glow_on and not room.vp.use_hdr_2d and room.env_node == null and not root.use_hdr_2d)
+	# Play: at once while nothing may move; with motion on, after the camera's push-in
+	h.animate = true
+	h.reduce_motion = false
+	h._refresh()
+	await create_timer(0.05).timeout
+	tap("play")
+	check("room, motion on: Play starts the push-in and the menu stays for it", h.main_menu.visible and room.push_at >= 0.0 and not can_tap("deal"))
+	await create_timer(Room.PUSH_S + 0.2).timeout
+	check("room: after the push-in the menu is gone, Sin selection is up, and the room is neither drawn nor moved", not h.main_menu.visible and can_tap("deal") and not room.active and not room.running and room.clock == 0.0
+		and room.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	h.animate = false
 
 
 ## The match log: every move, newest first on screen, and the same lines oldest first in the copy.

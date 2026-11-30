@@ -14,16 +14,9 @@ const Sins = preload("res://game/sins.gd")
 const MatchLog = preload("res://ui/match_log.gd")
 const Version = preload("res://ui/version.gd")
 
-const FELL_FILE := preload("res://assets/fonts/IMFellEnglish-NoDigits.ttf")   # the main menu's title only (the splash's)
-const DIGITS_TEXT := preload("res://assets/fonts/Digits-Text.ttf")
 const CINZEL_FILE := preload("res://assets/fonts/Cinzel.ttf")          # titles, names, scores, dice, short button labels
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
-const SPLASH := preload("res://assets/icons/splash.png")      # the boot splash (the title drawn in)
-const SPLASH_BG := preload("res://assets/icons/splash_bg.png") # the same picture without the title: the main menu's background
-const SPLASH_SIZE := Vector2(1080, 1920)
-const SPLASH_TITLE_SIZE := 118       # the splash's title: IM Fell English at this size, in the splash's own pixels
-const SPLASH_TITLE_BASELINE := 1225  # ... where the live label's baseline goes to sit on it (measured: Godot draws the font 10 higher than the splash's drawing tool)
-const SPLASH_TITLE_END := 1250       # ... and where it ends
+const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
 
 # Colours (Ben, 2026-11-29). Every text colour passes 4.5:1 on BG and PANEL; oxblood is for frames and fills only (2.9:1
 # as text), so red words use RED_TEXT (5.7:1).
@@ -162,7 +155,6 @@ var picks: Array = []        # the Sins picked so far: picks[i] is seat i's
 var swap_refused: Array = [] # Lust's roll waiting to be scored: the swaps Whisper of Desire refuses, as [gave, got] faces
 var result := {}             # what the result card shows: key, by, target, free, change, from, to, line, away
 
-var serif: FontVariation      # IM Fell English: the main menu's title
 var cinzel: FontVariation     # Cinzel (600): titles, the top bar, the banner, short labels
 var cinzel_bold: FontVariation   # Cinzel Bold (700): scores, plate scores, dice numbers, the big result number, player names, button labels
 var garamond: FontVariation   # EB Garamond
@@ -192,9 +184,11 @@ var final_box: Control       # FINAL ROUND · BEAT 1040, under the top bar
 var final_label: Label
 # Menus (0.27.0): the main menu the app opens on, the Menu in a match, and a confirm before leaving a match.
 var menu_first := false         # open on the main menu (ui/main.gd sets it; the tests start on the table)
-var main_menu: Control          # title, Play, How to play, Last match log, the version
-var menu_col: VBoxContainer     # the main menu's buttons and version, under the title
-var menu_title: Label           # "Sinners' Gambit", live text over the splash picture
+var main_menu: Control          # the room, and over it the title, Play, How to play, Last match log, Test notes, the version
+var room: Control               # the room (ui/room.gd): the main menu's first child, reaching the screen's edges
+var menu_col: Control           # the main menu's title, buttons and version, over the room
+var menu_title: Label           # "Sinners' Gambit", live text in Cinzel Bold
+var menu_block: Control         # lies over the menu while the camera pushes in on Play: no second tap
 var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
 var confirm_card: Control       # "Restart match?" and the like: the destructive button, or Keep playing
 var confirm_title: Label
@@ -271,9 +265,6 @@ var log_close_btn: Button
 
 func _init() -> void:
 	animate = not still and DisplayServer.get_name() != "headless"
-	serif = FontVariation.new()
-	serif.base_font = FELL_FILE
-	serif.fallbacks = [DIGITS_TEXT]
 	cinzel = FontVariation.new()
 	cinzel.base_font = CINZEL_FILE
 	# the weight axis by its tag number: Godot ignores the "wght" name as a key, and the font then draws at 400
@@ -886,7 +877,7 @@ func _apply_safe() -> void:
 	offset_bottom = -safe_b
 	for n in bleeds:
 		_set_bleed(n)
-	_place_menu()
+	_room_sync()
 	_place_bars()
 
 
@@ -948,26 +939,7 @@ func _build_result() -> void:
 	result_card.visible = false
 
 
-## The main menu's buttons go under the splash's title, wherever cover-fitting puts it on this screen.
-func _place_menu() -> void:
-	return   # layout v2 Phase B: the main menu is laid out at each redraw (_fill_main)
-	if menu_col == null or main_menu == null:
-		return
-	var sz: Vector2 = main_menu.size if main_menu.size.y > 0 else size
-	var full := sz + Vector2(safe_l + safe_r, safe_t + safe_b)   # the picture is cover-fitted to the whole screen
-	var k: float = maxf(full.x / SPLASH_SIZE.x, full.y / SPLASH_SIZE.y)
-	var title_end: float = full.y / 2.0 + (SPLASH_TITLE_END - SPLASH_SIZE.y / 2.0) * k - safe_t
-	var fs := int(round(SPLASH_TITLE_SIZE * k))
-	menu_title.add_theme_font_size_override("font_size", fs)
-	var baseline: float = full.y / 2.0 + (SPLASH_TITLE_BASELINE - SPLASH_SIZE.y / 2.0) * k - safe_t
-	menu_title.position = Vector2(-safe_l, baseline - serif.get_ascent(fs))
-	menu_title.size = Vector2(full.x, serif.get_height(fs))
-	menu_col.position = Vector2((sz.x - W) / 2.0, title_end + 40)
-	menu_col.size = Vector2(W, maxf(0.0, sz.y - title_end - 40 - page_bottom))
-	menu_col.custom_minimum_size = Vector2(W, 0)
-
-
-## The main menu's buttons fade in (the splash under them stays as it is).
+## The main menu's title and buttons fade in (the room under them stays as it is).
 func _menu_in() -> void:
 	if not animate or menu_col == null or not is_instance_valid(menu_col):
 		return
@@ -976,9 +948,36 @@ func _menu_in() -> void:
 	t.tween_property(menu_col, "modulate:a", 1.0, 0.6).set_delay(0.25).set_trans(Tween.TRANS_SINE)
 
 
+## Play: with motion on the room's camera pushes in first (Room.PUSH_S), then the menu goes; else at once.
 func _on_play() -> void:
+	if room != null and room.running:
+		if menu_block == null or not is_instance_valid(menu_block):
+			menu_block = Control.new()
+			menu_block.set_anchors_preset(Control.PRESET_FULL_RECT)
+			menu_block.mouse_filter = Control.MOUSE_FILTER_STOP
+			main_menu.add_child(menu_block)
+			room.push_in()
+		return
+	_play_now()
+
+
+func _play_now() -> void:
+	if menu_block != null and is_instance_valid(menu_block):
+		menu_block.queue_free()
+	menu_block = null
 	main_menu.visible = false
 	_refresh()
+	room.end_push()
+
+
+## The room follows this screen: the safe zones it lays out from, whether anything may move (not while still, headless
+## or with Reduce Motion on), and whether it is on screen at all.
+func _room_sync() -> void:
+	if room == null:
+		return
+	room.set_safe(safe_t, safe_b)
+	room.set_hold(not animate or reduce_motion)
+	room.set_active(main_menu.visible)
 
 
 ## Ask first; go on with then. title and words say what will happen.
@@ -1608,6 +1607,7 @@ func L() -> Dictionary:
 
 func _refresh() -> void:
 	_redraw()
+	_room_sync()
 	_transitions()
 
 
@@ -3312,18 +3312,15 @@ func _build() -> void:
 	add_child(log_card)
 	pick_card = _overlay(BG)
 	add_child(pick_card)
-	# the main menu (0.27.0): the splash picture, the title as live text, the buttons under it
+	# the main menu: the room (ui/room.gd) reaching the screen's edges, and over it the title and buttons, in the safe area
 	main_menu = Control.new()
 	main_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(main_menu)
-	var art := TextureRect.new()
-	art.texture = SPLASH_BG
-	_bleed(art)   # the picture fills the screen; the title and buttons stay in the safe area
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	main_menu.add_child(art)
-	_animate_host(art)
+	room = Room.new()
+	room.name = "room"
+	room.active = false
+	main_menu.add_child(_bleed(room))
+	room.pushed.connect(_play_now)
 	main_menu.visible = false
 	game_menu = _overlay(Color(0, 0, 0, 0.62))
 	add_child(game_menu)
@@ -4394,51 +4391,6 @@ func _purgatory_sequence() -> void:
 		var tw3 := banner.create_tween()
 		tw3.tween_interval(t)
 		tw3.tween_property(banner, "modulate:a", 1.0, 0.3)
-
-
-## The title's host (0.30.0), moved in the engine from the one picture: a slow breathing scale (1.00 to 1.015 and back,
-## about 8 s), a light shimmer drifting across the gold (a shader, every 9 s), and slow dust in front. Nothing jumps;
-## off while still or headless.
-func _animate_host(art: TextureRect) -> void:
-	if not animate:
-		return
-	art.resized.connect(func(): art.pivot_offset = art.size / 2.0)
-	var breathe := art.create_tween().set_loops()
-	breathe.tween_property(art, "scale", Vector2(1.015, 1.015), 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	breathe.tween_property(art, "scale", Vector2.ONE, 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var shine := ColorRect.new()
-	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sh := Shader.new()
-	sh.code = """shader_type canvas_item;
-render_mode blend_add;
-void fragment() {
-	float band = UV.x + UV.y * 0.6 - mod(TIME / 9.0, 1.0) * 2.6 + 0.5;
-	float a = smoothstep(0.0, 0.12, band) * (1.0 - smoothstep(0.12, 0.24, band));
-	COLOR = vec4(0.85, 0.69, 0.35, a * 0.07);
-}"""
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
-	shine.material = mat
-	main_menu.add_child(shine)
-	_bleed(shine)
-	var dust := CPUParticles2D.new()
-	dust.amount = 26
-	dust.lifetime = 14.0
-	dust.preprocess = 14.0
-	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.direction = Vector2(0.2, -1)
-	dust.spread = 25.0
-	dust.gravity = Vector2(0, -4)
-	dust.initial_velocity_min = 6.0
-	dust.initial_velocity_max = 14.0
-	dust.scale_amount_min = 2.0
-	dust.scale_amount_max = 4.0
-	dust.color = Color(0.95, 0.88, 0.7, 0.22)
-	dust.set_meta("keep", true)
-	main_menu.add_child(dust)
-	main_menu.resized.connect(func():
-		dust.position = main_menu.size / 2.0
-		dust.emission_rect_extents = main_menu.size / 2.0)
 
 
 ## Pins a control across the bottom of its parent (a window), this tall, this far up from the bottom edge.
@@ -6438,41 +6390,56 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 	pt_on = false
 
 
-## The title (main menu): the picture, the name in Cinzel Bold where the picture leaves room for it, then Play, How to
-## play, the last match's log, Test notes and the version, kept inside the safe area.
+## The title (main menu), over the room: each piece at its rect of the room's slot table (Room.layout, the ui_* slots:
+## points of a 393-wide screen from the screen's top-left). The title in Cinzel Bold on its own backing, Play large, How to
+## play and Last match log side by side, Test notes with the version beside it. Nothing moves between states: Last match
+## log keeps its place and is off while there is no last match.
 func _fill_main() -> void:
-	var cw: float = minf(_pb_width(), 360.0)
-	var items: Array = [_pb_button("play", "Play", _on_play, "main"), _pb_button("main_rules", "How to play", _on_main_rules)]
-	if last_log != null:
-		menu_log_btn = _pb_button("last_log", "Last match log", _on_last_log)
-		items.append(menu_log_btn)
-	if test_notes:
-		items.append(_pb_button("notes", "Test notes", _on_notes, "outline", 44))
-	var col_h: float = 52.0 * 2.0 + (52.0 if last_log != null else 0.0) + (44.0 if test_notes else 0.0) + 22.0 + 8.0 * items.size()
-	# where the picture's title space falls on this screen (cover-fitted to the whole screen), in layout points
-	var full: Vector2 = (size + Vector2(safe_l + safe_r, safe_t + safe_b))
-	var k: float = maxf(full.x / SPLASH_SIZE.x, full.y / SPLASH_SIZE.y)
-	var base_pt: float = (full.y / 2.0 + (SPLASH_TITLE_BASELINE - SPLASH_SIZE.y / 2.0) * k - safe_t) / pt_k
-	var fs_pt: float = clampf(SPLASH_TITLE_SIZE * k / pt_k * 0.72, 20.0, 64.0)
-	var tw: float = cinzel_bold.get_string_size("Sinners' Gambit", HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs_pt * pt_k)).x / pt_k
-	if tw > lay.w - 32.0:
-		fs_pt = maxf(20.0, fs_pt * (lay.w - 32.0) / tw)
-	var th: float = fs_pt * 1.1
-	var col_y: float = clampf(base_pt + 16.0, 6.0 + th + 8.0, lay.h - 8.0 - col_h)
-	var title_y: float = clampf(base_pt - th, 6.0, col_y - th - 8.0)
+	var was_k := pt_k
+	pt_k = (size.x + safe_l + safe_r) / Room.W   # this fill is in the room's points
+	var tbl: Dictionary = Room.layout(safe_t / pt_k, safe_b / pt_k, (size.y + safe_t + safe_b) / pt_k)
+	var o: Vector2 = Vector2(safe_l, safe_t) / pt_k   # this screen sits inside the safe area
+	var at := func(name: String) -> Rect2:
+		var r: Rect2 = Room.slot_of(tbl, name).rect
+		return Rect2(r.position - o, r.size)
+	menu_col = Control.new()
+	menu_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(main_menu, menu_col, Rect2(0, 0, size.x / pt_k, size.y / pt_k))
+	var back := Panel.new()
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.add_theme_stylebox_override("panel", _box(Color(BG, 0.92), LINE2, px(1), 6, Vector2.ZERO))
+	_put(menu_col, back, at.call("ui_title_backing"))
+	var tr: Rect2 = at.call("ui_title")
+	var fs_pt := 40.0
+	while fs_pt > 20.0 and _cinzel_w("Sinners' Gambit", fs_pt) > (tr.size.x - 16.0) * pt_k:
+		fs_pt -= 0.5
 	menu_title = _cinzel_label("Sinners' Gambit", fs_pt, BONE, true)
 	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	menu_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(main_menu, menu_title, Rect2(16, title_y, lay.w - 32.0, th))
-	menu_col = VBoxContainer.new()
-	menu_col.add_theme_constant_override("separation", px(8))
-	_put(main_menu, menu_col, Rect2((lay.w - cw) / 2.0, col_y, cw, col_h))
-	for b in items:
-		menu_col.add_child(b)
-	var ver := _pb_text("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], MUTED)
+	_put(menu_col, menu_title, tr)
+	var play := _pb_button("play", "Play", _on_play, "main")
+	play.add_theme_font_size_override("font_size", fpx(20))
+	_put(menu_col, play, at.call("ui_play"))
+	var small: Array = [[_pb_button("main_rules", "How to play", _on_main_rules), "ui_how_to_play"]]
+	menu_log_btn = _pb_button("last_log", "Last match log", _on_last_log)
+	menu_log_btn.disabled = last_log == null
+	small.append([menu_log_btn, "ui_last_match_log"])
+	if test_notes:
+		small.append([_pb_button("notes", "Test notes", _on_notes), "ui_test_notes"])
+	for it in small:
+		var b: Button = it[0]
+		b.add_theme_font_size_override("font_size", fpx(14))
+		# its own backing: the words are read over the room's floor
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, _box(Color(PANEL if st == "pressed" else BG, 0.92), LINE2 if st != "disabled" else LINE, px(1.5), 10, Vector2(px(8), 0)))
+		_put(menu_col, b, at.call(it[1]))
+	var ver := _garamond_label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], 16, MUTED)
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_col.add_child(ver)
+	ver.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ver.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(menu_col, ver, at.call("ui_version"))
+	pt_k = was_k
 
 
 ## Setup (Sin selection) and How to play: the players and Deal or Pick first; the rules on demand.
