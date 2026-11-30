@@ -20,10 +20,18 @@
 ##   menu's lettering (drawn by the owner, on applied) move from the same clock. While hold is set it is the brighter look
 ##   only, and the room asks for one new draw (a held room is drawn once).
 ## - A die's slot node stays at its rect and rest turn; what moves is its picture (dice_pics), about its own center.
+## - Motion (Ben, 2026-11-30; the timings are build/table_blockout/paper_round.md's, "Timing of every motion"), all of it
+##   a function of the clock and a start mark: the entrance (enter_at: once, at the first showing; used up even when the
+##   room is held, so it never plays again and a held frame is the settled one), the idle (one die rocks, the shine
+##   crosses "PLAY", and once after RATTLE_AFTER without a touch all three dice rattle), and the throw on Play (push_at:
+##   the dice lift and fly up the screen as the camera pushes in). The Master sways and breathes and the flames, their
+##   glows and pools and their light on him go on as before; nothing on the table itself moves but the dice. The room
+##   only says when a sound is due (cue); the owner plays it. While hold is set none of this happens.
 extends Control
 
 signal pushed   # the push-in on Play has ended
 signal applied  # everything is where the clock says: the owner sets its lettering from the same values
+signal cue(sound: String, db: float)   # a sound is due now: the dice rolling in, landing, rattling or thrown
 
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
 const ART := "res://assets/art/room/"
@@ -82,6 +90,42 @@ const PRESS_DIP := 2.0       # points down
 const PRESS_SCALE := 0.97
 const PRESS_LIGHT := 1.25    # 25% brighter
 const PRESS_BACK_S := 0.12
+## The entrance: once, at the room's first showing with motion on. Seconds from its start. The arcade is there, dim, and
+## everything else comes out of the dark.
+const ENTER_FLAMES := [[0.20, 0.45], [0.45, 0.70]]   # the left flame lights, then the right: from, to
+const FLAME_OVER := 1.70158                          # ... growing from the wick, ease-out with a small overshoot (a tenth)
+const ENTER_MASTER := [0.50, 1.20]                   # the Master's own light, 0 to its level, sine
+const ROLL_AT := 1.20        # the dice roll in from past the right edge and settle
+const ROLL_S := 0.50         # ... each this long, ease-out
+const ROLL_GAP := 0.07       # ... started this far apart
+const ROLL_TURNS := 1.25
+const ROLL_ORDER := [0, 2, 1]   # five, skull, two (their places in DICE): the order they roll in, and rock
+const LAND_SQUASH := 0.06    # on landing, for LAND_S
+const LAND_S := 0.10
+const ENTER_TEXT := [1.85, 2.25]   # the title, links and version fade in, sine
+const ENTER_PLAY := [2.05, 2.40]   # "PLAY" fades in, sine
+const ENTER_S := 2.40        # the entrance's end: the first shine starts here
+## What the timing table does not list at the entrance's start comes out of the dark "With the flames" (Ben's card
+## answer, 2026-11-30): each candle's body with its own flame, the table's surface and the haze and dust with the two
+## flames together. The dice's pool rises as the dice roll in.
+## The idle.
+const IDLE_S := 5.5          # one die rocks every 5.5 s, in ROLL_ORDER; the shine crosses "PLAY" every 5.5 s
+const SHINE_AFTER := 2.75    # ... the shine this long after the rock
+const ROCK := [3.0, 1.5, 2.0, 0.6]      # degrees each way, points of lift, fading swings, seconds
+const RATTLE := [5.0, 2.5, 3.0, 0.45]   # the idle nudge: all three dice
+const RATTLE_AFTER := 8.0    # ... once, this long after the last touch (or the entrance's end)
+const RATTLE_DB := -8.0      # ... with the roll's sound at this level
+const SHINE_S := 1.1         # the shine: a band SHINE_BAND of the word wide crosses it left to right in this long,
+const SHINE_BAND := 0.30
+const SHINE_LIGHT := 0.35    # ... this much brighter at its middle
+## The throw, on Play's release: over PUSH_S, with the camera's push-in.
+const LIFT_S := 0.10         # the dice lift to LIFT_SCALE and their shadows spread
+const LIFT_SCALE := 1.18
+const THROW_SCALE := 2.2     # ... then fly up the screen toward the viewer, to this size, one turn
+const THROW_TURNS := 1.0
+const THROW_SOUND_AT := 0.10
+const TEXT_OUT_AT := 0.25    # the lettering fades out from here to the throw's end
+## The throw carries the dice's middle to the "Screen's middle" (Ben's card answer, 2026-11-30): throw_to.
 
 const NOISE := """
 float hash(vec2 p) {
@@ -157,6 +201,7 @@ uniform float rise_from = 0.19;
 uniform float rise_to = 0.74;
 uniform float boost = 0.45;
 uniform vec3 warm : source_color = vec3(1.0, 0.78, 0.5);
+uniform float own = 1.0;
 varying vec2 lp;
 float luma(vec3 c) {
 	return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -185,7 +230,7 @@ void fragment() {
 	}
 	light = clamp(light, 0.0, 1.0);
 	float lift = rise * clamp(near * (0.55 + 0.9 * under), 0.0, 1.0);
-	COLOR = vec4(c.rgb * (mix(dim, 1.0, clamp(light + 0.5 * lift, 0.0, 1.0)) + boost * lift) * mix(vec3(1.0), warm, clamp(0.5 * light + 0.5 * lift, 0.0, 1.0)), c.a);
+	COLOR = vec4(c.rgb * (mix(dim * own, 1.0, clamp(light + 0.5 * lift, 0.0, 1.0)) + boost * lift) * mix(vec3(1.0), warm, clamp(0.5 * light + 0.5 * lift, 0.0, 1.0)), c.a);
 }"
 ## The light on the table: three warm pools, added. The dice's is the strongest and steady; the candles' lie at their
 ## feet and follow their flames (level0, level1). p is the place on the table in points from its far edge's left end.
@@ -196,6 +241,7 @@ uniform vec2 size_pt;
 uniform vec2 dice_at;
 uniform vec2 dice_r = vec2(70.0, 42.0);
 uniform float dice_level = 0.5;
+uniform float dice_on = 1.0;
 uniform vec2 foot0;
 uniform vec2 foot1;
 uniform vec2 r0 = vec2(36.0, 11.0);
@@ -209,7 +255,7 @@ void fragment() {
 	vec2 q = (p - dice_at) / dice_r;
 	vec2 q0 = (p - foot0) / r0;
 	vec2 q1 = (p - foot1) / r1;
-	float sum = exp(-dot(q, q) * 0.5) * dice_level + (exp(-dot(q0, q0) * 0.5) * level0 + exp(-dot(q1, q1) * 0.5) * level1) * candle_level;
+	float sum = exp(-dot(q, q) * 0.5) * dice_level * dice_on + (exp(-dot(q0, q0) * 0.5) * level0 + exp(-dot(q1, q1) * 0.5) * level1) * candle_level;
 	COLOR = vec4(warm * sum, 1.0);
 }"
 ## The soft shadow under a die.
@@ -308,6 +354,15 @@ var candle_mats: Array = []      # the materials that take the flames' brightnes
 var dice_pics := {}              # a die's slot name -> its picture (what moves; the slot node stays at its rect)
 var pressed := {}                # a tappable thing's slot name (ui_play, a link's) -> {on, off_at: the clock when let go}
 var redraws := 0                 # new draws asked for while held (the test reads it)
+var enter_at := -2.0             # the entrance: the clock at its start; -1: done; -2: the room has not been shown yet
+var rock0 := 0.0                 # the clock at the first rock (then every IDLE_S)
+var shine0 := 0.0                # ... and at the first shine
+var touch_at := 0.0              # the clock at the last touch (or the entrance's end)
+var rattle_at := -1.0            # the clock at the rattle's start (-1: none yet)
+var rattled := false             # the rattle has played since the last touch
+var master_mat: ShaderMaterial   # the Master's light (own: his own light, 0 to 1)
+var table_mat: ShaderMaterial    # the table's pools (dice_on: the dice's, 0 to 1)
+var table_fill: ColorRect        # the table's placeholder fill
 
 
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
@@ -592,6 +647,7 @@ func _build() -> void:
 				_fill(n, art, over)
 				art.position.y = 0.0
 				art.size.y = n.size.y + over
+				table_fill = art
 			"table_light":
 				var m := _mat(TABLE_LIGHT_SHADER)
 				m.set_shader_parameter("origin", Vector2(-over, 0.0))
@@ -602,6 +658,7 @@ func _build() -> void:
 					var body: Rect2 = slot_of(table, "candle_%s_body" % side).rect
 					m.set_shader_parameter("foot%d" % i, Vector2(body.get_center().x, body.end.y - 6.0 - sl.rect.position.y))
 				candle_mats.append(m)
+				table_mat = m
 				var art := ColorRect.new()
 				art.material = m
 				_fill(n, art, over)
@@ -643,6 +700,7 @@ func _build() -> void:
 				mm.set_shader_parameter("boost", MASTER_BOOST)
 				_picture(n, tex).material = mm
 				candle_mats.append(mm)
+				master_mat = mm
 			"candle_body":
 				# its contact shadow on the table: a soft dark ellipse under the base, a little wider than it, drawn
 				# before the body so only its rim shows around the foot
@@ -681,6 +739,8 @@ func _build() -> void:
 				n.add_child(shade)
 				shade.size = sl.rect.size * 1.5
 				shade.position = sl.rect.size * Vector2(0.5, 0.57) - shade.size / 2.0
+				shade.pivot_offset = shade.size / 2.0
+				shade.set_meta("rest", shade.position)
 				var pic := _picture(n, _tex(sl.src))
 				pic.name = "picture"
 				pic.pivot_offset = sl.rect.size / 2.0
@@ -756,6 +816,7 @@ func _build() -> void:
 func _sync() -> void:
 	if vp == null:
 		return
+	var was := running
 	running = active and not hold and is_inside_tree()
 	if not active:
 		pressed = {}
@@ -763,9 +824,25 @@ func _sync() -> void:
 		clock = 0.0
 		push_at = -1.0
 		trauma = 0.0
+		rattle_at = -1.0
+		rattled = false
+		touch_at = 0.0
+		if enter_at >= 0.0:
+			enter_at = -1.0   # cut short: it does not start again
 		for name in pressed:
 			pressed[name].off_at = -1.0   # the clock is back at zero: what was let go is at rest
-		_apply()
+	if active and enter_at == -2.0:
+		# the first showing: the entrance, with motion on; held, it is used up all the same (the held frame is the settled one)
+		if running:
+			enter_at = clock
+			shine0 = clock + ENTER_S
+			rock0 = shine0 + SHINE_AFTER
+			touch_at = clock + ENTER_S
+		else:
+			enter_at = -1.0
+	elif running and not was:
+		_idle_from(clock)   # shown again, or motion back on: no entrance
+	_apply()
 	set_process(running)
 	if dust != null:
 		dust.emitting = running   # stopped outright with the clock: no mote is drawn
@@ -779,11 +856,141 @@ func _sync() -> void:
 
 
 func _process(delta: float) -> void:
+	var before := clock
 	clock += delta
 	trauma = maxf(0.0, trauma - delta * 1.5)
+	_cues(before, clock)
+	if enter_at >= 0.0 and clock - enter_at >= ENTER_S:
+		enter_at = -1.0
+	if not rattled and enter_at < 0.0 and push_at < 0.0 and clock >= touch_at + RATTLE_AFTER:
+		rattled = true
+		rattle_at = touch_at + RATTLE_AFTER
+		cue.emit("dice_roll", RATTLE_DB)
 	_apply()
 	if push_at >= 0.0 and clock - push_at >= PUSH_S:
 		pushed.emit()
+
+
+## The sounds whose moment lies between two readings of the clock: the dice rolling in and each landing (the entrance),
+## and the dice thrown (Play).
+func _cues(before: float, now: float) -> void:
+	if enter_at >= 0.0:
+		if before < enter_at + ROLL_AT and enter_at + ROLL_AT <= now:
+			cue.emit("dice_roll", 0.0)
+		for n in ROLL_ORDER.size():
+			var land: float = enter_at + ROLL_AT + ROLL_GAP * n + ROLL_S
+			if before < land and land <= now:
+				cue.emit("die_land", 0.0)
+	if push_at >= 0.0 and before < push_at + THROW_SOUND_AT and push_at + THROW_SOUND_AT <= now:
+		cue.emit("dice_roll", 0.0)
+
+
+## The idle counted from a moment with no entrance before it: a rock SHINE_AFTER later, the shine a whole IDLE_S later,
+## and the rattle RATTLE_AFTER later if nothing is touched.
+func _idle_from(at: float) -> void:
+	enter_at = -1.0
+	rock0 = at + SHINE_AFTER
+	shine0 = at + IDLE_S
+	touch_at = at
+	rattled = false
+
+
+## Is the entrance playing?
+func entering() -> bool:
+	return enter_at >= 0.0
+
+
+## A touch anywhere (the owner calls this on every touch down): the entrance, if it is playing, is at its end at once,
+## and the rattle waits RATTLE_AFTER from now.
+func touched() -> void:
+	if not running:
+		return
+	if enter_at >= 0.0:
+		_idle_from(clock)
+		_apply()
+	touch_at = clock
+	rattled = false
+
+
+## The entrance is at its end at once (Play does this before the throw: the dice never fly from where they have not
+## rolled to).
+func end_entrance() -> void:
+	if enter_at >= 0.0:
+		_idle_from(clock)
+		_apply()
+
+
+static func _sine(u: float) -> float:
+	return 0.5 - 0.5 * cos(PI * clampf(u, 0.0, 1.0))
+
+
+## How far the clock is through a stretch [from, to]: 0 to 1.
+static func _span(t: float, stretch: Array) -> float:
+	return clampf((t - stretch[0]) / (stretch[1] - stretch[0]), 0.0, 1.0)
+
+
+## The entrance's values now. flame: each flame's size (0 to 1, with its overshoot); lit: each candle's light (its glow,
+## its pool, its light on the Master, and its body); master: his own light; ambient: the table's surface and the haze
+## and dust (the two flames together); pool: the dice's pool; text, play: the lettering. All 1 when no entrance is playing.
+func enter_now() -> Dictionary:
+	if enter_at < 0.0:
+		return {"flame": [1.0, 1.0], "lit": [1.0, 1.0], "master": 1.0, "ambient": 1.0, "pool": 1.0, "text": 1.0, "play": 1.0}
+	var e := clock - enter_at
+	var flame := []
+	var lit := []
+	for i in 2:
+		var x: float = _span(e, ENTER_FLAMES[i]) - 1.0
+		var g: float = 1.0 + (FLAME_OVER + 1.0) * x * x * x + FLAME_OVER * x * x if x > -1.0 else 0.0   # unlit: exactly nothing
+		flame.append(maxf(g, 0.0))
+		lit.append(clampf(g, 0.0, 1.0))
+	return {"flame": flame, "lit": lit, "master": _sine(_span(e, ENTER_MASTER)),
+		"ambient": (lit[0] + lit[1]) / 2.0,
+		"pool": _sine(_span(e, [ROLL_AT, ROLL_AT + ROLL_GAP * (ROLL_ORDER.size() - 1) + ROLL_S])),
+		"text": _sine(_span(e, ENTER_TEXT)), "play": _sine(_span(e, ENTER_PLAY))}
+
+
+## The lettering fading out in the throw: 1 to 0 from TEXT_OUT_AT to its end.
+func _text_out() -> float:
+	if push_at < 0.0:
+		return 1.0
+	return 1.0 - _sine(_span(clock - push_at, [TEXT_OUT_AT, PUSH_S]))
+
+
+## How much of the title, the links and the version shows now (0 to 1): the entrance's fade, the throw's fade.
+func text_alpha() -> float:
+	return float(enter_now().text) * _text_out()
+
+
+## ... and of "PLAY".
+func play_alpha() -> float:
+	return float(enter_now().play) * _text_out()
+
+
+## Where the shine's middle is on "PLAY" now, in the word's widths from its left edge (it starts and ends half a band
+## outside the word); -1 while there is none.
+func shine_pos() -> float:
+	if not running or clock < shine0:
+		return -1.0
+	var u: float = fmod(clock - shine0, IDLE_S) / SHINE_S
+	return -SHINE_BAND / 2.0 + (1.0 + SHINE_BAND) * u if u < 1.0 else -1.0
+
+
+## A swing that fades: n swings as u goes 0 to 1, ending at rest.
+static func _swing(u: float, n: float) -> float:
+	return sin(TAU * n * u) * (1.0 - u) if u >= 0.0 and u < 1.0 else 0.0
+
+
+## The middle of the three dice at rest.
+func dice_mid() -> Vector2:
+	var box: Rect2 = slot_of(table, DICE[0][0]).rect
+	for d in DICE:
+		box = box.merge(slot_of(table, d[0]).rect)
+	return box.get_center()
+
+
+## Where the throw carries the dice's middle: the screen's middle.
+func throw_to() -> Vector2:
+	return Vector2(W / 2.0, size.y / k / 2.0)
 
 
 ## A shake of the room (0 to 1): nothing happens while the clock is held.
@@ -792,9 +999,11 @@ func shake(amount := 1.0) -> void:
 		trauma = minf(1.0, trauma + amount)
 
 
-## Play was tapped: the camera pushes in over PUSH_S, then pushed is emitted. The owner asks only while running.
+## Play was tapped: the dice are thrown and the camera pushes in over PUSH_S, then pushed is emitted. The owner asks only
+## while running.
 func push_in() -> void:
 	if running and push_at < 0.0:
+		end_entrance()
 		push_at = clock
 
 
@@ -850,14 +1059,56 @@ func _redraw() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## A die's picture now, about its rest: {offset: points in the room, turn: degrees, scale: Vector2, light}.
-## i: its place in DICE.
+## A die now, about its rest: {offset: its picture, points in the room; turn: degrees; scale: Vector2; light; ground:
+## where its shadow lies on the table, points; shade: the shadow's size; shade_a: its strength}. i: its place in DICE.
+## Every motion is zero at its own end, so the die ends exactly at its rest rect and turn.
 func die_pose(i: int) -> Dictionary:
 	var sl: Dictionary = slot_of(table, DICE[i][0])
-	var look := press_look("ui_play")   # Play's thing is the dice and the word: they shrink about the tap area's center
+	var c: Vector2 = sl.rect.get_center()
+	var offset := Vector2.ZERO
+	var ground := Vector2.ZERO
+	var turn := 0.0
+	var grow := Vector2.ONE
+	var shade := 1.0
+	var shade_a := 1.0
+	if enter_at >= 0.0:
+		# the entrance: it rolls in along the table from past the right edge, then a squash on landing
+		var e: float = clock - enter_at - ROLL_AT - ROLL_GAP * ROLL_ORDER.find(i)
+		var left: float = pow(1.0 - clampf(e / ROLL_S, 0.0, 1.0), 3.0)   # ease-out: what is left of the way
+		ground.x += (W + sl.rect.size.x - c.x) * left
+		turn += 360.0 * ROLL_TURNS * left
+		var sq: float = LAND_SQUASH * sin(PI * clampf((e - ROLL_S) / LAND_S, 0.0, 1.0))
+		grow *= Vector2(1.0 + sq, 1.0 - sq)
+	if running and enter_at < 0.0:
+		# the idle: one die rocks every IDLE_S, in ROLL_ORDER; the rattle is all three
+		if clock >= rock0:
+			var n: int = int(floor((clock - rock0) / IDLE_S))
+			if ROLL_ORDER[n % ROLL_ORDER.size()] == i:
+				var s: float = _swing((clock - rock0 - n * IDLE_S) / ROCK[3], ROCK[2])
+				turn += ROCK[0] * s
+				offset.y -= ROCK[1] * absf(s)
+		if rattle_at >= 0.0:
+			var s2: float = _swing((clock - rattle_at) / RATTLE[3], RATTLE[2]) * (-1.0 if i == 1 else 1.0)
+			turn += RATTLE[0] * s2
+			offset.y -= RATTLE[1] * absf(s2)
+	# pressed: Play's thing is the dice and the word, and they shrink about the tap area's center
+	var look := press_look("ui_play")
 	var mid: Vector2 = slot_of(table, "ui_play").rect.get_center()
-	var offset: Vector2 = (sl.rect.get_center() - mid) * (look.scale - 1.0) + Vector2(0.0, look.dip)
-	return {"offset": offset, "turn": 0.0, "scale": Vector2.ONE * float(look.scale), "light": float(look.light)}
+	offset += (c - mid) * (float(look.scale) - 1.0) + Vector2(0.0, look.dip)
+	grow *= float(look.scale)
+	if push_at >= 0.0:
+		# the throw: a lift, the shadows spreading; then up the screen toward the viewer, one turn, the shadows left behind
+		var u: float = clock - push_at
+		var lift: float = 1.0 - pow(1.0 - clampf(u / LIFT_S, 0.0, 1.0), 2.0)
+		var v: float = clampf((u - LIFT_S) / (PUSH_S - LIFT_S), 0.0, 1.0)
+		var z: float = lerpf(lerpf(1.0, LIFT_SCALE, lift), THROW_SCALE, v)
+		var g: Vector2 = dice_mid()
+		offset += (c - g) * (z - 1.0) + (throw_to() - g) * (1.0 - pow(1.0 - v, 2.0))
+		grow *= z
+		turn += 360.0 * THROW_TURNS * v
+		shade = 1.0 + 0.35 * lift + 0.4 * v
+		shade_a = (1.0 - 0.4 * lift) * (1.0 - v)
+	return {"offset": offset + ground, "turn": turn, "scale": grow, "light": float(look.light), "ground": ground, "shade": shade, "shade_a": shade_a}
 
 
 ## A flame at the clock: [turn in degrees, taller by, brightness]. The slow waver (7.3, 11.9, 17.1 s) and a small quick
@@ -873,8 +1124,10 @@ func flame_at(i: int, t: float) -> Array:
 ## Puts everything where the clock says: the camera on every slot, the Master, the flames, and the clock in the shaders.
 func _apply() -> void:
 	if nodes.is_empty():
+		applied.emit()   # not built yet: the owner's lettering still follows the clock and the entrance
 		return
 	var t := clock
+	var en := enter_now()
 	# the camera: the drift moves a slot by its depth (the table, depth 0, not at all); the push-in grows it by 1 minus
 	# its depth about the screen's center (the table most, the arcade not at all); a shake moves every slot alike
 	cam = Vector2(DRIFT * sin(TAU * t / DRIFT_X_S), DRIFT * sin(TAU * t / DRIFT_Y_S))
@@ -903,22 +1156,38 @@ func _apply() -> void:
 		var f := flame_at(i, t)
 		var fn: Control = nodes["candle_%s_flame" % side]
 		fn.rotation = deg_to_rad(f[0])
-		fn.scale = Vector2(1.0, 1.0 + f[1])
+		fn.scale = Vector2(1.0, 1.0 + f[1]) * float(en.flame[i])   # in the entrance it grows from the wick (its pivot)
 		fn.modulate = Color(energy, energy, energy, 1.0) * (1.0 + f[2])
 		fn.modulate.a = 1.0
-		glow_mats[i].set_shader_parameter("level", (1.0 + f[2] * 2.0) * energy)
+		glow_mats[i].set_shader_parameter("level", (1.0 + f[2] * 2.0) * energy * float(en.lit[i]))
 		for cm in candle_mats:
-			cm.set_shader_parameter("level%d" % i, 1.0 + f[2] * 2.0)
+			cm.set_shader_parameter("level%d" % i, (1.0 + f[2] * 2.0) * float(en.lit[i]))
+		var body_light: float = en.lit[i]
+		nodes["candle_%s_body" % side].modulate = Color(body_light, body_light, body_light, 1.0)
+	# the entrance's other lights: the Master's own, the dice's pool, the table's surface, the haze and dust
+	var amb: float = en.ambient
+	if master_mat != null:
+		master_mat.set_shader_parameter("own", float(en.master))
+	if table_mat != null:
+		table_mat.set_shader_parameter("dice_on", float(en.pool))
+	if table_fill != null:
+		table_fill.color = Color(TABLE_COLOR.r * amb, TABLE_COLOR.g * amb, TABLE_COLOR.b * amb, 1.0)
+	nodes.haze_dust.modulate.a = amb
 	# the dice: each picture about its rest (its slot node keeps its rect and rest turn)
 	for i in DICE.size():
 		var pic: Control = dice_pics.get(DICE[i][0])
 		if pic == null:
 			continue
 		var pose := die_pose(i)
-		pic.position = Vector2(pose.offset).rotated(-deg_to_rad(DICE[i][3]))   # the slot node is turned: the offset is the room's
+		var back: float = -deg_to_rad(DICE[i][3])   # the slot node is turned: the offsets are the room's
+		pic.position = Vector2(pose.offset).rotated(back)
 		pic.rotation = deg_to_rad(pose.turn)
 		pic.scale = pose.scale
 		pic.modulate = Color(pose.light, pose.light, pose.light, 1.0)
+		var shade: Control = nodes[DICE[i][0]].get_child(0)   # its shadow stays on the table
+		shade.position = Vector2(shade.get_meta("rest")) + Vector2(pose.ground).rotated(back)
+		shade.scale = Vector2.ONE * float(pose.shade)
+		shade.modulate.a = pose.shade_a
 	applied.emit()
 
 

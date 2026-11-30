@@ -5,9 +5,16 @@
 ##   the Master at 1320 x 2868, one screen pixel to one pixel;
 ##   build/room_shots/brightness.txt: the mean and peak brightness of the dice's box against the other areas;
 ##   build/room_shots/contrast.txt: the contrast of each piece of lettering against what is under it
-## godot --path . --fixed-fps 60 --script res://tools/room_shots.gd -- clip=motion   -> build/room_shots/clip_motion/%04d.jpg (10 s)
-## godot --path . --fixed-fps 60 --script res://tools/room_shots.gd -- clip=reduce   -> build/room_shots/clip_reduce/%04d.jpg (Reduce Motion on)
-##   then: ffmpeg -framerate 60 -i build/room_shots/clip_motion/%04d.jpg -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -pix_fmt yuv420p -crf 18 build/room_shots/menu_motion.mp4
+## godot --path . --fixed-fps 60 --audio-driver Dummy --script res://tools/room_shots.gd -- clip=motion   -> build/room_shots/clip_motion/%04d.jpg
+##   and clip_motion_sounds.txt: the app from a cold launch at 430 x 932 (Ben's own phone), a last match kept and Test notes on.
+##   The full entrance, 20 s of idle, a press and hold on each of the four tappable things (the finger then slides off,
+##   so nothing opens), then Play through the throw into the next screen. The touches go through the viewport as a
+##   phone's would; the white ring is the finger (the tool's, not the game's).
+## godot --path . --fixed-fps 60 --audio-driver Dummy --script res://tools/room_shots.gd -- clip=reduce   -> clip_reduce/: the same touches with Reduce Motion on from the first frame
+##   then: python3 build/room_tools/mux_clip.py . motion   (the frames and the sounds the game asked for, at their frames, as menu_motion.mp4)
+## godot --path . --audio-driver Dummy --script res://tools/room_shots.gd -- pressed=1   -> build/room_shots/pressed_<thing>_1290x2796[_still].png:
+##   each of the four tappable things held down at 430 x 932, with motion on (the dip, the shrink, brighter) and with still
+##   on (brighter only), and pressed_brightness.txt: the dice's box and each link's area, at rest and held, in the still frame
 ## godot --path . --script res://tools/room_shots.gd -- snap=1            -> build/room_shots/snap_check.txt (where a rig is drawn, Control snapping on and off)
 ## godot --path . --script res://tools/room_shots.gd -- perf=1            -> build/room_shots/perf_pc.txt (frame time, video memory)
 extends SceneTree
@@ -26,6 +33,16 @@ var h
 var lines: PackedStringArray = []
 var bars := false   # bars=1: the unsafe zones drawn as red bars over the stills (off: the picture as the phone shows it)
 var tag := ""   # tag=<word>: added to every still's file name (menu<tag>_<size>.png)
+
+
+## The finger in a clip or a pressed still: a ring over the phone's picture where a touch is down.
+class Finger extends Control:
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO, 44.0, Color(1, 1, 1, 0.16))
+		draw_arc(Vector2.ZERO, 46.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 5.0, true)
+
+
+var finger: Control
 
 
 func _initialize() -> void:
@@ -53,6 +70,8 @@ func _initialize() -> void:
 	root.add_child(show)
 	if OS.get_cmdline_user_args().has("snap=1"):
 		await _snap()
+	elif OS.get_cmdline_user_args().has("pressed=1"):
+		await _pressed()
 	elif clip != "":
 		await _clip(clip)
 	elif perf:
@@ -271,20 +290,158 @@ func _measure(img: Image, r: Rect2, u: float, skip: Rect2) -> Array:
 	return [sum / n, peak, top]
 
 
+## A touch going down or coming up at a place in the phone's picture (its pixels), through the phone's viewport: the
+## button under it gets it as on a phone. The ring shows while it is down.
+func _touch(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	e.global_position = at
+	vp.push_input(e, true)
+	_ring(at, down)
+
+
+## The finger moves while it is down.
+func _slide(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	e.position = at
+	e.global_position = at
+	vp.push_input(e, true)
+	_ring(at, true)
+
+
+func _ring(at: Vector2, on: bool) -> void:
+	if finger == null or not is_instance_valid(finger):
+		var layer := CanvasLayer.new()
+		layer.layer = 120
+		vp.add_child(layer)
+		finger = Finger.new()
+		finger.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(finger)
+	finger.position = at
+	finger.visible = on
+
+
+## The app as it opens, at a device's pixels, with nothing awaited: the first frame drawn is the first frame of the launch.
+func _launch(device: String, reduce: bool) -> void:
+	if h != null:
+		h.get_parent().queue_free()
+		await process_frame
+	TableScreen.still = false
+	TableScreen.fake_reduce = reduce
+	TableScreen.fake_device = device
+	TableScreen.test_notes = true
+	vp.size = PX[device]
+	var frame := Control.new()
+	frame.size = Vector2(PX[device])
+	vp.add_child(frame)
+	h = TableScreen.new()
+	h.menu_first = true
+	var made = h
+	# as it becomes ready (before its first frame is drawn): a last match is kept, so LAST MATCH is on and all four things can be pressed
+	h.ready.connect(func():
+		made.last_log = made.log
+		made._refresh()
+		if made.safe_bars != null:
+			made.safe_bars.visible = bars, CONNECT_ONE_SHOT)
+	frame.add_child(h)
+
+
+## clip=motion / clip=reduce: see the top of the file. Each frame is 1/60 s of the game's clock (--fixed-fps 60).
 func _clip(kind: String) -> void:
 	var dir := "%s/clip_%s" % [DIR, kind]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + "/" + f))
-	await _menu("iphone", false)
-	if kind == "reduce":
-		h.reduce_motion = true
-		h._refresh()
-	print("clip ", kind, ": room running ", h.room.running, ", hold ", h.room.hold)
-	for i in 600:
-		await process_frame
-		vp.get_texture().get_image().save_jpg(ProjectSettings.globalize_path("%s/%04d.jpg" % [dir, i + 1]), 0.92)
-	print("clip ", kind, ": 600 frames, clock ", h.room.clock)
+	var reduce := kind == "reduce"
+	var now := [0]   # the frame being made
+	var sounds: Array = ["frame\tseconds\tsound\thaptic ms\tdB"]
+	await _launch("iphone15_max", reduce)
+	h.fed.connect(func(sound: String, ms: int, db: float): sounds.append("%d\t%.3f\t%s\t%d\t%.1f" % [now[0], now[0] / 60.0, sound if sound != "" else "-", ms, db]))
+	# the script: seconds -> what the finger does. Motion: the entrance (2.4 s) and 20 s of idle first; Reduce Motion: 3 s.
+	var away := Vector2(60, 420)   # off every tap area
+	var plan := []
+	var t: float = 3.0 if reduce else Room.ENTER_S + 20.0 + 0.6
+	for key in ["play", "main_rules", "last_log", "notes"]:
+		plan.append([t, "down", key])
+		plan.append([t + 1.0, "slide", key])   # held for a second, then the finger slides off: nothing opens
+		plan.append([t + 1.25, "up", key])
+		t += 1.9
+	plan.append([t, "down", "play"])
+	plan.append([t + 0.15, "tap_up", "play"])
+	var frames: int = int(round((t + 0.15 + (0.0 if reduce else Room.PUSH_S) + 1.5) * 60.0))
+	var notes: Array = []
+	for i in frames:
+		now[0] = i
+		while not plan.is_empty() and plan[0][0] * 60.0 <= i:
+			var s: Array = plan.pop_front()
+			var at: Vector2 = h.btn[s[2]].get_global_rect().get_center() if h.btn.has(s[2]) and is_instance_valid(h.btn[s[2]]) else away
+			match s[1]:
+				"down": _touch(at, true)
+				"slide": _slide(away)
+				"up": _touch(away, false)
+				"tap_up": _touch(at, false)
+			notes.append("%d\t%.3f\t%s %s" % [i, i / 60.0, s[1], s[2]])
+		await RenderingServer.frame_post_draw
+		vp.get_texture().get_image().save_jpg(ProjectSettings.globalize_path("%s/%04d.jpg" % [dir, i + 1]), 0.9)
+		if i == 0:
+			print("clip ", kind, ", the first frame: room running ", h.room.running, ", hold ", h.room.hold, ", entering ", h.room.entering(), ", clock ", h.room.clock)
+	var f := FileAccess.open("%s/clip_%s_sounds.txt" % [DIR, kind], FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(sounds)) + "\n\ntouches (frame, seconds, what):\n" + "\n".join(PackedStringArray(notes)) + "\n")
+	f.close()
+	print("clip ", kind, ": ", frames, " frames, ", sounds.size() - 1, " sounds and haptics asked for, menu up: ", h.main_menu.visible)
+	TableScreen.fake_reduce = false
+
+
+## pressed=1: see the top of the file.
+func _pressed() -> void:
+	var things := [["play", "play"], ["main_rules", "how_to_play"], ["last_log", "last_match"], ["notes", "test_notes"]]
+	var device := "iphone15_max"
+	var out: PackedStringArray = []
+	for still in [true, false]:
+		await _launch(device, false)
+		for i in 2:
+			await process_frame
+		if still:
+			TableScreen.still = true   # as the stills are made: nothing moves (the room is held and drawn once)
+			h.animate = false
+			h._refresh()
+		for i in 12:
+			await process_frame
+		var u: float = float(vp.size.x) / Room.W
+		var tb: Dictionary = h.room.table
+		var box: Rect2 = Room.slot_of(tb, "dice_five").rect.merge(Room.slot_of(tb, "dice_two").rect).merge(Room.slot_of(tb, "dice_skull").rect)
+		var areas := {"play": box, "main_rules": Room.slot_of(tb, "ui_how_to_play").rect, "last_log": Room.slot_of(tb, "ui_last_match_log").rect, "notes": Room.slot_of(tb, "ui_test_notes").rect}
+		var rest_img: Image = vp.get_texture().get_image()
+		if still:
+			rest_img.save_png(ProjectSettings.globalize_path("%s/pressed_none_%dx%d_still.png" % [DIR, vp.size.x, vp.size.y]))
+			out.append("430 x 932 (%d x %d), the still frame (still on: the room is held; a press is the brighter look only). Mean and peak brightness of each thing's area, at rest and held down:" % [vp.size.x, vp.size.y])
+		for th in things:
+			var at: Vector2 = h.btn[th[0]].get_global_rect().get_center()
+			_touch(at, true)
+			finger.visible = false   # the still shows the look, not the finger
+			for i in 6:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			var img: Image = vp.get_texture().get_image()
+			img.save_png(ProjectSettings.globalize_path("%s/pressed_%s_%dx%d%s.png" % [DIR, th[1], vp.size.x, vp.size.y, "_still" if still else ""]))
+			print("shot pressed ", th[1], " still ", still, ", look ", h.room.press_look(Room.LINKS[things.find(th) - 1] if th[0] != "play" else "ui_play"))
+			if still:
+				var a := _measure(rest_img, areas[th[0]], u, Rect2())
+				var b := _measure(img, areas[th[0]], u, Rect2())
+				out.append("  %-12s %s  at rest: mean %.3f  peak %.3f   held: mean %.3f  peak %.3f" % [th[1], "(the dice's box)" if th[0] == "play" else "(its tap area)  ", a[0], a[1], b[0], b[1]])
+			_slide(Vector2(60, 420))
+			_touch(Vector2(60, 420), false)
+			for i in 12:
+				await process_frame
+	var f := FileAccess.open(DIR + "/pressed_brightness.txt", FileAccess.WRITE)
+	f.store_string("\n".join(out) + "\n")
+	f.close()
+	for l in out:
+		print(l)
+	TableScreen.still = false
 
 
 ## snap=1 -> build/room_shots/snap_check.txt: where a rig is DRAWN as the camera moves a pixel at a time (a third of a

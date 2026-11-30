@@ -8,6 +8,8 @@
 ## The Match log button (top, and on the winner screen) lists every move of the match, newest first (ui/match_log.gd).
 extends Control
 
+signal fed(sound: String, ms: int, db: float)   # a sound or a haptic was asked for (_feedback): the evidence tool writes a clip's sound track from it
+
 const Rules = preload("res://game/rules.gd")
 const Config = preload("res://game/config.gd")
 const Sins = preload("res://game/sins.gd")
@@ -20,8 +22,27 @@ const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, 
 const LINK_RULE_ART := preload("res://assets/art/ui/divider_fleur.png")   # under each of the main menu's links: a thin rule with a fleur
 ## The home screen's sounds. Dice poker's files, used as placeholders: listed for replacement before 1.0 in
 ## docs/standing-requirements.md (Ben, 2026-11-30).
-const SFX := {"press": preload("res://assets/audio/press.wav")}
+const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": preload("res://assets/audio/dice_roll.wav"), "die_land": preload("res://assets/audio/die_land.wav")}
 const PRESS_BUZZ_MS := 10   # the haptic on a touch down
+const THROW_BUZZ_MS := 25   # ... and as the dice lift, on Play's release
+## The shine across "PLAY": a band of the word that is brighter at its middle. The room says where it is (Room.shine_pos):
+## at is the band's middle, in the word's widths from its left edge; -1 while there is none.
+const SHINE_SHADER := "shader_type canvas_item;
+uniform float at = -1.0;
+uniform float left = 0.0;
+uniform float wide = 1.0;
+uniform float band = 0.3;
+uniform float gain = 0.35;
+varying float lx;
+void vertex() {
+	lx = VERTEX.x;
+}
+void fragment() {
+	vec4 c = COLOR * texture(TEXTURE, UV);
+	float d = abs((lx - left) / wide - at);
+	c.rgb *= 1.0 + gain * (1.0 - smoothstep(0.0, band * 0.5, d)) * step(-0.5, at);
+	COLOR = c;
+}"
 
 # Colours (Ben, 2026-11-29). Every text colour passes 4.5:1 on BG and PANEL; oxblood is for frames and fills only (2.9:1
 # as text), so red words use RED_TEXT (5.7:1).
@@ -117,6 +138,7 @@ static var still := false    # no transitions at all: set by the tests and the s
 static var test_notes := true   # ONE switch (on for now, Ben 2026-11-29): the Test notes button on the main menu and the pass-the-phone page; off for a release build
 const NOTES_FILE := "res://docs/what-to-test.md"   # the testers' notes, bundled by the export's include_filter; also the TestFlight What to Test text (ios.yml)
 static var fake_safe := false   # DEBUG switch (off): an iPhone's safe area on desktop (59 pt top, 34 pt bottom of a 393x852 pt screen), the unsafe zones drawn as red bars
+static var fake_reduce := false   # DEBUG switch (off): the phone's Reduce Motion is on, from the first frame (the evidence tool's Reduce Motion clip)
 ## DEBUG (off): a named device's point size and safe area (DEVICES), for the tests and screenshots; the unsafe zones drawn red.
 static var fake_device := ""
 ## Points and insets (top, bottom, left, right) of the devices the turn screen is laid out for (docs/layout-v2.md).
@@ -209,6 +231,7 @@ var menu_k := 1.0               # the main menu's units a point of the room (Roo
 var press_slot := ""            # the tappable thing of the main menu under the finger now (its room slot); "" for none
 var fx_n := 0                   # sounds and haptics asked for so far (the tests count them)
 var fx_last: Array = []         # ... and the last: [sound, haptic ms]
+var shine_code: Shader          # SHINE_SHADER, compiled once
 var menu_version: Label         # the version, beneath the links
 var menu_block: Control         # lies over the menu while the camera pushes in on Play: no second tap
 var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
@@ -962,9 +985,11 @@ func _build_result() -> void:
 
 
 ## The main menu's title and buttons fade in (the room under them stays as it is). With Reduce Motion on they are
-## there at once (requirement 56).
+## there at once (requirement 56). Not at the app's first showing: there the room's entrance brings the lettering in.
 func _menu_in() -> void:
 	if not animate or reduce_motion or menu_col == null or not is_instance_valid(menu_col):
+		return
+	if room != null and room.entering():
 		return
 	menu_col.modulate.a = 0.0
 	var t := menu_col.create_tween()
@@ -1003,6 +1028,7 @@ func _press_wire(b: Button, slot: String) -> void:
 func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0) -> void:
 	fx_n += 1
 	fx_last = [sound, ms]
+	fed.emit(sound, ms, db)
 	if SFX.has(sound):
 		var p := AudioStreamPlayer.new()
 		p.stream = SFX[sound]
@@ -1023,16 +1049,32 @@ func _menu_look() -> void:
 	var look: Dictionary = room.press_look("ui_play")
 	menu_play.scale = Vector2.ONE * float(look.scale)
 	menu_play.position = Vector2(menu_play.get_meta("rest")) + Vector2(0.0, float(look.dip) * menu_k)
-	menu_play.modulate = Color(look.light, look.light, look.light, 1.0)
+	menu_play.modulate = Color(look.light, look.light, look.light, room.play_alpha())
+	if menu_play.material is ShaderMaterial:
+		menu_play.material.set_shader_parameter("at", room.shine_pos())
+	# the entrance fades the lettering in ("PLAY" last), the throw fades it out
+	var text_a: float = room.text_alpha()
+	for piece in [menu_title, menu_title2, menu_version]:
+		if piece != null and is_instance_valid(piece):
+			piece.modulate.a = text_a
 	for key in menu_links:
 		var holder: Control = menu_links[key].look
 		look = room.press_look(menu_links[key].slot)
 		holder.scale = Vector2.ONE * float(look.scale)
 		holder.position = Vector2(0.0, float(look.dip) * menu_k)
-		holder.modulate = Color(look.light, look.light, look.light, 1.0)
+		holder.modulate = Color(look.light, look.light, look.light, text_a)
 
 
-## Play: with motion on the room's camera pushes in first (Room.PUSH_S), then the menu goes; else at once.
+## A sound the room says is due (the dice rolling in, landing, rattling, thrown): played only while the main menu is
+## what is on top (a card over it is read in quiet).
+func _on_room_cue(sound: String, db: float) -> void:
+	if main_menu.visible and not (notes_card.visible or rules_page.visible or confirm_card.visible or log_card.visible or game_menu.visible):
+		_feedback(sound, 0, 0.05, db)
+
+
+## Play: with motion on the dice are thrown first (they lift, with a haptic, and fly up the screen as the room's camera
+## pushes in, Room.PUSH_S; the room ends its entrance first), then the menu goes; else at once. Touches are held off
+## for the throw.
 func _on_play() -> void:
 	if room != null and room.running:
 		if menu_block == null or not is_instance_valid(menu_block):
@@ -1040,6 +1082,7 @@ func _on_play() -> void:
 			menu_block.set_anchors_preset(Control.PRESET_FULL_RECT)
 			menu_block.mouse_filter = Control.MOUSE_FILTER_STOP
 			main_menu.add_child(menu_block)
+			_feedback("", THROW_BUZZ_MS)
 			room.push_in()
 		return
 	_play_now()
@@ -3407,6 +3450,7 @@ func _build() -> void:
 	main_menu.add_child(_bleed(room))
 	room.pushed.connect(_play_now)
 	room.applied.connect(_menu_look)
+	room.cue.connect(_on_room_cue)
 	main_menu.visible = false
 	game_menu = _overlay(Color(0, 0, 0, 0.62))
 	add_child(game_menu)
@@ -5140,6 +5184,9 @@ var reduce_motion := false # the phone's Reduce Motion (read at start and on eve
 
 
 func _read_reduce_motion() -> void:
+	if fake_reduce:
+		reduce_motion = true
+		return
 	if DisplayServer.has_method("accessibility_should_reduce_animation"):
 		reduce_motion = DisplayServer.call("accessibility_should_reduce_animation")
 
@@ -5258,10 +5305,15 @@ func _cue_wait() -> void:
 		_cue_wait())
 
 
-## Any touch stops the pulse at once (a tap that rebuilds the page stops it too, and restarts the idle wait).
+## Any touch stops the pulse at once (a tap that rebuilds the page stops it too, and restarts the idle wait). On the main
+## menu any touch also ends the room's entrance at once and makes its idle rattle wait again (Room.touched).
 func _input(ev: InputEvent) -> void:
-	if (ev is InputEventMouseButton or ev is InputEventScreenTouch) and ev.pressed and not cue_tweens.is_empty():
+	if not ((ev is InputEventMouseButton or ev is InputEventScreenTouch) and ev.pressed):
+		return
+	if not cue_tweens.is_empty():
 		_cue_stop()
+	if room != null and main_menu != null and main_menu.visible:
+		room.touched()
 
 
 func _notification(what: int) -> void:
@@ -6539,6 +6591,18 @@ func _fill_main() -> void:
 	var word_at: Rect2 = at.call("ui_play_label")
 	menu_play.pivot_offset = (play_at.get_center() - word_at.position) * pt_k
 	menu_play.set_meta("rest", menu_play.position)
+	# the shine: the band is measured across the word itself, which sits centered in its label
+	if shine_code == null:
+		shine_code = Shader.new()
+		shine_code.code = SHINE_SHADER
+	var shine := ShaderMaterial.new()
+	shine.shader = shine_code
+	var word_px: float = _cinzel_w("PLAY", Room.PLAY_PT)
+	shine.set_shader_parameter("left", (menu_play.size.x - word_px) / 2.0)
+	shine.set_shader_parameter("wide", word_px)
+	shine.set_shader_parameter("band", Room.SHINE_BAND)
+	shine.set_shader_parameter("gain", Room.SHINE_LIGHT)
+	menu_play.material = shine
 	# the links, in the table's order (a link's anchor is "link <its place>", whether or not the others are there)
 	var links: Array = [["main_rules", "HOW TO PLAY", _on_main_rules, true], ["last_log", "LAST MATCH", _on_last_log, last_log != null],
 		["notes", "TEST NOTES", _on_notes, true]]
