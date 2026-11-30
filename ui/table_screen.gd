@@ -939,9 +939,10 @@ func _build_result() -> void:
 	result_card.visible = false
 
 
-## The main menu's title and buttons fade in (the room under them stays as it is).
+## The main menu's title and buttons fade in (the room under them stays as it is). With Reduce Motion on they are
+## there at once (requirement 56).
 func _menu_in() -> void:
-	if not animate or menu_col == null or not is_instance_valid(menu_col):
+	if not animate or reduce_motion or menu_col == null or not is_instance_valid(menu_col):
 		return
 	menu_col.modulate.a = 0.0
 	var t := menu_col.create_tween()

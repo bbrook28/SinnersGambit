@@ -4,6 +4,7 @@
 ## godot --path . --fixed-fps 60 --script res://tools/room_shots.gd -- clip=motion   -> build/room_shots/clip_motion/%04d.jpg (10 s)
 ## godot --path . --fixed-fps 60 --script res://tools/room_shots.gd -- clip=reduce   -> build/room_shots/clip_reduce/%04d.jpg (Reduce Motion on)
 ##   then: ffmpeg -framerate 60 -i build/room_shots/clip_motion/%04d.jpg -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -pix_fmt yuv420p -crf 18 build/room_shots/menu_motion.mp4
+## godot --path . --script res://tools/room_shots.gd -- snap=1            -> build/room_shots/snap_check.txt (where a rig is drawn, Control snapping on and off)
 ## godot --path . --script res://tools/room_shots.gd -- perf=1            -> build/room_shots/perf_pc.txt (frame time, video memory)
 extends SceneTree
 
@@ -35,7 +36,9 @@ func _initialize() -> void:
 	show.stretch_mode = TextureRect.STRETCH_SCALE
 	show.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(show)
-	if clip != "":
+	if OS.get_cmdline_user_args().has("snap=1"):
+		await _snap()
+	elif clip != "":
 		await _clip(clip)
 	elif perf:
 		await _perf()
@@ -99,6 +102,56 @@ func _clip(kind: String) -> void:
 		await process_frame
 		vp.get_texture().get_image().save_jpg(ProjectSettings.globalize_path("%s/%04d.jpg" % [dir, i + 1]), 0.92)
 	print("clip ", kind, ": 600 frames, clock ", h.room.clock)
+
+
+## snap=1 -> build/room_shots/snap_check.txt: where a rig is DRAWN as the camera moves a pixel at a time (a third of a
+## point at 1179 wide), with the room viewport's Control snapping on (the engine's default) and off (as the room sets it).
+## A magenta square rides the master's rig; its left edge is found in the room viewport's own picture.
+func _snap() -> void:
+	await _menu("iphone", true)
+	var room = h.room
+	var probe := ColorRect.new()
+	probe.color = Color(1, 0, 1)
+	probe.position = Vector2(100, 200)
+	probe.size = Vector2(6, 6)
+	room.rigs.master.add_child(probe)
+	var px_pt: float = room.stage.scale.x
+	say("room viewport %s, %.3f pixels a point; the probe rides the master's rig (depth 0.8) at x 100 pt" % [str(room.vp.size), px_pt])
+	for snap in [true, false]:
+		room.vp.gui_snap_controls_to_pixels = snap
+		var ok := 0
+		var seen := {}
+		var rows: PackedStringArray = []
+		for i in range(0, 13):
+			var off: float = i / px_pt   # the rig's offset wanted, points: i pixels
+			room.clock = Room.DRIFT_X_S / TAU * asin(off / (Room.DRIFT * 0.8))
+			room._apply()
+			room.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			for k in 3:
+				await process_frame
+			var img: Image = room.vp.get_texture().get_image()
+			var got := -1
+			for x in img.get_width():
+				for y in range(int(190 * px_pt), int(230 * px_pt), 2):
+					var c: Color = img.get_pixel(x, y)
+					if c.r > 0.6 and c.b > 0.6 and c.g < 0.35:
+						got = x
+						break
+				if got >= 0:
+					break
+			var want: int = int(floor((100.0 + room.rigs.master.position.x) * px_pt + 0.5))
+			if i > 0:   # the first step may still hold the other mode's transform
+				seen[got] = true
+				if got == want:
+					ok += 1
+			rows.append("%.3f pt -> px %d (exact %d)" % [room.rigs.master.position.x, got, want])
+		say("snap %s: %d of 12 one-pixel steps drawn at the exact pixel, %d different places | %s" % ["ON " if snap else "OFF", ok, seen.size(), ", ".join(rows)])
+	room.vp.gui_snap_controls_to_pixels = false
+	var f := FileAccess.open(DIR + "/snap_check.txt", FileAccess.WRITE)
+	f.store_string("
+".join(lines) + "
+")
+	f.close()
 
 
 func say(t: String) -> void:

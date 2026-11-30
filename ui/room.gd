@@ -277,6 +277,10 @@ func _ready() -> void:
 	vp.name = "room_viewport"
 	vp.own_world_3d = true          # its own Environment: glow reaches only the room
 	vp.gui_disable_input = true
+	# A Control that is not rotated has its drawn origin rounded to a whole unit of its parent while this is on (the
+	# engine's Control::_update_canvas_item_transform; on by default). The stage is scaled, so a unit here is a point,
+	# about 3 pixels: the camera's drift then moved every layer in whole-point jumps. Off for the room's viewport only.
+	vp.gui_snap_controls_to_pixels = false
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
 	stage = Control.new()

@@ -1539,6 +1539,40 @@ func test_room() -> void:
 	var room = h.room
 	check("room, headless (animate off, as while still): the clock at zero, not running, no particle emits, glow off", room.clock == 0.0 and not room.running and room.hold and not room.dust.emitting and not room.dust.visible
 		and not room.is_processing() and not room.glow and not room.vp.use_hdr_2d)
+	# the camera's offset is a fraction of a point; the engine rounds a Control's drawn origin to a whole unit while its
+	# viewport snaps Controls to pixels, so the room's viewport must not (the window's keeps the default). Headless draws
+	# nothing: the drawn pixels are measured by tools/room_shots.gd -- snap=1 (build/room_shots/snap_check.txt).
+	room.clock = 2.0
+	room._apply()
+	var rig_at: Vector2 = room.rigs.master.position
+	var want_at: Vector2 = room.cam * 0.8
+	check("room: a rig follows a fractional camera offset (the master's rig at %s for a camera at %s), and the room's viewport does not snap Controls to whole units (the window's still does)" % [str(rig_at), str(room.cam)],
+		not room.vp.gui_snap_controls_to_pixels and root.gui_snap_controls_to_pixels and (rig_at - want_at).length() < 0.0001
+		and absf(rig_at.x - roundf(rig_at.x)) > 0.05 and absf(rig_at.y - roundf(rig_at.y)) > 0.05)
+	room.clock = 0.0
+	room._apply()
+	# the menu's fade-in: with Reduce Motion on the title and buttons are there on the first frame; with it off they fade
+	h.main_menu.visible = false
+	h._refresh()
+	h.animate = true
+	h.reduce_motion = true
+	h.main_menu.visible = true
+	h._refresh()
+	var a_first: float = h.menu_col.modulate.a
+	await frames(2)
+	check("menu, Reduce Motion on: the title and buttons are at alpha 1 on the first frame and stay there (%.2f, then %.2f)" % [a_first, h.menu_col.modulate.a], a_first == 1.0 and h.menu_col.modulate.a == 1.0)
+	h.main_menu.visible = false
+	h._refresh()
+	h.reduce_motion = false
+	h.main_menu.visible = true
+	h._refresh()
+	check("menu, motion on: the title and buttons start at alpha 0 and fade in (%.2f)" % h.menu_col.modulate.a, h.menu_col.modulate.a == 0.0)
+	h.animate = false
+	h.main_menu.visible = false
+	h._refresh()
+	h.main_menu.visible = true
+	h._refresh()
+	await frames(2)
 	h.animate = true
 	h.reduce_motion = false   # a headless run reports Reduce Motion on
 	h._refresh()
