@@ -1592,6 +1592,24 @@ func test_room() -> void:
 	var room = h.room
 	check("room, headless (animate off, as while still): the clock at zero, not running, no particle emits, glow off", room.clock == 0.0 and not room.running and room.hold and not room.dust.emitting and not room.dust.visible
 		and not room.is_processing() and not room.glow and not room.vp.use_hdr_2d)
+	# the light, as the code sets it (headless draws nothing: the drawn brightness is measured by tools/room_shots.gd,
+	# build/room_shots/brightness.txt): the arcade dim and sinking to black toward its lower end, the Master dimmed and lit
+	# by the two candles, three pools on the table with the dice's the strongest, a shadow under each die, the vignette
+	var tl: ShaderMaterial = room.nodes.table_light.get_child(0).material
+	var mm: ShaderMaterial = room.nodes.master.get_child(0).material
+	var gm: ShaderMaterial = room.nodes.window_pride_glass.get_child(0).material
+	var bm: ShaderMaterial = room.nodes.window_pride_backing.get_child(0).material
+	var shadows := true
+	for nm in ["dice_five", "dice_two", "dice_skull"]:
+		shadows = shadows and room.nodes[nm].get_child(0).name == "shadow" and room.nodes[nm].get_child(1) is TextureRect
+	var pool_code: String = tl.shader.code
+	check("room, the light: the glass at %.2f of its light and the backing at %.2f, both sinking to black from %.2f of the window's height; the Master at %.2f away from the candles; the table's pools, the dice's (0.5) over the candles' (0.2), added; a shadow under each die; the vignette; the two candle-lit materials at level 1 in the still frame" % [Room.WINDOW_DIM, Room.BACKING_DIM, Room.WINDOW_FADE, Room.MASTER_DIM],
+		gm.get_shader_parameter("dim") == Room.WINDOW_DIM and Room.WINDOW_DIM < 1.0 and gm.get_shader_parameter("fade_from") == Room.WINDOW_FADE and bm.get_shader_parameter("fade_from") == Room.WINDOW_FADE
+		and bm.get_shader_parameter("dim") == Room.BACKING_DIM and mm.get_shader_parameter("dim") == Room.MASTER_DIM and Room.MASTER_DIM < 1.0
+		and (mm.get_shader_parameter("c0") - (room.table.anchors["wick left"] - Room.slot_of(room.table, "master").rect.position)).length() < 0.001
+		and tl.get_shader_parameter("dice_at") == Room.DICE_POOL and pool_code.contains("dice_level = 0.5") and pool_code.contains("candle_level = 0.2") and pool_code.contains("blend_add")
+		and room.candle_mats.size() == 2 and room.candle_mats.has(tl) and room.candle_mats.has(mm) and tl.get_shader_parameter("level0") == 1.0 and mm.get_shader_parameter("level1") == 1.0
+		and shadows and room.nodes.fx_room_top.get_child(0).name == "vignette" and room.nodes.back.get_child(0).material is ShaderMaterial)
 	# the camera's offset is a fraction of a point; the engine rounds a Control's drawn origin to a whole unit while its
 	# viewport snaps Controls to pixels, so the room's viewport must not (the window's keeps the default). Headless draws
 	# nothing: the drawn pixels are measured by tools/room_shots.gd -- snap=1 (build/room_shots/snap_check.txt).
@@ -1666,13 +1684,15 @@ func test_room() -> void:
 	await create_timer(0.3).timeout
 	var moved: bool = room.nodes.master.rotation != 0.0 and room.rigs.master.position != Vector2.ZERO and room.nodes.candle_left_flame.rotation != 0.0
 	var table_still: bool = room.rigs.table_top.position == Vector2.ZERO and room.rigs.dice_five.position == Vector2.ZERO and absf(room.nodes.dice_five.rotation - deg_to_rad(-14.0)) < 0.0001 and room.nodes.candle_left_body.rotation == 0.0
-	check("room, motion on: the clock runs (%.2f s), the dust emits, the Master, the camera and the flames move; the table, the candles' bodies and the dice do not" % room.clock, room.clock > 0.1 and room.running and room.dust.emitting and moved and table_still)
+	check("room, motion on: the clock runs (%.2f s), the dust emits, the Master, the camera and the flames move; the table, the candles' bodies and the dice do not; the candles' pools and the light on the Master follow the flames" % room.clock, room.clock > 0.1 and room.running and room.dust.emitting and moved and table_still
+		and tl.get_shader_parameter("level0") != 1.0 and mm.get_shader_parameter("level1") != 1.0)
 	var c0: float = room.clock
 	h.reduce_motion = true
 	h._refresh()
 	await frames(4)
 	check("room, Reduce Motion on: the clock back at zero and held (it was %.2f), no particle emits, every slot at rest" % c0, room.clock == 0.0 and not room.running and not room.dust.emitting and not room.dust.visible
-		and room.nodes.master.rotation == 0.0 and room.rigs.master.position == Vector2.ZERO and room.nodes.candle_left_flame.rotation == 0.0 and room.nodes.master.position == Room.slot_of(room.table, "master").rect.position)
+		and room.nodes.master.rotation == 0.0 and room.rigs.master.position == Vector2.ZERO and room.nodes.candle_left_flame.rotation == 0.0 and room.nodes.master.position == Room.slot_of(room.table, "master").rect.position
+		and tl.get_shader_parameter("level0") == 1.0 and tl.get_shader_parameter("level1") == 1.0 and mm.get_shader_parameter("level0") == 1.0)
 	h.reduce_motion = false
 	h._refresh()
 	await create_timer(0.1).timeout

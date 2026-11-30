@@ -1,7 +1,8 @@
 ## Evidence for the home screen's room (ui/room.gd), drawn at a phone's own pixels in an off-screen viewport (the
 ## window is clamped to the monitor) with the fake safe areas. Needs a window (not --headless).
 ## godot --path . --script res://tools/room_shots.gd                      -> build/room_shots/*.png: the menu at the three supported sizes
-##   and at 430 x 932 (Ben's own phone), with a last match, and two crops of the Master at 1320 x 2868, one screen pixel to one pixel
+##   and at 430 x 932 (Ben's own phone), with a last match, and two crops of the Master at 1320 x 2868, one screen pixel to one pixel;
+##   and build/room_shots/brightness.txt: the mean and peak brightness of the dice's box against the other areas, in each still
 ## godot --path . --fixed-fps 60 --script res://tools/room_shots.gd -- clip=motion   -> build/room_shots/clip_motion/%04d.jpg (10 s)
 ## godot --path . --fixed-fps 60 --script res://tools/room_shots.gd -- clip=reduce   -> build/room_shots/clip_reduce/%04d.jpg (Reduce Motion on)
 ##   then: ffmpeg -framerate 60 -i build/room_shots/clip_motion/%04d.jpg -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -pix_fmt yuv420p -crf 18 build/room_shots/menu_motion.mp4
@@ -92,6 +93,7 @@ func _shots() -> void:
 		await _save("menu%s_%dx%d" % [tag, PX[device].x, PX[device].y])
 		if not h.room.missing.is_empty():
 			print("MISSING pictures: ", h.room.missing)
+		_brightness(device)
 		if device == "iphone":
 			h.last_log = h.log   # the menu with a last match to show
 			h._refresh()
@@ -111,6 +113,80 @@ func _crops() -> void:
 		var at := Vector2i(clampi(int(mid.x) - CROP_PX / 2, 0, img.get_width() - CROP_PX), clampi(int(mid.y) - CROP_PX / 2, 0, img.get_height() - CROP_PX))
 		img.get_region(Rect2i(at, Vector2i(CROP_PX, CROP_PX))).save_png(ProjectSettings.globalize_path("%s/crop%s_%s_1320x2868.png" % [DIR, tag, name]))
 		print("crop ", name, " at ", at, ": the Master is drawn at %.3f times his file's pixels" % (mr.size.x * px_pt / 998.0))
+
+
+## The still frame's brightness, area by area (requirement: Play is the brightest thing in the lower half). The dice's box
+## is the three dice slots' bounds. The others do not overlap it: the table to its left and to its right (the same rows;
+## the candles' feet stand in them), the Master's robe above the table's far edge on each side (the dice's box's size,
+## between the candles), and each link's tap area. Brightness is the luma of the screen's own values (0 to 1): the mean,
+## the peak as the level only the brightest 0.5% of the area's pixels pass, and the single brightest pixel.
+func _brightness(device: String) -> void:
+	var img: Image = vp.get_texture().get_image()
+	var tb: Dictionary = h.room.table
+	var u: float = float(vp.size.x) / Room.W
+	var box: Rect2 = Room.slot_of(tb, "dice_five").rect.merge(Room.slot_of(tb, "dice_two").rect).merge(Room.slot_of(tb, "dice_skull").rect)
+	var ty: float = tb.table_y
+	var left_end: float = Room.slot_of(tb, "candle_left_body").rect.end.x
+	var right_start: float = Room.slot_of(tb, "candle_right_body").rect.position.x
+	var areas := [["the dice's box", box],
+		["table, left of it", Rect2(0, box.position.y, box.position.x, box.size.y)],
+		["table, right of it", Rect2(box.end.x, box.position.y, Room.W - box.end.x, box.size.y)],
+		["robe above the edge, left", Rect2(left_end, ty - box.size.y, box.size.x, box.size.y)],
+		["robe above the edge, right", Rect2(right_start - box.size.x, ty - box.size.y, box.size.x, box.size.y)]]
+	for nm in Room.LINKS:
+		areas.append([nm, Room.slot_of(tb, nm).rect])
+	var lower := Rect2(0, tb.mid, Room.W, float(vp.size.y) / u - tb.mid)
+	say("%s, %d x %d (the still frame; Reduce Motion, still and headless hold this frame):" % [device, vp.size.x, vp.size.y])
+	var got := []
+	for a in areas:
+		var m := _measure(img, a[1], u, Rect2())
+		got.append(m)
+		say("  %-28s mean %.3f  peak %.3f  brightest pixel %.3f   (%s pt)" % [a[0], m[0], m[1], m[2], str(a[1])])
+	var rest := _measure(img, lower, u, box)
+	say("  %-28s mean %.3f  peak %.3f  brightest pixel %.3f   (for reference: it holds the candles and, where it is below the middle, the right flame)" % ["lower half, less the box", rest[0], rest[1], rest[2]])
+	var mean_ok := true
+	var peak_ok := true
+	for i in range(1, got.size()):
+		mean_ok = mean_ok and got[0][0] > got[i][0]
+		peak_ok = peak_ok and got[0][1] > got[i][1]
+	say("  the dice's box is the highest of the listed areas on mean: %s; on peak: %s" % ["yes" if mean_ok else "NO", "yes" if peak_ok else "NO"])
+	var f := FileAccess.open("%s/brightness%s.txt" % [DIR, tag], FileAccess.WRITE)
+	f.store_string("\n".join(lines) + "\n")
+	f.close()
+
+
+## [mean, the level the brightest 0.5% pass, the brightest pixel] of the luma in a rect (points) of the picture, leaving out skip.
+func _measure(img: Image, r: Rect2, u: float, skip: Rect2) -> Array:
+	var x0: int = clampi(int(round(r.position.x * u)), 0, img.get_width())
+	var x1: int = clampi(int(round(r.end.x * u)), 0, img.get_width())
+	var y0: int = clampi(int(round(r.position.y * u)), 0, img.get_height())
+	var y1: int = clampi(int(round(r.end.y * u)), 0, img.get_height())
+	var sk := Rect2i(int(round(skip.position.x * u)), int(round(skip.position.y * u)), int(round(skip.size.x * u)), int(round(skip.size.y * u)))
+	var hist := PackedInt32Array()
+	hist.resize(256)
+	var sum := 0.0
+	var n := 0
+	var top := 0.0
+	for y in range(y0, y1):
+		for x in range(x0, x1):
+			if sk.has_point(Vector2i(x, y)):
+				continue
+			var c: Color = img.get_pixel(x, y)
+			var l: float = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+			sum += l
+			n += 1
+			top = maxf(top, l)
+			hist[clampi(int(l * 255.0), 0, 255)] += 1
+	if n == 0:
+		return [0.0, 0.0, 0.0]
+	var over := 0
+	var peak := 0.0
+	for i in range(255, -1, -1):
+		over += hist[i]
+		if over >= n * 0.005:
+			peak = i / 255.0
+			break
+	return [sum / n, peak, top]
 
 
 func _clip(kind: String) -> void:

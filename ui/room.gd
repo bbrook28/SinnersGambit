@@ -9,6 +9,10 @@
 ## - The table is the fixed plane (depth 0), where the player sits; the back wall is depth 1. One camera moves every
 ##   slot: the drift by its depth, the push-in on Play by 1 minus its depth (the table grows most), a shake the same at
 ##   every depth. Full-screen slots carry overscan for that travel.
+## - The light (all drawn here, none painted into the art): the arcade is dim and each window sinks to black toward its
+##   lower end; the Master is dimmed and lit warm where a candle is near; three warm pools lie on the table, the dice's the
+##   strongest; a soft shadow under each die; a vignette over all. The candles' pools and the light on the Master follow
+##   the flames; the dice's pool is steady.
 ## - One clock (clock) feeds every shader and motion function: no tweens, no shader TIME. While hold is set (Reduce Motion,
 ##   TableScreen.still, headless) it stays at zero, where every slot sits exactly at its rect, and the dust is stopped.
 extends Control
@@ -79,9 +83,115 @@ uniform sampler2D glass : filter_linear;
 uniform float t = 0.0;
 uniform float period = 11.0;
 uniform vec3 light : source_color = vec3(1.0, 0.82, 0.55);
+uniform float dim = 1.0;
+uniform float fade_from = 0.42;
 void fragment() {
-	float level = 0.42 + 0.12 * sin(6.28318 * t / period);
-	COLOR = vec4(light, texture(glass, UV).a * level * mix(1.0, 0.7, UV.y));
+	float level = (0.42 + 0.12 * sin(6.28318 * t / period)) * dim;
+	float sink = 1.0 - smoothstep(fade_from, 1.0, UV.y);
+	COLOR = vec4(light, texture(glass, UV).a * level * mix(1.0, 0.7, UV.y) * sink);
+}"
+## A window's glass: dim, and sinking into the dark toward its lower end (darker and clearer together, so the arcade has
+## no lower edge and does not read as a strip behind the Master).
+const GLASS_SHADER := "shader_type canvas_item;
+uniform float dim = 0.45;
+uniform float fade_from = 0.42;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float sink = 1.0 - smoothstep(fade_from, 1.0, UV.y);
+	COLOR = vec4(c.rgb * dim * sink, c.a * sink);
+}"
+## The dark behind the arcade: near-black, a few percent lighter around the windows, with a grain of one step so the slow
+## gradient shows no bands.
+const BACK_SHADER := "shader_type canvas_item;
+uniform vec2 origin;
+uniform vec2 size_pt;
+uniform float win_y = 202.0;
+" + NOISE + "
+void fragment() {
+	vec2 p = origin + UV * size_pt;
+	float near = exp(-pow((p.y - win_y) / 120.0, 2.0));
+	vec3 c = vec3(0.018, 0.016, 0.024) + vec3(0.03, 0.027, 0.036) * near;
+	c += (hash(FRAGCOORD.xy) - 0.5) / 255.0;
+	COLOR = vec4(c, 1.0);
+}"
+## The Master by candle light: dimmed, and brought back toward his painted colors, warm, where a candle is near: all of him
+## a little, more on the edges that face the candle (a neighbor toward it is empty) and on his lower robe at the table.
+## He is never brighter than his picture. lp is the place on him in points, so a frame strip works as one picture.
+const MASTER_SHADER := "shader_type canvas_item;
+uniform vec2 size_pt;
+uniform vec2 c0;
+uniform vec2 c1;
+uniform float level0 = 1.0;
+uniform float level1 = 1.0;
+uniform float dim = 0.5;
+uniform float reach = 120.0;
+uniform float texel_pt = 1.83;
+uniform float low_from = 0.5;
+uniform float low_to = 0.74;
+uniform vec3 warm : source_color = vec3(1.0, 0.78, 0.5);
+varying vec2 lp;
+void vertex() {
+	lp = VERTEX;
+}
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float low = smoothstep(low_from, low_to, lp.y / size_pt.y);
+	float light = 0.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 d = (i == 0 ? c0 : c1) - lp;
+		float dist = length(d);
+		vec2 dir = d / max(dist, 0.001) * TEXTURE_PIXEL_SIZE * texel_pt;
+		float near_edge = clamp(c.a - texture(TEXTURE, UV + dir * 6.0).a, 0.0, 1.0);
+		float wide_edge = clamp(c.a - texture(TEXTURE, UV + dir * 17.0).a, 0.0, 1.0);
+		light += (i == 0 ? level0 : level1) * exp(-dist * dist / (2.0 * reach * reach)) * (0.35 + near_edge + 0.6 * wide_edge + 0.5 * low);
+	}
+	light = clamp(light, 0.0, 1.0);
+	COLOR = vec4(c.rgb * mix(dim, 1.0, light) * mix(vec3(1.0), warm, 0.5 * light), c.a);
+}"
+## The light on the table: three warm pools, added. The dice's is the strongest and steady; the candles' lie at their
+## feet and follow their flames (level0, level1). p is the place on the table in points from its far edge's left end.
+const TABLE_LIGHT_SHADER := "shader_type canvas_item;
+render_mode blend_add;
+uniform vec2 origin;
+uniform vec2 size_pt;
+uniform vec2 dice_at;
+uniform vec2 dice_r = vec2(70.0, 42.0);
+uniform float dice_level = 0.5;
+uniform vec2 foot0;
+uniform vec2 foot1;
+uniform vec2 r0 = vec2(36.0, 11.0);
+uniform vec2 r1 = vec2(30.0, 9.5);
+uniform float candle_level = 0.2;
+uniform float level0 = 1.0;
+uniform float level1 = 1.0;
+uniform vec3 warm : source_color = vec3(1.0, 0.6, 0.25);
+void fragment() {
+	vec2 p = origin + UV * size_pt;
+	vec2 q = (p - dice_at) / dice_r;
+	vec2 q0 = (p - foot0) / r0;
+	vec2 q1 = (p - foot1) / r1;
+	float sum = exp(-dot(q, q) * 0.5) * dice_level + (exp(-dot(q0, q0) * 0.5) * level0 + exp(-dot(q1, q1) * 0.5) * level1) * candle_level;
+	COLOR = vec4(warm * sum, 1.0);
+}"
+## The soft shadow under a die.
+const SHADOW_SHADER := "shader_type canvas_item;
+uniform float strength = 0.6;
+void fragment() {
+	vec2 q = (UV - vec2(0.5)) * 2.0;
+	COLOR = vec4(0.02, 0.012, 0.01, strength * exp(-dot(q, q) * 2.6) * (1.0 - smoothstep(0.75, 1.0, length(q))));
+}"
+## The vignette: dark toward the screen's corners and above the arcade.
+const VIGNETTE_SHADER := "shader_type canvas_item;
+uniform vec2 origin;
+uniform vec2 size_pt;
+uniform float tall;
+uniform float win_top;
+void fragment() {
+	vec2 p = origin + UV * size_pt;
+	vec2 c = (p - vec2(196.5, tall * 0.56)) / vec2(196.5 * 1.25, tall * 0.62);
+	float a = smoothstep(0.35, 1.25, dot(c, c));
+	a = max(a, (1.0 - smoothstep(0.0, win_top * 0.9, p.y)) * 0.9);
+	COLOR = vec4(0.0, 0.0, 0.0, clamp(a, 0.0, 1.0));
 }"
 ## The room's haze: a thin veil that drifts (40 s).
 const VEIL_SHADER := "shader_type canvas_item;
@@ -107,7 +217,13 @@ void fragment() {
 ## With glow on (HDR 2D) the room's viewport holds linear light, and a TextureRect shows it as it is: this puts it back
 ## in sRGB for the screen (measured: without it every plain picture in the room came out dark). Every color a room shader
 ## reads is marked source_color, so it is in the same light as the plain pictures either way.
-const BACK_COLOR := Color(0.03, 0.025, 0.04)     # the dark behind the arcade
+const BACK_COLOR := Color(0.018, 0.016, 0.024)   # the dark behind the arcade, past the overscan
+const WINDOW_DIM := 0.45   # the arcade: this much of the glass's own light
+const BACKING_DIM := 0.4   # ... and of the light behind it
+const WINDOW_FADE := 0.42  # a window keeps that level down to this share of its height, then sinks to black at its lower end
+const MASTER_DIM := 0.5    # the Master away from the candles: this much of his picture's light
+const MASTER_REACH := 120.0  # a candle's light on him falls off over this many points
+const DICE_POOL := Vector2(204.0, 78.0)   # the dice's pool on the table: its center, from the far edge's left end
 const TABLE_COLOR := Color(0.13, 0.095, 0.08)    # the table's placeholder fill
 const SRGB_SHADER := "shader_type canvas_item;
 void fragment() {
@@ -197,7 +313,7 @@ static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
 		a[str(d[0]).replace("_", " ")] = Vector2(d[4], ty + d[5])
 	add.call("fx_front", Rect2(0, 0, W, H), "center", 0.0, "per effect", "empty", "", true, true)
 	add.call("haze_dust", Rect2(0, 0, W, ty), "center", 0.2, "mix", "haze_dust", "", true, true)   # above the table's far edge only
-	add.call("fx_room_top", Rect2(0, 0, W, H), "center", 0.0, "mix", "empty", "", true, true)   # the vignette (step 2 of the build)
+	add.call("fx_room_top", Rect2(0, 0, W, H), "center", 0.0, "mix", "empty", "", true, true)   # the vignette
 	add.call("ui_title", Rect2(16, t + 32.0, 361, (TITLE_PT[0] + TITLE_PT[1]) * 0.78 + 8.0), "center", 0.0, "mix", "ui", "", false)
 	add.call("ui_play", Rect2(86.5, ty + 14.0, 220, bot - 70.0 - (ty + 14.0)), "center", 0.0, "mix", "ui", "", false)   # the tap area: the dice and the word
 	add.call("ui_play_label", Rect2(86.5, bot - 110.0, 220, 40), "center", 0.0, "mix", "ui", "", false)
@@ -407,8 +523,12 @@ func _build() -> void:
 		var over: float = over_of(sl)   # past its rect on every side, for the camera's travel
 		match sl.kind:
 			"back":
+				var m := _mat(BACK_SHADER)
+				m.set_shader_parameter("origin", sl.rect.position - Vector2(over, over))
+				m.set_shader_parameter("size_pt", sl.rect.size + Vector2(over, over) * 2.0)
+				m.set_shader_parameter("win_y", table.anchors["window pride"].y)
 				var art := ColorRect.new()
-				art.color = BACK_COLOR
+				art.material = m
 				_fill(n, art, over)
 			"table":
 				# the placeholder until the table's art is approved: a flat dark fill. Its far edge is its own top (no
@@ -419,16 +539,34 @@ func _build() -> void:
 				art.position.y = 0.0
 				art.size.y = n.size.y + over
 			"table_light":
-				pass   # step 2 of the build: the three pools
+				var m := _mat(TABLE_LIGHT_SHADER)
+				m.set_shader_parameter("origin", Vector2(-over, 0.0))
+				m.set_shader_parameter("size_pt", sl.rect.size + Vector2(over * 2.0, over))
+				m.set_shader_parameter("dice_at", DICE_POOL)
+				for i in 2:
+					var side: String = ["left", "right"][i]
+					var body: Rect2 = slot_of(table, "candle_%s_body" % side).rect
+					m.set_shader_parameter("foot%d" % i, Vector2(body.get_center().x, body.end.y - 6.0 - sl.rect.position.y))
+				candle_mats.append(m)
+				var art := ColorRect.new()
+				art.material = m
+				_fill(n, art, over)
+				art.position.y = 0.0
+				art.size.y = n.size.y + over
 			"backing":
 				var m := _mat(BACKING_SHADER, true)
 				m.set_shader_parameter("glass", _tex(sl.src))
 				m.set_shader_parameter("period", WINDOW_S[SINS.find(sl.name.get_slice("_", 1))])
+				m.set_shader_parameter("dim", BACKING_DIM)
+				m.set_shader_parameter("fade_from", WINDOW_FADE)
 				var art := ColorRect.new()
 				art.material = m
 				_fill(n, art)
 			"glass":
-				_picture(n, _tex(sl.src))
+				var m := _mat(GLASS_SHADER)
+				m.set_shader_parameter("dim", WINDOW_DIM)
+				m.set_shader_parameter("fade_from", WINDOW_FADE)
+				_picture(n, _tex(sl.src)).material = m
 			"master":
 				var tex := _tex(sl.src)
 				master_frames = maxi(1, int(round(tex.get_width() / float(tex.get_height())))) if tex != null else 1
@@ -437,7 +575,18 @@ func _build() -> void:
 					at.atlas = tex
 					at.region = Rect2(0, 0, tex.get_height(), tex.get_height())
 					tex = at
-				_picture(n, tex)
+				# dimmed, and lit by the candles where they are near
+				var mm := _mat(MASTER_SHADER)
+				mm.set_shader_parameter("size_pt", sl.rect.size)
+				mm.set_shader_parameter("c0", table.anchors["wick left"] - sl.rect.position)
+				mm.set_shader_parameter("c1", table.anchors["wick right"] - sl.rect.position)
+				mm.set_shader_parameter("dim", MASTER_DIM)
+				mm.set_shader_parameter("reach", MASTER_REACH)
+				mm.set_shader_parameter("texel_pt", (tex.get_height() if tex != null else 998) / sl.rect.size.y)
+				mm.set_shader_parameter("low_to", (table.table_y - sl.rect.position.y) / sl.rect.size.y)
+				mm.set_shader_parameter("low_from", (table.table_y - sl.rect.position.y) / sl.rect.size.y - 0.24)
+				_picture(n, tex).material = mm
+				candle_mats.append(mm)
 			"candle_body":
 				var at := AtlasTexture.new()
 				at.atlas = _tex(sl.src)
@@ -458,6 +607,13 @@ func _build() -> void:
 				art.material = m
 				_fill(n, art)
 			"die":
+				var shade := ColorRect.new()   # its soft shadow on the table, under it and a little toward the player
+				shade.name = "shadow"
+				shade.material = _mat(SHADOW_SHADER)
+				shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				n.add_child(shade)
+				shade.size = sl.rect.size * 1.5
+				shade.position = sl.rect.size * Vector2(0.5, 0.57) - shade.size / 2.0
 				_picture(n, _tex(sl.src))
 				n.rotation = deg_to_rad(sl.turn)
 			"haze_dust":
@@ -487,6 +643,16 @@ func _build() -> void:
 			"empty":
 				if sl.blend == "add":
 					n.material = _add_mat()
+				if sl.name == "fx_room_top":   # the vignette, over everything in the room
+					var vm := _mat(VIGNETTE_SHADER)
+					vm.set_shader_parameter("origin", -Vector2(over, over))
+					vm.set_shader_parameter("size_pt", sl.rect.size + Vector2(over, over) * 2.0)
+					vm.set_shader_parameter("tall", H)
+					vm.set_shader_parameter("win_top", slot_of(table, "window_envy_glass").rect.position.y)
+					var art := ColorRect.new()
+					art.name = "vignette"
+					art.material = vm
+					_fill(n, art, over)
 		if sl.pivot == "center":
 			n.pivot_offset = sl.rect.size / 2.0
 		elif sl.pivot.begins_with("top center"):
