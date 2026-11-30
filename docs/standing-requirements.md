@@ -194,6 +194,10 @@ Removed with the SE (nothing at the three sizes used them): the Sin pick's short
 - Check a match can be finished on the iPhone SE (375 x 667).
 - Replace the placeholder sounds on the home screen: `press.wav`, `dice_roll.wav` and `die_land.wav` in `assets/audio/` (dice poker's files, used as placeholders; Ben, 2026-11-30).
 
+## Art pass list
+
+- Play now throws the dice from the painted table into Sin selection, a flat dark page of outlined boxes. It is the most jarring cut in the app. (Ben, 2026-11-30)
+
 ## Parked: listed, not to be built
 
 - Grammar pass
