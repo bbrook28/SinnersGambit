@@ -1372,7 +1372,7 @@ func test_menus() -> void:
 	h.main_menu.visible = true
 	h._refresh()
 	check("the main menu: the room, the title, Play, How to play and the version; no Last match log before any match", can_tap("play") and can_tap("main_rules") and not can_tap("last_log") and acts() == 2
-		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0) == h.room and h.room.get_script() == h.Room and h.menu_title.text == "Sinners' Gambit")
+		and _texts(h.main_menu).has("Version %s" % h.Version.VERSION) and h.main_menu.get_child(0) == h.room and h.room.get_script() == h.Room and h.menu_title.text == "SINNERS'" and h.menu_title2.text == "GAMBIT")
 	tap("main_rules")
 	check("How to play from the main menu: the rules page, Next and Done", h.rules_page.visible and can_tap("rules_done") and can_tap("rules_next"))
 	tap("rules_done")
@@ -1432,7 +1432,8 @@ func test_menus() -> void:
 ## is build/table_blockout/slot_sheet.md). The slot table gives the sheet's numbers at the three sizes; the menu's first
 ## child is the room; every room slot is built as a node of its name at its rect with its depth and blend, and no picture
 ## is missing; the tap areas sit at the ui_* rects, 44 points or more each way, below the screen's middle, in the safe
-## area; the camera drifts a slot by its depth, pushes in by 1 minus its depth and shakes every depth alike; the Master's
+## area, and at the same rect in every state (with or without a last match, Test notes on or off); the lettering (the
+## two-line title, PLAY, the three links over their rule and ornament, the version) is live text at its place; the camera drifts a slot by its depth, pushes in by 1 minus its depth and shakes every depth alike; the Master's
 ## motion stays inside his motion box and his foot under the table's far edge; the clock stays at zero and no particle
 ## emits with Reduce Motion on, while still and headless (animate off); with motion on the clock runs.
 func test_room() -> void:
@@ -1573,11 +1574,89 @@ func test_room() -> void:
 				ui_bad.append("%s under 44 points, outside the safe area or above the middle" % pair[0])
 			if not (h.btn[pair[0]].get_theme_stylebox("normal") is StyleBoxEmpty):
 				ui_bad.append("%s has a box" % pair[0])
+		check("room at %s: Play's tap area, How to play, Last match and Test notes at their rects, 44 points or more, in the safe area, below the middle, no boxes; Last match off with no last match; no tap area has words of its own (%s)" % [device, "; ".join(ui_bad)],
+			ui_bad.is_empty() and h.btn.last_log.disabled and h.btn.play.text == "" and h.btn.main_rules.text == "" and h.btn.last_log.text == "" and h.btn.notes.text == "")
+		# the lettering (step 3 of build/table_blockout/paper_round.md): live text in Cinzel Bold, no boxes
 		var tr: Rect2 = Room.slot_of(want, "ui_title").rect
-		var f: Font = h.menu_title.get_theme_font("font")
-		check("room at %s: Play's tap area, How to play, Last match log and Test notes at their rects, 44 points or more, in the safe area, below the middle, no boxes; the title live text in Cinzel Bold at its rect; Last match log off with no last match (%s)" % [device, "; ".join(ui_bad)],
-			ui_bad.is_empty() and (h.menu_title.get_global_rect().position - tr.position * kp).length() < 1.0 and h.menu_title.text == "Sinners' Gambit"
-			and f is FontVariation and f.variation_opentype == h.cinzel_bold.variation_opentype and h.btn.last_log.disabled and h.btn.play.text == "")
+		var bold := func(l: Label) -> bool:
+			var f: Font = l.get_theme_font("font")
+			return f is FontVariation and f.variation_opentype == h.cinzel_bold.variation_opentype and f.base_font == h.CINZEL_FILE
+		var pts := func(l: Label, n: float) -> bool: return l.get_theme_font_size("font_size") == int(ceil(n * kp - 0.001))
+		var letter_bad := []
+		var t1: Rect2 = h.menu_title.get_global_rect()
+		var t2: Rect2 = h.menu_title2.get_global_rect()
+		var fs1: float = h.menu_title.get_theme_font_size("font_size")
+		var fs2: float = h.menu_title2.get_theme_font_size("font_size")
+		var cap1: float = float(h.menu_title.get_meta("cap_top")) * kp + o.y
+		var cap2: float = float(h.menu_title2.get_meta("cap_top")) * kp + o.y
+		if h.menu_title.text != "SINNERS'" or h.menu_title2.text != "GAMBIT" or not bold.call(h.menu_title) or not bold.call(h.menu_title2) or not pts.call(h.menu_title, Room.TITLE_PT[0]) or not pts.call(h.menu_title2, Room.TITLE_PT[1]):
+			letter_bad.append("the title's words, font or sizes")
+		if absf(t1.position.x - tr.position.x * kp) > 1.0 or absf(t1.size.x - tr.size.x * kp) > 1.0 or absf(t2.position.x - t1.position.x) > 0.01 or absf(t2.size.x - t1.size.x) > 0.01:
+			letter_bad.append("the title's lines are not the rect's width (%s, %s)" % [str(t1), str(t2)])
+		# the first line's capitals start at the rect's top, the second's the gap under the first's foot, and they end
+		# inside the rect (above the Master's eyes); each label is set one ascent less the capitals' height above that
+		if absf(cap1 - tr.position.y * kp) > 0.5 or absf(cap2 - (cap1 + h.CAP_EM * fs1 + Room.TITLE_GAP * kp)) > 0.5 or cap2 + h.CAP_EM * fs2 > tr.end.y * kp + 0.5 or tr.end.y > want.anchors["eye socket L"].y:
+			letter_bad.append("the title's capitals start at %.1f and %.1f (rect %s)" % [cap1 / kp, cap2 / kp, str(tr)])
+		for l in [h.menu_title, h.menu_title2]:
+			var lead: float = l.get_theme_font("font").get_ascent(l.get_theme_font_size("font_size")) - h.CAP_EM * l.get_theme_font_size("font_size")
+			if absf(l.get_global_rect().position.y + lead - (float(l.get_meta("cap_top")) * kp + o.y)) > 0.5:
+				letter_bad.append("%s is not set by its capitals" % l.text)
+		var pr: Rect2 = Room.slot_of(want, "ui_play_label").rect
+		var pg: Rect2 = h.menu_play.get_global_rect()
+		if h.menu_play.text != "PLAY" or not bold.call(h.menu_play) or not pts.call(h.menu_play, Room.PLAY_PT) or (pg.position - pr.position * kp).length() > 1.0 or (pg.size - pr.size * kp).length() > 1.0 or not h.btn.play.get_global_rect().grow(0.5).encloses(pg) or h.menu_play.get_theme_color("font_color") != h.PLAY_INK:
+			letter_bad.append("PLAY at %s" % str(pg))
+		var link_words := {"main_rules": "HOW TO PLAY", "last_log": "LAST MATCH", "notes": "TEST NOTES"}
+		var link_keys := ["main_rules", "last_log", "notes"]
+		for i in link_keys.size():
+			var key: String = link_keys[i]
+			if not h.menu_links.has(key):
+				letter_bad.append("no link %s" % key)
+				continue
+			var word: Label = h.menu_links[key].word
+			var rule = h.menu_links[key].rule
+			var area: Rect2 = h.btn[key].get_global_rect()
+			var ax: float = want.anchors["link %d" % i].x * kp
+			var wg: Rect2 = word.get_global_rect()
+			var is_off: bool = h.btn[key].disabled
+			if word.text != link_words[key] or not bold.call(word) or not pts.call(word, Room.LINK_PT) or absf(wg.get_center().x - ax) > 1.0 or wg.position.y < area.position.y - 0.5 or wg.end.y > area.end.y + 0.5:
+				letter_bad.append("link %s: '%s' at %s" % [key, word.text, str(wg)])
+			if word.get_theme_color("font_color") != (h.LINK_OFF if is_off else h.LINK_INK) or (rule == null) != is_off:
+				letter_bad.append("link %s: its color or its rule does not say whether it is off" % key)
+			if rule != null:
+				var rg: Rect2 = rule.get_global_rect()
+				if rule.texture != h.LINK_RULE_ART or absf(rg.get_center().x - ax) > 1.0 or (rg.size - Room.LINK_RULE.size * kp).length() > 1.0 or rg.position.y < wg.end.y - 0.5 or not area.grow(0.5).encloses(rg):
+					letter_bad.append("link %s: its rule at %s" % [key, str(rg)])
+		var vr: Rect2 = Room.slot_of(want, "ui_version").rect
+		if h.menu_version.text != "Version %s" % h.Version.VERSION or (h.menu_version.get_global_rect().position - vr.position * kp).length() > 1.0:
+			letter_bad.append("the version")
+		check("room at %s: the title in two stacked lines of capitals set by their capitals, PLAY under the dice, the three links in capitals centered on their anchors over the rule and ornament (the off link dimmer, with none), the version: live text at its place, Cinzel Bold but the version (%s)" % [device, "; ".join(letter_bad)],
+			letter_bad.is_empty() and h.LINK_OFF != h.LINK_INK and _rel_lum(h.LINK_OFF) < _rel_lum(h.LINK_INK) and _rel_lum(h.LINK_INK) < _rel_lum(h.PLAY_INK))
+		# nothing moves between states (requirement 46): every tap area and every piece of lettering has the same rect with
+		# or without a last match and with Test notes on or off; off, the Test notes link is not there and the others stay
+		var moved := []
+		var first := {}
+		for st in [[false, true], [true, true], [false, false], [true, false]]:
+			TableScreen.test_notes = st[1]
+			h.last_log = h.log if st[0] else null
+			h._refresh()
+			await frames()
+			var now := {"title 1": h.menu_title.get_global_rect(), "title 2": h.menu_title2.get_global_rect(), "PLAY": h.menu_play.get_global_rect(), "version": h.menu_version.get_global_rect()}
+			for key in ["play", "main_rules", "last_log", "notes"]:
+				if h.btn.has(key):
+					now["tap " + key] = h.btn[key].get_global_rect()
+				if h.menu_links.has(key):
+					now["word " + key] = h.menu_links[key].word.get_global_rect()
+			if first.is_empty():
+				first = now
+			for key in ["tap play", "tap main_rules", "tap last_log", "word main_rules", "word last_log", "title 1", "title 2", "PLAY", "version"] + (["tap notes", "word notes"] if st[1] else []):
+				if not now.has(key) or (now[key].position - first[key].position).length() > 0.01 or (now[key].size - first[key].size).length() > 0.01:
+					moved.append("%s: %s is %s, was %s" % [str(st), key, str(now.get(key, "missing")), str(first[key])])
+			if now.has("tap notes") != st[1] or h.btn.last_log.disabled == st[0] or (h.menu_links.last_log.rule != null) != st[0] or can_tap("last_log") != st[0]:
+				moved.append("%s: the wrong links are on" % str(st))
+		TableScreen.test_notes = true
+		h.last_log = null
+		h._refresh()
+		check("room at %s: every tap area and every piece of lettering has the same rect in the four states (a last match or none, Test notes on or off); Last match is on only with a last match, Test notes there only when on (%s)" % [device, "; ".join(moved.slice(0, 3))], moved.is_empty())
 		var marks_bad := []
 		for name in room.marks:
 			if (room.anchor_at(name) - room.table.anchors[name] * room.k).length() > 0.5:
@@ -1602,10 +1681,19 @@ func test_room() -> void:
 	var shadows := true
 	for nm in ["dice_five", "dice_two", "dice_skull"]:
 		shadows = shadows and room.nodes[nm].get_child(0).name == "shadow" and room.nodes[nm].get_child(1) is TextureRect
+	# each candle's contact shadow: under its base, on the table (below its far edge), wider than the base, drawn before the body
+	var contact := true
+	for nm in ["candle_left_body", "candle_right_body"]:
+		var cn: Control = room.nodes[nm]
+		var sh: Control = cn.get_child(0)
+		contact = contact and sh.name == "shadow" and cn.get_child(1) is TextureRect and sh.material.get_shader_parameter("strength") == Room.CANDLE_SHADOW
+		contact = contact and sh.size.x > cn.size.x and absf(sh.position.x + sh.size.x / 2.0 - cn.size.x / 2.0) < 0.001 and cn.position.y + sh.position.y > room.table.table_y and sh.position.y + sh.size.y > cn.size.y
 	var pool_code: String = tl.shader.code
-	check("room, the light: the glass at %.2f of its light and the backing at %.2f, both sinking to black from %.2f of the window's height; the Master at %.2f away from the candles; the table's pools, the dice's (0.5) over the candles' (0.2), added; a shadow under each die; the vignette; the two candle-lit materials at level 1 in the still frame" % [Room.WINDOW_DIM, Room.BACKING_DIM, Room.WINDOW_FADE, Room.MASTER_DIM],
+	check("room, the light: the glass at %.2f of its light and the backing at %.2f, both sinking to black from %.2f of the window's height; the Master at %.2f away from the candles, and lit from below over his picture's level from his eyes (none) down to the table's far edge (the most); a contact shadow under each candle's base; the table's pools, the dice's (0.5) over the candles' (0.2), added; a shadow under each die; the vignette; the two candle-lit materials at level 1 in the still frame" % [Room.WINDOW_DIM, Room.BACKING_DIM, Room.WINDOW_FADE, Room.MASTER_DIM],
 		gm.get_shader_parameter("dim") == Room.WINDOW_DIM and Room.WINDOW_DIM < 1.0 and gm.get_shader_parameter("fade_from") == Room.WINDOW_FADE and bm.get_shader_parameter("fade_from") == Room.WINDOW_FADE
 		and bm.get_shader_parameter("dim") == Room.BACKING_DIM and mm.get_shader_parameter("dim") == Room.MASTER_DIM and Room.MASTER_DIM < 1.0
+		and mm.get_shader_parameter("boost") == Room.MASTER_BOOST and Room.MASTER_BOOST > 0.0 and absf(mm.get_shader_parameter("rise_from") - Room.MARKS["eye socket L"].y / 998.0) < 0.0001
+		and absf(mm.get_shader_parameter("rise_to") - (room.table.table_y - Room.slot_of(room.table, "master").rect.position.y) / Room.MASTER_PT) < 0.0001 and contact
 		and (mm.get_shader_parameter("c0") - (room.table.anchors["wick left"] - Room.slot_of(room.table, "master").rect.position)).length() < 0.001
 		and tl.get_shader_parameter("dice_at") == Room.DICE_POOL and pool_code.contains("dice_level = 0.5") and pool_code.contains("candle_level = 0.2") and pool_code.contains("blend_add")
 		and room.candle_mats.size() == 2 and room.candle_mats.has(tl) and room.candle_mats.has(mm) and tl.get_shader_parameter("level0") == 1.0 and mm.get_shader_parameter("level1") == 1.0
@@ -1911,6 +1999,16 @@ func test_whole_match() -> void:
 			", ".join(h.s.seats.map(func(p): return p.sin)), stuck], stuck == "" and h.s.winner >= 0)
 		check("seed %d: the winner screen is up" % seed_value, h.title.text.ends_with(" wins") and can_tap("end_sins"))
 
+
+
+## A color's relative luminance (WCAG 2).
+func _rel_lum(c: Color) -> float:
+	var out := 0.0
+	var k := [0.2126, 0.7152, 0.0722]
+	var v := [c.r, c.g, c.b]
+	for i in 3:
+		out += k[i] * (v[i] / 12.92 if v[i] <= 0.04045 else pow((v[i] + 0.055) / 1.055, 2.4))
+	return out
 
 
 ## Every Label's words under a node.

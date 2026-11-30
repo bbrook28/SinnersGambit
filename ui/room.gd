@@ -54,6 +54,11 @@ const CANDLES := {"left": [52.0, 190.0, 30.0], "right": [356.0, 145.0, 46.0]}
 const DICE := [["dice_five", "5", 78.0, -14.0, 172.0, 76.0], ["dice_two", "2", 74.0, 10.0, 236.0, 94.0], ["dice_skull", "skull", 58.0, 18.0, 208.0, 42.0]]
 const DICE_ART := "res://assets/art/runtime/dice/%s.png"
 const TITLE_PT := [53.5, 70.5]   # the title's two lines ("GAMBIT" 300 pt wide, "SINNERS'" at 0.76 of its size)
+const TITLE_GAP := 8.0     # between the first line's foot and the second line's capitals
+const PLAY_PT := 34.0      # "PLAY" under the dice
+const LINK_PT := 13.0      # the three links' words
+const LINK_WORD := Rect2(0, 4, 0, 20)     # a link's word in its tap area: from its top, and its height (centered on the anchor's x)
+const LINK_RULE := Rect2(-36, 25, 72, 72.0 * 109.0 / 464.0)   # ... and its rule and ornament (divider_fleur.png, 464 x 109), from the anchor's x and the tap area's top
 ## The three links' tap areas: their left edges and the right end, and each word's center. A tap area runs from the
 ## middle of one gap between the words to the middle of the next (the words in Cinzel Bold 13 pt with the same gap
 ## between them; measured by build/room_tools/blockout_table.py, which made the sheet).
@@ -114,9 +119,14 @@ void fragment() {
 	c += (hash(FRAGCOORD.xy) - 0.5) / 255.0;
 	COLOR = vec4(c, 1.0);
 }"
-## The Master by candle light: dimmed, and brought back toward his painted colors, warm, where a candle is near: all of him
-## a little, more on the edges that face the candle (a neighbor toward it is empty) and on his lower robe at the table.
-## He is never brighter than his picture. lp is the place on him in points, so a frame strip works as one picture.
+## The Master by candle light, lit from below. Two parts:
+## - light: dimmed, and brought back toward his painted colors where a candle is near: all of him a little, more on the
+##   edges that face the candle (a neighbor toward it is empty). Never over his picture's own level.
+## - lift: the light from below, over his picture's level (up to 1 + boost) and warmer. It rises from nothing at his eyes
+##   (rise_from) to its full at the table's far edge (rise_to), so the skull and the hood take none of it; within that it
+##   is stronger near a candle and on undersides: where the picture above a place is lighter than the place itself (the
+##   shade under the jaw, the fiddle, a sleeve, a hand), which is where light from below would fall.
+## lp is the place on him in points, so a frame strip works as one picture.
 const MASTER_SHADER := "shader_type canvas_item;
 uniform vec2 size_pt;
 uniform vec2 c0;
@@ -126,27 +136,39 @@ uniform float level1 = 1.0;
 uniform float dim = 0.5;
 uniform float reach = 120.0;
 uniform float texel_pt = 1.83;
-uniform float low_from = 0.5;
-uniform float low_to = 0.74;
+uniform float rise_from = 0.19;
+uniform float rise_to = 0.74;
+uniform float boost = 0.45;
 uniform vec3 warm : source_color = vec3(1.0, 0.78, 0.5);
 varying vec2 lp;
+float luma(vec3 c) {
+	return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
 void vertex() {
 	lp = VERTEX;
 }
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
-	float low = smoothstep(low_from, low_to, lp.y / size_pt.y);
+	float rise = smoothstep(rise_from, rise_to, lp.y / size_pt.y);
+	vec2 up = vec2(0.0, -TEXTURE_PIXEL_SIZE.y * texel_pt);
+	vec4 a1 = texture(TEXTURE, UV + up * 5.0);
+	vec4 a2 = texture(TEXTURE, UV + up * 12.0);
+	float under = clamp((max(luma(a1.rgb) * a1.a, luma(a2.rgb) * a2.a) - luma(c.rgb)) * 3.0, 0.0, 1.0);
 	float light = 0.0;
+	float near = 0.0;
 	for (int i = 0; i < 2; i++) {
 		vec2 d = (i == 0 ? c0 : c1) - lp;
 		float dist = length(d);
 		vec2 dir = d / max(dist, 0.001) * TEXTURE_PIXEL_SIZE * texel_pt;
 		float near_edge = clamp(c.a - texture(TEXTURE, UV + dir * 6.0).a, 0.0, 1.0);
 		float wide_edge = clamp(c.a - texture(TEXTURE, UV + dir * 17.0).a, 0.0, 1.0);
-		light += (i == 0 ? level0 : level1) * exp(-dist * dist / (2.0 * reach * reach)) * (0.35 + near_edge + 0.6 * wide_edge + 0.5 * low);
+		float g = (i == 0 ? level0 : level1) * exp(-dist * dist / (2.0 * reach * reach));
+		light += g * (0.35 + near_edge + 0.6 * wide_edge);
+		near += g;
 	}
 	light = clamp(light, 0.0, 1.0);
-	COLOR = vec4(c.rgb * mix(dim, 1.0, light) * mix(vec3(1.0), warm, 0.5 * light), c.a);
+	float lift = rise * clamp(near * (0.55 + 0.9 * under), 0.0, 1.0);
+	COLOR = vec4(c.rgb * (mix(dim, 1.0, clamp(light + 0.5 * lift, 0.0, 1.0)) + boost * lift) * mix(vec3(1.0), warm, clamp(0.5 * light + 0.5 * lift, 0.0, 1.0)), c.a);
 }"
 ## The light on the table: three warm pools, added. The dice's is the strongest and steady; the candles' lie at their
 ## feet and follow their flames (level0, level1). p is the place on the table in points from its far edge's left end.
@@ -223,6 +245,8 @@ const BACKING_DIM := 0.4   # ... and of the light behind it
 const WINDOW_FADE := 0.42  # a window keeps that level down to this share of its height, then sinks to black at its lower end
 const MASTER_DIM := 0.5    # the Master away from the candles: this much of his picture's light
 const MASTER_REACH := 120.0  # a candle's light on him falls off over this many points
+const MASTER_BOOST := 0.45   # the light from below at its most: this much over his picture's own level
+const CANDLE_SHADOW := 0.75  # the contact shadow where a candle's base meets the table: its darkest
 const DICE_POOL := Vector2(204.0, 78.0)   # the dice's pool on the table: its center, from the far edge's left end
 const TABLE_COLOR := Color(0.13, 0.095, 0.08)    # the table's placeholder fill
 const SRGB_SHADER := "shader_type canvas_item;
@@ -583,11 +607,24 @@ func _build() -> void:
 				mm.set_shader_parameter("dim", MASTER_DIM)
 				mm.set_shader_parameter("reach", MASTER_REACH)
 				mm.set_shader_parameter("texel_pt", (tex.get_height() if tex != null else 998) / sl.rect.size.y)
-				mm.set_shader_parameter("low_to", (table.table_y - sl.rect.position.y) / sl.rect.size.y)
-				mm.set_shader_parameter("low_from", (table.table_y - sl.rect.position.y) / sl.rect.size.y - 0.24)
+				# the light from below: none at his eyes and above, its full at the table's far edge
+				mm.set_shader_parameter("rise_from", MARKS["eye socket L"].y / 998.0)
+				mm.set_shader_parameter("rise_to", (table.table_y - sl.rect.position.y) / sl.rect.size.y)
+				mm.set_shader_parameter("boost", MASTER_BOOST)
 				_picture(n, tex).material = mm
 				candle_mats.append(mm)
 			"candle_body":
+				# its contact shadow on the table: a soft dark ellipse under the base, a little wider than it, drawn
+				# before the body so only its rim shows around the foot
+				var shade := ColorRect.new()
+				shade.name = "shadow"
+				var sm := _mat(SHADOW_SHADER)
+				sm.set_shader_parameter("strength", CANDLE_SHADOW)
+				shade.material = sm
+				shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				n.add_child(shade)
+				shade.size = Vector2(sl.rect.size.x * 1.5, sl.rect.size.x * 0.42)
+				shade.position = Vector2(sl.rect.size.x / 2.0, sl.rect.size.y - sl.rect.size.x * 0.1) - shade.size / 2.0
 				var at := AtlasTexture.new()
 				at.atlas = _tex(sl.src)
 				at.region = BODY_CUT

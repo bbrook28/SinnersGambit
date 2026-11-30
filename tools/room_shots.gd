@@ -1,8 +1,10 @@
 ## Evidence for the home screen's room (ui/room.gd), drawn at a phone's own pixels in an off-screen viewport (the
 ## window is clamped to the monitor) with the fake safe areas. Needs a window (not --headless).
 ## godot --path . --script res://tools/room_shots.gd                      -> build/room_shots/*.png: the menu at the three supported sizes
-##   and at 430 x 932 (Ben's own phone), with a last match, and two crops of the Master at 1320 x 2868, one screen pixel to one pixel;
-##   and build/room_shots/brightness.txt: the mean and peak brightness of the dice's box against the other areas, in each still
+##   and at 430 x 932 (Ben's own phone), each with and without a last match and with Test notes on and off, and two crops of
+##   the Master at 1320 x 2868, one screen pixel to one pixel;
+##   build/room_shots/brightness.txt: the mean and peak brightness of the dice's box against the other areas;
+##   build/room_shots/contrast.txt: the contrast of each piece of lettering against what is under it
 ## godot --path . --fixed-fps 60 --script res://tools/room_shots.gd -- clip=motion   -> build/room_shots/clip_motion/%04d.jpg (10 s)
 ## godot --path . --fixed-fps 60 --script res://tools/room_shots.gd -- clip=reduce   -> build/room_shots/clip_reduce/%04d.jpg (Reduce Motion on)
 ##   then: ffmpeg -framerate 60 -i build/room_shots/clip_motion/%04d.jpg -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -pix_fmt yuv420p -crf 18 build/room_shots/menu_motion.mp4
@@ -90,16 +92,96 @@ func _save(name: String) -> void:
 func _shots() -> void:
 	for device in STILLS:
 		await _menu(device, true)
-		await _save("menu%s_%dx%d" % [tag, PX[device].x, PX[device].y])
 		if not h.room.missing.is_empty():
 			print("MISSING pictures: ", h.room.missing)
-		_brightness(device)
-		if device == "iphone":
-			h.last_log = h.log   # the menu with a last match to show
+		# the four states: with and without a last match, Test notes on and off
+		for st in [[false, true], [true, true], [false, false], [true, false]]:
+			TableScreen.test_notes = st[1]
+			h.last_log = h.log if st[0] else null
 			h._refresh()
-			await _save("menu%s_1179x2556_last_log" % tag)
-		if device == "iphone_max":
-			await _crops()
+			var state: String = ("a last match" if st[0] else "no last match") + (", Test notes on" if st[1] else ", Test notes off")
+			await _save("menu%s_%dx%d%s%s" % [tag, PX[device].x, PX[device].y, "_last_match" if st[0] else "", "" if st[1] else "_notes_off"])
+			if st[1]:
+				_brightness(device, state)
+				await _contrast(device, state)
+			if device == "iphone_max" and st == [false, true]:
+				await _crops()
+		TableScreen.test_notes = true
+	for nm in [["brightness", lines], ["contrast", clines]]:
+		var f := FileAccess.open("%s/%s%s.txt" % [DIR, nm[0], tag], FileAccess.WRITE)
+		f.store_string("\n".join(nm[1]) + "\n")
+		f.close()
+
+
+var clines: PackedStringArray = []
+
+
+func csay(t: String) -> void:
+	print(t)
+	clines.append(t)
+
+
+## A color's relative luminance (WCAG 2: the sRGB values made linear).
+func _rel(c: Color) -> float:
+	var lin := func(v: float) -> float: return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * lin.call(c.r) + 0.7152 * lin.call(c.g) + 0.0722 * lin.call(c.b)
+
+
+## The contrast of each piece of lettering against what is under it (requirements 58 and 136), from the drawn pixels:
+## the still with the lettering, and the same still without it. A piece's ink is where the picture with the lettering
+## is the lettering's own color (each channel within 0.06: the letters' solid middles, not their blended edges); what is
+## under it is the picture without the lettering at those pixels. The contrast is WCAG's (L1 + 0.05) / (L2 + 0.05), given
+## against the mean of what is under the ink and against its brightest part (the level only 5% of those pixels pass).
+## For the title's two lines, also where the capitals' ink starts and ends, against where the code sets it.
+func _contrast(device: String, state: String) -> void:
+	var with: Image = vp.get_texture().get_image()
+	h.menu_col.visible = false
+	for i in 4:
+		await process_frame
+	var bare: Image = vp.get_texture().get_image()
+	h.menu_col.visible = true
+	for i in 4:
+		await process_frame
+	var u: float = float(vp.size.x) / Room.W
+	var pieces := [["title, SINNERS'", h.menu_title], ["title, GAMBIT", h.menu_title2], ["PLAY", h.menu_play]]
+	for key in h.menu_links:
+		pieces.append(["link %s%s" % [h.menu_links[key].word.text, "" if h.menu_links[key].rule != null else " (off)"], h.menu_links[key].word])
+	pieces.append(["version", h.menu_version])
+	csay("%s, %d x %d, %s:" % [device, vp.size.x, vp.size.y, state])
+	for p in pieces:
+		var l: Label = p[1]
+		var ink: Color = l.get_theme_color("font_color")
+		var r: Rect2 = l.get_global_rect()
+		var under: Array = []
+		var top := -1
+		var bottom := -1
+		for y in range(maxi(0, int(r.position.y)), mini(with.get_height(), int(ceil(r.end.y)))):
+			for x in range(maxi(0, int(r.position.x)), mini(with.get_width(), int(ceil(r.end.x)))):
+				var c: Color = with.get_pixel(x, y)
+				if absf(c.r - ink.r) < 0.06 and absf(c.g - ink.g) < 0.06 and absf(c.b - ink.b) < 0.06:
+					var b: Color = bare.get_pixel(x, y)
+					if absf(b.r - ink.r) < 0.06 and absf(b.g - ink.g) < 0.06 and absf(b.b - ink.b) < 0.06:
+						continue   # the picture is this color here without the lettering too: not ink
+					under.append(_rel(b))
+					if top < 0:
+						top = y
+					bottom = y
+		if under.is_empty():
+			csay("  %-24s no ink found" % p[0])
+			continue
+		under.sort()
+		var mean := 0.0
+		for v in under:
+			mean += v
+		mean /= under.size()
+		var hi: float = under[int((under.size() - 1) * 0.95)]
+		var li: float = _rel(ink)
+		var line := "  %-24s ink #%s  contrast %.1f : 1 against the mean under it, %.1f : 1 against the brightest under it  (%d ink pixels)" % [
+			p[0], ink.to_html(false), (li + 0.05) / (mean + 0.05), (maxf(li, hi) + 0.05) / (minf(li, hi) + 0.05), under.size()]
+		if l.has_meta("cap_top"):
+			var want: float = float(l.get_meta("cap_top")) + h.global_position.y / u   # the screen sits inside the safe area
+			line += "  capitals drawn from %.1f to %.1f pt, set to start at %.1f" % [top / u, (bottom + 1) / u, want]
+		csay(line)
 
 
 ## The Master at 1320 x 2868, cut out of the still with no scaling: one pixel of the phone's screen is one pixel here.
@@ -120,7 +202,7 @@ func _crops() -> void:
 ## the candles' feet stand in them), the Master's robe above the table's far edge on each side (the dice's box's size,
 ## between the candles), and each link's tap area. Brightness is the luma of the screen's own values (0 to 1): the mean,
 ## the peak as the level only the brightest 0.5% of the area's pixels pass, and the single brightest pixel.
-func _brightness(device: String) -> void:
+func _brightness(device: String, state: String) -> void:
 	var img: Image = vp.get_texture().get_image()
 	var tb: Dictionary = h.room.table
 	var u: float = float(vp.size.x) / Room.W
@@ -136,7 +218,7 @@ func _brightness(device: String) -> void:
 	for nm in Room.LINKS:
 		areas.append([nm, Room.slot_of(tb, nm).rect])
 	var lower := Rect2(0, tb.mid, Room.W, float(vp.size.y) / u - tb.mid)
-	say("%s, %d x %d (the still frame; Reduce Motion, still and headless hold this frame):" % [device, vp.size.x, vp.size.y])
+	say("%s, %d x %d, %s (the still frame; Reduce Motion, still and headless hold this frame):" % [device, vp.size.x, vp.size.y, state])
 	var got := []
 	for a in areas:
 		var m := _measure(img, a[1], u, Rect2())
@@ -150,9 +232,9 @@ func _brightness(device: String) -> void:
 		mean_ok = mean_ok and got[0][0] > got[i][0]
 		peak_ok = peak_ok and got[0][1] > got[i][1]
 	say("  the dice's box is the highest of the listed areas on mean: %s; on peak: %s" % ["yes" if mean_ok else "NO", "yes" if peak_ok else "NO"])
-	var f := FileAccess.open("%s/brightness%s.txt" % [DIR, tag], FileAccess.WRITE)
-	f.store_string("\n".join(lines) + "\n")
-	f.close()
+	# "PLAY" is part of Play and may be brighter than the links (Ben, 2026-11-30): listed, not one of the areas above
+	var pl := _measure(img, Room.slot_of(tb, "ui_play_label").rect, u, Rect2())
+	say("  %-28s mean %.3f  peak %.3f  brightest pixel %.3f   (for reference: the word under the dice, not one of the areas compared)" % ["ui_play_label (PLAY)", pl[0], pl[1], pl[2]])
 
 
 ## [mean, the level the brightest 0.5% pass, the brightest pixel] of the luma in a rect (points) of the picture, leaving out skip.
