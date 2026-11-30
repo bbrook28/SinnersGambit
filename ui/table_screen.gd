@@ -49,7 +49,7 @@ const DANGER := Color("ff5c57")       # Purgatory, a loss, an off-limits reason
 const MENU_TITLE := ["SINNERS'", "GAMBIT"]   # two stacked lines
 const PLAY_INK := Color("f0deaa")     # "PLAY", under the dice
 const LINK_INK := Color("aa9678")     # a link's word
-const LINK_OFF := Color("948369")     # ... while it is off (it also loses its rule and ornament)
+const LINK_OFF := Color("948369")     # ... while it is off (it also loses its rule and ornament); the version is this color too (Ben, 2026-11-30)
 const LINK_RULE_TINT := Color(0.75, 0.75, 0.75)   # the rule and ornament: this much of the picture's own light
 const CAP_EM := 0.70                  # the height of Cinzel's capitals, in ems (measured from assets/fonts/Cinzel.ttf)
 
@@ -6413,7 +6413,7 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 ##   dice at ui_play_label.
 ## - The three links: each a tap area that draws nothing, its word in capitals centered on its anchor, over a thin rule
 ##   with a fleur. A link that is off (Last match with no last match) is dimmer and has no rule or ornament.
-## - The version beneath, above the home bar.
+## - The version beneath, above the home bar, in the off link's color (dimmer than the links).
 ## Nothing moves between states: every tap area and every word has the same rect with or without a last match and with
 ## Test notes on or off (off, that link is not there; the others stay).
 func _fill_main() -> void:
@@ -6487,7 +6487,7 @@ func _fill_main() -> void:
 			_put(b, rule, Rect2(Vector2(ax + Room.LINK_RULE.position.x, Room.LINK_RULE.position.y), Room.LINK_RULE.size))
 		menu_links[it[0]] = {"word": word, "rule": rule}
 	menu_log_btn = btn["last_log"]
-	menu_version = _garamond_label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], 16, MUTED)
+	menu_version = _garamond_label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], 16, LINK_OFF)
 	menu_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_version.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	menu_version.mouse_filter = Control.MOUSE_FILTER_IGNORE

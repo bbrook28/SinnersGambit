@@ -1627,8 +1627,8 @@ func test_room() -> void:
 				if rule.texture != h.LINK_RULE_ART or absf(rg.get_center().x - ax) > 1.0 or (rg.size - Room.LINK_RULE.size * kp).length() > 1.0 or rg.position.y < wg.end.y - 0.5 or not area.grow(0.5).encloses(rg):
 					letter_bad.append("link %s: its rule at %s" % [key, str(rg)])
 		var vr: Rect2 = Room.slot_of(want, "ui_version").rect
-		if h.menu_version.text != "Version %s" % h.Version.VERSION or (h.menu_version.get_global_rect().position - vr.position * kp).length() > 1.0:
-			letter_bad.append("the version")
+		if h.menu_version.text != "Version %s" % h.Version.VERSION or (h.menu_version.get_global_rect().position - vr.position * kp).length() > 1.0 or h.menu_version.get_theme_color("font_color") != h.LINK_OFF:
+			letter_bad.append("the version (its words, its place, or not the off link's color)")
 		check("room at %s: the title in two stacked lines of capitals set by their capitals, PLAY under the dice, the three links in capitals centered on their anchors over the rule and ornament (the off link dimmer, with none), the version: live text at its place, Cinzel Bold but the version (%s)" % [device, "; ".join(letter_bad)],
 			letter_bad.is_empty() and h.LINK_OFF != h.LINK_INK and _rel_lum(h.LINK_OFF) < _rel_lum(h.LINK_INK) and _rel_lum(h.LINK_INK) < _rel_lum(h.PLAY_INK))
 		# nothing moves between states (requirement 46): every tap area and every piece of lettering has the same rect with
