@@ -142,7 +142,7 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 100. An effect plays where it lands; anything that moves travels there and what it lands on bumps. (docs/layout-audit.md:63-64)
 101. Rules text sits behind a tap; the button or card itself carries the number you need. (docs/layout-audit.md:65)
 102. Everything you tap is in the bottom half, under the thumb; nothing needs the phone put down. (docs/layout-audit.md:115)
-103. The title host animates at 60 FPS; nothing jumps; nothing loops faster than every 6 s. (docs/layout-audit.md:100)
+103. The title host animates at 60 FPS; nothing jumps; nothing loops faster than every 6 s. (docs/layout-audit.md:100) Note (Ben, 2026-11-29): candle flames may flicker faster than 6 s, flames only: never repeating, small, pivot at the wick, stopped under Reduce Motion, still and headless. Everything else keeps the periods in the room's slot sheet.
 104. The pot is always on screen in the top bar. (docs/layout-audit.md:88; CLAUDE.md:22)
 105. The concept comes first: interview Ben and get a one-page pitch approved before any game code. (CLAUDE.md:33)
 106. Plan first and get Ben's OK; small steps, then stop for Ben to play. (CLAUDE.md:34; docs/step1-build.md:34)
