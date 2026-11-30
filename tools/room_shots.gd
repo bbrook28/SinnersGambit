@@ -308,10 +308,8 @@ func _letters() -> void:
 		print("  held: ", th[0], " look ", room.press_look("ui_play" if th[0] == "play" else "ui_how_to_play"))
 		_slide(Vector2(60, 420))
 		_touch(Vector2(60, 420), false)
-		room.clock += 1.0   # long past the ease back
+		room.pressed = {}   # at rest at once: the next shot is of one thing held, nothing easing back
 		room._apply()
-		room.clock -= 1.0
-	room.pressed = {}
 	room.clock = room.shine0 + 0.5 * Room.SHINE_S
 	room._apply()
 	for i in 4:
