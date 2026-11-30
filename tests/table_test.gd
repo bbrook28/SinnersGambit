@@ -2923,7 +2923,8 @@ func type_problems(root: Node = null) -> Array:
 		var garamond: bool = f is FontVariation and (f.base_font == h.GARAMOND_FILE or (f.base_font is FontVariation and f.base_font.base_font == h.GARAMOND_FILE))
 		if real < 13.0 - 0.000001:
 			bad.append("'%s' %.2f pt" % [txt.left(20), real])
-		elif garamond and real < 16.0 - 0.000001:
+		elif garamond and real < 16.0 - 0.000001 and c != h.menu_version:
+			# the main menu's version line is the one sentence under 16 (Ben, 2026-11-30: EB Garamond, 13 pt); it still has the 13 pt floor above
 			bad.append("sentence '%s' %.2f pt" % [txt.left(20), real])
 	if sizes.size() > 5:
 		bad.append("%d font sizes %s" % [sizes.size(), str(sizes.keys())])
