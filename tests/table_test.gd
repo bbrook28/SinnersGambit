@@ -2400,6 +2400,49 @@ func test_motion() -> void:
 	go.call(room.touch_at + Room.RATTLE_AFTER + 0.01)
 	check("with a card over the menu the rattle's sound is not played (the room asked for it %d time, the helper was asked %d)" % [cues.size(), h.fx_n - n0], h.rules_page.visible and cues.size() == 1 and h.fx_n == n0)
 	tap("rules_done")
+	# Reduce Motion on at a cold launch (Ben, 2026-12-01: "Reduce Motion should only remove movement, never sound or
+	# haptics"; the entrance's and the rattle's sounds: "Yes, play them"): the room is held and nothing moves, but the
+	# sounds come at the moments they have with motion on, counted on the room's sound clock.
+	var cold_held := func() -> void:
+		h.main_menu.visible = false
+		h._refresh()
+		h.reduce_motion = true
+		room.enter_at = -2.0
+		cues.clear()
+		h.main_menu.visible = true
+		h._refresh()
+		room.set_process(false)   # the test moves the sound clock itself, through the room's own _process
+	cold_held.call()
+	n0 = h.fx_n
+	var held := []
+	held.append(room.hold and room.quiet and not room.running and room.enter_at == -1.0 and room.clock == 0.0 and dice_at_rest() and all_one.call(lettering.call()) and cues.is_empty())
+	room._process(1.19)
+	held.append(cues.is_empty())
+	room._process(0.02)   # 1.21: the roll, due at 1.20
+	held.append(cues == [["dice_roll", 0.0]])
+	room._process(0.64)   # 1.85: the three landings, due at 1.70, 1.77 and 1.84
+	held.append(cues == [["dice_roll", 0.0], ["die_land", 0.0], ["die_land", 0.0], ["die_land", 0.0]] and h.fx_n == n0 + 4)
+	room._process(Room.ENTER_S + Room.RATTLE_AFTER - 1.85 - 0.01)   # 10.39
+	held.append(cues.size() == 4)
+	room._process(0.02)   # 10.41: the rattle's sound, due at 10.40
+	held.append(cues.size() == 5 and cues[4] == ["dice_roll", Room.RATTLE_DB] and h.fx_last == ["dice_roll", 0])
+	room._process(20.0)
+	held.append(cues.size() == 5)   # once, until a touch
+	touch(h.global_position + Vector2(8, 8), true)
+	touch(h.global_position + Vector2(8, 8), false)
+	room._process(Room.RATTLE_AFTER - 0.01)
+	held.append(cues.size() == 5)
+	room._process(0.02)
+	held.append(cues.size() == 6 and cues[5] == ["dice_roll", Room.RATTLE_DB])
+	held.append(room.clock == 0.0 and not room.running and dice_at_rest() and all_one.call(lettering.call()) and room.shine_pos() == -1.0 and not room.dust.emitting)
+	check("Reduce Motion on at a cold launch: nothing moves and the clock stays at zero, and the sounds come as with motion on: the roll at 1.20, the three landings by 1.84, the rattle's once at 10.40 (-8 dB) and again 8 s after a touch (%s)" % str(held), not held.has(false) and held.size() == 10)
+	cold_held.call()
+	room._process(0.60)
+	touch(h.global_position + Vector2(8, 8), true)
+	touch(h.global_position + Vector2(8, 8), false)
+	room._process(3.0)
+	check("Reduce Motion on: a touch during the entrance that is not shown stops its sounds too (%s)" % str(cues), cues.is_empty() and room.quiet_enter == -1.0)
+	h.reduce_motion = false
 	h.animate = false
 	h._refresh()
 	check("motion off again: the clock at zero and held, the dice at rest, the lettering there", room.clock == 0.0 and not room.running and dice_at_rest() and all_one.call(lettering.call()) and room.shine_pos() == -1.0)

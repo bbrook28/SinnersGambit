@@ -1056,12 +1056,14 @@ func _play_now() -> void:
 
 
 ## The room follows this screen: the safe zones it lays out from, whether anything may move (not while still, headless
-## or with Reduce Motion on), and whether it is on screen at all.
+## or with Reduce Motion on), whether its sounds still come while it is held (with Reduce Motion on only: Ben,
+## 2026-12-01, "Reduce Motion should only remove movement, never sound or haptics"), and whether it is on screen at all.
 func _room_sync() -> void:
 	if room == null:
 		return
 	room.set_safe(safe_t, safe_b)
 	room.set_notes(test_notes)
+	room.set_sounds(animate and reduce_motion)
 	room.set_hold(not animate or reduce_motion)
 	room.set_active(main_menu.visible)
 

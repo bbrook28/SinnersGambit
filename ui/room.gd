@@ -34,6 +34,10 @@
 ##   the dice lift and fly up the screen as the camera pushes in). The Master sways and breathes and the flames, their
 ##   glows and pools and their light on him go on as before; nothing on the table itself moves but the dice. The room
 ##   only says when a sound is due (cue); the owner plays it. While hold is set none of this happens.
+## - Held with sounds (sounds, the owner sets it for Reduce Motion; Ben, 2026-12-01: "Reduce Motion should only remove
+##   movement, never sound or haptics", and "Yes, play them" for the entrance's and the rattle's sounds): nothing moves
+##   and the clock stays at zero, but the sounds of the entrance and of the idle rattle are still due at their own
+##   moments, counted on a clock of their own (sound_clock, _quiet). Not while still or headless: no time passes there.
 extends Control
 
 signal pushed   # the push-in on Play has ended
@@ -498,6 +502,12 @@ var letter_mats: Array = []      # the lettering's materials: they take the flam
 var links_off := {}              # a link's piece (its slot name) that is off: dimmed, no rule and ornament (the owner sets it: set_link)
 var fade_at := -1.0              # the clock when the menu was shown again (-1: no fade): the lettering fades in over MENU_IN
 var fade_due := false            # ... asked for while the room was not running (letters_in)
+var sounds := false              # while held, the entrance's and the rattle's sounds still come at their moments (the owner sets it: Reduce Motion)
+var quiet := false               # the room is on screen, held, and counting those sounds (_sync)
+var sound_clock := 0.0           # their clock, seconds: it runs only while quiet
+var quiet_enter := -1.0          # the sound clock at the start of the entrance that is not shown (-1: none)
+var quiet_touch := 0.0           # ... at the last touch (or that entrance's end)
+var quiet_rattled := false       # the rattle's sound has come since the last touch
 
 
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
@@ -633,6 +643,13 @@ func set_hold(v: bool) -> void:
 func set_active(v: bool) -> void:
 	if v != active:
 		active = v
+		_sync()
+
+
+## While held, the sounds of the entrance and the rattle still come (the owner: Reduce Motion on, not still or headless).
+func set_sounds(v: bool) -> void:
+	if v != sounds:
+		sounds = v
 		_sync()
 
 
@@ -1028,7 +1045,9 @@ func _sync() -> void:
 	if vp == null:
 		return
 	var was := running
+	var was_quiet := quiet
 	running = active and not hold and is_inside_tree()
+	quiet = active and hold and sounds and is_inside_tree()
 	if not active:
 		pressed = {}
 	if hold or not active:
@@ -1056,14 +1075,25 @@ func _sync() -> void:
 			rock_skip = -1
 		else:
 			enter_at = -1.0
+			if quiet:
+				# held with sounds: the entrance is not shown, but its sounds are due as if it were, then the rattle's
+				sound_clock = 0.0
+				quiet_enter = 0.0
+				quiet_touch = ENTER_S
+				quiet_rattled = false
 	elif running and not was:
 		_idle_from(clock)   # shown again, or motion back on: no entrance
+	if quiet and not was_quiet and quiet_enter < 0.0:
+		quiet_touch = sound_clock   # shown again held, or held from now: the rattle's sound waits RATTLE_AFTER from here
+		quiet_rattled = false
+	if not quiet:
+		quiet_enter = -1.0   # an entrance's sounds cut short do not start again
 	if active:
 		if fade_due and running and enter_at < 0.0:
 			fade_at = clock
 		fade_due = false
 	_apply()
-	set_process(running)
+	set_process(running or quiet)
 	if dust != null:
 		dust.emitting = running   # stopped outright with the clock: no mote is drawn
 		dust.visible = running
@@ -1076,6 +1106,10 @@ func _sync() -> void:
 
 
 func _process(delta: float) -> void:
+	if not running:
+		if quiet:
+			_quiet(delta)
+		return
 	var before := clock
 	clock += delta
 	trauma = maxf(0.0, trauma - delta * 1.5)
@@ -1095,14 +1129,35 @@ func _process(delta: float) -> void:
 ## and the dice thrown (Play).
 func _cues(before: float, now: float) -> void:
 	if enter_at >= 0.0:
-		if before < enter_at + ROLL_AT and enter_at + ROLL_AT <= now:
-			cue.emit("dice_roll", 0.0)
-		for n in ROLL_ORDER.size():
-			var land: float = enter_at + ROLL_AT + ROLL_GAP * n + ROLL_S
-			if before < land and land <= now:
-				cue.emit("die_land", 0.0)
+		_enter_cues(before, now, enter_at)
 	if push_at >= 0.0 and before < push_at + THROW_SOUND_AT and push_at + THROW_SOUND_AT <= now:
 		cue.emit("dice_roll", 0.0)
+
+
+## The entrance's sounds between two readings of a clock, for an entrance that started at start on it: the dice rolling
+## in, and each landing.
+func _enter_cues(before: float, now: float, start: float) -> void:
+	if before < start + ROLL_AT and start + ROLL_AT <= now:
+		cue.emit("dice_roll", 0.0)
+	for n in ROLL_ORDER.size():
+		var land: float = start + ROLL_AT + ROLL_GAP * n + ROLL_S
+		if before < land and land <= now:
+			cue.emit("die_land", 0.0)
+
+
+## Held with sounds (quiet): the sound clock goes on by delta and the sounds whose moment has come are asked for, at the
+## moments they have with motion on: the entrance's at the first showing, then the rattle's once, RATTLE_AFTER after the
+## last touch (or the entrance's end). Nothing is moved or drawn.
+func _quiet(delta: float) -> void:
+	var before := sound_clock
+	sound_clock += delta
+	if quiet_enter >= 0.0:
+		_enter_cues(before, sound_clock, quiet_enter)
+		if sound_clock - quiet_enter >= ENTER_S:
+			quiet_enter = -1.0
+	if not quiet_rattled and quiet_enter < 0.0 and sound_clock >= quiet_touch + RATTLE_AFTER:
+		quiet_rattled = true
+		cue.emit("dice_roll", RATTLE_DB)
 
 
 ## The idle counted from a moment with no entrance before it: a rock SHINE_AFTER later, the shine a whole IDLE_S later,
@@ -1125,6 +1180,10 @@ func entering() -> bool:
 ## A touch anywhere (the owner calls this on every touch down): the entrance, if it is playing, is at its end at once,
 ## and the rattle waits RATTLE_AFTER from now.
 func touched() -> void:
+	if quiet:
+		quiet_enter = -1.0   # the entrance's sounds stop here too
+		quiet_touch = sound_clock
+		quiet_rattled = false
 	if not running:
 		return
 	if enter_at >= 0.0:
