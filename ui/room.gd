@@ -121,7 +121,9 @@ const RULE_TINT := 0.75      # ... at this much of the picture's own light
 ##   and the three files differ in where their light lies.
 ## - The links' files are 9 to 11 pixels a point and are drawn at about 3: they have mipmaps and are drawn with them
 ##   (_build). Without, a screen pixel read only part of what it covers and a link's light changed more from one screen
-##   size to the next (it still does by a few percent, which the 5% has to hold).
+##   size to the next (it still does by a few percent, which the 5% has to hold). "PLAY" (about 10 pixels a point) and
+##   the title (about 6) have them too, by Ben's word after round 5: all eight files (each piece and its mask) are
+##   imported with mipmaps, and tests/table_test.gd fails if one is not.
 const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "ui_test_notes_label": 1.07}
 const LINK_GAIN_MOST := 1.3
 ## A link that is off (LAST MATCH with no last match): the same file at this much of its light, and no rule and ornament.
@@ -822,10 +824,9 @@ func _build() -> void:
 				lm.set_shader_parameter("shine_gain", SHINE_LIGHT)
 				var link: bool = LABELS.has(sl.name)
 				var gain: float = LINK_GAIN[sl.name] if link else 1.0
-				if link:
-					# a link's file is drawn at about a third of its pixels: with its mipmaps (LINK_GAIN). The shader reads the
-					# mask the same way.
-					pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				# a piece's file has more pixels than the screen draws (a link's and PLAY's about three times, the title's
+				# nearly twice): it is drawn with its mipmaps (LINK_GAIN). The shader reads the mask the same way.
+				pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 				lm.set_shader_parameter("gain", gain)
 				if sl.name == "ui_play_label":
 					# the shine is measured across the piece's inked width: what of the file is not see-through

@@ -1666,9 +1666,10 @@ func test_room() -> void:
 			# (2026-12-01: no link's gain above 1.3)
 			if (lt.rule != null) != is_link or (is_link and (lt.gain != Room.LINK_GAIN[nm] or lt.gain < 1.0 or lt.gain > Room.LINK_GAIN_MOST)) or (not is_link and lt.gain != 1.0) or lt.mat.get_shader_parameter("gain") != lt.gain:
 				letter_bad.append("%s: its rule or its level (gain %s)" % [nm, str(lt.gain)])
-			# a link's file is drawn at about a third of its pixels: it has mipmaps and is drawn with them, or its light
-			# changes more with the screen's size (Room.LINK_GAIN)
-			if is_link and (pic.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS or not pic.texture.get_image().has_mipmaps() or not mask.get_image().has_mipmaps()):
+			# a piece's file has more pixels than the screen draws (a link's and PLAY's about three times, the title's
+			# nearly twice): it has mipmaps and is drawn with them, or its light changes more with the screen's size
+			# (Room.LINK_GAIN; the links from 2026-12-01, PLAY and the title too by Ben's word after round 5)
+			if pic.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS or not pic.texture.get_image().has_mipmaps() or not mask.get_image().has_mipmaps():
 				letter_bad.append("%s: not drawn with mipmaps, or its file or its mask has none" % nm)
 			if is_link:
 				var i: int = Room.LABELS.find(nm)
@@ -2115,6 +2116,22 @@ func test_press() -> void:
 			bad.append("%s: something opened" % key)
 	check("press, motion on: a touch down dips each thing 2 points, shrinks it to 0.97 about its tap area's center and is 25%% brighter, in that call, asking once; the dice move with PLAY; let go, it eases out and is exactly at rest 0.12 s later (%s)" % "; ".join(bad.slice(0, 4)),
 		bad.is_empty() and room.running and Room.PRESS_DIP == 2.0 and Room.PRESS_SCALE == 0.97 and Room.PRESS_BACK_S == 0.12)
+	# Play with Reduce Motion on (Ben, 2026-12-01: "Reduce Motion should only remove movement, never sound or haptics"):
+	# the room is held, so there is no throw and the menu goes at once, but the throw's 25 ms haptic and the roll's sound
+	# are asked for at the release, after the press's own sound and haptic at the touch down.
+	h.reduce_motion = true
+	h._refresh()
+	await frames(2)
+	var held_room: bool = h.animate and room.hold and not room.running
+	var fed_seen := []
+	var on_fed := func(sound: String, ms: int, db: float) -> void: fed_seen.append([sound, ms, db])
+	h.fed.connect(on_fed)
+	touch(centre("play"), true)
+	touch(centre("play"), false)
+	h.fed.disconnect(on_fed)
+	check("press, Reduce Motion on: a tap on Play asks for the press's sound and 10 ms haptic, then at the release the throw's 25 ms haptic and the roll's sound, with no throw: the menu goes at once (%s)" % str(fed_seen),
+		held_room and fed_seen == [["press", 10, 0.0], ["", 25, 0.0], ["dice_roll", 0, 0.0]] and not h.main_menu.visible and room.push_at == -1.0 and h.menu_block == null)
+	h.reduce_motion = false
 	h.animate = false
 	h._refresh()
 	TableScreen.fake_device = ""

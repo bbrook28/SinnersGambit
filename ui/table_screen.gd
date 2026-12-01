@@ -1028,7 +1028,9 @@ func _on_room_cue(sound: String, db: float) -> void:
 
 ## Play: with motion on the dice are thrown first (they lift, with a haptic, and fly up the screen as the room's camera
 ## pushes in, Room.PUSH_S; the room ends its entrance first), then the menu goes; else at once. Touches are held off
-## for the throw.
+## for the throw. When nothing may move (Reduce Motion, still, headless) there is no throw to see, but its haptic and
+## the roll's sound are asked for all the same, at the release (Ben, 2026-12-01: "Reduce Motion should only remove
+## movement, never sound or haptics").
 func _on_play() -> void:
 	if room != null and room.running:
 		if menu_block == null or not is_instance_valid(menu_block):
@@ -1039,6 +1041,8 @@ func _on_play() -> void:
 			_feedback("", THROW_BUZZ_MS)
 			room.push_in()
 		return
+	_feedback("", THROW_BUZZ_MS)
+	_feedback("dice_roll")
 	_play_now()
 
 
