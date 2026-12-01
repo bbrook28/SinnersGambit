@@ -11,6 +11,14 @@ if command -v timeout >/dev/null 2>&1; then T="timeout $LIMIT"; elif command -v 
 # A fresh checkout has no .godot/: without an import the preloaded art fails to load.
 $T "$G" --headless --path . --import >/dev/null 2>&1
 code=$?
+# STOPGAP: Godot 4.7.2 now and then ends a headless import with exit 139, at the fonts or while it shuts down after the
+# import is done (seen 2026-11-30 and 2026-12-01; an engine crash, cause not found). The import is run once more; a
+# second 139 fails the run. The real fix is in the engine: take this out when an update no longer crashes.
+if [ $code -eq 139 ]; then
+	echo "import retried after 139"
+	$T "$G" --headless --path . --import >/dev/null 2>&1
+	code=$?
+fi
 if [ $code -ne 0 ]; then
 	echo "FAILED: import (exit $code)"
 	exit 1
