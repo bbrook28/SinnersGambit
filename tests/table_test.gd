@@ -1594,9 +1594,12 @@ func test_room() -> void:
 		sorted.sort()
 		check("room at %s: every room slot is a node of its name at its rect, with its depth, blend and turn, drawn in the table's order, and no picture is missing (%d slots; %s; missing %s)" % [device, n_room, "; ".join(bad.slice(0, 4)), str(room.missing)],
 			bad.is_empty() and n_room == 44 and order == sorted and room.missing.is_empty() and room.rigs.table_top.get_index() > room.rigs.master.get_index()
-			# the title behind the Master; PLAY and the links on the table, under its pools, the candles and the dice
+			# the title behind the Master; PLAY on the table, under its pools, the candles and the dice; the three links after
+			# the vignette, so it does not darken them (Ben, 2026-12-01: "Lift edge darkening"), and nothing after them
 			and room.rigs.ui_title.get_index() < room.rigs.master.get_index() and room.rigs.ui_play_label.get_index() > room.rigs.table_top.get_index()
-			and room.rigs.ui_test_notes_label.get_index() < room.rigs.table_light.get_index() and room.rigs.table_light.get_index() < room.rigs.dice_five.get_index())
+			and room.rigs.ui_play_label.get_index() < room.rigs.table_light.get_index() and room.rigs.table_light.get_index() < room.rigs.dice_five.get_index()
+			and room.rigs.ui_how_to_play_label.get_index() == room.rigs.fx_room_top.get_index() + 1 and room.rigs.ui_last_match_label.get_index() == room.rigs.fx_room_top.get_index() + 2
+			and room.rigs.ui_test_notes_label.get_index() == room.rigs.fx_room_top.get_index() + 3 and room.rigs.ui_test_notes_label.get_index() == room.stage.get_child_count() - 1)
 		var out := []
 		var ms: Control = room.nodes.master
 		var edge: float = room.table.table_y
@@ -1659,8 +1662,14 @@ func test_room() -> void:
 			var tap: String = Room.LETTER_TAP.get(nm, "")
 			if lt.tap != tap or (tap != "" and (lt.look.pivot_offset - (Room.slot_of(room.table, tap).rect.get_center() - sl.rect.position)).length() > 0.001) or (nm == "ui_title") != (tap == ""):
 				letter_bad.append("%s: its press does not turn about its tap area's center" % nm)
-			if (lt.rule != null) != is_link or (is_link and lt.gain < 1.0) or (not is_link and lt.gain != 1.0) or lt.mat.get_shader_parameter("gain") != lt.gain:
+			# a link's gain is the room's own number for it: never under its file's own light, and never over Ben's mark
+			# (2026-12-01: no link's gain above 1.3)
+			if (lt.rule != null) != is_link or (is_link and (lt.gain != Room.LINK_GAIN[nm] or lt.gain < 1.0 or lt.gain > Room.LINK_GAIN_MOST)) or (not is_link and lt.gain != 1.0) or lt.mat.get_shader_parameter("gain") != lt.gain:
 				letter_bad.append("%s: its rule or its level (gain %s)" % [nm, str(lt.gain)])
+			# a link's file is drawn at about a third of its pixels: it has mipmaps and is drawn with them, or its light
+			# changes more with the screen's size (Room.LINK_GAIN)
+			if is_link and (pic.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS or not pic.texture.get_image().has_mipmaps() or not mask.get_image().has_mipmaps()):
+				letter_bad.append("%s: not drawn with mipmaps, or its file or its mask has none" % nm)
 			if is_link:
 				var i: int = Room.LABELS.find(nm)
 				var area: Rect2 = Room.slot_of(room.table, Room.LINKS[i]).rect
@@ -1792,27 +1801,14 @@ func test_room() -> void:
 		and tl.get_shader_parameter("dice_at") == Room.DICE_POOL and pool_code.contains("dice_level = 0.5") and pool_code.contains("candle_level = 0.2") and pool_code.contains("blend_add")
 		and room.candle_mats.size() == 2 and room.candle_mats.has(tl) and room.candle_mats.has(mm) and tl.get_shader_parameter("level0") == 1.0 and mm.get_shader_parameter("level1") == 1.0
 		and shadows and room.nodes.fx_room_top.get_child(0).name == "vignette" and room.nodes.back.get_child(0).material is ShaderMaterial)
-	# a link's level (Room.level_gain): the gain that brings a piece's faces up to a mean light on the screen, each pixel
-	# by the headroom rule, through the vignette where the piece lies. On a flat gold picture: 1 when it is there already,
-	# the gain that reaches the level when it has the room, the most when it cannot; and more gain under a darker veil.
-	var gold_img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
-	gold_img.fill(Color(0.5, 0.4, 0.1, 1.0))
-	var face_img := Image.create(8, 8, false, Image.FORMAT_L8)
-	face_img.fill(Color.WHITE)
-	var gold_tex := ImageTexture.create_from_image(gold_img)
-	var face_tex := ImageTexture.create_from_image(face_img)
-	var gold := PackedColorArray([gold_img.get_pixel(0, 0)])
-	var l1: float = Room.faces_light(gold, 1.0)
-	var g_up: float = Room.level_gain(gold_tex, face_tex, l1 * 1.5, 1.0, "test gold")
-	var g_there: float = Room.level_gain(gold_tex, face_tex, l1 * 0.9, 1.0, "test gold")
-	var g_far: float = Room.level_gain(gold_tex, face_tex, 2.0, 1.0, "test gold")
-	var g_veil: float = Room.level_gain(gold_tex, face_tex, l1, 0.8, "test gold")
-	var edge_veil: float = Room.veil_at(Vector2(64.45, 766), 852.0, 96.0)
-	check("room, a link's level: a flat gold picture is left alone when it is at the level (gain %.3f), raised to it when under (gain %.3f, light %.4f for %.4f), given the most when it cannot get there (%.1f), and raised more under the vignette (gain %.3f through 0.8); the vignette is %.2f dark at HOW TO PLAY and nothing at the screen's middle" % [g_there, g_up, Room.faces_light(gold, g_up), l1 * 1.5, g_far, g_veil, edge_veil],
-		g_there == 1.0 and g_up > 1.0 and g_up < 2.0 and absf(Room.faces_light(gold, g_up) / (l1 * 1.5) - 1.0) < 0.02 and g_far == Room.LEVEL_MOST
-		and absf(Room.faces_light(gold, 100.0) - Room.faces_light(gold, 3.0)) < 0.0001   # at the screen's limit more gain adds nothing: the color is kept
-		and g_veil > 1.0 and absf(Room.faces_light(gold, g_veil, 0.8) / l1 - 1.0) < 0.02 and edge_veil > 0.1 and edge_veil < 0.4 and Room.veil_at(Vector2(196.5, 766), 852.0, 96.0) < 0.05
-		and Room.LINK_LEVEL > 0.0 and Room.LINK_LEVEL < 1.0)
+	# the links' gains (Room.LINK_GAIN): one for each link's piece, set by measurement, from 1 (the file's own light) to
+	# Ben's mark (2026-12-01: no link's gain above 1.3). The vignette is not made up for: the links are drawn after it.
+	# Headless draws nothing: the drawn contrast and the links' light against each other are measured by
+	# tools/room_shots.gd and build/room_tools/menu_contrast.py (build/room_shots/contrast.txt).
+	var gains_ok: bool = Room.LINK_GAIN.size() == Room.LABELS.size() and Room.LINK_GAIN_MOST == 1.3
+	for nm in Room.LABELS:
+		gains_ok = gains_ok and Room.LINK_GAIN.has(nm) and Room.LINK_GAIN[nm] >= 1.0 and Room.LINK_GAIN[nm] <= Room.LINK_GAIN_MOST
+	check("room, the links' gains: one for each of the three links, from 1 to %.1f (%s)" % [Room.LINK_GAIN_MOST, str(Room.LINK_GAIN)], gains_ok)
 	# the camera's offset is a fraction of a point; the engine rounds a Control's drawn origin to a whole unit while its
 	# viewport snaps Controls to pixels, so the room's viewport must not (the window's keeps the default). Headless draws
 	# nothing: the drawn pixels are measured by tools/room_shots.gd -- snap=1 (build/room_shots/snap_check.txt).
@@ -2037,15 +2033,18 @@ func test_press() -> void:
 		die_bad.is_empty() and room.dice_pics.size() == 3 and Room.DIE_SHADER.contains("min(light, 1.0 / max(m, 0.0001))") and Room.PRESS_WARM > 0.0 and Room.PRESS_WARM < 1.0
 		and Room.CANDLE_WARM.r >= Room.CANDLE_WARM.g and Room.CANDLE_WARM.g >= Room.CANDLE_WARM.b)
 	# the lettering held down: the same rule, in the lettering's shader (this replaces the plain 1.25 times that clipped
-	# "PLAY"). Its numbers are the room's, and a pixel takes only the light it has room for.
+	# "PLAY"). Its numbers are the room's, and a pixel takes only the light it has room for. The shine alone is let past
+	# the rule (Ben, 2026-12-01: "the headroom rule is relaxed for the shine only. The held look and the glint keep the
+	# rule."): it multiplies what the rule gave, and stops at the screen's limit.
 	var letter_bad := []
 	for nm in room.letters:
 		var lm: ShaderMaterial = room.letters[nm].mat
 		if lm.shader.code != Room.LETTER_SHADER or lm.get_shader_parameter("full") != Room.PRESS_LIGHT or lm.get_shader_parameter("lean") != Room.PRESS_WARM or lm.get_shader_parameter("warm") != Room.CANDLE_WARM or lm.get_shader_parameter("light") != 1.0:
 			letter_bad.append(nm)
-	check("press: each painted piece has the lettering's shader (its light 1 at rest, the press's 1.25 its full, leaning %.2f toward the candles' color), which gives the press, the glint and the shine only the room a pixel has (%s)" % [Room.PRESS_WARM, ", ".join(letter_bad)],
+	check("press: each painted piece has the lettering's shader (its light 1 at rest, the press's 1.25 its full, leaning %.2f toward the candles' color), which gives the press and the glint only the room a pixel has, and lets the shine alone past that (%s)" % [Room.PRESS_WARM, ", ".join(letter_bad)],
 		letter_bad.is_empty() and room.letters.size() == 5 and Room.LETTER_SHADER.contains("float most = 1.0 / max(max(c.r, max(c.g, c.b)), 0.0001);")
-		and Room.LETTER_SHADER.contains("min(gain * light * (1.0 + glint * g) * (1.0 + shine_gain * band * face), most)") and Room.RULE_TINT * Room.PRESS_LIGHT <= 1.0)
+		and Room.LETTER_SHADER.contains("float k = min(gain * light * (1.0 + glint * g), most);")
+		and Room.LETTER_SHADER.contains("COLOR = vec4(min(lit * (1.0 + shine_gain * band * face), vec3(1.0)), c.a * alpha);") and Room.RULE_TINT * Room.PRESS_LIGHT <= 1.0)
 	# a whole tap on a link: one sound and haptic, and its card opens as before
 	var n1: int = h.fx_n
 	touch(centre("main_rules"), true)

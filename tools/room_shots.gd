@@ -5,14 +5,18 @@
 ##   the Master and two of the table's far edge (a square and the whole width) at 1320 x 2868, one screen pixel to one pixel;
 ##   build/room_shots/brightness.txt: the mean and peak brightness of the dice's box against the other areas;
 ##   build/room_shots/contrast.txt: the contrast of the version line against what is under it, and
-##   build/room_shots/contrast_frames/: each still with and without the painted lettering and places.json (where each
-##   piece is drawn and its mask)
+##   build/room_shots/contrast_frames/: each still (all four states: the pair of links of a build without Test notes
+##   too) with and without the painted lettering and places.json (where each piece is drawn and its mask)
 ##   then: python build/room_tools/menu_contrast.py   (adds the painted pieces' contrast to contrast.txt: their letter
 ##   faces against the ring around them and against what is under them, at the four sizes)
 ## godot --path . --audio-driver Dummy --script res://tools/room_shots.gd -- letters=1   -> build/room_shots/letters_*_1320x2868.png:
 ##   the painted lettering at 1320 x 2868, one screen pixel to one pixel: the title, the lower table (no last match, and a
-##   last match), "PLAY" held, a link held, and the shine half way across "PLAY" (the last three with motion on)
+##   last match), the three links' row with each pixel as 3 x 3 (links_3x), "PLAY" and each link held, and the shine half
+##   way across "PLAY", the same frame without it and the two side by side, then the same pair with the band's middle on
+##   the word's fullest columns (shine_letter: for the numbers) (the held ones and the shine with motion on)
 ##   and letters_glint.txt: what the candles' glint changes on each piece, in numbers
+##   then (after pressed=1 too): python build/room_tools/pressed_letters.py   (pressed_letters.txt: each piece's letter
+##   faces at rest and held in the still frame; shine.txt: PLAY's faces at the shine's middle against the frame without it)
 ## godot --path . --fixed-fps 60 --audio-driver Dummy --script res://tools/room_shots.gd -- clip=motion   -> build/room_shots/clip_motion/%04d.jpg
 ##   and clip_motion_sounds.txt: the app from a cold launch at 430 x 932 (Ben's own phone), a last match kept and Test notes on.
 ##   The full entrance, 20 s of idle, a press and hold on each of the four tappable things (the finger then slides off,
@@ -134,7 +138,7 @@ func _shots() -> void:
 			await _save("menu%s_%dx%d%s%s" % [tag, PX[device].x, PX[device].y, "_last_match" if st[0] else "", "" if st[1] else "_notes_off"])
 			if st[1]:
 				_brightness(device, state)
-				await _contrast(device, state)
+			await _contrast(device, state, st[1])   # both builds: the three links, and the pair without Test notes
 			if device == "iphone_max" and st == [false, true]:
 				await _crops()
 		TableScreen.test_notes = true
@@ -171,9 +175,9 @@ var places := {}   # a still's name -> {px_per_pt, pieces: {slot: {at: its pictu
 ##   5% of those pixels pass).
 ## - The painted pieces have no one ink color: this saves the still with them and without them, and where each is drawn
 ##   with its mask, for build/room_tools/menu_contrast.py (see the top of this file).
-func _contrast(device: String, state: String) -> void:
+func _contrast(device: String, state: String, notes: bool) -> void:
 	var room = h.room
-	var name := "%dx%d%s" % [vp.size.x, vp.size.y, "_last_match" if h.last_log != null else ""]
+	var name := "%dx%d%s%s" % [vp.size.x, vp.size.y, "_last_match" if h.last_log != null else "", "" if notes else "_notes_off"]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR + "/contrast_frames"))
 	var with: Image = vp.get_texture().get_image()
 	with.save_png(ProjectSettings.globalize_path("%s/contrast_frames/%s%s_with.png" % [DIR, name, tag]))
@@ -199,7 +203,7 @@ func _contrast(device: String, state: String) -> void:
 	room.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	for i in 4:
 		await process_frame
-	places[name] = {"px_per_pt": u, "state": state, "device": device, "pieces": here}
+	places[name] = {"px_per_pt": u, "state": state, "device": device, "notes": notes, "pieces": here}
 	csay("%s, %d x %d, %s:" % [device, vp.size.x, vp.size.y, state])
 	var l: Label = h.menu_version
 	var ink: Color = l.get_theme_color("font_color")
@@ -244,6 +248,14 @@ func _letters() -> void:
 		if not last:
 			cut.call(img, "title", 0, 760)
 		cut.call(img, "lower_last_match" if last else "lower", ty, 99999)
+		if last:
+			# the three links side by side at rest, each screen pixel as 3 x 3 (nothing smoothed), for their color: the rows of
+			# their tap areas, the whole width
+			var row: Rect2 = Room.slot_of(h.room.table, "ui_how_to_play").rect
+			var links: Image = img.get_region(Rect2i(0, int(row.position.y * u), img.get_width(), int(ceil(row.size.y * u))))
+			links.resize(links.get_width() * 3, links.get_height() * 3, Image.INTERPOLATE_NEAREST)
+			links.save_png(ProjectSettings.globalize_path("%s/letters_links_3x_1320x2868.png" % DIR))
+			print("crop letters_links_3x")
 	# the glint, in numbers: the still with it and without it (GLINT 0), piece by piece: how many of the picture's pixels
 	# it changes and by how much (luma, 0 to 1), and the same for a flame at its brightest flicker against its dimmest
 	var out: PackedStringArray = ["The candles' glint on the lettering at 1320 x 2868, a last match (Room.GLINT %.2f, GLINT_EDGE %.1f pt). Luma is 0 to 1." % [Room.GLINT, Room.GLINT_EDGE]]
@@ -298,25 +310,71 @@ func _letters() -> void:
 	room.set_process(false)   # the clock is set by hand from here: each frame is the moment asked for
 	room.clock = room.shine0 - 1.0
 	room._apply()
-	for th in [["play", "play_held"], ["main_rules", "link_held"]]:
+	for th in [["play", "play_held", "ui_play"], ["main_rules", "how_to_play_held", "ui_how_to_play"], ["last_log", "last_match_held", "ui_last_match_log"], ["notes", "test_notes_held", "ui_test_notes"]]:
 		_touch(h.btn[th[0]].get_global_rect().get_center(), true)
 		finger.visible = false
 		for i in 4:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		cut.call(vp.get_texture().get_image(), th[1], ty, 99999)
-		print("  held: ", th[0], " look ", room.press_look("ui_play" if th[0] == "play" else "ui_how_to_play"))
+		print("  held: ", th[0], " look ", room.press_look(th[2]))
 		_slide(Vector2(60, 420))
 		_touch(Vector2(60, 420), false)
 		room.pressed = {}   # at rest at once: the next shot is of one thing held, nothing easing back
 		room._apply()
-	room.clock = room.shine0 + 0.5 * Room.SHINE_S
-	room._apply()
-	for i in 4:
-		await process_frame
-	await RenderingServer.frame_post_draw
-	cut.call(vp.get_texture().get_image(), "shine_mid", ty, 99999)
-	print("  the shine at ", room.shine_pos(), " of the piece's inked width ", room.letters.ui_play_label.pic.get_meta("inked"))
+	# the shine half way across the word, the same frame without it (its gain at nothing; the clock is not touched), and
+	# the two side by side. Then the same pair with the band's middle on the word's fullest columns: half way across, the
+	# middle lies in the gap between two letters, so there are few face pixels there to measure the shine by.
+	var play_lt: Dictionary = room.letters.ui_play_label
+	var pr: Rect2 = play_lt.pic.get_global_rect()
+	var inked: Rect2 = play_lt.pic.get_meta("inked")
+	var faces: Image = play_lt.mat.get_shader_parameter("mask").get_image()
+	if faces.is_compressed():
+		faces.decompress()
+	var wide_pt: float = play_lt.pic.size.x   # the picture's width in points (inked is in them)
+	var full := 0.5
+	var most := -1
+	for step in range(25, 76):   # the band's middle from a quarter to three quarters of the way across
+		var f: float = step / 100.0
+		var n := 0
+		for x in range(int((inked.position.x + (f - 0.02) * inked.size.x) / wide_pt * faces.get_width()), int((inked.position.x + (f + 0.02) * inked.size.x) / wide_pt * faces.get_width())):
+			for y in range(0, faces.get_height(), 4):
+				if faces.get_pixel(x, y).r > 0.5:
+					n += 1
+		if n > most:
+			most = n
+			full = f
+	var shots := {}
+	for sh in [["mid", 0.5], ["letter", full]]:
+		room.clock = room.shine0 + (float(sh[1]) + Room.SHINE_BAND / 2.0) / (1.0 + Room.SHINE_BAND) * Room.SHINE_S
+		room._apply()
+		for i in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var shine_img: Image = vp.get_texture().get_image()
+		var at: float = room.shine_pos()
+		cut.call(shine_img, "shine_" + sh[0], ty, 99999)
+		print("  the shine at ", at, " of the piece's inked width ", inked)
+		play_lt.mat.set_shader_parameter("shine_gain", 0.0)
+		for i in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var plain_img: Image = vp.get_texture().get_image()
+		play_lt.mat.set_shader_parameter("shine_gain", Room.SHINE_LIGHT)
+		cut.call(plain_img, "shine_%s_none" % sh[0], ty, 99999)
+		shots[sh[0]] = at
+		if sh[0] == "mid":
+			var tall: int = shine_img.get_height() - ty
+			var beside := Image.create(shine_img.get_width() * 2, tall, false, shine_img.get_format())
+			beside.blit_rect(shine_img, Rect2i(0, ty, shine_img.get_width(), tall), Vector2i.ZERO)
+			beside.blit_rect(plain_img, Rect2i(0, ty, plain_img.get_width(), tall), Vector2i(shine_img.get_width(), 0))
+			beside.save_png(ProjectSettings.globalize_path("%s/letters_shine_beside_1320x2868.png" % DIR))
+			print("crop letters_shine_beside (left: the shine half way across; right: the same frame without it)")
+	# where PLAY is in those crops, for build/room_tools/pressed_letters.py (the shine in numbers: shine.txt)
+	var sf := FileAccess.open(DIR + "/letters_shine.json", FileAccess.WRITE)
+	sf.store_string(JSON.stringify({"at": [pr.position.x, pr.position.y - ty, pr.size.x, pr.size.y], "mask": ProjectSettings.globalize_path(Room.ART + "ui_play_label_mask.png"),
+		"px_per_pt": u, "inked_left": inked.position.x, "inked_wide": inked.size.x, "shots": shots, "band": Room.SHINE_BAND, "gain": Room.SHINE_LIGHT}, "  "))
+	sf.close()
 	room.set_process(true)
 	TableScreen.still = false
 
@@ -557,6 +615,14 @@ func _pressed() -> void:
 		var rest_img: Image = vp.get_texture().get_image()
 		if still:
 			rest_img.save_png(ProjectSettings.globalize_path("%s/pressed_none_%dx%d_still.png" % [DIR, vp.size.x, vp.size.y]))
+			# where each painted piece is in the still frames, for build/room_tools/pressed_letters.py (pressed_letters.txt)
+			var here := {}
+			for nm in h.room.letters:
+				var pr: Rect2 = h.room.letters[nm].pic.get_global_rect()
+				here[nm] = {"at": [pr.position.x, pr.position.y, pr.size.x, pr.size.y], "mask": ProjectSettings.globalize_path(str(h.room.nodes[nm].get_meta("src")).trim_suffix(".png") + "_mask.png"), "gain": h.room.letters[nm].gain}
+			var pf := FileAccess.open(DIR + "/pressed_places.json", FileAccess.WRITE)
+			pf.store_string(JSON.stringify({"size": "%dx%d" % [vp.size.x, vp.size.y], "pieces": here}, "  "))
+			pf.close()
 			out.append("430 x 932 (%d x %d), the still frame (still on: the room is held; a press is the brighter look only). Mean and peak brightness of each thing's area, at rest and held down:" % [vp.size.x, vp.size.y])
 		for th in things:
 			var at: Vector2 = h.btn[th[0]].get_global_rect().get_center()

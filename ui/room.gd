@@ -3,11 +3,12 @@
 ## grade and shake reach only the room; the menu's tap areas and the version line are drawn over it by
 ## ui/table_screen.gd (_fill_main), at the ui_* rects of the same table.
 ## - The lettering (Ben, 2026-11-30: "A, gilded") is painted pieces in room slots, one file each with its letter mask
-##   beside it (<slot>_mask.png): the title behind the Master, "PLAY" and the links on the table under its pools and the
-##   dice. A piece's picture reaches LETTER_BLEED past its slot's rect and its file has that shape. LETTER_SHADER lights
-##   them: a link's faces are brought up to LINK_LEVEL, a link that is off is dimmed and has no rule and ornament, the
-##   edges that face a candle take a glint that follows its flame, a held piece is brighter, the shine crosses "PLAY";
-##   every one of these by the dice's headroom rule, so the gold keeps its color.
+##   beside it (<slot>_mask.png): the title behind the Master, "PLAY" on the table under its pools and the dice, and the
+##   three links, which are drawn after the vignette so it does not darken them (Ben, 2026-12-01: "Lift edge darkening").
+##   A piece's picture reaches LETTER_BLEED past its slot's rect and its file has that shape. LETTER_SHADER lights
+##   them: each link has its own gain (LINK_GAIN), a link that is off is dimmed and has no rule and ornament, the
+##   edges that face a candle take a glint that follows its flame, a held piece is brighter; every one of these by the
+##   dice's headroom rule, so the gold keeps its color. The shine that crosses "PLAY" is the one light let past that rule.
 ## - layout(t, b, H) is the one slot table: every number is points of a 393-wide screen, scaled by width. The arcade and
 ##   the title hang from the safe top; the table, the Master, the candles, the dice and everything tapped stand on the
 ##   safe bottom. Every room slot is built as a node of that name at that rect, with its depth and blend as meta; a
@@ -106,18 +107,28 @@ const LETTER_TAP := {"ui_play_label": "ui_play", "ui_how_to_play_label": "ui_how
 const TITLE_DEPTH := 1.0
 const RULE_ART := "res://assets/art/ui/divider_fleur.png"   # under each link that is on: a thin rule with a fleur
 const RULE_TINT := 0.75      # ... at this much of the picture's own light
-## A link's faces are brought up to this mean light on the screen (relative luminance, WCAG's) when they would be under
-## it: the three files are about as light as each other, but the vignette darkens the outer two where they lie (it took
-## HOW TO PLAY and TEST NOTES to about 0.6 of LAST MATCH's light). Each pixel is raised by the headroom rule, the gain
-## worked out once from the file, its mask and the vignette at the piece's middle (level_gain, veil_at). A piece at or
-## over the level is left as it is. Set so that every live link is 6.0 : 1 or more against what is under it at the three
-## supported sizes and 430 x 932 (Ben, 2026-11-30; measured by tools/room_shots.gd: contrast.txt). A new table picture or
-## a new link piece needs it measured again.
-const LINK_LEVEL := 0.30
-const LEVEL_MOST := 4.0      # the most gain looked for (past it every face pixel is at the screen's limit)
+## Each link's gain (LETTER_SHADER's: every pixel raised by the headroom rule), set by measurement so that the three
+## are as light as each other on the screen. Ben's marks, 2026-12-01: every live link 6.0 : 1 or more against the mean
+## under it, the three within 5% of each other in face brightness, no link's gain above LINK_GAIN_MOST, and each link's
+## faces 12% or more brighter when held (more gain leaves a link less room for the press). The numbers are drawn ones:
+## tools/room_shots.gd with build/room_tools/menu_contrast.py (contrast.txt) and pressed_letters.py, at the three
+## supported sizes and 430 x 932, in a build with Test notes and in one without. A new link piece or a new table
+## picture needs them measured again; menu_contrast.py says NOT MET when a mark is missed.
+## - The links are drawn after the vignette (layout), so it does not darken the outer two (Ben, 2026-12-01: "Lift edge
+##   darkening"; before, they were under it and their gains ran to 2.5).
+## - The gains are plain numbers, not worked out from the files: a level read from each file (the whole letter faces,
+##   or the faces without their edge) left the three 5% to 11% apart on the screen, because the letters are bevelled
+##   and the three files differ in where their light lies.
+## - The links' files are 9 to 11 pixels a point and are drawn at about 3: they have mipmaps and are drawn with them
+##   (_build). Without, a screen pixel read only part of what it covers and a link's light changed more from one screen
+##   size to the next (it still does by a few percent, which the 5% has to hold).
+const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "ui_test_notes_label": 1.07}
+const LINK_GAIN_MOST := 1.3
 ## A link that is off (LAST MATCH with no last match): the same file at this much of its light, and no rule and ornament.
-## 4.5 : 1 or more against what is under it (same measure), and dimmer than a live link.
-const LINK_OFF_DIM := 0.8
+## 3.0 : 1 to 3.5 : 1 against the mean under it at the four sizes (same measure). This is under requirement 136's
+## 4.5 : 1 on purpose: Ben's exception for a link that is off (2026-12-01: "Dim to about 3:1";
+## docs/standing-requirements.md, 136).
+const LINK_OFF_DIM := 0.6
 ## The candles' glint on the gold: a face's edge that looks at a candle (no face GLINT_EDGE points toward it) is brighter
 ## by GLINT times that candle's flame, by the headroom rule, leaning toward the candles' color.
 const GLINT := 0.6
@@ -151,17 +162,20 @@ void fragment() {
 	float a = clamp((k - 1.0) / max(full - 1.0, 0.0001), 0.0, 1.0);
 	COLOR = vec4(c.rgb * k * mix(vec3(1.0), warm, lean * a), c.a);
 }"
-## A painted piece of lettering. Every light it is given goes by the dice's headroom rule (DIE_SHADER): a pixel takes as
-## much as it has room for with its three channels in step, so gold stays gold at the screen's limit.
-## - gain: the piece's own level (a link's, level_gain); dim: under 1 for a link that is off, a plain darkening.
+## A painted piece of lettering. Its level, the glint and the press go by the dice's headroom rule (DIE_SHADER): a pixel
+## takes as much as it has room for with its three channels in step, so gold stays gold at the screen's limit. The shine
+## alone is let past that rule (Ben, 2026-12-01: "Stronger, pale gold"): it multiplies what the rule gave, and a channel
+## that reaches the screen's limit stops there while the others go on, so the band pales where the gold is brightest.
+## - gain: the piece's own level (a link's, LINK_GAIN); dim: under 1 for a link that is off, a plain darkening.
 ## - glint: the faces' edges that look at a candle (the mask is the faces; c0, c1 are the wicks in the picture's points),
 ##   times that candle's flame (level0, level1, as on the Master and the table's pools).
-## - light: the press (1 at rest, full when held); shine_at: the band crossing the piece (-1: none), measured across
-##   shine_left to shine_left + shine_wide (the piece's inked width, in the picture's points), on the faces only.
+## - light: the press (1 at rest, full when held).
 ## What a pixel took over its rest level leans it toward the candles' color, by lean at the press's full.
+## - shine_at: the band crossing the piece (-1: none), measured across shine_left to shine_left + shine_wide (the piece's
+##   inked width, in the picture's points), on the faces only: brighter by shine_gain at its middle, not held to the rule.
 ## alpha: the entrance's and the throw's fades (a uniform: the picture's own modulate is not read here).
 const LETTER_SHADER := "shader_type canvas_item;
-uniform sampler2D mask : filter_linear;
+uniform sampler2D mask : filter_linear_mipmap;
 uniform vec2 size_pt = vec2(100.0, 100.0);
 uniform vec2 c0;
 uniform vec2 c1;
@@ -197,9 +211,10 @@ void fragment() {
 	float band = (1.0 - smoothstep(0.0, shine_band * 0.5, abs((lp.x - shine_left) / shine_wide - shine_at))) * step(-0.5, shine_at);
 	float most = 1.0 / max(max(c.r, max(c.g, c.b)), 0.0001);
 	float rest = min(gain, most);
-	float k = min(gain * light * (1.0 + glint * g) * (1.0 + shine_gain * band * face), most);
+	float k = min(gain * light * (1.0 + glint * g), most);
 	float took = clamp((k / rest - 1.0) / max(full - 1.0, 0.0001), 0.0, 1.0);
-	COLOR = vec4(c.rgb * k * dim * mix(vec3(1.0), warm, lean * took), c.a * alpha);
+	vec3 lit = c.rgb * k * dim * mix(vec3(1.0), warm, lean * took);
+	COLOR = vec4(min(lit * (1.0 + shine_gain * band * face), vec3(1.0)), c.a * alpha);
 }"
 ## The entrance: once, at the room's first showing with motion on. Seconds from its start. The arcade is there, dim, and
 ## everything else comes out of the dark.
@@ -229,7 +244,7 @@ const RATTLE_DB := -8.0      # ... with the roll's sound at this level
 const ROCK_CLEAR := 1.0      # a rock that would start less than this before or after the rattle's start is skipped (Ben, 2026-11-30: the 10.65 s rock ran into the 10.40 s rattle)
 const SHINE_S := 1.1         # the shine: a band SHINE_BAND of the word wide crosses it left to right in this long,
 const SHINE_BAND := 0.30
-const SHINE_LIGHT := 0.35    # ... this much brighter at its middle
+const SHINE_LIGHT := 0.18    # ... its faces' values times 1 plus this at its middle, past the headroom rule (LETTER_SHADER). Set so the faces there are about 30% lighter in relative luminance (Ben, 2026-12-01; measured by build/room_tools/pressed_letters.py: shine.txt)
 ## The throw, on Play's release: over PUSH_S, with the camera's push-in.
 const LIFT_S := 0.10         # the dice lift to LIFT_SCALE and their shadows spread
 const LIFT_SCALE := 1.18
@@ -481,7 +496,6 @@ var letter_mats: Array = []      # the lettering's materials: they take the flam
 var links_off := {}              # a link's piece (its slot name) that is off: dimmed, no rule and ornament (the owner sets it: set_link)
 var fade_at := -1.0              # the clock when the menu was shown again (-1: no fade): the lettering fades in over MENU_IN
 var fade_due := false            # ... asked for while the room was not running (letters_in)
-static var level_seen := {}      # a piece's file and the level asked -> its gain (level_gain), worked out once
 
 
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
@@ -514,12 +528,10 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionar
 	var mt := ty - 402.0
 	add.call("master", Rect2(mx, mt, ms, ms), "bottom center", 0.4, "mix", "master", MASTER_ART)
 	add.call("table_top", Rect2(0, ty, W, H - ty), "top center", 0.0, "mix", "table", ART + "table_top.png", true, true)
-	# the lettering on the table: gilding on the wood, under the pools, the candles and the dice
+	# "PLAY" on the table: gilding on the wood, under the pools, the candles and the dice
 	add.call("ui_play_label", Rect2(86.5, bot - 110.0, 220, 40), "center", 0.0, "mix", "lettering", ART + "ui_play_label.png")
 	var edges: Array = LINK_EDGES if notes else PAIR_EDGES
 	var mids: Array = LINK_MID if notes else PAIR_MID
-	for i in mids.size():
-		add.call(LABELS[i], Rect2(mids[i] - LINK_LABEL_W / 2.0, bot - 66.0 + LINK_WORD.position.y, LINK_LABEL_W, LINK_WORD.size.y), "center", 0.0, "mix", "lettering", ART + LABELS[i] + ".png")
 	add.call("table_light", Rect2(0, ty, W, H - ty), "top center", 0.0, "add", "table_light", "", true, true)
 	for side in CANDLES:
 		var c: Array = CANDLES[side]
@@ -540,6 +552,11 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionar
 	add.call("fx_front", Rect2(0, 0, W, H), "center", 0.0, "per effect", "empty", "", true, true)
 	add.call("haze_dust", Rect2(0, 0, W, ty), "center", 0.2, "mix", "haze_dust", "", true, true)   # above the table's far edge only
 	add.call("fx_room_top", Rect2(0, 0, W, H), "center", 0.0, "mix", "empty", "", true, true)   # the vignette
+	# the three links, each with its rule and ornament: after the vignette, which would darken the outer two (Ben,
+	# 2026-12-01: "Lift edge darkening"). Nothing else in the room reaches their rows: they are at the table's depth, and
+	# the dice, their pool and the candles are further up it.
+	for i in mids.size():
+		add.call(LABELS[i], Rect2(mids[i] - LINK_LABEL_W / 2.0, bot - 66.0 + LINK_WORD.position.y, LINK_LABEL_W, LINK_WORD.size.y), "center", 0.0, "mix", "lettering", ART + LABELS[i] + ".png")
 	add.call("ui_play", Rect2(86.5, ty + 14.0, 220, bot - 70.0 - (ty + 14.0)), "center", 0.0, "mix", "ui", "", false)   # the tap area: the dice and the word
 	for i in mids.size():
 		add.call(LINKS[i], Rect2(edges[i], bot - 66.0, edges[i + 1] - edges[i], 44), "center", 0.0, "mix", "ui", "", false)
@@ -804,7 +821,11 @@ func _build() -> void:
 				lm.set_shader_parameter("shine_band", SHINE_BAND)
 				lm.set_shader_parameter("shine_gain", SHINE_LIGHT)
 				var link: bool = LABELS.has(sl.name)
-				var gain: float = level_gain(tex, mask, LINK_LEVEL, 1.0 - veil_at(sl.rect.get_center(), H, slot_of(table, "window_envy_glass").rect.position.y), sl.src) if link else 1.0
+				var gain: float = LINK_GAIN[sl.name] if link else 1.0
+				if link:
+					# a link's file is drawn at about a third of its pixels: with its mipmaps (LINK_GAIN). The shader reads the
+					# mask the same way.
+					pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 				lm.set_shader_parameter("gain", gain)
 				if sl.name == "ui_play_label":
 					# the shine is measured across the piece's inked width: what of the file is not see-through
@@ -1194,67 +1215,6 @@ func set_link(name: String, on: bool) -> void:
 			links_off[name] = true
 		_apply()
 		_redraw()
-
-
-static func _lin(v: float) -> float:
-	return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
-
-
-## How dark the vignette is at a place in the room (points), 0 to 1: VIGNETTE_SHADER's own sum (keep the two alike).
-## tall: the screen's height; win_top: the arcade's top.
-static func veil_at(p: Vector2, tall: float, win_top: float) -> float:
-	var c: Vector2 = (p - Vector2(196.5, tall * 0.56)) / Vector2(196.5 * 1.25, tall * 0.62)
-	var a: float = smoothstep(0.35, 1.25, c.dot(c))
-	return clampf(maxf(a, (1.0 - smoothstep(0.0, win_top * 0.9, p.y)) * 0.9), 0.0, 1.0)
-
-
-## The mean light (relative luminance) of face samples under a gain, each by the headroom rule, as it reaches the screen
-## through a veil (what the vignette lets through of each channel, 0 to 1). samples: colors.
-static func faces_light(samples: PackedColorArray, gain: float, veil := 1.0) -> float:
-	var sum := 0.0
-	for c in samples:
-		var k: float = minf(gain, 1.0 / maxf(maxf(c.r, maxf(c.g, c.b)), 0.0001)) * veil
-		sum += 0.2126 * _lin(c.r * k) + 0.7152 * _lin(c.g * k) + 0.0722 * _lin(c.b * k)
-	return sum / maxi(1, samples.size())
-
-
-## The gain (1 or more) that brings a piece's faces up to a mean light of want on the screen, through veil, each pixel by
-## the headroom rule; 1 if they are there already, LEVEL_MOST if they cannot get there. Read once from the file and its
-## mask (the face pixels on a grid of about 20,000 places), then kept under key.
-static func level_gain(tex: Texture2D, mask: Texture2D, want: float, veil: float, key: String) -> float:
-	key = "%s %.4f %.4f" % [key, want, veil]
-	if level_seen.has(key):
-		return level_seen[key]
-	var img: Image = tex.get_image() if tex != null else null
-	var faces: Image = mask.get_image() if mask != null else null
-	if img == null or faces == null or img.is_empty() or faces.is_empty() or img.get_size() != faces.get_size():
-		push_error("room: no pixels to level %s by (the piece and its mask must be the same size)" % key)
-		return 1.0
-	if img.is_compressed():
-		img.decompress()
-	if faces.is_compressed():
-		faces.decompress()
-	var step: int = maxi(1, int(sqrt(img.get_width() * img.get_height() / 20000.0)))
-	var samples := PackedColorArray()
-	for y in range(0, img.get_height(), step):
-		for x in range(0, img.get_width(), step):
-			if faces.get_pixel(x, y).r > 0.5:
-				var c: Color = img.get_pixel(x, y)
-				if c.a > 0.9:
-					samples.append(c)
-	var gain := 1.0
-	if not samples.is_empty() and faces_light(samples, 1.0, veil) < want:
-		var lo := 1.0
-		var hi := LEVEL_MOST
-		for i in 10:
-			var mid: float = (lo + hi) / 2.0
-			if faces_light(samples, mid, veil) < want:
-				lo = mid
-			else:
-				hi = mid
-		gain = hi
-	level_seen[key] = gain
-	return gain
 
 
 ## Where the shine's middle is on "PLAY" now, in the word's widths from its left edge (it starts and ends half a band

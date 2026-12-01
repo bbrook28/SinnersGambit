@@ -175,7 +175,7 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 133. The Pact and Seal a Pact stay on paper: no code. (docs/pact-options.md:8; docs/deal-options.md:3)
 134. Superseded: "No rebalancing. Costs, numbers and abilities are built as written." (docs/step1-build.md:42), now overridden by Ben's dated rulings (docs/step1-rules.md:34-46).
 135. Superseded: "Flat blockout: plain boxes and text. No new art. No SpriteCook credits." (docs/step1-build.md:41); the kept window art is on (CLAUDE.md:8). "No new art" still stands (docs/step1-rules.md:77).
-136. Every text colour passes 4.5:1 on BG and PANEL; oxblood only for frames and fills, red words use RED_TEXT. (ui/table_screen.gd:28-29)
+136. Every text colour passes 4.5:1 on BG and PANEL; oxblood only for frames and fills, red words use RED_TEXT. (ui/table_screen.gd:28-29) Exception (Ben, 2026-12-01: "Dim to about 3:1"): a link on the home screen that is off (LAST MATCH with no last match) is 3.0:1 to 3.5:1 against the mean under it at the four measured sizes, with no rule or ornament. (ui/room.gd, `LINK_OFF_DIM`; measured by tools/room_shots.gd and build/room_tools/menu_contrast.py)
 137. A greyed row gives the rules' own reason, never a vague "Not now". (ui/table_screen.gd:2142)
 138. A badge on a window is two lines at most (the layout test counts them). (ui/table_screen.gd:3742)
 139. Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing")
