@@ -1,15 +1,27 @@
-## Screenshots of the step 1 table at phone size, for Ben: the eleven states of the 0.28.0 layout pass (docs/layout-ref).
+## Screenshots of the step 1 table at phone size, for Ben: the states of the 0.28.0 layout pass (docs/layout-ref), the
+## Test notes card, the main menu, the Sin picker and an armed ability's targets.
 ## Needs a window (not --headless):
-## godot --path . --resolution 1080x2340 --script res://tools/table_shots.gd   ->  build/table_shots/*.png
-## A 375x667-shaped screen: --resolution 1080x1920 and add  -- dir=table_shots_1920
+## godot --path . --audio-driver Dummy --script res://tools/table_shots.gd   ->  build/table_shots/*.png, each 1080 x 2340
+## Every picture is drawn in an off-screen viewport at the asked pixels, not taken from the window: Windows clamps a
+## window to the monitor (a 1080 x 2340 window on a 2160-high monitor came out 1080 x 2124), and a script cannot read
+## the engine's --resolution. So the size is this tool's own argument: add  -- size=1080x1920 dir=table_shots_1920
+## for a 375x667-shaped screen (--resolution changes the window only, never the pictures).
+## 06 is the turn of 01 on the smallest supported device (the smallest of TableScreen.SUPPORTED by its points in
+## TableScreen.DEVICES) at DEVICE_SCALE pixels a point, with that device's safe area kept clear (Ben, 2026-12-01).
 ## The real window art is on (TableScreen.real_art); the flat slots with the Sins' names: add  -- flat=1
 ## An iPhone's safe area faked, the unsafe zones in red (TableScreen.fake_safe): add  -- safe=1  (and dir=table_shots_safe)
+## The run fails (exit 1) on a button that is not there, a picture of the wrong size, or two pictures that are the same.
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
 const Rules = preload("res://game/rules.gd")
+const DEVICE_SCALE := 3   # pixels a point of the phones in TableScreen.SUPPORTED (an iPhone's 393 x 852 pt screen is 1179 x 2556)
 
+var vp: SubViewport        # the phone's screen: every picture is this viewport's, at exactly its size
 var h
+var want := Vector2i(1080, 2340)   # -- size=WxH: the pixels of every picture but the device's own (06)
+var failed := false        # a tap or a picture went wrong: nothing more is made and the run ends with exit 1
+var seen := {}             # a picture's sha256 -> its name: two pictures alike fail the run
 var dir := "table_shots"   # build/<dir>
 var flat := false          # -- flat=1: the slots without the window art
 
@@ -31,18 +43,35 @@ func _initialize() -> void:
 			flat = true
 		if a == "safe=1":
 			TableScreen.fake_safe = true
+		if a.begins_with("size="):
+			var wh := a.substr(5).split("x")
+			if wh.size() != 2 or int(wh[0]) <= 0 or int(wh[1]) <= 0:
+				printerr("FAILED: size= wants WxH in pixels, as in size=1080x2340; got: ", a)
+				quit(1)
+				return
+			want = Vector2i(int(wh[0]), int(wh[1]))
 	TableScreen.real_art = not flat
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/" + dir))
 	if true:   # every state
 		for f in DirAccess.get_files_at("res://build/" + dir):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("res://build/%s/%s" % [dir, f]))
+	vp = SubViewport.new()
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	var show := TextureRect.new()   # the phone's picture, fitted into the window, for whoever watches the run
+	show.texture = vp.get_texture()
+	show.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	show.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	show.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(show)
+	print("pictures at ", want, " (size=WxH changes it)")
 	await _turn_after_roll("01_turn_after_roll")
 	if true:   # every state
 		await _before_roll()
 		await _final_round()
 		await _purgatory()
 		await _nine_dice()
-		await _turn_after_roll("06_small_screen_turn")
+		await _turn_after_roll("06_turn_smallest_supported_device", _smallest_supported())
 		await _allure()
 	await _result()
 	if true:   # every state
@@ -51,21 +80,53 @@ func _initialize() -> void:
 		await _notes()
 		await _pick()
 		await _targets()
-	quit(0)
+	quit(1 if failed else 0)
 
 
-## A table: Wrath, Lust, Gluttony, Pride, on the mock's scores and last rolls; Player 1 to play, the phone in hand.
-func _table(faces: Array, sins := ["wrath", "lust", "gluttony", "pride"]) -> void:
+## The supported device with the fewest points (width, then height): read from the game's own lists, not picked here.
+func _smallest_supported() -> String:
+	var best := ""
+	for name in TableScreen.SUPPORTED:
+		var d: Dictionary = TableScreen.DEVICES[name]
+		if best == "" or d.w < TableScreen.DEVICES[best].w or (d.w == TableScreen.DEVICES[best].w and d.h < TableScreen.DEVICES[best].h):
+			best = name
+	return best
+
+
+## A new screen in the phone's viewport, as the app opens it. device: one of TableScreen.DEVICES, drawn at its own
+## pixels with its safe area kept clear (the red bars over the unsafe zones are hidden: the picture as the phone shows
+## it); "": want's pixels with no safe area (or safe=1's). menu: it opens on the main menu, as the app does.
+func _screen(sins: Array = [], device := "", menu := false) -> void:
 	if h != null:
-		h.queue_free()
+		h.get_parent().queue_free()
 		await process_frame
+	TableScreen.fake_device = device
+	var px := want
+	if device != "":
+		var d: Dictionary = TableScreen.DEVICES[device]
+		px = Vector2i(roundi(d.w * DEVICE_SCALE), roundi(d.h * DEVICE_SCALE))
+		print("device ", device, ": ", d.w, " x ", d.h, " pt, safe area top ", d.t, " bottom ", d.b, " pt, at ", px)
+	vp.size = px
+	var frame := Control.new()
+	frame.size = Vector2(px)
+	vp.add_child(frame)
 	h = TableScreen.new()
 	h.rng = Faces.new([])
 	h.sins = sins
+	h.menu_first = menu
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(h)
+	frame.add_child(h)
 	await process_frame
+	if device != "" and h.safe_bars != null:
+		h.safe_bars.visible = false
+
+
+## A table: Wrath, Lust, Gluttony, Pride, on the mock's scores and last rolls; Player 1 to play, the phone in hand.
+func _table(faces: Array, sins := ["wrath", "lust", "gluttony", "pride"], device := "") -> void:
+	await _screen(sins, device)
 	tap("deal")
+	if failed:
+		return
 	var pts := [780, 830, 610, 640]
 	var rolls := [[], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
 	for i in 4:
@@ -76,8 +137,8 @@ func _table(faces: Array, sins := ["wrath", "lust", "gluttony", "pride"]) -> voi
 	h._refresh()
 
 
-func _turn_after_roll(name: String) -> void:
-	await _table([4, 5, 1])
+func _turn_after_roll(name: String, device := "") -> void:
+	await _table([4, 5, 1], ["wrath", "lust", "gluttony", "pride"], device)
 	h.s.seats[0].points = 710
 	tap("ready")
 	tap("roll")
@@ -177,31 +238,20 @@ func _confirm() -> void:
 
 
 
-## 0.28.1: the Test notes card, open over the pass page.
+## 0.28.1: the Test notes card, open over the main menu (the only place with its button since the Phase B layout:
+## the pass page has none), then the main menu itself, as the app opens on it.
 func _notes() -> void:
-	await _table([4, 5, 1])
-	tap("ready")
-	tap("roll")
-	tap("pass")
+	await _screen([], "", true)
 	tap("notes")
 	await _shot("12_test_notes")
 	tap("notes_close")
-	h.main_menu.visible = true
-	h._refresh()
 	await _shot("13_main_menu")
 
 
 
 ## 0.29.0: Sin selection's picker, with Greed already taken (the second player picks).
 func _pick() -> void:
-	if h != null:
-		h.queue_free()
-		await process_frame
-	h = TableScreen.new()
-	h.rng = Faces.new([])
-	h.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(h)
-	await process_frame
+	await _screen()
 	tap("pick")
 	tap("pick_greed")
 	tap("take")
@@ -221,17 +271,36 @@ func _targets() -> void:
 	await _shot("15_target_picker")
 
 func tap(key: String, keep_result := false) -> void:
+	if failed:
+		return
 	if not h.btn.has(key) or h.btn[key].disabled:
-		printerr("no button to tap: ", key, " (on screen: ", h.btn.keys(), ")")
-		quit(1)
+		_fail("no button to tap: %s (on screen: %s)" % [key, str(h.btn.keys())])
 		return
 	h.btn[key].pressed.emit()
 
 
+## Something is not as this tool expects: say so, make nothing more, and end the run with exit 1.
+func _fail(why: String) -> void:
+	if not failed:
+		printerr("FAILED: ", why)
+	failed = true
+	quit(1)
+
+
 func _shot(name: String) -> void:
+	if failed:
+		return
 	for i in 6:
 		await process_frame
-	var img := root.get_texture().get_image()
+	var img := vp.get_texture().get_image()
+	if img.get_size() != vp.size:
+		_fail("%s is %s, not the %s asked for" % [name, str(img.get_size()), str(vp.size)])
+		return
 	var path := "res://build/%s/%s.png" % [dir, name]
 	img.save_png(ProjectSettings.globalize_path(path))
+	var sum := FileAccess.get_sha256(path)
+	if seen.has(sum):
+		_fail("%s is the same picture as %s" % [name, seen[sum]])
+		return
+	seen[sum] = name
 	print("shot ", path, " ", img.get_size())
