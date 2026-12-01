@@ -16,7 +16,8 @@
 ## - The table is the fixed plane (depth 0), where the player sits; the back wall is depth 1. One camera moves every
 ##   slot: the drift by its depth, the push-in on Play by 1 minus its depth (the table grows most), a shake the same at
 ##   every depth. Full-screen slots carry overscan for that travel.
-## - The light (all drawn here, none painted into the art): the arcade is dim and each window sinks to black toward its
+## - The light is drawn here, over the one light that is painted: the Master's picture has candle light from below
+##   painted in (Ben, 2026-12-01), and MASTER_SHADER's light sits on top of it. The arcade is dim and each window sinks to black toward its
 ##   lower end; the Master is dimmed and lit warm where a candle is near; three warm pools lie on the table, the dice's the
 ##   strongest; a soft shadow under each die; a vignette over all. The candles' pools and the light on the Master follow
 ##   the flames; the dice's pool is steady.
@@ -67,9 +68,11 @@ const BODY_CUT := Rect2(0, 159, 218, 621)   # the part of candle_body.png the sl
 const BODY_WICK := Vector2(113, 160)        # the wick in candle_body.png
 const FLAME_WICK := Vector2(54, 160)        # ... and in candle_flame.png (99 x 168)
 const FLAME_PX := Vector2(99, 168)
-## Named places on the Master's picture, in its own 998 pixels.
-const MARKS := {"crown": Vector2(500, 60), "eye socket L": Vector2(468, 185), "eye socket R": Vector2(535, 185),
-	"fiddle": Vector2(600, 360), "bow hand": Vector2(330, 610)}
+## Named places on the Master's picture, in its own 998 pixels. Measured on the picture in use (the relit Master, v2 of
+## the art pass, 2026-12-01: each mark's surroundings found again by build/art_pass/master_check.py); a new picture
+## needs them measured again.
+const MARKS := {"crown": Vector2(500, 59), "eye socket L": Vector2(468, 183), "eye socket R": Vector2(535, 183),
+	"fiddle": Vector2(600, 357), "bow hand": Vector2(331, 604)}
 const MASTER_PT := 546.0   # the Master's square
 const TABLE_DROP := 246.0  # the table's far edge, above the safe bottom
 ## The candles: center x, height, and how far below the table's far edge the foot stands. The right one is smaller and
@@ -441,7 +444,8 @@ const BACKING_DIM := 0.4   # ... and of the light behind it
 const WINDOW_FADE := 0.42  # a window keeps that level down to this share of its height, then sinks to black at its lower end
 const MASTER_DIM := 0.5    # the Master away from the candles: this much of his picture's light
 const MASTER_REACH := 120.0  # a candle's light on him falls off over this many points
-const MASTER_BOOST := 0.45   # the light from below at its most: this much over his picture's own level
+const MASTER_BOOST := 0.15   # the light from below at its most: this much over his picture's own level. 0.45 with the old, evenly lit
+# picture; 0.15 since the relit one, which has that light painted in (Ben, 2026-12-01, from stills and clips at 0.45, 0.30, 0.15)
 const CANDLE_SHADOW := 0.75  # the contact shadow where a candle's base meets the table: its darkest
 const DICE_POOL := Vector2(204.0, 78.0)   # the dice's pool on the table: its center, from the far edge's left end
 const SRGB_SHADER := "shader_type canvas_item;
