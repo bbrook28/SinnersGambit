@@ -1662,9 +1662,10 @@ func test_room() -> void:
 			var tap: String = Room.LETTER_TAP.get(nm, "")
 			if lt.tap != tap or (tap != "" and (lt.look.pivot_offset - (Room.slot_of(room.table, tap).rect.get_center() - sl.rect.position)).length() > 0.001) or (nm == "ui_title") != (tap == ""):
 				letter_bad.append("%s: its press does not turn about its tap area's center" % nm)
-			# a link's gain is the room's own number for it: never under its file's own light, and never over Ben's mark
+			# a link's gain is the room's own number for it: never under its file's own light, and never over Ben's mark;
+			# the title has its own measured gain (Room.TITLE_GAIN; Ben, 2026-12-01), PLAY none
 			# (2026-12-01: no link's gain above 1.3)
-			if (lt.rule != null) != is_link or (is_link and (lt.gain != Room.LINK_GAIN[nm] or lt.gain < 1.0 or lt.gain > Room.LINK_GAIN_MOST)) or (not is_link and lt.gain != 1.0) or lt.mat.get_shader_parameter("gain") != lt.gain:
+			if (lt.rule != null) != is_link or (is_link and (lt.gain != Room.LINK_GAIN[nm] or lt.gain < 1.0 or lt.gain > Room.LINK_GAIN_MOST)) or (not is_link and lt.gain != (Room.TITLE_GAIN if nm == "ui_title" else 1.0)) or Room.TITLE_GAIN < 1.0 or lt.mat.get_shader_parameter("gain") != lt.gain:
 				letter_bad.append("%s: its rule or its level (gain %s)" % [nm, str(lt.gain)])
 			# a piece's file has more pixels than the screen draws (a link's and PLAY's about three times, the title's
 			# nearly twice): it has mipmaps and is drawn with them, or its light changes more with the screen's size

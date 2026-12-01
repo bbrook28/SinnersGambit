@@ -133,6 +133,12 @@ const RULE_TINT := 0.75      # ... at this much of the picture's own light
 ##   imported with mipmaps, and tests/table_test.gd fails if one is not.
 const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "ui_test_notes_label": 1.07}
 const LINK_GAIN_MOST := 1.3
+## The title's own gain, by the same rule (Ben, 2026-12-01: "a brightness gain for the title only in the lettering shader
+## to reach 4.5 : 1"). The title is worn gold leaf (t3 of the art pass), darker than the first title: at its file's own
+## light it is 4.1 : 1 against the mean under it. This is the lowest gain, in steps of 0.01, at which menu_contrast.py
+## says the title is 4.5 : 1 or more on the ring mean and the under mean at all four sizes. It is a measured number: a
+## new title piece or a new arcade behind it needs it measured again. PLAY has no gain of its own (1).
+const TITLE_GAIN := 1.07
 ## A link that is off (LAST MATCH with no last match): the same file at this much of its light, and no rule and ornament.
 ## 3.0 : 1 to 3.5 : 1 against the mean under it at the four sizes (same measure). This is under requirement 136's
 ## 4.5 : 1 on purpose: Ben's exception for a link that is off (2026-12-01: "Dim to about 3:1";
@@ -844,7 +850,7 @@ func _build() -> void:
 				lm.set_shader_parameter("shine_band", SHINE_BAND)
 				lm.set_shader_parameter("shine_gain", SHINE_LIGHT)
 				var link: bool = LABELS.has(sl.name)
-				var gain: float = LINK_GAIN[sl.name] if link else 1.0
+				var gain: float = LINK_GAIN[sl.name] if link else (TITLE_GAIN if sl.name == "ui_title" else 1.0)
 				# a piece's file has more pixels than the screen draws (a link's and PLAY's about three times, the title's
 				# nearly twice): it is drawn with its mipmaps (LINK_GAIN). The shader reads the mask the same way.
 				pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
