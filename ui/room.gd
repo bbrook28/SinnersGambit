@@ -240,17 +240,16 @@ void fragment() {
 	COLOR = vec4(min(lit * (1.0 + shine_gain * band * face), vec3(1.0)), c.a * alpha);
 }"
 ## The entrance: once, at the room's first showing with motion on. Seconds from its start. The arcade is there, dim, and
-## everything else comes out of the dark. One thing at a time (Ben, 2026-12-01): the lights fade up; the Master starts
-## bowing as soon as he can be seen, before the lights are full; the lights reach full; a beat; the dice come in (their
+## everything else comes out of the dark. One thing at a time (Ben, 2026-12-01): the lights fade up, the Master bowing
+## from their start; the lights reach full; a beat; the dice come in (their
 ## sounds with them); then the lettering. A tap anywhere skips to the end (touched).
 const ENTER_FLAMES := [[0.20, 0.45], [0.45, 0.70]]   # the left flame lights, then the right: from, to
 const FLAME_OVER := 1.70158                          # ... growing from the wick, ease-out with a small overshoot (a tenth)
 const LIGHTS_FULL := 1.20                            # every light of the entrance is full here: the flames' and the Master's own
 const ENTER_MASTER := [0.50, LIGHTS_FULL]            # the Master's own light, 0 to its level, sine
-## "Visible": the Master's own light at this share of its level. He starts bowing then (BOW_AT, 0.73 s), on frame 0.
-## The candles light his edges from 0.20 already; his own light is what brings the whole figure out of the dark.
-const MASTER_VISIBLE := 0.25
-const BOW_AT := ENTER_MASTER[0] + (ENTER_MASTER[1] - ENTER_MASTER[0]) * acos(1.0 - 2.0 * MASTER_VISIBLE) / PI   # the sine's inverse
+## The Master bows from the entrance's start, as the lights begin to fade up, on frame 0 (Ben, 2026-12-01: he was seen
+## paused before he began when the bowing waited for his own light to reach a quarter, at 0.73 s).
+const BOW_AT := 0.0
 const BEAT_S := 0.50         # after the lights are full, nothing new for this long
 const ROLL_AT := LIGHTS_FULL + BEAT_S   # the dice roll in from past the right edge and settle (1.70); the roll's sound here
 const ROLL_S := 0.50         # ... each this long, ease-out; each one's landing sound as it lands

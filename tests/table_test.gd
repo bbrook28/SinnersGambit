@@ -2246,25 +2246,25 @@ func test_motion() -> void:
 	go.call(0.85)
 	var m1: float = room.master_mat.get_shader_parameter("own")
 	check("entrance, 0.50 to 1.20 the Master comes out of the dark, sine (%.2f, %.2f)" % [m0, m1], m0 == 0.0 and absf(m1 - 0.5) < 0.0001)
-	# the bowing (Ben, 2026-12-01: "the bowing starts as soon as the Master is visible, before the lights are fully up"):
-	# from BOW_AT, when the Master's own light is MASTER_VISIBLE (0.25) of its level, frame 0 first, then bow_fps frames a second
+	# the bowing (Ben, 2026-12-01: he was seen paused at the start; the bowing starts as the lights begin to fade up):
+	# from BOW_AT, the entrance's start, frame 0 first, then bow_fps frames a second, while the lights are still coming up
 	var bow := []
 	var at_grid := func(fi: int) -> bool:
 		var at: AtlasTexture = room.nodes.master.get_child(0).texture
 		return at.region.position == Vector2((fi % Room.MASTER_GRID.x) * at.region.size.x, floori(fi / float(Room.MASTER_GRID.x)) * at.region.size.y)
-	go.call(Room.BOW_AT - 0.001)
-	bow.append(room.master_frame() == 0 and at_grid.call(0) and room.master_mat.get_shader_parameter("own") < Room.MASTER_VISIBLE)
-	go.call(Room.BOW_AT + 0.001)
-	bow.append(room.master_frame() == 0 and absf(room.master_mat.get_shader_parameter("own") - Room.MASTER_VISIBLE) < 0.005 and absf(room.bow_at - Room.BOW_AT) < 0.000001)
+	cold.call()   # the entrance again from 0.00, to see the bowing's start
+	bow.append(room.clock == 0.0 and room.enter_at == 0.0 and absf(room.bow_at - Room.BOW_AT) < 0.000001 and room.master_frame() == 0 and at_grid.call(0))
 	go.call(Room.BOW_AT + 1.0 / room.bow_fps + 0.001)
-	bow.append(room.master_frame() == 1 and at_grid.call(1))
+	bow.append(room.master_frame() == 1 and at_grid.call(1) and room.enter_now().flame == [0.0, 0.0] and room.master_mat.get_shader_parameter("own") == 0.0)   # before any light is up
 	go.call(Room.BOW_AT + 7.0 / room.bow_fps + 0.001)   # frame 7: the second row of the grid
-	bow.append(room.master_frame() == 7 and at_grid.call(7))
+	bow.append(room.master_frame() == 7 and at_grid.call(7) and room.master_mat.get_shader_parameter("own") == 0.0)
+	go.call(Room.ENTER_MASTER[0] + 0.001)   # the Master's own light starts: he has been bowing for 0.50 s (frame 8)
+	bow.append(room.master_frame() == int((Room.ENTER_MASTER[0] + 0.001 - Room.BOW_AT) * room.bow_fps) and room.master_frame() > 0)
 	var bow_tex: AtlasTexture = room.nodes.master.get_child(0).texture
-	check("entrance, the bowing: frame 0 until %.3f s (the Master's own light at %.2f), then %d frames a second through the %d x %d grid of %s frames (%s)" % [Room.BOW_AT, Room.MASTER_VISIBLE, int(room.bow_fps), Room.MASTER_GRID.x, Room.MASTER_GRID.y, str(bow_tex.region.size), str(bow)],
+	check("entrance, the bowing: from %.2f s, as the lights begin to fade up (frame 0 at the start, then %d frames a second through the %d x %d grid of %s frames; frame %d when his own light starts at %.2f) (%s)" % [Room.BOW_AT, int(room.bow_fps), Room.MASTER_GRID.x, Room.MASTER_GRID.y, str(bow_tex.region.size), room.master_frame(), Room.ENTER_MASTER[0], str(bow)],
 		not bow.has(false) and room.master_frames == 24 and Room.MASTER_GRID == Vector2i(6, 4) and bow_tex.region.size.x == bow_tex.region.size.y
 		and bow_tex.atlas.get_width() == bow_tex.region.size.x * 6 and bow_tex.atlas.get_height() == bow_tex.region.size.y * 4
-		and Room.BOW_AT > Room.ENTER_MASTER[0] and Room.BOW_AT < Room.LIGHTS_FULL and Room.BOW_FPS == 16.0 and absf(24.0 / Room.BOW_FPS - 1.5) < 0.000001 and room.bow_fps == Room.BOW_FPS)
+		and Room.BOW_AT == 0.0 and Room.BOW_AT < Room.ENTER_FLAMES[0][0] and Room.BOW_FPS == 16.0 and absf(24.0 / Room.BOW_FPS - 1.5) < 0.000001 and room.bow_fps == Room.BOW_FPS)
 	# the lights full at LIGHTS_FULL, a beat (BEAT_S) with nothing coming in, then the dice and the roll's sound at ROLL_AT
 	var beat := []
 	go.call(Room.LIGHTS_FULL - 0.01)
@@ -2419,21 +2419,21 @@ func test_motion() -> void:
 	room.skipped.connect(func(): skips[0] += 1)
 	cold.call()
 	go.call(0.60)
-	var mid_dark: bool = room.entering() and lettering.call()[0] == 0.0 and room.master_frame() == 0
+	var mid_dark: bool = room.entering() and lettering.call()[0] == 0.0 and room.master_frame() == int(0.60 * room.bow_fps)   # bowing since 0.00
 	touch(h.global_position + Vector2(8, 8), true)
 	touch(h.global_position + Vector2(8, 8), false)
 	var ended: bool = settled.call() and dice_at_rest() and all_one.call(lettering.call()) and room.nodes.candle_right_flame.scale.x == 1.0
 	var bow_from: float = room.bow_at
 	go.call(room.clock + 3.0)
-	check("a touch anywhere during the entrance sets it to its end at once (lights full, the dice in place, the lettering there), the Master bows from the touch (%.2f; frame %d 3 s on), and none of its sounds follow" % [bow_from, room.master_frame()],
-		mid_dark and ended and cues.is_empty() and absf(room.touch_at - 0.60) < 0.0001 and absf(bow_from - 0.60) < 0.0001 and room.master_frame() == int(3.0 * room.bow_fps) % room.master_frames and skips[0] == 1)
+	check("a touch anywhere during the entrance sets it to its end at once (lights full, the dice in place, the lettering there), the Master goes on bowing from the entrance's start, no jump back to frame 0 (from %.2f; frame %d 3 s on), and none of its sounds follow" % [bow_from, room.master_frame()],
+		mid_dark and ended and cues.is_empty() and absf(room.touch_at - 0.60) < 0.0001 and absf(bow_from - Room.BOW_AT) < 0.0001 and room.master_frame() == int(3.6 * room.bow_fps) % room.master_frames and skips[0] == 1)
 	# the skip touch on Play: it skips and does nothing else; the next touch is a press
 	cold.call()
 	go.call(0.30)
 	n0 = h.fx_n
 	touch(centre("play"), true)
 	var skip_down: bool = (h.fx_n == n0 and not room.entering() and settled.call() and dice_at_rest() and all_one.call(lettering.call()) and press_seen("play") == [1.0, 1.0, 0.0]
-		and room.press_amount("ui_play") == 0.0 and h.press_slot == "" and absf(room.bow_at - room.clock) < 0.000001 and h.skip_tap)
+		and room.press_amount("ui_play") == 0.0 and h.press_slot == "" and absf(room.bow_at - Room.BOW_AT) < 0.000001 and h.skip_tap)
 	slide(centre("play") + Vector2(3, 3))
 	touch(centre("play"), false)
 	await frames(1)
