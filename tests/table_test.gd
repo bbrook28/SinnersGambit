@@ -2183,7 +2183,7 @@ func test_motion() -> void:
 	var lights := func() -> Array:
 		return [room.glow_mats[0].get_shader_parameter("level"), room.glow_mats[1].get_shader_parameter("level"), room.table_mat.get_shader_parameter("level0"), room.table_mat.get_shader_parameter("level1"),
 			room.master_mat.get_shader_parameter("level0"), room.master_mat.get_shader_parameter("level1"), room.master_mat.get_shader_parameter("own"), room.table_mat.get_shader_parameter("dice_on"),
-			room.nodes.candle_left_body.modulate.r, room.nodes.candle_right_body.modulate.r, room.table_pic.modulate.r, room.nodes.haze_dust.modulate.a]
+			room.nodes.candle_left_body.modulate.r, room.nodes.candle_right_body.modulate.r, room.table_pic.modulate.r, room.nodes.haze_dust.modulate.a] + room.window_mats.map(func(m): return m.get_shader_parameter("shown"))
 	var all_one := func(a: Array) -> bool:
 		for v in a:
 			if absf(float(v) - 1.0) > 0.000001:
@@ -2225,7 +2225,7 @@ func test_motion() -> void:
 	var away_right := true
 	for d in Room.DICE:
 		away_right = away_right and die_drawn(d[0]).x - d[2] / 2.0 >= Room.W
-	check("entrance, 0.00: the arcade is there, dim; everything else is dark: no flame, glow, pool or candle light, the Master's own light at 0, the candles' bodies, the table's surface and the haze and dust dark with the flames, the dice past the right edge, no lettering (%s; %s)" % [str(start), str(lettering.call())],
+	check("entrance, 0.00: everything is dark, the stained glass masked out (its glass and the light behind it): no flame, glow, pool or candle light, the Master's own light at 0, the candles' bodies, the table's surface and the haze and dust dark with the flames, the dice past the right edge, no lettering (%s; %s)" % [str(start), str(lettering.call())],
 		room.entering() and room.enter_at == 0.0 and room.clock == 0.0 and room.enter_now().flame == [0.0, 0.0]
 		and room.nodes.candle_left_flame.scale.length() < 0.001 and room.nodes.candle_right_flame.scale.length() < 0.001   # a Control's scale is never exactly zero (the engine keeps it a hair over)
 		and all_zero.call(start.slice(0, 8)) and away_right and all_zero.call(lettering.call())
@@ -2254,16 +2254,33 @@ func test_motion() -> void:
 	var at_grid := func(fi: int) -> bool:
 		var at: AtlasTexture = room.nodes.master.get_child(0).texture
 		return at.region.position == Vector2((fi % Room.MASTER_GRID.x) * at.region.size.x, floori(fi / float(Room.MASTER_GRID.x)) * at.region.size.y)
+	# the stained glass (Ben, 2026-12-01: "dark until the candles light"): masked out until the left flame starts, then up
+	# with the other lights to its rest at LIGHTS_FULL, sine; every window's glass and backing alike
+	var shown := func() -> Array: return room.window_mats.map(func(m): return m.get_shader_parameter("shown"))
+	var same := func(a: Array, v: float) -> bool: return a.all(func(x): return absf(float(x) - v) < 0.0001)
+	var glass := []
+	var eg: Array = Room.ENTER_GLASS
+	cold.call()
+	glass.append(same.call(shown.call(), 0.0))
+	go.call(eg[0] - 0.001)
+	glass.append(same.call(shown.call(), 0.0) and room.enter_now().glass == 0.0)
+	go.call((eg[0] + eg[1]) / 2.0)
+	glass.append(same.call(shown.call(), 0.5))
+	go.call(eg[1])
+	glass.append(same.call(shown.call(), 1.0))
+	check("entrance, the stained glass masked out until %.2f (the left flame's start), then up to its rest by %.2f (the lights full), sine; all %d of the windows' glass and backing (%s)" % [eg[0], eg[1], room.window_mats.size(), str(glass)],
+		not glass.has(false) and room.window_mats.size() == Room.SINS.size() * 2 and eg[0] == Room.ENTER_FLAMES[0][0] and eg[1] == Room.LIGHTS_FULL and eg[0] > 0.0)
 	cold.call()   # the entrance again from 0.00, to see the bowing's start
 	bow.append(room.clock == 0.0 and room.enter_at == 0.0 and absf(room.bow_at - Room.BOW_AT) < 0.000001 and room.master_frame() == 0 and at_grid.call(0))
 	go.call(Room.BOW_AT + 1.0 / room.bow_fps + 0.001)
 	bow.append(room.master_frame() == 1 and at_grid.call(1) and room.enter_now().flame == [0.0, 0.0] and room.master_mat.get_shader_parameter("own") == 0.0)   # before any light is up
+	go.call(Room.ENTER_MASTER[0] + 0.001)   # the Master's own light starts: he has been bowing since 0.00
+	var bow_mid: int = room.master_frame()
+	bow.append(bow_mid == int((Room.ENTER_MASTER[0] + 0.001 - Room.BOW_AT) * room.bow_fps) and bow_mid > 0)
 	go.call(Room.BOW_AT + 7.0 / room.bow_fps + 0.001)   # frame 7: the second row of the grid
 	bow.append(room.master_frame() == 7 and at_grid.call(7))
-	go.call(Room.ENTER_MASTER[0] + 0.001)   # the Master's own light starts: he has been bowing since 0.00
-	bow.append(room.master_frame() == int((Room.ENTER_MASTER[0] + 0.001 - Room.BOW_AT) * room.bow_fps) and room.master_frame() > 0)
 	var bow_tex: AtlasTexture = room.nodes.master.get_child(0).texture
-	check("entrance, the bowing: from %.2f s, as the lights begin to fade up (frame 0 at the start, then %d frames a second through the %d x %d grid of %s frames; frame %d when his own light starts at %.2f) (%s)" % [Room.BOW_AT, int(room.bow_fps), Room.MASTER_GRID.x, Room.MASTER_GRID.y, str(bow_tex.region.size), room.master_frame(), Room.ENTER_MASTER[0], str(bow)],
+	check("entrance, the bowing: from %.2f s, as the lights begin to fade up (frame 0 at the start, then %d frames a second through the %d x %d grid of %s frames; frame %d when his own light starts at %.2f) (%s)" % [Room.BOW_AT, int(room.bow_fps), Room.MASTER_GRID.x, Room.MASTER_GRID.y, str(bow_tex.region.size), bow_mid, Room.ENTER_MASTER[0], str(bow)],
 		not bow.has(false) and room.master_frames == 24 and Room.MASTER_GRID == Vector2i(6, 4) and bow_tex.region.size.x == bow_tex.region.size.y
 		and bow_tex.atlas.get_width() == bow_tex.region.size.x * 6 and bow_tex.atlas.get_height() == bow_tex.region.size.y * 4
 		and Room.BOW_AT == 0.0 and Room.BOW_AT < Room.ENTER_FLAMES[0][0] and Room.BOW_FPS == 16.0 and absf(24.0 / Room.BOW_FPS - 1.5) < 0.000001 and room.bow_fps == Room.BOW_FPS)

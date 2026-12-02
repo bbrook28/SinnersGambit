@@ -251,6 +251,9 @@ const ENTER_FLAMES := [[0.20 * INTRO_K, 0.45 * INTRO_K], [0.45 * INTRO_K, 0.70 *
 const FLAME_OVER := 1.70158                          # ... growing from the wick, ease-out with a small overshoot (a tenth)
 const LIGHTS_FULL := 1.20 * INTRO_K                 # every light of the entrance is full here (0.59): the flames' and the Master's own
 const ENTER_MASTER := [0.50 * INTRO_K, LIGHTS_FULL]  # the Master's own light, 0 to its level, sine (0.25 to 0.59)
+## The stained glass: masked out (the dark behind it shows) until the left flame starts, then up to its rest with the
+## other lights, sine (Ben, 2026-12-01: "dark until the candles light"; 0.10 to 0.59). Its glass and the light behind it.
+const ENTER_GLASS := [ENTER_FLAMES[0][0], LIGHTS_FULL]
 ## The Master bows from the entrance's start, as the lights begin to fade up, on frame 0 (Ben, 2026-12-01: he was seen
 ## paused before he began when the bowing waited for his own light to reach a quarter, at 0.73 s).
 const BOW_AT := 0.0
@@ -313,20 +316,22 @@ uniform float period = 11.0;
 uniform vec3 light : source_color = vec3(1.0, 0.82, 0.55);
 uniform float dim = 1.0;
 uniform float fade_from = 0.42;
+uniform float shown = 1.0;   // the entrance: 0 masks it out, 1 is at rest (ENTER_GLASS)
 void fragment() {
 	float level = (0.42 + 0.12 * sin(6.28318 * t / period)) * dim;
 	float sink = 1.0 - smoothstep(fade_from, 1.0, UV.y);
-	COLOR = vec4(light, texture(glass, UV).a * level * mix(1.0, 0.7, UV.y) * sink);
+	COLOR = vec4(light, texture(glass, UV).a * level * mix(1.0, 0.7, UV.y) * sink * shown);
 }"
 ## A window's glass: dim, and sinking into the dark toward its lower end (darker and clearer together, so the arcade has
 ## no lower edge and does not read as a strip behind the Master).
 const GLASS_SHADER := "shader_type canvas_item;
 uniform float dim = 0.45;
 uniform float fade_from = 0.42;
+uniform float shown = 1.0;   // the entrance: 0 masks it out (the dark behind shows), 1 is at rest (ENTER_GLASS)
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	float sink = 1.0 - smoothstep(fade_from, 1.0, UV.y);
-	COLOR = vec4(c.rgb * dim * sink, c.a * sink);
+	COLOR = vec4(c.rgb * dim * sink, c.a * sink * shown);
 }"
 ## The dark behind the arcade: near-black, a few percent lighter around the windows, with a grain of one step so the slow
 ## gradient shows no bands.
@@ -508,6 +513,7 @@ var dust: CPUParticles2D
 var timed: Array = []        # the materials that read the clock
 var missing: Array = []      # the pictures a slot named that are not there (the test fails on any)
 var glow_mats: Array = []
+var window_mats: Array = []      # each window's glass and backing (their shown: the entrance's glass)
 var master_frames := 1
 var bow_fps := BOW_FPS           # the bowing's speed now (the evidence tool may set another)
 var bow_at := -1.0               # the clock when the bowing started, on frame 0 (-1: not yet; frame 0 shows)
@@ -790,6 +796,7 @@ func _build() -> void:
 	marks = {}
 	timed = []
 	glow_mats = []
+	window_mats = []
 	candle_mats = []
 	letters = {}
 	letter_mats = []
@@ -925,6 +932,7 @@ func _build() -> void:
 				m.set_shader_parameter("period", WINDOW_S[SINS.find(sl.name.get_slice("_", 1))])
 				m.set_shader_parameter("dim", BACKING_DIM)
 				m.set_shader_parameter("fade_from", WINDOW_FADE)
+				window_mats.append(m)
 				var art := ColorRect.new()
 				art.material = m
 				_fill(n, art)
@@ -932,6 +940,7 @@ func _build() -> void:
 				var m := _mat(GLASS_SHADER)
 				m.set_shader_parameter("dim", WINDOW_DIM)
 				m.set_shader_parameter("fade_from", WINDOW_FADE)
+				window_mats.append(m)
 				_picture(n, _tex(sl.src)).material = m
 			"master":
 				var tex := _tex(sl.src)
@@ -1271,10 +1280,11 @@ static func _span(t: float, stretch: Array) -> float:
 
 ## The entrance's values now. flame: each flame's size (0 to 1, with its overshoot); lit: each candle's light (its glow,
 ## its pool, its light on the Master, and its body); master: his own light; ambient: the table's surface and the haze
-## and dust (the two flames together); pool: the dice's pool; text, play: the lettering. All 1 when no entrance is playing.
+## and dust (the two flames together); glass: the stained glass; pool: the dice's pool; text, play: the lettering. All 1
+## when no entrance is playing.
 func enter_now() -> Dictionary:
 	if enter_at < 0.0:
-		return {"flame": [1.0, 1.0], "lit": [1.0, 1.0], "master": 1.0, "ambient": 1.0, "pool": 1.0, "text": 1.0, "play": 1.0}
+		return {"flame": [1.0, 1.0], "lit": [1.0, 1.0], "master": 1.0, "ambient": 1.0, "glass": 1.0, "pool": 1.0, "text": 1.0, "play": 1.0}
 	var e := clock - enter_at
 	var flame := []
 	var lit := []
@@ -1284,7 +1294,7 @@ func enter_now() -> Dictionary:
 		flame.append(maxf(g, 0.0))
 		lit.append(clampf(g, 0.0, 1.0))
 	return {"flame": flame, "lit": lit, "master": _sine(_span(e, ENTER_MASTER)),
-		"ambient": (lit[0] + lit[1]) / 2.0,
+		"ambient": (lit[0] + lit[1]) / 2.0, "glass": _sine(_span(e, ENTER_GLASS)),
 		"pool": _sine(_span(e, [ROLL_AT, DICE_IN])),
 		"text": _sine(_span(e, ENTER_TEXT)), "play": _sine(_span(e, ENTER_PLAY))}
 
@@ -1562,6 +1572,8 @@ func _apply() -> void:
 	if table_pic != null:
 		table_pic.modulate = Color(amb, amb, amb, 1.0)   # out of the dark with the flames; at rest the file's own colors
 	nodes.haze_dust.modulate.a = amb
+	for wm in window_mats:
+		wm.set_shader_parameter("shown", float(en.glass))
 	# the dice: each picture about its rest (its slot node keeps its rect and rest turn)
 	_rock_latch()
 	for i in DICE.size():
