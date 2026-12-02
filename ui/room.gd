@@ -243,25 +243,29 @@ void fragment() {
 ## everything else comes out of the dark. One thing at a time (Ben, 2026-12-01): the lights fade up, the Master bowing
 ## from their start; the lights reach full; a beat; the dice come in (their
 ## sounds with them); then the lettering. A tap anywhere skips to the end (touched).
-const ENTER_FLAMES := [[0.20, 0.45], [0.45, 0.70]]   # the left flame lights, then the right: from, to
+## Every time of the entrance is its first paced time (lights full 1.20, the last die down 2.34) times INTRO_K, so the
+## last die lands at 1.15 s (Ben, 2026-12-01: faster, the dice almost finished landing at about 1.15 s). The bow is not
+## scaled: it starts at 0 and plays at BOW_FPS.
+const INTRO_K := 1.15 / 2.34
+const ENTER_FLAMES := [[0.20 * INTRO_K, 0.45 * INTRO_K], [0.45 * INTRO_K, 0.70 * INTRO_K]]   # the left flame lights, then the right: from, to (0.10 to 0.22, 0.22 to 0.34)
 const FLAME_OVER := 1.70158                          # ... growing from the wick, ease-out with a small overshoot (a tenth)
-const LIGHTS_FULL := 1.20                            # every light of the entrance is full here: the flames' and the Master's own
-const ENTER_MASTER := [0.50, LIGHTS_FULL]            # the Master's own light, 0 to its level, sine
+const LIGHTS_FULL := 1.20 * INTRO_K                 # every light of the entrance is full here (0.59): the flames' and the Master's own
+const ENTER_MASTER := [0.50 * INTRO_K, LIGHTS_FULL]  # the Master's own light, 0 to its level, sine (0.25 to 0.59)
 ## The Master bows from the entrance's start, as the lights begin to fade up, on frame 0 (Ben, 2026-12-01: he was seen
 ## paused before he began when the bowing waited for his own light to reach a quarter, at 0.73 s).
 const BOW_AT := 0.0
-const BEAT_S := 0.50         # after the lights are full, nothing new for this long
-const ROLL_AT := LIGHTS_FULL + BEAT_S   # the dice roll in from past the right edge and settle (1.70); the roll's sound here
-const ROLL_S := 0.50         # ... each this long, ease-out; each one's landing sound as it lands
-const ROLL_GAP := 0.07       # ... started this far apart
+const BEAT_S := 0.50 * INTRO_K   # after the lights are full, nothing new for this long (0.25)
+const ROLL_AT := LIGHTS_FULL + BEAT_S   # the dice roll in from past the right edge and settle (0.84); the roll's sound here
+const ROLL_S := 0.50 * INTRO_K   # ... each this long (0.25), ease-out; each one's landing sound as it lands
+const ROLL_GAP := 0.07 * INTRO_K   # ... started this far apart (0.034)
 const ROLL_TURNS := 1.25
 const ROLL_ORDER := [0, 2, 1]   # five, skull, two (their places in DICE): the order they roll in, and rock
-const DICE_IN := ROLL_AT + ROLL_GAP * 2.0 + ROLL_S   # the last die lands (2.34): ROLL_ORDER's three dice, two gaps
+const DICE_IN := ROLL_AT + ROLL_GAP * 2.0 + ROLL_S   # the last die lands (1.15): ROLL_ORDER's three dice, two gaps
 const LAND_SQUASH := 0.06    # on landing, for LAND_S
-const LAND_S := 0.10
-const ENTER_TEXT := [DICE_IN + 0.01, DICE_IN + 0.41]   # the title, links and version fade in, sine (2.35 to 2.75)
-const ENTER_PLAY := [DICE_IN + 0.21, DICE_IN + 0.56]   # "PLAY" fades in, sine (2.55 to 2.90)
-const ENTER_S := ENTER_PLAY[1]   # the entrance's end (2.90): the first shine starts here
+const LAND_S := 0.10 * INTRO_K   # (0.049)
+const ENTER_TEXT := [DICE_IN + 0.01 * INTRO_K, DICE_IN + 0.41 * INTRO_K]   # the title, links and version fade in, sine (1.15 to 1.35)
+const ENTER_PLAY := [DICE_IN + 0.21 * INTRO_K, DICE_IN + 0.56 * INTRO_K]   # "PLAY" fades in, sine (1.25 to 1.43)
+const ENTER_S := ENTER_PLAY[1]   # the entrance's end (1.43): the first shine starts here
 ## What the timing table does not list at the entrance's start comes out of the dark "With the flames" (Ben's card
 ## answer, 2026-11-30): each candle's body with its own flame, the table's surface and the haze and dust with the two
 ## flames together. The dice's pool rises as the dice roll in.

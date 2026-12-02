@@ -2231,21 +2231,23 @@ func test_motion() -> void:
 		and all_zero.call(start.slice(0, 8)) and away_right and all_zero.call(lettering.call())
 		and all_zero.call(start.slice(8)) and room.fade_at == -1.0
 		and room.nodes.window_pride_glass.get_child(0).material.get_shader_parameter("dim") == Room.WINDOW_DIM and room.nodes.window_pride_glass.modulate == Color.WHITE)
-	go.call(0.40)
+	var fl: Array = Room.ENTER_FLAMES
+	go.call(lerpf(fl[0][0], fl[0][1], 0.8))   # four fifths through the left flame's rise: past its top, the overshoot
 	var over: float = room.enter_now().flame[0]
-	go.call(0.45)
+	go.call(fl[0][1])
 	var f45: Dictionary = room.enter_now()
-	go.call(0.70)
+	go.call(fl[1][1])
 	var f70: Dictionary = room.enter_now()
-	check("entrance, 0.20 to 0.45 the left flame lights from its wick with a small overshoot (%.3f at 0.40), then 0.45 to 0.70 the right; each one's glow, pool and light on the Master rise with it" % over,
+	check("entrance, %.2f to %.2f the left flame lights from its wick with a small overshoot (%.3f four fifths through), then %.2f to %.2f the right; each one's glow, pool and light on the Master rise with it" % [fl[0][0], fl[0][1], over, fl[1][0], fl[1][1]],
 		over > 1.0 and over < 1.15 and absf(f45.flame[0] - 1.0) < 0.000001 and f45.flame[1] < 0.000001 and absf(f45.lit[0] - 1.0) < 0.000001 and f45.lit[1] < 0.000001
 		and absf(f70.flame[1] - 1.0) < 0.000001 and absf(room.glow_mats[1].get_shader_parameter("level") - 1.0) < 0.2 and absf(room.table_mat.get_shader_parameter("level1") - room.master_mat.get_shader_parameter("level1")) < 0.000001
 		and room.nodes.candle_left_flame.pivot_offset.y > 0.0)
-	go.call(0.50)
+	go.call(Room.ENTER_MASTER[0])
 	var m0: float = room.master_mat.get_shader_parameter("own")
-	go.call(0.85)
+	go.call((Room.ENTER_MASTER[0] + Room.ENTER_MASTER[1]) / 2.0)
 	var m1: float = room.master_mat.get_shader_parameter("own")
-	check("entrance, 0.50 to 1.20 the Master comes out of the dark, sine (%.2f, %.2f)" % [m0, m1], m0 == 0.0 and absf(m1 - 0.5) < 0.0001)
+	check("entrance, %.2f to %.2f the Master comes out of the dark, sine (%.2f, %.2f)" % [Room.ENTER_MASTER[0], Room.ENTER_MASTER[1], m0, m1], m0 == 0.0 and absf(m1 - 0.5) < 0.0001
+		and fl[0][0] < fl[0][1] and fl[0][1] <= fl[1][0] and fl[1][1] <= Room.LIGHTS_FULL and Room.ENTER_MASTER[1] == Room.LIGHTS_FULL)
 	# the bowing (Ben, 2026-12-01: he was seen paused at the start; the bowing starts as the lights begin to fade up):
 	# from BOW_AT, the entrance's start, frame 0 first, then bow_fps frames a second, while the lights are still coming up
 	var bow := []
@@ -2257,8 +2259,8 @@ func test_motion() -> void:
 	go.call(Room.BOW_AT + 1.0 / room.bow_fps + 0.001)
 	bow.append(room.master_frame() == 1 and at_grid.call(1) and room.enter_now().flame == [0.0, 0.0] and room.master_mat.get_shader_parameter("own") == 0.0)   # before any light is up
 	go.call(Room.BOW_AT + 7.0 / room.bow_fps + 0.001)   # frame 7: the second row of the grid
-	bow.append(room.master_frame() == 7 and at_grid.call(7) and room.master_mat.get_shader_parameter("own") == 0.0)
-	go.call(Room.ENTER_MASTER[0] + 0.001)   # the Master's own light starts: he has been bowing for 0.50 s (frame 8)
+	bow.append(room.master_frame() == 7 and at_grid.call(7))
+	go.call(Room.ENTER_MASTER[0] + 0.001)   # the Master's own light starts: he has been bowing since 0.00
 	bow.append(room.master_frame() == int((Room.ENTER_MASTER[0] + 0.001 - Room.BOW_AT) * room.bow_fps) and room.master_frame() > 0)
 	var bow_tex: AtlasTexture = room.nodes.master.get_child(0).texture
 	check("entrance, the bowing: from %.2f s, as the lights begin to fade up (frame 0 at the start, then %d frames a second through the %d x %d grid of %s frames; frame %d when his own light starts at %.2f) (%s)" % [Room.BOW_AT, int(room.bow_fps), Room.MASTER_GRID.x, Room.MASTER_GRID.y, str(bow_tex.region.size), room.master_frame(), Room.ENTER_MASTER[0], str(bow)],
@@ -2282,23 +2284,24 @@ func test_motion() -> void:
 	check("entrance, the lights full at %.2f, then a beat of %.2f s with nothing coming in (the dice still past the right edge, no sound), then at %.2f the roll's sound is asked for once (%s)" % [Room.LIGHTS_FULL, Room.BEAT_S, Room.ROLL_AT, str(beat)],
 		not beat.has(false) and absf(Room.ROLL_AT - Room.LIGHTS_FULL - Room.BEAT_S) < 0.000001 and Room.BEAT_S > 0.0 and Room.ROLL_ORDER.size() - 1 == 2
 		and absf(Room.DICE_IN - (Room.ROLL_AT + Room.ROLL_GAP * (Room.ROLL_ORDER.size() - 1) + Room.ROLL_S)) < 0.000001)
-	# the dice: five, then the skull, then the two, 0.07 s apart, 0.50 s each, 1.25 turns; a squash on landing; each ends at rest
+	# the dice: five, then the skull, then the two, ROLL_GAP apart, ROLL_S each, 1.25 turns; a squash on landing; each ends at rest
 	var r0: float = Room.ROLL_AT
 	var rolled := []
-	go.call(r0 + 0.05)
+	go.call(r0 + Room.ROLL_GAP * 0.7)   # the five rolling, the skull not yet
 	rolled.append(room.dice_pics.dice_five.rotation > 0.0 and die_drawn("dice_five").x < Room.W + 39.0 and die_drawn("dice_skull").x - 29.0 >= Room.W and absf(rad_to_deg(room.dice_pics.dice_skull.rotation) - 450.0) < 0.001)
-	go.call(r0 + 0.501)
+	go.call(r0 + Room.ROLL_S + 0.001)
 	rolled.append(room.dice_pics.dice_five.position == Vector2.ZERO and room.dice_pics.dice_five.rotation == 0.0 and room.dice_pics.dice_skull.position != Vector2.ZERO and cues.size() == 2)
-	go.call(r0 + 0.55)
+	go.call(r0 + Room.ROLL_S + Room.LAND_S * 0.5)   # the five's squash at its most
 	rolled.append(room.dice_pics.dice_five.scale.x > 1.05 and room.dice_pics.dice_five.scale.y < 0.95 and room.dice_pics.dice_five.position == Vector2.ZERO)
-	go.call(r0 + 0.571)
+	go.call(r0 + Room.ROLL_GAP + Room.ROLL_S + 0.001)
 	rolled.append(room.dice_pics.dice_skull.position == Vector2.ZERO and room.dice_pics.dice_skull.rotation == 0.0 and room.dice_pics.dice_two.position != Vector2.ZERO and cues.size() == 3)
 	go.call(Room.DICE_IN + 0.001)
 	rolled.append(room.dice_pics.dice_two.position == Vector2.ZERO and room.dice_pics.dice_two.rotation == 0.0 and cues.size() == 4 and cues.slice(1) == [["die_land", 0.0], ["die_land", 0.0], ["die_land", 0.0]])
 	var pool_end: float = room.table_mat.get_shader_parameter("dice_on")
-	go.call(Room.DICE_IN + 0.11)
+	go.call(Room.DICE_IN + Room.LAND_S + 0.01)
 	rolled.append(dice_at_rest() and pool_end == 1.0)
-	check("entrance, %.2f to %.2f the dice roll in from past the right edge, the five, the skull, the two, 0.07 s apart, 1.25 turns each; a squash on landing; each lands exactly at its rest rect and turn with its landing sound; the dice's pool is up with them (%s)" % [Room.ROLL_AT, Room.DICE_IN, str(rolled)], not rolled.has(false) and rolled.size() == 6)
+	check("entrance, %.2f to %.2f the dice roll in from past the right edge, the five, the skull, the two, %.3f s apart, %.2f s each, 1.25 turns each; a squash on landing; each lands exactly at its rest rect and turn with its landing sound; the dice's pool is up with them; the last down at 1.15 (%s)" % [Room.ROLL_AT, Room.DICE_IN, Room.ROLL_GAP, Room.ROLL_S, str(rolled)], not rolled.has(false) and rolled.size() == 6
+		and absf(Room.DICE_IN - 1.15) < 0.000001 and Room.LAND_S * 0.5 < Room.ROLL_GAP)   # the five's squash is seen before the skull lands
 	var text := []
 	go.call(Room.ENTER_TEXT[0])
 	text.append(lettering.call() == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -2318,7 +2321,7 @@ func test_motion() -> void:
 	check("entrance, %.2f to %.2f the title, links and version fade in, %.2f to %.2f PLAY, the last thing; at %.2f it is over and every level is at its end; then the first shine crosses PLAY (%s)" % [Room.ENTER_TEXT[0], Room.ENTER_TEXT[1], Room.ENTER_PLAY[0], Room.ENTER_PLAY[1], e, str(text)],
 		not text.has(false) and text.size() == 5 and cues.size() == 4 and absf(Room.ENTER_PLAY[0] - (Room.ENTER_TEXT[0] + Room.ENTER_TEXT[1]) / 2.0) < 0.000001 and Room.ENTER_TEXT[0] > Room.DICE_IN
 		and room.letters.ui_play_label.mat.get_shader_parameter("shine_band") == Room.SHINE_BAND and room.letters.ui_play_label.mat.get_shader_parameter("shine_gain") == Room.SHINE_LIGHT)
-	go.call(Room.BOW_AT + 73.0 / room.bow_fps + 0.001)   # three times round the 24 frames: frame 73 is frame 1 (after the shine, before the first rock)
+	go.call(Room.BOW_AT + 49.0 / room.bow_fps + 0.001)   # twice round the 24 frames: frame 49 is frame 1 (after the shine, before the first rock)
 	check("the bowing goes on round its loop after the entrance (frame %d at %.2f s)" % [room.master_frame(), room.clock], room.master_frame() == 1 and at_grid.call(1) and absf(room.bow_at - Room.BOW_AT) < 0.000001)
 	# the idle, counted from the entrance's end e: a die rocks every 5.5 s (the five, the skull, the two), 2.75 s before
 	# each shine; the one rattle 8 s after the entrance
