@@ -2264,7 +2264,7 @@ func test_motion() -> void:
 	check("entrance, the bowing: frame 0 until %.3f s (the Master's own light at %.2f), then %d frames a second through the %d x %d grid of %s frames (%s)" % [Room.BOW_AT, Room.MASTER_VISIBLE, int(room.bow_fps), Room.MASTER_GRID.x, Room.MASTER_GRID.y, str(bow_tex.region.size), str(bow)],
 		not bow.has(false) and room.master_frames == 24 and Room.MASTER_GRID == Vector2i(6, 4) and bow_tex.region.size.x == bow_tex.region.size.y
 		and bow_tex.atlas.get_width() == bow_tex.region.size.x * 6 and bow_tex.atlas.get_height() == bow_tex.region.size.y * 4
-		and Room.BOW_AT > Room.ENTER_MASTER[0] and Room.BOW_AT < Room.LIGHTS_FULL and Room.BOW_FPS == 12.0 and Room.BOW_FPS_CHOICES == [12.0, 8.0] and room.bow_fps == Room.BOW_FPS)
+		and Room.BOW_AT > Room.ENTER_MASTER[0] and Room.BOW_AT < Room.LIGHTS_FULL and Room.BOW_FPS == 16.0 and absf(24.0 / Room.BOW_FPS - 1.5) < 0.000001 and room.bow_fps == Room.BOW_FPS)
 	# the lights full at LIGHTS_FULL, a beat (BEAT_S) with nothing coming in, then the dice and the roll's sound at ROLL_AT
 	var beat := []
 	go.call(Room.LIGHTS_FULL - 0.01)
@@ -2318,7 +2318,7 @@ func test_motion() -> void:
 	check("entrance, %.2f to %.2f the title, links and version fade in, %.2f to %.2f PLAY, the last thing; at %.2f it is over and every level is at its end; then the first shine crosses PLAY (%s)" % [Room.ENTER_TEXT[0], Room.ENTER_TEXT[1], Room.ENTER_PLAY[0], Room.ENTER_PLAY[1], e, str(text)],
 		not text.has(false) and text.size() == 5 and cues.size() == 4 and absf(Room.ENTER_PLAY[0] - (Room.ENTER_TEXT[0] + Room.ENTER_TEXT[1]) / 2.0) < 0.000001 and Room.ENTER_TEXT[0] > Room.DICE_IN
 		and room.letters.ui_play_label.mat.get_shader_parameter("shine_band") == Room.SHINE_BAND and room.letters.ui_play_label.mat.get_shader_parameter("shine_gain") == Room.SHINE_LIGHT)
-	go.call(Room.BOW_AT + 49.0 / room.bow_fps + 0.001)   # past the 24 frames twice: frame 49 is frame 1
+	go.call(Room.BOW_AT + 73.0 / room.bow_fps + 0.001)   # three times round the 24 frames: frame 73 is frame 1 (after the shine, before the first rock)
 	check("the bowing goes on round its loop after the entrance (frame %d at %.2f s)" % [room.master_frame(), room.clock], room.master_frame() == 1 and at_grid.call(1) and absf(room.bow_at - Room.BOW_AT) < 0.000001)
 	# the idle, counted from the entrance's end e: a die rocks every 5.5 s (the five, the skull, the two), 2.75 s before
 	# each shine; the one rattle 8 s after the entrance

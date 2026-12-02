@@ -50,15 +50,14 @@ signal skipped  # a touch ended the entrance (shown, or only heard): the owner s
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
 const ART := "res://assets/art/room/"
 const SIN_ART := "res://assets/art/runtime/sins/%s.png"
-## The Master bowing (Ben, 2026-12-01): a 24-frame loop, a MASTER_GRID grid of square frames in one file (the frames of
-## the relit picture, SpriteCook e7747a59, their outline taken in by one pixel). A grid, not a strip: 24 frames of 640 px
-## side by side are 15,360 px wide, over the 8,192 px a texture may be on older iPhones' GPUs.
+## The Master bowing (Ben, 2026-12-01): a 24-frame loop holding one bow cycle, out and back, a MASTER_GRID grid of square
+## frames in one file (the frames of the relit picture, SpriteCook 2d872987, their outline taken in by one pixel). A grid,
+## not a strip: 24 frames of 640 px side by side are 15,360 px wide, over the 8,192 px a texture may be on older iPhones' GPUs.
 const MASTER_ART := "res://assets/art/master/master_fiddle_bow_24f.png"
 const MASTER_GRID := Vector2i(6, 4)   # columns and rows of frames, read left to right, top to bottom
-## The bowing's speed, frames a second (24 was too fast: Ben, 2026-12-01). Both are in so Ben can pick; BOW_FPS is the
-## one a build plays, and tools/room_shots.gd's fps= sets bow_fps for a clip at either.
-const BOW_FPS_CHOICES := [12.0, 8.0]
-const BOW_FPS := 12.0
+## The bowing's speed, frames a second: one cycle in 1.5 s, the cycle Ben picked (the old two-cycle loop at 8 a second;
+## Ben, 2026-12-01). tools/room_shots.gd's fps= sets bow_fps for a clip at another speed.
+const BOW_FPS := 16.0
 const W := 393.0           # the width every point is of
 const DRIFT := 6.0         # the camera's drift, points at depth 1
 const DRIFT_X_S := 24.0    # ... across
@@ -507,7 +506,7 @@ var timed: Array = []        # the materials that read the clock
 var missing: Array = []      # the pictures a slot named that are not there (the test fails on any)
 var glow_mats: Array = []
 var master_frames := 1
-var bow_fps := BOW_FPS           # the bowing's speed now (the evidence tool may set it to another of BOW_FPS_CHOICES)
+var bow_fps := BOW_FPS           # the bowing's speed now (the evidence tool may set another)
 var bow_at := -1.0               # the clock when the bowing started, on frame 0 (-1: not yet; frame 0 shows)
 var built := ""              # the screen the slots were built for
 

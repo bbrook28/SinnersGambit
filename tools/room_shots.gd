@@ -24,7 +24,7 @@
 ##   phone's would; the white ring is the finger (the tool's, not the game's).
 ## godot --path . --fixed-fps 60 --audio-driver Dummy --script res://tools/room_shots.gd -- clip=reduce   -> clip_reduce/: the same touches with Reduce Motion on from the first frame
 ##   then: python3 build/room_tools/mux_clip.py . motion   (the frames and the sounds the game asked for, at their frames, as menu_motion.mp4)
-##   fps=<n>: the Master bows at n frames a second (Room.BOW_FPS_CHOICES; the build plays Room.BOW_FPS). out=<name>: the
+##   fps=<n>: the Master bows at n frames a second (the build plays Room.BOW_FPS). out=<name>: the
 ##   frames in clip_<name>/ and the list in clip_<name>_sounds.txt (mux with <name>). skip=<s>: a skip clip: a tap on Play s
 ##   seconds into the entrance (it only skips: the menu is finished at once and the entrance's sounds stop, the list
 ##   says "stop" there), then 3 s later a tap on Play that throws. For example:
