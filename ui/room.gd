@@ -32,7 +32,8 @@
 ##   a function of the clock and a start mark: the entrance (enter_at: once, at the first showing; used up even when the
 ##   room is held, so it never plays again and a held frame is the settled one), the idle (one die rocks, the shine
 ##   crosses "PLAY", and once after RATTLE_AFTER without a touch all three dice rattle), and the throw on Play (push_at:
-##   the dice lift and fly up the screen as the camera pushes in). The Master sways and breathes and the flames, their
+##   the dice lift and fly up the screen as the camera pushes in). The Master bows (from BOW_AT in the entrance, else
+##   from when the clock starts; master_frame), sways and breathes, and the flames, their
 ##   glows and pools and their light on him go on as before; nothing on the table itself moves but the dice. The room
 ##   only says when a sound is due (cue); the owner plays it. While hold is set none of this happens.
 ## - Held with sounds (sounds, the owner sets it for Reduce Motion; Ben, 2026-12-01: "Reduce Motion should only remove
@@ -44,11 +45,20 @@ extends Control
 signal pushed   # the push-in on Play has ended
 signal applied  # everything is where the clock says: the owner sets its lettering from the same values
 signal cue(sound: String, db: float)   # a sound is due now: the dice rolling in, landing, rattling or thrown
+signal skipped  # a touch ended the entrance (shown, or only heard): the owner stops its sounds that are still playing
 
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
 const ART := "res://assets/art/room/"
 const SIN_ART := "res://assets/art/runtime/sins/%s.png"
-const MASTER_ART := "res://assets/art/master/master_fiddle.png"
+## The Master bowing (Ben, 2026-12-01): a 24-frame loop, a MASTER_GRID grid of square frames in one file (the frames of
+## the relit picture, SpriteCook e7747a59, their outline taken in by one pixel). A grid, not a strip: 24 frames of 640 px
+## side by side are 15,360 px wide, over the 8,192 px a texture may be on older iPhones' GPUs.
+const MASTER_ART := "res://assets/art/master/master_fiddle_bow_24f.png"
+const MASTER_GRID := Vector2i(6, 4)   # columns and rows of frames, read left to right, top to bottom
+## The bowing's speed, frames a second (24 was too fast: Ben, 2026-12-01). Both are in so Ben can pick; BOW_FPS is the
+## one a build plays, and tools/room_shots.gd's fps= sets bow_fps for a clip at either.
+const BOW_FPS_CHOICES := [12.0, 8.0]
+const BOW_FPS := 12.0
 const W := 393.0           # the width every point is of
 const DRIFT := 6.0         # the camera's drift, points at depth 1
 const DRIFT_X_S := 24.0    # ... across
@@ -62,7 +72,6 @@ const BREATH := 0.015      # ... taller by this much
 const BREATH_S := 8.0
 const RISE := 6.0          # ... and up by this many points
 const RISE_S := 16.0
-const STRIP_FPS := 8.0     # a frame strip of the Master's cut (frames side by side in one file), frames a second
 const WINDOW_S := [9.0, 11.7, 10.3, 13.0, 9.7, 12.3, 11.0]   # each window's backing: seconds a brightness cycle
 const BODY_CUT := Rect2(0, 159, 218, 621)   # the part of candle_body.png the slot shows (the file keeps the flame's room above it)
 const BODY_WICK := Vector2(113, 160)        # the wick in candle_body.png
@@ -232,20 +241,29 @@ void fragment() {
 	COLOR = vec4(min(lit * (1.0 + shine_gain * band * face), vec3(1.0)), c.a * alpha);
 }"
 ## The entrance: once, at the room's first showing with motion on. Seconds from its start. The arcade is there, dim, and
-## everything else comes out of the dark.
+## everything else comes out of the dark. One thing at a time (Ben, 2026-12-01): the lights fade up; the Master starts
+## bowing as soon as he can be seen, before the lights are full; the lights reach full; a beat; the dice come in (their
+## sounds with them); then the lettering. A tap anywhere skips to the end (touched).
 const ENTER_FLAMES := [[0.20, 0.45], [0.45, 0.70]]   # the left flame lights, then the right: from, to
 const FLAME_OVER := 1.70158                          # ... growing from the wick, ease-out with a small overshoot (a tenth)
-const ENTER_MASTER := [0.50, 1.20]                   # the Master's own light, 0 to its level, sine
-const ROLL_AT := 1.20        # the dice roll in from past the right edge and settle
-const ROLL_S := 0.50         # ... each this long, ease-out
+const LIGHTS_FULL := 1.20                            # every light of the entrance is full here: the flames' and the Master's own
+const ENTER_MASTER := [0.50, LIGHTS_FULL]            # the Master's own light, 0 to its level, sine
+## "Visible": the Master's own light at this share of its level. He starts bowing then (BOW_AT, 0.73 s), on frame 0.
+## The candles light his edges from 0.20 already; his own light is what brings the whole figure out of the dark.
+const MASTER_VISIBLE := 0.25
+const BOW_AT := ENTER_MASTER[0] + (ENTER_MASTER[1] - ENTER_MASTER[0]) * acos(1.0 - 2.0 * MASTER_VISIBLE) / PI   # the sine's inverse
+const BEAT_S := 0.50         # after the lights are full, nothing new for this long
+const ROLL_AT := LIGHTS_FULL + BEAT_S   # the dice roll in from past the right edge and settle (1.70); the roll's sound here
+const ROLL_S := 0.50         # ... each this long, ease-out; each one's landing sound as it lands
 const ROLL_GAP := 0.07       # ... started this far apart
 const ROLL_TURNS := 1.25
 const ROLL_ORDER := [0, 2, 1]   # five, skull, two (their places in DICE): the order they roll in, and rock
+const DICE_IN := ROLL_AT + ROLL_GAP * 2.0 + ROLL_S   # the last die lands (2.34): ROLL_ORDER's three dice, two gaps
 const LAND_SQUASH := 0.06    # on landing, for LAND_S
 const LAND_S := 0.10
-const ENTER_TEXT := [1.85, 2.25]   # the title, links and version fade in, sine
-const ENTER_PLAY := [2.05, 2.40]   # "PLAY" fades in, sine
-const ENTER_S := 2.40        # the entrance's end: the first shine starts here
+const ENTER_TEXT := [DICE_IN + 0.01, DICE_IN + 0.41]   # the title, links and version fade in, sine (2.35 to 2.75)
+const ENTER_PLAY := [DICE_IN + 0.21, DICE_IN + 0.56]   # "PLAY" fades in, sine (2.55 to 2.90)
+const ENTER_S := ENTER_PLAY[1]   # the entrance's end (2.90): the first shine starts here
 ## What the timing table does not list at the entrance's start comes out of the dark "With the flames" (Ben's card
 ## answer, 2026-11-30): each candle's body with its own flame, the table's surface and the haze and dust with the two
 ## flames together. The dice's pool rises as the dice roll in.
@@ -489,6 +507,8 @@ var timed: Array = []        # the materials that read the clock
 var missing: Array = []      # the pictures a slot named that are not there (the test fails on any)
 var glow_mats: Array = []
 var master_frames := 1
+var bow_fps := BOW_FPS           # the bowing's speed now (the evidence tool may set it to another of BOW_FPS_CHOICES)
+var bow_at := -1.0               # the clock when the bowing started, on frame 0 (-1: not yet; frame 0 shows)
 var built := ""              # the screen the slots were built for
 
 
@@ -913,11 +933,17 @@ func _build() -> void:
 				_picture(n, _tex(sl.src)).material = m
 			"master":
 				var tex := _tex(sl.src)
-				master_frames = maxi(1, int(round(tex.get_width() / float(tex.get_height())))) if tex != null else 1
-				if master_frames > 1:
+				master_frames = 1
+				if tex != null:
+					# a MASTER_GRID grid of square frames; a file of another shape is an error, not a stretched picture
+					var cell := Vector2(tex.get_width() / float(MASTER_GRID.x), tex.get_height() / float(MASTER_GRID.y))
+					if absf(cell.x - cell.y) > 0.5:
+						missing.append(sl.src)
+						push_error("room: %s is not a %d x %d grid of square frames (%s)" % [sl.src, MASTER_GRID.x, MASTER_GRID.y, str(tex.get_size())])
+					master_frames = MASTER_GRID.x * MASTER_GRID.y
 					var at := AtlasTexture.new()
 					at.atlas = tex
-					at.region = Rect2(0, 0, tex.get_height(), tex.get_height())
+					at.region = Rect2(Vector2.ZERO, cell)
 					tex = at
 				# dimmed, and lit by the candles where they are near
 				var mm := _mat(MASTER_SHADER)
@@ -1070,6 +1096,7 @@ func _sync() -> void:
 		rock_n = -1
 		rock_skip = -1
 		fade_at = -1.0
+		bow_at = -1.0     # held: frame 0; the bowing starts again when the clock runs
 		if enter_at >= 0.0:
 			enter_at = -1.0   # cut short: it does not start again
 		for name in pressed:
@@ -1078,6 +1105,7 @@ func _sync() -> void:
 		# the first showing: the entrance, with motion on; held, it is used up all the same (the held frame is the settled one)
 		if running:
 			enter_at = clock
+			bow_at = clock + BOW_AT
 			shine0 = clock + ENTER_S
 			rock0 = shine0 + SHINE_AFTER
 			touch_at = clock + ENTER_S
@@ -1174,6 +1202,8 @@ func _quiet(delta: float) -> void:
 ## and the rattle RATTLE_AFTER later if nothing is touched.
 func _idle_from(at: float) -> void:
 	enter_at = -1.0
+	if bow_at < 0.0 or bow_at > at:
+		bow_at = at   # bowing from now, if it had not started (an entrance skipped before BOW_AT, or the clock just started)
 	rock0 = at + SHINE_AFTER
 	shine0 = at + IDLE_S
 	touch_at = at
@@ -1187,20 +1217,37 @@ func entering() -> bool:
 	return enter_at >= 0.0
 
 
-## A touch anywhere (the owner calls this on every touch down): the entrance, if it is playing, is at its end at once,
-## and the rattle waits RATTLE_AFTER from now.
+## A touch anywhere (the owner calls this on every touch down): the entrance, if it is playing, is at its end at once
+## (lights full, the Master bowing, the dice in place, the lettering there; none of its sounds still due), and skipped
+## is emitted so the owner stops the ones still playing. The rattle waits RATTLE_AFTER from now.
 func touched() -> void:
+	var skip := false
 	if quiet:
+		skip = quiet_enter >= 0.0
 		quiet_enter = -1.0   # the entrance's sounds stop here too
 		quiet_touch = sound_clock
 		quiet_rattled = false
-	if not running:
-		return
-	if enter_at >= 0.0:
-		_idle_from(clock)
-		_apply()
-	touch_at = clock
-	rattled = false
+	if running:
+		if enter_at >= 0.0:
+			skip = true
+			_idle_from(clock)
+			_apply()
+		touch_at = clock
+		rattled = false
+	if skip:
+		skipped.emit()
+
+
+## Is the entrance under way, shown or only heard (its sounds due while held with sounds)?
+func intro_sounding() -> bool:
+	return enter_at >= 0.0 or quiet_enter >= 0.0
+
+
+## The Master's frame now: frame 0 until the bowing starts, then bow_fps frames a second round the loop.
+func master_frame() -> int:
+	if master_frames <= 1 or bow_at < 0.0 or clock < bow_at:
+		return 0
+	return int((clock - bow_at) * bow_fps) % master_frames
 
 
 ## The entrance is at its end at once (Play does this before the throw: the dice never fly from where they have not
@@ -1236,7 +1283,7 @@ func enter_now() -> Dictionary:
 		lit.append(clampf(g, 0.0, 1.0))
 	return {"flame": flame, "lit": lit, "master": _sine(_span(e, ENTER_MASTER)),
 		"ambient": (lit[0] + lit[1]) / 2.0,
-		"pool": _sine(_span(e, [ROLL_AT, ROLL_AT + ROLL_GAP * (ROLL_ORDER.size() - 1) + ROLL_S])),
+		"pool": _sine(_span(e, [ROLL_AT, DICE_IN])),
 		"text": _sine(_span(e, ENTER_TEXT)), "play": _sine(_span(e, ENTER_PLAY))}
 
 
@@ -1488,7 +1535,8 @@ func _apply() -> void:
 	ms.position.y = rest.position.y - RISE * (0.5 - 0.5 * cos(TAU * t / RISE_S))
 	if master_frames > 1:
 		var at: AtlasTexture = ms.get_child(0).texture
-		at.region.position.x = (int(t * STRIP_FPS) % master_frames) * at.region.size.x
+		var fi := master_frame()
+		at.region.position = Vector2((fi % MASTER_GRID.x) * at.region.size.x, floori(fi / float(MASTER_GRID.x)) * at.region.size.y)
 	var energy: float = 1.6 if glow else 1.0   # over 1 only in HDR: what glow picks up
 	for i in 2:
 		var side: String = ["left", "right"][i]

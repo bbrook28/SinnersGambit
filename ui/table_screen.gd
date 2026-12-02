@@ -207,6 +207,9 @@ var fx_n := 0                   # sounds and haptics asked for so far (the tests
 var fx_last: Array = []         # ... and the last: [sound, haptic ms]
 var menu_version: Label         # the version, beneath the links
 var menu_block: Control         # lies over the menu while the camera pushes in on Play: no second tap
+var skip_tap := false           # a touch skipped the room's entrance: the rest of that touch, to its release, reaches nothing
+var skip_downs := 0             # ... the pointer presses of that touch not yet released (a phone's touch and its emulated mouse press)
+var intro_players: Array = []   # the entrance's sounds playing now (stopped when a touch skips it)
 var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
 var confirm_card: Control       # "Restart match?" and the like: the destructive button, or Keep playing
 var confirm_title: Label
@@ -995,12 +998,14 @@ func _press_wire(b: Button, slot: String) -> void:
 
 ## The one helper for a sound and a haptic (the home screen's; the rest of the game has none yet): the sound with its
 ## pitch varied by vary and at db, the haptic for ms on a phone. Counted, so a test can tell a touch asks once.
-func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0) -> void:
+## Returns the sound's player (null for none), freed when the sound ends.
+func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0) -> AudioStreamPlayer:
 	fx_n += 1
 	fx_last = [sound, ms]
 	fed.emit(sound, ms, db)
+	var p: AudioStreamPlayer = null
 	if SFX.has(sound):
-		var p := AudioStreamPlayer.new()
+		p = AudioStreamPlayer.new()
 		p.stream = SFX[sound]
 		p.pitch_scale = 1.0 + randf_range(-vary, vary)
 		p.volume_db = db
@@ -1009,6 +1014,7 @@ func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0) -> void:
 		p.play()
 	if ms > 0 and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms)
+	return p
 
 
 ## The version line as the room has its lettering now (the room calls this each time it applies its clock): the
@@ -1023,7 +1029,19 @@ func _menu_look() -> void:
 ## what is on top (a card over it is read in quiet).
 func _on_room_cue(sound: String, db: float) -> void:
 	if main_menu.visible and not (notes_card.visible or rules_page.visible or confirm_card.visible or log_card.visible or game_menu.visible):
-		_feedback(sound, 0, 0.05, db)
+		var p := _feedback(sound, 0, 0.05, db)
+		if p != null and room.intro_sounding():
+			intro_players = intro_players.filter(func(q): return is_instance_valid(q))
+			intro_players.append(p)   # an entrance sound: a skip stops it (_on_intro_skipped)
+
+
+## A touch skipped the room's entrance: its sounds still playing stop now (none still due: the room has dropped them).
+func _on_intro_skipped() -> void:
+	for p in intro_players:
+		if is_instance_valid(p):
+			p.stop()
+			p.queue_free()
+	intro_players = []
 
 
 ## Play: with motion on the dice are thrown first (they lift, with a haptic, and fly up the screen as the room's camera
@@ -3411,6 +3429,7 @@ func _build() -> void:
 	room.pushed.connect(_play_now)
 	room.applied.connect(_menu_look)
 	room.cue.connect(_on_room_cue)
+	room.skipped.connect(_on_intro_skipped)
 	main_menu.visible = false
 	game_menu = _overlay(Color(0, 0, 0, 0.62))
 	add_child(game_menu)
@@ -5267,16 +5286,38 @@ func _cue_wait() -> void:
 
 ## Any touch stops the pulse at once (a tap that rebuilds the page stops it too, and restarts the idle wait). On the main
 ## menu any touch also ends the room's entrance at once and makes its idle rattle wait again (Room.touched).
+## The skip (Ben, 2026-12-01): a touch while the entrance is shown only skips it. It and the rest of that touch, to its
+## release, are marked handled here, before the menu's buttons see them (the engine sends a touch to every _input before
+## the GUI, and a handled one goes no further), so the skip never also presses PLAY or a link. On a phone one touch comes
+## as a screen touch then an emulated mouse press, and its two releases: the presses are counted and the skip holds until
+## each is released. Buttons answer from the next touch on. Losing the app's focus ends it (a release may never come).
 func _input(ev: InputEvent) -> void:
-	if not ((ev is InputEventMouseButton or ev is InputEventScreenTouch) and ev.pressed):
+	var pointer: bool = ev is InputEventMouseButton or ev is InputEventScreenTouch
+	if skip_tap and (pointer or ev is InputEventMouseMotion or ev is InputEventScreenDrag):
+		get_viewport().set_input_as_handled()
+		if pointer:
+			skip_downs += 1 if ev.pressed else -1
+			if skip_downs <= 0:
+				skip_tap = false   # that touch is over
+				skip_downs = 0
+		return
+	if not (pointer and ev.pressed):
 		return
 	if not cue_tweens.is_empty():
 		_cue_stop()
 	if room != null and main_menu != null and main_menu.visible:
+		var skipping: bool = room.entering()
 		room.touched()
+		if skipping:
+			skip_tap = true
+			skip_downs = 1
+			get_viewport().set_input_as_handled()
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		skip_tap = false   # a skip's release may never come: the next touch is a touch
+		skip_downs = 0
 	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_read_reduce_motion()
 		if s != null and is_inside_tree():

@@ -24,6 +24,12 @@
 ##   phone's would; the white ring is the finger (the tool's, not the game's).
 ## godot --path . --fixed-fps 60 --audio-driver Dummy --script res://tools/room_shots.gd -- clip=reduce   -> clip_reduce/: the same touches with Reduce Motion on from the first frame
 ##   then: python3 build/room_tools/mux_clip.py . motion   (the frames and the sounds the game asked for, at their frames, as menu_motion.mp4)
+##   fps=<n>: the Master bows at n frames a second (Room.BOW_FPS_CHOICES; the build plays Room.BOW_FPS). out=<name>: the
+##   frames in clip_<name>/ and the list in clip_<name>_sounds.txt (mux with <name>). skip=<s>: a skip clip: a tap on Play s
+##   seconds into the entrance (it only skips: the menu is finished at once and the entrance's sounds stop, the list
+##   says "stop" there), then 3 s later a tap on Play that throws. For example:
+##   godot --path . --fixed-fps 60 --audio-driver Dummy --script res://tools/room_shots.gd -- clip=motion fps=8 out=motion_8fps
+##   godot --path . --fixed-fps 60 --audio-driver Dummy --script res://tools/room_shots.gd -- clip=motion skip=1.9 out=motion_skip
 ## godot --path . --audio-driver Dummy --script res://tools/room_shots.gd -- pressed=1   -> build/room_shots/pressed_<thing>_1290x2796[_still].png:
 ##   each of the four tappable things held down at 430 x 932, with motion on (the dip, the shrink, brighter) and with still
 ##   on (brighter only), and pressed_brightness.txt: the dice's box and each link's area, at rest and held, in the still frame
@@ -45,6 +51,9 @@ var h
 var lines: PackedStringArray = []
 var bars := false   # bars=1: the unsafe zones drawn as red bars over the stills (off: the picture as the phone shows it)
 var tag := ""   # tag=<word>: added to every still's file name (menu<tag>_<size>.png)
+var bow_fps := 0.0   # fps=<n>: the Master's bowing speed in a clip (0: the room's own, Room.BOW_FPS)
+var skip_at := -1.0  # skip=<s>: the skip clip (see the top of the file)
+var out_name := ""   # out=<name>: the clip's folder and list are named for it (else the clip's kind)
 
 
 ## The finger in a clip or a pressed still: a ring over the phone's picture where a touch is down.
@@ -69,6 +78,12 @@ func _initialize() -> void:
 			tag = a.substr(4)
 		if a == "bars=1":
 			bars = true
+		if a.begins_with("fps="):
+			bow_fps = float(a.substr(4))
+		if a.begins_with("skip="):
+			skip_at = float(a.substr(5))
+		if a.begins_with("out="):
+			out_name = a.substr(4)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	root.size = Vector2i(393, 852)
 	vp = SubViewport.new()
@@ -541,6 +556,8 @@ func _launch(device: String, reduce: bool) -> void:
 	# as it becomes ready (before its first frame is drawn): a last match is kept, so LAST MATCH is on and all four things can be pressed
 	h.ready.connect(func():
 		made.last_log = made.log
+		if bow_fps > 0.0:
+			made.room.bow_fps = bow_fps
 		made._refresh()
 		if made.safe_bars != null:
 			made.safe_bars.visible = bars, CONNECT_ONE_SHOT)
@@ -549,7 +566,8 @@ func _launch(device: String, reduce: bool) -> void:
 
 ## clip=motion / clip=reduce: see the top of the file. Each frame is 1/60 s of the game's clock (--fixed-fps 60).
 func _clip(kind: String) -> void:
-	var dir := "%s/clip_%s" % [DIR, kind]
+	var name: String = out_name if out_name != "" else kind
+	var dir := "%s/clip_%s" % [DIR, name]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + "/" + f))
@@ -558,21 +576,34 @@ func _clip(kind: String) -> void:
 	var sounds: Array = ["frame\tseconds\tsound\thaptic ms\tdB"]
 	await _launch("iphone15_max", reduce)
 	h.fed.connect(func(sound: String, ms: int, db: float): sounds.append("%d\t%.3f\t%s\t%d\t%.1f" % [now[0], now[0] / 60.0, sound if sound != "" else "-", ms, db]))
-	# the script: seconds -> what the finger does. Motion: the entrance (2.4 s) and 20 s of idle first; Reduce Motion: 3 s.
+	# the script: seconds -> what the finger does. Motion: the entrance (Room.ENTER_S) and 20 s of idle first; Reduce Motion: 3 s.
 	var away := Vector2(60, 420)   # off every tap area
 	var plan := []
 	var t: float = 3.0 if reduce else Room.ENTER_S + 20.0 + 0.6
-	for key in ["play", "main_rules", "last_log", "notes"]:
-		plan.append([t, "down", key])
-		plan.append([t + 1.0, "slide", key])   # held for a second, then the finger slides off: nothing opens
-		plan.append([t + 1.25, "up", key])
-		t += 1.9
+	if skip_at >= 0.0:
+		# the skip clip: a whole tap on Play during the entrance only skips it; 3 s later a tap on Play throws
+		plan.append([skip_at, "down", "play"])
+		plan.append([skip_at + 0.15, "tap_up", "play"])
+		t = skip_at + 3.0
+	else:
+		for key in ["play", "main_rules", "last_log", "notes"]:
+			plan.append([t, "down", key])
+			plan.append([t + 1.0, "slide", key])   # held for a second, then the finger slides off: nothing opens
+			plan.append([t + 1.25, "up", key])
+			t += 1.9
 	plan.append([t, "down", "play"])
 	plan.append([t + 0.15, "tap_up", "play"])
 	var frames: int = int(round((t + 0.15 + (0.0 if reduce else Room.PUSH_S) + 1.5) * 60.0))
 	var notes: Array = []
+	var hooked := false
 	for i in frames:
 		now[0] = i
+		if not hooked and h.room != null:
+			# the table screen is made ready with the first frame (not while this script starts up): hooked then. A skip stops
+			# the entrance's sounds that are playing: the list says where, so the clip's track stops them there too
+			hooked = true
+			h.room.skipped.connect(func(): sounds.append("%d\t%.3f\tstop\t0\t0.0" % [now[0], now[0] / 60.0]))
+			print("clip ", name, ": the Master bows at ", h.room.bow_fps, " frames a second")
 		while not plan.is_empty() and plan[0][0] * 60.0 <= i:
 			var s: Array = plan.pop_front()
 			var at: Vector2 = h.btn[s[2]].get_global_rect().get_center() if h.btn.has(s[2]) and is_instance_valid(h.btn[s[2]]) else away
@@ -586,10 +617,10 @@ func _clip(kind: String) -> void:
 		vp.get_texture().get_image().save_jpg(ProjectSettings.globalize_path("%s/%04d.jpg" % [dir, i + 1]), 0.9)
 		if i == 0:
 			print("clip ", kind, ", the first frame: room running ", h.room.running, ", hold ", h.room.hold, ", entering ", h.room.entering(), ", clock ", h.room.clock)
-	var f := FileAccess.open("%s/clip_%s_sounds.txt" % [DIR, kind], FileAccess.WRITE)
+	var f := FileAccess.open("%s/clip_%s_sounds.txt" % [DIR, name], FileAccess.WRITE)
 	f.store_string("\n".join(PackedStringArray(sounds)) + "\n\ntouches (frame, seconds, what):\n" + "\n".join(PackedStringArray(notes)) + "\n")
 	f.close()
-	print("clip ", kind, ": ", frames, " frames, ", sounds.size() - 1, " sounds and haptics asked for, menu up: ", h.main_menu.visible)
+	print("clip ", name, ": ", frames, " frames, ", sounds.size() - 1, " sounds and haptics asked for, menu up: ", h.main_menu.visible)
 	TableScreen.fake_reduce = false
 
 

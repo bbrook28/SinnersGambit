@@ -2202,7 +2202,8 @@ func test_motion() -> void:
 		room.hold and not room.running and room.clock == 0.0 and room.enter_at == -1.0 and not room.entering() and all_one.call(lights.call()) and all_one.call(lettering.call())
 		and en.flame == [1.0, 1.0] and en.pool == 1.0 and room.nodes.candle_left_flame.scale == Vector2.ONE and room.nodes.candle_right_flame.scale == Vector2.ONE and room.table_pic.modulate == Color(1, 1, 1, 1)
 		and dice_at_rest() and room.shine_pos() == -1.0 and room.letters.ui_play_label.mat.get_shader_parameter("shine_at") == -1.0
-		and room.text_alpha() == 1.0 and room.play_alpha() == 1.0 and cues.is_empty() and h.fx_n == 0 and room.fade_at == -1.0)
+		and room.text_alpha() == 1.0 and room.play_alpha() == 1.0 and cues.is_empty() and h.fx_n == 0 and room.fade_at == -1.0
+		and room.master_frame() == 0 and room.bow_at == -1.0)   # held: the Master on frame 0, not bowing (Reduce Motion removes movement)
 	# motion comes on after a held first showing: no entrance, the idle counted from now
 	h.animate = true
 	h.reduce_motion = false   # a headless run reports Reduce Motion on
@@ -2244,88 +2245,126 @@ func test_motion() -> void:
 	var m0: float = room.master_mat.get_shader_parameter("own")
 	go.call(0.85)
 	var m1: float = room.master_mat.get_shader_parameter("own")
-	go.call(1.19)
-	var no_roll: bool = cues.is_empty()
-	go.call(1.21)
-	check("entrance, 0.50 to 1.20 the Master comes out of the dark, sine (%.2f, %.2f, then %.2f); at 1.20 the roll's sound is asked for once" % [m0, m1, room.master_mat.get_shader_parameter("own")],
-		m0 == 0.0 and absf(m1 - 0.5) < 0.0001 and room.master_mat.get_shader_parameter("own") == 1.0 and no_roll and cues == [["dice_roll", 0.0]] and h.fx_last == ["dice_roll", 0])
+	check("entrance, 0.50 to 1.20 the Master comes out of the dark, sine (%.2f, %.2f)" % [m0, m1], m0 == 0.0 and absf(m1 - 0.5) < 0.0001)
+	# the bowing (Ben, 2026-12-01: "the bowing starts as soon as the Master is visible, before the lights are fully up"):
+	# from BOW_AT, when the Master's own light is MASTER_VISIBLE (0.25) of its level, frame 0 first, then bow_fps frames a second
+	var bow := []
+	var at_grid := func(fi: int) -> bool:
+		var at: AtlasTexture = room.nodes.master.get_child(0).texture
+		return at.region.position == Vector2((fi % Room.MASTER_GRID.x) * at.region.size.x, floori(fi / float(Room.MASTER_GRID.x)) * at.region.size.y)
+	go.call(Room.BOW_AT - 0.001)
+	bow.append(room.master_frame() == 0 and at_grid.call(0) and room.master_mat.get_shader_parameter("own") < Room.MASTER_VISIBLE)
+	go.call(Room.BOW_AT + 0.001)
+	bow.append(room.master_frame() == 0 and absf(room.master_mat.get_shader_parameter("own") - Room.MASTER_VISIBLE) < 0.005 and absf(room.bow_at - Room.BOW_AT) < 0.000001)
+	go.call(Room.BOW_AT + 1.0 / room.bow_fps + 0.001)
+	bow.append(room.master_frame() == 1 and at_grid.call(1))
+	go.call(Room.BOW_AT + 7.0 / room.bow_fps + 0.001)   # frame 7: the second row of the grid
+	bow.append(room.master_frame() == 7 and at_grid.call(7))
+	var bow_tex: AtlasTexture = room.nodes.master.get_child(0).texture
+	check("entrance, the bowing: frame 0 until %.3f s (the Master's own light at %.2f), then %d frames a second through the %d x %d grid of %s frames (%s)" % [Room.BOW_AT, Room.MASTER_VISIBLE, int(room.bow_fps), Room.MASTER_GRID.x, Room.MASTER_GRID.y, str(bow_tex.region.size), str(bow)],
+		not bow.has(false) and room.master_frames == 24 and Room.MASTER_GRID == Vector2i(6, 4) and bow_tex.region.size.x == bow_tex.region.size.y
+		and bow_tex.atlas.get_width() == bow_tex.region.size.x * 6 and bow_tex.atlas.get_height() == bow_tex.region.size.y * 4
+		and Room.BOW_AT > Room.ENTER_MASTER[0] and Room.BOW_AT < Room.LIGHTS_FULL and Room.BOW_FPS == 12.0 and Room.BOW_FPS_CHOICES == [12.0, 8.0] and room.bow_fps == Room.BOW_FPS)
+	# the lights full at LIGHTS_FULL, a beat (BEAT_S) with nothing coming in, then the dice and the roll's sound at ROLL_AT
+	var beat := []
+	go.call(Room.LIGHTS_FULL - 0.01)
+	beat.append(room.master_mat.get_shader_parameter("own") < 1.0 and cues.is_empty())
+	go.call(Room.LIGHTS_FULL + 0.01)
+	var lit_now: Dictionary = room.enter_now()
+	beat.append(room.master_mat.get_shader_parameter("own") == 1.0 and lit_now.flame == [1.0, 1.0] and lit_now.lit == [1.0, 1.0] and lit_now.master == 1.0 and lit_now.ambient == 1.0 and cues.is_empty())
+	go.call(Room.ROLL_AT - 0.01)
+	var still_out := true
+	for d in Room.DICE:
+		still_out = still_out and die_drawn(d[0]).x - d[2] / 2.0 >= Room.W
+	beat.append(still_out and cues.is_empty() and room.enter_now().pool == 0.0 and lettering.call()[0] == 0.0)
+	go.call(Room.ROLL_AT + 0.01)
+	beat.append(cues == [["dice_roll", 0.0]] and h.fx_last == ["dice_roll", 0])
+	check("entrance, the lights full at %.2f, then a beat of %.2f s with nothing coming in (the dice still past the right edge, no sound), then at %.2f the roll's sound is asked for once (%s)" % [Room.LIGHTS_FULL, Room.BEAT_S, Room.ROLL_AT, str(beat)],
+		not beat.has(false) and absf(Room.ROLL_AT - Room.LIGHTS_FULL - Room.BEAT_S) < 0.000001 and Room.BEAT_S > 0.0 and Room.ROLL_ORDER.size() - 1 == 2
+		and absf(Room.DICE_IN - (Room.ROLL_AT + Room.ROLL_GAP * (Room.ROLL_ORDER.size() - 1) + Room.ROLL_S)) < 0.000001)
 	# the dice: five, then the skull, then the two, 0.07 s apart, 0.50 s each, 1.25 turns; a squash on landing; each ends at rest
+	var r0: float = Room.ROLL_AT
 	var rolled := []
-	go.call(1.25)
+	go.call(r0 + 0.05)
 	rolled.append(room.dice_pics.dice_five.rotation > 0.0 and die_drawn("dice_five").x < Room.W + 39.0 and die_drawn("dice_skull").x - 29.0 >= Room.W and absf(rad_to_deg(room.dice_pics.dice_skull.rotation) - 450.0) < 0.001)
-	go.call(1.701)
+	go.call(r0 + 0.501)
 	rolled.append(room.dice_pics.dice_five.position == Vector2.ZERO and room.dice_pics.dice_five.rotation == 0.0 and room.dice_pics.dice_skull.position != Vector2.ZERO and cues.size() == 2)
-	go.call(1.75)
+	go.call(r0 + 0.55)
 	rolled.append(room.dice_pics.dice_five.scale.x > 1.05 and room.dice_pics.dice_five.scale.y < 0.95 and room.dice_pics.dice_five.position == Vector2.ZERO)
-	go.call(1.771)
+	go.call(r0 + 0.571)
 	rolled.append(room.dice_pics.dice_skull.position == Vector2.ZERO and room.dice_pics.dice_skull.rotation == 0.0 and room.dice_pics.dice_two.position != Vector2.ZERO and cues.size() == 3)
-	go.call(1.841)
+	go.call(Room.DICE_IN + 0.001)
 	rolled.append(room.dice_pics.dice_two.position == Vector2.ZERO and room.dice_pics.dice_two.rotation == 0.0 and cues.size() == 4 and cues.slice(1) == [["die_land", 0.0], ["die_land", 0.0], ["die_land", 0.0]])
 	var pool_end: float = room.table_mat.get_shader_parameter("dice_on")
-	go.call(1.95)
+	go.call(Room.DICE_IN + 0.11)
 	rolled.append(dice_at_rest() and pool_end == 1.0)
-	check("entrance, 1.20 to 1.84 the dice roll in from past the right edge, the five, the skull, the two, 0.07 s apart, 1.25 turns each; a squash on landing; each lands exactly at its rest rect and turn with its landing sound; the dice's pool is up with them (%s)" % str(rolled), not rolled.has(false) and rolled.size() == 6)
+	check("entrance, %.2f to %.2f the dice roll in from past the right edge, the five, the skull, the two, 0.07 s apart, 1.25 turns each; a squash on landing; each lands exactly at its rest rect and turn with its landing sound; the dice's pool is up with them (%s)" % [Room.ROLL_AT, Room.DICE_IN, str(rolled)], not rolled.has(false) and rolled.size() == 6)
 	var text := []
-	go.call(1.85)
+	go.call(Room.ENTER_TEXT[0])
 	text.append(lettering.call() == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-	go.call(2.05)
+	go.call(Room.ENTER_PLAY[0])   # half way through the text's fade, PLAY's start
 	text.append(absf(room.text_alpha() - 0.5) < 0.0001 and room.play_alpha() == 0.0 and absf(lettering.call()[0] - 0.5) < 0.0001 and lettering.call()[6] == 0.0)
-	go.call(2.25)
+	go.call(Room.ENTER_TEXT[1])
 	text.append(room.text_alpha() == 1.0 and room.play_alpha() > 0.5 and room.play_alpha() < 1.0 and room.shine_pos() == -1.0)
-	go.call(2.401)
+	var e: float = Room.ENTER_S
+	go.call(e + 0.001)
 	text.append(all_one.call(lettering.call()) and room.enter_at == -1.0 and settled.call())
 	var s0: float = room.shine_pos()
-	go.call(2.95)
+	go.call(e + 0.55)
 	var s1: float = room.shine_pos()
 	var s1_drawn: float = room.letters.ui_play_label.mat.get_shader_parameter("shine_at")
-	go.call(3.51)
+	go.call(e + 1.11)
 	text.append(absf(s0 - (-Room.SHINE_BAND / 2.0)) < 0.01 and absf(s1 - 0.5) < 0.0001 and absf(s1_drawn - s1) < 0.000001 and room.shine_pos() == -1.0 and room.letters.ui_play_label.mat.get_shader_parameter("shine_at") == -1.0)
-	check("entrance, 1.85 to 2.25 the title, links and version fade in, 2.05 to 2.40 PLAY, the last thing; at 2.40 it is over and every level is at its end; then the first shine crosses PLAY, 2.40 to 3.50 (%s)" % str(text), not text.has(false) and text.size() == 5 and cues.size() == 4
+	check("entrance, %.2f to %.2f the title, links and version fade in, %.2f to %.2f PLAY, the last thing; at %.2f it is over and every level is at its end; then the first shine crosses PLAY (%s)" % [Room.ENTER_TEXT[0], Room.ENTER_TEXT[1], Room.ENTER_PLAY[0], Room.ENTER_PLAY[1], e, str(text)],
+		not text.has(false) and text.size() == 5 and cues.size() == 4 and absf(Room.ENTER_PLAY[0] - (Room.ENTER_TEXT[0] + Room.ENTER_TEXT[1]) / 2.0) < 0.000001 and Room.ENTER_TEXT[0] > Room.DICE_IN
 		and room.letters.ui_play_label.mat.get_shader_parameter("shine_band") == Room.SHINE_BAND and room.letters.ui_play_label.mat.get_shader_parameter("shine_gain") == Room.SHINE_LIGHT)
-	# the idle: a die rocks every 5.5 s (the five, the skull, the two), 2.75 s before each shine; the one rattle 8 s after the entrance
+	go.call(Room.BOW_AT + 49.0 / room.bow_fps + 0.001)   # past the 24 frames twice: frame 49 is frame 1
+	check("the bowing goes on round its loop after the entrance (frame %d at %.2f s)" % [room.master_frame(), room.clock], room.master_frame() == 1 and at_grid.call(1) and absf(room.bow_at - Room.BOW_AT) < 0.000001)
+	# the idle, counted from the entrance's end e: a die rocks every 5.5 s (the five, the skull, the two), 2.75 s before
+	# each shine; the one rattle 8 s after the entrance
 	var idle := []
 	var peak: float = Room.ROCK[3] * 0.125   # the first swing's peak
-	go.call(5.15 + peak)
+	go.call(e + 2.75 + peak)
 	idle.append(absf(rad_to_deg(room.dice_pics.dice_five.rotation) - 3.0 * 0.875) < 0.0001 and absf(die_drawn("dice_five").y - (Room.slot_of(room.table, "dice_five").rect.get_center().y - 1.5 * 0.875)) < 0.001
 		and room.dice_pics.dice_skull.rotation == 0.0 and room.dice_pics.dice_two.rotation == 0.0 and room.nodes.dice_five.get_child(0).position == Vector2(room.nodes.dice_five.get_child(0).get_meta("rest")))
-	go.call(5.15 + Room.ROCK[3] + 0.001)
+	go.call(e + 2.75 + Room.ROCK[3] + 0.001)
 	idle.append(dice_at_rest())
-	go.call(7.90 + 0.55)
+	go.call(e + 5.50 + 0.55)
 	idle.append(absf(room.shine_pos() - 0.5) < 0.0001)
-	go.call(10.39)
+	go.call(e + 7.99)
 	idle.append(not room.rattled and cues.size() == 4)
-	go.call(10.40 + Room.RATTLE[3] / 12.0)   # the rattle's first peak
+	go.call(e + 8.00 + Room.RATTLE[3] / 12.0)   # the rattle's first peak
 	var all_turned := true
 	for nm in room.dice_pics:
 		all_turned = all_turned and absf(absf(rad_to_deg(room.dice_pics[nm].rotation)) - 5.0 * (1.0 - 1.0 / 12.0)) < 0.0001
 	idle.append(room.rattled and all_turned and cues.size() == 5 and cues[4] == ["dice_roll", Room.RATTLE_DB] and h.fx_last == ["dice_roll", 0])
-	# the skull's rock would start at 10.65, 0.25 s after the rattle's start: skipped (Ben, 2026-11-30). Once the rattle has
-	# ended (10.85) every die is at rest, where that rock's second swing would have had the skull turned
-	go.call(10.875)
+	# the skull's rock would start at e + 8.25, 0.25 s after the rattle's start: skipped (Ben, 2026-11-30). Once the rattle
+	# has ended (e + 8.45) every die is at rest, where that rock's second swing would have had the skull turned
+	go.call(e + 8.475)
 	idle.append(dice_at_rest() and room.rock_skip == 1 and room.rock_n == 1)
-	go.call(11.26)
+	go.call(e + 8.86)
 	idle.append(dice_at_rest())
-	go.call(16.15 + peak)
+	go.call(e + 13.75 + peak)
 	idle.append(absf(rad_to_deg(room.dice_pics.dice_two.rotation) - 3.0 * 0.875) < 0.0001 and room.dice_pics.dice_five.rotation == 0.0 and room.dice_pics.dice_skull.rotation == 0.0)
-	go.call(26.0)
+	go.call(e + 23.6)
 	idle.append(cues.size() == 5 and dice_at_rest())   # no second rattle without a touch
-	# a touch at 30.65: the rattle is due at 38.65. The rock at 32.65 (the two) is 6 s clear of it and plays; the rock at
-	# 38.15 (the five) would start 0.5 s before the rattle's start and is skipped; the rock at 43.65 (the skull) plays
-	go.call(30.65)
+	# a touch at e + 28.25: the rattle is due at e + 36.25. The rock at e + 30.25 (the two) is 6 s clear of it and plays; the
+	# rock at e + 35.75 (the five) would start 0.5 s before the rattle's start and is skipped; the one at e + 41.25 (the skull) plays
+	go.call(e + 28.25)
 	room.touched()
-	go.call(32.65 + peak)
+	go.call(e + 30.25 + peak)
 	idle.append(absf(rad_to_deg(room.dice_pics.dice_two.rotation) - 3.0 * 0.875) < 0.0001 and room.rock_skip == -1)
-	go.call(38.15 + peak)
+	go.call(e + 35.75 + peak)
 	idle.append(dice_at_rest() and room.rock_skip == 6 and cues.size() == 5)
-	go.call(38.64)
+	go.call(e + 36.24)
 	idle.append(cues.size() == 5 and dice_at_rest())
-	go.call(38.66)
+	go.call(e + 36.26)
 	idle.append(cues.size() == 6 and cues[5] == ["dice_roll", Room.RATTLE_DB])
-	go.call(43.65 + peak)
+	go.call(e + 41.25 + peak)
 	idle.append(absf(rad_to_deg(room.dice_pics.dice_skull.rotation) - 3.0 * 0.875) < 0.0001 and room.dice_pics.dice_five.rotation == 0.0 and room.rock_skip == -1)
-	go.call(44.3)
+	go.call(e + 41.9)
 	idle.append(dice_at_rest())
-	check("idle: the five rocks at 5.15 (3 degrees, 1.5 points of lift, fading, its shadow where it was) and the two at 16.15, each back exactly at rest; the shine again at 7.90; the rattle once at 10.40 (all three, 5 degrees, the roll's sound at -8 dB), not again until a touch and 8 s; a rock that would start less than 1 s after the rattle's start (the skull's, 10.65) or before it (38.15, the rattle at 38.65) is skipped, and the rocks clear of it play (%s)" % str(idle),
+	check("idle, from the entrance's end (%.2f): the five rocks 2.75 s later (3 degrees, 1.5 points of lift, fading, its shadow where it was) and the two 13.75 s later, each back exactly at rest; the shine again at 5.50; the rattle once at 8.00 (all three, 5 degrees, the roll's sound at -8 dB), not again until a touch and 8 s; a rock that would start less than 1 s after the rattle's start (the skull's, 8.25) or before it (35.75, the rattle at 36.25) is skipped, and the rocks clear of it play (%s)" % [e, str(idle)],
 		not idle.has(false) and idle.size() == 15 and Room.IDLE_S == 5.5 and Room.SHINE_AFTER == 2.75 and Room.RATTLE_AFTER == 8.0 and Room.ROCK == [3.0, 1.5, 2.0, 0.6] and Room.RATTLE == [5.0, 2.5, 3.0, 0.45]
 		and Room.ROCK_CLEAR == 1.0 and Room.ROCK[3] < Room.ROCK_CLEAR)
 	# the throw: Play, with motion on
@@ -2373,24 +2412,99 @@ func test_motion() -> void:
 	go.call(back_at + 0.851)
 	back.append(all_one.call(lettering.call()) and dice_at_rest())
 	check("back on the menu from a match or a card: no entrance, the dice exactly at rest, and the lettering's 0.6 s fade as before, now on the room's clock: nothing until 0.25 s, half at 0.55, there at 0.85 (%s)" % str(back), not back.has(false) and back.size() == 4)
-	# a touch anywhere during the entrance ends it at once; the tap areas work from 0.00
+	# the skip (Ben, 2026-12-01): "a tap anywhere during the intro jumps straight to the finished menu: lights full, the
+	# Master bowing, the dice in place, and any intro sounds stopped or skipped. The skip tap must not also press PLAY or a
+	# link; buttons only respond once the intro is finished or skipped." (This replaces the tap areas working from 0.00.)
+	var skips := [0]
+	room.skipped.connect(func(): skips[0] += 1)
 	cold.call()
 	go.call(0.60)
-	var mid_dark: bool = room.entering() and lettering.call()[0] == 0.0
+	var mid_dark: bool = room.entering() and lettering.call()[0] == 0.0 and room.master_frame() == 0
 	touch(h.global_position + Vector2(8, 8), true)
 	touch(h.global_position + Vector2(8, 8), false)
 	var ended: bool = settled.call() and dice_at_rest() and all_one.call(lettering.call()) and room.nodes.candle_right_flame.scale.x == 1.0
+	var bow_from: float = room.bow_at
 	go.call(room.clock + 3.0)
-	check("a touch anywhere during the entrance sets it to its end at once, and none of its sounds follow", mid_dark and ended and cues.is_empty() and absf(room.touch_at - 0.60) < 0.0001)
+	check("a touch anywhere during the entrance sets it to its end at once (lights full, the dice in place, the lettering there), the Master bows from the touch (%.2f; frame %d 3 s on), and none of its sounds follow" % [bow_from, room.master_frame()],
+		mid_dark and ended and cues.is_empty() and absf(room.touch_at - 0.60) < 0.0001 and absf(bow_from - 0.60) < 0.0001 and room.master_frame() == int(3.0 * room.bow_fps) % room.master_frames and skips[0] == 1)
+	# the skip touch on Play: it skips and does nothing else; the next touch is a press
 	cold.call()
 	go.call(0.30)
 	n0 = h.fx_n
 	touch(centre("play"), true)
-	var down_ok: bool = h.fx_n == n0 + 1 and not room.entering() and absf(room.dice_pics.dice_five.scale.x - Room.PRESS_SCALE) < 0.0001
+	var skip_down: bool = (h.fx_n == n0 and not room.entering() and settled.call() and dice_at_rest() and all_one.call(lettering.call()) and press_seen("play") == [1.0, 1.0, 0.0]
+		and room.press_amount("ui_play") == 0.0 and h.press_slot == "" and absf(room.bow_at - room.clock) < 0.000001 and h.skip_tap)
+	slide(centre("play") + Vector2(3, 3))
 	touch(centre("play"), false)
-	check("the tap areas work from 0.00: a touch on Play 0.30 s in is a press, ends the entrance, and its release throws the dice from where they rest (not from the way in)", down_ok and room.push_at >= 0.0 and h.fx_last == ["", 25]
-		and room.die_pose(0).ground == Vector2.ZERO and room.die_pose(0).turn == 0.0 and settled.call())
+	await frames(1)
+	var skip_up: bool = h.fx_n == n0 and room.push_at == -1.0 and h.menu_block == null and h.main_menu.visible and not h.skip_tap and can_tap("play") and press_seen("play") == [1.0, 1.0, 0.0]
+	var f0: int = room.master_frame()
+	go.call(room.clock + 0.25)
+	var bowing: bool = room.master_frame() == f0 + int(0.25 * room.bow_fps)
+	check("a skip touch on Play 0.30 s in: the menu is finished at once, the Master bowing (frame %d, then %d), and the touch is not a press: no press look, sound or haptic, and its release throws nothing (%s, %s, %s)" % [f0, room.master_frame(), str(skip_down), str(skip_up), str(bowing)],
+		skip_down and skip_up and bowing and skips[0] == 2)
+	touch(centre("play"), true)
+	var press_ok: bool = h.fx_n == n0 + 1 and h.fx_last == ["press", 10] and absf(room.dice_pics.dice_five.scale.x - Room.PRESS_SCALE) < 0.0001
+	touch(centre("play"), false)
+	check("then the next touch on Play is a press, and its release throws the dice from where they rest", press_ok and room.push_at >= 0.0 and h.fx_last == ["", 25]
+		and room.die_pose(0).ground == Vector2.ZERO and room.die_pose(0).turn == 0.0 and settled.call() and skips[0] == 2)
 	go.call(room.clock + 0.5)
+	# the skip touch on a link: How to play does not open; the next tap on it does
+	h.main_menu.visible = true
+	h._refresh()
+	cold.call()
+	go.call(0.30)
+	n0 = h.fx_n
+	touch(centre("main_rules"), true)
+	touch(centre("main_rules"), false)
+	await frames(1)
+	var link_skip: bool = not h.rules_page.visible and h.main_menu.visible and h.fx_n == n0 and not room.entering() and skips[0] == 3
+	touch(centre("main_rules"), true)
+	touch(centre("main_rules"), false)
+	await frames(1)
+	check("a skip touch on HOW TO PLAY: nothing opens and nothing is asked for; the next tap opens How to play (%s)" % str(link_skip), link_skip and h.rules_page.visible and h.fx_n == n0 + 1)
+	tap("rules_done")
+	# the skip stops the entrance's sounds that are playing (the roll, 0.55 s long), and none still due follow
+	cold.call()
+	go.call(Room.ROLL_AT + 0.05)
+	var playing: Array = h.intro_players.filter(func(p): return is_instance_valid(p))
+	var had: bool = cues == [["dice_roll", 0.0]] and playing.size() == 1 and playing[0].stream == h.SFX.dice_roll
+	touch(h.global_position + Vector2(8, 8), true)
+	touch(h.global_position + Vector2(8, 8), false)
+	var stopped := true
+	for p in playing:
+		stopped = stopped and (not is_instance_valid(p) or (p.is_queued_for_deletion() and not p.playing))
+	go.call(room.clock + 3.0)
+	check("a skip after the dice began rolling in stops the roll's sound that is playing, and no landing follows (had %s, %d playing; cues after %s)" % [str(had), playing.size(), str(cues)],
+		had and stopped and h.intro_players.is_empty() and cues == [["dice_roll", 0.0]] and skips[0] == 4)
+	# a touch after the entrance is not a skip: it is a press as before
+	n0 = h.fx_n
+	touch(centre("main_rules"), true)
+	var after_ok: bool = h.fx_n == n0 + 1 and not h.skip_tap
+	slide(h.global_position + Vector2(8, 8))
+	touch(h.global_position + Vector2(8, 8), false)
+	check("after the entrance a touch is no skip: a press at once (and nothing is skipped)", after_ok and skips[0] == 4)
+	# a phone's skip touch: a screen touch, then the mouse press the engine makes from it, then the two releases. All four
+	# are held back; the next touch is a press
+	cold.call()
+	go.call(0.30)
+	n0 = h.fx_n
+	var at_play := centre("play")
+	for ev in [[true, true], [false, true], [true, false], [false, false]]:   # [a screen touch?, down?]
+		if ev[0]:
+			var st := InputEventScreenTouch.new()
+			st.pressed = ev[1]
+			st.position = at_play
+			root.push_input(st, true)
+		else:
+			touch(at_play, ev[1])
+	await frames(1)
+	var phone_skip: bool = h.fx_n == n0 and not h.skip_tap and h.skip_downs == 0 and room.push_at == -1.0 and h.main_menu.visible and skips[0] == 5
+	touch(at_play, true)
+	var phone_next: bool = h.fx_n == n0 + 1 and h.fx_last == ["press", 10]
+	slide(h.global_position + Vector2(8, 8))
+	touch(h.global_position + Vector2(8, 8), false)
+	check("a phone's skip touch (a screen touch and its emulated mouse press, then both releases) only skips; the next touch is a press (%s, %s)" % [str(phone_skip), str(phone_next)], phone_skip and phone_next)
 	# a card over the menu: the room's sounds wait
 	h.main_menu.visible = true
 	h._refresh()
@@ -2417,15 +2531,15 @@ func test_motion() -> void:
 	n0 = h.fx_n
 	var held := []
 	held.append(room.hold and room.quiet and not room.running and room.enter_at == -1.0 and room.clock == 0.0 and dice_at_rest() and all_one.call(lettering.call()) and cues.is_empty())
-	room._process(1.19)
+	room._process(Room.ROLL_AT - 0.01)
 	held.append(cues.is_empty())
-	room._process(0.02)   # 1.21: the roll, due at 1.20
+	room._process(0.02)   # just past ROLL_AT: the roll
 	held.append(cues == [["dice_roll", 0.0]])
-	room._process(0.64)   # 1.85: the three landings, due at 1.70, 1.77 and 1.84
+	room._process(Room.DICE_IN - Room.ROLL_AT)   # just past DICE_IN: the three landings, the last at DICE_IN
 	held.append(cues == [["dice_roll", 0.0], ["die_land", 0.0], ["die_land", 0.0], ["die_land", 0.0]] and h.fx_n == n0 + 4)
-	room._process(Room.ENTER_S + Room.RATTLE_AFTER - 1.85 - 0.01)   # 10.39
+	room._process(Room.ENTER_S + Room.RATTLE_AFTER - (Room.DICE_IN + 0.01) - 0.01)   # a hair before the rattle
 	held.append(cues.size() == 4)
-	room._process(0.02)   # 10.41: the rattle's sound, due at 10.40
+	room._process(0.02)   # a hair after: the rattle's sound, due at ENTER_S + RATTLE_AFTER
 	held.append(cues.size() == 5 and cues[4] == ["dice_roll", Room.RATTLE_DB] and h.fx_last == ["dice_roll", 0])
 	room._process(20.0)
 	held.append(cues.size() == 5)   # once, until a touch
@@ -2436,7 +2550,8 @@ func test_motion() -> void:
 	room._process(0.02)
 	held.append(cues.size() == 6 and cues[5] == ["dice_roll", Room.RATTLE_DB])
 	held.append(room.clock == 0.0 and not room.running and dice_at_rest() and all_one.call(lettering.call()) and room.shine_pos() == -1.0 and not room.dust.emitting)
-	check("Reduce Motion on at a cold launch: nothing moves and the clock stays at zero, and the sounds come as with motion on: the roll at 1.20, the three landings by 1.84, the rattle's once at 10.40 (-8 dB) and again 8 s after a touch (%s)" % str(held), not held.has(false) and held.size() == 10)
+	check("Reduce Motion on at a cold launch: nothing moves and the clock stays at zero (the Master on frame 0), and the sounds come as with motion on: the roll at %.2f, the three landings by %.2f, the rattle's once at %.2f (-8 dB) and again 8 s after a touch (%s)" % [Room.ROLL_AT, Room.DICE_IN, Room.ENTER_S + Room.RATTLE_AFTER, str(held)],
+		not held.has(false) and held.size() == 10 and room.master_frame() == 0)
 	cold_held.call()
 	room._process(0.60)
 	touch(h.global_position + Vector2(8, 8), true)
