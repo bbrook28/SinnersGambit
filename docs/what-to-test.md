@@ -1,5 +1,6 @@
 0.32.0, iPhone only, upright only. Play two matches of 4 players passing one phone: one with Greed, Gluttony, Envy and Pride, one with Wrath and Lust at the table. Bring one person who has never played.
 - Home screen: the Master is now lit by the candles, and the title is worn gold. Is anything on that screen hard to read? Does anything look off or out of place?
+- The menu now opens in steps: lights, then the Master playing, then the dice. Tap to skip. Does the pacing feel right, and does his playing look smooth?
 - Setup: enter a name for each player. Do the names show everywhere? Is any name cut off?
 - How to play: swipe through the eight cards. Was any rule unclear? Did the dice beside the rules help?
 - When it is your move, something pulses. Did it show you what to tap? Did the new player know when to end their turn? Was the pulse ever distracting?
