@@ -3379,7 +3379,9 @@ func test_frames_doc() -> void:
 	var dev := ""
 	var n := 4
 	var want := {}   # [device, n, row name] -> [x, y, w, h]
-	for line in doc.split("\n"):
+	# The repo stores the doc with LF, but a Windows checkout with core.autocrlf=true gives CRLF: drop the CR, or
+	# "2 players:" never ends with " players:" and every 2- and 3-player seat row reads as missing.
+	for line in doc.replace("\r", "").split("\n"):
 		if line.begins_with("## ") and dev != "":
 			break   # the frames end where the swatches begin
 		if line.begins_with("### ") and line.contains("(`"):
