@@ -1461,12 +1461,12 @@ func test_room() -> void:
 		"ui_play_label": [86.5, 708, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 756, 104, 20, 0, "mix"], "ui_last_match_label": [151.175, 756, 104, 20, 0, "mix"], "ui_test_notes_label": [283.225, 756, 104, 20, 0, "mix"],
 		"candle_left_body": [18.651, 412, 66.699, 190, 0, "mix"], "candle_left_flame": [36.702, 363.353, 30.29, 51.401, 0, "add"], "candle_left_glow": [7.33, 357.233, 91.787, 91.787, 0, "add"],
 		"candle_right_body": [330.549, 473, 50.902, 145, 0, "mix"], "candle_right_flame": [342.457, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.042, 431.205, 70.048, 70.048, 0, "add"],
-		"dice_five": [136, 612, 72, 72, 0, "mix"], "dice_two": [200, 630, 72, 72, 0, "mix"], "dice_skull": [172, 578, 72, 72, 0, "mix"],
+		"dice_five": [110, 612, 72, 72, 0, "mix"], "dice_two": [226, 630, 72, 72, 0, "mix"], "dice_skull": [172, 586, 72, 72, 0, "mix"],
 		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
-		"ui_play": [86.5, 586, 220, 162, 0, "mix"],
+		"ui_play": [86.5, 576.637, 220, 171.363, 0, "mix"],   # the sheet's 586 and 162, grown to take in the skull at rest, turned (Ben, 2026-12-03)
 		"ui_how_to_play": [16, 752, 119.887, 44, 0, "mix"], "ui_last_match_log": [135.887, 752, 134.575, 44, 0, "mix"], "ui_test_notes": [270.462, 752, 106.538, 44, 0, "mix"],
 		"ui_version": [96.5, 796, 200, 22, 0, "mix"]}
-	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(172, 648), "dice two": Vector2(236, 666), "dice skull": Vector2(208, 614), "link 0": Vector2(64.45, 774), "link 1": Vector2(203.175, 774), "link 2": Vector2(335.225, 774), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
+	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 774), "link 1": Vector2(203.175, 774), "link 2": Vector2(335.225, 774), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
 	var t0: Dictionary = Room.layout(59.0, 34.0, 852.0)
 	var off := []
 	for name in sheet:
@@ -1513,10 +1513,11 @@ func test_room() -> void:
 		and absf((pl0.position.x + pl1.end.x) / 2.0 - 196.5) < 0.001 and absf(pl0.end.x - pl1.position.x) < 0.001
 		and (p0.anchors["link 0"] - Vector2(129.213, 774)).length() < 0.01 and (p0.anchors["link 1"] - Vector2(267.938, 774)).length() < 0.01
 		and absf((p0.anchors["link 1"].x - p0.anchors["link 0"].x) - (Room.LINK_MID[1] - Room.LINK_MID[0])) < 0.01)
-	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top), the
+	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top: grown
+	# past the sheet's to take in the dice at rest, turned, since 2026-12-03), the
 	# three links (w, w, w, h, top), the wicks (left, right), the crown, the title's bottom
-	var lines := {"iphone": [572, 220, 162, 586, 120, 135, 107, 44, 752, 412, 473, 202, 196], "iphone17": [588, 225, 166, 603, 123, 138, 109, 45, 772, 425, 487, 210, 202],
-		"iphone_max": [647, 246, 181, 662, 134, 151, 119, 49, 848, 468, 536, 233, 215]}
+	var lines := {"iphone": [572, 220, 171, 577, 120, 135, 107, 44, 752, 412, 473, 202, 196], "iphone17": [588, 225, 175, 593, 123, 138, 109, 45, 772, 425, 487, 210, 202],
+		"iphone_max": [647, 246, 192, 652, 134, 151, 119, 49, 848, 468, 536, 233, 215]}
 	for device in TableScreen.SUPPORTED:
 		var d: Dictionary = TableScreen.DEVICES[device]
 		var u: float = d.w / 393.0
@@ -1541,6 +1542,10 @@ func test_room() -> void:
 				rules.append("%s %s" % [nm, str(r)])
 		if tb.anchors["wick left"].y >= tb.mid:
 			rules.append("the left wick below the middle")
+		# every die at rest, turned, lies inside Play's tap area (Ben, 2026-12-03: the tap area grows to cover the dice)
+		for dd in Room.DICE:
+			if not play.grow(0.001).encloses(Room.die_bounds(dd, tb.table_y)):
+				rules.append("%s outside Play's tap area" % dd[0])
 		if absf(l0.end.x - l1.position.x) > 0.001 or absf(l1.end.x - l2.position.x) > 0.001:
 			rules.append("the links do not meet")
 		if Room.slot_of(tb, "ui_title").rect.position.y < d.t / u or Room.slot_of(tb, "ui_version").rect.end.y > d.h / u - d.b / u + 0.001:
@@ -1553,7 +1558,7 @@ func test_room() -> void:
 				rules.append("without Test notes: %s %s" % [nm, str(r)])
 		if absf(Room.slot_of(tp, "ui_how_to_play").rect.end.x - Room.slot_of(tp, "ui_last_match_log").rect.position.x) > 0.001:
 			rules.append("without Test notes: the links do not meet")
-		check("room at %s: the sheet's numbers for this size (%s), every tap area 44 points or more, below the middle, in the safe area (%s)" % [device, "; ".join(diff), "; ".join(rules)], diff.is_empty() and rules.is_empty())
+		check("room at %s: the sheet's numbers for this size (%s), every tap area 44 points or more, below the middle, in the safe area, every die inside Play's (%s)" % [device, "; ".join(diff), "; ".join(rules)], diff.is_empty() and rules.is_empty())
 	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
 		var d: Dictionary = TableScreen.DEVICES[device]

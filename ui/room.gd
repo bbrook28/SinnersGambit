@@ -88,8 +88,10 @@ const TABLE_DROP := 246.0  # the table's far edge, above the safe bottom
 const CANDLES := {"left": [52.0, 190.0, 30.0], "right": [356.0, 145.0, 46.0]}
 ## The dice: face file, size, turn at rest (degrees), center x, center below the table's far edge. In drawing order.
 ## All three 72 points (Ben, 2026-12-03: the art pass's pip dice, take 2, with the red skull, take 1, "all three at 72 pt";
-## before, 78, 74 and 58 for the old ivory set). The centers are unchanged.
-const DICE := [["dice_five", "5", 72.0, -14.0, 172.0, 76.0], ["dice_two", "2", 72.0, 10.0, 236.0, 94.0], ["dice_skull", "skull", 72.0, 18.0, 208.0, 42.0]]
+## before, 78, 74 and 58 for the old ivory set). Laid out as option D of build/art_pass/dice/wired/options/options_sheet.png
+## (Ben, 2026-12-03): the skull in the middle, the five and the two spread out to each side, every pip and the whole
+## skull showing (before: five at 172, two at 236, skull at 42 below the edge, over their pips).
+const DICE := [["dice_five", "5", 72.0, -14.0, 146.0, 76.0], ["dice_two", "2", 72.0, 10.0, 262.0, 94.0], ["dice_skull", "skull", 72.0, 18.0, 208.0, 50.0]]
 const DICE_ART := "res://assets/art/runtime/dice/%s.png"
 const TITLE_PT := [53.5, 70.5]   # the title's two lines ("GAMBIT" 300 pt wide, "SINNERS'" at 0.76 of its size)
 const TITLE_GAP := 8.0     # between the first line's foot and the second line's capitals
@@ -609,7 +611,12 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionar
 	# the dice, their pool and the candles are further up it.
 	for i in mids.size():
 		add.call(LABELS[i], Rect2(mids[i] - LINK_LABEL_W / 2.0, bot - 66.0 + LINK_WORD.position.y, LINK_LABEL_W, LINK_WORD.size.y), "center", 0.0, "mix", "lettering", ART + LABELS[i] + ".png")
-	add.call("ui_play", Rect2(86.5, ty + 14.0, 220, bot - 70.0 - (ty + 14.0)), "center", 0.0, "mix", "ui", "", false)   # the tap area: the dice and the word
+	# Play's tap area: the dice and the word. The sheet's rect, grown to take in each die at rest, turned, so a die never
+	# lies outside it (Ben, 2026-12-03: grow the tap area to cover all three dice rather than move them)
+	var play := Rect2(86.5, ty + 14.0, 220, bot - 70.0 - (ty + 14.0))
+	for d in DICE:
+		play = play.merge(die_bounds(d, ty))
+	add.call("ui_play", play, "center", 0.0, "mix", "ui", "", false)
 	for i in mids.size():
 		add.call(LINKS[i], Rect2(edges[i], bot - 66.0, edges[i + 1] - edges[i], 44), "center", 0.0, "mix", "ui", "", false)
 		a["link %d" % i] = Vector2(mids[i], bot - 44.0)
@@ -623,6 +630,13 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionar
 	var up := RISE + ms * BREATH + dip
 	var motion := Rect2(mx - lean, mt - up, ms + 2.0 * lean, ms + up + dip)
 	return {"slots": s, "anchors": a, "motion": motion, "table_y": ty, "mid": H / 2.0}
+
+
+## A die of DICE at rest on a table whose far edge is at ty: the upright box round it, turned.
+static func die_bounds(d: Array, ty: float) -> Rect2:
+	var a: float = deg_to_rad(d[3])
+	var half: float = d[2] / 2.0 * (absf(cos(a)) + absf(sin(a)))
+	return Rect2(d[4] - half, ty + d[5] - half, half * 2.0, half * 2.0)
 
 
 ## One slot of a table, by name ({} if it has none).
