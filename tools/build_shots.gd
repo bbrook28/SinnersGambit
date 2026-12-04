@@ -80,9 +80,9 @@ func _initialize() -> void:
 	# 10: the Sin pick screen, Envy tapped (Greed taken)
 	await _fresh()
 	tap("pick")
-	tap("pick_greed")
+	h._on_pick("greed")
 	tap("take")
-	tap("pick_envy")
+	h._on_pick("envy")
 	await _shot("10_pick_envy")
 	# 11: the title
 	await _fresh()

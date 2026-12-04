@@ -1,0 +1,342 @@
+## The Sin pick, picker v2 (ui/table_screen.gd, _fill_pick): a swipe and the arrows move between the seven, a taken Sin
+## is shown taken and cannot be taken, the rules sheet opens and closes, the short power lines read their numbers from
+## the config, and Lust's portrait gets the right tier for the device.
+## godot --headless --path . --script res://tests/picker_test.gd
+extends SceneTree
+
+const TableScreen = preload("res://ui/table_screen.gd")
+const Config = preload("res://game/config.gd")
+const Sins = preload("res://game/sins.gd")
+const LustLive = preload("res://ui/lust_live.gd")
+
+var _fails := 0
+var h
+var frame: Control
+
+
+func check(name: String, ok: bool) -> void:
+	print(("PASS " if ok else "FAIL ") + name)
+	if not ok:
+		_fails += 1
+
+
+## The setup card at a faked device (786 x its height: inside the headless window, so a pushed finger reaches it).
+func screen(device := "iphone", wide := 786) -> void:
+	if h != null:
+		h.queue_free()
+	if frame != null:
+		frame.queue_free()
+	TableScreen.fake_device = device
+	var d: Dictionary = TableScreen.DEVICES[device]
+	var tall := int(round(wide * d.h / d.w))
+	h = TableScreen.new()
+	h.rng = RandomNumberGenerator.new()
+	h.rng.seed = 1
+	h.sins = []
+	h.size = Vector2(wide, tall)
+	frame = Control.new()
+	frame.size = Vector2(wide, tall)
+	root.add_child(frame)
+	frame.add_child(h)
+	await frames()
+
+
+func frames(n := 3) -> void:
+	for i in n:
+		await process_frame
+
+
+func can_tap(key: String) -> bool:
+	return h.btn.has(key) and is_instance_valid(h.btn[key]) and h.btn[key].is_visible_in_tree() and not h.btn[key].disabled
+
+
+func tap(key: String) -> void:
+	if not can_tap(key):
+		check("tap '%s' (on screen: %s)" % [key, ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], false)
+		return
+	h.btn[key].pressed.emit()
+
+
+## The Sin in view and its page's words.
+func in_view() -> String:
+	return h.pick_sel
+
+
+func label(name: String) -> String:
+	var l = h.pick_texts.get(name)
+	return l.text if l != null and is_instance_valid(l) else ""
+
+
+## A finger dragged across the carousel by dx pixels from its middle, in steps, through the viewport.
+func swipe(dx: float) -> void:
+	var clip: Control = h.pick_strip.get_parent()
+	var at: Vector2 = clip.get_global_rect().get_center()
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = at
+	e.global_position = at
+	root.push_input(e, true)
+	await process_frame
+	for i in range(1, 9):
+		var m := InputEventMouseMotion.new()
+		m.position = at + Vector2(dx * i / 8.0, 0)
+		m.global_position = m.position
+		m.button_mask = MOUSE_BUTTON_MASK_LEFT
+		root.push_input(m, true)
+		await process_frame
+	var u := InputEventMouseButton.new()
+	u.button_index = MOUSE_BUTTON_LEFT
+	u.pressed = false
+	u.position = at + Vector2(dx, 0)
+	u.global_position = u.position
+	root.push_input(u, true)
+	await frames()
+
+
+## Every visible Control under the picker that lies outside the screen or is cut off (the table test's rules, cut down).
+func off_screen() -> Array:
+	var out := []
+	var scr := Rect2(h.global_position, h.size).grow(1.0)
+	for c in h.pick_card.find_children("*", "Control", true, false):
+		if not c.is_visible_in_tree() or c.has_meta("bleed") or c == h.pick_room or h.pick_room.is_ancestor_of(c):
+			continue
+		var r: Rect2 = c.get_global_rect()
+		if c is NinePatchRect:
+			r = Rect2(r.position, c.size * c.scale)
+		if r.size.x > 0 and r.size.y > 0 and not scr.encloses(r) and r.size.x < h.size.x * 2.0:
+			out.append("%s %s" % [c.get_class() if not c is Label else "'%s'" % c.text.left(24), str(r)])
+		if c is Label and c.text != "" and c.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			var w: float = c.get_theme_font("font").get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x
+			if w > r.size.x + 2.0:
+				out.append("'%s' cut off (%d > %d)" % [c.text.left(24), int(w), int(r.size.x)])
+	return out
+
+
+func _initialize() -> void:
+	await test_swipe()
+	await test_taken()
+	await test_rules_sheet()
+	await test_power_lines()
+	test_lust_tier()
+	TableScreen.fake_device = ""
+	print("picker_test: %d failure(s)" % _fails)
+	quit(1 if _fails > 0 else 0)
+
+
+## A swipe left goes on to the next Sin, a swipe right back, a short drag stays; the arrows step; no page beside the one
+## in view is shown once it has settled.
+func test_swipe() -> void:
+	await screen()
+	tap("pick")
+	await frames()
+	check("the picker opens on the first Sin, Wrath, with Take naming it (%s)" % label("Take label (Cinzel Bold 18)"), in_view() == "wrath" and label("Take label (Cinzel Bold 18)") == "TAKE WRATH" and can_tap("take"))
+	check("on the first Sin there is no back arrow, and a next one", not can_tap("pick_prev") and can_tap("pick_next"))
+	var w: float = h.pick_page_w
+	await swipe(-w * 0.4)
+	check("a swipe left goes on to Greed (%s)" % in_view(), in_view() == "greed" and label("Sin name (Cinzel Bold 30)") == "GREED" and label("Take label (Cinzel Bold 18)") == "TAKE GREED")
+	await swipe(-w * 0.4)
+	check("another goes on to Lust (%s)" % in_view(), in_view() == "lust")
+	await swipe(w * 0.4)
+	check("a swipe right goes back to Greed (%s)" % in_view(), in_view() == "greed")
+	await swipe(-w * 0.08)
+	check("a short drag (under %d%% of the page) stays on Greed (%s)" % [int(h.PICK_SWIPE * 100), in_view()], in_view() == "greed" and is_equal_approx(h.pick_x, 1.0))
+	await swipe(w * 0.4)
+	await swipe(w * 0.4)
+	check("a swipe right on the first Sin stays there (%s)" % in_view(), in_view() == "wrath")
+	var shown := 0
+	for p in h.pick_pages:
+		if p.visible:
+			shown += 1
+	check("settled, one page is shown (%d)" % shown, shown == 1 and h.pick_pages[0].visible)
+	for i in 6:
+		tap("pick_next")
+	check("the next arrow steps to the last Sin, Sloth, where it goes away (%s)" % in_view(), in_view() == "sloth" and not can_tap("pick_next") and can_tap("pick_prev"))
+	tap("pick_prev")
+	check("the back arrow steps back to Gluttony (%s)" % in_view(), in_view() == "gluttony")
+	check("the picker has nothing off screen or cut off at 393 x 852 (%s)" % "; ".join(off_screen().slice(0, 3)), off_screen().is_empty())
+	# a tap on the window that does not move opens the rules
+	await swipe(0.0)
+	check("a tap on the window opens the rules sheet", h.pick_rules and can_tap("pick_rules_close"))
+	tap("pick_rules_close")
+	h.animate = true   # the slide itself: the strip moves between two Sins, then lands
+	tap("pick_next")
+	for f in 120:   # until the strip has left Gluttony (the tween starts on the next frame)
+		await process_frame
+		if h.pick_x > 5.01:
+			break
+	var mid: float = h.pick_x
+	var both := 0
+	for p in h.pick_pages:
+		if p.visible:
+			both += 1
+	await create_timer(h.PICK_SLIDE_S + 0.2).timeout
+	check("with motion on, an arrow slides (x %.2f mid-way, %d pages shown) and lands on Sloth (%s)" % [mid, both, in_view()], mid > 5.0 and mid < 6.0 and both == 2 and in_view() == "sloth" and is_equal_approx(h.pick_x, 6.0))
+	h.animate = false
+
+
+## A taken Sin stays in the seven: dimmed, TAKEN BY Pn on it, a hollow dot, Take off and saying TAKEN; the next player
+## is named; Take on it does nothing.
+func test_taken() -> void:
+	await screen()
+	tap("pick")
+	h._on_pick("lust")
+	tap("take")
+	check("Lust taken: Player 2 picks, shown the first free Sin (%s, %s)" % [label("PLAYER N (Cinzel Bold 16)"), in_view()], label("PLAYER N (Cinzel Bold 16)") == "PLAYER 2" and in_view() == "wrath" and h.picks == ["lust"])
+	h._on_pick("lust")
+	await frames()
+	var page: Control = h.pick_pages[Config.SINS.find("lust")]
+	var art: Control = null
+	for c in page.get_children():
+		if c.get_class() == "Control" and c.get("live") != null:
+			art = c
+	check("Lust can still be looked at: TAKEN BY P1 on it (%s), its window dimmed" % label("taken plate (Cinzel Bold 18)"),
+		label("taken plate (Cinzel Bold 18)") == "TAKEN BY P1" and art != null and art.modulate.r < 0.5)
+	check("... Take is off and says TAKEN (%s)" % label("Take label (Cinzel Bold 18)"), not can_tap("take") and label("Take label (Cinzel Bold 18)") == "TAKEN")
+	h._on_take_sin()
+	check("Take on a taken Sin takes nothing", h.picks == ["lust"])
+	var pips = null
+	for c in h.pick_card.get_children():
+		if c.get("taken") != null and c.get("cur") != null:
+			pips = c
+	check("the dots: Lust's marked taken, the one in view is Lust", pips != null and pips.taken[2] == true and pips.taken.count(true) == 1 and pips.cur == 2)
+	h._on_pick("wrath")
+	tap("take")
+	h._on_pick("greed")
+	tap("take")
+	check("three taken: Player 4 (%s); Wrath, Greed and Lust shown taken, Sloth free" % label("PLAYER N (Cinzel Bold 16)"), label("PLAYER N (Cinzel Bold 16)") == "PLAYER 4"
+		and _taken_now("wrath") and _taken_now("greed") and _taken_now("lust") and not _taken_now("sloth"))
+	h._on_pick("sloth")
+	tap("take")
+	check("the fourth pick starts the match with those Sins in seat order", not h.picking and h.s.seats.map(func(q): return q.sin) == ["lust", "wrath", "greed", "sloth"])
+
+
+func _taken_now(sin: String) -> bool:
+	h._on_pick(sin)
+	return not can_tap("take") and label("taken plate (Cinzel Bold 18)").begins_with("TAKEN BY")
+
+
+## The rules sheet: from Rules or a tap on the window; the Sin's full card words (the same as a tapped window in a
+## match), on the painted panel, all of it on screen at the three supported sizes; Close, or a tap outside it, closes it;
+## while it is up the carousel does not move.
+func test_rules_sheet() -> void:
+	for device in TableScreen.SUPPORTED:
+		await screen(device)
+		tap("pick")
+		for sin in Config.SINS:
+			h._on_pick(sin)
+			tap("pick_rules")
+			await frames(1)
+			var want := [sin.capitalize()]
+			for ab in h.sin_card_words(sin, h.seats):
+				want.append(ab[0])
+				want.append((str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2]))
+			var panel: NinePatchRect = null
+			for c in h.pick_card.get_children():
+				if c is NinePatchRect:
+					panel = c
+			var col: Control = h.pick_texts["rules: Sin name (Cinzel Bold 22)"].get_parent()
+			var close_r: Rect2 = h.btn.pick_rules_close.get_global_rect()
+			var col_r: Rect2 = col.get_global_rect()
+			var need: float = col.get_child(col.get_child_count() - 1).get_global_rect().end.y - col_r.position.y   # the column is laid out from its top: its last line's end
+			var pr := Rect2(panel.global_position, panel.size * panel.scale) if panel != null else Rect2()
+			var fits: bool = panel != null and Rect2(h.global_position, h.size).grow(1.0).encloses(pr) and pr.encloses(close_r) and col_r.position.y + need <= close_r.position.y + 0.5
+			check("%s %s: the rules sheet has the card's words (%s), on the painted panel, all on screen above Close (needs %.0f, has %.0f)" % [device, sin, "same" if h.sin_words == " ".join(want) else h.sin_words.left(50), need / h.pt_k, (close_r.position.y - col_r.position.y) / h.pt_k],
+				h.pick_rules and h.sin_words == " ".join(want) and fits and off_screen().is_empty())
+			tap("pick_rules_close")
+	await screen()
+	tap("pick")
+	tap("pick_rules")
+	var at: float = h.pick_x
+	h._on_pick_input(_press(true))
+	h._on_pick_input(_press(false))
+	check("while the sheet is up the carousel takes no swipe", h.pick_rules and h.pick_x == at)
+	tap("pick_rules_close_bg")
+	check("a tap outside the sheet closes it", not h.pick_rules and can_tap("take"))
+	tap("pick_rules")
+	tap("take")
+	check("Take closes the sheet for the next player", not h.pick_rules and h.picks == ["wrath"])
+
+
+func _press(down: bool) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = Vector2(10, 10)
+	return e
+
+
+## Each short line is pick_short's, reads its numbers from the match's config (a tuning change shows at once), says
+## "player" (never "rival") and has at most 8 words.
+func test_power_lines() -> void:
+	await screen()
+	tap("pick")
+	var bad := []
+	for sin in Config.SINS:
+		h._on_pick(sin)
+		for t in ["t1", "t2"]:
+			var key: String = Sins.INFO[sin][t].key
+			var shown: String = label("power line %s (Garamond 16)" % t)
+			if shown != h.pick_short(key, h.s.cfg) or shown == "":
+				bad.append("%s: '%s'" % [key, shown])
+			if shown.to_lower().contains("rival"):
+				bad.append("%s says rival" % key)
+			if shown.split(" ", false).size() > 8:
+				bad.append("%s: %d words" % [key, shown.split(" ", false).size()])
+	check("every short line is pick_short's, says player and is at most 8 words (%s)" % "; ".join(bad), bad.is_empty())
+	# the numbers: each one as the config has it now, then each changed
+	var nums := {"strike": ["strike_loss"], "vig": ["vig"], "deal": ["deal_pay"], "hubris": ["hubris_win_add"], "superiority": ["superiority_loss"],
+		"feast": ["feast_gain"], "bite": ["bite_steal"], "drip": ["drip_under", "drip_gain"]}
+	var miss := []
+	for key in nums:
+		for ck in nums[key]:
+			if not h.pick_short(key, h.s.cfg).contains(str(int(Config.DEFAULTS[ck]))):
+				miss.append("%s lacks %s %d" % [key, ck, int(Config.DEFAULTS[ck])])
+	if not h.pick_short("spark", h.s.cfg).contains("5 or 6"):
+		miss.append("spark lacks 5 or 6")
+	check("the lines have the config's numbers today (%s)" % "; ".join(miss), miss.is_empty())
+	var n := 101
+	for key in nums:
+		for ck in nums[key]:
+			h.s.cfg[ck] = n
+			n += 1
+	h.s.cfg.spark_min = 4
+	h._on_pick("wrath")   # a redraw
+	var moved := []
+	n = 101
+	for key in nums:
+		var sin := ""
+		var t := ""
+		for sn in Config.SINS:
+			for tt in ["t1", "t2"]:
+				if Sins.INFO[sn][tt].key == key:
+					sin = sn
+					t = tt
+		h._on_pick(sin)
+		var shown: String = label("power line %s (Garamond 16)" % t)
+		for ck in nums[key]:
+			if not shown.contains(str(n)):
+				moved.append("%s: '%s' lacks %d" % [key, shown, n])
+			n += 1
+	h._on_pick("wrath")
+	if label("power line t1 (Garamond 16)") != "Force a player's 4, 5 or 6 to reroll.":
+		moved.append("spark: '%s'" % label("power line t1 (Garamond 16)"))
+	check("a tuning change shows in the lines at once (%s)" % "; ".join(moved), moved.is_empty())
+
+
+## Lust's portrait: stepped frames on A10 and older (iPhone9,x and lower, iPad7,x and lower, iPod9,1), the shader blend
+## on newer phones and off iOS; its timeline loops without a jump.
+func test_lust_tier() -> void:
+	var want := {"iPhone8,1": false, "iPhone9,3": false, "iPhone9,4": false, "iPhone10,1": true, "iPhone17,3": true,
+		"iPad6,11": false, "iPad7,6": false, "iPad8,1": true, "iPod9,1": false, "arm64": true}
+	var wrong := []
+	for m in want:
+		if LustLive.blend_for("iOS", m) != want[m]:
+			wrong.append(m)
+	if not LustLive.blend_for("Android", "Pixel 3") or not LustLive.blend_for("Windows", ""):
+		wrong.append("off iOS")
+	check("Lust's tier by device: step on A10 and older, blend on newer and off iOS (%s)" % ", ".join(wrong), wrong.is_empty())
+	var first: Texture2D = LustLive.at(0)
+	check("Lust's timeline repeats at idle frame 0 (%d frames), and every frame loads" % LustLive.period, LustLive.at(LustLive.period) == first and LustLive.at(LustLive.period - 1) != null
+		and LustLive.idle.size() == 2 * LustLive.IDLE_N - 2 and LustLive.gesture.size() == LustLive.GESTURE_N and not LustLive.idle.has(null) and not LustLive.gesture.has(null))
+	check("held, Lust shows idle frame 0", LustLive.still()[0] == first and LustLive.still()[2] == 0.0)

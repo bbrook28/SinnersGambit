@@ -253,9 +253,9 @@ func _notes() -> void:
 func _pick() -> void:
 	await _screen()
 	tap("pick")
-	tap("pick_greed")
+	h._on_pick("greed")
 	tap("take")
-	tap("pick_lust")
+	h._on_pick("lust")
 	await _shot("14_pick_sins")
 
 

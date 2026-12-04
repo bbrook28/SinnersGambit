@@ -1309,33 +1309,33 @@ func test_pick_after_rules() -> void:
 func test_picker() -> void:
 	await screen([], 1, true, [])
 	tap("pick")
-	var free := true
-	for sin in h.Config.SINS:
-		free = free and can_tap("pick_" + sin)
-	check("Pick Sins opens the picker for Player 1: the seven windows, all free, Back, and Take off until one is tapped", h.pick_card.is_visible_in_tree() and h.pick_title.text == "PLAYER 1 · PICK YOUR SIN"
-		and free and can_tap("pick_back") and not can_tap("take") and acts() == 8)
-	check("each window is the Sin's art", h.btn.pick_wrath.get_child(0).get("tex") != null)
-	check("tapping a window shows its Sin card, the two abilities in the cards' words, and Take names it (%s)" % entry("wrath"), entry("wrath") ==
-		"Wrath Spark of Rage Free. %s Vengeful Strike Costs 50. Opens when you reach 350 points. Free in the final round, or when you trail the leader by 150 or less. %s" % [h.Sins.card("spark").text, h.Sins.card("strike").text] and h.take_btn.text == "Take Wrath" and can_tap("take"))
+	check("Pick Sins opens the picker for Player 1 (picker v2): one Sin, Wrath, the next arrow, Rules, Back and Take", h.pick_card.is_visible_in_tree() and h.pick_title.text == "PLAYER 1"
+		and h.pick_sel == "wrath" and can_tap("pick_next") and not can_tap("pick_prev") and can_tap("pick_rules") and can_tap("pick_back") and can_tap("take") and acts() == 4)
+	var art = h.pick_pages[0].get_child(0)
+	check("the Sin's window is its art", art.get("tex") != null and art.tex.resource_path.ends_with("wrath_window.png"))
+	check("Rules shows its Sin card, the two abilities in the cards' words, and Take names it (%s)" % entry("wrath"), entry("wrath") ==
+		"Wrath Spark of Rage Free. %s Vengeful Strike Costs 50. Opens when you reach 350 points. Free in the final round, or when you trail the leader by 150 or less. %s" % [h.Sins.card("spark").text, h.Sins.card("strike").text] and h.take_btn.get_meta("label").text == "TAKE WRATH" and can_tap("take"))
 	await frames()
-	var wide := 0.0
-	for sin in h.Config.SINS:
-		wide = maxf(wide, h.btn["pick_" + sin].get_global_rect().end.x)
 	var lp := layout_problems_in(h.pick_card)
-	check("the picker fits the screen (Take ends at %d of 1920, the windows at %d of 1080; %s)" % [int(h.take_btn.get_global_rect().end.y), int(wide), "; ".join(lp.slice(0, 3))],
-		h.take_btn.get_global_rect().end.y <= h.get_global_rect().end.y + 0.5 and wide <= 1080.0 and lp.is_empty())
+	check("the picker fits the screen (Take ends at %d of %d; %s)" % [int(h.take_btn.get_global_rect().end.y), int(h.get_global_rect().end.y), "; ".join(lp.slice(0, 3))],
+		h.take_btn.get_global_rect().end.y <= h.get_global_rect().end.y + 0.5 and lp.is_empty())
 	pick("lust")
-	check("then Player 2 picks; Lust is taken: switched off, and says by whom", h.pick_title.text == "PLAYER 2 · PICK YOUR SIN" and not can_tap("pick_lust")
-		and " ".join(_seen(h.pick_grid)).contains("P1") and can_tap("pick_wrath") and h.picks == ["lust"] and not can_tap("take"))
 	h._on_pick("lust")
-	check("a taken Sin cannot be picked again", h.picks == ["lust"] and h.pick_sel == "" and h.pick_title.text == "PLAYER 2 · PICK YOUR SIN")
+	check("then Player 2 picks; Lust is taken: Take off, and says by whom", h.pick_title.text == "PLAYER 2" and not can_tap("take")
+		and " ".join(_seen(h.pick_pages[2])).contains("TAKEN BY P1") and h.picks == ["lust"])
+	h._on_take_sin()
+	check("a taken Sin cannot be picked again", h.picks == ["lust"] and h.pick_title.text == "PLAYER 2")
 	tap("pick_back")
 	check("Back returns to the How to play card and drops the picks", not h.pick_card.visible and h.howto.is_visible_in_tree() and can_tap("pick") and can_tap("deal") and h.picks.is_empty())
 	tap("pick")
-	check("picking starts again with every Sin free", can_tap("pick_lust") and h.pick_title.text == "PLAYER 1 · PICK YOUR SIN")
+	h._on_pick("lust")
+	check("picking starts again with every Sin free", can_tap("take") and h.pick_title.text == "PLAYER 1")
 	for sin in ["gluttony", "envy", "wrath"]:
 		pick(sin)
-	check("three picked: Player 4 chooses among the four left", h.pick_title.text == "PLAYER 4 · PICK YOUR SIN" and not can_tap("pick_wrath") and can_tap("pick_sloth") and h.howto.visible)
+	h._on_pick("wrath")
+	var wrath_off: bool = not can_tap("take")
+	h._on_pick("sloth")
+	check("three picked: Player 4 chooses among the four left", h.pick_title.text == "PLAYER 4" and wrath_off and can_tap("take") and h.howto.visible)
 	pick("sloth")
 	var got := []
 	for i in 4:
@@ -2828,10 +2828,13 @@ func _one_move() -> String:
 	return h.log.lines()[0]
 
 
-## The words of one Sin's entry in the picker.
+## The words of one Sin's rules sheet in the picker (picker v2: the Sin shown, then Rules).
 func entry(sin: String) -> String:
-	tap("pick_" + sin)
-	return h.sin_words
+	h._on_pick(sin)
+	tap("pick_rules")
+	var w: String = h.sin_words
+	tap("pick_rules_close")
+	return w
 
 
 ## The match log, from the Menu (0.30.0: Log left the top bar).
@@ -2840,9 +2843,9 @@ func open_log() -> void:
 	tap("menu_log")
 
 
-## On the pick screen: tap the Sin's window, then Take.
+## On the pick screen: show the Sin (the arrows and a swipe are tested in tests/picker_test.gd), then Take.
 func pick(sin: String) -> void:
-	tap("pick_" + sin)
+	h._on_pick(sin)
 	tap("take")
 
 
@@ -3616,16 +3619,13 @@ func pb_pages(device: String) -> void:
 	tap("rules_done")
 	tap("pick")
 	await pb_at("Sin pick")
-	var pk := pick_problems()
-	if not pk.is_empty():
-		pb_probs["Sin pick: the windows"] = pk
-	pick_sizes[device] = h.pick_ww
-	tap("pick_wrath")
-	await pb_at("Sin pick, a Sin tapped")
-	if absf(h.pick_ww - pick_sizes[device]) > 0.01 or not pick_problems().is_empty():
-		pb_probs["Sin pick: tapping a Sin moved the windows"] = pick_problems()
+	tap("pick_next")
+	await pb_at("Sin pick, the next Sin")
+	tap("pick_rules")
+	await pb_at("Sin pick, the rules sheet")
+	tap("pick_rules_close")
 	tap("take")
-	tap("pick_lust")
+	h._on_pick("greed")
 	await pb_at("Sin pick, Player 2, one taken")
 	tap("pick_back")
 	tap("deal")
@@ -3708,34 +3708,6 @@ func pb_pages(device: String) -> void:
 	var mk2 := secret_mark_problems(0, 1)
 	if not mk2.is_empty():
 		pb_probs["2-player secret pick: the chosen die"] = mk2
-
-
-var pick_sizes := {}
-
-
-## The Sin pick's windows: two rows, 4 then 3, all the same size and at least 44 points wide, the second row centred
-## under the first, all above the card.
-func pick_problems() -> Array:
-	var out := []
-	var rows: Array = h.pick_grid.get_children()
-	if rows.size() != 2 or rows[0].get_child_count() != 4 or rows[1].get_child_count() != 3:
-		return ["not two rows of 4 and 3"]
-	var w0: float = h.btn.pick_wrath.size.x
-	for sin in h.Config.SINS:
-		var b: Button = h.btn["pick_" + sin]
-		if absf(b.size.x - w0) > 0.5:
-			out.append("%s %.0f wide, not %.0f" % [sin, b.size.x, w0])
-	if w0 < h.pt(64.0) - 0.5:
-		out.append("windows %.1f points wide" % (w0 / h.pt_k))
-	var r0: Rect2 = rows[0].get_global_rect()
-	var r1: Rect2 = rows[1].get_global_rect()
-	var c0: float = (rows[0].get_child(0).get_global_rect().position.x + rows[0].get_child(3).get_global_rect().end.x) / 2.0
-	var c1: float = (rows[1].get_child(0).get_global_rect().position.x + rows[1].get_child(2).get_global_rect().end.x) / 2.0
-	if absf(c0 - c1) > 1.5 or r1.position.y < r0.end.y:
-		out.append("second row not centred under the first")
-	if h.take_btn.visible and h.take_btn.get_global_rect().position.y < r1.end.y:
-		out.append("Take over the windows")
-	return out
 
 
 ## The secret pick's chosen die (seat t, die j) differs from the others by more than colour: a frame clear of the die
@@ -3853,7 +3825,8 @@ func test_review_b() -> void:
 		await screen([4, 5, 1], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
 		await frames()
 		tap("pick")
-		tap("pick_wrath")
+		h._on_pick("wrath")
+		tap("pick_rules")
 		await frames()
 		var pick_words: String = h.sin_words.trim_prefix("Wrath ")
 		var bold_names := true
@@ -3861,6 +3834,7 @@ func test_review_b() -> void:
 			if l.text == "Spark of Rage" or l.text == "Vengeful Strike":
 				var f: Font = l.get_theme_font("font")
 				bold_names = bold_names and f is FontVariation and f.variation_opentype == h.cinzel_bold.variation_opentype and f.base_font == h.cinzel_bold.base_font
+		tap("pick_rules_close")
 		tap("pick_back")
 		tap("deal")
 		tap("ready")
@@ -3926,20 +3900,26 @@ func test_review_c() -> void:
 				moved.append("%s %s" % [device, k])
 		tap("pick")
 		await frames()
-		var win0: Rect2 = h.btn.pick_wrath.get_global_rect()
-		for sin in h.Config.SINS:
-			tap("pick_" + sin)
+		# picker v2: the window in view is at the same place for every Sin; each Sin's rules sheet whole above its Close
+		var win0: Rect2 = h.pick_pages[0].get_child(0).get_global_rect()
+		for k in h.Config.SINS.size():
+			var sin: String = h.Config.SINS[k]
+			h._on_pick(sin)
 			await frames()
-			if h.btn.pick_wrath.get_global_rect() != win0:
+			if h.pick_pages[k].get_child(0).get_global_rect() != win0:
 				shifted.append("%s %s" % [device, sin])
-			var need: float = h.pick_box.get_combined_minimum_size().y
-			var card_end: float = h.pick_box.get_global_rect().position.y + need
-			if need > h.pick_box.size.y + 0.5 or card_end > h.take_btn.get_global_rect().position.y + 0.5:
-				cut.append("%s %s: card needs %.0f, has %.0f" % [device, sin, need / h.pt_k, h.pick_box.size.y / h.pt_k])
+			tap("pick_rules")
+			await frames()
+			var col: Control = h.pick_texts["rules: Sin name (Cinzel Bold 22)"].get_parent()
+			var end_y: float = col.get_child(col.get_child_count() - 1).get_global_rect().end.y
+			var close_y: float = h.btn.pick_rules_close.get_global_rect().position.y
+			if end_y > close_y + 0.5 or col.get_global_rect().position.y < h.get_global_rect().position.y:
+				cut.append("%s %s: the words end at %.0f, Close at %.0f" % [device, sin, end_y / h.pt_k, close_y / h.pt_k])
+			tap("pick_rules_close")
 	check("setup: no ScrollContainer at the three sizes (%s)" % ", ".join(scrolls), scrolls.is_empty())
 	check("setup: How to play opens and closes, and nothing on setup has moved (%s)" % "; ".join(moved.slice(0, 4)), moved.is_empty())
-	check("Sin pick: every Sin's card whole above Take at the three sizes (%s)" % "; ".join(cut.slice(0, 4)), cut.is_empty())
-	check("Sin pick: tapping a Sin moves no window (%s)" % ", ".join(shifted.slice(0, 4)), shifted.is_empty())
+	check("Sin pick: every Sin's rules sheet whole above its Close at the three sizes (%s)" % "; ".join(cut.slice(0, 4)), cut.is_empty())
+	check("Sin pick: going to a Sin moves no window (%s)" % ", ".join(shifted.slice(0, 4)), shifted.is_empty())
 	TableScreen.fake_device = ""
 
 
@@ -4353,8 +4333,9 @@ func _fit_pages(device: String) -> void:
 	await _fit_look("setup")
 	tap("pick")
 	await _fit_look("Sin pick")
-	tap("pick_wrath")
-	await _fit_look("Sin pick, a card open")
+	h._on_pick("wrath")
+	tap("pick_rules")
+	await _fit_look("Sin pick, the rules sheet open")
 
 
 func test_name_fit() -> void:

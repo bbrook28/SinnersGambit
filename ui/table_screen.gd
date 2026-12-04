@@ -19,6 +19,7 @@ const Version = preload("res://ui/version.gd")
 const CINZEL_FILE := preload("res://assets/fonts/Cinzel.ttf")          # titles, names, scores, dice, short button labels
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
+const LustLive = preload("res://ui/lust_live.gd")   # Lust's window as a living portrait (the Sin pick)
 ## The home screen's sounds. Dice poker's files, used as placeholders: listed for replacement before 1.0 in
 ## docs/standing-requirements.md (Ben, 2026-11-30).
 const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": preload("res://assets/audio/dice_roll.wav"), "die_land": preload("res://assets/audio/die_land.wav")}
@@ -249,7 +250,6 @@ var banner: Label               # PURGATORY in the active panel
 var pick_sel := ""              # the Sin tapped on the pick screen, not yet taken
 var arrivals: Array = []        # round 4: dice taken this turn that the taker rolls from next turn: {seat, from}
 var returned := ""              # the pass page's line when a lent die went back at the end of the turn
-var pick_grid: VBoxContainer   # the Sin pick: two rows of windows, 4 and 3
 var pick_sheet_title: Label
 var pick_sheet: VBoxContainer
 var take_btn: Button
@@ -1084,6 +1084,17 @@ func _room_sync() -> void:
 	room.set_sounds(animate and reduce_motion)
 	room.set_hold(not animate or reduce_motion)
 	room.set_active(main_menu.visible)
+	# the Sin pick's room (picker v2): the same room behind the picker, with no sounds of its own and no entrance (the
+	# candles are already lit: a touch skips it the moment it shows)
+	if pick_room != null:
+		pick_room.set_safe(safe_t, safe_b)
+		pick_room.set_notes(test_notes)
+		pick_room.set_hold(not animate or reduce_motion)
+		var was: bool = pick_room.active
+		pick_room.set_active(picking and pick_card.visible)
+		if pick_room.active and not was:
+			pick_room.touched()
+		_pick_room_bare()
 
 
 ## Ask first; go on with then. title and words say what will happen.
@@ -1170,9 +1181,10 @@ func _on_pick_sins() -> void:
 	_refresh()
 
 
-## The player whose pick it is takes a free Sin. The last pick starts the match.
+## The Sin pick shows this Sin (a taken one too: its window is dimmed and Take is off). At once, with no slide (the
+## arrows and a swipe slide there through _pick_go).
 func _on_pick(sin: String) -> void:
-	if not picking or picks.has(sin) or not Config.SINS.has(sin):
+	if not picking or not Config.SINS.has(sin):
 		return
 	pick_sel = sin
 	_refresh()
@@ -1184,6 +1196,7 @@ func _on_take_sin() -> void:
 		return
 	picks.append(pick_sel)
 	pick_sel = ""
+	pick_rules = false
 	if picks.size() == seats:
 		new_match(picks.duplicate())
 	else:
@@ -1194,6 +1207,7 @@ func _on_pick_back() -> void:
 	picking = false
 	picks = []
 	pick_sel = ""
+	pick_rules = false
 	_refresh()
 
 
@@ -3418,6 +3432,11 @@ func _build() -> void:
 	add_child(log_card)
 	pick_card = _overlay(BG)
 	add_child(pick_card)
+	pick_room = Room.new()   # picker v2: the candlelit room behind the Sin pick, its lettering and dice hidden
+	pick_room.name = "pick_room"
+	pick_room.active = false
+	pick_card.add_child(_bleed(pick_room))
+	pick_room.applied.connect(_pick_room_bare)
 	# the main menu: the room (ui/room.gd) reaching the screen's edges, and over it the title and buttons, in the safe area
 	main_menu = Control.new()
 	main_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -5118,9 +5137,30 @@ class _Arch extends Control:
 			pts.append(c + Vector2(cos(a), sin(a)) * r)
 		pts.append(Vector2(size.x - inset, size.y - inset))
 		return pts
+	## Lust's living portrait (ui/lust_live.gd), on the Sin pick only: drawn from its frames in place of tex, moving
+	## unless live_hold (still, headless, Reduce Motion: idle frame 0). On the blend tier the shader mixes the frame due
+	## now with the next one.
+	var live := false:
+		set(v):
+			live = v
+			set_process(v)
+			if v and LustLive.blend():
+				material = ShaderMaterial.new()
+				material.shader = LustLive.blend_shader()
+	var live_hold := true
+	func _process(d: float) -> void:
+		if live and not live_hold and is_visible_in_tree():
+			LustLive.advance(d)
+			queue_redraw()
 	func _draw() -> void:
 		if not outline_only:
-			if tex != null:
+			if live:
+				var f: Array = LustLive.now() if not live_hold else LustLive.still()
+				if material is ShaderMaterial:
+					material.set_shader_parameter("next_frame", f[1])
+					material.set_shader_parameter("mix_t", f[2])
+				draw_texture_rect(f[0], Rect2(Vector2.ZERO, size), false)
+			elif tex != null:
 				draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
 			elif fill.a > 0.0:
 				draw_colored_polygon(arch(0.0), fill)
@@ -6230,10 +6270,6 @@ var news: Array = []            # a seat: what happened to them since their last
 var copy_words := "Copy log"    # the log card's copy button
 var confirm_words := ["", "", ""]   # the confirm card: title, words, the go-on button
 var sin_show: Array = []        # the Sin card: title, sin, words
-var pick_ww := 0.0              # the Sin pick's window width (points)
-var pick_card_h := 0.0          # the Sin pick: the tallest Sin card at this width (points), the room kept for the tapped one
-var pick_box: Control   # the Sin pick: the tapped Sin's card
-const PICK_GAP := 8.0           # between the Sin pick's windows
 
 
 ## A line for this seat's pass page.
@@ -6752,112 +6788,479 @@ var rules_words: Label
 var rules_count: Label
 
 
-## The Sin pick: whose pick, the seven windows in one row, the tapped Sin's card (the same card a tapped window opens),
-## and Take once one is tapped.
+## The Sin pick (picker v2, Ben approved the mockup 2026-12-03): one Sin at a time, large, in the candlelit room (a
+## second Room, its lettering and dice hidden); a swipe or the arrows move between the seven, the dots say where. On
+## screen: whose pick, Back, the Sin's name, each power's name and one short line (pick_short, its numbers from the
+## config), Rules, and Take on the painted frame. A taken Sin is dimmed with TAKEN BY Pn on it and Take is off. A tap on
+## the window or Rules opens the full rules (sin_card_words) on the painted panel. Only Lust's window moves so far.
+const PICK_VEIL := 0.30     # the room behind, darkened by this much
+const PICK_SCRIM := 0.80    # ... and under the words, to this
+const PICK_SLIDE_S := 0.30  # a swipe or an arrow: the slide to the next Sin
+const PICK_SWIPE := 0.15    # a drag past this share of a page goes on to the next Sin
+const FRAME_FILE := "res://assets/art/ui/picker/take_frame.png"   # Take, Back and Close: the Take frame (take 2), ends kept
+const PANEL_FILE := "res://assets/art/ui/picker/rules_panel.png"  # the rules sheet: dark wood, gold rim and corners
+const PANEL_MARGIN := 112   # the panel picture's corners and rim, pixels: kept at their size, the rest stretches
+const ART_PT := 64.0 / 219.0   # points per pixel of the frame and the panel: the Take frame's scale (64 pt tall)
+var pick_room: Control
+var pick_x := 0.0           # the carousel's place, in Sins (0 to 6); between two while it slides
+var pick_strip: Control
+var pick_pages: Array = []  # the seven pages; only the one in view is shown, its neighbours too while it moves
+var pick_page_w := 0.0      # a page's width, pixels
+var pick_drag_at := -1.0    # the pointer's x when it went down on the carousel (-1: up)
+var pick_drag_from := 0.0
+var pick_moved := false
+var pick_rules := false     # the full rules are up
+var pick_tween: Tween
+var pick_texts := {}        # the evidence tool and the tests: a text's name -> its Control
+var pick_arrows: Array = []
+
+
+## A power's short line on the Sin pick, its numbers read from cfg (so a tuning change is shown), in the cards' word
+## "player". At most 8 words each, as approved (build/art_pass/review/picker_v2/power_lines.md); the full words are on
+## the rules sheet.
+static func pick_short(key: String, cfg: Dictionary) -> String:
+	match key:
+		"spark":
+			var faces: Array = []
+			for f in range(int(cfg.spark_min), 7):
+				faces.append(str(f))
+			var said: String = faces[0] if faces.size() == 1 else ", ".join(faces.slice(0, -1)) + " or " + faces[-1]
+			return "Force a player's %s to reroll." % said
+		"strike":
+			return "Player chooses: lose %d or lend a die." % int(cfg.strike_loss)
+		"vig":
+			return "Earn %d from each die a player buys." % int(cfg.vig)
+		"deal":
+			return "Player chooses: pay %d or lend a die." % int(cfg.deal_pay)
+		"whisper":
+			return "Swap your lowest die for a player's highest."
+		"allure":
+			return "Two players pick secretly; you keep a match."
+		"glance":
+			return "Before you roll, copy a player's highest die."
+		"grasp":
+			return "Copy a player's Spark, Whisper, Feast or Drip."
+		"hubris":
+			return "Beat the roll before yours: +%d. Miss: 0." % int(cfg.hubris_win_add)
+		"superiority":
+			return "The first player to target you loses %d." % int(cfg.superiority_loss)
+		"feast":
+			return "Lose your lowest scoring die, gain %d." % int(cfg.feast_gain)
+		"bite":
+			return "Steal %d from a player." % int(cfg.bite_steal)
+		"drip":
+			return "Rolls under %d gain %d more." % [int(cfg.drip_under), int(cfg.drip_gain)]
+		"aura":
+			return "A player's die rolls twice, keeps the lower."
+	push_error("pick_short: no short line for %s" % key)   # loud: a new ability needs its line
+	return ""
+
+
+## A fill that reaches the screen's edges on purpose (under the safe zones too), at r (points), redrawn with the
+## picker: in a holder of no size, as the card keeps its own children marked bleed from one redraw to the next.
+func _pick_bleed(n: Control, r: Rect2) -> void:
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(pick_card, holder, Rect2())
+	n.set_meta("bleed", true)
+	_put(holder, n, r)
+
+
+## The picker's room without the menu's lettering and dice (the room sets them again as it draws: hidden after each).
+func _pick_room_bare() -> void:
+	for nm in pick_room.nodes:
+		if nm.begins_with("ui_") or nm.begins_with("dice_"):
+			pick_room.nodes[nm].visible = false
+	for nm in pick_room.letters:
+		if pick_room.letters[nm].rule != null:
+			pick_room.letters[nm].rule.visible = false
+
+
+## The Sin in view: the one chosen, else the first free one.
+func _pick_i() -> int:
+	if pick_sel == "" or not Config.SINS.has(pick_sel):
+		for sn in Config.SINS:
+			if not picks.has(sn):
+				pick_sel = sn
+				break
+	return maxi(0, Config.SINS.find(pick_sel))
+
+
+## A label in the Take frame's lettering (Cinzel Bold 18, gold; muted when off), centered in its rect.
+func _frame_label(words: String, on := true) -> Label:
+	var l := _cinzel_label(words, 18, GOLD if on else MUTED, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## A button on the painted Take frame at r (points): the frame, its label and a flat button over both. Off: the frame
+## dimmed, the label muted.
+func _frame_button(parent: Control, key: String, words: String, then: Callable, r: Rect2, on := true) -> Button:
+	var fr := _Frame3.new()
+	fr.tex = load(FRAME_FILE)
+	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not on:
+		fr.modulate = Color(0.5, 0.5, 0.5)
+	_put(parent, fr, r)
+	var l := _frame_label(words, on)
+	_put(parent, l, r)
+	var b := _pb_button(key, "", then)
+	_flat(b)
+	b.disabled = not on
+	b.set_meta("label", l)
+	_put(parent, b, r)
+	return b
+
+
 func _fill_pick() -> void:
-	var v := _pb_col(pick_card)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", px(8))
-	pick_title = _cinzel_label("%s · PICK YOUR SIN" % seat_name(picks.size()).to_upper(), 16, BONE, true)
-	pick_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pick_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pick_title.clip_text = true   # one line: a long name steps the size down rather than wrapping and moving the windows
-	_fit_name(pick_title, 16, (_pb_width() - 72.0 - 8.0) * pt_k)
-	head.add_child(pick_title)
-	pick_back_btn = _pb_button("pick_back", "Back", _on_pick_back, "outline", 44)
-	pick_back_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-	pick_back_btn.custom_minimum_size.x = 72 * pt_k
-	head.add_child(pick_back_btn)
-	v.add_child(head)
-	var line := "Tap a window to read its Sin. Pass the phone in seat order."
-	v.add_child(_pb_text(line, MUTED))
-	# the seven windows in two rows, 4 then 3, as large as the page allows: the width of the screen (on an iPad wider than
-	# the column), and the height left once the tallest of the seven Sin cards at this width (measured) and Take have
-	# their room, so any tapped card shows whole and tapping one moves no window
-	var cw := _pb_width()
-	var gw: float = lay.w - 32.0
-	var line_h: float = _text_h(_pb_text(line, MUTED), cw)
-	pick_card_h = 0.0
-	for sn in Config.SINS:
-		pick_card_h = maxf(pick_card_h, _sin_card_h(sn, seats, cw))
-	var room_h: float = lay.h - 6.0 - 8.0 - 44.0 - line_h - pick_card_h - 52.0 - 12.0 * 4.0
-	var row_h: float = (room_h - PICK_GAP - 2.0 * 18.0) / 2.0
-	var ww: float = floorf(minf((gw - 3.0 * PICK_GAP) / 4.0, row_h * WINDOW_RATIO))
-	var rgap: float = PICK_GAP
-	pick_ww = ww
-	var grid_h: float = 2.0 * (ww / WINDOW_RATIO + 18.0) + rgap
-	var grid_w: float = 4.0 * ww + 3.0 * PICK_GAP
-	var grid_box := Control.new()   # holds the rows at their own width, centred on the screen (wider than the column on an iPad)
-	grid_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid_box.custom_minimum_size = Vector2(0, grid_h * pt_k)
-	v.add_child(grid_box)
-	pick_grid = VBoxContainer.new()
-	pick_grid.add_theme_constant_override("separation", px(rgap))
-	pick_grid.position = Vector2((cw - grid_w) / 2.0, 0) * pt_k
-	pick_grid.size = Vector2(grid_w, grid_h) * pt_k
-	grid_box.add_child(pick_grid)
-	var rows: Array = []
-	for r in 2:
-		var hb := HBoxContainer.new()
-		hb.alignment = BoxContainer.ALIGNMENT_CENTER
-		hb.add_theme_constant_override("separation", px(PICK_GAP))
-		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pick_grid.add_child(hb)
-		rows.append(hb)
-	var k := 0
-	for sin in Config.SINS:
-		var by: int = picks.find(sin)
-		var e := VBoxContainer.new()
-		e.add_theme_constant_override("separation", px(2))
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.disabled = by >= 0
-		b.custom_minimum_size = Vector2(ww, ww / WINDOW_RATIO) * pt_k
-		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
-			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	pick_texts = {}
+	var W: float = lay.w
+	var H: float = lay.h
+	var i := _pick_i()
+	pick_x = float(i)
+	var sin: String = Config.SINS[i]
+	var by: int = picks.find(sin)
+	var top := 6.0
+	var take_h := 64.0
+	var take_y: float = H - 8.0 - take_h
+	var rules_y: float = take_y - 6.0 - 44.0
+	var text_h := 44.0 + 8.0 + 46.0 + 12.0 + 46.0
+	var text_y: float = rules_y - 6.0 - text_h
+	var pips_y: float = text_y - 8.0 - 10.0
+	var strip_top: float = top + 44.0 + 8.0
+	var avail: float = pips_y - 8.0 - strip_top
+	var pw: float = minf(W - 24.0, avail * WINDOW_RATIO)
+	var ph: float = pw / WINDOW_RATIO
+	var por_y: float = strip_top + (avail - ph) / 2.0
+	var full := Rect2(0, -safe_t / pt_k, W, H + (safe_t + safe_b) / pt_k)
+	# the room darker, and darker still under the words
+	var veil := ColorRect.new()
+	veil.color = Color(0, 0, 0, PICK_VEIL)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pick_bleed(veil, full)
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, 0))
+	g.set_color(1, Color(0, 0, 0, PICK_SCRIM))
+	g.add_point(0.45, Color(0, 0, 0, PICK_SCRIM))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 256
+	var scrim := TextureRect.new()
+	scrim.texture = gt
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sc_top: float = por_y + ph - 150.0
+	_pick_bleed(scrim, Rect2(0, sc_top, W, H - sc_top + safe_b / pt_k))
+	# the carousel: seven pages side by side, a screen wide each, slid by pick_x
+	var clip := Control.new()
+	clip.clip_contents = true
+	clip.mouse_filter = Control.MOUSE_FILTER_STOP
+	_put(pick_card, clip, Rect2(0, strip_top, W, text_y + text_h - strip_top))
+	clip.gui_input.connect(_on_pick_input)
+	pick_strip = Control.new()
+	pick_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.add_child(pick_strip)
+	pick_page_w = W * pt_k
+	pick_pages = []
+	for k in Config.SINS.size():
+		var sn: String = Config.SINS[k]
+		var page := Control.new()
+		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_put(pick_strip, page, Rect2(W * k, 0, W, text_y + text_h - strip_top))
+		pick_pages.append(page)
 		var art := _Arch.new()
-		art.tex = load("res://assets/art/runtime/sins/%s_window.png" % sin)
-		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.tex = load("res://assets/art/runtime/sins/%s_window.png" % sn)
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(art)
-		if sin == pick_sel:
-			var edge := _Arch.new()
-			edge.outline_only = true
-			edge.edge = BONE
-			edge.width = px(2)
-			edge.set_anchors_preset(Control.PRESET_FULL_RECT)
-			edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			b.add_child(edge)
-		if by >= 0:
-			art.modulate = Color(1, 1, 1, 0.35)
-		b.pressed.connect(_on_pick.bind(sin))
-		b.set_meta("key", "pick_" + sin)
-		btn["pick_" + sin] = b
-		e.add_child(b)
-		var tag := _cinzel_label(seat_tag(by) if by >= 0 else " ", 13, MUTED, true)
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tag.custom_minimum_size = Vector2(0, 16 * pt_k)
-		e.add_child(tag)
-		rows[0 if k < 4 else 1].add_child(e)
-		k += 1
-	if pick_sel != "":
-		# the card whole above Take at the supported sizes: nothing to scroll (the short-screen fade and scroll of round 3
-		# went with the SE, Ben 2026-11-29)
-		var card := _sin_view(pick_sel, pick_sel.capitalize(), seats)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		pick_box = card
-		v.add_child(card)
-		pick_sheet = sin_text.get_parent()
-		pick_list = pick_sheet
-		take_btn = _pb_button("take", "Take %s" % pick_sel.capitalize(), _on_take_sin, "main")
-		v.add_child(take_btn)
-	else:
-		_pb_spacer(v)
-		take_btn = _pb_button("take", "Take", _on_take_sin, "main")
-		take_btn.visible = false   # nothing tapped yet: no Take, and no label standing in for it
-		take_btn.disabled = true
-		v.add_child(take_btn)
+		_put(page, art, Rect2((W - pw) / 2.0, por_y - strip_top, pw, ph))
+		if sn == "lust":
+			art.live_hold = not animate or reduce_motion
+			art.live = true
+		var tk: int = picks.find(sn)
+		if tk >= 0:
+			art.modulate = Color(0.36, 0.34, 0.34)
+			var plate := PanelContainer.new()
+			plate.add_theme_stylebox_override("panel", _box(Color(0.05, 0.035, 0.03, 0.88), Color(GOLD, 0.5), px(1.5), 10, Vector2(px(16), px(8))))
+			plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var tl := _cinzel_label("TAKEN BY %s" % seat_tag(tk), 18, BONE, true)
+			tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			plate.add_child(tl)
+			_put(page, plate, Rect2((W - 220.0) / 2.0, por_y - strip_top + ph * 0.62, 220.0, 48.0))
+			if k == i:
+				pick_texts["taken plate (Cinzel Bold 18)"] = tl
+		var y: float = text_y - strip_top
+		var nm := _cinzel_label(sn.to_upper(), 30, BONE, true)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_put(page, nm, Rect2(60, y, W - 120, 44))
+		if k == i:
+			pick_texts["Sin name (Cinzel Bold 30)"] = nm
+		y += 44.0 + 8.0
+		for t in ["t1", "t2"]:
+			var ab: Dictionary = Sins.INFO[sn][t]
+			var an := _cinzel_label(ab.name, 16, GOLD, true)
+			an.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_put(page, an, Rect2(16, y, W - 32, 20))
+			var al := _garamond_label(pick_short(ab.key, s.cfg), 16, BONE)
+			al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			al.set_meta("short", ab.key)
+			_put(page, al, Rect2(16, y + 24, W - 32, 22))
+			if k == i:
+				pick_texts["power name %s (Cinzel Bold 16)" % t] = an
+				pick_texts["power line %s (Garamond 16)" % t] = al
+			y += 46.0 + 12.0
+	_pick_set_x(pick_x)
+	# the arrows, beside the name
+	pick_arrows = []
+	for d in [-1, 1]:
+		var to: int = i + d
+		var ab := _pb_button("pick_prev" if d < 0 else "pick_next", "", _pick_go.bind(to))
+		_flat(ab)
+		var ch := _Chev.new()
+		ch.dir = d
+		ch.col = GOLD
+		ch.w = px(2.5)
+		ch.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ab.add_child(ch)
+		pick_arrows.append(ab)
+		ab.visible = to >= 0 and to < Config.SINS.size()
+		_put(pick_card, ab, Rect2(12.0 if d < 0 else W - 12.0 - 44.0, text_y, 44, 44))
+	# where in the seven: a dot each, a taken one hollow
+	var pips := _PickPips.new()
+	pips.cur = i
+	pips.taken = []
+	for sn in Config.SINS:
+		pips.taken.append(picks.has(sn))
+	pips.k = pt_k
+	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(pick_card, pips, Rect2(0, pips_y, W, 10))
+	# top: whose pick, Back on the frame (its ends kept, so the title has the width left of it)
+	var back_w := 124.0
+	pick_title = _cinzel_label(seat_name(picks.size()).to_upper(), 16, BONE, true)
+	pick_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pick_title.clip_text = true
+	_fit_name(pick_title, 16, (W - 16.0 - back_w - 8.0 - 16.0) * pt_k)
+	_put(pick_card, pick_title, Rect2(16, top, W - 16.0 - back_w - 8.0 - 16.0, 44))
+	pick_texts["PLAYER N (Cinzel Bold 16)"] = pick_title
+	pick_back_btn = _frame_button(pick_card, "pick_back", "BACK", _on_pick_back, Rect2(W - 16.0 - back_w, top, back_w, 44))
+	pick_texts["Back (Cinzel Bold 18)"] = pick_back_btn.get_meta("label")
+	# Rules: the word, and the menu's rule and fleur under it
+	var rb := _pb_button("pick_rules", "", _on_pick_rules)
+	_flat(rb)
+	_put(pick_card, rb, Rect2((W - 140.0) / 2.0, rules_y, 140, 44))
+	var rl := _cinzel_label("RULES", 15, GOLD, true)
+	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(pick_card, rl, Rect2((W - 140.0) / 2.0, rules_y + 6, 140, 20))
+	pick_texts["Rules (Cinzel Bold 15)"] = rl
+	var fl := TextureRect.new()
+	fl.texture = load("res://assets/art/ui/divider_fleur.png")
+	fl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fl.stretch_mode = TextureRect.STRETCH_SCALE
+	fl.modulate = Color(0.75, 0.75, 0.75)
+	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(pick_card, fl, Rect2((W - 72.0) / 2.0, rules_y + 28, 72, 72.0 * 109.0 / 464.0))
+	# Take, on the painted frame
+	take_btn = _frame_button(pick_card, "take", "TAKE %s" % sin.to_upper() if by < 0 else "TAKEN", _on_take_sin, Rect2(16, take_y, W - 32, take_h), by < 0)
+	pick_texts["Take label (Cinzel Bold 18)"] = take_btn.get_meta("label")
+	sin_words = ""
+	if pick_rules:
+		_fill_pick_rules(sin)
+
+
+## The full rules of the Sin in view, over the picker, on the painted panel: its name, each power's name and its cost
+## and card words (sin_card_words, the same words as a tapped window in a match); Close on the Take frame.
+func _fill_pick_rules(sin: String) -> void:
+	var W: float = lay.w
+	var H: float = lay.h
+	var full := Rect2(0, -safe_t / pt_k, W, H + (safe_t + safe_b) / pt_k)
+	var dim := _pb_button("pick_rules_close_bg", "", _on_pick_rules_close)
+	_flat(dim)
+	_pick_bleed(dim, full)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.55)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pick_bleed(shade, full)
+	var pad := Vector2(26.0, 30.0)   # inside the panel's rim and corners
+	var cw: float = W - 32.0
+	var inner: float = cw - 2.0 * pad.x
+	var hh: float = pad.y + _text_h(_pb_title(sin.capitalize(), BONE, 22.0), inner)
+	var words: Array = sin_card_words(sin, seats)
+	for ab in words:
+		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
+		hh += 4.0 + px(10) / pt_k + 4.0 + _text_h(_pb_title(ab[0], GOLD, 16.0), inner) + 4.0 + _text_h(_pb_text(line), inner)
+	hh += 4.0 + 16.0 + 44.0 + pad.y
+	_panel9(pick_card, Rect2(16, H - 8.0 - hh, cw, hh))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(4))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(pick_card, v, Rect2(16 + pad.x, H - 8.0 - hh + pad.y, inner, hh - 2.0 * pad.y))
+	var t := _pb_title(sin.capitalize(), BONE, 22.0)
+	v.add_child(t)
+	pick_texts["rules: Sin name (Cinzel Bold 22)"] = t
+	var all: Array = [sin.capitalize()]
+	var n := 0
+	for ab in words:
+		n += 1
+		var sp := Control.new()
+		sp.custom_minimum_size = Vector2(0, px(10))
+		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(sp)
+		var an := _pb_title(ab[0], GOLD, 16.0)
+		v.add_child(an)
+		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
+		var al := _pb_text(line)
+		v.add_child(al)
+		pick_texts["rules: power name %d (Cinzel Bold 16)" % n] = an
+		pick_texts["rules: card words %d (Garamond 16)" % n] = al
+		all.append(ab[0])
+		all.append(line)
+	sin_words = " ".join(all)
+	var close := _frame_button(pick_card, "pick_rules_close", "CLOSE", _on_pick_rules_close, Rect2(16 + pad.x, H - 8.0 - pad.y - 44.0, inner, 44))
+	pick_texts["rules: Close (Cinzel Bold 18)"] = close.get_meta("label")
+
+
+## The rules panel at r (points): the painted panel nine-sliced, its corners and rim kept at the Take frame's scale
+## (NinePatchRect draws its margins at the picture's pixels, so it is laid out at that scale and scaled to points).
+func _panel9(parent: Control, r: Rect2) -> NinePatchRect:
+	var np := NinePatchRect.new()
+	np.texture = load(PANEL_FILE)
+	np.patch_margin_left = PANEL_MARGIN
+	np.patch_margin_top = PANEL_MARGIN
+	np.patch_margin_right = PANEL_MARGIN
+	np.patch_margin_bottom = PANEL_MARGIN
+	np.mouse_filter = Control.MOUSE_FILTER_STOP   # a tap on the panel does not close it
+	var sc: float = ART_PT * pt_k
+	parent.add_child(np)
+	np.position = r.position * pt_k
+	np.size = r.size * pt_k / sc
+	np.scale = Vector2(sc, sc)
+	return np
+
+
+func _on_pick_rules() -> void:
+	pick_rules = true
+	_refresh()
+
+
+func _on_pick_rules_close() -> void:
+	pick_rules = false
+	_refresh()
+
+
+## The carousel at x (in Sins): the strip slid there, the pages it shows visible and no other, the arrows faded while
+## the names slide under them.
+func _pick_set_x(x: float) -> void:
+	pick_x = x
+	if pick_strip == null or not is_instance_valid(pick_strip):
+		return
+	pick_strip.position.x = -x * pick_page_w
+	for k in pick_pages.size():
+		if is_instance_valid(pick_pages[k]):
+			pick_pages[k].visible = absf(k - x) < 0.999
+	var off: float = absf(x - roundf(x))
+	for a in pick_arrows:
+		if is_instance_valid(a):
+			a.modulate.a = clampf(1.0 - off * 6.0, 0.0, 1.0)
+
+
+## Slide to the Sin at i, then show it (its name on Take, the dots).
+func _pick_go(i: int) -> void:
+	i = clampi(i, 0, Config.SINS.size() - 1)
+	if pick_tween != null and pick_tween.is_valid():
+		pick_tween.kill()
+	var done := func() -> void:
+		pick_sel = Config.SINS[i]
+		_refresh()
+	if not animate:
+		done.call()
+		return
+	pick_tween = create_tween()
+	pick_tween.tween_method(_pick_set_x, pick_x, float(i), PICK_SLIDE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	pick_tween.tween_callback(done)
+
+
+## The carousel under a finger (the mouse events the phone makes from touches): it follows the drag; let go past
+## PICK_SWIPE of a page it goes on to the next Sin, else back. A tap that does not move opens the rules.
+func _on_pick_input(e: InputEvent) -> void:
+	if pick_rules:
+		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			pick_drag_at = e.position.x
+			pick_drag_from = pick_x
+			pick_moved = false
+			if pick_tween != null and pick_tween.is_valid():
+				pick_tween.kill()
+		elif pick_drag_at >= 0.0:
+			var dx: float = e.position.x - pick_drag_at
+			pick_drag_at = -1.0
+			if not pick_moved:
+				_on_pick_rules()
+				return
+			var to: int = int(round(pick_drag_from))
+			if dx < -pick_page_w * PICK_SWIPE:
+				to += 1
+			elif dx > pick_page_w * PICK_SWIPE:
+				to -= 1
+			_pick_go(to)
+	elif e is InputEventMouseMotion and pick_drag_at >= 0.0:
+		var dx2: float = e.position.x - pick_drag_at
+		if absf(dx2) > px(8):
+			pick_moved = true
+		if pick_moved:
+			_pick_set_x(clampf(pick_drag_from - dx2 / pick_page_w, -PICK_SWIPE, Config.SINS.size() - 1.0 + PICK_SWIPE))
+
+
+## The Take frame drawn at a height: each end (cap of the picture's width) unstretched, the middle stretched.
+class _Frame3 extends Control:
+	var tex: Texture2D
+	var cap := 0.2
+	func _draw() -> void:
+		var ts: Vector2 = tex.get_size()
+		var s: float = size.y / ts.y
+		var cw: float = ts.x * cap
+		var dw: float = cw * s
+		draw_texture_rect_region(tex, Rect2(0, 0, dw, size.y), Rect2(0, 0, cw, ts.y))
+		draw_texture_rect_region(tex, Rect2(dw, 0, size.x - 2.0 * dw, size.y), Rect2(cw, 0, ts.x - 2.0 * cw, ts.y))
+		draw_texture_rect_region(tex, Rect2(size.x - dw, 0, dw, size.y), Rect2(ts.x - cw, 0, cw, ts.y))
+
+
+## An arrow's chevron.
+class _Chev extends Control:
+	var dir := 1
+	var col := Color.WHITE
+	var w := 3.0
+	func _draw() -> void:
+		var c: Vector2 = size / 2.0
+		var a: float = size.y * 0.2
+		var pts := PackedVector2Array([c + Vector2(-a * 0.5 * dir, -a), c + Vector2(a * 0.5 * dir, 0), c + Vector2(-a * 0.5 * dir, a)])
+		draw_polyline(pts, col, w, true)
+
+
+## The Sin pick's dots: the one in view filled gold, a taken one a hollow ring, the rest filled.
+class _PickPips extends Control:
+	var cur := 0
+	var taken: Array = []
+	var k := 1.0
+	func _draw() -> void:
+		var n: int = taken.size()
+		var step: float = 16.0 * k
+		var x0: float = size.x / 2.0 - step * (n - 1) / 2.0
+		for j in n:
+			var p := Vector2(x0 + step * j, size.y / 2.0)
+			if j == cur:
+				draw_circle(p, 4.5 * k, Color("d8b15a"))
+			elif taken[j]:
+				draw_arc(p, 3.0 * k, 0, TAU, 16, Color(0.6, 0.57, 0.55, 0.8), 1.2 * k, true)
+			else:
+				draw_circle(p, 3.0 * k, Color(0.73, 0.69, 0.65, 0.85))
 
 
 ## A wrapped label's height in points at this width (points): its lines at its own font and size, as the label sets them.

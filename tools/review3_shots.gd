@@ -132,9 +132,9 @@ func _initialize() -> void:
 	await _shot("18_pass_page")
 	await _fresh()
 	tap("pick")
-	tap("pick_greed")
+	h._on_pick("greed")
 	tap("take")
-	tap("pick_envy")
+	h._on_pick("envy")
 	await _shot("19_sin_pick_envy")
 	await _fresh()
 	h.main_menu.visible = true
