@@ -1862,6 +1862,17 @@ func test_room() -> void:
 	room.trauma = 0.0
 	room.clock = 0.0
 	room._apply()
+	# Reduce Motion read from the engine: its answer is an int (1 on, 0 off, -1 unknown, as on every iPhone in Godot 4.7);
+	# taken as a bool, -1 was on, and build 157 held the whole menu still on an iPhone with Reduce Motion off
+	var answer: int = DisplayServer.accessibility_should_reduce_animation()
+	var was_fake: bool = TableScreen.fake_reduce
+	TableScreen.fake_reduce = false
+	h.reduce_motion = true
+	h._read_reduce_motion()
+	var read_now: bool = h.reduce_motion
+	TableScreen.fake_reduce = was_fake
+	check("Reduce Motion: only the engine's 1 is on; 0 and -1 (unknown, every iPhone) are off; read here as %s from the engine's %d" % [read_now, answer],
+		TableScreen.reduce_from(1) and not TableScreen.reduce_from(0) and not TableScreen.reduce_from(-1) and read_now == (answer == 1))
 	# the menu's fade-in: with Reduce Motion on the title and buttons are there on the first frame; with it off they fade
 	h.main_menu.visible = false
 	h._refresh()
@@ -1886,7 +1897,7 @@ func test_room() -> void:
 	h._refresh()
 	await frames(2)
 	h.animate = true
-	h.reduce_motion = false   # a headless run reports Reduce Motion on
+	h.reduce_motion = false   # motion on for this check
 	h._refresh()
 	await create_timer(0.3).timeout
 	var moved: bool = room.nodes.master.rotation != 0.0 and room.rigs.master.position != Vector2.ZERO and room.nodes.candle_left_flame.rotation != 0.0
@@ -2071,7 +2082,7 @@ func test_press() -> void:
 	h.last_log = h.log
 	# motion on: the dip and the shrink too, and back exactly at rest 0.12 s after it is let go
 	h.animate = true
-	h.reduce_motion = false   # a headless run reports Reduce Motion on
+	h.reduce_motion = false   # motion on for this check
 	h._refresh()
 	await frames(2)
 	bad = []
@@ -2206,7 +2217,7 @@ func test_motion() -> void:
 		and room.master_frame() == 0 and room.bow_at == -1.0)   # held: the Master on frame 0, not bowing (Reduce Motion removes movement)
 	# motion comes on after a held first showing: no entrance, the idle counted from now
 	h.animate = true
-	h.reduce_motion = false   # a headless run reports Reduce Motion on
+	h.reduce_motion = false   # motion on for this check
 	h._refresh()
 	check("motion on after a held first showing: no entrance (it was used up); a rock in 2.75 s, the shine in 5.5 s", room.running and room.enter_at == -1.0 and dice_at_rest() and all_one.call(lettering.call())
 		and absf(room.rock0 - room.clock - Room.SHINE_AFTER) < 0.0001 and absf(room.shine0 - room.clock - Room.IDLE_S) < 0.0001)
@@ -4522,7 +4533,7 @@ func test_cues() -> void:
 	give(0, 400)
 	give(1, 200)
 	h.animate = true
-	h.reduce_motion = false   # a headless run reports Reduce Motion on
+	h.reduce_motion = false   # motion on for this check
 	tap("ready")
 	await create_timer(0.3).timeout
 	tap("roll")

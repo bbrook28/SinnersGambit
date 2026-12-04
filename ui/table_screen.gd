@@ -5166,8 +5166,15 @@ func _read_reduce_motion() -> void:
 	if fake_reduce:
 		reduce_motion = true
 		return
-	if DisplayServer.has_method("accessibility_should_reduce_animation"):
-		reduce_motion = DisplayServer.call("accessibility_should_reduce_animation")
+	reduce_motion = reduce_from(DisplayServer.accessibility_should_reduce_animation())
+
+
+## The engine's answer about Reduce Motion as on or off. It is an int, not a bool: 1 on, 0 off, -1 unknown (the
+## platform does not report it: in Godot 4.7 only macOS, Windows and Android do, so an iPhone always says -1). Only 1 is
+## on. Assigned straight to a bool, -1 reads as true, and build 157 (0.32.0) held the whole menu still on an iPhone
+## with Reduce Motion off. A setting the platform cannot report is not taken as on.
+static func reduce_from(answer: int) -> bool:
+	return answer == 1
 
 
 ## What to tap next, as [moment, controls]; ["", []] for nothing; ["hold", []] while a card is up or a roll is landing.
