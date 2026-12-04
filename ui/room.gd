@@ -87,7 +87,9 @@ const TABLE_DROP := 246.0  # the table's far edge, above the safe bottom
 ## stands further onto the table: its flame is below the Master's fiddle hand and right of his wrist.
 const CANDLES := {"left": [52.0, 190.0, 30.0], "right": [356.0, 145.0, 46.0]}
 ## The dice: face file, size, turn at rest (degrees), center x, center below the table's far edge. In drawing order.
-const DICE := [["dice_five", "5", 78.0, -14.0, 172.0, 76.0], ["dice_two", "2", 74.0, 10.0, 236.0, 94.0], ["dice_skull", "skull", 58.0, 18.0, 208.0, 42.0]]
+## All three 72 points (Ben, 2026-12-03: the art pass's pip dice, take 2, with the red skull, take 1, "all three at 72 pt";
+## before, 78, 74 and 58 for the old ivory set). The centers are unchanged.
+const DICE := [["dice_five", "5", 72.0, -14.0, 172.0, 76.0], ["dice_two", "2", 72.0, 10.0, 236.0, 94.0], ["dice_skull", "skull", 72.0, 18.0, 208.0, 42.0]]
 const DICE_ART := "res://assets/art/runtime/dice/%s.png"
 const TITLE_PT := [53.5, 70.5]   # the title's two lines ("GAMBIT" 300 pt wide, "SINNERS'" at 0.76 of its size)
 const TITLE_GAP := 8.0     # between the first line's foot and the second line's capitals

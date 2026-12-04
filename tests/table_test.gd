@@ -1461,7 +1461,7 @@ func test_room() -> void:
 		"ui_play_label": [86.5, 708, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 756, 104, 20, 0, "mix"], "ui_last_match_label": [151.175, 756, 104, 20, 0, "mix"], "ui_test_notes_label": [283.225, 756, 104, 20, 0, "mix"],
 		"candle_left_body": [18.651, 412, 66.699, 190, 0, "mix"], "candle_left_flame": [36.702, 363.353, 30.29, 51.401, 0, "add"], "candle_left_glow": [7.33, 357.233, 91.787, 91.787, 0, "add"],
 		"candle_right_body": [330.549, 473, 50.902, 145, 0, "mix"], "candle_right_flame": [342.457, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.042, 431.205, 70.048, 70.048, 0, "add"],
-		"dice_five": [133, 609, 78, 78, 0, "mix"], "dice_two": [199, 629, 74, 74, 0, "mix"], "dice_skull": [179, 585, 58, 58, 0, "mix"],
+		"dice_five": [136, 612, 72, 72, 0, "mix"], "dice_two": [200, 630, 72, 72, 0, "mix"], "dice_skull": [172, 578, 72, 72, 0, "mix"],
 		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
 		"ui_play": [86.5, 586, 220, 162, 0, "mix"],
 		"ui_how_to_play": [16, 752, 119.887, 44, 0, "mix"], "ui_last_match_log": [135.887, 752, 134.575, 44, 0, "mix"], "ui_test_notes": [270.462, 752, 106.538, 44, 0, "mix"],
@@ -2316,7 +2316,7 @@ func test_motion() -> void:
 	var r0: float = Room.ROLL_AT
 	var rolled := []
 	go.call(r0 + Room.ROLL_GAP * 0.7)   # the five rolling, the skull not yet
-	rolled.append(room.dice_pics.dice_five.rotation > 0.0 and die_drawn("dice_five").x < Room.W + 39.0 and die_drawn("dice_skull").x - 29.0 >= Room.W and absf(rad_to_deg(room.dice_pics.dice_skull.rotation) - 450.0) < 0.001)
+	rolled.append(room.dice_pics.dice_five.rotation > 0.0 and die_drawn("dice_five").x < Room.W + Room.DICE[0][2] / 2.0 and die_drawn("dice_skull").x - Room.DICE[2][2] / 2.0 >= Room.W and absf(rad_to_deg(room.dice_pics.dice_skull.rotation) - 450.0) < 0.001)
 	go.call(r0 + Room.ROLL_S + 0.001)
 	rolled.append(room.dice_pics.dice_five.position == Vector2.ZERO and room.dice_pics.dice_five.rotation == 0.0 and room.dice_pics.dice_skull.position != Vector2.ZERO and cues.size() == 2)
 	go.call(r0 + Room.ROLL_S + Room.LAND_S * 0.5)   # the five's squash at its most
