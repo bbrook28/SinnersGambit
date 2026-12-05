@@ -19,7 +19,7 @@ const Version = preload("res://ui/version.gd")
 const CINZEL_FILE := preload("res://assets/fonts/Cinzel.ttf")          # titles, names, scores, dice, short button labels
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
-const LustLive = preload("res://ui/lust_live.gd")   # Lust's window as a living portrait (the Sin pick)
+const SinLive = preload("res://ui/sin_live.gd")   # the Sins' windows as living portraits (the Sin pick)
 ## The home screen's sounds. Dice poker's files, used as placeholders: listed for replacement before 1.0 in
 ## docs/standing-requirements.md (Ben, 2026-11-30).
 const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": preload("res://assets/audio/dice_roll.wav"), "die_land": preload("res://assets/audio/die_land.wav")}
@@ -1092,6 +1092,8 @@ func _room_sync() -> void:
 		pick_room.set_hold(not animate or reduce_motion)
 		var was: bool = pick_room.active
 		pick_room.set_active(picking and pick_card.visible)
+		if not pick_room.active or not animate or reduce_motion:
+			SinLive.focus("")   # the portraits' frames let go when the Sin pick is not up or nothing moves
 		if pick_room.active and not was:
 			pick_room.touched()
 		_pick_room_bare()
@@ -5137,25 +5139,28 @@ class _Arch extends Control:
 			pts.append(c + Vector2(cos(a), sin(a)) * r)
 		pts.append(Vector2(size.x - inset, size.y - inset))
 		return pts
-	## Lust's living portrait (ui/lust_live.gd), on the Sin pick only: drawn from its frames in place of tex, moving
-	## unless live_hold (still, headless, Reduce Motion: idle frame 0). On the blend tier the shader mixes the frame due
-	## now with the next one.
+	## A Sin's living portrait (ui/sin_live.gd), on the Sin pick only: live_sin's frames drawn in place of tex, moving
+	## while it is the Sin in view (SinLive.focused) unless live_hold (still, headless, Reduce Motion), else its idle
+	## frame 0. Its still (tex) if the Sin's frames are missing. On the blend tier the shader mixes the frame due now with
+	## the next one.
+	var live_sin := ""
 	var live := false:
 		set(v):
 			live = v
 			set_process(v)
-			if v and LustLive.blend():
+			if v and SinLive.blend():
 				material = ShaderMaterial.new()
-				material.shader = LustLive.blend_shader()
+				material.shader = SinLive.blend_shader()
 	var live_hold := true
 	func _process(d: float) -> void:
-		if live and not live_hold and is_visible_in_tree():
-			LustLive.advance(d)
+		if live and not live_hold and SinLive.focused == live_sin and is_visible_in_tree():
+			SinLive.advance(d)
 			queue_redraw()
 	func _draw() -> void:
 		if not outline_only:
-			if live:
-				var f: Array = LustLive.now() if not live_hold else LustLive.still()
+			var lp = SinLive.of(live_sin) if live and live_sin != "" else null
+			if lp != null and not lp.broken:
+				var f: Array = lp.now() if not live_hold and SinLive.focused == live_sin else lp.still()
 				if material is ShaderMaterial:
 					material.set_shader_parameter("next_frame", f[1])
 					material.set_shader_parameter("mix_t", f[2])
@@ -6792,7 +6797,8 @@ var rules_count: Label
 ## second Room, its lettering and dice hidden); a swipe or the arrows move between the seven, the dots say where. On
 ## screen: whose pick, Back, the Sin's name, each power's name and one short line (pick_short, its numbers from the
 ## config), Rules, and Take on the painted frame. A taken Sin is dimmed with TAKEN BY Pn on it and Take is off. A tap on
-## the window or Rules opens the full rules (sin_card_words) on the painted panel. Only Lust's window moves so far.
+## the window or Rules opens the full rules (sin_card_words) on the painted panel. Every Sin's window is a living
+## portrait (ui/sin_live.gd, 0.33.0); only the one in view moves, the others show their idle frame 0.
 const PICK_VEIL := 0.30     # the room behind, darkened by this much
 const PICK_SCRIM := 0.80    # ... and under the words, to this
 const PICK_SLIDE_S := 0.30  # a swipe or an arrow: the slide to the next Sin
@@ -6978,9 +6984,9 @@ func _fill_pick() -> void:
 		art.tex = load("res://assets/art/runtime/sins/%s_window.png" % sn)
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_put(page, art, Rect2((W - pw) / 2.0, por_y - strip_top, pw, ph))
-		if sn == "lust":
-			art.live_hold = not animate or reduce_motion
-			art.live = true
+		art.live_sin = sn
+		art.live_hold = not animate or reduce_motion
+		art.live = true
 		var tk: int = picks.find(sn)
 		if tk >= 0:
 			art.modulate = Color(0.36, 0.34, 0.34)
@@ -7015,6 +7021,7 @@ func _fill_pick() -> void:
 				pick_texts["power line %s (Garamond 16)" % t] = al
 			y += 46.0 + 12.0
 	_pick_set_x(pick_x)
+	SinLive.focus(sin if animate and not reduce_motion else "")   # only the Sin in view has its frames in memory
 	# the arrows, beside the name
 	pick_arrows = []
 	for d in [-1, 1]:

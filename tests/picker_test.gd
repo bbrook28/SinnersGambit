@@ -1,13 +1,13 @@
 ## The Sin pick, picker v2 (ui/table_screen.gd, _fill_pick): a swipe and the arrows move between the seven, a taken Sin
 ## is shown taken and cannot be taken, the rules sheet opens and closes, the short power lines read their numbers from
-## the config, and Lust's portrait gets the right tier for the device.
+## the config, and every Sin's living portrait plays its approved play list (ui/sin_live.gd).
 ## godot --headless --path . --script res://tests/picker_test.gd
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
 const Config = preload("res://game/config.gd")
 const Sins = preload("res://game/sins.gd")
-const LustLive = preload("res://ui/lust_live.gd")
+const SinLive = preload("res://ui/sin_live.gd")
 
 var _fails := 0
 var h
@@ -118,7 +118,7 @@ func _initialize() -> void:
 	await test_taken()
 	await test_rules_sheet()
 	await test_power_lines()
-	test_lust_tier()
+	await test_live()
 	TableScreen.fake_device = ""
 	print("picker_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -324,19 +324,85 @@ func test_power_lines() -> void:
 	check("a tuning change shows in the lines at once (%s)" % "; ".join(moved), moved.is_empty())
 
 
-## Lust's portrait: stepped frames on A10 and older (iPhone9,x and lower, iPad7,x and lower, iPod9,1), the shader blend
-## on newer phones and off iOS; its timeline loops without a jump.
-func test_lust_tier() -> void:
+## The living portraits (ui/sin_live.gd, 0.33.0): the tier by device (stepped frames on A10 and older, the shader blend on
+## newer phones and off iOS); for each of the seven, its play list and every frame it names load, the timeline plays the
+## idle in its order and the gesture exactly as listed (none for Greed: his idle loops forever), no frame shows twice
+## running in the idle or where a gesture starts, ends or the timeline repeats, and held it shows idle frame 0; every page
+## of the Sin pick is live for its Sin; focus loads only the Sin in view (on a thread) and lets the others go; a Sin with
+## no frames falls back to its still.
+func test_live() -> void:
 	var want := {"iPhone8,1": false, "iPhone9,3": false, "iPhone9,4": false, "iPhone10,1": true, "iPhone17,3": true,
 		"iPad6,11": false, "iPad7,6": false, "iPad8,1": true, "iPod9,1": false, "arm64": true}
 	var wrong := []
 	for m in want:
-		if LustLive.blend_for("iOS", m) != want[m]:
+		if SinLive.blend_for("iOS", m) != want[m]:
 			wrong.append(m)
-	if not LustLive.blend_for("Android", "Pixel 3") or not LustLive.blend_for("Windows", ""):
+	if not SinLive.blend_for("Android", "Pixel 3") or not SinLive.blend_for("Windows", ""):
 		wrong.append("off iOS")
-	check("Lust's tier by device: step on A10 and older, blend on newer and off iOS (%s)" % ", ".join(wrong), wrong.is_empty())
-	var first: Texture2D = LustLive.at(0)
-	check("Lust's timeline repeats at idle frame 0 (%d frames), and every frame loads" % LustLive.period, LustLive.at(LustLive.period) == first and LustLive.at(LustLive.period - 1) != null
-		and LustLive.idle.size() == 2 * LustLive.IDLE_N - 2 and LustLive.gesture.size() == LustLive.GESTURE_N and not LustLive.idle.has(null) and not LustLive.gesture.has(null))
-	check("held, Lust shows idle frame 0", LustLive.still()[0] == first and LustLive.still()[2] == 0.0)
+	check("the portraits' tier by device: step on A10 and older, blend on newer and off iOS (%s)" % ", ".join(wrong), wrong.is_empty())
+	var files := {"pride": 30, "gluttony": 30, "sloth": 48, "envy": 48, "wrath": 48, "lust": 48, "greed": 24}
+	for sin in Config.SINS:
+		var p = SinLive.of(sin)
+		p.load_now()
+		var bad := []
+		if p.broken or not p.ready() or p.frames.size() != files[sin]:
+			bad.append("%d of %d frames loaded" % [p.frames.size(), files[sin]])
+		var L: int = p.idle.size()
+		var G: int = p.gesture.size()
+		for j in L:
+			if p.idle[j] == p.idle[(j + 1) % L]:
+				bad.append("idle shows %s twice" % p.idle[j])
+		var seq := []
+		for n in p.period + 1:
+			seq.append(p.name_at(n))
+		if seq[p.period] != seq[0]:
+			bad.append("the repeat jumps")
+		var n0 := 0
+		var k: int = p.resume
+		for st in p.starts + [p.period]:
+			for j in range(n0, st):
+				if seq[j] != p.idle[(k + j - n0) % L]:
+					bad.append("idle out of order at %d" % j)
+					break
+			if st == p.period:
+				break
+			if seq.slice(st, st + G) != Array(p.gesture):
+				bad.append("gesture at %d is not the play list's" % st)
+			for sm in [st, st + G]:
+				if seq[sm - 1] == seq[sm]:
+					bad.append("%s twice at the seam at %d" % [seq[sm], sm])
+			n0 = st + G
+			k = p.resume
+		if sin == "greed" and (G != 0 or not p.starts.is_empty() or p.period != L):
+			bad.append("Greed has a gesture")
+		if sin != "greed" and (G == 0 or p.starts.size() < 2):
+			bad.append("no gestures")
+		if p.still()[0] != p.rest or not p.rest.resource_path.ends_with(p.idle[0]) or p.still()[2] != 0.0:
+			bad.append("held is not idle frame 0")
+		check("%s's portrait: %d frames, the play list's idle (%d) and gesture (%d) in order, %d gestures in %d frames, no doubled frame at a seam, held on %s (%s)" % [sin, p.frames.size(), L, G, p.starts.size(), p.period, p.idle[0], "; ".join(bad.slice(0, 3))], bad.is_empty())
+		p.frames.clear()
+	SinLive.focused = ""
+	# the Sin pick: every page live for its Sin; only the one in view loads, on a thread, and the others let go
+	await screen()
+	h.animate = true
+	tap("pick")
+	h._on_pick("wrath")
+	var pages_ok := true
+	for i in Config.SINS.size():
+		var art = h.pick_pages[i].get_child(0)
+		if art.get("live_sin") != Config.SINS[i] or not art.live:
+			pages_ok = false
+	var w = SinLive.of("wrath")
+	for f in 600:
+		await process_frame
+		if w.ready():
+			break
+	check("every page of the Sin pick is live for its Sin, and Wrath in view loads its frames (%d)" % w.frames.size(), pages_ok and SinLive.focused == "wrath" and w.ready())
+	h._on_pick("greed")
+	await frames()
+	check("on to Greed: Wrath's frames let go, Greed's asked for", SinLive.focused == "greed" and w.frames.is_empty())
+	h.animate = false
+	h._refresh()
+	check("with motion off nothing is loaded", SinLive.focused == "" and SinLive.of("greed").frames.is_empty())
+	var q = SinLive.of("nosuch")   # one sin_live error is printed here on purpose
+	check("a Sin with no frames is marked broken (its window draws its still)", q.broken)

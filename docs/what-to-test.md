@@ -1,16 +1,9 @@
-0.32.1, iPhone only, upright only. Play two matches of 4 players passing one phone: one with Greed, Gluttony, Envy and Pride, one with Wrath and Lust at the table. Bring one person who has never played.
-- Fixed: on iPhone the menu and the tap-this-next pulse were frozen. The menu should now light up, the Master should play, and the button to tap next should pulse. Does all of that move for you?
-- Home screen: the Master is now lit by the candles, and the title is worn gold. Is anything on that screen hard to read? Does anything look off or out of place?
-- The menu now opens in steps: lights, then the Master playing, then the dice. Tap to skip. Does the pacing feel right, and does his playing look smooth?
-- Setup: enter a name for each player. Do the names show everywhere? Is any name cut off?
-- How to play: swipe through the eight cards. Was any rule unclear? Did the dice beside the rules help?
-- When it is your move, something pulses. Did it show you what to tap? Did the new player know when to end their turn? Was the pulse ever distracting?
-- Picking a player to attack: did the pulsing windows read as "tap one of these"?
-- Tap an armed ability again: does it back out?
-- Feast: can you see which die goes to the pot before you confirm?
-- Buy a die: does it land in the open slot every time?
-- Strike and Deal: the picked player chooses on a card. Is it clear what each choice costs? Did you miss seeing the score while the card was up?
-- Cut a Deal now costs 30. Does Greed still run away?
-- Is Feast worth using? Did anyone use Superiority?
-- Anything too small to read or tap? Say which screen.
-- Tell us the match length and which iPhone you used.
+0.33.0, iPhone only, upright only. Open the Sin pick screen and look at each of the seven Sins for a while.
+- Sin pick screen: all seven Sins now animate. Pride, Gluttony, Sloth, Envy, Wrath and Lust have an idle loop plus a gesture every so often; Greed has an idle loop only. Check that each plays smoothly, with no flicker, jump or doubled frame when a gesture starts or ends.
+- Background glass behind the Sins moves slightly on purpose. Wrath's moves the most. Tell me if it's distracting.
+- Lust has a new portrait (shorter neck, red dress, apple at her chest). During her gesture her head lifts and her neck may look longer. Tell me if you notice it.
+- Wrath's new gesture is a roar (chin lifts, fists shake, eyes blaze).
+- Greed: check that his head doesn't look like it moves separately from his body.
+- Pride's mirror reflection stays inside the mirror in every frame.
+- Lust and Greed look right on every other screen they appear on.
+- Performance: the Sin pick screen stays smooth on iPhone 15 Pro Max, with no stutter or memory warning when switching between Sins.
