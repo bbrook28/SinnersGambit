@@ -1083,9 +1083,13 @@ func _room_sync() -> void:
 	room.set_notes(test_notes)
 	room.set_sounds(animate and reduce_motion)
 	room.set_hold(not animate or reduce_motion)
-	room.set_active(main_menu.visible)
+	# off while the Sin pick covers it (its own room fills the screen): nothing of it would show, so it is not drawn or
+	# moved, and its bow keeps its place for when it is shown again (Room.bow_pos)
+	room.set_active(main_menu.visible and not (picking and pick_card.visible))
 	# the Sin pick's room (picker v2): the same room behind the picker, with no sounds of its own and no entrance (the
-	# candles are already lit: a touch skips it the moment it shows)
+	# candles are already lit: a touch skips it the moment it shows). Its Master does not bow (Ben, 2026-12-05: "the
+	# master's animation should be paused when the sin selection screen is open"): he holds the home room's frame, where
+	# he was when the menu was left; the candles, glass and haze go on.
 	if pick_room != null:
 		pick_room.set_safe(safe_t, safe_b)
 		pick_room.set_notes(test_notes)
@@ -1096,6 +1100,7 @@ func _room_sync() -> void:
 			SinLive.focus("")   # the portraits' frames let go when the Sin pick is not up or nothing moves
 		if pick_room.active and not was:
 			pick_room.touched()
+			pick_room.hold_bow_at(room.bow_pos())
 		_pick_room_bare()
 
 

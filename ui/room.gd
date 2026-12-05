@@ -521,6 +521,11 @@ var window_mats: Array = []      # each window's glass and backing (their shown:
 var master_frames := 1
 var bow_fps := BOW_FPS           # the bowing's speed now (the evidence tool may set another)
 var bow_at := -1.0               # the clock when the bowing started, on frame 0 (-1: not yet; frame 0 shows)
+## The bow's position (bow_pos) is what the frame is read from, not the clock, so the bow can stop while the rest of the
+## room goes on (the Master paused behind the Sin pick; Ben, 2026-12-05). This is the place the menu music will drive
+## (CLAUDE.md, the menu music rule): its playback position replaces bow_pos, and a pause is the music stopping.
+var bow_carry := 0.0             # seconds of bowing from before bow_at (a pause, or the room off screen), carried on from
+var bow_paused := false          # the bow holds bow_carry: its frame does not change; the clock and the flames go on
 var built := ""              # the screen the slots were built for
 
 
@@ -1114,6 +1119,8 @@ func _sync() -> void:
 	if not active:
 		pressed = {}
 	if hold or not active:
+		# off screen, the bow keeps its place and carries on from it when shown again; held, it is on frame 0
+		bow_carry = 0.0 if hold else bow_pos()
 		clock = 0.0
 		push_at = -1.0
 		trauma = 0.0
@@ -1133,6 +1140,7 @@ func _sync() -> void:
 		if running:
 			enter_at = clock
 			bow_at = clock + BOW_AT
+			bow_carry = 0.0   # the entrance's bow starts on frame 0
 			shine0 = clock + ENTER_S
 			rock0 = shine0 + SHINE_AFTER
 			touch_at = clock + ENTER_S
@@ -1270,11 +1278,41 @@ func intro_sounding() -> bool:
 	return enter_at >= 0.0 or quiet_enter >= 0.0
 
 
-## The Master's frame now: frame 0 until the bowing starts, then bow_fps frames a second round the loop.
+## The Master's frame now: frame 0 until the bowing starts, then bow_fps frames a second round the loop, read from the
+## bow's position.
 func master_frame() -> int:
-	if master_frames <= 1 or bow_at < 0.0 or clock < bow_at:
+	if master_frames <= 1:
 		return 0
-	return int((clock - bow_at) * bow_fps) % master_frames
+	return int(bow_pos() * bow_fps) % master_frames
+
+
+## The bow's position now, seconds of bowing: what it carried, plus the clock since bow_at while it is not paused.
+func bow_pos() -> float:
+	if bow_paused or bow_at < 0.0 or clock < bow_at:
+		return bow_carry
+	return bow_carry + clock - bow_at
+
+
+## The bow stops where it is (on) or carries on from there (off); nothing else in the room stops.
+func set_bow_paused(v: bool) -> void:
+	if v == bow_paused:
+		return
+	if v:
+		bow_carry = bow_pos()
+	else:
+		bow_at = clock   # counted again from now, on from what it carried
+	bow_paused = v
+	_apply()
+	_redraw()
+
+
+## The bow is paused at another room's place (the Sin pick's room takes the home room's frame, so the Master shown
+## behind the Sin pick is held where he was).
+func hold_bow_at(pos: float) -> void:
+	bow_paused = true
+	bow_carry = maxf(pos, 0.0)
+	_apply()
+	_redraw()
 
 
 ## The entrance is at its end at once (Play does this before the throw: the dice never fly from where they have not

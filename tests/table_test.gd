@@ -174,6 +174,7 @@ func _initialize() -> void:
 	await test_room()
 	await test_press()
 	await test_motion()
+	await test_master_pause()
 	await test_result_card()
 	await test_bought_die()
 	await test_notes()
@@ -2181,6 +2182,50 @@ func die_drawn(nm: String) -> Vector2:
 ## either side of the rattle's start), and the throw on Play;
 ## every dice motion ends exactly at its rest rect and turn; a touch ends the entrance at once; the room's sounds are
 ## asked for once each, and not while a card is over the menu.
+## The Master is paused while the Sin pick is open (Ben, 2026-12-05; build/main_screen/MAIN_SCREEN_STAGES.md, Stage 1):
+## the Sin pick's room shows the home room's Master on the frame he was on and does not bow, while its clock (the
+## candles, the haze) goes on; the home room is off behind it. Closed, the home room's Master goes on from that frame.
+func test_master_pause() -> void:
+	await screen([], 1, true, [])
+	h.main_menu.visible = true
+	h.animate = true
+	h.reduce_motion = false   # motion on for this check
+	h._refresh()
+	await frames(2)
+	var room = h.room
+	var pr = h.pick_room
+	room.set_process(false)   # the test moves the clocks itself, through each room's own _process
+	room._process(2.0)
+	var f_home: int = room.master_frame()
+	check("pause: the home room's Master is bowing before the Sin pick (frame %d at %.1f s)" % [f_home, room.clock], room.running and f_home == int(2.0 * room.bow_fps) % room.master_frames and f_home > 0)
+	h._play_now()
+	tap("pick")
+	pr.set_process(false)
+	var f_pick: int = pr.master_frame()
+	var c0: float = pr.clock
+	check("pause: the Sin pick open, its room shows the Master on the home room's frame (%d, home %d), paused, and the home room is off behind it" % [f_pick, f_home],
+		h.pick_card.is_visible_in_tree() and pr.running and pr.bow_paused and f_pick == f_home and not room.active and not room.running)
+	var held := []
+	for i in 6:
+		pr._process(0.37)
+		held.append(pr.master_frame())
+	var region: Vector2 = pr.nodes.master.get_child(0).texture.region.position
+	var cell: Vector2 = pr.nodes.master.get_child(0).texture.region.size
+	check("pause: 2.2 s on, the Sin pick's Master holds his frame (%s) and the atlas shows it, while its clock and candles go on (%.2f s)" % [str(held), pr.clock - c0],
+		held.all(func(f): return f == f_home) and region == Vector2((f_home % 6) * cell.x, floori(f_home / 6.0) * cell.y) and pr.clock - c0 > 2.2 and room.master_frame() == f_home)
+	tap("pick_back")
+	h.to_main_menu()
+	await frames(1)
+	room.set_process(false)
+	var back: int = room.master_frame()
+	room._process(0.5)
+	var on: int = room.master_frame()
+	check("pause: the Sin pick closed and the menu back, the home room's Master goes on from the held frame (%d, then %d 0.5 s on), no entrance" % [back, on],
+		room.running and not pr.active and back == f_home and on == (f_home + int(0.5 * room.bow_fps)) % room.master_frames and not room.entering())
+	h.animate = false
+	h._refresh()
+
+
 func test_motion() -> void:
 	var Room = preload("res://ui/room.gd")
 	TableScreen.fake_device = "iphone"   # 786 x 1704: the whole screen inside the test window, so a pushed touch reaches it
