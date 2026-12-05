@@ -182,6 +182,7 @@ func _initialize() -> void:
 	await test_whole_match()
 	await test_frames_doc()
 	await test_layout_b()
+	await test_board_art()
 	await test_all_sizes()
 	await test_box_budget()
 	await test_seats_fixed()
@@ -3530,6 +3531,83 @@ func test_layout_b() -> void:
 	TableScreen.fake_device = ""
 	var named: bool = seen.get("iphone 2p", []) == [134.4, 56, 56] and seen.get("iphone 3p", []) == [134.4, 56, 56] and seen.get("iphone 4p", []) == [108.0, 56, 60] and seen.get("se 4p", [0, 0])[1] == 40 and seen.get("se 2p", [0, 0])[1] == 40
 	check("layout B: window zone = windows, score 56 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 134.4, 4p dice 60, SE 40 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
+
+
+## Stage 6: the felt table and the baked room behind the board. On every supported phone and the SE: the background
+## layer is the turn page's first child (under the board, the effects and the controls) and reaches the screen's edges;
+## it draws that phone's own baked picture at its own pixels; the candle glow is held (still) at its rest; the table is
+## the felt drawn in its own node (no placeholder fill) and is still counted as one rounded rectangle. The bake record
+## matches the room's art as it is now: a new room picture without a rebake fails here.
+func test_board_art() -> void:
+	var bad := []
+	for device in TableScreen.SUPPORTED + ["se"]:
+		TableScreen.fake_device = device
+		await screen([6, 5, 4], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of(device))
+		tap("ready")
+		tap("roll")
+		await frames()
+		var turn: Control = h.page
+		var bg: Control = turn.get_child(0) if turn.get_child_count() > 0 else null
+		var names: Array = turn.get_children().map(func(c): return str(c.name))
+		if bg == null or bg.name != "background" or names.find("board") != 1 or names.find("effects") != 2 or names.find("controls") != 3:
+			bad.append("%s: layers %s" % [device, str(names)])
+			continue
+		if absf(bg.offset_left + h.safe_l) > 0.01 or absf(bg.offset_top + h.safe_t) > 0.01 or absf(bg.offset_bottom - h.safe_b) > 0.01:
+			bad.append("%s: the background does not reach the screen's edges" % device)
+		var full: Vector2 = h.size + Vector2(h.safe_l + h.safe_r, h.safe_t + h.safe_b)
+		if TableScreen.board_shape(h.screen_points(full)) != device:
+			bad.append("%s: picks the %s picture" % [device, TableScreen.board_shape(h.screen_points(full))])
+		var tr: TextureRect = bg.get_node_or_null("room_still/TextureRect") if bg.get_node_or_null("room_still") != null else null
+		for c in bg.get_node("room_still").get_children():
+			if c is TextureRect:
+				tr = c
+		var d: Dictionary = TableScreen.DEVICES[device]
+		if tr == null or tr.texture == null or tr.texture.resource_path != TableScreen.BOARD_BG_DIR + device + ".png" or tr.texture.get_size() != Vector2(d.w * 3.0, d.h * 3.0):
+			bad.append("%s: not its own baked picture at 3 pixels a point" % device)
+		var g = h.board_glow
+		if g == null or not g.held or g.is_processing() or g.flick(0) != 0.0 or g.flick(1) != 0.0:
+			bad.append("%s: the candle glow is not held at rest while still" % device)
+		var art: Control = h.table_node.get_node_or_null("surface_art")
+		if art == null or not (art.material is ShaderMaterial) or not (h.table_node.get_theme_stylebox("panel") is StyleBoxEmpty):
+			bad.append("%s: the table is not the drawn felt" % device)
+		var c0: Dictionary = h.shape_counts(h.table_node)
+		if c0.box < 1:
+			bad.append("%s: the table is not counted as a rounded rectangle" % device)
+	# the glow moves on its own clock when it may, and goes back to rest when held again
+	var moved := false
+	if h.board_glow != null:
+		h.board_glow.held = false
+		h.board_glow._process(0.0)
+		moved = h.board_glow.is_processing()
+		var t: float = Time.get_ticks_msec() / 1000.0
+		moved = moved and absf(h.board_glow.flick(0) - preload("res://ui/room.gd").flicker(0, t)) < 0.2
+		h.board_glow.held = true
+		moved = moved and not h.board_glow.is_processing() and h.board_glow.flick(0) == 0.0
+	TableScreen.fake_device = ""
+	# the bake record: what each picture came from is what the room draws now
+	var rec = JSON.parse_string(FileAccess.get_file_as_string(TableScreen.BOARD_BG_DIR + "bake.json"))
+	var stale := []
+	if rec == null:
+		stale.append("no bake.json")
+	else:
+		if absf(float(rec.light) - TableScreen.BOARD_BG_LIGHT) > 0.0001:
+			stale.append("light %s" % str(rec.light))
+		for p in rec.sources:
+			if not FileAccess.file_exists(p) or FileAccess.get_sha256(p).left(12) != rec.sources[p]:
+				stale.append(p)
+		for sh in TableScreen.BOARD_SHAPES:
+			if not rec.shapes.has(sh):
+				stale.append("no " + sh)
+		var pics: Array = []
+		for x in DirAccess.get_files_at("res://assets/art/room/"):
+			pics.append(x)
+		for x in DirAccess.get_files_at("res://assets/art/master/"):
+			pics.append("../master/" + x)
+		for f in pics:
+			var p2: String = ("res://assets/art/room/" + f).simplify_path()
+			if p2.ends_with(".png") and not rec.sources.has(p2):
+				stale.append("new picture " + p2)
+	check("Stage 6: background layer first and full-screen, each phone's own baked picture, glow held at rest while still and moving when not, the felt table counted as one box (%s); the bake matches the room's art (%s; rerun tools/board_bg_bake.gd)" % [" | ".join(bad.slice(0, 4)), ", ".join(stale.slice(0, 4))], bad.is_empty() and moved and stale.is_empty())
 
 
 func _rect_of(cell: String) -> Array:

@@ -40,7 +40,9 @@ Equal columns, 8 pt apart, across the board. Each window is as wide as its colum
 - Strip (44 tall): one thing at a time, in this order: Spark of Rage on another's turn (a 44 pt button), what firing would do (framed in the targetable colour), Picked, why it cannot be picked, Choosing, what the last ability did to this seat, else the seat's status (Your turn, In Purgatory, Armed, Lethargic, 1 die out). Garamond 16 on up to two lines; words that would take three are set in Cinzel Bold 13.
 
 ## Table
-One node (`TableSurface`) with a flat placeholder fill and rim: swapping it for art changes nothing else.
+One node (`TableSurface`). Since Stage 6 (Ben, 2026-12-05, mockup 2) its fill is a dark oxblood baize drawn by a shader, inside a wood rim drawn from the home room's table top (`assets/art/room/table_top.png`), 9 pt wide on a roomy table and 6 on a tight one, inside the padding, with the 18 pt corner. It is drawn in the node's own rect, so no frame moves, and it is still the one rounded rectangle the table counts as in the box rule. Swapping the fill changes nothing else.
+
+Behind the board (Stage 6, Ben, 2026-12-05, mockup 3): the home room as the Sin pick shows it (no lettering, no dice), held still at 42% of its light and baked into one still picture per phone shape (`assets/art/room/board_bg/<shape>.png` at 3 pixels a point, from `tools/board_bg_bake.gd`; `bake.json` says what each came from). It is the turn page's background layer, under the board, the effects layer and the controls, and reaches the screen's edges. Another screen draws the nearest shape's picture, covering it. The only motion is a candle glow drawn over it in code, following the room's flicker, held while still, headless or with Reduce Motion on. A new room picture means baking it again (`test_board_art` fails until then).
 
 - Roomy (a table 230 or taller; the window zone makes it 245.5 or taller in portrait): 14 pt padding; the name and Sin (16) on the top line; the score under it (56 in a 60 row, bone: the roll's value after the roll, your total before it, 0 in Purgatory); the line under the score (16, one line: 880 → 1000 and what the roll did); the band (44); the pot at the top right (a round dish, 56); the dice along the bottom (56 pt, larger where the table has free height, see Dice).
 - Tight (under 230): 8 pt padding; the score (40, 120 wide) with the line beside it on two lines; no name line (the lit seat and its plate name the player); the band; the pot 48; the dice 48 or larger.
@@ -893,8 +895,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 
 | Swatch | Hex | Job | Contrast on ink | on table |
 |---|---|---|---|---|
-| <span style="background:#15121a">&nbsp;&nbsp;&nbsp;&nbsp;</span> ink | #15121a | page background (unchanged) | 1.0:1 | 1.1:1 |
-| <span style="background:#241b22">&nbsp;&nbsp;&nbsp;&nbsp;</span> table | #241b22 | the table surface placeholder (one swappable node) | 1.1:1 | 1.0:1 |
+| <span style="background:#15121a">&nbsp;&nbsp;&nbsp;&nbsp;</span> ink | #15121a | page background (under the baked room on the turn screen; every other page) | 1.0:1 | 1.1:1 |
+| <span style="background:#241b22">&nbsp;&nbsp;&nbsp;&nbsp;</span> table | #241b22 | the table surface placeholder (not drawn on the turn screen since Stage 6; the choice card's fill is mixed from it); the "on table" column is measured on it, the felt's own numbers are in build/main_screen/handoff_stage_6.md | 1.1:1 | 1.0:1 |
 | <span style="background:#3b2c35">&nbsp;&nbsp;&nbsp;&nbsp;</span> table rim | #3b2c35 | the table's edge | 1.4:1 | 1.3:1 |
 | <span style="background:#efe6d2">&nbsp;&nbsp;&nbsp;&nbsp;</span> bone | #efe6d2 | text; a scoring die's face | 14.9:1 | 13.5:1 |
 | <span style="background:#b9b0a6">&nbsp;&nbsp;&nbsp;&nbsp;</span> muted | #b9b0a6 | secondary text; a token that is off is drawn at 45% opacity | 8.7:1 | 7.8:1 |

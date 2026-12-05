@@ -1566,11 +1566,17 @@ func die_pose(i: int) -> Dictionary:
 ## A flame at the clock: [turn in degrees, taller by, brightness]. The slow waver (7.3, 11.9, 17.1 s) and a small quick
 ## flicker of periods that share no multiple, so it does not repeat; each candle has its own. All zero at clock zero.
 func flame_at(i: int, t: float) -> Array:
-	var q: Array = [0.83, 0.31, 1.37] if i == 0 else [0.71, 0.37, 1.19]
 	var sgn: float = 1.0 if i == 0 else -1.0
 	var waver: float = sgn * (1.6 * sin(TAU * t / 7.3) + 1.1 * sin(TAU * t / 11.9) + 0.8 * sin(TAU * t / 17.1))
-	var fl: float = 0.5 * sin(TAU * t / q[0]) + 0.3 * sin(TAU * t / q[1]) + 0.2 * sin(TAU * t / q[2])
+	var fl: float = flicker(i, t)
 	return [waver + 1.2 * fl, 0.04 * fl, 0.08 * fl]
+
+
+## A candle's flicker at time t, from -1 to 1 (0 at rest): the room's flames, and the turn screen's candle glow over the
+## baked room (TableScreen._board_bg), so the two flicker alike.
+static func flicker(i: int, t: float) -> float:
+	var q: Array = [0.83, 0.31, 1.37] if i == 0 else [0.71, 0.37, 1.19]
+	return 0.5 * sin(TAU * t / q[0]) + 0.3 * sin(TAU * t / q[1]) + 0.2 * sin(TAU * t / q[2])
 
 
 ## Puts everything where the clock says: the camera on every slot, the Master, the flames, and the clock in the shaders.

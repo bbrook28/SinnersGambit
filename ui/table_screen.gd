@@ -4598,6 +4598,224 @@ var fx_layer: Control        # the effects layer: flying dice
 var token_row: HBoxContainer # the tokens
 var table_node: Control      # the table surface (one node: TableSurface)
 var hint_override := ""      # shown once in the hint, at the next redraw
+
+## Stage 6 (A and B; Ben, 2026-12-05, after Stage 5's mockups). Behind the board: the home room baked into one still
+## picture per phone shape (tools/board_bg_bake.gd; what each came from: BOARD_BG_DIR + "bake.json"), at that phone's
+## own pixels, so it is 1 to 1 there; another screen draws the nearest shape's, covering it. A new room picture means
+## baking it again. The only motion is the candle glow over it (_BoardGlow), held while still, headless or with Reduce
+## Motion on.
+const BOARD_BG_DIR := "res://assets/art/room/board_bg/"
+const BOARD_SHAPES := ["iphone", "iphone17", "iphone_max", "se"]
+const BOARD_BG_LIGHT := 0.42      # the baked room is at this share of its own light (mockup 3)
+const BOARD_GLOW_COL := Color(1.0, 0.64, 0.32)   # the candle glow's color
+const BOARD_GLOW_PEAK := 0.10     # its strength at the brightest flicker (half of it at rest)
+## The table (A): a dark oxblood baize, drawn, inside a code-drawn wood rim from the room's table top (mockup 2).
+const FELT_COL := Color(0.17, 0.055, 0.07)
+const WOOD_PIC := "res://assets/art/room/table_top.png"   # the home room's table: the rim's wood (shared with the room, loaded once)
+const WOOD_LIP := 60.0            # the picture's first rows are its far edge's lip: the wood starts under them
+const WOOD_PX_PT := 1152.0 / 393.0   # the room draws the picture across a 393 pt screen: its pixels a point
+const RIM_PT := 9.0               # the rim's width inside the roomy table's 14 pt padding (6 inside the tight table's 8)
+const RIM_TIGHT_PT := 6.0
+var board_flick_still := 0.0      # the flicker while held: 0 its rest; the contrast check sets 1, its brightest
+var board_bg_tex := {}            # shape -> its baked picture, loaded once
+var board_glow: Control           # the glow node on screen now (the tests read it)
+
+
+## The phone shape whose baked room fits this screen best: the nearest in shape, then in width.
+static func board_shape(pts: Vector2) -> String:
+	var best := ""
+	var score := INF
+	for sh in BOARD_SHAPES:
+		var d: Dictionary = DEVICES[sh]
+		var v: float = absf(d.h / d.w - pts.y / maxf(pts.x, 1.0)) * 1000.0 + absf(d.w - pts.x)
+		if v < score:
+			score = v
+			best = sh
+	return best
+
+
+## The board's background layer: the baked room, covering the whole screen (the safe areas too), and the candle glow
+## over it. Under the board, so under the effects layer and the controls. A missing picture leaves the plain page.
+func _board_bg(root: Control) -> void:
+	var full: Vector2 = size + Vector2(safe_l + safe_r, safe_t + safe_b)
+	var shape := board_shape(screen_points(full))
+	if not board_bg_tex.has(shape):
+		var path: String = BOARD_BG_DIR + shape + ".png"
+		board_bg_tex[shape] = load(path) if ResourceLoader.exists(path) else null
+		if board_bg_tex[shape] == null:
+			push_error("board background: %s is missing; run tools/board_bg_bake.gd" % path)
+	var tex: Texture2D = board_bg_tex[shape]
+	board_glow = null
+	if tex == null:
+		return
+	var holder := Control.new()
+	holder.name = "background"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.clip_contents = true
+	holder.set_meta("bleed", true)   # it reaches the screen's edges on purpose (placed here at every build, not in bleeds)
+	root.add_child(holder)
+	root.move_child(holder, 0)
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.offset_left = -safe_l
+	holder.offset_top = -safe_t
+	holder.offset_right = safe_r
+	holder.offset_bottom = safe_b
+	# the picture covers the screen, centred (on its own shape it is the screen exactly)
+	var ts := Vector2(tex.get_size())
+	var k: float = maxf(full.x / ts.x, full.y / ts.y)
+	var pic := Control.new()
+	pic.name = "room_still"
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.size = ts * k
+	pic.position = (full - ts * k) / 2.0
+	holder.add_child(pic)
+	var tr := TextureRect.new()
+	tr.texture = tex
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.add_child(tr)
+	# the glow at the room's candle glows, in the picture's own points
+	var d: Dictionary = DEVICES[shape]
+	var tbl := Room.layout(d.t, d.b, d.h, false)
+	var g := _BoardGlow.new()
+	g.name = "candle_glow"
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var mat := ShaderMaterial.new()
+	mat.shader = _board_glow_shader()
+	var i := 0
+	for side in ["left", "right"]:
+		var sl := Room.slot_of(tbl, "candle_%s_glow" % side)
+		var r: Rect2 = sl.rect
+		mat.set_shader_parameter("c%d" % i, r.get_center() / Vector2(d.w, d.h))
+		mat.set_shader_parameter("r%d" % i, r.size * 0.5 / Vector2(d.w, d.h))
+		i += 1
+	mat.set_shader_parameter("col", BOARD_GLOW_COL)
+	mat.set_shader_parameter("peak", BOARD_GLOW_PEAK)
+	g.material = mat
+	g.held = not animate or reduce_motion
+	g.still_at = board_flick_still
+	pic.add_child(g)
+	board_glow = g
+
+
+var _glow_shader: Shader
+func _board_glow_shader() -> Shader:
+	if _glow_shader == null:
+		_glow_shader = Shader.new()
+		_glow_shader.code = "shader_type canvas_item;
+render_mode blend_add;
+uniform vec2 c0; uniform vec2 r0; uniform vec2 c1; uniform vec2 r1;   // the two glows: centre and half size, in the picture's UV
+uniform vec3 col : source_color;
+uniform float peak = 0.1;
+uniform float f0 = 0.0; uniform float f1 = 0.0;   // each candle's flicker, -1 to 1 (Room.flicker)
+void fragment() {
+	vec2 d0 = (UV - c0) / r0;
+	vec2 d1 = (UV - c1) / r1;
+	float g = peak * 0.5 * (1.0 + f0) * exp(-dot(d0, d0) * 2.5) + peak * 0.5 * (1.0 + f1) * exp(-dot(d1, d1) * 2.5);
+	COLOR = vec4(col, g);
+}"
+	return _glow_shader
+
+
+## The candle glow over the baked room: it follows Room.flicker on its own clock while it may move; held, at still_at.
+class _BoardGlow extends ColorRect:
+	var held := true:
+		set(v):
+			held = v
+			set_process(not v)
+			_flick_at(0.0)
+	var still_at := 0.0
+	func _ready() -> void:
+		color = Color(1, 1, 1, 1)
+		set_process(not held)
+		_flick_at(0.0)
+	func _process(_d: float) -> void:
+		_flick_at(Time.get_ticks_msec() / 1000.0)
+	func _flick_at(t: float) -> void:
+		if material == null:
+			return
+		for i in 2:
+			material.set_shader_parameter("f%d" % i, still_at if held else Room.flicker(i, t))
+	func flick(i: int) -> float:
+		return float(material.get_shader_parameter("f%d" % i)) if material != null else 0.0
+
+
+## The table's fill (A): the baize inside the wood rim, the rim's dark edge, the table's 18 pt corner. Drawn in its
+## node's own rect, so no frame moves; the table is still one rounded rectangle (shape_counts counts it).
+func _felt(t: Control) -> void:
+	t.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var fill := ColorRect.new()
+	fill.name = "surface_art"
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fill.set_meta("surface_art", true)
+	var mat := ShaderMaterial.new()
+	mat.shader = _felt_shader()
+	var wood: Texture2D = load(WOOD_PIC)
+	mat.set_shader_parameter("wood", wood)
+	mat.set_shader_parameter("size_pt", lay.table.size)
+	mat.set_shader_parameter("radius_pt", 18.0)
+	mat.set_shader_parameter("rim_pt", RIM_PT if lay.roomy else RIM_TIGHT_PT)
+	mat.set_shader_parameter("px_pt", WOOD_PX_PT)
+	mat.set_shader_parameter("wood_px", Vector2(wood.get_width(), wood.get_height()))
+	mat.set_shader_parameter("lip_px", WOOD_LIP)
+	mat.set_shader_parameter("felt_col", FELT_COL)
+	fill.material = mat
+	t.add_child(fill)
+	t.move_child(fill, 0)
+
+
+var _felt_sh: Shader
+func _felt_shader() -> Shader:
+	if _felt_sh == null:
+		_felt_sh = Shader.new()
+		_felt_sh.code = "shader_type canvas_item;
+uniform sampler2D wood : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec2 size_pt;          // the table, points
+uniform float radius_pt = 18.0;
+uniform float rim_pt = 9.0;
+uniform float px_pt = 2.93;    // the wood picture's pixels a point
+uniform vec2 wood_px = vec2(1152.0, 2015.0);
+uniform float lip_px = 60.0;
+uniform vec3 felt_col : source_color = vec3(0.17, 0.055, 0.07);
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float sd_round(vec2 p, vec2 half_size, float r) {   // signed distance to a rounded rectangle (negative inside), points
+	vec2 q = abs(p) - half_size + vec2(r);
+	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+vec3 wood_at(vec2 p_pt, vec2 shift) {
+	vec2 px = p_pt * px_pt + shift;
+	vec2 uv = vec2(px.x / wood_px.x, (lip_px + mod(px.y, wood_px.y - lip_px)) / wood_px.y);
+	return texture(wood, uv).rgb;
+}
+void fragment() {
+	vec2 p = UV * size_pt;
+	vec2 c = p - size_pt * 0.5;
+	float d = sd_round(c, size_pt * 0.5, radius_pt);            // the table's edge
+	float aa = fwidth(d);
+	float inside = 1.0 - smoothstep(-aa, aa, d);
+	float d_in = sd_round(c, size_pt * 0.5 - vec2(rim_pt), max(radius_pt - rim_pt, 2.0));   // the rim's inner edge
+	float in_top = 1.0 - smoothstep(-aa, aa, d_in);
+	vec2 q = c / (size_pt * vec2(0.62, 0.70));
+	float pool = exp(-dot(q, q) * 1.1);                         // a soft pool of light over the middle
+	float n = vnoise(p * 3.1) * 0.6 + vnoise(p * 0.9) * 0.4;   // the baize's nap
+	vec3 top = felt_col * (0.82 + 0.36 * n);
+	top *= mix(0.45, 1.0, smoothstep(0.0, 7.0, -d_in));         // the rim's shadow along its inner edge
+	top *= mix(0.70, 1.25, pool);
+	vec3 rim = wood_at(p.yx, vec2(311.0, 97.0)) * 1.55;         // the same wood across the grain, beveled
+	float t = clamp((-d) / rim_pt, 0.0, 1.0);
+	rim *= mix(1.35, 0.75, t) * (c.y < 0.0 ? 1.12 : 0.88);
+	rim = mix(rim * 0.35, rim, smoothstep(0.0, 1.2, -d));        // a dark line at the very edge
+	COLOR = vec4(mix(rim, top, in_top), inside);
+}"
+	return _felt_sh
 var press_key := ""          # a token held down (long press)
 var long_done := false       # ... and its long press has shown the detail: the release does nothing
 
@@ -4788,6 +5006,7 @@ func _page_turn() -> void:
 	view_root.add_child(root)
 	page = root
 	var board := _layer(root, "board")
+	_board_bg(root)   # the background layer, first: under the board, the effects and the controls
 	fx_layer = _layer(root, "effects")
 	var ui := _layer(root, "controls")
 	var focus: int = s.turn
@@ -5617,6 +5836,7 @@ func _table_v2(i: int) -> Control:
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.add_theme_stylebox_override("panel", _box(TABLE_FILL, TABLE_RIM, px(2), 18, Vector2.ZERO))
 	t.set_meta("surface", true)
+	_felt(t)   # the felt and its wood rim replace the placeholder fill (Stage 6)
 	table_node = t
 	if lay.roomy:
 		var nm := _cinzel_label("%s · %s" % [seat_name(i), sin_name(i)], 16, SEAT_COLORS[i], true)
@@ -6304,6 +6524,9 @@ func shape_counts(root: Node) -> Dictionary:
 		if c is _Arch:
 			if c.outline_only and c.width > 0.0 and c.edge.a > 0.0:
 				out.arch += 1
+			continue
+		if c.has_meta("surface_art"):
+			out.box += 1   # the table's drawn felt and rim: still the one rounded rectangle the table is (docs/layout-v2.md)
 			continue
 		var sb = null
 		if c is Button:
