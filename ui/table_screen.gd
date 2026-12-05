@@ -4585,6 +4585,11 @@ func _screen_level() -> String:
 
 const TABLE_MAX := 360.0     # the table is at most this tall; spare height sits between it and the controls
 const CONTROLS_MAX := 430.0  # the controls column is at most this wide (portrait), centred
+const ROOMY_MIN := 229.5     # a table this tall or taller uses the roomy layout (name line, score row, line, band, dice)
+const SCORE_ROOMY := 56.0    # the score on a roomy table (Stage 4, layout B; Ben, 2026-12-05); the turn screen's fifth size
+const SCORE_TIGHT := 40.0    # the score on a tight table (beside its line in a 120-wide box)
+const ROOMY_NEED := ROOMY_MIN + SCORE_ROOMY - SCORE_TIGHT   # what the roomy rows need with the bigger score
+const DIE_MAX := 72.0        # the table's dice are never bigger than this (layout B's cap; on an iPad they would reach 109)
 var pt_on := false           # px() is in layout points: the turn screen is being drawn
 var v2_on := false           # this redraw's page is the layout v2 turn screen
 var pt_k := 1.0              # viewport units a layout point (the turn screen)
@@ -4652,6 +4657,18 @@ func _frames() -> Dictionary:
 			win = maxf(100.0, win - (162.0 - rest))   # the table keeps the 162 its tight layout needs
 			seats_h = win + 129.0
 			rest = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
+		# The window zone is as tall as this player count's windows (Stage 4, layout B; Ben, 2026-12-05): a window is as
+		# wide as its column allows, so at 3 and 4 players it is shorter than the zone, and the table takes what it leaves.
+		var n0: int = s.seats.size()
+		var colw0: float = (bw - (n0 - 1) * 8.0) / n0
+		var fit: float = minf(colw0, win * WINDOW_RATIO) / WINDOW_RATIO
+		# a roomy table needs SCORE_ROOMY - SCORE_TIGHT more for its bigger score: where it is short, the windows give it
+		var t0: float = minf(rest + (win - fit), TABLE_MAX)
+		if t0 >= ROOMY_MIN and t0 < ROOMY_NEED:
+			fit -= ROOMY_NEED - t0
+		win = maxf(100.0, fit)
+		seats_h = win + 129.0
+		rest = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
 		var table: float = minf(rest, TABLE_MAX)
 		var spare: float = rest - table
 		var cw: float = minf(bw, CONTROLS_MAX)
@@ -4702,22 +4719,32 @@ func _frames() -> Dictionary:
 	# roomy (230 or taller): name, score, line, the band, the dice, the pot top right. Tight: the score with the line
 	# beside it (no name: the lit seat names the player), the band, the dice. The band holds a choice card or PURGATORY,
 	# so neither ever covers the pot, the score, the line or the dice.
-	var roomy: bool = th >= 229.5
+	var roomy: bool = th >= ROOMY_MIN
 	var pad: float = 14.0 if roomy else 8.0
 	var pot: float = 56.0 if roomy else 48.0
-	f.die = 56.0 if roomy else 48.0
+	var base_die: float = 56.0 if roomy else 48.0
 	var iw: float = tw - 2.0 * pad
 	f.roomy = roomy
+	# the landscape arrangement (no device reaches it) gives the windows nothing back, so a short roomy table there keeps 40
+	f.score_pt = SCORE_ROOMY if roomy and (not land or th >= ROOMY_NEED - 0.5) else SCORE_TIGHT
 	if roomy:
+		var sc_h: float = f.score_pt + 4.0   # the score's row: 60 for the 56 score, 44 for 40
 		f.t_name = Rect2(pad, pad, iw - pot - 8.0, 20)
-		f.t_score = Rect2(pad, pad + 22.0, iw - pot - 8.0, 44)
-		f.t_line = Rect2(pad, pad + 72.0, iw, 22)
-		f.t_band = Rect2(pad, pad + 98.0, iw, 44)
+		f.t_score = Rect2(pad, pad + 22.0, iw - pot - 8.0, sc_h)
+		f.t_line = Rect2(pad, pad + 28.0 + sc_h, iw, 22)
+		f.t_band = Rect2(pad, pad + 54.0 + sc_h, iw, 44)
+		if not land and th < ROOMY_NEED - 0.5:
+			push_error("layout: a roomy table of %.1f is under the %.1f its rows need; the dice would cover the band" % [th, ROOMY_NEED])
 	else:
 		f.t_name = Rect2()
 		f.t_score = Rect2(pad, pad, 120, 44)
 		f.t_line = Rect2(pad + 128.0, pad, iw - 128.0 - pot - 8.0, 44)
 		f.t_band = Rect2(pad, pad + 50.0, iw, 44)
+	# the dice grow into the table's free height (4 of it kept under the band), never past five across, at most DIE_MAX,
+	# never smaller than the table's base size
+	var free: float = th - pad - f.t_band.end.y - base_die
+	var across: float = floorf((iw - 4.0 * 8.0) / 5.0)
+	f.die = floorf(maxf(base_die, minf(minf(DIE_MAX, across), base_die + maxf(0.0, free - 4.0))))
 	f.t_pot = Rect2(tw - pad - pot, pad, pot, pot)
 	f.t_dice = Rect2(pad, th - pad - f.die, iw, f.die)
 	f.card = Rect2(f.table.position + f.t_band.position, f.t_band.size)
@@ -5620,7 +5647,7 @@ func _table_v2(i: int) -> Control:
 		var rs := _roll_short(i)
 		if rs != "":
 			line += " · " + rs
-	var score := _cinzel_label(big, 40, big_col, true)
+	var score := _cinzel_label(big, float(lay.score_pt), big_col, true)
 	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	score.set_meta("score", true)
 	_put(t, score, lay.t_score)

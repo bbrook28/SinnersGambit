@@ -181,6 +181,7 @@ func _initialize() -> void:
 	await test_allure_pairs()
 	await test_whole_match()
 	await test_frames_doc()
+	await test_layout_b()
 	await test_all_sizes()
 	await test_box_budget()
 	await test_seats_fixed()
@@ -2931,7 +2932,8 @@ func test_spread(height: int) -> void:
 		if c is Label and c.text == "+90":
 			big = c
 	var dice: Rect2 = h.panels[0].roll.get_global_rect()
-	check("at %d +90 is the big number on the table, 40 points, bone (gold is only for what to press), above the dice" % height, big != null and big.get_theme_font_size("font_size") == int(ceil(h.pt(40) - 0.001)) and big.get_theme_color("font_color") == h.BONE
+	var want_pt: float = 56.0 if h.lay.roomy else 40.0   # layout B (Stage 4): 56 on a roomy table, 40 on a tight one
+	check("at %d +90 is the big number on the table, %d points (the table is %s), bone (gold is only for what to press), above the dice" % [height, int(want_pt), "roomy" if h.lay.roomy else "tight"], big != null and big.get_theme_font_size("font_size") == int(ceil(h.pt(want_pt) - 0.001)) and big.get_theme_color("font_color") == h.BONE
 		and big.get_global_rect().end.y <= dice.position.y)
 	var die: Control = h.n_dice(0)[0]
 	var numerals: Array = die.find_children("*", "Label", true, false)
@@ -3435,12 +3437,12 @@ func test_frames_doc() -> void:
 		if line.begins_with("### ") and line.contains("(`"):
 			dev = line.get_slice("(`", 1).get_slice("`", 0)
 			n = 4
-		elif line.ends_with(" players:") and dev != "":
-			n = int(line.left(1))
+		elif dev != "" and line.length() > 10 and line.substr(1).begins_with(" players:"):
+			n = int(line.left(1))   # "2 players: window zone ..." starts each player count's zone and seat tables
 		elif dev != "" and line.begins_with("| ") and not line.begins_with("| Zone") and not line.begins_with("| Seat") and not line.begins_with("|---"):
 			var cells: Array = Array(line.split("|")).map(func(c): return c.strip_edges()).filter(func(c): return c != "")
 			if cells.size() == 2:
-				want[[dev, 4, cells[0]]] = _rect_of(cells[1])
+				want[[dev, n, cells[0]]] = _rect_of(cells[1])   # the zones depend on the player count (Stage 4)
 			elif cells.size() == 5:
 				for j in 4:
 					want[[dev, n, "%s %s" % [cells[0], ["window", "plate", "dice", "strip"][j]]]] = _rect_of(cells[j + 1])
@@ -3458,15 +3460,15 @@ func test_frames_doc() -> void:
 			var f: Dictionary = h._frames()
 			var o: Vector2 = Vector2(h.safe_l, h.safe_t) / h.pt_k
 			var got := {}
-			if seats_n == 4:
-				var names := {"top bar": "bar", "seat row": "seats", "table": "table", "hint": "hint", "tokens": "tokens", "bottom button": "bottom"}
-				for k in names:
-					got[k] = f[names[k]]
-				var tp: Vector2 = f.table.position
-				for k in (["name"] if f.roomy else []) + ["score", "line", "pot"]:
-					got["table: " + k] = Rect2(tp + f["t_" + k].position, f["t_" + k].size)
-				got["table: band (card, PURGATORY)"] = f.card
-				got["table: dice (die %d)" % int(f.die)] = Rect2(tp + f.t_dice.position, f.t_dice.size)
+			# every player count has its own zone table: the window zone, and so the table, depend on it (Stage 4)
+			var names := {"top bar": "bar", "seat row": "seats", "table": "table", "hint": "hint", "tokens": "tokens", "bottom button": "bottom"}
+			for k in names:
+				got[k] = f[names[k]]
+			var tp: Vector2 = f.table.position
+			for k in (["name"] if f.roomy else []) + ["score", "line", "pot"]:
+				got["table: " + k] = Rect2(tp + f["t_" + k].position, f["t_" + k].size)
+			got["table: band (card, PURGATORY)"] = f.card
+			got["table: dice (die %d)" % int(f.die)] = Rect2(tp + f.t_dice.position, f.t_dice.size)
 			for i in seats_n:
 				for part in ["window", "plate", "dice", "strip"]:
 					got["P%d %s" % [i + 1, part]] = f.cols[i][part]
@@ -3484,7 +3486,50 @@ func test_frames_doc() -> void:
 						bad.append("%s %dp %s: %s, doc %s" % [device, seats_n, k, str(vals.map(func(v): return snappedf(v, 0.1))), str(w)])
 						break
 	TableScreen.fake_device = ""
-	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 144)   # the 3 supported sizes (Ben, 2026-11-29)
+	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 216)   # the 3 supported sizes (Ben, 2026-11-29), zones at 2, 3 and 4 players (Stage 4)
+
+
+## Layout B (Stage 4; Ben, 2026-12-05: "B, Score up"): the window zone is as tall as this player count's windows; a roomy
+## table has the 56 score and room for its rows (245.5 or taller), a tight one keeps 40; the dice never cover the band,
+## never pass five across or 72, and the table keeps its 360 cap. The numbers Ben's card named: on the iPhone the score
+## 56 and the dice 60 at 4 players, the windows 134 tall at 2 and 3, and the SE keeps 40.
+func test_layout_b() -> void:
+	var bad := []
+	var seen := {}
+	for device in TableScreen.SUPPORTED + ["se"]:
+		for seats_n in [2, 3, 4]:
+			var sins: Array = ["gluttony", "lust", "wrath", "pride"].slice(0, seats_n)
+			TableScreen.fake_device = device
+			await screen([6, 5, 4], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of(device))
+			if seats_n != 4:
+				h.seats = seats_n
+				h.sins = sins
+				h.new_match(sins.duplicate(), false)
+			tap("ready")
+			tap("roll")
+			await frames()
+			var f: Dictionary = h.lay
+			var tag := "%s %dp" % [device, seats_n]
+			var wh: float = f.cols[0].window.size.y
+			if absf(f.win - wh) > 0.05 and wh < 99.95:
+				bad.append("%s: window zone %.1f, windows %.1f" % [tag, f.win, wh])
+			var th: float = f.table.size.y
+			if f.roomy and (int(f.score_pt) != 56 or th < 245.0):
+				bad.append("%s: roomy table %.1f, score %d" % [tag, th, int(f.score_pt)])
+			if not f.roomy and int(f.score_pt) != 40:
+				bad.append("%s: tight table, score %d" % [tag, int(f.score_pt)])
+			if f.t_dice.position.y < f.t_band.end.y - 0.01 or f.die > 72.0 or 5.0 * f.die + 32.0 > f.t_dice.size.x + 0.01 or th > 360.01:
+				bad.append("%s: dice %d at %.1f under a band ending %.1f, table %.1f" % [tag, int(f.die), f.t_dice.position.y, f.t_band.end.y, th])
+			var big: Label = null
+			for c in h.table_node.get_children():
+				if c is Label and c.has_meta("score"):
+					big = c
+			if big == null or big.get_theme_font_size("font_size") != int(ceil(h.pt(float(f.score_pt)) - 0.001)):
+				bad.append("%s: the score label is not drawn at %d" % [tag, int(f.score_pt)])
+			seen[tag] = [snappedf(wh, 0.1), int(f.score_pt), int(f.die)]
+	TableScreen.fake_device = ""
+	var named: bool = seen.get("iphone 2p", []) == [134.4, 56, 56] and seen.get("iphone 3p", []) == [134.4, 56, 56] and seen.get("iphone 4p", []) == [108.0, 56, 60] and seen.get("se 4p", [0, 0])[1] == 40 and seen.get("se 2p", [0, 0])[1] == 40
+	check("layout B: window zone = windows, score 56 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 134.4, 4p dice 60, SE 40 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
 
 
 func _rect_of(cell: String) -> Array:

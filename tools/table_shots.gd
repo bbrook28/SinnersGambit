@@ -14,6 +14,7 @@
 ## TableScreen.DEVICES; 06, the turn on the smallest supported device, is then left out).
 ## A layout proposal (Stage 3, build/main_screen/space_audit.md): add  -- screen=res://scratch/stage3/variant.gd variant=dice
 ## (screen= is a script that extends ui/table_screen.gd; variant= is set on it). Scratch, for Ben to choose from.
+## 16 and 17 are the turn after a roll at 2 and 3 players, 18 Strike's choice card on the table (Stage 4).
 ## The run fails (exit 1) on a button that is not there, a picture of the wrong size, or two pictures that are the same.
 extends SceneTree
 
@@ -102,6 +103,9 @@ func _initialize() -> void:
 		await _notes()
 		await _pick()
 		await _targets()
+		await _players(2, "16_two_players")
+		await _players(3, "17_three_players")
+		await _strike_card()
 	quit(1 if failed else 0)
 
 
@@ -139,6 +143,8 @@ func _screen(sins: Array = [], device := "", menu := false) -> void:
 		h.variant = variant
 	h.rng = Faces.new([])
 	h.sins = sins
+	if sins.size() >= 2:
+		h.seats = sins.size()   # 2, 3 or 4 players: as many as the Sins given (Stage 4: the 2- and 3-player layouts)
 	h.menu_first = menu
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.add_child(h)
@@ -155,7 +161,7 @@ func _table(faces: Array, sins := ["wrath", "lust", "gluttony", "pride"], device
 		return
 	var pts := [780, 830, 610, 640]
 	var rolls := [[], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
-	for i in 4:
+	for i in h.s.seats.size():
 		Rules.add_points(h.s, i, pts[i])
 		h.s.seats[i].last_roll = rolls[i]
 	h.s.round_number = 4
@@ -295,6 +301,26 @@ func _targets() -> void:
 	tap("roll")
 	tap("bite")
 	await _shot("15_target_picker")
+
+## Stage 4: the turn after a roll at 2 or 3 players, whose window zone and table differ from 4 players' (layout B).
+func _players(n: int, name: String) -> void:
+	await _table([4, 5, 1], ["wrath", "lust", "gluttony", "pride"].slice(0, n))
+	tap("ready")
+	tap("roll")
+	await _shot(name)
+
+
+## Stage 4: Strike's choice card on the table, the target's two buttons in the band (layout B makes them taller).
+func _strike_card() -> void:
+	await _table([4, 1, 1])
+	h.s.seats[0].points = 690
+	h.s.seats[1].points = 880
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	tap("target1")
+	await _shot("18_strike_choice_card")
+
 
 func tap(key: String, keep_result := false) -> void:
 	if failed:
