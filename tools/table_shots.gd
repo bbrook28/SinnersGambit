@@ -10,6 +10,10 @@
 ## TableScreen.DEVICES) at DEVICE_SCALE pixels a point, with that device's safe area kept clear (Ben, 2026-12-01).
 ## The real window art is on (TableScreen.real_art); the flat slots with the Sins' names: add  -- flat=1
 ## An iPhone's safe area faked, the unsafe zones in red (TableScreen.fake_safe): add  -- safe=1  (and dir=table_shots_safe)
+## Every table state on one device, at its own pixels and with its safe area kept clear: add  -- device=iphone  (a name in
+## TableScreen.DEVICES; 06, the turn on the smallest supported device, is then left out).
+## A layout proposal (Stage 3, build/main_screen/space_audit.md): add  -- screen=res://scratch/stage3/variant.gd variant=dice
+## (screen= is a script that extends ui/table_screen.gd; variant= is set on it). Scratch, for Ben to choose from.
 ## The run fails (exit 1) on a button that is not there, a picture of the wrong size, or two pictures that are the same.
 extends SceneTree
 
@@ -24,6 +28,9 @@ var failed := false        # a tap or a picture went wrong: nothing more is made
 var seen := {}             # a picture's sha256 -> its name: two pictures alike fail the run
 var dir := "table_shots"   # build/<dir>
 var flat := false          # -- flat=1: the slots without the window art
+var all_device := ""       # -- device=NAME: every state on this device (TableScreen.DEVICES), not at want's pixels
+var screen_script = TableScreen   # -- screen=res://...: a script that extends ui/table_screen.gd (a layout proposal)
+var variant := ""          # -- variant=NAME: set on the screen= script
 
 
 class Faces:
@@ -41,6 +48,20 @@ func _initialize() -> void:
 			dir = a.substr(4)
 		if a == "flat=1":
 			flat = true
+		if a.begins_with("device="):
+			all_device = a.substr(7)
+			if not TableScreen.DEVICES.has(all_device):
+				printerr("FAILED: device= wants one of ", TableScreen.DEVICES.keys(), "; got: ", a)
+				quit(1)
+				return
+		if a.begins_with("screen="):
+			screen_script = load(a.substr(7))
+			if screen_script == null:
+				printerr("FAILED: screen= does not load: ", a)
+				quit(1)
+				return
+		if a.begins_with("variant="):
+			variant = a.substr(8)
 		if a == "safe=1":
 			TableScreen.fake_safe = true
 		if a.begins_with("size="):
@@ -71,7 +92,8 @@ func _initialize() -> void:
 		await _final_round()
 		await _purgatory()
 		await _nine_dice()
-		await _turn_after_roll("06_turn_smallest_supported_device", _smallest_supported())
+		if all_device == "":   # with device= every state is already on one device: 06 would be 01 again
+			await _turn_after_roll("06_turn_smallest_supported_device", _smallest_supported())
 		await _allure()
 	await _result()
 	if true:   # every state
@@ -100,6 +122,8 @@ func _screen(sins: Array = [], device := "", menu := false) -> void:
 	if h != null:
 		h.get_parent().queue_free()
 		await process_frame
+	if device == "" and all_device != "" and not menu and sins.size() > 0:
+		device = all_device
 	TableScreen.fake_device = device
 	var px := want
 	if device != "":
@@ -110,7 +134,9 @@ func _screen(sins: Array = [], device := "", menu := false) -> void:
 	var frame := Control.new()
 	frame.size = Vector2(px)
 	vp.add_child(frame)
-	h = TableScreen.new()
+	h = screen_script.new()
+	if variant != "":
+		h.variant = variant
 	h.rng = Faces.new([])
 	h.sins = sins
 	h.menu_first = menu
