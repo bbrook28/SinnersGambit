@@ -198,6 +198,9 @@ func load_now() -> void:
 	if broken:
 		return
 	focused = sin
+	for path in pending.keys():   # threaded loads still in flight (from an earlier focus): waited for here, else ready() stays false
+		ResourceLoader.load_threaded_get(path)
+	pending.clear()
 	for f in _files():
 		frames[f] = load(ROOT + sin + "/" + f)
 
