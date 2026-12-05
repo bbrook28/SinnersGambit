@@ -12,9 +12,14 @@
 ## memory: focus(sin) loads that Sin's on a thread and lets every other Sin's go. Until they are all in, its window draws
 ## its rest frame (idle_00, which each Sin keeps loaded) and its clock waits, so it starts at the frame after idle_00.
 ## A frame that cannot be found is an error (push_error) and that Sin's window falls back to its still (<sin>_window.png).
+## A Sin whose folder has puppet.json in place of play.json is a puppet (ui/sin_puppet.gd; Wrath since Stage 2,
+## 2026-12-05): its files are the puppet's layers, loaded and let go by focus the same way, and its clock is the same t.
+## The window draws the puppet posed at puppet_t() while it moves, else its still (rest is the still for a puppet). On the
+## step tier the pose moves in steps of 1 / step_fps (as the frames did on those phones); on the blend tier every frame.
 extends RefCounted
 
 const Config = preload("res://game/config.gd")
+const SinPuppet = preload("res://ui/sin_puppet.gd")
 const ROOT := "res://assets/art/runtime/sins/live/"
 const GAP := [5.0, 9.0]   # seconds of idle between gestures, uniform (Lust's rule from picker v2), then rounded up as above
 const SEED := 7
@@ -45,6 +50,8 @@ var rest: Texture2D              # idle_00, always loaded
 var broken := false              # a file is missing: the window draws its still
 var frames := {}                 # file name -> Texture2D, while this Sin is focused
 var pending := {}                # path -> file name, threaded loads not yet collected
+var puppet := false              # a puppet (puppet.json), not frames
+var spec := {}                   # the puppet's puppet.json
 
 
 ## Does a device of this OS and model get the blend tier? On iOS the model name says the chip: iPhone9,x and iPod9,1
@@ -118,6 +125,10 @@ static func advance(delta: float) -> void:
 
 func _setup(s: String) -> void:
 	sin = s
+	var pp := ROOT + s + "/puppet.json"
+	if ResourceLoader.exists(pp):
+		_setup_puppet(pp)
+		return
 	var path := ROOT + s + "/play.json"
 	var j = load(path) if ResourceLoader.exists(path) else null
 	if not (j is JSON) or not (j.data is Dictionary) or not j.data.has("idle"):
@@ -154,9 +165,52 @@ func _setup(s: String) -> void:
 	period = f
 
 
-## Every file the play list names, once each.
+func _setup_puppet(path: String) -> void:
+	puppet = true
+	var j = load(path)
+	if not (j is JSON) or not (j.data is Dictionary) or not (j.data.get("layers") is Array):
+		push_error("sin_live: bad puppet set at %s" % path)   # loud: the window shows its still
+		broken = true
+		return
+	spec = j.data
+	fps = float(spec.get("step_fps", 8))
+	for f in _files():
+		if not ResourceLoader.exists(ROOT + sin + "/" + f):
+			push_error("sin_live: missing layer %s%s/%s" % [ROOT, sin, f])   # loud: the window shows its still
+			broken = true
+			return
+	rest = load(String(spec.get("still", "res://assets/art/runtime/sins/%s_window.png" % sin)))
+
+
+## The puppet's clock now: t on the blend tier, t in steps of 1 / step_fps on the step tier.
+func puppet_t() -> float:
+	return t if blend() else floor(t * fps) / fps
+
+
+## A new puppet node posed at puppet_t(), from the loaded layers; null (and broken, loud) if the set is wrong.
+func make_puppet() -> Node2D:
+	if not puppet or not ready():
+		return null
+	var n = SinPuppet.new()
+	var err: String = n.build(spec, frames)
+	if err != "":
+		push_error("sin_live: %s's puppet: %s" % [sin, err])   # loud: the window shows its still
+		broken = true
+		n.free()
+		return null
+	n.pose(puppet_t())
+	return n
+
+
+## Every file the play list (or the puppet set) names, once each.
 func _files() -> PackedStringArray:
 	var out := PackedStringArray()
+	if puppet:
+		for L in spec.get("layers", []):
+			for k in ["file", "glow"]:
+				if L.has(k) and not out.has(L[k]):
+					out.append(L[k])
+		return out
 	for f in idle + gesture:
 		if not out.has(f):
 			out.append(f)
@@ -227,9 +281,9 @@ func tex_at(n: int) -> Texture2D:
 
 
 ## [the frame to draw, the frame after it, how far between them (0 on the step tier)]; the rest frame until every frame
-## is in.
+## is in. A puppet's window draws the puppet node instead, and this, its still, under it while it is not shown.
 func now() -> Array:
-	if not ready():
+	if puppet or not ready():
 		return still()
 	var x: float = t * fps
 	var n := int(floor(x))

@@ -7,8 +7,8 @@ import json, hashlib, os, shutil
 R = 'C:/Projects/SinnersGambit/'; V = R + 'build/art_pass/sins_live_v2/'; A = R + 'assets/art/runtime/sins/'
 h = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12]
 CLIPS = {'pride': ('pride_r7_reflected', 'play_r8.json'), 'gluttony': ('gluttony_r6', 'play_r8.json'), 'sloth': ('sloth_r7', 'play_r9.json'),
-         'envy': ('envy_r9', 'play_r9.json'), 'wrath': ('wrath_r14', 'play_r14.json'), 'lust': ('lust_r14', 'play_r14.json'), 'greed': ('greed_r14', 'play_r14.json')}
-STILLS = {'lust': ('lust_window_v2.png', 'dc7348b171a3'), 'greed': ('greed_window_v2.png', '28e5ff953314')}
+         'envy': ('envy_r9', 'play_r9.json'), 'lust': ('lust_r14', 'play_r14.json'), 'greed': ('greed_r14', 'play_r14.json')}
+# Wrath (wrath_r14) is out since Stage 2 (2026-12-05): his window is a puppet (tools/puppet_layers_copy.py, live/wrath/puppet.json).STILLS = {'lust': ('lust_window_v2.png', 'dc7348b171a3'), 'greed': ('greed_window_v2.png', '28e5ff953314')}
 total = 0; n = 0; lines = []
 for sin, (clip, pj) in CLIPS.items():
     src = V + f'frames_raw/{clip}/'; dst = A + f'live/{sin}/'; os.makedirs(dst, exist_ok=True)

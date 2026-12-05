@@ -1,0 +1,94 @@
+{
+ "kind": "puppet",
+ "note": "Wrath, Stage 2 (2026-12-05). Layers cut from wrath_window.png (the dark still, Stage 1b). Read by ui/sin_puppet.gd.",
+ "size": [
+  640,
+  820
+ ],
+ "still": "res://assets/art/runtime/sins/wrath_window.png",
+ "step_fps": 8,
+ "span_s": 840,
+ "layers": [
+  {
+   "file": "background.png",
+   "role": "background",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "file": "body.png",
+   "role": "body",
+   "at": [
+    20,
+    259
+   ],
+   "pivot": [
+    320,
+    725
+   ]
+  },
+  {
+   "file": "arm_l.png",
+   "role": "arm",
+   "at": [
+    20,
+    42
+   ],
+   "pivot": [
+    51,
+    354
+   ],
+   "tremble_sign": 1
+  },
+  {
+   "file": "arm_r.png",
+   "role": "arm",
+   "at": [
+    395,
+    47
+   ],
+   "pivot": [
+    592,
+    359
+   ],
+   "tremble_sign": -1
+  },
+  {
+   "file": "head.png",
+   "role": "head",
+   "at": [
+    215,
+    154
+   ],
+   "pivot": [
+    319,
+    412
+   ],
+   "glow": "eyes_glow.png"
+  }
+ ],
+ "motion": {
+  "breath_s": 4.0,
+  "breath_scale": 0.008,
+  "tilt_deg": 1.0,
+  "tilt_s": 7.0,
+  "glow_lo": 0.85,
+  "glow_hi": 1.15,
+  "glow_s": 3.0,
+  "gesture_every": [
+   8.0,
+   12.0
+  ],
+  "gesture_s": 2.0,
+  "gesture_in": 0.4,
+  "gesture_out": 0.6,
+  "chin_deg": -2.0,
+  "tremble_px": 1.5,
+  "tremble_hz": 12.0,
+  "glow_flare": 1.6,
+  "shoulder_rise": 3.0,
+  "seed": 7
+ }
+}

@@ -119,6 +119,7 @@ func _initialize() -> void:
 	await test_rules_sheet()
 	await test_power_lines()
 	await test_live()
+	await test_puppet()
 	TableScreen.fake_device = ""
 	print("picker_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -340,8 +341,10 @@ func test_live() -> void:
 	if not SinLive.blend_for("Android", "Pixel 3") or not SinLive.blend_for("Windows", ""):
 		wrong.append("off iOS")
 	check("the portraits' tier by device: step on A10 and older, blend on newer and off iOS (%s)" % ", ".join(wrong), wrong.is_empty())
-	var files := {"pride": 30, "gluttony": 30, "sloth": 48, "envy": 48, "wrath": 48, "lust": 48, "greed": 24}
+	var files := {"pride": 30, "gluttony": 30, "sloth": 48, "envy": 48, "lust": 48, "greed": 24}   # Wrath is a puppet (test_puppet)
 	for sin in Config.SINS:
+		if sin == "wrath":
+			continue
 		var p = SinLive.of(sin)
 		p.load_now()
 		var bad := []
@@ -397,7 +400,7 @@ func test_live() -> void:
 		await process_frame
 		if w.ready():
 			break
-	check("every page of the Sin pick is live for its Sin, and Wrath in view loads its frames (%d)" % w.frames.size(), pages_ok and SinLive.focused == "wrath" and w.ready())
+	check("every page of the Sin pick is live for its Sin, and Wrath in view loads his layers (%d)" % w.frames.size(), pages_ok and SinLive.focused == "wrath" and w.ready())
 	h._on_pick("greed")
 	await frames()
 	check("on to Greed: Wrath's frames let go, Greed's asked for", SinLive.focused == "greed" and w.frames.is_empty())
@@ -406,3 +409,92 @@ func test_live() -> void:
 	check("with motion off nothing is loaded", SinLive.focused == "" and SinLive.of("greed").frames.is_empty())
 	var q = SinLive.of("nosuch")   # one sin_live error is printed here on purpose
 	check("a Sin with no frames is marked broken (its window draws its still)", q.broken)
+
+
+## Wrath's puppet (ui/sin_puppet.gd, Stage 2): his set loads as a puppet (six layers, his still as the rest); built, it
+## poses the still at t = 0; the background never moves over the whole timeline; the gestures come and the timeline
+## repeats with no jump; a span that is not a whole number of the idle cycles is refused; the step tier poses in steps;
+## on the Sin pick the window shows the puppet only while Wrath is in view and moving, sized to the window, and moving;
+## held, or on another Sin, there is no puppet node and the window draws the still.
+func test_puppet() -> void:
+	var w = SinLive.of("wrath")
+	w.load_now()
+	check("Wrath is a puppet: %d layers loaded, rest is his still (%s)" % [w.frames.size(), w.rest.resource_path if w.rest else "none"],
+		w.puppet and not w.broken and w.ready() and w.frames.size() == 6 and w.rest.resource_path.ends_with("sins/wrath_window.png"))
+	var n = w.make_puppet()
+	check("his puppet builds", n != null)
+	if n == null:
+		return
+	root.add_child(n)
+	n.pose(0.0)
+	var arms_ok := true
+	for a in n.arms:
+		if not a[0].position.is_equal_approx(a[1]):
+			arms_ok = false
+	check("at t = 0 the stack is the still: body unscaled, head and arms on their pivots, the glow at 1.0",
+		n.body.scale == Vector2.ONE and n.head.rotation == 0.0 and n.head.position.is_equal_approx(n.head_pivot) and arms_ok
+		and is_equal_approx(float(n.glow_mat.get_shader_parameter("bright")), 1.0))
+	var moved := 0
+	var peak := 0.0
+	var head_moved := false
+	var steps := int(n.span * 30.0)
+	for i in steps:
+		var tt: float = i / 30.0
+		n.pose(tt)
+		if n.bg.transform != n.bg_rest:
+			moved += 1
+		peak = maxf(peak, n.gesture_amount(tt))
+		if absf(n.head.rotation) > 0.001:
+			head_moved = true
+	check("the background never moves over the whole %d s timeline (%d of %d poses moved it)" % [int(n.span), moved, steps], moved == 0)
+	check("he moves: %d gestures, the first at %.1f s, reaching full strength, and the head tilts" % [n.gestures.size(), n.gestures[0] if n.gestures.size() > 0 else -1.0],
+		n.gestures.size() > 50 and peak == 1.0 and head_moved)
+	n.pose(n.span - 0.0001)
+	var end_rot: float = n.head.rotation
+	var end_scale: Vector2 = n.body.scale
+	n.pose(0.0)
+	check("the timeline repeats with no jump (head %.5f to %.5f rad)" % [end_rot, n.head.rotation], absf(end_rot - n.head.rotation) < 0.0005 and end_scale.is_equal_approx(n.body.scale))
+	n.free()
+	var bad = load("res://ui/sin_puppet.gd").new()
+	var spec2: Dictionary = w.spec.duplicate(true)
+	spec2.span_s = 845.0
+	var err: String = bad.build(spec2, w.frames)
+	check("a span that is not a whole number of the idle cycles is refused (%s)" % err, err.begins_with("span_s"))
+	bad.free()
+	var was: String = SinLive.tier
+	SinLive.tier = "step"
+	w.t = 1.23
+	var st: float = w.puppet_t()
+	SinLive.tier = "blend"
+	var bl: float = w.puppet_t()
+	SinLive.tier = was
+	check("the step tier poses in steps of 1/8 s (%.3f), the blend tier on the clock (%.3f)" % [st, bl], is_equal_approx(st, 1.125) and is_equal_approx(bl, 1.23))
+	w.frames.clear()
+	SinLive.focused = ""
+	# on the Sin pick
+	await screen()
+	h.animate = true
+	tap("pick")
+	h._on_pick("wrath")
+	var art = h.pick_pages[Config.SINS.find("wrath")].get_child(0)
+	for f in 600:
+		await process_frame
+		if art.puppet != null:
+			break
+	var p0: float = art.puppet.head.rotation if art.puppet else 0.0
+	await frames(20)
+	var shown: bool = art.puppet != null and art.puppet.get_parent() == art and art.puppet.show_behind_parent
+	check("Wrath in view: his window shows the puppet, behind its edge, sized to the window (%s)" % (str(art.puppet.scale) if art.puppet else "none"),
+		shown and art.puppet.scale.is_equal_approx(art.size / Vector2(640, 820)))
+	check("... and it moves (head %.5f to %.5f rad)" % [p0, art.puppet.head.rotation if art.puppet else 0.0], art.puppet != null and art.puppet.head.rotation != p0)
+	var old_puppet = art.puppet
+	h._on_pick("greed")
+	await frames()
+	var art_g = h.pick_pages[Config.SINS.find("wrath")].get_child(0)   # a pick redraws the pages
+	check("on to Greed: Wrath's puppet is gone and his layers let go", not is_instance_valid(old_puppet) and art_g.puppet == null and w.frames.is_empty())
+	h._on_pick("wrath")
+	h.animate = false
+	h._refresh()
+	await frames()
+	var art2 = h.pick_pages[Config.SINS.find("wrath")].get_child(0)
+	check("held (motion off): no puppet, the window draws the still", art2.puppet == null and art2.live_hold and SinLive.focused == "")
