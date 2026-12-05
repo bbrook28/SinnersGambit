@@ -1572,8 +1572,7 @@ func flame_at(i: int, t: float) -> Array:
 	return [waver + 1.2 * fl, 0.04 * fl, 0.08 * fl]
 
 
-## A candle's flicker at time t, from -1 to 1 (0 at rest): the room's flames, and the turn screen's candle glow over the
-## baked room (TableScreen._board_bg), so the two flicker alike.
+## A candle's flicker at time t, from -1 to 1 (0 at rest): the room's flames.
 static func flicker(i: int, t: float) -> float:
 	var q: Array = [0.83, 0.31, 1.37] if i == 0 else [0.71, 0.37, 1.19]
 	return 0.5 * sin(TAU * t / q[0]) + 0.3 * sin(TAU * t / q[1]) + 0.2 * sin(TAU * t / q[2])

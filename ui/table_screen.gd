@@ -4599,16 +4599,15 @@ var token_row: HBoxContainer # the tokens
 var table_node: Control      # the table surface (one node: TableSurface)
 var hint_override := ""      # shown once in the hint, at the next redraw
 
-## Stage 6 (A and B; Ben, 2026-12-05, after Stage 5's mockups). Behind the board: the home room baked into one still
-## picture per phone shape (tools/board_bg_bake.gd; what each came from: BOARD_BG_DIR + "bake.json"), at that phone's
-## own pixels, so it is 1 to 1 there; another screen draws the nearest shape's, covering it. A new room picture means
-## baking it again. The only motion is the candle glow over it (_BoardGlow), held while still, headless or with Reduce
-## Motion on.
-const BOARD_BG_DIR := "res://assets/art/room/board_bg/"
-const BOARD_SHAPES := ["iphone", "iphone17", "iphone_max", "se"]
-const BOARD_BG_LIGHT := 0.42      # the baked room is at this share of its own light (mockup 3)
-const BOARD_GLOW_COL := Color(1.0, 0.64, 0.32)   # the candle glow's color
-const BOARD_GLOW_PEAK := 0.10     # its strength at the brightest flicker (half of it at rest)
+## Stage 6b (Ben, 2026-12-05, after Stage 6: the baked room was "too busy"; "Candlelight only"). Behind the board:
+## candlelight drawn in code, no pictures. The plain page's dark, a warm pool of light centred on the felt table and
+## spilling a little past its rim, and darker corners. The only motion is a very slow, small swell in the pool's
+## strength (_BoardLight), held while still, headless or with Reduce Motion on.
+const BOARD_POOL_COL := Color(1.0, 0.62, 0.30)   # the candlelight's color
+const BOARD_POOL_PEAK := 0.13      # the pool's light at its middle, added over the page (its brightest swell; 0.13 / 1.08 at rest)
+const BOARD_POOL_REACH := Vector2(1.08, 1.30)   # the pool's ellipse: the table's half size times this
+const BOARD_POOL_SWELL := 0.08     # the swell: the pool's strength goes 8% up and down at most
+const BOARD_CORNER_DARK := 0.45    # the corners are this much darker than the page
 ## The table (A): a dark oxblood baize, drawn, inside a code-drawn wood rim from the room's table top (mockup 2).
 const FELT_COL := Color(0.17, 0.055, 0.07)
 const WOOD_PIC := "res://assets/art/room/table_top.png"   # the home room's table: the rim's wood (shared with the room, loaded once)
@@ -4616,112 +4615,71 @@ const WOOD_LIP := 60.0            # the picture's first rows are its far edge's 
 const WOOD_PX_PT := 1152.0 / 393.0   # the room draws the picture across a 393 pt screen: its pixels a point
 const RIM_PT := 9.0               # the rim's width inside the roomy table's 14 pt padding (6 inside the tight table's 8)
 const RIM_TIGHT_PT := 6.0
-var board_flick_still := 0.0      # the flicker while held: 0 its rest; the contrast check sets 1, its brightest
-var board_bg_tex := {}            # shape -> its baked picture, loaded once
-var board_glow: Control           # the glow node on screen now (the tests read it)
+var board_flick_still := 0.0      # the swell while held: 0 its rest; the contrast check sets 1, its brightest
+var board_glow: Control           # the light node on screen now (the tests read it)
 
 
-## The phone shape whose baked room fits this screen best: the nearest in shape, then in width.
-static func board_shape(pts: Vector2) -> String:
-	var best := ""
-	var score := INF
-	for sh in BOARD_SHAPES:
-		var d: Dictionary = DEVICES[sh]
-		var v: float = absf(d.h / d.w - pts.y / maxf(pts.x, 1.0)) * 1000.0 + absf(d.w - pts.x)
-		if v < score:
-			score = v
-			best = sh
-	return best
-
-
-## The board's background layer: the baked room, covering the whole screen (the safe areas too), and the candle glow
-## over it. Under the board, so under the effects layer and the controls. A missing picture leaves the plain page.
+## The board's background layer: the candlelight, covering the whole screen (the safe areas too). Under the board, so
+## under the effects layer and the controls. The pool is placed on the table's frame, so it follows every layout.
 func _board_bg(root: Control) -> void:
 	var full: Vector2 = size + Vector2(safe_l + safe_r, safe_t + safe_b)
-	var shape := board_shape(screen_points(full))
-	if not board_bg_tex.has(shape):
-		var path: String = BOARD_BG_DIR + shape + ".png"
-		board_bg_tex[shape] = load(path) if ResourceLoader.exists(path) else null
-		if board_bg_tex[shape] == null:
-			push_error("board background: %s is missing; run tools/board_bg_bake.gd" % path)
-	var tex: Texture2D = board_bg_tex[shape]
-	board_glow = null
-	if tex == null:
-		return
-	var holder := Control.new()
-	holder.name = "background"
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.clip_contents = true
-	holder.set_meta("bleed", true)   # it reaches the screen's edges on purpose (placed here at every build, not in bleeds)
-	root.add_child(holder)
-	root.move_child(holder, 0)
-	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
-	holder.offset_left = -safe_l
-	holder.offset_top = -safe_t
-	holder.offset_right = safe_r
-	holder.offset_bottom = safe_b
-	# the picture covers the screen, centred (on its own shape it is the screen exactly)
-	var ts := Vector2(tex.get_size())
-	var k: float = maxf(full.x / ts.x, full.y / ts.y)
-	var pic := Control.new()
-	pic.name = "room_still"
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pic.size = ts * k
-	pic.position = (full - ts * k) / 2.0
-	holder.add_child(pic)
-	var tr := TextureRect.new()
-	tr.texture = tex
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-	pic.add_child(tr)
-	# the glow at the room's candle glows, in the picture's own points
-	var d: Dictionary = DEVICES[shape]
-	var tbl := Room.layout(d.t, d.b, d.h, false)
-	var g := _BoardGlow.new()
-	g.name = "candle_glow"
+	var g := _BoardLight.new()
+	g.name = "background"
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.set_meta("bleed", true)   # it reaches the screen's edges on purpose (placed here at every build, not in bleeds)
+	root.add_child(g)
+	root.move_child(g, 0)
 	g.set_anchors_preset(Control.PRESET_FULL_RECT)
+	g.offset_left = -safe_l
+	g.offset_top = -safe_t
+	g.offset_right = safe_r
+	g.offset_bottom = safe_b
 	var mat := ShaderMaterial.new()
-	mat.shader = _board_glow_shader()
-	var i := 0
-	for side in ["left", "right"]:
-		var sl := Room.slot_of(tbl, "candle_%s_glow" % side)
-		var r: Rect2 = sl.rect
-		mat.set_shader_parameter("c%d" % i, r.get_center() / Vector2(d.w, d.h))
-		mat.set_shader_parameter("r%d" % i, r.size * 0.5 / Vector2(d.w, d.h))
-		i += 1
-	mat.set_shader_parameter("col", BOARD_GLOW_COL)
-	mat.set_shader_parameter("peak", BOARD_GLOW_PEAK)
+	mat.shader = _board_light_shader()
+	var tbl: Rect2 = lay.table
+	var c_px: Vector2 = tbl.get_center() * pt_k + Vector2(safe_l, safe_t)
+	mat.set_shader_parameter("full_px", full)
+	mat.set_shader_parameter("centre_px", c_px)
+	mat.set_shader_parameter("reach_px", tbl.size * 0.5 * pt_k * BOARD_POOL_REACH)
+	mat.set_shader_parameter("page", BG)
+	mat.set_shader_parameter("col", BOARD_POOL_COL)
+	mat.set_shader_parameter("peak", BOARD_POOL_PEAK / (1.0 + BOARD_POOL_SWELL))
+	mat.set_shader_parameter("swell", BOARD_POOL_SWELL)
+	mat.set_shader_parameter("corner", BOARD_CORNER_DARK)
 	g.material = mat
 	g.held = not animate or reduce_motion
 	g.still_at = board_flick_still
-	pic.add_child(g)
 	board_glow = g
 
 
-var _glow_shader: Shader
-func _board_glow_shader() -> Shader:
-	if _glow_shader == null:
-		_glow_shader = Shader.new()
-		_glow_shader.code = "shader_type canvas_item;
-render_mode blend_add;
-uniform vec2 c0; uniform vec2 r0; uniform vec2 c1; uniform vec2 r1;   // the two glows: centre and half size, in the picture's UV
-uniform vec3 col : source_color;
-uniform float peak = 0.1;
-uniform float f0 = 0.0; uniform float f1 = 0.0;   // each candle's flicker, -1 to 1 (Room.flicker)
+var _light_shader: Shader
+func _board_light_shader() -> Shader:
+	if _light_shader == null:
+		_light_shader = Shader.new()
+		_light_shader.code = "shader_type canvas_item;
+uniform vec2 full_px;              // the layer's size, pixels (the whole screen)
+uniform vec2 centre_px;            // the table's centre, pixels
+uniform vec2 reach_px;             // the pool's ellipse, pixels
+uniform vec3 page : source_color;  // the plain page's dark
+uniform vec3 col : source_color;   // the candlelight
+uniform float peak = 0.12;         // the pool's light at its middle, at rest
+uniform float swell = 0.08;
+uniform float f = 0.0;             // the swell now, -1 to 1
+uniform float corner = 0.45;
 void fragment() {
-	vec2 d0 = (UV - c0) / r0;
-	vec2 d1 = (UV - c1) / r1;
-	float g = peak * 0.5 * (1.0 + f0) * exp(-dot(d0, d0) * 2.5) + peak * 0.5 * (1.0 + f1) * exp(-dot(d1, d1) * 2.5);
-	COLOR = vec4(col, g);
+	vec2 p = UV * full_px;
+	vec2 q = (p - centre_px) / reach_px;
+	float pool = exp(-dot(q, q) * 1.05);                      // about a third of the middle at the ellipse's edge
+	vec2 v = (UV - 0.5) * 2.0;
+	float edge = clamp(dot(v * vec2(0.85, 0.7), v * vec2(0.85, 0.7)) - 0.25, 0.0, 1.0);
+	vec3 base = page * (1.0 - corner * smoothstep(0.0, 1.0, edge));   // the corners darker
+	COLOR = vec4(base + col * peak * (1.0 + swell * f) * pool, 1.0);
 }"
-	return _glow_shader
+	return _light_shader
 
 
-## The candle glow over the baked room: it follows Room.flicker on its own clock while it may move; held, at still_at.
-class _BoardGlow extends ColorRect:
+## The candlelight behind the board: its pool swells very slowly on its own clock while it may move; held, at still_at.
+class _BoardLight extends ColorRect:
 	var held := true:
 		set(v):
 			held = v
@@ -4735,12 +4693,13 @@ class _BoardGlow extends ColorRect:
 	func _process(_d: float) -> void:
 		_flick_at(Time.get_ticks_msec() / 1000.0)
 	func _flick_at(t: float) -> void:
-		if material == null:
-			return
-		for i in 2:
-			material.set_shader_parameter("f%d" % i, still_at if held else Room.flicker(i, t))
-	func flick(i: int) -> float:
-		return float(material.get_shader_parameter("f%d" % i)) if material != null else 0.0
+		if material != null:
+			material.set_shader_parameter("f", still_at if held else swell_at(t))
+	## The swell at time t, -1 to 1 (0 at clock zero): three slow waves (6.1, 9.7, 15.3 s) that share no multiple.
+	static func swell_at(t: float) -> float:
+		return 0.5 * sin(TAU * t / 6.1) + 0.3 * sin(TAU * t / 9.7) + 0.2 * sin(TAU * t / 15.3)
+	func flick() -> float:
+		return float(material.get_shader_parameter("f")) if material != null else 0.0
 
 
 ## The table's fill (A): the baize inside the wood rim, the rim's dark edge, the table's 18 pt corner. Drawn in its
