@@ -3535,7 +3535,7 @@ func test_layout_b() -> void:
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the
 ## SE: the background layer is the turn page's first child (under the board, the effects and the controls), reaches the
-## screen's edges and draws no picture; its pool is centred on the table; its swell is held at rest while still; the
+## screen's edges and draws no picture; its pool is centered on the table; its swell is held at rest while still; the
 ## table is the felt drawn in its own node (no placeholder fill) and is still counted as one rounded rectangle. The
 ## baked room of Stage 6 is gone from the assets.
 func test_board_art() -> void:
@@ -3558,9 +3558,9 @@ func test_board_art() -> void:
 			bad.append("%s: the background is not the drawn candlelight" % device)
 		else:
 			var want: Vector2 = h.table_node.get_global_rect().get_center() - bg.get_global_rect().position
-			var got: Vector2 = bg.material.get_shader_parameter("centre_px")
+			var got: Vector2 = bg.material.get_shader_parameter("center_px")
 			if got.distance_to(want) > 1.0:
-				bad.append("%s: the pool is at %s, the table's centre at %s" % [device, str(got), str(want)])
+				bad.append("%s: the pool is at %s, the table's center at %s" % [device, str(got), str(want)])
 		var g = h.board_glow
 		if g == null or g != bg or not g.held or g.is_processing() or g.flick() != 0.0:
 			bad.append("%s: the candlelight is not held at rest while still" % device)

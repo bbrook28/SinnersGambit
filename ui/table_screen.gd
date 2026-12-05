@@ -4600,7 +4600,7 @@ var table_node: Control      # the table surface (one node: TableSurface)
 var hint_override := ""      # shown once in the hint, at the next redraw
 
 ## Stage 6b (Ben, 2026-12-05, after Stage 6: the baked room was "too busy"; "Candlelight only"). Behind the board:
-## candlelight drawn in code, no pictures. The plain page's dark, a warm pool of light centred on the felt table and
+## candlelight drawn in code, no pictures. The plain page's dark, a warm pool of light centered on the felt table and
 ## spilling a little past its rim, and darker corners. The only motion is a very slow, small swell in the pool's
 ## strength (_BoardLight), held while still, headless or with Reduce Motion on.
 const BOARD_POOL_COL := Color(1.0, 0.62, 0.30)   # the candlelight's color
@@ -4639,7 +4639,7 @@ func _board_bg(root: Control) -> void:
 	var tbl: Rect2 = lay.table
 	var c_px: Vector2 = tbl.get_center() * pt_k + Vector2(safe_l, safe_t)
 	mat.set_shader_parameter("full_px", full)
-	mat.set_shader_parameter("centre_px", c_px)
+	mat.set_shader_parameter("center_px", c_px)
 	mat.set_shader_parameter("reach_px", tbl.size * 0.5 * pt_k * BOARD_POOL_REACH)
 	mat.set_shader_parameter("page", BG)
 	mat.set_shader_parameter("col", BOARD_POOL_COL)
@@ -4658,7 +4658,7 @@ func _board_light_shader() -> Shader:
 		_light_shader = Shader.new()
 		_light_shader.code = "shader_type canvas_item;
 uniform vec2 full_px;              // the layer's size, pixels (the whole screen)
-uniform vec2 centre_px;            // the table's centre, pixels
+uniform vec2 center_px;            // the table's center, pixels
 uniform vec2 reach_px;             // the pool's ellipse, pixels
 uniform vec3 page : source_color;  // the plain page's dark
 uniform vec3 col : source_color;   // the candlelight
@@ -4668,7 +4668,7 @@ uniform float f = 0.0;             // the swell now, -1 to 1
 uniform float corner = 0.45;
 void fragment() {
 	vec2 p = UV * full_px;
-	vec2 q = (p - centre_px) / reach_px;
+	vec2 q = (p - center_px) / reach_px;
 	float pool = exp(-dot(q, q) * 1.05);                      // about a third of the middle at the ellipse's edge
 	vec2 v = (UV - 0.5) * 2.0;
 	float edge = clamp(dot(v * vec2(0.85, 0.7), v * vec2(0.85, 0.7)) - 0.25, 0.0, 1.0);
