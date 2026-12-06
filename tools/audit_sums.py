@@ -100,8 +100,25 @@ def run(dev):
                     m = re.match(r'(\d+) → (\d+)', line)
                     if m and int(m.group(2)) - int(m.group(1)) != n:
                         flags.append(f"line {m.group(1)}->{m.group(2)} is {int(m.group(2)) - int(m.group(1)):+d}, big says {n:+d}")
-                    if m and int(m.group(2)) != me['points']:
-                        flags.append('line end != points')
+                    # since Stage 7e (B1) the line goes on with each later change and the total after it:
+                    # "740 → 830 · −50 die → 780", "400 → 550 · Feast +90 → 640"; each step must add up, and the last
+                    # total must be the player's points
+                    if m:
+                        # a shortened line keeps the changes' names with one total at the end ("· Feast +90 ·
+                        # −50 die → 820"): changes add up until a total is given
+                        total = int(m.group(2))
+                        run = total
+                        for seg in line.split(' · ')[1:]:
+                            ch = re.search(r'(?<![→\d])([+−-]\d+)', seg)
+                            if ch:
+                                run += int(ch.group(1).replace('−', '-'))
+                            after = re.search(r'→ (\d+)\s*$', seg)
+                            if after:
+                                if run != int(after.group(1)):
+                                    flags.append(f"step {seg!r}: {total} and its changes make {run}, not {after.group(1)}")
+                                total = run = int(after.group(1))
+                        if total != me['points']:
+                            flags.append(f'line ends on {total}, points {me["points"]}')
                 except ValueError:
                     pass
             if pot and re.search(r'\d+', pot) and int(re.search(r'\d+', pot).group()) != st['supply']:
