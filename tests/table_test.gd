@@ -211,6 +211,7 @@ func _initialize() -> void:
 	await test_dead_ends()
 	await test_vig_purgatory()
 	await test_stage7e()
+	await test_stage7e_c()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -598,7 +599,7 @@ func test_abilities() -> void:
 	tap("target2")
 	await frames()
 	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel or the armed token (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and can_tap("strike") and acts() == 4
-		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · Back after Player 1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
+		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · P1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
 	check("they lent a die: Wrath holds 4 dice, the lender's strip says Die lent", h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).contains("Die lent")
 		and h.event.contains("chose to lend a die for their next 2 turns") and can_tap("pass") and h.flash.get(2, "") == "Die lent")
@@ -1198,11 +1199,17 @@ func test_fixes_030() -> void:
 		for n in [h.pot_chip] + h.tray.get_children():
 			if a.grow(-0.5).intersects(n.get_global_rect().grow(-0.5)) or b.grow(-0.5).intersects(n.get_global_rect().grow(-0.5)):
 				clear = false
-		check("at %d: Strike's choices sit on a card on the table in the chooser's colour, clear of the pot and the dice, the score and its line hidden under it, each %.0f and %.0f points tall, %.0f apart" % [tall, a.size.y / k, b.size.y / k, (b.position.x - a.end.x) / k],
-			table.grow(1.0).encloses(cr) and card.has_meta("table_card") and clear and not h.text.visible and a.size.y >= h.pt(44) - 1 and b.size.y >= h.pt(44) - 1 and b.position.x - a.end.x >= h.pt(8) - 1
+		# Stage 7e (Ben's card C3): the card sits in the band, so the score and its line stay in view while it is up
+		var score_r: Rect2 = Rect2()
+		for c in h.table_node.find_children("*", "Label", true, false):
+			if c.has_meta("score"):
+				score_r = c.get_global_rect()
+		check("at %d: Strike's choices sit on a card in the table's band in the chooser's colour, clear of the pot, the dice, the score and its line, which stay in view, each %.0f and %.0f points tall, %.0f apart" % [tall, a.size.y / k, b.size.y / k, (b.position.x - a.end.x) / k],
+			table.grow(1.0).encloses(cr) and card.has_meta("table_card") and clear and h.text.visible and _score_text() != "" and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect())
+			and a.size.y >= h.pt(44) - 1 and b.size.y >= h.pt(44) - 1 and b.position.x - a.end.x >= h.pt(8) - 1
 			and h.btn.choose_points.get_meta("piece", "") == "inset_wood" and h.btn.choose_points.get_theme_stylebox("normal").rim_tone == h.SEAT_COLORS[1])
 		check("at %d: each button has its second line (%s; %s), and the hint says what happened, not the choice (%s)" % [tall, words("choose_points"), words("choose_die"), h.title.text],
-			words("choose_points") == "Lose 50 · You lose 50 points" and words("choose_die") == "Lend a die · Back after Player 1's next 2 turns" and h.title.text == "Player 1 used Vengeful Strike on Player 2." and not h.title.text.contains("turns"))
+			words("choose_points") == "Lose 50 · −50 points" and words("choose_die") == "Lend a die · P1's next 2 turns" and h.title.text == "Player 1 used Vengeful Strike on Player 2." and not h.title.text.contains("turns"))
 		var lp := layout_problems()
 		check("at %d: nothing cut off with the choices up (%s)" % [tall, "; ".join(lp.slice(0, 3))], lp.is_empty())
 		# the same window sizes whatever the dice count
@@ -4875,3 +4882,95 @@ func _ringed_dice(row: Control) -> int:
 ## The leader's crowns drawn in this node.
 func _crowns(n: Node) -> int:
 	return n.find_children("*", "Control", true, false).filter(func(c): return c is TableScreen._Crown).size()
+
+
+## Stage 7e, group C: the choice card on the small level, the rim fixes (audit 3.3 to 3.6, 3.9) and the chosen count.
+func test_stage7e_c() -> void:
+	# C1: Strike's and Cut a Deal's choice card fits the table on the SE, the score stays in view, and a long name
+	# does not move the buttons
+	for sin in ["wrath", "greed"]:
+		var key: String = "strike" if sin == "wrath" else "deal"
+		var places := {}
+		for names in [[], ["Maximilian", "Alexandrina", "Bartholomew", "Wilhelmina"]]:
+			fit_names = names
+			await table_at("se", 0, [6, 6, 5], [sin, "lust", "gluttony", "pride"])
+			tap("roll")
+			tap(key)
+			tap("target1")
+			await frames()
+			var scr: Rect2 = h.get_global_rect()
+			var table: Rect2 = h.table_node.get_global_rect()
+			var a: Rect2 = h.btn.choose_points.get_global_rect()
+			var b: Rect2 = h.btn.choose_die.get_global_rect()
+			var card: Control = h.btn.choose_points.get_parent().get_parent()
+			var cr: Rect2 = card.get_global_rect()
+			var score_r := Rect2()
+			for c in h.table_node.find_children("*", "Label", true, false):
+				if c.has_meta("score"):
+					score_r = c.get_global_rect()
+			var lp := layout_problems()
+			check("7e C1: SE, %s with %s: the choice card inside the table and the screen, buttons apart, score and line in view and clear of it (%s; %s / %s; %s)" % [key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), str(cr), "; ".join(lp.slice(0, 2))],
+				table.grow(1.0).encloses(cr) and scr.encloses(cr) and not a.intersects(b) and _score_text() != "" and h.text.visible and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect()) and lp.is_empty())
+			places[names.size()] = [a, b]
+		check("7e C1: SE, %s: a long name moves neither button (%s vs %s)" % [key, str(places[0]), str(places[4])], places[0][0].is_equal_approx(places[4][0]) and places[0][1].is_equal_approx(places[4][1]))
+	fit_names = []
+	TableScreen.fake_device = ""
+
+	# 3.3: Feast's tag is one line above its die, clear of it; a loan tag's words are clear of its rim top and bottom
+	await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	give(0, 400)
+	tap("ready")
+	tap("roll")
+	tap("feast")   # the tag shows while Feast is armed
+	await frames()
+	var tag: Control = null
+	var fed: Control = null
+	for c in h.view_root.find_children("*", "PanelContainer", true, false):
+		if c.has_meta("feast_words"):
+			tag = c
+			fed = c.get_parent()
+	var tl: Label = tag.get_child(0) if tag != null else null
+	check("7e 3.3: Feast's tag reads POT +90 on one line, above its die and clear of it, its words %.1f points inside the rim at top and bottom (tag %s, words %s, die %s)" % [h.TAG_PAD_Y, str(tag.get_global_rect() if tag != null else null), str(tl.get_global_rect() if tl != null else null), str(fed.get_global_rect() if fed != null else null)],
+		tag != null and tl.text == "POT +90" and not tl.text.contains("\n") and tag.get_global_rect().end.y <= fed.get_global_rect().position.y - 1.0
+		and tl.get_global_rect().position.y - tag.get_global_rect().position.y >= round(h.TAG_PAD_Y * h.pt_k) - 0.5 and tag.get_global_rect().end.y - tl.get_global_rect().end.y >= round(h.TAG_PAD_Y * h.pt_k) - 0.5)
+
+	# 3.5: "In Purgatory" on one line in a rival's strip; 3.6: a framed two-line badge is broken evenly, at 13
+	await screen([1, 1, 2,  6, 6, 6,  6, 6, 6,  6, 6, 6,  6, 6, 6], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	tap("ready")
+	tap("roll")
+	tap("pass")
+	tap("ready")
+	await frames()
+	var purg: Label = null
+	for c in h.view_root.find_children("*", "PanelContainer", true, false):
+		if c.has_meta("strip") and str(c.get_meta("badge", "")).begins_with("In Purgatory"):
+			purg = c.get_meta("label")
+	check("7e 3.5: 'In Purgatory' sits on one line in Wrath's strip (%s)" % (purg.text if purg != null else "none"), purg != null and purg.get_line_count() == 1)
+	var bal: Label = h._fit_label("Pay 50 or a die", 60.0, h.BONE, true)
+	var parts: PackedStringArray = bal.text.split("\n")
+	check("7e 3.6: a framed badge too long for one line of 16 is two even lines of 13 (%s)" % bal.text.replace("\n", " / "), parts.size() == 2 and bal.get_theme_font_size("font_size") == h.fpx(13) and parts[1].strip_edges() != "die" and bal.autowrap_mode == TextServer.AUTOWRAP_OFF)
+	bal.free()
+
+	# 3.9: the hint hides while the Menu or a confirm card is over it, and comes back after
+	await screen()
+	tap("ready")
+	tap("roll")
+	tap("menu")
+	await frames()
+	var hidden_menu: bool = not h.title.visible
+	tap("menu_restart")
+	await frames()
+	var hidden_confirm: bool = not h.title.visible
+	tap("confirm_no")
+	tap("menu_close")
+	await frames()
+	check("7e 3.9: the hint is hidden under the Menu (%s) and its confirm card (%s), and back once both close (%s)" % [hidden_menu, hidden_confirm, h.title.visible], hidden_menu and hidden_confirm and h.title.visible)
+
+	# C3: the chosen player count is the lit pewter pill in bone; the others are plain outlines
+	await screen([], 1, true)
+	await frames()
+	var chosen: Button = h.btn.get("seats%d" % h.seats)
+	var other: Button = h.btn.get("seats%d" % (2 if h.seats != 2 else 3))
+	var sb = chosen.get_theme_stylebox("normal") if chosen != null else null
+	check("7e C3: the chosen player count is the lit pewter pill with a bone rim; the others are not lit (%s)" % str(sb),
+		sb != null and chosen.get_meta("lit", false) and sb.rim_tone != null and Color(sb.rim_tone).is_equal_approx(h.BONE) and not other.get_meta("lit", false))

@@ -104,6 +104,10 @@ const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": 
 	"feast": "Feast", "bite": "Bite", "drip": "Slow Drip", "aura": "Aura"}
 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
+## A proposal, not decided (Stage 7e, Ben's card C3, "iPhone Max gaps"): the pass page's, the secret pick's and setup's
+## words and pictures sit centered in the height the page leaves them, not at its top. Off: the pages as approved. Only
+## the evidence tool turns it on, for the before-and-after crops; the gaps are the same on all three supported phones.
+static var even_gaps := false
 static var test_notes := true   # ONE switch (on for now, Ben 2026-11-29): the Test notes button on the main menu and the pass-the-phone page; off for a release build
 const NOTES_FILE := "res://docs/what-to-test.md"   # the testers' notes, bundled by the export's include_filter; also the TestFlight What to Test text (ios.yml)
 static var fake_safe := false   # DEBUG switch (off): an iPhone's safe area on desktop (59 pt top, 34 pt bottom of a 393x852 pt screen), the unsafe zones drawn as red bars
@@ -2266,6 +2270,10 @@ func _garamond_label(t: String, pts: float, color: Color) -> Label:
 ## again at each redraw, in layout points (_fill_*), and only its buttons are in btn.
 func _cards() -> void:
 	pick_card.visible = picking
+	# the hint line goes while the Menu or a confirm card is over the turn screen: the card's edge cut it in half
+	# (Stage 7e, audit 3.9); it is back when the card closes
+	if title != null and is_instance_valid(title) and title.has_meta("hint"):
+		title.visible = not (game_menu.visible or confirm_card.visible)
 	var top: Control = null
 	if notes_card.visible:
 		top = notes_card
@@ -2700,8 +2708,8 @@ func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 
 
 ## A borrowed die in the tray: ringed blue, tagged with its lender and the turns left.
-## The die Feast will give up, while Feast is armed: a bone frame 4 points outside it and a bone tag across its top
-## saying where it goes and what it gains ("TO POT +90", or "POT" over "+90" on a smaller die).
+## The die Feast will give up, while Feast is armed: a bone frame 4 points outside it and a bone tag above it, one line,
+## saying where it goes and what it gains ("POT +90").
 func _feast_tag(d: Control) -> void:
 	d.set_meta("feast_pick", true)
 	var frame := Panel.new()
@@ -2716,13 +2724,10 @@ func _feast_tag(d: Control) -> void:
 	d.add_child(frame)
 	var tag_pt := 13.0 if pt_on else 11.0
 	var fs: int = px(tag_pt)
-	var room: float = d.custom_minimum_size.x - px(4) - 2 * px(3)
 	var gain := int(s.cfg.feast_gain)
-	var words := "POT\n+%d" % gain   # two lines when one does not fit across the die
-	for w in ["TO POT +%d" % gain, "POT +%d" % gain]:
-		if cinzel_bold.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room:
-			words = w
-			break
+	# above the die, outside it (Stage 7e, audit 3.3: across its top it hid the upper pips, so a 4 read as a 2): one
+	# line, at least as wide as the die, centered on it, in the band's empty space over the row
+	var words := "POT +%d" % gain
 	var pc := _die_tag(BONE)
 	var lab := _cinzel_label(words, tag_pt, Kit.ink("button"), true)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2730,23 +2735,27 @@ func _feast_tag(d: Control) -> void:
 	pc.add_child(lab)
 	pc.set_meta("feast_words", words)
 	d.add_child(pc)
-	# across the die's top: a borrowed die's own tag is across its foot
-	pc.anchor_left = 0.0
-	pc.anchor_right = 1.0
+	var tag_h: float = lab.get_minimum_size().y + 2.0 * px(TAG_PAD_Y)
+	var half: float = maxf(d.custom_minimum_size.x, cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0 * px(3) + px(4)) / 2.0
+	pc.anchor_left = 0.5
+	pc.anchor_right = 0.5
 	pc.anchor_top = 0.0
 	pc.anchor_bottom = 0.0
-	pc.offset_left = px(2)
-	pc.offset_right = -px(2)
-	pc.offset_top = px(2)
-	pc.offset_bottom = px(2) + lab.get_minimum_size().y
+	pc.offset_left = -half
+	pc.offset_right = half
+	pc.offset_bottom = -px(4) - px(3)   # clear of the bone frame 4 points outside the die
+	pc.offset_top = pc.offset_bottom - tag_h
 
 
 ## A die's tag (Stage 7c; Ben, 2026-12-06): the kit's wood in a thin rim of the tag's color (bone for Feast's, orange
-## for a borrowed die's), its words in bone. Not a button.
+## for a borrowed die's), its words in bone. Not a button. TAG_PAD_Y: points between the words and the rim, above and
+## below (Stage 7e, audit 3.3: the letters sat on the rim).
+const TAG_PAD_Y := 2.0
+
 func _die_tag(rim: Color) -> PanelContainer:
 	var pc := PanelContainer.new()
 	if pt_on:
-		Kit.panel(pc, "inset_wood", Vector2(px(3), 0), rim, 1.0, Color.WHITE, Kit.SLIM_TAG * pt_k)
+		Kit.panel(pc, "inset_wood", Vector2(px(3), px(TAG_PAD_Y)), rim, 1.0, Color.WHITE, Kit.SLIM_TAG * pt_k)   # words clear of the rim, top and bottom (audit 3.3)
 	else:
 		pc.add_theme_stylebox_override("panel", _box(PANEL, rim, px(1), px(4), Vector2(px(3), 0)))   # the old pages (no device reaches them)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2781,13 +2790,14 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 	pc.anchor_bottom = 1.0
 	pc.offset_left = px(2)
 	pc.offset_right = -px(2)
-	pc.offset_top = -px(2) - lab.get_minimum_size().y
+	var tag_h: float = lab.get_minimum_size().y + 2.0 * px(TAG_PAD_Y)
+	pc.offset_top = -px(2) - tag_h
 	pc.offset_bottom = -px(2)
 	pc.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	pc.set_meta("loan_tag", words)
 	d.set_meta("loan", seat_tag(l.owner))
 	if d.has_meta("pips"):
-		d.get_meta("pips").cut = px(2) + lab.get_minimum_size().y   # the pips stay above the tag
+		d.get_meta("pips").cut = px(2) + tag_h   # the pips stay above the tag
 
 
 ## After a redraw: dice fly where they moved, the pot bumps when its count changes, and Purgatory's sequence plays.
@@ -2799,17 +2809,19 @@ func _effects() -> void:
 	seen_supply = s.supply
 	if not animate or view != "turn" or page == null:
 		return
+	if v2_on and not pending.is_empty():
+		# once the row is laid out: the slots' real places. One callable for the whole batch: two flies with the same
+		# from, to and face would be the same bound callable, and the second connect fails.
+		get_tree().process_frame.connect(func(): for f in pending: _fly(f), CONNECT_ONE_SHOT)
 	for f in pending:
-		if v2_on:
-			get_tree().process_frame.connect(_fly.bind(f), CONNECT_ONE_SHOT)   # once the row is laid out: the slot's real place
-		else:
+		if not v2_on:
 			_fly(f)
 		if v2_on and f.to == "pot" and supply_changed and pot_label != null:
 			# the pot's number changes when the die lands in it
 			pot_label.text = "POT %d" % supply_was
-			var lbl := pot_label
+			var lbl: WeakRef = weakref(pot_label)   # a weak reference: a redraw may free the label before the die lands
 			var now: int = s.supply
-			get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if is_instance_valid(lbl): lbl.text = "POT %d" % now)
+			get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if lbl.get_ref() != null: lbl.get_ref().text = "POT %d" % now)
 	if supply_changed and pending.is_empty() and pot_chip != null:
 		_bump(pot_chip)
 	var p = s.seats[s.turn]
@@ -2898,9 +2910,11 @@ func _fly(f: Dictionary) -> void:
 				target_node = c
 	if target_node != null and target_node.has_meta("arrive_marks"):
 		_arrive_lit(target_node, true)   # orange while its die flies in, warm muted again once it lands
-		get_tree().create_timer(ANIM_FLY).timeout.connect(_arrive_lit.bind(target_node, false))
+		var lit: WeakRef = weakref(target_node)   # weak: a redraw may free the slot before the die lands
+		get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if lit.get_ref() != null: _arrive_lit(lit.get_ref(), false))
 	if target_node != null:
-		get_tree().create_timer(ANIM_FLY).timeout.connect(_bump_if.bind(target_node))
+		var hit: WeakRef = weakref(target_node)
+		get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if hit.get_ref() != null: _bump_if(hit.get_ref()))
 	if str(f.from) == "gone" and tray != null:
 		for c in tray.get_children():
 			if c.has_meta("gone"):
@@ -3461,9 +3475,7 @@ func _page_turn() -> void:
 	_top_bar(ui)
 	# Strike's or Deal's choice, or Jealous Grasp's copies: a card on the table, in the chooser's seat colour
 	var card := _table_card()
-	if card != null and card.has_meta("choice_rect"):
-		_put(ui, card, card.get_meta("choice_rect"))
-	elif card != null:
+	if card != null:
 		_place_card(ui, card)
 	# the one instruction: the hint line
 	title = _garamond_label("", 16, BONE)
@@ -4247,10 +4259,12 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		box.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(3), 0)))
 		box.set_meta("piece", "inset_wood")
 	else:
-		box.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 10, Vector2(px(3), 0)))
+		# words only: the whole strip's width, no margin (Stage 7e, audit 3.5: "In Purgatory" broke into two lines)
+		box.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 10, Vector2.ZERO))
+		room_pt = sz.x
 	if words != "":
 		words = words.left(1).to_upper() + words.substr(1)
-		var l := _fit_label(words, room_pt, col)
+		var l := _fit_label(words, room_pt, col, frame.a > 0)
 		l.set_meta("badge_text", true)
 		box.add_child(l)
 		box.set_meta("label", l)
@@ -4261,10 +4275,30 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	return box
 
 
-## Short words in a strip: Garamond 16 on up to two lines; words that would take three, Cinzel Bold 13.
-func _fit_label(words: String, wpt: float, col: Color) -> Label:
+## Short words in a strip: Garamond 16 on one line. In a framed strip, words that take two lines are Cinzel Bold 13,
+## broken where the two lines come out most even (Stage 7e, audit 3.6: two lines of 16 sat 4 to 5 px from the rim, and
+## "Pay 50 or a die" left "die" alone); if no break fits, Garamond 16 on two lines as before. Words that would take three
+## lines of 16: Cinzel Bold 13. An unframed strip's short words within a point of its width stay on one line.
+func _fit_label(words: String, wpt: float, col: Color, framed := false) -> Label:
 	var l: Label
-	if _lines_of(words, wpt, 16.0) > 2:
+	var one: float = garamond.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x
+	if _lines_of(words, wpt, 16.0) == 1:
+		l = _garamond_label(words, 16, col)
+	elif not framed and not words.contains(" · ") and one <= px(wpt + 1.0):
+		l = _garamond_label(words, 16, col)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF   # a few tenths over at most: kept whole, in the gap beside the strip
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		return l
+	elif framed and not words.contains("\n") and _balanced(words, 13.0, wpt) != words:   # words broken by their maker stay so
+		l = _cinzel_label(_balanced(words, 13.0, wpt), 13, col, true)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF   # broken by hand, each line measured to fit
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		return l
+	elif _lines_of(words, wpt, 16.0) > 2:
 		l = _cinzel_label(words, 13, col, true)
 	else:
 		l = _garamond_label(words, 16, col)
@@ -4273,6 +4307,22 @@ func _fit_label(words: String, wpt: float, col: Color) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return l
+
+
+## The words broken into two lines of Cinzel Bold at this size where the longer line is shortest, when both lines fit
+## the width (points); else as they are (the label wraps them).
+func _balanced(words: String, pts: float, wpt: float) -> String:
+	var parts := words.split(" ")
+	var best := words
+	var best_w := INF
+	for k in range(1, parts.size()):
+		var a := " ".join(parts.slice(0, k))
+		var b := " ".join(parts.slice(k))
+		var w: float = maxf(_cinzel_w(a, pts), _cinzel_w(b, pts))
+		if w <= px(wpt) and w < best_w:
+			best_w = w
+			best = a + "\n" + b
+	return best
 
 
 ## Lines these words take at this width (points) in Garamond at this size, wrapped word by word (explicit breaks kept).
@@ -4343,9 +4393,6 @@ func _table_v2(i: int) -> Control:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP if lay.roomy else VERTICAL_ALIGNMENT_CENTER
 	_put(t, text, lay.t_line)
-	if _choice_up():
-		score.visible = false   # the choice card is where the score and the line were
-		text.visible = false
 	# the pot: the spare dice, an object dice fly to and from
 	var pot := _Bowl.new()   # a round dish, drawn: not one more box on the table
 	pot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4785,7 +4832,8 @@ func _table_card() -> Control:
 	var k := act_key()
 	var who_i := -1
 	var head := ""
-	var items: Array = []   # [key, name, sub, off, then, words]
+	var items: Array = []   # [key, name, sub, off, then, words, (the widest sub a name could make)]
+	var head_px: float = _cinzel_w("MMMMMMMM", 13) + 2.0   # the head's one fixed width: the widest 8-letter name's at 13
 	if act.key == "grasp" and not a.has("key") and act.by == s.turn:
 		var opts := _grasp_options()
 		if opts.size() < 2:
@@ -4804,20 +4852,44 @@ func _table_card() -> Control:
 		var loss: int = int(s.cfg.strike_loss) if k == "strike" else int(s.cfg.deal_pay)
 		var pn: String = ("Lose %d" if k == "strike" else "Pay %d") % loss
 		# each button's second line says what it costs (Ben, 2026-11-29): "You lose 50 points", "Back after Ana's next turn"
-		var ps: String = "You lose %d points" % loss if no_points == "" else _short(k, no_points)
-		items.append(["choose_points", pn, ps, no_points != "", _on_choice.bind("points"), pn + " · " + ps])
+		# Stage 7e (Ben's cards C1 and C3): the card is in the band on every table, so the score and its line stay in
+		# view, and it fits the band's width, each second line on one line. Kept first: how long a lent die stays
+		# and whose turns (the longest wording that fits), then the chooser's name over their tag, then the longer loss
+		# line. Measured (scratch/stage7e/probe_card.gd): on the 327 and 323 point bands the 8-letter head leaves room
+		# for only the shortest lines, so the head is the tag, Lose 50 says "−50 points", Lend a die "P1's next 2 turns"
+		# (the doc's wording rule: "P1's next 2 turns").
 		var n: int = int(s.cfg[k + "_rounds"])
-		var ds: String = ("Back after %s's\n%s" % [seat_name(act.by), "next turn" if n == 1 else "next %d turns" % n]) if no_die == "" else "2 dice left"
-		items.append(["choose_die", "Lend a die", ds, no_die != "", _on_choice.bind("die"), "Lend a die · " + ds.replace("\n", " ")])
+		var turns_w: String = "next turn" if n == 1 else "next %d turns" % n
+		var ps_opts: Array = ["You lose %d points" % loss, "−%d points" % loss] if no_points == "" else [_short(k, no_points)]
+		# each wording with the widest one a name could make (8 letters, a 3-letter tag): the buttons are as wide as that,
+		# so a name never moves a button (Ben, 2026-11-29)
+		var ds_opts: Array = [["Back after %s's %s" % [seat_name(act.by), turns_w], "Back after MMMMMMMM's %s" % turns_w],
+			["%s's %s" % [seat_name(act.by), turns_w], "MMMMMMMM's %s" % turns_w], ["%s's %s" % [seat_tag(act.by), turns_w], "MMM's %s" % turns_w],
+			[turns_w.left(1).to_upper() + turns_w.substr(1), turns_w]] if no_die == "" else [["2 dice left", "2 dice left"]]
+		var band_px: float = px(lay.card.size.x)
+		var tag_px: float = _cinzel_w("MMM", 13) + 2.0
+		var pick := [ps_opts[-1], ds_opts[-1], seat_tag(who_i), tag_px]   # ds: [shown, widest]
+		var found := false
+		for ds in ds_opts:
+			for hd in [[seat_name(who_i), head_px], [seat_tag(who_i), tag_px]]:
+				for ps in ps_opts:
+					if not found and _card_w(hd[1], [[pn, ps], ["Lend a die", ds[1]]]) <= band_px:
+						pick = [ps, ds, hd[0], hd[1]]
+						found = true
+		if not found:
+			push_error("the choice card does not fit the band (%d px) even with its shortest words" % int(band_px))
+		head = pick[2]
+		head_px = pick[3]
+		items.append(["choose_points", pn, pick[0], no_points != "", _on_choice.bind("points"), pn + " · " + pick[0]])
+		items.append(["choose_die", "Lend a die", pick[1][0], no_die != "", _on_choice.bind("die"), "Lend a die · " + pick[1][0], pick[1][1]])
 		card_hint = "%s used %s on %s." % [seat_name(act.by), Sins.ability_name(act.key), seat_name(who_i)]
-		if lay.get("roomy", false):
-			return _choice_card(who_i, head, items)
 	else:
 		return null
 	var col: Color = SEAT_COLORS[who_i]
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(10), 0)))
-	card.set_meta("piece", "inset_wood")
+	# no wood strip under it (Stage 7e, audit 3.7: the buttons, 44 tall for the tap, filled the strip and their rims sat
+	# on its edge): the head's words on the felt and the buttons are the card
+	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	card.set_meta("table_card", true)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", px(8))
@@ -4826,17 +4898,15 @@ func _table_card() -> Control:
 	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hl.clip_text = true
 	row.add_child(hl)
-	# the head has one fixed width, the widest 8-letter name's at 13 ("MMMMMMMM"), so a name never changes the card
-	var head_px: float = _cinzel_w("MMMMMMMM", 13) + 2.0
+	# the head has one fixed width (head_px), so a name never changes the card
 	_fit_name(hl, 13, head_px)
 	hl.custom_minimum_size.x = head_px
-	var w_px: float = 2.0 * px(10) + head_px   # the card's width: what is on it
+	var w_px: float = head_px   # the card's width: what is on it
 	for it in items:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.disabled = it[3]
-		var w: float = maxf(cinzel_bold.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x, garamond.get_string_size(it[2], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x if it[2] != "" else 0.0)
-		b.custom_minimum_size = Vector2(ceilf(maxf(w + px(20), px(64))), lay.card.size.y * pt_k)
+		b.custom_minimum_size = Vector2(_card_button_w(it[1], it[6] if it.size() > 6 else it[2]), lay.card.size.y * pt_k)   # it[6]: the widest wording a name could make
 		w_px += px(8) + b.custom_minimum_size.x
 		Kit.button(b, "inset_wood", lay.card.size.y * pt_k, LINE2 if it[3] else col, false, true, Kit.SLIM_STRIP * pt_k)   # a thin rim in the chooser's seat color
 		if it[3]:
@@ -4865,70 +4935,19 @@ func _table_card() -> Control:
 	return card
 
 
-## Strike's or Deal's choice on a roomy table (all three supported sizes): the chooser's name where the score was (left of
-## the pot), and the two buttons the table's whole width from under the pot to the foot of the band, each with its second
-## line (the lend line on two). The score and the line under it are hidden while it is up (_table_v2); the name row, the
-## pot and the dice stay. Fixed frames: a name never moves a button (Ben, 2026-11-29).
-func _choice_card(who_i: int, head: String, items: Array) -> Control:
-	var col: Color = SEAT_COLORS[who_i]
-	var tp: Vector2 = lay.table.position
-	var top: float = lay.t_score.position.y
-	var btn_y: float = lay.t_pot.end.y + 8.0
-	var rect := Rect2(tp + Vector2(lay.t_band.position.x, top), Vector2(lay.t_band.size.x, lay.t_band.end.y - top))
-	var card := Control.new()
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.set_meta("table_card", true)
-	card.set_meta("choice_rect", rect)
-	var hl := _cinzel_label(head, 16, col, true)
-	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hl.clip_text = true
-	_fit_name(hl, 16, lay.t_score.size.x * pt_k)
-	_put(card, hl, Rect2(0, 0, lay.t_score.size.x, btn_y - top - 8.0))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", px(8))
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(card, row, Rect2(0, btn_y - top, rect.size.x, rect.end.y - tp.y - btn_y))
-	for idx in items.size():
-		var it: Array = items[idx]
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.disabled = it[3]
-		if idx == 0:
-			# Pay or Lose: as wide as its words; Lend a die takes the rest (its line names a player)
-			var w: float = maxf(cinzel_bold.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x, garamond.get_string_size(it[2], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x)
-			b.custom_minimum_size = Vector2(ceilf(maxf(w + px(12), px(64))), 0)
-		else:
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		Kit.button(b, "inset_wood", (rect.end.y - tp.y - btn_y) * pt_k, LINE2 if it[3] else col, false, true, Kit.SLIM_STRIP * pt_k)   # a thin rim in the chooser's seat color
-		if it[3]:
-			b.modulate = Color(1, 1, 1, 0.45)
-		var bv := VBoxContainer.new()
-		bv.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bv.alignment = BoxContainer.ALIGNMENT_CENTER
-		bv.add_theme_constant_override("separation", px(2))
-		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(bv)
-		var nl := _cinzel_label(it[1], 13, Kit.ink("ability"), true)
-		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bv.add_child(nl)
-		for ln in str(it[2]).split("\n"):
-			var l := _garamond_label(ln, 16, MUTED)
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			bv.add_child(l)
-		b.pressed.connect(it[4])
-		b.set_meta("key", it[0])
-		b.set_meta("words", it[5])
-		btn[it[0]] = b
-		row.add_child(b)
-	return card
+## A choice button's width on the band card (pixels): its name or its second line, whichever is wider, with room for its
+## rim, and never under 64 points.
+func _card_button_w(name_w: String, sub: String) -> float:
+	var w: float = maxf(cinzel_bold.get_string_size(name_w, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x, garamond.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x if sub != "" else 0.0)
+	return ceilf(maxf(w + px(20), px(64)))
 
 
-## Is Strike's or Deal's choice card up (it takes the score's and the line's place on a roomy table)?
-func _choice_up() -> bool:
-	return lay.get("roomy", false) and not act.is_empty() and view == "turn" and ["strike", "deal"].has(act_key()) and act.args.has("target") and not act.args.has("choice")
+## The band card's width (pixels) with this head width and these buttons ([name, second line] each).
+func _card_w(head_w: float, buttons: Array) -> float:
+	var w: float = head_w
+	for b in buttons:
+		w += px(8) + _card_button_w(b[0], b[1])
+	return w
 
 
 ## Puts the card in the table's band, as wide as what is on it (at most the band), centred.
@@ -5049,6 +5068,23 @@ func _pb_spacer(v: Control) -> void:
 	v.add_child(sp)
 
 
+## The even_gaps proposal: a second spacer at this place in the column shares the free height with the one above the
+## buttons, so what is between them sits centered; the candlelight follows the subject when the column lays it out
+## (its rect-changed signal; no timing).
+func _even_gaps(root: Control, v: VBoxContainer, at: int, subject: Control) -> void:
+	if not even_gaps:
+		return
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(sp)
+	v.move_child(sp, at)
+	subject.item_rect_changed.connect(func():
+		if is_instance_valid(root) and is_instance_valid(subject) and subject.is_inside_tree():
+			var r := Rect2((subject.global_position - root.global_position) / pt_k, subject.size / pt_k)
+			_page_bg(root, r))
+
+
 const PB_LINE := 22.0   # a sentence's line on a page, points (Garamond 16), as the pages' own sums take it
 
 
@@ -5083,7 +5119,9 @@ func _pb_button(key: String, label: String, then: Callable, kind := "outline", h
 		"main":
 			_kit_primary(b, h * pt_k)
 		"chosen":
-			Kit.button(b, "pill_pewter", h * pt_k, null, true)
+			# lit, and a bone rim over the pewter: chosen by shape and light, not a shade lighter alone (Stage 7e, Ben's
+			# card C3: the chosen player count was only a little lighter than the other two)
+			Kit.button(b, "pill_pewter", h * pt_k, BONE, true)
 			_kit_ink(b, BONE)
 		"danger":
 			Kit.button(b, "pill_danger", h * pt_k)
@@ -5176,6 +5214,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 		l.set_meta("news", true)
 		v.add_child(l)
 	_pb_spacer(v)
+	_even_gaps(root, v, 0, art)
 	buttons = _pb_button(key, label, then, "main")
 	_fit_name(buttons, 16, _pb_width() * pt_k - 2.0 * Kit.wood("frame_gold", 52.0 * pt_k))   # "I'm <name>" on the wood, between the fleur ends
 	v.add_child(buttons)
@@ -5225,7 +5264,15 @@ func _page_win() -> void:
 		v.add_child(row)
 		panels[i] = {"node": row, "points": pl}
 	_pb_spacer(v)
-	v.add_child(_pb_row([_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Sins", to_sin_selection), _pb_button("end_menu", "Menu", to_main_menu)]))
+	var trio := [_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Sins", to_sin_selection), _pb_button("end_menu", "Menu", to_main_menu)]
+	# the three share the width; where a word is not 6 points clear of the pill's rim at 16, all three go to 13, a size
+	# the page already has, so the page keeps its sizes (Stage 7e, audit 3.4: "Match log" ran to its rim)
+	var each_px: float = (_pb_width() * pt_k - 2.0 * px(8)) / 3.0
+	var room: float = each_px - 2.0 * Kit.wood("pill_pewter", 52.0 * pt_k) - 2.0 * px(6)
+	var trio_pt := 13.0 if trio.any(func(b): return _cinzel_w(b.text, 16.0) > room) else 16.0
+	for b in trio:
+		b.add_theme_font_size_override("font_size", fpx(trio_pt))
+	v.add_child(_pb_row(trio))
 	# the red danger plank, as in the Menu (Ben, Stage 7e A4): the win screen has no gold control, nothing waits on a tap
 	buttons = _pb_button("end_restart", "Restart match", restart_match, "danger")
 	v.add_child(buttons)
@@ -5320,6 +5367,7 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 		next_words += " %s picks next." % seat_name(a.b)
 	v.add_child(_pb_text(next_words, MUTED))
 	_pb_spacer(v)
+	_even_gaps(root, v, 0, row)
 	if two and t == by:
 		v.add_child(_pb_button("back", "Cancel", _on_back))
 	var lock := _pb_button("lock", "Lock in the %d" % roll[sel] if sel >= 0 else "Pick a die", _on_lock, "main" if sel >= 0 else "outline")
@@ -5418,6 +5466,7 @@ func _fill_howto() -> void:
 	block.add_child(_name_fields())
 	v.add_child(block)
 	_pb_spacer(v)
+	_even_gaps(howto, v, 2, block)
 	v.add_child(_pb_button("setup_rules", "How to play", _on_help.bind("setup")))
 	sins_menu_btn = _pb_button("sins_menu", "Main menu", _ask_main_from_sins)
 	var side: Array = [sins_menu_btn]
