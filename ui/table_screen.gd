@@ -153,6 +153,8 @@ var btn := {}                # the buttons on screen now, by key (the test taps 
 var log = MatchLog.new()     # every move of this match
 var shares: Array = []       # a seat: [what an ability added to their last roll ("Glance +60", or ""), points of it that last_score leaves out (Slow Drip)]
 var roll_before := 0         # the turn player's points before their roll
+var roll_after := 0          # ... and right after it is scored (the big +N on the table is the difference)
+var turn_steps: Array = []   # each later change to the turn player's points this turn: [label, change] ("die", -50; "Feast", 90)
 var copied := ""             # the text Copy log last put on the clipboard
 var dealt := false           # the table has been shown this match: the Sins are dealt or picked
 var picking := false         # the players are picking their Sins, in seat order
@@ -1238,6 +1240,8 @@ func _on_roll() -> void:
 		note = roll_note(r)
 		last_r = r
 		_log_roll(r)
+	turn_steps = []
+	roll_after = s.seats[s.turn].points
 	_refresh()
 
 
@@ -1250,6 +1254,7 @@ func _on_settle() -> void:
 	last_r = r
 	note = roll_note(r) + _log_refused(s.turn, swap_refused, roll_before)
 	_log_roll(r)
+	roll_after = s.seats[s.turn].points
 	_refresh()
 
 
@@ -1261,6 +1266,7 @@ func _on_buy() -> void:
 		note = "You bought a die for %d. You roll it from your next turn." % int(s.cfg.die_cost)
 		event = ""
 		_log(s.turn, "bought a die for %d" % int(s.cfg.die_cost), before, snap)
+		_turn_step("die", s.seats[s.turn].points - before)
 		flies.append({"from": "pot", "to": "bought", "face": 0})
 		var g := Rules.vig_seat(s, s.turn)
 		if g >= 0:
@@ -1400,6 +1406,52 @@ func _spark_face() -> int:
 		if j >= 0:
 			best = maxi(best, s.seats[t].last_roll[j])
 	return best
+
+
+## A change to the turn player's points after their roll: shown on the line under the score (Stage 7e B1).
+func _turn_step(label: String, change: int) -> void:
+	if change != 0 and (s.phase == Rules.GAMBIT or s.phase == Rules.END):
+		turn_steps.append([label, change])
+
+
+## A signed number for the line under the score: + or the minus sign (Ben's card B1: "740 → 830 · −50 die → 780").
+static func _signed_line(n: int) -> String:
+	return "+%d" % n if n >= 0 else "−%d" % -n
+
+
+## The line under the score after the roll (Stage 7e, Ben's card B1): the roll, from the points before it to after it,
+## what it did, then each later change spelled out with the total after it ("740 → 830 · −50 die → 780"; "780 → 800 ·
+## Feast +90 → 890"). If the change list leaves a total that is not the player's points, it says so in the log and the
+## line ends on the real total. In Purgatory the roll part is "740, no score this turn".
+## Shortened only when it does not fit its rect (one line on a roomy table, two on a tight one): first the roll's own
+## words go, then the steps keep their labels with one total at the end, then they are counted.
+func score_line(i: int, wpt: float, lines: int) -> String:
+	var p = s.seats[i]
+	var head: String = "%d, no score this turn" % roll_before if p.purgatory else "%d → %d" % [roll_before, roll_after]
+	var rs := "" if p.purgatory else _roll_short(i)
+	var total: int = roll_after
+	var each := []
+	var labels := []
+	for st in turn_steps:
+		total += int(st[1])
+		var lab: String = "%s %s" % [_signed_line(int(st[1])), st[0]] if st[0] == "die" else "%s %s" % [st[0], _signed_line(int(st[1]))]
+		each.append("%s → %d" % [lab, total])
+		labels.append(lab)
+	if total != p.points:
+		push_error("the line under the score: the steps add up to %d, the player has %d (%s)" % [total, p.points, str(turn_steps)])
+		each.append("→ %d" % p.points)
+		labels.append("→ %d" % p.points)
+		total = p.points
+	var tries := []
+	tries.append(" · ".join([head] + ([rs] if rs != "" else []) + each))
+	tries.append(" · ".join([head] + each))
+	if labels.size() > 1:
+		tries.append(" · ".join([head] + labels) + (" → %d" % total if not str(labels[-1]).begins_with("→") else ""))
+		tries.append("%s · %d changes → %d" % [head, labels.size(), total])
+	for t in tries:
+		if _lines_of(t, wpt, 16.0) <= lines:
+			return t
+	return tries[-1]
 
 
 func _clear_flash() -> void:
@@ -1574,7 +1626,10 @@ func _step() -> void:
 			var plain: Array = r.faces.duplicate()
 			plain[args.mine] = r.gave
 			_log_roll(r, r.scored - (0 if Rules.lows(s.cfg, plain) == plain.size() else Rules.score(s.cfg, plain)))
+			roll_after = s.seats[s.turn].points   # the swap settled the roll: this is the roll's own score
 		else:
+			# any later change to the turn player's points, whoever used the ability (Spark out of turn included)
+			_turn_step(SHORT.get(r.get("copied", act.key) if act.key == "grasp" else act.key, Sins.ability_name(act.key)), s.seats[s.turn].points - pts[s.turn])
 			event += _log_refused(by, copy_refused, pts[by])
 			_log(by, words, pts[by], pts)
 			# Spark of Rage rerolled a die of the target's roll: the score shown is no longer the one the share was part of.
@@ -1748,7 +1803,7 @@ func _build_view() -> void:
 
 # ---- the seats' words
 
-## A seat's standing words beside its dice: Armed, Lethargic, a die taken, the winner.
+## A seat's standing words beside its dice: Armed, Slowed (Lethargic Aura), a die taken, the winner.
 func _status(i: int) -> String:
 	var p = s.seats[i]
 	var bits := []
@@ -1760,7 +1815,7 @@ func _status(i: int) -> String:
 		var w: float = garamond.get_string_size(long, HORIZONTAL_ALIGNMENT_LEFT, -1, px(16)).x
 		bits.append(long if w <= px(L().rival.x) - 2 and not p.lethargic and _lent(i) == 0 and s.winner != i else "Armed")
 	if p.lethargic:
-		bits.append("Lethargic")
+		bits.append("Slowed")   # Aura's one word, as on its badge and its result (Ben, Stage 7e B3; it was "Lethargic")
 	if _lent(i) > 0:
 		bits.append("%d die out" % _lent(i) if _lent(i) == 1 else "%d dice out" % _lent(i))
 	return " · ".join(bits)
@@ -1775,20 +1830,17 @@ func _lent(i: int) -> int:
 	return n
 
 
-## The seat with the most points, alone; -1 if none or tied at the top.
+## The seat with the most points (on a tie, the later seat: the rules give it the win); -1 before anyone scores.
 func _leader(shown := false) -> int:
 	var best := -1
-	var tied := false
 	var pts: Array = []
 	for i in s.seats.size():
 		pts.append(_shown_pts(i) if shown else s.seats[i].points)
+	# a tie for the lead: the later seat leads, as the rules give it the win (Ben, Stage 7e B3; before, no one did)
 	for i in s.seats.size():
-		if best < 0 or pts[i] > pts[best]:
+		if best < 0 or pts[i] >= pts[best]:
 			best = i
-			tied = false
-		elif pts[i] == pts[best]:
-			tied = true
-	return -1 if tied or best < 0 or pts[best] == 0 else best
+	return -1 if best < 0 or pts[best] == 0 else best
 
 
 ## The roll's effects in one short line, under the gold line (the match log has the full sentences).
@@ -1806,7 +1858,7 @@ func _roll_short(i: int) -> String:
 	if r.get("drip", false):
 		bits.append("Slow Drip: %d more." % int(s.cfg.drip_gain))
 	if r.get("aura", false):
-		bits.append("Lethargic: one die rolled twice.")
+		bits.append("Slowed: one die rolled twice.")
 	if r.get("escaped", false):
 		bits.append("Out of Purgatory.")
 	elif r.get("purgatory", false) and Rules.lows(s.cfg, r.faces) < r.faces.size():
@@ -4268,18 +4320,14 @@ func _table_v2(i: int) -> Control:
 		line_col = DANGER if p.purgatory else MUTED
 	elif s.phase == Rules.SWAP:
 		line = "Swap before scoring"
-	elif flash_line != "":
-		line = ""   # the result's sentence is the hint; the score stays here
 	elif p.purgatory:
+		# after an ability too: the same look as after a buy (Ben's card B1; the result's sentence is in the hint)
 		big = "0"
-		line = "%d, no score this turn" % p.points
+		line = score_line(i, lay.t_line.size.x, 1 if lay.roomy else 2)
 		line_col = DANGER
 	else:
-		big = _sgn(p.last_score + int(shares[i][1]))
-		line = "%d → %d" % [roll_before, p.points]
-		var rs := _roll_short(i)
-		if rs != "":
-			line += " · " + rs
+		big = _sgn(roll_after - roll_before)   # the roll's own value, after every later change too (Ben's card B1)
+		line = score_line(i, lay.t_line.size.x, 1 if lay.roomy else 2)
 	var score := _cinzel_label(big, float(lay.score_pt), big_col, true)
 	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	score.set_meta("score", true)

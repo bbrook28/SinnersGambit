@@ -97,8 +97,13 @@ func turns(n := 1) -> void:
 
 
 ## Gives a seat points as the rules would (so 350 opens Tier 2) and redraws.
+## After the turn player's roll, as if they had had them before it: the line under the score stays a true sum.
 func give(seat: int, points: int) -> void:
+	var had: int = h.s.seats[seat].points
 	Rules.add_points(h.s, seat, points)
+	if seat == h.s.turn and (h.s.phase == Rules.GAMBIT or h.s.phase == Rules.END):
+		h.roll_before += h.s.seats[seat].points - had
+		h.roll_after += h.s.seats[seat].points - had
 	h._refresh()
 
 
@@ -317,12 +322,10 @@ func test_buy() -> void:
 		and h.panels[0].roll.get_children().filter(func(c): return c.has_meta("ghost")).size() == 1)
 	check("after one die the Buy button is off and says Bought this turn", not can_tap("buy") and words("buy") == "Buy a die · Bought this turn")
 	h.s.seats[0].bought = 0
-	h.s.seats[0].points = 0
-	h._refresh()
+	give(0, -h.s.seats[0].points)
 	check("with 0 points the Buy button is off and says Need 50", h.panels[0].points.text == "0" and not can_tap("buy") and words("buy") == "Buy a die · Need 50")
 	h.s.supply = 0
-	h.s.seats[0].points = 100
-	h._refresh()
+	give(0, 100 - h.s.seats[0].points)
 	check("with an empty pot the Buy button is off and says so", not can_tap("buy") and words("buy") == "Buy a die · The pot is empty" and h.pot_label.text == "POT 0")
 
 
@@ -404,8 +407,7 @@ func test_abilities() -> void:
 	tap("rules_done")
 	tap("menu_close")
 	check("the line stays while nothing is done", h.event.contains("Spark of Rage"))
-	h.s.seats[1].points = 100   # a die costs 50 (0.29.0): enough to buy one
-	h._refresh()
+	give(1, 100 - h.s.seats[1].points)   # a die costs 50 (0.29.0): enough to buy one
 	tap("buy")
 	check("and goes at the next action", h.event == "")
 	await screen([4, 4, 4,  4, 3, 1,  6, 5, 1])
@@ -585,7 +587,7 @@ func test_abilities() -> void:
 	check("the strip under the target says what the Aura did (%s)" % seat_text(0), seat_text(0).contains("Slowed") and h.s.seats[0].lethargic)
 	h._clear_flash()
 	h._refresh()
-	check("then it shows Lethargic, and is no longer Armed (%s)" % seat_text(0), seat_text(0).contains("Lethargic") and not seat_text(0).contains("Armed"))
+	check("then it shows Slowed (Aura's one word, Stage 7e B3), and is no longer Armed (%s)" % seat_text(0), seat_text(0).contains("Slowed") and not seat_text(0).contains("Lethargic") and not seat_text(0).contains("Armed"))
 
 	# Vengeful Strike: the target chooses, with the phone
 	await screen([4, 4, 4], 1, false, ["wrath", "pride", "gluttony", "envy"])
@@ -738,7 +740,9 @@ func test_display() -> void:
 	check("the leader's plate moves when the lead changes", h._leader() == 1 and h.panels[1].plate.get_meta("leader") and not h.panels[0].plate.get_meta("leader"))
 	h.s.seats[0].points = 180
 	h._refresh()
-	check("tied for first: no one has the gold plate", h._leader() == -1)
+	# Ben, Stage 7e B3: on a tie the later seat wears the leader's rim and crown (the rules give it the win)
+	check("tied for first (P1 and P2 on 180): the later seat, P2, has the leader's plate and P1 does not (%s)" % str(h._leader()), h._leader() == 1 and h.panels[1].plate.get_meta("leader") and not h.panels[0].plate.get_meta("leader")
+		and _crowns(h.panels[1].plate) == 1 and _crowns(h.panels[0].plate) == 0)
 
 	await screen([6, 1, 1,  1, 2, 3], 1, false, ["wrath", "envy", "gluttony", "pride"])
 	turns(1)
@@ -4384,8 +4388,7 @@ func test_names() -> void:
 	tap("roll")
 	check("the match log names the player (%s)" % h.log.lines()[-1], h.log.lines()[-1].contains("Benjamin (Wrath)"))
 	# a choice card: Strike, Alexandrin chooses
-	Rules.add_points(h.s, 0, 400)
-	h._refresh()
+	give(0, 400)
 	tap("strike")
 	tap("target1")
 	check("the choice card names who chooses (%s)" % shown().substr(0, 0), shown().contains("Alexandr"))
@@ -4827,6 +4830,31 @@ func test_stage7e() -> void:
 	await frames()
 	check("7e B2: and on the next player's turn Wrath's roll shows it ringed", _ringed_dice(h.panels[0].roll) == 1)
 
+	# B1: "+N" stays the roll's value after every change; the line spells each change out with the total after it
+	await screen([4, 5, 1,  1, 1, 5])
+	tap("ready")
+	tap("roll")
+	check("7e B1: after the roll, +90 over 0 → 90 (%s / %s)" % [_score_text(), h.text.text], _score_text() == "+90" and h.text.text == "0 → 90")
+	tap("buy")
+	check("7e B1: after a buy, +90 over 0 → 90 · −50 die → 40 (%s / %s)" % [_score_text(), h.text.text], _score_text() == "+90" and h.text.text == "0 → 90 · −50 die → 40")
+	await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	give(0, 400)
+	tap("ready")
+	tap("roll")
+	tap("feast")
+	tap("confirm")
+	check("7e B1: after Feast, the same look: +150 over 400 → 550 · Feast +90 → 640 (%s / %s)" % [_score_text(), h.text.text], _score_text() == "+150" and h.text.text == "400 → 550 · Feast +90 → 640" and h.text.visible)
+	tap("buy")
+	check("7e B1: and a buy after it adds its own step (%s)" % h.text.text, h.text.text == "400 → 550 · Feast +90 → 640 · −50 die → 590" and h.s.seats[0].points == 590)
+
+
+## The big number on the table now.
+func _score_text() -> String:
+	for c in h.table_node.find_children("*", "Label", true, false):
+		if c.has_meta("score"):
+			return c.text
+	return ""
+
 
 ## How many dice of a rival row carry the borrowed ring (an orange outline drawn by _ring).
 func _ringed_dice(row: Control) -> int:
@@ -4842,3 +4870,8 @@ func _ringed_dice(row: Control) -> int:
 		if sb is StyleBoxFlat and sb.border_color.is_equal_approx(h.BORROWED):
 			n += 1
 	return n
+
+
+## The leader's crowns drawn in this node.
+func _crowns(n: Node) -> int:
+	return n.find_children("*", "Control", true, false).filter(func(c): return c is TableScreen._Crown).size()
