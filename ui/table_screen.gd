@@ -2050,11 +2050,12 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 		if j < was.size() and j < roll.size() and was[j] == roll[j] and was.size() == roll.size():
 			continue
 		var d: Control = dice[j]
-		d.pivot_offset = d.custom_minimum_size / 2.0
-		d.scale = Vector2(0.2, 0.2)
 		d.modulate.a = 0.0
 		var t := d.create_tween().set_parallel(true)
-		t.tween_property(d, "scale", Vector2.ONE, ANIM_DIE).set_delay(k * ANIM_DIE_STEP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if not reduce_motion:   # Reduce Motion: the die fades in where it lies, no pop (Ben, Stage 7e card E1)
+			d.pivot_offset = d.custom_minimum_size / 2.0
+			d.scale = Vector2(0.2, 0.2)
+			t.tween_property(d, "scale", Vector2.ONE, ANIM_DIE).set_delay(k * ANIM_DIE_STEP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * 0.5).set_delay(k * ANIM_DIE_STEP)
 		k += 1
 
@@ -2327,7 +2328,8 @@ func _transitions() -> void:
 		t.tween_property(page, "modulate:a", 1.0, ANIM_VIEW).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	seen_view = vkey
 	if animate:
-		var nodes := [howto, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card, notes_card]
+		# the same order as cards (the first was howto, the setup page, while cards[0] is the rules page: Stage 7e)
+		var nodes := [rules_page, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card, notes_card]
 		for i in nodes.size():
 			if cards[i] and not (seen_cards.size() > i and seen_cards[i]):
 				_card_in(nodes[i])
@@ -2335,13 +2337,16 @@ func _transitions() -> void:
 	_effects()
 
 
-## A card over the table fades in and rises.
+## A card over the table fades in and rises; with Reduce Motion it fades in place (Ben, Stage 7e card E1: "Keep fades,
+## drop moves").
 func _card_in(card: Control) -> void:
 	card.modulate.a = 0.0
-	card.offset_top = ANIM_RISE * 1.5
-	card.offset_bottom = ANIM_RISE * 1.5
 	var t := card.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(card, "modulate:a", 1.0, ANIM_CARD)
+	if reduce_motion:
+		return
+	card.offset_top = ANIM_RISE * 1.5
+	card.offset_bottom = ANIM_RISE * 1.5
 	t.tween_property(card, "offset_top", 0.0, ANIM_CARD)
 	t.tween_property(card, "offset_bottom", 0.0, ANIM_CARD)
 
@@ -2809,6 +2814,8 @@ func _effects() -> void:
 	seen_supply = s.supply
 	if not animate or view != "turn" or page == null:
 		return
+	if reduce_motion:
+		pending = []   # Reduce Motion: dice appear where they go, with no flight and no bump (Ben, Stage 7e card E1)
 	if v2_on and not pending.is_empty():
 		# once the row is laid out: the slots' real places. One callable for the whole batch: two flies with the same
 		# from, to and face would be the same bound callable, and the second connect fails.
@@ -2822,7 +2829,7 @@ func _effects() -> void:
 			var lbl: WeakRef = weakref(pot_label)   # a weak reference: a redraw may free the label before the die lands
 			var now: int = s.supply
 			get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if lbl.get_ref() != null: lbl.get_ref().text = "POT %d" % now)
-	if supply_changed and pending.is_empty() and pot_chip != null:
+	if supply_changed and pending.is_empty() and pot_chip != null and not reduce_motion:
 		_bump(pot_chip)
 	var p = s.seats[s.turn]
 	if p.purgatory and s.phase == Rules.END and seen_purg != s.turn_count:
@@ -4457,7 +4464,7 @@ func _table_v2(i: int) -> Control:
 	var shown_dice := []
 	var gone_at := -1
 	for fl in flies:
-		if fl.get("from", "") == "gone" and animate:
+		if fl.get("from", "") == "gone" and animate and not reduce_motion:   # the slot it leaves closes behind its flight
 			gone_at = int(fl.index)
 	# Feast armed (or a Grasp copy of it): the die it will give up is marked before Confirm, with the points it gains
 	var feast_j: int = _feast_die(i) if not act.is_empty() and act.by == i and act_key() == "feast" and s.phase != Rules.FATE else -1
@@ -6017,7 +6024,7 @@ func _pick_go(i: int) -> void:
 	var done := func() -> void:
 		pick_sel = Config.SINS[i]
 		_refresh()
-	if not animate:
+	if not animate or reduce_motion:   # Reduce Motion: the next Sin in place, no slide (Stage 7e card E1, "drop moves")
 		done.call()
 		return
 	pick_tween = create_tween()

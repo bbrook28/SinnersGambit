@@ -212,6 +212,7 @@ func _initialize() -> void:
 	await test_vig_purgatory()
 	await test_stage7e()
 	await test_stage7e_c()
+	await test_reduce_e1()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -4974,3 +4975,61 @@ func test_stage7e_c() -> void:
 	var sb = chosen.get_theme_stylebox("normal") if chosen != null else null
 	check("7e C3: the chosen player count is the lit pewter pill with a bone rim; the others are not lit (%s)" % str(sb),
 		sb != null and chosen.get_meta("lit", false) and sb.rim_tone != null and Color(sb.rim_tone).is_equal_approx(h.BONE) and not other.get_meta("lit", false))
+
+
+## Stage 7e E1 (Ben: "Keep fades, drop moves"): with Reduce Motion on and motion otherwise on (a phone, not still or
+## headless), a card fades in where it stands, dice appear where they go with no flight and no pop, the Sin pick changes
+## Sin with no slide, and the shine, the candlelight and Wrath's puppet are held. The same steps with motion on show the
+## moves, so each check can fail.
+func test_reduce_e1() -> void:
+	for reduce in [false, true]:
+		var tag: String = "Reduce Motion" if reduce else "motion on"
+		await screen([4, 5, 1,  1, 1, 5])
+		h.animate = true
+		h.reduce_motion = reduce
+		tap("ready")
+		await frames()
+		var shine = h.btn.roll.get_meta("shine", null)
+		check("E1, %s: the bottom button's shine is %s, the candlelight %s" % [tag, "held" if reduce else "running", "held" if reduce else "running"],
+			shine != null and h.board_glow != null and shine.held == reduce and h.board_glow.held == reduce)
+		tap("roll")
+		await frames(2)
+		# the table's dice fade in where they lie in both modes: the row is a container, which sets its dice's scale back
+		# to 1 before _pop_dice's pop starts, so the pop has never shown on the layout v2 table (Stage 7e finding)
+		var scaled := false
+		var fading := false
+		for d in h.tray.get_children():
+			if d.has_meta("face") and int(d.get_meta("face")) > 0:
+				scaled = scaled or d.scale != Vector2.ONE
+				fading = fading or d.modulate.a < 1.0
+		check("E1, %s: the rolled dice fade in where they lie, none scaled" % tag, fading and not scaled)
+		await create_timer(1.2).timeout
+		tap("buy")
+		await frames(2)
+		var flying: int = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")).size()
+		check("E1, %s: a bought die %s (%d in the air)" % [tag, "appears in its slot with no flight" if reduce else "flies from the pot", flying], (flying == 0) == reduce)
+		tap("menu")
+		await frames(1)
+		var off: float = h.game_menu.offset_top
+		var alpha: float = h.game_menu.modulate.a
+		check("E1, %s: the Menu card %s (offset %.0f, alpha %.2f)" % [tag, "fades in where it stands" if reduce else "fades in and rises", off, alpha],
+			alpha < 1.0 and (off == 0.0 if reduce else off > 0.0))
+		await create_timer(h.ANIM_CARD + 0.2).timeout
+		check("E1, %s: and is whole once it has come in (alpha %.2f, offset %.0f)" % [tag, h.game_menu.modulate.a, h.game_menu.offset_top], h.game_menu.modulate.a == 1.0 and h.game_menu.offset_top == 0.0)
+		tap("menu_close")
+		# the Sin pick: the next Sin with no slide, and Wrath's puppet held
+		await screen([], 1, true, [])
+		h.animate = true
+		h.reduce_motion = reduce
+		tap("pick")
+		await frames()
+		var was: String = h.pick_sel
+		tap("pick_next")
+		check("E1, %s: Next on the Sin pick %s (%s to %s)" % [tag, "shows the next Sin at once" if reduce else "slides first", was, h.pick_sel], (h.pick_sel != was) == reduce)
+		if reduce:
+			h._on_pick("wrath")
+			await frames(30)
+			var art = h.pick_pages[h.Config.SINS.find("wrath")].get_child(0)
+			check("E1, Reduce Motion: Wrath's window shows its still, no puppet, nothing loaded (%s)" % h.SinLive.focused, art.puppet == null and art.live_hold and h.SinLive.focused == "")
+	h.animate = false
+	h.reduce_motion = false
