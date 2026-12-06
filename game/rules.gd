@@ -186,6 +186,11 @@ static func roll(s) -> Dictionary:
 		faces.append(glanced)
 		p.glance = 0
 	p.last_roll = faces
+	# a die held from another player is in this roll from the first turn after it was taken on (shown only: the
+	# screen rings a borrowed die once a roll was made with it, and shows a waiting slot before; Ben, Stage 7e B2)
+	for l in s.loans:
+		if l.taker == s.turn and not l.fresh:
+			l.rolled = true
 	var extra := {"aura": aura, "glance": glanced}
 	if p.sin == "lust" and not p.purgatory and not p.used_t1 and p.used.is_empty() and not whisper_pairs(s, s.turn).is_empty() \
 			and s.turn_count - int(p.last_used.get("whisper", -99)) > s.seats.size():
@@ -877,4 +882,4 @@ static func _take_die(s, owner: int, taker: int, rounds: int) -> void:
 	s.seats[owner].dice -= 1
 	s.seats[taker].dice += 1
 	s.seats[taker].held += 1
-	s.loans.append({"owner": owner, "taker": taker, "left": rounds, "fresh": true})
+	s.loans.append({"owner": owner, "taker": taker, "left": rounds, "fresh": true, "rolled": false})

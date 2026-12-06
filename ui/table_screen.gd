@@ -2153,7 +2153,7 @@ func _kit_shine(c: Control) -> void:
 	sh.band = Room.SHINE_BAND
 	sh.cross_s = Room.SHINE_S
 	sh.every_s = Room.IDLE_S
-	sh.gain = Kit.FRAME_SHINE   # stronger than the main menu's own (Room.SHINE_LIGHT), which stays as it is (Ben, 2026-12-06)
+	sh.gain = Kit.FRAME_SHINE   # stronger than the main menu's own (Room.SHINE_LIGHT), which stays as it is (0.8: chat's recommendation, approved by Ben on 2026-12-06)
 
 
 ## Is every motion of the kit and the candlelight held: still or headless (animate off), or Reduce Motion on?
@@ -2603,7 +2603,10 @@ func _hint_now(any_ability: bool) -> String:
 		if l.taker == s.turn:
 			var after: int = l.left - (0 if l.fresh else 1)
 			var when := "after this turn" if after <= 0 else ("after your next turn" if after == 1 else "after %d more turns" % after)
-			return "The ringed die is %s's. It goes back %s." % [seat_name(l.owner), when]
+			if l.get("rolled", false):
+				return "The ringed die is %s's. It goes back %s." % [seat_name(l.owner), when]
+			# not yet rolled: it waits in its dashed slot, FROM Pn (Stage 7e B2)
+			return "%s's die joins %s roll. It goes back %s." % [seat_name(l.owner), "this" if s.phase == Rules.FATE else "your next", when]
 	if fl >= 0 and (s.phase == Rules.FATE or s.phase == Rules.GAMBIT):
 		return "You hold the score to beat." if fl == s.turn else "You need %d more to win." % need_to_win(s.turn)
 	if s.round_number == 1 and act.is_empty():
@@ -2841,6 +2844,9 @@ func _fly(f: Dictionary) -> void:
 		for c in tray.get_children():
 			if c.has_meta("bought"):
 				target_node = c
+	if target_node != null and target_node.has_meta("arrive_marks"):
+		_arrive_lit(target_node, true)   # orange while its die flies in, warm muted again once it lands
+		get_tree().create_timer(ANIM_FLY).timeout.connect(_arrive_lit.bind(target_node, false))
 	if target_node != null:
 		get_tree().create_timer(ANIM_FLY).timeout.connect(_bump_if.bind(target_node))
 	if str(f.from) == "gone" and tray != null:
@@ -2849,6 +2855,20 @@ func _fly(f: Dictionary) -> void:
 				var shut := c.create_tween()
 				shut.tween_interval(ANIM_FLY)
 				shut.tween_property(c, "custom_minimum_size:x", 0.0, 0.2)
+
+
+## An arriving slot's dash and words: orange while its die is in the air, warm muted while it waits.
+func _arrive_lit(n: Control, on: bool) -> void:
+	if not is_instance_valid(n) or not n.has_meta("arrive_marks"):
+		return
+	var marks: Array = n.get_meta("arrive_marks")
+	var col: Color = BORROWED if on else MUTED
+	if is_instance_valid(marks[0]):
+		marks[0].color = col
+		marks[0].queue_redraw()
+	if is_instance_valid(marks[1]):
+		marks[1].add_theme_color_override("font_color", col)
+	n.set_meta("arrive_lit", on)
 
 
 func _bump_if(n: Control) -> void:
@@ -3603,16 +3623,31 @@ func _seat_v2(i: int, focus: int) -> Control:
 	roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hold.add_child(roll)
 	var faces: Array = [] if i == focus else p.last_roll
+	# a borrowed die is ringed only on a roll made with it; until then it waits in a dashed slot after the roll (Ben,
+	# Stage 7e B2: audit 2.3, Wrath's old roll showed its own last die ringed as borrowed)
+	var rolled_in := 0
+	var waiting := 0
+	if i != focus:
+		for l in s.loans:
+			if l.taker == i:
+				if l.get("rolled", false):
+					rolled_in += 1
+				else:
+					waiting += 1
 	var per: int = int(floor((c.dice.size.x + 3.0) / 27.0))
 	var dpt := 24.0
-	if faces.size() > per * 2:
-		var need: int = int(ceil(faces.size() / 2.0))
+	if faces.size() + waiting > per * 2:
+		var need: int = int(ceil((faces.size() + waiting) / 2.0))
 		dpt = floorf((c.dice.size.x - (need - 1) * 3.0) / need)
 	for j in faces.size():
 		var dd := _die(faces[j], px(dpt))
-		if j >= faces.size() - p.held:
+		if j >= faces.size() - rolled_in:
 			_ring(dd, BORROWED, maxi(1, px(1.5)))
 		roll.add_child(dd)
+	for k in waiting:
+		var wd := _die(-1, px(dpt), -1, "")
+		wd.set_meta("waiting", true)
+		roll.add_child(wd)
 	# the strip: Spark, a preview, a reason, a result or the seat's status; never on the art
 	var strip := _strip(i, info, focus)
 	_put(col, strip, Rect2(c.strip.position - o, c.strip.size))
@@ -4047,7 +4082,9 @@ func _plate_v2(i: int) -> Control:
 		pc.add_theme_stylebox_override("panel", Kit.fill("inset_danger", Color.WHITE, Vector2(side, 0)))   # the kit: red wood
 		pc.set_meta("piece", "inset_danger")
 	else:
-		pc.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, Vector2(side, 0)))   # a plain plate is words only: no box
+		# a plain plate is words only: no box. Stage 7e A4 tried the quietest piece (inset_wood, no rim) here and stopped:
+		# it takes the 4-player table over the 26-box limit (Purgatory 27, Spark armed out of turn 27, nine dice 29)
+		pc.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, Vector2(side, 0)))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var nr := HBoxContainer.new()
 	nr.add_theme_constant_override("separation", px(3))
@@ -4277,14 +4314,19 @@ func _table_v2(i: int) -> Control:
 	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
 	var faces: Array = []
 	var empty := 0
+	# dice that arrive next turn (taken with Allure, or lent by a Strike or a Deal this turn): dashed slots, labelled;
+	# before the roll, a die held from another player and not yet rolled waits in one too (Ben, Stage 7e B2)
+	var incoming: Array = []
 	if s.phase == Rules.FATE:
 		empty = p.dice - (1 if p.glance > 0 else 0)
 		if p.glance > 0:
 			faces = [p.glance]
+		for l in s.loans:
+			if l.taker == i and not l.get("rolled", false) and empty > 0:
+				incoming.append(l.owner)
+				empty -= 1
 	else:
 		faces = p.last_roll
-	# dice that arrive next turn (taken with Allure, or lent by a Strike or a Deal this turn): dashed slots, labelled
-	var incoming: Array = []
 	if s.phase != Rules.FATE:
 		var n_in: int = maxi(0, p.dice - faces.size() - p.bought)
 		var fresh_loans: Array = s.loans.filter(func(l): return l.taker == i and l.fresh)
@@ -4310,8 +4352,8 @@ func _table_v2(i: int) -> Control:
 	_put(t, flow, lay.t_dice)
 	var mine: Array = []
 	for l in s.loans:
-		if l.taker == i:
-			mine.append(l)
+		if l.taker == i and l.get("rolled", false):
+			mine.append(l)   # ringed and tagged: only a die that is in a roll made with it
 	for k in incoming.size():
 		for l in mine:
 			if l.fresh and l.owner == incoming[k]:
@@ -4391,12 +4433,12 @@ func _die_v2(face: int, d: int, label: String) -> Control:
 		pc.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		var arriving: bool = label.begins_with("FROM") or label.begins_with("NEXT")
 		var dash := _Dashed.new()
-		dash.color = BORROWED if arriving else MUTED
+		dash.color = MUTED   # FROM Pn and NEXT TURN are orange only while their die flies in (_fly; Ben, Stage 7e A4)
 		dash.radius = px(radius)
 		dash.set_anchors_preset(Control.PRESET_FULL_RECT)
 		dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pc.add_child(dash)
-		var nl := _cinzel_label(label, 13, BORROWED if arriving else MUTED, true)
+		var nl := _cinzel_label(label, 13, MUTED, true)
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nl.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -4404,6 +4446,8 @@ func _die_v2(face: int, d: int, label: String) -> Control:
 		pc.add_child(nl)
 		pc.set_meta("face", -1)
 		pc.set_meta("ghost", true)
+		if arriving:
+			pc.set_meta("arrive_marks", [dash, nl])
 		return pc
 	var shown: int = face if face > -2 else -2 - face
 	var high: bool = shown > int(s.cfg.low_max) and face > 0
@@ -5134,7 +5178,8 @@ func _page_win() -> void:
 		panels[i] = {"node": row, "points": pl}
 	_pb_spacer(v)
 	v.add_child(_pb_row([_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Sins", to_sin_selection), _pb_button("end_menu", "Menu", to_main_menu)]))
-	buttons = _pb_button("end_restart", "Restart match", restart_match, "main")
+	# the red danger plank, as in the Menu (Ben, Stage 7e A4): the win screen has no gold control, nothing waits on a tap
+	buttons = _pb_button("end_restart", "Restart match", restart_match, "danger")
 	v.add_child(buttons)
 	pt_on = false
 
@@ -5719,7 +5764,7 @@ func _fill_pick() -> void:
 		_flat(ab)
 		var ch := _Chev.new()
 		ch.dir = d
-		ch.col = GOLD
+		ch.col = BONE   # bone, not gold: gold is the one control to press now, Take (Ben, Stage 7e A4)
 		ch.w = px(2.5)
 		ch.set_anchors_preset(Control.PRESET_FULL_RECT)
 		ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5750,7 +5795,7 @@ func _fill_pick() -> void:
 	var rb := _pb_button("pick_rules", "", _on_pick_rules)
 	_flat(rb)
 	_put(pick_card, rb, Rect2((W - 140.0) / 2.0, rules_y, 140, 44))
-	var rl := _cinzel_label("RULES", 15, GOLD, true)
+	var rl := _cinzel_label("RULES", 15, BONE, true)   # bone (Ben, Stage 7e A4)
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(pick_card, rl, Rect2((W - 140.0) / 2.0, rules_y + 6, 140, 20))
@@ -5763,7 +5808,8 @@ func _fill_pick() -> void:
 	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(pick_card, fl, Rect2((W - 72.0) / 2.0, rules_y + 28, 72, 72.0 * 109.0 / 464.0))
 	# Take, on the painted frame
-	take_btn = _frame_button(pick_card, "take", "TAKE %s" % sin.to_upper() if by < 0 else "TAKEN", _on_take_sin, Rect2(16, take_y, W - 32, take_h), by < 0)
+	# taken: TAKEN on the pewter pill, dimmed, not a dimmed gold frame (Ben, Stage 7e C3: pewter or a plain label)
+	take_btn = _frame_button(pick_card, "take", "TAKE %s" % sin.to_upper() if by < 0 else "TAKEN", _on_take_sin, Rect2(16, take_y, W - 32, take_h), by < 0, "frame_gold" if by < 0 else "pill_pewter")
 	pick_texts["Take label (Cinzel Bold 18)"] = take_btn.get_meta("label")
 	sin_words = ""
 	if pick_rules:

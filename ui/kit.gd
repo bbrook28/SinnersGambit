@@ -63,7 +63,7 @@ const GILT_TOP := Color("ffe9a8")    # gold leaf: pale at the capitals' top ...
 const GILT_MID := Color("e2b85c")
 const GILT_LOW := Color("a8742c")    # ... deep at their foot
 const GILT_SHADOW := Color(0.04, 0.02, 0.01, 0.85)   # the engraving's depth, under the letters
-const FRAME_SHINE := 0.8             # the shine on the gold frame: how far its metal goes to pale gold at the band's middle (Ben, 2026-12-06: stronger; the main menu's own shine, Room.SHINE_LIGHT, stays as it is)
+const FRAME_SHINE := 0.8             # the shine on the gold frame: how far its metal goes to pale gold at the band's middle (0.8 was chat's recommendation; Ben approved it on 2026-12-06, Stage 7e card A1; the main menu's own shine, Room.SHINE_LIGHT, stays as it is)
 
 static var _tex := {}
 
@@ -386,7 +386,7 @@ static func panel(p: Control, piece: String, pad := Vector2.ZERO, rim_tone = nul
 ## The shine on the gold frame (Ben, 2026-12-06: "Wood + rim + shine (Rec.)"): the main menu's pale-gold band, the one
 ## that crosses PLAY, crossing the button's gold metal left to right every few seconds. The room's numbers (how wide,
 ## how long, how often) are passed in by the screen from ui/room.gd, so the two stay in step; how strong is the kit's
-## own (FRAME_SHINE; Ben, 2026-12-06: stronger on the frame, the main menu's shine as it is).
+## own (FRAME_SHINE, 0.8: chat recommended it and Ben approved it on 2026-12-06; the main menu's shine as it is).
 ## One clock, no tween and no shader TIME: the band's place is worked out from the engine's ticks (Time.get_ticks_msec,
 ## as the candlelight behind the board does), so every button is in step and a redraw does not restart it.
 ## Held (Reduce Motion, headless, TableScreen.still): no band, or the band at still_at (the contrast check's brightest).

@@ -205,6 +205,7 @@ func _initialize() -> void:
 	await test_no_leaks()
 	await test_dead_ends()
 	await test_vig_purgatory()
+	await test_stage7e()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -4757,3 +4758,87 @@ func test_cues() -> void:
 	check("Reduce Motion: nothing repeats when idle (runs %d)" % h.cue_runs, h.cue_runs == 0 and float(h.cue_nodes[0].pulse) == 0.0)
 	h.animate = false
 	h.reduce_motion = false
+
+
+## Stage 7e (Ben's card answers in build/main_screen/MAIN_SCREEN_STAGES.md): what each item changed, checked on screen.
+func test_stage7e() -> void:
+	# A4: on the Sin pick the RULES word and both arrows are bone; a taken Sin's TAKEN is on the pewter pill, dimmed
+	await screen([], 1, true, [])
+	tap("pick")
+	var rl: Label = h.pick_texts["Rules (Cinzel Bold 15)"]
+	var chev_ok := true
+	for ab in h.pick_arrows:
+		for c in ab.get_children():
+			if c is TableScreen._Chev:
+				chev_ok = chev_ok and c.col == h.BONE
+	check("7e A4: the Sin pick's RULES and arrows are bone (%s)" % str(rl.get_theme_color("font_color")), rl.get_theme_color("font_color") == h.BONE and chev_ok and h.pick_arrows.size() == 2)
+	check("7e A4: Take is the gold frame while the Sin is free", h.take_btn.get_meta("frame").get_meta("piece") == "frame_gold")
+	pick("lust")
+	h._on_pick("lust")
+	var fr: Control = h.take_btn.get_meta("frame")
+	check("7e C3: TAKEN is on the pewter pill, dimmed, not on a dimmed gold frame (%s)" % fr.get_meta("piece"), fr.get_meta("piece") == "pill_pewter" and fr.modulate.r < 0.6
+		and h.take_btn.get_meta("label").text == "TAKEN" and not can_tap("take"))
+	# A4 and B2: a lent die waits in a muted dashed slot (orange only while it flies in); no die of an old roll is ringed
+	await screen([6, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6, 6, 6, 6], 1, false, ["wrath", "gluttony", "sloth", "pride"])
+	give(0, 400)
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	tap("target1")
+	tap("choose_die")
+	await frames()
+	var slot: Control = null
+	for c in h.tray.get_children():
+		if c.has_meta("arriving"):
+			slot = c
+	var marks: Array = slot.get_meta("arrive_marks", []) if slot != null else []
+	check("7e A4: FROM P2 waits warm muted, dash and words", slot != null and marks.size() == 2 and marks[0].color == h.MUTED and marks[1].get_theme_color("font_color") == h.MUTED)
+	h._fly({"from": "seat1", "to": "arrive1", "face": 0})
+	check("7e A4: and is orange while its die flies in", slot.get_meta("arrive_lit", false) and marks[0].color == h.BORROWED and marks[1].get_theme_color("font_color") == h.BORROWED)
+	await create_timer(h.ANIM_FLY + 0.1).timeout
+	check("7e A4: and warm muted again once it lands", not slot.get_meta("arrive_lit", true) and marks[0].color == h.MUTED)
+	tap("pass")
+	tap("ready")
+	await frames()
+	var rival: Control = h.panels[0].roll
+	var ringed := 0
+	var waiting := 0
+	for d in rival.get_children():
+		if d.has_meta("waiting"):
+			waiting += 1
+		elif d.has_meta("ringed") or _metas(d, "ring").size() > 0:
+			ringed += 1
+	check("7e B2: on the next player's turn Wrath's old roll has no ringed die and the lent die waits in a slot (%d ringed, %d waiting)" % [ringed, waiting], waiting == 1 and _ringed_dice(rival) == 0)
+	for i in 3:
+		if i > 0:
+			tap("ready")
+		tap("roll")
+		tap("pass")
+	tap("ready")
+	await frames()
+	var from_slot: Array = h.tray.get_children().filter(func(c): return c.has_meta("arriving"))
+	check("7e B2: on Wrath's next turn, before the roll, the lent die waits as FROM P2 and the hint says it joins this roll (%s)" % h.title.text, from_slot.size() == 1 and h.title.text.begins_with("Player 2's die joins this roll."))
+	tap("roll")
+	await frames()
+	var tags: Array = h.tray.get_children().filter(func(d): return d.has_meta("loan"))
+	check("7e B2: once rolled with, the die is ringed and tagged (%s)" % h.title.text, tags.size() == 1 and h.title.text.begins_with("The ringed die is Player 2's."))
+	tap("pass")
+	tap("ready")
+	await frames()
+	check("7e B2: and on the next player's turn Wrath's roll shows it ringed", _ringed_dice(h.panels[0].roll) == 1)
+
+
+## How many dice of a rival row carry the borrowed ring (an orange outline drawn by _ring).
+func _ringed_dice(row: Control) -> int:
+	var n := 0
+	for d in row.get_children():
+		if d.has_meta("waiting"):
+			continue
+		var sb = d.get_theme_stylebox("panel")
+		for c in d.get_children():
+			if c is Panel and c.get_theme_stylebox("panel") is StyleBoxFlat and c.get_theme_stylebox("panel").border_color.is_equal_approx(h.BORROWED):
+				n += 1
+				break
+		if sb is StyleBoxFlat and sb.border_color.is_equal_approx(h.BORROWED):
+			n += 1
+	return n
