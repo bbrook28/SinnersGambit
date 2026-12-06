@@ -729,7 +729,7 @@ func test_display() -> void:
 	tap("pass")
 	tap("ready")
 	check("the player in first place has the leader's plate with the crown; no window frame for it (v2: the leader colour is the crown and the plate only)", h._leader() == 0 and h.panels[0].plate.get_meta("leader")
-		and h.panels[0].plate.get_theme_stylebox("panel").bg_color == h.LEADER and h.btn.sin2.get_meta("state") == "normal" and h.btn.sin0.get_meta("state") == "normal")
+		and h.panels[0].plate.get_meta("piece", "") == "inset_wood" and h.panels[0].plate.get_theme_stylebox("panel").rim_tone == h.LEADER and h.btn.sin2.get_meta("state") == "normal" and h.btn.sin0.get_meta("state") == "normal")
 	tap("roll")
 	tap("pass")
 	tap("ready")
@@ -1165,7 +1165,7 @@ func test_fixes_030() -> void:
 				clear = false
 		check("at %d: Strike's choices sit on a card on the table in the chooser's colour, clear of the pot and the dice, the score and its line hidden under it, each %.0f and %.0f points tall, %.0f apart" % [tall, a.size.y / k, b.size.y / k, (b.position.x - a.end.x) / k],
 			table.grow(1.0).encloses(cr) and card.has_meta("table_card") and clear and not h.text.visible and a.size.y >= h.pt(44) - 1 and b.size.y >= h.pt(44) - 1 and b.position.x - a.end.x >= h.pt(8) - 1
-			and h.btn.choose_points.get_theme_stylebox("normal").bg_color.a == 1.0 and h.btn.choose_points.get_theme_stylebox("normal").border_color == h.SEAT_COLORS[1])
+			and h.btn.choose_points.get_meta("piece", "") == "inset_wood" and h.btn.choose_points.get_theme_stylebox("normal").rim_tone == h.SEAT_COLORS[1])
 		check("at %d: each button has its second line (%s; %s), and the hint says what happened, not the choice (%s)" % [tall, words("choose_points"), words("choose_die"), h.title.text],
 			words("choose_points") == "Lose 50 · You lose 50 points" and words("choose_die") == "Lend a die · Back after Player 1's next 2 turns" and h.title.text == "Player 1 used Vengeful Strike on Player 2." and not h.title.text.contains("turns"))
 		var lp := layout_problems()
@@ -3170,10 +3170,11 @@ func test_armed_rows() -> void:
 			var back: Button = h.btn.get("back")
 			var ok: bool = row != null and back != null and row != back and back.get_parent() == row.get_parent() and back.get_index() > row.get_index()
 			ok = ok and not words(key).contains("Cancel") and words(key).begins_with(h.Sins.ability_name(key))
-			ok = ok and back.text == "" and words("back") == "Cancel" and back.get_theme_stylebox("normal").bg_color.a == 0.0
+			ok = ok and back.text == "" and words("back") == "Cancel" and back.get_meta("piece", "") == "pill_pewter"
 			for b in _buttons_of(h):
 				var sb = b.get_theme_stylebox("disabled" if b.disabled else "normal")
-				if sb is StyleBoxFlat and sb.bg_color.a > 0.05 and sb.bg_color.r > 0.3 and sb.bg_color.g > 0.25 and str(b.get_meta("words", b.text)).contains("Cancel"):
+				var golden: bool = (sb is StyleBoxFlat and sb.bg_color.a > 0.05 and sb.bg_color.r > 0.3 and sb.bg_color.g > 0.25) or ["frame_gold", "pill_gold"].has(str(b.get_meta("piece", "")))
+				if golden and str(b.get_meta("words", b.text)).contains("Cancel"):
 					ok = false
 			if not ok:
 				bad.append("%s: %s / %s" % [key, words(key), words("back")])
@@ -3657,7 +3658,7 @@ func test_token_hint() -> void:
 	await press("buy", 0.6)
 	check("a long press on Buy a die shows its detail (%s)" % h.title.text, h.title.text.begins_with("Buy a die: 50 points") and h.s.seats[0].bought == 0)
 	await press("feast")
-	check("a short tap on Feast arms it: the gold Confirm, Cancel in the third place", can_tap("confirm") and h.token_row.get_child(2) == h.btn.back and h.btn.confirm.get_theme_stylebox("normal").bg_color == h.GOLD)
+	check("a short tap on Feast arms it: the gold Confirm, Cancel in the third place", can_tap("confirm") and h.token_row.get_child(2) == h.btn.back and h.btn.confirm.get_meta("piece", "") == "frame_gold")
 	TableScreen.fake_safe = false
 
 
@@ -3740,7 +3741,7 @@ func pb_at(name: String) -> void:
 		p.append("%d rounded rectangles" % sh.rounded_rects)
 	var gold := 0
 	for b in root.find_children("*", "Button", true, false):
-		if b.is_visible_in_tree() and not b.disabled and b.get_theme_stylebox("normal") is StyleBoxFlat and b.get_theme_stylebox("normal").bg_color == h.GOLD:
+		if b.is_visible_in_tree() and not b.disabled and str(b.get_meta("piece", "")) == "frame_gold":   # the kit's gold frame: the one control to press now
 			gold += 1
 	if gold > 1:
 		p.append("%d gold buttons" % gold)

@@ -1,0 +1,10 @@
+input take_frame.png dda064752812
+input rules_panel.png 46adb888ca70
+output frame_gold.png dda064752812 998x219
+output pill_gold.png fb873074848d 814x219
+output pill_pewter.png adbfce01c413 814x219
+output pill_danger.png 6e6fd4900900 814x219
+output inset_wood.png 7ddb45671c29 814x219
+output inset_danger.png 156669e1a9b3 814x219
+output rim_tint.png c129d123dd16 814x219
+output panel_pewter.png c21f128c429e 952x562

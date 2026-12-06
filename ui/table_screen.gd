@@ -19,6 +19,7 @@ const Version = preload("res://ui/version.gd")
 const CINZEL_FILE := preload("res://assets/fonts/Cinzel.ttf")          # titles, names, scores, dice, short button labels
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
+const Kit = preload("res://ui/kit.gd")     # the painted kit: the one set of pieces every control, strip, plate and card is drawn from
 const SinLive = preload("res://ui/sin_live.gd")   # the Sins' windows as living portraits (the Sin pick)
 ## The home screen's sounds. Dice poker's files, used as placeholders: listed for replacement before 1.0 in
 ## docs/standing-requirements.md (Ben, 2026-11-30).
@@ -3185,6 +3186,39 @@ func _box(fill: Color, border: Color, width: int, radius: int, margin: Vector2) 
 	return sb
 
 
+## The kit (ui/kit.gd): the gold frame with fleur ends, gold words and the shine. The one control to press now, on
+## every page (Ben, 2026-12-06: every primary button gets its fleur ends). h: the button's height, viewport units.
+var shine_still := -1.0   # where the shine's band stands while held: -1 for none; the contrast check sets 0.5, its brightest over the words
+
+
+func _kit_primary(b: Button, h: float) -> void:
+	Kit.button(b, "frame_gold", h)
+	_kit_ink(b, GOLD)
+	_kit_shine(b)
+
+
+## The shine on a control wearing the gold frame: the room's own numbers (ui/room.gd, the band crossing PLAY), held
+## while still, headless or with Reduce Motion on.
+func _kit_shine(c: Control) -> void:
+	var sh = Kit.shine(c, motion_held(), shine_still)
+	sh.band = Room.SHINE_BAND
+	sh.cross_s = Room.SHINE_S
+	sh.every_s = Room.IDLE_S
+	sh.gain = Room.SHINE_LIGHT
+
+
+## Is every motion of the kit and the candlelight held: still or headless (animate off), or Reduce Motion on?
+func motion_held() -> bool:
+	return not animate or reduce_motion
+
+
+## A button's words in one color in every state but off (muted).
+func _kit_ink(b: Button, col: Color) -> void:
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, col)
+	b.add_theme_color_override("font_disabled_color", MUTED)
+
+
 func _cinzel_label(t: String, pts: float, color: Color, bold := false) -> Label:
 	var l := Label.new()
 	l.text = t
@@ -4621,14 +4655,36 @@ var board_glow: Control           # the light node on screen now (the tests read
 
 ## The board's background layer: the candlelight, covering the whole screen (the safe areas too). Under the board, so
 ## under the effects layer and the controls. The pool is placed on the table's frame, so it follows every layout.
+## Stage 7b (Ben, 2026-12-06: "Yes (Rec.)"): the same light behind pass the phone, the secret pick, the win screen, How
+## to play, the log and Test notes. There spot is the page's subject (the window, the dice to pick from, the card), in
+## layout points: the pool sits on it. A page or card filled again gets a new light in place of its old one.
+var page_glow: Control            # the light behind the page or card filled last with a spot (the tests read it)
+
+
 func _board_bg(root: Control) -> void:
+	_candlelight(root, Rect2())
+
+
+## The candlelight behind a page or a card, its pool on spot (layout points).
+func _page_bg(root: Control, spot: Rect2) -> void:
+	_candlelight(root, spot)
+
+
+func _candlelight(root: Control, spot: Rect2) -> void:
 	var full: Vector2 = size + Vector2(safe_l + safe_r, safe_t + safe_b)
+	var at := 0   # over the card's own fill (an overlay's first child), under everything else
+	for c in root.get_children():
+		if c is _BoardLight:
+			root.remove_child(c)
+			c.queue_free()
+	while at < root.get_child_count() and root.get_child(at).has_meta("bleed"):
+		at += 1
 	var g := _BoardLight.new()
 	g.name = "background"
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g.set_meta("bleed", true)   # it reaches the screen's edges on purpose (placed here at every build, not in bleeds)
 	root.add_child(g)
-	root.move_child(g, 0)
+	root.move_child(g, at)
 	g.set_anchors_preset(Control.PRESET_FULL_RECT)
 	g.offset_left = -safe_l
 	g.offset_top = -safe_t
@@ -4636,7 +4692,8 @@ func _board_bg(root: Control) -> void:
 	g.offset_bottom = safe_b
 	var mat := ShaderMaterial.new()
 	mat.shader = _board_light_shader()
-	var tbl: Rect2 = lay.table
+	var tbl: Rect2 = spot if spot.has_area() else lay.table
+	g.set_meta("spot", tbl)
 	var c_px: Vector2 = tbl.get_center() * pt_k + Vector2(safe_l, safe_t)
 	mat.set_shader_parameter("full_px", full)
 	mat.set_shader_parameter("center_px", c_px)
@@ -4647,9 +4704,12 @@ func _board_bg(root: Control) -> void:
 	mat.set_shader_parameter("swell", BOARD_POOL_SWELL)
 	mat.set_shader_parameter("corner", BOARD_CORNER_DARK)
 	g.material = mat
-	g.held = not animate or reduce_motion
+	g.held = motion_held()
 	g.still_at = board_flick_still
-	board_glow = g
+	if spot.has_area():
+		page_glow = g
+	else:
+		board_glow = g
 
 
 var _light_shader: Shader
@@ -5145,7 +5205,7 @@ func _top_bar(ui: Control) -> void:
 	_put(ui, header, Rect2(bar.position, Vector2(bar.size.x - 72, bar.size.y)))
 	var fl := Rules.final_leader(s)
 	final_box = PanelContainer.new()
-	final_box.add_theme_stylebox_override("panel", _box(Color(BONE, 0.06), BONE, px(1.5), 10, Vector2(px(8), 0)))
+	Kit.panel(final_box, "inset_wood", Vector2(px(8), 0), BONE, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)   # the kit: wood in a thin bone rim
 	final_label = _cinzel_label("", 13, BONE, true)
 	final_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	final_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -5155,8 +5215,7 @@ func _top_bar(ui: Control) -> void:
 	help_btn = _outline_button("menu", "Menu", _on_menu)
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
 	help_btn.add_theme_font_override("font", cinzel_bold)
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		help_btn.add_theme_stylebox_override(st, _box(Color(0, 0, 0, 0) if st != "pressed" else PANEL, LINE2, px(1.5), 10, Vector2(px(6), 0)))
+	Kit.button(help_btn, "pill_pewter", 44.0 * pt_k)
 	menu_btn = help_btn
 	_put(ui, help_btn, Rect2(Vector2(bar.end.x - 64, bar.position.y), Vector2(64, 44)))
 
@@ -5318,7 +5377,7 @@ class _Ring extends Control:
 		sb.draw_center = false
 		sb.border_color = Color(col, maxf(0.9 * pulse, rest))
 		sb.set_border_width_all(maxi(1, int(round(2.0 * k))))
-		sb.set_corner_radius_all(radius)
+		sb.set_corner_radius_all(mini(radius, int(size.y / 2.0)))   # a kit piece asks for more than it has: a pill's round ends
 		sb.shadow_color = Color(col, 0.5 * pulse)
 		sb.shadow_size = int(round(10.0 * k * pulse))
 		draw_style_box(sb, Rect2(Vector2.ZERO, size))
@@ -5497,7 +5556,7 @@ func _cue_pulser(c: Control) -> Control:
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.col = GOLD if c.get_meta("key", "") != "" and ["roll", "settle", "pass", "confirm"].has(str(c.get_meta("key", ""))) else BONE
-	r.radius = px(10)
+	r.radius = 100000 if c.has_meta("piece") else px(10)   # around a kit piece: its round ends
 	r.k = pt_k if pt_on or v2_on else 1.0
 	r.set_meta("cue", true)
 	c.add_child(r)
@@ -5628,20 +5687,28 @@ var plate_long := false   # this row's plates say PLAYER n (every one fits), els
 func _plates_fit() -> bool:
 	var fs13 := fpx(13)
 	for i in s.seats.size():
-		var need: float = cinzel_bold.get_string_size(seat_name(i).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + cinzel_bold.get_string_size(str(s.seats[i].points), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + px(3) + px(10) + px(4) + px(14)
+		var need: float = cinzel_bold.get_string_size(seat_name(i).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + cinzel_bold.get_string_size(str(s.seats[i].points), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + px(3) + 2.0 * px(PLATE_RIM) + px(4) + px(14)
 		if need > lay.cols[i].plate.size.x * pt_k:
 			return false
 	return true
 
 
-## Plate (v2): the name and the score, 13. The leader's: leader silver with a small crown and dark words; in Purgatory, dark red.
+## Plate (v2): the name and the score, 13. The leader's: the kit's wood in a rim of the leader's silver, a small crown and
+## silver words; in Purgatory, the kit's red wood.
+const PLATE_RIM := 6.0   # the leader's plate: its words start this far in, points (on the wood, inside the rim)
 func _plate_v2(i: int) -> Control:
 	var p = s.seats[i]
 	var leader := _leader(true) == i
 	var purg: bool = _shown_purg(i)
-	var bg := LEADER if leader else (PURG if purg else Color(0, 0, 0, 0))   # a plain plate is words only: no box
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _box(bg, Color(0, 0, 0, 0), 0, 4, Vector2(px(5), 0)))
+	var side: float = px(PLATE_RIM if leader else 5.0)
+	if leader:
+		Kit.panel(pc, "inset_wood", Vector2(side, 0), LEADER, 1.0, Color.WHITE, Kit.SLIM_PLATE * pt_k)   # the kit: wood in a thin rim of the leader's silver
+	elif purg:
+		pc.add_theme_stylebox_override("panel", Kit.fill("inset_danger", Color.WHITE, Vector2(side, 0)))   # the kit: red wood
+		pc.set_meta("piece", "inset_danger")
+	else:
+		pc.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, Vector2(side, 0)))   # a plain plate is words only: no box
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var nr := HBoxContainer.new()
 	nr.add_theme_constant_override("separation", px(3))
@@ -5649,18 +5716,18 @@ func _plate_v2(i: int) -> Control:
 	pc.add_child(nr)
 	if leader:
 		var cr := _Crown.new()
-		cr.color = DARK
+		cr.color = LEADER
 		cr.custom_minimum_size = Vector2(px(11), px(8))
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nr.add_child(cr)
 	var wide: bool = plate_long
-	var nm := _cinzel_label(seat_name(i).to_upper() if wide else seat_tag(i), 13, DARK if leader else (BONE if purg else SEAT_COLORS[i]), true)
+	var nm := _cinzel_label(seat_name(i).to_upper() if wide else seat_tag(i), 13, LEADER if leader else (BONE if purg else SEAT_COLORS[i]), true)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
 	# what the plate leaves the name: its width less the margins, the gap, the score and the crown. A tag that does not
 	# fit there even at 13 shows as many of its letters as fit (2, then 1), so it is never cut (Ben, 2026-11-29)
-	var room_px: float = lay.cols[i].plate.size.x * pt_k - px(10) - px(3) - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + px(3) if leader else 0) - 2.0
+	var room_px: float = lay.cols[i].plate.size.x * pt_k - 2.0 * side - px(3) - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + px(3) if leader else 0) - 2.0
 	if not _fit_name(nm, 13, room_px) and not wide:
 		var tg := seat_tag(i)
 		for n in [2, 1]:
@@ -5668,7 +5735,7 @@ func _plate_v2(i: int) -> Control:
 			if _fit_name(nm, 13, room_px):
 				break
 	nr.add_child(nm)
-	var pts := _cinzel_label(str(_shown_pts(i)), 13, DARK if leader else BONE, true)
+	var pts := _cinzel_label(str(_shown_pts(i)), 13, LEADER if leader else BONE, true)
 	pts.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nr.add_child(pts)
 	pc.set_meta("points", pts)
@@ -5679,6 +5746,9 @@ func _plate_v2(i: int) -> Control:
 ## The strip under a window (v2): one thing at a time, in this order. Spark of Rage on another's turn (a button);
 ## what firing would do, framed in the targetable colour; Picked; why it cannot be picked; Choosing; what the last
 ## ability did to this seat; else the seat's status.
+const STRIP_RIM := 4.0   # a framed strip: its words start this far in, points (on the wood, inside the thin rim)
+
+
 func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	var p = s.seats[i]
 	var sz: Vector2 = lay.cols[i].strip.size
@@ -5696,9 +5766,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 			var b := Button.new()
 			b.focus_mode = Control.FOCUS_NONE
-			var edge: Color = LINE2   # neutral when idle as when armed: gold is only for the one thing to press now
-			for st in ["normal", "hover", "pressed"]:
-				b.add_theme_stylebox_override(st, _box(Color(0, 0, 0, 0) if st != "pressed" else PANEL, edge, px(1.5), 10, Vector2(px(4), 0)))
+			Kit.button(b, "pill_pewter", sz.y * pt_k)   # pewter when idle as when armed: gold is only for the one thing to press now
 			var bl := _cinzel_label("Cancel" if armed_here else "Spark", 13, BONE, true)
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -5741,10 +5809,20 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			col = DANGER
 		elif _lent(i) > 0 and not p.armed:
 			col = BORROWED
-	box.add_theme_stylebox_override("panel", _box(fill, frame, px(1.5) if frame.a > 0 else 0, 10, Vector2(px(3), 0)))
+	# the kit: what firing would do and Picked on wood in a rim of the targetable color (Picked lit); Choosing on plain
+	# wood; every other strip is words only
+	var room_pt: float = sz.x - 8.0
+	if frame.a > 0:
+		Kit.panel(box, "inset_wood", Vector2(px(STRIP_RIM), 0), frame, 1.0, Color(Kit.LIT, Kit.LIT, Kit.LIT) if fill.a > 0 else Color.WHITE, Kit.SLIM_STRIP * pt_k)
+		room_pt = sz.x - 2.0 * STRIP_RIM
+	elif info.get("choose", false) and words == "Choosing":
+		box.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(3), 0)))
+		box.set_meta("piece", "inset_wood")
+	else:
+		box.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 10, Vector2(px(3), 0)))
 	if words != "":
 		words = words.left(1).to_upper() + words.substr(1)
-		var l := _fit_label(words, sz.x - 8.0, col)
+		var l := _fit_label(words, room_pt, col)
 		l.set_meta("badge_text", true)
 		box.add_child(l)
 		box.set_meta("label", l)
@@ -6102,37 +6180,27 @@ func _cost_words(key: String) -> String:
 	return "Free"
 
 
-## A token: the name over the cost (Cinzel Bold 13). States: on, off (dimmed, a tap says why), armed (gold outline),
-## confirm (gold fill), cancel (outlined), passive (always on). A long press puts its detail in the hint.
+## A token: the name over the cost (Cinzel Bold 13), on a kit piece. States: on, off (dimmed, a tap says why), armed
+## (the gold pill, gold words), cancel, passive (always on: a rimless inset). A long press puts its detail in the hint.
 func _token(key: String, name: String, sub: String, state: String, then: Callable, words: String, detail: String) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, lay.tokens.size.y * pt_k)
 	b.disabled = ["off", "passive"].has(state)   # an armed token can be tapped: it backs out
-	var clear := Color(0, 0, 0, 0)
 	var name_col := BONE
 	var sub_col := MUTED
-	var normal: StyleBoxFlat = _box(clear, LINE2, px(1.5), 10, Vector2.ZERO)
-	var pressed: StyleBoxFlat = _box(PANEL, LINE2, px(1.5), 10, Vector2.ZERO)
+	# the kit (ui/kit.gd): pewter for every token, the gold pill for the armed one, a rimless inset for "Always on"
+	var piece := "pill_pewter"
 	match state:
-		"armed":
-			normal = _box(Color(GOLD, 0.10), GOLD, px(2), 10, Vector2.ZERO)
+		"armed", "confirm":
+			piece = "pill_gold"
 			name_col = GOLD
 			sub_col = GOLD
-		"confirm":
-			normal = _box(GOLD, clear, 0, 10, Vector2.ZERO)
-			pressed = _box(GOLD.darkened(0.15), clear, 0, 10, Vector2.ZERO)
-			name_col = DARK
-			sub_col = DARK
 		"passive":
-			normal = _box(Color("1c171e"), clear, 0, 10, Vector2.ZERO)
+			piece = "inset_wood"
 			name_col = MUTED
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", normal)
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("disabled", normal)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	Kit.button(b, piece, lay.tokens.size.y * pt_k, null, false, true)   # an off token dims whole (below)
 	if state == "off":
 		b.modulate = Color(1, 1, 1, 0.45)
 	var v := VBoxContainer.new()
@@ -6253,21 +6321,18 @@ func _confirm_primary() -> Button:
 ## Words on the bottom button that may be long: their size steps down to fit the button (never under 13).
 func _fit_words(b: Button, pts: float) -> void:
 	if lay.has("bottom"):
-		_fit_name(b, pts, lay.bottom.size.x * pt_k - 2.0 * px(8))
+		_fit_name(b, pts, lay.bottom.size.x * pt_k - 2.0 * Kit.wood("frame_gold", lay.bottom.size.y * pt_k))   # on the wood, between the fleur ends
 
 
-## The bottom button's look: gold, dark words in Cinzel Bold 20.
+## The bottom button's look: the kit's gold frame with the shine, gold words in Cinzel Bold 20 (stepped down to fit).
 func _primary_v2(key: String, label: String, then: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = label
 	b.add_theme_font_override("font", cinzel_bold)
 	b.add_theme_font_size_override("font_size", fpx(20))
-	for st in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(st, _box(GOLD if st != "pressed" else GOLD.darkened(0.15), Color(0, 0, 0, 0), 0, 10, Vector2(px(8), 0)))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(c, DARK)
+	_kit_primary(b, lay.bottom.size.y * pt_k)
+	_fit_words(b, 20)
 	b.pressed.connect(then)
 	b.set_meta("key", key)
 	btn[key] = b
@@ -6319,7 +6384,8 @@ func _table_card() -> Control:
 		return null
 	var col: Color = SEAT_COLORS[who_i]
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _box(TABLE_FILL.lerp(col, 0.18), Color(0, 0, 0, 0), 0, 10, Vector2(px(10), 0)))
+	card.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(10), 0)))
+	card.set_meta("piece", "inset_wood")
 	card.set_meta("table_card", true)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", px(8))
@@ -6340,9 +6406,7 @@ func _table_card() -> Control:
 		var w: float = maxf(cinzel_bold.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x, garamond.get_string_size(it[2], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x if it[2] != "" else 0.0)
 		b.custom_minimum_size = Vector2(ceilf(maxf(w + px(20), px(64))), lay.card.size.y * pt_k)
 		w_px += px(8) + b.custom_minimum_size.x
-		for st in ["normal", "hover", "pressed", "disabled"]:
-			b.add_theme_stylebox_override(st, _box(BG if st != "pressed" else PANEL, LINE2 if st == "disabled" else col, px(1.5), 10, Vector2(px(4), 0)))
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		Kit.button(b, "inset_wood", lay.card.size.y * pt_k, LINE2 if it[3] else col, false, true, Kit.SLIM_STRIP * pt_k)   # a thin rim in the chooser's seat color
 		if it[3]:
 			b.modulate = Color(1, 1, 1, 0.45)
 		var bv := VBoxContainer.new()
@@ -6404,9 +6468,7 @@ func _choice_card(who_i: int, head: String, items: Array) -> Control:
 		else:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		for st in ["normal", "hover", "pressed", "disabled"]:
-			b.add_theme_stylebox_override(st, _box(TABLE_FILL.lerp(col, 0.18) if st != "pressed" else PANEL, LINE2 if st == "disabled" else col, px(1.5), 10, Vector2(px(6), 0)))
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		Kit.button(b, "inset_wood", (rect.end.y - tp.y - btn_y) * pt_k, LINE2 if it[3] else col, false, true, Kit.SLIM_STRIP * pt_k)   # a thin rim in the chooser's seat color
 		if it[3]:
 			b.modulate = Color(1, 1, 1, 0.45)
 		var bv := VBoxContainer.new()
@@ -6467,7 +6529,7 @@ class _Bowl extends Control:
 
 
 ## Outlined or filled shapes drawn under a node, by kind (the tests and the captures count them): die, plate, box (every
-## other rounded rectangle: tokens, buttons, strips, the table, cards), dashed (a die waiting), circle (the pot), arch (a
+## other rounded rectangle or painted kit piece: tokens, buttons, strips, the table, cards), dashed (a die waiting), circle (the pot), arch (a
 ## window's drawn outline). rounded_rects: die + plate + box + dashed.
 func shape_counts(root: Node) -> Dictionary:
 	var out := {"die": 0, "plate": 0, "box": 0, "dashed": 0, "circle": 0, "arch": 0}
@@ -6492,7 +6554,13 @@ func shape_counts(root: Node) -> Dictionary:
 			sb = c.get_theme_stylebox("disabled" if c.disabled else "normal")
 		elif c is Panel or c is PanelContainer:
 			sb = c.get_theme_stylebox("panel")
-		if sb is StyleBoxFlat and sb.corner_radius_top_left > 0 and (sb.bg_color.a > 0.01 or (sb.border_width_left > 0 and sb.border_color.a > 0.01)):
+		if sb is Kit.Piece:
+			# a painted piece is the one box it takes the place of (docs/layout-v2.md)
+			if c.has_meta("leader"):
+				out.plate += 1
+			else:
+				out.box += 1
+		elif sb is StyleBoxFlat and sb.corner_radius_top_left > 0 and (sb.bg_color.a > 0.01 or (sb.border_width_left > 0 and sb.border_color.a > 0.01)):
 			if c.has_meta("face"):
 				out.die += 1
 			elif c.has_meta("leader"):
@@ -6550,6 +6618,9 @@ func _pb_spacer(v: Control) -> void:
 	v.add_child(sp)
 
 
+const PB_LINE := 22.0   # a sentence's line on a page, points (Garamond 16), as the pages' own sums take it
+
+
 ## A title (Cinzel Bold) or a sentence (Garamond 16, wrapped).
 func _pb_title(words: String, col := BONE, pt := 20.0) -> Label:
 	var l := _cinzel_label(words, pt, col, true)
@@ -6563,7 +6634,8 @@ func _pb_text(words: String, col := BONE) -> Label:
 	return l
 
 
-## A button: main (gold: the one thing to press), outline, chosen (a picked option), danger (oxblood). Cinzel Bold 16.
+## A button, on a kit piece (ui/kit.gd): main (the gold frame with the shine: the one thing to press), outline (the
+## pewter pill), chosen (a picked option: the pewter pill, lit), danger (the red pill). Off: the piece at 45%. Cinzel Bold 16.
 func _pb_button(key: String, label: String, then: Callable, kind := "outline", h := 52.0) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
@@ -6572,27 +6644,19 @@ func _pb_button(key: String, label: String, then: Callable, kind := "outline", h
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_override("font", cinzel_bold)
 	b.add_theme_font_size_override("font_size", fpx(16))
-	var fill := Color(0, 0, 0, 0)
-	var edge := LINE2
-	var ink := BONE
 	match kind:
 		"main":
-			fill = GOLD
-			edge = Color(0, 0, 0, 0)
-			ink = DARK
+			_kit_primary(b, h * pt_k)
 		"chosen":
-			fill = PANEL
-			edge = BONE
+			Kit.button(b, "pill_pewter", h * pt_k, null, true)
+			_kit_ink(b, BONE)
 		"danger":
-			fill = OXBLOOD
-			edge = Color(0, 0, 0, 0)
-	for st in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(st, _box(fill if st != "pressed" else (fill.darkened(0.15) if fill.a > 0 else PANEL), edge, px(2) if kind == "chosen" else (px(1.5) if edge.a > 0 else 0), 10, Vector2(px(8), 0)))
-	b.add_theme_stylebox_override("disabled", _box(Color(0, 0, 0, 0), LINE2, px(1.5), 10, Vector2(px(8), 0)))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(c, ink)
-	b.add_theme_color_override("font_disabled_color", MUTED)
+			Kit.button(b, "pill_danger", h * pt_k)
+			_kit_ink(b, BONE)
+		_:
+			Kit.button(b, "pill_pewter", h * pt_k)
+			_kit_ink(b, BONE)
+	b.set_meta("kind", kind)
 	b.pressed.connect(then)
 	b.set_meta("key", key)
 	btn[key] = b
@@ -6613,7 +6677,7 @@ func _pb_compact(parent: Control) -> VBoxContainer:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(parent, holder, Rect2(0, 0, lay.w, lay.h))
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _box(PANEL, LINE2, px(1.5), 10, Vector2(px(20), px(20))))
+	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
 	holder.add_child(pc)
 	var v := VBoxContainer.new()
 	v.custom_minimum_size = Vector2(minf(lay.w - 72.0, 360.0) * pt_k, 0)
@@ -6657,7 +6721,11 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	v.add_child(title)
 	var fixed: float = 22.0 + 46.0 + 22.0 * 2.0 + 22.0 * lines.size() + 52.0 + 12.0 * (5 + lines.size())
 	var art_h: float = clampf(lay.h - 66.0 - fixed - 20.0, 80.0, 300.0)
-	v.add_child(_pb_art(s.seats[seat].sin, minf(art_h * WINDOW_RATIO, _pb_width())))
+	var art_w: float = minf(art_h * WINDOW_RATIO, _pb_width())
+	var art := _pb_art(s.seats[seat].sin, art_w)
+	art.set_meta("subject", true)
+	v.add_child(art)
+	_page_bg(root, Rect2((lay.w - art_w) / 2.0, 58.0 + PB_LINE + 12.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the window
 	var nm := _cinzel_label(seat_name(seat), 40, SEAT_COLORS[seat], true)
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fit_name(nm, 40, _pb_width() * pt_k)
@@ -6673,7 +6741,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 		v.add_child(l)
 	_pb_spacer(v)
 	buttons = _pb_button(key, label, then, "main")
-	_fit_name(buttons, 16, _pb_width() * pt_k - 2.0 * px(8))   # "I'm <name>" inside the button's margins
+	_fit_name(buttons, 16, _pb_width() * pt_k - 2.0 * Kit.wood("frame_gold", 52.0 * pt_k))   # "I'm <name>" on the wood, between the fleur ends
 	v.add_child(buttons)
 	pt_on = false
 
@@ -6693,7 +6761,11 @@ func _page_win() -> void:
 	var n: int = s.seats.size()
 	var fixed: float = 46.0 + 44.0 + 22.0 * n + 52.0 * 2.0 + 12.0 * (6 + n)
 	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, 300.0)
-	v.add_child(_pb_art(s.seats[w].sin, minf(art_h * WINDOW_RATIO, _pb_width())))
+	var art_w: float = minf(art_h * WINDOW_RATIO, _pb_width())
+	var art := _pb_art(s.seats[w].sin, art_w)
+	art.set_meta("subject", true)
+	v.add_child(art)
+	_page_bg(root, Rect2((lay.w - art_w) / 2.0, 6.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the winner's window
 	title = _cinzel_label("%s wins" % seat_name(w), 40, SEAT_COLORS[w], true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fit_name(title, 40, _pb_width() * pt_k)
@@ -6779,7 +6851,11 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 		b.set_meta("key", "d%d_%d" % [t, j])
 		btn["d%d_%d" % [t, j]] = b
 		row.add_child(b)
+	row.set_meta("subject", true)
 	v.add_child(row)
+	# the candlelight, on the dice to pick from: under the page's three lines of words (13, 20 and a sentence)
+	var rows: int = int(ceil(roll.size() / floor((_pb_width() + 4.0) / 68.0)))
+	_page_bg(root, Rect2((lay.w - _pb_width()) / 2.0, 6.0 + 16.0 + 26.0 + PB_LINE + 3.0 * 12.0, _pb_width(), 82.0 * rows + 6.0 * (rows - 1)))
 	var o: int = a.a if t == a.b else a.b
 	var ol := _cinzel_label("%s's dice" % seat_name(o), 13, SEAT_COLORS[o], true)
 	ol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -6871,6 +6947,8 @@ func _fill_main() -> void:
 func _flat(b: Button) -> void:
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	if b.has_meta("piece"):
+		b.remove_meta("piece")
 
 
 ## Setup (Sin selection) and How to play: the players and Deal or Pick first; the rules on demand.
@@ -6924,7 +7002,7 @@ func _fill_rules() -> void:
 	head.add_child(count)
 	v.add_child(head)
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _box(PANEL, LINE2, px(1.5), 10, Vector2(px(20), px(20))))
+	Kit.panel(card, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.gui_input.connect(_on_rules_card_input)
@@ -6969,6 +7047,9 @@ func _fill_rules() -> void:
 	next.disabled = rules_i == HOWTO.size() - 1
 	v.add_child(_pb_row([back, next]))
 	v.add_child(_pb_button("rules_done", "Done", _on_rules_done, "main"))
+	card.set_meta("subject", true)
+	var top: float = 6.0 + 26.0 + 12.0   # the candlelight, on the rule's card: under the title, over the two rows of buttons
+	_page_bg(rules_page, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), lay.h - 8.0 - 2.0 * (52.0 + 12.0) - top))
 
 
 ## Setup: a name field for each seat, two to a row, empty by default ("Player n" shows in it, greyed), up to NAME_MAX
@@ -7004,9 +7085,11 @@ func _name_fields() -> GridContainer:
 		e.add_theme_color_override("font_color", BONE)
 		e.add_theme_color_override("font_placeholder_color", MUTED)
 		e.add_theme_color_override("caret_color", GOLD)
+		var pad := Vector2(Kit.wood("pill_pewter", NAME_H * pt_k) + px(4), 0)
 		for st in ["normal", "read_only"]:
-			e.add_theme_stylebox_override(st, _box(Color(0, 0, 0, 0), LINE2, px(1.5), 10, Vector2(px(8), 0)))
-		e.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), BONE, px(2), 10, Vector2(px(8), 0)))
+			e.add_theme_stylebox_override(st, Kit.style("pill_pewter", Color.WHITE, pad))
+		e.add_theme_stylebox_override("focus", Kit.style("rim_tint", BONE, pad))   # drawn over the pill while it is typed in: its rim in bone
+		e.set_meta("piece", "pill_pewter")
 		e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
 		e.select_all_on_focus = true
 		e.text_changed.connect(_on_name.bind(i))
@@ -7137,21 +7220,31 @@ func _frame_label(words: String, on := true) -> Label:
 	return l
 
 
-## A button on the painted Take frame at r (points): the frame, its label and a flat button over both. Off: the frame
-## dimmed, the label muted.
-func _frame_button(parent: Control, key: String, words: String, then: Callable, r: Rect2, on := true) -> Button:
-	var fr := _Frame3.new()
-	fr.tex = load(FRAME_FILE)
+## A button on a kit piece at r (points): the piece (the gold frame, or the pewter pill for Back and Close: Ben,
+## 2026-12-06, "Pewter (Rec.)"; only Take stays gold), its label and a flat button over both. Off: the piece dimmed, the
+## label muted.
+func _frame_button(parent: Control, key: String, words: String, then: Callable, r: Rect2, on := true, piece := "frame_gold") -> Button:
+	var fr := Panel.new()
+	Kit.panel(fr, piece)
 	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not on:
 		fr.modulate = Color(0.5, 0.5, 0.5)
 	_put(parent, fr, r)
+	if on and piece == "frame_gold":
+		_kit_shine(fr)   # Take: this page's one control to press
 	var l := _frame_label(words, on)
+	if on and piece != "frame_gold":
+		l.add_theme_color_override("font_color", BONE)   # pewter: bone words (gold is Take's alone)
 	_put(parent, l, r)
 	var b := _pb_button(key, "", then)
 	_flat(b)
 	b.disabled = not on
 	b.set_meta("label", l)
+	b.set_meta("frame", fr)
+	if on:
+		# held: the piece 15% darker, as every kit button
+		b.button_down.connect(func(): fr.modulate = Color(Kit.PRESSED, Kit.PRESSED, Kit.PRESSED))
+		b.button_up.connect(func(): fr.modulate = Color.WHITE)
 	_put(parent, b, r)
 	return b
 
@@ -7227,7 +7320,8 @@ func _fill_pick() -> void:
 		if tk >= 0:
 			art.modulate = Color(0.36, 0.34, 0.34)
 			var plate := PanelContainer.new()
-			plate.add_theme_stylebox_override("panel", _box(Color(0.05, 0.035, 0.03, 0.88), Color(GOLD, 0.5), px(1.5), 10, Vector2(px(16), px(8))))
+			plate.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(16), px(8))))   # the kit: plain wood, not a button
+			plate.set_meta("piece", "inset_wood")
 			plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var tl := _cinzel_label("TAKEN BY %s" % seat_tag(tk), 18, BONE, true)
 			tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -7291,7 +7385,7 @@ func _fill_pick() -> void:
 	_fit_name(pick_title, 16, (W - 16.0 - back_w - 8.0 - 16.0) * pt_k)
 	_put(pick_card, pick_title, Rect2(16, top, W - 16.0 - back_w - 8.0 - 16.0, 44))
 	pick_texts["PLAYER N (Cinzel Bold 16)"] = pick_title
-	pick_back_btn = _frame_button(pick_card, "pick_back", "BACK", _on_pick_back, Rect2(W - 16.0 - back_w, top, back_w, 44))
+	pick_back_btn = _frame_button(pick_card, "pick_back", "BACK", _on_pick_back, Rect2(W - 16.0 - back_w, top, back_w, 44), true, "pill_pewter")
 	pick_texts["Back (Cinzel Bold 18)"] = pick_back_btn.get_meta("label")
 	# Rules: the word, and the menu's rule and fleur under it
 	var rb := _pb_button("pick_rules", "", _on_pick_rules)
@@ -7365,7 +7459,7 @@ func _fill_pick_rules(sin: String) -> void:
 		all.append(ab[0])
 		all.append(line)
 	sin_words = " ".join(all)
-	var close := _frame_button(pick_card, "pick_rules_close", "CLOSE", _on_pick_rules_close, Rect2(16 + pad.x, H - 8.0 - pad.y - 44.0, inner, 44))
+	var close := _frame_button(pick_card, "pick_rules_close", "CLOSE", _on_pick_rules_close, Rect2(16 + pad.x, H - 8.0 - pad.y - 44.0, inner, 44), true, "pill_pewter")
 	pick_texts["rules: Close (Cinzel Bold 18)"] = close.get_meta("label")
 
 
@@ -7462,6 +7556,7 @@ func _on_pick_input(e: InputEvent) -> void:
 
 
 ## The Take frame drawn at a height: each end (cap of the picture's width) unstretched, the middle stretched.
+## Not used by the game since Stage 7b (the kit's frame_gold piece draws it: ui/kit.gd); scratch/stage7's tools still name it.
 class _Frame3 extends Control:
 	var tex: Texture2D
 	var cap := 0.2
@@ -7559,7 +7654,7 @@ var sin_words := ""   # the Sin card's words as shown, joined (the tests read it
 ## Cinzel Bold, its cost and its card text in Garamond).
 func _sin_view(sin: String, head: String, n: int) -> Control:
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _box(PANEL, Color(0, 0, 0, 0), 0, 10, Vector2(px(12), px(12))))
+	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", px(12))
 	pc.add_child(h)
@@ -7614,11 +7709,18 @@ func _fill_log_card() -> void:
 	log_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	log_list.add_theme_constant_override("separation", px(10))
 	sc.add_child(log_list)
-	v.add_child(sc)
+	var holder := PanelContainer.new()   # the list on the kit's panel
+	Kit.panel(holder, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	holder.add_child(sc)
+	v.add_child(holder)
 	_fill_log()
 	copy_btn = _pb_button("copy_log", copy_words, _on_copy_log)
 	log_close_btn = _pb_button("close_log", "Close", _on_close_log, "main")
 	v.add_child(_pb_row([copy_btn, log_close_btn]))
+	holder.set_meta("subject", true)
+	var top: float = 6.0 + 26.0 + 2.0 * PB_LINE + 2.0 * 12.0   # the candlelight, on the list: under the title and its line, over the buttons
+	_page_bg(log_card, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), lay.h - 8.0 - 52.0 - 12.0 - top))
 
 
 ## The log card's list: the shown log's header, then its moves newest first (Garamond 16).
@@ -7662,8 +7764,10 @@ func _fill_notes() -> void:
 	notes_text = _pb_text(notes_words())
 	notes_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	notes_scroll.add_child(notes_text)
-	var room: float = lay.h - 20.0 - 40.0 - 28.0 - 52.0 - 30.0
+	var room: float = lay.h - 20.0 - 2.0 * Kit.PANEL_PAD.y - 28.0 - 52.0 - 30.0
 	notes_scroll.custom_minimum_size = Vector2(0, room * pt_k)
 	v.add_child(notes_scroll)
 	notes_close_btn = _pb_button("notes_close", "Close", _on_notes_close, "main")
 	v.add_child(notes_close_btn)
+	v.get_parent().set_meta("subject", true)
+	_page_bg(notes_card, Rect2(16.0, 10.0, lay.w - 32.0, lay.h - 20.0))   # the candlelight, on the card (it fills the page)
