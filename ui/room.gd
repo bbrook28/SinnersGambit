@@ -1293,19 +1293,6 @@ func bow_pos() -> float:
 	return bow_carry + clock - bow_at
 
 
-## The bow stops where it is (on) or carries on from there (off); nothing else in the room stops.
-func set_bow_paused(v: bool) -> void:
-	if v == bow_paused:
-		return
-	if v:
-		bow_carry = bow_pos()
-	else:
-		bow_at = clock   # counted again from now, on from what it carried
-	bow_paused = v
-	_apply()
-	_redraw()
-
-
 ## The bow is paused at another room's place (the Sin pick's room takes the home room's frame, so the Master shown
 ## behind the Sin pick is held where he was).
 func hold_bow_at(pos: float) -> void:

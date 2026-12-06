@@ -21,7 +21,6 @@ extends RefCounted
 
 const DIR := "res://assets/art/ui/kit/"
 const NAMES := ["frame_gold", "pill_gold", "pill_pewter", "pill_danger", "inset_wood", "inset_danger", "rim_tint", "panel_pewter"]
-const PIC_H := 219.0          # a pill's or the frame's height, pixels (the Take frame's)
 const PILL_CAP := 112.0       # a pill's round end, pixels of its picture: kept, the middle stretches
 const FRAME_CAP := 200.0      # the gold frame's end (the fleur and the round end), pixels
 const FRAME_WOOD := 0.58      # where the gold frame's wood starts, from its end, in button heights (the words stay on the wood)
@@ -75,11 +74,6 @@ static func ink(role: String) -> Color:
 		push_error("Kit: no ink for the text style '%s' (one of %s)" % [role, str(INK.keys())])
 		return Color.MAGENTA
 	return INK[role]
-
-
-## A seat's color (a name, "Your turn", a window's edge, a choice button's rim).
-static func seat(i: int) -> Color:
-	return SEATS[i]
 
 
 static var _gilt_sh: Shader
@@ -387,11 +381,6 @@ static func _faded(c):
 static func panel(p: Control, piece: String, pad := Vector2.ZERO, rim_tone = null, pt_k := 1.0, tone := Color.WHITE, slim := 0.0) -> void:
 	p.add_theme_stylebox_override("panel", style(piece, tone, pad, rim_tone, pt_k, slim))
 	p.set_meta("piece", piece)
-
-
-## The piece a control wears ("" for none).
-static func piece_of(c: Control) -> String:
-	return str(c.get_meta("piece", ""))
 
 
 ## The shine on the gold frame (Ben, 2026-12-06: "Wood + rim + shine (Rec.)"): the main menu's pale-gold band, the one

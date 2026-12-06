@@ -1053,7 +1053,7 @@ func test_result_card() -> void:
 	tap("strike")
 	tap("target1")
 	tap("choose_points")
-	check("no card covers the table: the turn goes on at once (%s)" % ", ".join(h.btn.keys()), not h.result_card.visible and can_tap("pass") and can_tap("buy"))
+	check("no card covers the table: the turn goes on at once (%s)" % ", ".join(h.btn.keys()), not h.confirm_card.visible and not h.game_menu.visible and can_tap("pass") and can_tap("buy"))
 	check("the change is on Player 2's window, the frame red, and the line says what happened (%s / %s)" % [str(h.flash), h.flash_line], h.flash.get(1, "") == "-50"
 		and h.btn.sin1.get_meta("state") == "hit" and h.flash_line == "Player 2 chose to lose 50." and h.log.lines()[-1].contains("Vengeful Strike (free)"))
 	var big: Array = h.panels[1].strip.find_children("*", "Label", true, false).filter(func(l): return l.text == "-50")
