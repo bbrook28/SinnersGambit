@@ -235,7 +235,8 @@ var shown_log = null            # the log on the log card now: this match's, or 
 var confirm_from_menu := false  # the confirm card was asked from the Menu (Cancel goes back to it)
 var notes_card: Control         # Test notes: docs/what-to-test.md on a centred card, scrollable, Close
 var notes_scroll: ScrollContainer
-var notes_text: Label
+var notes_list: VBoxContainer   # the notes as drawn: one child a heading, a label, a line or an item (meta "note")
+var notes_shown: Array = []     # the items drawn, as notes_items gives them (the tests join them back into the file)
 var notes_close_btn: Button
 var flash := {}                 # 0.30.0: seat -> what the last ability did to them, shown on their window until the next tap
 var flash_line := ""            # ... and its sentence, in the hint space over the rows
@@ -825,6 +826,52 @@ func _on_notes_close() -> void:
 static func notes_words() -> String:
 	var t := FileAccess.get_file_as_string(NOTES_FILE).strip_edges()
 	return t if t != "" else "No test notes in this build."
+
+
+const NOTES_LEAD_MAX := 28   # an item's lead phrase (the words before its first ": ") is at most this long, else it has none
+
+
+## The notes file's shape (Ben, 2026-12-06: "better formatting for the test notes. It's a big wall of text right now").
+## The file stays plain text, because it is also TestFlight's What to Test; the card draws its structure:
+## - the first line: the heading (the version and the devices);
+## - a line ending in ":" : a section label ("Sin pick:");
+## - a line starting "- " : an item; a short phrase before its first ": " is its lead ("Greed: check ...");
+## - any other line: a sentence. Empty lines are only spacing.
+## Returns one {kind: head | label | item | line, lead, words} a line.
+static func notes_items(text: String) -> Array:
+	var out := []
+	for raw in text.split("\n"):
+		var ln: String = raw.strip_edges()
+		if ln == "":
+			continue
+		if out.is_empty():
+			out.append({"kind": "head", "lead": "", "words": ln})
+		elif ln.begins_with("- "):
+			var body: String = ln.substr(2).strip_edges()
+			var at: int = body.find(": ")
+			if at > 0 and at <= NOTES_LEAD_MAX:
+				out.append({"kind": "item", "lead": body.substr(0, at), "words": body.substr(at + 2).strip_edges()})
+			else:
+				out.append({"kind": "item", "lead": "", "words": body})
+		elif ln.ends_with(":"):
+			out.append({"kind": "label", "lead": "", "words": ln.substr(0, ln.length() - 1)})
+		else:
+			out.append({"kind": "line", "lead": "", "words": ln})
+	return out
+
+
+## The items as the file's lines again (the file with its empty lines taken out): what the card shows, as text.
+static func notes_join(items: Array) -> String:
+	var out := PackedStringArray()
+	for it in items:
+		match str(it.kind):
+			"item":
+				out.append("- " + (str(it.lead) + ": " if str(it.lead) != "" else "") + str(it.words))
+			"label":
+				out.append(str(it.words) + ":")
+			_:
+				out.append(str(it.words))
+	return "\n".join(out)
 
 
 func _on_menu_log() -> void:
@@ -6839,9 +6886,11 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 		if j == sel:
 			var frame := Panel.new()
 			frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			frame.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), BONE, px(3), 10, Vector2.ZERO))
-			frame.position = Vector2.ZERO
-			frame.size = Vector2(64, 64) * pt_k
+			# the kit's rim alone, in bone (Ben, 2026-12-06: "Keep, fix PICKED (Rec.)"): a point outside the slot's 64, so
+			# its 3 points of metal end 2 points clear of the die
+			Kit.panel(frame, "rim_tint", Vector2.ZERO, null, 1.0, BONE, Kit.SLIM_STRIP * pt_k)
+			frame.position = Vector2(-1, -1) * pt_k
+			frame.size = Vector2(66, 66) * pt_k
 			frame.set_meta("picked_frame", true)
 			b.add_child(frame)
 			b.set_meta("picked", true)
@@ -6958,6 +7007,10 @@ func _fill_howto() -> void:
 	var v := _pb_col(howto)
 	v.add_child(_pb_title("New match"))
 	v.add_child(_pb_text(SETUP_LINE, MUTED))
+	# the players, the start buttons and the names are one block, the page's subject: the candlelight sits on it
+	var block := VBoxContainer.new()
+	block.add_theme_constant_override("separation", px(12))
+	block.set_meta("subject", true)
 	count_row = HBoxContainer.new()
 	count_row.add_theme_constant_override("separation", px(8))
 	var pl := _cinzel_label("PLAYERS", 13, MUTED, true)
@@ -6966,12 +7019,13 @@ func _fill_howto() -> void:
 	count_row.add_child(pl)
 	for n in SEAT_CHOICES:
 		count_row.add_child(_pb_button("seats%d" % n, str(n), _on_seats.bind(n), "chosen" if n == seats else "outline"))
-	v.add_child(count_row)
+	block.add_child(count_row)
 	deal_btn = _pb_button("deal", "Deal them out", _on_deal)
 	pick_btn = _pb_button("pick", "Pick Sins", _on_pick_sins, "main")
 	start_row = _pb_row([deal_btn, pick_btn])
-	v.add_child(start_row)
-	v.add_child(_name_fields())
+	block.add_child(start_row)
+	block.add_child(_name_fields())
+	v.add_child(block)
 	_pb_spacer(v)
 	v.add_child(_pb_button("setup_rules", "How to play", _on_help.bind("setup")))
 	sins_menu_btn = _pb_button("sins_menu", "Main menu", _ask_main_from_sins)
@@ -6981,6 +7035,13 @@ func _fill_howto() -> void:
 		side.append(sins_log_btn)
 	side_row = _pb_row(side)
 	v.add_child(side_row)
+	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)"), on the block: under the title and its sentence, whose
+	# heights are worked out from their own fonts and words
+	var head: Label = v.get_child(0)
+	var line: Label = v.get_child(1)
+	var line_h: float = line.get_theme_font("font").get_multiline_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, _pb_width() * pt_k, line.get_theme_font_size("font_size")).y
+	var top: float = 6.0 + (head.get_theme_font("font").get_height(head.get_theme_font_size("font_size")) + line_h) / pt_k + 2.0 * 12.0
+	_page_bg(howto, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), 52.0 * 2.0 + _names_h() + 2.0 * 12.0))
 
 
 const SETUP_LINE := "Choose how many play, then deal the Sins out or let each player pick one."
@@ -7695,6 +7756,10 @@ func _fill_sin_card() -> void:
 	v.add_child(sc)
 	close_btn = _pb_button("close", "Close", _on_close, "main")
 	v.add_child(close_btn)
+	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)"), on the card's head: its window and its padding are 163
+	# points at least, so a pool 240 tall from the card's top has its middle on the card whatever its words
+	card.set_meta("subject", true)
+	_page_bg(sin_card, Rect2((lay.w - _pb_width()) / 2.0, 6.0, _pb_width(), 240.0))
 
 
 ## The match log card: every move, newest first, scrolling; Copy log and Close.
@@ -7756,14 +7821,54 @@ func _fill_game_menu() -> void:
 		v.add_child(_pb_button(it[0], it[1], it[2]))
 
 
+## Test notes: the file on a card, in its shape (notes_items): the heading in gold Cinzel, a section's label in bone
+## Cinzel, each item a bullet with its words hung clear of the dot, an item's lead phrase in gold Cinzel 13 over its
+## sentence in bone Garamond 16. The list scrolls when it is longer than the card. Gold here is small and not a
+## button: the one gold frame is still Close.
 func _fill_notes() -> void:
 	var v := _pb_compact(notes_card)
 	v.add_child(_pb_title("Test notes"))
 	notes_scroll = ScrollContainer.new()
 	notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	notes_text = _pb_text(notes_words())
-	notes_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notes_scroll.add_child(notes_text)
+	notes_list = VBoxContainer.new()
+	notes_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notes_list.add_theme_constant_override("separation", px(12))
+	notes_shown = notes_items(notes_words())
+	for i in notes_shown.size():
+		var it: Dictionary = notes_shown[i]
+		var node: Control
+		match str(it.kind):
+			"head":
+				node = _pb_title(str(it.words), GOLD, 16.0)
+			"label":
+				node = _pb_title(str(it.words), BONE, 16.0)
+				if i > 1:
+					# a section starts further from what is above it than its items are from each other
+					var gap := Control.new()
+					gap.custom_minimum_size = Vector2(0, px(6))
+					gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					notes_list.add_child(gap)
+			"item":
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 0)
+				var dot := _garamond_label("\u2022", 16, MUTED)
+				dot.custom_minimum_size = Vector2(px(14), 0)
+				dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+				row.add_child(dot)
+				var col := VBoxContainer.new()
+				col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				col.add_theme_constant_override("separation", px(3))
+				if str(it.lead) != "":
+					col.add_child(_pb_title(str(it.lead), GOLD, 13.0))
+				col.add_child(_pb_text(str(it.words)))
+				row.add_child(col)
+				node = row
+			_:
+				node = _pb_text(str(it.words))
+		node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		node.set_meta("note", str(it.kind))
+		notes_list.add_child(node)
+	notes_scroll.add_child(notes_list)
 	var room: float = lay.h - 20.0 - 2.0 * Kit.PANEL_PAD.y - 28.0 - 52.0 - 30.0
 	notes_scroll.custom_minimum_size = Vector2(0, room * pt_k)
 	v.add_child(notes_scroll)

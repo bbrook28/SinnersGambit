@@ -1,13 +1,16 @@
 ## The painted kit (ui/kit.gd, Stage 7b): every piece's picture loads; each kind of control wears its piece on setup,
-## the pass page, the turn screen, the Menu, the confirm, How to play and the log; only the one control to press wears
-## the gold frame, and it has the shine; the shine and the candlelight are held while still, headless or with Reduce
-## Motion on, and move when they may; the candlelight's pool sits on each page's subject; words stay on the wood.
+## the pass page, the turn screen, the Menu, the confirm, How to play, the log, the win screen and the secret pick; only
+## the one control to press wears the gold frame, and it has the shine; the shine and the candlelight are held while
+## still, headless or with Reduce Motion on, and move when they may; the candlelight's pool sits on each page's subject
+## (setup and a Sin's card too, since Stage 7c); words stay on the wood; the wood repeats at its own size on a piece
+## larger than its picture (Stage 7c) and is never stretched there.
 ## godot --headless --path . --script res://tests/kit_test.gd
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
 const Kit = preload("res://ui/kit.gd")
 const Room = preload("res://ui/room.gd")
+const Rules = preload("res://game/rules.gd")
 
 var _fails := 0
 var h
@@ -20,7 +23,7 @@ func check(name: String, ok: bool) -> void:
 		_fails += 1
 
 
-func screen(device := "iphone", wide := 786) -> void:
+func screen(device := "iphone", wide := 786, sins := []) -> void:
 	if h != null:
 		h.queue_free()
 	if frame != null:
@@ -31,7 +34,7 @@ func screen(device := "iphone", wide := 786) -> void:
 	h = TableScreen.new()
 	h.rng = RandomNumberGenerator.new()
 	h.rng.seed = 1
-	h.sins = []
+	h.sins = sins
 	h.size = Vector2(wide, tall)
 	frame = Control.new()
 	frame.size = Vector2(wide, tall)
@@ -106,11 +109,13 @@ func light_on_subject(n: Node) -> String:
 func _initialize() -> void:
 	TableScreen.still = true
 	await test_pieces()
+	test_tiling()
 	var devices: Array = TableScreen.SUPPORTED.duplicate()
 	if not devices.has("se"):
 		devices.append("se")   # the smallest screen the shots are made on
 	for device in devices:
 		await test_pages(device)
+		await test_more_pages(device)
 	await test_shine()
 	TableScreen.fake_device = ""
 	print("kit_test: %d failure(s)" % _fails)
@@ -128,6 +133,106 @@ func test_pieces() -> void:
 	var slim = Kit.style("inset_wood", Color.WHITE, Vector2.ZERO, Color.RED, 1.0, 0.3)
 	var pan = Kit.style("panel_pewter", Color.WHITE, Vector2.ZERO, null, 3.0)
 	check("a piece is a StyleBox: a pill in three slices, a slim piece and the panel in nine", sb is StyleBox and sb.piece == "pill_pewter" and sb.panel_k == 0.0 and slim.slim == 0.3 and slim.rim != null and slim.rim_tone == Color.RED and pan.panel_k > 0.0)
+
+
+## The wood repeats at its own size (Ben, 2026-12-06: "Tile the wood (Rec.)"): a length longer than one tile is cut
+## into whole tiles, mirrored in turn, and two halves of what is left, so the grain is never stretched, never jumps at a
+## join, and starts and ends where the picture's wood does (the corners match). A shorter length is one squeezed piece.
+func test_tiling() -> void:
+	var bad := []
+	for c in [[50.0, 100.0], [100.0, 100.0], [130.0, 100.0], [300.0, 100.0], [355.5, 100.0], [1234.0, 97.0], [80.0, 0.0]]:
+		var length: float = c[0]
+		var tile: float = c[1]
+		var sp: Array = Kit.Piece.spans(length, tile)
+		var at := 0.0
+		var part := 0.0
+		for i in sp.size():
+			var a: Array = sp[i]
+			if absf(a[0] - at) > 0.01 or absf(a[2] - part) > 0.0001:
+				bad.append("%.0f in %.0f: a gap or a jump in the grain at piece %d" % [length, tile, i])
+			if tile > 0.0 and length > tile and absf(absf(a[3] - a[2]) * tile - a[1]) > 0.01:
+				bad.append("%.0f in %.0f: piece %d is stretched" % [length, tile, i])
+			at = a[0] + a[1]
+			part = a[3]
+		if absf(at - length) > 0.01 or sp[0][2] != 0.0 or absf(part - 1.0) > 0.0001:
+			bad.append("%.0f in %.0f: ends at %.1f, the grain from %.2f to %.2f" % [length, tile, at, sp[0][2], part])
+		if (tile <= 0.0 or length <= tile) and sp.size() != 1:
+			bad.append("%.0f in %.0f: %d pieces for one" % [length, tile, sp.size()])
+	check("the wood's tiles: whole tiles and two halves cover the length, the grain unbroken at every join and matching both ends, none stretched (%s)" % "; ".join(bad.slice(0, 3)), bad.is_empty())
+	var cells: Array = Kit.Piece.tiles(Rect2(10, 20, 250, 90), Rect2(112, 112, 100, 60), 1.0, 0.0)
+	var area := 0.0
+	for c in cells:
+		area += absf((c[0] as Rect2).size.x * (c[0] as Rect2).size.y)
+	check("a tiled cell: its pieces fill it exactly, and a side with no tile size stretches as before (%d pieces)" % cells.size(), cells.size() >= 3 and absf(area - 250.0 * 90.0) < 0.5
+		and cells.all(func(c): return absf((c[0] as Rect2).size.y - 90.0) < 0.01 and absf(absf((c[1] as Rect2).size.y) - 60.0) < 0.01))
+	var pan = Kit.style("panel_pewter", Color.WHITE, Vector2.ZERO, null, 3.0)
+	var slim = Kit.style("inset_wood", Color.WHITE, Vector2.ZERO, null, 1.0, Kit.SLIM_STRIP)
+	check("the panel's wood and a strip's are at one size: the Take frame's scale (%.3f, %.3f points a pixel)" % [pan.panel_k / 3.0, slim.slim * Kit.SLIM_GRAIN], absf(pan.panel_k / 3.0 - Kit.ART_PT) < 0.001 and absf(slim.slim * Kit.SLIM_GRAIN - Kit.ART_PT) < 0.001)
+
+
+## The pages Stage 7c added to the check: setup's and a Sin's card's candlelight, the win screen, the secret pick.
+func test_more_pages(device: String) -> void:
+	var bad := []
+	await screen(device, 786, ["lust", "wrath", "pride", "envy"])
+	var why := light_on_subject(h.howto)
+	if why != "":
+		bad.append("setup: light: %s" % why)
+	await tap("deal")
+	await tap("ready")
+	# a Sin's card
+	await tap("sin1")
+	why = light_on_subject(h.sin_card)
+	if why != "" or not golds(h.sin_card).size() <= 1:
+		bad.append("a Sin's card: light: %s, %d gold frames" % [why, golds(h.sin_card).size()])
+	await tap("close")
+	# the secret pick: Entangling Allure between two players who share a value
+	h.rng.seed = 1
+	await tap("roll")
+	if can_tap("settle"):
+		await tap("settle")
+	for i in h.s.seats.size():
+		Rules.add_points(h.s, i, 400)   # Tier 2 is open
+		if i != 0:
+			h.s.seats[i].last_roll = [4, 4, 5]
+	h._refresh()
+	await frames()
+	if not can_tap("allure"):
+		bad.append("secret pick: Allure cannot be armed here (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))))
+	else:
+		await tap("allure")
+		var targets: Array = h.btn.keys().filter(func(k): return str(k).begins_with("target") and can_tap(k))
+		for k in targets.slice(0, 2):
+			if can_tap(k):
+				await tap(k)
+		if can_tap("ready"):
+			await tap("ready")
+		var dice: Array = h.btn.keys().filter(func(k): return str(k).begins_with("d") and str(k).contains("_") and can_tap(k))
+		if dice.is_empty() or not h.btn.has("lock"):
+			bad.append("secret pick: not reached (%s)" % ", ".join(h.btn.keys().slice(0, 8)))
+		else:
+			why = light_on_subject(h.page)
+			if piece("lock") != "pill_pewter" or not golds(h.page).is_empty() or why != "":
+				bad.append("secret pick, nothing chosen: Pick a die %s, %d gold frames, light: %s" % [piece("lock"), golds(h.page).size(), why])
+			await tap(dice[0])
+			var frames_on: Array = h.page.find_children("*", "Panel", true, false).filter(func(c): return c.has_meta("picked_frame") and c.is_visible_in_tree())
+			var sb = frames_on[0].get_theme_stylebox("panel") if frames_on.size() == 1 else null
+			why = light_on_subject(h.page)
+			if piece("lock") != "frame_gold" or golds(h.page).size() != 1 or why != "" or not (sb is Kit.Piece) or sb.piece != "rim_tint" or sb.tone != h.BONE or sb.slim <= 0.0:
+				bad.append("secret pick, a die chosen: Lock in %s, %d gold frames, light: %s, %d PICKED frames of the kit's rim in bone" % [piece("lock"), golds(h.page).size(), why, frames_on.size()])
+			bad.append_array(off_wood(h.page))
+	# the win screen
+	await screen(device)
+	await tap("deal")
+	await tap("ready")
+	h.s.winner = 1
+	h.s.phase = Rules.OVER
+	h._refresh()
+	await frames()
+	why = light_on_subject(h.page)
+	if piece("end_restart") != "frame_gold" or piece("log_win") != "pill_pewter" or piece("end_sins") != "pill_pewter" or piece("end_menu") != "pill_pewter" or golds(h.page).size() != 1 or why != "":
+		bad.append("win: Restart match %s, Match log %s, Sins %s, Menu %s, %d gold frames, light: %s" % [piece("end_restart"), piece("log_win"), piece("end_sins"), piece("end_menu"), golds(h.page).size(), why])
+	bad.append_array(off_wood(h.page))
+	check("kit at %s: the candlelight on setup's fields and a Sin's card; the secret pick (Pick a die pewter, Lock in gold, the PICKED frame the kit's rim in bone) and the win screen wear their pieces (%s)" % [device, " | ".join(bad.slice(0, 5))], bad.is_empty())
 
 
 func test_pages(device: String) -> void:

@@ -29,6 +29,7 @@ const PANEL_PAD := Vector2(26.0, 30.0)   # inside the panel's rim and corners, p
 const SLIM_ROW := 80.0        # a slim piece's corner: this many of the pill's rows (its round end's top), the rest of the end stretches
 const SLIM_STRIP := 0.09      # a slim piece's scale, points a pixel: a strip and a choice button (a 2.5 pt rim, 10 pt corners; two lines of 16 clear it in a 44 pt strip)
 const SLIM_PLATE := 0.08      # ... and a plate (22 pt tall: a 2 pt rim)
+const SLIM_GRAIN := ART_PT / SLIM_STRIP   # a slim piece's wood: this many times its rim's scale, so a strip's and a choice button's wood is at the panel's size (a plate's, drawn smaller, is 11% under it)
 const SLIM_WOOD := 40.0       # where a slim piece's wood starts, pixels from its edge (the rim and its shadow)
 const OFF := 0.45
 const PRESSED := 0.85
@@ -49,10 +50,12 @@ static func tex(piece: String) -> Texture2D:
 
 ## A piece as a StyleBox.
 ## - Pills, the frame and the insets: three slices, scaled to the box's height, the ends kept.
-## - The panel (panel_k > 0): nine slices, its corners and rim at panel_k viewport units a pixel.
+## - The panel (panel_k > 0): nine slices, its corners and rim at panel_k viewport units a pixel; its wood and its
+##   sides repeat at that size and are never stretched (_nine).
 ## - rim: a second picture over the first in rim_tone (rim_tint over an inset).
 ## - slim (slim > 0): a pill, an inset or the rim drawn as nine slices with small corners, so a strip, a plate or a
 ##   choice button has a thin rim and its words have the box (a pill's rim at a strip's 44 pt took the words' room).
+##   Its wood repeats at the panel's size (SLIM_GRAIN); its thin rim stretches along its length.
 class Piece extends StyleBox:
 	var piece := ""
 	var tex: Texture2D
@@ -69,10 +72,10 @@ class Piece extends StyleBox:
 		if tex == null:
 			return
 		if panel_k > 0.0:
-			_nine(ci, rect, tex, tone, cap_px, cap_px, panel_k)
+			_nine(ci, rect, tex, tone, cap_px, cap_px, panel_k, panel_k, true)
 			return
 		if slim > 0.0:
-			_nine(ci, rect, tex, tone, cap_px, row_px, slim)
+			_nine(ci, rect, tex, tone, cap_px, row_px, slim, slim * SLIM_GRAIN, false)
 			if rim != null:
 				_nine(ci, rect, rim, rim_tone, cap_px, row_px, slim)
 			return
@@ -95,8 +98,11 @@ class Piece extends StyleBox:
 		RenderingServer.canvas_item_add_texture_rect_region(ci, Rect2(p + Vector2(rect.size.x - dw, 0), Vector2(dw, rect.size.y)), id, Rect2(ts.x - cap, inner, cw, sh), col)
 
 	## Nine slices: the corners (mx by my pixels of the picture) at k viewport units a pixel, the sides and the middle
-	## stretched between them. A box smaller than two corners: the corners shrink to meet.
-	func _nine(ci: RID, rect: Rect2, t: Texture2D, col: Color, mx: float, my: float, k: float) -> void:
+	## between them. A box smaller than two corners: the corners shrink to meet.
+	## g > 0 (Ben, 2026-12-06: "Tile the wood (Rec.)"): the middle is not stretched, its wood repeats at g viewport units
+	## a pixel (the wood's own size), mirrored at every join so the grain runs on (spans). edges: the sides repeat along
+	## their length the same way (the panel, whose rim is at the wood's scale); else they stretch (a slim piece's rim).
+	func _nine(ci: RID, rect: Rect2, t: Texture2D, col: Color, mx: float, my: float, k: float, g := 0.0, edges := false) -> void:
 		var ts: Vector2 = t.get_size()
 		var f: float = minf(1.0, minf(rect.size.x * 0.5 / (mx * k), rect.size.y * 0.5 / (my * k)))
 		var cx: float = mx * k * f
@@ -111,7 +117,51 @@ class Piece extends StyleBox:
 				var to := Rect2(rect.position + Vector2(dx[i], dy[j]), Vector2(dx[i + 1] - dx[i], dy[j + 1] - dy[j]))
 				if to.size.x <= 0.0 or to.size.y <= 0.0:
 					continue
-				RenderingServer.canvas_item_add_texture_rect_region(ci, to, id, Rect2(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]), col)
+				var from := Rect2(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j])
+				var gx: float = g if i == 1 and (j == 1 or edges) else 0.0
+				var gy: float = g if j == 1 and (i == 1 or edges) else 0.0
+				if gx <= 0.0 and gy <= 0.0:
+					RenderingServer.canvas_item_add_texture_rect_region(ci, to, id, from, col)
+					continue
+				for q in tiles(to, from, gx, gy):
+					var d: Rect2 = q[0]
+					var u: Rect2 = q[1]   # the picture's pixels; a mirrored tile's size is negative
+					RenderingServer.canvas_item_add_polygon(ci,
+						PackedVector2Array([d.position, Vector2(d.end.x, d.position.y), d.end, Vector2(d.position.x, d.end.y)]),
+						PackedColorArray([col]),
+						PackedVector2Array([u.position / ts, Vector2(u.end.x, u.position.y) / ts, u.end / ts, Vector2(u.position.x, u.end.y) / ts]), id)
+
+	## The tiles that fill the box to with the picture's part from: each [where it is drawn, which pixels it shows].
+	## gx, gy: viewport units a pixel along x and y (0: that way is stretched over the whole box, as before).
+	## The tests read this.
+	static func tiles(to: Rect2, from: Rect2, gx: float, gy: float) -> Array:
+		var out := []
+		for r in spans(to.size.y, from.size.y * gy):
+			for c in spans(to.size.x, from.size.x * gx):
+				out.append([Rect2(to.position + Vector2(c[0], r[0]), Vector2(c[1], r[1])),
+					Rect2(from.position + Vector2(c[2], r[2]) * from.size, Vector2(c[3] - c[2], r[3] - r[2]) * from.size)])
+		return out
+
+	## One way of the tiling: the pieces that fill a length with a tile this long, each [where it starts, how long, the
+	## tile's part it starts at, the part it ends at] (parts 0 to 1; ending before it starts is a mirrored piece).
+	## The wood runs on across every join, and the first piece starts and the last ends as the picture does, so both
+	## meet the corners: whole tiles, every other one mirrored, an odd number of them; what is left over is two equal
+	## pieces that run back from the tile's end and out to it again. Nothing is drawn larger or smaller than the tile,
+	## but for a length shorter than one tile, where the tile is squeezed to fit (as it always was), and tile 0 (stretch).
+	static func spans(length: float, tile: float) -> Array:
+		if tile <= 0.0 or length <= tile:
+			return [[0.0, length, 0.0, 1.0]] if length > 0.0 else []
+		var n: int = int(floor(length / tile + 0.0001))
+		if n % 2 == 0:
+			n -= 1
+		var out := []
+		for i in n:
+			out.append([i * tile, tile, 0.0, 1.0] if i % 2 == 0 else [i * tile, tile, 1.0, 0.0])
+		var half: float = (length - n * tile) * 0.5
+		if half > 0.0005:
+			out.append([n * tile, half, 1.0, 1.0 - half / tile])
+			out.append([n * tile + half, half, 1.0 - half / tile, 1.0])
+		return out
 
 
 ## The StyleBox of a piece. pad: its content margins (x, y), viewport units. rim_tone: a color for rim_tint over it

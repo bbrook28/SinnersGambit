@@ -5,6 +5,7 @@ extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
 const Rules = preload("res://game/rules.gd")
+const Kit = preload("res://ui/kit.gd")
 
 var _fails := 0
 var h
@@ -1070,6 +1071,8 @@ func test_result_card() -> void:
 
 
 ## Test notes (0.28.1): on the main menu and the pass page; the card shows docs/what-to-test.md, Close only; nothing changes.
+## Since Stage 7c the card draws the file's lines by their shape (TableScreen.notes_items): the first line a heading, a
+## line ending ":" a label, a "- " line a bullet with its lead phrase apart. Every word of the file is on the card.
 func test_notes() -> void:
 	await screen([], 1, true)
 	h.main_menu.visible = true
@@ -1077,7 +1080,34 @@ func test_notes() -> void:
 	var file := FileAccess.get_file_as_string("res://docs/what-to-test.md").strip_edges()
 	check("the main menu has Test notes", can_tap("notes"))
 	tap("notes")
-	check("Test notes: the file's text on the card, Close only", h.notes_card.is_visible_in_tree() and h.notes_text.text == file and file.begins_with(preload("res://ui/version.gd").VERSION) and h.btn.keys() == ["notes_close"])
+	var items: Array = TableScreen.notes_items(file)
+	var drawn: Array = h.notes_list.get_children().filter(func(c): return c.has_meta("note"))
+	var seen := " ".join(_seen(h.notes_list))
+	var lost := []
+	for it in items:
+		for part in [str(it.get("lead", "")), str(it.words)]:
+			if part != "" and not seen.contains(part):
+				lost.append(part.left(24))
+	check("Test notes: every line of the file on the card, in order, by its shape; Close only (%d lines, %d drawn; not on the card: %s)" % [items.size(), drawn.size(), "; ".join(lost.slice(0, 3))],
+		h.notes_card.is_visible_in_tree() and h.notes_shown == items and drawn.size() == items.size() and lost.is_empty()
+		and drawn.map(func(c): return str(c.get_meta("note"))) == items.map(func(it): return str(it.kind))
+		and file.begins_with(preload("res://ui/version.gd").VERSION) and h.btn.keys() == ["notes_close"])
+	var kinds := {}
+	for it in items:
+		kinds[it.kind] = int(kinds.get(it.kind, 0)) + 1
+	check("Test notes: the file has the shape the card draws: a heading first, section labels, bullets, lead phrases (%s)" % str(kinds),
+		items[0].kind == "head" and int(kinds.get("label", 0)) >= 1 and int(kinds.get("item", 0)) >= 3
+		and items.filter(func(it): return it.kind == "item" and str(it.get("lead", "")) != "").size() >= 1)
+	var parsed: Array = TableScreen.notes_items("0.1.0, a test
+
+Setup:
+A sentence.
+- Check: the words
+- No lead here
+- A very long start that is not a lead phrase at all: the rest")
+	check("notes_items: head, label, line, a bullet with a lead, a bullet without, and a long start is not a lead (%s)" % str(parsed.map(func(it): return it.kind)),
+		parsed.map(func(it): return it.kind) == ["head", "label", "line", "item", "item", "item"] and parsed[3].lead == "Check" and parsed[3].words == "the words"
+		and str(parsed[4].get("lead", "")) == "" and str(parsed[5].get("lead", "")) == "" and parsed[1].words == "Setup")
 	tap("notes_close")
 	check("Close goes back to the main menu", not h.notes_card.visible and can_tap("play"))
 	await screen([4, 5, 1])
@@ -3874,11 +3904,11 @@ func secret_mark_problems(t: int, j: int) -> Array:
 			if frames.size() != 1 or words.size() != 1:
 				out.append("chosen die: frame %d, PICKED %d" % [frames.size(), words.size()])
 			else:
-				var sb: StyleBoxFlat = frames[0].get_theme_stylebox("panel")
+				var sb = frames[0].get_theme_stylebox("panel")   # the kit's rim alone (Stage 7c), in bone: gold is the one button to press
 				var fr: Rect2 = frames[0].get_global_rect()
 				var dr: Rect2 = die.get_global_rect()
-				if sb.border_color == h.GOLD or sb.border_width_left < h.pt(2) - 0.5:
-					out.append("frame gold or thin")
+				if not (sb is Kit.Piece) or sb.piece != "rim_tint" or sb.tone == h.GOLD or sb.slim * Kit.SLIM_WOOD < h.pt(2) - 0.5:
+					out.append("frame not the kit's rim, gold or thin")
 				if not (fr.encloses(dr) and dr.position.x - fr.position.x >= h.pt(3)):
 					out.append("frame not clear of the die (%s around %s)" % [str(fr), str(dr)])
 			if die.modulate.a < 0.99:
