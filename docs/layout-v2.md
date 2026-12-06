@@ -23,40 +23,51 @@ Every control, strip with a frame, filled plate and card is drawn from one set o
 | Pewter pill (`pill_pewter`) | every other button and token: the ability and Buy a die tokens, Cancel, Menu, Spark, Keep playing, the Menu sheet's six, Back, Next, Match log, Sins, Copy log, Deal them out, the player counts (the chosen one lit), the Sin pick's Back and its rules sheet's Close, the name fields | bone (a token's cost line muted) |
 | Red pill (`pill_danger`) | the confirm card's go-on button (Restart, Back to Sin selection, Main menu) | bone |
 | Wood, no rim (`inset_wood`, `inset_danger`) | not a button: an "Always on" token, Choosing in a strip, the Purgatory plate (red), TAKEN BY on the Sin pick, the Copy card's box | as before |
-| Wood in a thin colored rim (`inset_wood` under `rim_tint`, drawn slim) | what firing would do and Picked in a strip (the targetable color; Picked lit), the leader's plate (leader silver), FINAL ROUND (bone), Strike's, Deal's and Grasp's choice buttons (the chooser's seat color) | as before; the leader's words and crown are leader silver |
+| Wood in a thin colored rim (`inset_wood` under `rim_tint`, drawn slim) | what firing would do and Picked in a strip (the targetable color; Picked lit), the leader's plate (leader silver), FINAL ROUND (bone), Strike's, Deal's and Grasp's choice buttons (the chooser's seat color), a die's tag (bone for Feast's POT +90, orange for a borrowed die's; Stage 7c) | as before; the leader's words and crown are leader silver |
 | Pewter panel, nine slices (`panel_pewter`) | every card: the Menu, the confirm, Test notes, How to play's rule, a Sin's card, the match log's list | as before |
 
 - States keep their meaning. Off: the piece at 45% (a token and a choice button dim whole, words too, as before). Pressed: the piece 15% darker. Armed: the gold pill and "Armed" in gold. Chosen: the pewter pill lit. Cancel and Spark: pewter. Danger: red wood.
 - Slim: at a strip's 44 points a pill's rim took the room of two lines of words, so strips, the leader's plate, FINAL ROUND and the choice buttons draw the same pictures as nine slices with small corners (a rim of about 2.5 points, 2 on a plate). This is how it was built, not something Ben chose; see `build/main_screen/handoff_stage_7b.md`.
-- The shine (Ben: "Wood + rim + shine (Rec.)"): the main menu's pale-gold band, with the room's own numbers (`Room.SHINE_BAND`, `SHINE_S`, `IDLE_S`, `SHINE_LIGHT`), crosses the gold frame's metal left to right every 5.5 s. Nothing else has it. Its place comes from the engine's clock (`Time.get_ticks_msec`, as the candlelight's swell does; no tween, no shader TIME), so a redraw does not restart it. Held (no band) while still, headless or with Reduce Motion on; `TableScreen.shine_still` puts the band at a fixed place for the contrast check.
+- The shine (Ben: "Wood + rim + shine (Rec.)"): the main menu's pale-gold band, with the room's own numbers (`Room.SHINE_BAND`, `SHINE_S`, `IDLE_S`, `SHINE_LIGHT`), crosses the gold frame's metal left to right every 5.5 s. Its band and timing are the room's; its strength is the kit's own (`Kit.FRAME_SHINE`, 0.8; Stage 7c, Ben, 2026-12-06: stronger on the frame, the main menu's own shine as it is): at the band's middle the lit gold goes 0.8 of the way to pale gold, and the wood under the words takes none (the picture's wood is darker than the shader's `metal_from`, measured on `frame_gold.png`). Until Stage 7c the shine layer kept a stale size instead of its button's, so its lower rim's light fell across the words and the lower rim was never lit; it now has its button's rect (`kit_test` checks it). Nothing else has it. Its place comes from the engine's clock (`Time.get_ticks_msec`, as the candlelight's swell does; no tween, no shader TIME), so a redraw does not restart it. Held (no band) while still, headless or with Reduce Motion on; `TableScreen.shine_still` puts the band at a fixed place for the contrast check.
 - The wood is never stretched on a large piece (Stage 7c, Ben, 2026-12-06: "Tile the wood (Rec.)"): on the panel (every card) and on a slim piece (a strip, a choice button, a plate) the wood repeats at its own size, the Take frame's scale, each repeat mirrored so the grain runs on across the join, and what is left over is split in two so both ends meet the corners (`Kit.Piece.spans`, `tiles`). The panel's rim repeats along its sides the same way; a slim piece's thin rim still stretches along its sides. A pill's and the gold frame's middle stretch sideways as before.
 - Gold metal is only on the one control to press now and the armed token. On the Sin pick only Take is gold; its rules sheet keeps the gold panel it was approved with.
 - Words on the gold frame start on the wood, between the fleur ends (0.58 of the button's height in from each end); a long line steps its size down to fit there (`_fit_words`, never under 13).
 
-## Type rules (Stage 7c: proposed, not built; Ben approves the mockups before any of it is built)
-This replaces one rule Ben approved before and changes four colors. Named first, so they are not lost in the list:
-- "Gold has one job" (Controls, below) reads today as: gold, ink or metal, is only on the one thing to press and the armed token. Proposed: gold metal keeps that job alone; gold ink becomes the color of every label, ability name and button word. What is lost: gold words no longer mark the one thing to press; the gold frame, its fleur ends and the shine do that alone.
-- The gray muted (`#b9b0a6`) becomes a warm muted; bone on the big score becomes a warmer bone; the four seat colors change; pewter buttons' words go from bone to gold.
+## Type rules (Stage 7c, built in step 4)
+Ben, 2026-12-06: "are we adjusting text as well? still a lot here that doesnt match". On a card he picked all four: "Player colors", "Big headings", "Small labels", "Score and dice text". The fonts and the sizes stay as they are (Cinzel Bold; EB Garamond for every sentence, never under 16; 13, 16, 20, 40 and 56, at most five on a page; the Sin pick keeps its own, approved with it). All of it is live text with color and a shader: no painted pieces, no credits.
 
-Ben, 2026-12-06: "are we adjusting text as well? still a lot here that doesnt match". On a card he picked all four: "Player colors", "Big headings", "Small labels", "Score and dice text". The fonts and the sizes stay as they are (Cinzel Bold; EB Garamond for every sentence, never under 16; 13, 16, 20, 40 and 56, at most five on a page; the Sin pick keeps its own, approved with it). All of it is live text with color and a shader: no painted pieces, no credits. The inventory of every text style as built is section 6 of `build/main_screen/ui_inventory.md`; the mockups are in `build/main_screen/stage7c/mockups/`.
+The styles live in one place, `ui/kit.gd` ("The text styles"): one ink for each job a text does (`Kit.INK`, read with `Kit.ink("label")`; a job that is not there is an error), the four seat colors (`Kit.SEATS`), and the gold leaf (`Kit.gilt`). The table screen's color names (`BONE`, `GOLD`, `MUTED`, `SEAT_COLORS`, `DANGER`, `BORROWED`, `VERSION_INK`) point at the kit's, so every screen, the Sin pick, the match log and the room's version line included, reads its text styles from there. A text is given its style where it is made.
 
-| Role | Font, size | Color | What it is on |
+Ben's card answers on the mockups (2026-12-06), then on three gaps found during the build:
+- Headings: "Mixed (Rec.)". Player names engraved in their seat color; PURGATORY engraved in red; gold leaf for FINAL ROUND and the win title. During the build: "Page and card titles: gold leaf, as in the approved mockups. "Only" in my heading answer meant the colored headings: names in seat color, PURGATORY in red, the win title in gold leaf. FINAL ROUND is gold leaf too."
+- Gold words: "Gold for labels only (Rec.)". Gold ink on the round line and section labels (the Test notes labels and lead phrases included); bone words on pewter buttons and tokens, the plates' scores and POT; the gold frame's own words stay gold. During the build: "Gold small texts: the section labels (PLAYERS, ENTANGLING ALLURE) and ability names on cards (Sin card and choice card, matching the Sin pick). Win screen scores stay bone; How to play's page count goes warm muted."
+- The rest: "Yes to all (Rec.)": the jewel-tone seat colors, the warm muted and warm bone text, styled die tags. During the build: "Die tags: kit wood tags as you recommended (orange rim for borrowed, bone rim for Feast's POT +90, bone words; NEW / FROM P2 / NEXT TURN in warm muted, orange while arriving)."
+
+This replaced one rule Ben approved before and changed colors. Named here so they are not lost in the list:
+- "Gold has one job" (Controls, below) read: gold, ink or metal, is only on the one thing to press and the armed token. Now gold metal keeps that job alone, and gold ink also names things (leaf headings, the round line, section labels, ability names on cards). What is lost: gold words no longer mark the one thing to press by themselves.
+- The gray muted (`#b9b0a6`) is now a warm muted; the big score went from bone to warm bone; the four seat colors changed; the win title went from the winner's seat color to gold leaf (the winner's window and the standings still carry the seat color).
+
+| Job (`Kit.INK`) | Font, size | Ink | What it is on |
 |---|---|---|---|
-| Big heading | Cinzel Bold 20 (titles), 13 (FINAL ROUND), 40 | gilt: gold leaf, by shader | a page's or a card's title (New match, How to play, Menu, Match log, Test notes, Restart the match?, a Sin's card), FINAL ROUND · BEAT n. A player's name as a heading (pass page, win title, the secret pick, a choice) and PURGATORY: the same engraving, in gold leaf or in their own color (open: Ben's choice between the two mockups) |
-| Label | Cinzel Bold 13 (16 on a page) | gold `#d8b15a` | ROUND 4 · TO 1000, PLAYERS, ENTANGLING ALLURE, PASS THE PHONE TO, POT n, n / 8, a plate's score, the standings' scores |
-| Ability name, button words | Cinzel Bold 13 (tokens, Menu, Spark), 16 (page buttons), 20 (the bottom button) | gold; bone on the red wood of a confirm's go-on button (gold there is 4.4 : 1, under the 4.5 mark) | every token and button |
-| Second line of a token, a name field's "Player n" | Cinzel Bold 13, 16 | warm muted `#c2b49a` | "Free", "50 points", "Always on" |
-| Sentence | Garamond 16 (20 on How to play's card) | cream: bone `#efe6d2`, as on the Sin pick | hints, results, card words, rules |
-| Secondary sentence | Garamond 16 | warm muted `#c2b49a` | "780 → 870", "Pass the phone to", "Pride · 0 points" |
-| Score | Cinzel Bold 56 (40 on a short table) | warm bone `#f2e2bd`, flat (no gilt: gilt is for headings) | the turn's score on the table |
-| A seat | as the text it is | its jewel tone | name tags, "Player 1 · Wrath", "Your turn", "Choosing", the standings, the active window's edge, a choice button's rim |
-| Meaning colors | unchanged | leader silver, targetable teal, borrowed orange, danger red | as now |
+| title | Cinzel Bold 20 (22 and 30 on the Sin pick), 13 (FINAL ROUND), 40 (the win title) | gold leaf (`Kit.gilt`), on gold `#d8b15a` | a page's or a card's title (New match, How to play, Menu, Match log, Test notes, Restart the match? and the other confirms, a Sin's card, the Sin's name and its rules sheet's title on the Sin pick), FINAL ROUND · BEAT n, Player n wins |
+| a name as a heading | Cinzel Bold 40 (the pass page), 20 (the secret pick) | engraved in the seat's color (`Kit.gilt(label, true)`) | the player's name on the pass page and the secret pick |
+| PURGATORY | Cinzel Bold 40 | engraved in danger red | the band on the table |
+| label | Cinzel Bold 13 (16 on Test notes) | gold `#d8b15a`, flat | ROUND 4 · TO 1000, PLAYERS, ENTANGLING ALLURE, the Test notes heading, section labels and lead phrases |
+| ability | Cinzel Bold 13 (a choice card), 16 (a Sin's card, the Sin pick) | gold, flat | an ability's or a choice's name on a card: a Sin's card, the choice buttons on the table (Lose 50, Lend a die, a copy's name), the Sin pick |
+| frame | Cinzel Bold 20 or 16 (stepped down to fit), 13 (the armed token) | gold | the gold frame's own words, the armed token's |
+| button | Cinzel Bold 13 (tokens, Menu, Spark), 16 (page buttons) | bone `#efe6d2` | words on a pewter or red button and on a token; a die's tag |
+| plate | Cinzel Bold 13, 16 | bone | a plate's score, POT n, the standings' scores on the win screen |
+| body | Garamond 16 (20 on How to play's card) | bone (cream) | hints, results, card words, rules |
+| muted | Garamond 16; Cinzel Bold 13, 16 | warm muted `#c2b49a` | secondary sentences ("780 → 870", "Pass the phone to", "Pride · 0 points"), a token's second line ("Free", "50 points", "Always on"), a name field's "Player n", How to play's page count, a Sin's name under its window, the words on a dashed slot (NEW, FROM P2, NEXT TURN; orange while arriving), the room's version line |
+| score | Cinzel Bold 56 (40 on a tight table) | warm bone `#f2e2bd`, flat (leaf is for headings) | the turn's score on the table |
+| a seat | as the text it is | its jewel tone, flat under 20 points | name tags, "Player 1 · Wrath", "Your turn", "Choosing", the standings' names, who chooses on a choice card, the active window's edge, a choice button's rim |
+| meaning colors | unchanged | leader silver, targetable teal, borrowed orange, danger red | as before |
 
-- Gold's job, as the rule would read: gold metal (the frame with fleur ends and the shine, and the armed token's pill) is only on the one control to press now and the armed token. Gold ink names things: a heading in leaf, a label, an ability, a button's words. It does not say "press this" and it does not compete with the gold frame, which is the only gold metal on a page and the only thing that moves. The score is warm bone, not gold.
-- Gilt (`scratch/stage7c/type_screen.gd`, `GILT_SHADER`; a mockup, to be built where each heading is made). `Room.LETTER_SHADER` lights a painted picture through a mask of its letters; live text has no picture, so its approach is reused with the glyphs as the mask: a gradient down each line of leaf (pale `#ffe9a8` at the capitals' top, `#e2b85c`, deep `#a8742c` at their foot) with a fine grain; the edges of each letter that face up and left take a glint and the edges facing down and right a shade (LETTER_SHADER's edges facing a candle); no channel is pushed past 1 (its headroom rule); a dark shadow a little under the letters for the engraving's depth. In a color, the three tones are made from that color. It does not move, so there is nothing to hold for Reduce Motion. What the mockup leaves for the build: the shadow is the Label's own shadow, told apart in the shader by its darkness; the build should draw it as a separate pass.
-- Seat colors: rose `#f08ba4`, sapphire `#7fb5db`, emerald `#34c771`, amethyst `#bb94ff` (today pink `#ff8fc7`, blue `#6fb8ff`, green `#7fe08a`, violet `#c3a0ff`). Checked by `scratch/stage7c/seat_colors.py` (CIE Lab dE76 between two seats, seen normally and with deuteranopia and protanopia simulated, Machado, Oliveira and Fernandes 2009, full severity): the closest two are 50 apart normally, 20 with deuteranopia, 20 with protanopia; today's are 34, 3.4 and 6.9 (blue and violet). The closest to a color that already means something (gold, teal, orange, danger, silver, bone): 23, 13 and 9.8. They are darker than today's (luminance 0.39 to 0.43; today 0.44 to 0.60) and no darker: under 0.385 a seat's words on a wood strip fall under 4.5 : 1. A seat is never told by color alone: its name or tag is beside it.
-- Contrast, measured on the mockup with the candlelight at its brightest swell and the shine's band over the gold frame's words (`scratch/stage7c/contrast_shots.gd`, `contrast.py` -> `build/main_screen/stage7c/contrast.txt`; iPhone and SE): no text under its mark, but for the 17 texts behind the confirm card's scrim (covered; the same 17 as in Stage 7b's check). The seat colors as flat text against the brightest ground measured under seat-colored text: 4.8 to 5.2 on a wood strip, 6.3 to 6.8 on the felt, 6.5 to 7.0 on the dark page, 7.0 to 7.6 on a candlelit page. No seat color is drawn as words on a plate: a plate's name tag sits on the page, and the leader's plate is silver.
-- Not in the mockup: the die tags (the borrowed die's orange tag, Feast's POT +90, NEW, FROM P2).
+- Gold's job: see Controls ("Gold has one job as metal and one as ink").
+- Gold leaf (`Kit.gilt`, `Kit.gilt_shader`; the mockup's shader, `scratch/stage7c/type_screen.gd`). `Room.LETTER_SHADER` lights a painted picture through a mask of its letters; live text has no picture, so its approach is used with the glyphs as the mask: a gradient down each line of leaf (pale `#ffe9a8` at the capitals' top, `#e2b85c`, deep `#a8742c` at their foot) with a fine grain; the edges of each letter that face up and left take a glint and the edges facing down and right a shade; no channel is pushed past 1 (LETTER_SHADER's headroom rule). Engraved in a color, the three tones are made from that color. The engraving's depth is its own pass: a second label under the heading (meta `gilt_shadow`), the same words a little lower in a dark ink, made the same as the heading at each of its redraws, so a heading whose words or size change later keeps its shadow; it is not a text of its own, and a check that walks every Label skips it by that meta. The leaf does not move, so there is nothing to hold for Reduce Motion. It reads each glyph's neighbors in the font's atlas for the glint and the shade; it has run on this PC's GPU only (Vulkan, Mobile renderer), not on a phone.
+- Seat colors: rose `#f08ba4`, sapphire `#7fb5db`, emerald `#34c771`, amethyst `#bb94ff` (before Stage 7c: pink `#ff8fc7`, blue `#6fb8ff`, green `#7fe08a`, violet `#c3a0ff`). Checked by `scratch/stage7c/seat_colors.py` (CIE Lab dE76 between two seats, seen normally and with deuteranopia and protanopia simulated, Machado, Oliveira and Fernandes 2009, full severity): the closest two are 50 apart normally, 20 with deuteranopia, 20 with protanopia; the old set's were 34, 3.4 and 6.9 (blue and violet). The closest to a color that already means something (gold, teal, orange, danger, silver, bone): 23, 13 and 9.8. They are darker than the old set (luminance 0.39 to 0.43; before 0.44 to 0.60) and no darker: under 0.385 a seat's words on a wood strip fall under 4.5 : 1. A seat is never told by color alone: its name or tag is beside it. The check is a simulation, not a test with color-blind players.
+- Contrast: measured on the built game with the candlelight at its brightest swell and the shine's band over the gold frame's words (`scratch/stage7c/contrast_shots.gd` with `screen=res://scratch/stage7b/bright.gd`, then `scratch/stage7c/built_contrast.py` -> `build/main_screen/stage7c/contrast_built.txt`; iPhone and SE; the states of the mockups, so not every page). Against the brightest 5% under each text: no text under its mark, but for the 17 turn-screen texts behind the confirm card's scrim (covered; the same 17 as in Stage 7b's check) and the tokens drawn off (exempt). The lowest small text on the table 5.5 ("780, no score this turn"). Gold leaf: titles 8.3 to 8.5, FINAL ROUND 7.1, Player 2 wins 9.7; a name engraved in its jewel tone 8.4 (40 pt) and 9.7 (20 pt); PURGATORY in red 6.0. Gold labels 9.1 on the page; an ability's name on a choice button 5.3. The gold frame's words with the stronger shine over them: 5.3 (16 pt) and 5.4 (20 pt). The score in warm bone 13.3. Seat colors as flat text against the brightest ground measured under seat-colored text: 4.8 to 5.2 on a wood strip, 6.2 to 6.7 on the felt, 6.5 to 7.0 on the dark page, 7.0 to 7.6 on a candlelit page. No seat color is drawn as words on a plate: a plate's name tag sits on the page, and the leader's plate is silver. Not in those states, so not measured: the die tags, the Sin pick's leaf (the Sin pick's own check, `tools/picker_contrast.py`, covers its texts).
+- Left as they were, not named by any answer: the Sin pick's "PLAYER n" line at its top and TAKEN BY Pn (bone), and a name typed into a name field (bone).
 
 ## Points and shapes
 Every size on this page is in layout points. The game reads the screen's size in real points (on a phone or tablet: the window's pixels divided by the screen's scale; in the tests and screenshots: the faked device) and picks the layout scale from it:
@@ -91,10 +102,11 @@ Behind the board (Stage 6b, Ben, 2026-12-05: "Candlelight only"; it replaces Sta
 
 The same candlelight is behind pass the phone, the secret pick, the win screen, How to play, the match log and Test notes (Stage 7b, Ben, 2026-12-06: "Yes (Rec.)"), with its pool on the page's subject: the player's window, the dice to pick from, the rule's card, the log's list, the notes card (`_page_bg`; `page_glow` is the light of the page filled last). Setup and a Sin's card have it too (Stage 7c, Ben, 2026-12-06: "Yes, both (Rec.)"): on setup the pool is on the player count, the two start buttons and the name fields, on a Sin's card it is on the card. The cards over the turn screen (the Menu, the confirm) have none.
 
-- Roomy (a table 230 or taller; the window zone makes it 245.5 or taller in portrait): 14 pt padding; the name and Sin (16) on the top line; the score under it (56 in a 60 row, bone: the roll's value after the roll, your total before it, 0 in Purgatory); the line under the score (16, one line: 880 → 1000 and what the roll did); the band (44); the pot at the top right (a round dish, 56); the dice along the bottom (56 pt, larger where the table has free height, see Dice).
-- Tight (under 230): 8 pt padding; the score (40, 120 wide) with the line beside it on two lines; no name line (the lit seat and its plate name the player); the band; the pot 48; the dice 48 or larger.
+- The inset (Stage 7c; Ben, 2026-12-06, on the header block: "this area is also oddly spaced"): everything on the felt (the name, the score, its line, the dice, the pot) starts one inset from the rim's inner edge: 8 on a roomy table (17 from the table's edge), 4 on a tight one (10 from its edge). Ben's cards during the build: "one inset for everything on the felt, 8 pt gaps between dice, dice at 4 players 59 on the iPhone", "The 60 was a proposal number, not a requirement", and "4 pt inset on the SE's short table, 8 pt on the roomy table. SE dice at 4 players 55. Same inset for everything on the felt within each table size." The header's gaps are set between the letters' ink, not their line boxes (`NAME_INK_TOP`, `SCORE_INK`, `LINE_INK_TOP` in `ui/table_screen.gd` say where each text's ink sits in its row; measured on screen by `scratch/stage7c/header_shots.gd` and `header_boxes.py`; a new font or size means measuring them again).
+- Roomy (a table 230 or taller; the window zone makes it 245.5 or taller in portrait): the name and Sin (16) on the top line, its capitals' top on the inset; 8 under them, ink to ink, the score (56 in a 60 row, warm bone: the roll's value after the roll, your total before it, 0 in Purgatory); 4 under the score's digits, the line that belongs to it (16, one line: 880 → 1000 and what the roll did); the band (44; 125 from the table's top, where it was but for 3); the pot at the top right (a round dish, 56), its top on the name's cap height (the choice made of the two the fix offered: the dish's top and the name's capitals start on the same line, the inset); the dice along the bottom (56 pt, larger where the table has free height, see Dice).
+- Tight (under 230): the score (40, 120 wide), its digits' top on the inset, with the line beside it on two lines; no name line (the lit seat and its plate name the player); the pot 48, its top on the same line as the score's digits; the band 2 under the pot; the dice 48 or larger.
 - The band is the only place a card or PURGATORY goes, so nothing ever covers the pot, the score, the line or the rolled dice. Empty, it is part of the table.
-- Dice: full size is the base (56 roomy, 48 tight) grown into the table's free height under the band (4 of it kept), never past five across and never over 72 (60 on a 393-wide phone at 4 players, 59 on the SE at 4). 1 to 5 at full size, left to right from the same place; 6 or more in the same row, smaller. Dice taken or lent this turn wait as dashed slots marked FROM P2 (or NEXT TURN); a die bought waits dashed, marked NEW. A borrowed die has an orange outline and a tag (P2 · turns left) along its foot, its pips drawn above the tag.
+- Dice: full size is the base (56 roomy, 48 tight) grown into the table's free height under the band (4 of it kept), never past five across and never over 72 (59 on a 393-wide phone at 4 players, 55 on the SE at 4; 60 and 59 until Stage 7c's inset). 1 to 5 at full size, left to right from the same place; 6 or more in the same row, smaller. Dice taken or lent this turn wait as dashed slots marked FROM P2 (or NEXT TURN); a die bought waits dashed, marked NEW. A borrowed die has an orange outline and a tag (P2 · turns left) along its foot, its pips drawn above the tag; the tag is the kit's wood in a thin orange rim with bone words, and Feast's tag (POT +90, across the top of the die it will give up) the same in a bone rim (Stage 7c; they were flat orange and bone boxes with dark words). The words on a dashed slot (NEW, FROM P2, NEXT TURN) are warm muted, orange while arriving.
 - Choice card (Strike, Deal, Grasp copies): in the band, its buttons the kit's wood in a thin rim of the chooser's seat colour, as wide as what is on it and centred: who chooses (or Copy) then two or three 44 pt buttons. It is written for the player who chooses: Lose 50 or Pay 50; Lend a die, P1's next 2 turns. While it is up the hint says what happened (Player 1 used Vengeful Strike on Player 2.), not the choice again.
 
 ## Controls
@@ -103,7 +115,7 @@ The same candlelight is behind pass the phone, the secret pick, the win screen, 
 - Armed: the armed token is the gold pill and says Armed in gold; Feast and Superiority (and a Grasp copy of Feast or Slow Drip) are confirmed on the bottom button; Cancel, pewter, takes the third place (Buy a die's). The gold frame is only on the bottom button.
 - Bottom button: the turn's action (Roll, Roll to escape, Score the roll, End turn, Roll with Hubris, Roll with Glance). While an armed ability waits for a tap on a window, a choice or a confirm, it is not shown; its space is kept.
 - Spark of Rage on another's turn is a pewter button in Wrath's strip; armed, it says Cancel.
-- Gold has one job: the one thing to press now (the bottom button, Confirm, the armed token). The score is bone.
+- Gold has one job as metal and one as ink (Stage 7c; Ben, 2026-12-06: "Gold for labels only (Rec.)"). Gold metal (the frame with fleur ends and the shine, and the armed token's pill) is only on the one control to press now and the armed token; the frame's and the armed token's own words are gold. Gold ink names things and is never pressed: a heading in gold leaf, the round line, a section label, an ability's name on a card. Every other button and token (pewter, red) has bone words, as do the plates' scores and POT. The score is warm bone. What changed from the rule as Ben approved it before ("gold, ink or metal, is only on the one thing to press and the armed token"): gold words no longer mark the thing to press by themselves; the gold frame, its fleur ends and the shine do.
 
 ## Motion
 - A roll: the dice pop in one after another on the table; the screen does not fade within a turn. The score, its line, the tokens and the bottom button show the result only once the last die has landed, and until then they take no taps (a second tap on Roll lands on nothing). The roller's plate keeps its old total, and the leader's crown and FINAL ROUND stay as they were, until the same moment; then the total counts up. A page built again before then (a Sin window tapped and its card closed) keeps the same deadline.
@@ -121,7 +133,7 @@ Every page is one column at most 430 points wide, centred, from 6 points under t
 - Setup: New match, one line on what to do, the players (2, 3 or 4), Deal them out and Pick Sins (gold) first; How to play opens the rules on the same card under them (the line stays, so nothing above the rules moves), and Back takes How to play's place, so Main menu and the last match's log under them do not move. The rules show whole with nothing to scroll at every size: the title sits 6 over them, and the eight lines are 8 apart, or less where the screen is short (about 4.5 on the iPhone SE and the Duo folded, never under 2); the type stays 16.
 - Sin pick: whose pick and Back; one line; the seven windows in two rows, 4 then 3 (a taken one dimmed with its player under it), as large as the page allows: 4 across the screen's width (wider than the column on an iPad), and no taller than what is left once the tallest of the seven Sin cards at that width (measured, about 290 to 360 points) and Take have their room; never under 64 wide; the tapped Sin's card, whole, with nothing to scroll; Take once a Sin is tapped (no label stands in for it before). Only on the iPhone SE and the Duo folded do the windows stop at 64; there the page's gaps tighten (12 to 8, between the two rows 8 to 4), and the card scrolls only if it still does not fit (Greed and Gluttony fit on the SE, and Sloth too on the Duo folded). While more of the card is below, its box fades at the foot into the page colour (36 points, drawn), so no line is cut hard; there is no fade and no scroll bar when the card fits. Tapping a Sin moves no window.
 - Match log: the title, one line on how to read it, the moves newest first in a scrolling list at 16, Copy log and Close.
-- Confirm, Menu and Test notes: a card (the kit's pewter panel) in the middle of the screen, its words at most 360 wide: the title at 20, the words at 16, the buttons (the confirm's go-on button on red wood). The Menu and the confirm sit over the dimmed screen; Test notes sits over the candlelight. The notes card draws `docs/what-to-test.md` by the shape of its lines (Stage 7c, Ben, 2026-12-06: "better formatting for the test notes. It's a big wall of text right now"; `TableScreen.notes_items`): the file's first line is the heading (gold Cinzel Bold 16); a line ending in ":" is a section label (bone Cinzel Bold 16, more room above it); a line starting "- " is a bullet with a hanging indent and room between items, and a phrase of up to 28 characters before its first ": " is its lead, drawn on its own line in gold Cinzel Bold 13 above the sentence; every sentence is cream Garamond 16; the list scrolls. The file itself stays plain text, because it is also TestFlight's What to Test.
+- Confirm, Menu and Test notes: a card (the kit's pewter panel) in the middle of the screen, its words at most 360 wide: the title at 20, the words at 16, the buttons (the confirm's go-on button on red wood). The Menu and the confirm sit over the dimmed screen; Test notes sits over the candlelight. The notes card draws `docs/what-to-test.md` by the shape of its lines (Stage 7c, Ben, 2026-12-06: "better formatting for the test notes. It's a big wall of text right now"; `TableScreen.notes_items`): the file's first line is the heading (gold Cinzel Bold 16); a line ending in ":" is a section label (gold Cinzel Bold 16 since Stage 7c step 4, more room above it); a line starting "- " is a bullet with a hanging indent and room between items, and a phrase of up to 28 characters before its first ": " is its lead, drawn on its own line in gold Cinzel Bold 13 above the sentence; every sentence is cream Garamond 16; the list scrolls. The file itself stays plain text, because it is also TestFlight's What to Test.
 - Title: the picture fills the screen; the name in Cinzel Bold where the picture leaves room for it, sized to the width; Play (gold), How to play, Last match log, Test notes and the version under it, moved up where the screen is too short so all of it stays in the safe area.
 - Secret pick (Entangling Allure): who picks, "Pick 1 of your dice in secret.", their dice (56, pips) to tap, each in a 64 x 82 slot; the chosen one gets a frame around it, the kit's thin rim alone in bone (Stage 7c, Ben, 2026-12-06: "Keep, fix PICKED (Rec.)"; 66 points square, about 3 points of metal, a dark gap of 2 between it and the die, so it shows on a bone die and an outlined one) and PICKED under it, the others dim to 45% (shape, a word and brightness, not colour alone; not gold); the other picker's dice (24), what is at stake, then Lock in (gold once a die is chosen); Cancel when Lust picks first at two players.
 
@@ -155,12 +167,12 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | hint | 16, 641.9, 361 x 44 |
 | tokens | 16, 693.9, 361 x 56 |
 | bottom button | 16, 757.9, 361 x 52 |
-| table: name | 30, 402.4, 269 x 20 |
-| table: score | 30, 424.4, 269 x 60 |
-| table: line | 30, 490.4, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 516.4, 333 x 44 |
-| table: pot | 307, 402.4, 56 x 56 |
-| table: dice (die 56) | 30, 563.9, 333 x 56 |
+| table: name | 33, 402.1, 263 x 20 |
+| table: score | 33, 417.4, 263 x 60 |
+| table: line | 33, 468.1, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 513.4, 327 x 44 |
+| table: pot | 304, 405.4, 56 x 56 |
+| table: dice (die 56) | 33, 560.9, 327 x 56 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -177,12 +189,12 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | hint | 16, 641.9, 361 x 44 |
 | tokens | 16, 693.9, 361 x 56 |
 | bottom button | 16, 757.9, 361 x 52 |
-| table: name | 30, 402.4, 269 x 20 |
-| table: score | 30, 424.4, 269 x 60 |
-| table: line | 30, 490.4, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 516.4, 333 x 44 |
-| table: pot | 307, 402.4, 56 x 56 |
-| table: dice (die 56) | 30, 563.9, 333 x 56 |
+| table: name | 33, 402.1, 263 x 20 |
+| table: score | 33, 417.4, 263 x 60 |
+| table: line | 33, 468.1, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 513.4, 327 x 44 |
+| table: pot | 304, 405.4, 56 x 56 |
+| table: dice (die 56) | 33, 560.9, 327 x 56 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -190,7 +202,7 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | P2 | 144.1, 117, 104.8 x 134.4 | 139, 255.4, 115 x 22 | 139, 281.4, 115 x 51 | 139, 336.4, 115 x 44 |
 | P3 | 267.1, 117, 104.8 x 134.4 | 262, 255.4, 115 x 22 | 262, 281.4, 115 x 51 | 262, 336.4, 115 x 44 |
 
-4 players: window zone 108 tall; the table roomy (score 56, die 60).
+4 players: window zone 108 tall; the table roomy (score 56, die 59).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -200,12 +212,12 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | hint | 16, 641.9, 361 x 44 |
 | tokens | 16, 693.9, 361 x 56 |
 | bottom button | 16, 757.9, 361 x 52 |
-| table: name | 30, 376, 269 x 20 |
-| table: score | 30, 398, 269 x 60 |
-| table: line | 30, 464, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 490, 333 x 44 |
-| table: pot | 307, 376, 56 x 56 |
-| table: dice (die 60) | 30, 559.9, 333 x 60 |
+| table: name | 33, 375.7, 263 x 20 |
+| table: score | 33, 391, 263 x 60 |
+| table: line | 33, 441.7, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 487, 327 x 44 |
+| table: pot | 304, 379, 56 x 56 |
+| table: dice (die 59) | 33, 557.9, 327 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -228,11 +240,11 @@ Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real point
 | hint | 16, 499, 343 x 44 |
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
-| table: score | 24, 337, 120 x 44 |
-| table: line | 152, 337, 143 x 44 |
-| table: band (card, PURGATORY) | 24, 387, 327 x 44 |
-| table: pot | 303, 337, 48 x 48 |
-| table: dice (die 48) | 24, 435, 327 x 48 |
+| table: score | 26, 332.6, 120 x 44 |
+| table: line | 154, 332.6, 139 x 44 |
+| table: band (card, PURGATORY) | 26, 389, 323 x 44 |
+| table: pot | 301, 339, 48 x 48 |
+| table: dice (die 48) | 26, 433, 323 x 48 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -249,11 +261,11 @@ Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real point
 | hint | 16, 499, 343 x 44 |
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
-| table: score | 24, 337, 120 x 44 |
-| table: line | 152, 337, 143 x 44 |
-| table: band (card, PURGATORY) | 24, 387, 327 x 44 |
-| table: pot | 303, 337, 48 x 48 |
-| table: dice (die 48) | 24, 435, 327 x 48 |
+| table: score | 26, 332.6, 120 x 44 |
+| table: line | 154, 332.6, 139 x 44 |
+| table: band (card, PURGATORY) | 26, 389, 323 x 44 |
+| table: pot | 301, 339, 48 x 48 |
+| table: dice (die 48) | 26, 433, 323 x 48 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -261,7 +273,7 @@ Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real point
 | P2 | 143, 78, 88.9 x 114 | 133, 196, 109 x 22 | 133, 222, 109 x 51 | 133, 277, 109 x 44 |
 | P3 | 260, 78, 88.9 x 114 | 250, 196, 109 x 22 | 250, 222, 109 x 51 | 250, 277, 109 x 44 |
 
-4 players: window zone 102.2 tall; the table tight (score 40, die 59).
+4 players: window zone 102.2 tall; the table tight (score 40, die 55).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -271,11 +283,11 @@ Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real point
 | hint | 16, 499, 343 x 44 |
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
-| table: score | 24, 325.2, 120 x 44 |
-| table: line | 152, 325.2, 143 x 44 |
-| table: band (card, PURGATORY) | 24, 375.2, 327 x 44 |
-| table: pot | 303, 325.2, 48 x 48 |
-| table: dice (die 59) | 24, 424, 327 x 59 |
+| table: score | 26, 320.8, 120 x 44 |
+| table: line | 154, 320.8, 139 x 44 |
+| table: band (card, PURGATORY) | 26, 377.2, 323 x 44 |
+| table: pot | 301, 327.2, 48 x 48 |
+| table: dice (die 55) | 26, 426, 323 x 55 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -298,12 +310,12 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | hint | 16, 647.7, 361 x 44 |
 | tokens | 16, 699.7, 361 x 56 |
 | bottom button | 16, 763.7, 361 x 52 |
-| table: name | 30, 408.2, 269 x 20 |
-| table: score | 30, 430.2, 269 x 60 |
-| table: line | 30, 496.2, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 522.2, 333 x 44 |
-| table: pot | 307, 408.2, 56 x 56 |
-| table: dice (die 56) | 30, 569.7, 333 x 56 |
+| table: name | 33, 407.9, 263 x 20 |
+| table: score | 33, 423.2, 263 x 60 |
+| table: line | 33, 473.9, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 519.2, 327 x 44 |
+| table: pot | 304, 411.2, 56 x 56 |
+| table: dice (die 56) | 33, 566.7, 327 x 56 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -320,12 +332,12 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | hint | 16, 647.7, 361 x 44 |
 | tokens | 16, 699.7, 361 x 56 |
 | bottom button | 16, 763.7, 361 x 52 |
-| table: name | 30, 408.2, 269 x 20 |
-| table: score | 30, 430.2, 269 x 60 |
-| table: line | 30, 496.2, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 522.2, 333 x 44 |
-| table: pot | 307, 408.2, 56 x 56 |
-| table: dice (die 56) | 30, 569.7, 333 x 56 |
+| table: name | 33, 407.9, 263 x 20 |
+| table: score | 33, 423.2, 263 x 60 |
+| table: line | 33, 473.9, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 519.2, 327 x 44 |
+| table: pot | 304, 411.2, 56 x 56 |
+| table: dice (die 56) | 33, 566.7, 327 x 56 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -333,7 +345,7 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | P2 | 140.4, 113.4, 112.2 x 143.8 | 139, 261.2, 115 x 22 | 139, 287.2, 115 x 51 | 139, 342.2, 115 x 44 |
 | P3 | 263.4, 113.4, 112.2 x 143.8 | 262, 261.2, 115 x 22 | 262, 287.2, 115 x 51 | 262, 342.2, 115 x 44 |
 
-4 players: window zone 108 tall; the table roomy (score 56, die 60).
+4 players: window zone 108 tall; the table roomy (score 56, die 59).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -343,12 +355,12 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | hint | 16, 647.7, 361 x 44 |
 | tokens | 16, 699.7, 361 x 56 |
 | bottom button | 16, 763.7, 361 x 52 |
-| table: name | 30, 372.4, 269 x 20 |
-| table: score | 30, 394.4, 269 x 60 |
-| table: line | 30, 460.4, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 486.4, 333 x 44 |
-| table: pot | 307, 372.4, 56 x 56 |
-| table: dice (die 60) | 30, 565.7, 333 x 60 |
+| table: name | 33, 372.1, 263 x 20 |
+| table: score | 33, 387.4, 263 x 60 |
+| table: line | 33, 438.1, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 483.4, 327 x 44 |
+| table: pot | 304, 375.4, 56 x 56 |
+| table: dice (die 59) | 33, 563.7, 327 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -371,12 +383,12 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | hint | 16, 645.2, 361 x 44 |
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
-| table: name | 30, 405.7, 269 x 20 |
-| table: score | 30, 427.7, 269 x 60 |
-| table: line | 30, 493.7, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 519.7, 333 x 44 |
-| table: pot | 307, 405.7, 56 x 56 |
-| table: dice (die 56) | 30, 567.2, 333 x 56 |
+| table: name | 33, 405.4, 263 x 20 |
+| table: score | 33, 420.7, 263 x 60 |
+| table: line | 33, 471.4, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 516.7, 327 x 44 |
+| table: pot | 304, 408.7, 56 x 56 |
+| table: dice (die 56) | 33, 564.2, 327 x 56 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -393,12 +405,12 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | hint | 16, 645.2, 361 x 44 |
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
-| table: name | 30, 405.7, 269 x 20 |
-| table: score | 30, 427.7, 269 x 60 |
-| table: line | 30, 493.7, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 519.7, 333 x 44 |
-| table: pot | 307, 405.7, 56 x 56 |
-| table: dice (die 56) | 30, 567.2, 333 x 56 |
+| table: name | 33, 405.4, 263 x 20 |
+| table: score | 33, 420.7, 263 x 60 |
+| table: line | 33, 471.4, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 516.7, 327 x 44 |
+| table: pot | 304, 408.7, 56 x 56 |
+| table: dice (die 56) | 33, 564.2, 327 x 56 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -406,7 +418,7 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | P2 | 143.4, 118.6, 106.1 x 136.1 | 139, 258.7, 115 x 22 | 139, 284.7, 115 x 51 | 139, 339.7, 115 x 44 |
 | P3 | 266.4, 118.6, 106.1 x 136.1 | 262, 258.7, 115 x 22 | 262, 284.7, 115 x 51 | 262, 339.7, 115 x 44 |
 
-4 players: window zone 108 tall; the table roomy (score 56, die 60).
+4 players: window zone 108 tall; the table roomy (score 56, die 59).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -416,12 +428,12 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | hint | 16, 645.2, 361 x 44 |
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
-| table: name | 30, 377.6, 269 x 20 |
-| table: score | 30, 399.6, 269 x 60 |
-| table: line | 30, 465.6, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 491.6, 333 x 44 |
-| table: pot | 307, 377.6, 56 x 56 |
-| table: dice (die 60) | 30, 563.2, 333 x 60 |
+| table: name | 33, 377.3, 263 x 20 |
+| table: score | 33, 392.6, 263 x 60 |
+| table: line | 33, 443.3, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 488.6, 327 x 44 |
+| table: pot | 304, 380.6, 56 x 56 |
+| table: dice (die 59) | 33, 561.2, 327 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -444,12 +456,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real poin
 | hint | 63.2, 661.3, 430 x 44 |
 | tokens | 63.2, 713.3, 430 x 56 |
 | bottom button | 63.2, 777.3, 430 x 52 |
-| table: name | 30, 376.7, 432.3 x 20 |
-| table: score | 30, 398.7, 432.3 x 60 |
-| table: line | 30, 464.7, 496.3 x 22 |
-| table: band (card, PURGATORY) | 30, 490.7, 496.3 x 44 |
-| table: pot | 470.3, 376.7, 56 x 56 |
-| table: dice (die 72) | 30, 567.3, 496.3 x 72 |
+| table: name | 33, 376.4, 426.3 x 20 |
+| table: score | 33, 391.7, 426.3 x 60 |
+| table: line | 33, 442.4, 490.3 x 22 |
+| table: band (card, PURGATORY) | 33, 487.7, 490.3 x 44 |
+| table: pot | 467.3, 379.7, 56 x 56 |
+| table: dice (die 72) | 33, 564.3, 490.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -466,12 +478,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real poin
 | hint | 63.2, 661.3, 430 x 44 |
 | tokens | 63.2, 713.3, 430 x 56 |
 | bottom button | 63.2, 777.3, 430 x 52 |
-| table: name | 30, 376.7, 432.3 x 20 |
-| table: score | 30, 398.7, 432.3 x 60 |
-| table: line | 30, 464.7, 496.3 x 22 |
-| table: band (card, PURGATORY) | 30, 490.7, 496.3 x 44 |
-| table: pot | 470.3, 376.7, 56 x 56 |
-| table: dice (die 72) | 30, 567.3, 496.3 x 72 |
+| table: name | 33, 376.4, 426.3 x 20 |
+| table: score | 33, 391.7, 426.3 x 60 |
+| table: line | 33, 442.4, 490.3 x 22 |
+| table: band (card, PURGATORY) | 33, 487.7, 490.3 x 44 |
+| table: pot | 467.3, 379.7, 56 x 56 |
+| table: dice (die 72) | 33, 564.3, 490.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -489,12 +501,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real poin
 | hint | 63.2, 661.3, 430 x 44 |
 | tokens | 63.2, 713.3, 430 x 56 |
 | bottom button | 63.2, 777.3, 430 x 52 |
-| table: name | 30, 376.7, 432.3 x 20 |
-| table: score | 30, 398.7, 432.3 x 60 |
-| table: line | 30, 464.7, 496.3 x 22 |
-| table: band (card, PURGATORY) | 30, 490.7, 496.3 x 44 |
-| table: pot | 470.3, 376.7, 56 x 56 |
-| table: dice (die 72) | 30, 567.3, 496.3 x 72 |
+| table: name | 33, 376.4, 426.3 x 20 |
+| table: score | 33, 391.7, 426.3 x 60 |
+| table: line | 33, 442.4, 490.3 x 22 |
+| table: band (card, PURGATORY) | 33, 487.7, 490.3 x 44 |
+| table: pot | 467.3, 379.7, 56 x 56 |
+| table: dice (die 72) | 33, 564.3, 490.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -517,12 +529,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | hint | 104.5, 663.6, 430 x 44 |
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
-| table: name | 30, 373.9, 515 x 20 |
-| table: score | 30, 395.9, 515 x 60 |
-| table: line | 30, 461.9, 579 x 22 |
-| table: band (card, PURGATORY) | 30, 487.9, 579 x 44 |
-| table: pot | 553, 373.9, 56 x 56 |
-| table: dice (die 72) | 30, 569.6, 579 x 72 |
+| table: name | 33, 373.6, 509 x 20 |
+| table: score | 33, 388.9, 509 x 60 |
+| table: line | 33, 439.6, 573 x 22 |
+| table: band (card, PURGATORY) | 33, 484.9, 573 x 44 |
+| table: pot | 550, 376.9, 56 x 56 |
+| table: dice (die 72) | 33, 566.6, 573 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -539,12 +551,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | hint | 104.5, 663.6, 430 x 44 |
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
-| table: name | 30, 373.9, 515 x 20 |
-| table: score | 30, 395.9, 515 x 60 |
-| table: line | 30, 461.9, 579 x 22 |
-| table: band (card, PURGATORY) | 30, 487.9, 579 x 44 |
-| table: pot | 553, 373.9, 56 x 56 |
-| table: dice (die 72) | 30, 569.6, 579 x 72 |
+| table: name | 33, 373.6, 509 x 20 |
+| table: score | 33, 388.9, 509 x 60 |
+| table: line | 33, 439.6, 573 x 22 |
+| table: band (card, PURGATORY) | 33, 484.9, 573 x 44 |
+| table: pot | 550, 376.9, 56 x 56 |
+| table: dice (die 72) | 33, 566.6, 573 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -562,12 +574,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | hint | 104.5, 663.6, 430 x 44 |
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
-| table: name | 30, 373.9, 515 x 20 |
-| table: score | 30, 395.9, 515 x 60 |
-| table: line | 30, 461.9, 579 x 22 |
-| table: band (card, PURGATORY) | 30, 487.9, 579 x 44 |
-| table: pot | 553, 373.9, 56 x 56 |
-| table: dice (die 72) | 30, 569.6, 579 x 72 |
+| table: name | 33, 373.6, 509 x 20 |
+| table: score | 33, 388.9, 509 x 60 |
+| table: line | 33, 439.6, 573 x 22 |
+| table: band (card, PURGATORY) | 33, 484.9, 573 x 44 |
+| table: pot | 550, 376.9, 56 x 56 |
+| table: dice (die 72) | 33, 566.6, 573 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -590,12 +602,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | hint | 69, 659.5, 430 x 44 |
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
-| table: name | 30, 378.8, 444 x 20 |
-| table: score | 30, 400.8, 444 x 60 |
-| table: line | 30, 466.8, 508 x 22 |
-| table: band (card, PURGATORY) | 30, 492.8, 508 x 44 |
-| table: pot | 482, 378.8, 56 x 56 |
-| table: dice (die 72) | 30, 565.5, 508 x 72 |
+| table: name | 33, 378.5, 438 x 20 |
+| table: score | 33, 393.8, 438 x 60 |
+| table: line | 33, 444.5, 502 x 22 |
+| table: band (card, PURGATORY) | 33, 489.8, 502 x 44 |
+| table: pot | 479, 381.8, 56 x 56 |
+| table: dice (die 72) | 33, 562.5, 502 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -612,12 +624,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | hint | 69, 659.5, 430 x 44 |
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
-| table: name | 30, 378.8, 444 x 20 |
-| table: score | 30, 400.8, 444 x 60 |
-| table: line | 30, 466.8, 508 x 22 |
-| table: band (card, PURGATORY) | 30, 492.8, 508 x 44 |
-| table: pot | 482, 378.8, 56 x 56 |
-| table: dice (die 72) | 30, 565.5, 508 x 72 |
+| table: name | 33, 378.5, 438 x 20 |
+| table: score | 33, 393.8, 438 x 60 |
+| table: line | 33, 444.5, 502 x 22 |
+| table: band (card, PURGATORY) | 33, 489.8, 502 x 44 |
+| table: pot | 479, 381.8, 56 x 56 |
+| table: dice (die 72) | 33, 562.5, 502 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -635,12 +647,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | hint | 69, 659.5, 430 x 44 |
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
-| table: name | 30, 378.8, 444 x 20 |
-| table: score | 30, 400.8, 444 x 60 |
-| table: line | 30, 466.8, 508 x 22 |
-| table: band (card, PURGATORY) | 30, 492.8, 508 x 44 |
-| table: pot | 482, 378.8, 56 x 56 |
-| table: dice (die 72) | 30, 565.5, 508 x 72 |
+| table: name | 33, 378.5, 438 x 20 |
+| table: score | 33, 393.8, 438 x 60 |
+| table: line | 33, 444.5, 502 x 22 |
+| table: band (card, PURGATORY) | 33, 489.8, 502 x 44 |
+| table: pot | 479, 381.8, 56 x 56 |
+| table: dice (die 72) | 33, 562.5, 502 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -653,7 +665,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 
 Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real points a layout point, so the layout is 393 x 883.6 points (insets 20.5, 17.1, 0, 0); portrait.
 
-2 players: window zone 150 tall; the table roomy (score 56, die 60).
+2 players: window zone 150 tall; the table roomy (score 56, die 59).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -663,19 +675,19 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | hint | 16, 690.4, 361 x 44 |
 | tokens | 16, 742.4, 361 x 56 |
 | bottom button | 16, 806.4, 361 x 52 |
-| table: name | 30, 379.5, 269 x 20 |
-| table: score | 30, 401.5, 269 x 60 |
-| table: line | 30, 467.5, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 493.5, 333 x 44 |
-| table: pot | 307, 379.5, 56 x 56 |
-| table: dice (die 60) | 30, 608.4, 333 x 60 |
+| table: name | 33, 379.2, 263 x 20 |
+| table: score | 33, 394.5, 263 x 60 |
+| table: line | 33, 445.2, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 490.5, 327 x 44 |
+| table: pot | 304, 382.5, 56 x 56 |
+| table: dice (die 59) | 33, 606.4, 327 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
 | P1 | 45.8, 78.5, 117 x 150 | 25.8, 232.5, 157 x 22 | 25.8, 258.5, 157 x 51 | 25.8, 313.5, 157 x 44 |
 | P2 | 230.3, 78.5, 117 x 150 | 210.3, 232.5, 157 x 22 | 210.3, 258.5, 157 x 51 | 210.3, 313.5, 157 x 44 |
 
-3 players: window zone 147.4 tall; the table roomy (score 56, die 60).
+3 players: window zone 147.4 tall; the table roomy (score 56, die 59).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -685,12 +697,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | hint | 16, 690.4, 361 x 44 |
 | tokens | 16, 742.4, 361 x 56 |
 | bottom button | 16, 806.4, 361 x 52 |
-| table: name | 30, 377, 269 x 20 |
-| table: score | 30, 399, 269 x 60 |
-| table: line | 30, 465, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 491, 333 x 44 |
-| table: pot | 307, 377, 56 x 56 |
-| table: dice (die 60) | 30, 608.4, 333 x 60 |
+| table: name | 33, 376.7, 263 x 20 |
+| table: score | 33, 392, 263 x 60 |
+| table: line | 33, 442.7, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 488, 327 x 44 |
+| table: pot | 304, 380, 56 x 56 |
+| table: dice (die 59) | 33, 606.4, 327 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -698,7 +710,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | P2 | 139, 78.5, 115 x 147.4 | 139, 230, 115 x 22 | 139, 256, 115 x 51 | 139, 311, 115 x 44 |
 | P3 | 262, 78.5, 115 x 147.4 | 262, 230, 115 x 22 | 262, 256, 115 x 51 | 262, 311, 115 x 44 |
 
-4 players: window zone 108 tall; the table roomy (score 56, die 60).
+4 players: window zone 108 tall; the table roomy (score 56, die 59).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -708,12 +720,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | hint | 16, 690.4, 361 x 44 |
 | tokens | 16, 742.4, 361 x 56 |
 | bottom button | 16, 806.4, 361 x 52 |
-| table: name | 30, 337.6, 269 x 20 |
-| table: score | 30, 359.6, 269 x 60 |
-| table: line | 30, 425.6, 333 x 22 |
-| table: band (card, PURGATORY) | 30, 451.6, 333 x 44 |
-| table: pot | 307, 337.6, 56 x 56 |
-| table: dice (die 60) | 30, 608.4, 333 x 60 |
+| table: name | 33, 337.3, 263 x 20 |
+| table: score | 33, 352.6, 263 x 60 |
+| table: line | 33, 403.3, 327 x 22 |
+| table: band (card, PURGATORY) | 33, 448.6, 327 x 44 |
+| table: pot | 304, 340.6, 56 x 56 |
+| table: dice (die 59) | 33, 606.4, 327 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -726,7 +738,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 
 Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real points a layout point, so the layout is 378 x 1158 points; portrait.
 
-2 players: window zone 150 tall; the table roomy (score 56, die 57).
+2 players: window zone 150 tall; the table roomy (score 56, die 56).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -736,19 +748,19 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | hint | 16, 962.1, 346 x 44 |
 | tokens | 16, 1014.1, 346 x 56 |
 | bottom button | 16, 1078.2, 346 x 52 |
-| table: name | 30, 383, 254 x 20 |
-| table: score | 30, 405, 254 x 60 |
-| table: line | 30, 471, 318 x 22 |
-| table: band (card, PURGATORY) | 30, 497, 318 x 44 |
-| table: pot | 292, 383, 56 x 56 |
-| table: dice (die 57) | 30, 658, 318 x 57 |
+| table: name | 33, 382.7, 248 x 20 |
+| table: score | 33, 398, 248 x 60 |
+| table: line | 33, 448.7, 312 x 22 |
+| table: band (card, PURGATORY) | 33, 494, 312 x 44 |
+| table: pot | 289, 386, 56 x 56 |
+| table: dice (die 56) | 33, 656, 312 x 56 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
 | P1 | 42, 82, 117 x 150 | 22, 236, 157 x 22 | 22, 262, 157 x 51 | 22, 317, 157 x 44 |
 | P2 | 219, 82, 117 x 150 | 199, 236, 157 x 22 | 199, 262, 157 x 51 | 199, 317, 157 x 44 |
 
-3 players: window zone 141 tall; the table roomy (score 56, die 57).
+3 players: window zone 141 tall; the table roomy (score 56, die 56).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -758,12 +770,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | hint | 16, 962.1, 346 x 44 |
 | tokens | 16, 1014.1, 346 x 56 |
 | bottom button | 16, 1078.2, 346 x 52 |
-| table: name | 30, 374, 254 x 20 |
-| table: score | 30, 396, 254 x 60 |
-| table: line | 30, 462, 318 x 22 |
-| table: band (card, PURGATORY) | 30, 488, 318 x 44 |
-| table: pot | 292, 374, 56 x 56 |
-| table: dice (die 57) | 30, 649, 318 x 57 |
+| table: name | 33, 373.7, 248 x 20 |
+| table: score | 33, 389, 248 x 60 |
+| table: line | 33, 439.7, 312 x 22 |
+| table: band (card, PURGATORY) | 33, 485, 312 x 44 |
+| table: pot | 289, 377, 56 x 56 |
+| table: dice (die 56) | 33, 647, 312 x 56 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -771,7 +783,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | P2 | 134, 82, 110 x 141 | 134, 227, 110 x 22 | 134, 253, 110 x 51 | 134, 308, 110 x 44 |
 | P3 | 252, 82, 110 x 141 | 252, 227, 110 x 22 | 252, 253, 110 x 51 | 252, 308, 110 x 44 |
 
-4 players: window zone 103.2 tall; the table roomy (score 56, die 57).
+4 players: window zone 103.2 tall; the table roomy (score 56, die 56).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -781,12 +793,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | hint | 16, 962.1, 346 x 44 |
 | tokens | 16, 1014.1, 346 x 56 |
 | bottom button | 16, 1078.2, 346 x 52 |
-| table: name | 30, 336.2, 254 x 20 |
-| table: score | 30, 358.2, 254 x 60 |
-| table: line | 30, 424.2, 318 x 22 |
-| table: band (card, PURGATORY) | 30, 450.2, 318 x 44 |
-| table: pot | 292, 336.2, 56 x 56 |
-| table: dice (die 57) | 30, 611.2, 318 x 57 |
+| table: name | 33, 335.9, 248 x 20 |
+| table: score | 33, 351.2, 248 x 60 |
+| table: line | 33, 401.9, 312 x 22 |
+| table: band (card, PURGATORY) | 33, 447.2, 312 x 44 |
+| table: pot | 289, 339.2, 56 x 56 |
+| table: dice (die 56) | 33, 609.2, 312 x 56 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -799,7 +811,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 
 Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real points a layout point, so the layout is 466 x 678 points; portrait.
 
-2 players: window zone 118 tall; the table tight (score 40, die 60).
+2 players: window zone 118 tall; the table tight (score 40, die 59).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -809,18 +821,18 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 | hint | 16, 509.9, 350 x 44 |
 | tokens | 16, 561.9, 350 x 52 |
 | bottom button | 16, 621.9, 350 x 48 |
-| table: score | 24, 321, 120 x 44 |
-| table: line | 152, 321, 150 x 44 |
-| table: band (card, PURGATORY) | 24, 371, 334 x 44 |
-| table: pot | 310, 321, 48 x 48 |
-| table: dice (die 60) | 24, 433.9, 334 x 60 |
+| table: score | 26, 316.6, 120 x 44 |
+| table: line | 154, 316.6, 146 x 44 |
+| table: band (card, PURGATORY) | 26, 373, 330 x 44 |
+| table: pot | 308, 323, 48 x 48 |
+| table: dice (die 59) | 26, 432.9, 330 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
 | P1 | 55.5, 58, 92 x 118 | 35.5, 180, 132 x 22 | 35.5, 206, 132 x 51 | 35.5, 261, 132 x 44 |
 | P2 | 234.5, 58, 92 x 118 | 214.5, 180, 132 x 22 | 214.5, 206, 132 x 51 | 214.5, 261, 132 x 44 |
 
-3 players: window zone 118 tall; the table tight (score 40, die 60).
+3 players: window zone 118 tall; the table tight (score 40, die 59).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -830,11 +842,11 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 | hint | 16, 509.9, 350 x 44 |
 | tokens | 16, 561.9, 350 x 52 |
 | bottom button | 16, 621.9, 350 x 48 |
-| table: score | 24, 321, 120 x 44 |
-| table: line | 152, 321, 150 x 44 |
-| table: band (card, PURGATORY) | 24, 371, 334 x 44 |
-| table: pot | 310, 321, 48 x 48 |
-| table: dice (die 60) | 24, 433.9, 334 x 60 |
+| table: score | 26, 316.6, 120 x 44 |
+| table: line | 154, 316.6, 146 x 44 |
+| table: band (card, PURGATORY) | 26, 373, 330 x 44 |
+| table: pot | 308, 323, 48 x 48 |
+| table: dice (die 59) | 26, 432.9, 330 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -842,7 +854,7 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 | P2 | 145, 58, 92 x 118 | 135.3, 180, 111.3 x 22 | 135.3, 206, 111.3 x 51 | 135.3, 261, 111.3 x 44 |
 | P3 | 264.3, 58, 92 x 118 | 254.7, 180, 111.3 x 22 | 254.7, 206, 111.3 x 51 | 254.7, 261, 111.3 x 44 |
 
-4 players: window zone 104.5 tall; the table tight (score 40, die 60).
+4 players: window zone 104.5 tall; the table tight (score 40, die 59).
 
 | Zone | x, y, w x h |
 |---|---|
@@ -852,11 +864,11 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 | hint | 16, 509.9, 350 x 44 |
 | tokens | 16, 561.9, 350 x 52 |
 | bottom button | 16, 621.9, 350 x 48 |
-| table: score | 24, 307.5, 120 x 44 |
-| table: line | 152, 307.5, 150 x 44 |
-| table: band (card, PURGATORY) | 24, 357.5, 334 x 44 |
-| table: pot | 310, 307.5, 48 x 48 |
-| table: dice (die 60) | 24, 433.9, 334 x 60 |
+| table: score | 26, 303.1, 120 x 44 |
+| table: line | 154, 303.1, 146 x 44 |
+| table: band (card, PURGATORY) | 26, 359.5, 330 x 44 |
+| table: pot | 308, 309.5, 48 x 48 |
+| table: dice (die 59) | 26, 432.9, 330 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -879,12 +891,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | hint | 84.7, 658.1, 430 x 44 |
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
-| table: name | 30, 380.5, 475.5 x 20 |
-| table: score | 30, 402.5, 475.5 x 60 |
-| table: line | 30, 468.5, 539.5 x 22 |
-| table: band (card, PURGATORY) | 30, 494.5, 539.5 x 44 |
-| table: pot | 513.5, 380.5, 56 x 56 |
-| table: dice (die 72) | 30, 564.1, 539.5 x 72 |
+| table: name | 33, 380.2, 469.5 x 20 |
+| table: score | 33, 395.5, 469.5 x 60 |
+| table: line | 33, 446.2, 533.5 x 22 |
+| table: band (card, PURGATORY) | 33, 491.5, 533.5 x 44 |
+| table: pot | 510.5, 383.5, 56 x 56 |
+| table: dice (die 72) | 33, 561.1, 533.5 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -901,12 +913,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | hint | 84.7, 658.1, 430 x 44 |
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
-| table: name | 30, 380.5, 475.5 x 20 |
-| table: score | 30, 402.5, 475.5 x 60 |
-| table: line | 30, 468.5, 539.5 x 22 |
-| table: band (card, PURGATORY) | 30, 494.5, 539.5 x 44 |
-| table: pot | 513.5, 380.5, 56 x 56 |
-| table: dice (die 72) | 30, 564.1, 539.5 x 72 |
+| table: name | 33, 380.2, 469.5 x 20 |
+| table: score | 33, 395.5, 469.5 x 60 |
+| table: line | 33, 446.2, 533.5 x 22 |
+| table: band (card, PURGATORY) | 33, 491.5, 533.5 x 44 |
+| table: pot | 510.5, 383.5, 56 x 56 |
+| table: dice (die 72) | 33, 561.1, 533.5 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -924,12 +936,12 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | hint | 84.7, 658.1, 430 x 44 |
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
-| table: name | 30, 380.5, 475.5 x 20 |
-| table: score | 30, 402.5, 475.5 x 60 |
-| table: line | 30, 468.5, 539.5 x 22 |
-| table: band (card, PURGATORY) | 30, 494.5, 539.5 x 44 |
-| table: pot | 513.5, 380.5, 56 x 56 |
-| table: dice (die 72) | 30, 564.1, 539.5 x 72 |
+| table: name | 33, 380.2, 469.5 x 20 |
+| table: score | 33, 395.5, 469.5 x 60 |
+| table: line | 33, 446.2, 533.5 x 22 |
+| table: band (card, PURGATORY) | 33, 491.5, 533.5 x 44 |
+| table: pot | 510.5, 383.5, 56 x 56 |
+| table: dice (die 72) | 33, 561.1, 533.5 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -938,7 +950,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | P3 | 313.2, 79.5, 117 x 150 | 303.7, 233.5, 135.9 x 22 | 303.7, 259.5, 135.9 x 51 | 303.7, 314.5, 135.9 x 44 |
 | P4 | 457, 79.5, 117 x 150 | 447.6, 233.5, 135.9 x 22 | 447.6, 259.5, 135.9 x 51 | 447.6, 314.5, 135.9 x 44 |
 
-## Colour swatches (proposed)
+## Colour swatches
 
 | Swatch | Hex | Job | Contrast on ink | on table |
 |---|---|---|---|---|
@@ -946,18 +958,19 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | <span style="background:#241b22">&nbsp;&nbsp;&nbsp;&nbsp;</span> table | #241b22 | the table surface placeholder (not drawn on the turn screen since Stage 6; the choice card's fill is mixed from it); the "on table" column is measured on it, the felt's own numbers are in build/main_screen/handoff_stage_6.md | 1.1:1 | 1.0:1 |
 | <span style="background:#3b2c35">&nbsp;&nbsp;&nbsp;&nbsp;</span> table rim | #3b2c35 | the table's edge | 1.4:1 | 1.3:1 |
 | <span style="background:#efe6d2">&nbsp;&nbsp;&nbsp;&nbsp;</span> bone | #efe6d2 | text; a scoring die's face | 14.9:1 | 13.5:1 |
-| <span style="background:#b9b0a6">&nbsp;&nbsp;&nbsp;&nbsp;</span> muted | #b9b0a6 | secondary text; a token that is off is drawn at 45% opacity | 8.7:1 | 7.8:1 |
+| <span style="background:#f2e2bd">&nbsp;&nbsp;&nbsp;&nbsp;</span> warm bone | #f2e2bd | the big score on the table (Stage 7c) | 14.5:1 | 13.1:1 |
+| <span style="background:#c2b49a">&nbsp;&nbsp;&nbsp;&nbsp;</span> muted | #c2b49a | secondary text, warm (Stage 7c; it was the gray #b9b0a6), and with it a low die's outline and pips and an empty slot's dashes; a token that is off is drawn at 45% opacity | 9.1:1 | 8.2:1 |
 | <span style="background:#6b5e68">&nbsp;&nbsp;&nbsp;&nbsp;</span> line | #6b5e68 | outlines of tokens, Menu, Cancel; a non-scoring die's edge | 3.0:1 | 2.7:1 |
-| <span style="background:#d8b15a">&nbsp;&nbsp;&nbsp;&nbsp;</span> gold | #d8b15a | action only: the bottom button, Confirm, an armed outline; and your score on the table | 9.1:1 | 8.3:1 |
+| <span style="background:#d8b15a">&nbsp;&nbsp;&nbsp;&nbsp;</span> gold | #d8b15a | as metal, the one control to press and the armed token; as ink, their words and what names things: gold leaf headings, the round line, section labels, ability names on cards (Stage 7c; see Controls) | 9.1:1 | 8.3:1 |
 | <span style="background:#c9cfdb">&nbsp;&nbsp;&nbsp;&nbsp;</span> leader | #c9cfdb | the leader's crown and plate fill, nothing else (dark text on it) | 11.9:1 | 10.7:1 |
 | <span style="background:#3fd6c1">&nbsp;&nbsp;&nbsp;&nbsp;</span> targetable | #3fd6c1 | a seat you can fire on: its arch outline and its strip's frame | 10.2:1 | 9.2:1 |
 | <span style="background:#ff9f43">&nbsp;&nbsp;&nbsp;&nbsp;</span> borrowed | #ff9f43 | a borrowed or arriving die: ring, tag, dashed slot | 9.1:1 | 8.2:1 |
 | <span style="background:#ff5c57">&nbsp;&nbsp;&nbsp;&nbsp;</span> danger | #ff5c57 | Purgatory, a loss, an off-limits reason | 6.1:1 | 5.5:1 |
-| <span style="background:#ff8fc7">&nbsp;&nbsp;&nbsp;&nbsp;</span> P1 | #ff8fc7 | Player 1 (pink; was coral) | 8.8:1 | 8.0:1 |
-| <span style="background:#6fb8ff">&nbsp;&nbsp;&nbsp;&nbsp;</span> P2 | #6fb8ff | Player 2 (blue, unchanged) | 8.8:1 | 7.9:1 |
-| <span style="background:#7fe08a">&nbsp;&nbsp;&nbsp;&nbsp;</span> P3 | #7fe08a | Player 3 (green, unchanged) | 11.4:1 | 10.3:1 |
-| <span style="background:#c3a0ff">&nbsp;&nbsp;&nbsp;&nbsp;</span> P4 | #c3a0ff | Player 4 (violet; was gold-yellow) | 8.6:1 | 7.8:1 |
+| <span style="background:#f08ba4">&nbsp;&nbsp;&nbsp;&nbsp;</span> P1 | #f08ba4 | Player 1 (rose; was pink #ff8fc7) | 7.9:1 | 7.1:1 |
+| <span style="background:#7fb5db">&nbsp;&nbsp;&nbsp;&nbsp;</span> P2 | #7fb5db | Player 2 (sapphire; was blue #6fb8ff) | 8.4:1 | 7.6:1 |
+| <span style="background:#34c771">&nbsp;&nbsp;&nbsp;&nbsp;</span> P3 | #34c771 | Player 3 (emerald; was green #7fe08a) | 8.4:1 | 7.6:1 |
+| <span style="background:#bb94ff">&nbsp;&nbsp;&nbsp;&nbsp;</span> P4 | #bb94ff | Player 4 (amethyst; was violet #c3a0ff) | 7.8:1 | 7.0:1 |
 
 Dark text (#15121a) on gold: 9.1:1; on leader silver: 11.9:1. Since Stage 7b no control has dark words on a gold or silver fill: the words are gold, bone or leader silver on the kit's wood (measured in `build/main_screen/handoff_stage_7b.md`).
 
-Gold no longer marks the leader or Player 4. The leader keeps only the crown and the plate. Loans and arriving dice use the borrowed orange, not Player 2's blue. Danger is redder than Player 1, who moves to pink.
+Gold no longer marks the leader or Player 4. The leader keeps only the crown and the plate. Loans and arriving dice use the borrowed orange, not Player 2's blue. Danger is redder than Player 1, who is rose. The text inks and the seat colors are the kit's (`ui/kit.gd`, "The text styles"); the table screen's color names point at them.

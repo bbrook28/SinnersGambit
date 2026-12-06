@@ -3,7 +3,9 @@
 ## the one control to press wears the gold frame, and it has the shine; the shine and the candlelight are held while
 ## still, headless or with Reduce Motion on, and move when they may; the candlelight's pool sits on each page's subject
 ## (setup and a Sin's card too, since Stage 7c); words stay on the wood; the wood repeats at its own size on a piece
-## larger than its picture (Stage 7c) and is never stretched there.
+## larger than its picture (Stage 7c) and is never stretched there. The text styles (Stage 7c step 4): the screen's inks
+## are the kit's; a page's or a card's title, FINAL ROUND and the win title are gold leaf; a player's name as a heading
+## and PURGATORY are engraved in their own color; the labels are gold, the score warm bone, the die tags the kit's wood.
 ## godot --headless --path . --script res://tests/kit_test.gd
 extends SceneTree
 
@@ -116,6 +118,7 @@ func _initialize() -> void:
 	for device in devices:
 		await test_pages(device)
 		await test_more_pages(device)
+		await test_type(device)
 	await test_shine()
 	TableScreen.fake_device = ""
 	print("kit_test: %d failure(s)" % _fails)
@@ -258,8 +261,10 @@ func test_pages(device: String) -> void:
 	var sh = h.btn.roll.get_meta("shine", null)
 	if piece("roll") != "frame_gold" or piece("menu") != "pill_pewter" or piece("buy") != "pill_pewter" or golds(h.page).size() != 1:
 		bad.append("turn: the bottom button %s, Menu %s, Buy a die %s, %d gold frames" % [piece("roll"), piece("menu"), piece("buy"), golds(h.page).size()])
-	if sh == null or not sh.held or sh.is_processing() or sh.at != -1.0 or sh.band != Room.SHINE_BAND or sh.every_s != Room.IDLE_S or sh.cross_s != Room.SHINE_S or sh.gain != Room.SHINE_LIGHT:
-		bad.append("turn: the bottom button's shine is missing, not held with no band while still, or not at the room's numbers")
+	if sh == null or not sh.held or sh.is_processing() or sh.at != -1.0 or sh.band != Room.SHINE_BAND or sh.every_s != Room.IDLE_S or sh.cross_s != Room.SHINE_S or sh.gain != Kit.FRAME_SHINE or Kit.FRAME_SHINE <= Room.SHINE_LIGHT:
+		bad.append("turn: the bottom button's shine is missing, not held with no band while still, not at the room's band and timing, or not at the kit's strength (stronger than the main menu's)")
+	elif sh.size != h.btn.roll.size or sh.position != Vector2.ZERO:
+		bad.append("turn: the shine %s is not its button's size %s" % [str(sh.size), str(h.btn.roll.size)])
 	for b in h.page.find_children("*", "Button", true, false):
 		if b.has_meta("shine") and str(b.get_meta("piece", "")) != "frame_gold":
 			bad.append("turn: a shine on %s" % str(b.get_meta("piece", "")))
@@ -296,6 +301,124 @@ func test_pages(device: String) -> void:
 	bad.append_array(off_wood(h.log_card))
 	await tap("close_log")
 	check("kit at %s: setup, pass, turn, Menu, confirm, How to play and the log wear their pieces; one gold frame at most on each, with the shine held; words on the wood; the candlelight on each page's subject (%s)" % [device, " | ".join(bad.slice(0, 5))], bad.is_empty())
+
+
+class Faces:
+	var queue: Array = []
+	func _init(f: Array) -> void:
+		queue = f.duplicate()
+	func randi_range(_a: int, _b: int) -> int:
+		return 4 if queue.is_empty() else queue.pop_front()
+
+
+## The first visible label under a node with these words (null: none).
+func label(n: Node, words: String) -> Label:
+	for l in n.find_children("*", "Label", true, false):
+		if l.text == words and l.is_visible_in_tree() and not l.has_meta("gilt_shadow"):
+			return l
+	return null
+
+
+func ink(l) -> Color:
+	return l.get_theme_color("font_color") if l != null else Color.BLACK
+
+
+## What is wrong with a heading's leaf ("" for nothing): want is "gold" or "own"; its shadow is a pass of its own under
+## it, the same words at the same size.
+func leaf(l: Label, want: String) -> String:
+	if l == null:
+		return "no label"
+	if str(l.get_meta("gilt", "")) != want:
+		return "'%s' is not in %s leaf (%s)" % [l.text, want, str(l.get_meta("gilt", "flat"))]
+	if not (l.material is ShaderMaterial) or l.material.shader != Kit.gilt_shader():
+		return "'%s' has no leaf shader" % l.text
+	var shadows: Array = l.get_children().filter(func(c): return c is Label and c.has_meta("gilt_shadow"))
+	if shadows.size() != 1:
+		return "'%s' has %d shadows" % [l.text, shadows.size()]
+	var sh: Label = shadows[0]
+	if sh.text != l.text or sh.get_theme_font_size("font_size") != l.get_theme_font_size("font_size") or sh.get_theme_color("font_color") != Kit.GILT_SHADOW or not sh.show_behind_parent or sh.size != l.size or sh.position.y < 1.0 or sh.material != null:
+		return "'%s': its shadow is not the same words under it" % l.text
+	if want == "gold" and ink(l) != Kit.GOLD:
+		return "'%s' is gold leaf in another ink" % l.text
+	return ""
+
+
+## The text styles (Stage 7c step 4; Ben's card answers, 2026-12-06).
+func test_type(device: String) -> void:
+	var bad := []
+	if TableScreen.BONE != Kit.BONE or TableScreen.GOLD != Kit.GOLD or TableScreen.MUTED != Kit.MUTED or TableScreen.DANGER != Kit.DANGER or TableScreen.SEAT_COLORS != Kit.SEATS or TableScreen.VERSION_INK != Kit.MUTED:
+		bad.append("the screen's inks are not the kit's")
+	if Kit.ink("label") != Kit.GOLD or Kit.ink("button") != Kit.BONE or Kit.ink("plate") != Kit.BONE or Kit.ink("score") != Kit.WARM_BONE or Kit.ink("muted") != Kit.MUTED or Kit.ink("ability") != Kit.GOLD:
+		bad.append("an ink is not its job's")
+	await screen(device, 786, ["wrath", "lust", "gluttony", "pride"])
+	# setup: the title in gold leaf, PLAYERS a gold label
+	var why := leaf(label(h.howto, "New match"), "gold")
+	var players: Label = label(h.howto, "PLAYERS")
+	if why != "" or players == null or ink(players) != Kit.GOLD or players.has_meta("gilt"):
+		bad.append("setup: %s; PLAYERS %s" % [why, ink(players).to_html(false)])
+	# pass the phone: the player's name engraved in their seat color
+	await tap("deal")
+	why = leaf(h.pass_name, "own")
+	if why != "" or ink(h.pass_name) != Kit.SEATS[h.s.turn]:
+		bad.append("pass: %s; the name %s" % [why, ink(h.pass_name).to_html(false)])
+	# the turn: the round line gold, the score warm bone and flat, POT and Menu bone, the gold frame's words gold
+	await tap("ready")
+	var name_line: Label = label(h.table_node, "%s · %s" % [h.seat_name(0), h.sin_name(0)])
+	if ink(h.header) != Kit.GOLD or h.header.has_meta("gilt") or ink(h.score_label) != Kit.WARM_BONE or h.score_label.has_meta("gilt") or ink(h.pot_label) != Kit.BONE or ink(h.btn.menu) != Kit.BONE or ink(h.btn.roll) != Kit.GOLD:
+		bad.append("turn: the round line %s, the score %s, POT %s, Menu %s, Roll %s" % [ink(h.header).to_html(false), ink(h.score_label).to_html(false), ink(h.pot_label).to_html(false), ink(h.btn.menu).to_html(false), ink(h.btn.roll).to_html(false)])
+	if h.lay.roomy and (name_line == null or ink(name_line) != Kit.SEATS[0] or name_line.has_meta("gilt")):
+		bad.append("turn: the name line is not flat in its seat's color")
+	# a card's title: the Menu, the confirm
+	await tap("menu")
+	why = leaf(label(h.game_menu, "Menu"), "gold")
+	await tap("menu_restart")
+	var why2 := leaf(h.confirm_title, "gold")
+	if why != "" or why2 != "" or ink(h.btn.confirm_yes) != Kit.BONE:
+		bad.append("cards: %s %s; the red button's words %s" % [why, why2, ink(h.btn.confirm_yes).to_html(false)])
+	await tap("confirm_no")
+	if can_tap("menu_close"):
+		await tap("menu_close")
+	# a borrowed die's tag: the kit's wood in a thin orange rim, bone words; then PURGATORY engraved in red
+	h.s.loans.append({"owner": 1, "taker": 0, "left": 2, "fresh": false})
+	h.s.rng = Faces.new([1, 2, 3])
+	await tap("roll")
+	var tags: Array = h.table_node.find_children("*", "PanelContainer", true, false).filter(func(c): return c.has_meta("die_tag"))
+	var tsb = tags[0].get_theme_stylebox("panel") if tags.size() == 1 else null
+	if not (tsb is Kit.Piece) or tsb.piece != "inset_wood" or tsb.rim_tone != Kit.BORROWED or tsb.slim <= 0.0 or ink(tags[0].get_child(0)) != Kit.BONE:
+		bad.append("a borrowed die: %d tags of the kit's wood in an orange rim with bone words" % tags.size())
+	why = leaf(h.banner, "own")
+	if why != "" or ink(h.banner) != Kit.DANGER:
+		bad.append("PURGATORY: %s" % why)
+	# FINAL ROUND: gold leaf, and its shadow follows the words when they change
+	await screen(device, 786, ["wrath", "lust", "gluttony", "pride"])
+	await tap("deal")
+	await tap("ready")
+	Rules.add_points(h.s, 1, 1040)
+	h.s.round_number = 9
+	h._refresh()
+	await frames()
+	why = leaf(h.final_label, "gold")
+	if why != "" or not h.final_label.is_visible_in_tree() or not h.final_label.text.begins_with("FINAL ROUND"):
+		bad.append("FINAL ROUND: %s ('%s')" % [why, h.final_label.text])
+	h.final_label.text = "FINAL ROUND · BEAT 9999"
+	await frames()
+	why = leaf(h.final_label, "gold")
+	if why != "":
+		bad.append("FINAL ROUND, new words: %s" % why)
+	# the win title: gold leaf, not the winner's color; the standings' scores bone
+	h.s.winner = 1
+	h.s.phase = Rules.OVER
+	h._refresh()
+	await frames()
+	why = leaf(h.title, "gold")
+	var pts: Label = label(h.page, str(h.s.seats[1].points))
+	if why != "" or not h.title.text.ends_with("wins") or pts == null or ink(pts) != Kit.BONE:
+		bad.append("win: %s; the winner's score %s" % [why, ink(pts).to_html(false)])
+	# every heading in leaf is one of the kit's; no other text has a material of its own
+	for l in h.find_children("*", "Label", true, false):
+		if l.material != null and not l.has_meta("gilt"):
+			bad.append("'%s' has a material that is not the kit's leaf" % l.text)
+	check("type at %s: the inks are the kit's; titles, FINAL ROUND and the win title in gold leaf with their shadow under them; a name and PURGATORY engraved in their own color; gold labels, a warm bone score, bone on pewter and red, the die tag the kit's wood (%s)" % [device, " | ".join(bad.slice(0, 5))], bad.is_empty())
 
 
 func test_shine() -> void:

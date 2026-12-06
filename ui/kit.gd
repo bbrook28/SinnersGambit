@@ -14,6 +14,9 @@
 ## A piece is a StyleBox (Piece), so a Button, a Panel or a PanelContainer wears it in its own rect and no frame moves.
 ## States: pressed is the piece 15% darker (PRESSED); off is the piece at 45% (OFF); chosen is the piece lit (LIT).
 ## The shine (Shine) crosses the gold frame only.
+##
+## The text styles (Stage 7c; Ben's card answers, 2026-12-06, written out in docs/layout-v2.md, "Type rules"): every
+## screen reads its inks from here (INK, ink, SEATS) and its gold leaf from gilt. No screen has a text color of its own.
 extends RefCounted
 
 const DIR := "res://assets/art/ui/kit/"
@@ -29,13 +32,160 @@ const PANEL_PAD := Vector2(26.0, 30.0)   # inside the panel's rim and corners, p
 const SLIM_ROW := 80.0        # a slim piece's corner: this many of the pill's rows (its round end's top), the rest of the end stretches
 const SLIM_STRIP := 0.09      # a slim piece's scale, points a pixel: a strip and a choice button (a 2.5 pt rim, 10 pt corners; two lines of 16 clear it in a 44 pt strip)
 const SLIM_PLATE := 0.08      # ... and a plate (22 pt tall: a 2 pt rim)
+const SLIM_TAG := 0.05        # ... and a die's tag (about 12 pt tall: a rim a little over 1 pt, 4 pt corners)
 const SLIM_GRAIN := ART_PT / SLIM_STRIP   # a slim piece's wood: this many times its rim's scale, so a strip's and a choice button's wood is at the panel's size (a plate's, drawn smaller, is 11% under it)
 const SLIM_WOOD := 40.0       # where a slim piece's wood starts, pixels from its edge (the rim and its shadow)
 const OFF := 0.45
 const PRESSED := 0.85
 const LIT := 1.3
 
+# ---- The text styles: one ink for each job a text does.
+const BONE := Color("efe6d2")        # sentences (cream), words on pewter buttons and tokens, a plate's score, POT
+const WARM_BONE := Color("f2e2bd")   # the big score on the table
+const GOLD := Color("d8b15a")        # labels, an ability's name on a card, the gold frame's own words; gold leaf's base
+const MUTED := Color("c2b49a")       # secondary words: warm, not gray
+const DANGER := Color("ff5c57")      # Purgatory, a loss, an off-limits reason
+const BORROWED := Color("ff9f43")    # a borrowed or arriving die
+const SEATS := [Color("f08ba4"), Color("7fb5db"), Color("34c771"), Color("bb94ff")]   # rose, sapphire, emerald, amethyst: told apart with deuteranopia and protanopia simulated (scratch/stage7c/seat_colors.py)
+const INK := {
+	"title": GOLD,      # a page's or a card's title, FINAL ROUND, the win title: drawn in gold leaf (gilt)
+	"label": GOLD,      # the round line, a section label (PLAYERS, ENTANGLING ALLURE, the Test notes labels and leads)
+	"ability": GOLD,    # an ability's name on a card (a Sin's card, a choice card, the Sin pick)
+	"frame": GOLD,      # the gold frame's own words, the armed token's
+	"button": BONE,     # words on a pewter or red button and on a token
+	"plate": BONE,      # a plate's score, the standings' scores, POT n
+	"body": BONE,       # a sentence
+	"score": WARM_BONE, # the turn's big score
+	"muted": MUTED,     # a secondary sentence or word, a token's second line, a count
+	"danger": DANGER,
+	"borrowed": BORROWED,
+}
+const GILT_TOP := Color("ffe9a8")    # gold leaf: pale at the capitals' top ...
+const GILT_MID := Color("e2b85c")
+const GILT_LOW := Color("a8742c")    # ... deep at their foot
+const GILT_SHADOW := Color(0.04, 0.02, 0.01, 0.85)   # the engraving's depth, under the letters
+const FRAME_SHINE := 0.8             # the shine on the gold frame: how far its metal goes to pale gold at the band's middle (Ben, 2026-12-06: stronger; the main menu's own shine, Room.SHINE_LIGHT, stays as it is)
+
 static var _tex := {}
+
+
+## The ink of a text's job. A job that is not in INK is an error, said loudly: no text falls back to a color of its own.
+static func ink(role: String) -> Color:
+	if not INK.has(role):
+		push_error("Kit: no ink for the text style '%s' (one of %s)" % [role, str(INK.keys())])
+		return Color.MAGENTA
+	return INK[role]
+
+
+## A seat's color (a name, "Your turn", a window's edge, a choice button's rim).
+static func seat(i: int) -> Color:
+	return SEATS[i]
+
+
+static var _gilt_sh: Shader
+
+
+## Gold leaf on live text (the mockup Ben approved: scratch/stage7c/type_screen.gd). Room.LETTER_SHADER lights a painted
+## picture through a mask of its letters; live text has no picture, so the glyphs are the mask: the leaf is a gradient
+## down each line (pale at the capitals' top, deep at their foot) with a fine grain, the edges of each letter that face
+## up and left take a glint and the edges facing down and right a shade, and no channel is pushed past 1.
+## own = 1: the three tones are made from the text's own color (a seat's, danger red). It does not move.
+static func gilt_shader() -> Shader:
+	if _gilt_sh == null:
+		_gilt_sh = Shader.new()
+		_gilt_sh.code = "shader_type canvas_item;
+uniform vec3 top : source_color = vec3(1.0, 0.91, 0.66);
+uniform vec3 mid : source_color = vec3(0.89, 0.72, 0.36);
+uniform vec3 low : source_color = vec3(0.66, 0.45, 0.17);
+uniform float own = 0.0;
+uniform float y0 = 0.0;        // the first line's top, the label's own pixels
+uniform float line_h = 40.0;   // a line's height
+uniform float cap0 = 0.2;      // where the capitals start and end, shares of the line
+uniform float cap1 = 0.85;
+uniform float edge_px = 1.5;
+uniform float glint = 0.55;
+uniform float shade = 0.45;
+uniform float grain = 0.07;
+varying vec2 lp;
+varying vec4 ink;
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+void vertex() {
+	lp = VERTEX;
+	ink = COLOR;
+}
+void fragment() {
+	float a = texture(TEXTURE, UV).a;
+	vec3 t = mix(top, mix(ink.rgb, vec3(1.0), 0.45), own);
+	vec3 m = mix(mid, ink.rgb, own);
+	vec3 l = mix(low, ink.rgb * 0.62, own);
+	float v = clamp((mod(lp.y - y0, line_h) / line_h - cap0) / (cap1 - cap0), 0.0, 1.0);
+	vec3 c = v < 0.5 ? mix(t, m, v * 2.0) : mix(m, l, v * 2.0 - 1.0);
+	c *= 1.0 + grain * (hash(floor(lp * 0.5)) - 0.5) * 2.0;
+	vec2 d = TEXTURE_PIXEL_SIZE * edge_px;
+	float lit = clamp(a - texture(TEXTURE, UV - d).a, 0.0, 1.0);     // the edge facing up and left
+	float dark = clamp(a - texture(TEXTURE, UV + d).a, 0.0, 1.0);    // the edge facing down and right
+	float most = 1.0 / max(max(c.r, max(c.g, c.b)), 0.0001);
+	c *= min(1.0 + glint * lit, most);
+	c *= 1.0 - shade * dark;
+	COLOR = vec4(c, ink.a * a);
+}"
+	return _gilt_sh
+
+
+## Draws a heading in gold leaf (own: engraved in its own color instead: a player's name, PURGATORY).
+## The engraving's depth is its own pass: a second label under the heading (meta "gilt_shadow"), the same words a
+## little lower in GILT_SHADOW, kept the same as the heading at each of its redraws. It is not a text of its own: a
+## check that walks every Label skips it by that meta. The heading remembers its leaf (meta "gilt": gold or own).
+static func gilt(l: Label, own := false) -> void:
+	if l.has_meta("gilt"):
+		return
+	if not own:
+		l.add_theme_color_override("font_color", INK.title)
+	var m := ShaderMaterial.new()
+	m.shader = gilt_shader()
+	m.set_shader_parameter("top", GILT_TOP)
+	m.set_shader_parameter("mid", GILT_MID)
+	m.set_shader_parameter("low", GILT_LOW)
+	m.set_shader_parameter("own", 1.0 if own else 0.0)
+	l.material = m
+	l.set_meta("gilt", "own" if own else "gold")
+	var sh := Label.new()
+	sh.name = "GiltShadow"
+	sh.show_behind_parent = true
+	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sh.set_meta("gilt_shadow", true)
+	sh.add_theme_color_override("font_color", GILT_SHADOW)
+	l.add_child(sh)
+	var same := func() -> void:
+		var fs: int = l.get_theme_font_size("font_size")
+		m.set_shader_parameter("edge_px", clampf(fs / 40.0, 1.0, 2.5))
+		var lh: float = float(l.get_line_height())
+		var tall: float = lh * maxi(1, l.get_line_count())
+		var y := 0.0
+		if l.vertical_alignment == VERTICAL_ALIGNMENT_CENTER:
+			y = (l.size.y - tall) * 0.5
+		elif l.vertical_alignment == VERTICAL_ALIGNMENT_BOTTOM:
+			y = l.size.y - tall
+		m.set_shader_parameter("y0", y)
+		m.set_shader_parameter("line_h", maxf(lh, 1.0))
+		if sh.get_theme_font("font") != l.get_theme_font("font"):
+			sh.add_theme_font_override("font", l.get_theme_font("font"))
+		if sh.get_theme_font_size("font_size") != fs:
+			sh.add_theme_font_size_override("font_size", fs)
+		for k in ["text", "horizontal_alignment", "vertical_alignment", "autowrap_mode", "clip_text", "uppercase", "visible_ratio", "text_overrun_behavior"]:
+			if sh.get(k) != l.get(k):
+				sh.set(k, l.get(k))
+		var at := Vector2(0, maxi(1, roundi(fs / 26.0)))
+		if sh.position != at:
+			sh.position = at
+		if sh.size != l.size:
+			sh.size = l.size
+	same.call()
+	l.draw.connect(same)
 
 
 ## A piece's picture, loaded once. A missing picture is an error, said loudly: nothing falls back to a flat box.
@@ -246,7 +396,8 @@ static func piece_of(c: Control) -> String:
 
 ## The shine on the gold frame (Ben, 2026-12-06: "Wood + rim + shine (Rec.)"): the main menu's pale-gold band, the one
 ## that crosses PLAY, crossing the button's gold metal left to right every few seconds. The room's numbers (how wide,
-## how long, how often, how strong) are passed in by the screen from ui/room.gd, so the two stay in step.
+## how long, how often) are passed in by the screen from ui/room.gd, so the two stay in step; how strong is the kit's
+## own (FRAME_SHINE; Ben, 2026-12-06: stronger on the frame, the main menu's shine as it is).
 ## One clock, no tween and no shader TIME: the band's place is worked out from the engine's ticks (Time.get_ticks_msec,
 ## as the candlelight behind the board does), so every button is in step and a redraw does not restart it.
 ## Held (Reduce Motion, headless, TableScreen.still): no band, or the band at still_at (the contrast check's brightest).
@@ -256,7 +407,7 @@ class Shine extends Control:
 	var band := 0.3
 	var cross_s := 1.1
 	var every_s := 5.5
-	var gain := 0.18
+	var gain := 0.8
 	var still_at := -1.0
 	var at := -1.0
 	var held := true:
@@ -267,7 +418,9 @@ class Shine extends Control:
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		set_anchors_preset(Control.PRESET_FULL_RECT)
+		# anchors and offsets: set_anchors_preset alone keeps the size the control has now, and the button gets its
+		# size after this (until Stage 7c the shine was drawn at that stale size: its lower rim's light across the words)
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		if material != null:
 			material.set_shader_parameter("band", band)
 			material.set_shader_parameter("gain", gain)
@@ -310,7 +463,10 @@ static var _shine_sh: Shader
 
 
 ## The shine's shader: the frame's picture drawn again, added over it, only inside the band and only on its metal (the
-## bright gold; the dark wood under the words takes none, so the words' contrast does not change).
+## bright gold; the wood under the words takes none, so the words' contrast does not change). At the band's middle the
+## metal goes gain of the way to pale gold, so it is never lighter than pale (Stage 7c: adding a share of the metal's
+## own color, as before, could not be seen on gold that is already bright). metal: the picture's wood is never lighter
+## than METAL_FROM (measured on frame_gold.png; a new picture means measuring it again), so nothing under it is lit.
 static func shine_shader() -> Shader:
 	if _shine_sh == null:
 		_shine_sh = Shader.new()
@@ -318,8 +474,10 @@ static func shine_shader() -> Shader:
 render_mode blend_add;
 uniform float at = -1.0;        // the band's middle, in the button's widths (-1: none)
 uniform float band = 0.3;       // the band's width, in the button's widths
-uniform float gain = 0.18;      // how much lighter the metal is at the band's middle
+uniform float gain = 0.8;       // how far the metal goes to pale at the band's middle (0 none, 1 all the way)
 uniform float wide = 100.0;     // the button's width, viewport units
+uniform float metal_from = 0.34;   // the picture's wood is darker than this; the gold's lit faces are lighter
+uniform float metal_to = 0.5;
 uniform vec3 pale : source_color = vec3(1.0, 0.93, 0.74);
 varying float x;
 void vertex() {
@@ -329,8 +487,8 @@ void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	float b = (1.0 - smoothstep(0.0, band * 0.5, abs(x / wide - at))) * step(-0.5, at);
 	float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
-	float metal = smoothstep(0.16, 0.42, lum);
-	COLOR = vec4(mix(c.rgb, pale, 0.5) * gain * b * metal, c.a);
+	float metal = smoothstep(metal_from, metal_to, lum);
+	COLOR = vec4(max(pale - c.rgb, vec3(0.0)) * gain * b * metal, c.a);
 }"
 	return _shine_sh
 

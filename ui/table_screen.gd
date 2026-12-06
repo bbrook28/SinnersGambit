@@ -31,10 +31,11 @@ const THROW_BUZZ_MS := 25   # ... and as the dice lift, on Play's release
 # as text), so red words use RED_TEXT (5.7:1).
 const BG := Color("15121a")
 const PANEL := Color("231c24")
-const BONE := Color("efe6d2")
-const GOLD := Color("d8b15a")
+# The text inks are the kit's (ui/kit.gd, "The text styles"; Stage 7c): these names are kept for the code that uses them.
+const BONE := Kit.BONE
+const GOLD := Kit.GOLD
 const OXBLOOD := Color("a8383c")
-const MUTED := Color("b9b0a6")
+const MUTED := Kit.MUTED              # warm muted (it was the gray b9b0a6 until Stage 7c)
 const OFF := Color("958d8a")          # disabled text
 const RED_TEXT := Color("e06a62")
 const PURG := Color("6a2226")         # the dark red of a plate or frame in Purgatory
@@ -43,20 +44,21 @@ const DARK := BG                      # words on gold
 const TEXT := BONE                    # older names, kept for the cards
 const DIM := MUTED
 const BAD := RED_TEXT
-const SEAT_COLORS := [Color("ff8fc7"), Color("6fb8ff"), Color("7fe08a"), Color("c3a0ff")]   # layout v2: P1 pink, P4 violet (no seat is gold)
+const SEAT_COLORS := Kit.SEATS        # rose, sapphire, emerald, amethyst (Stage 7c; no seat is gold)
 ## Layout v2 colours (docs/layout-v2.md): one job each.
 const TABLE_FILL := Color("241b22")   # the table surface placeholder
 const TABLE_RIM := Color("3b2c35")    # the table's edge
 const LINE2 := Color("6b5e68")        # outlines of tokens, Menu, Cancel; a non-scoring die's edge
 const LEADER := Color("c9cfdb")       # the leader's crown and plate, nothing else
 const TARGETABLE := Color("3fd6c1")   # a seat you can fire on
-const BORROWED := Color("ff9f43")     # a borrowed or arriving die
-const DANGER := Color("ff5c57")       # Purgatory, a loss, an off-limits reason
+const BORROWED := Kit.BORROWED        # a borrowed or arriving die
+const DANGER := Kit.DANGER            # Purgatory, a loss, an off-limits reason
 ## The main menu's lettering is painted pieces in the room (ui/room.gd, the ui_title, ui_play_label and link label
 ## slots; Ben, 2026-11-30). Only the version line is live text (Ben, 2026-11-30): EB Garamond at VERSION_PT, its color
-## set so it is 4.5 : 1 or more against both the mean and the brightest of the painted table under it, at the three
-## supported sizes and 430 x 932 (measured by tools/room_shots.gd: contrast.txt). A new table picture needs it measured again.
-const VERSION_INK := Color("9d8b70")
+## the kit's muted ink (Stage 7c; it was 9d8b70), which must be 4.5 : 1 or more against both the mean and the brightest
+## of the painted table under it, at the three supported sizes and 430 x 932 (measured by tools/room_shots.gd:
+## contrast.txt). A new table picture needs it measured again.
+const VERSION_INK := Kit.MUTED
 const VERSION_PT := 13.0
 
 const W := 992           # the cards' content width (How to play, a Sin, the log, the picker, the menus): 16 points each side, as the turn screen
@@ -3244,14 +3246,14 @@ func _kit_primary(b: Button, h: float) -> void:
 	_kit_shine(b)
 
 
-## The shine on a control wearing the gold frame: the room's own numbers (ui/room.gd, the band crossing PLAY), held
-## while still, headless or with Reduce Motion on.
+## The shine on a control wearing the gold frame: the room's own band and timing (ui/room.gd, the band crossing PLAY)
+## at the kit's strength (Kit.FRAME_SHINE), held while still, headless or with Reduce Motion on.
 func _kit_shine(c: Control) -> void:
 	var sh = Kit.shine(c, motion_held(), shine_still)
 	sh.band = Room.SHINE_BAND
 	sh.cross_s = Room.SHINE_S
 	sh.every_s = Room.IDLE_S
-	sh.gain = Room.SHINE_LIGHT
+	sh.gain = Kit.FRAME_SHINE   # stronger than the main menu's own (Room.SHINE_LIGHT), which stays as it is (Ben, 2026-12-06)
 
 
 ## Is every motion of the kit and the candlelight held: still or headless (animate off), or Reduce Motion on?
@@ -4346,11 +4348,8 @@ func _feast_tag(d: Control) -> void:
 		if cinzel_bold.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room:
 			words = w
 			break
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _box(BONE, Color(0, 0, 0, 0), 0, 4 if pt_on else px(4), Vector2(px(3), 0)))
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pc.clip_contents = true
-	var lab := _cinzel_label(words, tag_pt, DARK, true)
+	var pc := _die_tag(BONE)
+	var lab := _cinzel_label(words, tag_pt, Kit.ink("button"), true)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(lab)
@@ -4367,6 +4366,20 @@ func _feast_tag(d: Control) -> void:
 	pc.offset_bottom = px(2) + lab.get_minimum_size().y
 
 
+## A die's tag (Stage 7c; Ben, 2026-12-06): the kit's wood in a thin rim of the tag's color (bone for Feast's, orange
+## for a borrowed die's), its words in bone. Not a button.
+func _die_tag(rim: Color) -> PanelContainer:
+	var pc := PanelContainer.new()
+	if pt_on:
+		Kit.panel(pc, "inset_wood", Vector2(px(3), 0), rim, 1.0, Color.WHITE, Kit.SLIM_TAG * pt_k)
+	else:
+		pc.add_theme_stylebox_override("panel", _box(PANEL, rim, px(1), px(4), Vector2(px(3), 0)))   # the old pages (no device reaches them)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.clip_contents = true
+	pc.set_meta("die_tag", true)
+	return pc
+
+
 func _loan_tag(d: Control, l: Dictionary) -> void:
 	_ring(d, BORROWED, px(3))
 	var after: int = l.left - (0 if l.fresh else 1)
@@ -4380,11 +4393,8 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 		if cinzel_bold.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room:
 			words = w
 			break
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _box(BORROWED, Color(0, 0, 0, 0), 0, 4 if pt_on else px(4), Vector2(px(3), 0)))
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pc.clip_contents = true
-	var lab := _cinzel_label(words, tag_pt, DARK, true)
+	var pc := _die_tag(BORROWED)
+	var lab := _cinzel_label(words, tag_pt, Kit.ink("button"), true)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(lab)
@@ -4694,8 +4704,23 @@ const FELT_COL := Color(0.17, 0.055, 0.07)
 const WOOD_PIC := "res://assets/art/room/table_top.png"   # the home room's table: the rim's wood (shared with the room, loaded once)
 const WOOD_LIP := 60.0            # the picture's first rows are its far edge's lip: the wood starts under them
 const WOOD_PX_PT := 1152.0 / 393.0   # the room draws the picture across a 393 pt screen: its pixels a point
-const RIM_PT := 9.0               # the rim's width inside the roomy table's 14 pt padding (6 inside the tight table's 8)
+const RIM_PT := 9.0               # the rim's width on a roomy table (6 on a tight one)
 const RIM_TIGHT_PT := 6.0
+## The felt's inset (Stage 7c; Ben, 2026-12-06, on the header block: "this area is also oddly spaced"; his cards during
+## the build: "one inset for everything on the felt", "4 pt inset on the SE's short table, 8 pt on the roomy table"):
+## everything on the felt (the name, the score, its line, the dice, the pot) starts this far from the rim's inner edge.
+## On a tight table 8 would leave the dice at their smallest (48).
+const INSET_PT := 8.0
+const INSET_TIGHT_PT := 4.0
+## Where a text's ink sits in its row, layout points, so the header's gaps are set between the letters and not between
+## their line boxes. Measured on screen (scratch/stage7c/header_shots.gd, header_boxes.py): Cinzel Bold's and EB
+## Garamond's own shapes at these sizes. A new font, or a new size for one of these rows, means measuring them again.
+const NAME_INK_TOP := 3.3         # the name line (Cinzel Bold 16, centered in its 20 row): its capitals' top, from the row's top
+const NAME_INK_H := 12.0          # ... and their height
+const SCORE_INK := {56: [8.0, 42.7], 40: [6.4, 30.4]}   # the score (centered in its row, 4 taller than its size): [its digits' top from the row's top, their height]
+const LINE_INK_TOP := 4.0         # the line under the score (Garamond 16, at its 22 row's top): its digits' top
+const HEAD_NAME_GAP := 8.0        # the name's foot to the score's top, ink to ink: the same as the inset
+const HEAD_LINE_GAP := 4.0        # the score's foot to its line's top: the line belongs to the score
 var board_flick_still := 0.0      # the swell while held: 0 its rest; the contrast check sets 1, its brightest
 var board_glow: Control           # the light node on screen now (the tests read it)
 
@@ -5004,26 +5029,35 @@ func _frames() -> Dictionary:
 	# beside it (no name: the lit seat names the player), the band, the dice. The band holds a choice card or PURGATORY,
 	# so neither ever covers the pot, the score, the line or the dice.
 	var roomy: bool = th >= ROOMY_MIN
-	var pad: float = 14.0 if roomy else 8.0
+	# one inset from the rim's inner edge for everything on the felt (Stage 7c): 17 from the table's edge roomy, 10 tight
+	var pad: float = (RIM_PT + INSET_PT) if roomy else (RIM_TIGHT_PT + INSET_TIGHT_PT)
 	var pot: float = 56.0 if roomy else 48.0
 	var base_die: float = 56.0 if roomy else 48.0
 	var iw: float = tw - 2.0 * pad
 	f.roomy = roomy
 	# the landscape arrangement (no device reaches it) gives the windows nothing back, so a short roomy table there keeps 40
 	f.score_pt = SCORE_ROOMY if roomy and (not land or th >= ROOMY_NEED - 0.5) else SCORE_TIGHT
+	if not SCORE_INK.has(int(f.score_pt)):
+		push_error("layout: no measured ink for a score of %d (SCORE_INK): the header's gaps cannot be set" % int(f.score_pt))
+	var s_ink: Array = SCORE_INK.get(int(f.score_pt), [0.0, f.score_pt])
+	var sc_h: float = f.score_pt + 4.0   # the score's row: 60 for the 56 score, 44 for 40
 	if roomy:
-		var sc_h: float = f.score_pt + 4.0   # the score's row: 60 for the 56 score, 44 for 40
-		f.t_name = Rect2(pad, pad, iw - pot - 8.0, 20)
-		f.t_score = Rect2(pad, pad + 22.0, iw - pot - 8.0, sc_h)
-		f.t_line = Rect2(pad, pad + 28.0 + sc_h, iw, 22)
-		f.t_band = Rect2(pad, pad + 54.0 + sc_h, iw, 44)
+		# the header's rows are placed by their ink (Stage 7c): the name's capitals start at the inset, as the pot does;
+		# HEAD_NAME_GAP to the score's digits; HEAD_LINE_GAP from their foot to the line's
+		var name_foot: float = pad + NAME_INK_H
+		var score_y: float = name_foot + HEAD_NAME_GAP - float(s_ink[0])
+		f.t_name = Rect2(pad, pad - NAME_INK_TOP, iw - pot - 8.0, 20)
+		f.t_score = Rect2(pad, score_y, iw - pot - 8.0, sc_h)
+		f.t_line = Rect2(pad, score_y + float(s_ink[0]) + float(s_ink[1]) + HEAD_LINE_GAP - LINE_INK_TOP, iw, 22)
+		f.t_band = Rect2(pad, 65.0 + sc_h, iw, 44)   # where it was (3 higher: the dice's foot is 3 higher, and the dice keep their place under it)
 		if not land and th < ROOMY_NEED - 0.5:
 			push_error("layout: a roomy table of %.1f is under the %.1f its rows need; the dice would cover the band" % [th, ROOMY_NEED])
 	else:
+		# tight: the score's digits start at the inset, as the pot does; the band is 2 under the pot
 		f.t_name = Rect2()
-		f.t_score = Rect2(pad, pad, 120, 44)
-		f.t_line = Rect2(pad + 128.0, pad, iw - 128.0 - pot - 8.0, 44)
-		f.t_band = Rect2(pad, pad + 50.0, iw, 44)
+		f.t_score = Rect2(pad, pad - float(s_ink[0]), 120, sc_h)
+		f.t_line = Rect2(pad + 128.0, pad - float(s_ink[0]), iw - 128.0 - pot - 8.0, sc_h)
+		f.t_band = Rect2(pad, pad + pot + 2.0, iw, 44)
 	# the dice grow into the table's free height (4 of it kept under the band), never past five across, at most DIE_MAX,
 	# never smaller than the table's base size
 	var free: float = th - pad - f.t_band.end.y - base_die
@@ -5247,15 +5281,16 @@ func _reveal_now(gen: int) -> void:
 ## The top bar: ROUND 4 · TO 1000, or FINAL ROUND · BEAT 1040 in its place; Menu on the right.
 func _top_bar(ui: Control) -> void:
 	var bar: Rect2 = lay.bar
-	header = _cinzel_label("ROUND %d · TO %d" % [s.round_number, int(s.cfg.win)], 13, MUTED, true)
+	header = _cinzel_label("ROUND %d · TO %d" % [s.round_number, int(s.cfg.win)], 13, Kit.ink("label"), true)
 	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_put(ui, header, Rect2(bar.position, Vector2(bar.size.x - 72, bar.size.y)))
 	var fl := Rules.final_leader(s)
 	final_box = PanelContainer.new()
 	Kit.panel(final_box, "inset_wood", Vector2(px(8), 0), BONE, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)   # the kit: wood in a thin bone rim
-	final_label = _cinzel_label("", 13, BONE, true)
+	final_label = _cinzel_label("", 13, Kit.ink("title"), true)
 	final_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	final_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	Kit.gilt(final_label)   # FINAL ROUND · BEAT n: gold leaf
 	final_box.add_child(final_label)
 	_final_banner()
 	_put(ui, final_box, Rect2(bar.position + Vector2(0, 6), Vector2(bar.size.x - 72, bar.size.y - 12)))   # always in the tree (hidden when not the final round): nothing built is left over
@@ -5927,10 +5962,10 @@ func _table_v2(i: int) -> Control:
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		_put(t, nm, lay.t_name)
-	# the big number (bone: gold is only for what to press): the roll's value after it, else your points; the line;
+	# the big number (warm bone, flat: leaf is for headings): the roll's value after it, else your points; the line;
 	# PURGATORY in the band
 	var big := str(p.points)
-	var big_col := BONE
+	var big_col := Kit.ink("score")
 	var line := ""
 	var line_col := MUTED
 	if s.phase == Rules.FATE:
@@ -5960,6 +5995,7 @@ func _table_v2(i: int) -> Control:
 		banner = _cinzel_label("PURGATORY", 40, DANGER, true)
 		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		Kit.gilt(banner, true)   # engraved in red
 		_put(t, banner, lay.t_band)
 	text = _garamond_label(line, 16, line_col)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -5976,7 +6012,7 @@ func _table_v2(i: int) -> Control:
 	pot.width = px(1.5)
 	pot.set_meta("key", "pot")
 	_put(t, pot, lay.t_pot)
-	pot_label = _cinzel_label("POT %d" % s.supply, 13, BONE, true)
+	pot_label = _cinzel_label("POT %d" % s.supply, 13, Kit.ink("plate"), true)
 	pot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_put(pot, pot_label, Rect2(Vector2.ZERO, lay.t_pot.size))
@@ -6462,7 +6498,7 @@ func _table_card() -> Control:
 		bv.add_theme_constant_override("separation", 0)
 		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(bv)
-		var nl := _cinzel_label(it[1], 13, BONE, true)
+		var nl := _cinzel_label(it[1], 13, Kit.ink("ability"), true)
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bv.add_child(nl)
@@ -6524,7 +6560,7 @@ func _choice_card(who_i: int, head: String, items: Array) -> Control:
 		bv.add_theme_constant_override("separation", px(2))
 		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(bv)
-		var nl := _cinzel_label(it[1], 13, BONE, true)
+		var nl := _cinzel_label(it[1], 13, Kit.ink("ability"), true)
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bv.add_child(nl)
@@ -6669,9 +6705,13 @@ const PB_LINE := 22.0   # a sentence's line on a page, points (Garamond 16), as 
 
 
 ## A title (Cinzel Bold) or a sentence (Garamond 16, wrapped).
+## At 20 points or more it is a heading (Stage 7c): a page's or a card's title in gold leaf, or, given a color (a
+## player's name), engraved in that color. Under 20 it is a label or a name in the color given, flat.
 func _pb_title(words: String, col := BONE, pt := 20.0) -> Label:
 	var l := _cinzel_label(words, pt, col, true)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if pt >= 20.0:
+		Kit.gilt(l, not col.is_equal_approx(BONE))
 	return l
 
 
@@ -6775,6 +6815,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	_page_bg(root, Rect2((lay.w - art_w) / 2.0, 58.0 + PB_LINE + 12.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the window
 	var nm := _cinzel_label(seat_name(seat), 40, SEAT_COLORS[seat], true)
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Kit.gilt(nm, true)   # the player's name, engraved in their seat color
 	_fit_name(nm, 40, _pb_width() * pt_k)
 	v.add_child(nm)
 	pass_name = nm
@@ -6813,8 +6854,9 @@ func _page_win() -> void:
 	art.set_meta("subject", true)
 	v.add_child(art)
 	_page_bg(root, Rect2((lay.w - art_w) / 2.0, 6.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the winner's window
-	title = _cinzel_label("%s wins" % seat_name(w), 40, SEAT_COLORS[w], true)
+	title = _cinzel_label("%s wins" % seat_name(w), 40, Kit.ink("title"), true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Kit.gilt(title)   # the win title: gold leaf (Ben, 2026-12-06); the winner's window and the standings carry the seat color
 	_fit_name(title, 40, _pb_width() * pt_k)
 	v.add_child(title)
 	var rule := _pb_text("The highest score of %d or more wins.%s" % [int(s.cfg.win), " A tie goes to the later player." if s.tie else ""], MUTED)
@@ -6828,7 +6870,7 @@ func _page_win() -> void:
 		var nl := _cinzel_label("%s · %s" % [seat_name(i).to_upper(), sin_name(i).to_upper()], 16, SEAT_COLORS[i], true)
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nl.clip_text = true
-		var pl := _cinzel_label(str(s.seats[i].points), 16, BONE, true)
+		var pl := _cinzel_label(str(s.seats[i].points), 16, Kit.ink("plate"), true)
 		_fit_name(nl, 16, _pb_width() * pt_k - px(8) - _cinzel_w(pl.text, 16))
 		row.add_child(nl)
 		row.add_child(pl)
@@ -6852,7 +6894,7 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 	view_root.add_child(root)
 	page = root
 	var v := _pb_col(root, 6.0)
-	v.add_child(_cinzel_label("ENTANGLING ALLURE", 13, MUTED, true))
+	v.add_child(_cinzel_label("ENTANGLING ALLURE", 13, Kit.ink("label"), true))
 	title = _pb_title(seat_name(t), SEAT_COLORS[t])
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_fit_name(title, 20, _pb_width() * pt_k)
@@ -7013,7 +7055,7 @@ func _fill_howto() -> void:
 	block.set_meta("subject", true)
 	count_row = HBoxContainer.new()
 	count_row.add_theme_constant_override("separation", px(8))
-	var pl := _cinzel_label("PLAYERS", 13, MUTED, true)
+	var pl := _cinzel_label("PLAYERS", 13, Kit.ink("label"), true)
 	pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pl.custom_minimum_size = Vector2(72 * pt_k, 0)
 	count_row.add_child(pl)
@@ -7391,16 +7433,17 @@ func _fill_pick() -> void:
 			if k == i:
 				pick_texts["taken plate (Cinzel Bold 18)"] = tl
 		var y: float = text_y - strip_top
-		var nm := _cinzel_label(sn.to_upper(), 30, BONE, true)
+		var nm := _cinzel_label(sn.to_upper(), 30, Kit.ink("title"), true)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		Kit.gilt(nm)   # the Sin's name, the page's heading: gold leaf
 		_put(page, nm, Rect2(60, y, W - 120, 44))
 		if k == i:
 			pick_texts["Sin name (Cinzel Bold 30)"] = nm
 		y += 44.0 + 8.0
 		for t in ["t1", "t2"]:
 			var ab: Dictionary = Sins.INFO[sn][t]
-			var an := _cinzel_label(ab.name, 16, GOLD, true)
+			var an := _cinzel_label(ab.name, 16, Kit.ink("ability"), true)
 			an.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_put(page, an, Rect2(16, y, W - 32, 20))
 			var al := _garamond_label(pick_short(ab.key, s.cfg), 16, BONE)
@@ -7492,7 +7535,7 @@ func _fill_pick_rules(sin: String) -> void:
 	var words: Array = sin_card_words(sin, seats)
 	for ab in words:
 		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
-		hh += 4.0 + px(10) / pt_k + 4.0 + _text_h(_pb_title(ab[0], GOLD, 16.0), inner) + 4.0 + _text_h(_pb_text(line), inner)
+		hh += 4.0 + px(10) / pt_k + 4.0 + _text_h(_pb_title(ab[0], Kit.ink("ability"), 16.0), inner) + 4.0 + _text_h(_pb_text(line), inner)
 	hh += 4.0 + 16.0 + 44.0 + pad.y
 	_panel9(pick_card, Rect2(16, H - 8.0 - hh, cw, hh))
 	var v := VBoxContainer.new()
@@ -7510,7 +7553,7 @@ func _fill_pick_rules(sin: String) -> void:
 		sp.custom_minimum_size = Vector2(0, px(10))
 		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(sp)
-		var an := _pb_title(ab[0], GOLD, 16.0)
+		var an := _pb_title(ab[0], Kit.ink("ability"), 16.0)
 		v.add_child(an)
 		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
 		var al := _pb_text(line)
@@ -7688,7 +7731,7 @@ func _sin_card_h(sin: String, n: int, wpt: float) -> float:
 	var h: float = _text_h(_pb_title(sin.capitalize()), inner)
 	for ab in sin_card_words(sin, n):
 		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
-		h += 8.0 + _text_h(_pb_title(ab[0], BONE, 16.0), inner) + 2.0 + _text_h(_pb_text(line), inner)
+		h += 8.0 + _text_h(_pb_title(ab[0], Kit.ink("ability"), 16.0), inner) + 2.0 + _text_h(_pb_text(line), inner)
 	return 2.0 * 12.0 + maxf(80.0 / WINDOW_RATIO, h) + 2.0
 
 
@@ -7732,7 +7775,7 @@ func _sin_view(sin: String, head: String, n: int) -> Control:
 	for ab in sin_card_words(sin, n):
 		var blk := VBoxContainer.new()
 		blk.add_theme_constant_override("separation", px(2))
-		var nm := _pb_title(ab[0], BONE, 16.0)
+		var nm := _pb_title(ab[0], Kit.ink("ability"), 16.0)
 		blk.add_child(nm)
 		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
 		sin_text = _pb_text(line)
@@ -7839,9 +7882,9 @@ func _fill_notes() -> void:
 		var node: Control
 		match str(it.kind):
 			"head":
-				node = _pb_title(str(it.words), GOLD, 16.0)
+				node = _pb_title(str(it.words), Kit.ink("label"), 16.0)
 			"label":
-				node = _pb_title(str(it.words), BONE, 16.0)
+				node = _pb_title(str(it.words), Kit.ink("label"), 16.0)   # a section label: gold (Ben, 2026-12-06)
 				if i > 1:
 					# a section starts further from what is above it than its items are from each other
 					var gap := Control.new()
@@ -7859,7 +7902,7 @@ func _fill_notes() -> void:
 				col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				col.add_theme_constant_override("separation", px(3))
 				if str(it.lead) != "":
-					col.add_child(_pb_title(str(it.lead), GOLD, 13.0))
+					col.add_child(_pb_title(str(it.lead), Kit.ink("label"), 13.0))
 				col.add_child(_pb_text(str(it.words)))
 				row.add_child(col)
 				node = row

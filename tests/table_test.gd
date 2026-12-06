@@ -2964,7 +2964,7 @@ func test_spread(height: int) -> void:
 			big = c
 	var dice: Rect2 = h.panels[0].roll.get_global_rect()
 	var want_pt: float = 56.0 if h.lay.roomy else 40.0   # layout B (Stage 4): 56 on a roomy table, 40 on a tight one
-	check("at %d +90 is the big number on the table, %d points (the table is %s), bone (gold is only for what to press), above the dice" % [height, int(want_pt), "roomy" if h.lay.roomy else "tight"], big != null and big.get_theme_font_size("font_size") == int(ceil(h.pt(want_pt) - 0.001)) and big.get_theme_color("font_color") == h.BONE
+	check("at %d +90 is the big number on the table, %d points (the table is %s), warm bone (flat: leaf is for headings), above the dice" % [height, int(want_pt), "roomy" if h.lay.roomy else "tight"], big != null and big.get_theme_font_size("font_size") == int(ceil(h.pt(want_pt) - 0.001)) and big.get_theme_color("font_color") == Kit.WARM_BONE
 		and big.get_global_rect().end.y <= dice.position.y)
 	var die: Control = h.n_dice(0)[0]
 	var numerals: Array = die.find_children("*", "Label", true, false)
@@ -3524,7 +3524,9 @@ func test_frames_doc() -> void:
 ## Layout B (Stage 4; Ben, 2026-12-05: "B, Score up"): the window zone is as tall as this player count's windows; a roomy
 ## table has the 56 score and room for its rows (245.5 or taller), a tight one keeps 40; the dice never cover the band,
 ## never pass five across or 72, and the table keeps its 360 cap. The numbers Ben's card named: on the iPhone the score
-## 56 and the dice 60 at 4 players, the windows 134 tall at 2 and 3, and the SE keeps 40.
+## 56, the windows 134 tall at 2 and 3, and the SE keeps 40. The dice at 4 players are 59 on the iPhone and 55 on the
+## SE since Stage 7c (Ben, 2026-12-06: one inset for everything on the felt; "The 60 was a proposal number, not a
+## requirement").
 func test_layout_b() -> void:
 	var bad := []
 	var seen := {}
@@ -3560,8 +3562,8 @@ func test_layout_b() -> void:
 				bad.append("%s: the score label is not drawn at %d" % [tag, int(f.score_pt)])
 			seen[tag] = [snappedf(wh, 0.1), int(f.score_pt), int(f.die)]
 	TableScreen.fake_device = ""
-	var named: bool = seen.get("iphone 2p", []) == [134.4, 56, 56] and seen.get("iphone 3p", []) == [134.4, 56, 56] and seen.get("iphone 4p", []) == [108.0, 56, 60] and seen.get("se 4p", [0, 0])[1] == 40 and seen.get("se 2p", [0, 0])[1] == 40
-	check("layout B: window zone = windows, score 56 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 134.4, 4p dice 60, SE 40 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
+	var named: bool = seen.get("iphone 2p", []) == [134.4, 56, 56] and seen.get("iphone 3p", []) == [134.4, 56, 56] and seen.get("iphone 4p", []) == [108.0, 56, 59] and seen.get("se 4p", []) == [102.2, 40, 55] and seen.get("se 2p", [0, 0])[1] == 40
+	check("layout B: window zone = windows, score 56 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 134.4, 4p dice 59, SE 40 with 4p dice 55 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the
