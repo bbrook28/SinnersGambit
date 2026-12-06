@@ -45,7 +45,7 @@ const GOLD := Color("d8b15a")        # labels, an ability's name on a card, the 
 const MUTED := Color("c2b49a")       # secondary words: warm, not gray
 const DANGER := Color("ff5c57")      # Purgatory, a loss, an off-limits reason
 const BORROWED := Color("ff9f43")    # a borrowed or arriving die
-const SEATS := [Color("f08ba4"), Color("7fb5db"), Color("34c771"), Color("bb94ff")]   # rose, sapphire, emerald, amethyst: told apart with deuteranopia and protanopia simulated (scratch/stage7c/seat_colors.py)
+const SEATS := [Color("f08ba4"), Color("7fb5db"), Color("34c771"), Color("bb94ff")]   # rose, sapphire, emerald, amethyst: told apart with deuteranopia and protanopia simulated (tools/seat_colors.py)
 const INK := {
 	"title": GOLD,      # a page's or a card's title, FINAL ROUND, the win title: drawn in gold leaf (gilt)
 	"label": GOLD,      # the round line, a section label (PLAYERS, ENTANGLING ALLURE, the Test notes labels and leads)
@@ -79,7 +79,7 @@ static func ink(role: String) -> Color:
 static var _gilt_sh: Shader
 
 
-## Gold leaf on live text (the mockup Ben approved: scratch/stage7c/type_screen.gd). Room.LETTER_SHADER lights a painted
+## Gold leaf on live text (the mockup Ben approved: scratch/stage7c/type_screen.gd, local only, not in git). Room.LETTER_SHADER lights a painted
 ## picture through a mask of its letters; live text has no picture, so the glyphs are the mask: the leaf is a gradient
 ## down each line (pale at the capitals' top, deep at their foot) with a fine grain, the edges of each letter that face
 ## up and left take a glint and the edges facing down and right a shade, and no channel is pushed past 1.

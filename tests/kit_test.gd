@@ -120,6 +120,7 @@ func _initialize() -> void:
 		await test_more_pages(device)
 		await test_type(device)
 	await test_shine()
+	await test_looks()
 	TableScreen.fake_device = ""
 	print("kit_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -136,6 +137,49 @@ func test_pieces() -> void:
 	var slim = Kit.style("inset_wood", Color.WHITE, Vector2.ZERO, Color.RED, 1.0, 0.3)
 	var pan = Kit.style("panel_pewter", Color.WHITE, Vector2.ZERO, null, 3.0)
 	check("a piece is a StyleBox: a pill in three slices, a slim piece and the panel in nine", sb is StyleBox and sb.piece == "pill_pewter" and sb.panel_k == 0.0 and slim.slim == 0.3 and slim.rim != null and slim.rim_tone == Color.RED and pan.panel_k > 0.0)
+	# each picture's own colors (Stage 7e, audit 10.3), so a check that reads a piece's name can trust it: the gold
+	# pieces' metal is gold, the pewter pieces' metal gray, the red pieces' wood red and not the brown of the plain wood
+	var cols := {}
+	for name in Kit.NAMES:
+		cols[name] = _piece_colors(name)
+	var off := []
+	for name in ["frame_gold", "pill_gold"]:
+		var m: Color = cols[name][0]
+		if m.s < 0.5 or m.h < 0.08 or m.h > 0.16:
+			off.append("%s's metal is not gold (h %.2f, s %.2f)" % [name, m.h, m.s])
+	for name in ["pill_pewter", "panel_pewter", "pill_danger"]:
+		if cols[name][0].s > 0.1:
+			off.append("%s's metal is not gray (s %.2f)" % [name, cols[name][0].s])
+	for name in ["pill_danger", "inset_danger"]:
+		var w: Color = cols[name][1]
+		if w.r < 2.0 * w.g or absf(w.g - w.b) > 0.03:
+			off.append("%s's wood is not red (%s)" % [name, str(w)])
+	var wood: Color = cols["inset_wood"][1]
+	if not (wood.r > wood.g and wood.g - wood.b > 0.03):
+		off.append("inset_wood is not brown (%s)" % str(wood))
+	check("each piece's picture has its own colors: gold metal, gray pewter, red wood on the danger pieces, brown plain wood (%s)" % "; ".join(off), off.is_empty())
+
+
+## A piece picture's colors: [the mean of its brightest tenth (the metal's lit faces), the mean of all of it].
+func _piece_colors(name: String) -> Array:
+	var img: Image = Kit.tex(name).get_image()
+	if img.is_compressed():
+		img.decompress()
+	var px := []
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5:
+				px.append(c)
+	var all := Color(0, 0, 0)
+	for c in px:
+		all += Color(c.r, c.g, c.b, 0) / float(px.size())
+	px.sort_custom(func(a, b): return a.get_luminance() > b.get_luminance())
+	var top: Array = px.slice(0, maxi(1, px.size() / 10))
+	var lit := Color(0, 0, 0)
+	for c in top:
+		lit += Color(c.r, c.g, c.b, 0) / float(top.size())
+	return [Color(lit.r, lit.g, lit.b), Color(all.r, all.g, all.b)]
 
 
 ## The wood repeats at its own size (Ben, 2026-12-06: "Tile the wood (Rec.)"): a length longer than one tile is cut
@@ -168,9 +212,8 @@ func test_tiling() -> void:
 		area += absf((c[0] as Rect2).size.x * (c[0] as Rect2).size.y)
 	check("a tiled cell: its pieces fill it exactly, and a side with no tile size stretches as before (%d pieces)" % cells.size(), cells.size() >= 3 and absf(area - 250.0 * 90.0) < 0.5
 		and cells.all(func(c): return absf((c[0] as Rect2).size.y - 90.0) < 0.01 and absf(absf((c[1] as Rect2).size.y) - 60.0) < 0.01))
-	var pan = Kit.style("panel_pewter", Color.WHITE, Vector2.ZERO, null, 3.0)
-	var slim = Kit.style("inset_wood", Color.WHITE, Vector2.ZERO, null, 1.0, Kit.SLIM_STRIP)
-	check("the panel's wood and a strip's are at one size: the Take frame's scale (%.3f, %.3f points a pixel)" % [pan.panel_k / 3.0, slim.slim * Kit.SLIM_GRAIN], absf(pan.panel_k / 3.0 - Kit.ART_PT) < 0.001 and absf(slim.slim * Kit.SLIM_GRAIN - Kit.ART_PT) < 0.001)
+	# (Stage 7e, audit 10.4: the check that the panel's and a strip's wood are at the Take frame's scale read back the
+	# numbers the call had just been given, so it could not fail; dropped)
 
 
 ## The pages Stage 7c added to the check: setup's and a Sin's card's candlelight, the win screen, the secret pick.
@@ -195,6 +238,10 @@ func test_more_pages(device: String) -> void:
 		await tap("settle")
 	for i in h.s.seats.size():
 		Rules.add_points(h.s, i, 400)   # Tier 2 is open
+		if i == h.s.turn:
+			# as if the turn player had them before the roll, so the line under the score stays a true sum (Stage 7e)
+			h.roll_before += 400
+			h.roll_after += 400
 		if i != 0:
 			h.s.seats[i].last_roll = [4, 4, 5]
 	h._refresh()
@@ -262,7 +309,10 @@ func test_pages(device: String) -> void:
 	var sh = h.btn.roll.get_meta("shine", null)
 	if piece("roll") != "frame_gold" or piece("menu") != "pill_pewter" or piece("buy") != "pill_pewter" or golds(h.page).size() != 1:
 		bad.append("turn: the bottom button %s, Menu %s, Buy a die %s, %d gold frames" % [piece("roll"), piece("menu"), piece("buy"), golds(h.page).size()])
-	if sh == null or not sh.held or sh.is_processing() or sh.at != -1.0 or sh.band != Room.SHINE_BAND or sh.every_s != Room.IDLE_S or sh.cross_s != Room.SHINE_S or sh.gain != Kit.FRAME_SHINE or Kit.FRAME_SHINE <= Room.SHINE_LIGHT:
+	# the band, the strength and the place as the shader has them, not only the node's fields (Stage 7e, audit 10.4)
+	var mat: ShaderMaterial = sh.material if sh != null else null
+	var shader_ok: bool = mat != null and absf(float(mat.get_shader_parameter("band")) - Room.SHINE_BAND) < 0.001 and absf(float(mat.get_shader_parameter("gain")) - Kit.FRAME_SHINE) < 0.001 and float(mat.get_shader_parameter("at")) == -1.0
+	if sh == null or not shader_ok or not sh.held or sh.is_processing() or sh.at != -1.0 or sh.every_s != Room.IDLE_S or sh.cross_s != Room.SHINE_S or Kit.FRAME_SHINE <= Room.SHINE_LIGHT:
 		bad.append("turn: the bottom button's shine is missing, not held with no band while still, not at the room's band and timing, or not at the kit's strength (stronger than the main menu's)")
 	elif sh.size != h.btn.roll.size or sh.position != Vector2.ZERO:
 		bad.append("turn: the shine %s is not its button's size %s" % [str(sh.size), str(h.btn.roll.size)])
@@ -273,8 +323,10 @@ func test_pages(device: String) -> void:
 		if not (b.get_theme_stylebox("normal") is Kit.Piece):
 			bad.append("turn: a token is not a kit piece")
 	bad.append_array(off_wood(h.page))
-	if h.board_glow == null or h.board_glow.get_meta("spot") != h.lay.table:
-		bad.append("turn: the candlelight is not on the table")
+	# the pool's middle on the table as drawn (Stage 7e, audit 10.4: this compared the spot with the frame it was made from)
+	var glow_mid: Vector2 = h.global_position + (h.board_glow.get_meta("spot") as Rect2).get_center() * h.pt_k if h.board_glow != null else Vector2(-1, -1)
+	if h.board_glow == null or not h.table_node.get_global_rect().grow(-h.pt_k * 20.0).has_point(glow_mid):
+		bad.append("turn: the candlelight's middle %s is not on the table %s" % [str(glow_mid), str(h.table_node.get_global_rect() if h.table_node != null else Rect2())])
 	# the Menu, the confirm
 	await tap("menu")
 	var card: Control = h.btn.menu_log.get_parent().get_parent()
@@ -347,8 +399,15 @@ func leaf(l: Label, want: String) -> String:
 ## The text styles (Stage 7c step 4; Ben's card answers, 2026-12-06).
 func test_type(device: String) -> void:
 	var bad := []
-	if TableScreen.BONE != Kit.BONE or TableScreen.GOLD != Kit.GOLD or TableScreen.MUTED != Kit.MUTED or TableScreen.DANGER != Kit.DANGER or TableScreen.SEAT_COLORS != Kit.SEATS or TableScreen.VERSION_INK != Kit.MUTED:
-		bad.append("the screen's inks are not the kit's")
+	# the inks and seat colors at the values docs/layout-v2.md records (Stage 7e, audit 10.4 and 10.5: this compared the
+	# screen's names with the kit's, which are the same constants, so it could not fail)
+	var want := {"bone": [Kit.BONE, "efe6d2"], "warm bone": [Kit.WARM_BONE, "f2e2bd"], "gold": [Kit.GOLD, "d8b15a"], "muted": [Kit.MUTED, "c2b49a"], "danger": [Kit.DANGER, "ff5c57"], "borrowed": [Kit.BORROWED, "ff9f43"],
+		"rose": [Kit.SEATS[0], "f08ba4"], "sapphire": [Kit.SEATS[1], "7fb5db"], "emerald": [Kit.SEATS[2], "34c771"], "amethyst": [Kit.SEATS[3], "bb94ff"]}
+	for k in want:
+		if (want[k][0] as Color).to_html(false) != want[k][1]:
+			bad.append("%s is #%s, not #%s" % [k, (want[k][0] as Color).to_html(false), want[k][1]])
+	if TableScreen.VERSION_INK.to_html(false) != "c2b49a" or TableScreen.SEAT_COLORS.size() != 4 or TableScreen.SEAT_COLORS[1].to_html(false) != "7fb5db":
+		bad.append("the screen's own inks are not the recorded values")
 	if Kit.ink("label") != Kit.GOLD or Kit.ink("button") != Kit.BONE or Kit.ink("plate") != Kit.BONE or Kit.ink("score") != Kit.WARM_BONE or Kit.ink("muted") != Kit.MUTED or Kit.ink("ability") != Kit.GOLD:
 		bad.append("an ink is not its job's")
 	await screen(device, 786, ["wrath", "lust", "gluttony", "pride"])
@@ -459,3 +518,33 @@ func test_shine() -> void:
 	sh = h.btn.roll.get_meta("shine", null)
 	check("shine_still puts the band at a fixed place while held (the contrast check's brightest)", sh != null and sh.held and sh.at == 0.5)
 	h.shine_still = -1.0
+
+
+## Stage 7e (audit 10.5): the kit's pressed, off and lit looks as drawn, and the candlelight behind Test notes.
+func test_looks() -> void:
+	var b := Button.new()
+	Kit.button(b, "pill_pewter", 52.0)
+	var rest = b.get_theme_stylebox("normal")
+	var down = b.get_theme_stylebox("pressed")
+	var off = b.get_theme_stylebox("disabled")
+	var lit := Button.new()
+	Kit.button(lit, "pill_pewter", 52.0, Kit.BONE, true)
+	var whole := Button.new()
+	Kit.button(whole, "pill_pewter", 52.0, null, false, true)
+	check("the kit's looks: pressed %.0f%% darker, off at %.0f%%, lit %.1f times, chosen with its rim, a token's off look its rest look" % [100.0 * (1.0 - Kit.PRESSED), 100.0 * Kit.OFF, Kit.LIT],
+		rest.tone == Color.WHITE and down.tone.is_equal_approx(Color(Kit.PRESSED, Kit.PRESSED, Kit.PRESSED)) and absf(off.tone.a - Kit.OFF) < 0.001 and off.tone.r == 1.0
+		and lit.get_theme_stylebox("normal").tone.is_equal_approx(Color(Kit.LIT, Kit.LIT, Kit.LIT)) and lit.get_meta("lit", false) and lit.get_theme_stylebox("normal").rim_tone == Kit.BONE
+		and lit.get_theme_stylebox("pressed").tone.is_equal_approx(Color(Kit.LIT * Kit.PRESSED, Kit.LIT * Kit.PRESSED, Kit.LIT * Kit.PRESSED))
+		and whole.get_theme_stylebox("disabled") == whole.get_theme_stylebox("normal") and Kit.PRESSED < 1.0 and Kit.OFF < 1.0 and Kit.LIT > 1.0)
+	for n in [b, lit, whole]:
+		n.free()
+	# Test notes from the main menu: the candlelight lies on the card, held, its pool's middle on the card
+	await screen("iphone")
+	h.main_menu.visible = true
+	h._refresh()
+	await frames()
+	await tap("notes")
+	var g = h.page_glow
+	var mid: Vector2 = h.global_position + (g.get_meta("spot") as Rect2).get_center() * h.pt_k if g != null and is_instance_valid(g) else Vector2(-1, -1)
+	check("Test notes: the candlelight is behind the card, held, its middle on the card (%s in %s)" % [str(mid), str(h.notes_card.get_global_rect())],
+		g != null and is_instance_valid(g) and h.notes_card.is_ancestor_of(g) and g.is_visible_in_tree() and g.held and h.notes_card.get_global_rect().has_point(mid))

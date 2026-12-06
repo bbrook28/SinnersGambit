@@ -3558,7 +3558,7 @@ func test_layout_b() -> void:
 			var f: Dictionary = h.lay
 			var tag := "%s %dp" % [device, seats_n]
 			var wh: float = f.cols[0].window.size.y
-			if absf(f.win - wh) > 0.05 and wh < 99.95:
+			if absf(f.win - wh) > 0.05:   # every window height (Stage 7e, audit 10.4: windows of 100 or taller were skipped)
 				bad.append("%s: window zone %.1f, windows %.1f" % [tag, f.win, wh])
 			var th: float = f.table.size.y
 			if f.roomy and (int(f.score_pt) != 56 or th < 245.0):
@@ -4913,6 +4913,13 @@ func test_stage7e_c() -> void:
 			check("7e C1: SE, %s with %s: the choice card inside the table and the screen, buttons apart, score and line in view and clear of it (%s; %s / %s; %s)" % [key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), str(cr), "; ".join(lp.slice(0, 2))],
 				table.grow(1.0).encloses(cr) and scr.encloses(cr) and not a.intersects(b) and _score_text() != "" and h.text.visible and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect()) and lp.is_empty())
 			places[names.size()] = [a, b]
+			# opaque (Stage 7e, audit 10.3: the check that the card was opaque was lost; the card has no fill of its own
+			# since audit 3.7, so its buttons are what must not show the table through them)
+			var opaque := card.modulate.a == 1.0
+			for bn in [h.btn.choose_points, h.btn.choose_die]:
+				var st = bn.get_theme_stylebox("normal")
+				opaque = opaque and bn.modulate.a == 1.0 and bn.self_modulate.a == 1.0 and st is Kit.Piece and st.tone.a == 1.0 and st.piece == "inset_wood"
+			check("7e C1: SE, %s: the choice buttons are opaque wood, at full strength" % key, opaque)
 		check("7e C1: SE, %s: a long name moves neither button (%s vs %s)" % [key, str(places[0]), str(places[4])], places[0][0].is_equal_approx(places[4][0]) and places[0][1].is_equal_approx(places[4][1]))
 	fit_names = []
 	TableScreen.fake_device = ""

@@ -26,7 +26,7 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 
 ## Play screen
 
-17. Dice front and centre
+17. Dice front and center
 18. No bloat
 19. Abilities never leave the turn screen
 20. A player knows what an ability will do before using it, without walls of text
@@ -86,8 +86,8 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 
 ## Access
 
-56. Reduce motion honoured
-57. No meaning by colour alone
+56. Reduce motion honored
+57. No meaning by color alone
 58. Text contrast passes
 
 ## Truth
@@ -97,13 +97,13 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 ## Ship
 
 60. Nothing from the old game ships
-61. Credits and licences in app
+61. Credits and licenses in app
 62. Local and CI builds match
 
 ## From CLAUDE.md and docs/
 
 63. Still a dice game with the Seven Sins in stained glass; everything else is open. (CLAUDE.md:2)
-64. Step 1 is 2 to 4 players passing one phone; the player count is chosen on the How to play card. (CLAUDE.md:5, CLAUDE.md:10; docs/step1-rules.md:8)
+64. Step 1 is 2 to 4 players passing one phone; the player count is chosen on the How to play card. (CLAUDE.md:5, CLAUDE.md:10; docs/step1-rules.md:8) Superseded in part (Stage 7e, audit 9.8): the count is chosen on setup (New match), not on the How to play card.
 65. Build exactly what docs/step1-rules.md says; ask Ben about any gap. (CLAUDE.md:6; docs/step1-build.md:10)
 66. If something is missing or two lines of the rules disagree, stop and ask Ben; do not fill the gap yourself. (docs/step1-build.md:10)
 67. Where Ben's PDF rulebook and the Google Doc differ, the PDF wins. (docs/step1-rules.md:4)
@@ -130,20 +130,20 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 88. Design for two shapes from the start, tall (iPhone) and squarish (iPad and both Duo screens, about 1.4 to 1). (CLAUDE.md:12) The 0.30.0 TestFlight build is iPhone only (Ben, 2026-11-29); iPad and Duo stay parked. Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures.
 89. The layout must survive a fold or unfold mid-match. (CLAUDE.md:12)
 90. Until the art and layout pass, the stopgap layout stays phone-only. (CLAUDE.md:12)
-91. Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. (CLAUDE.md:8)
+91. Sizes are points of a 390-wide screen scaled by width, at three levels (normal, crowded, small for 375x667); the largest whose page fits is used. (CLAUDE.md:8) Superseded (Stage 7e, audit 9.8): layout v2 sizes everything in layout points from its frames (docs/layout-v2.md); the levels only size what is drawn outside them.
 92. EB Garamond for every sentence, never under 16. (CLAUDE.md:8; docs/layout-audit.md:3, :96, :113)
 93. Nothing outside the safe area, nothing cut off or running into the bottom button. (docs/layout-audit.md:3, :113; CLAUDE.md:22)
 94. Only the look moves: every tap changes the match at once; transitions are off while TableScreen.still (tests, screenshots) or headless. (CLAUDE.md:8; docs/layout-audit.md:85)
 95. Using an ability never leaves the turn screen, except Allure's secret picks. (docs/layout-audit.md:108; CLAUDE.md:22)
 96. Arming an ability moves nothing: a fixed space under each plate for the last roll or a reason. (docs/layout-audit.md:76; CLAUDE.md:22)
-97. Ability rows always in the same order (the Sin's two, then Buy a die), each with what it does or why not. (CLAUDE.md:22)
+97. Ability rows always in the same order (the Sin's two, then Buy a die), each with what it does or why not. (CLAUDE.md:22) Superseded (Stage 7e, audit 9.8): the rows are tokens in one row, in the same order (docs/layout-v2.md, "Tokens"); a token's detail or reason shows in the hint.
 98. You know what an ability will do before using it: each row and target shows its live outcome. (docs/layout-audit.md:109)
-99. Strike and Deal choices on the target's window are each at least 44 pt tall (every button 44 points or taller in tests). (docs/layout-audit.md:79; tests/table_test.gd:737-741)
+99. Strike and Deal choices (on a card in the table's band since layout v2) are each at least 44 pt tall (every button 44 points or taller in tests). (docs/layout-audit.md:79; tests/table_test.gd:737-741)
 100. An effect plays where it lands; anything that moves travels there and what it lands on bumps. (docs/layout-audit.md:63-64)
 101. Rules text sits behind a tap; the button or card itself carries the number you need. (docs/layout-audit.md:65)
 102. Everything you tap is in the bottom half, under the thumb; nothing needs the phone put down. (docs/layout-audit.md:115)
 103. The title host animates at 60 FPS; nothing jumps; nothing loops faster than every 6 s. (docs/layout-audit.md:100) Note (Ben, 2026-11-29): candle flames may flicker faster than 6 s, flames only: never repeating, small, pivot at the wick, stopped under Reduce Motion, still and headless. Everything else keeps the periods in the room's slot sheet. Note (Ben, 2026-11-30): motion on tappable things may loop faster than 6 s.
-104. The pot is always on screen in the top bar. (docs/layout-audit.md:88; CLAUDE.md:22)
+104. The pot is always on screen in the top bar. (docs/layout-audit.md:88; CLAUDE.md:22) Superseded (Stage 7e, audit 9.8): the pot is always on screen, as a dish on the table (docs/layout-v2.md, "Table").
 105. The concept comes first: interview Ben and get a one-page pitch approved before any game code. (CLAUDE.md:33)
 106. Plan first and get Ben's OK; small steps, then stop for Ben to play. (CLAUDE.md:34; docs/step1-build.md:34)
 107. Short replies, one recommendation. (CLAUDE.md:34)
@@ -160,7 +160,7 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 118. Nothing is done without evidence. (CLAUDE.md:36)
 119. Screenshots at phone size, `--resolution 1080x2340`. (docs/step1-build.md:47; CLAUDE.md:8)
 120. Ben judges feel himself; Claude writes the code and Ben reviews it. (CLAUDE.md:40)
-121. `TableScreen.test_notes` is the one switch for Test notes: off for a release build. (CLAUDE.md:22; ui/table_screen.gd:103)
+121. `TableScreen.test_notes` is the one switch for Test notes: off for a release build. (CLAUDE.md:22; ui/table_screen.gd, `test_notes`)
 122. docs/what-to-test.md is bundled by the export and is always the TestFlight What to Test text, set by ios.yml. (CLAUDE.md:22; .github/workflows/ios.yml:177-185)
 123. Keep docs/rules.md (dice poker) true when one of its rules changes; it states only what the code does, and if it disagrees with the code the code is right. (CLAUDE.md:22; docs/rules.md:3)
 124. Updating CLAUDE.md for step 1 is part of the build; show Ben the change. (docs/step1-build.md:11)
@@ -175,9 +175,9 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 133. The Pact and Seal a Pact stay on paper: no code. (docs/pact-options.md:8; docs/deal-options.md:3)
 134. Superseded: "No rebalancing. Costs, numbers and abilities are built as written." (docs/step1-build.md:42), now overridden by Ben's dated rulings (docs/step1-rules.md:34-46).
 135. Superseded: "Flat blockout: plain boxes and text. No new art. No SpriteCook credits." (docs/step1-build.md:41); the kept window art is on (CLAUDE.md:8). "No new art" still stands (docs/step1-rules.md:77).
-136. Every text colour passes 4.5:1 on BG and PANEL; oxblood only for frames and fills, red words use RED_TEXT. (ui/table_screen.gd:28-29) Exception (Ben, 2026-12-01: "Dim to about 3:1"): a link on the home screen that is off (LAST MATCH with no last match) is 3.0:1 to 3.5:1 against the mean under it at the four measured sizes, with no rule or ornament. (ui/room.gd, `LINK_OFF_DIM`; measured by tools/room_shots.gd and build/room_tools/menu_contrast.py)
-137. A greyed row gives the rules' own reason, never a vague "Not now". (ui/table_screen.gd:2142)
-138. A badge on a window is two lines at most (the layout test counts them). (ui/table_screen.gd:3742)
+136. Every text color passes 4.5:1 on BG and PANEL; oxblood only for frames and fills, red words use RED_TEXT. (ui/table_screen.gd:28-29) Superseded in part (Stage 7e, audit 9.8): the marks are 4.5 under 20 pt and 3.0 from 20 pt, measured against the brightest ground under each text (docs/layout-v2.md, "Contrast"); red words use `DANGER` (`RED_TEXT` is gone). Exception (Ben, 2026-12-01: "Dim to about 3:1"): a link on the home screen that is off (LAST MATCH with no last match) is 3.0:1 to 3.5:1 against the mean under it at the four measured sizes, with no rule or ornament. (ui/room.gd, `LINK_OFF_DIM`; measured by tools/room_shots.gd and build/room_tools/menu_contrast.py)
+137. A grayed row gives the rules' own reason, never a vague "Not now". (ui/table_screen.gd, `_short`)
+138. A badge on a window is two lines at most (the layout test counts them). (ui/table_screen.gd, `_strip` and `_fit_label`: the badge sits in the strip under the window since layout v2)
 139. Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing")
 140. Portrait only (Ben, 2026-11-29): no landscape layout, capture or test; the sizes are the 11 portrait ones in docs/layout-v2.md (iPhones, iPad portrait and its half and third windows, iPhone Duo folded and unfolded). (docs/layout-v2.md, "Portrait only") Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures.
 
@@ -193,6 +193,8 @@ Removed with the SE (nothing at the three sizes used them): the Sin pick's short
 
 - Check a match can be finished on the iPhone SE (375 x 667).
 - Replace the placeholder sounds on the home screen: `press.wav`, `dice_roll.wav` and `die_land.wav` in `assets/audio/` (dice poker's files, used as placeholders; Ben, 2026-11-30).
+- The boot splash and the iOS launch screen (`assets/icons/splash.png`) still show the old splash picture, so they do not match the home screen (CLAUDE.md, the home screen bullet).
+- The gold leaf on live text (`Kit.gilt`, a shader) has never been run on a phone: check it on a device, its look and its frame time (docs/layout-v2.md, "Gold leaf").
 
 ## Art pass list
 
@@ -230,7 +232,7 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 14 | Depth on every screen, including the main menu | not checked | - |
 | 15 | Every art piece a fixed swappable slot | not checked | section 20 seams |
 | 16 | Ready for final art and VFX | not checked | - |
-| 17 | Dice front and centre | not checked | - |
+| 17 | Dice front and center | not checked | - |
 | 18 | No bloat | not checked | - |
 | 19 | Abilities never leave the turn screen | not checked | - |
 | 20 | A player knows what an ability will do before using it, without walls of text | not checked | SC20, SC24, SC33, SC36 badges and rows |
@@ -269,12 +271,12 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 53 | Version shown | not checked | SC02; log header SC91 |
 | 54 | A match survives closing the app, a call and auto-lock | not checked | section 12, 13 |
 | 55 | The screen stays awake during play | not checked | section 13 |
-| 56 | Reduce motion honoured | not checked | section 15 |
-| 57 | No meaning by colour alone | not checked | section 15 |
+| 56 | Reduce motion honored | not checked | section 15 |
+| 57 | No meaning by color alone | not checked | section 15 |
 | 58 | Text contrast passes | not checked | contrast table, redone (item 7) |
 | 59 | Card text, hints, How to play and the rules doc all match the code | not checked | section 16, Part 4 |
 | 60 | Nothing from the old game ships | not checked | section 17, Part 4 F14 |
-| 61 | Credits and licences in app | not checked | section 19 |
+| 61 | Credits and licenses in app | not checked | section 19 |
 | 62 | Local and CI builds match | not checked | section 18 |
 | 63 | Still a dice game with the Seven Sins in stained glass; everything else is open. | not checked | - |
 | 64 | Step 1 is 2 to 4 players passing one phone; the player count is chosen on the How to play card. | not checked | - |
@@ -349,8 +351,8 @@ This audit is an inventory, and chat judges, so every line is "not checked" here
 | 133 | The Pact and Seal a Pact stay on paper: no code. | not checked | - |
 | 134 | Superseded: "No rebalancing. Costs, numbers and abilities are built as written." (docs/step1-build.md:42), now overridden by Ben's dated rulings (docs/step1-rules.md:34-46). | not checked | - |
 | 135 | Superseded: "Flat blockout: plain boxes and text. No new art. No SpriteCook credits." (docs/step1-build.md:41); the kept window art is on (CLAUDE.md:8). "No new art" still stands (docs/step1-rules.md:77). | not checked | - |
-| 136 | Every text colour passes 4.5:1 on BG and PANEL; oxblood only for frames and fills, red words use RED_TEXT. | not checked | section 15 |
-| 137 | A greyed row gives the rules' own reason, never a vague "Not now". | not checked | - |
+| 136 | Every text color passes 4.5:1 on BG and PANEL; oxblood only for frames and fills, red words use RED_TEXT. | not checked | section 15 |
+| 137 | A grayed row gives the rules' own reason, never a vague "Not now". | not checked | - |
 | 138 | A badge on a window is two lines at most (the layout test counts them). | not checked | - |
 | 139 | Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing") | not checked | - |
 | 140 | Portrait only (Ben, 2026-11-29): no landscape layout, capture or test; 11 portrait sizes. | not checked | -; Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures. |

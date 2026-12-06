@@ -1,11 +1,11 @@
 ## Step 1: 2, 3 or 4 players pass one phone (rules: docs/step1-rules.md, in game/).
-## 0.28.0 layout pass (Ben, 2026-11-29; the target is docs/layout-ref/*.png): the dice first, little to read, Sin windows in
-## fixed slots. Sizes are points of a 390-wide screen scaled by width (px); three levels (LEVELS): normal, crowded (the
-## windows shrink first) and small (a 375x667-shaped screen). Shared pieces, each built once: the Sin window (_sin_window),
-## the die (_die), the plate (_plate), the action button (_action_button) and the primary button (_primary).
-## Pages: the turn screen (_page_turn), the ability page (_view_ability: picking players, dice, the target's choice, the
-## secret pick), pass the phone (_page_pass), and over them the result card, the confirm card, the Menu and the other cards.
-## The Match log button (top, and on the winner screen) lists every move of the match, newest first (ui/match_log.gd).
+## The screen as built is layout v2 (docs/layout-v2.md): sizes are layout points (pt_k, px with pt_on, fpx) from the
+## frames of _frames(); the turn screen (_page_turn: the seats, _seat_v2; the table, _table_v2; the hint; the tokens; the
+## bottom button), the pass page (_page_pass), the secret pick (_page_secret), setup (_fill_howto), the Sin pick
+## (_fill_pick), the win screen (_page_win) and the cards over them (the confirm, the Menu, the log, Test notes, a Sin's
+## card, How to play). Every control is a piece of the painted kit (ui/kit.gd). The 0.28.0 pieces (_sin_window, _plate,
+## _action_button, _primary, the result card) were deleted in Stage 7e; the levels (LEVELS) still size the pages drawn
+## outside layout points. The match log (ui/match_log.gd) lists every move, newest first.
 extends Control
 
 signal fed(sound: String, ms: int, db: float)   # a sound or a haptic was asked for (_feedback): the evidence tool writes a clip's sound track from it
@@ -27,8 +27,8 @@ const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": pre
 const PRESS_BUZZ_MS := 10   # the haptic on a touch down
 const THROW_BUZZ_MS := 25   # ... and as the dice lift, on Play's release
 
-# Colours (Ben, 2026-11-29). Every text colour passes 4.5:1 on BG and PANEL; oxblood is for frames and fills only (2.9:1
-# as text), so red words use RED_TEXT (5.7:1).
+# Colors (Ben, 2026-11-29). Every text color passes its contrast mark (docs/layout-v2.md, "Contrast"); oxblood is for
+# frames and fills only (2.9:1 as text), so red words use DANGER (RED_TEXT, unused since Stage 7c, deleted in Stage 7e).
 const BG := Color("15121a")
 const PANEL := Color("231c24")
 # The text inks are the kit's (ui/kit.gd, "The text styles"; Stage 7c): these names are kept for the code that uses them.
@@ -36,7 +36,6 @@ const BONE := Kit.BONE
 const GOLD := Kit.GOLD
 const MUTED := Kit.MUTED              # warm muted (it was the gray b9b0a6 until Stage 7c)
 const OFF := Color("958d8a")          # disabled text
-const RED_TEXT := Color("e06a62")
 const LINE := Color("4a3f48")         # the outline of an off button or an unrolled die
 const DARK := BG                      # words on gold
 const TEXT := BONE                    # older names, kept for the cards
@@ -3063,7 +3062,7 @@ const RIM_TIGHT_PT := 6.0
 const INSET_PT := 8.0
 const INSET_TIGHT_PT := 4.0
 ## Where a text's ink sits in its row, layout points, so the header's gaps are set between the letters and not between
-## their line boxes. Measured on screen (scratch/stage7c/header_shots.gd, header_boxes.py): Cinzel Bold's and EB
+## their line boxes. Measured on screen (tools/header_shots.gd, header_boxes.py): Cinzel Bold's and EB
 ## Garamond's own shapes at these sizes. A new font, or a new size for one of these rows, means measuring them again.
 const NAME_INK_TOP := 3.3         # the name line (Cinzel Bold 16, centered in its 20 row): its capitals' top, from the row's top
 const NAME_INK_H := 12.0          # ... and their height
@@ -4862,7 +4861,7 @@ func _table_card() -> Control:
 		# Stage 7e (Ben's cards C1 and C3): the card is in the band on every table, so the score and its line stay in
 		# view, and it fits the band's width, each second line on one line. Kept first: how long a lent die stays
 		# and whose turns (the longest wording that fits), then the chooser's name over their tag, then the longer loss
-		# line. Measured (scratch/stage7e/probe_card.gd): on the 327 and 323 point bands the 8-letter head leaves room
+		# line. Measured (tools/choice_card_probe.gd): on the 327 and 323 point bands the 8-letter head leaves room
 		# for only the shortest lines, so the head is the tag, Lose 50 says "−50 points", Lend a die "P1's next 2 turns"
 		# (the doc's wording rule: "P1's next 2 turns").
 		var n: int = int(s.cfg[k + "_rounds"])

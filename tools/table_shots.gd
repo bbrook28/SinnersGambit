@@ -126,8 +126,8 @@ func _screen(sins: Array = [], device := "", menu := false) -> void:
 	if h != null:
 		h.get_parent().queue_free()
 		await process_frame
-	if device == "" and all_device != "" and not menu and sins.size() > 0:
-		device = all_device
+	if device == "" and all_device != "":
+		device = all_device   # every picture, the main menu, Test notes and the Sin pick too (Stage 7e, audit 0.5)
 	TableScreen.fake_device = device
 	var px := want
 	if device != "":

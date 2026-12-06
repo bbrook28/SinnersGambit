@@ -66,13 +66,13 @@ def gold_weight(a):
 
 
 def to_pewter(img, metal=None, tint=(0.93, 0.92, 0.90), gain=0.78):
-    """metal: how much of each pixel is the frame's metal (0 to 1); by default read from its colour alone."""
+    """metal: how much of each pixel is the frame's metal (0 to 1); by default read from its color alone."""
     a = np.asarray(img).astype(np.float32) / 255.0
     w = (gold_weight(a) if metal is None else metal)[..., None]
     lum = (0.2126 * a[..., 0] + 0.7152 * a[..., 1] + 0.0722 * a[..., 2])[..., None]
-    grey = np.clip(lum * gain * np.array(tint), 0, 1)
+    gray = np.clip(lum * gain * np.array(tint), 0, 1)
     out = a.copy()
-    out[..., :3] = a[..., :3] * (1 - w) + grey * w
+    out[..., :3] = a[..., :3] * (1 - w) + gray * w
     return Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA")
 
 
@@ -130,7 +130,7 @@ def rim_only(p, wood):
 
 def panel_metal(panel):
     """The panel's metal: everything outside its wood (a rounded rectangle inside the rim), and in its four corner
-    ornaments, the pixels whose colour is gold's (loosely: the ornaments overlap the wood's corners)."""
+    ornaments, the pixels whose color is gold's (loosely: the ornaments overlap the wood's corners)."""
     W, H = panel.size
     ys, xs = np.mgrid[0:H, 0:W].astype(np.float32) + 0.5
     ins, rad = PANEL_WOOD_INSET, PANEL_WOOD_R
