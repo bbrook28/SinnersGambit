@@ -82,7 +82,9 @@ def run(dev):
         golds = [it for it in vis if it.get('button') and not it.get('disabled') and it.get('piece') == 'frame_gold' and it['alpha'] > 0.9]
         pills = [it for it in vis if it.get('piece') == 'pill_gold' and it.get('button')]
         # sums on the turn view after a roll
-        line = next((it['text'] for it in texts(vis) if '→' in it['text'] and len(it['text']) < 60), '')
+        # since Stage 7f the line is broken by hand, only between steps (a break takes the place of a " · "): read it
+        # as one line
+        line = next((it['text'].replace('\n', ' · ') for it in texts(vis) if '→' in it['text'] and len(it['text']) < 60), '')
         big = next((it['text'] for it in vis if it.get('m_score') and it.get('text')), '')
         pot = next((it['text'] for it in texts(vis) if it['text'].startswith('POT')), '')
         if st and st.get('seats'):

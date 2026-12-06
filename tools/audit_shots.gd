@@ -4,7 +4,7 @@
 ## contrast=1 a second picture with every text cleared by color (Stage 7's method) for the contrast measure.
 ## Nothing is set by hand after a roll (tools/table_shots.gd's _points guard); other fields are set before "I'm Player n".
 ## godot --path . --audio-driver Dummy --script res://tools/audit_shots.gd -- device=iphone [bright=1] [contrast=1]
-##   [out=main_screen/stage7e] [even=1]  -> build/<out>/<shots|bright>_<device>[_even]/ (out default main_screen/stage7d)
+##   [out=main_screen/stage7e]  -> build/<out>/<shots|bright>_<device>/ (out default main_screen/stage7d)
 ## All four sizes: bash tools/audit_all.sh; then python tools/audit_sums.py build/<out> and tools/audit_contrast.py.
 extends "res://tools/table_shots.gd"
 
@@ -31,11 +31,9 @@ func _initialize() -> void:
 			contrast = true
 		if a.begins_with("out="):
 			out = a.substr(4)
-		if a == "even=1":
-			TableScreen.even_gaps = true   # Stage 7e's proposal for the empty stretches (off in the game)
 	if bright:
 		screen_script = load("res://tools/bright.gd")
-	dir = "%s/%s_%s%s" % [out, "bright" if bright else "shots", dev, "_even" if TableScreen.even_gaps else ""]
+	dir = "%s/%s_%s" % [out, "bright" if bright else "shots", dev]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/" + dir))
 	for f in DirAccess.get_files_at("res://build/" + dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("res://build/%s/%s" % [dir, f]))

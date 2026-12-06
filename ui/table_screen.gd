@@ -103,10 +103,10 @@ const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": 
 	"feast": "Feast", "bite": "Bite", "drip": "Slow Drip", "aura": "Aura"}
 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
-## A proposal, not decided (Stage 7e, Ben's card C3, "iPhone Max gaps"): the pass page's, the secret pick's and setup's
-## words and pictures sit centered in the height the page leaves them, not at its top. Off: the pages as approved. Only
-## the evidence tool turns it on, for the before-and-after crops; the gaps are the same on all three supported phones.
-static var even_gaps := false
+## The pages whose words and picture sit centered in the height the page leaves them, not at its top, set per page
+## (Stage 7f, Ben's card 1, "Pass + secret pick"): the pass page and the secret pick. Setup stays top-aligned: centered,
+## its players block came away from its title. The gaps are the same on all three supported phones.
+const CENTERED := {"pass": true, "secret_pick": true, "setup": false}
 static var test_notes := true   # ONE switch (on for now, Ben 2026-11-29): the Test notes button on the main menu and the pass-the-phone page; off for a release build
 const NOTES_FILE := "res://docs/what-to-test.md"   # the testers' notes, bundled by the export's include_filter; also the TestFlight What to Test text (ios.yml)
 static var fake_safe := false   # DEBUG switch (off): an iPhone's safe area on desktop (59 pt top, 34 pt bottom of a 393x852 pt screen), the unsafe zones drawn as red bars
@@ -158,6 +158,7 @@ var shares: Array = []       # a seat: [what an ability added to their last roll
 var roll_before := 0         # the turn player's points before their roll
 var roll_after := 0          # ... and right after it is scored (the big +N on the table is the difference)
 var turn_steps: Array = []   # each later change to the turn player's points this turn: [label, change] ("die", -50; "Feast", 90)
+var line_whole := true       # score_line's last line kept every step whole (false: a step wider than the line, see there)
 var copied := ""             # the text Copy log last put on the clipboard
 var dealt := false           # the table has been shown this match: the Sins are dealt or picked
 var picking := false         # the players are picking their Sins, in seat order
@@ -1428,6 +1429,8 @@ static func _signed_line(n: int) -> String:
 ## line ends on the real total. In Purgatory the roll part is "740, no score this turn".
 ## Shortened only when it does not fit its rect (one line on a roomy table, two on a tight one): first the roll's own
 ## words go, then the steps keep their labels with one total at the end, then they are counted.
+## Broken only between steps, at a " · ", never inside one (Stage 7f, Ben's card 2, "Keep steps whole"): the line comes
+## back with its breaks in it (a break takes the place of the " · "), and its label does not wrap (_table_v2).
 func score_line(i: int, wpt: float, lines: int) -> String:
 	var p = s.seats[i]
 	var head: String = "%d, no score this turn" % roll_before if p.purgatory else "%d → %d" % [roll_before, roll_after]
@@ -1445,16 +1448,48 @@ func score_line(i: int, wpt: float, lines: int) -> String:
 		each.append("→ %d" % p.points)
 		labels.append("→ %d" % p.points)
 		total = p.points
-	var tries := []
-	tries.append(" · ".join([head] + ([rs] if rs != "" else []) + each))
-	tries.append(" · ".join([head] + each))
+	var tries := []   # each a list of steps, joined by " · "
+	tries.append([head] + ([rs] if rs != "" else []) + each)
+	tries.append([head] + each)
 	if labels.size() > 1:
-		tries.append(" · ".join([head] + labels) + (" → %d" % total if not str(labels[-1]).begins_with("→") else ""))
-		tries.append("%s · %d changes → %d" % [head, labels.size(), total])
+		var short: Array = [head] + labels
+		if not str(labels[-1]).begins_with("→"):
+			short[-1] = "%s → %d" % [short[-1], total]
+		tries.append(short)
+		tries.append([head, "%d changes → %d" % [labels.size(), total]])
+	line_whole = true
 	for t in tries:
-		if _lines_of(t, wpt, 16.0) <= lines:
-			return t
-	return tries[-1]
+		var packed := _steps_in_lines(t, wpt, lines)
+		if packed != "":
+			return packed
+	# STOPGAP (Stage 7f, open for Ben): a step wider than the line itself (on the SE, "Cut a Deal +20 → 800" is about
+	# 156 of 139 points) cannot be kept whole; the label wraps word by word, as in Stage 7e, so nothing runs out of its
+	# rect. The real fix is Ben's call on what gives (the handoff's question).
+	line_whole = false
+	push_error("the line under the score: a step is wider than %d line(s) of %.0f pt, so it wraps inside a step: %s" % [lines, wpt, " · ".join(tries[-1])])
+	return " · ".join(tries[-1])
+
+
+## The steps joined by " · " in at most this many lines of Garamond 16 at this width (points), each line as full as it
+## goes; where a line breaks, the break takes the place of the " · " ("630 → 780 · Feast +90" over "−50 die → 820");
+## "" if a step alone is wider than the width or the steps need more lines.
+func _steps_in_lines(steps: Array, wpt: float, lines: int) -> String:
+	var fs := fpx(16)
+	var out := []
+	var line := ""
+	for st in steps:
+		var t: String = st if line == "" else line + " · " + st
+		if garamond.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= px(wpt):
+			line = t
+			continue
+		if line == "":
+			return ""   # one step wider than the line
+		out.append(line)
+		line = st
+		if garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > px(wpt):
+			return ""
+	out.append(line)
+	return "\n".join(out) if out.size() <= lines else ""
 
 
 func _clear_flash() -> void:
@@ -4370,6 +4405,7 @@ func _table_v2(i: int) -> Control:
 	var big_col := Kit.ink("score")
 	var line := ""
 	var line_col := MUTED
+	var stepped := false   # the line is score_line's, broken by it only between steps
 	if s.phase == Rules.FATE:
 		var n: int = p.dice - (1 if p.glance > 0 else 0)
 		line = "In Purgatory" if p.purgatory else "%s ready" % dice_text(n) + (", plus a copied %d" % p.glance if p.glance > 0 else "")
@@ -4380,10 +4416,12 @@ func _table_v2(i: int) -> Control:
 		# after an ability too: the same look as after a buy (Ben's card B1; the result's sentence is in the hint)
 		big = "0"
 		line = score_line(i, lay.t_line.size.x, 1 if lay.roomy else 2)
+		stepped = true
 		line_col = DANGER
 	else:
 		big = _sgn(roll_after - roll_before)   # the roll's own value, after every later change too (Ben's card B1)
 		line = score_line(i, lay.t_line.size.x, 1 if lay.roomy else 2)
+		stepped = true
 	var score := _cinzel_label(big, float(lay.score_pt), big_col, true)
 	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	score.set_meta("score", true)
@@ -4396,7 +4434,9 @@ func _table_v2(i: int) -> Control:
 		Kit.gilt(banner, true)   # engraved in red
 		_put(t, banner, lay.t_band)
 	text = _garamond_label(line, 16, line_col)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# the score's line is broken by score_line, at a " · " only (Stage 7f): no wrapping of its own; the other lines here
+	# are one short phrase
+	text.autowrap_mode = TextServer.AUTOWRAP_OFF if stepped and line_whole else TextServer.AUTOWRAP_WORD_SMART
 	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP if lay.roomy else VERTICAL_ALIGNMENT_CENTER
 	_put(t, text, lay.t_line)
 	# the pot: the spare dice, an object dice fly to and from
@@ -4857,37 +4897,31 @@ func _table_card() -> Control:
 		var no_die := Rules.block(s, act.key, act_args({"choice": "die"}))
 		var loss: int = int(s.cfg.strike_loss) if k == "strike" else int(s.cfg.deal_pay)
 		var pn: String = ("Lose %d" if k == "strike" else "Pay %d") % loss
-		# each button's second line says what it costs (Ben, 2026-11-29): "You lose 50 points", "Back after Ana's next turn"
-		# Stage 7e (Ben's cards C1 and C3): the card is in the band on every table, so the score and its line stay in
-		# view, and it fits the band's width, each second line on one line. Kept first: how long a lent die stays
-		# and whose turns (the longest wording that fits), then the chooser's name over their tag, then the longer loss
-		# line. Measured (tools/choice_card_probe.gd): on the 327 and 323 point bands the 8-letter head leaves room
-		# for only the shortest lines, so the head is the tag, Lose 50 says "−50 points", Lend a die "P1's next 2 turns"
-		# (the doc's wording rule: "P1's next 2 turns").
+		# Stage 7f (Ben's card 3, "Clearer second lines"): the words are the card's, exactly. Strike: "Lose 50" with no
+		# second line, and "Lend a die" over "for P3's next 2 turns"; Cut a Deal: "Pay 50" with no second line, and
+		# "Lend a die" over "for P1's next turn". The seat named is the one whose turns the die is lent for, the player
+		# using the ability (the rules: "lend you a die for your next 2 turns"), by its tag (seat_tag: Pn, or a typed
+		# name's 3 letters). Kept from Stage 7e (Ben's cards C1 and C3): the card is in the band on every table, the
+		# score and its line in view; the chooser's name over their tag when the name does not fit.
 		var n: int = int(s.cfg[k + "_rounds"])
-		var turns_w: String = "next turn" if n == 1 else "next %d turns" % n
-		var ps_opts: Array = ["You lose %d points" % loss, "−%d points" % loss] if no_points == "" else [_short(k, no_points)]
-		# each wording with the widest one a name could make (8 letters, a 3-letter tag): the buttons are as wide as that,
-		# so a name never moves a button (Ben, 2026-11-29)
-		var ds_opts: Array = [["Back after %s's %s" % [seat_name(act.by), turns_w], "Back after MMMMMMMM's %s" % turns_w],
-			["%s's %s" % [seat_name(act.by), turns_w], "MMMMMMMM's %s" % turns_w], ["%s's %s" % [seat_tag(act.by), turns_w], "MMM's %s" % turns_w],
-			[turns_w.left(1).to_upper() + turns_w.substr(1), turns_w]] if no_die == "" else [["2 dice left", "2 dice left"]]
+		var ps: String = "" if no_points == "" else _short(k, no_points)
+		# the die line, and the widest one a tag could make (3 letters): the buttons are as wide as that, so a name
+		# never moves a button (Ben, 2026-11-29)
+		var ds: Array = [loan_words(n, seat_tag(act.by) + "'s"), loan_words(n, "MMM's")] if no_die == "" else ["2 dice left", "2 dice left"]
 		var band_px: float = px(lay.card.size.x)
 		var tag_px: float = _cinzel_w("MMM", 13) + 2.0
-		var pick := [ps_opts[-1], ds_opts[-1], seat_tag(who_i), tag_px]   # ds: [shown, widest]
+		var pick := [seat_tag(who_i), tag_px]
 		var found := false
-		for ds in ds_opts:
-			for hd in [[seat_name(who_i), head_px], [seat_tag(who_i), tag_px]]:
-				for ps in ps_opts:
-					if not found and _card_w(hd[1], [[pn, ps], ["Lend a die", ds[1]]]) <= band_px:
-						pick = [ps, ds, hd[0], hd[1]]
-						found = true
+		for hd in [[seat_name(who_i), head_px], [seat_tag(who_i), tag_px]]:
+			if not found and _card_w(hd[1], [[pn, ps], ["Lend a die", ds[1]]]) <= band_px:
+				pick = hd
+				found = true
 		if not found:
-			push_error("the choice card does not fit the band (%d px) even with its shortest words" % int(band_px))
-		head = pick[2]
-		head_px = pick[3]
-		items.append(["choose_points", pn, pick[0], no_points != "", _on_choice.bind("points"), pn + " · " + pick[0]])
-		items.append(["choose_die", "Lend a die", pick[1][0], no_die != "", _on_choice.bind("die"), "Lend a die · " + pick[1][0], pick[1][1]])
+			push_error("the choice card does not fit the band (%d px) with Ben's words (Stage 7f): %s / %s" % [int(band_px), pn, ds[1]])
+		head = pick[0]
+		head_px = pick[1]
+		items.append(["choose_points", pn, ps, no_points != "", _on_choice.bind("points"), pn + (" · " + ps if ps != "" else "")])
+		items.append(["choose_die", "Lend a die", ds[0], no_die != "", _on_choice.bind("die"), "Lend a die · " + ds[0], ds[1]])
 		card_hint = "%s used %s on %s." % [seat_name(act.by), Sins.ability_name(act.key), seat_name(who_i)]
 	else:
 		return null
@@ -5074,21 +5108,39 @@ func _pb_spacer(v: Control) -> void:
 	v.add_child(sp)
 
 
-## The even_gaps proposal: a second spacer at this place in the column shares the free height with the one above the
-## buttons, so what is between them sits centered; the candlelight follows the subject when the column lays it out
-## (its rect-changed signal; no timing).
-func _even_gaps(root: Control, v: VBoxContainer, at: int, subject: Control) -> void:
-	if not even_gaps:
+## On a page set in CENTERED: a second spacer at this place in the column shares the free height with the one above
+## the buttons, so what is between them sits centered; the candlelight follows the subject when the column lays it out
+## (its rect-changed signal; no timing). A page name missing from CENTERED is an error, not a silent top-align.
+func _even_gaps(root: Control, v: VBoxContainer, at: int, subject: Control, page: String) -> void:
+	if not CENTERED.has(page):
+		push_error("_even_gaps: page %s is not in CENTERED" % page)
 		return
+	if not CENTERED[page]:
+		return
+	v.set_meta("centered", true)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(sp)
 	v.move_child(sp, at)
+	# only the page's own light moves: it is not rebuilt, so a card already over the page (setup, Test notes) keeps its
+	# light as the one in front (page_glow; Stage 7f: a rebuild here took it over)
 	subject.item_rect_changed.connect(func():
 		if is_instance_valid(root) and is_instance_valid(subject) and subject.is_inside_tree():
-			var r := Rect2((subject.global_position - root.global_position) / pt_k, subject.size / pt_k)
-			_page_bg(root, r))
+			_move_light(root, Rect2((subject.global_position - root.global_position) / pt_k, subject.size / pt_k)))
+
+
+## Moves the pool of the candlelight already behind this page onto spot (layout points), as _candlelight places it.
+func _move_light(root: Control, spot: Rect2) -> void:
+	if not spot.has_area():
+		return
+	for c in root.get_children():
+		if c is _BoardLight and c.material is ShaderMaterial:
+			c.set_meta("spot", spot)
+			c.material.set_shader_parameter("center_px", spot.get_center() * pt_k + Vector2(safe_l, safe_t))
+			c.material.set_shader_parameter("reach_px", spot.size * 0.5 * pt_k * BOARD_POOL_REACH)
+			return
+	push_error("_move_light: no candlelight behind the page to move")
 
 
 const PB_LINE := 22.0   # a sentence's line on a page, points (Garamond 16), as the pages' own sums take it
@@ -5220,7 +5272,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 		l.set_meta("news", true)
 		v.add_child(l)
 	_pb_spacer(v)
-	_even_gaps(root, v, 0, art)
+	_even_gaps(root, v, 0, art, "pass")
 	buttons = _pb_button(key, label, then, "main")
 	_fit_name(buttons, 16, _pb_width() * pt_k - 2.0 * Kit.wood("frame_gold", 52.0 * pt_k))   # "I'm <name>" on the wood, between the fleur ends
 	v.add_child(buttons)
@@ -5373,7 +5425,7 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 		next_words += " %s picks next." % seat_name(a.b)
 	v.add_child(_pb_text(next_words, MUTED))
 	_pb_spacer(v)
-	_even_gaps(root, v, 0, row)
+	_even_gaps(root, v, 0, row, "secret_pick")
 	if two and t == by:
 		v.add_child(_pb_button("back", "Cancel", _on_back))
 	var lock := _pb_button("lock", "Lock in the %d" % roll[sel] if sel >= 0 else "Pick a die", _on_lock, "main" if sel >= 0 else "outline")
@@ -5472,7 +5524,7 @@ func _fill_howto() -> void:
 	block.add_child(_name_fields())
 	v.add_child(block)
 	_pb_spacer(v)
-	_even_gaps(howto, v, 2, block)
+	_even_gaps(howto, v, 2, block, "setup")
 	v.add_child(_pb_button("setup_rules", "How to play", _on_help.bind("setup")))
 	sins_menu_btn = _pb_button("sins_menu", "Main menu", _ask_main_from_sins)
 	var side: Array = [sins_menu_btn]

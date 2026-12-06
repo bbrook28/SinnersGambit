@@ -212,6 +212,7 @@ func _initialize() -> void:
 	await test_vig_purgatory()
 	await test_stage7e()
 	await test_stage7e_c()
+	await test_stage7f()
 	await test_reduce_e1()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -600,7 +601,7 @@ func test_abilities() -> void:
 	tap("target2")
 	await frames()
 	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel or the armed token (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and can_tap("strike") and acts() == 4
-		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · P1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
+		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · for P1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
 	check("they lent a die: Wrath holds 4 dice, the lender's strip says Die lent", h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).contains("Die lent")
 		and h.event.contains("chose to lend a die for their next 2 turns") and can_tap("pass") and h.flash.get(2, "") == "Die lent")
@@ -1209,8 +1210,8 @@ func test_fixes_030() -> void:
 			table.grow(1.0).encloses(cr) and card.has_meta("table_card") and clear and h.text.visible and _score_text() != "" and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect())
 			and a.size.y >= h.pt(44) - 1 and b.size.y >= h.pt(44) - 1 and b.position.x - a.end.x >= h.pt(8) - 1
 			and h.btn.choose_points.get_meta("piece", "") == "inset_wood" and h.btn.choose_points.get_theme_stylebox("normal").rim_tone == h.SEAT_COLORS[1])
-		check("at %d: each button has its second line (%s; %s), and the hint says what happened, not the choice (%s)" % [tall, words("choose_points"), words("choose_die"), h.title.text],
-			words("choose_points") == "Lose 50 · −50 points" and words("choose_die") == "Lend a die · P1's next 2 turns" and h.title.text == "Player 1 used Vengeful Strike on Player 2." and not h.title.text.contains("turns"))
+		check("at %d: Ben's words (Stage 7f): Lose 50 with no second line, Lend a die over for P1's next 2 turns (%s; %s), and the hint says what happened, not the choice (%s)" % [tall, words("choose_points"), words("choose_die"), h.title.text],
+			words("choose_points") == "Lose 50" and words("choose_die") == "Lend a die · for P1's next 2 turns" and h.title.text == "Player 1 used Vengeful Strike on Player 2." and not h.title.text.contains("turns"))
 		var lp := layout_problems()
 		check("at %d: nothing cut off with the choices up (%s)" % [tall, "; ".join(lp.slice(0, 3))], lp.is_empty())
 		# the same window sizes whatever the dice count
@@ -4982,6 +4983,133 @@ func test_stage7e_c() -> void:
 	var sb = chosen.get_theme_stylebox("normal") if chosen != null else null
 	check("7e C3: the chosen player count is the lit pewter pill with a bone rim; the others are not lit (%s)" % str(sb),
 		sb != null and chosen.get_meta("lit", false) and sb.rim_tone != null and Color(sb.rim_tone).is_equal_approx(h.BONE) and not other.get_meta("lit", false))
+
+
+## The empty spacers of a page's column (expanding Controls with nothing in them), top to bottom.
+func _spacers(v: Node) -> Array:
+	return v.get_children().filter(func(c): return c.get_class() == "Control" and c.get_child_count() == 0 and c.size_flags_vertical == Control.SIZE_EXPAND_FILL)
+
+
+## The page column (a VBoxContainer holding the page's buttons) under a node, whose spacers share its free height.
+func _column_of(n: Node, key: String) -> VBoxContainer:
+	var b: Node = h.btn.get(key)
+	while b != null and b != n:
+		if b is VBoxContainer and _spacers(b).size() > 0:
+			return b
+		b = b.get_parent()
+	return null
+
+
+## Stage 7f (Ben's card answers in build/main_screen/MAIN_SCREEN_STAGES.md, "Stage 7f").
+func test_stage7f() -> void:
+	# 1, "Pass + secret pick": the pass page's and the secret pick's words and picture sit centered in the free height
+	# (the spacer above them as tall as the one above the buttons); setup stays top-aligned (one spacer, under its block)
+	check("7f 1: centering is set per page: pass and secret pick on, setup off", TableScreen.CENTERED == {"pass": true, "secret_pick": true, "setup": false})
+	for dev in ["iphone", "se"]:
+		TableScreen.fake_device = dev
+		await screen([], 1, false, ["lust", "pride", "gluttony", "envy"], tall_of(dev))
+		await frames()
+		var col := _column_of(h.view_root, "ready")
+		var sp: Array = _spacers(col) if col != null else []
+		check("7f 1: %s, pass page: two spacers of one height (%s)" % [dev, str(sp.map(func(c): return c.size.y))], col != null and col.has_meta("centered") and sp.size() == 2 and absf(sp[0].size.y - sp[1].size.y) <= 1.0 and (dev == "se" or sp[0].size.y > 1.0))
+		var art: Control = null
+		for c in h.view_root.find_children("*", "Control", true, false):
+			if c.has_meta("subject") and c.is_visible_in_tree():
+				art = c
+		var g = h.page_glow
+		var mid: Vector2 = h.global_position + (g.get_meta("spot") as Rect2).get_center() * h.pt_k if g != null and is_instance_valid(g) else Vector2(-1, -1)
+		check("7f 1: %s, pass page: the candlelight's pool follows the window to its centered place (%s in %s)" % [dev, str(mid), str(art.get_global_rect() if art != null else null)],
+			art != null and art.get_global_rect().has_point(mid) and absf(mid.y - art.get_global_rect().get_center().y) <= 1.0)
+		give(0, 400)
+		turns(4)
+		tap("ready")
+		tap("roll")
+		if can_tap("settle"):
+			tap("settle")
+		tap("allure")
+		tap("target1")
+		tap("target2")
+		tap("ready")
+		await frames()
+		col = _column_of(h.view_root, "lock")
+		sp = _spacers(col) if col != null else []
+		check("7f 1: %s, secret pick: two spacers of one height (%s)" % [dev, str(sp.map(func(c): return c.size.y))], col != null and col.has_meta("centered") and sp.size() == 2 and absf(sp[0].size.y - sp[1].size.y) <= 1.0)
+		await screen([], 1, true, ["lust", "pride", "gluttony", "envy"], tall_of(dev))
+		await frames()
+		col = _column_of(h.howto, "deal")
+		sp = _spacers(col) if col != null else []
+		check("7f 1: %s, setup: top-aligned, one spacer under its block (%d)" % [dev, sp.size()], col != null and not col.has_meta("centered") and sp.size() == 1)
+	TableScreen.fake_device = ""
+
+	# 2, "Keep steps whole": the line under the score breaks only at a " · ", on every size, each line inside its rect
+	for dev in ["iphone", "se", "iphone17", "iphone_max"]:
+		await table_at(dev, 0, [4, 5, 6], ["gluttony", "lust", "wrath", "pride"])
+		tap("roll")
+		tap("feast")
+		tap("confirm")
+		tap("buy")
+		await frames()
+		var t: String = h.text.text
+		var flat: String = t.replace("\n", " · ")
+		var lines: PackedStringArray = t.split("\n")
+		var wide := []
+		for ln in lines:
+			var w: float = h.garamond.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x
+			if w > h.text.size.x + 0.5:
+				wide.append("%s %.0f > %.0f" % [ln, w, h.text.size.x])
+		var ends_ok := true   # a break takes the place of a " · ": no line starts or ends on a dot
+		for ln in lines:
+			ends_ok = ends_ok and not ln.ends_with("·") and not ln.begins_with("·") and ln == ln.strip_edges()
+		check("7f 2: %s, Feast then a buy: %s; broken only where a dot was, every line inside the rect, no wrapping of its own, at most %d line(s) (%s)" % [dev, t.replace("\n", " / "), 1 if h.lay.roomy else 2, "; ".join(wide)],
+			flat == "630 → 780 · Feast +90 → 870 · −50 die → 820" if dev != "se" else ["630 → 780 · Feast +90 · −50 die → 820", "630 → 780 · 2 changes → 820"].has(flat))
+		check("7f 2: %s: the breaks and the rect (%s)" % [dev, t.replace("\n", " / ")], ends_ok and wide.is_empty() and not flat.contains("\n") and h.text.autowrap_mode == TextServer.AUTOWRAP_OFF
+			and lines.size() <= (1 if h.lay.roomy else 2) and h.text.get_line_count() == lines.size())
+	# on the SE the full form needs three lines with each step whole, so the line keeps the changes' names with one
+	# total at the end, "630 → 780 · Feast +90" over "−50 die → 820" (136.7 of 139 points at 3x), or, where the screen's
+	# scale leaves less room, counts them: "630 → 780 · 2 changes → 820"
+	# STOPGAP, open for Ben: on the SE one step is wider than the line ("Cut a Deal +20 → 800"); the label then wraps as
+	# in Stage 7e, so nothing runs out of its rect, and the game logs an error
+	await table_at("se", 0, [6, 6, 5], ["greed", "lust", "gluttony", "pride"])
+	tap("roll")
+	tap("deal")
+	tap("target1")
+	tap("choose_points")
+	await frames()
+	check("7f 2: SE, Cut a Deal's step wider than the line: it wraps rather than run out (%s; %d of %d lines shown)" % [h.text.text, h.text.get_visible_line_count(), h.text.get_line_count()],
+		not h.line_whole and h.text.autowrap_mode != TextServer.AUTOWRAP_OFF and h.text.text.contains("Cut a Deal +20") and h.text.get_line_count() <= 2 and h.text.get_visible_line_count() == h.text.get_line_count())
+	TableScreen.fake_device = ""
+	# the packer itself: a step never split, "" when one step is wider than the line or the steps need too many lines
+	var two: String = h._steps_in_lines(["630 → 780", "Feast +90 → 870", "−50 die → 820"], 200.0, 2)
+	check("7f 2: the packer breaks only where a dot was (%s)" % two.replace("\n", " / "), two == "630 → 780 · Feast +90 → 870\n−50 die → 820")
+	check("7f 2: the packer refuses a step wider than the line, and too many lines", h._steps_in_lines(["630 → 780 · a very long step indeed"], 60.0, 2) == "" and h._steps_in_lines(["630 → 780", "Feast +90 → 870", "−50 die → 820"], 70.0, 2) == "")
+
+	# 3, "Clearer second lines": Ben's words exactly, with Player n and with the longest names, on all four sizes; the
+	# card inside the band, the score and its line in view
+	for dev in ["iphone", "se", "iphone17", "iphone_max"]:
+		for sin in ["wrath", "greed"]:
+			var key: String = "strike" if sin == "wrath" else "deal"
+			for names in [[], ["Maximilian", "Alexandrina", "Bartholomew", "Wilhelmina"]]:
+				fit_names = names
+				await table_at(dev, 0, [6, 6, 5], [sin, "lust", "gluttony", "pride"])
+				tap("roll")
+				tap(key)
+				tap("target1")
+				await frames()
+				var tag: String = h.seat_tag(0)
+				var want_p: String = "Lose 50" if key == "strike" else "Pay 50"
+				var want_d: String = ("Lend a die · for %s's next 2 turns" if key == "strike" else "Lend a die · for %s's next turn") % tag
+				var card: Control = h.btn.choose_points.get_parent().get_parent()
+				var cr: Rect2 = card.get_global_rect()
+				var band := Rect2(h.lay.card.position * h.pt_k, h.lay.card.size * h.pt_k)
+				var score_r := Rect2()
+				for c in h.table_node.find_children("*", "Label", true, false):
+					if c.has_meta("score"):
+						score_r = c.get_global_rect()
+				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; score and line in view and clear" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, h.lay.card.size.x],
+					words("choose_points") == want_p and words("choose_die") == want_d and cr.size.x <= band.size.x + 1.0
+					and h.table_node.get_global_rect().grow(1.0).encloses(cr) and _score_text() != "" and h.text.visible and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect()))
+	fit_names = []
+	TableScreen.fake_device = ""
 
 
 ## Stage 7e E1 (Ben: "Keep fades, drop moves"): with Reduce Motion on and motion otherwise on (a phone, not still or
