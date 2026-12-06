@@ -101,6 +101,10 @@ const SHARE_NAMES := {"glance": "Glance", "hubris": "Hubris", "whisper": "Whispe
 const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": "Cut a Deal", "whisper": "Whisper",
 	"allure": "Allure", "glance": "Glance", "grasp": "Grasp", "hubris": "Hubris", "superiority": "Superiority",
 	"feast": "Feast", "bite": "Bite", "drip": "Slow Drip", "aura": "Aura"}
+## A step's name on the line under the score where the full name leaves that step wider than the line (Stage 8; Ben's
+## card, "Short name when tight (Rec.)": on the SE "Cut a Deal +20 → 800" becomes "Deal +20 → 800"). Used only for a
+## step that does not fit with its full name.
+const LINE_TIGHT := {"Cut a Deal": "Deal"}
 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
 ## The pages whose words and picture sit centered in the height the page leaves them, not at its top, set per page
@@ -1427,30 +1431,44 @@ static func _signed_line(n: int) -> String:
 ## what it did, then each later change spelled out with the total after it ("740 → 830 · −50 die → 780"; "780 → 800 ·
 ## Feast +90 → 890"). If the change list leaves a total that is not the player's points, it says so in the log and the
 ## line ends on the real total. In Purgatory the roll part is "740, no score this turn".
-## Shortened only when it does not fit its rect (one line on a roomy table, two on a tight one): first the roll's own
-## words go, then the steps keep their labels with one total at the end, then they are counted.
+## A roll's own bonus sits in brackets with the roll, in +N style (Stage 8; Ben's card, "In brackets (Rec.)"): "610 →
+## 750 (Slow Drip +40) · Aura +10 → 760", "(Hubris +80)", "(Hubris lost)", "(copied 6)". The big number stays the roll's
+## +N, bonus included. Other roll notes (Slowed, Out of Purgatory) stay sentences, as a step of their own (_roll_short).
+## Shortened only when it does not fit its rect (one line on a roomy table, two on a tight one): first the roll's
+## sentences go, then its bracket, then the steps keep their labels with one total at the end, then they are counted.
 ## Broken only between steps, at a " · ", never inside one (Stage 7f, Ben's card 2, "Keep steps whole"): the line comes
-## back with its breaks in it (a break takes the place of the " · "), and its label does not wrap (_table_v2).
+## back with its breaks in it (a break takes the place of the " · "), and its label does not wrap (_table_v2). A step
+## wider than the whole line with its full name takes its short name (LINE_TIGHT; Stage 8, Ben's card "Short name when
+## tight (Rec.)"): "Deal +20 → 800" on the SE; the full name wherever it fits.
 func score_line(i: int, wpt: float, lines: int) -> String:
 	var p = s.seats[i]
 	var head: String = "%d, no score this turn" % roll_before if p.purgatory else "%d → %d" % [roll_before, roll_after]
+	var bonus := "" if p.purgatory else _roll_bonus(i)
 	var rs := "" if p.purgatory else _roll_short(i)
 	var total: int = roll_after
-	var each := []
-	var labels := []
+	var steps := []   # [name, change, total after it]
 	for st in turn_steps:
 		total += int(st[1])
-		var lab: String = "%s %s" % [_signed_line(int(st[1])), st[0]] if st[0] == "die" else "%s %s" % [st[0], _signed_line(int(st[1]))]
-		each.append("%s → %d" % [lab, total])
-		labels.append(lab)
+		steps.append([str(st[0]), int(st[1]), total])
+	var off := -1     # the steps leave a total that is not the player's points: the line ends on the real one
 	if total != p.points:
 		push_error("the line under the score: the steps add up to %d, the player has %d (%s)" % [total, p.points, str(turn_steps)])
-		each.append("→ %d" % p.points)
-		labels.append("→ %d" % p.points)
+		off = p.points
 		total = p.points
+	var each := []
+	var labels := []
+	for st in steps:
+		each.append(_line_step(st[0], st[1], st[2], wpt))
+		labels.append(_line_step(st[0], st[1], -1, wpt))
+	if off >= 0:
+		each.append("→ %d" % off)
+		labels.append("→ %d" % off)
+	var lead: String = head if bonus == "" else "%s %s" % [head, bonus]
 	var tries := []   # each a list of steps, joined by " · "
-	tries.append([head] + ([rs] if rs != "" else []) + each)
-	tries.append([head] + each)
+	tries.append([lead] + ([rs] if rs != "" else []) + each)
+	tries.append([lead] + each)
+	if bonus != "":
+		tries.append([head] + each)
 	if labels.size() > 1:
 		var short: Array = [head] + labels
 		if not str(labels[-1]).begins_with("→"):
@@ -1462,12 +1480,25 @@ func score_line(i: int, wpt: float, lines: int) -> String:
 		var packed := _steps_in_lines(t, wpt, lines)
 		if packed != "":
 			return packed
-	# STOPGAP (Stage 7f, open for Ben): a step wider than the line itself (on the SE, "Cut a Deal +20 → 800" is about
-	# 156 of 139 points) cannot be kept whole; the label wraps word by word, as in Stage 7e, so nothing runs out of its
-	# rect. The real fix is Ben's call on what gives (the handoff's question).
+	# a guard, not a form the line is meant to take: a step is meant to fit the narrowest supported line, with its short
+	# name where it has one (test_stage8a checks each ability's step at its widest numbers). If one does not, it says so
+	# and wraps rather than run out of its rect. OPEN for Ben (Stage 8a): on the SE, Superiority's and Slow Drip's step at
+	# a four-digit total ("Superiority −40 → 1000") is wider than the line and has no short name, so it lands here.
 	line_whole = false
-	push_error("the line under the score: a step is wider than %d line(s) of %.0f pt, so it wraps inside a step: %s" % [lines, wpt, " · ".join(tries[-1])])
+	push_error("the line under the score: no form fits %d line(s) of %.0f pt with every step whole: %s" % [lines, wpt, " · ".join(tries[-1])])
 	return " · ".join(tries[-1])
+
+
+## One step of the line under the score: "Feast +90 → 870", "−50 die → 820", or without its total (after -1) "Feast
+## +90". Its full name, unless that leaves the step wider than the whole line (wpt points) and it has a short name.
+func _line_step(name: String, change: int, after: int, wpt: float) -> String:
+	var said := func(nm: String) -> String:
+		var lab: String = "%s %s" % [_signed_line(change), nm] if nm == "die" else "%s %s" % [nm, _signed_line(change)]
+		return lab if after < 0 else "%s → %d" % [lab, after]
+	var full: String = said.call(name)
+	if LINE_TIGHT.has(name) and garamond.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x > px(wpt):
+		return said.call(LINE_TIGHT[name])
+	return full
 
 
 ## The steps joined by " · " in at most this many lines of Garamond 16 at this width (points), each line as full as it
@@ -1881,20 +1912,34 @@ func _leader(shown := false) -> int:
 	return -1 if best < 0 or pts[best] == 0 else best
 
 
-## The roll's effects in one short line, under the gold line (the match log has the full sentences).
-func _roll_short(i: int) -> String:
+## The roll's own bonus, in brackets with the roll on the line under the score (Stage 8; Ben's card, "In brackets
+## (Rec.)"): "(Slow Drip +40)", "(Hubris +80)", "(Hubris lost)", "(copied 6)", "(Whisper +20)"; "" for none. One ability a
+## turn, so a roll has at most one.
+func _roll_bonus(i: int) -> String:
 	if i != s.turn or last_r.is_empty() or s.phase == Rules.FATE or s.phase == Rules.SWAP:
 		return ""
 	var r := last_r
 	var bits := []
 	if r.get("hubris", "") == "won":
-		bits.append("Hubris won: %d more." % int(s.cfg.hubris_win_add))
+		bits.append("Hubris %s" % _signed_line(int(s.cfg.hubris_win_add)))
 	elif r.get("hubris", "") == "lost":
-		bits.append("Hubris lost: the roll scores 0.")
+		bits.append("Hubris lost")
 	if r.get("glance", 0) > 0:
-		bits.append("The copied %d counted." % r.glance)
+		bits.append("copied %d" % r.glance)
 	if r.get("drip", false):
-		bits.append("Slow Drip: %d more." % int(s.cfg.drip_gain))
+		bits.append("Slow Drip %s" % _signed_line(int(s.cfg.drip_gain)))
+	if bits.is_empty() and not shares[i][0].is_empty():
+		bits.append(str(shares[i][0]).replace("-", "−"))   # Lust's Whisper: "Whisper +20"
+	return "" if bits.is_empty() else "(%s)" % ", ".join(bits)
+
+
+## The roll's other notes, as sentences, a step of the line under the score (the match log has the full sentences):
+## Slowed (Lethargic Aura) and Out of Purgatory. The bonuses are in the roll's brackets (_roll_bonus).
+func _roll_short(i: int) -> String:
+	if i != s.turn or last_r.is_empty() or s.phase == Rules.FATE or s.phase == Rules.SWAP:
+		return ""
+	var r := last_r
+	var bits := []
 	if r.get("aura", false):
 		bits.append("Slowed: one die rolled twice.")
 	if r.get("escaped", false):
@@ -1903,8 +1948,6 @@ func _roll_short(i: int) -> String:
 		bits.append("No 1, 2 or 3: still in Purgatory.")
 	elif r.get("purgatory", false):
 		bits.append("Every die 1 to 3: Purgatory.")
-	if not shares[i][0].is_empty() and r.get("hubris", "") == "" and r.get("glance", 0) == 0 and not r.get("drip", false):
-		bits.append(shares[i][0] + ".")
 	return " ".join(bits)
 
 
@@ -3104,7 +3147,7 @@ const NAME_INK_H := 12.0          # ... and their height
 const SCORE_INK := {56: [8.0, 42.7], 40: [6.4, 30.4]}   # the score (centered in its row, 4 taller than its size): [its digits' top from the row's top, their height]
 const LINE_INK_TOP := 4.0         # the line under the score (Garamond 16, at its 22 row's top): its digits' top
 const HEAD_NAME_GAP := 8.0        # the name's foot to the score's top, ink to ink: the same as the inset
-const HEAD_LINE_GAP := 4.0        # the score's foot to its line's top: the line belongs to the score
+const HEAD_LINE_GAP := 8.0        # the score's foot to its line's top, ink to ink: 8, as the name's gap (Stage 8; Ben's card, "8 pt gap (Rec.)"; it was 4)
 var board_flick_still := 0.0      # the swell while held: 0 its rest; the contrast check sets 1, its brightest
 var board_glow: Control           # the light node on screen now (the tests read it)
 

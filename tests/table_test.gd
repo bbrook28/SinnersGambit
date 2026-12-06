@@ -213,6 +213,7 @@ func _initialize() -> void:
 	await test_stage7e()
 	await test_stage7e_c()
 	await test_stage7f()
+	await test_stage8a()
 	await test_reduce_e1()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -436,7 +437,7 @@ func test_abilities() -> void:
 	check("Cancel: nothing declared, the plain Roll is back", h.act.is_empty() and h.btn.roll.text == "Roll 3 dice" and h.log.entries.is_empty())
 	tap("hubris")
 	tap("roll")
-	check("Roll with Hubris declares it as the dice are rolled; 60 beats 50: +140, Hubris won: 80 more. (%s)" % gold(), gold().contains("+140") and gold().contains("Hubris won: 80 more.") and h.panels[0].points.text == "140"
+	check("Roll with Hubris declares it as the dice are rolled; 60 beats 50: +140, its bonus in brackets with the roll, (Hubris +80) (Stage 8) (%s)" % gold(), gold().contains("+140") and gold().contains("0 → 140 (Hubris +80)") and h.panels[0].points.text == "140"
 		and h.log.lines()[0].contains("declared Hubris"))
 	check("no Hubris words still say the score doubles", not (h.event + shown() + h.Sins.card("hubris").text).contains("doubl"))
 
@@ -448,7 +449,7 @@ func test_abilities() -> void:
 	tap("glance")
 	check("armed: Roll with Glance, and the die it copies (%s)" % words("roll"), words("roll") == "Roll with Glance · One die shows Player 1's 6." and words("glance").begins_with("Green-Eyed Glance") and not words("glance").contains("Cancel") and words("back") == "Cancel")
 	tap("roll")
-	check("1, 2 and the copied 6: 60, not Purgatory, and still three dice", h.panels[1].points.text == "60" and h.n_dice(1).size() == 3 and can_tap("pass") and gold().contains("The copied 6 counted."))
+	check("1, 2 and the copied 6: 60, not Purgatory, and still three dice; (copied 6) with the roll (%s)" % gold(), h.panels[1].points.text == "60" and h.n_dice(1).size() == 3 and can_tap("pass") and gold().contains("0 → 60 (copied 6)"))
 	check("the match log has the use: who was copied and which face", h.log.lines().slice(-2) == [
 		"R1 Player 2 (Envy): used Green-Eyed Glance: one die of the next roll is not rolled and shows 6, copied from Player 1. [+0, total 0]",
 		"R1 Player 2 (Envy): rolled 1, 2, 6, scored 60, Glance +60 [+60, total 60]"])
@@ -753,12 +754,12 @@ func test_display() -> void:
 	tap("glance")
 	check("Glance armed: its row says what to tap, Cancel beside it; Grasp says Glance is armed (%s)" % words("grasp"), words("glance").begins_with("Green-Eyed Glance") and not words("glance").contains("Cancel") and words("back") == "Cancel" and words("grasp") == "Jealous Grasp · Glance is armed")
 	tap("roll")
-	check("the score shows the copied die: +60, The copied 6 counted. (%s)" % gold(), gold().contains("+60") and gold().contains("The copied 6 counted."))
+	check("the score shows the copied die: +60, (copied 6) with the roll (%s)" % gold(), gold().contains("+60") and gold().contains("0 → 60 (copied 6)"))
 
 	await screen([4, 1, 1], 1, false, ["sloth", "wrath", "gluttony", "envy"])
 	tap("ready")
 	tap("roll")
-	check("Slow Drip: +80, Slow Drip: 40 more. (%s)" % gold(), gold().contains("+80") and gold().contains("Slow Drip: 40 more.") and h.panels[0].points.text == "80")
+	check("Slow Drip: +80, (Slow Drip +40) with the roll (%s)" % gold(), gold().contains("+80") and gold().contains("0 → 80 (Slow Drip +40)") and h.panels[0].points.text == "80")
 
 	await screen([6, 5, 1,  1, 2, 3], 1, false, ["wrath", "lust", "gluttony", "pride"])
 	turns(1)
@@ -5067,16 +5068,18 @@ func test_stage7f() -> void:
 	# on the SE the full form needs three lines with each step whole, so the line keeps the changes' names with one
 	# total at the end, "630 → 780 · Feast +90" over "−50 die → 820" (136.7 of 139 points at 3x), or, where the screen's
 	# scale leaves less room, counts them: "630 → 780 · 2 changes → 820"
-	# STOPGAP, open for Ben: on the SE one step is wider than the line ("Cut a Deal +20 → 800"); the label then wraps as
-	# in Stage 7e, so nothing runs out of its rect, and the game logs an error
+	# Stage 8 ("Short name when tight (Rec.)"): on the SE "Cut a Deal +20 → 800" is wider than the whole line, so it is
+	# "Deal +20 → 800", kept whole; the iPhone keeps the full name (test_stage8a)
 	await table_at("se", 0, [6, 6, 5], ["greed", "lust", "gluttony", "pride"])
 	tap("roll")
 	tap("deal")
 	tap("target1")
 	tap("choose_points")
 	await frames()
-	check("7f 2: SE, Cut a Deal's step wider than the line: it wraps rather than run out (%s; %d of %d lines shown)" % [h.text.text, h.text.get_visible_line_count(), h.text.get_line_count()],
-		not h.line_whole and h.text.autowrap_mode != TextServer.AUTOWRAP_OFF and h.text.text.contains("Cut a Deal +20") and h.text.get_line_count() <= 2 and h.text.get_visible_line_count() == h.text.get_line_count())
+	check("7f 2 / 8: SE, Cut a Deal's step takes its short name and stays whole (%s)" % h.text.text.replace("
+", " / "),
+		h.line_whole and h.text.autowrap_mode == TextServer.AUTOWRAP_OFF and h.text.text.replace("
+", " · ") == "630 → 800 · Deal +20 → 820")
 	TableScreen.fake_device = ""
 	# the packer itself: a step never split, "" when one step is wider than the line or the steps need too many lines
 	var two: String = h._steps_in_lines(["630 → 780", "Feast +90 → 870", "−50 die → 820"], 200.0, 2)
@@ -5109,6 +5112,99 @@ func test_stage7f() -> void:
 					words("choose_points") == want_p and words("choose_die") == want_d and cr.size.x <= band.size.x + 1.0
 					and h.table_node.get_global_rect().grow(1.0).encloses(cr) and _score_text() != "" and h.text.visible and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect()))
 	fit_names = []
+	TableScreen.fake_device = ""
+
+
+## Stage 8, the small fixes (Ben's cards, 2026-12-06): the score's line 8 pt under the score, ink to ink, as the name is
+## over it ("8 pt gap (Rec.)"); a step wider than the whole line takes its short name ("Short name when tight (Rec.)");
+## where the line breaks the " · " stays dropped ("Drop it (Rec.)"); a roll's own bonus in brackets with the roll ("In
+## brackets (Rec.)").
+func test_stage8a() -> void:
+	# 1: the gaps, from the frames and the measured ink (NAME_INK_*, SCORE_INK, LINE_INK_TOP), on every size and player count
+	for dev in ["iphone", "se", "iphone17", "iphone_max"]:
+		for n in [2, 3, 4]:
+			await table_at(dev, 0, [4, 5, 1], ["gluttony", "lust", "wrath", "pride"].slice(0, n))
+			var f: Dictionary = h.lay
+			if not f.roomy:
+				check("8 gap: %s at %d players: a tight table, the line beside the score (no gap under it)" % [dev, n], f.t_line.position.x > f.t_score.position.x)
+				continue
+			var ink: Array = h.SCORE_INK[int(f.score_pt)]
+			var name_foot: float = f.t_name.position.y + h.NAME_INK_TOP + h.NAME_INK_H
+			var score_top: float = f.t_score.position.y + float(ink[0])
+			var score_foot: float = score_top + float(ink[1])
+			var line_top: float = f.t_line.position.y + h.LINE_INK_TOP
+			check("8 gap: %s at %d players: name to score %.1f, score to line %.1f, ink to ink; the line's row above the band (%.1f < %.1f)" % [dev, n, score_top - name_foot, line_top - score_foot, f.t_line.end.y, f.t_band.position.y],
+				absf(score_top - name_foot - 8.0) < 0.05 and absf(line_top - score_foot - 8.0) < 0.05 and f.t_line.end.y <= f.t_band.position.y)
+	# the dice keep their sizes: 59 on the iPhone and 55 on the SE at 4 players (Stage 7c)
+	for pair in [["iphone", 59.0], ["se", 55.0]]:
+		await table_at(pair[0], 0, [4, 5, 1])
+		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
+
+	# 2: every step at its widest numbers fits the SE's whole line with the name it would take (a step is whole on every size)
+	await table_at("se", 0, [6, 6, 5], ["greed", "lust", "gluttony", "pride"])
+	var wpt: float = h.lay.t_line.size.x
+	var wide := []
+	var names: Array = h.SHORT.values()
+	names.append("die")
+	for nm in names:
+		for ch in [-90, 90]:
+			var st: String = h._line_step(nm, ch, 1000, wpt)
+			var w: float = h.garamond.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x / h.pt_k
+			if w > wpt:
+				wide.append("%s %.1f" % [st, w])
+	# OPEN for Ben (Stage 8a): Superiority and Slow Drip have no short name from Ben, and at a four-digit total their step is
+	# wider than the SE's line, so the line falls to score_line's guard (it wraps and logs an error). Any other wide step fails.
+	var open_names := ["Superiority", "Slow Drip"]
+	var other := wide.filter(func(x): return not open_names.any(func(o): return str(x).begins_with(o)))
+	check("8 short name: SE, every ability's step at its widest numbers fits the %.1f pt line, except the open ones (%s)" % [wpt, "; ".join(wide)], other.is_empty())
+	var real := []
+	for st in ["Superiority −40 → 1000", "Superiority −20 → 1000", "Slow Drip +40 → 1000", "Superiority −40 → 990", "Slow Drip +40 → 990"]:
+		real.append("%s %.1f" % [st, h.garamond.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x / h.pt_k])
+	check("8 short name (report, OPEN): SE line %.1f pt: %s" % [wpt, "; ".join(real)], true)
+	var deal_full: String = h._line_step("Cut a Deal", 20, 800, wpt)
+	var deal_phone := ""
+	await table_at("iphone", 0, [6, 6, 5], ["greed", "lust", "gluttony", "pride"])
+	deal_phone = h._line_step("Cut a Deal", 20, 800, h.lay.t_line.size.x)
+	check("8 short name: the short name only where the full one does not fit: SE %s, iPhone %s" % [deal_full, deal_phone], deal_full == "Deal +20 → 800" and deal_phone == "Cut a Deal +20 → 800")
+	# the Purgatory head at four digits on the SE (a head, not an ability's step): measured and reported
+	await table_at("se", 0, [1, 2, 3], ["greed", "lust", "gluttony", "pride"])
+	var ph: String = "1040, no score this turn"
+	check("8 short name (report): SE, the Purgatory head %s is %.1f of %.1f pt" % [ph, h.garamond.get_string_size(ph, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x / h.pt_k, h.lay.t_line.size.x], true)
+
+	# 3: no dot at a break, on the SE's two lines (Feast then a buy)
+	await table_at("se", 0, [4, 5, 6], ["gluttony", "lust", "wrath", "pride"])
+	tap("roll")
+	tap("feast")
+	tap("confirm")
+	tap("buy")
+	await frames()
+	var lines: PackedStringArray = h.text.text.split("
+")
+	var dots := lines.size() > 1
+	for ln in lines:
+		dots = dots and not ln.ends_with("·") and not ln.begins_with("·")
+	check("8 dot dropped: SE, Feast then a buy breaks with no dot at either end (%s)" % h.text.text.replace("
+", " / "), dots or lines.size() == 1)
+
+	# 4: the brackets, each note that can sit with the roll, on the iPhone (the SE's roomy and tight tables drop them in
+	# the same order as the roll's other words)
+	var cases := [
+		["hubris won", ["wrath", "lust", "gluttony", "pride"], 3, [6, 6, 6], "hubris", "(Hubris +80)"],
+		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "(Hubris lost)", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
+		["slow drip", ["sloth", "wrath", "gluttony", "envy"], 0, [4, 1, 1], "", "(Slow Drip +40)"],
+	]
+	for c in cases:
+		await table_at("iphone", c[2], c[3], c[1], c[6] if c.size() > 6 else Callable())
+		if c[4] != "":
+			tap(c[4])
+		tap("roll")
+		await frames()
+		var line: String = h.text.text.replace("
+", " · ")
+		var big: String = _score_text()
+		var m := RegEx.create_from_string("^(\\d+) → (\\d+)").search(line)
+		var adds := m != null and big.replace("+", "").replace("−", "-").is_valid_int() and int(m.get_string(2)) - int(m.get_string(1)) == int(big.replace("+", "").replace("−", "-"))
+		check("8 brackets: %s: %s, the big number %s is the roll's +N, bonus included" % [c[0], line, big], line.contains(c[5]) and adds and not line.contains("more."))
 	TableScreen.fake_device = ""
 
 

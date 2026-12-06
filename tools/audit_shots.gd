@@ -538,6 +538,17 @@ func _walk(n: Node, alpha: float, off: bool, piece: String, out: Array, top := -
 						it.str_w = fnt.get_string_size(c.text.split("\n")[0], HORIZONTAL_ALIGNMENT_LEFT, -1, it.font_px).x
 			if c is TextureRect and c.texture != null:
 				it.tex = c.texture.resource_path
+			# Stage 8 (the dice in every state, tools/audit_dice.py): a die's own look and its pips as drawn
+			if c.has_meta("face") and c is Panel:
+				var sb = c.get_theme_stylebox("panel")
+				if sb is StyleBoxFlat:
+					it.die_fill = "#" + sb.bg_color.to_html(true)
+					it.die_border = sb.border_width_left
+					it.die_border_col = "#" + sb.border_color.to_html(true)
+			if c is TableScreen._Pips:   # a die's pips
+				it.pip_face = c.face
+				it.pip_n = TableScreen._Pips.AT.get(c.face, []).size()
+				it.pip_col = "#" + c.color.to_html(false)
 			out.append(it)
 		_walk(c, a, o, pc, out, tp, cl)
 
