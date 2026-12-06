@@ -171,12 +171,13 @@ func _table(faces: Array, sins := ["wrath", "lust", "gluttony", "pride"], device
 
 func _turn_after_roll(name: String, device := "") -> void:
 	await _table([4, 5, 1], ["wrath", "lust", "gluttony", "pride"], device)
-	h.s.seats[0].points = 710
+	# 740 before the roll, so every number in the picture is the game's own: 4, 5, 1 scores +90 (830), the die bought
+	# costs 50 (780). Until Stage 7d the points were set to 780 by hand after the buy, and the line under the score
+	# read 710 -> 780 beside +90, which the game never shows.
+	_points(0, 740)
 	tap("ready")
 	tap("roll")
 	tap("buy")
-	h.s.seats[0].points = 780
-	h._refresh()
 	await _shot(name)
 
 
@@ -188,11 +189,11 @@ func _before_roll() -> void:
 
 func _final_round() -> void:
 	await _table([4, 5, 1])
-	h.s.seats[0].points = 690
-	h.s.seats[1].points = 1040
+	_points(0, 690)
+	_points(1, 1040)
 	h.s.seats[1].last_roll = [5, 6, 6]
-	h.s.seats[2].points = 905
-	h.s.seats[3].points = 870
+	_points(2, 905)
+	_points(3, 870)
 	h.s.round_number = 9
 	h._refresh()
 	tap("ready")
@@ -202,7 +203,7 @@ func _final_round() -> void:
 
 func _purgatory() -> void:
 	await _table([])
-	h.s.seats[0].points = 470
+	_points(0, 470)
 	h.s.seats[0].purgatory = true
 	h.s.seats[2].purgatory = true
 	h._refresh()
@@ -213,7 +214,7 @@ func _purgatory() -> void:
 func _nine_dice() -> void:
 	await _table([4, 5, 6, 6, 2, 1, 3, 5, 4])
 	h.s.seats[0].dice = 9
-	h.s.seats[0].points = 470
+	_points(0, 470)
 	h.s.seats[1].last_roll = [2, 2, 6, 1, 5, 5, 3, 4, 6]
 	h.s.seats[1].dice = 9
 	tap("ready")
@@ -242,8 +243,8 @@ func _allure() -> void:
 
 func _result() -> void:
 	await _table([4, 1, 1])
-	h.s.seats[0].points = 690
-	h.s.seats[1].points = 880
+	_points(0, 690)
+	_points(1, 880)
 	tap("ready")
 	tap("roll")
 	tap("strike")
@@ -313,13 +314,25 @@ func _players(n: int, name: String) -> void:
 ## Stage 4: Strike's choice card on the table, the target's two buttons in the band (layout B makes them taller).
 func _strike_card() -> void:
 	await _table([4, 1, 1])
-	h.s.seats[0].points = 690
-	h.s.seats[1].points = 880
+	_points(0, 690)
+	_points(1, 880)
 	tap("ready")
 	tap("roll")
 	tap("strike")
 	tap("target1")
 	await _shot("18_strike_choice_card")
+
+
+## A seat's points set by hand, for a state a short script cannot play its way to. Only before the roll (Stage 7d):
+## from the roll on, every number on screen must be the game's own sum (the dice, +N, the line under it, the plates),
+## so a hand-set there fails the run.
+func _points(seat: int, n: int) -> void:
+	if failed:
+		return
+	if h.s.phase != Rules.FATE:
+		_fail("points set by hand after the roll (seat %d to %d, phase %s): set them before the roll" % [seat, n, h.s.phase])
+		return
+	h.s.seats[seat].points = n
 
 
 func tap(key: String, keep_result := false) -> void:
