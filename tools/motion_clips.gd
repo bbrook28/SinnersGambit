@@ -7,6 +7,8 @@
 ##   ffmpeg -y -i roll.avi -vf crop=442:960:49:0 -c:v libx264 -pix_fmt yuv420p -crf 18 -an roll.mp4
 ## The movie writer needs a window (not --headless): the screen's motion is on there as on a phone.
 ## (Stage 8e's feel takes, take=a|b, set the fall's values, which Stage 8f removed with the fall.)
+## Stage 8h: embers=8f sets the Embers values back to Stage 8f's (EMBERS_8F), for the roll clip beside today's stronger
+## ones; only the exported values are set.
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -21,6 +23,9 @@ class Faces:
 		return 4 if queue.is_empty() else queue.pop_front()
 
 
+## Stage 8f's Embers values (the table screen's defaults until Stage 8h made them stronger).
+const EMBERS_8F := {"EMBER_COUNT": 9, "SMOKE_PUFFS": 4, "SMOKE_RISE": 0.55, "FLARE_SIZE": 1.3, "EMBER_SPREAD": 0.45, "EMBER_SIZE": 0.04, "FLARE_GLOW": 0.5}
+
 var h
 var roll_frame := -1
 var lands: Array = []
@@ -28,9 +33,12 @@ var lands: Array = []
 
 func _initialize() -> void:
 	var clip := "roll"
+	var embers := "today"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("clip="):
 			clip = a.substr(5)
+		if a.begins_with("embers="):
+			embers = a.substr(7)
 	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3]}.get(clip, [])
 	if faces.is_empty():
 		push_error("motion_clips: clip=roll, pot, strike or bust")
@@ -50,6 +58,9 @@ func _initialize() -> void:
 	box.add_child(vp)
 	h = TableScreen.new()
 	h.rng = Faces.new(faces)
+	if embers == "8f":
+		for k in EMBERS_8F:
+			h.set(k, EMBERS_8F[k])
 	# the strike clip: Wrath (seat 1) on the leader's 830 is to play, and Gluttony (seat 2) lends a die
 	h.sins = ["wrath", "gluttony", "lust", "pride"] if clip == "strike" else ["gluttony", "lust", "wrath", "pride"]
 	# the frame each die meets the felt, from the screen's own ask for its haptic (asked for with sound off too)
@@ -80,6 +91,7 @@ func _initialize() -> void:
 	var wait: float = h.reveal_at
 	await hold(1.6 + wait)
 	var last: int = lands[0 if lands.is_empty() else lands.size() - 1] if not lands.is_empty() else -1
+	print("motion_clips: embers=%s (%d embers, flare %.2f, glow %.2f)" % [embers, h.EMBER_COUNT, h.FLARE_SIZE, h.FLARE_GLOW])
 	print("motion_clips: clip=%s: %d dice, roll tapped at clip frame %d, the score waits %.3f s (%.1f frames), the last die met the felt at clip frame %d (%d frames after the tap), %d dice" % [clip, faces.size(), roll_frame, wait, wait * 30.0, last, last - roll_frame, lands.size()])
 	if clip == "pot":
 		tap("feast")

@@ -232,6 +232,7 @@ func _initialize() -> void:
 	await test_stage8e()
 	await test_stage8f()
 	await test_stage8g()
+	await test_stage8h()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -5267,7 +5268,7 @@ func test_reduce_e1() -> void:
 		await create_timer(1.2).timeout
 		tap("buy")
 		await frames(2)
-		var burns: Array = h.fx_layer.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
+		var burns: Array = h.embers_now().filter(func(c): return c.get_meta("ember", "") == "burn")
 		var lit: int = burns.filter(func(c): return c.light != null).size()
 		check("E1, %s: a bought die %s (%d burning, %d with embers)" % [tag, "fades out at the pot, no embers or smoke" if reduce else "burns away at the pot with embers and smoke", burns.size(), lit],
 			burns.size() == 1 and (lit == 0) == reduce)
@@ -5312,7 +5313,7 @@ func test_stage8_motion() -> void:
 	var faces_of := func() -> Array:
 		return h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face).map(func(c): return c.get_meta("pips"))
 	var embers := func(mode: String) -> Array:
-		return h.fx_layer.get_children().filter(func(c): return c.get_meta("ember", "") == mode and not c.is_queued_for_deletion())
+		return h.embers_now().filter(func(c): return c.get_meta("ember", "") == mode)
 	# still and headless (the tests' own state): the dice are at rest at once, nothing is asked for, the score is whole
 	await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	h.fed.connect(on_fed)
@@ -5376,19 +5377,19 @@ func test_stage8_motion() -> void:
 		check("8 motion, %s: Feast's die %s where it was (x %.0f, its place %.0f) and %s in the dish (%s), nothing flies (%d)" % [tag, "fades out" if reduce else "burns away with embers and smoke", burn_x, hole_x, "fades in" if reduce else "forms in a flare", str(at_pot), flying],
 			burns.size() == 1 and absf(burn_x - hole_x) < 1.0 and (lit_burns == 0) == reduce and at_pot and (forms[0].light == null) == reduce and flying == 0)
 		await create_timer(h.move_lands_at() - h.REFORM_AT - 0.05 + h.POT_REACT * 0.3).timeout
-		var squashed: bool = h.pot_chip.scale != Vector2.ONE and h.pot_chip.lit > 0.0
+		var squashed: bool = h.pot_chip.squash != Vector2.ONE and h.pot_chip.lit > 0.0 and h.pot_chip.scale == Vector2.ONE
 		await create_timer(h.POT_REACT + 0.3).timeout
 		if reduce:
 			check("8 motion, Reduce Motion: the dish does not react, the die's coming is heard (%s)" % str(fed), not h.pot_chip.has_meta("reacting") and fed.has(["die_land", h.LAND_BUZZ_MS]))
 		else:
-			check("8 motion, motion on: the dish squashes and its rim lights as the die forms in it, then rests (%s), heard" % str(h.pot_chip.scale),
-				squashed and h.pot_chip.scale == Vector2.ONE and h.pot_chip.lit == 0.0 and fed.has(["die_land", h.LAND_BUZZ_MS]))
+			check("8 motion, motion on: the dish squashes (drawn, its number and the die in it unsquashed) and its rim lights as the die forms in it, then rests (%s), heard" % str(h.pot_chip.squash),
+				squashed and h.pot_chip.squash == Vector2.ONE and h.pot_chip.lit == 0.0 and fed.has(["die_land", h.LAND_BUZZ_MS]))
 			tap("buy")
 			await frames(2)
 			var out: Array = embers.call("burn")
 			var out_at_pot: bool = out.size() == 1 and ((out[0].get_meta("box") as Rect2).position + out[0].core.get_center()).distance_to(pot_c) < 1.0
-			check("8 motion, motion on: a bought die burns away at the pot (%s) and the dish dips (%s)" % [str(out_at_pot), str(h.pot_chip.scale)],
-				out_at_pot and h.pot_chip.has_meta("reacting") and h.pot_chip.scale != Vector2.ONE)
+			check("8 motion, motion on: a bought die burns away at the pot (%s) and the dish dips (%s)" % [str(out_at_pot), str(h.pot_chip.squash)],
+				out_at_pot and h.pot_chip.has_meta("reacting") and h.pot_chip.squash != Vector2.ONE)
 		# Purgatory's hit: the table shakes (only the table) and comes back exactly; the hit is felt
 		await screen([1, 2, 3,  4, 4, 4], 1, false, ["gluttony", "pride", "wrath", "envy"])
 		h.fed.connect(on_fed)
@@ -5600,9 +5601,7 @@ func _watch_embers(seconds: float) -> Dictionary:
 		if h.fx_layer == null or not is_instance_valid(h.fx_layer):
 			continue
 		w.flying = maxi(w.flying, h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")).size())
-		for e in h.fx_layer.get_children():
-			if not e.has_meta("ember") or e.is_queued_for_deletion():
-				continue
+		for e in h.embers_now():
 			var id: int = e.get_instance_id()
 			var core: Rect2 = Rect2(e.global_position + e.core.position, e.core.size)
 			if not seen.has(id):
@@ -5651,7 +5650,7 @@ func _clear_rects() -> Array:
 ## Stage 8g, the score ledger (Ben, 2026-12-07; cards "A: ledger (Rec.)" and "19–20 pt, bone (Rec.)"): the big +N with
 ## "from 630" under it; under POT the rows, a rule and TOTAL. On every supported size at 2, 3 and 4 players: Feast then a
 ## buy has every row; the rows add up to TOTAL; nothing in the ledger leaves its column, meets "from N", the dice, the
-## pot or a card in the band; the sizes and inks. Then the shortened forms, Purgatory (both versions) and before the roll.
+## pot or a card in the band; the sizes and inks. Then the shortened forms, Purgatory (no ledger) and before the roll.
 func _ledger_parts() -> Dictionary:
 	var out := {"labels": [], "amounts": [], "notes": [], "total": null, "word": null, "rule": null, "all": []}
 	for c in h.ledger_node.get_children():
@@ -5714,8 +5713,12 @@ func test_stage8g() -> void:
 			var dice_r: Rect2 = h.tray.get_global_rect()
 			var pot_r: Rect2 = h.pot_chip.get_global_rect()
 			var why: String = _ledger_clear([dice_r, pot_r, h.text.get_global_rect(), h.score_label.get_global_rect()])
-			check("8g: %s at %d players, Feast then a buy: +150 from 630, %s; every row, adds up; clear of the dice, the pot, the score and \"from N\" (%s)" % [dev, n, ledger_text(), why],
-				_score_text() == "+150" and h.text.text == "from 630" and ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 820" and h.ledger_node.get_meta("form") == "full" and _ledger_adds() and why == "")
+			# Stage 8h ("Merge sooner, keep 8 pt"): every row where TOTAL keeps 8 pt above the dice (4 players), else Roll and
+			# Feast merged into Earlier (2 and 3 players, where every row would bring it to 6)
+			var full_ok: bool = ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 820" and h.ledger_node.get_meta("form") == "full"
+			var merged_ok: bool = ledger_text() == "Earlier +240 Buy a die −50 TOTAL 820" and h.ledger_node.get_meta("form") == "earlier"
+			check("8g: %s at %d players, Feast then a buy: +150 from 630, %s; every row or Earlier, adds up; clear of the dice, the pot, the score and \"from N\" (%s)" % [dev, n, ledger_text(), why],
+				_score_text() == "+150" and h.text.text == "from 630" and (full_ok if n == 4 else merged_ok) and _ledger_adds() and why == "")
 			# sizes and inks: rows and "from N" Garamond 20; TOTAL's word Cinzel Bold 16 in gold label ink, the total Cinzel
 			# Bold 24 in warm bone; labels warm muted, amounts bone
 			var k: float = h.pt_k
@@ -5744,18 +5747,19 @@ func test_stage8g() -> void:
 	tap("target0")
 	await frames()
 	var why4: String = _ledger_clear([h.tray.get_global_rect(), h.pot_chip.get_global_rect(), h.text.get_global_rect()])
-	check("8g worst case: iPhone, 4 players: %s (%s); four rows, the note dropped to fit; adds up; clear (%s)" % [ledger_text(), h.ledger_node.get_meta("form"), why4],
-		_ledger_parts().amounts.size() == 4 and ledger_text().contains("Spark") and h.ledger_node.get_meta("form") == "no_note" and _ledger_adds() and why4 == "")
+	check("8g worst case: iPhone, 4 players: %s (%s); Roll and Feast merged into Earlier (Stage 8h: four rows would bring TOTAL within 8 pt of the dice's row), the note dropped; adds up; clear (%s)" % [ledger_text(), h.ledger_node.get_meta("form"), why4],
+		_ledger_parts().amounts.size() == 3 and ledger_text().begins_with("Earlier ") and ledger_text().contains("Spark") and h.ledger_node.get_meta("form") == "earlier" and _ledger_adds() and why4 == "")
 
 	# shortened: in a column too short for every row the oldest merge into Earlier, the rows still add up; then TOTAL alone
 	h.pt_on = true
 	var saved: Rect2 = h.lay.t_ledger
-	h.lay.t_ledger = Rect2(saved.position, Vector2(saved.size.x, h.LEDGER_ROW * 2 + 6.0 + 22.5))
+	var keep: float = h.LEDGER_TOTAL_CLEAR - h.LEDGER_FOOT_GAP - h.LEDGER_TOTAL_INK_FOOT   # Stage 8h: TOTAL's 8 pt over the dice
+	h.lay.t_ledger = Rect2(saved.position, Vector2(saved.size.x, h.LEDGER_ROW * 2 + 6.0 + 22.5 + keep))
 	h._fill_ledger(0, false)
 	var short_text: String = ledger_text()
 	var short_form: String = h.ledger_node.get_meta("form")
 	var short_adds := _ledger_adds()
-	h.lay.t_ledger = Rect2(saved.position, Vector2(saved.size.x, 23.0))
+	h.lay.t_ledger = Rect2(saved.position, Vector2(saved.size.x, 23.0 + keep))
 	h._fill_ledger(0, false)
 	var tot_form: String = h.ledger_node.get_meta("form")
 	var tot_text: String = ledger_text()
@@ -5778,23 +5782,133 @@ func test_stage8g() -> void:
 				h.ledger_node.visible and ledger_text().ends_with("TOTAL 800") and whyc == "" and _ledger_adds())
 	TableScreen.fake_device = ""
 
-	# Purgatory: version B (the build's), a sentence under the 0 and no ledger; version A, "from 630" and the ledger above
-	# PURGATORY, never meeting it
-	for v in [false, true]:
-		TableScreen.purg_ledger = v
-		await table_at("iphone", 0, [1, 2, 3])
-		tap("roll")
-		await frames()
-		if not v:
-			check("8g Purgatory B: 0, \"630, no score this turn\" at 20, no ledger (%s)" % h.text.text, _score_text() == "0" and h.text.text == "630, no score this turn" and h.ledger_node == null and h.banner != null)
-		else:
-			var whyp: String = _ledger_clear([h.banner.get_global_rect(), h.tray.get_global_rect()])
-			check("8g Purgatory A: 0, from 630, %s (%s), clear of PURGATORY (%s)" % [ledger_text(), h.ledger_node.get_meta("form"), whyp],
-				_score_text() == "0" and h.text.text == "from 630" and ledger_text().ends_with("TOTAL 630") and whyp == "")
-	TableScreen.purg_ledger = false
+	# Purgatory: a sentence under the 0 and no ledger (version B; Stage 8h deleted version A and its switch)
+	await table_at("iphone", 0, [1, 2, 3])
+	tap("roll")
+	await frames()
+	check("8g Purgatory: 0, \"630, no score this turn\" at 20, no ledger (%s); no version A switch (%s)" % [h.text.text, str("purg_ledger" in h)],
+		_score_text() == "0" and h.text.text == "630, no score this turn" and h.ledger_node == null and h.banner != null and not ("purg_ledger" in h))
 	TableScreen.fake_device = ""
 
 	# before the roll: no ledger, the total big, "3 dice ready" at 20
 	await table_at("iphone", 0, [4, 5, 6])
 	check("8g before the roll: 630 big, \"3 dice ready\" at 20, no ledger (%s)" % h.text.text, _score_text() == "630" and h.text.text == "3 dice ready" and h.ledger_node == null and absf(h.text.get_theme_font_size("font_size") / h.pt_k - 20.0) < 0.5)
 	TableScreen.fake_device = ""
+
+
+## Stage 8h (Ben's card answers in build/main_screen/MAIN_SCREEN_STAGES.md): the ledger's TOTAL keeps 8 pt above the
+## dice (merging sooner) and is alone while a choice card is up; the embers' stronger values; a die forming in or burning
+## away from the pot is POT_DIE of the dish, under "POT n", the dish's squash drawn so neither moves; a lent die burns
+## away and forms blank.
+func _total_clear() -> float:
+	var parts := _ledger_parts()
+	var top: float = h.tray.get_global_rect().position.y   # the dice's row (6 or more dice are drawn smaller, lower in it)
+	var foot: float = parts.total.get_global_rect().end.y - h.LEDGER_TOTAL_INK_FOOT * h.pt_k
+	return (top - foot) / h.pt_k
+
+
+func test_stage8h() -> void:
+	# the ledger: Feast then a buy, and the worst case, on every supported size at 2, 3 and 4 players
+	var forms: Array = []
+	var bad: Array = []
+	for dev in TableScreen.SUPPORTED:
+		for n in [2, 3, 4]:
+			for worst in [false, true]:
+				var need: Array = ["gluttony", "wrath", "sloth", "pride"] if worst and n >= 3 else ["gluttony", "wrath", "lust", "pride"]
+				await table_at(dev, 0, [6, 5, 4, 2, 1, 3, 6] if worst else [4, 5, 6], need.slice(0, n), func(): if worst and n >= 3: h.s.seats[0].lethargic = true)
+				tap("roll")
+				tap("feast")
+				tap("confirm")
+				tap("buy")
+				if worst:
+					tap("spark_out")
+					tap("target0")
+				await frames()
+				var clear := _total_clear()
+				var why := _ledger_clear([h.tray.get_global_rect(), h.pot_chip.get_global_rect(), h.text.get_global_rect()])
+				forms.append("%s/%d%s %s %.1f" % [dev, n, "w" if worst else "", h.ledger_node.get_meta("form"), clear])
+				if clear < h.LEDGER_TOTAL_CLEAR - 0.01 or not _ledger_adds() or why != "":
+					bad.append("%s/%d%s: %.1f pt, %s" % [dev, n, "w" if worst else "", clear, why])
+				# not shortened more than the room needs: one row more (or the note back) would come within 8 pt
+				if h.ledger_node.get_meta("form") == "earlier":
+					var lg: Dictionary = h.ledger(0)
+					var shown: int = _ledger_parts().amounts.size()
+					var room: float = h.ledger_node.get_meta("room")
+					var total_h: float = h._tight(h.cinzel_bold, h.fpx(h.LEDGER_TOTAL_PT), 0.2, 0.25).get_height(h.fpx(h.LEDGER_TOTAL_PT)) / h.pt_k
+					var rule_h: float = h.LEDGER_RULE[0] + h.LEDGER_RULE[1] + h.LEDGER_RULE[2]
+					if shown < lg.rows.size() and (shown + 1) * h.LEDGER_ROW + rule_h + total_h <= room:
+						bad.append("%s/%d%s merged more than it had to" % [dev, n, "w" if worst else ""])
+	TableScreen.fake_device = ""
+	check("8h ledger: TOTAL's ink at least 8 pt above the dice, the rows adding up, clear of the dice, pot and \"from N\", merged no more than needed (%s; %s)" % [" | ".join(forms), "; ".join(bad)], bad.is_empty())
+	# a choice card up: TOTAL alone on every size
+	var cards: Array = []
+	for dev in TableScreen.SUPPORTED:
+		for n in [2, 3, 4]:
+			await table_at(dev, 0, [6, 6, 5], ["wrath", "lust", "gluttony", "pride"].slice(0, n))
+			tap("roll")
+			tap("strike")
+			tap("target1")
+			await frames()
+			var parts := _ledger_parts()
+			if h.ledger_node.get_meta("form") not in ["total", "none"] or not parts.amounts.is_empty() or parts.rule != null:
+				cards.append("%s/%d: %s" % [dev, n, ledger_text()])
+	TableScreen.fake_device = ""
+	check("8h card: TOTAL alone while Strike's choice is up, every size and table (%s)" % "; ".join(cards), cards.is_empty())
+
+	# the embers' stronger values (Ben's card "Stronger"), still kept clear of the score, the ledger and every button
+	await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	var stronger: bool = h.EMBER_COUNT > 9 and h.SMOKE_PUFFS > 4 and h.FLARE_SIZE > 1.3 and h.FLARE_GLOW > 0.5 and h.SMOKE_RISE > 0.55 and h.EMBER_SPREAD > 0.45
+	check("8h embers: stronger than Stage 8f's (%d embers, %d puffs, flare %.2f, glow %.2f, rise %.2f, spread %.2f)" % [h.EMBER_COUNT, h.SMOKE_PUFFS, h.FLARE_SIZE, h.FLARE_GLOW, h.SMOKE_RISE, h.EMBER_SPREAD], stronger)
+
+	# the pot: Feast's die forms in the dish at POT_DIE of its width, under "POT n", which keeps its size and place; a
+	# die bought burns away there the same way; the dish's squash is drawn
+	await screen([6, 4, 5, 5, 6,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.s.seats[0].dice = 5
+	h._refresh()
+	h.animate = true
+	tap("ready")
+	tap("roll")
+	await create_timer(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3).timeout
+	var label_rect: Rect2 = h.pot_label.get_global_rect()
+	var dish: Rect2 = h.pot_chip.get_global_rect()
+	tap("feast")
+	tap("confirm")
+	await create_timer(h.REFORM_AT + 0.03).timeout
+	var pf: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
+	var under: bool = pf.size() == 1 and pf[0].get_index() < h.pot_label.get_index()
+	var side: float = pf[0].core.size.x if pf.size() == 1 else 0.0
+	var in_fx: int = h.fx_layer.get_children().filter(func(c): return c.get_meta("ember", "") == "form").size()
+	var w: Dictionary = await _watch_embers(h.ANIM_DIE)
+	var still_label: bool = h.pot_label.get_global_rect().is_equal_approx(label_rect) and h.pot_chip.scale == Vector2.ONE
+	check("8h pot, Feast: the die forms in the dish (%s, none on the effects layer: %d), under POT n (%s), %.1f of the dish's %.1f px (want %.2f), the number and the dish's node unmoved, unscaled (%s); %s" % [str(pf.size()), in_fx, str(under), side, dish.size.x, h.POT_DIE, str(still_label), _watch_words(w)],
+		under and in_fx == 0 and absf(side - minf(dish.size.x, dish.size.y) * h.POT_DIE) < 0.6 and still_label and w.moved < 0.5 and w.outside.is_empty())
+	var ring: int = h.pot_label.get_theme_constant("outline_size")
+	check("8h pot: POT n has a dark ring (%d px, %s)" % [ring, str(h.pot_label.get_theme_color("font_outline_color"))], ring >= 1 and h.pot_label.get_theme_color("font_outline_color") == h.BG)
+	tap("buy")
+	await frames(2)
+	var pb: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
+	check("8h pot, a die bought: it burns away in the dish, under POT n, at the dish's size (%d, %s)" % [pb.size(), str(pb[0].core.size.x if pb.size() == 1 else 0.0)],
+		pb.size() == 1 and pb[0].get_index() < h.pot_label.get_index() and absf(pb[0].core.size.x - minf(dish.size.x, dish.size.y) * h.POT_DIE) < 0.6)
+	h.animate = false
+
+	# a lent die: blank while it burns away in the lender's row and forms in the dashed slot, both modes
+	for reduce in [false, true]:
+		await screen([6, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6, 6, 6, 6], 1, false, ["wrath", "gluttony", "sloth", "pride"])
+		give(0, 400)
+		h.animate = true
+		h.reduce_motion = reduce
+		tap("ready")
+		tap("roll")
+		await create_timer(h.reveal_at + 0.2).timeout
+		tap("strike")
+		tap("target1")
+		tap("choose_die")
+		await frames(2)
+		var burns: Array = h.embers_now().filter(func(c): return c.get_meta("ember", "") == "burn")
+		await create_timer(h.REFORM_AT + 0.03).timeout
+		var lforms: Array = h.embers_now().filter(func(c): return c.get_meta("ember", "") == "form")
+		var blank: bool = burns.size() == 1 and burns[0].blank and lforms.size() == 1 and lforms[0].blank
+		check("8h Strike's loan, %s: the lent die burns away and forms blank (%d burns, %d forms, %s)" % ["Reduce Motion" if reduce else "motion on", burns.size(), lforms.size(), str(blank)], blank)
+		await create_timer(h.ANIM_DIE + 0.2).timeout
+	h.animate = false
+	h.reduce_motion = false

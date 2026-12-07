@@ -132,21 +132,29 @@ const HOWTO := [
 ## between. Drawn in code (_Ember: no pictures), in the candlelight's color (BOARD_POOL_COL), the kit's gold and pale
 ## gold leaf, and smoke of the kit's warm muted; a die's own size, and never over the score, its line or a button
 ## (_ember_box). The rolled dice's flares use the same values.
+## Stage 8h (Ben's card "Flare and smoke: Stronger"): more embers, a bigger flare and more smoke, still a die's size and
+## never over the score, the ledger or a button (_ember_box). Stage 8f's values, for the side-by-side clip
+## (tools/motion_clips.gd embers=8f): EMBER_COUNT 9, SMOKE_PUFFS 4, SMOKE_RISE 0.55, FLARE_SIZE 1.3, EMBER_SPREAD 0.45,
+## EMBER_SIZE 0.04, FLARE_GLOW 0.5.
 @export_subgroup("Embers")
 @export var BURN_S := 0.32          # a die burns away where it was
 @export var REFORM_AT := 0.18       # the die forms where it goes this long after its burn starts
-@export var EMBER_COUNT := 9        # embers in a burn or a flare
-@export var SMOKE_PUFFS := 4        # puffs in a burn's wisp of smoke
-@export var SMOKE_RISE := 0.55      # how far the smoke and embers rise, in die heights
-@export var FLARE_SIZE := 1.3       # the flare's glow across, in die widths
-@export var EMBER_SPREAD := 0.45    # how far a flare's embers fly out, in die widths
-@export var EMBER_SIZE := 0.04      # an ember's radius, in die widths
-@export var FLARE_GLOW := 0.5       # the flare's light at its middle, at its brightest
+@export var EMBER_COUNT := 16       # embers in a burn or a flare
+@export var SMOKE_PUFFS := 7        # puffs in a burn's wisp of smoke
+@export var SMOKE_RISE := 0.7       # how far the smoke and embers rise, in die heights
+@export var FLARE_SIZE := 1.6       # the flare's glow across, in die widths
+@export var EMBER_SPREAD := 0.55    # how far a flare's embers fly out, in die widths
+@export var EMBER_SIZE := 0.05      # an ember's radius, in die widths
+@export var FLARE_GLOW := 0.75      # the flare's light at its middle, at its brightest
 @export_subgroup("Pot")
 @export var POT_SQUASH := Vector2(1.14, 0.86)   # the dish as a die forms in it
 @export var POT_DIP := Vector2(0.94, 1.05)      # ... and as a die burns away from it
 @export var POT_REACT := 0.28       # the dish's squash and settle (seconds)
 @export var POT_RIM_FLASH := 0.6    # its rim lightens this much as a die forms in it, then fades back
+## Stage 8h (Ben's card "The pot's number: Smaller, number on top (Rec.)"): a die forming in or burning away from the dish
+## is this share of the dish's width, inside its round rim, and drawn under "POT n", so the number reads throughout.
+@export var POT_DIE := 0.62
+@export var POT_RING := 4.0         # the dark ring round "POT n"'s letters, in points (Godot draws it centered on the edge)
 ## Stage 8e, and 8f (card "Flights follow, count stays (Rec.)": the slide gets the settle's weight): the row closes behind
 ## Feast's die over this long, once the die is half burned, easing in and out as the settle does (TRANS_CUBIC).
 @export var POT_GAP_CLOSE := 0.36
@@ -1522,10 +1530,13 @@ func ledger(i: int) -> Dictionary:
 
 
 ## Fills the ledger's column (Stage 8g): the rows, the note under the Roll row, the rule and TOTAL, from its top down.
-## band_busy: the band holds a card or PURGATORY, so the ledger ends above the band (Ben's card: it never collides with
-## the band or the dice). Where its full form does not fit its room it is shortened, in this order: the note goes; the
-## oldest rows are merged into one "Earlier" row (their sum), until one row is left; then TOTAL alone; else nothing.
-## The rows always add up to TOTAL. The form used is the node's meta "form" (the tests and the captures read it).
+## band_busy: the band holds a card, so the ledger is TOTAL alone, above the band (Ben's cards: it never collides with
+## the band or the dice; Stage 8h, "TOTAL only (Rec.)"), or nothing where TOTAL does not fit there. Otherwise its room
+## ends where TOTAL's ink would come within LEDGER_TOTAL_CLEAR of the dice's row (Stage 8h, "Merge sooner, keep 8 pt
+## (Rec.)"; 6 or more dice are drawn smaller, centered in the row, so they sit further off),
+## and where its full form does not fit it is shortened, in this order: the note goes; the oldest rows are merged into
+## one "Earlier" row (their sum), until one row is left; then TOTAL alone; else nothing. The rows always add up to
+## TOTAL. The form used is the node's meta "form" (the tests and the captures read it).
 func _fill_ledger(i: int, band_busy: bool) -> void:
 	if ledger_node == null or not is_instance_valid(ledger_node):
 		return
@@ -1533,7 +1544,9 @@ func _fill_ledger(i: int, band_busy: bool) -> void:
 		ledger_node.remove_child(c)
 		c.queue_free()
 	var lg := ledger(i)
-	var room: float = lay.t_ledger.size.y
+	# TOTAL's ink, LEDGER_TOTAL_INK_FOOT inside its row, keeps LEDGER_TOTAL_CLEAR above the dice (the column's foot is
+	# LEDGER_FOOT_GAP above them)
+	var room: float = lay.t_ledger.size.y - maxf(0.0, LEDGER_TOTAL_CLEAR - LEDGER_FOOT_GAP - LEDGER_TOTAL_INK_FOOT)
 	if band_busy:
 		room = minf(room, lay.t_band.position.y - LEDGER_FOOT_GAP - lay.t_ledger.position.y) if lay.roomy else 0.0
 	var total_h: float = _tight(cinzel_bold, fpx(LEDGER_TOTAL_PT), 0.2, 0.25).get_height(fpx(LEDGER_TOTAL_PT)) / pt_k
@@ -1548,6 +1561,9 @@ func _fill_ledger(i: int, band_busy: bool) -> void:
 			tryl = note + "\n" + part
 		note = tryl
 	var form := "full" if note == "" else "full_note"
+	if band_busy:
+		rows = []   # TOTAL alone while a card is up (the checks below keep it, or drop it where it does not fit)
+		note = ""
 	var need := func(rs: Array, nt: String) -> float:
 		return rs.size() * LEDGER_ROW + (LEDGER_NOTE_ROW * (nt.count("\n") + 1) if nt != "" else 0.0) + rule_h + total_h
 	if need.call(rows, note) > room and note != "":
@@ -1556,7 +1572,7 @@ func _fill_ledger(i: int, band_busy: bool) -> void:
 	while need.call(rows, note) > room and rows.size() > 1:
 		rows = [["Earlier", int(rows[0][1]) + int(rows[1][1])]] + rows.slice(2)
 		form = "earlier"
-	if need.call(rows, note) > room:
+	if band_busy or need.call(rows, note) > room:
 		rows = []
 		form = "total" if total_h <= room else "none"
 	ledger_node.set_meta("form", form)
@@ -3168,17 +3184,27 @@ func _move(f: Dictionary) -> void:
 	var to := _place(str(f.to))
 	if from.size == Vector2.ZERO or to.size == Vector2.ZERO:
 		return
-	var face: int = int(f.face) if int(f.face) > 0 else 6   # a die lent has no face yet: it shows a 6, as the flights did
+	var face: int = int(f.face) if int(f.face) > 0 else 6   # a die bought has no face yet: it shows a 6, as the flights did
+	# Stage 8h (Ben's card "Blank die (Rec.)"): a die lent by a Strike or a Deal has no value until a roll gives it one,
+	# so it burns away and forms as a plain ivory die with no pips
+	var blank: bool = int(f.face) <= 0 and str(f.from).begins_with("seat")
 	var most: float = float(lay.die) * pt_k
-	_ember(_die_rect(from, most), "burn", face)
+	_ember(_pot_or_die(str(f.from), from, most), "burn", face, blank, _pot_parent(str(f.from)))
 	if str(f.from) == "gone" and tray != null:
 		for c in tray.get_children():
 			if c.has_meta("gone"):
 				for g in c.get_children():
 					g.visible = false   # the burn draws the die from here on, in the same place
 	var gen := page_gen
-	var into: Rect2 = _die_rect(to, most)
-	get_tree().create_timer(REFORM_AT).timeout.connect(func(): if gen == page_gen: _ember(into, "form", face))
+	var into: Rect2 = _pot_or_die(str(f.to), to, most)
+	var into_parent: Control = _pot_parent(str(f.to))
+	var pw: WeakRef = weakref(into_parent) if into_parent != null else null
+	get_tree().create_timer(REFORM_AT).timeout.connect(func():
+		if gen != page_gen:
+			return
+		if pw != null and pw.get_ref() == null:
+			return   # the dish was drawn again: page_gen says so first, this is only a guard
+		_ember(into, "form", face, blank, pw.get_ref() if pw != null else null))
 	var land_at := move_lands_at()
 	last_move_to = to
 	if str(f.from) == "pot" and pot_chip != null and not reduce_motion:
@@ -3219,6 +3245,31 @@ func _move(f: Dictionary) -> void:
 					shut.tween_property(c, "custom_minimum_size:x", 0.0, POT_GAP_CLOSE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 
+## A die's square in a place a die moves from or to (_move): in the pot's dish, POT_DIE of the dish's width (Stage 8h,
+## Ben's card "Smaller, number on top (Rec.)": inside its round rim, under "POT n"); anywhere else, _die_rect.
+func _pot_or_die(where: String, r: Rect2, most: float) -> Rect2:
+	if where == "pot":
+		return _die_rect(r, minf(r.size.x, r.size.y) * POT_DIE)
+	return _die_rect(r, most)
+
+
+## Where a move's effect at this place is put (_ember): the pot's dish for the pot, under its number (drawn after the
+## dish and before "POT n", its first child), else the effects layer (null).
+func _pot_parent(where: String) -> Control:
+	if where == "pot" and pot_chip != null and is_instance_valid(pot_chip):
+		return pot_chip
+	return null
+
+
+## Every ember effect now on the turn screen (the tests read them): the effects layer's and the pot's.
+func embers_now() -> Array:
+	var out: Array = []
+	for host in [fx_layer, pot_chip]:
+		if host != null and is_instance_valid(host):
+			out.append_array(host.get_children().filter(func(c): return c.has_meta("ember") and not c.is_queued_for_deletion()))
+	return out
+
+
 ## A die's square in a place (a die's slot, the pot's dish, a window): centered, as wide as the place's short side, no
 ## wider than most (the table's die).
 func _die_rect(r: Rect2, most: float) -> Rect2:
@@ -3239,13 +3290,15 @@ func _flare_at(wd: WeakRef, gen: int) -> void:
 
 
 ## An ember effect (_Ember) for the die square core (global): mode "burn" (the die, face, burns away there) or "form"
-## (a flare; face > 0: the die forms in it and settles into the place under it). On the effects layer, over the board
-## and under the controls, in its box (_ember_box); freed when it ends. Reduce Motion: the face fades only (burn) or
-## comes in only (form), no embers, smoke or flare, no settle.
-func _ember(core: Rect2, mode: String, face: int) -> _Ember:
+## (a flare; face > 0: the die forms in it and settles into the place under it). blank: a plain ivory die, no pips (a
+## lent die, Stage 8h). On the effects layer, over the board and under the controls, or under host's first child (the
+## pot's dish, under "POT n"), in its box (_ember_box); freed when it ends. Reduce Motion: the face fades only (burn)
+## or comes in only (form), no embers, smoke or flare, no settle.
+func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control = null) -> _Ember:
 	var e := _Ember.new()
 	e.mode = mode
 	e.face = face
+	e.blank = blank
 	e.plain = reduce_motion
 	e.embers = EMBER_COUNT
 	e.puffs = SMOKE_PUFFS
@@ -3261,14 +3314,17 @@ func _ember(core: Rect2, mode: String, face: int) -> _Ember:
 	e.candle = BOARD_POOL_COL
 	e.seed = int(absf(core.position.x) * 7.0 + absf(core.position.y) * 13.0) + (1 if mode == "burn" else 0)
 	var box: Rect2 = core if reduce_motion else _ember_box(core, e.reach(core.size.x))
-	var inv: Transform2D = fx_layer.get_global_transform().affine_inverse()
+	var parent: Control = host if host != null else fx_layer
+	var inv: Transform2D = parent.get_global_transform().affine_inverse()
 	e.position = inv * box.position
 	e.size = box.size
 	e.core = Rect2(core.position - box.position, core.size)
 	e.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	e.set_meta("ember", mode)
 	e.set_meta("box", box)
-	fx_layer.add_child(e)
+	parent.add_child(e)
+	if host != null:
+		parent.move_child(e, 0)   # under the dish's number, its first child until now
 	var tw := e.create_tween()
 	tw.tween_property(e, "t", 1.0, BURN_S if mode == "burn" else ANIM_DIE)
 	tw.tween_callback(e.queue_free)
@@ -3325,13 +3381,18 @@ func _pot_react(pot: Control, shape: Vector2, flash: float, delay := 0.0) -> voi
 		if not is_instance_valid(pot):
 			return
 		var damp: float = (1.0 - v) * cos(v * PI * 1.5)   # the shape at once, past rest, then rest
-		pot.scale = Vector2.ONE + (shape - Vector2.ONE) * damp
-		if pot is _Bowl and flash > 0.0:
-			pot.lit = flash * (1.0 - v)
+		var sh: Vector2 = Vector2.ONE + (shape - Vector2.ONE) * damp
+		if pot is _Bowl:
+			pot.squash = sh   # drawn: its number and the die in it do not squash (Stage 8h)
+			if flash > 0.0:
+				pot.lit = flash * (1.0 - v)
+		else:
+			pot.scale = sh
 	var done := func() -> void:
 		if is_instance_valid(pot):
 			pot.scale = Vector2.ONE
 			if pot is _Bowl:
+				pot.squash = Vector2.ONE
 				pot.lit = 0.0
 	tw.tween_method(step, 0.0, 1.0, POT_REACT)
 	tw.tween_callback(done)
@@ -3528,11 +3589,11 @@ const LEDGER_TOTAL_PT := 24.0     # the total, Cinzel Bold, a size up from the r
 const LEDGER_TOTAL_WORD_PT := 16.0   # the word TOTAL, Cinzel Bold in gold label ink (its capitals stand as tall as the rows' figures)
 const LEDGER_RULE := [3.0, 1.0, 2.0]   # the rule: room above it, its thickness, room under it
 const LEDGER_TOP_GAP := 2.0       # under the pot's dish
-const LEDGER_FOOT_GAP := 2.0      # its box above the dice's boxes (TOTAL's figures sit about 2.5 inside their row, so their ink is 4.5 clear)
-## Purgatory (Stage 8g, open for Ben: "show both"): false, version B: no ledger, "780, no score this turn" at 20 under
-## the 0 (in Purgatory nothing changes a player's points after the roll: no buy, no ability). true, version A: "from 780"
-## under the 0 and the ledger, Roll 0 and TOTAL 780, above PURGATORY in the band.
-static var purg_ledger := false
+const LEDGER_FOOT_GAP := 2.0      # its box above the dice's boxes
+const LEDGER_TOTAL_INK_FOOT := 2.5   # TOTAL's figures' ink this far above the foot of their row (measured in Stage 8g)
+## Stage 8h (Ben's card "Merge sooner, keep 8 pt (Rec.)"): TOTAL's ink stays at least this far above the dice; the
+## oldest rows merge into Earlier sooner to keep it (_fill_ledger).
+const LEDGER_TOTAL_CLEAR := 8.0
 var board_flick_still := 0.0      # the swell while held: 0 its rest; the contrast check sets 1, its brightest
 var board_glow: Control           # the light node on screen now (the tests read it)
 
@@ -4858,11 +4919,10 @@ func _table_v2(i: int) -> Control:
 	elif s.phase == Rules.SWAP:
 		line = "Swap before scoring"
 	elif p.purgatory:
-		# nothing changes a player's points after a roll in Purgatory (no buy, no ability): version B says so in a
-		# sentence, version A keeps the ledger (purg_ledger; Stage 8g, both shown to Ben)
+		# nothing changes a player's points after a roll in Purgatory (no buy, no ability): no ledger, a sentence says so
+		# (Stage 8g version B; Ben's card "B, no ledger (Rec.)", Stage 8h, which deleted version A)
 		big = "0"
-		with_ledger = purg_ledger
-		line = ("from %d" % roll_before) if with_ledger else ("%d, no score this turn" % roll_before)
+		line = "%d, no score this turn" % roll_before
 		line_col = DANGER
 	else:
 		big = _sgn(roll_after - roll_before)   # the roll's own value, after every later change too (Ben's card B1)
@@ -4915,6 +4975,10 @@ func _table_v2(i: int) -> Control:
 	pot_label = _cinzel_label("POT %d" % s.supply, 13, Kit.ink("plate"), true)
 	pot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# Stage 8h: a dark ring round its letters, the dish's own dark, so the number reads over a die forming or burning
+	# away in the dish under it (_move); on the empty dish it is the dish's fill and does not show
+	pot_label.add_theme_color_override("font_outline_color", BG)
+	pot_label.add_theme_constant_override("outline_size", maxi(1, int(round(px(POT_RING)))))
 	_put(pot, pot_label, Rect2(Vector2.ZERO, lay.t_pot.size))
 	pot_chip = pot
 	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
@@ -5121,6 +5185,8 @@ func _die_v2(face: int, d: int, label: String) -> Control:
 const PLAYER_DICE := [preload("res://assets/art/runtime/dice/player/1.png"), preload("res://assets/art/runtime/dice/player/2.png"),
 	preload("res://assets/art/runtime/dice/player/3.png"), preload("res://assets/art/runtime/dice/player/4.png"),
 	preload("res://assets/art/runtime/dice/player/5.png"), preload("res://assets/art/runtime/dice/player/6.png")]
+## Stage 8h: a lent die while it burns away and forms (_move): the painted 1 with its pip painted over (tools/blank_die.py).
+const BLANK_DIE := preload("res://assets/art/runtime/dice/player/blank.png")
 
 
 ## A die's painted face, square, in the die's rect (cut: the height kept clear at its foot, for a loan tag; the face
@@ -5218,6 +5284,7 @@ void fragment() {
 class _Ember extends Control:
 	var mode := "form"
 	var face := 0
+	var blank := false   # Stage 8h: a lent die, drawn as a plain ivory die with no pips (BLANK_DIE)
 	var plain := false
 	var core := Rect2()
 	var t := 0.0:
@@ -5288,11 +5355,11 @@ class _Ember extends Control:
 			return
 		var side: float = core.size.x
 		var col: Color = Color.WHITE.lerp(candle, warm)
-		if face <= 3:
+		if face <= 3 and not blank:
 			col = Color(col.r * 0.6, col.g * 0.6, col.b * 0.6)   # a die that scores nothing is drawn darker, as on the felt
 		col.a = alpha
 		draw_set_transform(core.get_center(), 0.0, sc)
-		draw_texture_rect(PLAYER_DICE[face - 1], Rect2(-Vector2(side, side) / 2.0, Vector2(side, side)), false, col)
+		draw_texture_rect(BLANK_DIE if blank else PLAYER_DICE[face - 1], Rect2(-Vector2(side, side) / 2.0, Vector2(side, side)), false, col)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var hs: Vector2 = Vector2(side, side) * sc / 2.0
 		var r := Rect2(core.get_center() - hs, hs * 2.0)
@@ -5774,10 +5841,18 @@ class _Bowl extends Control:
 		set(v):
 			lit = v
 			queue_redraw()
+	## Stage 8h: the dish's squash, drawn (_pot_react), not the node's scale: the die forming in it and "POT n" are its
+	## children and keep their size and place while it squashes.
+	var squash := Vector2.ONE:
+		set(v):
+			squash = v
+			queue_redraw()
 	func _draw() -> void:
 		var r: float = minf(size.x, size.y) / 2.0
-		draw_circle(size / 2.0, r, fill, true, -1.0, true)
-		draw_arc(size / 2.0, r - width / 2.0, 0.0, TAU, 48, rim.lerp(Color(1.0, 0.92, 0.78), clampf(lit, 0.0, 1.0)), width * (1.0 + lit), true)
+		draw_set_transform(size / 2.0, 0.0, squash)
+		draw_circle(Vector2.ZERO, r, fill, true, -1.0, true)
+		draw_arc(Vector2.ZERO, r - width / 2.0, 0.0, TAU, 48, rim.lerp(Color(1.0, 0.92, 0.78), clampf(lit, 0.0, 1.0)), width * (1.0 + lit), true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Outlined or filled shapes drawn under a node, by kind (the tests and the captures count them): die, plate, box (every
