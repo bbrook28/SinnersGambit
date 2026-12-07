@@ -219,6 +219,7 @@ func _initialize() -> void:
 	await test_reduce_e1()
 	await test_stage8_motion()
 	await test_stage8e()
+	await test_stage8f()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -4288,7 +4289,7 @@ func test_bought_slot() -> void:
 		h.animate = true
 		tap("buy")
 		process_frame.emit()   # the frame's process step, before the deferred sort
-		var to: Rect2 = h.last_fly_to
+		var to: Rect2 = h.last_move_to
 		h.animate = false
 		await process_frame
 		await process_frame
@@ -4299,7 +4300,7 @@ func test_bought_slot() -> void:
 				slot = d
 		var name := "%d dice%s%s" % [c.n, ", one borrowed" if c.get("held", false) else "", ", one arriving next turn" if c.get("arriving", false) else ""]
 		var ok: bool = slot != null and to.size != Vector2.ZERO and to.get_center().distance_to(slot.get_global_rect().get_center()) < 2.0
-		check("bought die, %s: flies to the first open slot (slot %d of %d; sent to x %d, slot at x %d, first slot at x %d)" % [name,
+		check("bought die, %s: forms in the first open slot (slot %d of %d; sent to x %d, slot at x %d, first slot at x %d)" % [name,
 			slot.get_index() + 1 if slot else -1, h.tray.get_child_count(), int(to.get_center().x), int(slot.get_global_rect().get_center().x) if slot else -1,
 			int(first.get_global_rect().get_center().x)], ok)
 
@@ -4813,10 +4814,10 @@ func test_stage7e() -> void:
 			slot = c
 	var marks: Array = slot.get_meta("arrive_marks", []) if slot != null else []
 	check("7e A4: FROM P2 waits warm muted, dash and words", slot != null and marks.size() == 2 and marks[0].color == h.MUTED and marks[1].get_theme_color("font_color") == h.MUTED)
-	h._fly({"from": "seat1", "to": "arrive1", "face": 0})
-	check("7e A4: and is orange while its die flies in", slot.get_meta("arrive_lit", false) and marks[0].color == h.BORROWED and marks[1].get_theme_color("font_color") == h.BORROWED)
-	await create_timer(h.ANIM_FLY + 0.1).timeout
-	check("7e A4: and warm muted again once it lands", not slot.get_meta("arrive_lit", true) and marks[0].color == h.MUTED)
+	h._move({"from": "seat1", "to": "arrive1", "face": 0})
+	check("7e A4: and is orange while its die forms there (Stage 8f: it burns away at the lender and forms in the slot)", slot.get_meta("arrive_lit", false) and marks[0].color == h.BORROWED and marks[1].get_theme_color("font_color") == h.BORROWED)
+	await create_timer(h.move_lands_at() + 0.1).timeout
+	check("7e A4: and warm muted again once it has formed", not slot.get_meta("arrive_lit", true) and marks[0].color == h.MUTED)
 	tap("pass")
 	tap("ready")
 	await frames()
@@ -5289,8 +5290,10 @@ func test_reduce_e1() -> void:
 		await create_timer(1.2).timeout
 		tap("buy")
 		await frames(2)
-		var flying: int = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")).size()
-		check("E1, %s: a bought die %s (%d in the air)" % [tag, "appears in its slot with no flight" if reduce else "flies from the pot", flying], (flying == 0) == reduce)
+		var burns: Array = h.fx_layer.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
+		var lit: int = burns.filter(func(c): return c.light != null).size()
+		check("E1, %s: a bought die %s (%d burning, %d with embers)" % [tag, "fades out at the pot, no embers or smoke" if reduce else "burns away at the pot with embers and smoke", burns.size(), lit],
+			burns.size() == 1 and (lit == 0) == reduce)
 		tap("menu")
 		await frames(1)
 		var off: float = h.game_menu.offset_top
@@ -5318,18 +5321,21 @@ func test_reduce_e1() -> void:
 	h.reduce_motion = false
 
 
-## Stage 8, the motion with the new dice (MAIN_SCREEN_STAGES.md, "Then the motion"): a rolled die's face falls onto
-## the felt and settles one after another with its shadow under it (the die's box never scales: the row is a container
-## and set it back, which hid the old pop); the big +N counts up after the last die lands with rate-limited ticks; a
-## die flies to and from the pot on an arc and the dish reacts; Purgatory's hit shakes the table only; sounds and
-## haptics on the roll, each landing, the score and the hit. Reduce Motion keeps the fades, the count, the sounds and
-## haptics and drops every move (Ben's E1); still and headless show none of it. Each check runs with motion on too, so
-## each can fail.
+## Stage 8, the motion with the new dice (MAIN_SCREEN_STAGES.md, "Then the motion"), as Stage 8f changed it: a rolled die
+## is cast where it lies in an ember flare and settles, one after another, with its shadow under it (the die's box never
+## scales: the row is a container and set it back, which hid the old pop); the big +N counts up after the last die has
+## formed with rate-limited ticks; a die that moves to or from the pot burns away where it was and forms where it went,
+## and the dish reacts; Purgatory's hit shakes the table only; haptics (and, behind SOUND_ON, sounds) on the roll, each
+## die, the score and the hit. Reduce Motion keeps the fades, the count, the sounds and haptics and drops every move and
+## every particle (Ben's E1; Stage 8f); still and headless show none of it. Each check runs with motion on too, so each
+## can fail.
 func test_stage8_motion() -> void:
 	var fed: Array = []
 	var on_fed := func(sound: String, ms: int, _db: float): fed.append([sound, ms])
 	var faces_of := func() -> Array:
 		return h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face).map(func(c): return c.get_meta("pips"))
+	var embers := func(mode: String) -> Array:
+		return h.fx_layer.get_children().filter(func(c): return c.get_meta("ember", "") == mode and not c.is_queued_for_deletion())
 	# still and headless (the tests' own state): the dice are at rest at once, nothing is asked for, the score is whole
 	await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	h.fed.connect(on_fed)
@@ -5337,8 +5343,8 @@ func test_stage8_motion() -> void:
 	tap("roll")
 	await frames(2)
 	var rest_all: bool = faces_of.call().all(func(a): return a.at_rest())
-	check("8 motion, still: the faces are at rest at once, no sound or haptic asked, the score whole (%s, %s)" % [str(fed), _score_text()],
-		rest_all and fed.is_empty() and _score_text() == "+100" and h.reveal_at == 0.0 and h.ticks == 0)
+	check("8 motion, still: the faces are at rest at once, no sound or haptic asked, no embers, the score whole (%s, %s)" % [str(fed), _score_text()],
+		rest_all and fed.is_empty() and _score_text() == "+100" and h.reveal_at == 0.0 and h.ticks == 0 and h.fx_layer.get_child_count() == 0)
 	for reduce in [false, true]:
 		var tag: String = "Reduce Motion" if reduce else "motion on"
 		await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
@@ -5352,14 +5358,18 @@ func test_stage8_motion() -> void:
 		await frames(2)
 		var faces: Array = faces_of.call()
 		var moving: int = faces.filter(func(a): return not a.at_rest()).size()
+		var risen: int = faces.filter(func(a): return a.rise != 0.0).size()
 		var boxes_one: bool = h.tray.get_children().all(func(c): return c.scale == Vector2.ONE)
 		var shadows: bool = faces.size() == 3 and faces.all(func(a): return a.shadow == h.SHADOW_ALPHA)
-		check("8 motion, %s: the roll %s; every die's box unscaled, every face with its shadow (%d of %d moving)" % [tag, "fades in place, no face moves" if reduce else "falls: the faces move", moving, faces.size()],
-			(moving == 0 if reduce else moving == 3) and boxes_one and shadows)
+		var flares: int = embers.call("form").size()
+		check("8 motion, %s: the roll %s; none raised (%d), every die's box unscaled, every face with its shadow (%d of %d moving, %d flares)" % [tag, "fades in place, no face moves, no flare" if reduce else "is cast: the faces form and settle in place, the first in its flare", risen, moving, faces.size(), flares],
+			(moving == 0 and flares == 0 if reduce else moving == 3 and flares >= 1) and risen == 0 and boxes_one and shadows)
 		var want: float = 2.0 * h.ANIM_DIE_STEP + h.ANIM_DIE
-		check("8 motion, %s: the score, tokens and button wait for the last die to settle (%.2f s, want %.2f)" % [tag, h.reveal_at, want],
+		check("8 motion, %s: the score, tokens and button wait for the last die to form and settle (%.2f s, want %.2f)" % [tag, h.reveal_at, want],
 			is_equal_approx(h.reveal_at, want) and h.score_label.modulate.a == 0.0 and h.btn.pass.disabled)
-		await create_timer(want + h.SCORE_COUNT * 0.5).timeout
+		await create_timer(want * 0.6).timeout
+		var flares_mid: int = embers.call("form").size()
+		await create_timer(want * 0.4 + h.SCORE_COUNT * 0.5).timeout
 		var mid: String = _score_text()
 		var mid_n: int = int(mid.replace("+", "")) if mid.begins_with("+") else -1
 		await create_timer(h.SCORE_COUNT * 0.5 + 0.4).timeout
@@ -5367,37 +5377,42 @@ func test_stage8_motion() -> void:
 		var rolls: int = fed.filter(func(x): return x[0] == "dice_roll").size()
 		var tk: int = h.ticks - ticks0
 		var most: int = int(ceil(h.SCORE_COUNT / h.TICK_GAP)) + 1
-		check("8 motion, %s: the faces settle exactly at rest; the roll's sound once, a landing sound and haptic for each die (%d, %d)" % [tag, rolls, lands],
-			faces_of.call().all(func(a): return a.at_rest()) and rolls == 1 and lands == 3 and fed.has(["die_land", h.LAND_BUZZ_MS]))
+		check("8 motion, %s: the faces settle exactly at rest, %s; the roll's sound once, a sound and haptic for each die (%d, %d)" % [tag, "no flare at all" if reduce else "a flare for each die as it comes (%d at once part way)" % flares_mid, rolls, lands],
+			faces_of.call().all(func(a): return a.at_rest()) and rolls == 1 and lands == 3 and fed.has(["die_land", h.LAND_BUZZ_MS]) and ((flares_mid == 0) if reduce else flares_mid >= 1))
 		check("8 motion, %s: the +100 counts up (%s half way), %d ticks (at most %d, rate-limited; 10 steps), a haptic at the end, then +100" % [tag, mid, tk, most],
 			mid_n > 0 and mid_n < 100 and tk >= 2 and tk <= mini(most, 10) and fed.has(["", h.SCORE_BUZZ_MS]) and _score_text() == "+100" and not h.btn.pass.disabled)
-		# the pot: Feast's die flies on an arc into it, the dish squashes and its rim lights; then a bought die out of it
+		# the pot: Feast's die burns away in its place and forms in the dish, which squashes and lights; then a die bought
+		# out of it burns away there (the dish dips) and forms in its slot
 		fed.clear()
+		var hole_x: float = h.tray.get_children().filter(func(c): return c.has_meta("pips"))[1].get_global_rect().get_center().x   # the 4 Feast gives up (the second die)
 		tap("feast")
 		tap("confirm")
 		await frames(2)
-		var flying: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying"))
+		var burns: Array = embers.call("burn")
+		var burn_x: float = (burns[0].get_meta("box") as Rect2).position.x + burns[0].core.get_center().x if not burns.is_empty() else -1.0
+		var lit_burns: int = burns.filter(func(c): return c.light != null).size()
+		await create_timer(h.REFORM_AT + 0.05).timeout
+		var forms: Array = embers.call("form")
+		var pot_c: Vector2 = h.pot_chip.get_global_rect().get_center()
+		var at_pot: bool = forms.size() == 1 and ((forms[0].get_meta("box") as Rect2).position + forms[0].core.get_center()).distance_to(pot_c) < 1.0
+		var flying: int = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")).size()
+		check("8 motion, %s: Feast's die %s where it was (x %.0f, its place %.0f) and %s in the dish (%s), nothing flies (%d)" % [tag, "fades out" if reduce else "burns away with embers and smoke", burn_x, hole_x, "fades in" if reduce else "forms in a flare", str(at_pot), flying],
+			burns.size() == 1 and absf(burn_x - hole_x) < 1.0 and (lit_burns == 0) == reduce and at_pot and (forms[0].light == null) == reduce and flying == 0)
+		await create_timer(h.move_lands_at() - h.REFORM_AT - 0.05 + h.POT_REACT * 0.3).timeout
+		var squashed: bool = h.pot_chip.scale != Vector2.ONE and h.pot_chip.lit > 0.0
+		await create_timer(h.POT_REACT + 0.3).timeout
 		if reduce:
-			check("8 motion, Reduce Motion: Feast's die appears in the pot with no flight, its landing still heard (%d flying, %s)" % [flying.size(), str(fed)],
-				flying.is_empty() and fed.has(["die_land", h.LAND_BUZZ_MS]) and not h.pot_chip.has_meta("reacting"))
+			check("8 motion, Reduce Motion: the dish does not react, the die's coming is heard (%s)" % str(fed), not h.pot_chip.has_meta("reacting") and fed.has(["die_land", h.LAND_BUZZ_MS]))
 		else:
-			var arc: Array = flying[0].get_meta("arc") if not flying.is_empty() else []
-			await create_timer(h.ANIM_FLY * 0.5).timeout
-			var at: Vector2 = flying[0].global_position if not flying.is_empty() and is_instance_valid(flying[0]) else Vector2.INF
-			var chord_y: float = (arc[0].y + arc[2].y) / 2.0 if arc.size() == 3 else 0.0
-			check("8 motion, motion on: Feast's die flies on an arc, above the straight line half way (%.0f above), turned and larger" % (chord_y - at.y),
-				arc.size() == 3 and at.y < chord_y - h.FLY_ARC_MIN * h.pt_k * 0.5 and flying[0].rotation != 0.0 and flying[0].scale.x > 1.0)
-			await create_timer(h.ANIM_FLY * 0.5 + h.POT_REACT * 0.3).timeout
-			var squashed: bool = h.pot_chip.scale != Vector2.ONE and h.pot_chip.lit > 0.0
-			await create_timer(h.POT_REACT + 0.2).timeout
-			check("8 motion, motion on: the dish squashes and its rim lights as the die lands, then rests (%s), the landing heard" % str(h.pot_chip.scale),
+			check("8 motion, motion on: the dish squashes and its rim lights as the die forms in it, then rests (%s), heard" % str(h.pot_chip.scale),
 				squashed and h.pot_chip.scale == Vector2.ONE and h.pot_chip.lit == 0.0 and fed.has(["die_land", h.LAND_BUZZ_MS]))
 			tap("buy")
 			await frames(2)
-			var out: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying"))
-			check("8 motion, motion on: a bought die flies out of the pot and the dish dips (%d flying, %s)" % [out.size(), str(h.pot_chip.scale)],
-				out.size() == 1 and h.pot_chip.has_meta("reacting") and h.pot_chip.scale != Vector2.ONE)
-		# Purgatory's hit: the table shakes (only the table) and comes back exactly; the hit is heard and felt
+			var out: Array = embers.call("burn")
+			var out_at_pot: bool = out.size() == 1 and ((out[0].get_meta("box") as Rect2).position + out[0].core.get_center()).distance_to(pot_c) < 1.0
+			check("8 motion, motion on: a bought die burns away at the pot (%s) and the dish dips (%s)" % [str(out_at_pot), str(h.pot_chip.scale)],
+				out_at_pot and h.pot_chip.has_meta("reacting") and h.pot_chip.scale != Vector2.ONE)
+		# Purgatory's hit: the table shakes (only the table) and comes back exactly; the hit is felt
 		await screen([1, 2, 3,  4, 4, 4], 1, false, ["gluttony", "pride", "wrath", "envy"])
 		h.fed.connect(on_fed)
 		h.animate = true
@@ -5413,36 +5428,40 @@ func test_stage8_motion() -> void:
 		var moved: float = h.table_node.position.distance_to(home)
 		var seat_still: bool = h.panels[1].tile.position == seats_at
 		await create_timer(h.SHAKE_S + 0.3).timeout
-		check("8 motion, %s: Purgatory's hit %s (%.1f px off), the seats still, the table home after; the hit heard and felt (%s)" % [tag, "does not shake the table" if reduce else "shakes the table", moved, str(fed.filter(func(x): return x[0] == "bust"))],
+		check("8 motion, %s: Purgatory's hit %s (%.1f px off), the seats still, the table home after; the hit felt (%s)" % [tag, "does not shake the table" if reduce else "shakes the table", moved, str(fed.filter(func(x): return x[0] == "bust"))],
 			(moved == 0.0 if reduce else moved > 0.5) and seat_still and h.table_node.position == home and fed.has(["bust", h.BUST_BUZZ_MS]))
 	h.animate = false
 	h.reduce_motion = false
 
 
-## Stage 8e, the motion follow-ups (MAIN_SCREEN_STAGES.md, "Stage 8e"; Ben's card answers of 2026-12-07): every flight
-## to or from the pot stays inside the table's felt (the turned, scaled die whole, all along its arc); the line under the
-## score shows when the count lands (at once with Reduce Motion on, and while still); the dice slide together as Feast's
-## die leaves (no slide with Reduce Motion on); the sound switch is off by default and haptics still come. The felt is
-## worked out here from the table's own rect and the rim's width, not read from the code under test.
+## Stage 8e, the motion follow-ups (MAIN_SCREEN_STAGES.md, "Stage 8e"), as Stage 8f changed them: the dice sounds are
+## off behind SOUND_ON by default, the home screen's sounds are not (8f, "Keep home sounds"), and haptics still come;
+## the line under the score shows when the count lands (at once with Reduce Motion on, and while still); the dice slide
+## together once Feast's die is half burned (8f: no slide with Reduce Motion on: the place stays open while the die
+## fades out, then the row closes in one step).
 func test_stage8e() -> void:
-	# the sound switch: off as the class is made; off, a sound is asked for (the evidence and the tests still see it)
-	# and its haptic kept, but nothing plays; on, it plays (so this check can fail)
 	await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	var plain = TableScreen.new()
 	var default_off: bool = plain.SOUND_ON == false
 	plain.free()
 	var kids0: int = h.get_children().filter(func(c): return c is AudioStreamPlayer).size()
-	var silent = h._feedback("die_land", 8)
+	var silent = h._dice_fx("die_land", 8)
 	var kids1: int = h.get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	var haptic_kept: bool = h.fx_last == ["die_land", 8]
+	var home = h._feedback("press", 10)
+	var home_played: bool = home != null and home.playing
+	if home != null:
+		home.stop()
+		home.queue_free()
 	h.SOUND_ON = true
-	var loud = h._feedback("die_land", 8)
+	var loud = h._dice_fx("die_land", 8)
 	var played: bool = loud != null and loud.playing
 	if loud != null:
 		loud.stop()
 		loud.queue_free()
 	h.SOUND_ON = false
-	check("8e sound: the switch is off by default; off, no sound plays and the haptic is still asked (%s); on, it plays" % str(h.fx_last),
-		default_off and silent == null and kids1 == kids0 and h.fx_last == ["die_land", 8] and played)
+	check("8e/8f sound: the switch is off by default; off, a dice sound does not play and its haptic is still asked; the home screen's press plays all the same; on, the dice sound plays",
+		default_off and silent == null and kids1 == kids0 and haptic_kept and home_played and played)
 	# still: the line is there at once
 	tap("ready")
 	tap("roll")
@@ -5467,7 +5486,7 @@ func test_stage8e() -> void:
 			check("8e line, Reduce Motion: the line is up while the +N still counts (%s, line %.2f)" % [mid, a_mid], counting and a_mid == 1.0 and a_end == 1.0)
 		else:
 			check("8e line, motion on: the line waits while the +N counts (%s, line %.2f), then shows (%.2f)" % [mid, a_mid, a_end], counting and a_mid == 0.0 and a_end == 1.0)
-		# Feast: its die leaves the row, and the row closes behind it as it goes
+		# Feast: its die leaves the row, and the row closes behind it
 		var dice := func() -> Array:
 			return h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face and not c.is_queued_for_deletion())
 		var x_before: float = dice.call()[2].global_position.x   # the 2, after the 4 that Feast gives up
@@ -5476,65 +5495,175 @@ func test_stage8e() -> void:
 		tap("confirm")
 		await frames(2)
 		var x0: float = dice.call()[1].global_position.x
-		var flying: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying"))
-		var feast_box := _arc_box(flying)
-		await create_timer(h.ANIM_FLY * 0.5).timeout
+		await create_timer(h.BURN_S * 0.5 - 0.02).timeout
+		var x_held: float = dice.call()[1].global_position.x
+		await create_timer(h.POT_GAP_CLOSE * 0.5 + 0.02).timeout
 		var x_mid: float = dice.call()[1].global_position.x
-		await create_timer(h.ANIM_FLY * 0.5 + 0.4).timeout
+		await create_timer(maxf(h.POT_GAP_CLOSE, h.BURN_S) + 0.3).timeout
 		var x_end: float = dice.call()[1].global_position.x
 		var closed: bool = absf(x_end - (x_before - slot)) < 1.0
 		if reduce:
-			check("8e Feast, Reduce Motion: the row is closed at once, nothing slides (%.0f, %.0f, %.0f; closed at %.0f)" % [x0, x_mid, x_end, x_before - slot],
-				absf(x0 - (x_before - slot)) < 1.0 and x_mid == x0 and closed)
+			check("8e Feast, Reduce Motion: the 2 holds its place while the die fades out (%.0f, %.0f, %.0f), then the row is closed in one step, no slide (%.0f, want %.0f)" % [x0, x_held, x_mid, x_end, x_before - slot],
+				absf(x0 - x_before) < 1.0 and x_held == x0 and (x_mid == x0 or absf(x_mid - (x_before - slot)) < 1.0) and closed)
 		else:
-			check("8e Feast, motion on: the 2 starts in its place (%.0f), is sliding half way through the flight (%.0f), and ends where the closed row puts it (%.0f, want %.0f)" % [x0, x_mid, x_end, x_before - slot],
-				absf(x0 - x_before) < 1.0 and x_mid < x0 - 1.0 and x_mid > x_end + 1.0 and closed)
-			check("8e pot arc, Feast: the die stays inside the felt all along its flight (%s)" % feast_box, feast_box.begins_with("inside"))
-			tap("buy")
-			await frames(2)
-			var out: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying"))
-			var buy_box := _arc_box(out)
-			check("8e pot arc, a die bought: it stays inside the felt all along its flight (%s)" % buy_box, buy_box.begins_with("inside"))
-	# a die bought into the row's last open slot when that slot is at the felt's right side, under the pot (4 and 5 dice):
-	# the turned, grown die would cross the felt's right edge on any arc that only rises, so the arc bends inward too
-	for n in [4, 5]:
-		await screen([6, 5, 4, 6, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
-		h.s.seats[0].dice = n
-		h._refresh()
-		tap("ready")
-		tap("roll")
-		h.animate = true
-		tap("buy")
-		await frames(2)
-		var box := _arc_box(h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")))
-		check("8e pot arc, a die bought into slot %d of %d (under the pot): it stays inside the felt all along its flight (%s)" % [n + 1, n + 1, box], box.begins_with("inside"))
-		h.animate = false
+			check("8e Feast, motion on: the 2 holds its place while the die starts to burn (%.0f, %.0f), slides once it is half burned (%.0f), and ends where the closed row puts it (%.0f, want %.0f)" % [x0, x_held, x_mid, x_end, x_before - slot],
+				absf(x0 - x_before) < 1.0 and absf(x_held - x0) < 1.0 and x_mid < x0 - 1.0 and x_mid > x_end + 1.0 and closed)
 	h.animate = false
 	h.reduce_motion = false
 
 
-## The flying die's whole flight, sampled along its arc as _fly_step moves it (on the curve, turned FLY_SPIN_DEG over
-## the flight, scaled up to FLY_PEAK_SCALE at the top), each sample's turned and scaled square against the felt: the
-## table's rect less the rim. "inside" with the closest margin, else how far out and where.
-func _arc_box(flying: Array) -> String:
-	if flying.size() != 1 or not flying[0].has_meta("arc"):
-		return "no single flying die (%d)" % flying.size()
-	var d: Control = flying[0]
-	var arc: Array = d.get_meta("arc")
-	var rim: float = (h.RIM_PT if h.lay.roomy else h.RIM_TIGHT_PT) * h.pt_k
-	var felt: Rect2 = h.table_node.get_global_rect().grow(-rim)
-	var half: float = d.custom_minimum_size.x / 2.0
-	var worst := INF
-	var worst_u := 0.0
-	for k in 41:
-		var u: float = k / 40.0
-		var q: float = 1.0 - u
-		var p: Vector2 = arc[0] * q * q + arc[1] * 2.0 * q * u + arc[2] * u * u + Vector2(half, half)
-		var th: float = deg_to_rad(h.FLY_SPIN_DEG) * u
-		var sc: float = 1.0 + (h.FLY_PEAK_SCALE - 1.0) * sin(PI * u)
-		var e: float = half * sc * (absf(cos(th)) + absf(sin(th)))
-		var m: float = minf(minf(p.x - e - felt.position.x, felt.end.x - (p.x + e)), minf(p.y - e - felt.position.y, felt.end.y - (p.y + e)))
-		if m < worst:
-			worst = m
-			worst_u = u
-	return ("inside, closest %.1f px at %.2f" if worst >= -0.5 else "OUT by %.1f px at %.2f") % [absf(worst) if worst < 0 else worst, worst_u]
+## Stage 8f, the Master moves the dice (MAIN_SCREEN_STAGES.md, "Stage 8f"; Ben's cards of 2026-12-07): no die flies;
+## every move burns away where the die was and forms where it went, the effects staying where they start, each drawn
+## inside its own rect, which keeps clear of the score, its line, the hint and every button; a rival's
+## row is cast in a flare too; the settle has its own small rebound; the three-dice wait stays near 0.50 to 0.65 s;
+## every new value is exported in the Motion group. The keep-clear rects are gathered here from the page, not read from
+## the code under test.
+func test_stage8f() -> void:
+	# the settle's rebound: its own value, the curve's lowest point exactly -DIE_REBOUND, at rest at the end
+	await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	var lowest := INF
+	for k in 2001:
+		lowest = minf(lowest, h.settle_curve(k / 2000.0, h.DIE_REBOUND))
+	var art := TableScreen._Face.new()
+	var past := 0.0
+	var risen := 0.0
+	for k in 401:
+		var v: float = k / 400.0
+		h._die_pose(v, art, 0.1)
+		if v >= h.DIE_FORM_PART:
+			past = maxf(past, art.squash.y - 1.0)   # in the settle, past square the other way from the squash (DIE_SQUASH.y is under 1)
+		risen = maxf(risen, absf(art.rise))
+	var rest: bool = art.at_rest()
+	art.free()
+	var old_past: float = (1.0 - 0.91) * 0.333   # Stage 8's settle: about a third of its 0.91 squash past square
+	check("8f settle: the rebound is its own value (lowest %.4f, want %.4f), the face %.2f%% past square at most (Stage 8: %.2f%%), never raised (%.1f), at rest at the end" % [lowest, -h.DIE_REBOUND, past * 100.0, old_past * 100.0, risen],
+		absf(lowest + h.DIE_REBOUND) < 0.001 and past > 0.0 and past < old_past and past <= (1.0 - h.DIE_SQUASH.y) * h.DIE_REBOUND + 0.0005 and risen == 0.0 and rest)
+	var wait3: float = 2.0 * h.ANIM_DIE_STEP + h.ANIM_DIE
+	check("8f wait: three dice wait %.2f s for the score (want 0.50 to 0.65)" % wait3, wait3 >= 0.50 and wait3 <= 0.65)
+	var props: Array = h.get_property_list()
+	var at_motion: int = props.find_custom(func(pp): return pp.name == "Motion" and pp.usage & PROPERTY_USAGE_GROUP)
+	var missing: Array = []
+	for nm in ["ANIM_DIE", "ANIM_DIE_STEP", "DIE_FORM_PART", "DIE_CAST_SCALE", "DIE_REBOUND", "BURN_S", "REFORM_AT", "EMBER_COUNT", "SMOKE_PUFFS", "SMOKE_RISE", "FLARE_SIZE", "EMBER_SPREAD", "EMBER_SIZE", "FLARE_GLOW", "POT_GAP_CLOSE", "SOUND_ON"]:
+		var at: int = props.find_custom(func(pp): return pp.name == nm)
+		if at < 0 or at < at_motion or not (props[at].usage & PROPERTY_USAGE_EDITOR):
+			missing.append(nm)
+	check("8f values: every motion value is exported in the Motion group (missing: %s)" % str(missing), at_motion >= 0 and missing.is_empty())
+	for reduce in [false, true]:
+		var tag: String = "Reduce Motion" if reduce else "motion on"
+		# a five-dice roll, Feast, a bought die: every effect stays put, inside its rect, clear of what must stay clear
+		await screen([6, 4, 5, 5, 6,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+		h.s.seats[0].dice = 5
+		h._refresh()
+		h.animate = true
+		h.reduce_motion = reduce
+		tap("ready")
+		tap("roll")
+		var w: Dictionary = await _watch_embers(2.0 * h.ANIM_DIE_STEP * 2.0 + h.ANIM_DIE + 0.2)
+		check("8f roll, %s: %s (%s)" % [tag, "no particles, no flare" if reduce else "each die cast in its own flare, staying put, inside its rect, clear of the score, line and buttons", _watch_words(w)],
+			w.forms == (0 if reduce else 5) and w.burns == 0 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == (0 if reduce else 5))
+		await create_timer(h.SCORE_COUNT + 0.3).timeout
+		tap("feast")
+		tap("confirm")
+		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
+		check("8f Feast, %s: one burn, one form, %s; nothing flies (%s)" % [tag, "plain fades" if reduce else "with embers", _watch_words(w)],
+			w.burns == 1 and w.forms == 1 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == (0 if reduce else 2) and w.flying == 0)
+		tap("buy")
+		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
+		check("8f a die bought, %s: one burn at the pot, one form in its slot, nothing flies (%s)" % [tag, _watch_words(w)],
+			w.burns == 1 and w.forms == 1 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.flying == 0)
+		# Strike: the lender's die burns away in their row (a rival's) and forms in the striker's dashed slot
+		await screen([6, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6, 6, 6, 6], 1, false, ["wrath", "gluttony", "sloth", "pride"])
+		give(0, 400)
+		h.animate = true
+		h.reduce_motion = reduce
+		tap("ready")
+		tap("roll")
+		await create_timer(h.reveal_at + 0.2).timeout
+		tap("strike")
+		tap("target1")
+		tap("choose_die")
+		var row: Rect2 = h.panels[1].roll.get_global_rect()
+		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
+		var slot: Control = null
+		for c in h.tray.get_children():
+			if c.has_meta("arriving"):
+				slot = c
+		var burn_in_row: bool = not w.burn_at.is_empty() and row.grow(1.0).has_point(w.burn_at[0])
+		var form_in_slot: bool = slot != null and not w.form_at.is_empty() and w.form_at[0].distance_to(slot.get_global_rect().get_center()) < 1.5
+		check("8f Strike, %s: the lent die burns away in P2's row (%s) and forms in P1's dashed slot (%s), nothing flies (%s)" % [tag, str(burn_in_row), str(form_in_slot), _watch_words(w)],
+			w.burns == 1 and w.forms == 1 and burn_in_row and form_in_slot and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.flying == 0)
+		# a rival's row that changes (as Spark's reroll does) is cast in a flare where its die lies
+		h.s.seats[2].last_roll = [4, 4, 4]
+		h._refresh()
+		await create_timer(2.0 * h.ANIM_DIE_STEP + h.ANIM_DIE + 0.3).timeout   # that row as it was, settled
+		h.s.seats[2].last_roll = [4, 4, 6]
+		h._refresh()
+		var rival_rect: Rect2 = h.panels[2].roll.get_global_rect()
+		w = await _watch_embers(h.ANIM_DIE + 0.2)
+		var in_row: bool = not w.form_at.is_empty() and rival_rect.grow(1.0).has_point(w.form_at[0])
+		check("8f a rival's row, %s: its new die %s (%s)" % [tag, "fades in, no flare" if reduce else "is cast in a flare in that row (%s)" % str(in_row), _watch_words(w)],
+			(w.forms == 0 if reduce else w.forms == 1 and in_row) and w.outside.is_empty() and w.over.is_empty())
+	h.animate = false
+	h.reduce_motion = false
+
+
+## Watches the effects layer for seconds: every ember effect (_Ember) that shows, counted by mode, where its die square's
+## center is, how far it ever moves from where it started (moved, px), whether all it drew stayed inside its own rect
+## (outside: the ones that did not), and which of the rects that must stay clear it covers (over: the score, its line,
+## the hint and every button on the page, gathered here, not read from the code; one that touches the
+## die's own square counts too). flying: any node still marked as flying (none since 8f).
+func _watch_embers(seconds: float) -> Dictionary:
+	var seen := {}
+	var w := {"burns": 0, "forms": 0, "lit": 0, "moved": 0.0, "outside": [], "over": [], "burn_at": [], "form_at": [], "flying": 0}
+	var until: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await process_frame
+		if h.fx_layer == null or not is_instance_valid(h.fx_layer):
+			continue
+		w.flying = maxi(w.flying, h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")).size())
+		for e in h.fx_layer.get_children():
+			if not e.has_meta("ember") or e.is_queued_for_deletion():
+				continue
+			var id: int = e.get_instance_id()
+			var core: Rect2 = Rect2(e.global_position + e.core.position, e.core.size)
+			if not seen.has(id):
+				seen[id] = e.global_position
+				if e.get_meta("ember") == "burn":
+					w.burns += 1
+					w.burn_at.append(core.get_center())
+				else:
+					w.forms += 1
+					w.form_at.append(core.get_center())
+				if e.light != null:
+					w.lit += 1
+			w.moved = maxf(w.moved, e.global_position.distance_to(seen[id]))
+			if e.drawn.size != Vector2.ZERO and not Rect2(Vector2.ZERO, e.size).grow(0.5).encloses(e.drawn):
+				if not w.outside.has(id):
+					w.outside.append(id)
+			var mine: Rect2 = e.get_global_rect()
+			for k in _clear_rects():
+				if mine.intersects(k[1]):
+					var what: String = "%s over %s" % [e.get_meta("ember"), k[0]]
+					if not w.over.has(what):
+						w.over.append(what)
+	return w
+
+
+func _watch_words(w: Dictionary) -> String:
+	return "%d burns, %d forms, %d with embers, moved %.1f px, %d outside their rect, over: %s" % [w.burns, w.forms, w.lit, w.moved, w.outside.size(), str(w.over)]
+
+
+## The rects the embers must stay off, with a name each: the score, its line, the hint, every button (not the pot's
+## number: it fills the dish, where a die burns away from or forms in the pot).
+func _clear_rects() -> Array:
+	var out: Array = []
+	var named := {"the score": h.score_label, "the line": h.text, "the hint": h.title}
+	for nm in named:
+		var n = named[nm]
+		if n != null and is_instance_valid(n) and h.page != null and h.page.is_ancestor_of(n) and n.is_visible_in_tree():
+			out.append([nm, n.get_global_rect()])
+	if h.page != null:
+		for b in h.page.find_children("*", "BaseButton", true, false):
+			if b.is_visible_in_tree():
+				out.append(["a button (%s)" % b.name, b.get_global_rect()])
+	return out

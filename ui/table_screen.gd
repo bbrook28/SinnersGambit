@@ -90,24 +90,29 @@ const HOWTO := [
 @export_group("Motion")
 @export var ANIM_VIEW := 0.22    # a new view fades in
 @export var ANIM_RISE := 24      # cards rise from this far below
-@export var ANIM_DIE := 0.34     # a rolled die falls onto the table and settles (Stage 8; the old pop was 0.22)
-@export var ANIM_DIE_STEP := 0.08  # one die after another
+@export var ANIM_DIE := 0.40     # a cast die forms in its ember flare and settles (Stage 8f; 0.34 s falling in Stage 8)
+@export var ANIM_DIE_STEP := 0.10  # the gap between one die and the next (0.08 in Stage 8)
 @export var ANIM_POINTS := 0.35  # points count to the new total
 @export var ANIM_FLASH := 0.5    # and flash gold (gained) or red (lost) back to plain
-@export var ANIM_FLY := 0.5      # 0.30.0: a die flies to where it went (the pot, a tray, a window)
 @export var ANIM_PURG_STEP := 0.15  # Purgatory: each low die lit red, one after another
 @export var ANIM_CARD := 0.18    # a card (How to play, a Sin, the match log, the picker) fades in and rises
-## Stage 8, the dice and the pot (MAIN_SCREEN_STAGES.md, "Then the motion"). A rolled die's face falls from above its
-## place, tilted and a little larger, lands (sound, haptic), squashes past its rest and settles, one die after another;
-## its shadow stays on the felt and tightens as it lands. Only the face (_Face) moves: the die's box stays where the row
-## put it (the row is a container and sets its children's scale back to 1, which is why the old pop never showed).
+## Stage 8f, the Master moves the dice (MAIN_SCREEN_STAGES.md, "Stage 8f"; Ben: "These need to look like the master is
+## doing the moving of the dice or teleporting them tbh"; card "Cast in a flare (Rec.)"). A rolled die appears where it
+## lands in a small ember flare (_Ember), as if thrown there unseen, then settles, heavy and small: its face forms a
+## touch larger in the first DIE_FORM_PART of ANIM_DIE, meets the felt with a small squash, comes back past square by
+## DIE_REBOUND of that squash and rests, one die after another. No drop from above; the shadow forms with it, under it.
+## Only the face (_Face) moves: the die's box stays where the row put it (the row is a container and sets its children's
+## scale back to 1, which is why the old pop never showed).
 @export_subgroup("Roll")
-@export var DIE_FALL_PART := 0.62   # of ANIM_DIE spent falling; the rest is the squash and settle
-@export var DIE_LIFT := 0.55        # how high the face starts, in die heights
-@export var DIE_TILT_DEG := 24.0    # its tilt at the start (alternating left and right), overshooting by DIE_TILT_BACK
-@export var DIE_TILT_BACK := 0.18
-@export var DIE_START_SCALE := 1.16 # its size at the start (nearer the eye)
-@export var DIE_SQUASH := Vector2(1.07, 0.91)   # its shape at the landing, then back to square
+@export var DIE_FORM_PART := 0.42   # of ANIM_DIE the face takes to form in the flare; the rest is the settle
+@export var DIE_CAST_SCALE := 1.05  # its size as it starts to form, coming down to 1 as it meets the felt
+@export var DIE_TILT_DEG := 5.0     # its tilt as it starts to form (alternating left and right), overshooting by DIE_TILT_BACK
+@export var DIE_TILT_BACK := 0.3
+@export var DIE_SQUASH := Vector2(1.045, 0.95)  # its shape as it meets the felt, then back to square
+## Stage 8f (card "Settle: Add it, keep it small (Rec.)"): how far past square the face comes back after the squash, in
+## parts of the squash. Until 8f the curve fixed it at about a third (2.3% of the die's size past square); 0.15 of the
+## smaller squash is under 1%.
+@export var DIE_REBOUND := 0.15
 @export var SHADOW_DROP := 0.06     # the shadow's offset down, in die heights
 @export var SHADOW_ALPHA := 0.5     # its darkness at rest
 @export var SHADOW_SOFT := 0.12     # its blur, in die heights
@@ -121,26 +126,41 @@ const HOWTO := [
 @export var TICK_GAP := 0.045       # a tick at most this often (seconds): the steps are rate-limited
 @export var TICK_DB := -10.0        # the tick (tick.wav, a placeholder)
 @export var SCORE_BUZZ_MS := 14     # the haptic when the count ends
+## Stage 8f (card "Smoke and embers (Rec.)"): a die that moves (to or from the pot, or between players) no longer flies.
+## Where it was, it burns away into a wisp of candle smoke and a few embers (BURN_S); REFORM_AT after that starts, it
+## forms where it goes in an ember flare, as a rolled die does (ANIM_DIE, the Roll values). Nothing crosses the screen
+## between. Drawn in code (_Ember: no pictures), in the candlelight's color (BOARD_POOL_COL), the kit's gold and pale
+## gold leaf, and smoke of the kit's warm muted; a die's own size, and never over the score, its line or a button
+## (_ember_box). The rolled dice's flares use the same values.
+@export_subgroup("Embers")
+@export var BURN_S := 0.32          # a die burns away where it was
+@export var REFORM_AT := 0.18       # the die forms where it goes this long after its burn starts
+@export var EMBER_COUNT := 9        # embers in a burn or a flare
+@export var SMOKE_PUFFS := 4        # puffs in a burn's wisp of smoke
+@export var SMOKE_RISE := 0.55      # how far the smoke and embers rise, in die heights
+@export var FLARE_SIZE := 1.3       # the flare's glow across, in die widths
+@export var EMBER_SPREAD := 0.45    # how far a flare's embers fly out, in die widths
+@export var EMBER_SIZE := 0.04      # an ember's radius, in die widths
+@export var FLARE_GLOW := 0.5       # the flare's light at its middle, at its brightest
 @export_subgroup("Pot")
-@export var FLY_ARC := 0.35         # a flight's arc: its top this far above the straight line, in flight lengths
-@export var FLY_ARC_MIN := 40.0     # ... and at least this many points
-@export var FLY_SPIN_DEG := 200.0   # it turns this far on the way
-@export var FLY_PEAK_SCALE := 1.25  # and is this much larger at the arc's top
-@export var POT_SQUASH := Vector2(1.14, 0.86)   # the dish as a die lands in it
-@export var POT_DIP := Vector2(0.94, 1.05)      # ... and as a die leaves it
+@export var POT_SQUASH := Vector2(1.14, 0.86)   # the dish as a die forms in it
+@export var POT_DIP := Vector2(0.94, 1.05)      # ... and as a die burns away from it
 @export var POT_REACT := 0.28       # the dish's squash and settle (seconds)
-@export var POT_RIM_FLASH := 0.6    # its rim lightens this much as a die lands, then fades back
-@export var POT_GAP_CLOSE := 0.35   # Stage 8e: the row closes behind Feast's die over this long, from the start of its flight
+@export var POT_RIM_FLASH := 0.6    # its rim lightens this much as a die forms in it, then fades back
+## Stage 8e, and 8f (card "Flights follow, count stays (Rec.)": the slide gets the settle's weight): the row closes behind
+## Feast's die over this long, once the die is half burned, easing in and out as the settle does (TRANS_CUBIC).
+@export var POT_GAP_CLOSE := 0.36
 @export_subgroup("Bust")
 @export var SHAKE_PT := 5.0         # Purgatory's hit: the table (only the table) shakes this far
 @export var SHAKE_S := 0.32         # for this long, dying away
 @export var SHAKE_HZ := 22.0        # this fast
 @export var BUST_DB := -4.0         # the hit's sound (bust.wav, a placeholder)
 @export var BUST_BUZZ_MS := 40      # its haptic
-## Stage 8e (Ben's card, "Sounds: Off for now"; 2026-12-07: "The TestFlight build is silent and keeps its haptics"):
-## the ONE sound switch, off. Every sound of the game goes through _feedback, which plays nothing while it is off; the
-## haptics, and the fed signal the evidence tools and tests read, are kept. The placeholder files stay on the release
-## list in docs/standing-requirements.md.
+## Stage 8e (Ben's card, "Sounds: Off for now"; 2026-12-07: "The TestFlight build is silent and keeps its haptics"),
+## narrowed in Stage 8f (card "Sound: Keep home sounds"): the switch for the dice sounds added in Stage 8 (the roll, a
+## landing, the score's ticks, Purgatory's hit: _dice_fx), off. The home screen and the room keep the sounds 0.33.0 had
+## (_feedback, not switched). The haptics, and the fed signal the evidence tools and tests read, are kept either way.
+## The placeholder files stay on the release list in docs/standing-requirements.md.
 @export_subgroup("Sound")
 @export var SOUND_ON := false
 @export_group("")
@@ -1041,13 +1061,14 @@ func _press_wire(b: Button, slot: String) -> void:
 
 ## The one helper for a sound and a haptic (the home screen's and, since Stage 8, the table's): the sound with its
 ## pitch varied by vary and at db, the haptic for ms on a phone. Counted, so a test can tell a touch asks once.
-## Returns the sound's player (null for none, and always null while SOUND_ON is off), freed when the sound ends.
-func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0) -> AudioStreamPlayer:
+## dice: one of the dice sounds added in Stage 8 (_dice_fx), played only while SOUND_ON is on (Stage 8f: the home
+## screen's and the room's sounds are not switched). Returns the sound's player (null for none), freed when it ends.
+func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0, dice := false) -> AudioStreamPlayer:
 	fx_n += 1
 	fx_last = [sound, ms]
 	fed.emit(sound, ms, db)
 	var p: AudioStreamPlayer = null
-	if SFX.has(sound) and SOUND_ON:
+	if SFX.has(sound) and (SOUND_ON or not dice):
 		p = AudioStreamPlayer.new()
 		p.stream = SFX[sound]
 		p.pitch_scale = 1.0 + randf_range(-vary, vary)
@@ -1058,6 +1079,12 @@ func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0) -> AudioStreamPl
 	if ms > 0 and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms)
 	return p
+
+
+## A dice sound of the turn screen (Stage 8: the roll, a landing, a tick, Purgatory's hit) and its haptic: silent while
+## SOUND_ON is off (Stage 8f, Ben's card "Keep home sounds"), the haptic asked for either way.
+func _dice_fx(sound: String, ms := 0, vary := 0.05, db := 0.0) -> AudioStreamPlayer:
+	return _feedback(sound, ms, vary, db, true)
 
 
 ## The version line as the room has its lettering now (the room calls this each time it applies its clock): the
@@ -2154,11 +2181,13 @@ func _show_points(i: int, to: int) -> void:
 	t.tween_property(lbl, "modulate", Color.WHITE, ANIM_FLASH)
 
 
-## The dice of a seat's last roll that are new since the last redraw come in, one after another (Stage 8): each face
-## falls onto its place, lands and settles (_die_pose), its box fading in where the row put it; on the table the roll's
-## sound starts it and each landing asks for its sound and haptic (_land_fx). With Reduce Motion on the dice only fade in
-## where they lie (Ben, Stage 7e card E1), with the same sounds and haptics at the same moments. Still or headless:
-## nothing. The last die's settle ends at _reveal_time, when the score, tokens and button come back.
+## The dice of a seat's last roll that are new since the last redraw come in, one after another, ANIM_DIE_STEP apart
+## (Stage 8f): each is cast where it lies in a small ember flare (_flare_at) and its face forms and settles there
+## (_die_pose), its box fading in where the row put it; on the table the roll's sound starts it and each die meeting the
+## felt asks for its sound and haptic (_land_fx). Rivals' rows the same, without the sounds. With Reduce Motion on the
+## dice only fade in where they lie, with no flare and no settle (Ben, Stage 7e card E1; Stage 8f), with the same sounds
+## and haptics at the same moments. Still or headless: nothing. The last die's settle ends at _reveal_time, when the
+## score, tokens and button come back.
 func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 	var was: Array = seen_rolls[i] if seen_rolls.size() > i else roll
 	while seen_rolls.size() <= i:
@@ -2185,22 +2214,24 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 		var d: Control = dice[j]
 		var delay: float = k * ANIM_DIE_STEP
 		if on_table and k == 0:
-			_feedback("dice_roll", 0, 0.05, ROLL_DB)
+			_dice_fx("dice_roll", 0, 0.05, ROLL_DB)
 		d.modulate.a = 0.0
 		var t := d.create_tween().set_parallel(true)
-		t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * (DIE_FALL_PART if reduce_motion else 0.35)).set_delay(delay)
+		t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * DIE_FORM_PART).set_delay(delay)
 		var art = d.get_meta("pips") if d.has_meta("pips") else null
 		if art is _Face and not reduce_motion:
-			var side: float = minf(d.custom_minimum_size.x, d.custom_minimum_size.y)
 			var tilt0: float = deg_to_rad(DIE_TILT_DEG) * (1.0 if k % 2 == 0 else -1.0)
-			_die_pose(0.0, art, side, tilt0)
-			t.tween_method(_die_pose.bind(art, side, tilt0), 0.0, 1.0, ANIM_DIE).set_delay(delay)
+			_die_pose(0.0, art, tilt0)
+			t.tween_method(_die_pose.bind(art, tilt0), 0.0, 1.0, ANIM_DIE).set_delay(delay)
+		if not reduce_motion:
+			# the flare where it lands, read from the die's place when it starts (the row is laid out by then)
+			t.tween_callback(_flare_at.bind(weakref(d), page_gen)).set_delay(delay)
 		if on_table and delay - last_land >= LAND_GAP - 0.0001:
-			# the landing: its sound and haptic (Reduce Motion keeps them: it removes movement only), at most one each
+			# meeting the felt: its sound and haptic (Reduce Motion keeps them: it removes movement only), at most one each
 			# LAND_GAP, decided here on the dice's own schedule (game time, so a recording at a fixed rate keeps it)
 			last_land = delay
 			var gen := page_gen
-			get_tree().create_timer(delay + ANIM_DIE * DIE_FALL_PART).timeout.connect(func(): if gen == page_gen: _land_fx())
+			get_tree().create_timer(delay + ANIM_DIE * DIE_FORM_PART).timeout.connect(func(): if gen == page_gen: _land_fx())
 		k += 1
 	last_land = -INF
 
@@ -2210,7 +2241,7 @@ var last_land := -INF   # _pop_dice: the last landing given a sound in this roll
 
 ## A die landed on the table or in the pot: dice poker's landing sound (a placeholder) and a short haptic.
 func _land_fx() -> void:
-	_feedback("die_land", LAND_BUZZ_MS, 0.08, LAND_DB)
+	_dice_fx("die_land", LAND_BUZZ_MS, 0.08, LAND_DB)
 
 
 ## The table's big +N counts up from +0 in steps of SCORE_COUNT_STEP after delay (the last die has landed), a tick for a
@@ -2232,14 +2263,14 @@ func _count_score(lbl: Label, n: int, delay: float, line: Control = null) -> voi
 		if val > 0 and at - float(state.tick_at) >= TICK_GAP - 0.0001:
 			state.tick_at = at
 			ticks += 1
-			_feedback("tick", 0, 0.03, TICK_DB)
+			_dice_fx("tick", 0, 0.03, TICK_DB)
 	var done := func() -> void:
 		if is_instance_valid(lbl):
 			lbl.text = "+%d" % n
 			lbl.remove_meta("counting_to")
 		if line != null and is_instance_valid(line):
 			line.create_tween().tween_property(line, "modulate:a", 1.0, 0.15)
-		_feedback("", SCORE_BUZZ_MS)
+		_dice_fx("", SCORE_BUZZ_MS)
 	var tw := lbl.create_tween()
 	tw.tween_interval(delay)
 	tw.tween_method(step, 0.0, 1.0, SCORE_COUNT)
@@ -2249,24 +2280,30 @@ func _count_score(lbl: Label, n: int, delay: float, line: Control = null) -> voi
 var ticks := 0   # ticks asked for by the score's count so far (the tests read it)
 
 
-## A face's pose at v (0 to 1 of ANIM_DIE): falling from DIE_LIFT die heights, tilted and larger, gathering speed, then
-## squashed at the landing and settling back past square to rest, its tilt overshooting and coming back. Ends exactly at
-## rest. side: the die's side in pixels; tilt0: its tilt at the start.
-func _die_pose(v: float, art: _Face, side: float, tilt0: float) -> void:
+## A face's pose at v (0 to 1 of ANIM_DIE), cast where it lies (Stage 8f): in the first DIE_FORM_PART it forms, a touch
+## larger (DIE_CAST_SCALE) and tilted, coming down to its size as it meets the felt (gathering speed, so it lands with
+## weight; its shadow forms under it, never sliding); then it is squashed (DIE_SQUASH) and settles: back to square, past
+## it by DIE_REBOUND of the squash, and to rest, its tilt overshooting a little and coming back. Ends exactly at rest. It
+## never leaves its place (no rise). tilt0: its tilt at the start.
+func _die_pose(v: float, art: _Face, tilt0: float) -> void:
 	if not is_instance_valid(art):
 		return
-	var f: float = clampf(DIE_FALL_PART, 0.05, 0.95)
+	var f: float = clampf(DIE_FORM_PART, 0.05, 0.95)
 	if v >= 1.0:
 		art.pose(0.0, 0.0, Vector2.ONE, 0.0)
 	elif v < f:
 		var u: float = v / f
-		var e: float = u * u   # falling: slow at the top, fastest at the landing
-		var sc: float = lerpf(DIE_START_SCALE, 1.0, e)
-		art.pose((1.0 - e) * DIE_LIFT * side, lerpf(tilt0, -tilt0 * DIE_TILT_BACK, u), Vector2(sc, sc), 1.0 - e)
+		var e: float = u * u   # slow as it forms, fastest as it meets the felt
+		var sc: float = lerpf(DIE_CAST_SCALE, 1.0, e)
+		art.pose(0.0, lerpf(tilt0, -tilt0 * DIE_TILT_BACK, e), Vector2(sc, sc), 1.0 - e)
 	else:
 		var w: float = (v - f) / (1.0 - f)
-		var damp: float = (1.0 - w) * cos(w * PI * 1.5)   # 1 at the landing, past 0 (a small overshoot), then 0
-		art.pose(0.0, -tilt0 * DIE_TILT_BACK * (1.0 - w) * cos(w * PI), Vector2.ONE + (DIE_SQUASH - Vector2.ONE) * damp, 0.0)
+		art.pose(0.0, -tilt0 * DIE_TILT_BACK * (1.0 - w) * cos(w * PI * 0.5), Vector2.ONE + (DIE_SQUASH - Vector2.ONE) * settle_curve(w, DIE_REBOUND), 0.0)
+
+
+## The settle's shape over w (0 to 1): _Ember.settle_curve.
+static func settle_curve(w: float, rebound: float) -> float:
+	return _Ember.settle_curve(w, rebound)
 
 
 
@@ -3015,7 +3052,8 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 		d.get_meta("pips").cut = px(2) + tag_h   # the pips stay above the tag
 
 
-## After a redraw: dice fly where they moved, the pot bumps when its count changes, and Purgatory's sequence plays.
+## After a redraw: the dice that moved burn away where they were and form where they went (_move), the pot bumps when
+## its count changes with no die to show for it, and Purgatory's sequence plays.
 func _effects() -> void:
 	var pending := flies
 	flies = []
@@ -3024,23 +3062,17 @@ func _effects() -> void:
 	seen_supply = s.supply
 	if not animate or view != "turn" or page == null:
 		return
-	if reduce_motion:
-		if not pending.is_empty():
-			_land_fx()   # the landing's sound and haptic still come (Reduce Motion removes movement only)
-		pending = []   # Reduce Motion: dice appear where they go, with no flight and no bump (Ben, Stage 7e card E1)
-	if v2_on and not pending.is_empty():
-		# once the row is laid out: the slots' real places. One callable for the whole batch: two flies with the same
+	if not pending.is_empty():
+		# once the row is laid out: the slots' real places. One callable for the whole batch: two moves with the same
 		# from, to and face would be the same bound callable, and the second connect fails.
-		get_tree().process_frame.connect(func(): for f in pending: _fly(f), CONNECT_ONE_SHOT)
+		get_tree().process_frame.connect(func(): for f in pending: _move(f), CONNECT_ONE_SHOT)
 	for f in pending:
-		if not v2_on:
-			_fly(f)
-		if v2_on and f.to == "pot" and supply_changed and pot_label != null:
-			# the pot's number changes when the die lands in it
+		if f.to == "pot" and supply_changed and pot_label != null:
+			# the pot's number changes when the die has formed in it
 			pot_label.text = "POT %d" % supply_was
-			var lbl: WeakRef = weakref(pot_label)   # a weak reference: a redraw may free the label before the die lands
+			var lbl: WeakRef = weakref(pot_label)   # a weak reference: a redraw may free the label before the die forms
 			var now: int = s.supply
-			get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if lbl.get_ref() != null: lbl.get_ref().text = "POT %d" % now)
+			get_tree().create_timer(move_lands_at()).timeout.connect(func(): if lbl.get_ref() != null: lbl.get_ref().text = "POT %d" % now)
 	if supply_changed and pending.is_empty() and pot_chip != null and not reduce_motion:
 		_bump(pot_chip)
 	var p = s.seats[s.turn]
@@ -3049,12 +3081,12 @@ func _effects() -> void:
 		_purgatory_sequence()
 
 
-## The rect of a place a die flies from or to.
+## The rect of a place a die moves from or to.
 func _place(where: String) -> Rect2:
 	if where == "pot" and pot_chip != null:
 		return pot_chip.get_global_rect()
 	if tray != null and is_instance_valid(tray) and tray is Container:
-		# lay the row out now: on a phone the tap is handled at the start of a frame and the fly can start before the
+		# lay the row out now: on a phone the tap is handled at the start of a frame and the move can start before the
 		# row's deferred sort has run, when every slot still sits at the row's left end (Ben, 0.30.0: the bought die
 		# landed in the first slot)
 		tray.notification(Container.NOTIFICATION_SORT_CHILDREN)
@@ -3074,162 +3106,198 @@ func _place(where: String) -> Rect2:
 			if c.has_meta("arriving") and str(c.get_meta("arriving")) == where.substr(6) and not c.is_queued_for_deletion():
 				return c.get_global_rect()
 		where = "tray"
-	if where == "tray" and tray != null and v2_on:
+	if where == "tray" and tray != null:
 		var kids: Array = tray.get_children().filter(func(c): return not c.is_queued_for_deletion())
 		if not kids.is_empty():
 			return kids[-1].get_global_rect()
 		return Rect2(tray.get_global_rect().position, Vector2(tray.size.y, tray.size.y))
-	if where == "tray" and tray != null:
-		var r := tray.get_global_rect()
-		return Rect2(r.end - Vector2(r.size.y, r.size.y), Vector2(r.size.y, r.size.y))
 	if where.begins_with("seat"):
+		# Stage 8f: a die's place in the seat's dice row, not its window, which is a button the embers must stay off: the
+		# dashed slot of a die it is waiting for, else the place after its last die (in the row), else its last die; a row
+		# with no dice shown gives a die's place at its middle. The window only for a seat with no row.
 		var i := int(where.substr(4))
-		if i < panels.size() and panels[i].has("window"):
-			return panels[i].window.get_global_rect()
+		if i < panels.size():
+			var row = panels[i].get("roll")
+			if row is Control and is_instance_valid(row):
+				if row is Container:
+					row.notification(Container.NOTIFICATION_SORT_CHILDREN)
+				var kids: Array = row.get_children().filter(func(c): return c.has_meta("face") and not c.is_queued_for_deletion())
+				for c in kids:
+					if c.has_meta("waiting"):
+						return c.get_global_rect()
+				var rr: Rect2 = row.get_global_rect()
+				if not kids.is_empty():
+					var last: Rect2 = kids[-1].get_global_rect()
+					var next := Rect2(last.position + Vector2(last.size.x + 3.0 * pt_k, 0.0), last.size)
+					return next if rr.grow(0.5).encloses(next) else last
+				var side: float = minf(rr.size.y, 24.0 * pt_k)
+				return Rect2(Vector2(rr.get_center().x - side / 2.0, rr.position.y), Vector2(side, side))
+			if panels[i].has("window"):
+				return panels[i].window.get_global_rect()
 	return Rect2()
 
 
-## A die flies from one place to another (about 0.5 s); what it lands on bumps. Only the look moves.
-func _fly(f: Dictionary) -> void:
+## Seconds from the start of a move (_move) until the die has formed where it went: its sound, the pot's number, the
+## dish's squash and the slot's bump come then.
+func move_lands_at() -> float:
+	return REFORM_AT + ANIM_DIE * DIE_FORM_PART
+
+
+## A die moved (Stage 8f, Ben's card "Smoke and embers (Rec.)"; Ben: "Having them just float away looks like something
+## from a less gothic style game"). Where it was, it burns away into a wisp of candle smoke and a few embers (BURN_S);
+## REFORM_AT later it forms where it went in an ember flare, as a cast die does, and settles into its place (the pot's
+## dish, a dashed slot). Nothing travels between: each effect stays where it starts. The pot's dish dips as a die burns
+## away from it and squashes, its rim lit, as one forms in it; the slot it forms in bumps, its dash and words orange
+## until then. Reduce Motion: the die fades out where it was and fades in where it went, with no embers, smoke, flare or
+## settle, and the pot and the slot do not react. Only the look moves: the match changed at the tap.
+func _move(f: Dictionary) -> void:
+	if fx_layer == null or not is_instance_valid(fx_layer) or lay.is_empty():
+		return
 	var from := _place(str(f.from))
 	var to := _place(str(f.to))
 	if from.size == Vector2.ZERO or to.size == Vector2.ZERO:
 		return
-	var d: Control
-	if v2_on and fx_layer != null and is_instance_valid(fx_layer):
-		# layout v2: the die flies on the effects layer, over the board and under the controls
-		pt_on = true
-		d = _die(int(f.face) if int(f.face) > 0 else 6, int(lay.die * pt_k * 0.8))
-		pt_on = false
-		fx_layer.add_child(d)
-	else:
-		d = _die(int(f.face) if int(f.face) > 0 else 6, px(40))
-		d.top_level = true
-		d.z_index = 50
-		add_child(d)
-	d.set_meta("flying", true)
-	var a: Vector2 = from.get_center() - d.custom_minimum_size / 2.0
-	var b: Vector2 = to.get_center() - d.custom_minimum_size / 2.0
-	# Stage 8: along an arc (a curve whose top is FLY_ARC of the flight's length above the straight line, at least
-	# FLY_ARC_MIN points), turning and growing toward the arc's top, then landing; the dish reacts as it leaves and lands
-	var lift: float = maxf(a.distance_to(b) * FLY_ARC, FLY_ARC_MIN * pt_k)
-	var ctrl: Vector2 = (a + b) / 2.0 - Vector2(0, lift * 2.0)   # a quadratic curve reaches half its control's height
-	if (str(f.from) == "pot" or str(f.to) == "pot") and v2_on and table_node != null and is_instance_valid(table_node):
-		# Stage 8e (Ben's card, "Pot arc stays on felt"): a flight to or from the pot stays inside the table's felt, the
-		# turned and scaled die whole, all along its arc: as high as it was where that fits, else bent to fit
-		var rim: float = (RIM_PT if lay.roomy else RIM_TIGHT_PT) * pt_k
-		ctrl = _arc_ctrl_in_felt(a, b, d.custom_minimum_size / 2.0, table_node.get_global_rect().grow(-rim), lift)
-	d.pivot_offset = d.custom_minimum_size / 2.0
-	d.global_position = a
-	d.set_meta("arc", [a, ctrl, b])
-	var tw := d.create_tween()
-	tw.tween_method(_fly_step.bind(d, a, ctrl, b), 0.0, 1.0, ANIM_FLY).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_callback(d.queue_free)
-	last_fly_to = to
-	if str(f.from) == "pot" and pot_chip != null:
-		_pot_react(pot_chip, POT_DIP, 0.0)
-	if f.to == "pot" and pot_chip != null:
-		_pot_react(pot_chip, POT_SQUASH, POT_RIM_FLASH, ANIM_FLY)
+	var face: int = int(f.face) if int(f.face) > 0 else 6   # a die lent has no face yet: it shows a 6, as the flights did
+	var most: float = float(lay.die) * pt_k
+	_ember(_die_rect(from, most), "burn", face)
+	if str(f.from) == "gone" and tray != null:
+		for c in tray.get_children():
+			if c.has_meta("gone"):
+				for g in c.get_children():
+					g.visible = false   # the burn draws the die from here on, in the same place
 	var gen := page_gen
-	get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if gen == page_gen: _land_fx())
-	var target_node: Control = tray if f.to == "tray" else null   # the pot has its own reaction (_pot_react), not the bump
+	var into: Rect2 = _die_rect(to, most)
+	get_tree().create_timer(REFORM_AT).timeout.connect(func(): if gen == page_gen: _ember(into, "form", face))
+	var land_at := move_lands_at()
+	last_move_to = to
+	if str(f.from) == "pot" and pot_chip != null and not reduce_motion:
+		_pot_react(pot_chip, POT_DIP, 0.0)
+	if f.to == "pot" and pot_chip != null and not reduce_motion:
+		_pot_react(pot_chip, POT_SQUASH, POT_RIM_FLASH, land_at)
+	get_tree().create_timer(land_at).timeout.connect(func(): if gen == page_gen: _land_fx())
+	var target_node: Control = null
 	if str(f.to).begins_with("arrive") and tray != null:
 		target_node = tray
 		for c in tray.get_children():
 			if c.has_meta("arriving") and str(c.get_meta("arriving")) == str(f.to).substr(6):
-				target_node = c   # only the slot it lands in bumps: the row never moves or grows past the table
-	elif str(f.to).begins_with("seat"):
-		target_node = panels[int(str(f.to).substr(4))].window
-	if f.to == "tray" and v2_on and tray != null and tray.get_child_count() > 0:
-		target_node = tray.get_child(tray.get_child_count() - 1)
+				target_node = c   # only the slot it forms in bumps: the row never moves or grows past the table
 	if f.to == "bought" and tray != null:
 		for c in tray.get_children():
 			if c.has_meta("bought"):
 				target_node = c
 	if target_node != null and target_node.has_meta("arrive_marks"):
-		_arrive_lit(target_node, true)   # orange while its die flies in, warm muted again once it lands
-		var lit: WeakRef = weakref(target_node)   # weak: a redraw may free the slot before the die lands
-		get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if lit.get_ref() != null: _arrive_lit(lit.get_ref(), false))
-	if target_node != null:
+		_arrive_lit(target_node, true)   # orange until its die has formed, warm muted again then
+		var lit: WeakRef = weakref(target_node)   # weak: a redraw may free the slot before the die forms
+		get_tree().create_timer(land_at).timeout.connect(func(): if lit.get_ref() != null: _arrive_lit(lit.get_ref(), false))
+	if target_node != null and target_node != tray and not reduce_motion:
 		var hit: WeakRef = weakref(target_node)
-		get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if hit.get_ref() != null: _bump_if(hit.get_ref()))
+		get_tree().create_timer(land_at).timeout.connect(func(): if hit.get_ref() != null: _bump_if(hit.get_ref()))
 	if str(f.from) == "gone" and tray != null:
-		# Stage 8e (Ben's card, "Close Feast's gap"): the row closes as the die leaves, from the start of its flight. The
-		# row has no spacing of its own here: the open place and the gap beside it are two children (_table_v2), so both
-		# shrink to nothing and the dice after them end exactly where the closed row puts them
+		# Stage 8e (Ben's card, "Close Feast's gap") and 8f: the row closes behind the die once it is half burned, easing
+		# in and out as the settle does. The row has no spacing of its own here: the open place and the gap beside it are
+		# two children (_table_v2), so both shrink to nothing and the dice after them end exactly where the closed row
+		# puts them. Reduce Motion: the place stays open while the die fades out, then the row is closed in one step.
 		for c in tray.get_children():
 			if c.has_meta("gone") or c.has_meta("gone_gap"):
 				var shut := c.create_tween()
-				shut.tween_property(c, "custom_minimum_size:x", 0.0, POT_GAP_CLOSE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				if reduce_motion:
+					shut.tween_interval(BURN_S)
+					shut.tween_property(c, "custom_minimum_size:x", 0.0, 0.0)
+				else:
+					shut.tween_interval(BURN_S * 0.5)
+					shut.tween_property(c, "custom_minimum_size:x", 0.0, POT_GAP_CLOSE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 
-## The control point of a flight's arc from a to b (the die's top-left corners; half: half its size) that keeps the die,
-## turned and scaled as _fly_step moves it, inside felt all along the way, sampled at 41 points of the flight. want: the
-## arc's lift as it would be on an open table. The arc keeps that lift if it fits. Else, where even a straight flight
-## would cross a side of the felt (the pot and the row's last slot both at the felt's right side: the die grows and turns
-## on the way), the curve first bends toward the felt's middle, by the least that fits; then it takes the highest lift
-## that fits. Each found by halving. If no bend fits, it says so loudly and flies straight.
-func _arc_ctrl_in_felt(a: Vector2, b: Vector2, half: Vector2, felt: Rect2, want: float) -> Vector2:
-	var base: Vector2 = (a + b) / 2.0
-	var toward: float = 1.0 if felt.get_center().x >= base.x + half.x else -1.0
-	var where := {"u": 0.0, "side": ""}
-	var ctrl_of := func(lift: float, bend: float) -> Vector2:
-		return base + Vector2(toward * bend * 2.0, -lift * 2.0)   # a quadratic curve reaches half its control's offset
-	var margin := func(lift: float, bend: float) -> float:
-		var ctrl: Vector2 = ctrl_of.call(lift, bend)
-		var worst := INF
-		for k in 41:
-			var u: float = k / 40.0
-			var q: float = 1.0 - u
-			var p: Vector2 = a * q * q + ctrl * 2.0 * q * u + b * u * u + half
-			var th: float = deg_to_rad(FLY_SPIN_DEG) * u
-			var e: Vector2 = half * (1.0 + (FLY_PEAK_SCALE - 1.0) * sin(PI * u)) * (absf(cos(th)) + absf(sin(th)))
-			var sides := {"left": p.x - e.x - felt.position.x, "right": felt.end.x - p.x - e.x, "top": p.y - e.y - felt.position.y, "bottom": felt.end.y - p.y - e.y}
-			for sd in sides:
-				if sides[sd] < worst:
-					worst = sides[sd]
-					where.u = u
-					where.side = sd
-		return worst
-	if margin.call(want, 0.0) >= 0.0:
-		return ctrl_of.call(want, 0.0)
-	var bend := 0.0
-	if margin.call(0.0, 0.0) < 0.0:
-		var most: float = absf(felt.get_center().x - (base.x + half.x)) / 2.0   # the curve's control at the felt's middle
-		if margin.call(0.0, most) < 0.0:
-			margin.call(0.0, 0.0)
-			push_error("a pot flight leaves the felt however its arc bends (%.1f px out at its %s, %.2f of the way, flying straight): flown straight" % [-margin.call(0.0, 0.0), where.side, where.u])
-			return ctrl_of.call(0.0, 0.0)
-		var lo := 0.0
-		var hi := most
-		for i in 20:
-			var mid: float = (lo + hi) / 2.0
-			if margin.call(0.0, mid) >= 0.0:
-				hi = mid
-			else:
-				lo = mid
-		bend = hi
-	var low := 0.0
-	var high := want
-	for i in 20:
-		var m: float = (low + high) / 2.0
-		if margin.call(m, bend) >= 0.0:
-			low = m
-		else:
-			high = m
-	return ctrl_of.call(low, bend)
+## A die's square in a place (a die's slot, the pot's dish, a window): centered, as wide as the place's short side, no
+## wider than most (the table's die).
+func _die_rect(r: Rect2, most: float) -> Rect2:
+	var side: float = minf(minf(r.size.x, r.size.y), most)
+	return Rect2(r.get_center() - Vector2(side, side) / 2.0, Vector2(side, side))
 
 
-## A flying die at u (0 to 1 along its flight): on the curve from a over ctrl to b, turned by FLY_SPIN_DEG over the
-## whole flight and largest (FLY_PEAK_SCALE) at the top of the arc.
-func _fly_step(u: float, d: Control, a: Vector2, ctrl: Vector2, b: Vector2) -> void:
-	if not is_instance_valid(d):
+## A rolled die is cast (Stage 8f): its flare, where the row put it, read when it starts (the row is laid out by then).
+func _flare_at(wd: WeakRef, gen: int) -> void:
+	var d: Control = wd.get_ref()
+	if d == null or gen != page_gen or not d.is_inside_tree() or fx_layer == null or not is_instance_valid(fx_layer):
 		return
-	var q: float = 1.0 - u
-	d.global_position = a * q * q + ctrl * 2.0 * q * u + b * u * u
-	d.rotation = deg_to_rad(FLY_SPIN_DEG) * u
-	var sc: float = 1.0 + (FLY_PEAK_SCALE - 1.0) * sin(PI * u)
-	d.scale = Vector2(sc, sc)
+	var r := d.get_global_rect()
+	var art = d.get_meta("pips") if d.has_meta("pips") else null
+	if art is _Face:
+		r.size.y -= art.cut   # a loan tag's height at its foot: the face is drawn above it
+	_ember(_die_rect(r, INF), "form", 0)
+
+
+## An ember effect (_Ember) for the die square core (global): mode "burn" (the die, face, burns away there) or "form"
+## (a flare; face > 0: the die forms in it and settles into the place under it). On the effects layer, over the board
+## and under the controls, in its box (_ember_box); freed when it ends. Reduce Motion: the face fades only (burn) or
+## comes in only (form), no embers, smoke or flare, no settle.
+func _ember(core: Rect2, mode: String, face: int) -> _Ember:
+	var e := _Ember.new()
+	e.mode = mode
+	e.face = face
+	e.plain = reduce_motion
+	e.embers = EMBER_COUNT
+	e.puffs = SMOKE_PUFFS
+	e.rise = SMOKE_RISE
+	e.flare = FLARE_SIZE
+	e.spread = EMBER_SPREAD
+	e.ember_r = EMBER_SIZE
+	e.glow = FLARE_GLOW
+	e.form_part = DIE_FORM_PART
+	e.cast_scale = DIE_CAST_SCALE
+	e.squash = DIE_SQUASH
+	e.rebound = DIE_REBOUND
+	e.candle = BOARD_POOL_COL
+	e.seed = int(absf(core.position.x) * 7.0 + absf(core.position.y) * 13.0) + (1 if mode == "burn" else 0)
+	var box: Rect2 = core if reduce_motion else _ember_box(core, e.reach(core.size.x))
+	var inv: Transform2D = fx_layer.get_global_transform().affine_inverse()
+	e.position = inv * box.position
+	e.size = box.size
+	e.core = Rect2(core.position - box.position, core.size)
+	e.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	e.set_meta("ember", mode)
+	e.set_meta("box", box)
+	fx_layer.add_child(e)
+	var tw := e.create_tween()
+	tw.tween_property(e, "t", 1.0, BURN_S if mode == "burn" else ANIM_DIE)
+	tw.tween_callback(e.queue_free)
+	return e
+
+
+## Where a die's embers, smoke and flare may draw (Stage 8f: "a die's own size, never over the score, the line or a
+## button"): the die's square grown by reach (left, top, right, bottom: _Ember.reach), cut back from each rect to keep
+## clear of: the score, its line, the hint and every button on the page (not the pot's number: it is drawn in the dish,
+## where a die burns away from or forms in the pot). A rect that overlaps the die
+## itself (a seat's whole tile that is one button, say) is the die's own place, not one it can keep clear of; it is left.
+func _ember_box(core: Rect2, reach: Array) -> Rect2:
+	var r := Rect2(core.position - Vector2(reach[0], reach[1]), core.size + Vector2(reach[0] + reach[2], reach[1] + reach[3]))
+	for k in _keep_clear():
+		if not r.intersects(k) or k.intersects(core.grow(-1.0)):
+			continue
+		if k.end.y <= core.position.y + 1.0:
+			r = Rect2(r.position.x, k.end.y, r.size.x, r.end.y - k.end.y)
+		elif k.position.y >= core.end.y - 1.0:
+			r.size.y = k.position.y - r.position.y
+		elif k.end.x <= core.position.x + 1.0:
+			r = Rect2(k.end.x, r.position.y, r.end.x - k.end.x, r.size.y)
+		elif k.position.x >= core.end.x - 1.0:
+			r.size.x = k.position.x - r.position.x
+	return r
+
+
+## The rects the embers keep clear of (_ember_box), global: the score, its line and the hint while they are on this
+## page, and every button on it.
+func _keep_clear() -> Array:
+	var out: Array = []
+	if page == null or not is_instance_valid(page):
+		return out
+	for n in [score_label, text, title]:
+		if n != null and is_instance_valid(n) and page.is_ancestor_of(n) and n.is_visible_in_tree():
+			out.append(n.get_global_rect())
+	for b in page.find_children("*", "BaseButton", true, false):
+		if b.is_visible_in_tree():
+			out.append(b.get_global_rect())
+	return out
 
 
 ## The pot's dish reacts to a die: squashed to shape and back with a small overshoot (POT_REACT seconds), its rim lit by
@@ -3335,7 +3403,7 @@ func _purgatory_sequence() -> void:
 	get_tree().create_timer(t).timeout.connect(func():
 		if gen != page_gen:
 			return
-		_feedback("bust", BUST_BUZZ_MS, 0.03, BUST_DB)
+		_dice_fx("bust", BUST_BUZZ_MS, 0.03, BUST_DB)
 		if not reduce_motion and tbl.get_ref() != null:
 			_shake(tbl.get_ref()))
 
@@ -3398,7 +3466,7 @@ var pt_on := false           # px() is in layout points: the turn screen is bein
 var v2_on := false           # this redraw's page is the layout v2 turn screen
 var pt_k := 1.0              # viewport units a layout point (the turn screen)
 var lay := {}                # this redraw's frames (_frames)
-var fx_layer: Control        # the effects layer: flying dice
+var fx_layer: Control        # the effects layer: the dice's embers, smoke and flares (Stage 8f)
 var token_row: HBoxContainer # the tokens
 var table_node: Control      # the table surface (one node: TableSurface)
 var hint_override := ""      # shown once in the hint, at the next redraw
@@ -4494,10 +4562,10 @@ var roll_purg := false    # the turn player was in Purgatory before their roll
 var locked: Array = []    # the buttons switched off until the roll has landed
 var reveal_block: Control # lies over the table and the controls until then
 var final_shown := ""     # the FINAL ROUND banner's words as last shown ("" for none)
-var feast_index := -1    # the die Feast gave up (its place in the row), for its flight
+var feast_index := -1    # the die Feast gave up (its place in the row), for its burn and the gap that closes after it
 var reveal_at := 0.0      # seconds until the last die of a new roll has landed
 var score_label: Label    # the table's big number
-var last_fly_to := Rect2()   # where the last die to fly was sent (the tests read it)
+var last_move_to := Rect2()  # where the last die to move was sent (the tests read it)
 var later: Array = []     # the counts and pops to start once the turn screen is in the tree
 var plate_long := false   # this row's plates say PLAYER n (every one fits), else Pn: one form for the whole row
 
@@ -4842,19 +4910,30 @@ func _table_v2(i: int) -> Control:
 				break
 	var shown_dice := []
 	var gone_at := -1
+	var gone_face := 0
 	for fl in flies:
-		if fl.get("from", "") == "gone" and animate and not reduce_motion:   # the slot it leaves closes behind its flight
+		if fl.get("from", "") == "gone" and animate:   # the place it leaves stays open while it burns (fades, with Reduce Motion on), then closes (_move)
 			gone_at = int(fl.index)
+			gone_face = int(fl.get("face", 0))
 	# Feast armed (or a Grasp copy of it): the die it will give up is marked before Confirm, with the points it gains
 	var feast_j: int = _feast_die(i) if not act.is_empty() and act.by == i and act_key() == "feast" and s.phase != Rules.FATE else -1
 	var fi := 0
 	for f in faces:
 		if fi == gone_at:
-			# Feast: the place of the die given up stays open while it flies, then closes (the others do not jump)
+			# Feast: the place of the die given up stays open while it burns away, then closes (the others do not jump).
+			# Until its burn starts (_move, on the next frame, once the row is laid out) the place still shows the die's
+			# face, so it does not blink out for a frame (Stage 8f)
 			var hole := Control.new()
 			hole.custom_minimum_size = Vector2(d, d)
 			hole.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			hole.set_meta("gone", true)
+			if gone_face >= 1 and gone_face <= 6:
+				var ghost := _Face.new()
+				ghost.face = gone_face
+				ghost.dim = gone_face <= int(s.cfg.low_max)
+				ghost.set_anchors_preset(Control.PRESET_FULL_RECT)
+				ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				hole.add_child(ghost)
 			flow.add_child(hole)
 		fi += 1
 		var dd := _die(f, d)
@@ -4895,6 +4974,13 @@ func _table_v2(i: int) -> Control:
 		gap2.custom_minimum_size = Vector2(d, d)
 		gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		gap2.set_meta("gone", true)
+		if gone_face >= 1 and gone_face <= 6:
+			var ghost2 := _Face.new()   # its face until the burn starts, as above
+			ghost2.face = gone_face
+			ghost2.dim = gone_face <= int(s.cfg.low_max)
+			ghost2.set_anchors_preset(Control.PRESET_FULL_RECT)
+			ghost2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			gap2.add_child(ghost2)
 		flow.add_child(gap2)
 		flow.move_child(gap2, faces.size())
 	if gone_at >= 0:
@@ -4935,7 +5021,7 @@ func _die_v2(face: int, d: int, label: String) -> Control:
 		pc.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		var arriving: bool = label.begins_with("FROM") or label.begins_with("NEXT")
 		var dash := _Dashed.new()
-		dash.color = MUTED   # FROM Pn and NEXT TURN are orange only while their die flies in (_fly; Ben, Stage 7e A4)
+		dash.color = MUTED   # FROM Pn and NEXT TURN are orange only until their die forms (_move; Ben, Stage 7e A4)
 		dash.radius = px(radius)
 		dash.set_anchors_preset(Control.PRESET_FULL_RECT)
 		dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5061,6 +5147,182 @@ void fragment() {
 		draw_set_transform(mid + Vector2(0, -rise), tilt, squash)
 		draw_texture_rect(PLAYER_DICE[face - 1], Rect2(-Vector2(side, side) / 2.0, Vector2(side, side)), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Stage 8f (Ben's cards "Smoke and embers (Rec.)" and "Cast in a flare (Rec.)"): a die burning away or forming, drawn in
+## code, no pictures: mode "burn": the die's face warms toward the candlelight and fades, shrinking a little, under a
+## wisp of smoke (the kit's warm muted) and a few embers that rise; mode "form": a flare (a soft glow of the candlelight
+## with a pale gold leaf core) and embers bursting out a little, and, for a moved die (face > 0), its face forming in it,
+## a touch larger, meeting its place with a small squash and settling (TableScreen.settle_curve), then sinking into the
+## place (the pot, a dashed slot). A rolled die's flare has no face: the die itself forms under it (_die_pose).
+## core: the die's square in this node; everything is drawn inside this node's rect (each dot clamped into it), which
+## _ember_box has kept clear of the score, its line and the buttons. t: 0 to 1 over the effect. plain (Reduce Motion):
+## the face only, fading out (burn) or in (form), no embers, smoke, flare or settle. The same seed draws the same.
+class _Ember extends Control:
+	var mode := "form"
+	var face := 0
+	var plain := false
+	var core := Rect2()
+	var t := 0.0:
+		set(v):
+			t = v
+			queue_redraw()
+			if light != null:
+				light.queue_redraw()
+	var embers := 9
+	var puffs := 4
+	var rise := 0.55
+	var flare := 1.3
+	var spread := 0.45
+	var ember_r := 0.04
+	var glow := 0.5
+	var form_part := 0.42
+	var cast_scale := 1.05
+	var squash := Vector2(1.045, 0.95)
+	var rebound := 0.15
+	var candle := Color(1.0, 0.62, 0.30)
+	var seed := 1
+	var drawn := Rect2()   # the union of everything drawn so far, in this node (the tests read it)
+	var light: _EmberLight   # the glow and the embers, drawn added to what is under them (light, not paint)
+	static var _add_mat: CanvasItemMaterial
+
+	## The settle's shape over w (0 to 1): 1 (the squash, all of it) at w 0, back to 0 at w 0.5, then past it by rebound
+	## (-rebound at w 0.75), then 0 at w 1 and after. rebound is the part of the squash it comes back past square by
+	## (Stage 8f: a value of its own; the old curve fixed it near a third). Used by the rolled dice too (_die_pose).
+	static func settle_curve(w: float, rebound: float) -> float:
+		if w >= 1.0:
+			return 0.0
+		if w < 0.5:
+			return cos(w / 0.5 * PI * 0.5)
+		return -rebound * sin((w - 0.5) / 0.5 * PI)
+
+	## How far past the die's square its effect reaches, [left, top, right, bottom], for a die of this side.
+	func reach(side: float) -> Array:
+		var out: float = maxf(flare * 0.5, 0.3 + spread) * side - side * 0.5 + ember_r * side
+		var up: float = rise * side + 0.3 * side
+		return [out, maxf(out, up), out, out]
+
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		if plain:
+			return
+		light = _EmberLight.new()
+		light.of = self
+		light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		light.set_anchors_preset(Control.PRESET_FULL_RECT)
+		if _add_mat == null:
+			_add_mat = CanvasItemMaterial.new()
+			_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		light.material = _add_mat
+		add_child(light)
+
+	## A dot of radius rad at c, kept inside this node's rect (its radius no more than half the rect, its center moved in).
+	func dot(on: CanvasItem, c: Vector2, rad: float, col: Color) -> void:
+		if col.a <= 0.003 or rad <= 0.2:
+			return
+		rad = minf(rad, minf(size.x, size.y) * 0.5)
+		c = Vector2(clampf(c.x, rad, size.x - rad), clampf(c.y, rad, size.y - rad))
+		on.draw_circle(c, rad, col)
+		var r := Rect2(c - Vector2(rad, rad), Vector2(rad, rad) * 2.0)
+		drawn = r if drawn.size == Vector2.ZERO else drawn.merge(r)
+
+	func _face_draw(alpha: float, sc: Vector2, warm: float) -> void:
+		if face < 1 or face > 6 or alpha <= 0.003:
+			return
+		var side: float = core.size.x
+		var col: Color = Color.WHITE.lerp(candle, warm)
+		if face <= 3:
+			col = Color(col.r * 0.6, col.g * 0.6, col.b * 0.6)   # a die that scores nothing is drawn darker, as on the felt
+		col.a = alpha
+		draw_set_transform(core.get_center(), 0.0, sc)
+		draw_texture_rect(PLAYER_DICE[face - 1], Rect2(-Vector2(side, side) / 2.0, Vector2(side, side)), false, col)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var hs: Vector2 = Vector2(side, side) * sc / 2.0
+		var r := Rect2(core.get_center() - hs, hs * 2.0)
+		drawn = r if drawn.size == Vector2.ZERO else drawn.merge(r)
+
+	func _draw() -> void:
+		var side: float = core.size.x
+		if mode == "burn":
+			if plain:
+				_face_draw(1.0 - t, Vector2.ONE, 0.0)
+				return
+			_face_draw(1.0 - smoothstep(0.2, 0.75, t), Vector2.ONE * (1.0 - 0.1 * t), smoothstep(0.0, 0.45, t) * 0.85)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed
+			for i in puffs:
+				var t0: float = 0.12 + 0.35 * float(i) / maxf(1.0, puffs)
+				var dx: float = (rng.randf() - 0.5) * 0.3 * side
+				var ph: float = rng.randf() * TAU
+				var u: float = clampf((t - t0) / (1.0 - t0), 0.0, 1.0)
+				if u <= 0.0 or u >= 1.0:
+					continue
+				var c: Vector2 = core.get_center() + Vector2(dx + sin(u * 3.0 + ph) * 0.06 * side, -0.1 * side - rise * side * u)
+				var col: Color = Kit.MUTED
+				col.a = 0.22 * sin(PI * u)
+				dot(self, c, side * (0.12 + 0.16 * u), col)
+		elif face > 0:
+			var f: float = clampf(form_part, 0.05, 0.95)
+			if plain:
+				_face_draw(smoothstep(0.0, f, t) * (1.0 - smoothstep(f + 0.2, 1.0, t)), Vector2.ONE, 0.0)
+				return
+			var sc := Vector2.ONE
+			if t < f:
+				var e: float = (t / f) * (t / f)
+				sc = Vector2.ONE * lerpf(cast_scale, 1.0, e)
+			else:
+				sc = Vector2.ONE + (squash - Vector2.ONE) * settle_curve((t - f) / (1.0 - f), rebound)
+			_face_draw(smoothstep(0.0, f, t) * (1.0 - smoothstep(f + 0.2, 1.0, t)), sc, (1.0 - smoothstep(0.0, f, t)) * 0.5)
+
+	## The light: drawn by _EmberLight, added over what is under it.
+	func draw_light(on: CanvasItem) -> void:
+		var side: float = core.size.x
+		var mid: Vector2 = core.get_center()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed * 31 + 7
+		if mode == "form":
+			# the flare: up to its brightest at 0.35 of the way, gone by 0.9
+			var g: float = glow * (smoothstep(0.0, 0.35, t) if t < 0.35 else 1.0 - smoothstep(0.35, 0.9, t))
+			for k in 5:
+				var rr: float = flare * side * 0.5 * (1.0 - float(k) / 5.0)
+				var col: Color = candle.lerp(Kit.GILT_TOP, float(k) / 5.0)
+				col.a = g * 0.22
+				dot(on, mid, rr, col)
+			for i in embers:
+				var t0: float = rng.randf() * 0.15
+				var ang: float = rng.randf() * TAU
+				var r0: float = rng.randf() * 0.25 * side
+				var sz: float = (0.7 + 0.6 * rng.randf()) * ember_r * side
+				var u: float = clampf((t - t0) / 0.75, 0.0, 1.0)
+				if u <= 0.0 or u >= 1.0:
+					continue
+				var out: float = r0 + spread * side * (1.0 - (1.0 - u) * (1.0 - u))
+				var c: Vector2 = mid + Vector2(cos(ang), sin(ang)) * out + Vector2(0, -0.15 * side * u)
+				var col: Color = Kit.GILT_TOP.lerp(Kit.GOLD, u).lerp(candle, u * u)
+				col.a = (1.0 - u) * 0.9
+				dot(on, c, sz * (1.0 - 0.5 * u), col)
+		else:
+			# the burn's embers: from the die's face, rising and flickering out
+			for i in embers:
+				var t0: float = rng.randf() * 0.4
+				var start: Vector2 = core.position + Vector2(rng.randf(), 0.3 + 0.7 * rng.randf()) * side
+				var up: float = rise * side * (0.6 + 0.4 * rng.randf())
+				var ph: float = rng.randf() * TAU
+				var sz: float = (0.7 + 0.6 * rng.randf()) * ember_r * side
+				var u: float = clampf((t - t0) / (1.0 - t0), 0.0, 1.0)
+				if u <= 0.0 or u >= 1.0:
+					continue
+				var c: Vector2 = start + Vector2(sin(u * TAU + ph) * 0.08 * side, -up * u)
+				var col: Color = Kit.GILT_TOP.lerp(candle, u)
+				col.a = (1.0 - u) * (0.75 + 0.25 * sin(u * 40.0 + ph))
+				dot(on, c, sz * (1.0 - 0.6 * u), col)
+
+
+class _EmberLight extends Control:
+	var of: _Ember
+	func _draw() -> void:
+		if of != null and is_instance_valid(of):
+			of.draw_light(self)
 
 
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
