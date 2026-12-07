@@ -182,7 +182,7 @@ const HOWTO := [
 ## with the jaw opening a little, one heave of the shoulders, and his eye sockets glowing ember-red for a moment (Stage
 ## 8f's candle color). No shaking, no repeats.
 @export_subgroup("Master")
-@export var MASTER_LIGHT := 0.85     # his light (6b had 0.72; Ben's card "A bit brighter (Rec.)": 0.85, PURGATORY 3.35 : 1 at its worst frame over him, his brightest 5% darker than PURGATORY's ink and the dice: build/main_screen/stage8b/light/)
+@export var MASTER_LIGHT := 1.0      # his light (6b had 0.72; Ben's card "A bit brighter (Rec.)": 0.85; then "1.0 (Rec.)": PURGATORY 3.53 : 1 at its worst frame over him, his brightest 5% darker than PURGATORY's ink and the dice: build/main_screen/stage8b/light/)
 @export var MASTER_W := 0.92         # his width at most, a share of the felt's inner width
 @export var MASTER_GAP_PT := 6.0     # clear of the pot's dish above and the dice below
 @export var MASTER_RISE_S := 0.4     # he comes up out of the dark as the window takes his look
@@ -192,7 +192,8 @@ const HOWTO := [
 @export var MASTER_JAW_DEG := 4.0    # the jaw opens this far about its hinge at its top
 @export var MASTER_JAW_DROP := 5.0   # and drops this far (the cut's pixels)
 @export var MASTER_HEAD_DEG := 6.0   # the skull tilts back this far at its top
-@export var MASTER_EYE_GLOW := 0.85  # his eye sockets' ember glow at its top (added light, 0 to 1)
+@export var MASTER_EYE_GLOW := 1.0   # his eye sockets' glow at its top (added light, 0 to 1; 0.85 with the candle color)
+@export var MASTER_EYE_COL := Color(0.92, 0.19, 0.04)   # Ben's card "Ember red (Rec.)": the mean color of Wrath's painted eyes (head.png through eyes_glow.png, assets/art/runtime/sins/live/wrath/: 234, 49, 11)
 @export var MASTER_HOLD_S := 0.35    # after the laugh, before he recedes
 @export var MASTER_SINK_S := 0.5     # he recedes into the dark
 @export var MASTER_EXIT_SCALE := 0.95    # ... drawing back to this share of his size
@@ -5109,9 +5110,9 @@ func _table_v2(i: int) -> Control:
 		push_error("the table: '%s' is wider than its %.0f pt row" % [line, fr.size.x])
 	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the name, the big number and the line under it fade as
 	# he rises and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in
-	# front of him). Under Reduce Motion he only fades in where he stands and the words stay put; still and headless he
-	# is not on the table at all.
-	if master_rise != null and not reduce_motion:
+	# front of him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still
+	# and headless he is not on the table at all.
+	if master_rise != null:
 		master_rise.hides = [score, text]
 		if nm != null:
 			master_rise.hides.append(nm)
@@ -5161,8 +5162,10 @@ func _table_v2(i: int) -> Control:
 		for ar in arrivals:
 			if ar.seat == i and incoming.size() < n_in:
 				incoming.append(ar.from)
-		while incoming.size() < n_in:
-			incoming.append(-1)
+		if incoming.size() < n_in:
+			# every die added after the roll is bought, lent (FROM Pn) or taken (FROM Pn); the old unlabeled NEXT TURN slot
+			# was reached by no legal move and is gone (Ben, after Stage 8b: "Delete as dead"), so this is a bug if it shows
+			push_error("the table: seat %d holds %d dice after its roll with no label (%d rolled, %d bought, %d arriving)" % [i, n_in - incoming.size(), faces.size(), p.bought, incoming.size()])
 	var count: int = faces.size() + empty + p.bought + incoming.size()
 	var room: float = lay.t_dice.size.x
 	var gpt := 8.0
@@ -5244,7 +5247,7 @@ func _table_v2(i: int) -> Control:
 		bd.set_meta("bought", true)   # a bought die's slot: the first open one after the dice (where the buy flies to)
 		flow.add_child(bd)
 	for o in incoming:
-		var dd := _die(-1, d, -1, ("FROM\n%s" % seat_tag(o)) if o >= 0 else "NEXT\nTURN")
+		var dd := _die(-1, d, -1, "FROM\n%s" % seat_tag(o))
 		dd.set_meta("arriving", o)
 		flow.add_child(dd)
 	for dd in flow.get_children():
@@ -5299,9 +5302,9 @@ func _die_v2(face: int, d: int, label: String) -> Control:
 	var radius: float = 4.0 if d < px(30) else 10.0
 	if face == -1:
 		pc.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-		var arriving: bool = label.begins_with("FROM") or label.begins_with("NEXT")
+		var arriving: bool = label.begins_with("FROM")
 		var dash := _Dashed.new()
-		dash.color = MUTED   # FROM Pn and NEXT TURN are orange only until their die forms (_move; Ben, Stage 7e A4)
+		dash.color = MUTED   # FROM Pn is orange only until its die forms (_move; Ben, Stage 7e A4)
 		dash.radius = px(radius)
 		dash.set_anchors_preset(Control.PRESET_FULL_RECT)
 		dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -7463,7 +7466,7 @@ func _master_node(kind: String) -> Control:
 	m.jaw_drop = MASTER_JAW_DROP
 	m.head_deg = MASTER_HEAD_DEG
 	m.eye_glow = MASTER_EYE_GLOW
-	m.eye_col = BOARD_POOL_COL   # Stage 8f's ember color (_Ember.candle)
+	m.eye_col = MASTER_EYE_COL
 	m.squash = MASTER_FLINCH
 	# up already when he was watching (a redraw while he watches, or the escape roll's page); else not yet out of the dark
 	var up: bool = kind == "fail" or kind == "free" or (kind == "watch" and seen_watch == s.turn_count)
@@ -7486,17 +7489,20 @@ func _master_rise(m: Control, at: float) -> void:
 ## The laugh at `at` (Ben's card "Slow and small (Rec.)"): once, over MASTER_LAUGH_S, his head tilts back with the jaw
 ## opening a little and his shoulders heave, his eye sockets glowing ember-red, then all of it eases back (one smooth
 ## rise and fall, no shake); the laugh's sound at its start (behind SOUND_ON); then MASTER_HOLD_S, then he recedes.
-## Reduce Motion: no laugh at all (the sound at its moment), then he fades out.
+## Reduce Motion (Ben's card "Fade header, keep glow (Rec.)"): no tilt, no heave, no jaw, but the eyes glow once on the
+## same curve (light, not movement), the sound at its moment, then he fades out.
 func _master_laugh(m: Control, at: float) -> void:
 	var gen := page_gen
 	get_tree().create_timer(at).timeout.connect(func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB))
 	var tw := m.create_tween()
 	tw.tween_interval(at)
-	if not reduce_motion:
-		tw.tween_method(func(v: float): m.laugh = 0.5 - 0.5 * cos(TAU * v), 0.0, 1.0, MASTER_LAUGH_S)
-		tw.tween_callback(func(): m.laugh = 0.0)
-	else:
-		tw.tween_interval(MASTER_LAUGH_S)
+	var moves: bool = not reduce_motion
+	tw.tween_method(func(v: float):
+		var c: float = 0.5 - 0.5 * cos(TAU * v)
+		m.glow = c
+		if moves:
+			m.laugh = c, 0.0, 1.0, MASTER_LAUGH_S)
+	tw.tween_callback(func(): m.laugh = 0.0; m.glow = 0.0)
 	tw.tween_interval(MASTER_HOLD_S)
 	_master_sink_on(tw, m)
 
@@ -7702,7 +7708,7 @@ void fragment() {
 ## The Master on the felt (Stage 8b): the hand cut (tools/master_cut.py: bust, skull, jaw), the skull on the bust and the
 ## jaw on the skull, posed from a few numbers so the same numbers draw the same picture: rise 0 (in the dark: black and
 ## unseen, at 1 - back of his size) to 1 (at his light and size), always standing where he stands; laugh 0 to 1 (the
-## shoulders heaved, the skull tilted back, the jaw a little open, the eye sockets lit); flinch 0 to 1 (squashed to
+## shoulders heaved, the skull tilted back, the jaw a little open); glow 0 to 1 (the eye sockets lit); flinch 0 to 1 (squashed to
 ## squash from his foot); flash 0 to 1 (red); fade (his opacity on top). His foot fades into the felt. Light: his light
 ## (MASTER_LIGHT).
 class _MasterRise extends Control:
@@ -7726,14 +7732,14 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 	# scratch/stage8b/skull_grid.png): the glow is drawn over them, added light, inside each socket
 	const EYES := [[Vector2(47, 49), Vector2(16, 13)], [Vector2(120, 56), Vector2(13, 11)]]
 	var eyes: Array = []
-	var light := 0.85
+	var light := 1.0
 	var heave_px := 2.5      # points
 	var pt := 1.0            # pixels a point (TableScreen.pt_k)
 	var jaw_deg := 4.0
 	var jaw_drop := 5.0
 	var head_deg := 6.0
-	var eye_glow := 0.85
-	var eye_col := Color(1.0, 0.62, 0.30)
+	var eye_glow := 1.0
+	var eye_col := Color(0.92, 0.19, 0.04)
 	var squash := Vector2(1.05, 0.96)
 	var back := 0.06         # how much smaller he is at rise 0 (set for the way in or the way out)
 	var rise := 0.0:
@@ -7743,6 +7749,10 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 	var laugh := 0.0:
 		set(v):
 			laugh = v
+			_apply()
+	var glow := 0.0:         # the eye sockets' glow, 0 to 1 (the laugh sets it; under Reduce Motion it comes alone)
+		set(v):
+			glow = v
 			_apply()
 	var flinch := 0.0:
 		set(v):
@@ -7756,7 +7766,7 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 		set(v):
 			fade = v
 			_apply()
-	## The table's words that fade while he is up (TableScreen._table_v2 sets them; empty under Reduce Motion): their
+	## The table's words that fade while he is up (TableScreen._table_v2 sets them, with Reduce Motion on too): their
 	## self_modulate's alpha is 1 - rise, so they go as he rises and come back as he sinks. self_modulate, not modulate:
 	## the page's reveal fades the same labels in by their modulate (_refresh), and the two multiply.
 	var hides: Array = []
@@ -7847,8 +7857,8 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 		jaw.position = HINGE - NECK + Vector2(0.0, jaw_drop * laugh)
 		jaw.rotation = deg_to_rad(jaw_deg * laugh)
 		for e in eyes:
-			e.visible = laugh > 0.0
-			e.modulate = Color(eye_col.r, eye_col.g, eye_col.b, eye_glow * laugh)
+			e.visible = glow > 0.0
+			e.modulate = Color(eye_col.r, eye_col.g, eye_col.b, eye_glow * glow)
 		var c := Color(light, light, light).lerp(Color(1.0, 0.42, 0.36) * light, flash * 0.6) * rise   # out of the dark
 		fig.modulate = Color(c.r, c.g, c.b, fade * rise)
 		fig.visible = rise > 0.0 and fade > 0.0

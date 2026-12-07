@@ -348,7 +348,11 @@ func test_buy() -> void:
 	check("Buy takes 50 points and adds a die, shown dashed: New next turn", h.panels[0].points.text == "40" and h.s.seats[0].dice == 4 and h.s.supply == 5
 		and h.panels[0].roll.get_children().filter(func(c): return c.has_meta("ghost")).size() == 1)
 	check("after one die the Buy button is off and says Bought this turn", not can_tap("buy") and words("buy") == "Buy a die · Bought this turn")
+	# the buy undone as a whole (the die back in the pot too), so the row stays a state the rules can reach: a die held
+	# after the roll with no bought mark, loan or take has no label (the table logs an error since NEXT TURN went)
 	h.s.seats[0].bought = 0
+	h.s.seats[0].dice -= 1
+	h.s.supply += 1
 	give(0, -h.s.seats[0].points)
 	check("with 0 points the Buy button is off and says Need 50", h.panels[0].points.text == "0" and not can_tap("buy") and words("buy") == "Buy a die · Need 50")
 	h.s.supply = 0
@@ -4267,6 +4271,7 @@ func test_item10() -> void:
 	var pr = h.s.seats[1]
 	w.dice = 4
 	w.held = 1
+	w.last_roll = [4, 5, 6, 3]   # a held die that is not fresh was rolled with (the rules can reach no other row)
 	pr.dice = 2
 	h.s.loans = [{"owner": 1, "taker": 0, "left": 2, "fresh": false}]
 	h._refresh()
@@ -6067,6 +6072,8 @@ func test_stage8b() -> void:
 	var eye_top: float = smp.map(func(q): return q.eye).max()
 	check("8b the laugh: one slow rise and fall (%d peak, top %.2f, %d frames over 0.05), the eye sockets glow at its top (%.2f), no shake" % [_peaks(laughs), top, laughs.filter(func(v): return v > 0.05).size(), eye_top],
 		_peaks(laughs) == 1 and top > 0.9 and eye_top > 0.5 and smp.filter(func(q): return q.laugh > 0.0 and q.rise < 0.999).is_empty())
+	check("8b his light %.2f and his eyes Wrath's ember red %s (Ben's cards after 8b, \"1.0 (Rec.)\" and \"Ember red (Rec.)\")" % [m.light, str(m.eye_col)],
+		m.light == h.MASTER_LIGHT and h.MASTER_LIGHT == 1.0 and m.eye_col == h.MASTER_EYE_COL and m.eye_col.r > 0.8 and m.eye_col.g < 0.3)
 	var words_ok := true
 	for q in up:
 		if q.score > 0.01 or q.line > 0.01:
@@ -6131,8 +6138,13 @@ func test_stage8b() -> void:
 	m = h.master_rise
 	smp = await _sample_master(m, h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.3 + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)
 	var flares: Array = h.embers_now().filter(func(c): return c.has_meta("master_smoke"))
-	check("8b Reduce motion: he fades in and out where he stands at his size (back %.2f), no laugh (%.2f), no smoke (%d), the words stay (%.2f at least)" % [smp.map(func(q): return q.back).max(), smp.map(func(q): return q.laugh).max(), flares.size(), smp.map(func(q): return q.score).min()],
-		m != null and smp.map(func(q): return q.back).max() == 0.0 and smp.map(func(q): return q.laugh).max() == 0.0 and smp.map(func(q): return q.rise).max() > 0.99 and smp.map(func(q): return q.score).min() == 1.0)
+	# Ben's card after 8b, "Fade header, keep glow (Rec.)": only the tilt, the heave and the drift go; the words fade with
+	# him and his eyes glow once, as with motion on
+	var up_rm: Array = smp.filter(func(q): return q.rise >= 0.999)
+	var eyes_rm: Array = smp.map(func(q): return q.eye)
+	check("8b Reduce motion: he fades in and out where he stands at his size (back %.2f), no laugh (%.2f), no smoke (%d), the eyes glow once (%d peak, top %.2f), the words fade while he is up (%.2f at most) and come back (%.2f)" % [smp.map(func(q): return q.back).max(), smp.map(func(q): return q.laugh).max(), flares.size(), _peaks(eyes_rm), eyes_rm.max(), up_rm.map(func(q): return q.score).max() if not up_rm.is_empty() else -1.0, smp[-1].score],
+		m != null and smp.map(func(q): return q.back).max() == 0.0 and smp.map(func(q): return q.laugh).max() == 0.0 and smp.map(func(q): return q.rise).max() > 0.99
+		and _peaks(eyes_rm) == 1 and eyes_rm.max() > 0.5 and not up_rm.is_empty() and up_rm.map(func(q): return q.score).max() < 0.01 and smp[-1].score == 1.0)
 	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	check("8b the switch is read back on a new screen (%s)" % str(h.reduce_setting), h.reduce_setting and h.reduce_motion)
 	h.set_reduce_setting(false)
