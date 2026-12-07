@@ -1,8 +1,9 @@
 """Stage 8: the dice in every captured state (tools/audit_shots.gd, which records each die's look and pips).
 For every die drawn on the turn screen (the table's row and each rival row):
   pips    the pips drawn are the die's value (pip_face == face; the pip layout has that many pips)
-  look    a scoring die (4, 5, 6) is filled bone with dark pips; a 1, 2 or 3 is hollow (no fill, an outline) with muted
-          pips; an unrolled die (0) is an empty outline; a slot (NEW, FROM Pn, NEXT TURN, a waiting loan) is dashed
+  look    since Stage 8 every rolled die is its painted face (tools/player_dice_cut.py): a scoring die (4, 5, 6) at full
+          light, a 1, 2 or 3 dimmed (Kit.OFF); the die's own box has no fill (a ring is its outline); an unrolled die (0)
+          is an empty outline with no face; a slot (NEW, FROM Pn, NEXT TURN, a waiting loan) is dashed, with no face
   count   the rolled dice shown are the seat's last roll, value for value, and no slot is among them, so the score of
           the dice shown is the rules' score of the roll (4, 5, 6 score 40, 50, 60; docs/step1-rules.md)
   big     on the table after a roll: the dice's score plus the bracketed bonus is the big +N (Hubris lost: 0; in
@@ -62,7 +63,9 @@ def run(dev):
                 by_seat[where].setdefault('empty', 0)
                 by_seat[where]['empty'] = by_seat[where].get('empty', 0) + 1
                 if pips:
-                    probs.append(f'unrolled die at {where} has pips')
+                    probs.append(f'unrolled die at {where} has a face')
+                if dz.get('die_border', 0) <= 0:
+                    probs.append(f'unrolled die at {where} has no outline')
                 continue
             by_seat[where]['faces'].append(face)
             if len(pips) != 1:
@@ -73,10 +76,13 @@ def run(dev):
                     probs.append(f'{face} at {where}: pips drawn {pp["pip_face"]} ({pp["pip_n"]} pips)')
             fill = alpha(dz.get('die_fill', ''))
             high = face >= 4
-            if high and fill < 0.5:
-                probs.append(f'{face} at {where}: scores but is not filled ({dz.get("die_fill")})')
-            if not high and (fill > 0.01 or dz.get('die_border', 0) <= 0):
-                probs.append(f'{face} at {where}: scores nothing but is filled or has no outline ({dz.get("die_fill")}, border {dz.get("die_border")})')
+            dim = bool(pips[0].get('face_dim', False)) if len(pips) == 1 else None
+            if fill > 0.01:
+                probs.append(f'{face} at {where}: its box is filled under the painted face ({dz.get("die_fill")})')
+            if high and dim is not False:
+                probs.append(f'{face} at {where}: scores but its face is dimmed')
+            if not high and dim is not True:
+                probs.append(f'{face} at {where}: scores nothing but its face is at full light')
         seats = st['seats']
         turn = st['turn']
         summary = []

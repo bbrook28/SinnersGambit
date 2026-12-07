@@ -4635,36 +4635,52 @@ func _die_v2(face: int, d: int, label: String) -> Control:
 		return pc
 	var shown: int = face if face > -2 else -2 - face
 	var high: bool = shown > int(s.cfg.low_max) and face > 0
-	pc.add_theme_stylebox_override("panel", _box(BONE if high else Color(0, 0, 0, 0), Color(0, 0, 0, 0) if high else (LINE2 if face == 0 else MUTED), 0 if high else maxi(1, px(1.5)), radius, Vector2.ZERO))
-	if face != 0:
-		var pips := _Pips.new()
-		pips.face = shown
-		pips.color = DARK if high else MUTED
-		pips.set_anchors_preset(Control.PRESET_FULL_RECT)
-		pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pc.add_child(pips)
-		pc.set_meta("pips", pips)
+	if face == 0:
+		# unrolled: an empty outline (the hollow look)
+		pc.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), LINE2, maxi(1, px(1.5)), radius, Vector2.ZERO))
+	else:
+		# the painted face (Stage 8): its own ivory, silver edge and rim. The panel stays a see-through box with no
+		# outline, so a ring (Purgatory, a borrowed die, the escape) is the die's own outline, drawn over the face
+		pc.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, radius, Vector2.ZERO))
+		var art := _Face.new()
+		art.face = shown
+		art.dim = not high   # a 1, 2 or 3 scores nothing: the face dimmed, as an off token is (Kit.OFF)
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.show_behind_parent = true
+		pc.add_child(art)
+		pc.set_meta("pips", art)
 	pc.set_meta("face", shown)
 	return pc
 
 
-## A die's pips, drawn (cut: the height kept clear at its foot, for a loan tag).
-class _Pips extends Control:
+## The players' painted dice faces (Stage 8; Ben's card "Painted ivory, SpriteCook"): cut from SpriteCook sheet
+## 2bb095a0 by tools/player_dice_cut.py, each face brought to the six's mean light (Ben, "Use, light evened (Rec.)"),
+## the thin dark rim kept ("Keep it (Rec.)"). 256 px with mipmaps, drawn from 24 pt (the rival rows) to 72 pt.
+const PLAYER_DICE := [preload("res://assets/art/runtime/dice/player/1.png"), preload("res://assets/art/runtime/dice/player/2.png"),
+	preload("res://assets/art/runtime/dice/player/3.png"), preload("res://assets/art/runtime/dice/player/4.png"),
+	preload("res://assets/art/runtime/dice/player/5.png"), preload("res://assets/art/runtime/dice/player/6.png")]
+
+
+## A die's painted face, square, in the die's rect (cut: the height kept clear at its foot, for a loan tag; the face
+## is drawn smaller above it, as the drawn pips were). Dimmed to Kit.OFF when the die scores nothing.
+class _Face extends Control:
 	var face := 1
-	var color := Color.BLACK
-	var cut := 0.0
-	const AT := {1: [Vector2(0.5, 0.5)], 2: [Vector2(0.27, 0.27), Vector2(0.73, 0.73)],
-		3: [Vector2(0.27, 0.27), Vector2(0.5, 0.5), Vector2(0.73, 0.73)],
-		4: [Vector2(0.27, 0.27), Vector2(0.73, 0.27), Vector2(0.27, 0.73), Vector2(0.73, 0.73)],
-		5: [Vector2(0.27, 0.27), Vector2(0.73, 0.27), Vector2(0.5, 0.5), Vector2(0.27, 0.73), Vector2(0.73, 0.73)],
-		6: [Vector2(0.27, 0.25), Vector2(0.73, 0.25), Vector2(0.27, 0.5), Vector2(0.73, 0.5), Vector2(0.27, 0.75), Vector2(0.73, 0.75)]}
+	var dim := false
+	var cut := 0.0:
+		set(v):
+			cut = v
+			queue_redraw()
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	func _draw() -> void:
+		if face < 1 or face > 6:
+			push_error("_Face: no painted face for %d" % face)
+			return
 		var h: float = size.y - cut
 		var side: float = minf(size.x, h)
 		var o := Vector2((size.x - side) / 2.0, (h - side) / 2.0)
-		var r: float = side * 0.095
-		for at in AT.get(face, []):
-			draw_circle(o + at * side, r, color, true, -1.0, true)
+		draw_texture_rect(PLAYER_DICE[face - 1], Rect2(o, Vector2(side, side)), false, Color(1, 1, 1, Kit.OFF if dim else 1.0))
 
 
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
@@ -5081,6 +5097,9 @@ func shape_counts(root: Node) -> Dictionary:
 			continue
 		if c.has_meta("surface_art"):
 			out.box += 1   # the table's drawn felt and rim: still the one rounded rectangle the table is (docs/layout-v2.md)
+			continue
+		if c is Panel and c.has_meta("face") and c.has_meta("pips") and c.get_meta("pips") is _Face:
+			out.die += 1   # a painted die is one die, ringed or not (its ring is its own outline: docs/layout-v2.md)
 			continue
 		var sb = null
 		if c is Button:

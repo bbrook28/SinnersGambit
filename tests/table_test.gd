@@ -214,6 +214,7 @@ func _initialize() -> void:
 	await test_stage7e_c()
 	await test_stage7f()
 	await test_stage8a()
+	await test_stage8c_dice()
 	await test_reduce_e1()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -2983,7 +2984,7 @@ func test_spread(height: int) -> void:
 		and big.get_global_rect().end.y <= dice.position.y)
 	var die: Control = h.n_dice(0)[0]
 	var numerals: Array = die.find_children("*", "Label", true, false)
-	check("at %d dice have pips drawn in code, no numerals; the score is Cinzel Bold (700)" % height, die.has_meta("pips") and numerals.is_empty()
+	check("at %d dice are their painted faces (Stage 8), no numerals; the score is Cinzel Bold (700)" % height, die.has_meta("pips") and die.get_meta("pips") is TableScreen._Face and numerals.is_empty()
 		and big.get_theme_font("font").base_font == h.CINZEL_FILE and big.get_theme_font("font").variation_opentype == h.cinzel_bold.variation_opentype
 		and h.cinzel_bold.variation_opentype.get(TextServerManager.get_primary_interface().name_to_tag("wght")) == 700)
 
@@ -5119,6 +5120,62 @@ func test_stage7f() -> void:
 ## over it ("8 pt gap (Rec.)"); a step wider than the whole line takes its short name ("Short name when tight (Rec.)");
 ## where the line breaks the " · " stays dropped ("Drop it (Rec.)"); a roll's own bonus in brackets with the roll ("In
 ## brackets (Rec.)").
+func test_stage8c_dice() -> void:
+	# the six painted faces (tools/player_dice_cut.py): square, 256 px, with mipmaps for the 24 pt rival rows
+	var tex_ok := true
+	for k in 6:
+		var tex: Texture2D = h.PLAYER_DICE[k]
+		tex_ok = tex_ok and tex.get_width() == 256 and tex.get_height() == 256 and tex.get_image().has_mipmaps()
+	check("8c dice: six painted faces, 256 px square, with mipmaps", tex_ok and h.PLAYER_DICE.size() == 6)
+	# before the roll: the unrolled dice are empty outlines with no face
+	await screen([4, 5, 1,  1, 1, 5])
+	tap("ready")
+	await frames()
+	var unrolled: Array = h.tray.get_children().filter(func(c): return c.has_meta("face") and int(c.get_meta("face")) == 0)
+	var hollow := not unrolled.is_empty()
+	for d in unrolled:
+		var sb: StyleBoxFlat = d.get_theme_stylebox("panel")
+		hollow = hollow and not d.has_meta("pips") and sb.border_width_left > 0 and sb.bg_color.a < 0.01
+	check("8c dice: before the roll, %d unrolled dice are empty outlines with no face" % unrolled.size(), hollow)
+	# after a roll of 4, 5, 1: each die is its face, the 1 dimmed (Kit.OFF), no fill or outline under it, drawn behind the box
+	tap("roll")
+	await frames()
+	var looks := []
+	var faces_ok := true
+	for d in h.n_dice(0):
+		var art = d.get_meta("pips") if d.has_meta("pips") else null
+		var sb: StyleBoxFlat = d.get_theme_stylebox("panel")
+		var f := int(d.get_meta("face"))
+		var ok: bool = art is TableScreen._Face and art.face == f and art.dim == (f <= int(h.s.cfg.low_max)) and art.show_behind_parent and sb.bg_color.a < 0.01 and sb.border_width_left == 0
+		faces_ok = faces_ok and ok
+		looks.append("%d%s" % [f, " dim" if art != null and art.dim else ""])
+	check("8c dice: after the roll each die is its painted face, a low one dimmed (%s)" % ", ".join(looks), faces_ok and looks.size() == 3)
+	# the box rule: a painted die is one die, and ringed it is still one
+	var c0: Dictionary = h.shape_counts(h.table_node)
+	_ring_first(Color.RED)
+	var c1: Dictionary = h.shape_counts(h.table_node)
+	check("8c dice: the table counts 3 dice, and 3 with one ringed (%d, %d)" % [c0.die, c1.die], c0.die == 3 and c1.die == 3)
+	# a borrowed die's tag: the face is drawn above it, as the pips were
+	var d0: Control = h.n_dice(0)[0]
+	h._loan_tag(d0, {"owner": 1, "left": 2, "fresh": false})
+	check("8c dice: a loan tag keeps the face above it (cut %.1f)" % d0.get_meta("pips").cut, d0.get_meta("pips").cut > 0.0)
+	# Purgatory: the low dice ringed red over their dimmed faces
+	await screen([1, 2, 3,  4, 4, 4,  4, 4, 4,  4, 4, 4])
+	tap("ready")
+	tap("roll")
+	await frames()
+	var red := 0
+	for d in h.tray.get_children():
+		if d.has_meta("ringed") and d.has_meta("pips") and d.get_meta("pips") is TableScreen._Face and d.get_meta("pips").dim and d.get_theme_stylebox("panel").border_width_left > 0:
+			red += 1
+	check("8c dice: in Purgatory the three low dice are ringed over their dimmed faces (%d)" % red, red == 3)
+
+
+## Rings the first die on the table, as Purgatory or a borrowed die does.
+func _ring_first(color: Color) -> void:
+	h._ring(h.n_dice(0)[0], color, h.px(2))
+
+
 func test_stage8a() -> void:
 	# 1: the gaps, from the frames and the measured ink (NAME_INK_*, SCORE_INK, LINE_INK_TOP), on every size and player count
 	for dev in ["iphone", "se", "iphone17", "iphone_max"]:

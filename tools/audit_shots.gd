@@ -545,10 +545,11 @@ func _walk(n: Node, alpha: float, off: bool, piece: String, out: Array, top := -
 					it.die_fill = "#" + sb.bg_color.to_html(true)
 					it.die_border = sb.border_width_left
 					it.die_border_col = "#" + sb.border_color.to_html(true)
-			if c is TableScreen._Pips:   # a die's pips
+			if c is TableScreen._Face:   # a die's painted face (Stage 8): the face drawn and whether it is dimmed
 				it.pip_face = c.face
-				it.pip_n = TableScreen._Pips.AT.get(c.face, []).size()
-				it.pip_col = "#" + c.color.to_html(false)
+				it.pip_n = c.face   # the painted face for n has n pips (checked on the art: tools/player_dice_cut.py)
+				it.face_dim = c.dim
+				it.face_cut = c.cut
 			out.append(it)
 		_walk(c, a, o, pc, out, tp, cl)
 
