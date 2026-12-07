@@ -1219,6 +1219,7 @@ func _play_now() -> void:
 ## 2026-12-01, "Reduce Motion should only remove movement, never sound or haptics"), and whether it is on screen at all.
 func _room_sync() -> void:
 	if room == null:
+		_table_live_sync()
 		return
 	room.set_safe(safe_t, safe_b)
 	room.set_notes(test_notes)
@@ -1237,12 +1238,28 @@ func _room_sync() -> void:
 		pick_room.set_hold(not animate or reduce_motion)
 		var was: bool = pick_room.active
 		pick_room.set_active(picking and pick_card.visible)
-		if not pick_room.active or not animate or reduce_motion:
-			SinLive.focus("")   # the portraits' frames let go when the Sin pick is not up or nothing moves
+		if pick_room.active and (not animate or reduce_motion):
+			SinLive.focus("")   # the portraits' frames let go when nothing moves
 		if pick_room.active and not was:
 			pick_room.touched()
 			pick_room.hold_bow_at(room.bow_pos())
 		_pick_room_bare()
+	_table_live_sync()
+
+
+## Stage 9: the turn screen's moving window (table_live, set by _arch_window). While the Sin pick is not up, the Sin
+## whose frames are in memory is the active seat's when it may move (not still, headless, Reduce Motion, or under the
+## main menu), else none: only one Sin's frames are ever loaded (SinLive.focus). A flip of Reduce Motion (the Menu's
+## switch) holds or frees the window on the page as it is, without a redraw.
+func _table_live_sync() -> void:
+	if pick_room != null and pick_room.active:
+		return   # the Sin pick focuses the Sin in view itself
+	var moves: bool = table_live != "" and animate and not reduce_motion and not (main_menu != null and main_menu.visible)
+	SinLive.focus(table_live if moves else "")
+	var w: Control = table_live_win.get_ref() if table_live_win != null else null
+	if w != null:
+		w.live_hold = not moves
+		w.queue_redraw()
 
 
 ## Ask first; go on with then. title and words say what will happen.
@@ -2039,6 +2056,8 @@ func _build_view() -> void:
 	orphans = []
 	btn = {}
 	panels = []
+	table_live = ""   # set again by the turn screen's active window (_arch_window), if it moves
+	table_live_win = null
 	for i in s.seats.size():
 		panels.append({})
 	v2_on = view == "turn" and s.phase != Rules.OVER   # the turn screen (layout v2, Phase A); every other page is Phase B
@@ -4422,8 +4441,20 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 	var art := _Arch.new()
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var held_a := _held_alpha(i)
 	if real_art and sn != "":
 		art.tex = load("res://assets/art/runtime/sins/%s_window.png" % sn)
+		# Stage 9 (D, living portraits at the table): the window of the seat whose turn it is moves as on the Sin pick
+		# (ui/sin_live.gd: its frames, Wrath's puppet), with the Sin pick's tiers and holds; held (still, headless, Reduce
+		# Motion) it shows its still, as every other seat does (hold_tex). Not while the Master holds the seat: a held
+		# window is his (opaque once his look is in); on the fall itself it keeps moving under his look as it fades in.
+		if i == s.turn and view == "turn" and held_a < 1.0:
+			art.hold_tex = true
+			art.live_sin = sn
+			art.live_hold = not animate or reduce_motion
+			art.live = true
+			table_live = sn
+			table_live_win = weakref(art)
 	else:
 		art.fill = Color("2b2230")
 		var nl := _cinzel_label(sin_name(i).to_upper() if sn != "" else "", 13, MUTED, true)
@@ -4460,7 +4491,6 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		"hit":
 			edge.edge = DANGER
 			edge.width = px(2)
-	var held_a := _held_alpha(i)
 	if held_a >= 0.0:
 		var held := _Held.new()
 		held.sin_tex = art.tex
@@ -4551,6 +4581,7 @@ class _Arch extends Control:
 				material = ShaderMaterial.new()
 				material.shader = SinLive.blend_shader()
 	var live_hold := true
+	var hold_tex := false   # the table (Stage 9): held, it draws its still (tex), not the frames' rest frame
 	var puppet: Node2D
 	func _process(d: float) -> void:
 		var moving: bool = live and not live_hold and SinLive.focused == live_sin and is_visible_in_tree()
@@ -4579,13 +4610,15 @@ class _Arch extends Control:
 			var lp = SinLive.of(live_sin) if live and live_sin != "" else null
 			if lp != null and not lp.broken and lp.puppet and puppet != null:
 				pass   # the puppet node draws the picture
-			elif lp != null and not lp.broken:
+			elif lp != null and not lp.broken and not (hold_tex and live_hold and tex != null):
 				var f: Array = lp.now() if not live_hold and SinLive.focused == live_sin else lp.still()
 				if material is ShaderMaterial:
 					material.set_shader_parameter("next_frame", f[1])
 					material.set_shader_parameter("mix_t", f[2])
 				draw_texture_rect(f[0], Rect2(Vector2.ZERO, size), false)
 			elif tex != null:
+				if material is ShaderMaterial:
+					material.set_shader_parameter("mix_t", 0.0)   # the still alone (a held table window: Stage 9)
 				draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
 			elif fill.a > 0.0:
 				draw_colored_polygon(arch(0.0), fill)
@@ -6718,6 +6751,8 @@ const PANEL_FILE := "res://assets/art/ui/picker/rules_panel.png"  # the rules sh
 const PANEL_MARGIN := 112   # the panel picture's corners and rim, pixels: kept at their size, the rest stretches
 const ART_PT := 64.0 / 219.0   # points per pixel of the frame and the panel: the Take frame's scale (64 pt tall)
 var pick_room: Control
+var table_live := ""          # Stage 9: the Sin of the turn screen's moving window ("" for none)
+var table_live_win: WeakRef   # ... and that window (_Arch)
 var pick_x := 0.0           # the carousel's place, in Sins (0 to 6); between two while it slides
 var pick_strip: Control
 var pick_pages: Array = []  # the seven pages; only the one in view is shown, its neighbours too while it moves

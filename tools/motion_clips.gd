@@ -21,6 +21,8 @@
 ## view's pixels (name: banner, score, line, name, hint, master; alpha: what the word is drawn at now, its modulate and
 ## self_modulate; the master's rect is what he covers now). inks=0 hides those words (not the Master), for the run that
 ## shows what is under them: tools/master_contrast.py compares the two runs.
+## Stage 9: clip=pass, four seats (Pride, Wrath's puppet, Lust, Greed), each takes a turn in seat order through the pass
+## page: the window of the seat whose turn it is moves, and hands over to the next seat's.
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -76,7 +78,7 @@ func _initialize() -> void:
 			sets[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
 	var reduce := OS.get_cmdline_user_args().has("reduce=1")
 	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3], "fall": [1, 2, 3],
-		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6]}.get(clip, [])
+		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5]}.get(clip, [])
 	if faces.is_empty():
 		push_error("motion_clips: clip=roll, pot, strike or bust")
 		quit(1)
@@ -106,6 +108,8 @@ func _initialize() -> void:
 			h.set(k, EMBERS_8F[k])
 	# the strike clip: Wrath (seat 1) on the leader's 830 is to play, and Gluttony (seat 2) lends a die
 	h.sins = ["wrath", "gluttony", "lust", "pride"] if clip == "strike" else ["gluttony", "lust", "wrath", "pride"]
+	if clip == "pass":   # Stage 9: a frames Sin, Wrath's puppet, Lust (the most frames) and Greed (idle only)
+		h.sins = ["pride", "wrath", "lust", "greed"]
 	# the frame each die meets the felt, from the screen's own ask for its haptic (asked for with sound off too)
 	h.fed.connect(func(sound: String, _ms: int, _db: float): if sound == "die_land" and roll_frame >= 0: lands.append(Engine.get_process_frames()))
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -162,6 +166,18 @@ func _initialize() -> void:
 		await hold(1.8)
 	if clip == "bust":
 		await hold(0.6)
+	if clip == "pass":
+		# Stage 9: the turn passes from seat to seat (End turn, the pass page, I'm Player n), each new seat's window moving
+		for k in 3:
+			if h.btn.has("settle") and is_instance_valid(h.btn.settle) and not h.btn.settle.disabled:
+				tap("settle")
+				await hold(0.6)
+			tap("pass")
+			await hold(1.2)
+			tap("ready")
+			await hold(2.5)
+			tap("roll")
+			await hold(h.reveal_at + 1.4)
 	if clip == "fall" or clip.begins_with("escape"):
 		# Stage 9: the tail follows his laugh, hold and recede (1.95 s together in Stage 8b, 1.8 s tail then)
 		await hold(1.8 + maxf(0.0, h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S - 1.95))

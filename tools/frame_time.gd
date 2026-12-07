@@ -5,7 +5,10 @@
 ## included) and the view's measured render time (CPU and GPU). Prints the mean, the 95th percentile and the worst of
 ## each, and how many frames took longer than 16.7 ms, over every frame from the first tap of a round
 ## to 1.6 s after its last.
-##   godot --path . --audio-driver Dummy --script res://tools/frame_time.gd -- [rounds=6] [out=PATH]
+##   godot --path . --audio-driver Dummy --script res://tools/frame_time.gd -- [rounds=6] [out=PATH] [tier=step|blend]
+## Stage 9: since the active seat's window moves (Gluttony's frames, then Wrath's puppet), each counted frame also reads
+## the texture memory in use and the static memory; the mean and the peak of each are printed. tier= sets the living
+## portraits' tier (SinLive.tier: step as on A10 and older phones, blend as on newer), else the PC's (blend).
 ## A PC's numbers, not a phone's: compare one code against another on the same machine, never against a budget.
 extends SceneTree
 
@@ -27,6 +30,7 @@ class Faces:
 var h
 var vp: SubViewport
 var rows: Array = []   # [wall ms, render cpu ms, render gpu ms]
+var mem: Array = []    # [texture MB, static MB] each counted frame
 var counting := false
 var last_us := 0
 
@@ -39,6 +43,8 @@ func _initialize() -> void:
 			rounds = int(a.substr(7))
 		if a.begins_with("out="):
 			out = a.substr(4)
+		if a.begins_with("tier="):
+			TableScreen.SinLive.tier = a.substr(5)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	TableScreen.fake_device = "iphone"
@@ -64,6 +70,13 @@ func _initialize() -> void:
 		mean /= maxf(1.0, v.size())
 		lines.append("%-10s mean %.3f ms  p95 %.3f ms  worst %.3f ms" % [names[k], mean, v[int(v.size() * 0.95)] if not v.is_empty() else 0.0, v[-1] if not v.is_empty() else 0.0])
 	lines.append("frames over 16.7 ms: %d" % rows.filter(func(x): return float(x[0]) > 16.7).size())
+	for k in 2:
+		var mv: Array = mem.map(func(x): return float(x[k]))
+		var mm := 0.0
+		for x in mv:
+			mm += x
+		lines.append("%-10s mean %.1f MB  peak %.1f MB" % [["texture", "static"][k], mm / maxf(1.0, mv.size()), mv.max() if not mv.is_empty() else 0.0])
+	lines.append("tier: %s" % TableScreen.SinLive.tier)
 	for l in lines:
 		print("frame_time: ", l)
 	if out != "":
@@ -78,6 +91,7 @@ func _on_frame() -> void:
 		var rid := vp.get_viewport_rid()
 		rows.append([(now - last_us) / 1000.0,
 			RenderingServer.viewport_get_measured_render_time_cpu(rid), RenderingServer.viewport_get_measured_render_time_gpu(rid)])
+		mem.append([Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
 	last_us = now
 
 

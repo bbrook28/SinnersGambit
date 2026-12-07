@@ -238,6 +238,7 @@ func _initialize() -> void:
 	await test_stage8h()
 	await test_stage8i()
 	await test_stage8b()
+	await test_stage9()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -6195,3 +6196,104 @@ func test_stage8b() -> void:
 		if c.has_meta("carved"):
 			rival = true
 	check("8b a held player's low dice are his carved dice in their row on another's turn (%s)" % str(rival), rival)
+
+
+## Each seat's window art on the turn screen (the _Arch under its button).
+func _seat_arts() -> Array:
+	var out := []
+	for i in h.s.seats.size():
+		var b = h.panels[i].get("window") if i < h.panels.size() else null
+		out.append(b.get_child(0) if b != null and is_instance_valid(b) and b.get_child_count() > 0 else null)
+	return out
+
+
+## Stage 9 (D, living portraits at the table): only the window of the seat whose turn it is moves, from its Sin's frames
+## (or Wrath's puppet), and only that Sin's frames are in memory; the others draw their stills. The holds are the Sin
+## pick's: Reduce Motion (the Menu's switch, flipped on the page as it is), motion off (still, headless) and the main menu
+## over the table hold it on its still and let its frames go; the pass page has none; the next turn's seat takes over and
+## the last one's frames let go; a seat the Master holds (Purgatory) does not move.
+func test_stage9() -> void:
+	var SL = TableScreen.SinLive
+	SL.focus("")
+	await screen([4, 5, 1, 4, 5, 1], 1, false, ["pride", "wrath", "gluttony", "envy"])
+	h.animate = true
+	tap("ready")
+	await frames(2)
+	var arts := _seat_arts()
+	var lives: Array = []
+	for i in arts.size():
+		if arts[i] != null and arts[i].live:
+			lives.append(i)
+	var a0 = arts[0]
+	check("9: only the active seat's window is live (%s), for its Sin (%s), moving, its frames asked for (%s)" % [str(lives), a0.live_sin if a0 else "-", SL.focused],
+		lives == [0] and a0.live_sin == "pride" and not a0.live_hold and a0.hold_tex and h.table_live == "pride" and SL.focused == "pride")
+	var others_still := true
+	for i in [1, 2, 3]:
+		if arts[i] == null or arts[i].live or arts[i].tex == null or not arts[i].tex.resource_path.ends_with("%s_window.png" % h.s.seats[i].sin):
+			others_still = false
+	check("9: the other seats draw their stills", others_still)
+	var lp = SL.of("pride")
+	for f in 600:
+		await process_frame
+		if lp.ready():
+			break
+	var t0: float = lp.t
+	var n0: String = lp.name_at(int(floor(lp.t * lp.fps)))
+	await frames(30)
+	check("9: its frames load (%d) and its clock runs (%.2f to %.2f s, frame %s to %s)" % [lp.frames.size(), t0, lp.t, n0, lp.name_at(int(floor(lp.t * lp.fps)))],
+		lp.ready() and lp.t > t0 + 0.05)
+	# Reduce Motion from the Menu's switch: held on its still at once, frames let go; off again, it moves again
+	h.set_reduce_setting(true)
+	await frames(2)
+	var held_ok: bool = a0.live_hold and SL.focused == "" and lp.frames.is_empty()
+	h.set_reduce_setting(false)
+	await frames(2)
+	check("9: Reduce Motion holds it on its still and lets its frames go (%s); off, it moves again (%s, %s)" % [str(held_ok), SL.focused, str(a0.live_hold)],
+		held_ok and SL.focused == "pride" and not a0.live_hold)
+	# the main menu over the table
+	h.main_menu.visible = true
+	h._room_sync()
+	var menu_ok: bool = SL.focused == "" and a0.live_hold
+	h.main_menu.visible = false
+	h._room_sync()
+	check("9: under the main menu nothing is loaded or moving; back at the table it moves (%s)" % SL.focused, menu_ok and SL.focused == "pride")
+	# the turn passes: the pass page has no moving window, then the next seat's (Wrath's puppet) takes over
+	tap("roll")
+	await create_timer(h.reveal_at + h.SCORE_COUNT + 0.4).timeout   # the score and End Turn wait for the last die
+	tap("pass")
+	await frames(2)
+	var pass_ok: bool = h.table_live == "" and SL.focused == "" and lp.frames.is_empty()
+	tap("ready")
+	await frames(2)
+	arts = _seat_arts()
+	var w = SL.of("wrath")
+	var a1 = arts[1]
+	for f in 600:
+		await process_frame
+		if a1.puppet != null:
+			break
+	var r0: float = a1.puppet.head.rotation if a1.puppet else 0.0
+	await frames(20)
+	check("9: the pass page has none (%s); on Player 2's turn Wrath's window moves as his puppet (%s, head %.4f to %.4f rad) and Pride's is a still again" % [str(pass_ok), SL.focused, r0, a1.puppet.head.rotation if a1.puppet else 0.0],
+		pass_ok and SL.focused == "wrath" and w.ready() and a1.live and a1.puppet != null and a1.puppet.head.rotation != r0 and not arts[0].live and pride_still(arts[0]))
+	# motion off (still, headless): held on the still, no puppet, nothing loaded
+	h.animate = false
+	h._refresh()
+	await frames(2)
+	arts = _seat_arts()
+	check("9: with motion off the window holds its still: no puppet, nothing loaded (%s)" % SL.focused,
+		arts[1].live and arts[1].live_hold and arts[1].puppet == null and SL.focused == "" and w.frames.is_empty())
+	# a seat the Master holds
+	h.animate = true
+	h.s.seats[1].purgatory = true
+	h._refresh()
+	await frames(2)
+	arts = _seat_arts()
+	check("9: a seat in Purgatory (his look in its window) does not move (%s)" % SL.focused, not arts[1].live and h.table_live == "" and SL.focused == "")
+	h.s.seats[1].purgatory = false
+	h.animate = false
+	h._refresh()
+
+
+func pride_still(a) -> bool:
+	return a != null and a.tex != null and a.tex.resource_path.ends_with("pride_window.png")
