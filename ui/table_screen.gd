@@ -172,10 +172,6 @@ const SHARE_NAMES := {"glance": "Glance", "hubris": "Hubris", "whisper": "Whispe
 const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": "Cut a Deal", "whisper": "Whisper",
 	"allure": "Allure", "glance": "Glance", "grasp": "Grasp", "hubris": "Hubris", "superiority": "Superiority",
 	"feast": "Feast", "bite": "Bite", "drip": "Slow Drip", "aura": "Aura"}
-## A step's name on the line under the score where the full name leaves that step wider than the line (Stage 8; Ben's
-## card, "Short name when tight (Rec.)": on the SE "Cut a Deal +20 → 800" becomes "Deal +20 → 800"). Used only for a
-## step that does not fit with its full name.
-const LINE_TIGHT := {"Cut a Deal": "Deal"}
 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
 ## The pages whose words and picture sit centered in the height the page leaves them, not at its top, set per page
@@ -223,7 +219,7 @@ var s                        # the match (game/state.gd)
 var rng = null               # set before the screen enters the tree to script the dice; else random
 var sins: Array = []         # set to fix the Sins; else dealt at random
 var view := "handover"       # handover (pass the phone), turn (roll, swap, Gambit, turn over, winner), ability
-var note := ""               # what the roll did, in a sentence (the log has it; the screen shows the short form, _roll_short)
+var note := ""               # what the roll did, in a sentence (the log has it; the ledger shows the short form, _roll_note)
 var last_r := {}             # the turn player's last settled roll, as Rules returned it
 var event := ""              # who did what to whom, in one line; the result card and the log show it
 var act := {}                # the ability being set up: key, by (seat), args (the choices so far), back (the view to return to)
@@ -232,8 +228,7 @@ var log = MatchLog.new()     # every move of this match
 var shares: Array = []       # a seat: [what an ability added to their last roll ("Glance +60", or ""), points of it that last_score leaves out (Slow Drip)]
 var roll_before := 0         # the turn player's points before their roll
 var roll_after := 0          # ... and right after it is scored (the big +N on the table is the difference)
-var turn_steps: Array = []   # each later change to the turn player's points this turn: [label, change] ("die", -50; "Feast", 90)
-var line_whole := true       # score_line's last line kept every step whole (false: a step wider than the line, see there)
+var turn_steps: Array = []   # each later change to the turn player's points this turn: [label, change] ("Buy a die", -50; "Feast", 90)
 var copied := ""             # the text Copy log last put on the clipboard
 var dealt := false           # the table has been shown this match: the Sins are dealt or picked
 var picking := false         # the players are picking their Sins, in seat order
@@ -318,7 +313,8 @@ var returned := ""              # the pass page's line when a lent die went back
 var take_btn: Button
 var final_seen := ""            # the final round's leader and score last written in the match log
 var title: Label             # the page's heading: the hint line on the turn screen, the title of a page
-var text: Label              # the line under it: the roll's short note on the turn screen, the instruction on a page
+var text: Label              # under the score: "from 630", or the dice before the roll (the turn screen); the instruction on a page
+var ledger_node: Control     # the score ledger on the table (Stage 8g), or null
 var buttons: Control         # the page's buttons at the bottom
 var safe_l := 0.0              # the safe area's insets, in viewport units (_apply_safe): this whole screen sits inside them,
 var safe_t := 0.0              # ... and only the backgrounds and dimmers (bleeds) reach out under the status bar and home bar
@@ -1352,7 +1348,7 @@ func _on_buy() -> void:
 		note = "You bought a die for %d. You roll it from your next turn." % int(s.cfg.die_cost)
 		event = ""
 		_log(s.turn, "bought a die for %d" % int(s.cfg.die_cost), before, snap)
-		_turn_step("die", s.seats[s.turn].points - before)
+		_turn_step("Buy a die", s.seats[s.turn].points - before)
 		flies.append({"from": "pot", "to": "bought", "face": 0})
 		var g := Rules.vig_seat(s, s.turn)
 		if g >= 0:
@@ -1494,111 +1490,138 @@ func _spark_face() -> int:
 	return best
 
 
-## A change to the turn player's points after their roll: shown on the line under the score (Stage 7e B1).
+## A change to the turn player's points after their roll: a row of the score ledger (Stage 7e B1; Stage 8g).
 func _turn_step(label: String, change: int) -> void:
 	if change != 0 and (s.phase == Rules.GAMBIT or s.phase == Rules.END):
 		turn_steps.append([label, change])
 
 
-## A signed number for the line under the score: + or the minus sign (Ben's card B1: "740 → 830 · −50 die → 780").
+## A signed amount in the score ledger: + or the minus sign ("+150", "−50").
 static func _signed_line(n: int) -> String:
-	return "+%d" % n if n >= 0 else "−%d" % -n
+	if n == 0:
+		return "0"   # as the big number writes it (_sgn): a roll that scored nothing is Roll 0, not +0
+	return "+%d" % n if n > 0 else "−%d" % -n
 
 
-## The line under the score after the roll (Stage 7e, Ben's card B1): the roll, from the points before it to after it,
-## what it did, then each later change spelled out with the total after it ("740 → 830 · −50 die → 780"; "780 → 800 ·
-## Feast +90 → 890"). If the change list leaves a total that is not the player's points, it says so in the log and the
-## line ends on the real total. In Purgatory the roll part is "740, no score this turn".
-## A roll's own bonus sits in brackets with the roll, in +N style (Stage 8; Ben's card, "In brackets (Rec.)"): "610 →
-## 750 (Slow Drip +40) · Aura +10 → 760", "(Hubris +80)", "(Hubris lost)", "(copied 6)". The big number stays the roll's
-## +N, bonus included. Other roll notes (Slowed, Out of Purgatory) stay sentences, as a step of their own (_roll_short).
-## Shortened only when it does not fit its rect (one line on a roomy table, two on a tight one): first the roll's
-## sentences go, then its bracket, then the steps keep their labels with one total at the end, then they are counted.
-## Broken only between steps, at a " · ", never inside one (Stage 7f, Ben's card 2, "Keep steps whole"): the line comes
-## back with its breaks in it (a break takes the place of the " · "), and its label does not wrap (_table_v2). A step
-## wider than the whole line with its full name takes its short name (LINE_TIGHT; Stage 8, Ben's card "Short name when
-## tight (Rec.)"): "Deal +20 → 800" on the SE; the full name wherever it fits.
-func score_line(i: int, wpt: float, lines: int) -> String:
+## The score ledger's rows (Stage 8g; Ben's cards "A: ledger (Rec.)" and "19–20 pt, bone (Rec.)"): the roll first
+## ("Roll", +150), then each later change to the turn player's points this turn, in order ("Feast" +90, "Buy a die" −50).
+## The roll's own bonus is part of the Roll row (it equals the big number) and is said in a note under it ("incl. Slow
+## Drip +40"), as are Slowed and Out of Purgatory, so the rows still add up to the total. Returns {rows: [[label,
+## change]], note, from, total}. The sums check: from and the rows must make the player's points; if they do not, it
+## says so in the log and the total is the player's real points (the rows then do not add up, and the check says so).
+func ledger(i: int) -> Dictionary:
 	var p = s.seats[i]
-	var head: String = "%d, no score this turn" % roll_before if p.purgatory else "%d → %d" % [roll_before, roll_after]
-	var bonus := "" if p.purgatory else _roll_bonus(i)
-	var rs := "" if p.purgatory else _roll_short(i)
-	var total: int = roll_after
-	var steps := []   # [name, change, total after it]
+	var rows: Array = [["Roll", roll_after - roll_before]]
+	var run: int = roll_after
 	for st in turn_steps:
-		total += int(st[1])
-		steps.append([str(st[0]), int(st[1]), total])
-	var off := -1     # the steps leave a total that is not the player's points: the line ends on the real one
-	if total != p.points:
-		push_error("the line under the score: the steps add up to %d, the player has %d (%s)" % [total, p.points, str(turn_steps)])
-		off = p.points
-		total = p.points
-	var each := []
-	var labels := []
-	for st in steps:
-		each.append(_line_step(st[0], st[1], st[2], wpt))
-		labels.append(_line_step(st[0], st[1], -1, wpt))
-	if off >= 0:
-		each.append("→ %d" % off)
-		labels.append("→ %d" % off)
-	var lead: String = head if bonus == "" else "%s %s" % [head, bonus]
-	var tries := []   # each a list of steps, joined by " · "
-	tries.append([lead] + ([rs] if rs != "" else []) + each)
-	tries.append([lead] + each)
-	if bonus != "":
-		tries.append([head] + each)
-	if labels.size() > 1:
-		var short: Array = [head] + labels
-		if not str(labels[-1]).begins_with("→"):
-			short[-1] = "%s → %d" % [short[-1], total]
-		tries.append(short)
-		tries.append([head, "%d changes → %d" % [labels.size(), total]])
-	line_whole = true
-	for t in tries:
-		var packed := _steps_in_lines(t, wpt, lines)
-		if packed != "":
-			return packed
-	# a guard, not a form the line is meant to take: a step is meant to fit the narrowest supported line, with its short
-	# name where it has one (test_stage8a checks each ability's step at its widest numbers). If one does not, it says so
-	# and wraps rather than run out of its rect. OPEN for Ben (Stage 8a): on the SE, Superiority's and Slow Drip's step at
-	# a four-digit total ("Superiority −40 → 1000") is wider than the line and has no short name, so it lands here.
-	line_whole = false
-	push_error("the line under the score: no form fits %d line(s) of %.0f pt with every step whole: %s" % [lines, wpt, " · ".join(tries[-1])])
-	return " · ".join(tries[-1])
+		rows.append([str(st[0]), int(st[1])])
+		run += int(st[1])
+	if run != p.points:
+		push_error("the score ledger: from %d the rows add up to %d, the player has %d (%s)" % [roll_before, run, p.points, str(turn_steps)])
+	return {"rows": rows, "note": _roll_note(i), "from": roll_before, "total": p.points}
 
 
-## One step of the line under the score: "Feast +90 → 870", "−50 die → 820", or without its total (after -1) "Feast
-## +90". Its full name, unless that leaves the step wider than the whole line (wpt points) and it has a short name.
-func _line_step(name: String, change: int, after: int, wpt: float) -> String:
-	var said := func(nm: String) -> String:
-		var lab: String = "%s %s" % [_signed_line(change), nm] if nm == "die" else "%s %s" % [nm, _signed_line(change)]
-		return lab if after < 0 else "%s → %d" % [lab, after]
-	var full: String = said.call(name)
-	if LINE_TIGHT.has(name) and garamond.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x > px(wpt):
-		return said.call(LINE_TIGHT[name])
-	return full
+## Fills the ledger's column (Stage 8g): the rows, the note under the Roll row, the rule and TOTAL, from its top down.
+## band_busy: the band holds a card or PURGATORY, so the ledger ends above the band (Ben's card: it never collides with
+## the band or the dice). Where its full form does not fit its room it is shortened, in this order: the note goes; the
+## oldest rows are merged into one "Earlier" row (their sum), until one row is left; then TOTAL alone; else nothing.
+## The rows always add up to TOTAL. The form used is the node's meta "form" (the tests and the captures read it).
+func _fill_ledger(i: int, band_busy: bool) -> void:
+	if ledger_node == null or not is_instance_valid(ledger_node):
+		return
+	for c in ledger_node.get_children():
+		ledger_node.remove_child(c)
+		c.queue_free()
+	var lg := ledger(i)
+	var room: float = lay.t_ledger.size.y
+	if band_busy:
+		room = minf(room, lay.t_band.position.y - LEDGER_FOOT_GAP - lay.t_ledger.position.y) if lay.roomy else 0.0
+	var total_h: float = _tight(cinzel_bold, fpx(LEDGER_TOTAL_PT), 0.2, 0.25).get_height(fpx(LEDGER_TOTAL_PT)) / pt_k
+	var rule_h: float = LEDGER_RULE[0] + LEDGER_RULE[1] + LEDGER_RULE[2]
+	var rows: Array = lg.rows.duplicate(true)
+	# the note on as few lines as the column takes, broken only between its parts (" · ")
+	var note := ""
+	for part in str(lg.note).split(" · ", false):
+		var tryl: String = part if note == "" else note + " · " + part
+		var last_line: String = tryl.get_slice("\n", tryl.count("\n"))
+		if note != "" and garamond.get_string_size(last_line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_NOTE_PT)).x > px(lay.t_ledger.size.x):
+			tryl = note + "\n" + part
+		note = tryl
+	var form := "full" if note == "" else "full_note"
+	var need := func(rs: Array, nt: String) -> float:
+		return rs.size() * LEDGER_ROW + (LEDGER_NOTE_ROW * (nt.count("\n") + 1) if nt != "" else 0.0) + rule_h + total_h
+	if need.call(rows, note) > room and note != "":
+		note = ""
+		form = "no_note"
+	while need.call(rows, note) > room and rows.size() > 1:
+		rows = [["Earlier", int(rows[0][1]) + int(rows[1][1])]] + rows.slice(2)
+		form = "earlier"
+	if need.call(rows, note) > room:
+		rows = []
+		form = "total" if total_h <= room else "none"
+	ledger_node.set_meta("form", form)
+	ledger_node.set_meta("room", room)
+	ledger_node.visible = form != "none"
+	if form == "none":
+		return
+	var w: float = lay.t_ledger.size.x
+	var aw := 0.0   # the amounts' column: as wide as the widest amount, so the figures line up on the right
+	for r in rows:
+		aw = maxf(aw, garamond.get_string_size(_signed_line(int(r[1])), HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_PT)).x / pt_k)
+	aw = ceilf(aw) + 1.0
+	var y := 0.0
+	for k in rows.size():
+		var lab := _ledger_label(str(rows[k][0]), LEDGER_PT, MUTED)
+		lab.set_meta("ledger_label", true)
+		_put(ledger_node, lab, Rect2(0, y, w - aw - 8.0, LEDGER_ROW))
+		var amt := _ledger_label(_signed_line(int(rows[k][1])), LEDGER_PT, BONE)
+		amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		amt.set_meta("ledger_amount", int(rows[k][1]))
+		_put(ledger_node, amt, Rect2(w - aw, y, aw, LEDGER_ROW))
+		y += LEDGER_ROW
+		if k == 0 and note != "":
+			var nl := _ledger_label(note, LEDGER_NOTE_PT, MUTED)
+			nl.set_meta("ledger_note", true)
+			_put(ledger_node, nl, Rect2(0, y, w, LEDGER_NOTE_ROW * (note.count("\n") + 1)))
+			y += LEDGER_NOTE_ROW * (note.count("\n") + 1)
+	if not rows.is_empty():
+		var rule := ColorRect.new()
+		rule.color = Color(MUTED, 0.6)
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rule.set_meta("ledger_rule", true)
+		_put(ledger_node, rule, Rect2(0, y + LEDGER_RULE[0], w, LEDGER_RULE[1]))
+		y += rule_h
+	var tw := _cinzel_label("TOTAL", LEDGER_TOTAL_WORD_PT, Kit.ink("label"), true)
+	tw.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_put(ledger_node, tw, Rect2(0, y, w * 0.5, total_h))
+	var tv := _cinzel_label(str(lg.total), LEDGER_TOTAL_PT, Kit.ink("score"), true)
+	tv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tv.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tv.set_meta("ledger_total", int(lg.total))
+	_put(ledger_node, tv, Rect2(w * 0.5, y, w * 0.5, total_h))
+	var sum: int = int(lg.from)
+	for r in rows:
+		sum += int(r[1])
+	if not rows.is_empty() and sum != int(lg.total):
+		push_error("the score ledger as drawn: from %d the rows make %d, TOTAL says %d" % [lg.from, sum, lg.total])
 
 
-## The steps joined by " · " in at most this many lines of Garamond 16 at this width (points), each line as full as it
-## goes; where a line breaks, the break takes the place of the " · " ("630 → 780 · Feast +90" over "−50 die → 820");
-## "" if a step alone is wider than the width or the steps need more lines.
-func _steps_in_lines(steps: Array, wpt: float, lines: int) -> String:
-	var fs := fpx(16)
-	var out := []
-	var line := ""
-	for st in steps:
-		var t: String = st if line == "" else line + " · " + st
-		if garamond.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= px(wpt):
-			line = t
-			continue
-		if line == "":
-			return ""   # one step wider than the line
-		out.append(line)
-		line = st
-		if garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > px(wpt):
-			return ""
-	out.append(line)
-	return "\n".join(out) if out.size() <= lines else ""
+## The part of the ledger's column its rows fill, global (the column runs on down to the dice, mostly empty).
+func _ledger_ink(n: Control) -> Rect2:
+	var r := Rect2()
+	for c in n.get_children():
+		if c is Control and c.visible:
+			r = c.get_global_rect() if r.size == Vector2.ZERO else r.merge(c.get_global_rect())
+	return r
+
+
+## A ledger row's words: EB Garamond with its line trimmed to the row's pitch (LEDGER_ROW at 20, LEDGER_NOTE_ROW at 16).
+func _ledger_label(t: String, pts: float, col: Color) -> Label:
+	var l := _garamond_label(t, pts, col)
+	l.add_theme_font_override("font", _tight(garamond, fpx(pts), 0.16, 0.1))
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
 
 
 func _clear_flash() -> void:
@@ -1990,43 +2013,30 @@ func _leader(shown := false) -> int:
 	return -1 if best < 0 or pts[best] == 0 else best
 
 
-## The roll's own bonus, in brackets with the roll on the line under the score (Stage 8; Ben's card, "In brackets
-## (Rec.)"): "(Slow Drip +40)", "(Hubris +80)", "(Hubris lost)", "(copied 6)", "(Whisper +20)"; "" for none. One ability a
-## turn, so a roll has at most one.
-func _roll_bonus(i: int) -> String:
+## The note under the ledger's Roll row (Stage 8g): what the roll's own number includes, and the roll's notes that are not
+## points; "" for none. "incl. Slow Drip +40", "incl. Hubris +80", "Hubris lost", "incl. copied 6", "incl. Whisper +20",
+## "Slowed", "Out of Purgatory", joined by " · " where a roll has two (Slowed with Hubris). One ability a turn, so a roll
+## has at most one bonus. The match log keeps the full sentences.
+func _roll_note(i: int) -> String:
 	if i != s.turn or last_r.is_empty() or s.phase == Rules.FATE or s.phase == Rules.SWAP:
 		return ""
 	var r := last_r
 	var bits := []
 	if r.get("hubris", "") == "won":
-		bits.append("Hubris %s" % _signed_line(int(s.cfg.hubris_win_add)))
+		bits.append("incl. Hubris %s" % _signed_line(int(s.cfg.hubris_win_add)))
 	elif r.get("hubris", "") == "lost":
 		bits.append("Hubris lost")
 	if r.get("glance", 0) > 0:
-		bits.append("copied %d" % r.glance)
+		bits.append("incl. copied %d" % r.glance)
 	if r.get("drip", false):
-		bits.append("Slow Drip %s" % _signed_line(int(s.cfg.drip_gain)))
+		bits.append("incl. Slow Drip %s" % _signed_line(int(s.cfg.drip_gain)))
 	if bits.is_empty() and not shares[i][0].is_empty():
-		bits.append(str(shares[i][0]).replace("-", "−"))   # Lust's Whisper: "Whisper +20"
-	return "" if bits.is_empty() else "(%s)" % ", ".join(bits)
-
-
-## The roll's other notes, as sentences, a step of the line under the score (the match log has the full sentences):
-## Slowed (Lethargic Aura) and Out of Purgatory. The bonuses are in the roll's brackets (_roll_bonus).
-func _roll_short(i: int) -> String:
-	if i != s.turn or last_r.is_empty() or s.phase == Rules.FATE or s.phase == Rules.SWAP:
-		return ""
-	var r := last_r
-	var bits := []
+		bits.append("incl. " + str(shares[i][0]).replace("-", "−"))   # Lust's Whisper: "incl. Whisper +20"
 	if r.get("aura", false):
-		bits.append("Slowed: one die rolled twice.")
+		bits.append("Slowed")
 	if r.get("escaped", false):
-		bits.append("Out of Purgatory.")
-	elif r.get("purgatory", false) and Rules.lows(s.cfg, r.faces) < r.faces.size():
-		bits.append("No 1, 2 or 3: still in Purgatory.")
-	elif r.get("purgatory", false):
-		bits.append("Every die 1 to 3: Purgatory.")
-	return " ".join(bits)
+		bits.append("Out of Purgatory")
+	return " · ".join(bits)
 
 
 ## Points this seat still needs to win the final round: the leader's score less theirs, plus 1 if they sit before the
@@ -2247,8 +2257,8 @@ func _land_fx() -> void:
 ## The table's big +N counts up from +0 in steps of SCORE_COUNT_STEP after delay (the last die has landed), a tick for a
 ## step at most each TICK_GAP of the count's own time (rate-limited), and a haptic when it ends on +N. The counting stays
 ## with Reduce Motion on (it is not a movement: docs/layout-v2.md, "Motion"). Only the look counts: the match has the
-## points already. line: the line under the score, shown (faded in) when the count lands (Stage 8e); null for none.
-func _count_score(lbl: Label, n: int, delay: float, line: Control = null) -> void:
+## points already. after: "from 630" and the ledger, shown (faded in) when the count lands (Stage 8e; Stage 8g); [] for none.
+func _count_score(lbl: Label, n: int, delay: float, after: Array = []) -> void:
 	var m: int = maxi(1, int(ceil(float(n) / float(maxi(1, SCORE_COUNT_STEP)))))
 	var state := {"shown": -1, "tick_at": -INF}
 	lbl.text = "+0"
@@ -2268,8 +2278,9 @@ func _count_score(lbl: Label, n: int, delay: float, line: Control = null) -> voi
 		if is_instance_valid(lbl):
 			lbl.text = "+%d" % n
 			lbl.remove_meta("counting_to")
-		if line != null and is_instance_valid(line):
-			line.create_tween().tween_property(line, "modulate:a", 1.0, 0.15)
+		for line in after:
+			if line != null and is_instance_valid(line):
+				line.create_tween().tween_property(line, "modulate:a", 1.0, 0.15)
 		_dice_fx("", SCORE_BUZZ_MS)
 	var tw := lbl.create_tween()
 	tw.tween_interval(delay)
@@ -2481,13 +2492,13 @@ func _cinzel_label(t: String, pts: float, color: Color, bold := false) -> Label:
 	return l
 
 
-var tight_fonts := {}   # [font, size] -> the font with the empty line height above and below trimmed
+var tight_fonts := {}   # [font, size, trims] -> the font with the empty line height above and below trimmed
 
 
 ## The font at this pixel size with part of its line box trimmed (top and bottom, in ems): Cinzel's line is 1.35 em for
 ## 0.7 em capitals, so a label of it is about twice as tall as its words.
 func _tight(base: Font, size_px: int, top: float, bottom: float) -> Font:
-	var k := "%d:%d" % [base.get_instance_id(), size_px]
+	var k := "%d:%d:%s:%s" % [base.get_instance_id(), size_px, top, bottom]   # the trims too: one font at one size may be trimmed two ways (the ledger's rows)
 	if not tight_fonts.has(k):
 		var f := FontVariation.new()
 		f.base_font = base
@@ -3285,15 +3296,15 @@ func _ember_box(core: Rect2, reach: Array) -> Rect2:
 	return r
 
 
-## The rects the embers keep clear of (_ember_box), global: the score, its line and the hint while they are on this
-## page, and every button on it.
+## The rects the embers keep clear of (_ember_box), global: the score, "from 630", the ledger (the part its rows fill)
+## and the hint while they are on this page, and every button on it.
 func _keep_clear() -> Array:
 	var out: Array = []
 	if page == null or not is_instance_valid(page):
 		return out
-	for n in [score_label, text, title]:
+	for n in [score_label, text, title, ledger_node]:
 		if n != null and is_instance_valid(n) and page.is_ancestor_of(n) and n.is_visible_in_tree():
-			out.append(n.get_global_rect())
+			out.append(_ledger_ink(n) if n == ledger_node else n.get_global_rect())
 	for b in page.find_children("*", "BaseButton", true, false):
 		if b.is_visible_in_tree():
 			out.append(b.get_global_rect())
@@ -3499,9 +3510,29 @@ const INSET_TIGHT_PT := 4.0
 const NAME_INK_TOP := 3.3         # the name line (Cinzel Bold 16, centered in its 20 row): its capitals' top, from the row's top
 const NAME_INK_H := 12.0          # ... and their height
 const SCORE_INK := {56: [8.0, 42.7], 40: [6.4, 30.4]}   # the score (centered in its row, 4 taller than its size): [its digits' top from the row's top, their height]
-const LINE_INK_TOP := 4.0         # the line under the score (Garamond 16, at its 22 row's top): its digits' top
+const FROM_INK_TOP := 3.7         # "from 630" under the score (Garamond 20, at its FROM_H row's top): its ink's top (the f's), measured on the iPhone (Stage 8g; 4.0 on the iPhone Max, by pixel rounding)
+const FROM_H := 26.0              # the row of "from 630" (Garamond 20 with its line trimmed is 23; room for a descender)
 const HEAD_NAME_GAP := 8.0        # the name's foot to the score's top, ink to ink: the same as the inset
-const HEAD_LINE_GAP := 8.0        # the score's foot to its line's top, ink to ink: 8, as the name's gap (Stage 8; Ben's card, "8 pt gap (Rec.)"; it was 4)
+const HEAD_LINE_GAP := 8.0        # the score's foot to the top of "from 630", ink to ink: 8, as the name's gap (Stage 8; Ben's card, "8 pt gap (Rec.)"; it was 4)
+## The score ledger (Stage 8g; Ben, 2026-12-07: "we still need a better way to display this information. Its too tight
+## and hard to read"; his cards "A: ledger (Rec.)" and "19–20 pt, bone (Rec.)"). The big +N on the left with "from 630"
+## under it; on the right, under POT, a column: Roll +150, one row for each later change this turn in order, a thin rule,
+## then TOTAL (gold label ink) and the total (warm bone) a size up. Rows and "from 630" Garamond 20; a roll's bonus or
+## note (Slow Drip, Hubris, Slowed, Out of Purgatory) a 16 note under the Roll row, so the rows still add up to TOTAL.
+const LEDGER_W := 150.0           # the column's width, right-aligned to the pot's right edge (the widest row, Superiority −40, is 131)
+const LEDGER_PT := 20.0           # the rows' size, and "from 630"'s
+const LEDGER_ROW := 22.0          # a row's pitch (Garamond 20, its line trimmed to 22: _ledger_font)
+const LEDGER_NOTE_PT := 16.0      # a note under the Roll row
+const LEDGER_NOTE_ROW := 18.0
+const LEDGER_TOTAL_PT := 24.0     # the total, Cinzel Bold, a size up from the rows
+const LEDGER_TOTAL_WORD_PT := 16.0   # the word TOTAL, Cinzel Bold in gold label ink (its capitals stand as tall as the rows' figures)
+const LEDGER_RULE := [3.0, 1.0, 2.0]   # the rule: room above it, its thickness, room under it
+const LEDGER_TOP_GAP := 2.0       # under the pot's dish
+const LEDGER_FOOT_GAP := 2.0      # its box above the dice's boxes (TOTAL's figures sit about 2.5 inside their row, so their ink is 4.5 clear)
+## Purgatory (Stage 8g, open for Ben: "show both"): false, version B: no ledger, "780, no score this turn" at 20 under
+## the 0 (in Purgatory nothing changes a player's points after the roll: no buy, no ability). true, version A: "from 780"
+## under the 0 and the ledger, Roll 0 and TOTAL 780, above PURGATORY in the band.
+static var purg_ledger := false
 var board_flick_still := 0.0      # the swell while held: 0 its rest; the contrast check sets 1, its brightest
 var board_glow: Control           # the light node on screen now (the tests read it)
 
@@ -3829,7 +3860,7 @@ func _frames() -> Dictionary:
 		var score_y: float = name_foot + HEAD_NAME_GAP - float(s_ink[0])
 		f.t_name = Rect2(pad, pad - NAME_INK_TOP, iw - pot - 8.0, 20)
 		f.t_score = Rect2(pad, score_y, iw - pot - 8.0, sc_h)
-		f.t_line = Rect2(pad, score_y + float(s_ink[0]) + float(s_ink[1]) + HEAD_LINE_GAP - LINE_INK_TOP, iw, 22)
+		f.t_from = Rect2(pad, score_y + float(s_ink[0]) + float(s_ink[1]) + HEAD_LINE_GAP - FROM_INK_TOP, iw, FROM_H)
 		f.t_band = Rect2(pad, 65.0 + sc_h, iw, 44)   # where it was (3 higher: the dice's foot is 3 higher, and the dice keep their place under it)
 		if not land and th < ROOMY_NEED - 0.5:
 			push_error("layout: a roomy table of %.1f is under the %.1f its rows need; the dice would cover the band" % [th, ROOMY_NEED])
@@ -3837,7 +3868,7 @@ func _frames() -> Dictionary:
 		# tight: the score's digits start at the inset, as the pot does; the band is 2 under the pot
 		f.t_name = Rect2()
 		f.t_score = Rect2(pad, pad - float(s_ink[0]), 120, sc_h)
-		f.t_line = Rect2(pad + 128.0, pad - float(s_ink[0]), iw - 128.0 - pot - 8.0, sc_h)
+		f.t_from = Rect2(pad + 128.0, pad - float(s_ink[0]), iw - 128.0 - pot - 8.0, sc_h)
 		f.t_band = Rect2(pad, pad + pot + 2.0, iw, 44)
 	# the dice grow into the table's free height (4 of it kept under the band), never past five across, at most DIE_MAX,
 	# never smaller than the table's base size
@@ -3846,6 +3877,11 @@ func _frames() -> Dictionary:
 	f.die = floorf(maxf(base_die, minf(minf(DIE_MAX, across), base_die + maxf(0.0, free - 4.0))))
 	f.t_pot = Rect2(tw - pad - pot, pad, pot, pot)
 	f.t_dice = Rect2(pad, th - pad - f.die, iw, f.die)
+	# the ledger's column (Stage 8g): right-aligned to the pot, from under its dish (roomy) or the band's top (tight: the
+	# dish reaches the band) down to above the dice. While the band holds a card or PURGATORY it ends above the band
+	# (_fill_ledger)
+	var lt: float = (f.t_pot.end.y + LEDGER_TOP_GAP) if roomy else f.t_band.position.y
+	f.t_ledger = Rect2(pad + iw - LEDGER_W, lt, LEDGER_W, f.t_dice.position.y - LEDGER_FOOT_GAP - lt)
 	f.card = Rect2(f.table.position + f.t_band.position, f.t_band.size)
 	return f
 
@@ -3915,6 +3951,7 @@ func _page_turn() -> void:
 	var card := _table_card()
 	if card != null:
 		_place_card(ui, card)
+		_fill_ledger(focus, true)   # the card holds the band: the ledger ends above it (Stage 8g)
 	# the one instruction: the hint line
 	title = _garamond_label("", 16, BONE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3957,16 +3994,16 @@ func _page_turn() -> void:
 		# after count"); with Reduce Motion on it comes with the score (the count still runs there, but nothing is held
 		# back for it)
 		var line_waits: bool = counts and not reduce_motion
-		for n in [score_label, text, token_row, bottom]:
+		for n in [score_label, text, ledger_node, token_row, bottom]:
 			if n != null and is_instance_valid(n):
 				n.modulate.a = 0.0
-				if n == text and line_waits:
-					continue   # _count_score shows it
+				if (n == text or n == ledger_node) and line_waits:
+					continue   # _count_score shows them
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
 				tw.tween_property(n, "modulate:a", 1.0, 0.15)
 		if counts:
-			_count_score(score_label, big_n, reveal_at, text if line_waits else null)
+			_count_score(score_label, big_n, reveal_at, [text, ledger_node] if line_waits else [])
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
 		# the table, so a second tap on Roll lands on nothing
 		locked = []
@@ -4807,13 +4844,13 @@ func _table_v2(i: int) -> Control:
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		_put(t, nm, lay.t_name)
-	# the big number (warm bone, flat: leaf is for headings): the roll's value after it, else your points; the line;
-	# PURGATORY in the band
+	# the big number (warm bone, flat: leaf is for headings): the roll's value after it, else your points; under it "from
+	# 630" (or what the dice are before the roll), at 20; the ledger on the right (Stage 8g); PURGATORY in the band
 	var big := str(p.points)
 	var big_col := Kit.ink("score")
 	var line := ""
 	var line_col := MUTED
-	var stepped := false   # the line is score_line's, broken by it only between steps
+	var with_ledger := false
 	if s.phase == Rules.FATE:
 		var n: int = p.dice - (1 if p.glance > 0 else 0)
 		line = "In Purgatory" if p.purgatory else "%s ready" % dice_text(n) + (", plus a copied %d" % p.glance if p.glance > 0 else "")
@@ -4821,19 +4858,25 @@ func _table_v2(i: int) -> Control:
 	elif s.phase == Rules.SWAP:
 		line = "Swap before scoring"
 	elif p.purgatory:
-		# after an ability too: the same look as after a buy (Ben's card B1; the result's sentence is in the hint)
+		# nothing changes a player's points after a roll in Purgatory (no buy, no ability): version B says so in a
+		# sentence, version A keeps the ledger (purg_ledger; Stage 8g, both shown to Ben)
 		big = "0"
-		line = score_line(i, lay.t_line.size.x, 1 if lay.roomy else 2)
-		stepped = true
+		with_ledger = purg_ledger
+		line = ("from %d" % roll_before) if with_ledger else ("%d, no score this turn" % roll_before)
 		line_col = DANGER
 	else:
 		big = _sgn(roll_after - roll_before)   # the roll's own value, after every later change too (Ben's card B1)
-		line = score_line(i, lay.t_line.size.x, 1 if lay.roomy else 2)
-		stepped = true
+		line = "from %d" % roll_before
+		with_ledger = true
 	var score := _cinzel_label(big, float(lay.score_pt), big_col, true)
 	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	score.set_meta("score", true)
-	_put(t, score, lay.t_score)
+	var sr: Rect2 = lay.t_score
+	if with_ledger and lay.roomy:
+		sr.size.x = minf(sr.size.x, lay.t_ledger.position.x - 8.0 - sr.position.x)   # its box stops short of the ledger's column (Stage 8g)
+	_put(t, score, sr)
+	if cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x > px(sr.size.x) + 0.5:
+		push_error("the table: the score '%s' is wider than its %.0f pt box" % [big, sr.size.x])
 	banner = null
 	if p.purgatory and s.phase == Rules.END:
 		banner = _cinzel_label("PURGATORY", 40, DANGER, true)
@@ -4841,12 +4884,26 @@ func _table_v2(i: int) -> Control:
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		Kit.gilt(banner, true)   # engraved in red
 		_put(t, banner, lay.t_band)
-	text = _garamond_label(line, 16, line_col)
-	# the score's line is broken by score_line, at a " · " only (Stage 7f): no wrapping of its own; the other lines here
-	# are one short phrase
-	text.autowrap_mode = TextServer.AUTOWRAP_OFF if stepped and line_whole else TextServer.AUTOWRAP_WORD_SMART
+	# "from 630" and the lines before the roll: one short phrase at 20 (Ben's card "19–20 pt, bone (Rec.)"), on one line;
+	# beside the ledger it keeps clear of the ledger's column
+	text = _garamond_label(line, LEDGER_PT, line_col)
+	text.autowrap_mode = TextServer.AUTOWRAP_OFF
 	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP if lay.roomy else VERTICAL_ALIGNMENT_CENTER
-	_put(t, text, lay.t_line)
+	text.set_meta("from_line", true)
+	var fr: Rect2 = lay.t_from
+	if with_ledger and lay.roomy:
+		fr.size.x = lay.t_ledger.position.x - 8.0 - fr.position.x
+	_put(t, text, fr)
+	if garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_PT)).x > px(fr.size.x) + 0.5:
+		push_error("the table: '%s' is wider than its %.0f pt row" % [line, fr.size.x])
+	ledger_node = null
+	if with_ledger:
+		ledger_node = Control.new()
+		ledger_node.name = "Ledger"
+		ledger_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ledger_node.set_meta("ledger", true)
+		_put(t, ledger_node, lay.t_ledger)
+		_fill_ledger(i, banner != null)
 	# the pot: the spare dice, an object dice fly to and from
 	var pot := _Bowl.new()   # a round dish, drawn: not one more box on the table
 	pot.mouse_filter = Control.MOUSE_FILTER_IGNORE

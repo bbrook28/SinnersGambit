@@ -153,6 +153,17 @@ func gold() -> String:
 	return " ".join(_seen(h.panels[h.s.turn].node))
 
 
+## The score ledger as it reads, its words in order ("Roll +90 Buy a die −50 TOTAL 40"); "" when there is none (Stage 8g).
+func ledger_text() -> String:
+	if h.ledger_node == null or not is_instance_valid(h.ledger_node) or not h.ledger_node.visible:
+		return ""
+	var out := []
+	for c in h.ledger_node.get_children():
+		if c is Label and c.visible:
+			out.append(c.text.replace("\n", " "))
+	return " ".join(out)
+
+
 func _initialize() -> void:
 	await test_howto()
 	await test_picker()
@@ -220,6 +231,7 @@ func _initialize() -> void:
 	await test_stage8_motion()
 	await test_stage8e()
 	await test_stage8f()
+	await test_stage8g()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -277,7 +289,7 @@ func test_first_turn() -> void:
 		and words("buy") == "Buy a die · After your roll" and h.title.text == "Roll your dice." and words("strike").begins_with("Vengeful Strike · ") and not can_tap("strike"))
 	check("the old explanations are gone from the page: no Supply line, no LEADING or TIER tags", not shown().contains("Supply") and not shown().contains("LEADING") and not shown().contains("TIER"))
 	tap("roll")
-	check("the roll: +90 as the big number, 0 → 90 under it, and three dice (%s)" % gold(), gold().contains("+90") and gold().contains("0 → 90") and h.panels[0].points.text == "90" and h.n_dice(0).size() == 3)
+	check("the roll: +90 as the big number, from 0 under it, Roll +90 and TOTAL 90 in the ledger, and three dice (%s / %s)" % [gold(), ledger_text()], gold().contains("+90") and h.text.text == "from 0" and ledger_text() == "Roll +90 TOTAL 90" and h.panels[0].points.text == "90" and h.n_dice(0).size() == 3)
 	check("after the roll: Buy die (50 points), Spark (No 5 or 6: Wrath's own turn), Strike (At 350), End turn (%s, %s, %s)" % [words("buy"), words("spark"), words("strike")],
 		can_tap("buy") and can_tap("pass") and words("buy") == "Buy a die · -50, 4 dice next turn" and words("strike") == "Vengeful Strike · At 350" and words("spark") == "Spark of Rage · No 5 or 6"
 		and h.btn.pass.text == "End turn" and h.title.text == "One ability, then end your turn." and acts() == 2)
@@ -442,7 +454,7 @@ func test_abilities() -> void:
 	check("Cancel: nothing declared, the plain Roll is back", h.act.is_empty() and h.btn.roll.text == "Roll 3 dice" and h.log.entries.is_empty())
 	tap("hubris")
 	tap("roll")
-	check("Roll with Hubris declares it as the dice are rolled; 60 beats 50: +140, its bonus in brackets with the roll, (Hubris +80) (Stage 8) (%s)" % gold(), gold().contains("+140") and gold().contains("0 → 140 (Hubris +80)") and h.panels[0].points.text == "140"
+	check("Roll with Hubris declares it as the dice are rolled; 60 beats 50: +140, its bonus a note under the Roll row, incl. Hubris +80 (Stage 8g) (%s)" % ledger_text(), gold().contains("+140") and ledger_text().begins_with("Roll +140 incl. Hubris +80 ") and h.panels[0].points.text == "140"
 		and h.log.lines()[0].contains("declared Hubris"))
 	check("no Hubris words still say the score doubles", not (h.event + shown() + h.Sins.card("hubris").text).contains("doubl"))
 
@@ -454,7 +466,7 @@ func test_abilities() -> void:
 	tap("glance")
 	check("armed: Roll with Glance, and the die it copies (%s)" % words("roll"), words("roll") == "Roll with Glance · One die shows Player 1's 6." and words("glance").begins_with("Green-Eyed Glance") and not words("glance").contains("Cancel") and words("back") == "Cancel")
 	tap("roll")
-	check("1, 2 and the copied 6: 60, not Purgatory, and still three dice; (copied 6) with the roll (%s)" % gold(), h.panels[1].points.text == "60" and h.n_dice(1).size() == 3 and can_tap("pass") and gold().contains("0 → 60 (copied 6)"))
+	check("1, 2 and the copied 6: 60, not Purgatory, and still three dice; incl. copied 6 under the Roll row (%s)" % ledger_text(), h.panels[1].points.text == "60" and h.n_dice(1).size() == 3 and can_tap("pass") and ledger_text().begins_with("Roll +60 incl. copied 6 "))
 	check("the match log has the use: who was copied and which face", h.log.lines().slice(-2) == [
 		"R1 Player 2 (Envy): used Green-Eyed Glance: one die of the next roll is not rolled and shows 6, copied from Player 1. [+0, total 0]",
 		"R1 Player 2 (Envy): rolled 1, 2, 6, scored 60, Glance +60 [+60, total 60]"])
@@ -759,12 +771,12 @@ func test_display() -> void:
 	tap("glance")
 	check("Glance armed: its row says what to tap, Cancel beside it; Grasp says Glance is armed (%s)" % words("grasp"), words("glance").begins_with("Green-Eyed Glance") and not words("glance").contains("Cancel") and words("back") == "Cancel" and words("grasp") == "Jealous Grasp · Glance is armed")
 	tap("roll")
-	check("the score shows the copied die: +60, (copied 6) with the roll (%s)" % gold(), gold().contains("+60") and gold().contains("0 → 60 (copied 6)"))
+	check("the score shows the copied die: +60, incl. copied 6 under the Roll row (%s)" % ledger_text(), gold().contains("+60") and ledger_text().begins_with("Roll +60 incl. copied 6 "))
 
 	await screen([4, 1, 1], 1, false, ["sloth", "wrath", "gluttony", "envy"])
 	tap("ready")
 	tap("roll")
-	check("Slow Drip: +80, (Slow Drip +40) with the roll (%s)" % gold(), gold().contains("+80") and gold().contains("0 → 80 (Slow Drip +40)") and h.panels[0].points.text == "80")
+	check("Slow Drip: +80, incl. Slow Drip +40 under the Roll row (%s)" % ledger_text(), gold().contains("+80") and ledger_text() == "Roll +80 incl. Slow Drip +40 TOTAL 80" and h.panels[0].points.text == "80")
 
 	await screen([6, 5, 1,  1, 2, 3], 1, false, ["wrath", "lust", "gluttony", "pride"])
 	turns(1)
@@ -3520,8 +3532,10 @@ func test_frames_doc() -> void:
 			for k in names:
 				got[k] = f[names[k]]
 			var tp: Vector2 = f.table.position
-			for k in (["name"] if f.roomy else []) + ["score", "line", "pot"]:
+			for k in (["name"] if f.roomy else []) + ["score", "pot"]:
 				got["table: " + k] = Rect2(tp + f["t_" + k].position, f["t_" + k].size)
+			got["table: from N"] = Rect2(tp + f.t_from.position, f.t_from.size)   # Stage 8g: "from 630" (it was the line)
+			got["table: ledger (column)"] = Rect2(tp + f.t_ledger.position, f.t_ledger.size)
 			got["table: band (card, PURGATORY)"] = f.card
 			got["table: dice (die %d)" % int(f.die)] = Rect2(tp + f.t_dice.position, f.t_dice.size)
 			for i in seats_n:
@@ -4848,22 +4862,22 @@ func test_stage7e() -> void:
 	await frames()
 	check("7e B2: and on the next player's turn Wrath's roll shows it ringed", _ringed_dice(h.panels[0].roll) == 1)
 
-	# B1: "+N" stays the roll's value after every change; the line spells each change out with the total after it
+	# B1: "+N" stays the roll's value after every change; the ledger spells each change out, then the total (Stage 8g)
 	await screen([4, 5, 1,  1, 1, 5])
 	tap("ready")
 	tap("roll")
-	check("7e B1: after the roll, +90 over 0 → 90 (%s / %s)" % [_score_text(), h.text.text], _score_text() == "+90" and h.text.text == "0 → 90")
+	check("7e B1: after the roll, +90 from 0; Roll +90, TOTAL 90 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+90" and h.text.text == "from 0" and ledger_text() == "Roll +90 TOTAL 90")
 	tap("buy")
-	check("7e B1: after a buy, +90 over 0 → 90 · −50 die → 40 (%s / %s)" % [_score_text(), h.text.text], _score_text() == "+90" and h.text.text == "0 → 90 · −50 die → 40")
+	check("7e B1: after a buy, +90 from 0; Roll +90, Buy a die −50, TOTAL 40 (%s / %s)" % [_score_text(), ledger_text()], _score_text() == "+90" and ledger_text() == "Roll +90 Buy a die −50 TOTAL 40")
 	await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	give(0, 400)
 	tap("ready")
 	tap("roll")
 	tap("feast")
 	tap("confirm")
-	check("7e B1: after Feast, the same look: +150 over 400 → 550 · Feast +90 → 640 (%s / %s)" % [_score_text(), h.text.text], _score_text() == "+150" and h.text.text == "400 → 550 · Feast +90 → 640" and h.text.visible)
+	check("7e B1: after Feast, the same look: +150 from 400; Roll +150, Feast +90, TOTAL 640 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+150" and h.text.text == "from 400" and ledger_text() == "Roll +150 Feast +90 TOTAL 640" and h.text.visible)
 	tap("buy")
-	check("7e B1: and a buy after it adds its own step (%s)" % h.text.text, h.text.text == "400 → 550 · Feast +90 → 640 · −50 die → 590" and h.s.seats[0].points == 590)
+	check("7e B1: and a buy after it adds its own row (%s)" % ledger_text(), ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 590" and h.s.seats[0].points == 590)
 
 
 ## The big number on the table now.
@@ -5050,35 +5064,8 @@ func test_stage7f() -> void:
 		check("7f 1: %s, setup: top-aligned, one spacer under its block (%d)" % [dev, sp.size()], col != null and not col.has_meta("centered") and sp.size() == 1)
 	TableScreen.fake_device = ""
 
-	# 2, "Keep steps whole": the line under the score breaks only at a " · ", on every supported size, each line inside
-	# its rect (the SE's own line checks were dropped in Stage 8: Ben, "Drop the SE test"; the SE is not designed for)
-	for dev in TableScreen.SUPPORTED:
-		await table_at(dev, 0, [4, 5, 6], ["gluttony", "lust", "wrath", "pride"])
-		tap("roll")
-		tap("feast")
-		tap("confirm")
-		tap("buy")
-		await frames()
-		var t: String = h.text.text
-		var flat: String = t.replace("\n", " · ")
-		var lines: PackedStringArray = t.split("\n")
-		var wide := []
-		for ln in lines:
-			var w: float = h.garamond.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x
-			if w > h.text.size.x + 0.5:
-				wide.append("%s %.0f > %.0f" % [ln, w, h.text.size.x])
-		var ends_ok := true   # a break takes the place of a " · ": no line starts or ends on a dot
-		for ln in lines:
-			ends_ok = ends_ok and not ln.ends_with("·") and not ln.begins_with("·") and ln == ln.strip_edges()
-		check("7f 2: %s, Feast then a buy: %s; broken only where a dot was, every line inside the rect, no wrapping of its own, at most %d line(s) (%s)" % [dev, t.replace("\n", " / "), 1 if h.lay.roomy else 2, "; ".join(wide)],
-			flat == "630 → 780 · Feast +90 → 870 · −50 die → 820")
-		check("7f 2: %s: the breaks and the rect (%s)" % [dev, t.replace("\n", " / ")], ends_ok and wide.is_empty() and not flat.contains("\n") and h.text.autowrap_mode == TextServer.AUTOWRAP_OFF
-			and lines.size() <= (1 if h.lay.roomy else 2) and h.text.get_line_count() == lines.size())
-	TableScreen.fake_device = ""
-	# the packer itself: a step never split, "" when one step is wider than the line or the steps need too many lines
-	var two: String = h._steps_in_lines(["630 → 780", "Feast +90 → 870", "−50 die → 820"], 200.0, 2)
-	check("7f 2: the packer breaks only where a dot was (%s)" % two.replace("\n", " / "), two == "630 → 780 · Feast +90 → 870\n−50 die → 820")
-	check("7f 2: the packer refuses a step wider than the line, and too many lines", h._steps_in_lines(["630 → 780 · a very long step indeed"], 60.0, 2) == "" and h._steps_in_lines(["630 → 780", "Feast +90 → 870", "−50 die → 820"], 70.0, 2) == "")
+	# 2, "Keep steps whole": the line under the score is gone with Stage 8g (the ledger has a row for each step, so
+	# nothing is broken or shortened): test_stage8g
 
 	# 3, "Clearer second lines": Ben's words exactly, with Player n and with the longest names, on all four sizes; the
 	# card inside the band, the score and its line in view
@@ -5102,7 +5089,7 @@ func test_stage7f() -> void:
 				for c in h.table_node.find_children("*", "Label", true, false):
 					if c.has_meta("score"):
 						score_r = c.get_global_rect()
-				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; score and line in view and clear" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, h.lay.card.size.x],
+				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; score and \"from N\" in view and clear" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, h.lay.card.size.x],
 					words("choose_points") == want_p and words("choose_die") == want_d and cr.size.x <= band.size.x + 1.0
 					and h.table_node.get_global_rect().grow(1.0).encloses(cr) and _score_text() != "" and h.text.visible and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect()))
 	fit_names = []
@@ -5206,46 +5193,33 @@ func _ring_first(color: Color) -> void:
 
 
 func test_stage8a() -> void:
-	# 1: the gaps, from the frames and the measured ink (NAME_INK_*, SCORE_INK, LINE_INK_TOP), on every size and player count
+	# 1: the gaps, from the frames and the measured ink (NAME_INK_*, SCORE_INK, FROM_INK_TOP), on every size and player
+	# count; since Stage 8g the row under the score is "from 630" at 20
 	for dev in ["iphone", "se", "iphone17", "iphone_max"]:
 		for n in [2, 3, 4]:
 			await table_at(dev, 0, [4, 5, 1], ["gluttony", "lust", "wrath", "pride"].slice(0, n))
 			var f: Dictionary = h.lay
 			if not f.roomy:
-				check("8 gap: %s at %d players: a tight table, the line beside the score (no gap under it)" % [dev, n], f.t_line.position.x > f.t_score.position.x)
+				check("8 gap: %s at %d players: a tight table, \"from N\" beside the score (no gap under it)" % [dev, n], f.t_from.position.x > f.t_score.position.x)
 				continue
 			var ink: Array = h.SCORE_INK[int(f.score_pt)]
 			var name_foot: float = f.t_name.position.y + h.NAME_INK_TOP + h.NAME_INK_H
 			var score_top: float = f.t_score.position.y + float(ink[0])
 			var score_foot: float = score_top + float(ink[1])
-			var line_top: float = f.t_line.position.y + h.LINE_INK_TOP
-			check("8 gap: %s at %d players: name to score %.1f, score to line %.1f, ink to ink; the line's row above the band (%.1f < %.1f)" % [dev, n, score_top - name_foot, line_top - score_foot, f.t_line.end.y, f.t_band.position.y],
-				absf(score_top - name_foot - 8.0) < 0.05 and absf(line_top - score_foot - 8.0) < 0.05 and f.t_line.end.y <= f.t_band.position.y)
+			var line_top: float = f.t_from.position.y + h.FROM_INK_TOP
+			check("8 gap: %s at %d players: name to score %.1f, score to \"from N\" %.1f, ink to ink; its row above the band (%.1f < %.1f)" % [dev, n, score_top - name_foot, line_top - score_foot, f.t_from.end.y, f.t_band.position.y],
+				absf(score_top - name_foot - 8.0) < 0.05 and absf(line_top - score_foot - 8.0) < 0.05 and f.t_from.end.y <= f.t_band.position.y)
 	# the dice keep their sizes: 59 on the iPhone and 55 on the SE at 4 players (Stage 7c)
 	for pair in [["iphone", 59.0], ["se", 55.0]]:
 		await table_at(pair[0], 0, [4, 5, 1])
 		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
 
-	# 2: a step wider than the whole line takes its short name, and keeps its full name wherever it fits (LINE_TIGHT;
-	# Ben's card "Short name when tight (Rec.)"). The SE's own line checks were dropped in Stage 8 (Ben: "Drop the SE
-	# test"), so the rule is checked at a line one point narrower and one point wider than the full step; the iPhone
-	# keeps the full name. (No dot at a break: the packer's own checks in test_stage7f.)
-	await table_at("iphone", 0, [6, 6, 5], ["greed", "lust", "gluttony", "pride"])
-	h.pt_on = true   # measured in the turn screen's points, as score_line is while the table is drawn (px and fpx follow it)
-	var deal_phone: String = h._line_step("Cut a Deal", 20, 800, h.lay.t_line.size.x)
-	var full_w: float = h.garamond.get_string_size("Cut a Deal +20 → 800", HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x / h.pt_k
-	var narrow: String = h._line_step("Cut a Deal", 20, 800, full_w - 1.0)
-	var roomy: String = h._line_step("Cut a Deal", 20, 800, full_w + 1.0)
-	h.pt_on = false
-	check("8 short name: the short name only where the full one does not fit (%.1f pt: %s; %.1f pt: %s; iPhone: %s)" % [full_w - 1.0, narrow, full_w + 1.0, roomy, deal_phone],
-		narrow == "Deal +20 → 800" and roomy == "Cut a Deal +20 → 800" and deal_phone == "Cut a Deal +20 → 800")
-
-	# 4: the brackets, each note that can sit with the roll, on the iPhone (the SE's roomy and tight tables drop them in
-	# the same order as the roll's other words)
+	# 4: the roll's own bonus, a note under the Roll row since Stage 8g (it was a bracket on the line, Stage 8): the Roll
+	# row is the big number, bonus included, and the rows add up to TOTAL
 	var cases := [
-		["hubris won", ["wrath", "lust", "gluttony", "pride"], 3, [6, 6, 6], "hubris", "(Hubris +80)"],
-		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "(Hubris lost)", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
-		["slow drip", ["sloth", "wrath", "gluttony", "envy"], 0, [4, 1, 1], "", "(Slow Drip +40)"],
+		["hubris won", ["wrath", "lust", "gluttony", "pride"], 3, [6, 6, 6], "hubris", "incl. Hubris +80"],
+		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "Hubris lost", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
+		["slow drip", ["sloth", "wrath", "gluttony", "envy"], 0, [4, 1, 1], "", "incl. Slow Drip +40"],
 	]
 	for c in cases:
 		await table_at("iphone", c[2], c[3], c[1], c[6] if c.size() > 6 else Callable())
@@ -5253,11 +5227,14 @@ func test_stage8a() -> void:
 			tap(c[4])
 		tap("roll")
 		await frames()
-		var line: String = h.text.text.replace("\n", " · ")
 		var big: String = _score_text()
-		var m := RegEx.create_from_string("^(\\d+) → (\\d+)").search(line)
-		var adds := m != null and big.replace("+", "").replace("−", "-").is_valid_int() and int(m.get_string(2)) - int(m.get_string(1)) == int(big.replace("+", "").replace("−", "-"))
-		check("8 brackets: %s: %s, the big number %s is the roll's +N, bonus included" % [c[0], line, big], line.contains(c[5]) and adds and not line.contains("more."))
+		var lg: String = ledger_text()
+		var roll_amt: String = lg.trim_prefix("Roll ").get_slice(" ", 0)
+		var note := ""
+		for k in h.ledger_node.get_children():
+			if k.has_meta("ledger_note"):
+				note = k.text
+		check("8g notes: %s: %s, the big number %s is the Roll row, bonus included; the note \"%s\"" % [c[0], lg, big, note], note == c[5] and roll_amt == big.replace("-", "−") and lg.begins_with("Roll "))
 	TableScreen.fake_device = ""
 
 
@@ -5480,12 +5457,14 @@ func test_stage8e() -> void:
 		var mid: String = _score_text()
 		var counting: bool = mid != "+100"
 		var a_mid: float = h.text.modulate.a
+		var l_mid: float = h.ledger_node.modulate.a
 		await create_timer(h.SCORE_COUNT + 0.4).timeout
 		var a_end: float = h.text.modulate.a
+		var l_end: float = h.ledger_node.modulate.a
 		if reduce:
-			check("8e line, Reduce Motion: the line is up while the +N still counts (%s, line %.2f)" % [mid, a_mid], counting and a_mid == 1.0 and a_end == 1.0)
+			check("8e line, Reduce Motion: \"from N\" and the ledger are up while the +N still counts (%s, %.2f, %.2f)" % [mid, a_mid, l_mid], counting and a_mid == 1.0 and a_end == 1.0 and l_mid == 1.0 and l_end == 1.0)
 		else:
-			check("8e line, motion on: the line waits while the +N counts (%s, line %.2f), then shows (%.2f)" % [mid, a_mid, a_end], counting and a_mid == 0.0 and a_end == 1.0)
+			check("8e line, motion on: \"from N\" and the ledger wait while the +N counts (%s, %.2f, %.2f), then show (%.2f, %.2f)" % [mid, a_mid, l_mid, a_end, l_end], counting and a_mid == 0.0 and l_mid == 0.0 and a_end == 1.0 and l_end == 1.0)
 		# Feast: its die leaves the row, and the row closes behind it
 		var dice := func() -> Array:
 			return h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face and not c.is_queued_for_deletion())
@@ -5667,3 +5646,155 @@ func _clear_rects() -> Array:
 			if b.is_visible_in_tree():
 				out.append(["a button (%s)" % b.name, b.get_global_rect()])
 	return out
+
+
+## Stage 8g, the score ledger (Ben, 2026-12-07; cards "A: ledger (Rec.)" and "19–20 pt, bone (Rec.)"): the big +N with
+## "from 630" under it; under POT the rows, a rule and TOTAL. On every supported size at 2, 3 and 4 players: Feast then a
+## buy has every row; the rows add up to TOTAL; nothing in the ledger leaves its column, meets "from N", the dice, the
+## pot or a card in the band; the sizes and inks. Then the shortened forms, Purgatory (both versions) and before the roll.
+func _ledger_parts() -> Dictionary:
+	var out := {"labels": [], "amounts": [], "notes": [], "total": null, "word": null, "rule": null, "all": []}
+	for c in h.ledger_node.get_children():
+		if not c.visible:
+			continue
+		out.all.append(c)
+		if c.has_meta("ledger_label"):
+			out.labels.append(c)
+		elif c.has_meta("ledger_amount"):
+			out.amounts.append(c)
+		elif c.has_meta("ledger_note"):
+			out.notes.append(c)
+		elif c.has_meta("ledger_total"):
+			out.total = c
+		elif c.has_meta("ledger_rule"):
+			out.rule = c
+		elif c is Label and c.text == "TOTAL":
+			out.word = c
+	return out
+
+
+## The rows add up: "from N" plus each amount is TOTAL, and TOTAL is the player's points.
+func _ledger_adds() -> bool:
+	var parts := _ledger_parts()
+	var from_n := int(h.text.text.trim_prefix("from "))
+	var sum := from_n
+	for a in parts.amounts:
+		sum += int(a.get_meta("ledger_amount"))
+	return parts.total != null and int(parts.total.get_meta("ledger_total")) == h.s.seats[h.s.turn].points and (parts.amounts.is_empty() or sum == h.s.seats[h.s.turn].points)
+
+
+## Nothing of the ledger meets these rects (global), and every text fits its own box.
+func _ledger_clear(of: Array) -> String:
+	var bad := []
+	var col: Rect2 = h.ledger_node.get_global_rect()
+	for c in _ledger_parts().all:
+		var r: Rect2 = c.get_global_rect()
+		if not col.grow(0.5).encloses(r):
+			bad.append("%s out of its column" % c.name)
+		for o in of:
+			if r.intersects(o):
+				bad.append("'%s' meets %s" % [c.text if c is Label else "the rule", str(o)])
+		if c is Label:
+			var w: float = c.get_theme_font("font").get_string_size(c.text.get_slice("\n", 0), HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x
+			if w > c.size.x + 0.5:
+				bad.append("'%s' %.0f px wide in %.0f" % [c.text, w, c.size.x])
+	return "; ".join(bad)
+
+
+func test_stage8g() -> void:
+	for dev in TableScreen.SUPPORTED:
+		for n in [2, 3, 4]:
+			await table_at(dev, 0, [4, 5, 6], ["gluttony", "lust", "wrath", "pride"].slice(0, n))
+			tap("roll")
+			tap("feast")
+			tap("confirm")
+			tap("buy")
+			await frames()
+			var parts := _ledger_parts()
+			var dice_r: Rect2 = h.tray.get_global_rect()
+			var pot_r: Rect2 = h.pot_chip.get_global_rect()
+			var why: String = _ledger_clear([dice_r, pot_r, h.text.get_global_rect(), h.score_label.get_global_rect()])
+			check("8g: %s at %d players, Feast then a buy: +150 from 630, %s; every row, adds up; clear of the dice, the pot, the score and \"from N\" (%s)" % [dev, n, ledger_text(), why],
+				_score_text() == "+150" and h.text.text == "from 630" and ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 820" and h.ledger_node.get_meta("form") == "full" and _ledger_adds() and why == "")
+			# sizes and inks: rows and "from N" Garamond 20; TOTAL's word Cinzel Bold 16 in gold label ink, the total Cinzel
+			# Bold 24 in warm bone; labels warm muted, amounts bone
+			var k: float = h.pt_k
+			var fs := func(l: Label) -> float:
+				return l.get_theme_font_size("font_size") / k
+			var ok: bool = absf(fs.call(h.text) - 20.0) < 0.5 and parts.word != null and absf(fs.call(parts.word) - 16.0) < 0.5 and absf(fs.call(parts.total) - 24.0) < 0.5
+			for l in parts.labels:
+				ok = ok and absf(fs.call(l) - 20.0) < 0.5 and l.get_theme_color("font_color") == h.MUTED
+			for a in parts.amounts:
+				ok = ok and absf(fs.call(a) - 20.0) < 0.5 and a.get_theme_color("font_color") == h.BONE and a.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT
+			ok = ok and parts.word.get_theme_color("font_color") == Kit.ink("label") and parts.total.get_theme_color("font_color") == Kit.ink("score") and parts.rule != null
+			# the amounts' right edges line up, and so do TOTAL's
+			var right: float = parts.total.get_global_rect().end.x
+			for a in parts.amounts:
+				ok = ok and absf(a.get_global_rect().end.x - right) < 0.5
+			check("8g: %s at %d players: sizes 20 / 16 / 24, inks muted / bone / gold / warm bone, figures right-aligned on one edge" % [dev, n], ok)
+	TableScreen.fake_device = ""
+
+	# the worst case, at 4 players on the iPhone: Slowed by Aura, Feast, a die bought, then Wrath's Spark on the roll
+	await table_at("iphone", 0, [6, 5, 4, 2, 1, 3, 6], ["gluttony", "wrath", "sloth", "pride"], func(): h.s.seats[0].lethargic = true)
+	tap("roll")
+	tap("feast")
+	tap("confirm")
+	tap("buy")
+	tap("spark_out")
+	tap("target0")
+	await frames()
+	var why4: String = _ledger_clear([h.tray.get_global_rect(), h.pot_chip.get_global_rect(), h.text.get_global_rect()])
+	check("8g worst case: iPhone, 4 players: %s (%s); four rows, the note dropped to fit; adds up; clear (%s)" % [ledger_text(), h.ledger_node.get_meta("form"), why4],
+		_ledger_parts().amounts.size() == 4 and ledger_text().contains("Spark") and h.ledger_node.get_meta("form") == "no_note" and _ledger_adds() and why4 == "")
+
+	# shortened: in a column too short for every row the oldest merge into Earlier, the rows still add up; then TOTAL alone
+	h.pt_on = true
+	var saved: Rect2 = h.lay.t_ledger
+	h.lay.t_ledger = Rect2(saved.position, Vector2(saved.size.x, h.LEDGER_ROW * 2 + 6.0 + 22.5))
+	h._fill_ledger(0, false)
+	var short_text: String = ledger_text()
+	var short_form: String = h.ledger_node.get_meta("form")
+	var short_adds := _ledger_adds()
+	h.lay.t_ledger = Rect2(saved.position, Vector2(saved.size.x, 23.0))
+	h._fill_ledger(0, false)
+	var tot_form: String = h.ledger_node.get_meta("form")
+	var tot_text: String = ledger_text()
+	h.lay.t_ledger = saved
+	h.pt_on = false
+	check("8g short: two rows' room: %s (%s), adds up; one row's room: %s (%s)" % [short_text, short_form, tot_text, tot_form],
+		short_form == "earlier" and short_text.begins_with("Earlier ") and short_adds and tot_form == "total" and tot_text == "TOTAL %d" % h.s.seats[0].points)
+
+	# a choice card in the band: the ledger ends above it (shortened to fit) and never meets it
+	for dev in TableScreen.SUPPORTED:
+		for n in [2, 4]:
+			await table_at(dev, 0, [6, 6, 5], ["wrath", "lust", "gluttony", "pride"].slice(0, n))
+			tap("roll")
+			tap("strike")
+			tap("target1")
+			await frames()
+			var card: Control = h.btn.choose_points.get_parent().get_parent()
+			var whyc: String = _ledger_clear([card.get_global_rect(), h.tray.get_global_rect(), h.pot_chip.get_global_rect()])
+			check("8g card: %s at %d players, Strike's choice up: %s (%s), clear of the card (%s)" % [dev, n, ledger_text(), h.ledger_node.get_meta("form"), whyc],
+				h.ledger_node.visible and ledger_text().ends_with("TOTAL 800") and whyc == "" and _ledger_adds())
+	TableScreen.fake_device = ""
+
+	# Purgatory: version B (the build's), a sentence under the 0 and no ledger; version A, "from 630" and the ledger above
+	# PURGATORY, never meeting it
+	for v in [false, true]:
+		TableScreen.purg_ledger = v
+		await table_at("iphone", 0, [1, 2, 3])
+		tap("roll")
+		await frames()
+		if not v:
+			check("8g Purgatory B: 0, \"630, no score this turn\" at 20, no ledger (%s)" % h.text.text, _score_text() == "0" and h.text.text == "630, no score this turn" and h.ledger_node == null and h.banner != null)
+		else:
+			var whyp: String = _ledger_clear([h.banner.get_global_rect(), h.tray.get_global_rect()])
+			check("8g Purgatory A: 0, from 630, %s (%s), clear of PURGATORY (%s)" % [ledger_text(), h.ledger_node.get_meta("form"), whyp],
+				_score_text() == "0" and h.text.text == "from 630" and ledger_text().ends_with("TOTAL 630") and whyp == "")
+	TableScreen.purg_ledger = false
+	TableScreen.fake_device = ""
+
+	# before the roll: no ledger, the total big, "3 dice ready" at 20
+	await table_at("iphone", 0, [4, 5, 6])
+	check("8g before the roll: 630 big, \"3 dice ready\" at 20, no ledger (%s)" % h.text.text, _score_text() == "630" and h.text.text == "3 dice ready" and h.ledger_node == null and absf(h.text.get_theme_font_size("font_size") / h.pt_k - 20.0) < 0.5)
+	TableScreen.fake_device = ""

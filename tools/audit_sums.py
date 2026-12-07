@@ -10,7 +10,7 @@ import json, glob, os, re, sys, io
 D = sys.argv[1] if len(sys.argv) > 1 else 'build/main_screen/stage7d'
 DEVICES = ['iphone', 'se', 'iphone17', 'iphone_max']
 SCALE = 3.0
-SIZES_OK = {13, 16, 20, 40, 56}
+SIZES_OK = {13, 16, 20, 24, 40, 56}   # 24: the ledger's total (Stage 8g)
 
 
 def score(faces):
@@ -87,6 +87,14 @@ def run(dev):
         line = next((it['text'].replace('\n', ' · ') for it in texts(vis) if '→' in it['text'] and len(it['text']) < 60), '')
         big = next((it['text'] for it in vis if it.get('m_score') and it.get('text')), '')
         pot = next((it['text'] for it in texts(vis) if it['text'].startswith('POT')), '')
+        # since Stage 8g the score's line is the ledger: "from N" under the big number, then the rows and TOTAL (metas
+        # ledger_amount, ledger_total, from_line); the line above stays for pictures of the code before it
+        from_t = next((it['text'] for it in vis if it.get('m_from_line') and it.get('text')), '')
+        amounts = [int(it['m_ledger_amount']) for it in vis if 'm_ledger_amount' in it]
+        labels = [it['text'] for it in vis if it.get('m_ledger_label')]
+        ltotal = next((int(it['m_ledger_total']) for it in vis if 'm_ledger_total' in it), None)
+        if ltotal is not None:
+            line = 'from ' + from_t.replace('from ', '') + ' | ' + ' · '.join(f"{l} {a:+d}" for l, a in zip(labels, amounts)) + f' | TOTAL {ltotal}'
         if st and st.get('seats'):
             me = st['seats'][st['turn']] if st['turn'] < len(st['seats']) else None
             plates = [it['text'] for it in texts(vis) if re.fullmatch(r'\d{1,4}', it['text'])]
@@ -123,6 +131,19 @@ def run(dev):
                             flags.append(f'line ends on {total}, points {me["points"]}')
                 except ValueError:
                     pass
+            if ltotal is not None and me:
+                if ltotal != me['points']:
+                    flags.append(f"TOTAL {ltotal}, points {me['points']}")
+                m = re.match(r'from (\d+)$', from_t)
+                if m and amounts and int(m.group(1)) + sum(amounts) != ltotal:
+                    flags.append(f"from {m.group(1)} and the rows {amounts} make {int(m.group(1)) + sum(amounts)}, TOTAL {ltotal}")
+                if amounts and labels and labels[0] == 'Roll':
+                    try:
+                        n = 0 if big in ('0', '') else int(big.replace('+', '').replace('−', '-'))
+                        if amounts[0] != n:
+                            flags.append(f"Roll {amounts[0]:+d}, big says {big}")
+                    except ValueError:
+                        pass
             if pot and re.search(r'\d+', pot) and int(re.search(r'\d+', pot).group()) != st['supply']:
                 flags.append(f"POT {pot} != supply {st['supply']}")
             for s in st['seats']:
