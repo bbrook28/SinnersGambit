@@ -152,9 +152,14 @@ const HOWTO := [
 @export var POT_REACT := 0.28       # the dish's squash and settle (seconds)
 @export var POT_RIM_FLASH := 0.6    # its rim lightens this much as a die forms in it, then fades back
 ## Stage 8h (Ben's card "The pot's number: Smaller, number on top (Rec.)"): a die forming in or burning away from the dish
-## is this share of the dish's width, inside its round rim, and drawn under "POT n", so the number reads throughout.
-@export var POT_DIE := 0.62
-@export var POT_RING := 4.0         # the dark ring round "POT n"'s letters, in points (Godot draws it centered on the edge)
+## is this share of the dish's width, inside its round rim, and drawn under "POT n". Stage 8i (Ben's card "Dim the die
+## under it (Rec.)": small, about half the dish, and dim, so "POT n" stays clear on its own): half the dish, at
+## POT_DIE_LIGHT of its light, and with no flare or embers there (POT_FLARE_LIGHT 0: the flare is added light right under
+## the number; at 0.2 the number's worst frame was 3.9 : 1, at 0 it is 5.1 : 1, build/main_screen/stage8i/). Its smoke
+## stays. The dark ring Stage 8h put round "POT n" (POT_RING) is gone: the number reads without it.
+@export var POT_DIE := 0.5
+@export var POT_DIE_LIGHT := 0.4
+@export var POT_FLARE_LIGHT := 0.0
 ## Stage 8e, and 8f (card "Flights follow, count stays (Rec.)": the slide gets the settle's weight): the row closes behind
 ## Feast's die over this long, once the die is half burned, easing in and out as the settle does (TRANS_CUBIC).
 @export var POT_GAP_CLOSE := 0.36
@@ -3142,6 +3147,9 @@ func _place(where: String) -> Rect2:
 		# Stage 8f: a die's place in the seat's dice row, not its window, which is a button the embers must stay off: the
 		# dashed slot of a die it is waiting for, else the place after its last die (in the row), else its last die; a row
 		# with no dice shown gives a die's place at its middle. The window only for a seat with no row.
+		# Stage 8i (Ben's card "Burn beside the row (Rec.)"): a full row's place after its last die is still taken when it
+		# is on the screen and clear of every other seat's dice (_beside_ok); only where it is not (the middle seats at 4
+		# players, 14 pt apart) is it the last die, as before.
 		var i := int(where.substr(4))
 		if i < panels.size():
 			var row = panels[i].get("roll")
@@ -3156,12 +3164,29 @@ func _place(where: String) -> Rect2:
 				if not kids.is_empty():
 					var last: Rect2 = kids[-1].get_global_rect()
 					var next := Rect2(last.position + Vector2(last.size.x + 3.0 * pt_k, 0.0), last.size)
-					return next if rr.grow(0.5).encloses(next) else last
+					return next if rr.grow(0.5).encloses(next) or _beside_ok(next, i) else last
 				var side: float = minf(rr.size.y, 24.0 * pt_k)
 				return Rect2(Vector2(rr.get_center().x - side / 2.0, rr.position.y), Vector2(side, side))
 			if panels[i].has("window"):
 				return panels[i].window.get_global_rect()
 	return Rect2()
+
+
+## Stage 8i: may a die's place just beside seat i's dice row (_place) be used? On the screen, and clear of every other
+## seat's dice and dashed slots (3 pt, the rows' own gap).
+func _beside_ok(r: Rect2, i: int) -> bool:
+	if not get_global_rect().encloses(r):
+		return false
+	for j in panels.size():
+		if j == i:
+			continue
+		var row = panels[j].get("roll")
+		if not (row is Control) or not is_instance_valid(row) or not row.is_visible_in_tree():
+			continue
+		for c in row.get_children():
+			if c is Control and c.has_meta("face") and not c.is_queued_for_deletion() and c.get_global_rect().grow(3.0 * pt_k).intersects(r):
+				return false
+	return true
 
 
 ## Seconds from the start of a move (_move) until the die has formed where it went: its sound, the pot's number, the
@@ -3184,10 +3209,11 @@ func _move(f: Dictionary) -> void:
 	var to := _place(str(f.to))
 	if from.size == Vector2.ZERO or to.size == Vector2.ZERO:
 		return
-	var face: int = int(f.face) if int(f.face) > 0 else 6   # a die bought has no face yet: it shows a 6, as the flights did
+	var face: int = int(f.face) if int(f.face) > 0 else 6   # a die with no value yet is drawn blank (below), at a 6's light
 	# Stage 8h (Ben's card "Blank die (Rec.)"): a die lent by a Strike or a Deal has no value until a roll gives it one,
-	# so it burns away and forms as a plain ivory die with no pips
-	var blank: bool = int(f.face) <= 0 and str(f.from).begins_with("seat")
+	# so it burns away and forms as a plain ivory die with no pips; Stage 8i (Ben's card "Bought die blank (Rec.)"): a die
+	# bought out of the pot too, in the dish and in its slot
+	var blank: bool = int(f.face) <= 0
 	var most: float = float(lay.die) * pt_k
 	_ember(_pot_or_die(str(f.from), from, most), "burn", face, blank, _pot_parent(str(f.from)))
 	if str(f.from) == "gone" and tray != null:
@@ -3299,6 +3325,9 @@ func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control 
 	e.mode = mode
 	e.face = face
 	e.blank = blank
+	var in_dish: bool = host != null and host == pot_chip
+	e.dim = POT_DIE_LIGHT if in_dish else 1.0
+	e.light_k = POT_FLARE_LIGHT if in_dish else 1.0
 	e.plain = reduce_motion
 	e.embers = EMBER_COUNT
 	e.puffs = SMOKE_PUFFS
@@ -4975,10 +5004,6 @@ func _table_v2(i: int) -> Control:
 	pot_label = _cinzel_label("POT %d" % s.supply, 13, Kit.ink("plate"), true)
 	pot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# Stage 8h: a dark ring round its letters, the dish's own dark, so the number reads over a die forming or burning
-	# away in the dish under it (_move); on the empty dish it is the dish's fill and does not show
-	pot_label.add_theme_color_override("font_outline_color", BG)
-	pot_label.add_theme_constant_override("outline_size", maxi(1, int(round(px(POT_RING)))))
 	_put(pot, pot_label, Rect2(Vector2.ZERO, lay.t_pot.size))
 	pot_chip = pot
 	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
@@ -5284,7 +5309,9 @@ void fragment() {
 class _Ember extends Control:
 	var mode := "form"
 	var face := 0
-	var blank := false   # Stage 8h: a lent die, drawn as a plain ivory die with no pips (BLANK_DIE)
+	var blank := false   # Stage 8h: a lent die, drawn as a plain ivory die with no pips (BLANK_DIE); Stage 8i: a bought die too
+	var dim := 1.0       # Stage 8i: the share of its light a die is drawn at (POT_DIE_LIGHT in the pot's dish)
+	var light_k := 1.0   # Stage 8i: the share of their light its flare and embers are drawn at (POT_FLARE_LIGHT there)
 	var plain := false
 	var core := Rect2()
 	var t := 0.0:
@@ -5328,8 +5355,8 @@ class _Ember extends Control:
 
 	func _ready() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		if plain:
-			return
+		if plain or light_k <= 0.0:
+			return   # no light: Reduce Motion, or the pot's dish (Stage 8i, POT_FLARE_LIGHT 0)
 		light = _EmberLight.new()
 		light.of = self
 		light.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5338,6 +5365,7 @@ class _Ember extends Control:
 			_add_mat = CanvasItemMaterial.new()
 			_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		light.material = _add_mat
+		light.modulate = Color(light_k, light_k, light_k)   # added light: its color scaled is its light scaled (Stage 8i)
 		add_child(light)
 
 	## A dot of radius rad at c, kept inside this node's rect (its radius no more than half the rect, its center moved in).
@@ -5357,6 +5385,7 @@ class _Ember extends Control:
 		var col: Color = Color.WHITE.lerp(candle, warm)
 		if face <= 3 and not blank:
 			col = Color(col.r * 0.6, col.g * 0.6, col.b * 0.6)   # a die that scores nothing is drawn darker, as on the felt
+		col = Color(col.r * dim, col.g * dim, col.b * dim)
 		col.a = alpha
 		draw_set_transform(core.get_center(), 0.0, sc)
 		draw_texture_rect(BLANK_DIE if blank else PLAYER_DICE[face - 1], Rect2(-Vector2(side, side) / 2.0, Vector2(side, side)), false, col)

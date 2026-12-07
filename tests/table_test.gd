@@ -233,6 +233,7 @@ func _initialize() -> void:
 	await test_stage8f()
 	await test_stage8g()
 	await test_stage8h()
+	await test_stage8i()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -5270,8 +5271,9 @@ func test_reduce_e1() -> void:
 		await frames(2)
 		var burns: Array = h.embers_now().filter(func(c): return c.get_meta("ember", "") == "burn")
 		var lit: int = burns.filter(func(c): return c.light != null).size()
-		check("E1, %s: a bought die %s (%d burning, %d with embers)" % [tag, "fades out at the pot, no embers or smoke" if reduce else "burns away at the pot with embers and smoke", burns.size(), lit],
-			burns.size() == 1 and (lit == 0) == reduce)
+		# Stage 8i: in the pot's dish a die has no flare or embers in either mode (POT_FLARE_LIGHT 0); its smoke stays
+		check("E1, %s: a bought die %s (%d burning, %d with embers)" % [tag, "fades out at the pot, no embers or smoke" if reduce else "burns away at the pot in smoke, no embers", burns.size(), lit],
+			burns.size() == 1 and lit == 0 and burns[0].plain == reduce)
 		tap("menu")
 		await frames(1)
 		var off: float = h.game_menu.offset_top
@@ -5374,8 +5376,9 @@ func test_stage8_motion() -> void:
 		var pot_c: Vector2 = h.pot_chip.get_global_rect().get_center()
 		var at_pot: bool = forms.size() == 1 and ((forms[0].get_meta("box") as Rect2).position + forms[0].core.get_center()).distance_to(pot_c) < 1.0
 		var flying: int = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")).size()
-		check("8 motion, %s: Feast's die %s where it was (x %.0f, its place %.0f) and %s in the dish (%s), nothing flies (%d)" % [tag, "fades out" if reduce else "burns away with embers and smoke", burn_x, hole_x, "fades in" if reduce else "forms in a flare", str(at_pot), flying],
-			burns.size() == 1 and absf(burn_x - hole_x) < 1.0 and (lit_burns == 0) == reduce and at_pot and (forms[0].light == null) == reduce and flying == 0)
+		# Stage 8i: in the dish it forms dim with no flare (POT_FLARE_LIGHT 0), in both modes
+		check("8 motion, %s: Feast's die %s where it was (x %.0f, its place %.0f) and fades in dim in the dish, no flare (%s), nothing flies (%d)" % [tag, "fades out" if reduce else "burns away with embers and smoke", burn_x, hole_x, str(at_pot), flying],
+			burns.size() == 1 and absf(burn_x - hole_x) < 1.0 and (lit_burns == 0) == reduce and at_pot and forms[0].light == null and forms[0].dim == h.POT_DIE_LIGHT and flying == 0)
 		await create_timer(h.move_lands_at() - h.REFORM_AT - 0.05 + h.POT_REACT * 0.3).timeout
 		var squashed: bool = h.pot_chip.squash != Vector2.ONE and h.pot_chip.lit > 0.0 and h.pot_chip.scale == Vector2.ONE
 		await create_timer(h.POT_REACT + 0.3).timeout
@@ -5545,8 +5548,9 @@ func test_stage8f() -> void:
 		tap("feast")
 		tap("confirm")
 		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
-		check("8f Feast, %s: one burn, one form, %s; nothing flies (%s)" % [tag, "plain fades" if reduce else "with embers", _watch_words(w)],
-			w.burns == 1 and w.forms == 1 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == (0 if reduce else 2) and w.flying == 0)
+		# Stage 8i: the form in the pot's dish has no embers (POT_FLARE_LIGHT 0), so only the burn in the row is lit
+		check("8f Feast, %s: one burn, one form, %s; nothing flies (%s)" % [tag, "plain fades" if reduce else "embers on the burn, none in the dish", _watch_words(w)],
+			w.burns == 1 and w.forms == 1 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == (0 if reduce else 1) and w.flying == 0)
 		tap("buy")
 		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
 		check("8f a die bought, %s: one burn at the pot, one form in its slot, nothing flies (%s)" % [tag, _watch_words(w)],
@@ -5882,8 +5886,9 @@ func test_stage8h() -> void:
 	var still_label: bool = h.pot_label.get_global_rect().is_equal_approx(label_rect) and h.pot_chip.scale == Vector2.ONE
 	check("8h pot, Feast: the die forms in the dish (%s, none on the effects layer: %d), under POT n (%s), %.1f of the dish's %.1f px (want %.2f), the number and the dish's node unmoved, unscaled (%s); %s" % [str(pf.size()), in_fx, str(under), side, dish.size.x, h.POT_DIE, str(still_label), _watch_words(w)],
 		under and in_fx == 0 and absf(side - minf(dish.size.x, dish.size.y) * h.POT_DIE) < 0.6 and still_label and w.moved < 0.5 and w.outside.is_empty())
+	# Stage 8i: the ring is gone (the number reads without it: build/main_screen/stage8i/)
 	var ring: int = h.pot_label.get_theme_constant("outline_size")
-	check("8h pot: POT n has a dark ring (%d px, %s)" % [ring, str(h.pot_label.get_theme_color("font_outline_color"))], ring >= 1 and h.pot_label.get_theme_color("font_outline_color") == h.BG)
+	check("8i pot: POT n has no ring (%d px)" % ring, ring == 0)
 	tap("buy")
 	await frames(2)
 	var pb: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
@@ -5912,3 +5917,76 @@ func test_stage8h() -> void:
 		await create_timer(h.ANIM_DIE + 0.2).timeout
 	h.animate = false
 	h.reduce_motion = false
+
+
+## Stage 8i (Ben's card answers in build/main_screen/MAIN_SCREEN_STAGES.md): a die forming in or leaving the pot's dish is
+## about half the dish and dim, with no flare, and "POT n" has no ring; a bought die is blank in the dish and in its slot;
+## a lender's burn sits beside its row where that place is on the screen and clear of the other seats' dice, else on its
+## last die (the middle seats at 4 players, 14 pt apart: a question for Ben in handoff_stage_8i.md).
+func _ember_global(e) -> Rect2:
+	return Rect2((e.get_meta("box") as Rect2).position + e.core.position, e.core.size)
+
+
+func test_stage8i() -> void:
+	await screen([6, 4, 5, 5, 6,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.s.seats[0].dice = 5
+	h._refresh()
+	h.animate = true
+	tap("ready")
+	tap("roll")
+	await create_timer(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3).timeout
+	var dish: Rect2 = h.pot_chip.get_global_rect()
+	var half: float = minf(dish.size.x, dish.size.y) * 0.5
+	tap("feast")
+	tap("confirm")
+	await create_timer(h.REFORM_AT + 0.03).timeout
+	var pf: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
+	var ok: bool = pf.size() == 1 and absf(pf[0].core.size.x - half) < 0.6 and pf[0].dim <= 0.5 and pf[0].light == null and not pf[0].blank
+	check("8i pot, Feast: the die forms in the dish at half its width (%.1f of %.1f), dim (%.2f), no flare (%s)" % [pf[0].core.size.x if pf.size() == 1 else 0.0, half, pf[0].dim if pf.size() == 1 else -1.0, str(pf[0].light == null) if pf.size() == 1 else "-"], ok)
+	await create_timer(h.ANIM_DIE + 0.2).timeout
+	tap("buy")
+	await frames(2)
+	var pb: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
+	check("8i pot, a die bought: blank and dim as it leaves the dish, no embers (%d, %s)" % [pb.size(), str([pb[0].blank, pb[0].dim, pb[0].light == null]) if pb.size() == 1 else "-"],
+		pb.size() == 1 and pb[0].blank and pb[0].dim <= 0.5 and pb[0].light == null and absf(pb[0].core.size.x - half) < 0.6)
+	await create_timer(h.REFORM_AT + 0.03).timeout
+	var slot: Array = h.fx_layer.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
+	var bought: Array = h.tray.get_children().filter(func(c): return c.has_meta("bought"))
+	var in_slot: bool = slot.size() == 1 and not bought.is_empty() and _ember_global(slot[0]).get_center().distance_to(bought[-1].get_global_rect().get_center()) < 1.5
+	check("8i a die bought: forms blank in its slot, at full light with its flare (%d, %s)" % [slot.size(), str([slot[0].blank, slot[0].dim, slot[0].light != null, in_slot]) if slot.size() == 1 else "-"],
+		slot.size() == 1 and slot[0].blank and slot[0].dim == 1.0 and slot[0].light != null and in_slot)
+	h.animate = false
+
+	# the lender's burn: at 3 players beside the row (seats 1 and 2: 45 and 35 pt of room); at 4 players there is no room
+	# beside any full row (14 pt between rows, 19 pt to the screen's edge, a burn needs 27), so it stays on the last die
+	for case in [[3, 1], [3, 2], [4, 1], [4, 3]]:
+		var n: int = case[0]
+		var target: int = case[1]
+		await table_at("iphone", 0, [6, 6, 6], ["wrath", "gluttony", "sloth", "pride"].slice(0, n))   # the rivals' rows show their last rolls
+		h.animate = true
+		tap("roll")
+		await create_timer(h.reveal_at + 0.2).timeout
+		var row: Control = h.panels[target].roll
+		var dice: Array = row.get_children().filter(func(c): return c.has_meta("face"))
+		var last: Rect2 = dice[-1].get_global_rect()
+		tap("strike")
+		tap("target%d" % target)
+		tap("choose_die")
+		await frames(2)
+		var burns: Array = h.embers_now().filter(func(c): return c.get_meta("ember", "") == "burn")
+		var at: Rect2 = _ember_global(burns[0]) if burns.size() == 1 else Rect2()
+		var others := false
+		for j2 in h.panels.size():
+			if j2 != target and h.panels[j2].get("roll") is Control and h.panels[j2].roll.is_visible_in_tree():
+				for c in h.panels[j2].roll.get_children():
+					if c.has_meta("face") and c.get_global_rect().intersects(at):
+						others = true
+		if n == 3:
+			check("8i lender, %d players, seat %d: the burn beside its last die (x %.0f, the die ends %.0f), on screen, clear of every other seat's dice (%s)" % [n, target, at.position.x, last.end.x, str(not others)],
+				burns.size() == 1 and at.position.x >= last.end.x - 0.5 and h.get_global_rect().encloses(at) and not others)
+		else:
+			check("8i lender, %d players, seat %d: no room beside, the burn on its last die as before (%s, %s), clear of the other seats' dice (%s)" % [n, target, str(at), str(last), str(not others)],
+				burns.size() == 1 and at.get_center().distance_to(last.get_center()) < 1.5 and not others)
+		await create_timer(h.ANIM_DIE + 0.2).timeout
+	h.animate = false
+	TableScreen.fake_device = ""

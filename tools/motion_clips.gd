@@ -9,6 +9,10 @@
 ## (Stage 8e's feel takes, take=a|b, set the fall's values, which Stage 8f removed with the fall.)
 ## Stage 8h: embers=8f sets the Embers values back to Stage 8f's (EMBERS_8F), for the roll clip beside today's stronger
 ## ones; only the exported values are set.
+## Stage 8i: frames=<dir> also saves every frame of the iPhone-shaped view (884 x 1920) as <dir>/NNN.png, with the pot's
+## number's rect in that view's pixels in <dir>/pot_label.txt (frame x y w h); potlabel=0 hides the number's ink (its
+## color alpha 0), for a run that shows what is under it. tools/pot_contrast.py compares the two runs. KEY=value (an
+## exported value's name in capitals) sets it first, as POT_FLARE_LIGHT=0.2.
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -27,6 +31,14 @@ class Faces:
 const EMBERS_8F := {"EMBER_COUNT": 9, "SMOKE_PUFFS": 4, "SMOKE_RISE": 0.55, "FLARE_SIZE": 1.3, "EMBER_SPREAD": 0.45, "EMBER_SIZE": 0.04, "FLARE_GLOW": 0.5}
 
 var h
+var vp: SubViewport
+var frames_dir := ""
+var hide_pot := false
+var shot := 0
+var label_log: Array = []
+var device := "iphone"   # Stage 8i: device=iphone_max draws the Max's insets (its shape is the iPhone's within a pixel here)
+var seats := 4   # Stage 8i: seats=3 plays the clip at 3 players (the first three Sins)
+var sets := {}   # Stage 8i: KEY=value args set the table screen's exported values (POT_DIE_LIGHT=0.4, say)
 var roll_frame := -1
 var lands: Array = []
 
@@ -39,12 +51,23 @@ func _initialize() -> void:
 			clip = a.substr(5)
 		if a.begins_with("embers="):
 			embers = a.substr(7)
+		if a.begins_with("frames="):
+			frames_dir = ProjectSettings.globalize_path("res://" + a.substr(7).trim_prefix("res://"))
+			DirAccess.make_dir_recursive_absolute(frames_dir)
+		if a.begins_with("device="):
+			device = a.substr(7)
+		if a.begins_with("seats="):
+			seats = int(a.substr(6))
+		if a == "potlabel=0":
+			hide_pot = true
+		if a.contains("=") and a.left(1) == a.left(1).to_upper() and a.left(1) != a.left(1).to_lower():
+			sets[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
 	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3]}.get(clip, [])
 	if faces.is_empty():
 		push_error("motion_clips: clip=roll, pot, strike or bust")
 		quit(1)
 		return
-	TableScreen.fake_device = "iphone"   # the iPhone's points and safe area (its red bars hidden below)
+	TableScreen.fake_device = device   # the iPhone's points and safe area (its red bars hidden below)
 	# the project's window is 540 x 960 (its override wins over --resolution), a shorter shape than the iPhone's: the
 	# screen is drawn in an iPhone-shaped view (884 x 1920 of the 1080 x 1920 viewport, 442 x 960 in the window), centered,
 	# and the clip is cropped to it (ffmpeg crop=442:960:49:0)
@@ -53,11 +76,15 @@ func _initialize() -> void:
 	box.position = Vector2((1080.0 - 884.0) / 2.0, 0.0)
 	box.size = Vector2(884.0, 1920.0)
 	root.add_child(box)
-	var vp := SubViewport.new()
+	vp = SubViewport.new()
 	vp.size = Vector2i(884, 1920)
 	box.add_child(vp)
 	h = TableScreen.new()
 	h.rng = Faces.new(faces)
+	for k in sets:
+		if not (k in h):
+			push_error("motion_clips: no value " + k)
+		h.set(k, sets[k])
 	if embers == "8f":
 		for k in EMBERS_8F:
 			h.set(k, EMBERS_8F[k])
@@ -71,10 +98,15 @@ func _initialize() -> void:
 	await process_frame
 	h.animate = true
 	tap("deal")
+	if seats != 4:   # as the tests' table_at does
+		h.seats = seats
+		h.sins = h.sins.slice(0, seats)
+		h.new_match(h.sins.duplicate(), false)
+		h.view = "handover"
 	# round 4 of a match, as the tests' table (table_at): every seat has points and a last roll
 	var pts := [830, 630, 610, 640] if clip == "strike" else [630, 830, 610, 640]
 	var rolls := [[6, 5, 4, 2, 1], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
-	for i in 4:
+	for i in seats:
 		Rules.add_points(h.s, i, pts[i])
 		h.s.seats[i].last_roll = rolls[i]
 		h.s.seats[i].dice = 3
@@ -110,6 +142,28 @@ func _initialize() -> void:
 	if clip == "bust":
 		await hold(0.6)
 	quit(0)
+
+
+## Stage 8i: frames=<dir>: the view's frame and the pot's number's rect (its ink hidden with potlabel=0).
+func _process(_delta: float) -> bool:
+	if frames_dir == "" or h == null or not is_instance_valid(h):
+		return false
+	if h.pot_label != null and is_instance_valid(h.pot_label):
+		if hide_pot:
+			h.pot_label.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+		var r: Rect2 = h.pot_label.get_global_rect()
+		label_log.append("%d %.1f %.1f %.1f %.1f" % [shot, r.position.x, r.position.y, r.size.x, r.size.y])
+	vp.get_texture().get_image().save_png("%s/%03d.png" % [frames_dir, shot])
+	shot += 1
+	return false
+
+
+func _finalize() -> void:
+	if frames_dir != "":
+		var f := FileAccess.open(frames_dir + "/pot_label.txt", FileAccess.WRITE)
+		f.store_string("
+".join(label_log) + "
+")
 
 
 func tap(key: String) -> void:
