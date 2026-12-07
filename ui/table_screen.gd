@@ -21,9 +21,11 @@ const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every s
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
 const Kit = preload("res://ui/kit.gd")     # the painted kit: the one set of pieces every control, strip, plate and card is drawn from
 const SinLive = preload("res://ui/sin_live.gd")   # the Sins' windows as living portraits (the Sin pick)
-## The home screen's sounds. Dice poker's files, used as placeholders: listed for replacement before 1.0 in
-## docs/standing-requirements.md (Ben, 2026-11-30).
-const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": preload("res://assets/audio/dice_roll.wav"), "die_land": preload("res://assets/audio/die_land.wav")}
+## The home screen's sounds, and since Stage 8 the table's (the roll, each landing, the score's ticks, Purgatory's hit).
+## Dice poker's files, used as placeholders: listed for replacement before 1.0 in docs/standing-requirements.md (Ben,
+## 2026-11-30).
+const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": preload("res://assets/audio/dice_roll.wav"), "die_land": preload("res://assets/audio/die_land.wav"),
+	"tick": preload("res://assets/audio/tick.wav"), "bust": preload("res://assets/audio/bust.wav")}
 const PRESS_BUZZ_MS := 10   # the haptic on a touch down
 const THROW_BUZZ_MS := 25   # ... and as the dice lift, on Play's release
 
@@ -84,15 +86,57 @@ const HOWTO := [
 ]
 
 ## Transitions (Ben, 2026-11-28): only the look moves; every tap changes the match at once, as before. Off while still.
-const ANIM_VIEW := 0.22    # a new view fades in
-const ANIM_RISE := 24      # cards rise from this far below
-const ANIM_DIE := 0.22     # a new die pops in
-const ANIM_DIE_STEP := 0.06  # one die after another
-const ANIM_POINTS := 0.35  # points count to the new total
-const ANIM_FLASH := 0.5    # and flash gold (gained) or red (lost) back to plain
-const ANIM_FLY := 0.5      # 0.30.0: a die flies to where it went (the pot, a tray, a window)
-const ANIM_PURG_STEP := 0.15  # Purgatory: each low die lit red, one after another
-const ANIM_CARD := 0.18    # a card (How to play, a Sin, the match log, the picker) fades in and rises
+## Exported so they can be tuned (Stage 8: "every motion value is exported").
+@export_group("Motion")
+@export var ANIM_VIEW := 0.22    # a new view fades in
+@export var ANIM_RISE := 24      # cards rise from this far below
+@export var ANIM_DIE := 0.34     # a rolled die falls onto the table and settles (Stage 8; the old pop was 0.22)
+@export var ANIM_DIE_STEP := 0.08  # one die after another
+@export var ANIM_POINTS := 0.35  # points count to the new total
+@export var ANIM_FLASH := 0.5    # and flash gold (gained) or red (lost) back to plain
+@export var ANIM_FLY := 0.5      # 0.30.0: a die flies to where it went (the pot, a tray, a window)
+@export var ANIM_PURG_STEP := 0.15  # Purgatory: each low die lit red, one after another
+@export var ANIM_CARD := 0.18    # a card (How to play, a Sin, the match log, the picker) fades in and rises
+## Stage 8, the dice and the pot (MAIN_SCREEN_STAGES.md, "Then the motion"). A rolled die's face falls from above its
+## place, tilted and a little larger, lands (sound, haptic), squashes past its rest and settles, one die after another;
+## its shadow stays on the felt and tightens as it lands. Only the face (_Face) moves: the die's box stays where the row
+## put it (the row is a container and sets its children's scale back to 1, which is why the old pop never showed).
+@export_subgroup("Roll")
+@export var DIE_FALL_PART := 0.62   # of ANIM_DIE spent falling; the rest is the squash and settle
+@export var DIE_LIFT := 0.55        # how high the face starts, in die heights
+@export var DIE_TILT_DEG := 24.0    # its tilt at the start (alternating left and right), overshooting by DIE_TILT_BACK
+@export var DIE_TILT_BACK := 0.18
+@export var DIE_START_SCALE := 1.16 # its size at the start (nearer the eye)
+@export var DIE_SQUASH := Vector2(1.07, 0.91)   # its shape at the landing, then back to square
+@export var SHADOW_DROP := 0.06     # the shadow's offset down, in die heights
+@export var SHADOW_ALPHA := 0.5     # its darkness at rest
+@export var SHADOW_SOFT := 0.12     # its blur, in die heights
+@export var ROLL_DB := -4.0         # the roll's sound (dice poker's dice_roll.wav, a placeholder)
+@export var LAND_DB := -8.0         # each landing's sound (die_land.wav, a placeholder)
+@export var LAND_GAP := 0.05        # landing sounds and haptics at most this often (seconds)
+@export var LAND_BUZZ_MS := 8       # the haptic on each landing
+@export_subgroup("Score")
+@export var SCORE_COUNT := 0.45     # the big +N counts up from +0 once the last die has landed
+@export var SCORE_COUNT_STEP := 10  # in steps of this many points (every score is a multiple of 10)
+@export var TICK_GAP := 0.045       # a tick at most this often (seconds): the steps are rate-limited
+@export var TICK_DB := -10.0        # the tick (tick.wav, a placeholder)
+@export var SCORE_BUZZ_MS := 14     # the haptic when the count ends
+@export_subgroup("Pot")
+@export var FLY_ARC := 0.35         # a flight's arc: its top this far above the straight line, in flight lengths
+@export var FLY_ARC_MIN := 40.0     # ... and at least this many points
+@export var FLY_SPIN_DEG := 200.0   # it turns this far on the way
+@export var FLY_PEAK_SCALE := 1.25  # and is this much larger at the arc's top
+@export var POT_SQUASH := Vector2(1.14, 0.86)   # the dish as a die lands in it
+@export var POT_DIP := Vector2(0.94, 1.05)      # ... and as a die leaves it
+@export var POT_REACT := 0.28       # the dish's squash and settle (seconds)
+@export var POT_RIM_FLASH := 0.6    # its rim lightens this much as a die lands, then fades back
+@export_subgroup("Bust")
+@export var SHAKE_PT := 5.0         # Purgatory's hit: the table (only the table) shakes this far
+@export var SHAKE_S := 0.32         # for this long, dying away
+@export var SHAKE_HZ := 22.0        # this fast
+@export var BUST_DB := -4.0         # the hit's sound (bust.wav, a placeholder)
+@export var BUST_BUZZ_MS := 40      # its haptic
+@export_group("")
 
 const SEAT_CHOICES := [2, 3, 4]   # the table sizes the How to play card offers
 ## The abilities that change what a roll scores, as the short name shown beside the score: "Glance +60".
@@ -2103,7 +2147,11 @@ func _show_points(i: int, to: int) -> void:
 	t.tween_property(lbl, "modulate", Color.WHITE, ANIM_FLASH)
 
 
-## The dice of a seat's last roll that are new since the last redraw pop in, one after another.
+## The dice of a seat's last roll that are new since the last redraw come in, one after another (Stage 8): each face
+## falls onto its place, lands and settles (_die_pose), its box fading in where the row put it; on the table the roll's
+## sound starts it and each landing asks for its sound and haptic (_land_fx). With Reduce Motion on the dice only fade in
+## where they lie (Ben, Stage 7e card E1), with the same sounds and haptics at the same moments. Still or headless:
+## nothing. The last die's settle ends at _reveal_time, when the score, tokens and button come back.
 func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 	var was: Array = seen_rolls[i] if seen_rolls.size() > i else roll
 	while seen_rolls.size() <= i:
@@ -2122,19 +2170,95 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 		if gone_only:
 			return   # a die left the row (Feast, a die lent): the others stay as they are
 	var k := 0
+	var on_table: bool = holder == tray
 	var dice: Array = holder.get_children().filter(func(c): return c.has_meta("face") and int(c.get_meta("face")) > 0)
 	for j in dice.size():
 		if j < was.size() and j < roll.size() and was[j] == roll[j] and was.size() == roll.size():
 			continue
 		var d: Control = dice[j]
+		var delay: float = k * ANIM_DIE_STEP
+		if on_table and k == 0:
+			_feedback("dice_roll", 0, 0.05, ROLL_DB)
 		d.modulate.a = 0.0
 		var t := d.create_tween().set_parallel(true)
-		if not reduce_motion:   # Reduce Motion: the die fades in where it lies, no pop (Ben, Stage 7e card E1)
-			d.pivot_offset = d.custom_minimum_size / 2.0
-			d.scale = Vector2(0.2, 0.2)
-			t.tween_property(d, "scale", Vector2.ONE, ANIM_DIE).set_delay(k * ANIM_DIE_STEP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * 0.5).set_delay(k * ANIM_DIE_STEP)
+		t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * (DIE_FALL_PART if reduce_motion else 0.35)).set_delay(delay)
+		var art = d.get_meta("pips") if d.has_meta("pips") else null
+		if art is _Face and not reduce_motion:
+			var side: float = minf(d.custom_minimum_size.x, d.custom_minimum_size.y)
+			var tilt0: float = deg_to_rad(DIE_TILT_DEG) * (1.0 if k % 2 == 0 else -1.0)
+			_die_pose(0.0, art, side, tilt0)
+			t.tween_method(_die_pose.bind(art, side, tilt0), 0.0, 1.0, ANIM_DIE).set_delay(delay)
+		if on_table and delay - last_land >= LAND_GAP - 0.0001:
+			# the landing: its sound and haptic (Reduce Motion keeps them: it removes movement only), at most one each
+			# LAND_GAP, decided here on the dice's own schedule (game time, so a recording at a fixed rate keeps it)
+			last_land = delay
+			var gen := page_gen
+			get_tree().create_timer(delay + ANIM_DIE * DIE_FALL_PART).timeout.connect(func(): if gen == page_gen: _land_fx())
 		k += 1
+	last_land = -INF
+
+
+var last_land := -INF   # _pop_dice: the last landing given a sound in this roll (seconds from its start)
+
+
+## A die landed on the table or in the pot: dice poker's landing sound (a placeholder) and a short haptic.
+func _land_fx() -> void:
+	_feedback("die_land", LAND_BUZZ_MS, 0.08, LAND_DB)
+
+
+## The table's big +N counts up from +0 in steps of SCORE_COUNT_STEP after delay (the last die has landed), a tick for a
+## step at most each TICK_GAP of the count's own time (rate-limited), and a haptic when it ends on +N. The counting stays
+## with Reduce Motion on (it is not a movement: docs/layout-v2.md, "Motion"). Only the look counts: the match has the
+## points already.
+func _count_score(lbl: Label, n: int, delay: float) -> void:
+	var m: int = maxi(1, int(ceil(float(n) / float(maxi(1, SCORE_COUNT_STEP)))))
+	var state := {"shown": -1, "tick_at": -INF}
+	lbl.text = "+0"
+	lbl.set_meta("counting_to", n)
+	var step := func(v: float) -> void:
+		var val: int = mini(n, int(floor(v * m + 0.0001)) * SCORE_COUNT_STEP)
+		if val == int(state.shown):
+			return
+		state.shown = val
+		lbl.text = "+%d" % val
+		var at: float = v * SCORE_COUNT
+		if val > 0 and at - float(state.tick_at) >= TICK_GAP - 0.0001:
+			state.tick_at = at
+			ticks += 1
+			_feedback("tick", 0, 0.03, TICK_DB)
+	var done := func() -> void:
+		if is_instance_valid(lbl):
+			lbl.text = "+%d" % n
+			lbl.remove_meta("counting_to")
+		_feedback("", SCORE_BUZZ_MS)
+	var tw := lbl.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_method(step, 0.0, 1.0, SCORE_COUNT)
+	tw.tween_callback(done)
+
+
+var ticks := 0   # ticks asked for by the score's count so far (the tests read it)
+
+
+## A face's pose at v (0 to 1 of ANIM_DIE): falling from DIE_LIFT die heights, tilted and larger, gathering speed, then
+## squashed at the landing and settling back past square to rest, its tilt overshooting and coming back. Ends exactly at
+## rest. side: the die's side in pixels; tilt0: its tilt at the start.
+func _die_pose(v: float, art: _Face, side: float, tilt0: float) -> void:
+	if not is_instance_valid(art):
+		return
+	var f: float = clampf(DIE_FALL_PART, 0.05, 0.95)
+	if v >= 1.0:
+		art.pose(0.0, 0.0, Vector2.ONE, 0.0)
+	elif v < f:
+		var u: float = v / f
+		var e: float = u * u   # falling: slow at the top, fastest at the landing
+		var sc: float = lerpf(DIE_START_SCALE, 1.0, e)
+		art.pose((1.0 - e) * DIE_LIFT * side, lerpf(tilt0, -tilt0 * DIE_TILT_BACK, u), Vector2(sc, sc), 1.0 - e)
+	else:
+		var w: float = (v - f) / (1.0 - f)
+		var damp: float = (1.0 - w) * cos(w * PI * 1.5)   # 1 at the landing, past 0 (a small overshoot), then 0
+		art.pose(0.0, -tilt0 * DIE_TILT_BACK * (1.0 - w) * cos(w * PI), Vector2.ONE + (DIE_SQUASH - Vector2.ONE) * damp, 0.0)
+
 
 
 ## The dice on a seat's row: rolled dice only (not unrolled outlines, not a bought die waiting for next turn).
@@ -2892,6 +3016,8 @@ func _effects() -> void:
 	if not animate or view != "turn" or page == null:
 		return
 	if reduce_motion:
+		if not pending.is_empty():
+			_land_fx()   # the landing's sound and haptic still come (Reduce Motion removes movement only)
 		pending = []   # Reduce Motion: dice appear where they go, with no flight and no bump (Ben, Stage 7e card E1)
 	if v2_on and not pending.is_empty():
 		# once the row is laid out: the slots' real places. One callable for the whole batch: two flies with the same
@@ -2973,12 +3099,26 @@ func _fly(f: Dictionary) -> void:
 		d.z_index = 50
 		add_child(d)
 	d.set_meta("flying", true)
-	d.global_position = from.get_center() - d.custom_minimum_size / 2.0
+	var a: Vector2 = from.get_center() - d.custom_minimum_size / 2.0
+	var b: Vector2 = to.get_center() - d.custom_minimum_size / 2.0
+	# Stage 8: along an arc (a curve whose top is FLY_ARC of the flight's length above the straight line, at least
+	# FLY_ARC_MIN points), turning and growing toward the arc's top, then landing; the dish reacts as it leaves and lands
+	var lift: float = maxf(a.distance_to(b) * FLY_ARC, FLY_ARC_MIN * pt_k)
+	var ctrl: Vector2 = (a + b) / 2.0 - Vector2(0, lift * 2.0)   # a quadratic curve reaches half its control's height
+	d.pivot_offset = d.custom_minimum_size / 2.0
+	d.global_position = a
+	d.set_meta("arc", [a, ctrl, b])
 	var tw := d.create_tween()
-	tw.tween_property(d, "global_position", to.get_center() - d.custom_minimum_size / 2.0, ANIM_FLY).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(_fly_step.bind(d, a, ctrl, b), 0.0, 1.0, ANIM_FLY).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(d.queue_free)
 	last_fly_to = to
-	var target_node: Control = pot_chip if f.to == "pot" else (tray if f.to == "tray" else null)
+	if str(f.from) == "pot" and pot_chip != null:
+		_pot_react(pot_chip, POT_DIP, 0.0)
+	if f.to == "pot" and pot_chip != null:
+		_pot_react(pot_chip, POT_SQUASH, POT_RIM_FLASH, ANIM_FLY)
+	var gen := page_gen
+	get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if gen == page_gen: _land_fx())
+	var target_node: Control = tray if f.to == "tray" else null   # the pot has its own reaction (_pot_react), not the bump
 	if str(f.to).begins_with("arrive") and tray != null:
 		target_node = tray
 		for c in tray.get_children():
@@ -3005,6 +3145,45 @@ func _fly(f: Dictionary) -> void:
 				var shut := c.create_tween()
 				shut.tween_interval(ANIM_FLY)
 				shut.tween_property(c, "custom_minimum_size:x", 0.0, 0.2)
+
+
+## A flying die at u (0 to 1 along its flight): on the curve from a over ctrl to b, turned by FLY_SPIN_DEG over the
+## whole flight and largest (FLY_PEAK_SCALE) at the top of the arc.
+func _fly_step(u: float, d: Control, a: Vector2, ctrl: Vector2, b: Vector2) -> void:
+	if not is_instance_valid(d):
+		return
+	var q: float = 1.0 - u
+	d.global_position = a * q * q + ctrl * 2.0 * q * u + b * u * u
+	d.rotation = deg_to_rad(FLY_SPIN_DEG) * u
+	var sc: float = 1.0 + (FLY_PEAK_SCALE - 1.0) * sin(PI * u)
+	d.scale = Vector2(sc, sc)
+
+
+## The pot's dish reacts to a die: squashed to shape and back with a small overshoot (POT_REACT seconds), its rim lit by
+## flash and fading back, after delay. A die landing in it squashes it (POT_SQUASH, rim lit); one leaving dips it
+## (POT_DIP). Only the look moves.
+func _pot_react(pot: Control, shape: Vector2, flash: float, delay := 0.0) -> void:
+	if not is_instance_valid(pot):
+		return
+	pot.pivot_offset = pot.size / 2.0
+	var tw := pot.create_tween()
+	if delay > 0.0:
+		tw.tween_interval(delay)
+	var step := func(v: float) -> void:
+		if not is_instance_valid(pot):
+			return
+		var damp: float = (1.0 - v) * cos(v * PI * 1.5)   # the shape at once, past rest, then rest
+		pot.scale = Vector2.ONE + (shape - Vector2.ONE) * damp
+		if pot is _Bowl and flash > 0.0:
+			pot.lit = flash * (1.0 - v)
+	var done := func() -> void:
+		if is_instance_valid(pot):
+			pot.scale = Vector2.ONE
+			if pot is _Bowl:
+				pot.lit = 0.0
+	tw.tween_method(step, 0.0, 1.0, POT_REACT)
+	tw.tween_callback(done)
+	pot.set_meta("reacting", true)
 
 
 ## An arriving slot's dash and words: orange while its die is in the air, warm muted while it waits.
@@ -3034,14 +3213,16 @@ func _bump(n: Control) -> void:
 	tw.tween_property(n, "scale", Vector2.ONE, 0.16)
 
 
-## Purgatory (about 1.3 s): the low dice are lit red one by one, the window darkens, PURGATORY drops in.
+## Purgatory (about 1.3 s after the dice land): the low dice are lit red one by one, the window darkens, PURGATORY drops
+## in, and as it does the hit (Stage 8): the table, and only the table, shakes (_shake; not with Reduce Motion on), with
+## the hit's sound and haptic (kept with Reduce Motion on).
 func _purgatory_sequence() -> void:
 	var lows := []
 	if tray != null:
 		for d in tray.get_children():
 			if d.has_meta("ringed"):
 				lows.append(d.get_meta("ringed"))
-	var t := 0.3
+	var t := maxf(0.3, reveal_at)   # Stage 8: once the dice have landed (they fall for longer than the old pop)
 	for r in lows:
 		if r is StyleBoxFlat:
 			# layout v2: the die's own outline turns red
@@ -3076,6 +3257,38 @@ func _purgatory_sequence() -> void:
 		var tw3 := banner.create_tween()
 		tw3.tween_interval(t)
 		tw3.tween_property(banner, "modulate:a", 1.0, 0.3)
+	var gen := page_gen
+	var tbl: WeakRef = weakref(table_node)   # weak: a redraw may free the table first
+	get_tree().create_timer(t).timeout.connect(func():
+		if gen != page_gen:
+			return
+		_feedback("bust", BUST_BUZZ_MS, 0.03, BUST_DB)
+		if not reduce_motion and tbl.get_ref() != null:
+			_shake(tbl.get_ref()))
+
+
+## The table shakes (Purgatory's hit): SHAKE_PT points at first, dying away over SHAKE_S, SHAKE_HZ times a second, then
+## back exactly where it was. Only the table node moves (the score, the dice and the pot on it with it); its frame is not
+## changed.
+func _shake(n: Control) -> void:
+	if not is_instance_valid(n):
+		return
+	var home: Vector2 = n.get_meta("shake_home", n.position)
+	n.set_meta("shake_home", home)
+	var amp: float = SHAKE_PT * pt_k
+	var step := func(v: float) -> void:
+		if not is_instance_valid(n):
+			return
+		var fade: float = 1.0 - v
+		var ph: float = TAU * SHAKE_HZ * SHAKE_S * v
+		n.position = home + Vector2(sin(ph), 0.45 * sin(ph * 1.37 + 1.1)) * amp * fade * fade
+	var done := func() -> void:
+		if is_instance_valid(n):
+			n.position = home
+			n.remove_meta("shake_home")
+	var tw := n.create_tween()
+	tw.tween_method(step, 0.0, 1.0, SHAKE_S)
+	tw.tween_callback(done)
 
 
 ## Why the other rows are off while an ability is armed, in plain words.
@@ -3602,6 +3815,10 @@ func _page_turn() -> void:
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
 				tw.tween_property(n, "modulate:a", 1.0, 0.15)
+		# the big +N counts up from +0 as it comes in (Stage 8), only for a new roll's own score
+		var big_n: int = roll_after - roll_before
+		if score_label != null and is_instance_valid(score_label) and not s.seats[focus].purgatory and big_n > 0 and score_label.text == _sgn(big_n):
+			_count_score(score_label, big_n, reveal_at)
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
 		# the table, so a second tap on Roll lands on nothing
 		locked = []
@@ -4561,6 +4778,11 @@ func _table_v2(i: int) -> Control:
 			flow.add_child(hole)
 		fi += 1
 		var dd := _die(f, d)
+		if dd.has_meta("pips") and dd.get_meta("pips") is _Face:
+			var art: _Face = dd.get_meta("pips")   # the die's shadow on the felt (Stage 8; the table's dice only)
+			art.shadow = SHADOW_ALPHA
+			art.shadow_drop = SHADOW_DROP
+			art.shadow_soft = SHADOW_SOFT
 		if p.purgatory and s.phase != Rules.FATE and f <= int(s.cfg.low_max):
 			_ring(dd, DANGER, px(2), true)
 		elif last_r.get("escaped", false) and f <= int(s.cfg.low_max):
@@ -4698,6 +4920,25 @@ void fragment() {
 		set(v):
 			cut = v
 			queue_redraw()
+	## Stage 8: the face's pose while it falls and settles (TableScreen._die_pose sets it), drawn here so the die's box,
+	## which the row lays out, never moves. rise: pixels above its place; tilt: radians; squash: its scale; air: 0 at
+	## rest to 1 at the top of the fall (the shadow shrinks and fades as the face rises).
+	var rise := 0.0
+	var tilt := 0.0
+	var squash := Vector2.ONE
+	var air := 0.0
+	## Its shadow on the felt (table dice only; 0: none): darkness, drop and blur in fractions of the face's side.
+	var shadow := 0.0
+	var shadow_drop := 0.06
+	var shadow_soft := 0.12
+	func pose(r: float, t: float, sq: Vector2, a: float) -> void:
+		rise = r
+		tilt = t
+		squash = sq
+		air = a
+		queue_redraw()
+	func at_rest() -> bool:
+		return rise == 0.0 and tilt == 0.0 and squash == Vector2.ONE and air == 0.0
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	func _draw() -> void:
@@ -4707,7 +4948,23 @@ void fragment() {
 		var h: float = size.y - cut
 		var side: float = minf(size.x, h)
 		var o := Vector2((size.x - side) / 2.0, (h - side) / 2.0)
-		draw_texture_rect(PLAYER_DICE[face - 1], Rect2(o, Vector2(side, side)), false)
+		var mid: Vector2 = o + Vector2(side, side) / 2.0
+		if shadow > 0.0:
+			# on the felt under the face's resting place: smaller and fainter while the face is in the air
+			var k: float = 1.0 - 0.3 * air
+			var half: float = side * 0.5 * k
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0, 0, 0, shadow * 0.55 * (1.0 - 0.6 * air))
+			sb.shadow_color = Color(0, 0, 0, shadow * (1.0 - 0.6 * air))
+			sb.shadow_size = int(round(side * shadow_soft * (1.0 + air)))
+			sb.set_corner_radius_all(int(side * 0.16 * k))
+			draw_style_box(sb, Rect2(mid + Vector2(-half, -half + side * shadow_drop), Vector2(half, half) * 2.0))
+		if at_rest():
+			draw_texture_rect(PLAYER_DICE[face - 1], Rect2(o, Vector2(side, side)), false)
+			return
+		draw_set_transform(mid + Vector2(0, -rise), tilt, squash)
+		draw_texture_rect(PLAYER_DICE[face - 1], Rect2(-Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
@@ -5098,10 +5355,14 @@ class _Bowl extends Control:
 	var fill := Color.BLACK
 	var rim := Color.WHITE
 	var width := 1.0
+	var lit := 0.0:   # Stage 8: its rim lit as a die lands in it, 0 to 1 (_pot_react)
+		set(v):
+			lit = v
+			queue_redraw()
 	func _draw() -> void:
 		var r: float = minf(size.x, size.y) / 2.0
 		draw_circle(size / 2.0, r, fill, true, -1.0, true)
-		draw_arc(size / 2.0, r - width / 2.0, 0.0, TAU, 48, rim, width, true)
+		draw_arc(size / 2.0, r - width / 2.0, 0.0, TAU, 48, rim.lerp(Color(1.0, 0.92, 0.78), clampf(lit, 0.0, 1.0)), width * (1.0 + lit), true)
 
 
 ## Outlined or filled shapes drawn under a node, by kind (the tests and the captures count them): die, plate, box (every

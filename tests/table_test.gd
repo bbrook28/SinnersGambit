@@ -217,6 +217,7 @@ func _initialize() -> void:
 	await test_stage8c_dice()
 	await test_stage8d_dice()
 	await test_reduce_e1()
+	await test_stage8_motion()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -5309,5 +5310,106 @@ func test_reduce_e1() -> void:
 			await frames(30)
 			var art = h.pick_pages[h.Config.SINS.find("wrath")].get_child(0)
 			check("E1, Reduce Motion: Wrath's window shows its still, no puppet, nothing loaded (%s)" % h.SinLive.focused, art.puppet == null and art.live_hold and h.SinLive.focused == "")
+	h.animate = false
+	h.reduce_motion = false
+
+
+## Stage 8, the motion with the new dice (MAIN_SCREEN_STAGES.md, "Then the motion"): a rolled die's face falls onto
+## the felt and settles one after another with its shadow under it (the die's box never scales: the row is a container
+## and set it back, which hid the old pop); the big +N counts up after the last die lands with rate-limited ticks; a
+## die flies to and from the pot on an arc and the dish reacts; Purgatory's hit shakes the table only; sounds and
+## haptics on the roll, each landing, the score and the hit. Reduce Motion keeps the fades, the count, the sounds and
+## haptics and drops every move (Ben's E1); still and headless show none of it. Each check runs with motion on too, so
+## each can fail.
+func test_stage8_motion() -> void:
+	var fed: Array = []
+	var on_fed := func(sound: String, ms: int, _db: float): fed.append([sound, ms])
+	var faces_of := func() -> Array:
+		return h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face).map(func(c): return c.get_meta("pips"))
+	# still and headless (the tests' own state): the dice are at rest at once, nothing is asked for, the score is whole
+	await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.fed.connect(on_fed)
+	tap("ready")
+	tap("roll")
+	await frames(2)
+	var rest_all: bool = faces_of.call().all(func(a): return a.at_rest())
+	check("8 motion, still: the faces are at rest at once, no sound or haptic asked, the score whole (%s, %s)" % [str(fed), _score_text()],
+		rest_all and fed.is_empty() and _score_text() == "+100" and h.reveal_at == 0.0 and h.ticks == 0)
+	for reduce in [false, true]:
+		var tag: String = "Reduce Motion" if reduce else "motion on"
+		await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+		h.fed.connect(on_fed)
+		h.animate = true
+		h.reduce_motion = reduce
+		tap("ready")
+		fed.clear()
+		var ticks0: int = h.ticks
+		tap("roll")
+		await frames(2)
+		var faces: Array = faces_of.call()
+		var moving: int = faces.filter(func(a): return not a.at_rest()).size()
+		var boxes_one: bool = h.tray.get_children().all(func(c): return c.scale == Vector2.ONE)
+		var shadows: bool = faces.size() == 3 and faces.all(func(a): return a.shadow == h.SHADOW_ALPHA)
+		check("8 motion, %s: the roll %s; every die's box unscaled, every face with its shadow (%d of %d moving)" % [tag, "fades in place, no face moves" if reduce else "falls: the faces move", moving, faces.size()],
+			(moving == 0 if reduce else moving == 3) and boxes_one and shadows)
+		var want: float = 2.0 * h.ANIM_DIE_STEP + h.ANIM_DIE
+		check("8 motion, %s: the score, tokens and button wait for the last die to settle (%.2f s, want %.2f)" % [tag, h.reveal_at, want],
+			is_equal_approx(h.reveal_at, want) and h.score_label.modulate.a == 0.0 and h.btn.pass.disabled)
+		await create_timer(want + h.SCORE_COUNT * 0.5).timeout
+		var mid: String = _score_text()
+		var mid_n: int = int(mid.replace("+", "")) if mid.begins_with("+") else -1
+		await create_timer(h.SCORE_COUNT * 0.5 + 0.4).timeout
+		var lands: int = fed.filter(func(x): return x[0] == "die_land").size()
+		var rolls: int = fed.filter(func(x): return x[0] == "dice_roll").size()
+		var tk: int = h.ticks - ticks0
+		var most: int = int(ceil(h.SCORE_COUNT / h.TICK_GAP)) + 1
+		check("8 motion, %s: the faces settle exactly at rest; the roll's sound once, a landing sound and haptic for each die (%d, %d)" % [tag, rolls, lands],
+			faces_of.call().all(func(a): return a.at_rest()) and rolls == 1 and lands == 3 and fed.has(["die_land", h.LAND_BUZZ_MS]))
+		check("8 motion, %s: the +100 counts up (%s half way), %d ticks (at most %d, rate-limited; 10 steps), a haptic at the end, then +100" % [tag, mid, tk, most],
+			mid_n > 0 and mid_n < 100 and tk >= 2 and tk <= mini(most, 10) and fed.has(["", h.SCORE_BUZZ_MS]) and _score_text() == "+100" and not h.btn.pass.disabled)
+		# the pot: Feast's die flies on an arc into it, the dish squashes and its rim lights; then a bought die out of it
+		fed.clear()
+		tap("feast")
+		tap("confirm")
+		await frames(2)
+		var flying: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying"))
+		if reduce:
+			check("8 motion, Reduce Motion: Feast's die appears in the pot with no flight, its landing still heard (%d flying, %s)" % [flying.size(), str(fed)],
+				flying.is_empty() and fed.has(["die_land", h.LAND_BUZZ_MS]) and not h.pot_chip.has_meta("reacting"))
+		else:
+			var arc: Array = flying[0].get_meta("arc") if not flying.is_empty() else []
+			await create_timer(h.ANIM_FLY * 0.5).timeout
+			var at: Vector2 = flying[0].global_position if not flying.is_empty() and is_instance_valid(flying[0]) else Vector2.INF
+			var chord_y: float = (arc[0].y + arc[2].y) / 2.0 if arc.size() == 3 else 0.0
+			check("8 motion, motion on: Feast's die flies on an arc, above the straight line half way (%.0f above), turned and larger" % (chord_y - at.y),
+				arc.size() == 3 and at.y < chord_y - h.FLY_ARC_MIN * h.pt_k * 0.5 and flying[0].rotation != 0.0 and flying[0].scale.x > 1.0)
+			await create_timer(h.ANIM_FLY * 0.5 + h.POT_REACT * 0.3).timeout
+			var squashed: bool = h.pot_chip.scale != Vector2.ONE and h.pot_chip.lit > 0.0
+			await create_timer(h.POT_REACT + 0.2).timeout
+			check("8 motion, motion on: the dish squashes and its rim lights as the die lands, then rests (%s), the landing heard" % str(h.pot_chip.scale),
+				squashed and h.pot_chip.scale == Vector2.ONE and h.pot_chip.lit == 0.0 and fed.has(["die_land", h.LAND_BUZZ_MS]))
+			tap("buy")
+			await frames(2)
+			var out: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying"))
+			check("8 motion, motion on: a bought die flies out of the pot and the dish dips (%d flying, %s)" % [out.size(), str(h.pot_chip.scale)],
+				out.size() == 1 and h.pot_chip.has_meta("reacting") and h.pot_chip.scale != Vector2.ONE)
+		# Purgatory's hit: the table shakes (only the table) and comes back exactly; the hit is heard and felt
+		await screen([1, 2, 3,  4, 4, 4], 1, false, ["gluttony", "pride", "wrath", "envy"])
+		h.fed.connect(on_fed)
+		h.animate = true
+		h.reduce_motion = reduce
+		tap("ready")
+		fed.clear()
+		tap("roll")
+		await frames(2)
+		var home: Vector2 = h.table_node.position
+		var seats_at: Vector2 = h.panels[1].tile.position
+		var hit_at: float = maxf(0.3, h.reveal_at) + 3.0 * h.ANIM_PURG_STEP + 0.4
+		await create_timer(hit_at + h.SHAKE_S * 0.25).timeout
+		var moved: float = h.table_node.position.distance_to(home)
+		var seat_still: bool = h.panels[1].tile.position == seats_at
+		await create_timer(h.SHAKE_S + 0.3).timeout
+		check("8 motion, %s: Purgatory's hit %s (%.1f px off), the seats still, the table home after; the hit heard and felt (%s)" % [tag, "does not shake the table" if reduce else "shakes the table", moved, str(fed.filter(func(x): return x[0] == "bust"))],
+			(moved == 0.0 if reduce else moved > 0.5) and seat_still and h.table_node.position == home and fed.has(["bust", h.BUST_BUZZ_MS]))
 	h.animate = false
 	h.reduce_motion = false
