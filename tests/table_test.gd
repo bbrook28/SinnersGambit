@@ -5044,8 +5044,9 @@ func test_stage7f() -> void:
 		check("7f 1: %s, setup: top-aligned, one spacer under its block (%d)" % [dev, sp.size()], col != null and not col.has_meta("centered") and sp.size() == 1)
 	TableScreen.fake_device = ""
 
-	# 2, "Keep steps whole": the line under the score breaks only at a " · ", on every size, each line inside its rect
-	for dev in ["iphone", "se", "iphone17", "iphone_max"]:
+	# 2, "Keep steps whole": the line under the score breaks only at a " · ", on every supported size, each line inside
+	# its rect (the SE's own line checks were dropped in Stage 8: Ben, "Drop the SE test"; the SE is not designed for)
+	for dev in TableScreen.SUPPORTED:
 		await table_at(dev, 0, [4, 5, 6], ["gluttony", "lust", "wrath", "pride"])
 		tap("roll")
 		tap("feast")
@@ -5064,24 +5065,9 @@ func test_stage7f() -> void:
 		for ln in lines:
 			ends_ok = ends_ok and not ln.ends_with("·") and not ln.begins_with("·") and ln == ln.strip_edges()
 		check("7f 2: %s, Feast then a buy: %s; broken only where a dot was, every line inside the rect, no wrapping of its own, at most %d line(s) (%s)" % [dev, t.replace("\n", " / "), 1 if h.lay.roomy else 2, "; ".join(wide)],
-			flat == "630 → 780 · Feast +90 → 870 · −50 die → 820" if dev != "se" else ["630 → 780 · Feast +90 · −50 die → 820", "630 → 780 · 2 changes → 820"].has(flat))
+			flat == "630 → 780 · Feast +90 → 870 · −50 die → 820")
 		check("7f 2: %s: the breaks and the rect (%s)" % [dev, t.replace("\n", " / ")], ends_ok and wide.is_empty() and not flat.contains("\n") and h.text.autowrap_mode == TextServer.AUTOWRAP_OFF
 			and lines.size() <= (1 if h.lay.roomy else 2) and h.text.get_line_count() == lines.size())
-	# on the SE the full form needs three lines with each step whole, so the line keeps the changes' names with one
-	# total at the end, "630 → 780 · Feast +90" over "−50 die → 820" (136.7 of 139 points at 3x), or, where the screen's
-	# scale leaves less room, counts them: "630 → 780 · 2 changes → 820"
-	# Stage 8 ("Short name when tight (Rec.)"): on the SE "Cut a Deal +20 → 800" is wider than the whole line, so it is
-	# "Deal +20 → 800", kept whole; the iPhone keeps the full name (test_stage8a)
-	await table_at("se", 0, [6, 6, 5], ["greed", "lust", "gluttony", "pride"])
-	tap("roll")
-	tap("deal")
-	tap("target1")
-	tap("choose_points")
-	await frames()
-	check("7f 2 / 8: SE, Cut a Deal's step takes its short name and stays whole (%s)" % h.text.text.replace("
-", " / "),
-		h.line_whole and h.text.autowrap_mode == TextServer.AUTOWRAP_OFF and h.text.text.replace("
-", " · ") == "630 → 800 · Deal +20 → 820")
 	TableScreen.fake_device = ""
 	# the packer itself: a step never split, "" when one step is wider than the line or the steps need too many lines
 	var two: String = h._steps_in_lines(["630 → 780", "Feast +90 → 870", "−50 die → 820"], 200.0, 2)
@@ -5234,51 +5220,17 @@ func test_stage8a() -> void:
 		await table_at(pair[0], 0, [4, 5, 1])
 		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
 
-	# 2: every step at its widest numbers fits the SE's whole line with the name it would take (a step is whole on every size)
-	await table_at("se", 0, [6, 6, 5], ["greed", "lust", "gluttony", "pride"])
-	var wpt: float = h.lay.t_line.size.x
-	var wide := []
-	var names: Array = h.SHORT.values()
-	names.append("die")
-	for nm in names:
-		for ch in [-90, 90]:
-			var st: String = h._line_step(nm, ch, 1000, wpt)
-			var w: float = h.garamond.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x / h.pt_k
-			if w > wpt:
-				wide.append("%s %.1f" % [st, w])
-	# OPEN for Ben (Stage 8a): Superiority and Slow Drip have no short name from Ben, and at a four-digit total their step is
-	# wider than the SE's line, so the line falls to score_line's guard (it wraps and logs an error). Any other wide step fails.
-	var open_names := ["Superiority", "Slow Drip"]
-	var other := wide.filter(func(x): return not open_names.any(func(o): return str(x).begins_with(o)))
-	check("8 short name: SE, every ability's step at its widest numbers fits the %.1f pt line, except the open ones (%s)" % [wpt, "; ".join(wide)], other.is_empty())
-	var real := []
-	for st in ["Superiority −40 → 1000", "Superiority −20 → 1000", "Slow Drip +40 → 1000", "Superiority −40 → 990", "Slow Drip +40 → 990"]:
-		real.append("%s %.1f" % [st, h.garamond.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x / h.pt_k])
-	check("8 short name (report, OPEN): SE line %.1f pt: %s" % [wpt, "; ".join(real)], true)
-	var deal_full: String = h._line_step("Cut a Deal", 20, 800, wpt)
-	var deal_phone := ""
+	# 2: a step wider than the whole line takes its short name, and keeps its full name wherever it fits (LINE_TIGHT;
+	# Ben's card "Short name when tight (Rec.)"). The SE's own line checks were dropped in Stage 8 (Ben: "Drop the SE
+	# test"), so the rule is checked at a line one point narrower and one point wider than the full step; the iPhone
+	# keeps the full name. (No dot at a break: the packer's own checks in test_stage7f.)
 	await table_at("iphone", 0, [6, 6, 5], ["greed", "lust", "gluttony", "pride"])
-	deal_phone = h._line_step("Cut a Deal", 20, 800, h.lay.t_line.size.x)
-	check("8 short name: the short name only where the full one does not fit: SE %s, iPhone %s" % [deal_full, deal_phone], deal_full == "Deal +20 → 800" and deal_phone == "Cut a Deal +20 → 800")
-	# the Purgatory head at four digits on the SE (a head, not an ability's step): measured and reported
-	await table_at("se", 0, [1, 2, 3], ["greed", "lust", "gluttony", "pride"])
-	var ph: String = "1040, no score this turn"
-	check("8 short name (report): SE, the Purgatory head %s is %.1f of %.1f pt" % [ph, h.garamond.get_string_size(ph, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x / h.pt_k, h.lay.t_line.size.x], true)
-
-	# 3: no dot at a break, on the SE's two lines (Feast then a buy)
-	await table_at("se", 0, [4, 5, 6], ["gluttony", "lust", "wrath", "pride"])
-	tap("roll")
-	tap("feast")
-	tap("confirm")
-	tap("buy")
-	await frames()
-	var lines: PackedStringArray = h.text.text.split("
-")
-	var dots := lines.size() > 1
-	for ln in lines:
-		dots = dots and not ln.ends_with("·") and not ln.begins_with("·")
-	check("8 dot dropped: SE, Feast then a buy breaks with no dot at either end (%s)" % h.text.text.replace("
-", " / "), dots or lines.size() == 1)
+	var deal_phone: String = h._line_step("Cut a Deal", 20, 800, h.lay.t_line.size.x)
+	var full_w: float = h.garamond.get_string_size("Cut a Deal +20 → 800", HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x / h.pt_k
+	var narrow: String = h._line_step("Cut a Deal", 20, 800, full_w - 1.0)
+	var roomy: String = h._line_step("Cut a Deal", 20, 800, full_w + 1.0)
+	check("8 short name: the short name only where the full one does not fit (%.1f pt: %s; %.1f pt: %s; iPhone: %s)" % [full_w - 1.0, narrow, full_w + 1.0, roomy, deal_phone],
+		narrow == "Deal +20 → 800" and roomy == "Cut a Deal +20 → 800" and deal_phone == "Cut a Deal +20 → 800")
 
 	# 4: the brackets, each note that can sit with the roll, on the iPhone (the SE's roomy and tight tables drop them in
 	# the same order as the roll's other words)
@@ -5293,8 +5245,7 @@ func test_stage8a() -> void:
 			tap(c[4])
 		tap("roll")
 		await frames()
-		var line: String = h.text.text.replace("
-", " · ")
+		var line: String = h.text.text.replace("\n", " · ")
 		var big: String = _score_text()
 		var m := RegEx.create_from_string("^(\\d+) → (\\d+)").search(line)
 		var adds := m != null and big.replace("+", "").replace("−", "-").is_valid_int() and int(m.get_string(2)) - int(m.get_string(1)) == int(big.replace("+", "").replace("−", "-"))
