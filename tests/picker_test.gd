@@ -114,6 +114,9 @@ func off_screen() -> Array:
 
 
 func _initialize() -> void:
+	# Stage 8b: the Menu's Reduce motion switch is saved; the tests keep their own file, empty at the start
+	TableScreen.settings_path = "user://picker_test_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
 	await test_swipe()
 	await test_taken()
 	await test_rules_sheet()

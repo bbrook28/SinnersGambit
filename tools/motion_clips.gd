@@ -13,6 +13,14 @@
 ## number's rect in that view's pixels in <dir>/pot_label.txt (frame x y w h); potlabel=0 hides the number's ink (its
 ## color alpha 0), for a run that shows what is under it. tools/pot_contrast.py compares the two runs. KEY=value (an
 ## exported value's name in capitals) sets it first, as POT_FLARE_LIGHT=0.2.
+## Stage 8b (the Master owns Purgatory): clip=fall (the roll that sends Player 1 in: he rises, laughs and sinks back),
+## escape_fail (Player 1 in Purgatory: he rises to watch, the escape roll has no 1, 2 or 3, he laughs and sinks) and
+## escape_free (a 2 frees them: he starts, sinks, the window and the dice turn back). reduce=1 turns the Menu's Reduce
+## motion on for the clip (through the switch itself, saved to a scratch settings file, not the game's).
+## With frames=<dir>, <dir>/labels.txt has each frame's table words and the Master: "frame name x y w h alpha" in the
+## view's pixels (name: banner, score, line, name, hint, master; alpha: what the word is drawn at now, its modulate and
+## self_modulate; the master's rect is what he covers now). inks=0 hides those words (not the Master), for the run that
+## shows what is under them: tools/master_contrast.py compares the two runs.
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -34,6 +42,8 @@ var h
 var vp: SubViewport
 var frames_dir := ""
 var hide_pot := false
+var hide_inks := false   # Stage 8b: inks=0
+var words_log: Array = []
 var shot := 0
 var label_log: Array = []
 var device := "iphone"   # Stage 8i: device=iphone_max draws the Max's insets (its shape is the iPhone's within a pixel here)
@@ -60,9 +70,13 @@ func _initialize() -> void:
 			seats = int(a.substr(6))
 		if a == "potlabel=0":
 			hide_pot = true
+		if a == "inks=0":
+			hide_inks = true
 		if a.contains("=") and a.left(1) == a.left(1).to_upper() and a.left(1) != a.left(1).to_lower():
 			sets[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
-	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3]}.get(clip, [])
+	var reduce := OS.get_cmdline_user_args().has("reduce=1")
+	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3], "fall": [1, 2, 3],
+		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6]}.get(clip, [])
 	if faces.is_empty():
 		push_error("motion_clips: clip=roll, pot, strike or bust")
 		quit(1)
@@ -79,6 +93,8 @@ func _initialize() -> void:
 	vp = SubViewport.new()
 	vp.size = Vector2i(884, 1920)
 	box.add_child(vp)
+	TableScreen.settings_path = "user://motion_clips_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
 	h = TableScreen.new()
 	h.rng = Faces.new(faces)
 	for k in sets:
@@ -113,6 +129,11 @@ func _initialize() -> void:
 	h.s.seats[0].dice = faces.size()
 	h.s.round_number = 4
 	h.s.turn_count = 12
+	if clip.begins_with("escape"):
+		h.s.seats[0].purgatory = true
+		h.s.seats[0].last_roll = [1, 2, 3]
+	if reduce:
+		h.set_reduce_setting(true)
 	h._refresh()
 	if h.safe_bars != null:
 		h.safe_bars.visible = false
@@ -141,6 +162,8 @@ func _initialize() -> void:
 		await hold(1.8)
 	if clip == "bust":
 		await hold(0.6)
+	if clip == "fall" or clip.begins_with("escape"):
+		await hold(1.8)
 	quit(0)
 
 
@@ -153,6 +176,7 @@ func _process(_delta: float) -> bool:
 			h.pot_label.add_theme_color_override("font_color", Color(0, 0, 0, 0))
 		var r: Rect2 = h.pot_label.get_global_rect()
 		label_log.append("%d %.1f %.1f %.1f %.1f" % [shot, r.position.x, r.position.y, r.size.x, r.size.y])
+	_log_words()
 	vp.get_texture().get_image().save_png("%s/%03d.png" % [frames_dir, shot])
 	shot += 1
 	return false
@@ -164,6 +188,34 @@ func _finalize() -> void:
 		f.store_string("
 ".join(label_log) + "
 ")
+		var g := FileAccess.open(frames_dir + "/labels.txt", FileAccess.WRITE)
+		g.store_string("
+".join(words_log) + "
+")
+
+
+## Stage 8b: the table's words and the Master this frame (labels.txt), each hidden with inks=0.
+func _log_words() -> void:
+	var words := {"banner": h.banner, "score": h.score_label, "line": h.text, "hint": h.title}
+	if h.master_rise != null and is_instance_valid(h.master_rise):
+		for n in h.master_rise.hides:
+			if n != null and is_instance_valid(n) and n != h.score_label and n != h.text:
+				words["name"] = n
+	for k in words:
+		var n = words[k]
+		if n == null or not is_instance_valid(n) or not n.is_visible_in_tree() and not hide_inks:
+			continue
+		if hide_inks:
+			n.visible = false
+		var r: Rect2 = n.get_global_rect()
+		var a: float = n.modulate.a * n.self_modulate.a
+		words_log.append("%d %s %.1f %.1f %.1f %.1f %.3f" % [shot, k, r.position.x, r.position.y, r.size.x, r.size.y, a])
+	if h.master_rise != null and is_instance_valid(h.master_rise):
+		var m = h.master_rise
+		var c: Rect2 = m.covered()
+		var g: Transform2D = m.get_global_transform()
+		var gr := Rect2(g * c.position, c.size * g.get_scale())
+		words_log.append("%d master %.1f %.1f %.1f %.1f %.3f" % [shot, gr.position.x, gr.position.y, gr.size.x, gr.size.y, m.fade * m.rise])
 
 
 func tap(key: String) -> void:

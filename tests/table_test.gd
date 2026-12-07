@@ -165,6 +165,9 @@ func ledger_text() -> String:
 
 
 func _initialize() -> void:
+	# Stage 8b: the Menu's Reduce motion switch is saved; the tests keep their own file, empty at the start
+	TableScreen.settings_path = "user://table_test_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
 	await test_howto()
 	await test_picker()
 	await test_pick_after_rules()
@@ -234,6 +237,7 @@ func _initialize() -> void:
 	await test_stage8g()
 	await test_stage8h()
 	await test_stage8i()
+	await test_stage8b()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -1452,7 +1456,7 @@ func test_menus() -> void:
 	# Restart match
 	var line: String = await _one_move()
 	tap("menu")
-	check("Menu in a match: Restart match, Back to Sin selection, Main menu, How to play and Close", can_tap("menu_restart") and can_tap("menu_sins") and can_tap("menu_main") and can_tap("menu_rules") and can_tap("menu_close") and can_tap("menu_log") and acts() == 6)
+	check("Menu in a match: Restart match, Back to Sin selection, Main menu, How to play, Reduce motion (Stage 8b) and Close", can_tap("menu_restart") and can_tap("menu_sins") and can_tap("menu_main") and can_tap("menu_rules") and can_tap("menu_motion") and can_tap("menu_close") and can_tap("menu_log") and acts() == 7)
 	tap("menu_restart")
 	check("Restart asks first, and says where the log stays in the menu's own words, Last match (%s)" % h.confirm_text.text, h.confirm_card.is_visible_in_tree() and can_tap("confirm_yes") and can_tap("confirm_no") and h.confirm_title.text == "Restart the match?"
 		and h.confirm_text.text.ends_with("Its log stays under Last match until the next match's first roll.") and not h.confirm_text.text.contains("Last match log"))
@@ -5996,3 +6000,157 @@ func test_stage8i() -> void:
 		await create_timer(h.ANIM_DIE + 0.2).timeout
 	h.animate = false
 	TableScreen.fake_device = ""
+
+
+## Stage 8b, the Master owns Purgatory (Ben's cards after 6b and during 8b): he comes out of the dark where he stands on
+## the fall, laughs once slowly and recedes; the header's words fade while he is up and PURGATORY stays in front; he
+## watches the escape roll, laughs on a failed one, starts and lets go on a freeing one; the held window and the carved
+## dice; the Menu's Reduce motion switch is saved and holds every move; still and headless he is not on the table.
+func _sample_master(m: Control, secs: float) -> Array:
+	var out := []
+	var t0 := Time.get_ticks_msec()
+	while (Time.get_ticks_msec() - t0) / 1000.0 < secs and is_instance_valid(m):
+		out.append({"rise": m.rise, "laugh": m.laugh, "back": m.back, "pos": m.fig.position, "flinch": m.flinch,
+			"eye": m.eyes[0].modulate.a if m.eyes[0].visible else 0.0,
+			"score": h.score_label.self_modulate.a if is_instance_valid(h.score_label) else -1.0,
+			"line": h.text.self_modulate.a if is_instance_valid(h.text) else -1.0,
+			"banner": h.banner.self_modulate.a * h.banner.modulate.a if h.banner != null and is_instance_valid(h.banner) else -1.0})
+		await process_frame
+	return out
+
+
+func _peaks(vals: Array) -> int:
+	var n := 0
+	for k in range(1, vals.size() - 1):
+		if vals[k] > 0.05 and vals[k] >= vals[k - 1] and vals[k] > vals[k + 1]:
+			n += 1
+	return n
+
+
+func test_stage8b() -> void:
+	# --- the fall
+	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	var m: Control = h.master_rise
+	check("8b fall: he is on the table for the fall, first on the felt, not yet out of the dark (%s, rise %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), m.rise if m != null else -1.0],
+		m != null and m.get_meta("kind", "") == "fall" and m.rise == 0.0 and m.get_parent() == h.table_node and m.get_index() < h.score_label.get_index() and m.get_index() < h.banner.get_index())
+	# his rect: on the floor MASTER_GAP_PT above the dice, his drawn columns over the dish under its foot
+	var r: Rect2 = h._master_rect()
+	var gap: float = h.MASTER_GAP_PT
+	var pot: Rect2 = h.lay.t_pot.grow(gap)
+	var tops: PackedFloat32Array = m.tops()
+	var bw: float = float(m.BUST.get_width())
+	var hi := 1.0
+	for c in range(clampi(int((pot.position.x - r.position.x) / r.size.x * bw), 0, int(bw) - 1), clampi(int(ceil((pot.end.x - r.position.x) / r.size.x * bw)), 0, int(bw) - 1) + 1):
+		hi = minf(hi, tops[c])
+	check("8b his rect: standing %.1f pt above the dice's row, his drawn shape %.1f pt under the dish's foot (gap %.0f), at most MASTER_W of the felt (%.0f of %.0f)" % [h.lay.t_dice.position.y - r.end.y, r.position.y + hi * r.size.y - pot.end.y + gap, gap, r.size.x, h.lay.t_dice.size.x],
+		absf(h.lay.t_dice.position.y - r.end.y - gap) < 0.01 and r.position.y + hi * r.size.y >= pot.end.y - 0.01 and r.size.x <= h.lay.t_dice.size.x * h.MASTER_W + 0.01 and r.position.y >= h.lay.t_pot.position.y)
+	var held: Control = h.own_win.get_meta("held") if h.own_win.has_meta("held") else null
+	var smp := await _sample_master(m, h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.3 + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)
+	var pos_same := true
+	var up := []
+	var mid_scale := false
+	for q in smp:
+		if q.pos != smp[0].pos:
+			pos_same = false
+		if q.rise >= 0.999:
+			up.append(q)
+		if q.rise > 0.2 and q.rise < 0.8 and q.back > 0.0:
+			mid_scale = true
+	check("8b entrance and exit: nothing slides (his foot stays at %s over %d frames), he is smaller than his size while coming or going (%s), up %d frames, gone at the end (rise %.2f)" % [str(smp[0].pos), smp.size(), str(mid_scale), up.size(), smp[-1].rise],
+		pos_same and mid_scale and up.size() > 10 and smp[-1].rise == 0.0)
+	var laughs: Array = smp.map(func(q): return q.laugh)
+	var top: float = laughs.max()
+	var eye_top: float = smp.map(func(q): return q.eye).max()
+	check("8b the laugh: one slow rise and fall (%d peak, top %.2f, %d frames over 0.05), the eye sockets glow at its top (%.2f), no shake" % [_peaks(laughs), top, laughs.filter(func(v): return v > 0.05).size(), eye_top],
+		_peaks(laughs) == 1 and top > 0.9 and eye_top > 0.5 and smp.filter(func(q): return q.laugh > 0.0 and q.rise < 0.999).is_empty())
+	var words_ok := true
+	for q in up:
+		if q.score > 0.01 or q.line > 0.01:
+			words_ok = false
+	var banner_ok := smp.filter(func(q): return q.rise >= 0.999 and q.laugh > 0.5 and q.banner >= 0.99).size() > 0
+	check("8b the header fades while he is up (the big number and the line at %.2f / %.2f at most), back at the end (%.2f, %.2f), PURGATORY in front at full (%s)" % [up.map(func(q): return q.score).max() if not up.is_empty() else -1.0, up.map(func(q): return q.line).max() if not up.is_empty() else -1.0, smp[-1].score, smp[-1].line, str(banner_ok)],
+		words_ok and smp[-1].score == 1.0 and smp[-1].line == 1.0 and banner_ok and not m.hides.has(h.banner))
+	var lows: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face)
+	check("8b the fall: his look in the window (%.2f) and every low die his carved die (%s)" % [held.modulate.a if held != null else -1.0, str(lows.map(func(c): return c.get_meta("pips").carved))],
+		held != null and held.modulate.a == 1.0 and lows.size() == 3 and lows.all(func(c): return c.get_meta("pips").carved == 1.0))
+
+	# --- the escape: he watches, then the roll fails (no 1, 2 or 3)
+	await screen([4, 6, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.s.seats[0].purgatory = true
+	h.s.seats[0].last_roll = [1, 2, 3]
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	await frames(2)
+	m = h.master_rise
+	smp = await _sample_master(m, h.ANIM_VIEW + h.MASTER_RISE_S + 0.2)
+	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0],
+		m != null and m.get_meta("kind", "") == "watch" and smp[-1].rise >= 0.999 and smp[-1].score < 0.01)
+	tap("roll")
+	m = h.master_rise
+	smp = await _sample_master(m, h.reveal_at + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)
+	check("8b failed escape: he is up from the start, laughs once (%d peak) and recedes (rise %.2f at the end), the words back (%.2f)" % [_peaks(smp.map(func(q): return q.laugh)), smp[-1].rise, smp[-1].score],
+		m != null and m.get_meta("kind", "") == "fail" and smp[0].rise == 1.0 and _peaks(smp.map(func(q): return q.laugh)) == 1 and smp[-1].rise == 0.0 and smp[-1].score == 1.0)
+
+	# --- the escape: a 2 frees them
+	await screen([5, 2, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.s.seats[0].purgatory = true
+	h.s.seats[0].last_roll = [1, 2, 3]
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	await frames(2)
+	tap("roll")
+	m = h.master_rise
+	var freeing: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face and c.get_meta("pips").face == 2)
+	var landed_carved: bool = freeing.size() == 1 and freeing[0].get_meta("pips").carved == 1.0
+	held = h.own_win.get_meta("held") if h.own_win.has_meta("held") else null
+	var held_from: float = held.modulate.a if held != null else -1.0
+	smp = await _sample_master(m, h.reveal_at + h.MASTER_FLINCH_IN + 0.1 + h.MASTER_SINK_S + 3 * h.ANIM_PURG_STEP + 0.5)
+	check("8b release: the 2 lands carved (%s) and turns back (%.2f), he starts (flinch %.2f at most) and recedes (rise %.2f), his look leaves the window (%.2f to %.2f), no laugh" % [str(landed_carved), freeing[0].get_meta("pips").carved if freeing.size() == 1 else -1.0, smp.map(func(q): return q.flinch).max(), smp[-1].rise, held_from, held.modulate.a if held != null else -1.0],
+		m != null and m.get_meta("kind", "") == "free" and landed_carved and freeing[0].get_meta("pips").carved == 0.0 and smp.map(func(q): return q.flinch).max() > 0.5
+		and smp[-1].rise == 0.0 and held_from == 1.0 and held.modulate.a == 0.0 and smp.map(func(q): return q.laugh).max() == 0.0)
+
+	# --- Reduce motion, from the Menu's switch: saved, read back, and every move held (he only fades; the words stay)
+	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.animate = true
+	h._refresh()
+	tap("menu")
+	tap("menu_motion")
+	var cf := ConfigFile.new()
+	var saved: bool = cf.load(TableScreen.settings_path) == OK and bool(cf.get_value("motion", "reduce", false))
+	check("8b the Menu's Reduce motion switch: on, saved (%s), the motion held (%s), the button says so (%s)" % [str(saved), str(h.reduce_motion), h.btn.menu_motion.text if h.btn.has("menu_motion") else "-"],
+		saved and h.reduce_motion and h.btn.has("menu_motion") and h.btn.menu_motion.text.ends_with("On"))
+	tap("menu_close")
+	tap("ready")
+	tap("roll")
+	m = h.master_rise
+	smp = await _sample_master(m, h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.3 + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)
+	var flares: Array = h.embers_now().filter(func(c): return c.has_meta("master_smoke"))
+	check("8b Reduce motion: he fades in and out where he stands at his size (back %.2f), no laugh (%.2f), no smoke (%d), the words stay (%.2f at least)" % [smp.map(func(q): return q.back).max(), smp.map(func(q): return q.laugh).max(), flares.size(), smp.map(func(q): return q.score).min()],
+		m != null and smp.map(func(q): return q.back).max() == 0.0 and smp.map(func(q): return q.laugh).max() == 0.0 and smp.map(func(q): return q.rise).max() > 0.99 and smp.map(func(q): return q.score).min() == 1.0)
+	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	check("8b the switch is read back on a new screen (%s)" % str(h.reduce_setting), h.reduce_setting and h.reduce_motion)
+	h.set_reduce_setting(false)
+	check("8b and turned off again (%s)" % str(h.reduce_setting), not h.reduce_setting)
+
+	# --- still or headless: he is not on the table; the held window and the carved dice still say who he holds
+	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	tap("ready")
+	tap("roll")
+	var lows2: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face)
+	check("8b headless: no Master on the table (%s), the window held (%s), the low dice carved (%s)" % [str(h.master_rise), str(h.own_win.has_meta("held")), str(lows2.map(func(c): return c.get_meta("pips").carved))],
+		h.master_rise == null and h.own_win.has_meta("held") and h.own_win.get_meta("held").modulate.a == 1.0 and lows2.all(func(c): return c.get_meta("pips").carved == 1.0))
+	var rival := false
+	h.s.turn = 1
+	h.view = "turn"
+	h.s.phase = Rules.FATE
+	h._refresh()
+	for c in h.panels[0].roll.get_children():
+		if c.has_meta("carved"):
+			rival = true
+	check("8b a held player's low dice are his carved dice in their row on another's turn (%s)" % str(rival), rival)

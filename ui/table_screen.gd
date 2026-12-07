@@ -25,7 +25,8 @@ const SinLive = preload("res://ui/sin_live.gd")   # the Sins' windows as living 
 ## Dice poker's files, used as placeholders: listed for replacement before 1.0 in docs/standing-requirements.md (Ben,
 ## 2026-11-30).
 const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": preload("res://assets/audio/dice_roll.wav"), "die_land": preload("res://assets/audio/die_land.wav"),
-	"tick": preload("res://assets/audio/tick.wav"), "bust": preload("res://assets/audio/bust.wav")}
+	"tick": preload("res://assets/audio/tick.wav"), "bust": preload("res://assets/audio/bust.wav"),
+	"skull": preload("res://assets/audio/skull.wav"), "snuff": preload("res://assets/audio/snuff.wav")}   # Stage 8b: the Master's start (placeholders, behind SOUND_ON)
 const PRESS_BUZZ_MS := 10   # the haptic on a touch down
 const THROW_BUZZ_MS := 25   # ... and as the dice lift, on Play's release
 
@@ -169,6 +170,39 @@ const HOWTO := [
 @export var SHAKE_HZ := 22.0        # this fast
 @export var BUST_DB := -4.0         # the hit's sound (bust.wav, a placeholder)
 @export var BUST_BUZZ_MS := 40      # its haptic
+## Stage 8b, the Master owns Purgatory (build/main_screen/master_purgatory.md with Ben's cards after Stage 6b): he rises
+## behind PURGATORY across the empty felt (card "Much bigger (Rec.)"), head and shoulders, laughs (the free hand cut of
+## the relit Master, tools/master_cut.py, moved in code: card "Free hand cut (Rec.)") and goes back into the dark; he
+## watches the escape roll, starts at the die that frees the player (a 1, 2 or 3: the rules as built) and lets go. His
+## rect is the felt between the pot's foot and the dice's top (MASTER_GAP_PT clear of each), as wide as MASTER_W of the
+## felt at most. His entrance and exit (Ben's cards "Out of the dark (Rec.)", "Recede into the dark (Rec.)"): nothing
+## slides; he fades up out of the felt's darkness where he stands, drifting a little toward the viewer (from
+## MASTER_ENTER_SCALE of his size), with a breath of smoke and embers (Stage 8f's), and recedes the same way (to
+## MASTER_EXIT_SCALE), leaving a wisp of smoke. The laugh (card "Slow and small (Rec.)"): one slow tilt of the head back
+## with the jaw opening a little, one heave of the shoulders, and his eye sockets glowing ember-red for a moment (Stage
+## 8f's candle color). No shaking, no repeats.
+@export_subgroup("Master")
+@export var MASTER_LIGHT := 0.85     # his light (6b had 0.72; Ben's card "A bit brighter (Rec.)": 0.85, PURGATORY 3.35 : 1 at its worst frame over him, his brightest 5% darker than PURGATORY's ink and the dice: build/main_screen/stage8b/light/)
+@export var MASTER_W := 0.92         # his width at most, a share of the felt's inner width
+@export var MASTER_GAP_PT := 6.0     # clear of the pot's dish above and the dice below
+@export var MASTER_RISE_S := 0.4     # he comes up out of the dark as the window takes his look
+@export var MASTER_ENTER_SCALE := 0.94   # ... from this share of his size, up to his size (toward the viewer)
+@export var MASTER_LAUGH_S := 1.1    # the laugh: his head goes back and comes forward again over this long, once
+@export var MASTER_HEAVE_PT := 2.5   # his shoulders heave up this far at its top, once
+@export var MASTER_JAW_DEG := 4.0    # the jaw opens this far about its hinge at its top
+@export var MASTER_JAW_DROP := 5.0   # and drops this far (the cut's pixels)
+@export var MASTER_HEAD_DEG := 6.0   # the skull tilts back this far at its top
+@export var MASTER_EYE_GLOW := 0.85  # his eye sockets' ember glow at its top (added light, 0 to 1)
+@export var MASTER_HOLD_S := 0.35    # after the laugh, before he recedes
+@export var MASTER_SINK_S := 0.5     # he recedes into the dark
+@export var MASTER_EXIT_SCALE := 0.95    # ... drawing back to this share of his size
+@export var MASTER_FLINCH := Vector2(1.05, 0.96)   # the start (dice poker's _flinch()): squashed, then back
+@export var MASTER_FLINCH_IN := 0.08
+@export var MASTER_FLINCH_OUT := 0.4
+@export var HELD_FADE_S := 0.4       # a window takes or loses his look (the old darkening's 0.4 s)
+@export var CARVE_S := 0.12          # a low die turns into his carved die (the old red light-up's 0.12 s), or back
+@export var LAUGH_DB := -4.0         # the laugh's sound (bust.wav, a placeholder; behind SOUND_ON)
+@export var START_DB := -2.0         # the start's sound (skull.wav, with snuff.wav 6 dB under; behind SOUND_ON)
 ## Stage 8e (Ben's card, "Sounds: Off for now"; 2026-12-07: "The TestFlight build is silent and keeps its haptics"),
 ## narrowed in Stage 8f (card "Sound: Keep home sounds"): the switch for the dice sounds added in Stage 8 (the roll, a
 ## landing, the score's ticks, Purgatory's hit: _dice_fx), off. The home screen and the room keep the sounds 0.33.0 had
@@ -316,6 +350,9 @@ var last_result := ""
 var flies: Array = []           # dice to fly once the page is drawn: {from, to, face} ("pot", "tray", "seat<i>")
 var seen_supply := -1           # the pot's count at the last redraw (it bumps when it changes)
 var seen_purg := -1             # the turn whose Purgatory sequence has played
+var seen_watch := -1            # Stage 8b: the turn whose escape roll the Master has risen to watch
+var seen_escape := -1           # Stage 8b: the turn whose escape roll's end (laugh, or start and release) has played
+var master_rise: Control        # Stage 8b: the Master on the felt (_MasterRise), or null
 var pot_chip: Control           # the top bar's pot
 var pot_label: Label
 var tray: Control               # the active player's dice
@@ -365,6 +402,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	_load_settings()
 	_read_reduce_motion()
 	_build()
 	resized.connect(func(): if s != null: _refresh())
@@ -908,6 +946,29 @@ static func notes_items(text: String) -> Array:
 func _on_menu_log() -> void:
 	game_menu.visible = false
 	_on_log()
+
+
+## The Menu's Reduce motion switch: flips the game's own setting, saves it, and holds or frees the motion at once.
+func _on_menu_motion() -> void:
+	set_reduce_setting(not reduce_setting)
+	_refresh()   # the Menu is filled again with the switch's new state, and what is under it takes the holds
+
+
+func set_reduce_setting(on: bool) -> void:
+	reduce_setting = on
+	var c := ConfigFile.new()
+	c.load(settings_path)   # keep anything else in it
+	c.set_value("motion", "reduce", on)
+	var err := c.save(settings_path)
+	if err != OK:
+		push_error("settings: could not save %s (%d)" % [settings_path, err])
+	_read_reduce_motion()
+	_room_sync()
+
+
+func _load_settings() -> void:
+	var c := ConfigFile.new()
+	reduce_setting = c.load(settings_path) == OK and bool(c.get_value("motion", "reduce", false))
 
 
 func _on_menu_close() -> void:
@@ -3111,6 +3172,15 @@ func _effects() -> void:
 	if p.purgatory and s.phase == Rules.END and seen_purg != s.turn_count:
 		seen_purg = s.turn_count
 		_purgatory_sequence()
+	if master_rise != null and is_instance_valid(master_rise):
+		match str(master_rise.get_meta("kind", "")):
+			"watch":
+				if seen_watch != s.turn_count:
+					seen_watch = s.turn_count
+					_master_rise(master_rise, ANIM_VIEW)   # once the page has faded in
+			"free":
+				seen_escape = s.turn_count
+				_master_free(master_rise)
 
 
 ## The rect of a place a die moves from or to.
@@ -3465,6 +3535,20 @@ func _purgatory_sequence() -> void:
 			if d.has_meta("ringed"):
 				lows.append(d.get_meta("ringed"))
 	var t := maxf(0.3, reveal_at)   # Stage 8: once the dice have landed (they fall for longer than the old pop)
+	# Stage 8b: each low die turns into the Master's carved die on its beat (CARVE_S, the old light-up's time), in a
+	# small ember flare (Stage 8f's), its dim red edge coming in with it
+	var lows_d := []
+	if tray != null:
+		lows_d = tray.get_children().filter(func(c): return c.has_meta("ringed"))
+	for k in lows_d.size():
+		var art = lows_d[k].get_meta("pips") if lows_d[k].has_meta("pips") else null
+		if art is _Face:
+			art.carved = 0.0
+			var twc: Tween = art.create_tween()
+			twc.tween_interval(t + k * ANIM_PURG_STEP)
+			if not reduce_motion:
+				twc.tween_callback(_flare_at.bind(weakref(lows_d[k]), page_gen))
+			twc.tween_property(art, "carved", 1.0, CARVE_S)
 	for r in lows:
 		if r is StyleBoxFlat:
 			# layout v2: the die's own outline turns red
@@ -3486,14 +3570,32 @@ func _purgatory_sequence() -> void:
 			tw.tween_interval(t)
 			tw.tween_property(r, "modulate:a", 1.0, 0.12)
 		t += ANIM_PURG_STEP
-	if own_win != null and own_win.get_child_count() > 0:
+	var held: Control = own_win.get_meta("held") if own_win != null and own_win.has_meta("held") else null
+	var fell: bool = held != null and held.modulate.a < 1.0
+	if own_win != null and own_win.get_child_count() > 0 and (held == null or fell):
 		var art: Control = own_win.get_child(0)   # the window's art darkens; what is drawn on it does not
 		var end: Color = art.modulate
 		art.modulate = Color.WHITE
 		var tw2 := art.create_tween()
 		tw2.tween_interval(t)
 		tw2.tween_property(art, "modulate", end, 0.4)
+	if fell:
+		# Stage 8b: the window takes his look as it darkens (card "A: Master in glass (Rec.)")
+		var twh := held.create_tween()
+		twh.tween_interval(t)
+		twh.tween_property(held, "modulate:a", 1.0, HELD_FADE_S)
+	var rise_at := t
 	t += 0.4
+	if master_rise != null and is_instance_valid(master_rise):
+		var kind: String = master_rise.get_meta("kind", "")
+		if kind == "fall":
+			# he rises as the window takes his look, PURGATORY comes in over him, then he laughs and sinks back
+			_master_rise(master_rise, rise_at)
+			_master_laugh(master_rise, t + 0.3)
+		elif kind == "fail":
+			# he was watching: he laughs as the last die lands (PURGATORY comes in over him as before)
+			seen_escape = s.turn_count
+			_master_laugh(master_rise, maxf(0.0, reveal_at))
 	if banner != null:
 		banner.modulate.a = 0.0
 		var tw3 := banner.create_tween()
@@ -4283,6 +4385,9 @@ func _seat_v2(i: int, focus: int) -> Control:
 		var dd := _die(faces[j], px(dpt))
 		if j >= faces.size() - rolled_in:
 			_ring(dd, BORROWED, maxi(1, px(1.5)))
+		elif _shown_purg(i) and int(faces[j]) <= int(s.cfg.low_max) and int(faces[j]) > 0:
+			_carve(dd, 1.0)   # Stage 8b: a held player's low dice are his carved dice in their row too
+			_ring(dd, PURG_EDGE, maxi(1, px(1.5)))
 		roll.add_child(dd)
 	for k in waiting:
 		var wd := _die(-1, px(dpt), -1, "")
@@ -4354,6 +4459,15 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		"hit":
 			edge.edge = DANGER
 			edge.width = px(2)
+	var held_a := _held_alpha(i)
+	if held_a >= 0.0:
+		var held := _Held.new()
+		held.sin_tex = art.tex
+		held.set_anchors_preset(Control.PRESET_FULL_RECT)
+		held.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		held.modulate.a = held_a
+		b.add_child(held)
+		b.set_meta("held", held)
 	b.add_child(edge)
 	if state == "dimmed":
 		art.modulate = Color(1, 1, 1, 0.4)
@@ -4509,14 +4623,16 @@ var cue_runs := 0          # pulses run in this moment (the tests read it)
 var cue_nodes: Array = []  # what pulses now (a _Ring or a window's _Arch)
 var cue_tweens: Array = []
 var cue_wait_gen := 0
-var reduce_motion := false # the phone's Reduce Motion (read at start and on every resume)
+var reduce_motion := false # the phone's Reduce Motion or the Menu's switch (read at start, on every resume and on a flip)
+var reduce_setting := false  # Stage 8b: the Menu's Reduce motion switch (saved in settings_path)
+static var settings_path := "user://settings.cfg"   # the tests point it elsewhere
 
 
 func _read_reduce_motion() -> void:
 	if fake_reduce:
 		reduce_motion = true
 		return
-	reduce_motion = reduce_from(DisplayServer.accessibility_should_reduce_animation())
+	reduce_motion = reduce_setting or reduce_from(DisplayServer.accessibility_should_reduce_animation())
 
 
 ## The engine's answer about Reduce Motion as on or off. It is an int, not a bool: 1 on, 0 off, -1 unknown (the
@@ -4929,8 +5045,14 @@ func _table_v2(i: int) -> Control:
 	t.set_meta("surface", true)
 	_felt(t)   # the felt and its wood rim replace the placeholder fill (Stage 6)
 	table_node = t
+	master_rise = null
+	var mk := _master_kind(i)
+	if mk != "":
+		master_rise = _master_node(mk)
+		_put(t, master_rise, _master_rect())   # first on the felt: every word on the table is drawn over him
+	var nm: Label = null
 	if lay.roomy:
-		var nm := _cinzel_label("%s · %s" % [seat_name(i), sin_name(i)], 16, SEAT_COLORS[i], true)
+		nm = _cinzel_label("%s · %s" % [seat_name(i), sin_name(i)], 16, SEAT_COLORS[i], true)
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		_put(t, nm, lay.t_name)
@@ -4985,6 +5107,15 @@ func _table_v2(i: int) -> Control:
 	_put(t, text, fr)
 	if garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_PT)).x > px(fr.size.x) + 0.5:
 		push_error("the table: '%s' is wider than its %.0f pt row" % [line, fr.size.x])
+	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the name, the big number and the line under it fade as
+	# he rises and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in
+	# front of him). Under Reduce Motion he only fades in where he stands and the words stay put; still and headless he
+	# is not on the table at all.
+	if master_rise != null and not reduce_motion:
+		master_rise.hides = [score, text]
+		if nm != null:
+			master_rise.hides.append(nm)
+		master_rise.pose()
 	ledger_node = null
 	if with_ledger:
 		ledger_node = Control.new()
@@ -5089,9 +5220,12 @@ func _table_v2(i: int) -> Control:
 			art.shadow_drop = SHADOW_DROP
 			art.shadow_soft = SHADOW_SOFT
 		if p.purgatory and s.phase != Rules.FATE and f <= int(s.cfg.low_max):
-			_ring(dd, DANGER, px(2), true)
+			_carve(dd, 1.0)   # his carved die (Stage 8b); the fall's sequence turns it from the player's (_purgatory_sequence)
+			_ring(dd, PURG_EDGE, px(2))
 		elif last_r.get("escaped", false) and f <= int(s.cfg.low_max):
 			_ring(dd, BONE, px(2), true)
+			if master_rise != null and master_rise.get_meta("kind", "") == "free":
+				_carve(dd, 1.0)   # it lands as his, and turns back with the release (_master_free)
 		if fi - 1 == feast_j:
 			_feast_tag(dd)
 		shown_dice.append(dd)
@@ -5250,6 +5384,21 @@ void fragment() {
 		set(v):
 			cut = v
 			queue_redraw()
+	## Stage 8b: 0 the player's face, 1 the Master's carved face (TableScreen._carve), drawn over it by a child (_Carved)
+	## at this opacity, so the face's dimming does not reach his.
+	var carved := 0.0:
+		set(v):
+			carved = clampf(v, 0.0, 1.0)
+			if carved > 0.0 and _carved_node == null:
+				_carved_node = _Carved.new()
+				_carved_node.set_anchors_preset(Control.PRESET_FULL_RECT)
+				add_child(_carved_node)
+			if _carved_node != null:
+				_carved_node.modulate.a = carved
+				_carved_node.visible = carved > 0.0
+				_carved_node.queue_redraw()
+			queue_redraw()
+	var _carved_node: Control
 	## Stage 8: the face's pose while it falls and settles (TableScreen._die_pose sets it), drawn here so the die's box,
 	## which the row lays out, never moves. rise: pixels above its place; tilt: radians; squash: its scale; air: 0 at
 	## rest to 1 at the top of the fall (the shadow shrinks and fades as the face rises).
@@ -5267,6 +5416,20 @@ void fragment() {
 		squash = sq
 		air = a
 		queue_redraw()
+		if _carved_node != null:
+			_carved_node.queue_redraw()
+	## Draws tex on ci (this face or its _Carved child) in the face's place and pose.
+	func paint(ci: CanvasItem, tex: Texture2D) -> void:
+		var h: float = size.y - cut
+		var side: float = minf(size.x, h)
+		var o := Vector2((size.x - side) / 2.0, (h - side) / 2.0)
+		var mid: Vector2 = o + Vector2(side, side) / 2.0
+		if at_rest():
+			ci.draw_texture_rect(tex, Rect2(o, Vector2(side, side)), false)
+			return
+		ci.draw_set_transform(mid + Vector2(0, -rise), tilt, squash)
+		ci.draw_texture_rect(tex, Rect2(-Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	func at_rest() -> bool:
 		return rise == 0.0 and tilt == 0.0 and squash == Vector2.ONE and air == 0.0
 	func _init() -> void:
@@ -5289,12 +5452,9 @@ void fragment() {
 			sb.shadow_size = int(round(side * shadow_soft * (1.0 + air)))
 			sb.set_corner_radius_all(int(side * 0.16 * k))
 			draw_style_box(sb, Rect2(mid + Vector2(-half, -half + side * shadow_drop), Vector2(half, half) * 2.0))
-		if at_rest():
-			draw_texture_rect(PLAYER_DICE[face - 1], Rect2(o, Vector2(side, side)), false)
-			return
-		draw_set_transform(mid + Vector2(0, -rise), tilt, squash)
-		draw_texture_rect(PLAYER_DICE[face - 1], Rect2(-Vector2(side, side) / 2.0, Vector2(side, side)), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if carved >= 1.0:
+			return   # his carved face covers it whole (_Carved)
+		paint(self, PLAYER_DICE[face - 1])
 
 
 ## Stage 8f (Ben's cards "Smoke and embers (Rec.)" and "Cast in a flare (Rec.)"): a die burning away or forming, drawn in
@@ -6453,7 +6613,8 @@ func _fill_rules() -> void:
 			var d := _die(f, px(48))
 			d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			if rules_i == 2:
-				_ring(d, DANGER, px(2))
+				_carve(d, 1.0)   # Stage 8b: Purgatory's dice are the Master's, here too
+				_ring(d, PURG_EDGE, px(2))
 			cell.add_child(d)
 			if rules_i == 1:
 				var sc := _cinzel_label(str(Rules.face_score(s.cfg, f)), 16, BONE, true)
@@ -7159,8 +7320,17 @@ func _fill_game_menu() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	for it in [["menu_log", "Match log", _on_menu_log], ["menu_restart", "Restart match", _ask_restart], ["menu_sins", "Back to Sin selection", _ask_sins],
-			["menu_main", "Main menu", _ask_main], ["menu_rules", "How to play", _on_menu_rules], ["menu_close", "Close", _on_menu_close]]:
+			["menu_main", "Main menu", _ask_main], ["menu_rules", "How to play", _on_menu_rules]]:
 		v.add_child(_pb_button(it[0], it[1], it[2]))
+	# Stage 8b (Ben's card "Add, in Stage 8b (Rec.)"): Reduce motion, the game's own switch, remembered between launches
+	# (settings_path); it feeds the same holds as the phone's setting, which Godot cannot read on an iPhone. Pewter: lit
+	# with a bone rim while on. While the phone itself says on, it shows on and cannot be turned off here.
+	var sys: bool = reduce_from(DisplayServer.accessibility_should_reduce_animation())
+	var on: bool = reduce_setting or sys
+	var mb := _pb_button("menu_motion", "Reduce motion: %s" % ("On" if on else "Off"), _on_menu_motion, "chosen" if on else "outline")
+	mb.disabled = sys
+	v.add_child(mb)
+	v.add_child(_pb_button("menu_close", "Close", _on_menu_close))
 
 
 ## Test notes: the file on a card, in its shape (notes_items): the heading in gold Cinzel, a section's label in bone
@@ -7218,3 +7388,470 @@ func _fill_notes() -> void:
 	v.add_child(notes_close_btn)
 	v.get_parent().set_meta("subject", true)
 	_page_bg(notes_card, Rect2(16.0, 10.0, lay.w - 32.0, lay.h - 20.0))   # the candlelight, on the card (it fills the page)
+
+
+# ---- Stage 8b: the Master owns Purgatory (build/main_screen/master_purgatory.md, Ben's cards after Stage 6b) ----
+
+## Purgatory's dice edge: dim red (Ben's card "His carved dice (Rec.)": "a dim red edge"), no glow.
+const PURG_EDGE := Color(0.62, 0.20, 0.20)
+
+
+## Which of his moments the table shows now, for the turn player i, or "": "fall" (the roll that sends them in: he rises,
+## laughs and sinks back), "watch" (their escape roll is next: he rises and watches), "fail" (the escape failed: he
+## laughs and sinks back) or "free" (a 1, 2 or 3 freed them: he starts and lets go). Each plays once a turn (seen_*); a
+## redraw after it shows the table without him. Still and headless: never (nothing moves there; the window's look and
+## the carved dice say who he holds).
+func _master_kind(i: int) -> String:
+	if not animate or i != s.turn:
+		return ""
+	var p = s.seats[i]
+	if s.phase == Rules.FATE:
+		return "watch" if p.purgatory else ""
+	if last_r.is_empty():
+		return ""
+	if p.purgatory and s.phase == Rules.END:
+		if roll_purg:
+			return "fail" if seen_escape != s.turn_count else ""
+		return "fall" if seen_purg != s.turn_count else ""
+	if last_r.get("escaped", false) and seen_escape != s.turn_count:
+		return "free"
+	return ""
+
+
+## His rect on the table (points, from the table's top-left): standing on the floor at the dice's top (MASTER_GAP_PT
+## clear), as wide as MASTER_W of the felt at most, at his cut's shape, and no higher than the felt's inset. The widest
+## that keeps his drawn shape (his cut's own pixels, _MasterRise.tops) MASTER_GAP_PT clear of the pot's dish: his crown is
+## in the middle and his shoulders are low, so he may stand taller than the dish's foot beside it. He crosses the band
+## and PURGATORY (docs/layout-v2.md, the band rule as Stage 8b changed it) and the words above it, never the pot or the
+## dice.
+func _master_rect() -> Rect2:
+	var bw: float = float(_MasterRise.BUST.get_width())
+	var aspect: float = bw / float(_MasterRise.BUST.get_height())
+	var floor_y: float = lay.t_dice.position.y - MASTER_GAP_PT
+	var x0: float = lay.t_dice.position.x
+	var iw: float = lay.t_dice.size.x
+	var felt_top: float = lay.t_pot.position.y
+	var pot: Rect2 = lay.t_pot.grow(MASTER_GAP_PT)
+	var tops: PackedFloat32Array = _MasterRise.tops()
+	var w: float = iw * MASTER_W
+	while w > 20.0:
+		var h: float = w / aspect
+		var r := Rect2(x0 + (iw - w) / 2.0, floor_y - h, w, h)
+		var ok: bool = r.position.y >= felt_top
+		if ok and r.end.x > pot.position.x:
+			# his highest drawn pixel over the dish's columns must be under the dish's foot
+			var c0: int = clampi(int(floor((pot.position.x - r.position.x) / w * bw)), 0, int(bw) - 1)
+			var c1: int = clampi(int(ceil((pot.end.x - r.position.x) / w * bw)), 0, int(bw) - 1)
+			var hi: float = 1.0
+			for c in range(c0, c1 + 1):
+				hi = minf(hi, tops[c])
+			ok = r.position.y + hi * h >= pot.end.y
+		if ok:
+			return r
+		w -= 2.0
+	push_error("the Master: no room on the felt between the pot and the dice")
+	return Rect2(x0, floor_y, iw, 0.0)
+
+
+func _master_node(kind: String) -> Control:
+	var m := _MasterRise.new()
+	m.set_meta("kind", kind)
+	m.light = MASTER_LIGHT
+	m.pt = pt_k
+	m.heave_px = MASTER_HEAVE_PT
+	m.jaw_deg = MASTER_JAW_DEG
+	m.jaw_drop = MASTER_JAW_DROP
+	m.head_deg = MASTER_HEAD_DEG
+	m.eye_glow = MASTER_EYE_GLOW
+	m.eye_col = BOARD_POOL_COL   # Stage 8f's ember color (_Ember.candle)
+	m.squash = MASTER_FLINCH
+	# up already when he was watching (a redraw while he watches, or the escape roll's page); else not yet out of the dark
+	var up: bool = kind == "fail" or kind == "free" or (kind == "watch" and seen_watch == s.turn_count)
+	m.rise = 1.0 if up else 0.0
+	return m
+
+
+## He comes up out of the dark at `at` (seconds from now), over MASTER_RISE_S, easing out: from black and unseen to his
+## light, and from MASTER_ENTER_SCALE of his size to his size, where he stands (nothing slides), with a breath of smoke
+## and embers at his foot. Reduce Motion: he only fades in (no growth, no embers: Ben's card E1, "Keep fades, drop moves").
+func _master_rise(m: Control, at: float) -> void:
+	m.back = 0.0 if reduce_motion else 1.0 - MASTER_ENTER_SCALE
+	var tw := m.create_tween()
+	tw.tween_interval(at)
+	tw.tween_property(m, "rise", 1.0, MASTER_RISE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if not reduce_motion:
+		_master_smoke_at(m, at, true)
+
+
+## The laugh at `at` (Ben's card "Slow and small (Rec.)"): once, over MASTER_LAUGH_S, his head tilts back with the jaw
+## opening a little and his shoulders heave, his eye sockets glowing ember-red, then all of it eases back (one smooth
+## rise and fall, no shake); the laugh's sound at its start (behind SOUND_ON); then MASTER_HOLD_S, then he recedes.
+## Reduce Motion: no laugh at all (the sound at its moment), then he fades out.
+func _master_laugh(m: Control, at: float) -> void:
+	var gen := page_gen
+	get_tree().create_timer(at).timeout.connect(func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB))
+	var tw := m.create_tween()
+	tw.tween_interval(at)
+	if not reduce_motion:
+		tw.tween_method(func(v: float): m.laugh = 0.5 - 0.5 * cos(TAU * v), 0.0, 1.0, MASTER_LAUGH_S)
+		tw.tween_callback(func(): m.laugh = 0.0)
+	else:
+		tw.tween_interval(MASTER_LAUGH_S)
+	tw.tween_interval(MASTER_HOLD_S)
+	_master_sink_on(tw, m)
+
+
+## He recedes into the dark where he is: to MASTER_EXIT_SCALE of his size and to black and unseen, over MASTER_SINK_S,
+## leaving a wisp of smoke. Reduce Motion: he only fades out.
+func _master_sink_on(tw: Tween, m: Control) -> void:
+	tw.tween_callback(func():
+		m.back = 0.0 if reduce_motion else 1.0 - MASTER_EXIT_SCALE
+		if not reduce_motion:
+			_master_smoke_at(m, 0.0, false))
+	tw.tween_property(m, "rise", 0.0, MASTER_SINK_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+
+
+## His breath of smoke and embers as he comes (embers true), or the wisp of smoke he leaves: Stage 8f's burn with no die
+## (_Ember, face 0), three across his foot, each a third of his width, at `at` seconds from now; none after a redraw.
+func _master_smoke_at(m: Control, at: float, embers: bool) -> void:
+	var gen := page_gen
+	var mw: WeakRef = weakref(m)
+	var go := func():
+		var n = mw.get_ref()
+		if gen != page_gen or n == null:
+			return
+		var g: Rect2 = n.get_global_rect()
+		var side: float = g.size.x / 3.0
+		for k in 3:
+			var core := Rect2(g.position.x + side * k, g.end.y - side * 1.15, side, side)
+			var e := _ember(core, "burn", 0)
+			e.set_meta("master_smoke", true)
+			if not embers:
+				e.embers = 0
+	if at <= 0.0:
+		go.call()
+	else:
+		get_tree().create_timer(at).timeout.connect(go)
+
+
+## The release: at the landing of the first die that freed the player (a 1, 2 or 3, the rules as built) he starts, with
+## a flash of red and the start's sound (dice poker's _flinch(), behind SOUND_ON); from the start's end he sinks and the
+## window loses his look over HELD_FADE_S, and the freeing dice, which landed as his, turn back to the player's, one by
+## one (ANIM_PURG_STEP) in small flares. Reduce Motion: no squash and no flares; he and the look fade.
+func _master_free(m: Control) -> void:
+	var faces: Array = last_r.get("faces", [])
+	var j := 0
+	for k in faces.size():
+		if int(faces[k]) <= int(s.cfg.low_max):
+			j = k
+			break
+	var land: float = j * ANIM_DIE_STEP + ANIM_DIE * DIE_FORM_PART
+	var gen := page_gen
+	get_tree().create_timer(land).timeout.connect(func():
+		if gen == page_gen:
+			_dice_fx("skull", 0, 0.05, START_DB)
+			_dice_fx("snuff", 0, 0.05, START_DB - 6.0))
+	var tw := m.create_tween()
+	tw.tween_interval(land)
+	tw.tween_property(m, "flash", 1.0, 0.06)
+	if not reduce_motion:
+		tw.parallel().tween_property(m, "flinch", 1.0, MASTER_FLINCH_IN)
+		tw.tween_property(m, "flinch", 0.0, MASTER_FLINCH_OUT).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(m, "flash", 0.0, 0.45)
+	else:
+		tw.tween_property(m, "flash", 0.0, 0.45)
+	var release: float = land + MASTER_FLINCH_IN + 0.1
+	var tw2 := m.create_tween()
+	tw2.tween_interval(release)
+	_master_sink_on(tw2, m)
+	var held: Control = own_win.get_meta("held") if own_win != null and own_win.has_meta("held") else null
+	if held != null:
+		var twh := held.create_tween()
+		twh.tween_interval(release)
+		twh.tween_property(held, "modulate:a", 0.0, HELD_FADE_S)
+	if tray == null:
+		return
+	var k := 0
+	for d in tray.get_children():
+		var art = d.get_meta("pips") if d.has_meta("pips") else null
+		if art is _Face and art.carved > 0.0:
+			var twc: Tween = art.create_tween()
+			twc.tween_interval(release + k * ANIM_PURG_STEP)
+			if not reduce_motion:
+				twc.tween_callback(_flare_at.bind(weakref(d), page_gen))
+			twc.tween_property(art, "carved", 0.0, CARVE_S)
+			k += 1
+
+
+## How a seat's window shows him (Ben's card "A: Master in glass (Rec.)"): -1 not at all, else the look's opacity now:
+## 1 while the seat is held; 0 on the roll that sends the turn player in (the fall's sequence brings it in); 1 on the
+## escape roll that frees them (the release takes it away).
+func _held_alpha(i: int) -> float:
+	var p = s.seats[i]
+	if i == s.turn and animate and view == "turn":
+		var mk := _master_kind(i)   # the page being built (master_rise is still the last page's here)
+		if mk == "fall":
+			return 0.0
+		if mk == "free":
+			return 1.0
+	return 1.0 if p.purgatory else -1.0
+
+
+## A die drawn as the Master's carved die (Stage 8b): carved 1 is his, 0 the player's (the fall turns it, the release
+## turns it back). Only a painted face takes it.
+func _carve(d: Control, carved: float) -> void:
+	var art = d.get_meta("pips") if d.has_meta("pips") else null
+	if art is _Face:
+		art.carved = carved
+		d.set_meta("carved", true)
+
+
+## The Master's carved bone-and-gold dice, the home menu's (assets/art/runtime/dice/1.png to 6.png, the room's; no
+## skull face, no new art). Their import has no mipmaps (the room draws them large), so a copy with mipmaps is made
+## once here for the rival rows' 24 pt; the room's own import is not changed.
+static func carved_tex(face: int) -> Texture2D:
+	return _Carved.tex(face)
+
+
+## His carved face over a player's face (_Face.carved), drawn in the face's own place and pose, at full light: the
+## face's dimming (a 1, 2 or 3 scores nothing) is the face's material and is not his.
+class _Carved extends Control:
+	static var _carved_tex: Array = []
+	static func tex(face: int) -> Texture2D:
+		if _carved_tex.is_empty():
+			for f in range(1, 7):
+				var src: Texture2D = load("res://assets/art/runtime/dice/%d.png" % f)
+				var img: Image = src.get_image()
+				if img.is_compressed():
+					img.decompress()
+				img.generate_mipmaps()
+				_carved_tex.append(ImageTexture.create_from_image(img))
+		return _carved_tex[clampi(face, 1, 6) - 1]
+
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var f = get_parent()
+		if f is _Face:
+			f.paint(self, tex(f.face))
+
+
+## A seat's window held by the Master (look A): the Sin's glass inside the frame band gone to night (gray, dark, its lead
+## lines faint) and the Master's relit full picture standing in it, his foot past the glass's (6b's storyboard numbers,
+## scratch/stage6b/make_art.py). Drawn over the window's art, under its edge; the frame band is the art's own.
+class _Held extends Control:
+	const MASTER := preload("res://assets/art/master/master_fiddle.png")
+	const INSET := 22.0 / 640.0     # the glass: the arch this share of the width inside the picture's edge
+	const NIGHT_SHADER := "shader_type canvas_item;
+void fragment() {
+	vec3 c = COLOR.rgb;
+	float y = dot(c, vec3(0.299, 0.587, 0.114));
+	COLOR.rgb = mix(vec3(y), c, 0.25) * 0.22;
+}
+"
+	static var _night: ShaderMaterial
+	var sin_tex: Texture2D
+	var glass: Control
+	func _ready() -> void:
+		glass = Control.new()
+		glass.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if _night == null:
+			_night = ShaderMaterial.new()
+			_night.shader = Shader.new()
+			_night.shader.code = NIGHT_SHADER
+		glass.material = _night
+		glass.draw.connect(_draw_glass)
+		add_child(glass)
+		var fig := Control.new()   # he is drawn over the night glass, on a second child (no night shader on him)
+		fig.set_anchors_preset(Control.PRESET_FULL_RECT)
+		fig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fig.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		fig.draw.connect(func():
+			var pts := arch(size.x * INSET)
+			var k: float = size.x * (1.0 - 2.0 * INSET) * 1.12 / MASTER.get_width()
+			var bs := Vector2(MASTER.get_width(), MASTER.get_height()) * k
+			var place := Rect2(Vector2(size.x / 2.0 - bs.x * 0.52, size.y * (1.0 - INSET) - bs.y + size.x * 24.0 / 640.0), bs)
+			fig.draw_colored_polygon(pts, Color.WHITE, _uvs(pts, place), MASTER))
+		add_child(fig)
+		resized.connect(func(): glass.queue_redraw(); fig.queue_redraw())
+	func arch(inset: float) -> PackedVector2Array:
+		var r: float = size.x / 2.0 - inset
+		var c := Vector2(size.x / 2.0, size.x / 2.0)
+		var pts := PackedVector2Array()
+		pts.append(Vector2(inset, size.y - inset))
+		for k in 33:
+			var a: float = PI + PI * k / 32.0
+			pts.append(c + Vector2(cos(a), sin(a)) * r)
+		pts.append(Vector2(size.x - inset, size.y - inset))
+		return pts
+	func _uvs(pts: PackedVector2Array, place: Rect2) -> PackedVector2Array:
+		var uv := PackedVector2Array()
+		for q in pts:
+			uv.append((q - place.position) / place.size)
+		return uv
+	func _draw_glass() -> void:
+		var pts := arch(size.x * INSET)
+		if sin_tex != null:
+			glass.draw_colored_polygon(pts, Color.WHITE, _uvs(pts, Rect2(Vector2.ZERO, size)), sin_tex)
+		else:
+			glass.draw_colored_polygon(pts, Color(0.1, 0.08, 0.1))
+
+
+## The Master on the felt (Stage 8b): the hand cut (tools/master_cut.py: bust, skull, jaw), the skull on the bust and the
+## jaw on the skull, posed from a few numbers so the same numbers draw the same picture: rise 0 (in the dark: black and
+## unseen, at 1 - back of his size) to 1 (at his light and size), always standing where he stands; laugh 0 to 1 (the
+## shoulders heaved, the skull tilted back, the jaw a little open, the eye sockets lit); flinch 0 to 1 (squashed to
+## squash from his foot); flash 0 to 1 (red); fade (his opacity on top). His foot fades into the felt. Light: his light
+## (MASTER_LIGHT).
+class _MasterRise extends Control:
+	const BUST := preload("res://assets/art/master/purgatory/bust.png")
+	const SKULL := preload("res://assets/art/master/purgatory/skull.png")
+	const JAW := preload("res://assets/art/master/purgatory/jaw.png")
+	# in the bust's pixels (tools/master_cut.py prints them; keep in step)
+	const SKULL_AT := Vector2(377, 132)
+	const JAW_AT := Vector2(376, 250)
+	const NECK := Vector2(438, 300)
+	const HINGE := Vector2(487, 256)
+	const FOOT_SHADER := "shader_type canvas_item;
+uniform float from = 0.78;
+void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
+"
+	var fig := Node2D.new()
+	var bust := Sprite2D.new()
+	var skull := Sprite2D.new()
+	var jaw := Sprite2D.new()
+	# his eye sockets in the skull piece's pixels (centers and half sizes, read from skull.png on a 10 px grid,
+	# scratch/stage8b/skull_grid.png): the glow is drawn over them, added light, inside each socket
+	const EYES := [[Vector2(47, 49), Vector2(16, 13)], [Vector2(120, 56), Vector2(13, 11)]]
+	var eyes: Array = []
+	var light := 0.85
+	var heave_px := 2.5      # points
+	var pt := 1.0            # pixels a point (TableScreen.pt_k)
+	var jaw_deg := 4.0
+	var jaw_drop := 5.0
+	var head_deg := 6.0
+	var eye_glow := 0.85
+	var eye_col := Color(1.0, 0.62, 0.30)
+	var squash := Vector2(1.05, 0.96)
+	var back := 0.06         # how much smaller he is at rise 0 (set for the way in or the way out)
+	var rise := 0.0:
+		set(v):
+			rise = v
+			_apply()
+	var laugh := 0.0:
+		set(v):
+			laugh = v
+			_apply()
+	var flinch := 0.0:
+		set(v):
+			flinch = v
+			_apply()
+	var flash := 0.0:
+		set(v):
+			flash = v
+			_apply()
+	var fade := 1.0:
+		set(v):
+			fade = v
+			_apply()
+	## The table's words that fade while he is up (TableScreen._table_v2 sets them; empty under Reduce Motion): their
+	## self_modulate's alpha is 1 - rise, so they go as he rises and come back as he sinks. self_modulate, not modulate:
+	## the page's reveal fades the same labels in by their modulate (_refresh), and the two multiply.
+	var hides: Array = []
+	func pose() -> void:
+		_apply()
+	func _init() -> void:
+		clip_contents = true
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var W := Vector2(BUST.get_width(), BUST.get_height())
+		bust.texture = BUST
+		bust.centered = false
+		bust.offset = -Vector2(W.x / 2.0, W.y)   # the bust's origin: the middle of its foot
+		var mat := ShaderMaterial.new()
+		mat.shader = Shader.new()
+		mat.shader.code = FOOT_SHADER
+		bust.material = mat
+		skull.texture = SKULL
+		skull.centered = false
+		skull.position = NECK - Vector2(W.x / 2.0, W.y)
+		skull.offset = SKULL_AT - NECK
+		jaw.texture = JAW
+		jaw.centered = false
+		jaw.offset = JAW_AT - HINGE
+		skull.add_child(jaw)
+		var grad := Gradient.new()
+		grad.set_color(0, Color.WHITE)
+		grad.set_color(1, Color(1, 1, 1, 0))
+		grad.add_point(0.45, Color(1, 1, 1, 0.75))
+		var gt := GradientTexture2D.new()
+		gt.gradient = grad
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 64
+		gt.height = 64
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		for e in EYES:
+			var sp := Sprite2D.new()
+			sp.texture = gt
+			sp.material = add
+			sp.position = SKULL_AT - NECK + e[0]
+			sp.scale = e[1] * 2.0 / 64.0
+			sp.visible = false
+			skull.add_child(sp)
+			eyes.append(sp)
+		bust.add_child(skull)
+		fig.add_child(bust)
+		add_child(fig)
+	## Posed when it is laid out: a size set before it is in the tree sends no resized, so both are caught here.
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED or what == NOTIFICATION_READY:
+			_apply()
+	## For each of the cut's columns, its highest drawn pixel (alpha over a quarter) as a share of the cut's height (1:
+	## none), from the picture itself, once.
+	static var _tops := PackedFloat32Array()
+	static func tops() -> PackedFloat32Array:
+		if _tops.is_empty():
+			var img: Image = BUST.get_image()
+			if img.is_compressed():
+				img.decompress()
+			var w := img.get_width()
+			var h := img.get_height()
+			_tops.resize(w)
+			for x in w:
+				_tops[x] = 1.0
+				for y in h:
+					if img.get_pixel(x, y).a > 0.25:
+						_tops[x] = float(y) / h
+						break
+		return _tops
+	## The rect he covers now, in this node (the tests and the contrast tool read it).
+	func covered() -> Rect2:
+		var k: float = size.x / BUST.get_width()
+		var h: float = BUST.get_height() * k
+		return Rect2(0.0, size.y - h, size.x, h) if fade > 0.0 and rise > 0.0 else Rect2()
+	func _apply() -> void:
+		if size.x <= 0.0:
+			return
+		var k: float = size.x / BUST.get_width()
+		var h: float = BUST.get_height() * k
+		var sq: Vector2 = Vector2.ONE.lerp(squash, flinch)
+		fig.position = Vector2(size.x / 2.0, size.y)   # he stands where he stands: nothing slides
+		fig.scale = Vector2(k, k) * sq * lerpf(1.0 - back, 1.0, rise)
+		bust.position = Vector2(0.0, -laugh * heave_px * pt / k)
+		skull.rotation = deg_to_rad(-head_deg * laugh)
+		jaw.position = HINGE - NECK + Vector2(0.0, jaw_drop * laugh)
+		jaw.rotation = deg_to_rad(jaw_deg * laugh)
+		for e in eyes:
+			e.visible = laugh > 0.0
+			e.modulate = Color(eye_col.r, eye_col.g, eye_col.b, eye_glow * laugh)
+		var c := Color(light, light, light).lerp(Color(1.0, 0.42, 0.36) * light, flash * 0.6) * rise   # out of the dark
+		fig.modulate = Color(c.r, c.g, c.b, fade * rise)
+		fig.visible = rise > 0.0 and fade > 0.0
+		for n in hides:
+			if n != null and is_instance_valid(n):
+				n.self_modulate.a = 1.0 - rise

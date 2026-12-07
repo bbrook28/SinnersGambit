@@ -109,6 +109,9 @@ func light_on_subject(n: Node) -> String:
 
 
 func _initialize() -> void:
+	# Stage 8b: the Menu's Reduce motion switch is saved; the tests keep their own file, empty at the start
+	TableScreen.settings_path = "user://kit_test_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
 	TableScreen.still = true
 	await test_pieces()
 	test_tiling()

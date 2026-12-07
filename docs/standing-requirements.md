@@ -194,6 +194,7 @@ Removed with the SE (nothing at the three sizes used them): the Sin pick's short
 - Check a match can be finished on the iPhone SE (375 x 667).
 - Replace the placeholder sounds on the home screen: `press.wav`, `dice_roll.wav` and `die_land.wav` in `assets/audio/` (dice poker's files, used as placeholders; Ben, 2026-11-30).
 - Replace the placeholder sounds on the turn screen (Stage 8): `dice_roll.wav` (the roll), `die_land.wav` (each die meeting the felt, a moved die forming), `tick.wav` (the score counting up) and `bust.wav` (Purgatory's hit) in `assets/audio/` (dice poker's files, used as placeholders). They are off (`TableScreen.SOUND_ON`, false; Stage 8e, Ben, 2026-12-07: "The TestFlight build is silent and keeps its haptics"; since Stage 8f the switch covers only these dice sounds, and the home screen keeps its sounds): turn it on with the new sounds.
+- The Master's sounds in Purgatory (Stage 8b): the laugh is `bust.wav`, his start on a freeing die `skull.wav` with `snuff.wav` 6 dB under (dice poker's files, placeholders), behind the same `SOUND_ON` switch, off. His release is silent (Ben's card "Silent for now (Rec.)"): a sound for it, if wanted, is new work.
 - The boot splash and the iOS launch screen (`assets/icons/splash.png`) still show the old splash picture, so they do not match the home screen (CLAUDE.md, the home screen bullet).
 - The gold leaf on live text (`Kit.gilt`, a shader) has never been run on a phone: check it on a device, its look and its frame time (docs/layout-v2.md, "Gold leaf").
 
