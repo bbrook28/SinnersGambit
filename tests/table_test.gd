@@ -5405,12 +5405,18 @@ func test_stage8_motion() -> void:
 		var home: Vector2 = h.table_node.position
 		var seats_at: Vector2 = h.panels[1].tile.position
 		var hit_at: float = maxf(0.3, h.reveal_at) + 3.0 * h.ANIM_PURG_STEP + 0.4
-		await create_timer(hit_at + h.SHAKE_S * 0.25).timeout
-		var moved: float = h.table_node.position.distance_to(home)
-		var seat_still: bool = h.panels[1].tile.position == seats_at
-		await create_timer(h.SHAKE_S + 0.3).timeout
+		# Stage 8b: the largest offset over every frame of the shake's window, not one sample (a single timer moment of a
+		# 22 Hz shake can land near a zero crossing: it read 0.5 px once in 8i)
+		var moved: float = 0.0
+		var seat_still: bool = true
+		var t0: int = Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < int((hit_at + h.SHAKE_S + 0.1) * 1000.0):
+			await process_frame
+			moved = maxf(moved, h.table_node.position.distance_to(home))
+			seat_still = seat_still and h.panels[1].tile.position == seats_at
+		await create_timer(0.3).timeout
 		check("8 motion, %s: Purgatory's hit %s (%.1f px off), the seats still, the table home after; the hit felt (%s)" % [tag, "does not shake the table" if reduce else "shakes the table", moved, str(fed.filter(func(x): return x[0] == "bust"))],
-			(moved == 0.0 if reduce else moved > 0.5) and seat_still and h.table_node.position == home and fed.has(["bust", h.BUST_BUZZ_MS]))
+			(moved == 0.0 if reduce else moved > 0.5 * h.SHAKE_PT * h.pt_k) and seat_still and h.table_node.position == home and fed.has(["bust", h.BUST_BUZZ_MS]))
 	h.animate = false
 	h.reduce_motion = false
 
