@@ -5225,10 +5225,12 @@ func test_stage8a() -> void:
 	# test"), so the rule is checked at a line one point narrower and one point wider than the full step; the iPhone
 	# keeps the full name. (No dot at a break: the packer's own checks in test_stage7f.)
 	await table_at("iphone", 0, [6, 6, 5], ["greed", "lust", "gluttony", "pride"])
+	h.pt_on = true   # measured in the turn screen's points, as score_line is while the table is drawn (px and fpx follow it)
 	var deal_phone: String = h._line_step("Cut a Deal", 20, 800, h.lay.t_line.size.x)
 	var full_w: float = h.garamond.get_string_size("Cut a Deal +20 → 800", HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(16)).x / h.pt_k
 	var narrow: String = h._line_step("Cut a Deal", 20, 800, full_w - 1.0)
 	var roomy: String = h._line_step("Cut a Deal", 20, 800, full_w + 1.0)
+	h.pt_on = false
 	check("8 short name: the short name only where the full one does not fit (%.1f pt: %s; %.1f pt: %s; iPhone: %s)" % [full_w - 1.0, narrow, full_w + 1.0, roomy, deal_phone],
 		narrow == "Deal +20 → 800" and roomy == "Cut a Deal +20 → 800" and deal_phone == "Cut a Deal +20 → 800")
 
