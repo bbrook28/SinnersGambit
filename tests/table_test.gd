@@ -218,6 +218,7 @@ func _initialize() -> void:
 	await test_stage8d_dice()
 	await test_reduce_e1()
 	await test_stage8_motion()
+	await test_stage8e()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -2595,7 +2596,9 @@ func test_motion() -> void:
 	await frames(1)
 	check("a skip touch on HOW TO PLAY: nothing opens and nothing is asked for; the next tap opens How to play (%s)" % str(link_skip), link_skip and h.rules_page.visible and h.fx_n == n0 + 1)
 	tap("rules_done")
-	# the skip stops the entrance's sounds that are playing (the roll, 0.55 s long), and none still due follow
+	# the skip stops the entrance's sounds that are playing (the roll, 0.55 s long), and none still due follow. Sound is
+	# off in the build (Stage 8e, SOUND_ON): the code that stops a playing sound is kept, so it is checked with it on
+	h.SOUND_ON = true
 	cold.call()
 	go.call(Room.ROLL_AT + 0.05)
 	var playing: Array = h.intro_players.filter(func(p): return is_instance_valid(p))
@@ -2608,6 +2611,7 @@ func test_motion() -> void:
 	go.call(room.clock + 3.0)
 	check("a skip after the dice began rolling in stops the roll's sound that is playing, and no landing follows (had %s, %d playing; cues after %s)" % [str(had), playing.size(), str(cues)],
 		had and stopped and h.intro_players.is_empty() and cues == [["dice_roll", 0.0]] and skips[0] == 4)
+	h.SOUND_ON = false
 	# a touch after the entrance is not a skip: it is a press as before
 	n0 = h.fx_n
 	touch(centre("main_rules"), true)
@@ -5413,3 +5417,124 @@ func test_stage8_motion() -> void:
 			(moved == 0.0 if reduce else moved > 0.5) and seat_still and h.table_node.position == home and fed.has(["bust", h.BUST_BUZZ_MS]))
 	h.animate = false
 	h.reduce_motion = false
+
+
+## Stage 8e, the motion follow-ups (MAIN_SCREEN_STAGES.md, "Stage 8e"; Ben's card answers of 2026-12-07): every flight
+## to or from the pot stays inside the table's felt (the turned, scaled die whole, all along its arc); the line under the
+## score shows when the count lands (at once with Reduce Motion on, and while still); the dice slide together as Feast's
+## die leaves (no slide with Reduce Motion on); the sound switch is off by default and haptics still come. The felt is
+## worked out here from the table's own rect and the rim's width, not read from the code under test.
+func test_stage8e() -> void:
+	# the sound switch: off as the class is made; off, a sound is asked for (the evidence and the tests still see it)
+	# and its haptic kept, but nothing plays; on, it plays (so this check can fail)
+	await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	var plain = TableScreen.new()
+	var default_off: bool = plain.SOUND_ON == false
+	plain.free()
+	var kids0: int = h.get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	var silent = h._feedback("die_land", 8)
+	var kids1: int = h.get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	h.SOUND_ON = true
+	var loud = h._feedback("die_land", 8)
+	var played: bool = loud != null and loud.playing
+	if loud != null:
+		loud.stop()
+		loud.queue_free()
+	h.SOUND_ON = false
+	check("8e sound: the switch is off by default; off, no sound plays and the haptic is still asked (%s); on, it plays" % str(h.fx_last),
+		default_off and silent == null and kids1 == kids0 and h.fx_last == ["die_land", 8] and played)
+	# still: the line is there at once
+	tap("ready")
+	tap("roll")
+	await frames(2)
+	check("8e line, still: the line under the score shows at once (%.2f)" % h.text.modulate.a, h.text.modulate.a == 1.0 and h.text.text != "")
+	for reduce in [false, true]:
+		var tag: String = "Reduce Motion" if reduce else "motion on"
+		await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+		h.animate = true
+		h.reduce_motion = reduce
+		tap("ready")
+		tap("roll")
+		await frames(2)
+		var reveal: float = h.reveal_at
+		await create_timer(reveal + 0.2 + h.SCORE_COUNT * 0.3).timeout
+		var mid: String = _score_text()
+		var counting: bool = mid != "+100"
+		var a_mid: float = h.text.modulate.a
+		await create_timer(h.SCORE_COUNT + 0.4).timeout
+		var a_end: float = h.text.modulate.a
+		if reduce:
+			check("8e line, Reduce Motion: the line is up while the +N still counts (%s, line %.2f)" % [mid, a_mid], counting and a_mid == 1.0 and a_end == 1.0)
+		else:
+			check("8e line, motion on: the line waits while the +N counts (%s, line %.2f), then shows (%.2f)" % [mid, a_mid, a_end], counting and a_mid == 0.0 and a_end == 1.0)
+		# Feast: its die leaves the row, and the row closes behind it as it goes
+		var dice := func() -> Array:
+			return h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face and not c.is_queued_for_deletion())
+		var x_before: float = dice.call()[2].global_position.x   # the 2, after the 4 that Feast gives up
+		var slot: float = dice.call()[1].global_position.x - dice.call()[0].global_position.x
+		tap("feast")
+		tap("confirm")
+		await frames(2)
+		var x0: float = dice.call()[1].global_position.x
+		var flying: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying"))
+		var feast_box := _arc_box(flying)
+		await create_timer(h.ANIM_FLY * 0.5).timeout
+		var x_mid: float = dice.call()[1].global_position.x
+		await create_timer(h.ANIM_FLY * 0.5 + 0.4).timeout
+		var x_end: float = dice.call()[1].global_position.x
+		var closed: bool = absf(x_end - (x_before - slot)) < 1.0
+		if reduce:
+			check("8e Feast, Reduce Motion: the row is closed at once, nothing slides (%.0f, %.0f, %.0f; closed at %.0f)" % [x0, x_mid, x_end, x_before - slot],
+				absf(x0 - (x_before - slot)) < 1.0 and x_mid == x0 and closed)
+		else:
+			check("8e Feast, motion on: the 2 starts in its place (%.0f), is sliding half way through the flight (%.0f), and ends where the closed row puts it (%.0f, want %.0f)" % [x0, x_mid, x_end, x_before - slot],
+				absf(x0 - x_before) < 1.0 and x_mid < x0 - 1.0 and x_mid > x_end + 1.0 and closed)
+			check("8e pot arc, Feast: the die stays inside the felt all along its flight (%s)" % feast_box, feast_box.begins_with("inside"))
+			tap("buy")
+			await frames(2)
+			var out: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying"))
+			var buy_box := _arc_box(out)
+			check("8e pot arc, a die bought: it stays inside the felt all along its flight (%s)" % buy_box, buy_box.begins_with("inside"))
+	# a die bought into the row's last open slot when that slot is at the felt's right side, under the pot (4 and 5 dice):
+	# the turned, grown die would cross the felt's right edge on any arc that only rises, so the arc bends inward too
+	for n in [4, 5]:
+		await screen([6, 5, 4, 6, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+		h.s.seats[0].dice = n
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		h.animate = true
+		tap("buy")
+		await frames(2)
+		var box := _arc_box(h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")))
+		check("8e pot arc, a die bought into slot %d of %d (under the pot): it stays inside the felt all along its flight (%s)" % [n + 1, n + 1, box], box.begins_with("inside"))
+		h.animate = false
+	h.animate = false
+	h.reduce_motion = false
+
+
+## The flying die's whole flight, sampled along its arc as _fly_step moves it (on the curve, turned FLY_SPIN_DEG over
+## the flight, scaled up to FLY_PEAK_SCALE at the top), each sample's turned and scaled square against the felt: the
+## table's rect less the rim. "inside" with the closest margin, else how far out and where.
+func _arc_box(flying: Array) -> String:
+	if flying.size() != 1 or not flying[0].has_meta("arc"):
+		return "no single flying die (%d)" % flying.size()
+	var d: Control = flying[0]
+	var arc: Array = d.get_meta("arc")
+	var rim: float = (h.RIM_PT if h.lay.roomy else h.RIM_TIGHT_PT) * h.pt_k
+	var felt: Rect2 = h.table_node.get_global_rect().grow(-rim)
+	var half: float = d.custom_minimum_size.x / 2.0
+	var worst := INF
+	var worst_u := 0.0
+	for k in 41:
+		var u: float = k / 40.0
+		var q: float = 1.0 - u
+		var p: Vector2 = arc[0] * q * q + arc[1] * 2.0 * q * u + arc[2] * u * u + Vector2(half, half)
+		var th: float = deg_to_rad(h.FLY_SPIN_DEG) * u
+		var sc: float = 1.0 + (h.FLY_PEAK_SCALE - 1.0) * sin(PI * u)
+		var e: float = half * sc * (absf(cos(th)) + absf(sin(th)))
+		var m: float = minf(minf(p.x - e - felt.position.x, felt.end.x - (p.x + e)), minf(p.y - e - felt.position.y, felt.end.y - (p.y + e)))
+		if m < worst:
+			worst = m
+			worst_u = u
+	return ("inside, closest %.1f px at %.2f" if worst >= -0.5 else "OUT by %.1f px at %.2f") % [absf(worst) if worst < 0 else worst, worst_u]

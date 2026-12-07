@@ -130,12 +130,19 @@ const HOWTO := [
 @export var POT_DIP := Vector2(0.94, 1.05)      # ... and as a die leaves it
 @export var POT_REACT := 0.28       # the dish's squash and settle (seconds)
 @export var POT_RIM_FLASH := 0.6    # its rim lightens this much as a die lands, then fades back
+@export var POT_GAP_CLOSE := 0.35   # Stage 8e: the row closes behind Feast's die over this long, from the start of its flight
 @export_subgroup("Bust")
 @export var SHAKE_PT := 5.0         # Purgatory's hit: the table (only the table) shakes this far
 @export var SHAKE_S := 0.32         # for this long, dying away
 @export var SHAKE_HZ := 22.0        # this fast
 @export var BUST_DB := -4.0         # the hit's sound (bust.wav, a placeholder)
 @export var BUST_BUZZ_MS := 40      # its haptic
+## Stage 8e (Ben's card, "Sounds: Off for now"; 2026-12-07: "The TestFlight build is silent and keeps its haptics"):
+## the ONE sound switch, off. Every sound of the game goes through _feedback, which plays nothing while it is off; the
+## haptics, and the fed signal the evidence tools and tests read, are kept. The placeholder files stay on the release
+## list in docs/standing-requirements.md.
+@export_subgroup("Sound")
+@export var SOUND_ON := false
 @export_group("")
 
 const SEAT_CHOICES := [2, 3, 4]   # the table sizes the How to play card offers
@@ -1032,15 +1039,15 @@ func _press_wire(b: Button, slot: String) -> void:
 			_press(slot, Rect2(Vector2.ZERO, b.size).has_point(ev.position)))
 
 
-## The one helper for a sound and a haptic (the home screen's; the rest of the game has none yet): the sound with its
+## The one helper for a sound and a haptic (the home screen's and, since Stage 8, the table's): the sound with its
 ## pitch varied by vary and at db, the haptic for ms on a phone. Counted, so a test can tell a touch asks once.
-## Returns the sound's player (null for none), freed when the sound ends.
+## Returns the sound's player (null for none, and always null while SOUND_ON is off), freed when the sound ends.
 func _feedback(sound: String, ms := 0, vary := 0.05, db := 0.0) -> AudioStreamPlayer:
 	fx_n += 1
 	fx_last = [sound, ms]
 	fed.emit(sound, ms, db)
 	var p: AudioStreamPlayer = null
-	if SFX.has(sound):
+	if SFX.has(sound) and SOUND_ON:
 		p = AudioStreamPlayer.new()
 		p.stream = SFX[sound]
 		p.pitch_scale = 1.0 + randf_range(-vary, vary)
@@ -2209,8 +2216,8 @@ func _land_fx() -> void:
 ## The table's big +N counts up from +0 in steps of SCORE_COUNT_STEP after delay (the last die has landed), a tick for a
 ## step at most each TICK_GAP of the count's own time (rate-limited), and a haptic when it ends on +N. The counting stays
 ## with Reduce Motion on (it is not a movement: docs/layout-v2.md, "Motion"). Only the look counts: the match has the
-## points already.
-func _count_score(lbl: Label, n: int, delay: float) -> void:
+## points already. line: the line under the score, shown (faded in) when the count lands (Stage 8e); null for none.
+func _count_score(lbl: Label, n: int, delay: float, line: Control = null) -> void:
 	var m: int = maxi(1, int(ceil(float(n) / float(maxi(1, SCORE_COUNT_STEP)))))
 	var state := {"shown": -1, "tick_at": -INF}
 	lbl.text = "+0"
@@ -2230,6 +2237,8 @@ func _count_score(lbl: Label, n: int, delay: float) -> void:
 		if is_instance_valid(lbl):
 			lbl.text = "+%d" % n
 			lbl.remove_meta("counting_to")
+		if line != null and is_instance_valid(line):
+			line.create_tween().tween_property(line, "modulate:a", 1.0, 0.15)
 		_feedback("", SCORE_BUZZ_MS)
 	var tw := lbl.create_tween()
 	tw.tween_interval(delay)
@@ -3105,6 +3114,11 @@ func _fly(f: Dictionary) -> void:
 	# FLY_ARC_MIN points), turning and growing toward the arc's top, then landing; the dish reacts as it leaves and lands
 	var lift: float = maxf(a.distance_to(b) * FLY_ARC, FLY_ARC_MIN * pt_k)
 	var ctrl: Vector2 = (a + b) / 2.0 - Vector2(0, lift * 2.0)   # a quadratic curve reaches half its control's height
+	if (str(f.from) == "pot" or str(f.to) == "pot") and v2_on and table_node != null and is_instance_valid(table_node):
+		# Stage 8e (Ben's card, "Pot arc stays on felt"): a flight to or from the pot stays inside the table's felt, the
+		# turned and scaled die whole, all along its arc: as high as it was where that fits, else bent to fit
+		var rim: float = (RIM_PT if lay.roomy else RIM_TIGHT_PT) * pt_k
+		ctrl = _arc_ctrl_in_felt(a, b, d.custom_minimum_size / 2.0, table_node.get_global_rect().grow(-rim), lift)
 	d.pivot_offset = d.custom_minimum_size / 2.0
 	d.global_position = a
 	d.set_meta("arc", [a, ctrl, b])
@@ -3140,11 +3154,70 @@ func _fly(f: Dictionary) -> void:
 		var hit: WeakRef = weakref(target_node)
 		get_tree().create_timer(ANIM_FLY).timeout.connect(func(): if hit.get_ref() != null: _bump_if(hit.get_ref()))
 	if str(f.from) == "gone" and tray != null:
+		# Stage 8e (Ben's card, "Close Feast's gap"): the row closes as the die leaves, from the start of its flight. The
+		# row has no spacing of its own here: the open place and the gap beside it are two children (_table_v2), so both
+		# shrink to nothing and the dice after them end exactly where the closed row puts them
 		for c in tray.get_children():
-			if c.has_meta("gone"):
+			if c.has_meta("gone") or c.has_meta("gone_gap"):
 				var shut := c.create_tween()
-				shut.tween_interval(ANIM_FLY)
-				shut.tween_property(c, "custom_minimum_size:x", 0.0, 0.2)
+				shut.tween_property(c, "custom_minimum_size:x", 0.0, POT_GAP_CLOSE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## The control point of a flight's arc from a to b (the die's top-left corners; half: half its size) that keeps the die,
+## turned and scaled as _fly_step moves it, inside felt all along the way, sampled at 41 points of the flight. want: the
+## arc's lift as it would be on an open table. The arc keeps that lift if it fits. Else, where even a straight flight
+## would cross a side of the felt (the pot and the row's last slot both at the felt's right side: the die grows and turns
+## on the way), the curve first bends toward the felt's middle, by the least that fits; then it takes the highest lift
+## that fits. Each found by halving. If no bend fits, it says so loudly and flies straight.
+func _arc_ctrl_in_felt(a: Vector2, b: Vector2, half: Vector2, felt: Rect2, want: float) -> Vector2:
+	var base: Vector2 = (a + b) / 2.0
+	var toward: float = 1.0 if felt.get_center().x >= base.x + half.x else -1.0
+	var where := {"u": 0.0, "side": ""}
+	var ctrl_of := func(lift: float, bend: float) -> Vector2:
+		return base + Vector2(toward * bend * 2.0, -lift * 2.0)   # a quadratic curve reaches half its control's offset
+	var margin := func(lift: float, bend: float) -> float:
+		var ctrl: Vector2 = ctrl_of.call(lift, bend)
+		var worst := INF
+		for k in 41:
+			var u: float = k / 40.0
+			var q: float = 1.0 - u
+			var p: Vector2 = a * q * q + ctrl * 2.0 * q * u + b * u * u + half
+			var th: float = deg_to_rad(FLY_SPIN_DEG) * u
+			var e: Vector2 = half * (1.0 + (FLY_PEAK_SCALE - 1.0) * sin(PI * u)) * (absf(cos(th)) + absf(sin(th)))
+			var sides := {"left": p.x - e.x - felt.position.x, "right": felt.end.x - p.x - e.x, "top": p.y - e.y - felt.position.y, "bottom": felt.end.y - p.y - e.y}
+			for sd in sides:
+				if sides[sd] < worst:
+					worst = sides[sd]
+					where.u = u
+					where.side = sd
+		return worst
+	if margin.call(want, 0.0) >= 0.0:
+		return ctrl_of.call(want, 0.0)
+	var bend := 0.0
+	if margin.call(0.0, 0.0) < 0.0:
+		var most: float = absf(felt.get_center().x - (base.x + half.x)) / 2.0   # the curve's control at the felt's middle
+		if margin.call(0.0, most) < 0.0:
+			margin.call(0.0, 0.0)
+			push_error("a pot flight leaves the felt however its arc bends (%.1f px out at its %s, %.2f of the way, flying straight): flown straight" % [-margin.call(0.0, 0.0), where.side, where.u])
+			return ctrl_of.call(0.0, 0.0)
+		var lo := 0.0
+		var hi := most
+		for i in 20:
+			var mid: float = (lo + hi) / 2.0
+			if margin.call(0.0, mid) >= 0.0:
+				hi = mid
+			else:
+				lo = mid
+		bend = hi
+	var low := 0.0
+	var high := want
+	for i in 20:
+		var m: float = (low + high) / 2.0
+		if margin.call(m, bend) >= 0.0:
+			low = m
+		else:
+			high = m
+	return ctrl_of.call(low, bend)
 
 
 ## A flying die at u (0 to 1 along its flight): on the curve from a over ctrl to b, turned by FLY_SPIN_DEG over the
@@ -3809,16 +3882,23 @@ func _page_turn() -> void:
 		f.call()
 	later = []
 	if reveal_at > 0.0:
+		# the big +N counts up from +0 as it comes in (Stage 8), only for a new roll's own score
+		var big_n: int = roll_after - roll_before
+		var counts: bool = score_label != null and is_instance_valid(score_label) and not s.seats[focus].purgatory and big_n > 0 and score_label.text == _sgn(big_n)
+		# the line under the score, which already says the total, waits for the count to land (Stage 8e, Ben's card "Line
+		# after count"); with Reduce Motion on it comes with the score (the count still runs there, but nothing is held
+		# back for it)
+		var line_waits: bool = counts and not reduce_motion
 		for n in [score_label, text, token_row, bottom]:
 			if n != null and is_instance_valid(n):
 				n.modulate.a = 0.0
+				if n == text and line_waits:
+					continue   # _count_score shows it
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
 				tw.tween_property(n, "modulate:a", 1.0, 0.15)
-		# the big +N counts up from +0 as it comes in (Stage 8), only for a new roll's own score
-		var big_n: int = roll_after - roll_before
-		if score_label != null and is_instance_valid(score_label) and not s.seats[focus].purgatory and big_n > 0 and score_label.text == _sgn(big_n):
-			_count_score(score_label, big_n, reveal_at)
+		if counts:
+			_count_score(score_label, big_n, reveal_at, text if line_waits else null)
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
 		# the table, so a second tap on Roll lands on nothing
 		locked = []
@@ -4817,6 +4897,22 @@ func _table_v2(i: int) -> Control:
 		gap2.set_meta("gone", true)
 		flow.add_child(gap2)
 		flow.move_child(gap2, faces.size())
+	if gone_at >= 0:
+		# Stage 8e: while Feast's die flies, the row's spacing is its own children (a gap between each two), so the open
+		# place and one gap beside it can shrink to nothing together (_fly) and the row closes with no step at the end.
+		# A BoxContainer puts its separation between every two shown children, even one of no width, which left a step.
+		flow.add_theme_constant_override("separation", 0)
+		var kids: Array = flow.get_children()
+		var hole_k: int = kids.find(kids.filter(func(c): return c.has_meta("gone"))[0])
+		for k in range(kids.size() - 1, 0, -1):
+			var gp := Control.new()
+			gp.custom_minimum_size = Vector2(px(gpt), 0)
+			gp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			gp.set_meta("row_gap", true)
+			if k == hole_k + 1 or (hole_k == kids.size() - 1 and k == hole_k):
+				gp.set_meta("gone_gap", true)   # the gap after the open place (before it, when it is last) closes with it
+			flow.add_child(gp)
+			flow.move_child(gp, k)
 	score_label = score
 	tray = flow
 	panels[i].roll = flow
