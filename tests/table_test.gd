@@ -5470,14 +5470,16 @@ func test_stage8e() -> void:
 		h.reduce_motion = reduce
 		tap("ready")
 		tap("roll")
-		await frames(2)
+		# The count is a tween on the score label: step it on the game's own clock (_game_step), from the tap on, so a
+		# slow frame on the machine cannot carry the count past the sample (it did on a wall-clock timer, 8b follow-up).
 		var reveal: float = h.reveal_at
-		await create_timer(reveal + 0.2 + h.SCORE_COUNT * 0.3).timeout
+		await _game_step(reveal + 0.2 + h.SCORE_COUNT * 0.3)
 		var mid: String = _score_text()
 		var counting: bool = mid != "+100"
 		var a_mid: float = h.text.modulate.a
 		var l_mid: float = h.ledger_node.modulate.a
-		await create_timer(h.SCORE_COUNT + 0.4).timeout
+		await _game_step(h.SCORE_COUNT + 0.4)
+		_game_release()
 		var a_end: float = h.text.modulate.a
 		var l_end: float = h.ledger_node.modulate.a
 		if reduce:
@@ -5604,6 +5606,33 @@ func test_stage8f() -> void:
 			(w.forms == 0 if reduce else w.forms == 1 and in_row) and w.outside.is_empty() and w.over.is_empty())
 	h.animate = false
 	h.reduce_motion = false
+
+
+## Steps the game's own clock by seconds in fixed 1/60 s steps: every tween in the tree (the page's motion, the score's
+## count) is paused and moved on by exactly that step each frame, whatever time the frame took on the machine. Tweens made
+## while stepping are taken in at the next step. _game_release() hands them back to the tree's own processing.
+func _game_step(seconds: float) -> void:
+	var dt: float = 1.0 / 60.0
+	var n: int = int(ceil(seconds / dt - 0.0001))
+	for i in n:
+		for tw in get_processed_tweens():
+			if tw.is_valid():
+				if tw.is_running():
+					tw.pause()
+					_stepped[tw] = true
+				if _stepped.has(tw):
+					tw.custom_step(dt)
+		await process_frame
+
+
+var _stepped := {}
+
+
+func _game_release() -> void:
+	for tw in _stepped:
+		if tw != null and tw.is_valid():
+			tw.play()
+	_stepped.clear()
 
 
 ## Watches the effects layer for seconds: every ember effect (_Ember) that shows, counted by mode, where its die square's
