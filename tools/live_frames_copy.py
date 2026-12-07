@@ -1,6 +1,6 @@
 # 0.33.0: copies the approved Sin clips (Ben, 2026-12-04) from build/art_pass/sins_live_v2/frames_raw/ into
 # assets/art/runtime/sins/live/<sin>/: each clip's play list (byte copy, renamed play.json) and only the frames it plays,
-# names unchanged; and the new Lust and Greed stills over their game files, the old ones kept as <sin>_window_prev.png.
+# names unchanged; and the new Lust, Greed and Gluttony stills over their game files, the old ones kept as <sin>_window_prev.png.
 # Every source's sha12 is checked against the value below before it is copied, and every copy after.
 # python tools/live_frames_copy.py
 import json, hashlib, os, shutil
@@ -8,7 +8,11 @@ R = 'C:/Projects/SinnersGambit/'; V = R + 'build/art_pass/sins_live_v2/'; A = R 
 h = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12]
 CLIPS = {'pride': ('pride_r7_reflected', 'play_r8.json'), 'gluttony': ('gluttony_r6', 'play_r8.json'), 'sloth': ('sloth_r7', 'play_r9.json'),
          'envy': ('envy_r9', 'play_r9.json'), 'lust': ('lust_r14', 'play_r14.json'), 'greed': ('greed_r14', 'play_r14.json')}
-# Wrath (wrath_r14) is out since Stage 2 (2026-12-05): his window is a puppet (tools/puppet_layers_copy.py, live/wrath/puppet.json).STILLS = {'lust': ('lust_window_v2.png', 'dc7348b171a3'), 'greed': ('greed_window_v2.png', '28e5ff953314')}
+# Wrath (wrath_r14) is out since Stage 2 (2026-12-05): his window is a puppet (tools/puppet_layers_copy.py, live/wrath/puppet.json).
+# Gluttony's still added 2026-12-06: 0.33.0 copied only Lust's and Greed's, so the table, pass page and win screen kept
+# the old chalice Gluttony while the Sin pick played the new one.
+STILLS = {'lust': ('lust_window_v2.png', 'dc7348b171a3'), 'greed': ('greed_window_v2.png', '28e5ff953314'),
+          'gluttony': ('gluttony_window_v2.png', 'bb4de6f22531')}
 total = 0; n = 0; lines = []
 for sin, (clip, pj) in CLIPS.items():
     src = V + f'frames_raw/{clip}/'; dst = A + f'live/{sin}/'; os.makedirs(dst, exist_ok=True)
