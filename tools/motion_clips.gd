@@ -163,7 +163,8 @@ func _initialize() -> void:
 	if clip == "bust":
 		await hold(0.6)
 	if clip == "fall" or clip.begins_with("escape"):
-		await hold(1.8)
+		# Stage 9: the tail follows his laugh, hold and recede (1.95 s together in Stage 8b, 1.8 s tail then)
+		await hold(1.8 + maxf(0.0, h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S - 1.95))
 	quit(0)
 
 
