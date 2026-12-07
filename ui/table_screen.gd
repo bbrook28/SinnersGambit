@@ -4644,7 +4644,7 @@ func _die_v2(face: int, d: int, label: String) -> Control:
 		pc.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, radius, Vector2.ZERO))
 		var art := _Face.new()
 		art.face = shown
-		art.dim = not high   # a 1, 2 or 3 scores nothing: the face dimmed, as an off token is (Kit.OFF)
+		art.dim = not high   # a 1, 2 or 3 scores nothing: the face darkened and grayed (_Face.DIM_LIGHT, DIM_GRAY)
 		art.set_anchors_preset(Control.PRESET_FULL_RECT)
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.show_behind_parent = true
@@ -4663,10 +4663,37 @@ const PLAYER_DICE := [preload("res://assets/art/runtime/dice/player/1.png"), pre
 
 
 ## A die's painted face, square, in the die's rect (cut: the height kept clear at its foot, for a loan tag; the face
-## is drawn smaller above it, as the drawn pips were). Dimmed to Kit.OFF when the die scores nothing.
+## is drawn smaller above it, as the drawn pips were). A die that scores nothing (1, 2 or 3) is the same face, opaque,
+## at DIM_LIGHT of its light and DIM_GRAY of the way to gray (Ben, after Stage 8c: "Dim less, gray it (Rec.)", so it
+## does not read muddy and its pips stay crisp; until then it was the face at Kit.OFF's opacity over the felt).
 class _Face extends Control:
+	const DIM_LIGHT := 0.6   # Ben's "about 60% light"
+	const DIM_GRAY := 0.5    # how far toward gray: the chat's pick, shown to Ben with the crops (Stage 8d)
+	const DIM_SHADER := "shader_type canvas_item;
+uniform float light = 0.6;
+uniform float gray = 0.5;
+void fragment() {
+	vec3 c = COLOR.rgb;
+	float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	COLOR.rgb = mix(c, vec3(y), gray) * light;
+}
+"
+	static var _dim_mat: ShaderMaterial
 	var face := 1
-	var dim := false
+	var dim := false:
+		set(v):
+			dim = v
+			material = _dim_material() if v else null
+			queue_redraw()
+	static func _dim_material() -> ShaderMaterial:
+		if _dim_mat == null:
+			var sh := Shader.new()
+			sh.code = DIM_SHADER
+			_dim_mat = ShaderMaterial.new()
+			_dim_mat.shader = sh
+			_dim_mat.set_shader_parameter("light", DIM_LIGHT)
+			_dim_mat.set_shader_parameter("gray", DIM_GRAY)
+		return _dim_mat
 	var cut := 0.0:
 		set(v):
 			cut = v
@@ -4680,7 +4707,7 @@ class _Face extends Control:
 		var h: float = size.y - cut
 		var side: float = minf(size.x, h)
 		var o := Vector2((size.x - side) / 2.0, (h - side) / 2.0)
-		draw_texture_rect(PLAYER_DICE[face - 1], Rect2(o, Vector2(side, side)), false, Color(1, 1, 1, Kit.OFF if dim else 1.0))
+		draw_texture_rect(PLAYER_DICE[face - 1], Rect2(o, Vector2(side, side)), false)
 
 
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)

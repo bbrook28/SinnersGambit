@@ -215,6 +215,7 @@ func _initialize() -> void:
 	await test_stage7f()
 	await test_stage8a()
 	await test_stage8c_dice()
+	await test_stage8d_dice()
 	await test_reduce_e1()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -5137,7 +5138,7 @@ func test_stage8c_dice() -> void:
 		var sb: StyleBoxFlat = d.get_theme_stylebox("panel")
 		hollow = hollow and not d.has_meta("pips") and sb.border_width_left > 0 and sb.bg_color.a < 0.01
 	check("8c dice: before the roll, %d unrolled dice are empty outlines with no face" % unrolled.size(), hollow)
-	# after a roll of 4, 5, 1: each die is its face, the 1 dimmed (Kit.OFF), no fill or outline under it, drawn behind the box
+	# after a roll of 4, 5, 1: each die is its face, the 1 dimmed (_Face.DIM_LIGHT, since 8d), no fill or outline under it, drawn behind the box
 	tap("roll")
 	await frames()
 	var looks := []
@@ -5169,6 +5170,42 @@ func test_stage8c_dice() -> void:
 		if d.has_meta("ringed") and d.has_meta("pips") and d.get_meta("pips") is TableScreen._Face and d.get_meta("pips").dim and d.get_theme_stylebox("panel").border_width_left > 0:
 			red += 1
 	check("8c dice: in Purgatory the three low dice are ringed over their dimmed faces (%d)" % red, red == 3)
+
+
+## Stage 8d (Ben's cards after part C, build/main_screen/MAIN_SCREEN_STAGES.md): a die that scores nothing is its face
+## opaque at about 60% light and grayed ("Dim less, gray it (Rec.)"); the ivory cooled a touch in the cut ("Yes, cool
+## ivory a touch (Rec.)"); the faces stay square ("Keep squared (Rec.)").
+func test_stage8d_dice() -> void:
+	# the cut's ivory (face 1: a patch clear of its one pip): still warm, so ivory and not gray, but less yellow than
+	# 8c's (8c's R - B was 77, the cooled 58; tools/player_dice_cut.py, COOL_A and COOL_B)
+	var img: Image = h.PLAYER_DICE[0].get_image()
+	img.clear_mipmaps()
+	var sum := Color(0, 0, 0)
+	for y in range(64, 84):
+		for x in range(64, 84):
+			var c := img.get_pixel(x, y)
+			sum = Color(sum.r + c.r, sum.g + c.g, sum.b + c.b)
+	var rb: float = (sum.r - sum.b) / 400.0 * 255.0
+	check("8d dice: the ivory is cooled but still warm (face 1's R - B %.1f, between 45 and 72)" % rb, rb > 45.0 and rb < 72.0)
+	await screen([4, 5, 1,  1, 1, 5])
+	tap("ready")
+	tap("roll")
+	await frames()
+	var ok := true
+	var looks := []
+	for d in h.n_dice(0):
+		var art: TableScreen._Face = d.get_meta("pips")
+		var m = art.material
+		if art.dim:
+			ok = ok and m is ShaderMaterial and is_equal_approx(float(m.get_shader_parameter("light")), 0.6) and is_equal_approx(float(m.get_shader_parameter("gray")), 0.5) and art.modulate.a == 1.0 and art.self_modulate.a == 1.0
+			looks.append("%d dim %.2f light %.2f gray" % [art.face, m.get_shader_parameter("light"), m.get_shader_parameter("gray")] if m is ShaderMaterial else "%d dim, no shader" % art.face)
+		else:
+			ok = ok and m == null
+			looks.append("%d full" % art.face)
+	check("8d dice: a low die is its face opaque, at 0.6 light and 0.5 of the way to gray; a scoring die is plain (%s)" % ", ".join(looks), ok and looks.size() == 3)
+	# the faces stay square in the die's square
+	var art0: TableScreen._Face = h.n_dice(0)[0].get_meta("pips")
+	check("8d dice: the faces stay square, drawn in the die's square (%s)" % str(art0.size), h.PLAYER_DICE[0].get_width() == h.PLAYER_DICE[0].get_height() and is_equal_approx(art0.size.x, art0.size.y))
 
 
 ## Rings the first die on the table, as Purgatory or a borrowed die does.

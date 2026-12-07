@@ -549,6 +549,10 @@ func _walk(n: Node, alpha: float, off: bool, piece: String, out: Array, top := -
 				it.pip_face = c.face
 				it.pip_n = c.face   # the painted face for n has n pips (checked on the art: tools/player_dice_cut.py)
 				it.face_dim = c.dim
+				if c.material is ShaderMaterial:   # the dim (Stage 8d): the face's light and how far toward gray
+					it.face_light = c.material.get_shader_parameter("light")
+					it.face_gray = c.material.get_shader_parameter("gray")
+				it.face_alpha = c.modulate.a * c.self_modulate.a
 				it.face_cut = c.cut
 			out.append(it)
 		_walk(c, a, o, pc, out, tp, cl)

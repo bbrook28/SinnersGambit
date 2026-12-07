@@ -10,7 +10,13 @@ Ben's cards after part B (2026-12-06, build/main_screen/MAIN_SCREEN_STAGES.md, "
 Each face is cut by its alpha box and resampled to SIZE x SIZE, premultiplied (so no dark fringe comes in from the
 see-through pixels): the faces are 408 to 421 wide and 396 to 401 tall, and the die they replace is square, so each
 is squared (at most 5% across; this also takes out the 3.1% width spread). This squaring is the cut's own choice, not
-Ben's; the handoff says so.
+Ben's; the handoff says so ("Keep squared (Rec.)", Ben, after part C).
+
+Ben's card after part C (2026-12-07, "After part C"): "Yes, cool ivory a touch (Rec.)": the ivory a little cooler and
+less yellow, so the faces differ from the Master's gold as well as by the rims, still ivory, not gray or white. Done in
+CIELAB after the light evening: every pixel keeps its L* (so the evened light holds), its b* (yellow) is scaled by COOL_B
+and its a* (red) by COOL_A. The ivory goes from about Lab (82, 1.8, 29) to (82, 0.9, 22); the silver edge and the ink,
+near gray already, barely move. Stage 8d's handoff has the measured differences.
 
 python tools/player_dice_cut.py <sheet.png> [out_dir]  ->  <out_dir>/1.png .. 6.png, and prints each face's gain
 """
@@ -18,10 +24,13 @@ import os, sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+from skimage.color import rgb2lab, lab2rgb
 
 SIZE = 256   # 72 pt (the largest table die) at 3x is 216 px; drawn with mipmaps, so 24 pt stays clean
 COLS = [(197, 611), (802, 1221), (1422, 1842)]   # the sheet's three columns and two rows (alpha > 128 runs)
 ROWS = [(118, 516), (622, 1023)]
+COOL_B = 0.75   # the ivory's yellow (b*) kept, a fraction (Ben, "cool ivory a touch")
+COOL_A = 0.5    # ... and its red (a*): toward neutral, not past it, so it does not turn green or gray
 
 
 def to_lin(c):
@@ -80,6 +89,10 @@ def main():
     for n, f in enumerate(cut, 1):
         gain = target / meds[n - 1]
         rgb = to_srgb(to_lin(f[..., :3] / 255.0) * gain)
+        lab = rgb2lab(rgb)
+        lab[..., 1] *= COOL_A
+        lab[..., 2] *= COOL_B
+        rgb = np.clip(lab2rgb(lab), 0.0, 1.0)
         a = f[..., 3:] / 255.0
         pre = np.concatenate([rgb * a, a], axis=-1)   # premultiplied for the resample
         big = Image.fromarray((pre * 255.0 + 0.5).astype(np.uint8), "RGBA")

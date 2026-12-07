@@ -2,7 +2,7 @@
 For every die drawn on the turn screen (the table's row and each rival row):
   pips    the pips drawn are the die's value (pip_face == face; the pip layout has that many pips)
   look    since Stage 8 every rolled die is its painted face (tools/player_dice_cut.py): a scoring die (4, 5, 6) at full
-          light, a 1, 2 or 3 dimmed (Kit.OFF); the die's own box has no fill (a ring is its outline); an unrolled die (0)
+          light, a 1, 2 or 3 dimmed (since Stage 8d opaque, at 0.6 light, 0.5 to gray); the die's own box has no fill (a ring is its outline); an unrolled die (0)
           is an empty outline with no face; a slot (NEW, FROM Pn, NEXT TURN, a waiting loan) is dashed, with no face
   count   the rolled dice shown are the seat's last roll, value for value, and no slot is among them, so the score of
           the dice shown is the rules' score of the roll (4, 5, 6 score 40, 50, 60; docs/step1-rules.md)
@@ -83,6 +83,14 @@ def run(dev):
                 probs.append(f'{face} at {where}: scores but its face is dimmed')
             if not high and dim is not True:
                 probs.append(f'{face} at {where}: scores nothing but its face is at full light')
+            if len(pips) == 1:
+                pp = pips[0]
+                if pp.get('face_alpha', 1.0) < 0.999:
+                    probs.append(f'{face} at {where}: its face is see-through ({pp.get("face_alpha")})')
+                if dim and (abs(pp.get('face_light', -1) - 0.6) > 1e-4 or abs(pp.get('face_gray', -1) - 0.5) > 1e-4):
+                    probs.append(f'{face} at {where}: dimmed at light {pp.get("face_light")}, gray {pp.get("face_gray")} (0.6, 0.5)')
+                if dim is False and 'face_light' in pp:
+                    probs.append(f'{face} at {where}: scores but has the dim shader')
         seats = st['seats']
         turn = st['turn']
         summary = []
