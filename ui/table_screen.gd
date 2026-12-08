@@ -1828,7 +1828,7 @@ func _fill_ledger(i: int, band_busy: bool) -> void:
 	var rule_h: float = LEDGER_RULE[0] + LEDGER_RULE[1] + LEDGER_RULE[2]
 	var rows: Array = lg.rows.duplicate(true)
 	# the note on as few lines as the column takes, broken between its parts (" · "); a part too wide for the column on
-	# its own (Stage 10b4's "Hubris lost: you needed 110, you rolled 40") is broken between its words
+	# its own (Stage 10c's "Hubris lost: you needed to beat 100, you rolled 40") is broken between its words
 	var note := ""
 	var col_w: float = px(lay.t_ledger.size.x)
 	var parts: Array = []
@@ -2393,8 +2393,9 @@ func _roll_note(i: int) -> String:
 	if r.get("hubris", "") == "won":
 		bits.append("incl. Hubris %s" % _signed_line(int(s.cfg.hubris_win_add)))
 	elif r.get("hubris", "") == "lost":
-		# Stage 10b4, quick win 5: by how much. Needed: the lowest score that beats the bar (scores go in steps of face_points)
-		bits.append("Hubris lost: you needed %d, you rolled %d" % [int(r.beat) + int(s.cfg.face_points), Rules.score(s.cfg, r.faces)])
+		# Stage 10b4, quick win 5: by how much; the words since Stage 10c (Ben, 2026-12-08, card "\"needed to beat 100\" (Rec.)"):
+		# the number to beat itself, not the lowest score that beats it
+		bits.append("Hubris lost: you needed to beat %d, you rolled %d" % [int(r.beat), Rules.score(s.cfg, r.faces)])
 	if r.get("glance", 0) > 0:
 		bits.append("incl. copied %d" % r.glance)
 	if r.get("drip", false):

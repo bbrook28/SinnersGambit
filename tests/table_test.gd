@@ -5251,7 +5251,7 @@ func test_stage8a() -> void:
 	# row is the big number, bonus included, and the rows add up to TOTAL
 	var cases := [
 		["hubris won", ["wrath", "lust", "gluttony", "pride"], 3, [6, 6, 6], "hubris", "incl. Hubris +80"],
-		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "Hubris lost: you needed 110, you rolled 40", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
+		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "Hubris lost: you needed to beat 100, you rolled 40", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
 		["slow drip", ["sloth", "wrath", "gluttony", "envy"], 0, [4, 1, 1], "", "incl. Slow Drip +40"],
 	]
 	for c in cases:
