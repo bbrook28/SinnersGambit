@@ -6502,8 +6502,10 @@ func test_stage10b4() -> void:
 		if can_tap("target%d" % i):
 			targets += 1
 			lit_targets = lit_targets and not h.btn["target%d" % i].has_meta("armed_dim")
-	check("10b4 dim: Strike armed: the felt dims (%s) and the %d target windows do not (%s; %d dimmed in all)" % [str(h.table_node.has_meta("armed_dim")), targets, str(lit_targets), _meta_count(h, "armed_dim")],
-		h.table_node.has_meta("armed_dim") and h.table_node.modulate.r == h.ARMED_DIM and targets == 3 and lit_targets)
+	# Stage 10c (Ben's card "Dim targets only (Rec.)"): the felt and the user's own window stay lit
+	var own = h.btn.get("sin0", null)
+	check("10c dim: Strike armed: the felt stays lit (%s), Wrath's own window stays lit (%s), the %d target windows do not dim (%s; %d dimmed in all)" % [str(h.table_node.modulate), str(own != null and not own.has_meta("armed_dim")), targets, str(lit_targets), _meta_count(h, "armed_dim")],
+		not h.table_node.has_meta("armed_dim") and h.table_node.modulate == Color.WHITE and own != null and not own.has_meta("armed_dim") and targets == 3 and lit_targets and _meta_count(h, "armed_dim") == 0)
 	tap("strike")
 	check("10b4 dim: cancelled, nothing is dimmed (%d)" % _meta_count(h, "armed_dim"), _meta_count(h, "armed_dim") == 0)
 

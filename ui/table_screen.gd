@@ -33,7 +33,7 @@ const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": pre
 const PRESS_BUZZ_MS := 10   # the haptic on a touch down
 const TOUCH_S := 0.06        # Stage 10b4, quick win 2: a table button or window shrinks (Room.PRESS_SCALE) or fades this fast
 const TOUCH_FADE := 0.75     # ... and under Reduce Motion fades to this much of its alpha instead
-const ARMED_DIM := 0.5       # Stage 10b4, quick win 9: while an ability with targets is armed, the felt and the windows that are not targets at this light
+const ARMED_DIM := 0.5       # Stage 10b4, quick win 9; Stage 10c (Ben's card "Dim targets only (Rec.)"): while an ability with targets is armed, the windows that cannot be targeted at this light (not the felt, not the user's own window)
 const COST_FLASH_S := 0.5    # Stage 10b4, quick win 3: a token whose cost went to Free or back pulses this long, twice
 const THROW_BUZZ_MS := 25   # ... and as the dice lift, on Play's release
 
@@ -4504,8 +4504,8 @@ func _page_turn() -> void:
 	holding = reveal_at > 0.0
 	plate_long = _plates_fit()
 	# the seats: one fixed row in seat order; the player whose turn it is lights up in place
-	# Stage 10b4, quick win 9 (Ben's card "Dim (Rec.)"): while an ability with targets is armed, the felt and the windows
-	# that are not targets go dim
+	# Stage 10b4, quick win 9 (Ben's card "Dim (Rec.)"), changed in Stage 10c ("Dim targets only (Rec.)"): while an ability
+	# with targets is armed, the windows that cannot be targeted go dim; the felt and the user's own window stay lit
 	dim_untargeted = false
 	if not act.is_empty():
 		for i in s.seats.size():
@@ -4865,8 +4865,10 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		art.modulate = Color(1, 1, 1, 0.4)
 	elif state == "purgatory" or state == "active_purgatory":
 		art.modulate = Color(0.55, 0.5, 0.52)
-	if dim_untargeted and pt_on and ["normal", "active", "purgatory", "active_purgatory", "hit"].has(state):
-		art.modulate *= Color(ARMED_DIM, ARMED_DIM, ARMED_DIM)   # not a target while one is armed (Stage 10b4)
+	# not a target while one is armed (Stage 10b4); since Stage 10c (Ben's card "Dim targets only (Rec.)") the window of the
+	# player using the ability stays lit (act.by: the player whose turn it is, or Wrath for a Spark on another's turn)
+	if dim_untargeted and pt_on and i != int(act.get("by", s.turn)) and ["normal", "active", "purgatory", "active_purgatory", "hit"].has(state):
+		art.modulate *= Color(ARMED_DIM, ARMED_DIM, ARMED_DIM)
 		b.set_meta("armed_dim", true)
 	b.pressed.connect(_on_window.bind(i))
 	b.set_meta("key", "sin%d" % i)
@@ -5486,9 +5488,8 @@ func _table_v2(i: int) -> Control:
 	t.add_theme_stylebox_override("panel", _box(TABLE_FILL, TABLE_RIM, px(2), 18, Vector2.ZERO))
 	t.set_meta("surface", true)
 	_felt(t)   # the felt and its wood rim replace the placeholder fill (Stage 6)
-	if dim_untargeted:
-		t.modulate = Color(ARMED_DIM, ARMED_DIM, ARMED_DIM)   # the felt dims while an ability with targets is armed (Stage 10b4)
-		t.set_meta("armed_dim", true)
+	# Stage 10b4 dimmed the felt (and with it the score and the ledger) while an ability with targets was armed; since
+	# Stage 10c (Ben's card "Dim targets only (Rec.)") it stays lit
 	table_node = t
 	master_rise = null
 	var mk := _master_kind(i)
