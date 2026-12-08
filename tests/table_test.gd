@@ -167,6 +167,9 @@ func ledger_text() -> String:
 func _initialize() -> void:
 	# Stage 8b: the Menu's Reduce motion switch is saved; the tests keep their own file, empty at the start
 	TableScreen.settings_path = "user://table_test_settings.cfg"
+	# Stage 10b4: the seats here jump past 500 and 750 on scripted dice; the Master's tithe would take faces meant for the
+	# rolls, so it is off but in test_tithe, which turns it on
+	TableScreen.rules_over = {"tithe_at": []}
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
 	await test_howto()
 	await test_picker()
@@ -240,6 +243,7 @@ func _initialize() -> void:
 	await test_stage8b()
 	await test_stage9()
 	await test_stage10a()
+	await test_stage10b4()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -300,7 +304,7 @@ func test_first_turn() -> void:
 	check("the roll: +90 as the big number, from 0 under it, Roll +90 and TOTAL 90 in the ledger, and three dice (%s / %s)" % [gold(), ledger_text()], gold().contains("+90") and h.text.text == "from 0" and ledger_text() == "Roll +90 TOTAL 90" and h.panels[0].points.text == "90" and h.n_dice(0).size() == 3)
 	check("after the roll: Buy die (50 points), Spark (No 5 or 6: Wrath's own turn), Strike (At 350), End turn (%s, %s, %s)" % [words("buy"), words("spark"), words("strike")],
 		can_tap("buy") and can_tap("pass") and words("buy") == "Buy a die · -50, 4 dice next turn" and words("strike") == "Vengeful Strike · At 350" and words("spark") == "Spark of Rage · No 5 or 6"
-		and h.btn.pass.text == "End turn" and h.title.text == "One ability, then end your turn." and acts() == 2)
+		and h.btn.pass.text == "End turn" and h.title.text == "Buy a die, or end your turn." and acts() == 2)
 	tap("pass")
 	check("passing asks for the phone to go to Player 2", pass_to(2))
 	tap("ready")
@@ -315,7 +319,7 @@ func test_purgatory() -> void:
 	await screen([1, 2, 3,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  3, 4, 5])
 	tap("ready")
 	tap("roll")
-	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("0, no score this turn") and h.title.text == "Every die shows 1, 2 or 3. Next turn, roll at least one 1, 2 or 3 to get out."
+	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("0, no score this turn") and h.title.text == "All low. Next turn, one 1, 2 or 3 gets you out."
 		and str(h.btn.sin0.get_meta("state")).ends_with("purgatory") and h.tray.get_children().filter(func(d): return d.has_meta("ringed")).size() == 3)
 	check("in Purgatory the only button is End turn; the abilities say No abilities in Purgatory", can_tap("pass") and acts() == 1 and words("strike") == "Vengeful Strike · No abilities in Purgatory" and words("buy") == "Buy a die · No buying in Purgatory")
 	tap("pass")
@@ -327,7 +331,7 @@ func test_purgatory() -> void:
 	tap("ready")
 	check("the roll screen says how to get out, and the button is Roll to escape", h.title.text == "Roll at least one 1, 2 or 3 to get out." and h.btn.roll.text == "Roll to escape")
 	tap("roll")
-	check("no low die: stays in, scores nothing, and says why (%s)" % gold(), h.title.text == "No 1, 2 or 3: still in. Next turn, roll at least one 1, 2 or 3 to get out." and gold().contains("0, no score this turn") and acts() == 1 and can_tap("pass"))
+	check("no low die: stays in, scores nothing, and says why (%s)" % gold(), h.title.text == "Still in. Next turn, one 1, 2 or 3 gets you out." and gold().contains("0, no score this turn") and acts() == 1 and can_tap("pass"))
 	tap("pass")
 	tap("ready")
 	check("Purgatory shows on other players' turns: In Purgatory under the window, the plate dark red (%s)" % seat_text(0), seat_text(0).contains("In Purgatory") and h.btn.sin0.get_meta("state") == "purgatory")
@@ -368,8 +372,10 @@ func test_win() -> void:
 	h._refresh()
 	tap("ready")
 	tap("roll")
-	check("1000 is no win on the spot (0.25.0): the gold banner FINAL ROUND · BEAT 1000, and the turn goes on (%s)" % h.final_label.text,
-		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_label.text.ends_with("BEAT 1000") and h.final_label.text.begins_with("FINAL") and h.title.text == "You hold the score to beat." and can_tap("pass"))
+	check("1000 is no win on the spot (0.25.0): the gold banner FINAL ROUND · BEAT 1000, and the turn goes on (%s / %s)" % [h.final_label.text, h.title.text],
+		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_label.text.ends_with("BEAT 1000") and h.final_label.text.begins_with("FINAL") and h.title.text == "Vengeful Strike is free: it is the final round." and can_tap("pass"))
+	h._refresh()
+	check("Stage 10b4, quick win 3: the cost line is said once; the next redraw says the hint again (%s)" % h.title.text, h.title.text == "You hold the score to beat.")
 	tap("pass")
 	tap("ready")
 	check("Player 2, a later seat on 0, needs 1001 to win (a tie is a draw since Stage 10b): You need 1001 more to win. (%s)" % h.title.text, h.title.text == "You need 1001 more to win." and h.panels[0].plate.get_meta("leader"))
@@ -380,7 +386,7 @@ func test_win() -> void:
 	turns(1)
 	check("the winner screen names the winner at the end of the round, the score once in the standings, and FINAL ROUND is gone (%s)" % h.title.text, h.title.text == "Player 1 wins" and seat_text(0).contains("1000")
 		and not shown().contains("FINAL") and not shown().contains("POT") and not shown().contains("ROUND") and _seen(h.view_root).filter(func(w): return w == "1000").size() == 1)
-	check("the winner screen offers Match log, Sins, Menu and Restart match", can_tap("log_win") and can_tap("end_restart") and can_tap("end_sins") and can_tap("end_menu") and acts() == 4)
+	check("the winner screen offers Match log, Sins, Menu and Rematch (Restart match is in the Menu since Stage 10b4)", can_tap("log_win") and can_tap("end_rematch") and can_tap("end_sins") and can_tap("end_menu") and acts() == 4)
 	tap("end_sins")
 	check("a new match opens on the How to play card again, with the number of players, the Sins to choose, Main menu and the finished match's log", can_tap("deal") and can_tap("pick") and can_tap("seats2") and can_tap("sins_menu") and can_tap("last_log"))
 	tap("deal")
@@ -637,8 +643,8 @@ func test_abilities() -> void:
 	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel or the armed token (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and can_tap("strike") and acts() == 4
 		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · for P1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
-	check("they lent a die: Wrath holds 4 dice, the lender's strip says Die lent", h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).contains("Die lent")
-		and h.event.contains("chose to lend a die for their next 2 turns") and can_tap("pass") and h.flash.get(2, "") == "Die lent")
+	check("they lent a die: Wrath holds 4 dice, the lender's strip says Lent a die to P1 (Stage 10b4, quick win 4)", h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).contains("Lent a die to P1")
+		and h.event.contains("chose to lend a die for their next 2 turns") and can_tap("pass") and h.flash.get(2, "") == "Lent a die to P1")
 	h._clear_flash()
 	h._refresh()
 	check("then the lender shows 1 die out (%s)" % seat_text(2), seat_text(2).contains("1 die out"))
@@ -1350,7 +1356,7 @@ func test_target_rows() -> void:
 			inside = inside and zone.grow(1.0).encloses(d.get_global_rect())
 		check("at %d: the 8-dice player is a target with the Bite's outcome, and all 8 dice sit inside the space under the plate (%s)" % [tall, words("target1")],
 			can_tap("target1") and words("target1") == "You 0, P2\u00a0-20" and faces.size() == 8 and inside)
-		check("at %d: the window that cannot be picked is greyed with the reason under it (%s)" % [tall, seat_text(2)], not can_tap("target2") and seat_text(2).contains("Last target")
+		check("at %d: the window that cannot be picked is greyed with the reason under it (%s)" % [tall, seat_text(2)], not can_tap("target2") and seat_text(2).contains("Not the last target twice")
 			and h.btn.sin2.get_meta("state") == "dimmed")
 		var lp := layout_problems()
 		check("at %d: nothing off screen or cut off with Bite armed (%s)" % [tall, "; ".join(lp.slice(0, 3))], lp.is_empty())
@@ -5242,7 +5248,7 @@ func test_stage8a() -> void:
 	# row is the big number, bonus included, and the rows add up to TOTAL
 	var cases := [
 		["hubris won", ["wrath", "lust", "gluttony", "pride"], 3, [6, 6, 6], "hubris", "incl. Hubris +80"],
-		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "Hubris lost", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
+		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "Hubris lost: you needed 110, you rolled 40", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
 		["slow drip", ["sloth", "wrath", "gluttony", "envy"], 0, [4, 1, 1], "", "incl. Slow Drip +40"],
 	]
 	for c in cases:
@@ -6438,6 +6444,150 @@ func test_stage10a() -> void:
 	check("10a: the Sin pick's card rises (%s) at one size the whole way (%s), and its room is not built again (%d builds, was %d)" % [str(rose), str(sizes.keys()), h.pick_room.builds, b0],
 		rose and sizes.size() == 1 and h.pick_room.builds == b0 and h.pick_card.position.y == 0.0)
 	h.animate = false
+
+
+## Stage 10b4: the quick wins that have no check elsewhere (touch, dimming, the Master sent back, Rematch) and the
+## Master's tithe on the table (the harness turns the tithe off for every other test: rules_over).
+func test_stage10b4() -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	# --- quick win 2: every button answers a touch: a shrink, or a fade under Reduce Motion, and a haptic tick
+	await screen([4, 5, 6])
+	tap("ready")
+	var untouched: Array = h.find_children("*", "BaseButton", true, false).filter(func(b): return b.is_visible_in_tree() and not b.has_meta("touch"))
+	check("10b4 touch: every button on the turn page answers a touch (%d without: %s)" % [untouched.size(), str(untouched.slice(0, 3).map(func(b): return b.name))], untouched.is_empty() and h.btn.roll.has_meta("touch"))
+	h.animate = true
+	h.reduce_motion = false
+	var n0: int = h.touch_n
+	h.btn.roll.button_down.emit()
+	await _game_step(h.TOUCH_S + 0.02)
+	var down_scale: Vector2 = h.btn.roll.scale
+	h.btn.roll.button_up.emit()
+	await _game_wait(h.TOUCH_S + 0.02)
+	check("10b4 touch: down shrinks the button to the main menu's press scale (%s), up brings it back (%s), one tick (%d)" % [str(down_scale), str(h.btn.roll.scale), h.touch_n - n0],
+		down_scale.is_equal_approx(Vector2.ONE * h.Room.PRESS_SCALE) and h.btn.roll.scale.is_equal_approx(Vector2.ONE) and h.touch_n - n0 == 1)
+	h.reduce_motion = true
+	var a0: float = h.btn.roll.modulate.a
+	h.btn.roll.button_down.emit()
+	await _game_step(h.TOUCH_S + 0.02)
+	var down_a: float = h.btn.roll.modulate.a
+	var still_scale: Vector2 = h.btn.roll.scale
+	h.btn.roll.button_up.emit()
+	await _game_wait(h.TOUCH_S + 0.02)
+	check("10b4 touch under Reduce Motion: a fade (%.2f of %.2f), no shrink (%s), back on release (%.2f)" % [down_a, a0, str(still_scale), h.btn.roll.modulate.a],
+		absf(down_a - a0 * h.TOUCH_FADE) < 0.01 and still_scale.is_equal_approx(Vector2.ONE) and absf(h.btn.roll.modulate.a - a0) < 0.01)
+	h.reduce_motion = false
+	h.animate = false
+	h.btn.roll.button_down.emit()
+	check("10b4 touch while still: the tick only, nothing moves (%s)" % str(h.btn.roll.scale), h.btn.roll.scale.is_equal_approx(Vector2.ONE) and h.touch_n - n0 == 3)
+	h.btn.roll.button_up.emit()
+
+	# --- quick win 9: while an ability with targets is armed, the felt dims and the targets do not
+	await screen([4, 4, 4], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 400)
+	tap("ready")
+	tap("roll")
+	check("10b4 dim: nothing is dimmed before an ability is armed", not h.table_node.has_meta("armed_dim") and _meta_count(h, "armed_dim") == 0)
+	tap("strike")
+	var lit_targets := true
+	var targets := 0
+	for i in range(1, 4):
+		if can_tap("target%d" % i):
+			targets += 1
+			lit_targets = lit_targets and not h.btn["target%d" % i].has_meta("armed_dim")
+	check("10b4 dim: Strike armed: the felt dims (%s) and the %d target windows do not (%s; %d dimmed in all)" % [str(h.table_node.has_meta("armed_dim")), targets, str(lit_targets), _meta_count(h, "armed_dim")],
+		h.table_node.has_meta("armed_dim") and h.table_node.modulate.r == h.ARMED_DIM and targets == 3 and lit_targets)
+	tap("strike")
+	check("10b4 dim: cancelled, nothing is dimmed (%d)" % _meta_count(h, "armed_dim"), _meta_count(h, "armed_dim") == 0)
+
+	# --- quick win 7: the first fall in a match plays in full; after it a tap sends the Master back
+	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	await _game_wait(h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.4)
+	var m: Control = h.master_rise
+	var up_first: bool = m != null and m.rise > 0.0
+	h._input(press)
+	check("10b4 skip: the match's first fall (%d) is not cut short by a tap (up %s, still there %s)" % [h.master_falls, str(up_first), str(h.master_rise != null)], h.master_falls == 1 and up_first and h.master_rise == m)
+	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.master_falls = 1   # as if one fall has played in this match
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	await _game_wait(h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.4)
+	m = h.master_rise
+	var hides: Array = m.hides.duplicate() if m != null else []
+	up_first = m != null and m.rise > 0.0
+	h._input(press)
+	await frames(2)
+	check("10b4 skip: the second fall (%d): a tap sends him back (was up %s, gone %s), the words he hid back at full (%s)" % [h.master_falls, str(up_first), str(h.master_rise == null), str(hides.map(func(n): return n.self_modulate.a))],
+		h.master_falls == 2 and up_first and h.master_rise == null and (not is_instance_valid(m) or not m.is_inside_tree()) and not hides.is_empty() and hides.all(func(n): return n.self_modulate.a == 1.0))
+	h.animate = false
+
+	# --- quick win 8: Rematch on the win screen, same players and Sins; Restart match is in the Menu
+	await screen([6, 1, 1,  4, 4, 4], 1, false, ["wrath", "lust", "gluttony", "pride"])
+	h.s.seats[0].points = 940
+	h._refresh()
+	turns(4)
+	var sins_was: Array = h.s.seats.map(func(q): return q.sin)
+	check("10b4 win: Rematch is the main button, Restart match is not on the page (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), h.s.winner == 0 and can_tap("end_rematch") and not can_tap("end_restart") and h.btn.end_rematch.text.contains("Rematch"))
+	tap("end_menu")
+	check("10b4 win: the Menu has Restart match (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), can_tap("menu_restart") and h.game_menu.visible)
+	tap("menu_close")
+	await frames()
+	tap("end_rematch")
+	var zeros := true
+	for q in h.s.seats:
+		zeros = zeros and q.points == 0 and q.dice == 3
+	check("10b4 Rematch: a new match, same %d players and Sins (%s), every score 0, the phone to Player 1" % [h.s.seats.size(), str(h.s.seats.map(func(q): return q.sin))],
+		h.s.winner == -1 and zeros and h.s.seats.map(func(q): return q.sin) == sins_was and pass_to(1))
+
+	# --- the Master's tithe on the table (rules_over = {}: the rules' own marks)
+	var over_was: Dictionary = TableScreen.rules_over
+	TableScreen.rules_over = {}
+	await screen([6, 6, 4,  2], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 480)
+	give(1, 700)   # the roll brings Player 1 within 150 of the leader: Strike's cost changes, but the hint stays Purgatory's
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	var p0 = h.s.seats[0]
+	var td: Control = h.tithe_nodes[0] if h.tithe_nodes.size() == 1 else null
+	var a_start: float = td.modulate.a if td != null else -1.0
+	await _game_step(maxf(0.3, h.reveal_at) + h.TITHE_AT_S + h.ANIM_DIE + 0.1)
+	var a_up: float = td.modulate.a if is_instance_valid(td) else -1.0
+	var rise_then: float = h.master_rise.rise if h.master_rise != null else -1.0
+	await _game_step(h.TITHE_HOLD_S + h.BURN_S + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.4)
+	_game_release()
+	var rise_later: float = h.master_rise.rise if h.master_rise != null else -1.0
+	var log_all: String = "\n".join(h.log.lines())
+	check("10b4 tithe: past 500 (%d) a 2 sends Player 1 in, points kept: his carved die in the felt's middle (%d, alpha %.2f then %.2f), the fall after it (his rise %.2f, then %.2f, %s; tithed %s, die at %s in the band %s)" % [p0.points, h.tithe_nodes.size(), a_start, a_up, rise_then, rise_later, str(h.master_rise.get_meta("kind", "") if h.master_rise != null else "none"), str(p0.tithed), str(Rect2(td.position / h.pt_k, td.size / h.pt_k)) if td != null else "-", str(h.lay.t_band)],
+		p0.purgatory and p0.points >= 500 and p0.tithed == [500] and td != null and td.get_meta("tithe").face == 2 and a_start == 0.0 and a_up > 0.9 and rise_then == 0.0 and rise_later > 0.0
+		and h.lay.t_band.grow(1.0).encloses(Rect2(td.position / h.pt_k, td.size / h.pt_k)))
+	check("10b4 tithe: the hint, the line and the log say it (%s / %s)" % [h.title.text, log_all.get_slice("\n", log_all.get_slice_count("\n") - 1)],
+		h.title.text == "The Master's tithe: a 2.\nNext turn, one 1, 2 or 3 gets you out." and h.text.text.ends_with("points kept") and log_all.contains("the Master's tithe at 500: a 2, into Purgatory"))
+	await screen([6, 6, 4,  5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 480)
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	await _game_wait(maxf(0.3, h.reveal_at) + h.TITHE_AT_S + h.ANIM_DIE + h.TITHE_HOLD_S + h.BURN_S + 0.5)
+	log_all = "\n".join(h.log.lines())
+	check("10b4 tithe: a 5 and play goes on: the die is shown (%d), no Purgatory, the log says it (tithed %s, %s, pass %s: %s)" % [h.tithe_nodes.size(), str(h.s.seats[0].tithed), str(h.s.seats[0].purgatory), str(can_tap("pass")), log_all.right(160)],
+		h.tithe_nodes.size() == 1 and not h.s.seats[0].purgatory and h.s.seats[0].tithed == [500] and log_all.contains("the Master's tithe at 500: a 5") and not log_all.contains("a 5, into") and can_tap("pass"))
+	h.animate = false
+	await screen([6, 6, 4,  2], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 480)
+	tap("ready")
+	tap("roll")
+	check("10b4 tithe while still: no die on the felt, the fall as it ends (%d, %s)" % [h.tithe_nodes.size(), str(h.s.seats[0].purgatory)], h.tithe_nodes.is_empty() and h.s.seats[0].purgatory and h.banner != null)
+	TableScreen.rules_over = over_was
 
 
 ## How many nodes under n (n included) carry this meta key.

@@ -31,6 +31,10 @@ const SFX := {"press": preload("res://assets/audio/press.wav"), "dice_roll": pre
 	"tick": preload("res://assets/audio/tick.wav"), "bust": preload("res://assets/audio/bust.wav"),
 	"skull": preload("res://assets/audio/skull.wav"), "snuff": preload("res://assets/audio/snuff.wav")}   # Stage 8b: the Master's start (placeholders, behind SOUND_ON)
 const PRESS_BUZZ_MS := 10   # the haptic on a touch down
+const TOUCH_S := 0.06        # Stage 10b4, quick win 2: a table button or window shrinks (Room.PRESS_SCALE) or fades this fast
+const TOUCH_FADE := 0.75     # ... and under Reduce Motion fades to this much of its alpha instead
+const ARMED_DIM := 0.5       # Stage 10b4, quick win 9: while an ability with targets is armed, the felt and the windows that are not targets at this light
+const COST_FLASH_S := 0.5    # Stage 10b4, quick win 3: a token whose cost went to Free or back pulses this long, twice
 const THROW_BUZZ_MS := 25   # ... and as the dice lift, on Play's release
 
 # Colors (Ben, 2026-11-29). Every text color passes its contrast mark (docs/layout-v2.md, "Contrast"); oxblood is for
@@ -204,6 +208,9 @@ const HOWTO := [
 @export var MASTER_FLINCH_IN := 0.08
 @export var MASTER_FLINCH_OUT := 0.4
 @export var HELD_FADE_S := 0.4       # a window takes or loses his look (the old darkening's 0.4 s)
+@export var TITHE_DIE_PT := 60.0     # Stage 10b4, the Master's tithe: his carved die in the band's middle, this many points a side at most (the band's height caps it)
+@export var TITHE_AT_S := 0.25       # ... cast this long after the roll's last die has landed
+@export var TITHE_HOLD_S := 1.0      # ... held this long once formed, then it burns away (and a 1 to 3 starts the fall)
 @export var CARVE_S := 0.12          # a low die turns into his carved die (the old red light-up's 0.12 s), or back
 @export var LAUGH_DB := -4.0         # the laugh's sound (bust.wav, a placeholder; behind SOUND_ON)
 @export var START_DB := -2.0         # the start's sound (skull.wav, with snuff.wav 6 dB under; behind SOUND_ON)
@@ -225,6 +232,7 @@ const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": 
 	"feast": "Feast", "bite": "Bite", "drip": "Slow Drip", "aura": "Aura"}
 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
+static var rules_over := {}  # Stage 10b4: game/config.gd keys a new match plays with (tests only: table_test plays without the Master's tithe but in its own tests); {} for the rules as built
 ## The pages whose words and picture sit centered in the height the page leaves them, not at its top, set per page
 ## (Stage 7f, Ben's card 1, "Pass + secret pick"): the pass page and the secret pick. Setup stays top-aligned: centered,
 ## its players block came away from its title. The gaps are the same on all three supported phones.
@@ -357,6 +365,13 @@ var last_result := ""
 var flies: Array = []           # dice to fly once the page is drawn: {from, to, face} ("pot", "tray", "seat<i>")
 var seen_supply := -1           # the pot's count at the last redraw (it bumps when it changes)
 var seen_purg := -1             # the turn whose Purgatory sequence has played
+var touch_n := 0                # Stage 10b4: touches answered (_touch), for the tests
+var cost_seen := {}             # Stage 10b4: {turn: turn_count, key: free} of the turn player's free-attack tokens, as last drawn
+var cost_line := ""             # ... why one of them changed this draw ("" for none), for the hint
+var dim_untargeted := false     # Stage 10b4: an ability with targets is armed on the page being built
+var master_falls := 0           # Stage 10b4, quick win 7: falls the Master has played this match (on this screen; not saved)
+var seen_tithe := -1            # Stage 10b4: the turn whose Master's tithe has been shown
+var tithe_nodes: Array = []     # Stage 10b4: the Master's tithe dice on the felt of the page being shown (in order)
 var seen_watch := -1            # Stage 8b: the turn whose escape roll the Master has risen to watch
 var seen_escape := -1           # Stage 8b: the turn whose escape roll's end (laugh, or start and release) has played
 var master_rise: Control        # Stage 8b: the Master on the felt (_MasterRise), or null
@@ -439,10 +454,14 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	var fixed: Array = sins.slice(0, seats) if sins.size() >= seats else []
 	if chosen.size() == seats:
 		fixed = chosen
-	s = Rules.new_match(Config.merged({"seats": seats}), rng, fixed)
+	var over: Dictionary = rules_over.duplicate()
+	over["seats"] = seats
+	s = Rules.new_match(Config.merged(over), rng, fixed)
 	fresh = true
 	panels = []
 	last_r = {}
+	master_falls = 0
+	cost_seen = {}
 	log = MatchLog.new()
 	picked = was_picked or (chosen.size() == seats and card)
 	_log_header(picked)
@@ -595,12 +614,18 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 		words += _share(seat, "drip", int(cfg.drip_gain), int(cfg.drip_gain))
 	if r.get("aura", false):
 		words += ", Lethargic Aura (one die rolled twice, the lower kept)"
+	var tithed: Array = r.get("tithe", [])
 	if r.escaped:
 		words += ", out of Purgatory"
+	elif r.purgatory and not tithed.is_empty():
+		pass   # the Master's tithe sent them in: said below
 	elif r.purgatory and low < r.faces.size():
 		words += ", stays in Purgatory"
 	elif r.purgatory:
 		words += ", into Purgatory"
+	# the Master's tithe (Stage 10b4): one entry for each die he rolled
+	for e in tithed:
+		words += ", the Master's tithe at %d: a %d%s" % [e.at, e.face, ", into Purgatory" if e.fell else ""]
 	_log(seat, words, roll_before)
 
 
@@ -791,8 +816,11 @@ func roll_note(r: Dictionary) -> String:
 	var faces := faces_text(r.faces)
 	var low := Rules.lows(s.cfg, r.faces)
 	var out := ""
+	var tithed: Array = r.get("tithe", [])
 	if r.escaped:
 		out = "You rolled %s. %s showing 1, 2 or 3: you are out of Purgatory, and the roll scores %d." % [faces, dice_text(low).capitalize(), r.scored]
+	elif r.purgatory and not tithed.is_empty():
+		out = "You rolled %s and scored %d." % [faces, r.scored]
 	elif r.purgatory and low < r.faces.size():
 		out = "You rolled %s. No die showing 1, 2 or 3: you need one. You stay in Purgatory and score nothing." % faces
 	elif r.purgatory and s.seats[s.turn].points >= int(s.cfg.win):
@@ -811,6 +839,11 @@ func roll_note(r: Dictionary) -> String:
 		out += " Hubris: it did not beat %d, so the roll scores 0." % r.beat
 	if r.get("drip", false):
 		out += " Slow Drip: under %d, so %d more." % [int(s.cfg.drip_under), int(s.cfg.drip_gain)]
+	for e in tithed:
+		if e.fell:
+			out += " The Master's tithe at %d: he rolled a %d. Purgatory: your points stay and your turn ends." % [e.at, e.face]
+		else:
+			out += " The Master's tithe at %d: he rolled a %d. You play on." % [e.at, e.face]
 	return out
 
 
@@ -2091,7 +2124,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		if d != 0:
 			bits.append(MatchLog.signed(d).replace("−", "-"))
 		if s.seats[i].dice < dice_before[i]:
-			bits.append("Die lent" if k == "strike" or k == "deal" else "Die taken")
+			bits.append("Lent a die to %s" % seat_tag(by) if k == "strike" or k == "deal" else "Die taken")
 		if r.get("target", -1) == i:
 			if k == "aura":
 				bits.append("slowed")
@@ -2201,7 +2234,45 @@ func _redraw() -> void:
 	level = _screen_level()   # the size px() uses where no layout points are on (pt_on off)
 	_build_view()   # layout v2: every page has fixed frames in layout points; nothing is fitted after the build
 	_cards()
+	_touch_all()
 	_cue_update()
+
+
+## Stage 10b4, quick win 2 (Ben's card "Shrink and buzz (Rec.)"): every button of the table screen and its cards answers a
+## touch as the main menu's tap areas do (_press_wire): a haptic tick on the touch down, and a small shrink to
+## Room.PRESS_SCALE until it is let go; under Reduce Motion a fade instead of the shrink; still or headless, the haptic only.
+## The main menu's own tap areas keep theirs. Wired once a button (meta "touch"), at every redraw.
+func _touch_all() -> void:
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n == main_menu:
+			continue
+		if n is BaseButton and not n.has_meta("touch"):
+			n.set_meta("touch", true)
+			n.button_down.connect(_touch.bind(n, true))
+			n.button_up.connect(_touch.bind(n, false))
+		for c in n.get_children():
+			stack.append(c)
+
+
+func _touch(b: BaseButton, down: bool) -> void:
+	if not is_instance_valid(b):
+		return
+	if down:
+		touch_n += 1
+		_feedback("", PRESS_BUZZ_MS)
+	if not animate:
+		return
+	if not b.has_meta("touch_a"):
+		b.set_meta("touch_a", b.modulate.a)
+	var tw := b.create_tween()
+	if reduce_motion:
+		var a: float = b.get_meta("touch_a")
+		tw.tween_property(b, "modulate:a", a * TOUCH_FADE if down else a, TOUCH_S)
+	else:
+		b.pivot_offset = b.size / 2.0
+		tw.tween_property(b, "scale", Vector2.ONE * (Room.PRESS_SCALE if down else 1.0), TOUCH_S)
 
 
 func _build_view() -> void:
@@ -2214,6 +2285,7 @@ func _build_view() -> void:
 	orphans = []
 	btn = {}
 	panels = []
+	dim_untargeted = false   # set by the turn screen only (_page_turn)
 	table_live = ""   # set again by the turn screen's active window (_arch_window), if it moves
 	table_live_win = null
 	for i in s.seats.size():
@@ -2245,10 +2317,9 @@ func _status(i: int) -> String:
 	if s.winner == i:
 		bits.append("Winner")
 	if p.armed:
-		# Pride's Superiority says its name where the space under the window has room for it on one line
-		var long := "Superiority armed" if p.sin == "pride" else "Armed"
-		var w: float = garamond.get_string_size(long, HORIZONTAL_ALIGNMENT_LEFT, -1, px(16)).x
-		bits.append(long if w <= px(L().rival.x) - 2 and not p.lethargic and _lent(i) == 0 and s.winner != i else "Armed")
+		# Pride's Superiority says its name in full (Stage 10b4, quick win 4: it was cut to "Armed" where it did not fit on
+		# one line; the strip's label steps down a size where room is short, _fit_label)
+		bits.append("Superiority armed" if p.sin == "pride" else "Armed")
 	if p.lethargic:
 		bits.append("Slowed")   # Aura's one word, as on its badge and its result (Ben, Stage 7e B3; it was "Lethargic")
 	if _lent(i) > 0:
@@ -2297,7 +2368,8 @@ func _roll_note(i: int) -> String:
 	if r.get("hubris", "") == "won":
 		bits.append("incl. Hubris %s" % _signed_line(int(s.cfg.hubris_win_add)))
 	elif r.get("hubris", "") == "lost":
-		bits.append("Hubris lost")
+		# Stage 10b4, quick win 5: by how much. Needed: the lowest score that beats the bar (scores go in steps of face_points)
+		bits.append("Hubris lost: you needed %d, you rolled %d" % [int(r.beat) + int(s.cfg.face_points), Rules.score(s.cfg, r.faces)])
 	if r.get("glance", 0) > 0:
 		bits.append("incl. copied %d" % r.glance)
 	if r.get("drip", false):
@@ -2309,6 +2381,16 @@ func _roll_note(i: int) -> String:
 	if r.get("escaped", false):
 		bits.append("Out of Purgatory")
 	return " · ".join(bits)
+
+
+## The Master's tithe die that sent the turn player into Purgatory on this turn's roll ({at, face, fell}), or {}.
+func tithe_fell() -> Dictionary:
+	if last_r.is_empty() or not s.seats[s.turn].purgatory:
+		return {}
+	for e in last_r.get("tithe", []):
+		if e.fell:
+			return e
+	return {}
 
 
 ## Points this seat still needs to win the final round: the leader's score less theirs, plus 1 (a tie for it is a draw,
@@ -2368,7 +2450,7 @@ func _short(key: String, why: String) -> String:
 	if why.begins_with("No one can go below"):
 		return "2 dice left"
 	if why == "Not the same target twice running.":
-		return "Last target"
+		return "Not the last target twice"
 	if why == "Wait for the roll to be scored.":
 		return "After scoring"
 	if why == "One Tier 1 a turn." or why == "One Tier 2 a turn.":
@@ -2386,7 +2468,7 @@ func _short(key: String, why: String) -> String:
 	if why == "Not your turn.":
 		return "Not your turn"
 	if why == "Already armed.":
-		return "Armed"
+		return "Superiority armed"
 	if why == "No one has rolled yet.":
 		return "No roll yet"
 	if why == "Once a round.":
@@ -3160,7 +3242,8 @@ func _armed_hint() -> String:
 			var lose := ("lose %d" if k == "strike" else "pay you %d") % int(s.cfg.strike_loss if k == "strike" else s.cfg.deal_pay)
 			if a.has("target"):
 				return "%s chooses on the table: %s, or lend you a die %s." % [seat_name(a.target), lose, turns.call(int(s.cfg[k + "_rounds"]))]
-			return "Tap a player: they %s or lend you a die %s." % [lose, turns.call(int(s.cfg[k + "_rounds"]))]
+			var n_turns: int = int(s.cfg[k + "_rounds"])
+			return "Tap a player: they %s or lend you a die for %s." % [lose, "1 turn" if n_turns == 1 else "%d turns" % n_turns]
 		"allure":
 			if a.has("pick_a") and a.has("pick_b"):
 				return "Both picked a %d: tap whose die you keep." % s.seats[a.a].last_roll[a.pick_a]
@@ -3186,7 +3269,12 @@ func _hint_now(any_ability: bool) -> String:
 		return "%s: tap a window with a 5 or 6." % seat_name(act.by)
 	if p.purgatory and s.phase != Rules.FATE and s.phase != Rules.OVER and not p.last_roll.is_empty():
 		var went_in: bool = Rules.lows(s.cfg, p.last_roll) == p.last_roll.size()
-		return ("Every die shows 1, 2 or 3." if went_in else "No 1, 2 or 3: still in.") + " Next turn, roll at least one 1, 2 or 3 to get out."
+		# Stage 10b4, quick win 6: short enough that no word is left alone on the second line
+		var lead := "All low." if went_in else "Still in."
+		var fell := tithe_fell()
+		if not fell.is_empty():
+			lead = "The Master's tithe: a %d.\n" % fell.face   # too long for one line: two whole lines, no word alone
+		return lead + ("" if lead.ends_with("\n") else " ") + "Next turn, one 1, 2 or 3 gets you out."
 	if not act.is_empty() and act.by == s.turn:
 		var ah := _armed_hint()
 		if ah != "":
@@ -3205,12 +3293,32 @@ func _hint_now(any_ability: bool) -> String:
 			return "%s's die joins %s roll. It goes back %s." % [seat_name(l.owner), "this" if s.phase == Rules.FATE else "your next", when]
 	if fl >= 0 and (s.phase == Rules.FATE or s.phase == Rules.GAMBIT):
 		return "You hold the score to beat." if need_to_win(s.turn) == 0 else "You need %d more to win." % need_to_win(s.turn)
-	if s.round_number == 1 and act.is_empty():
+	# the next step, in plain words, every turn (Stage 10b4, polish audit quick win 1; it was round 1 only)
+	if act.is_empty():
 		if s.phase == Rules.FATE:
 			return "Roll your dice."
 		if s.phase == Rules.GAMBIT:
-			return "One ability, then end your turn." if any_ability else "End your turn."
+			return next_step()
 	return ""
+
+
+## What the turn player can do now in their Gambit Phase, as the hint says it: "Buy a die, use an ability, or end your
+## turn." with only the parts that are open (a buy, an ability with a button that is not refused).
+func next_step() -> String:
+	var p = s.seats[s.turn]
+	var can_buy: bool = Rules.max_buy(s) > 0
+	var can_use := false
+	if Sins.INFO.has(p.sin):
+		for tk in ["t1", "t2"]:
+			var key: String = Sins.INFO[p.sin][tk].key
+			can_use = can_use or (not Sins.PASSIVE.has(key) and Rules.block(s, key) == "")
+	if can_buy and can_use:
+		return "Buy a die, use an ability, or end your turn."
+	if can_buy:
+		return "Buy a die, or end your turn."
+	if can_use:
+		return "Use an ability, or end your turn."
+	return "End your turn."
 
 
 ## A ring on a die: Purgatory's red on the low dice, a borrowed die's blue, the gold of the die that frees you.
@@ -3360,9 +3468,13 @@ func _effects() -> void:
 	if supply_changed and pending.is_empty() and pot_chip != null and not reduce_motion:
 		_bump(pot_chip)
 	var p = s.seats[s.turn]
+	var after := 0.0
+	if not tithe_nodes.is_empty() and seen_tithe != s.turn_count:
+		seen_tithe = s.turn_count
+		after = _tithe_sequence()
 	if p.purgatory and s.phase == Rules.END and seen_purg != s.turn_count:
 		seen_purg = s.turn_count
-		_purgatory_sequence()
+		_purgatory_sequence(after)
 	if master_rise != null and is_instance_valid(master_rise):
 		match str(master_rise.get_meta("kind", "")):
 			"watch":
@@ -3731,13 +3843,39 @@ func _bump(n: Control) -> void:
 ## Purgatory (about 1.3 s after the dice land): the low dice are lit red one by one, the window darkens, PURGATORY drops
 ## in, and as it does the hit (Stage 8): the table, and only the table, shakes (_shake; not with Reduce Motion on), with
 ## the hit's sound and haptic (kept with Reduce Motion on).
-func _purgatory_sequence() -> void:
+## The Master's tithe (Stage 10b4, a first look; 10c may restyle it): each of his dice in turn is cast in the felt's middle
+## in an ember flare once the roll has landed, held TITHE_HOLD_S, then burns away in smoke. Returns the seconds from the
+## Purgatory sequence's own start (the roll landing) to the end of the last die, where a fall begins. Reduce Motion: the
+## dice fade in and out, no flare or smoke (_ember's plain).
+func _tithe_sequence() -> float:
+	var t0 := maxf(0.3, reveal_at)
+	var t := t0 + TITHE_AT_S
+	var gen := page_gen
+	for td in tithe_nodes:
+		if not is_instance_valid(td):
+			continue
+		var wd: WeakRef = weakref(td)
+		var tw: Tween = td.create_tween()
+		tw.tween_interval(t)
+		tw.tween_callback(_flare_at.bind(wd, gen))
+		tw.tween_property(td, "modulate:a", 1.0, ANIM_DIE)
+		tw.tween_interval(TITHE_HOLD_S)
+		tw.tween_callback(func():
+			var n = wd.get_ref()
+			if gen == page_gen and n != null and n.is_inside_tree():
+				_ember(_die_rect(n.get_global_rect(), INF), "burn", 0))
+		tw.tween_property(td, "modulate:a", 0.0, BURN_S * 0.5)
+		t += ANIM_DIE + TITHE_HOLD_S
+	return t - t0
+
+
+func _purgatory_sequence(after := 0.0) -> void:
 	var lows := []
 	if tray != null:
 		for d in tray.get_children():
 			if d.has_meta("ringed"):
 				lows.append(d.get_meta("ringed"))
-	var t := maxf(0.3, reveal_at)   # Stage 8: once the dice have landed (they fall for longer than the old pop)
+	var t := maxf(0.3, reveal_at) + after   # Stage 8: once the dice have landed (they fall for longer than the old pop); after the Master's tithe (Stage 10b4)
 	# Stage 8b: each low die turns into the Master's carved die on its beat (CARVE_S, the old light-up's time), in a
 	# small ember flare (Stage 8f's), its dim red edge coming in with it
 	var lows_d := []
@@ -3792,6 +3930,7 @@ func _purgatory_sequence() -> void:
 	if master_rise != null and is_instance_valid(master_rise):
 		var kind: String = master_rise.get_meta("kind", "")
 		if kind == "fall":
+			master_falls += 1
 			# he rises as the window takes his look, PURGATORY comes in over him, then he laughs and sinks back
 			_master_rise(master_rise, rise_at)
 			_master_laugh(master_rise, t + 0.3)
@@ -4339,6 +4478,13 @@ func _page_turn() -> void:
 	holding = reveal_at > 0.0
 	plate_long = _plates_fit()
 	# the seats: one fixed row in seat order; the player whose turn it is lights up in place
+	# Stage 10b4, quick win 9 (Ben's card "Dim (Rec.)"): while an ability with targets is armed, the felt and the windows
+	# that are not targets go dim
+	dim_untargeted = false
+	if not act.is_empty():
+		for i in s.seats.size():
+			var ai := _arm_info(i)
+			dim_untargeted = dim_untargeted or ai.get("target", false) or ai.get("picked", false)
 	for i in s.seats.size():
 		_put(board, _seat_v2(i, focus), lay.cols[i].column)
 	# the table: the score, the dice and the pot on one surface
@@ -4373,6 +4519,9 @@ func _page_turn() -> void:
 	title.text = _hint_now(any)
 	if s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and ["hubris", "glance"].has(act_key()):
 		title.text = _armed_hint()
+	if cost_line != "" and act.is_empty():
+		title.text = cost_line   # a free attack's cost changed: why (Stage 10b4)
+	cost_line = ""
 	if card_hint != "":
 		title.text = card_hint   # the card is the instruction: the hint says what happened
 	if flash_line != "":
@@ -4690,6 +4839,9 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		art.modulate = Color(1, 1, 1, 0.4)
 	elif state == "purgatory" or state == "active_purgatory":
 		art.modulate = Color(0.55, 0.5, 0.52)
+	if dim_untargeted and pt_on and ["normal", "active", "purgatory", "active_purgatory", "hit"].has(state):
+		art.modulate *= Color(ARMED_DIM, ARMED_DIM, ARMED_DIM)   # not a target while one is armed (Stage 10b4)
+		b.set_meta("armed_dim", true)
 	b.pressed.connect(_on_window.bind(i))
 	b.set_meta("key", "sin%d" % i)
 	b.set_meta("button", b)
@@ -5007,6 +5159,7 @@ func _input(ev: InputEvent) -> void:
 		return
 	if not cue_tweens.is_empty():
 		_cue_stop()
+	master_skip()   # Stage 10b4: after his first fall in a match, a tap sends the Master back early
 	if room != null and main_menu != null and main_menu.visible:
 		var skipping: bool = room.entering()
 		room.touched()
@@ -5156,7 +5309,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		words = str(info.why)
 		col = MUTED
 	elif info.get("choose", false):
-		words = "Choosing"
+		words = "%s is choosing" % seat_tag(i)
 		col = SEAT_COLORS[i]
 	elif flash.has(i) and i != focus:
 		words = str(flash[i])
@@ -5173,13 +5326,13 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			col = DANGER
 		elif _lent(i) > 0 and not p.armed:
 			col = BORROWED
-	# the kit: what firing would do and Picked on wood in a rim of the targetable color (Picked lit); Choosing on plain
+	# the kit: what firing would do and Picked on wood in a rim of the targetable color (Picked lit); "P2 is choosing" on plain
 	# wood; every other strip is words only
 	var room_pt: float = sz.x - 8.0
 	if frame.a > 0:
 		Kit.panel(box, "inset_wood", Vector2(px(STRIP_RIM), 0), frame, 1.0, Color(Kit.LIT, Kit.LIT, Kit.LIT) if fill.a > 0 else Color.WHITE, Kit.SLIM_STRIP * pt_k)
 		room_pt = sz.x - 2.0 * STRIP_RIM
-	elif info.get("choose", false) and words == "Choosing":
+	elif info.get("choose", false) and words.ends_with(" is choosing"):
 		box.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(3), 0)))
 		box.set_meta("piece", "inset_wood")
 	else:
@@ -5276,6 +5429,9 @@ func _table_v2(i: int) -> Control:
 	t.add_theme_stylebox_override("panel", _box(TABLE_FILL, TABLE_RIM, px(2), 18, Vector2.ZERO))
 	t.set_meta("surface", true)
 	_felt(t)   # the felt and its wood rim replace the placeholder fill (Stage 6)
+	if dim_untargeted:
+		t.modulate = Color(ARMED_DIM, ARMED_DIM, ARMED_DIM)   # the felt dims while an ability with targets is armed (Stage 10b4)
+		t.set_meta("armed_dim", true)
 	table_node = t
 	master_rise = null
 	var mk := _master_kind(i)
@@ -5301,6 +5457,12 @@ func _table_v2(i: int) -> Control:
 		line_col = DANGER if p.purgatory else MUTED
 	elif s.phase == Rules.SWAP:
 		line = "Swap before scoring"
+	elif p.purgatory and not tithe_fell().is_empty():
+		# the Master's tithe sent them in (Stage 10b4): the roll scored and the points stay; no ledger (nothing else can
+		# change them this turn), the line says so
+		big = _sgn(roll_after - roll_before)
+		line = "from %d, points kept" % roll_before
+		line_col = DANGER
 	elif p.purgatory:
 		# nothing changes a player's points after a roll in Purgatory (no buy, no ability): no ledger, a sentence says so
 		# (Stage 8g version B; Ben's card "B, no ledger (Rec.)", Stage 8h, which deleted version A)
@@ -5327,6 +5489,20 @@ func _table_v2(i: int) -> Control:
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		Kit.gilt(banner, true)   # engraved in red
 		_put(t, banner, lay.t_band)
+	# the Master's tithe (Stage 10b4): his carved die for each one he rolled this turn, in the band's middle, unseen until
+	# _tithe_sequence casts it; with motion only (still and headless show the table as it ends)
+	tithe_nodes = []
+	if animate and i == s.turn and seen_tithe != s.turn_count and not last_r.get("tithe", []).is_empty():
+		for e in last_r.tithe:
+			var side: float = minf(TITHE_DIE_PT, lay.t_band.size.y)   # inside the band, clear of the score and the dice
+			var td := _die(int(e.face), px(side))
+			_carve(td, 1.0)
+			_ring(td, PURG_EDGE, px(2))
+			td.set_meta("tithe", e)
+			td.modulate.a = 0.0
+			var c: Vector2 = lay.t_band.get_center()
+			_put(t, td, Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side)))
+			tithe_nodes.append(td)
 	# "from 630" and the lines before the roll: one short phrase at 20 (Ben's card "19–20 pt, bone (Rec.)"), on one line;
 	# beside the ledger it keeps clear of the ledger's column
 	text = _garamond_label(line, LEDGER_PT, line_col)
@@ -5915,7 +6091,9 @@ func _tokens() -> bool:
 				var o2 := _row_out(key)
 				detail = o2.left(1).to_upper() + o2.substr(1) + "."
 			var words := name + " · " + (reason.left(1).to_upper() + reason.substr(1) if why != "" else _row_out(key).left(1).to_upper() + _row_out(key).substr(1))
-			slots.append(_token(key, short, _cost_words(key), "off" if why != "" else "on", _on_ability.bind(key, s.turn), words, "%s: %s" % [name, detail]))
+			var tok := _token(key, short, _cost_words(key), "off" if why != "" else "on", _on_ability.bind(key, s.turn), words, "%s: %s" % [name, detail])
+			slots.append(tok)
+			_cost_change(key, tok)
 			any = any or why == ""
 	if mine:
 		slots.append(_token("back", "Cancel", "", "cancel", _on_back, "Cancel", "Cancel: nothing is used."))
@@ -5941,6 +6119,45 @@ func _tokens() -> bool:
 	for b in slots:
 		token_row.add_child(b)
 	return any
+
+
+## Stage 10b4, quick win 3 (Ben's card "Flash and say why (Rec.)"): when one of the turn player's Vengeful Strike, Lethargic
+## Aura, Superiority or Voracious Bite goes Free or back to its cost within their turn, its token pulses (once the roll
+## has landed; not while motion is held) and the hint says why (cost_line).
+func _cost_change(key: String, tok: Button) -> void:
+	if not Rules.FREE_KEYS.has(key) or s.seats[s.turn].purgatory:
+		return   # in Purgatory no ability can be used: its cost says nothing (the hint is Purgatory's)
+	var free := Rules.free_attack(s, s.turn, key)
+	if cost_seen.get("turn", -1) != s.turn_count:
+		cost_seen = {"turn": s.turn_count}
+	var was = cost_seen.get(key)
+	cost_seen[key] = free
+	if was == null or was == free:
+		return
+	cost_line = free_why(key)
+	tok.set_meta("cost_flash", true)
+	if motion_held():
+		return
+	var tw := tok.create_tween()
+	tw.tween_interval(maxf(0.0, reveal_at))
+	for k in 2:
+		tw.tween_property(tok, "self_modulate", Color(1.6, 1.4, 1.0), COST_FLASH_S / 2.0)
+		tw.tween_property(tok, "self_modulate", Color.WHITE, COST_FLASH_S / 2.0)
+
+
+## Why a free attack costs what it does now, for the turn player: "Free: the final round.", "Free: within 150 of the
+## leader.", or its cost and why it is not free.
+func free_why(key: String) -> String:
+	var name := Sins.ability_name(key)
+	if Rules.free_attack(s, s.turn, key):
+		if Rules.final_leader(s) >= 0:
+			return "%s is free: it is the final round." % name
+		return "%s is free: you are within %d of the leader." % [name, int(s.cfg.get("free_gap", 150))]
+	var top := 0
+	for q in s.seats:
+		top = maxi(top, q.points)
+	var why := "you lead" if s.seats[s.turn].points >= top else "you are more than %d behind the leader" % int(s.cfg.get("free_gap", 150))
+	return "%s costs %d again: %s." % [name, Sins.cost(s.cfg, key), why]
 
 
 ## A token's cost: Free, or its points now.
@@ -6594,7 +6811,8 @@ func _page_win() -> void:
 		v.add_child(row)
 		panels[i] = {"node": row, "points": pl}
 	_pb_spacer(v)
-	var trio := [_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Sins", to_sin_selection), _pb_button("end_menu", "Menu", to_main_menu)]
+	# Stage 10b4, quick win 8 (Ben's card "Rematch gold (Rec.)"): Menu opens the game's Menu, where Restart match now is
+	var trio := [_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Sins", to_sin_selection), _pb_button("end_menu", "Menu", _on_menu)]
 	# the three share the width; where a word is not 6 points clear of the pill's rim at 16, all three go to 13, a size
 	# the page already has, so the page keeps its sizes (Stage 7e, audit 3.4: "Match log" ran to its rim)
 	var each_px: float = (_pb_width() * pt_k - 2.0 * px(8)) / 3.0
@@ -6603,8 +6821,9 @@ func _page_win() -> void:
 	for b in trio:
 		b.add_theme_font_size_override("font_size", fpx(trio_pt))
 	v.add_child(_pb_row(trio))
-	# the red danger plank, as in the Menu (Ben, Stage 7e A4): the win screen has no gold control, nothing waits on a tap
-	buttons = _pb_button("end_restart", "Restart match", restart_match, "danger")
+	# Rematch (Stage 10b4, quick win 8): the same players and Sins again, the one gold control on the page (it was the red
+	# Restart match, Stage 7e A4; Restart match is in the Menu)
+	buttons = _pb_button("end_rematch", "Rematch", restart_match, "main")
 	v.add_child(buttons)
 	pt_on = false
 
@@ -7760,6 +7979,29 @@ func _master_laugh(m: Control, at: float) -> void:
 
 ## He recedes into the dark where he is: to MASTER_EXIT_SCALE of his size and to black and unseen, over MASTER_SINK_S,
 ## leaving a wisp of smoke. Reduce Motion: he only fades out.
+## Stage 10b4, quick win 7 (Ben's card "Tap skips after the first time (Rec.)"): while the Master is up on the table and
+## this is not his first fall of the match (his later falls and every escape roll), a touch sends him back at once: his
+## tweens go with his node, the words he hid come back, and he leaves a wisp of smoke (none under Reduce Motion). The
+## touch still does what it touched. Returns true if he was sent back.
+func master_skip() -> bool:
+	var m = master_rise
+	if m == null or not is_instance_valid(m) or not m.is_inside_tree() or m.rise <= 0.0:
+		return false
+	var kind := str(m.get_meta("kind", ""))
+	if master_falls < 1 or (kind == "fall" and master_falls < 2):
+		return false
+	if not reduce_motion:
+		_master_smoke_at(m, 0.0, false)
+	for n in m.hides:
+		if n != null and is_instance_valid(n):
+			n.self_modulate.a = 1.0
+	m.hides = []
+	master_rise = null
+	m.get_parent().remove_child(m)
+	m.queue_free()   # the tweens bound to him stop with him
+	return true
+
+
 func _master_sink_on(tw: Tween, m: Control) -> void:
 	tw.tween_callback(func():
 		m.back = 0.0 if reduce_motion else 1.0 - MASTER_EXIT_SCALE

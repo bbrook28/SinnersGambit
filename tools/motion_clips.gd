@@ -23,6 +23,9 @@
 ## shows what is under them: tools/master_contrast.py compares the two runs.
 ## Stage 9: clip=pass, four seats (Pride, Wrath's puppet, Lust, Greed), each takes a turn in seat order through the pass
 ## page: the window of the seat whose turn it is moves, and hands over to the next seat's.
+## Stage 10b4, the Master's tithe: clip=tithe_in (Player 1 on 630 rolls past 750: his carved die comes up a 2 and the
+## fall plays) and tithe_free (the same roll, the die a 5: play goes on). Every other clip has the tithe already taken
+## at 500 and 750 for every seat, so it plays as it did before the tithe.
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -78,7 +81,7 @@ func _initialize() -> void:
 			sets[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
 	var reduce := OS.get_cmdline_user_args().has("reduce=1")
 	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3], "fall": [1, 2, 3],
-		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5]}.get(clip, [])
+		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "tithe_in": [6, 6, 4, 2], "tithe_free": [6, 6, 4, 5]}.get(clip, [])
 	if faces.is_empty():
 		push_error("motion_clips: clip=roll, pot, strike or bust")
 		quit(1)
@@ -131,6 +134,10 @@ func _initialize() -> void:
 		h.s.seats[i].last_roll = rolls[i]
 		h.s.seats[i].dice = 3
 	h.s.seats[0].dice = faces.size()
+	for i in seats:   # the tithe taken already, but in its own clips: Player 1 has passed 500, not 750
+		h.s.seats[i].tithed = [500] if clip.begins_with("tithe") and i == 0 else [500, 750]
+	if clip.begins_with("tithe"):
+		h.s.seats[0].dice = 3   # the last face is the Master's die
 	h.s.round_number = 4
 	h.s.turn_count = 12
 	if clip.begins_with("escape"):
@@ -178,7 +185,9 @@ func _initialize() -> void:
 			await hold(2.5)
 			tap("roll")
 			await hold(h.reveal_at + 1.4)
-	if clip == "fall" or clip.begins_with("escape"):
+	if clip.begins_with("tithe"):
+		await hold(h.TITHE_AT_S + h.ANIM_DIE + h.TITHE_HOLD_S + h.BURN_S + 0.4)
+	if clip == "fall" or clip.begins_with("escape") or clip == "tithe_in":
 		# Stage 9: the tail follows his laugh, hold and recede (1.95 s together in Stage 8b, 1.8 s tail then)
 		await hold(1.8 + maxf(0.0, h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S - 1.95))
 	quit(0)

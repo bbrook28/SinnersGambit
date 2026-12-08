@@ -454,7 +454,11 @@ func _all() -> void:
 			tap("log_win")
 			await _shot("e42_win_log")
 			tap("close_log")
-			tap("end_menu")
+			tap("end_menu")   # the Menu since Stage 10b4: Restart match is in it
+			await _shot("e42b_win_menu")
+			tap("menu_main")
+			if h.btn.has("confirm_yes") and h.btn.confirm_yes.is_visible_in_tree():
+				tap("confirm_yes")
 			await _shot("e43_main_menu_after_match")
 			tap("last_log")
 			await _shot("e44_last_match")

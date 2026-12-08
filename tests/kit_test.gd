@@ -282,9 +282,9 @@ func test_more_pages(device: String) -> void:
 	h._refresh()
 	await frames()
 	why = light_on_subject(h.page)
-	# Restart match is the red danger plank, as in the Menu (Ben, Stage 7e A4): the win screen has no gold frame
-	if piece("end_restart") != "pill_danger" or piece("log_win") != "pill_pewter" or piece("end_sins") != "pill_pewter" or piece("end_menu") != "pill_pewter" or golds(h.page).size() != 0 or why != "":
-		bad.append("win: Restart match %s, Match log %s, Sins %s, Menu %s, %d gold frames, light: %s" % [piece("end_restart"), piece("log_win"), piece("end_sins"), piece("end_menu"), golds(h.page).size(), why])
+	# Rematch is the one gold control (Stage 10b4, quick win 8); Restart match moved into the Menu, the red plank there
+	if piece("end_rematch") != "frame_gold" or piece("log_win") != "pill_pewter" or piece("end_sins") != "pill_pewter" or piece("end_menu") != "pill_pewter" or golds(h.page).size() != 1 or why != "" or h.btn.has("end_restart"):
+		bad.append("win: Rematch %s, Match log %s, Sins %s, Menu %s, %d gold frames, light: %s" % [piece("end_rematch"), piece("log_win"), piece("end_sins"), piece("end_menu"), golds(h.page).size(), why])
 	bad.append_array(off_wood(h.page))
 	check("kit at %s: the candlelight on setup's fields and a Sin's card; the secret pick (Pick a die pewter, Lock in gold, the PICKED frame the kit's rim in bone) and the win screen wear their pieces (%s)" % [device, " | ".join(bad.slice(0, 5))], bad.is_empty())
 
