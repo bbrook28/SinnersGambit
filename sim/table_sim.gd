@@ -69,11 +69,12 @@
 ##   same only while Pride rolls 3 dice or fewer (half_few); or the number to beat is scaled by Pride's dice over the dice
 ##   of the roll it is beating (the previous player's last roll), rounded to 10 (scale). The bot declares Hubris when
 ##   the number to beat (scaled, for scale) is under 20 a die, as before.
-## - purg=base,no56_4,no56_5,tithe,tithe3: a roll with no 5 or 6 also sends a player into Purgatory once they roll 4 or more dice
-##   (no56_4) or 5 or more (no56_5), not on an escape roll; or the Master's tithe: the first roll that takes a player to
-##   500 or more, and the first to 750 or more, makes them roll one more die, and on a 1 or 2 they go into Purgatory
-##   (their points stay; the turn ends as a fall's does); tithe3, the same on a 1, 2 or 3. A fall by these rules takes back what that roll scored (the
-##   tithe's does not). "Purgatory visits ... a match" in the report counts the falls.
+## - purg=base,none,no56_4,no56_5,tithe,tithe3: a roll with no 5 or 6 also sends a player into Purgatory once they roll 4 or more dice
+##   (no56_4) or 5 or more (no56_5), not on an escape roll. The Master's tithe is a rule since Stage 10b4 (Rules._tithe:
+##   at 500 and 750, a 1, 2 or 3 sends the player in; their points stay), so base has it; none plays without it (the
+##   rules before 10b4: cfg.tithe_at empty), tithe with a 1 or 2 only (cfg.tithe_low 2), tithe3 is base. Up to 10b3 the
+##   tithe was the sim's own code here, on the roll that crossed the score. A fall by no56 takes back what that roll
+##   scored (the tithe's does not). "Purgatory visits ... a match" in the report counts the falls.
 ## - late=base,strike_round,strike_lead,spark2: Vengeful Strike's loss 50 plus 10 a round after the first (round 9: 130)
 ##   (strike_round); 50 plus a fifth of the target's lead over Wrath, rounded to 10 (strike_lead); Spark of Rage rerolls
 ##   two of the target's dice showing 5 or 6 (6s first) in the final round (spark2). The bots weigh Strike and Spark with
@@ -107,6 +108,12 @@
 ## - hubris_always: Pride declares Hubris on every turn it may, as Ben's 0.34.1 Pride did (6 of 7 turns, at 0 to 180 to
 ##   beat); base: the hubris fix's expected-value rule (with the fix off, the old rule).
 ## - logs: both.
+## Stage 10b4 Envy options (the sim only; Envy was 17% in every row of the fixed sim), envy=base,glance_every,glance_plus,grasp0:
+## - glance_every: Green-Eyed Glance with no rest (open on every one of Envy's turns; the bot uses it as before, when the
+##   highest die shown is a 5 or 6, or in Purgatory).
+## - glance_plus: the copied die is an extra die (Envy rolls all their own dice and adds the copy, as the card was first
+##   written), the rest kept. The sim adds a die for the roll and takes it back after it is settled.
+## - grasp0: Jealous Grasp costs 0 (cfg.grasp_cost; it is 20).
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -156,10 +163,11 @@ var deal_pay0 := 50       # this row's Cut a Deal payment and lend before deal_o
 var deal_rounds0 := 1
 var vig_opt := "base"     # Stage 10b part 2: base, empty_pay, always_pay, empty_move
 var hubris_opt := "base"  # Stage 10b part 2: base, half, half_few, scale
-var purg_opt := "base"    # Stage 10b part 2: base, no56_4, no56_5, tithe
+var purg_opt := "base"    # Stage 10b part 2: base, none, no56_4, no56_5, tithe, tithe3 (the tithe is in the rules since 10b4)
 var late_opt := "base"    # Stage 10b part 2: base, strike_round, strike_lead, spark2
+var envy_opt := "base"    # Stage 10b4: base, glance_every, glance_plus, grasp0
+var plus_die := false     # glance_plus: a die was added for this roll
 var strike_loss0 := 50    # this row's Vengeful Strike loss before late_opt
-var tithed := {}          # purg=tithe: this match's [seat, mark] tithes already rolled
 var late_uses := {}       # this match: round -> {ability key -> uses} for Spark of Rage and Vengeful Strike
 var lock := true          # r27 with lock=0: rule b (the lock at 1000) left out
 var one_used := false     # r27: the turn player has used their one ability this turn
@@ -185,6 +193,7 @@ func _initialize() -> void:
 	var hubris_list := ["base"]
 	var purg_list := ["base"]
 	var late_list := ["base"]
+	var envy_list := ["base"]
 	var arow_list := ["A"]   # out=<name>: the report goes to build/sim_step1/<name>_<seed>.txt
 	var over := {}
 	for a in OS.get_cmdline_user_args():
@@ -214,6 +223,7 @@ func _initialize() -> void:
 			"hubris": hubris_list = Array(kv[1].split(","))
 			"purg": purg_list = Array(kv[1].split(","))
 			"late": late_list = Array(kv[1].split(","))
+			"envy": envy_list = Array(kv[1].split(","))
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -254,16 +264,25 @@ func _initialize() -> void:
 														var o2: Dictionary = o.duplicate()
 														if al == "free":
 															o2["allure_cost"] = 0
+														if po == "none":
+															o2["tithe_at"] = []   # the rules before Stage 10b4
+														elif po == "tithe":
+															o2["tithe_low"] = 2
 														for fx in fix_list:
 															for sm in spark_list:
-																fix_name = fx
-																fix = {}
-																for k in FIXES:
-																	fix[k] = fx == "all" or Array(fx.split("+")).has(k)
-																style = sm
-																spark_mode = "own" if sm == "spark_own" or sm == "logs" else "out"
-																hubris_bot = "always" if sm == "hubris_always" or sm == "logs" else "ev"
-																out.append_array(_row(n, ps, matches, seed_value, o2, md))
+																for eo in envy_list:
+																	envy_opt = eo
+																	var o3: Dictionary = o2.duplicate()
+																	if eo == "grasp0":
+																		o3["grasp_cost"] = 0
+																	fix_name = fx
+																	fix = {}
+																	for k in FIXES:
+																		fix[k] = fx == "all" or Array(fx.split("+")).has(k)
+																	style = sm
+																	spark_mode = "own" if sm == "spark_own" or sm == "logs" else "out"
+																	hubris_bot = "always" if sm == "hubris_always" or sm == "logs" else "ev"
+																	out.append_array(_row(n, ps, matches, seed_value, o3, md))
 	var text := "\n".join(out)
 	print(text)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/sim_step1"))
@@ -341,7 +360,6 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		by_round = {}
 		whisper_last = {}
 		locked = {}
-		tithed = {}
 		late_uses = {}
 		var fseat := -1         # the final round's leader when it began, this round
 		var fknocked := false
@@ -365,6 +383,9 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				r = _whisper(s)
 				if r.is_empty():
 					r = Rules.settle(s)
+			if plus_die:
+				p.dice -= 1   # glance_plus: the added die was for this roll only
+				plus_die = false
 			_hubris_opt(s, r)
 			_purg_opt(s, r, was_in, pts_before)
 			_credit_roll(s, r)
@@ -494,7 +515,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var fair := 100.0 / n
 	var lines := PackedStringArray()
 	lines.append("")
-	lines.append("-- allure %s, deal %s, target choice %s, vig %s, hubris %s, purg %s, late %s, fixes %s, style %s" % [allure_opt, deal_opt, _tchoice(), vig_opt, hubris_opt, purg_opt, late_opt, fix_name, style])
+	lines.append("-- allure %s, deal %s, target choice %s, vig %s, hubris %s, purg %s, late %s, fixes %s, style %s, envy %s" % [allure_opt, deal_opt, _tchoice(), vig_opt, hubris_opt, purg_opt, late_opt, fix_name, style, envy_opt])
 	lines.append("== %d players, %s, attack %s, row %s, whisper rest %s, mode %s, deals %s, pacts %s: draws %d (%.2f%%); rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
 		n, ps, attack_mode, arow, whisper_rest, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, 100.0 * ties / matches, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
 		100.0 * supply_out / matches, float(supply_out_round) / maxi(1, supply_out), 100.0 * lead4_wins / maxi(1, lead4), float(margins) / matches])
@@ -685,6 +706,8 @@ func _try(s, key: String, a: Dictionary) -> bool:
 func _before_roll(s) -> void:
 	var me: int = s.turn
 	var p = s.seats[me]
+	if p.sin == "envy" and envy_opt == "glance_every":
+		p.last_used.erase("glance")   # Stage 10b4: no rest
 	if p.sin == "pride" and fix.get("hubris", false):
 		if not p.purgatory and (hubris_bot == "always" or _hubris_worth(s)):
 			_try(s, "hubris", {})
@@ -711,6 +734,9 @@ func _before_roll(s) -> void:
 					best = [i, j, roll[j]]
 		if best[2] >= 5:
 			_try(s, "glance", {"target": best[0], "index": best[1]})
+	if p.sin == "envy" and envy_opt == "glance_plus" and p.glance > 0:
+		p.dice += 1   # Stage 10b4: the copy is an extra die (Rules.roll rolls dice - 1 and adds the copy)
+		plus_die = true
 
 
 ## Lust's swap before scoring: the biggest gain allowed. The settled roll, or {} if none.
@@ -1416,7 +1442,7 @@ func _hubris_opt(s, r: Dictionary) -> void:
 
 ## Stage 10b part 2, purg_opt: the extra ways into Purgatory (see the top of the file), after the roll is settled.
 func _purg_opt(s, r: Dictionary, was_in: bool, pts_before: int) -> void:
-	if purg_opt == "base" or r.is_empty() or was_in or r.purgatory:
+	if not purg_opt.begins_with("no56") or r.is_empty() or was_in or r.purgatory:
 		return
 	var p = s.seats[s.turn]
 	var fall := false
@@ -1430,12 +1456,6 @@ func _purg_opt(s, r: Dictionary, was_in: bool, pts_before: int) -> void:
 			r["scored"] = 0
 			r["hubris"] = ""
 			r["drip"] = false
-	elif purg_opt == "tithe" or purg_opt == "tithe3":
-		for mark in [500, 750]:
-			var k := "%d_%d" % [s.turn, mark]
-			if not fall and pts_before < mark and p.points >= mark and not tithed.has(k):
-				tithed[k] = true
-				fall = s.rng.randi_range(1, 6) <= (2 if purg_opt == "tithe" else 3)
 	if fall:
 		p.purgatory = true
 		s.phase = Rules.END
