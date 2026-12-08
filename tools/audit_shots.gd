@@ -22,6 +22,7 @@ var out := "main_screen/stage7d"   # -- out=PATH under build/ (Stage 7e: main_sc
 func _initialize() -> void:
 	TableScreen.still = true
 	TableScreen.real_art = true
+	TableScreen.rules_over = {"tithe_at": []}   # Stage 10b4: the scripted scores cross 500 and 750; the tithe is captured by motion_clips
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("device="):
 			dev = a.substr(7)

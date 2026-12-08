@@ -643,8 +643,15 @@ func test_abilities() -> void:
 	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel or the armed token (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and can_tap("strike") and acts() == 4
 		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · for P1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
-	check("they lent a die: Wrath holds 4 dice, the lender's strip says Lent a die to P1 (Stage 10b4, quick win 4)", h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).contains("Lent a die to P1")
+	check("they lent a die: Wrath holds 4 dice, the lender's strip says Lent a die to P1 (Stage 10b4, quick win 4; %s / %s)" % [seat_text(2).replace(char(10), ' '), str(h.flash)], h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).replace("\n", " ").contains("Lent a die to P1")
 		and h.event.contains("chose to lend a die for their next 2 turns") and can_tap("pass") and h.flash.get(2, "") == "Lent a die to P1")
+	var lent_l: Array = h.panels[2].strip.find_children("*", "Label", true, false).filter(func(l): return l.text.replace("\n", " ") == "Lent a die to P1")
+	var lone := false
+	if lent_l.size() == 1:
+		for line in lent_l[0].text.split("\n"):
+			lone = lone or line.split(" ").size() < 2
+		lone = lone or (lent_l[0].autowrap_mode != TextServer.AUTOWRAP_OFF and lent_l[0].get_line_count() > lent_l[0].text.count("\n") + 1)
+	check("Stage 10b4: the lender's strip has no word alone on a line (%s)" % (lent_l[0].text.replace("\n", " / ") if lent_l.size() == 1 else "no label"), lent_l.size() == 1 and not lone)
 	h._clear_flash()
 	h._refresh()
 	check("then the lender shows 1 die out (%s)" % seat_text(2), seat_text(2).contains("1 die out"))
@@ -1356,7 +1363,7 @@ func test_target_rows() -> void:
 			inside = inside and zone.grow(1.0).encloses(d.get_global_rect())
 		check("at %d: the 8-dice player is a target with the Bite's outcome, and all 8 dice sit inside the space under the plate (%s)" % [tall, words("target1")],
 			can_tap("target1") and words("target1") == "You 0, P2\u00a0-20" and faces.size() == 8 and inside)
-		check("at %d: the window that cannot be picked is greyed with the reason under it (%s)" % [tall, seat_text(2)], not can_tap("target2") and seat_text(2).contains("Not the last target twice")
+		check("at %d: the window that cannot be picked is greyed with the reason under it (%s)" % [tall, seat_text(2)], not can_tap("target2") and seat_text(2).replace("\n", " ").contains("Not the last target twice")
 			and h.btn.sin2.get_meta("state") == "dimmed")
 		var lp := layout_problems()
 		check("at %d: nothing off screen or cut off with Bite armed (%s)" % [tall, "; ".join(lp.slice(0, 3))], lp.is_empty())
@@ -5264,7 +5271,10 @@ func test_stage8a() -> void:
 		for k in h.ledger_node.get_children():
 			if k.has_meta("ledger_note"):
 				note = k.text
-		check("8g notes: %s: %s, the big number %s is the Roll row, bonus included; the note \"%s\"" % [c[0], lg, big, note], note == c[5] and roll_amt == big.replace("-", "−") and lg.begins_with("Roll "))
+		var fits := true   # every line of the note inside the ledger's column (Stage 10b4: Hubris lost's long note ran off the screen)
+		for line in note.split("\n"):
+			fits = fits and h.garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(h.LEDGER_NOTE_PT)).x <= h.px(h.lay.t_ledger.size.x) + 0.5
+		check("8g notes: %s: %s, the big number %s is the Roll row, bonus included; the note \"%s\", inside the column (%s)" % [c[0], lg, big, note.replace("\n", " / "), str(fits)], note.replace("\n", " ") == c[5] and fits and roll_amt == big.replace("-", "−") and lg.begins_with("Roll "))
 	TableScreen.fake_device = ""
 
 

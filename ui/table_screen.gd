@@ -1827,9 +1827,34 @@ func _fill_ledger(i: int, band_busy: bool) -> void:
 	var total_h: float = _tight(cinzel_bold, fpx(LEDGER_TOTAL_PT), 0.2, 0.25).get_height(fpx(LEDGER_TOTAL_PT)) / pt_k
 	var rule_h: float = LEDGER_RULE[0] + LEDGER_RULE[1] + LEDGER_RULE[2]
 	var rows: Array = lg.rows.duplicate(true)
-	# the note on as few lines as the column takes, broken only between its parts (" · ")
+	# the note on as few lines as the column takes, broken between its parts (" · "); a part too wide for the column on
+	# its own (Stage 10b4's "Hubris lost: you needed 110, you rolled 40") is broken between its words
 	var note := ""
+	var col_w: float = px(lay.t_ledger.size.x)
+	var parts: Array = []
 	for part in str(lg.note).split(" · ", false):
+		if garamond.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_NOTE_PT)).x <= col_w:
+			parts.append(part)
+			continue
+		var lines: Array = []
+		var cur := ""
+		# whole clauses first (after ": " and ", "), so a number stays with its words; a clause still too wide by words
+		var pieces: Array = []
+		for clause in part.replace(": ", ":\u0001").replace(", ", ",\u0001").split("\u0001", false):
+			if garamond.get_string_size(clause, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_NOTE_PT)).x <= col_w:
+				pieces.append(clause)
+			else:
+				pieces.append_array(clause.split(" ", false))
+		for word in pieces:
+			var tryw: String = word if cur == "" else cur + " " + word
+			if cur != "" and garamond.get_string_size(tryw, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_NOTE_PT)).x > col_w:
+				lines.append(cur)
+				cur = word
+			else:
+				cur = tryw
+		lines.append(cur)
+		parts.append("\n".join(lines))
+	for part in parts:
 		var tryl: String = part if note == "" else note + " · " + part
 		var last_line: String = tryl.get_slice("\n", tryl.count("\n"))
 		if note != "" and garamond.get_string_size(last_line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_NOTE_PT)).x > px(lay.t_ledger.size.x):
@@ -5377,6 +5402,15 @@ func _fit_label(words: String, wpt: float, col: Color, framed := false) -> Label
 		return l
 	elif _lines_of(words, wpt, 16.0) > 2:
 		l = _cinzel_label(words, 13, col, true)
+	elif not words.contains("\n") and _balanced_g(words, wpt) != words:
+		# two lines of 16 broken where they come out most even, so no word is left alone ("Lent a die / to P3", Stage
+		# 10b4: it wrapped as "Lent a die to / P3")
+		l = _garamond_label(_balanced_g(words, wpt), 16, col)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF   # broken by hand, each line measured to fit
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		return l
 	else:
 		l = _garamond_label(words, 16, col)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5397,6 +5431,28 @@ func _balanced(words: String, pts: float, wpt: float) -> String:
 		var b := " ".join(parts.slice(k))
 		var w: float = maxf(_cinzel_w(a, pts), _cinzel_w(b, pts))
 		if w <= px(wpt) and w < best_w:
+			best_w = w
+			best = a + "\n" + b
+	return best
+
+
+## As _balanced, in EB Garamond 16: the two-line break where the longer line is shortest, when both lines fit the width
+## (points), the first line the longer where such a break fits ("Lent a die / to P3", not "Lent a / die to P3"); else
+## the words as they are.
+func _balanced_g(words: String, wpt: float) -> String:
+	var parts := words.split(" ")
+	var best := words
+	var best_w := INF
+	var best_top := false
+	for k in range(1, parts.size()):
+		var a := " ".join(parts.slice(0, k))
+		var b := " ".join(parts.slice(k))
+		var wa: float = garamond.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x
+		var wb: float = garamond.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x
+		var w: float = maxf(wa, wb)
+		var top: bool = wa >= wb
+		if w <= px(wpt) and ((top and not best_top) or (top == best_top and w < best_w)):
+			best_top = top
 			best_w = w
 			best = a + "\n" + b
 	return best
