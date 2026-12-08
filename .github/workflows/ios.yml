@@ -189,11 +189,20 @@ jobs:
               return jwt.encode({"iss": os.environ["ISSUER"], "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"},
                                 key, algorithm="ES256", headers={"kid": os.environ["KEY_ID"], "typ": "JWT"})
           api = "https://api.appstoreconnect.apple.com/v1"
+          # App Store Connect now and then answers 5xx for a moment (run 62: one 500 on GET /builds), so a 5xx is tried
+          # again after a wait, up to 5 tries in all (15, 30, 60, 120 s apart); any other error (4xx, a timeout, no
+          # connection) fails the step at once.
+          WAITS = [15, 30, 60, 120]
           def call(method, path, **kw):
-              r = requests.request(method, api + path, headers={"Authorization": "Bearer " + token()}, timeout=60, **kw)
-              if r.status_code >= 400:
-                  raise SystemExit(f"{method} {path}: {r.status_code} {r.text[:500]}")
-              return r.json() if r.text else {}
+              for attempt in range(len(WAITS) + 1):
+                  r = requests.request(method, api + path, headers={"Authorization": "Bearer " + token()}, timeout=60, **kw)
+                  if 500 <= r.status_code < 600 and attempt < len(WAITS):
+                      print(f"{method} {path}: {r.status_code}, trying again in {WAITS[attempt]} s ({attempt + 1} of {len(WAITS)} retries)", flush=True)
+                      time.sleep(WAITS[attempt])
+                      continue
+                  if r.status_code >= 400:
+                      raise SystemExit(f"{method} {path}: {r.status_code} {r.text[:500]}")
+                  return r.json() if r.text else {}
           app = call("GET", "/apps", params={"filter[bundleId]": "com.benbrook.sinnersgambit"})["data"][0]["id"]
           build = None
           for _ in range(90):  # up to 45 min for the build to appear
