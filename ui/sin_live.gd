@@ -20,12 +20,13 @@ extends RefCounted
 
 const Config = preload("res://game/config.gd")
 const SinPuppet = preload("res://ui/sin_puppet.gd")
+const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: main-thread loads are timed for the readout
 const ROOT := "res://assets/art/runtime/sins/live/"
 const GAP := [5.0, 9.0]   # seconds of idle between gestures, uniform (Lust's rule from picker v2), then rounded up as above
 const SEED := 7
 const SPAN_S := 600.0     # the timeline's gestures cover this long, then it repeats
 const BLEND := """shader_type canvas_item;
-uniform sampler2D next_frame : filter_linear;
+uniform sampler2D next_frame : filter_linear_mipmap;   // Stage 10a: as the frame due now is drawn (the window's mipmaps)
 uniform float mix_t = 0.0;
 varying vec4 tint;
 void vertex() { tint = COLOR; }
@@ -95,6 +96,27 @@ static func of(s: String) -> RefCounted:
 	return players[s]
 
 
+## Stage 10a: at launch, every Sin's still and rest frame are read on a loading thread, so the Sin pick and the first
+## table read none of them on the main thread (each was about 11 ms on a PC, about 150 ms in all on the Sin pick's first
+## opening). load() of a path still loading waits for its thread; once loaded it is a hit in the cache. The requests
+## keep their pictures in memory (about 40 MB with mipmaps): the Sin pick and the table show them anyway.
+static var warmed := false
+static func warm() -> void:
+	if warmed:
+		return
+	warmed = true
+	for s in Config.SINS:
+		var paths: Array = ["res://assets/art/runtime/sins/%s_window.png" % s]
+		var pl: String = ROOT + str(s) + "/play.json"
+		if ResourceLoader.exists(pl):
+			var j = load(pl)   # a few hundred bytes: its first frame's name
+			if j is JSON and j.data is Dictionary and j.data.get("idle") is Array and not j.data.idle.is_empty():
+				paths.append(ROOT + str(s) + "/" + str(j.data.idle[0]))
+		for p in paths:
+			if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p):
+				ResourceLoader.load_threaded_request(p, "Texture2D")
+
+
 ## Loads s's frames (on a thread) and lets every other Sin's go; "" lets them all go. The Sin newly in view starts its
 ## clock from 0.
 static func focus(s: String) -> void:
@@ -130,7 +152,7 @@ func _setup(s: String) -> void:
 		_setup_puppet(pp)
 		return
 	var path := ROOT + s + "/play.json"
-	var j = load(path) if ResourceLoader.exists(path) else null
+	var j = PerfReadout.load_timed(path, s + " play list") if ResourceLoader.exists(path) else null
 	if not (j is JSON) or not (j.data is Dictionary) or not j.data.has("idle"):
 		push_error("sin_live: no play list at %s" % path)   # loud: the window shows its still
 		broken = true
@@ -146,7 +168,7 @@ func _setup(s: String) -> void:
 			push_error("sin_live: missing frame %s%s/%s" % [ROOT, s, f])   # loud: the window shows its still
 			broken = true
 			return
-	rest = load(ROOT + s + "/" + idle[0])
+	rest = PerfReadout.load_timed(ROOT + s + "/" + idle[0], s + " rest frame")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED + Config.SINS.find(s)   # each Sin its own gaps
 	var L := idle.size()
@@ -167,7 +189,7 @@ func _setup(s: String) -> void:
 
 func _setup_puppet(path: String) -> void:
 	puppet = true
-	var j = load(path)
+	var j = PerfReadout.load_timed(path, sin + " puppet set")
 	if not (j is JSON) or not (j.data is Dictionary) or not (j.data.get("layers") is Array):
 		push_error("sin_live: bad puppet set at %s" % path)   # loud: the window shows its still
 		broken = true
@@ -179,7 +201,7 @@ func _setup_puppet(path: String) -> void:
 			push_error("sin_live: missing layer %s%s/%s" % [ROOT, sin, f])   # loud: the window shows its still
 			broken = true
 			return
-	rest = load(String(spec.get("still", "res://assets/art/runtime/sins/%s_window.png" % sin)))
+	rest = PerfReadout.load_timed(String(spec.get("still", "res://assets/art/runtime/sins/%s_window.png" % sin)), sin + " still")
 
 
 ## The puppet's clock now: t on the blend tier, t in steps of 1 / step_fps on the step tier.
@@ -239,7 +261,9 @@ func _collect() -> void:
 		var f: String = pending[path]
 		pending.erase(path)
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
+			var t0 := Time.get_ticks_usec()
 			var tx = ResourceLoader.load_threaded_get(path)
+			PerfReadout.note_load(sin + " frame (collect)", t0)
 			if focused == sin and tx is Texture2D:
 				frames[f] = tx
 		else:

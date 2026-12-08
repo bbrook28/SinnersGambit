@@ -239,6 +239,7 @@ func _initialize() -> void:
 	await test_stage8i()
 	await test_stage8b()
 	await test_stage9()
+	await test_stage10a()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -1034,10 +1035,10 @@ func test_transitions() -> void:
 	tap("roll")
 	check("the roll is scored at the tap: 150 in the match; while the dice land End turn and Buy take no taps and the plate still says 0 (points shown %s)" % h.panels[0].points.text,
 		h.s.seats[0].points == 150 and not can_tap("pass") and not can_tap("buy") and h.panels[0].points.text == "0")
-	await create_timer(h.reveal_at + 0.05).timeout
+	await _game_wait(h.reveal_at + 0.05)
 	check("once the last die lands End turn and Buy take taps again", can_tap("pass") and can_tap("buy"))
 	tap("buy")
-	await create_timer(1.0).timeout
+	await _game_wait(1.0)
 	var dice_still := true
 	for d in h.n_dice(0):
 		dice_still = dice_still and d.scale == Vector2.ONE and d.modulate.a == 1.0
@@ -1048,7 +1049,7 @@ func test_transitions() -> void:
 	tap("rules_done")
 	tap("menu_close")
 	tap("sin1")
-	await create_timer(0.5).timeout
+	await _game_wait(0.5)
 	check("a Sin card opened with transitions on ends where it would be without (offset %d, alpha %.2f)" % [int(h.sin_card.offset_top), h.sin_card.modulate.a], h.sin_card.offset_top == 0.0 and h.sin_card.modulate.a == 1.0 and can_tap("close"))
 	tap("close")
 
@@ -1125,10 +1126,10 @@ func test_notes() -> void:
 		for part in [str(it.get("lead", "")), str(it.words)]:
 			if part != "" and not seen.contains(part):
 				lost.append(part.left(24))
-	check("Test notes: every line of the file on the card, in order, by its shape; Close only (%d lines, %d drawn; not on the card: %s)" % [items.size(), drawn.size(), "; ".join(lost.slice(0, 3))],
+	check("Test notes: every line of the file on the card, in order, by its shape; the readout's switch and Close only (%d lines, %d drawn; not on the card: %s)" % [items.size(), drawn.size(), "; ".join(lost.slice(0, 3))],
 		h.notes_card.is_visible_in_tree() and h.notes_shown == items and drawn.size() == items.size() and lost.is_empty()
 		and drawn.map(func(c): return str(c.get_meta("note"))) == items.map(func(it): return str(it.kind))
-		and file.begins_with(preload("res://ui/version.gd").VERSION) and h.btn.keys() == ["notes_close"])
+		and file.begins_with(preload("res://ui/version.gd").VERSION) and h.btn.keys() == ["notes_perf", "notes_close"])
 	var kinds := {}
 	for it in items:
 		kinds[it.kind] = int(kinds.get(it.kind, 0)) + 1
@@ -2266,10 +2267,11 @@ func test_master_pause() -> void:
 	h.animate = true
 	h.reduce_motion = false   # motion on for this check
 	h._refresh()
-	await frames(2)
 	var room = h.room
+	room.set_process(false)   # the test moves the clocks itself, through each room's own _process; from before any frame
+	# passes (Stage 10a: a slow frame in between moved the clock past the frame the check names)
+	await frames(2)
 	var pr = h.pick_room
-	room.set_process(false)   # the test moves the clocks itself, through each room's own _process
 	room._process(2.0)
 	var f_home: int = room.master_frame()
 	check("pause: the home room's Master is bowing before the Sin pick (frame %d at %.1f s)" % [f_home, room.clock], room.running and f_home == int(2.0 * room.bow_fps) % room.master_frames and f_home > 0)
@@ -4079,7 +4081,7 @@ func test_roll_reveal() -> void:
 	h.animate = true
 	give(1, 100)   # Player 2 leads before the roll; Player 1's roll takes the lead
 	tap("ready")
-	await frames()
+	await _game_wait(3 / 60.0)
 	var roll_at := centre("roll")
 	var buy_at := centre("buy")
 	var leader_before: bool = h.panels[1].plate.get_meta("leader")
@@ -4092,7 +4094,7 @@ func test_roll_reveal() -> void:
 	await finger(buy_at)
 	check("a second tap on Roll and a tap on Buy while the dice land do nothing (turn %d, log %d, bought %d)" % [h.s.turn, h.log.entries.size(), h.s.seats[0].bought],
 		h.s.turn == 0 and h.log.entries.size() == after_roll and h.s.seats[0].bought == 0 and h.s.seats[0].points == pts)
-	await create_timer(h.reveal_at + h.ANIM_POINTS + 0.1).timeout
+	await _game_wait(h.reveal_at + h.ANIM_POINTS + 0.1)
 	check("once landed the plate shows %d (%s), the crown moves to Player 1, and End turn takes a tap" % [pts, h.panels[0].points.text],
 		h.panels[0].points.text == str(pts) and h.panels[0].plate.get_meta("leader") and not h.panels[1].plate.get_meta("leader") and can_tap("pass"))
 	await finger(centre("pass"))
@@ -4155,16 +4157,16 @@ func test_reveal_card() -> void:
 	h.animate = true
 	give(1, 100)
 	tap("ready")
-	await frames()
+	await _game_wait(3 / 60.0)
 	tap("roll")
 	var pts: int = h.s.seats[0].points
 	tap("sin1")
-	await frames(2)
+	await _game_wait(2 / 60.0)
 	tap("close")
-	await frames(2)
+	await _game_wait(2 / 60.0)
 	check("a Sin card opened and closed while the dice land: the plate still 0, the crown on Player 2, End turn off (%s, %s, %s)" % [h.panels[0].points.text, str(h.panels[1].plate.get_meta("leader")), str(can_tap("pass"))],
 		h.panels[0].points.text == "0" and h.panels[1].plate.get_meta("leader") and not can_tap("pass") and h.holding)
-	await create_timer(h.reveal_at + h.ANIM_POINTS + 0.15).timeout
+	await _game_wait(h.reveal_at + h.ANIM_POINTS + 0.15)
 	check("then, once landed, the plate shows %d (%s), the crown moves and End turn is on" % [pts, h.panels[0].points.text],
 		h.panels[0].points.text == str(pts) and h.panels[0].plate.get_meta("leader") and can_tap("pass"))
 	TableScreen.fake_device = ""
@@ -4723,17 +4725,17 @@ func _cue_case(name: String, arm: Callable, want: String) -> void:
 	h.cue_cycles = 3
 	h.cue_idle = 0.15
 	await arm.call()
-	await create_timer(0.05).timeout
+	await _game_wait(0.05)
 	var started: bool = h.cue_key.begins_with(want) and h.cue_runs == 1 and _pulsing(h.cue_nodes) and not h.cue_nodes.is_empty()
 	check("%s: the cue starts with the moment (%s, %d pulsing, run %d)" % [name, h.cue_key, h.cue_nodes.size(), h.cue_runs], started)
 	tap("sin0")   # any tap: a Sin card opened and closed
 	tap("close")
-	await create_timer(0.02).timeout
+	await _game_wait(0.02)
 	check("%s: any tap stops it (pulsing %s, runs %d)" % [name, str(_pulsing(h.cue_nodes)), h.cue_runs], not _pulsing(h.cue_nodes) and h.cue_runs == 1 and h.cue_key.begins_with(want))
 	var one: float = h.cue_cycle * h.cue_cycles + h.cue_idle
-	await create_timer(one + 0.05).timeout
+	await _game_wait(one + 0.05)
 	check("%s: nothing tapped: it pulses again (run %d)" % [name, h.cue_runs], h.cue_runs == 2 and _pulsing(h.cue_nodes))
-	await create_timer(one * 4.0).timeout
+	await _game_wait(one * 4.0)
 	check("%s: at most 3 times when idle (runs %d, then still)" % [name, h.cue_runs], h.cue_runs == 4 and not _pulsing(h.cue_nodes))
 
 
@@ -5331,7 +5333,7 @@ func test_stage8_motion() -> void:
 	h.fed.connect(on_fed)
 	tap("ready")
 	tap("roll")
-	await frames(2)
+	await _game_wait(2 / 60.0)
 	var rest_all: bool = faces_of.call().all(func(a): return a.at_rest())
 	check("8 motion, still: the faces are at rest at once, no sound or haptic asked, no embers, the score whole (%s, %s)" % [str(fed), _score_text()],
 		rest_all and fed.is_empty() and _score_text() == "+100" and h.reveal_at == 0.0 and h.ticks == 0 and h.fx_layer.get_child_count() == 0)
@@ -5345,7 +5347,7 @@ func test_stage8_motion() -> void:
 		fed.clear()
 		var ticks0: int = h.ticks
 		tap("roll")
-		await frames(2)
+		await _game_wait(2 / 60.0)
 		var faces: Array = faces_of.call()
 		var moving: int = faces.filter(func(a): return not a.at_rest()).size()
 		var risen: int = faces.filter(func(a): return a.rise != 0.0).size()
@@ -5357,12 +5359,12 @@ func test_stage8_motion() -> void:
 		var want: float = 2.0 * h.ANIM_DIE_STEP + h.ANIM_DIE
 		check("8 motion, %s: the score, tokens and button wait for the last die to form and settle (%.2f s, want %.2f)" % [tag, h.reveal_at, want],
 			is_equal_approx(h.reveal_at, want) and h.score_label.modulate.a == 0.0 and h.btn.pass.disabled)
-		await create_timer(want * 0.6).timeout
+		await _game_wait(want * 0.6)
 		var flares_mid: int = embers.call("form").size()
-		await create_timer(want * 0.4 + h.SCORE_COUNT * 0.5).timeout
+		await _game_wait(want * 0.4 + h.SCORE_COUNT * 0.5)
 		var mid: String = _score_text()
 		var mid_n: int = int(mid.replace("+", "")) if mid.begins_with("+") else -1
-		await create_timer(h.SCORE_COUNT * 0.5 + 0.4).timeout
+		await _game_wait(h.SCORE_COUNT * 0.5 + 0.4)
 		var lands: int = fed.filter(func(x): return x[0] == "die_land").size()
 		var rolls: int = fed.filter(func(x): return x[0] == "dice_roll").size()
 		var tk: int = h.ticks - ticks0
@@ -5377,11 +5379,11 @@ func test_stage8_motion() -> void:
 		var hole_x: float = h.tray.get_children().filter(func(c): return c.has_meta("pips"))[1].get_global_rect().get_center().x   # the 4 Feast gives up (the second die)
 		tap("feast")
 		tap("confirm")
-		await frames(2)
+		await _game_wait(2 / 60.0)
 		var burns: Array = embers.call("burn")
 		var burn_x: float = (burns[0].get_meta("box") as Rect2).position.x + burns[0].core.get_center().x if not burns.is_empty() else -1.0
 		var lit_burns: int = burns.filter(func(c): return c.light != null).size()
-		await create_timer(h.REFORM_AT + 0.05).timeout
+		await _game_wait(h.REFORM_AT + 0.05)
 		var forms: Array = embers.call("form")
 		var pot_c: Vector2 = h.pot_chip.get_global_rect().get_center()
 		var at_pot: bool = forms.size() == 1 and ((forms[0].get_meta("box") as Rect2).position + forms[0].core.get_center()).distance_to(pot_c) < 1.0
@@ -5389,16 +5391,16 @@ func test_stage8_motion() -> void:
 		# Stage 8i: in the dish it forms dim with no flare (POT_FLARE_LIGHT 0), in both modes
 		check("8 motion, %s: Feast's die %s where it was (x %.0f, its place %.0f) and fades in dim in the dish, no flare (%s), nothing flies (%d)" % [tag, "fades out" if reduce else "burns away with embers and smoke", burn_x, hole_x, str(at_pot), flying],
 			burns.size() == 1 and absf(burn_x - hole_x) < 1.0 and (lit_burns == 0) == reduce and at_pot and forms[0].light == null and forms[0].dim == h.POT_DIE_LIGHT and flying == 0)
-		await create_timer(h.move_lands_at() - h.REFORM_AT - 0.05 + h.POT_REACT * 0.3).timeout
+		await _game_wait(h.move_lands_at() - h.REFORM_AT - 0.05 + h.POT_REACT * 0.3)
 		var squashed: bool = h.pot_chip.squash != Vector2.ONE and h.pot_chip.lit > 0.0 and h.pot_chip.scale == Vector2.ONE
-		await create_timer(h.POT_REACT + 0.3).timeout
+		await _game_wait(h.POT_REACT + 0.3)
 		if reduce:
 			check("8 motion, Reduce Motion: the dish does not react, the die's coming is heard (%s)" % str(fed), not h.pot_chip.has_meta("reacting") and fed.has(["die_land", h.LAND_BUZZ_MS]))
 		else:
 			check("8 motion, motion on: the dish squashes (drawn, its number and the die in it unsquashed) and its rim lights as the die forms in it, then rests (%s), heard" % str(h.pot_chip.squash),
 				squashed and h.pot_chip.squash == Vector2.ONE and h.pot_chip.lit == 0.0 and fed.has(["die_land", h.LAND_BUZZ_MS]))
 			tap("buy")
-			await frames(2)
+			await _game_wait(2 / 60.0)
 			var out: Array = embers.call("burn")
 			var out_at_pot: bool = out.size() == 1 and ((out[0].get_meta("box") as Rect2).position + out[0].core.get_center()).distance_to(pot_c) < 1.0
 			check("8 motion, motion on: a bought die burns away at the pot (%s) and the dish dips (%s)" % [str(out_at_pot), str(h.pot_chip.squash)],
@@ -5411,7 +5413,7 @@ func test_stage8_motion() -> void:
 		tap("ready")
 		fed.clear()
 		tap("roll")
-		await frames(2)
+		await _game_wait(2.0 / 60.0)
 		var home: Vector2 = h.table_node.position
 		var seats_at: Vector2 = h.panels[1].tile.position
 		var hit_at: float = maxf(0.3, h.reveal_at) + 3.0 * h.ANIM_PURG_STEP + 0.4
@@ -5419,12 +5421,12 @@ func test_stage8_motion() -> void:
 		# 22 Hz shake can land near a zero crossing: it read 0.5 px once in 8i)
 		var moved: float = 0.0
 		var seat_still: bool = true
-		var t0: int = Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t0 < int((hit_at + h.SHAKE_S + 0.1) * 1000.0):
-			await process_frame
+		for step in int(ceil((hit_at + h.SHAKE_S + 0.1) * 60.0)):
+			await _game_step(1.0 / 60.0)   # the game's own clock (Stage 10a), not the machine's
 			moved = maxf(moved, h.table_node.position.distance_to(home))
 			seat_still = seat_still and h.panels[1].tile.position == seats_at
-		await create_timer(0.3).timeout
+		_game_release()
+		await _game_wait(0.3)
 		check("8 motion, %s: Purgatory's hit %s (%.1f px off), the seats still, the table home after; the hit felt (%s)" % [tag, "does not shake the table" if reduce else "shakes the table", moved, str(fed.filter(func(x): return x[0] == "bust"))],
 			(moved == 0.0 if reduce else moved > 0.5 * h.SHAKE_PT * h.pt_k) and seat_still and h.table_node.position == home and fed.has(["bust", h.BUST_BUZZ_MS]))
 	h.animate = false
@@ -5610,19 +5612,29 @@ func test_stage8f() -> void:
 
 
 ## Steps the game's own clock by seconds in fixed 1/60 s steps: every tween in the tree (the page's motion, the score's
-## count) is paused and moved on by exactly that step each frame, whatever time the frame took on the machine. Tweens made
-## while stepping are taken in at the next step. _game_release() hands them back to the tree's own processing.
+## count, and since Stage 10a every delayed call the screen makes: TableScreen._after) is paused and moved on by exactly
+## that step each frame, whatever time the frame took on the machine. A tween made during a step (a callback's, or a die
+## move started on the frame's signal) is taken in and stepped in the same step. _game_release() hands them all back to
+## the tree's own processing.
 func _game_step(seconds: float) -> void:
 	var dt: float = 1.0 / 60.0
 	var n: int = int(ceil(seconds / dt - 0.0001))
 	for i in n:
-		for tw in get_processed_tweens():
-			if tw.is_valid():
+		var done := {}
+		for again in 8:
+			var fresh := false
+			for tw in get_processed_tweens():
+				if not tw.is_valid() or done.has(tw):
+					continue
+				done[tw] = true
 				if tw.is_running():
 					tw.pause()
 					_stepped[tw] = true
 				if _stepped.has(tw):
 					tw.custom_step(dt)
+					fresh = true
+			if not fresh:
+				break
 		await process_frame
 
 
@@ -5636,6 +5648,14 @@ func _game_release() -> void:
 	_stepped.clear()
 
 
+## Waits seconds on the game's own clock (_game_step), then hands the tweens back (_game_release): a check that samples a
+## moment of the screen's motion uses this, never a SceneTree timer, the machine's ticks or a count of frames, which a
+## slow frame on a loaded machine moves against the game (Stage 10a: the 8i pot check that failed run 63).
+func _game_wait(seconds: float) -> void:
+	await _game_step(seconds)
+	_game_release()
+
+
 ## Watches the effects layer for seconds: every ember effect (_Ember) that shows, counted by mode, where its die square's
 ## center is, how far it ever moves from where it started (moved, px), whether all it drew stayed inside its own rect
 ## (outside: the ones that did not), and which of the rects that must stay clear it covers (over: the score, its line,
@@ -5644,9 +5664,8 @@ func _game_release() -> void:
 func _watch_embers(seconds: float) -> Dictionary:
 	var seen := {}
 	var w := {"burns": 0, "forms": 0, "lit": 0, "moved": 0.0, "outside": [], "over": [], "burn_at": [], "form_at": [], "flying": 0}
-	var until: int = Time.get_ticks_msec() + int(seconds * 1000.0)
-	while Time.get_ticks_msec() < until:
-		await process_frame
+	for step in int(ceil(seconds * 60.0 - 0.0001)):
+		await _game_step(1.0 / 60.0)   # the game's own clock (Stage 10a)
 		if h.fx_layer == null or not is_instance_valid(h.fx_layer):
 			continue
 		w.flying = maxi(w.flying, h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")).size())
@@ -5673,6 +5692,7 @@ func _watch_embers(seconds: float) -> Dictionary:
 					var what: String = "%s over %s" % [e.get_meta("ember"), k[0]]
 					if not w.over.has(what):
 						w.over.append(what)
+	_game_release()
 	return w
 
 
@@ -5917,12 +5937,12 @@ func test_stage8h() -> void:
 	h.animate = true
 	tap("ready")
 	tap("roll")
-	await create_timer(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3).timeout
+	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
 	var label_rect: Rect2 = h.pot_label.get_global_rect()
 	var dish: Rect2 = h.pot_chip.get_global_rect()
 	tap("feast")
 	tap("confirm")
-	await create_timer(h.REFORM_AT + 0.03).timeout
+	await _game_wait(h.REFORM_AT + 0.03)
 	var pf: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
 	var under: bool = pf.size() == 1 and pf[0].get_index() < h.pot_label.get_index()
 	var side: float = pf[0].core.size.x if pf.size() == 1 else 0.0
@@ -5935,7 +5955,7 @@ func test_stage8h() -> void:
 	var ring: int = h.pot_label.get_theme_constant("outline_size")
 	check("8i pot: POT n has no ring (%d px)" % ring, ring == 0)
 	tap("buy")
-	await frames(2)
+	await _game_wait(2.0 / 60.0)
 	var pb: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
 	check("8h pot, a die bought: it burns away in the dish, under POT n, at the dish's size (%d, %s)" % [pb.size(), str(pb[0].core.size.x if pb.size() == 1 else 0.0)],
 		pb.size() == 1 and pb[0].get_index() < h.pot_label.get_index() and absf(pb[0].core.size.x - minf(dish.size.x, dish.size.y) * h.POT_DIE) < 0.6)
@@ -5949,17 +5969,17 @@ func test_stage8h() -> void:
 		h.reduce_motion = reduce
 		tap("ready")
 		tap("roll")
-		await create_timer(h.reveal_at + 0.2).timeout
+		await _game_wait(h.reveal_at + 0.2)
 		tap("strike")
 		tap("target1")
 		tap("choose_die")
-		await frames(2)
+		await _game_wait(2.0 / 60.0)
 		var burns: Array = h.embers_now().filter(func(c): return c.get_meta("ember", "") == "burn")
-		await create_timer(h.REFORM_AT + 0.03).timeout
+		await _game_wait(h.REFORM_AT + 0.03)
 		var lforms: Array = h.embers_now().filter(func(c): return c.get_meta("ember", "") == "form")
 		var blank: bool = burns.size() == 1 and burns[0].blank and lforms.size() == 1 and lforms[0].blank
 		check("8h Strike's loan, %s: the lent die burns away and forms blank (%d burns, %d forms, %s)" % ["Reduce Motion" if reduce else "motion on", burns.size(), lforms.size(), str(blank)], blank)
-		await create_timer(h.ANIM_DIE + 0.2).timeout
+		await _game_wait(h.ANIM_DIE + 0.2)
 	h.animate = false
 	h.reduce_motion = false
 
@@ -5979,22 +5999,22 @@ func test_stage8i() -> void:
 	h.animate = true
 	tap("ready")
 	tap("roll")
-	await create_timer(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3).timeout
+	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
 	var dish: Rect2 = h.pot_chip.get_global_rect()
 	var half: float = minf(dish.size.x, dish.size.y) * 0.5
 	tap("feast")
 	tap("confirm")
-	await create_timer(h.REFORM_AT + 0.03).timeout
+	await _game_wait(h.REFORM_AT + 0.03)
 	var pf: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
 	var ok: bool = pf.size() == 1 and absf(pf[0].core.size.x - half) < 0.6 and pf[0].dim <= 0.5 and pf[0].light == null and not pf[0].blank
 	check("8i pot, Feast: the die forms in the dish at half its width (%.1f of %.1f), dim (%.2f), no flare (%s)" % [pf[0].core.size.x if pf.size() == 1 else 0.0, half, pf[0].dim if pf.size() == 1 else -1.0, str(pf[0].light == null) if pf.size() == 1 else "-"], ok)
-	await create_timer(h.ANIM_DIE + 0.2).timeout
+	await _game_wait(h.ANIM_DIE + 0.2)
 	tap("buy")
-	await frames(2)
+	await _game_wait(2.0 / 60.0)
 	var pb: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
 	check("8i pot, a die bought: blank and dim as it leaves the dish, no embers (%d, %s)" % [pb.size(), str([pb[0].blank, pb[0].dim, pb[0].light == null]) if pb.size() == 1 else "-"],
 		pb.size() == 1 and pb[0].blank and pb[0].dim <= 0.5 and pb[0].light == null and absf(pb[0].core.size.x - half) < 0.6)
-	await create_timer(h.REFORM_AT + 0.03).timeout
+	await _game_wait(h.REFORM_AT + 0.03)
 	var slot: Array = h.fx_layer.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
 	var bought: Array = h.tray.get_children().filter(func(c): return c.has_meta("bought"))
 	var in_slot: bool = slot.size() == 1 and not bought.is_empty() and _ember_global(slot[0]).get_center().distance_to(bought[-1].get_global_rect().get_center()) < 1.5
@@ -6010,14 +6030,14 @@ func test_stage8i() -> void:
 		await table_at("iphone", 0, [6, 6, 6], ["wrath", "gluttony", "sloth", "pride"].slice(0, n))   # the rivals' rows show their last rolls
 		h.animate = true
 		tap("roll")
-		await create_timer(h.reveal_at + 0.2).timeout
+		await _game_wait(h.reveal_at + 0.2)
 		var row: Control = h.panels[target].roll
 		var dice: Array = row.get_children().filter(func(c): return c.has_meta("face"))
 		var last: Rect2 = dice[-1].get_global_rect()
 		tap("strike")
 		tap("target%d" % target)
 		tap("choose_die")
-		await frames(2)
+		await _game_wait(2.0 / 60.0)
 		var burns: Array = h.embers_now().filter(func(c): return c.get_meta("ember", "") == "burn")
 		var at: Rect2 = _ember_global(burns[0]) if burns.size() == 1 else Rect2()
 		var others := false
@@ -6032,7 +6052,7 @@ func test_stage8i() -> void:
 		else:
 			check("8i lender, %d players, seat %d: no room beside, the burn on its last die as before (%s, %s), clear of the other seats' dice (%s)" % [n, target, str(at), str(last), str(not others)],
 				burns.size() == 1 and at.get_center().distance_to(last.get_center()) < 1.5 and not others)
-		await create_timer(h.ANIM_DIE + 0.2).timeout
+		await _game_wait(h.ANIM_DIE + 0.2)
 	h.animate = false
 	TableScreen.fake_device = ""
 
@@ -6043,14 +6063,16 @@ func test_stage8i() -> void:
 ## dice; the Menu's Reduce motion switch is saved and holds every move; still and headless he is not on the table.
 func _sample_master(m: Control, secs: float) -> Array:
 	var out := []
-	var t0 := Time.get_ticks_msec()
-	while (Time.get_ticks_msec() - t0) / 1000.0 < secs and is_instance_valid(m):
+	for step in int(ceil(secs * 60.0)):   # the game's own clock (Stage 10a), one 1/60 s step a sample
+		if not is_instance_valid(m):
+			break
 		out.append({"rise": m.rise, "laugh": m.laugh, "back": m.back, "pos": m.fig.position, "flinch": m.flinch,
 			"eye": m.eyes[0].modulate.a if m.eyes[0].visible else 0.0,
 			"score": h.score_label.self_modulate.a if is_instance_valid(h.score_label) else -1.0,
 			"line": h.text.self_modulate.a if is_instance_valid(h.text) else -1.0,
 			"banner": h.banner.self_modulate.a * h.banner.modulate.a if h.banner != null and is_instance_valid(h.banner) else -1.0})
-		await process_frame
+		await _game_step(1.0 / 60.0)
+	_game_release()
 	return out
 
 
@@ -6122,7 +6144,7 @@ func test_stage8b() -> void:
 	h.animate = true
 	h._refresh()
 	tap("ready")
-	await frames(2)
+	await _game_wait(2 / 60.0)
 	m = h.master_rise
 	smp = await _sample_master(m, h.ANIM_VIEW + h.MASTER_RISE_S + 0.2)
 	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0],
@@ -6140,7 +6162,7 @@ func test_stage8b() -> void:
 	h.animate = true
 	h._refresh()
 	tap("ready")
-	await frames(2)
+	await _game_wait(2 / 60.0)
 	tap("roll")
 	m = h.master_rise
 	var freeing: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face and c.get_meta("pips").face == 2)
@@ -6257,25 +6279,28 @@ func test_stage9() -> void:
 	h.main_menu.visible = false
 	h._room_sync()
 	check("9: under the main menu nothing is loaded or moving; back at the table it moves (%s)" % SL.focused, menu_ok and SL.focused == "pride")
-	# the turn passes: the pass page has no moving window, then the next seat's (Wrath's puppet) takes over
+	# the turn passes: the pass page draws no moving window but loads the next seat's (Stage 10a: Wrath's puppet layers,
+	# on a thread, Pride's frames let go), so his window moves from the first frames of his turn screen
 	tap("roll")
-	await create_timer(h.reveal_at + h.SCORE_COUNT + 0.4).timeout   # the score and End Turn wait for the last die
+	await _game_wait(h.reveal_at + h.SCORE_COUNT + 0.4)   # the score and End Turn wait for the last die
 	tap("pass")
 	await frames(2)
-	var pass_ok: bool = h.table_live == "" and SL.focused == "" and lp.frames.is_empty()
+	var w = SL.of("wrath")
+	var pass_ok: bool = h.view == "handover" and h.table_live == "wrath" and SL.focused == "wrath" and lp.frames.is_empty() and _seat_arts().all(func(x): return x == null)
+	for f in 600:   # the phone being passed: until the thread has his layers (a wait for the loads, not a sample)
+		SL.advance(0.0)
+		if w.pending.is_empty():
+			break
+		await process_frame
 	tap("ready")
 	await frames(2)
 	arts = _seat_arts()
-	var w = SL.of("wrath")
 	var a1 = arts[1]
-	for f in 600:
-		await process_frame
-		if a1.puppet != null:
-			break
+	var up_at_once: bool = a1.puppet != null   # no load left for his turn screen to wait on
 	var r0: float = a1.puppet.head.rotation if a1.puppet else 0.0
 	await frames(20)
-	check("9: the pass page has none (%s); on Player 2's turn Wrath's window moves as his puppet (%s, head %.4f to %.4f rad) and Pride's is a still again" % [str(pass_ok), SL.focused, r0, a1.puppet.head.rotation if a1.puppet else 0.0],
-		pass_ok and SL.focused == "wrath" and w.ready() and a1.live and a1.puppet != null and a1.puppet.head.rotation != r0 and not arts[0].live and pride_still(arts[0]))
+	check("9: the pass page draws no window and loads the next seat's Sin (%s); on Player 2's turn Wrath's window moves as his puppet at once (%s, %s, head %.4f to %.4f rad) and Pride's is a still again" % [str(pass_ok), SL.focused, str(up_at_once), r0, a1.puppet.head.rotation if a1.puppet else 0.0],
+		pass_ok and up_at_once and SL.focused == "wrath" and w.ready() and a1.live and a1.puppet != null and a1.puppet.head.rotation != r0 and not arts[0].live and pride_still(arts[0]))
 	# motion off (still, headless): held on the still, no puppet, nothing loaded
 	h.animate = false
 	h._refresh()
@@ -6290,6 +6315,12 @@ func test_stage9() -> void:
 	await frames(2)
 	arts = _seat_arts()
 	check("9: a seat in Purgatory (his look in its window) does not move (%s)" % SL.focused, not arts[1].live and h.table_live == "" and SL.focused == "")
+	# Stage 10a: nor is anything loaded for it on its pass page
+	h.view = "handover"
+	h._refresh()
+	await frames(2)
+	check("10a: the pass page of a seat in Purgatory loads nothing (%s, %s)" % [h.table_live, SL.focused], h.view == "handover" and h.table_live == "" and SL.focused == "")
+	h.view = "turn"
 	h.s.seats[1].purgatory = false
 	h.animate = false
 	h._refresh()
@@ -6297,3 +6328,106 @@ func test_stage9() -> void:
 
 func pride_still(a) -> bool:
 	return a != null and a.tex != null and a.tex.resource_path.ends_with("pride_window.png")
+
+
+## Stage 10a (MAIN_SCREEN_STAGES.md, "10a: build fixes and a measuring build"), the guards that fail loudly if a fix stops
+## holding: the screen's delayed calls are all on the game's own clock (tweens: _after), so the tests can step them; the
+## moving windows' art has mipmaps and is drawn with them (the fuzz); the hidden performance readout is off by default,
+## switched on the Test notes card and saved, and says its four lines; a load is noted only when it is a real read.
+func test_stage10a() -> void:
+	var src := FileAccess.get_file_as_string("res://ui/table_screen.gd")
+	var timers: int = src.count("create_timer(")
+	var ticks: Array = []
+	var k := src.find("Time.get_ticks")
+	while k >= 0:
+		ticks.append(src.substr(src.rfind("
+", k) + 1, 60).strip_edges())
+		k = src.find("Time.get_ticks", k + 1)
+	# the one use left is the candlelight's slow swell (_BoardLight), a look that no rule or check reads
+	check("10a: the screen's delayed calls are on the game's clock: no SceneTree timer (%d), the machine's ticks only for the candlelight's swell (%s)" % [timers, str(ticks)],
+		timers == 0 and ticks.size() == 1 and str(ticks[0]).contains("_flick_at"))
+	# mipmaps on every frame, layer and still a moving window draws, the window's filter, the blend shader's sampler
+	var no_mips: Array = []
+	var dirs := DirAccess.get_directories_at("res://assets/art/runtime/sins/live/")
+	var files: Array = []
+	for d in dirs:
+		for f in DirAccess.get_files_at("res://assets/art/runtime/sins/live/%s/" % d):
+			if f.ends_with(".png.import"):
+				files.append("res://assets/art/runtime/sins/live/%s/%s" % [d, f])
+	for sn in preload("res://game/config.gd").SINS:
+		files.append("res://assets/art/runtime/sins/%s_window.png.import" % sn)
+	for f in files:
+		if not FileAccess.get_file_as_string(f).contains("mipmaps/generate=true"):
+			no_mips.append(f.get_file())
+	var arch = TableScreen._Arch.new()
+	var filt: int = arch.texture_filter
+	arch.free()
+	var shader_mips: bool = TableScreen.SinLive.BLEND.contains("next_frame : filter_linear_mipmap")
+	check("10a: every moving window's frame, layer and still has mipmaps (%d files, without: %s), the window draws with them (%d), and so does the blend's next frame (%s)" % [files.size(), str(no_mips.slice(0, 4)), filt, str(shader_mips)],
+		files.size() > 200 and no_mips.is_empty() and filt == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and shader_mips)
+	# the readout: off by default; on and off on the Test notes card, saved
+	var notes_was: bool = TableScreen.test_notes
+	TableScreen.test_notes = true
+	await screen([4, 5, 6], 1, false)
+	var off_first: bool = h.perf != null and not h.perf.visible and not h.perf_setting
+	tap("menu")
+	tap("menu_main")
+	if can_tap("confirm_yes"):
+		tap("confirm_yes")
+	await frames(2)
+	tap("notes")
+	await frames(2)
+	var says_off: bool = h.btn.has("notes_perf") and h.btn.notes_perf.text == "Performance readout: Off"
+	tap("notes_perf")
+	await frames(2)
+	var on_now: bool = h.perf.visible and h.perf_setting and h.btn.notes_perf.text == "Performance readout: On"
+	var c := ConfigFile.new()
+	var saved: bool = c.load(TableScreen.settings_path) == OK and bool(c.get_value("debug", "perf_readout", false))
+	await frames(30)
+	var words: String = h.perf.words()
+	var lines: PackedStringArray = words.split("
+")
+	var shape: bool = lines.size() == 4 and lines[0].begins_with("FRAME ") and lines[1].begins_with("WORST ") and lines[2].begins_with("TEX ") and lines[3].begins_with("LOAD ")
+	var in_corner: bool = h.perf.label.position.x < h.size.x * 0.2 and h.perf.label.mouse_filter == Control.MOUSE_FILTER_IGNORE and h.perf.back.mouse_filter == Control.MOUSE_FILTER_IGNORE
+	check("10a readout: off by default (%s), the Test notes card's switch says Off (%s), turns it on and saves it (%s, %s); four lines, small in the top-left corner, taking no taps (%s, %s): %s" % [str(off_first), str(says_off), str(on_now), str(saved), str(shape), str(in_corner), words.replace("
+", " | ")],
+		off_first and says_off and on_now and saved and shape and in_corner)
+	var again = TableScreen.new()
+	again.rng = Faces.new([4])
+	root.add_child(again)
+	await frames(2)
+	var kept: bool = again.perf.visible
+	again.queue_free()
+	tap("notes_perf")
+	await frames(2)
+	check("10a readout: on again at the next launch (%s); off from the card, saved off (%s)" % [str(kept), str(not h.perf.visible)],
+		kept and not h.perf.visible and not h.perf_setting and c.load(TableScreen.settings_path) == OK and not bool(c.get_value("debug", "perf_readout", true)))
+	TableScreen.test_notes = notes_was
+	# a load is noted when it is a real read, not when the cache has it
+	var PR = TableScreen.PerfReadout
+	PR.clear_loads()
+	var held = PR.load_timed("res://assets/art/runtime/sins/live/greed/idle_03.png", "probe")
+	var first: int = PR.load_count
+	var held2 = PR.load_timed("res://assets/art/runtime/sins/live/greed/idle_03.png", "probe")
+	check("10a readout: a real load is noted with its cost, a cached one is not (%d, then %d: %s)" % [first, PR.load_count, str(PR.loads)],
+		held != null and held2 == held and first == 1 and PR.load_count == 1 and str(PR.loads[0].what) == "probe" and float(PR.loads[0].ms) >= 0.0)
+	PR.clear_loads()
+
+	# the Sin pick opens with its card rising as one piece: its size never changes, so its room is not built again
+	await screen([4, 5, 6], 1, true)
+	h.animate = true
+	h.reduce_motion = false
+	h._refresh()
+	await frames(2)
+	var b0: int = h.pick_room.builds
+	var sizes := {}
+	tap("pick")
+	var rose := false
+	for step in int(ceil((h.ANIM_CARD + 0.1) * 60.0)):
+		await _game_step(1.0 / 60.0)
+		sizes[str(h.pick_card.size)] = true
+		rose = rose or h.pick_card.position.y > 0.5
+	_game_release()
+	check("10a: the Sin pick's card rises (%s) at one size the whole way (%s), and its room is not built again (%d builds, was %d)" % [str(rose), str(sizes.keys()), h.pick_room.builds, b0],
+		rose and sizes.size() == 1 and h.pick_room.builds == b0 and h.pick_card.position.y == 0.0)
+	h.animate = false

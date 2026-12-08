@@ -21,6 +21,7 @@ const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every s
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
 const Kit = preload("res://ui/kit.gd")     # the painted kit: the one set of pieces every control, strip, plate and card is drawn from
 const SinLive = preload("res://ui/sin_live.gd")   # the Sins' windows as living portraits (the Sin pick)
+const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: the hidden performance readout (Test notes)
 ## The home screen's sounds, and since Stage 8 the table's (the roll, each landing, the score's ticks, Purgatory's hit).
 ## Dice poker's files, used as placeholders: listed for replacement before 1.0 in docs/standing-requirements.md (Ben,
 ## 2026-11-30).
@@ -405,7 +406,13 @@ func _init() -> void:
 func _ready() -> void:
 	_load_settings()
 	_read_reduce_motion()
+	if DisplayServer.get_name() != "headless":
+		SinLive.warm()   # Stage 10a: the Sins' stills and rest frames read on a thread from launch, not when first shown
 	_build()
+	perf = PerfReadout.new()
+	perf.host = self
+	add_child(perf)
+	perf.set_on(perf_setting)
 	resized.connect(func(): if s != null: _refresh())
 	resized.connect(_place_bars)
 	get_viewport().size_changed.connect(_apply_safe)
@@ -969,7 +976,37 @@ func set_reduce_setting(on: bool) -> void:
 
 func _load_settings() -> void:
 	var c := ConfigFile.new()
-	reduce_setting = c.load(settings_path) == OK and bool(c.get_value("motion", "reduce", false))
+	var ok: bool = c.load(settings_path) == OK
+	reduce_setting = ok and bool(c.get_value("motion", "reduce", false))
+	perf_setting = ok and bool(c.get_value("debug", "perf_readout", false))
+
+
+## Stage 10a: the Test notes card's switch for the performance readout (PerfReadout): saved, and on or off at once.
+func set_perf_setting(on: bool) -> void:
+	perf_setting = on
+	var c := ConfigFile.new()
+	c.load(settings_path)   # keep anything else in it
+	c.set_value("debug", "perf_readout", on)
+	var err := c.save(settings_path)
+	if err != OK:
+		push_error("settings: could not save %s (%d)" % [settings_path, err])
+	if perf != null:
+		perf.set_on(on)
+
+
+func _on_notes_perf() -> void:
+	set_perf_setting(not perf_setting)
+	_refresh()   # the card is filled again with the switch's new state
+
+
+## The screen the player is on, in a word, for the readout's worst frame.
+func perf_where() -> String:
+	for pair in [[notes_card, "notes"], [pick_card, "Sin pick"], [main_menu, "main menu"], [game_menu, "Menu"], [log_card, "log"], [rules_page, "rules"], [sin_card, "Sin card"]]:
+		if pair[0] != null and pair[0].visible:
+			return pair[1]
+	if howto != null and howto.visible:
+		return "setup"
+	return {"handover": "pass", "turn": "turn", "ability": "ability"}.get(view, view)
 
 
 func _on_menu_close() -> void:
@@ -2063,6 +2100,11 @@ func _build_view() -> void:
 	v2_on = view == "turn" and s.phase != Rules.OVER   # the turn screen (layout v2, Phase A); every other page is Phase B
 	if view == "handover":
 		_view_handover()
+		# Stage 10a: the pass page is the moment to load the next player's moving window (their Sin's frames, on a
+		# thread: SinLive.focus through _table_live_sync), so it moves as their turn screen shows, with no load then. Not
+		# for a seat the Master holds (its window does not move: _arch_window). Nothing on this page draws the frames.
+		if real_art and s.phase != Rules.OVER and str(s.seats[s.turn].sin) != "" and _held_alpha(s.turn) < 1.0:
+			table_live = str(s.seats[s.turn].sin)
 	elif view == "handback":
 		_page_pass(s.turn, "Both picks are in. Hand the phone back.", "ready", "I'm %s" % seat_name(s.turn), _on_handback_done)
 	elif view == "ability" and act.get("handback", false):
@@ -2343,7 +2385,7 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 			# LAND_GAP, decided here on the dice's own schedule (game time, so a recording at a fixed rate keeps it)
 			last_land = delay
 			var gen := page_gen
-			get_tree().create_timer(delay + ANIM_DIE * DIE_FORM_PART).timeout.connect(func(): if gen == page_gen: _land_fx())
+			_after(delay + ANIM_DIE * DIE_FORM_PART, func(): if gen == page_gen: _land_fx())
 		k += 1
 	last_land = -INF
 
@@ -2705,10 +2747,12 @@ func _card_in(card: Control) -> void:
 	t.tween_property(card, "modulate:a", 1.0, ANIM_CARD)
 	if reduce_motion:
 		return
-	card.offset_top = ANIM_RISE * 1.5
-	card.offset_bottom = ANIM_RISE * 1.5
-	t.tween_property(card, "offset_top", 0.0, ANIM_CARD)
-	t.tween_property(card, "offset_bottom", 0.0, ANIM_CARD)
+	# Stage 10a: the card rises as one piece (its position, so both edges move together and its size never changes).
+	# Tweening its top and bottom edges apart changed its height between the two steps of every frame, and the Sin
+	# pick's room inside it rebuilt itself on each new height (Room.fit): about 2 s of frames on opening the Sin pick.
+	var home_y: float = card.position.y
+	card.position.y = home_y + ANIM_RISE * 1.5
+	t.tween_property(card, "position:y", home_y, ANIM_CARD)
 
 
 ## Every Button under a card, in order.
@@ -3185,7 +3229,7 @@ func _effects() -> void:
 			pot_label.text = "POT %d" % supply_was
 			var lbl: WeakRef = weakref(pot_label)   # a weak reference: a redraw may free the label before the die forms
 			var now: int = s.supply
-			get_tree().create_timer(move_lands_at()).timeout.connect(func(): if lbl.get_ref() != null: lbl.get_ref().text = "POT %d" % now)
+			_after(move_lands_at(), func(): if lbl.get_ref() != null: lbl.get_ref().text = "POT %d" % now)
 	if supply_changed and pending.is_empty() and pot_chip != null and not reduce_motion:
 		_bump(pot_chip)
 	var p = s.seats[s.turn]
@@ -3281,6 +3325,18 @@ func _beside_ok(r: Rect2, i: int) -> bool:
 
 ## Seconds from the start of a move (_move) until the die has formed where it went: its sound, the pot's number, the
 ## dish's squash and the slot's bump come then.
+## Calls cb sec from now on the game's own clock: a tween bound to this screen (gone with it), which runs as a SceneTree
+## timer would (TWEEN_PAUSE_PROCESS). Every delayed call on this screen goes through here and none uses create_timer or
+## the machine's ticks, so the tests can step all of the screen's time at once with Tween.custom_step (table_test.gd's
+## _game_step) and a slow frame can't reorder what the game does against what a check samples (Stage 10a: run 63).
+func _after(sec: float, cb: Callable) -> Tween:
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_interval(maxf(0.0, sec))
+	tw.tween_callback(cb)
+	return tw
+
+
 func move_lands_at() -> float:
 	return REFORM_AT + ANIM_DIE * DIE_FORM_PART
 
@@ -3315,7 +3371,7 @@ func _move(f: Dictionary) -> void:
 	var into: Rect2 = _pot_or_die(str(f.to), to, most)
 	var into_parent: Control = _pot_parent(str(f.to))
 	var pw: WeakRef = weakref(into_parent) if into_parent != null else null
-	get_tree().create_timer(REFORM_AT).timeout.connect(func():
+	_after(REFORM_AT, func():
 		if gen != page_gen:
 			return
 		if pw != null and pw.get_ref() == null:
@@ -3327,7 +3383,7 @@ func _move(f: Dictionary) -> void:
 		_pot_react(pot_chip, POT_DIP, 0.0)
 	if f.to == "pot" and pot_chip != null and not reduce_motion:
 		_pot_react(pot_chip, POT_SQUASH, POT_RIM_FLASH, land_at)
-	get_tree().create_timer(land_at).timeout.connect(func(): if gen == page_gen: _land_fx())
+	_after(land_at, func(): if gen == page_gen: _land_fx())
 	var target_node: Control = null
 	if str(f.to).begins_with("arrive") and tray != null:
 		target_node = tray
@@ -3341,10 +3397,10 @@ func _move(f: Dictionary) -> void:
 	if target_node != null and target_node.has_meta("arrive_marks"):
 		_arrive_lit(target_node, true)   # orange until its die has formed, warm muted again then
 		var lit: WeakRef = weakref(target_node)   # weak: a redraw may free the slot before the die forms
-		get_tree().create_timer(land_at).timeout.connect(func(): if lit.get_ref() != null: _arrive_lit(lit.get_ref(), false))
+		_after(land_at, func(): if lit.get_ref() != null: _arrive_lit(lit.get_ref(), false))
 	if target_node != null and target_node != tray and not reduce_motion:
 		var hit: WeakRef = weakref(target_node)
-		get_tree().create_timer(land_at).timeout.connect(func(): if hit.get_ref() != null: _bump_if(hit.get_ref()))
+		_after(land_at, func(): if hit.get_ref() != null: _bump_if(hit.get_ref()))
 	if str(f.from) == "gone" and tray != null:
 		# Stage 8e (Ben's card, "Close Feast's gap") and 8f: the row closes behind the die once it is half burned, easing
 		# in and out as the settle does. The row has no spacing of its own here: the open place and the gap beside it are
@@ -3623,7 +3679,7 @@ func _purgatory_sequence() -> void:
 		tw3.tween_property(banner, "modulate:a", 1.0, 0.3)
 	var gen := page_gen
 	var tbl: WeakRef = weakref(table_node)   # weak: a redraw may free the table first
-	get_tree().create_timer(t).timeout.connect(func():
+	_after(t, func():
 		if gen != page_gen:
 			return
 		_dice_fx("bust", BUST_BUZZ_MS, 0.03, BUST_DB)
@@ -3869,7 +3925,7 @@ func _felt(t: Control) -> void:
 	fill.set_meta("surface_art", true)
 	var mat := ShaderMaterial.new()
 	mat.shader = _felt_shader()
-	var wood: Texture2D = load(WOOD_PIC)
+	var wood: Texture2D = PerfReadout.load_timed(WOOD_PIC)
 	mat.set_shader_parameter("wood", wood)
 	mat.set_shader_parameter("size_pt", lay.table.size)
 	mat.set_shader_parameter("radius_pt", 18.0)
@@ -4143,13 +4199,16 @@ func _page_turn() -> void:
 	# a new roll: until its last die has landed the roller's plate keeps the total it had, the crown and FINAL ROUND
 	# stay as they were, and the score, its line, the tokens and the bottom button are hidden and take no taps
 	reveal_at = _reveal_time(focus)
-	var now_ms := Time.get_ticks_msec()
 	if reveal_at > 0.0:
-		reveal_until_ms = now_ms + int(reveal_at * 1000.0)
+		# the game's own clock (a tween, as every delayed call here: _after), not the machine's: the tests step it
+		if reveal_clock != null and reveal_clock.is_valid():
+			reveal_clock.kill()
+		reveal_clock = _after(reveal_at, func(): pass)
+		reveal_total = reveal_at
 		reveal_turn = s.turn_count
-	elif animate and reveal_turn == s.turn_count and now_ms < reveal_until_ms:
+	elif animate and reveal_turn == s.turn_count and reveal_clock != null and reveal_clock.is_valid() and reveal_clock.is_running():
 		# built again before the dice have landed (a Sin card opened and closed, a resize): the rest of the wait still holds
-		reveal_at = (reveal_until_ms - now_ms) / 1000.0
+		reveal_at = maxf(0.0, reveal_total - reveal_clock.get_total_elapsed_time())
 	holding = reveal_at > 0.0
 	plate_long = _plates_fit()
 	# the seats: one fixed row in seat order; the player whose turn it is lights up in place
@@ -4233,7 +4292,7 @@ func _page_turn() -> void:
 		reveal_block.add_child(cover)
 		cover.position = (ctl.position - lay.table.position) * pt_k
 		cover.size = ctl.size * pt_k
-		get_tree().create_timer(reveal_at).timeout.connect(_reveal_now.bind(page_gen))
+		_after(reveal_at, _reveal_now.bind(page_gen))
 
 
 ## FINAL ROUND · BEAT n in the top bar (FINAL · BEAT n where that does not fit), or the round; while a roll is still
@@ -4443,7 +4502,7 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 	art.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var held_a := _held_alpha(i)
 	if real_art and sn != "":
-		art.tex = load("res://assets/art/runtime/sins/%s_window.png" % sn)
+		art.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sn)
 		# Stage 9 (D, living portraits at the table): the window of the seat whose turn it is moves as on the Sin pick
 		# (ui/sin_live.gd: its frames, Wrath's puppet), with the Sin pick's tiers and holds; held (still, headless, Reduce
 		# Motion) it shows its still, as every other seat does (hold_tex). Not while the Master holds the seat: a held
@@ -4583,6 +4642,13 @@ class _Arch extends Control:
 	var live_hold := true
 	var hold_tex := false   # the table (Stage 9): held, it draws its still (tex), not the frames' rest frame
 	var puppet: Node2D
+	## Stage 10a (Ben, after 0.34.0: "portraits have a bit of fuzz when they animate"): a window is drawn smaller than its
+	## art (at 4 players on an iPhone about 255 px from a 640 x 820 frame), and without mipmaps each new frame aliased in
+	## its own way, so the picture crawled as it moved. The frames and the stills are imported with mipmaps and drawn with
+	## them; the puppet's layers (children, filter inherited) and the blend shader's next frame (filter_linear_mipmap)
+	## too. tests/table_test.gd's test_stage10a fails if a frame, a still or this filter loses them.
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	func _process(d: float) -> void:
 		var moving: bool = live and not live_hold and SinLive.focused == live_sin and is_visible_in_tree()
 		if moving:
@@ -4659,6 +4725,8 @@ var cue_tweens: Array = []
 var cue_wait_gen := 0
 var reduce_motion := false # the phone's Reduce Motion or the Menu's switch (read at start, on every resume and on a flip)
 var reduce_setting := false  # Stage 8b: the Menu's Reduce motion switch (saved in settings_path)
+var perf_setting := false    # Stage 10a: the performance readout, switched on the Test notes card (saved in settings_path)
+var perf: CanvasLayer        # the readout (PerfReadout), off unless perf_setting
 static var settings_path := "user://settings.cfg"   # the tests point it elsewhere
 
 
@@ -4783,7 +4851,7 @@ func _cue_wait() -> void:
 		return
 	var g := cue_wait_gen
 	var key := cue_key
-	get_tree().create_timer(cue_cycle * cue_cycles + cue_idle).timeout.connect(func():
+	_after(cue_cycle * cue_cycles + cue_idle, func():
 		if g != cue_wait_gen or key != cue_key or cue_left <= 0 or cue_nodes.is_empty():
 			return
 		cue_left -= 1
@@ -4832,7 +4900,8 @@ func _notification(what: int) -> void:
 
 
 var page_gen := 0         # counts turn-screen builds: a reveal timer from an older build does nothing
-var reveal_until_ms := 0  # when the last die of the latest roll lands (Time.get_ticks_msec)
+var reveal_clock: Tween   # runs from a new roll until its last die lands (_after): the rest of the wait, if built again
+var reveal_total := 0.0   # that wait
 var reveal_turn := -1     # the turn (s.turn_count) that roll belongs to
 var holding := false      # a new roll is still landing: plates, crown and FINAL ROUND show what they did before it
 var roll_purg := false    # the turn player was in Purgatory before their roll
@@ -5819,7 +5888,7 @@ func _on_token_input(ev: InputEvent, key: String) -> void:
 	if ev.pressed:
 		press_key = key
 		long_done = false
-		get_tree().create_timer(0.45).timeout.connect(_token_long.bind(key))
+		_after(0.45, _token_long.bind(key))
 	else:
 		if press_key == key and not long_done and btn.has(key) and is_instance_valid(btn[key]) and btn[key].disabled:
 			token_tell(key)
@@ -6287,7 +6356,7 @@ func _pb_art(sin: String, w: float) -> Control:
 	var a := _Arch.new()
 	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if real_art and sin != "":
-		a.tex = load("res://assets/art/runtime/sins/%s_window.png" % sin)
+		a.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sin)
 	else:
 		a.fill = Color("2b2230")
 	a.custom_minimum_size = Vector2(w, w / WINDOW_RATIO) * pt_k
@@ -6936,7 +7005,7 @@ func _fill_pick() -> void:
 		_put(pick_strip, page, Rect2(W * k, 0, W, text_y + text_h - strip_top))
 		pick_pages.append(page)
 		var art := _Arch.new()
-		art.tex = load("res://assets/art/runtime/sins/%s_window.png" % sn)
+		art.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sn)
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_put(page, art, Rect2((W - pw) / 2.0, por_y - strip_top, pw, ph))
 		art.live_sin = sn
@@ -7024,7 +7093,7 @@ func _fill_pick() -> void:
 	_put(pick_card, rl, Rect2((W - 140.0) / 2.0, rules_y + 6, 140, 20))
 	pick_texts["Rules (Cinzel Bold 15)"] = rl
 	var fl := TextureRect.new()
-	fl.texture = load("res://assets/art/ui/divider_fleur.png")
+	fl.texture = PerfReadout.load_timed("res://assets/art/ui/divider_fleur.png")
 	fl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fl.stretch_mode = TextureRect.STRETCH_SCALE
 	fl.modulate = Color(0.75, 0.75, 0.75)
@@ -7095,7 +7164,7 @@ func _fill_pick_rules(sin: String) -> void:
 ## (NinePatchRect draws its margins at the picture's pixels, so it is laid out at that scale and scaled to points).
 func _panel9(parent: Control, r: Rect2) -> NinePatchRect:
 	var np := NinePatchRect.new()
-	np.texture = load(PANEL_FILE)
+	np.texture = PerfReadout.load_timed(PANEL_FILE)
 	np.patch_margin_left = PANEL_MARGIN
 	np.patch_margin_top = PANEL_MARGIN
 	np.patch_margin_right = PANEL_MARGIN
@@ -7419,9 +7488,11 @@ func _fill_notes() -> void:
 		node.set_meta("note", str(it.kind))
 		notes_list.add_child(node)
 	notes_scroll.add_child(notes_list)
-	var room: float = lay.h - 20.0 - 2.0 * Kit.PANEL_PAD.y - 28.0 - 52.0 - 30.0
+	var room: float = lay.h - 20.0 - 2.0 * Kit.PANEL_PAD.y - 28.0 - 52.0 - 30.0 - 52.0 - 10.0   # Stage 10a: the readout's switch too
 	notes_scroll.custom_minimum_size = Vector2(0, room * pt_k)
 	v.add_child(notes_scroll)
+	# Stage 10a: the performance readout's switch, pewter, lit with a bone rim while on (as the Menu's Reduce motion)
+	v.add_child(_pb_button("notes_perf", "Performance readout: %s" % ("On" if perf_setting else "Off"), _on_notes_perf, "chosen" if perf_setting else "outline"))
 	notes_close_btn = _pb_button("notes_close", "Close", _on_notes_close, "main")
 	v.add_child(notes_close_btn)
 	v.get_parent().set_meta("subject", true)
@@ -7528,7 +7599,7 @@ func _master_rise(m: Control, at: float) -> void:
 ## same curve (light, not movement), the sound at its moment, then he fades out.
 func _master_laugh(m: Control, at: float) -> void:
 	var gen := page_gen
-	get_tree().create_timer(at).timeout.connect(func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB))
+	_after(at, func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB))
 	var tw := m.create_tween()
 	tw.tween_interval(at)
 	var moves: bool = not reduce_motion
@@ -7572,7 +7643,7 @@ func _master_smoke_at(m: Control, at: float, embers: bool) -> void:
 	if at <= 0.0:
 		go.call()
 	else:
-		get_tree().create_timer(at).timeout.connect(go)
+		_after(at, go)
 
 
 ## The release: at the landing of the first die that freed the player (a 1, 2 or 3, the rules as built) he starts, with
@@ -7588,7 +7659,7 @@ func _master_free(m: Control) -> void:
 			break
 	var land: float = j * ANIM_DIE_STEP + ANIM_DIE * DIE_FORM_PART
 	var gen := page_gen
-	get_tree().create_timer(land).timeout.connect(func():
+	_after(land, func():
 		if gen == page_gen:
 			_dice_fx("skull", 0, 0.05, START_DB)
 			_dice_fx("snuff", 0, 0.05, START_DB - 6.0))
@@ -7661,7 +7732,7 @@ class _Carved extends Control:
 	static func tex(face: int) -> Texture2D:
 		if _carved_tex.is_empty():
 			for f in range(1, 7):
-				var src: Texture2D = load("res://assets/art/runtime/dice/%d.png" % f)
+				var src: Texture2D = PerfReadout.load_timed("res://assets/art/runtime/dice/%d.png" % f)
 				var img: Image = src.get_image()
 				if img.is_compressed():
 					img.decompress()

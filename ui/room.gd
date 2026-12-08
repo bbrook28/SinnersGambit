@@ -47,6 +47,7 @@ signal applied  # everything is where the clock says: the owner sets its letteri
 signal cue(sound: String, db: float)   # a sound is due now: the dice rolling in, landing, rattling or thrown
 signal skipped  # a touch ended the entrance (shown, or only heard): the owner stops its sounds that are still playing
 
+const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: main-thread loads are timed for the readout
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
 const ART := "res://assets/art/room/"
 const SIN_ART := "res://assets/art/runtime/sins/%s.png"
@@ -739,6 +740,9 @@ func set_glow(v: bool) -> void:
 
 
 ## Builds the slots for this node's size and the safe zones, when either has changed.
+var builds := 0   # how many times the room has been built (_build), for the tests
+
+
 func fit() -> void:
 	if vp == null or size.x <= 0.0 or size.y <= 0.0:
 		return
@@ -778,7 +782,7 @@ func _add_mat() -> CanvasItemMaterial:
 
 ## A slot's file as a texture (null, with an error, if it is not there: a missing picture must not pass unseen).
 func _tex(path: String) -> Texture2D:
-	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	var t: Texture2D = PerfReadout.load_timed(path, "room " + path.get_file().get_basename()) if ResourceLoader.exists(path) else null
 	if t == null:
 		missing.append(path)
 		push_error("room: no picture at %s" % path)
@@ -809,6 +813,7 @@ static func over_of(sl: Dictionary) -> float:
 
 
 func _build() -> void:
+	builds += 1   # Stage 10a: a whole rebuild (a few hundred ms on a PC); tests/table_test.gd counts them
 	for c in stage.get_children():
 		stage.remove_child(c)
 		c.queue_free()

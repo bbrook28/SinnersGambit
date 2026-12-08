@@ -20,6 +20,7 @@
 extends RefCounted
 
 const DIR := "res://assets/art/ui/kit/"
+const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: main-thread loads are timed for the readout
 const NAMES := ["frame_gold", "pill_gold", "pill_pewter", "pill_danger", "inset_wood", "inset_danger", "rim_tint", "panel_pewter"]
 const PILL_CAP := 112.0       # a pill's round end, pixels of its picture: kept, the middle stretches
 const FRAME_CAP := 200.0      # the gold frame's end (the fleur and the round end), pixels
@@ -185,7 +186,7 @@ static func gilt(l: Label, own := false) -> void:
 ## A piece's picture, loaded once. A missing picture is an error, said loudly: nothing falls back to a flat box.
 static func tex(piece: String) -> Texture2D:
 	if not _tex.has(piece):
-		var t: Texture2D = load(DIR + piece + ".png") if NAMES.has(piece) else null
+		var t: Texture2D = PerfReadout.load_timed(DIR + piece + ".png", "kit " + piece) if NAMES.has(piece) else null
 		if t == null:
 			push_error("Kit: no picture for the piece '%s' (%s%s.png; make it with tools/kit_pieces.py)" % [piece, DIR, piece])
 		_tex[piece] = t
