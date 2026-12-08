@@ -1,36 +1,16 @@
-0.34.0, iPhone only, upright only
+0.34.1, iPhone only, upright only
 
-Turn screen:
-- Living window: The window of the player whose turn it is now moves, as on the Sin pick (Wrath as his puppet). The others stay still. Check it stays smooth at 4 players, with no stutter when the turn passes.
-- Table: Dark felt in a wooden rim, on a dark page with a warm pool of candlelight that swells slowly.
-- Dice: Painted ivory with a silver edge. A 1, 2 or 3 is a darker, grayer die.
-- The roll: Each die is cast in a small ember flare and settles, one after another. The score counts up after the last one.
-- Score: The roll's +N with "from 630" under it, and a ledger under POT: Roll, each later change this turn, then TOTAL.
-- Moving dice: A die going to or from the pot, or between players, burns away in smoke and re-forms in a flare. Nothing flies. A lent or bought die is blank until rolled.
-- Strike and Cut a Deal: The choice sits on the table under the score ("Lose 50", "Lend a die for P3's next 2 turns").
-- Ties: The later player wears the leader's plate and crown.
-- Haptics: Check you feel each die land, the score, and Purgatory. The dice are silent for now.
+This build is for measuring. It has the same game as 0.34.0, three fixes and a hidden performance readout.
 
-Purgatory:
-- The fall: Your 1s, 2s and 3s turn into the Master's carved dice, and he rises out of the dark behind PURGATORY, laughs once with his eyes glowing red, and fades back. Your name and score fade while he is up.
-- Held: Your window shows the Master instead of your Sin.
-- Escape: He watches your roll. Fail and he laughs; roll a 1, 2 or 3 and he starts, lets go, and your dice turn back.
-- Timing: Tell me if his moment feels too long or too short now.
+Performance readout:
+- Turn it on: Open Test notes from the main menu and tap Performance readout. It stays on between launches. Four small lines show in the top left corner.
+- FRAME: The time between frames over the last 300 frames, in ms: the average, the 95th percentile and the worst. At 120 Hz a smooth game reads about 8.3, at 60 Hz about 16.7.
+- WORST: The longest frame since you turned it on, the screen it was on, and any art that loaded during it. Hitches is how many frames took 50 ms or more.
+- TEX: The memory the pictures use now, and the most so far. MEM, if it shows, is the rest of the game's memory.
+- LOAD: How many pictures were read from storage during play, then the last one and the slowest, each with its time in ms.
+- Send: A screenshot of the readout after a whole 4 player match. Also one right after any slowdown or short load you notice, and what you were doing then.
 
-Buttons and text:
-- Kit: Every button and card is painted wood in a metal rim. The one button to press now is gold with a shine crossing it. Restart is red.
-- Titles: Gold leaf, with an engraved edge. Player names are engraved in their color, PURGATORY in red.
-- Colors: The four player colors are new (rose, blue, green, violet).
-- Check: Read every screen for text that is cut off, cramped or hard to read.
-
-Sin pick and main menu:
-- The Master: He holds still behind the Sin pick and carries on when you go back.
-- Wrath: His glass is darker so he stands out. On the Sin pick he breathes, his head tilts and he lifts his fists.
-- Gluttony: The window everywhere matches the Sin pick.
-
-Other pages:
-- Candlelight behind pass the phone, the secret pick, the win screen, How to play, the log, Test notes, setup and a Sin's card.
-- Pass the phone and the secret pick sit in the middle of the screen.
-
-Menu:
-- Reduce motion: A new switch, remembered between launches. With it on, nothing moves (the moving window holds still, the Master only fades) but fades, haptics and his eye glow stay.
+Fixes:
+- Sin pick: Opening it froze for about two seconds on a PC, because the room behind it was rebuilt on every frame of the card's rise. Check it opens smoothly now.
+- Turn change: The next player's window loads while the phone is passed, so it moves as soon as their turn starts.
+- Portraits: A moving window should no longer shimmer or look fuzzy. It may look a little softer than before.
