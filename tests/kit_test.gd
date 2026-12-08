@@ -228,8 +228,9 @@ func test_more_pages(device: String) -> void:
 		bad.append("setup: light: %s" % why)
 	await tap("deal")
 	await tap("ready")
-	# a Sin's card
+	# a Sin's card (Stage 10d: a portrait opens the seat card, its Sin card button the Sin's card)
 	await tap("sin1")
+	await tap("seat_sin")
 	why = light_on_subject(h.sin_card)
 	if why != "" or not golds(h.sin_card).size() <= 1:
 		bad.append("a Sin's card: light: %s, %d gold frames" % [why, golds(h.sin_card).size()])

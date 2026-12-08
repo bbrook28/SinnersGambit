@@ -104,6 +104,12 @@ const HOWTO := [
 @export var ANIM_FLASH := 0.5    # and flash gold (gained) or red (lost) back to plain
 @export var ANIM_PURG_STEP := 0.15  # Purgatory: each low die lit red, one after another
 @export var ANIM_CARD := 0.18    # a card (How to play, a Sin, the match log, the picker) fades in and rises
+## Stage 10d (Ben's card "As proposed (Rec.)", after 10c): the Notice motion, for layout A's cards (the target card, the
+## Hubris card, the seat card, the ledger card): a 0.22 s fade with a 24 pt rise, easing out, and a 0.14 s fade out;
+## Reduce Motion keeps the fades and drops the rise; still or headless, nothing moves.
+@export var NOTICE_IN := 0.22
+@export var NOTICE_RISE_PT := 24.0
+@export var NOTICE_OUT := 0.14
 ## Stage 8f, the Master moves the dice (MAIN_SCREEN_STAGES.md, "Stage 8f"; Ben: "These need to look like the master is
 ## doing the moving of the dice or teleporting them tbh"; card "Cast in a flare (Rec.)"). A rolled die appears where it
 ## lands in a small ember flare (_Ember), as if thrown there unseen, then settles, heavy and small: its face forms a
@@ -488,6 +494,8 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	howto.visible = card and chosen.size() != seats
 	dealt = not howto.visible
 	sin_card.visible = false
+	seat_card.visible = false
+	ledger_card.visible = false
 	log_card.visible = false
 	game_menu.visible = false
 	confirm_card.visible = false
@@ -1102,7 +1110,7 @@ func _on_notes_perf() -> void:
 
 ## The screen the player is on, in a word, for the readout's worst frame.
 func perf_where() -> String:
-	for pair in [[notes_card, "notes"], [pick_card, "Sin pick"], [main_menu, "main menu"], [game_menu, "Menu"], [log_card, "log"], [rules_page, "rules"], [sin_card, "Sin card"]]:
+	for pair in [[notes_card, "notes"], [pick_card, "Sin pick"], [main_menu, "main menu"], [game_menu, "Menu"], [log_card, "log"], [rules_page, "rules"], [sin_card, "Sin card"], [seat_card, "seat card"], [ledger_card, "ledger card"]]:
 		if pair[0] != null and pair[0].visible:
 			return pair[1]
 	if howto != null and howto.visible:
@@ -1625,7 +1633,7 @@ func _on_buy() -> void:
 		note = "You bought a die for %d. You roll it from your next turn." % int(s.cfg.die_cost)
 		event = ""
 		_log(s.turn, "bought a die for %d" % int(s.cfg.die_cost), before, snap)
-		_turn_step("Buy a die", s.seats[s.turn].points - before)
+		_turn_step("Buy a die", s.seats[s.turn].points - before, "You roll it from your next turn.")
 		flies.append({"from": "pot", "to": "bought", "face": 0})
 		var g := Rules.vig_seat(s, s.turn)
 		if g >= 0:
@@ -1721,11 +1729,16 @@ func _grasp_options() -> Array:
 	return out
 
 
-## A window tapped: a target while an ability is armed, else the Sin's card.
+## A window tapped: a target while an ability is armed; with nothing armed on the turn screen, the seat card (Stage 10d,
+## Ben's card "Seat card on a portrait (Rec.)"); else the Sin's card.
 func _on_window(i: int) -> void:
 	var info := _arm_info(i)
 	if info.get("target", false) or info.get("picked", false):
 		_on_target(i)
+	elif act.is_empty() and view == "turn" and s.phase != Rules.OVER and Sins.INFO.has(str(s.seats[i].sin)):
+		seat_show = i
+		seat_card.visible = true
+		_refresh()
 	else:
 		_on_sin(i)
 
@@ -1774,9 +1787,10 @@ func _spark_face() -> int:
 
 
 ## A change to the turn player's points after their roll: a row of the score ledger (Stage 7e B1; Stage 8g).
-func _turn_step(label: String, change: int) -> void:
+## why (Stage 10d): what it was, in a sentence, for the ledger card ("You roll it from your next turn.").
+func _turn_step(label: String, change: int, why := "") -> void:
 	if change != 0 and (s.phase == Rules.GAMBIT or s.phase == Rules.END):
-		turn_steps.append([label, change])
+		turn_steps.append([label, change, why])
 
 
 ## A signed amount in the score ledger: + or the minus sign ("+150", "−50").
@@ -1915,6 +1929,18 @@ func _fill_ledger(i: int, band_busy: bool) -> void:
 	tv.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tv.set_meta("ledger_total", int(lg.total))
 	_put(ledger_node, tv, Rect2(w * 0.5, y, w * 0.5, total_h))
+	# Stage 10d (Ben's card "Ledger card on TOTAL (Rec.)"): a tap on the ledger opens the turn explained; a tap area over its
+	# ink, 44 tall at least, while nothing else waits (no card in the band, nothing armed)
+	if not band_busy and act.is_empty():
+		var tb := Button.new()
+		tb.focus_mode = Control.FOCUS_NONE
+		_flat(tb)
+		tb.pressed.connect(_on_ledger_open)
+		tb.set_meta("key", "ledger_open")
+		tb.set_meta("words", "This turn, line by line")
+		btn["ledger_open"] = tb
+		var ink_h: float = y + total_h
+		_put(ledger_node, tb, Rect2(0, minf(0.0, ink_h - 44.0), w, maxf(ink_h, 44.0)))
 	var sum: int = int(lg.from)
 	for r in rows:
 		sum += int(r[1])
@@ -1926,7 +1952,7 @@ func _fill_ledger(i: int, band_busy: bool) -> void:
 func _ledger_ink(n: Control) -> Rect2:
 	var r := Rect2()
 	for c in n.get_children():
-		if c is Control and c.visible:
+		if c is Control and c.visible and not c is BaseButton:   # its tap area (Stage 10d) is not ink
 			r = c.get_global_rect() if r.size == Vector2.ZERO else r.merge(c.get_global_rect())
 	return r
 
@@ -2115,7 +2141,8 @@ func _step() -> void:
 			roll_after = s.seats[s.turn].points   # the swap settled the roll: this is the roll's own score
 		else:
 			# any later change to the turn player's points, whoever used the ability (Spark out of turn included)
-			_turn_step(SHORT.get(r.get("copied", act.key) if act.key == "grasp" else act.key, Sins.ability_name(act.key)), s.seats[s.turn].points - pts[s.turn])
+			var kk: String = r.get("copied", act.key) if act.key == "grasp" else act.key
+			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), s.seats[s.turn].points - pts[s.turn], ("%s: " % seat_name(by) if by != s.turn else "") + result_line(r, kk))
 			event += _log_refused(by, copy_refused, pts[by])
 			_log(by, words, pts[by], pts)
 			# Spark of Rage rerolled a die of the target's roll: the score shown is no longer the one the share was part of.
@@ -2911,7 +2938,7 @@ func _cards() -> void:
 	# the hint line goes while the Menu or a confirm card is over the turn screen: the card's edge cut it in half
 	# (Stage 7e, audit 3.9); it is back when the card closes
 	if title != null and is_instance_valid(title) and title.has_meta("hint"):
-		title.visible = not (game_menu.visible or confirm_card.visible)
+		title.visible = not (game_menu.visible or confirm_card.visible or (felt_card != null and is_instance_valid(felt_card)))
 	var top: Control = null
 	if notes_card.visible:
 		top = notes_card
@@ -2931,6 +2958,10 @@ func _cards() -> void:
 		top = howto
 	elif sin_card.visible:
 		top = sin_card
+	elif seat_card.visible:
+		top = seat_card
+	elif ledger_card.visible:
+		top = ledger_card
 	if top == null:
 		return
 	btn = {}
@@ -2947,12 +2978,14 @@ func _cards() -> void:
 		howto: _fill_howto()
 		rules_page: _fill_rules()
 		sin_card: _fill_sin_card()
+		seat_card: _fill_seat_card()
+		ledger_card: _fill_ledger_card()
 	pt_on = false
 
 
 ## What changed since the last redraw is shown moving: a new view fades in, a card put up rises.
 func _transitions() -> void:
-	var cards := [rules_page.visible, sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible, notes_card.visible]
+	var cards := [rules_page.visible, sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible, notes_card.visible, seat_card.visible, ledger_card.visible]
 	if animate and main_menu.visible and not seen_menu:
 		_menu_in()
 	seen_menu = main_menu.visible
@@ -2966,10 +2999,13 @@ func _transitions() -> void:
 	seen_view = vkey
 	if animate:
 		# the same order as cards (the first was howto, the setup page, while cards[0] is the rules page: Stage 7e)
-		var nodes := [rules_page, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card, notes_card]
+		var nodes := [rules_page, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card, notes_card, seat_card, ledger_card]
 		for i in nodes.size():
 			if cards[i] and not (seen_cards.size() > i and seen_cards[i]):
-				_card_in(nodes[i])
+				if nodes[i] == seat_card or nodes[i] == ledger_card:
+					_notice_in(nodes[i])   # Stage 10d: layout A's cards take the Notice motion
+				else:
+					_card_in(nodes[i])
 	seen_cards = cards
 	_effects()
 
@@ -3059,6 +3095,13 @@ func _build() -> void:
 	rules_page = _overlay(BG)
 	add_child(rules_page)
 	rules_page.visible = false
+	# Stage 10d: the seat card and the ledger card, over the dimmed turn screen (as the Menu), their panel on the felt
+	seat_card = _overlay(Color(0, 0, 0, 0.62))
+	add_child(seat_card)
+	seat_card.visible = false
+	ledger_card = _overlay(Color(0, 0, 0, 0.62))
+	add_child(ledger_card)
+	ledger_card.visible = false
 
 
 ## A card's label, in pixels of the 1080-wide screen: Garamond, or Cinzel for a heading.
@@ -3305,6 +3348,10 @@ func _hint_now(any_ability: bool) -> String:
 		var ah := _armed_hint()
 		if ah != "":
 			return ah
+	if act.is_empty():
+		for w in s.seats.size():
+			if spark_named(w) == s.turn:
+				return "%s may Spark your %d before you end your turn." % [sin_name(w), p.last_roll[_spark_die(s.turn)]]
 	if s.phase == Rules.FATE and p.purgatory:
 		return "Roll at least one 1, 2 or 3 to get out."
 	if s.phase == Rules.SWAP and act.is_empty():
@@ -4511,6 +4558,9 @@ func _page_turn() -> void:
 		for i in s.seats.size():
 			var ai := _arm_info(i)
 			dim_untargeted = dim_untargeted or ai.get("target", false) or ai.get("picked", false)
+	# Stage 10d: the target card holds what firing does on each player, so the strips show each seat's status meanwhile
+	var target_in := _target_seats()
+	felt_target = not target_in.is_empty()
 	for i in s.seats.size():
 		_put(board, _seat_v2(i, focus), lay.cols[i].column)
 	# the table: the score, the dice and the pot on one surface
@@ -4529,6 +4579,8 @@ func _page_turn() -> void:
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.set_meta("hint", true)
 	_put(ui, title, lay.hint)
+	# Stage 10d: the target card or the Hubris card on the felt, down over the hint's place (its sentence says it)
+	_felt_cards(ui, target_in)
 	# the tokens and the bottom button
 	buttons = Control.new()
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4728,6 +4780,15 @@ func _seat_v2(i: int, focus: int) -> Control:
 		state = "hit"
 	var win := _arch_window(i, c.window.size, state)
 	_put(col, win, Rect2(c.window.position - o, c.window.size))
+	if spark_named(i) >= 0:
+		# Stage 10d: Wrath's window glows while its Spark is named in its strip
+		var sg := _SparkGlow.new()
+		sg.col = SPARK_EMBER
+		sg.k = pt_k
+		sg.moving = not motion_held()
+		sg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sg.set_meta("spark_glow", true)
+		win.add_child(sg)
 	if info.get("target", false) or info.get("picked", false):
 		btn["target%d" % i] = win
 		var bw := str(info.get("badge", ""))
@@ -5056,7 +5117,7 @@ static func reduce_from(answer: int) -> bool:
 func _cue_targets() -> Array:
 	if s == null or view != "turn" or not v2_on or s.phase == Rules.OVER:
 		return ["", []]
-	if holding or sin_card.visible or game_menu.visible or log_card.visible or rules_page.visible or confirm_card.visible or notes_card.visible or main_menu.visible:
+	if holding or sin_card.visible or seat_card.visible or ledger_card.visible or game_menu.visible or log_card.visible or rules_page.visible or confirm_card.visible or notes_card.visible or main_menu.visible:
 		return ["hold", []]
 	if not act.is_empty():
 		if act.by != s.turn:
@@ -5296,6 +5357,8 @@ const STRIP_RIM := 4.0   # a framed strip: its words start this far in, points (
 
 func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	var p = s.seats[i]
+	if felt_target:
+		info = {}   # Stage 10d: what firing does is on the target card; the strip keeps the seat's status
 	var sz: Vector2 = lay.cols[i].strip.size
 	var box := PanelContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5312,15 +5375,35 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			var b := Button.new()
 			b.focus_mode = Control.FOCUS_NONE
 			Kit.button(b, "pill_pewter", sz.y * pt_k)   # pewter when idle as when armed: gold is only for the one thing to press now
-			var bl := _cinzel_label("Cancel" if armed_here else "Spark", 13, BONE, true)
+			# Stage 10d (Ben's card "All of it (Rec.)"): the die it would Spark named on the button ("Spark P1's 6"), on two
+			# lines where one does not fit; a tap Sparks it at once, with a warm glow round the button
+			var named: int = -1 if armed_here else spark_named(i)
+			var said := "Cancel" if armed_here else "Spark"
+			var shown := said
+			if named >= 0:
+				said = "Spark %s's %d" % [seat_tag(named), s.seats[named].last_roll[_spark_die(named)]]
+				shown = said if _cinzel_w(said, 13) <= px(sz.x - 16.0) else said.replace("Spark ", "Spark\n")
+			var bl := _cinzel_label(shown, 13, BONE, true)
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			bl.set_anchors_preset(Control.PRESET_FULL_RECT)
 			bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(bl)
-			b.pressed.connect(_on_ability.bind("spark", i))
+			if named >= 0:
+				var glow := _Ring.new()
+				glow.col = SPARK_EMBER
+				glow.radius = 100000
+				glow.k = pt_k
+				glow.pulse = 0.6
+				glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+				glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				glow.set_meta("spark_button_glow", true)
+				b.add_child(glow)
+				b.pressed.connect(_on_spark_named.bind(i, named))
+			else:
+				b.pressed.connect(_on_ability.bind("spark", i))
 			b.set_meta("key", "spark_out")
-			b.set_meta("words", bl.text)
+			b.set_meta("words", said)
 			btn["spark_out"] = b
 			if armed_here:
 				btn["back"] = b
@@ -5662,6 +5745,11 @@ func _table_v2(i: int) -> Control:
 			gone_face = int(fl.get("face", 0))
 	# Feast armed (or a Grasp copy of it): the die it will give up is marked before Confirm, with the points it gains
 	var feast_j: int = _feast_die(i) if not act.is_empty() and act.by == i and act_key() == "feast" and s.phase != Rules.FATE else -1
+	# Stage 10d: the die Wrath's Spark names on another's turn is ringed in the ember color
+	var spark_j := -1
+	for w in s.seats.size():
+		if spark_named(w) == i:
+			spark_j = _spark_die(i)
 	var fi := 0
 	for f in faces:
 		if fi == gone_at:
@@ -5696,6 +5784,9 @@ func _table_v2(i: int) -> Control:
 				_carve(dd, 1.0)   # it lands as his, and turns back with the release (_master_free)
 		if fi - 1 == feast_j:
 			_feast_tag(dd)
+		if fi - 1 == spark_j:
+			_ring(dd, SPARK_EMBER, px(2), true)
+			dd.set_meta("spark_ring", true)
 		shown_dice.append(dd)
 		flow.add_child(dd)
 	for k in empty:
@@ -6607,6 +6698,18 @@ var news: Array = []            # a seat: what happened to them since their last
 var copy_words := "Copy log"    # the log card's copy button
 var confirm_words := ["", "", "", "Keep playing", "danger"]   # the confirm card: title, words, the go-on button, the other button, the go-on button's kind
 var sin_show: Array = []        # the Sin card: title, sin, words
+# Stage 10d: layout A's cards
+var seat_card: Control          # a portrait tapped, nothing armed: that player now, since their last turn, their Sin card
+var seat_show := -1             # ... whose
+var seat_words := ""            # its words as shown, joined (the tests read it)
+var ledger_card: Control        # TOTAL tapped: the turn explained line by line
+var ledger_words := ""          # its rows as shown, " | " between (the tests read it)
+var felt_card: Control          # the card on the felt now: the target card or the Hubris card (null for none)
+var felt_seen := ""             # the moment the felt card shown last was for ("" for none): the same moment does not move again
+var felt_words: Array = []      # its title, sentence and lines (the tests read them)
+var felt_marks: Control         # the Hubris card's ten marks
+var target_rows: Array = []     # the target card's rows: {seat, words, node}
+var felt_target := false        # the target card is up: the strips show each seat's status (the card holds what firing does)
 
 
 ## A line for this seat's pass page.
@@ -6698,6 +6801,14 @@ func _pb_title(words: String, col := BONE, pt := 20.0) -> Label:
 func _pb_text(words: String, col := BONE) -> Label:
 	var l := _garamond_label(words, 16, col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+## A wrapped label given its width (layout points) where it is made (Stage 10d). A card placed on its own (not in a page's
+## column) is never fitted again by a parent: a wrapped label with no width first reports one word a line, the panel grows
+## to that height and never shrinks back. With its width set, its first height is its real one.
+func _wpt(l: Label, wpt: float) -> Label:
+	l.custom_minimum_size.x = px(wpt)
 	return l
 
 
@@ -7792,6 +7903,596 @@ func _fill_sin_card() -> void:
 	# points at least, so a pool 240 tall from the card's top has its middle on the card whatever its words
 	card.set_meta("subject", true)
 	_page_bg(sin_card, Rect2((lay.w - _pb_width()) / 2.0, 6.0, _pb_width(), 240.0))
+
+
+# ---- Stage 10d, first half: layout A's cards (MAIN_SCREEN_STAGES.md, Ben's cards "After 10c"; the designs are
+# build/main_screen/stage10c/mockups/: target, seatcard, ledgercard, spark, hubris)
+
+const SPARK_EMBER := Color(1.0, 0.56, 0.22)   # Spark on another's turn: the ring on the die it names, the glow on its button and Wrath's window
+
+
+## A card put up takes the Notice motion (Ben's card "As proposed (Rec.)", after 10c): it fades in over NOTICE_IN, and the
+## part that holds its words (meta "riser", else the card) rises NOTICE_RISE_PT into place, easing out. Reduce Motion: the
+## fade only. Still or headless: nothing.
+func _notice_in(card: Control) -> void:
+	if not animate or card == null:
+		return
+	card.modulate.a = 0.0
+	var t := card.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(card, "modulate:a", 1.0, NOTICE_IN)
+	if reduce_motion:
+		return
+	var r: Control = card
+	if card.has_meta("riser") and is_instance_valid(card.get_meta("riser")):
+		r = card.get_meta("riser")
+	var home: float = r.position.y
+	r.position.y = home + NOTICE_RISE_PT * pt_k
+	t.tween_property(r, "position:y", home, NOTICE_IN)
+
+
+## A card over the table closes with a NOTICE_OUT fade (its buttons off while it fades), then the table is drawn again.
+## Still or headless it goes at once.
+func _notice_close(card: Control) -> void:
+	if not animate or not card.visible:
+		card.visible = false
+		_refresh()
+		return
+	for b in _buttons_in(card):
+		b.disabled = true
+	var t := card.create_tween()
+	t.tween_property(card, "modulate:a", 0.0, NOTICE_OUT)
+	t.tween_callback(func():
+		card.visible = false
+		card.modulate.a = 1.0
+		_refresh())
+
+
+## A card's column over the turn screen's table (the seat card, the ledger card): the kit's pewter panel, as wide as the
+## table, its foot on the table's foot, growing up as its words need. Returns its column; the card's riser is the holder.
+func _pb_low(card: Control) -> VBoxContainer:
+	var holder := VBoxContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_theme_constant_override("separation", 0)
+	var top := 6.0
+	_put(card, holder, Rect2(lay.table.position.x, top, lay.table.size.x, lay.table.end.y - top))
+	_pb_spacer(holder)
+	var pc := PanelContainer.new()
+	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	holder.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(10))
+	pc.add_child(v)
+	card.set_meta("riser", holder)
+	return v
+
+
+func _on_seat_sin() -> void:
+	seat_card.visible = false
+	_on_sin(seat_show)
+
+
+func _on_seat_close() -> void:
+	_notice_close(seat_card)
+
+
+func _on_ledger_open() -> void:
+	ledger_card.visible = true
+	_refresh()
+
+
+func _on_ledger_close() -> void:
+	_notice_close(ledger_card)
+
+
+## The seat card's NOW lines: what holds for this player now, in full sentences.
+func _seat_now(i: int) -> Array:
+	var p = s.seats[i]
+	var out := []
+	if p.purgatory:
+		out.append("In Purgatory: one 1, 2 or 3 on their next roll gets them out.")
+	if p.lethargic:
+		var by := ""
+		for j in s.seats.size():
+			if j != i and s.seats[j].sin == "sloth":
+				by = " (%s's Lethargic Aura)" % seat_name(j)
+		out.append("Slowed: on their next turn one die is rolled twice and the lower kept%s." % by)
+	if p.sin == "pride" and p.armed and not p.purgatory:
+		out.append("Armed: the first player to use an ability on them loses %d (Superiority)." % int(s.cfg.superiority_loss))
+	for l in s.loans:
+		if l.owner == i:
+			out.append("Lent a die to %s." % seat_name(l.taker))
+		elif l.taker == i:
+			out.append("Holding a die from %s." % seat_name(l.owner))
+	if p.sin == "wrath" and p.spark_used:
+		out.append("Spark of Rage is used this round.")
+	return out
+
+
+## The seat card (Ben's card "Seat card on a portrait (Rec.)"): the player's window, name and standing, what holds for them
+## now, what happened to them since their last turn (the pass page's lines), then Sin card and Close.
+func _fill_seat_card() -> void:
+	var i := seat_show
+	if i < 0 or i >= s.seats.size():
+		return
+	var p = s.seats[i]
+	var v := _pb_low(seat_card)
+	var inner: float = lay.table.size.x - 2.0 * Kit.PANEL_PAD.x
+	var all: Array = []
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", px(12))
+	var art := _pb_art(str(p.sin), 64.0)
+	art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	head.add_child(art)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", px(4))
+	head.add_child(col)
+	var nm := _wpt(_pb_title(seat_name(i).to_upper(), SEAT_COLORS[i], 24.0), inner - 76.0)   # engraved in the seat's color, as on the pass page
+	col.add_child(nm)
+	var sub := "%s · %d points · %s" % [sin_name(i), p.points, dice_text(p.dice)]
+	col.add_child(_wpt(_pb_text(sub, MUTED), inner - 76.0))
+	all.append_array([nm.text, sub])
+	v.add_child(head)
+	for sec in [["NOW", _seat_now(i)], ["SINCE THEIR LAST TURN", news[i] if i < news.size() else []]]:
+		if sec[1].is_empty():
+			continue
+		var blk := VBoxContainer.new()
+		blk.add_theme_constant_override("separation", px(2))
+		blk.add_child(_wpt(_pb_title(sec[0], Kit.ink("label"), 13.0), inner))
+		all.append(sec[0])
+		for line in sec[1]:
+			blk.add_child(_wpt(_pb_text(str(line)), inner))
+			all.append(str(line))
+		v.add_child(blk)
+	var sb := _pb_button("seat_sin", "Sin card", _on_seat_sin, "outline")
+	var cb := _pb_button("seat_close", "Close", _on_seat_close, "main")
+	v.add_child(_pb_row([sb, cb]))
+	seat_words = " ".join(all)
+
+
+## How each die of a roll scored, in a sentence: "The 4 scores 40, the 5 scores 50; the 1 scores nothing.", the same faces
+## together ("the two 5s score 50 each").
+func roll_words(faces: Array) -> String:
+	var order := []
+	var cnt := {}
+	for f in faces:
+		if not cnt.has(f):
+			order.append(f)
+			cnt[f] = 0
+		cnt[f] += 1
+	var nums := ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+	var hi := []
+	var lo := []
+	for f in order:
+		var c: int = cnt[f]
+		var name: String = "the %d" % f if c == 1 else "the %s %ds" % [nums[mini(c, 9)], f]
+		var sc := Rules.face_score(s.cfg, f)
+		if sc > 0:
+			hi.append(name + (" scores %d" % sc if c == 1 else " score %d each" % sc))
+		else:
+			lo.append([name, c])
+	var lo_s := ""
+	if not lo.is_empty():
+		var names: Array = lo.map(func(x): return x[0])
+		lo_s = names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1]
+		lo_s += " scores nothing" if lo.size() == 1 and lo[0][1] == 1 else " score nothing"
+	var out: String = ", ".join(hi)
+	if lo_s != "":
+		out = lo_s if out == "" else out + "; " + lo_s
+	return (out.left(1).to_upper() + out.substr(1) + ".") if out != "" else ""
+
+
+## The ledger card (Ben's card "Ledger card on TOTAL (Rec.)"): the turn explained line by line: From, the roll with each
+## die's score, each later change with what it was, the rule and TOTAL; Close.
+func _fill_ledger_card() -> void:
+	var i: int = s.turn
+	var lg := ledger(i)
+	var v := _pb_low(ledger_card)
+	var inner: float = lay.table.size.x - 2.0 * Kit.PANEL_PAD.x
+	var parts: Array = []
+	var t := _wpt(_pb_title("THIS TURN"), inner)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	parts.append(t.text)
+	var add_row := func(label: String, amount: String, why: Array) -> void:
+		var blk := VBoxContainer.new()
+		blk.add_theme_constant_override("separation", 0)
+		var r := HBoxContainer.new()
+		var a := _garamond_label(label, 20, BONE)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(a)
+		var b := _garamond_label(amount, 20, BONE)
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		r.add_child(b)
+		blk.add_child(r)
+		parts.append(label + " " + amount)
+		for w in why:
+			if str(w) != "":
+				blk.add_child(_wpt(_pb_text(str(w), MUTED), inner))
+				parts.append(str(w))
+		v.add_child(blk)
+	add_row.call("From", str(lg.from), [])
+	var faces: Array = last_r.get("faces", s.seats[i].last_roll)
+	var note := _roll_note(i)
+	var notes := [roll_words(faces)]
+	if note != "":
+		for n in note.split(" · ", false):
+			notes.append(n.left(1).to_upper() + n.substr(1) + ".")
+	add_row.call("Roll: " + ", ".join(faces.map(func(f): return str(f))), _signed_line(int(lg.rows[0][1])), notes)
+	for st in turn_steps:
+		add_row.call(str(st[0]), _signed_line(int(st[1])), [str(st[2]) if st.size() > 2 else ""])
+	var rule := ColorRect.new()
+	rule.color = Color(MUTED, 0.6)
+	rule.custom_minimum_size = Vector2(0, maxf(1.0, px(1)))
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(rule)
+	var tr := HBoxContainer.new()
+	var tw := _cinzel_label("TOTAL", LEDGER_TOTAL_WORD_PT, Kit.ink("label"), true)
+	tw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tw.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tr.add_child(tw)
+	var tv := _cinzel_label(str(lg.total), LEDGER_TOTAL_PT, Kit.ink("score"), true)
+	tv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tr.add_child(tv)
+	v.add_child(tr)
+	parts.append("TOTAL %d" % int(lg.total))
+	v.add_child(_pb_button("ledger_close", "Close", _on_ledger_close, "main"))
+	ledger_words = " | ".join(parts)
+
+
+## The seats the target card has a row for, when an ability that picks a player is armed on the turn screen: every seat
+## whose window takes part (a target, Picked, or refused with a reason), when at least one can be picked. [] otherwise.
+func _target_seats() -> Array:
+	if act.is_empty() or view != "turn" or s.phase == Rules.OVER:
+		return []
+	var out := []
+	var any := false
+	for i in s.seats.size():
+		var ai := _arm_info(i)
+		if ai.get("target", false) or ai.get("picked", false):
+			any = true
+			out.append(i)
+		elif ai.has("why"):
+			out.append(i)
+	return out if any else []
+
+
+## The target card's sentence: what the ability does, in full.
+func _target_sentence(k: String) -> String:
+	var cfg: Dictionary = s.cfg
+	match k:
+		"strike":
+			return "They choose: lose %d, or lend you a die %s." % [int(cfg.strike_loss), loan_words(int(cfg.strike_rounds))]
+		"deal":
+			return "They choose: pay you %d, or lend you a die %s." % [int(cfg.deal_pay), loan_words(int(cfg.deal_rounds))]
+		"bite":
+			return "Take %d of their points." % int(cfg.bite_steal)
+		"aura":
+			return "Next turn they roll one die twice and keep the lower. You gain %d." % int(cfg.aura_gain)
+		"spark":
+			return "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 they lose %d." % int(cfg.spark_loss)
+		"whisper":
+			return "Your lowest die swaps for their highest before your roll is scored."
+		"allure":
+			var a: Dictionary = act.args
+			if a.has("pick_a") and a.has("pick_b"):
+				return "Both picked a %d: pick whose die you keep." % s.seats[a.a].last_roll[a.pick_a]
+			return "Pick two players who share a number. On a secret match you keep one die, else they swap."
+	return ""
+
+
+## A target card row's words: what picking this player does, or why they cannot be picked.
+func _target_row_words(k: String, i: int, info: Dictionary) -> String:
+	if info.has("why"):
+		return str(info.why)
+	if info.get("picked", false):
+		return "Picked"
+	var q = s.seats[i]
+	var sup: int = int(s.cfg.superiority_loss) if q.sin == "pride" and q.armed and not q.purgatory else 0
+	if sup > 0 and k != "allure":
+		return "Superiority: %s lose%s %d too" % (["you", "", sup] if act.by == s.turn else [sin_name(act.by), "s", sup])
+	match k:
+		"strike":
+			return "Lose %d or lend a die" % int(s.cfg.strike_loss)
+		"deal":
+			return "Pay %d or lend a die" % int(s.cfg.deal_pay)
+		"bite":
+			return "Take %d" % mini(int(s.cfg.bite_steal), q.points)
+		"aura":
+			return "Slowed next turn"
+	# Spark, Whisper, Allure and the rest: the words the windows' badges have said since Stage 7e (Reroll 6, +60: your 1
+	# for 6, Shares a 2), capitalized
+	var bw := str(info.get("badge", ""))
+	return bw.left(1).to_upper() + bw.substr(1)
+
+
+## The target card (Ben's card "Target card from the button (Rec.)"): on the felt, under the name line, while an ability that
+## picks a player is armed: the ability and its cost, what it does, then a row for each player: their window, tag and
+## points in their seat color, what picking them does or why not, and PICK (pewter; off with a reason, lit once picked).
+## The windows still take the tap. Its rows are the ones the windows show; nothing is decided here.
+func _target_card(seats_in: Array, r: Rect2) -> Control:
+	var k := act_key()
+	var cost: int = 0 if act.key == "grasp" else Rules.cost_now(s, act.by, act.key)
+	var title_w: String = Sins.ability_name(k).to_upper()
+	if cost > 0:
+		title_w += " · %d" % cost
+	elif Rules.free_attack(s, act.by, act.key):
+		title_w += " · FREE"
+	var sentence := _target_sentence(k)
+	var pc := PanelContainer.new()
+	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	pc.set_meta("felt_card", "target")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(8))
+	pc.add_child(v)
+	var inner_w: float = r.size.x - 2.0 * Kit.PANEL_PAD.x
+	var inner_h: float = r.size.y - 2.0 * Kit.PANEL_PAD.y
+	var t := _wpt(_pb_title(title_w), inner_w)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	# its height: the title, the sentence, the rows; where the card is short the rows are 44 (a PICK's height), then
+	# the sentence goes
+	var title_h: float = _text_h(_pb_title(title_w), inner_w)
+	var sent_h: float = _text_h(_pb_text(sentence), inner_w) if sentence != "" else 0.0
+	var row_h := 52.0
+	var n: int = seats_in.size()
+	var gap := 8.0
+	var need := func(with_s: bool, rh: float, g: float) -> float:
+		return title_h + (g + sent_h if with_s else 0.0) + n * (g + rh)
+	var with_sentence: bool = sentence != ""
+	if need.call(with_sentence, row_h, gap) > inner_h:
+		row_h = 44.0
+	if with_sentence and need.call(true, row_h, gap) > inner_h:
+		with_sentence = false
+		if need.call(false, 52.0, gap) <= inner_h:
+			row_h = 52.0
+	if need.call(with_sentence, row_h, gap) > inner_h:
+		gap = 4.0   # the SE's short felt
+		v.add_theme_constant_override("separation", px(gap))
+	if need.call(with_sentence, row_h, gap) > inner_h:
+		push_error("the target card: %d rows do not fit the felt (%.0f of %.0f pt)" % [n, need.call(with_sentence, row_h, gap), inner_h])
+	felt_words = [title_w, sentence if with_sentence else ""]
+	if with_sentence:
+		var sl := _wpt(_pb_text(sentence, MUTED), inner_w)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(sl)
+	target_rows = []
+	var pick_w := 84.0
+	for i in seats_in:
+		var info := _arm_info(i)
+		var words := _target_row_words(k, i, info)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", px(10))
+		row.custom_minimum_size = Vector2(0, row_h * pt_k)
+		row.set_meta("target_row", i)
+		var art_w: float = 34.0 * row_h / 52.0
+		# the window beside the words where both fit on one line; else the words have the row
+		var room: float = inner_w - pick_w - 10.0
+		var words_w: float = room
+		if garamond.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x <= px(room - art_w - 10.0):
+			words_w = room - art_w - 10.0
+			var art := _pb_art(str(s.seats[i].sin), art_w)
+			if info.has("why"):
+				art.modulate = Color(1, 1, 1, 0.4)
+			row.add_child(art)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 0)
+		var nm := _cinzel_label("%s · %d" % [seat_tag(i), s.seats[i].points], 16, SEAT_COLORS[i], true)
+		col.add_child(nm)
+		var wl := _wpt(_garamond_label(words, 16, MUTED if info.has("why") else BONE), words_w)
+		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(wl)
+		row.add_child(col)
+		var picked: bool = info.get("picked", false)
+		var b := _pb_button("pick%d" % i, "Picked" if picked else "Pick", _on_target.bind(i), "chosen" if picked else "outline", 44.0)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.custom_minimum_size.x = pick_w * pt_k
+		if info.has("why"):
+			b.disabled = true
+			b.modulate = Color(1, 1, 1, 0.45)
+		b.set_meta("words", "%s · %s" % [seat_tag(i), words])
+		row.add_child(b)
+		v.add_child(row)
+		target_rows.append({"seat": i, "words": words, "node": row})
+	return pc
+
+
+## Hubris's odds as words for the ten marks: n in 10 to win and the rest to lose, "Under 1 in 10" and "Over 9 in 10" at
+## the ends, so the two lines always add up to the marks.
+func odds_words(pct: int) -> Array:
+	var n: int = int(round(pct / 10.0))
+	if n == 0 and pct > 0:
+		return ["Under 1 in 10", "Over 9 in 10"]
+	if n == 10 and pct < 100:
+		return ["Over 9 in 10", "Under 1 in 10"]
+	return ["About %d in 10" % n, "About %d in 10" % (10 - n)]
+
+
+## The Hubris card (Ben's card "Marks + words (Rec.)"): on the felt from the line under the score while Hubris is armed before the
+## roll: HUBRIS, what the roll must beat and with how many dice, ten marks with the chance to win filled, and the two
+## outcomes in words.
+func _hubris_card(r: Rect2) -> Control:
+	var p = s.seats[s.turn]
+	var bar := Rules.hubris_target(s)
+	var n_seats: int = s.seats.size()
+	var prev: int = (s.turn + n_seats - 1) % n_seats
+	var pct := hubris_odds(p.dice, bar, p.lethargic)
+	var ow := odds_words(pct)
+	var sentence := "Beat %d with your %s." % [bar, dice_text(p.dice)]
+	if not s.seats[prev].last_roll.is_empty() and bar == int(s.seats[prev].last_score):
+		sentence = "Beat %d (%s's last roll) with your %s." % [bar, seat_name(prev), dice_text(p.dice)]
+	var pc := PanelContainer.new()
+	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	pc.set_meta("felt_card", "hubris")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(8))
+	pc.add_child(v)
+	var inner_w: float = r.size.x - 2.0 * Kit.PANEL_PAD.x
+	var t := _wpt(_pb_title("HUBRIS"), inner_w)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var sl := _wpt(_pb_text(sentence), inner_w)
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sl)
+	var marks := _Marks.new()
+	marks.count = 10
+	marks.filled = int(round(pct / 10.0))
+	marks.on = GOLD
+	marks.off = MUTED
+	marks.k = pt_k
+	marks.custom_minimum_size = Vector2(0, 24.0 * pt_k)
+	marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(marks)
+	felt_marks = marks
+	var win := "%s: the roll scores %d more." % [ow[0], int(s.cfg.hubris_win_add)]
+	var lose := "%s: it scores 0." % ow[1]
+	for line in [win, lose]:
+		var l := _wpt(_pb_text(line), inner_w)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	felt_words = ["HUBRIS", sentence, win, lose]
+	var need: float = _text_h(_pb_title("HUBRIS"), r.size.x - 2.0 * Kit.PANEL_PAD.x) + 4.0 * 8.0 + 24.0 + _text_h(_pb_text(sentence), r.size.x - 2.0 * Kit.PANEL_PAD.x) + 2.0 * PB_LINE
+	if need > r.size.y - 2.0 * Kit.PANEL_PAD.y:
+		push_error("the Hubris card does not fit the felt (%.0f of %.0f pt)" % [need, r.size.y - 2.0 * Kit.PANEL_PAD.y])
+	return pc
+
+
+## Ten marks in a row: the first `filled` gold, the rest outlined (drawn: not one more box on the table).
+class _Marks extends Control:
+	var count := 10
+	var filled := 0
+	var on := Color.WHITE
+	var off := Color.GRAY
+	var k := 1.0
+	func _draw() -> void:
+		var gap: float = 6.0 * k
+		var side: float = minf(size.y, (size.x - gap * (count - 1)) / count)
+		var x0: float = (size.x - (side * count + gap * (count - 1))) / 2.0
+		for j in count:
+			var sb := StyleBoxFlat.new()
+			sb.set_corner_radius_all(int(round(4.0 * k)))
+			if j < filled:
+				sb.bg_color = on
+			else:
+				sb.bg_color = Color(0, 0, 0, 0)
+				sb.border_color = Color(off, 0.8)
+				sb.set_border_width_all(maxi(1, int(round(1.5 * k))))
+			draw_style_box(sb, Rect2(x0 + j * (side + gap), (size.y - side) / 2.0, side, side))
+
+
+## The felt's card for this build of the turn screen, placed on the controls layer, and its Notice motion: it rises in
+## when it is new; the one it replaces fades out where it was (a ghost of the last page's card, its buttons off).
+func _felt_cards(ui: Control, seats_in: Array) -> void:
+	var old: Control = felt_card if felt_card != null and is_instance_valid(felt_card) else null
+	felt_card = null
+	felt_words = []
+	felt_marks = null
+	target_rows = []
+	var key := ""
+	var tbl: Rect2 = lay.table
+	# the foot: the hint's foot where the hint is under the table (every layout today), else the table's
+	var foot: float = lay.hint.end.y if lay.hint.position.y >= tbl.end.y - 0.5 else tbl.end.y
+	if not seats_in.is_empty():
+		var top: float = tbl.position.y + lay.t_score.position.y
+		var r := Rect2(tbl.position.x, top, tbl.size.x, foot - top)
+		felt_card = _target_card(seats_in, r)
+		_put(ui, felt_card, r)
+		key = "target:%s:%d:%d" % [act.key, int(act.by), s.turn_count]
+	elif s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and act_key() == "hubris":
+		var top2: float = tbl.position.y + lay.t_from.position.y
+		var r2 := Rect2(tbl.position.x, top2, tbl.size.x, foot - top2)
+		felt_card = _hubris_card(r2)
+		_put(ui, felt_card, r2)
+		key = "hubris:%d" % s.turn_count
+	if felt_card != null and title != null and is_instance_valid(title) and title.has_meta("hint"):
+		title.visible = false   # the card is over the hint's place and says what it would
+	if key != felt_seen and animate:
+		if felt_card != null:
+			_notice_in(felt_card)
+		if old != null and felt_seen != "":
+			var par := old.get_parent()
+			if par != null:
+				par.remove_child(old)
+			ui.add_child(old)
+			old.set_meta("felt_ghost", true)
+			old.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for b in _buttons_in(old):
+				b.disabled = true
+				b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var tw := old.create_tween()
+			tw.tween_property(old, "modulate:a", 0.0, NOTICE_OUT)
+			tw.tween_callback(old.queue_free)
+	felt_seen = key
+
+
+## Spark of Rage on another player's turn, named (Ben's card "All of it (Rec.)"): the seat Wrath's strip names, the turn
+## player, when Wrath (seat i, not the turn player) may Spark their roll of this turn now and it shows a 5 or 6; -1 if
+## not. Other targets (a rival's older roll) keep the old way: Spark arms and a window is tapped.
+func spark_named(i: int) -> int:
+	if s == null or i < 0 or i >= s.seats.size() or i == s.turn or view != "turn" or not act.is_empty():
+		return -1
+	if s.seats[i].sin != "wrath" or (s.phase != Rules.GAMBIT and s.phase != Rules.END):
+		return -1
+	var t: int = s.turn
+	var j := _spark_die(t)
+	if j < 0 or Rules.block(s, "spark", {"by": i, "target": t, "index": j}) != "":
+		return -1
+	# named only when the turn player is its one target: with another player's roll open to it too, naming one would
+	# hide the other, so it arms and a player is picked as before
+	for o in s.seats.size():
+		if o != i and o != t:
+			var jo := _spark_die(o)
+			if jo >= 0 and Rules.block(s, "spark", {"by": i, "target": o, "index": jo}) == "":
+				return -1
+	return t
+
+
+## SPARK P1's 6 tapped: Spark of Rage on that die, at once.
+func _on_spark_named(by: int, t: int) -> void:
+	if spark_named(by) != t:
+		_refresh()
+		return
+	_on_ability("spark", by, {"target": t, "index": _spark_die(t)})
+	_step()
+
+
+## The ember glow on Wrath's window while its Spark is named in the strip: a warm light round the arch and a few embers
+## rising over it. Drawn, no picture; held still (the embers at rest) while motion is held.
+class _SparkGlow extends Control:
+	var col := Color(1.0, 0.56, 0.22)
+	var k := 1.0
+	var t := 0.0
+	var moving := false
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _ready() -> void:
+		set_process(moving)
+	func _process(d: float) -> void:
+		t += d
+		queue_redraw()
+	func _arch(inset: float) -> PackedVector2Array:
+		var r: float = size.x / 2.0 - inset
+		var c := Vector2(size.x / 2.0, size.x / 2.0)
+		var pts := PackedVector2Array()
+		pts.append(Vector2(inset, size.y - inset))
+		for n in 33:
+			var a: float = PI + PI * n / 32.0
+			pts.append(c + Vector2(cos(a), sin(a)) * r)
+		pts.append(Vector2(size.x - inset, size.y - inset))
+		pts.append(pts[0])
+		return pts
+	func _draw() -> void:
+		for n in 3:
+			draw_polyline(_arch(-(1.5 + 2.5 * n) * k), Color(col, 0.30 - 0.08 * n), 2.5 * k, true)
+		for e in 7:
+			var ph: float = fmod(t * 0.3 + e / 7.0, 1.0) if moving else fmod(e * 0.37, 1.0)
+			var x: float = size.x * (0.15 + 0.7 * fmod(e * 0.618, 1.0))
+			var y: float = size.x * 0.22 - ph * size.x * 0.32
+			draw_circle(Vector2(x, y), 1.6 * k, Color(col.lightened(0.35), 0.85 * sin(ph * PI)))
 
 
 ## The match log card: every move, newest first, scrolling; Copy log and Close.
