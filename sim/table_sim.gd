@@ -58,6 +58,26 @@
 ##   (not 1) from round 5 on.
 ## - tchoice=bot,cheap: what a Cut a Deal target chooses. bot: as before (points with 150 or more, else a die). cheap: the
 ##   one that costs it less, counting a die lent as 25 a turn (points on a tie); a die only if it can spare one.
+## Stage 10b part 2 options (the sim only; the game is unchanged; Ben's notes after a 0.34.1 match, 2026-12-08), each a
+## row against "base" (as built):
+## - vig=base,empty_pay,always_pay,empty_move: The Vig also pays Greed 20 (cfg.vig) when another player pays points for
+##   an ability (a Tier 2 cost actually paid, Jealous Grasp's included; not a free one), once the supply is empty
+##   (empty_pay) or always (always_pay); or, once the supply is empty, when a die changes hands between two other
+##   players (Vengeful Strike's lent die, Entangling Allure's taken die: empty_move). A Greed in Purgatory gets nothing,
+##   as for a die bought.
+## - hubris=base,half,half_few,scale: a failed Hubris scores half the roll (rounded down to 10) instead of 0 (half); the
+##   same only while Pride rolls 3 dice or fewer (half_few); or the number to beat is scaled by Pride's dice over the dice
+##   of the roll it is beating (the previous player's last roll), rounded to 10 (scale). The bot declares Hubris when
+##   the number to beat (scaled, for scale) is under 20 a die, as before.
+## - purg=base,no56_4,no56_5,tithe,tithe3: a roll with no 5 or 6 also sends a player into Purgatory once they roll 4 or more dice
+##   (no56_4) or 5 or more (no56_5), not on an escape roll; or the Master's tithe: the first roll that takes a player to
+##   500 or more, and the first to 750 or more, makes them roll one more die, and on a 1 or 2 they go into Purgatory
+##   (their points stay; the turn ends as a fall's does); tithe3, the same on a 1, 2 or 3. A fall by these rules takes back what that roll scored (the
+##   tithe's does not). "Purgatory visits ... a match" in the report counts the falls.
+## - late=base,strike_round,strike_lead,spark2: Vengeful Strike's loss 50 plus 10 a round after the first (round 9: 130)
+##   (strike_round); 50 plus a fifth of the target's lead over Wrath, rounded to 10 (strike_lead); Spark of Rage rerolls
+##   two of the target's dice showing 5 or 6 (6s first) in the final round (spark2). The bots weigh Strike and Spark with
+##   the option's numbers.
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -97,6 +117,13 @@ var deal_opt := "base"    # Stage 10b: base, grow10, share10, share10_50, lend2l
 var tchoice := "bot"      # Stage 10b: bot, cheap
 var deal_pay0 := 50       # this row's Cut a Deal payment and lend before deal_opt
 var deal_rounds0 := 1
+var vig_opt := "base"     # Stage 10b part 2: base, empty_pay, always_pay, empty_move
+var hubris_opt := "base"  # Stage 10b part 2: base, half, half_few, scale
+var purg_opt := "base"    # Stage 10b part 2: base, no56_4, no56_5, tithe
+var late_opt := "base"    # Stage 10b part 2: base, strike_round, strike_lead, spark2
+var strike_loss0 := 50    # this row's Vengeful Strike loss before late_opt
+var tithed := {}          # purg=tithe: this match's [seat, mark] tithes already rolled
+var late_uses := {}       # this match: round -> {ability key -> uses} for Spark of Rage and Vengeful Strike
 var lock := true          # r27 with lock=0: rule b (the lock at 1000) left out
 var one_used := false     # r27: the turn player has used their one ability this turn
 var locked := {}          # r27: this match's locked seats        # this match: round -> [attacks used, abilities used]
@@ -115,6 +142,10 @@ func _initialize() -> void:
 	var allure_list := ["base"]
 	var deal_list2 := ["base"]
 	var tchoice_list := ["bot"]
+	var vig_list := ["base"]
+	var hubris_list := ["base"]
+	var purg_list := ["base"]
+	var late_list := ["base"]
 	var arow_list := ["A"]   # out=<name>: the report goes to build/sim_step1/<name>_<seed>.txt
 	var over := {}
 	for a in OS.get_cmdline_user_args():
@@ -138,6 +169,10 @@ func _initialize() -> void:
 			"allure": allure_list = Array(kv[1].split(","))
 			"deal": deal_list2 = Array(kv[1].split(","))
 			"tchoice": tchoice_list = Array(kv[1].split(","))
+			"vig": vig_list = Array(kv[1].split(","))
+			"hubris": hubris_list = Array(kv[1].split(","))
+			"purg": purg_list = Array(kv[1].split(","))
+			"late": late_list = Array(kv[1].split(","))
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -164,13 +199,21 @@ func _initialize() -> void:
 							for al in allure_list:
 								for dlo in deal_list2:
 									for tc in tchoice_list:
-										allure_opt = al
-										deal_opt = dlo
-										tchoice = tc
-										var o2: Dictionary = o.duplicate()
-										if al == "free":
-											o2["allure_cost"] = 0
-										out.append_array(_row(n, ps, matches, seed_value, o2, md))
+										for vo in vig_list:
+											for ho in hubris_list:
+												for po in purg_list:
+													for lo in late_list:
+														allure_opt = al
+														deal_opt = dlo
+														tchoice = tc
+														vig_opt = vo
+														hubris_opt = ho
+														purg_opt = po
+														late_opt = lo
+														var o2: Dictionary = o.duplicate()
+														if al == "free":
+															o2["allure_cost"] = 0
+														out.append_array(_row(n, ps, matches, seed_value, o2, md))
 	var text := "\n".join(out)
 	print(text)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/sim_step1"))
@@ -209,6 +252,9 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var cfg := Config.merged(cfg_over)
 	deal_pay0 = int(cfg.deal_pay)
 	deal_rounds0 = int(cfg.deal_rounds)
+	strike_loss0 = int(cfg.strike_loss)
+	var late_third := [0, 0, 0, 0]   # Stage 10b part 2: Spark of Rage and Vengeful Strike uses in each match's last third, and their points (Wrath's, the targets')
+	var wrath_matches := 0
 	var wins := {}
 	var seen := {}
 	var seat_wins := []
@@ -245,6 +291,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		by_round = {}
 		whisper_last = {}
 		locked = {}
+		tithed = {}
+		late_uses = {}
 		var fseat := -1         # the final round's leader when it began, this round
 		var fknocked := false
 		var ep := {}            # seat -> [dice at entry, turns missed] while in Purgatory
@@ -261,11 +309,14 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			if ps != "plain":
 				_before_roll(s)
 			var was_in: bool = p.purgatory
+			var pts_before: int = p.points
 			var r: Dictionary = Rules.roll(s)
 			if s.phase == Rules.SWAP:
 				r = _whisper(s)
 				if r.is_empty():
 					r = Rules.settle(s)
+			_hubris_opt(s, r)
+			_purg_opt(s, r, was_in, pts_before)
 			_credit_roll(s, r)
 			rolls += 1
 			if p.purgatory:
@@ -339,6 +390,15 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		var rr: int = s.round_number
 		var third: int = maxi(1, rr / 3)
 		third_turns += third * n
+		for q in s.seats:
+			if q.sin == "wrath":
+				wrath_matches += 1
+		for rd in late_uses:
+			if rd > rr - third:
+				late_third[0] += late_uses[rd].get("spark", 0)
+				late_third[1] += late_uses[rd].get("strike", 0)
+				late_third[2] += late_uses[rd].get("spark_pts", 0)
+				late_third[3] += late_uses[rd].get("strike_pts", 0)
 		for rd in by_round:
 			if rd <= third:
 				use_first[0] += by_round[rd][0]
@@ -384,7 +444,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var fair := 100.0 / n
 	var lines := PackedStringArray()
 	lines.append("")
-	lines.append("-- allure %s, deal %s, target choice %s" % [allure_opt, deal_opt, tchoice])
+	lines.append("-- allure %s, deal %s, target choice %s, vig %s, hubris %s, purg %s, late %s" % [allure_opt, deal_opt, tchoice, vig_opt, hubris_opt, purg_opt, late_opt])
 	lines.append("== %d players, %s, attack %s, row %s, whisper rest %s, mode %s, deals %s, pacts %s: draws %d (%.2f%%); rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
 		n, ps, attack_mode, arow, whisper_rest, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, 100.0 * ties / matches, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
 		100.0 * supply_out / matches, float(supply_out_round) / maxi(1, supply_out), 100.0 * lead4_wins / maxi(1, lead4), float(margins) / matches])
@@ -397,6 +457,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		pe.append("%s dice: %d runs, %.2f turns missed a run (%.2f failed escapes)" % [str(d) + ("+" if d == 5 else ""), e[0], float(e[1]) / maxi(1, e[0]), float(e[2]) / maxi(1, e[0])])
 	lines.append("   Purgatory by dice at entry: %s; a player missed 3 or more turns running in %.1f%% of matches" % ["; ".join(pe), 100.0 * long_purg / matches])
 	lines.append("   Purgatory visits %.2f a match, matches with none %.1f%%; attacks in the last third %.2f a match" % [float(purg_visits) / matches, 100.0 * no_purg / matches, float(use_last[0]) / matches])
+	lines.append("   Wrath in the last third of a match (per match with Wrath): Spark of Rage %.2f uses, Vengeful Strike %.2f uses; what they did to the targets' points %.0f and %.0f a match" % [
+		float(late_third[0]) / maxi(1, wrath_matches), float(late_third[1]) / maxi(1, wrath_matches), float(late_third[2]) / maxi(1, wrath_matches), float(late_third[3]) / maxi(1, wrath_matches)])
 	var by_seat := []
 	for i in n:
 		by_seat.append("%d: %.1f%%" % [i + 1, 100.0 * seat_wins[i] / matches])
@@ -493,7 +555,7 @@ func _credit_roll(s, r: Dictionary) -> void:
 	if r.get("hubris", "") == "won":
 		_count("hubris", r.scored - Rules.score(cfg, r.faces), 0)
 	elif r.get("hubris", "") == "lost":
-		_count("hubris", -Rules.score(cfg, r.faces), 0)
+		_count("hubris", -Rules.score(cfg, r.faces) + int(r.get("half", 0)), 0)
 	if r.get("glance", 0) > 0:
 		_count("glance", 0 if r.purgatory else Rules.face_score(cfg, r.glance), 0)
 	if r.get("drip", false):
@@ -509,6 +571,8 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		return false
 	if key == "deal" and a.has("target"):
 		_deal_cfg(s, int(a.target))
+	if key == "strike" and a.has("target"):
+		_strike_cfg(s, by, int(a.target))
 	var before := []
 	for q in s.seats:
 		before.append(q.points)
@@ -516,6 +580,20 @@ func _try(s, key: String, a: Dictionary) -> bool:
 	last_use = r
 	if r.is_empty():
 		return false
+	if key == "spark" and late_opt == "spark2" and Rules.final_leader(s) >= 0:
+		# Stage 10b part 2, spark2: in the final round a second die of the target's showing 5 or 6 is rerolled too
+		var t2: int = r.target
+		var roll: Array = s.seats[t2].last_roll
+		var j2 := -1
+		for want in [6, 5]:
+			for j in roll.size():
+				if j2 < 0 and j != int(a.index) and roll[j] == want:
+					j2 = j
+		if j2 >= 0:
+			var face: int = s.rng.randi_range(1, 6)
+			Rules._change_die(s, t2, j2, face)
+			if face <= int(s.cfg.low_max):
+				Rules.add_points(s, t2, -int(s.cfg.spark_loss))
 	if key == "allure":
 		# Stage 10b: match30, a match also gives Lust 30; miss10, no match still gives Lust 10
 		if allure_opt == "match30" and r.match:
@@ -544,13 +622,20 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		plain[a.mine] = r.gave
 		mine = r.scored - (0 if Rules.lows(s.cfg, plain) == plain.size() else Rules.score(s.cfg, plain))
 	_count(key, mine, theirs)
+	if key == "spark" or key == "strike":
+		if not late_uses.has(s.round_number):
+			late_uses[s.round_number] = {}
+		var lu: Dictionary = late_uses[s.round_number]
+		lu[key] = lu.get(key, 0) + 1
+		lu[key + "_pts"] = lu.get(key + "_pts", 0) - theirs
+	_vig_opt(s, key, by, r, a)
 	return true
 
 
 func _before_roll(s) -> void:
 	var me: int = s.turn
 	var p = s.seats[me]
-	if p.sin == "pride" and Rules.hubris_target(s) < 20 * (p.dice):
+	if p.sin == "pride" and _hubris_bar(s) < 20 * (p.dice):
 		_try(s, "hubris", {})
 	elif p.sin == "envy" and r27 and p.purgatory:
 		# d) in Purgatory Glance may be used and takes a low die (the rules as built refuse abilities in Purgatory, so the
@@ -629,6 +714,8 @@ func _choice(s, t: int, key: String) -> String:
 			if Rules.spare(s, t) and (lend < pay or not can_pay):
 				return "die"
 			return "points" if can_pay else "die"
+	if key == "strike":
+		_strike_cfg(s, s.turn, t)
 	var cost: int = int(s.cfg.strike_loss) if key == "strike" else int(s.cfg.deal_pay)
 	if tp.points >= 150 or not Rules.spare(s, t):
 		return "points" if tp.points >= cost or key == "strike" else "die"
@@ -677,7 +764,10 @@ func _value(s, me: int, t: int, key: String, choice := "") -> float:
 		"spark":
 			var f: int = 6 if tp.last_roll.has(6) else 5
 			dmg = f * 10 - 25 + 0.5 * int(cfg.spark_loss)
+			if late_opt == "spark2" and Rules.final_leader(s) >= 0 and tp.last_roll.count(5) + tp.last_roll.count(6) >= 2:
+				dmg *= 2.0   # two dice rerolled
 		"strike":
+			_strike_cfg(s, me, t)
 			if choice == "die":
 				dmg = 25.0 * int(cfg.strike_rounds)
 				gain = dmg
@@ -1098,3 +1188,109 @@ func _deal_cfg(s, t: int) -> void:
 		"lend2late": rounds = 2 if s.round_number >= 5 else deal_rounds0
 	s.cfg["deal_pay"] = pay
 	s.cfg["deal_rounds"] = rounds
+
+
+## Stage 10b part 2: this match's Vengeful Strike loss for me striking seat t now (late_opt), set on s.cfg.
+func _strike_cfg(s, me: int, t: int) -> void:
+	var loss := strike_loss0
+	match late_opt:
+		"strike_round": loss = strike_loss0 + 10 * (s.round_number - 1)
+		"strike_lead": loss = strike_loss0 + int(round(maxi(0, s.seats[t].points - s.seats[me].points) * 0.2 / 10.0)) * 10
+	s.cfg["strike_loss"] = loss
+
+
+## Stage 10b part 2, vig_opt: The Vig's extra pay to Greed after an ability (see the top of the file).
+func _vig_opt(s, key: String, by: int, r: Dictionary, a: Dictionary) -> void:
+	if vig_opt == "base":
+		return
+	var g: int = Rules.vig_seat(s, by)
+	if g < 0:
+		return
+	var pay := false
+	if vig_opt == "always_pay" or (vig_opt == "empty_pay" and s.supply == 0):
+		pay = Sins.tier(key) == 2 and Sins.cost(s.cfg, key) > 0 and not r.get("free", false)
+	elif vig_opt == "empty_move" and s.supply == 0:
+		if key == "strike" and r.get("choice", "") == "die":
+			pay = int(r.target) != g
+		elif key == "allure" and int(r.get("take", -1)) >= 0:
+			pay = int(r.take) != g
+	if pay:
+		Rules.add_points(s, g, int(s.cfg.vig))
+		_count("vig", int(s.cfg.vig), 0)
+
+
+## Stage 10b part 2, hubris=scale: the number to beat scaled by Pride's dice over the dice of the roll it beats.
+func _hubris_bar(s) -> int:
+	var bar: int = Rules.hubris_target(s)
+	if hubris_opt != "scale":
+		return bar
+	var prev = s.seats[(s.turn + s.seats.size() - 1) % s.seats.size()]
+	var pn: int = prev.last_roll.size()
+	if pn == 0:
+		return bar
+	return int(round(bar * float(s.seats[s.turn].dice) / pn / 10.0)) * 10
+
+
+## Stage 10b part 2, hubris_opt: a declared Hubris settled again by the option (half the roll on a loss, or the scaled
+## number to beat). Changes the seat's points, last_score, last_mult and r.
+func _hubris_opt(s, r: Dictionary) -> void:
+	if hubris_opt == "base" or r.is_empty() or str(r.get("hubris", "")) == "":
+		return
+	var p = s.seats[s.turn]
+	var raw := Rules.score(s.cfg, r.faces)
+	var add := int(s.cfg.hubris_win_add)
+	if hubris_opt == "half" or hubris_opt == "half_few":
+		if r.hubris == "lost" and (hubris_opt == "half" or r.faces.size() <= 3):
+			var half: int = raw / 2 / 10 * 10
+			Rules.add_points(s, s.turn, half)
+			p.last_score = half
+			r["scored"] = half
+			r["half"] = half
+		return
+	# scale: what the roll had to beat, scaled; settle again if that changes the outcome
+	var prev = s.seats[(s.turn + s.seats.size() - 1) % s.seats.size()]
+	var pn: int = prev.last_roll.size()
+	var bar: int = r.beat if pn == 0 else int(round(r.beat * float(r.faces.size()) / pn / 10.0)) * 10
+	var won := raw > bar
+	if won and r.hubris == "lost":
+		Rules.add_points(s, s.turn, raw + add)
+		p.last_score = raw + add
+		p.last_mult = 1
+		r["hubris"] = "won"
+		r["scored"] = raw + add
+	elif not won and r.hubris == "won":
+		Rules.add_points(s, s.turn, -(raw + add))
+		p.last_score = 0
+		p.last_mult = 0
+		r["hubris"] = "lost"
+		r["scored"] = 0
+	r["beat"] = bar
+
+
+## Stage 10b part 2, purg_opt: the extra ways into Purgatory (see the top of the file), after the roll is settled.
+func _purg_opt(s, r: Dictionary, was_in: bool, pts_before: int) -> void:
+	if purg_opt == "base" or r.is_empty() or was_in or r.purgatory:
+		return
+	var p = s.seats[s.turn]
+	var fall := false
+	if purg_opt == "no56_4" or purg_opt == "no56_5":
+		var need := 4 if purg_opt == "no56_4" else 5
+		if r.faces.size() >= need and not (r.faces.has(5) or r.faces.has(6)):
+			fall = true
+			Rules.add_points(s, s.turn, pts_before - p.points)   # the roll scores nothing, as a fall's
+			p.last_score = 0
+			p.last_mult = 0
+			r["scored"] = 0
+			r["hubris"] = ""
+			r["drip"] = false
+	elif purg_opt == "tithe" or purg_opt == "tithe3":
+		for mark in [500, 750]:
+			var k := "%d_%d" % [s.turn, mark]
+			if not fall and pts_before < mark and p.points >= mark and not tithed.has(k):
+				tithed[k] = true
+				fall = s.rng.randi_range(1, 6) <= (2 if purg_opt == "tithe" else 3)
+	if fall:
+		p.purgatory = true
+		s.phase = Rules.END
+		r["purgatory"] = true
+		r["fell"] = purg_opt
