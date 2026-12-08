@@ -61,3 +61,34 @@ func totals(names: Array, points: Array) -> Array:
 ## The whole match as plain text: the header, one line a move, oldest first, then the totals.
 func copy_text(names: Array, points: Array) -> String:
 	return "\n".join(([header] if header != "" else []) + lines() + ["Totals"] + totals(names, points))
+
+
+## The log as plain data for the save file (Stage 10b part 2). The tally's seat keys go as strings in JSON.
+func to_plain() -> Dictionary:
+	var t := {}
+	for seat in tally:
+		t[str(seat)] = tally[seat].duplicate(true)
+	return {"header": header, "entries": entries.duplicate(true), "tally": t}
+
+
+## Fills this (new) log from to_plain's data, numbers already ints. Returns "" or why the data is refused.
+func from_plain(d: Dictionary) -> String:
+	if not (d.get("header") is String and d.get("entries") is Array and d.get("tally") is Dictionary):
+		return "the log has no header, entries or tally"
+	for e in d.entries:
+		if not (e is Dictionary and e.get("round") is int and e.get("who") is String and e.get("text") is String
+				and e.get("delta") is int and e.get("total") is int and e.get("others", []) is Array):
+			return "a log entry is malformed: %s" % str(e)
+	var t := {}
+	for k in d.tally:
+		if not (str(k).is_valid_int() and d.tally[k] is Dictionary):
+			return "the log's tally is malformed"
+		for ab in d.tally[k]:
+			var u = d.tally[k][ab]
+			if not (u is Dictionary and u.get("uses") is int and u.get("mine") is int and u.get("others") is int):
+				return "the log's tally is malformed"
+		t[int(k)] = d.tally[k].duplicate(true)
+	header = d.header
+	entries = d.entries.duplicate(true)
+	tally = t
+	return ""

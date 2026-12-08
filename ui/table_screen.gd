@@ -22,6 +22,8 @@ const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, 
 const Kit = preload("res://ui/kit.gd")     # the painted kit: the one set of pieces every control, strip, plate and card is drawn from
 const SinLive = preload("res://ui/sin_live.gd")   # the Sins' windows as living portraits (the Sin pick)
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: the hidden performance readout (Test notes)
+const MatchSave = preload("res://ui/match_save.gd")   # Stage 10b part 2: the match saved and resumed
+const State = preload("res://game/state.gd")
 ## The home screen's sounds, and since Stage 8 the table's (the roll, each landing, the score's ticks, Purgatory's hit).
 ## Dice poker's files, used as placeholders: listed for replacement before 1.0 in docs/standing-requirements.md (Ben,
 ## 2026-11-30).
@@ -308,6 +310,7 @@ var final_box: Control       # FINAL ROUND · BEAT 1040, under the top bar
 var final_label: Label
 # Menus (0.27.0): the main menu the app opens on, the Menu in a match, and a confirm before leaving a match.
 var menu_first := false         # open on the main menu (ui/main.gd sets it; the tests start on the table)
+var saves := false              # Stage 10b part 2: this screen saves its match (MatchSave): ui/main.gd and the save tests set it, so no other test or tool writes the file
 var main_menu: Control          # the room (which draws the lettering), and over it Play's tap area, How to play, Last match, Test notes, the version
 var room: Control               # the room (ui/room.gd): the main menu's first child, reaching the screen's edges
 var menu_col: Control           # the main menu's tap areas and version, over the room
@@ -469,6 +472,69 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	confirm_card.visible = false
 	rules_page.visible = false
 	_refresh()
+
+
+# ---- save and resume (Stage 10b part 2; Ben's card, 2026-12-08: "Save and resume (Rec.)"; ui/match_save.gd)
+
+## A match is under way here: the Sins are dealt or picked and it has not ended.
+func match_under_way() -> bool:
+	return s != null and dealt and not picking and s.phase != Rules.OVER
+
+
+## Saves the match under way (after each turn, and when the app goes to the background). Nothing on a screen that does
+## not save (tests, tools) or with no match under way, so an unplayed fresh table never replaces a saved match.
+func save_now() -> void:
+	if saves and match_under_way():
+		MatchSave.write(self)
+
+
+## The match here has ended or been left: its save goes. Not for a table that was never dealt (Sin selection after a
+## launch), so a saved match stays until a match is played over it or left.
+func save_clear() -> void:
+	if saves and dealt:
+		MatchSave.clear()
+
+
+## A saved match that can be continued (the file is there and passes MatchSave.read's checks).
+func can_continue() -> bool:
+	return not MatchSave.read(self).is_empty()
+
+
+## Continue: the saved match, at the turn it was saved on, on a pass page so no secret shows: the turn player's, or for
+## Entangling Allure's secret picks the picker's (before their pick) or the turn player's (both picks in). Returns false,
+## changing nothing, if there is no saved match or it is old or broken (MatchSave.read logs which).
+func continue_match() -> bool:
+	var got := MatchSave.read(self)
+	if got.is_empty():
+		return false
+	var sc: Dictionary = got.screen
+	seats = sc.seats
+	var st = got.state
+	_keep_log()
+	new_match(st.seats.map(func(q): return q.sin), false)   # every passing piece of the screen back to a new match's
+	st.cfg = s.cfg
+	st.rng = rng
+	if rng is RandomNumberGenerator and got.rng.size() == 2:
+		rng.seed = got.rng[0]
+		rng.state = got.rng[1]   # after the seed: setting the seed resets the state
+	s = st
+	log = got.log
+	for k in MatchSave.SCREEN:
+		set(k, sc[k])
+	dealt = true
+	# what was already shown on that turn is not played again: the fall, the Master's watch and the escape
+	seen_purg = s.turn_count
+	seen_watch = s.turn_count
+	seen_escape = s.turn_count
+	flies = []
+	act.erase("sel")   # a secret pick half made is made again
+	if view == "ability" and not act.get("handback", false):
+		act.ready = false   # the picker's pass page, before their secret pick
+	elif view != "ability" and view != "handback":
+		view = "handover"
+	main_menu.visible = false
+	_refresh()
+	return true
 
 
 # ---- the match log
@@ -1343,6 +1409,7 @@ func _ask_main() -> void:
 
 ## Restart: the same seats and Sins, from the start. The log is kept as the last match's.
 func restart_match() -> void:
+	save_clear()
 	_keep_log()
 	var sins_now: Array = s.seats.map(func(q): return q.sin)
 	new_match(sins_now, false, picked)
@@ -1350,12 +1417,14 @@ func restart_match() -> void:
 
 ## Back to Sin selection: the How to play card with the players and the Sins to choose.
 func to_sin_selection() -> void:
+	save_clear()
 	_keep_log()
 	new_match()
 
 
 ## The main menu, over a fresh Sin selection (Play shows it).
 func to_main_menu() -> void:
+	save_clear()
 	_keep_log()
 	new_match()
 	main_menu.visible = true
@@ -1526,6 +1595,10 @@ func _on_pass() -> void:
 				log.add(s.round_number, who(w), "wins at the end of round %d with %d points" % [s.round_number, s.seats[w].points], 0, s.seats[w].points)
 			_keep_log()
 	_refresh()
+	if s.phase == Rules.OVER:
+		save_clear()
+	else:
+		save_now()   # after each turn (Ben's card, 2026-12-08)
 
 
 func _on_back() -> void:
@@ -4901,6 +4974,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		skip_tap = false   # a skip's release may never come: the next touch is a touch
 		skip_downs = 0
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_now()   # the app goes to the background, or is closed (Ben's card, 2026-12-08); iOS may kill it there unasked
 	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_read_reduce_motion()
 		if s != null and is_inside_tree():

@@ -39,3 +39,73 @@ var winner := -1           # the winning seat, or -1 (also on a draw)
 var draw: Array = []       # a drawn match: the seats tied on the highest score, in seat order (Stage 10b); else []
 var loans: Array = []      # dice taken for a time: {owner, taker, left (the taker's turns still to end), fresh (taken this turn), rolled (in a roll the taker made; shown only)}
 var t1_log: Array = []     # Tier 1 abilities used: {turn (turn_count then), key}; Jealous Grasp reads the last round of it
+
+
+# ---- the match as plain data, for the save file (Stage 10b part 2; ui/match_save.gd writes and checks it)
+# Every script variable of State and Seat is saved but cfg and rng (the save rebuilds them), so a field added to either
+# class is saved with no change here. A file that lacks a field, or holds a value of another type than the field's, is
+# refused by from_plain (the caller logs it and ignores the file).
+
+const NOT_SAVED := ["cfg", "rng"]
+
+
+## The names of an object's own script variables, in declaration order.
+static func fields(o: Object) -> Array:
+	var out := []
+	for prop in o.get_property_list():
+		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not NOT_SAVED.has(prop.name):
+			out.append(prop.name)
+	return out
+
+
+func to_plain() -> Dictionary:
+	var d := {}
+	for k in fields(self):
+		if k == "seats":
+			d[k] = seats.map(func(p): return _plain_of(p))
+		else:
+			d[k] = _copy(get(k))
+	return d
+
+
+static func _plain_of(o: Object) -> Dictionary:
+	var d := {}
+	for k in fields(o):
+		d[k] = _copy(o.get(k))
+	return d
+
+
+static func _copy(v):
+	return v.duplicate(true) if v is Array or v is Dictionary else v
+
+
+## Fills this (new) State from to_plain's data, numbers already ints. Returns "" or why the data is refused; on a
+## refusal this State is left half filled and must be dropped.
+func from_plain(d: Dictionary) -> String:
+	var why := _fill(self, d, "match")
+	if why != "":
+		return why
+	var list: Array = []
+	for i in d.seats.size():
+		var sd = d.seats[i]
+		if not sd is Dictionary:
+			return "seat %d is not a dictionary" % i
+		var p := Seat.new()
+		why = _fill(p, sd, "seat %d" % i)
+		if why != "":
+			return why
+		list.append(p)
+	seats = list
+	return ""
+
+
+static func _fill(o: Object, d: Dictionary, what: String) -> String:
+	for k in fields(o):
+		if not d.has(k):
+			return "%s has no %s" % [what, k]
+		var want: int = typeof(o.get(k))
+		if typeof(d[k]) != want:
+			return "%s.%s is %s, not %s" % [what, k, type_string(typeof(d[k])), type_string(want)]
+		if k != "seats":
+			o.set(k, _copy(d[k]))
+	return ""
