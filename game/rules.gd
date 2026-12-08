@@ -26,7 +26,9 @@
 ## scoring, is refused the same way (below the goal before, on it or past it after): Ben confirmed, 2026-11-26.
 ##
 ## Green-Eyed Glance (Ben, 2026-11-26, after the 0.20.0 playtest): the copied face stands in for one of Envy's dice,
-## which is not rolled (it was an extra die); and it cannot be used on two of Envy's turns running, at any table size.
+## which is not rolled (it was an extra die). From then until Stage 10c it could not be used on two of Envy's turns
+## running; since Stage 10c (Ben, 2026-12-08, card "Glance with no rest (Rec.)") it can be used on every turn
+## (cfg.glance_rest false; true brings the rest back, for the sim).
 ## Jealous Grasp cannot copy it, as before: it works before the roll, and Grasp is used after it.
 ##
 ## Feast (Ben, 2026-11-26, after the 0.21.0 playtest): it gained 120 until 0.26.0 (it was 150; now 90), and it cannot be used on two of the
@@ -44,7 +46,7 @@
 ##
 ## 0.26.0 (Ben, 2026-11-29): Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite are free in the final round
 ## and for a player within cfg.free_gap (150) of the leader who is not the leader (free_attack; a player tied for the most
-## points is a leader). Whisper of Desire is not used on two turns running, like Green-Eyed Glance and Feast (a Whisper
+## points is a leader). Whisper of Desire is not used on two turns running, like Feast (and Green-Eyed Glance until Stage 10c) (a Whisper
 ## copied by Jealous Grasp follows the same rest, as a copied Feast does). One die showing 1-3 frees you from Purgatory
 ## (cfg.escape_lows). Cut a Deal 50 (10 since 0.29.0), Feast 90, Slow Drip under 120, a won Hubris 80 more, Jealous
 ## Grasp 20 (config.gd).
@@ -72,7 +74,7 @@ const END := "end"        # rolled into (or stayed in) Purgatory: the turn is ov
 const OVER := "over"      # the match is over: someone has won, or a draw (s.draw)
 
 ## Why an ability is refused at a two-player table the turn after it was used ("twice running" with one opponent),
-## and Green-Eyed Glance and Feast at any table.
+## and Feast and Whisper of Desire at any table (Green-Eyed Glance too while cfg.glance_rest is on).
 const TWO_RUNNING := "Not on two turns running: open again next turn."
 ## Why Spark of Rage cannot be used when no other player's last roll has a die it could reroll.
 const NO_SPARK := "No die showing 5 or 6."
@@ -710,7 +712,8 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 			if a.has("take") and (not [a.get("a", -1), a.get("b", -1)].has(a.take) or not spare(s, a.take)):
 				return "No one can go below %d dice." % int(cfg.min_dice)
 		"glance":
-			if s.turn_count - int(p.last_used.get(key, -99)) <= s.seats.size():
+			# no rest since Stage 10c (Ben, 2026-12-08); cfg.glance_rest brings it back for the sim
+			if cfg.get("glance_rest", false) and s.turn_count - int(p.last_used.get(key, -99)) <= s.seats.size():
 				return TWO_RUNNING
 			# 0.27.0: the die is taken for you (glance_pick)
 			if glance_pick(s, seat).is_empty():

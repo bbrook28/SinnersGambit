@@ -837,17 +837,28 @@ func test_glance() -> void:
 	check("the opponent's die is untouched", s.seats[0].last_roll == [6, 1, 1])
 	Rules.pass_turn(s)
 	play(s, 3)
-	check("on the turn after a use it is refused, with the reason", Rules.block(s, "glance") == Rules.TWO_RUNNING and Rules.block(s, "glance", {"target": 0, "index": 0}) == Rules.TWO_RUNNING
-		and Rules.use(s, "glance", {"target": 0, "index": 0}).is_empty() and s.seats[1].glance == 0)
+	# Stage 10c (Ben, 2026-12-08, card "Glance with no rest (Rec.)"): no rest
+	check("on the turn after a use it is open again: no rest since Stage 10c", Rules.block(s, "glance") == "")
+	r = Rules.use(s, "glance", {})
+	check("used on two turns running, it copies again (Player 1 now shows 4s)", r.get("ok", false) and r.face == 4 and s.seats[1].glance == 4)
 	Rules.roll(s)
-	check("that turn all three dice are rolled", s.seats[1].last_roll.size() == 3 and s.seats[1].dice == 3)
+	check("that turn two dice are rolled and the copy is the third", s.seats[1].last_roll.size() == 3 and s.seats[1].last_roll[2] == 4 and s.seats[1].dice == 3)
 	check("after the roll it is too late", Rules.block(s, "glance", {"target": 0}) == "Before you roll.")
 	Rules.add_points(s, 1, 400)
+	s.seats[1].used = {}   # Glance was this turn's one ability (no rest since Stage 10c); clear it to ask Grasp alone
 	check("Jealous Grasp still cannot copy it: it works before the roll", Rules.block(s, "grasp", {"key": "glance"}).contains("too late"))
 	Rules.pass_turn(s)
 	play(s, 3)
 	check("on the turn after that it is open again", Rules.block(s, "glance") == "" and Rules.block(s, "glance", {"target": 0, "index": 0}) == "")
 	Rules.use(s, "glance", {"target": 0, "index": 0})
+	# the old rest, behind cfg.glance_rest (the rule until Stage 10c; the sim's envy=glance_rest)
+	s = sg(["", "envy", "", ""], [6, 1, 1], {"glance_rest": true})
+	play(s)
+	Rules.use(s, "glance", {})
+	play(s, 4)
+	check("glance_rest on: refused on Envy's next turn, with the reason", Rules.block(s, "glance") == Rules.TWO_RUNNING and Rules.use(s, "glance", {}).is_empty() and s.seats[1].glance == 0)
+	play(s, 4)
+	check("glance_rest on: open again on the one after", Rules.block(s, "glance") == "")
 	# on 2 dice: one rolled, one copied
 	s = sg(["", "envy", "", ""], [6, 1, 1,  2])
 	s.seats[1].dice = 2
@@ -865,9 +876,7 @@ func test_glance() -> void:
 	play(s)
 	Rules.use(s, "glance", {"target": 0, "index": 0})
 	play(s, 2)
-	check("2 players: refused on Envy's next turn", Rules.block(s, "glance") == Rules.TWO_RUNNING)
-	play(s, 2)
-	check("2 players: open again on the one after", Rules.block(s, "glance") == "")
+	check("2 players: open on Envy's next turn too (no rest since Stage 10c)", Rules.block(s, "glance") == "")
 
 
 func test_grasp() -> void:
@@ -1361,7 +1370,7 @@ func test_small_tables() -> void:
 			var s = Rules.new_match(Config.merged({"seats": n, "win": 3000} if seed_value % 3 > 0 else {"seats": n}), rng)
 			_match(s, rng, seed_value % 3 > 0, used, broken, "seed %d" % seed_value)
 		check("%d players: 300 seeded matches each play to one winner with no rule broken (%s)" % [n, "none" if broken.is_empty() else ", ".join(broken.slice(0, 5))], broken.is_empty())
-		# 300 matches, not 150: with Green-Eyed Glance resting every other turn the first 150 at 3 players never had a Jealous Grasp go through.
+		# 300 matches, not 150: with Green-Eyed Glance resting every other turn (until Stage 10c) the first 150 at 3 players never had a Jealous Grasp go through.
 		# Jealous Grasp at 2 players needs Envy across from one of four Sins and the right copy: too rare for taps at
 		# random to count on. test_two_players uses it.
 		var missing := []

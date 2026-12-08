@@ -108,11 +108,12 @@
 ## - hubris_always: Pride declares Hubris on every turn it may, as Ben's 0.34.1 Pride did (6 of 7 turns, at 0 to 180 to
 ##   beat); base: the hubris fix's expected-value rule (with the fix off, the old rule).
 ## - logs: both.
-## Stage 10b4 Envy options (the sim only; Envy was 17% in every row of the fixed sim), envy=base,glance_every,glance_plus,grasp0:
-## - glance_every: Green-Eyed Glance with no rest (open on every one of Envy's turns; the bot uses it as before, when the
-##   highest die shown is a 5 or 6, or in Purgatory).
+## Stage 10b4 Envy options (the sim only; Envy was 17% in every row of the fixed sim), envy=base,glance_rest,glance_plus,grasp0.
+## Since Stage 10c Green-Eyed Glance has no rest in the rules (Ben's card "Glance with no rest (Rec.)"; 10b4's
+## glance_every), so base is that and the old rule is an option:
+## - glance_rest: Glance not on two of Envy's turns running, the rule until Stage 10c (cfg.glance_rest; 10b4's base).
 ## - glance_plus: the copied die is an extra die (Envy rolls all their own dice and adds the copy, as the card was first
-##   written), the rest kept. The sim adds a die for the roll and takes it back after it is settled.
+##   written), no rest since Stage 10c (10b4 kept it). The sim adds a die for the roll and takes it back after it is settled.
 ## - grasp0: Jealous Grasp costs 0 (cfg.grasp_cost; it is 20).
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
@@ -165,7 +166,7 @@ var vig_opt := "base"     # Stage 10b part 2: base, empty_pay, always_pay, empty
 var hubris_opt := "base"  # Stage 10b part 2: base, half, half_few, scale
 var purg_opt := "base"    # Stage 10b part 2: base, none, no56_4, no56_5, tithe, tithe3 (the tithe is in the rules since 10b4)
 var late_opt := "base"    # Stage 10b part 2: base, strike_round, strike_lead, spark2
-var envy_opt := "base"    # Stage 10b4: base, glance_every, glance_plus, grasp0
+var envy_opt := "base"    # Stage 10b4, changed in 10c: base (no rest), glance_rest, glance_plus, grasp0
 var plus_die := false     # glance_plus: a die was added for this roll
 var strike_loss0 := 50    # this row's Vengeful Strike loss before late_opt
 var late_uses := {}       # this match: round -> {ability key -> uses} for Spark of Rage and Vengeful Strike
@@ -275,6 +276,8 @@ func _initialize() -> void:
 																	var o3: Dictionary = o2.duplicate()
 																	if eo == "grasp0":
 																		o3["grasp_cost"] = 0
+																	elif eo == "glance_rest":
+																		o3["glance_rest"] = true   # the rule until Stage 10c
 																	fix_name = fx
 																	fix = {}
 																	for k in FIXES:
@@ -706,8 +709,6 @@ func _try(s, key: String, a: Dictionary) -> bool:
 func _before_roll(s) -> void:
 	var me: int = s.turn
 	var p = s.seats[me]
-	if p.sin == "envy" and envy_opt == "glance_every":
-		p.last_used.erase("glance")   # Stage 10b4: no rest
 	if p.sin == "pride" and fix.get("hubris", false):
 		if not p.purgatory and (hubris_bot == "always" or _hubris_worth(s)):
 			_try(s, "hubris", {})
@@ -717,8 +718,8 @@ func _before_roll(s) -> void:
 		_try(s, "glance", {})   # Stage 10b3: through the rules (glance_pick takes a low die; its rest is checked there)
 	elif p.sin == "envy" and r27 and p.purgatory:
 		# d) in Purgatory Glance may be used and takes a low die (the rules as built refuse abilities in Purgatory, so the
-		# sim sets the copy itself, with Glance's rest)
-		if s.turn_count - int(p.last_used.get("glance", -99)) > s.seats.size():
+		# sim sets the copy itself, with Glance's rest while cfg.glance_rest is on)
+		if not s.cfg.get("glance_rest", false) or s.turn_count - int(p.last_used.get("glance", -99)) > s.seats.size():
 			for i in _others(s, me):
 				for f in s.seats[i].last_roll:
 					if f <= int(s.cfg.low_max) and p.glance == 0:
@@ -743,7 +744,7 @@ func _before_roll(s) -> void:
 func _whisper(s) -> Dictionary:
 	var me: int = s.turn
 	# whisper_rest=1 (a rule change, not a number: Ben to rule): Lust's own Whisper not on two of Lust's turns running,
-	# as Green-Eyed Glance and Feast rest
+	# as Feast rests (and Green-Eyed Glance did until Stage 10c)
 	if whisper_rest and s.turn_count - int(whisper_last.get(me, -99)) <= s.seats.size():
 		return {}
 	var mine: Array = s.seats[me].last_roll

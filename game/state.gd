@@ -25,7 +25,7 @@ class Seat:
 	var last_target := {}      # ability key -> the seat it last hit ("not the same target twice running")
 	var last_grasp := ""       # Envy: the ability Jealous Grasp copied last ("not the same one twice running")
 	var tithed: Array = []     # the Master's tithe: the scores of cfg.tithe_at already tithed for this player (once each, Rules.settle)
-	var last_used := {}        # ability key -> turn_count at its last use (strike, deal, bite, grasp: at a two-player table "twice running" is two of your turns running; glance and feast: never on two turns running)
+	var last_used := {}        # ability key -> turn_count at its last use (strike, deal, bite, grasp: at a two-player table "twice running" is two of your turns running; feast: never on two turns running; glance too while cfg.glance_rest is on)
 
 
 var cfg: Dictionary

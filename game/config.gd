@@ -49,6 +49,9 @@ const DEFAULTS := {
 	# Free attacks (Ben, 2026-11-29, in 0.26.0): Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite cost nothing
 	# in the final round, and for a player within free_gap of the leader who is not the leader (Rules.free_attack).
 	"free_gap": 150,
+	# Green-Eyed Glance's rest (Ben, 2026-12-08, Stage 10c, card "Glance with no rest (Rec.)": off, Glance on every turn;
+	# from 2026-11-26 until then it was not used on two of Envy's turns running). true brings the rest back (the sim's envy=glance_rest).
+	"glance_rest": false,
 	# The Master's tithe (Ben, 2026-12-08, Stage 10b4; the fixed sim's tithe3, 4.8 falls a match): the first time a
 	# player ends a roll on each of these scores or more, one die is rolled for the Master, and a 1 to tithe_low sends
 	# them into Purgatory (their points stay). Rules.settle; empty for none.

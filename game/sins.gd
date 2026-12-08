@@ -13,7 +13,7 @@ const INFO := {
 		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll is scored, pick a player. The best swap is made for you: your lowest die for their highest, unless that would take you to 1000. Not two turns running."},
 		"t2": {"key": "allure", "name": "Entangling Allure", "text": "Pick 2 players who both rolled the same number. Each picks one of their dice in secret. If their picks match, you keep one of those dice. If not, they swap them."}},
 	"envy": {
-		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one. Not two turns running."},
+		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll, one of your dice copies the highest die another player shows, and is not rolled. In Purgatory it copies another player's highest 1, 2 or 3, and cannot be used if no one shows one."},
 		"t2": {"key": "grasp", "name": "Jealous Grasp", "text": "Copy Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out since then. Not the same one twice running."}},
 	"pride": {
 		"t1": {"key": "hubris", "name": "Hubris", "text": "Declare before you roll. If your roll beats the last roll of the player before you, it scores 80 more. If not, it scores 0. The first roll of the match must beat 50."},

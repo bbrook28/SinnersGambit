@@ -495,14 +495,10 @@ func test_abilities() -> void:
 	tap("pass")
 	turns(3)
 	tap("ready")
-	check("on Envy's next turn Glance is off and says Next turn (%s)" % words("glance"), not can_tap("glance") and words("glance") == "Green-Eyed Glance · Next turn" and h.btn.roll.text == "Roll 3 dice")
-	tap("roll")
-	tap("pass")
-	turns(3)
-	tap("ready")
-	check("and on the turn after that it can be used again", can_tap("glance"))
+	# Stage 10c (Ben, 2026-12-08, card "Glance with no rest (Rec.)"): no rest
+	check("on Envy's next turn Glance is open again, no Next turn (%s)" % words("glance"), can_tap("glance") and not words("glance").contains("Next turn") and h.btn.roll.text == "Roll 3 dice")
 	tap("sin1")
-	check("Envy's card has the new words", h.sin_words.contains("copies the highest die another player shows") and h.sin_words.contains("Not two turns running") and not h.sin_words.contains("temporary"))
+	check("Envy's card has the new words, with no rest (%s)" % h.sin_words, h.sin_words.contains("copies the highest die another player shows") and not h.sin_words.contains("two turns running") and not h.sin_words.contains("temporary"))
 	tap("close")
 
 	# Whisper of Desire, before scoring
