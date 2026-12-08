@@ -343,6 +343,8 @@ var last_names: Array = []      # ... with its players' names
 var last_points: Array = []     # ... and points at its end
 var shown_log = null            # the log on the log card now: this match's, or the last match's
 var confirm_from_menu := false  # the confirm card was asked from the Menu (Cancel goes back to it)
+var confirm_no_then: Callable   # the confirm card's second button, when it does more than close the card
+var play_then := ""             # Play's throw ends in: "" the setup page, "continue" the saved match (Stage 10b3)
 var notes_card: Control         # Test notes: docs/what-to-test.md on a centred card, scrollable, Close
 var notes_scroll: ScrollContainer
 var notes_list: VBoxContainer   # the notes as drawn: one child a heading, a label, a line or an item (meta "note")
@@ -1293,7 +1295,39 @@ func _on_intro_skipped() -> void:
 ## for the throw. When nothing may move (Reduce Motion, still, headless) there is no throw to see, but its haptic and
 ## the roll's sound are asked for all the same, at the release (Ben, 2026-12-01: "Reduce Motion should only remove
 ## movement, never sound or haptics").
+## With a match saved (Stage 10b3; Ben's card, 2026-12-08: "Play opens a choice card (Rec.)"), Play first asks Continue
+## match or New match (_ask_saved), and the throw follows the choice.
 func _on_play() -> void:
+	if saves and play_then == "" and not confirm_card.visible and can_continue():
+		_ask_saved()
+		return
+	_throw()
+
+
+## The saved match's choice card: Continue match (gold, the one thing to press) or New match.
+func _ask_saved() -> void:
+	_ask("Saved match", "A match is under way on this phone.", "Continue match", _on_continue_saved, "New match", _ask_new_match, "main")
+
+
+func _on_continue_saved() -> void:
+	play_then = "continue"
+	_throw()
+
+
+## New match (Ben's card, 2026-12-08: "Ask first (Rec.)"): the save goes only once this is confirmed; Back returns to the
+## choice card.
+func _ask_new_match() -> void:
+	_ask("Start a new match?", "The saved one ends.", "New match", _on_new_match, "Back", _ask_saved)
+
+
+func _on_new_match() -> void:
+	MatchSave.clear()
+	play_then = "new"
+	_throw()
+
+
+## Play's throw (with motion on), then _play_now.
+func _throw() -> void:
 	if room != null and room.running:
 		if menu_block == null or not is_instance_valid(menu_block):
 			menu_block = Control.new()
@@ -1312,6 +1346,11 @@ func _play_now() -> void:
 	if menu_block != null and is_instance_valid(menu_block):
 		menu_block.queue_free()
 	menu_block = null
+	var then := play_then
+	play_then = ""
+	if then == "continue" and continue_match():
+		room.end_push()
+		return
 	main_menu.visible = false
 	_refresh()
 	room.end_push()
@@ -1365,10 +1404,12 @@ func _table_live_sync() -> void:
 		w.queue_redraw()
 
 
-## Ask first; go on with then. title and words say what will happen.
-func _ask(t: String, words: String, yes: String, then: Callable) -> void:
-	confirm_words = [t, words, yes]
+## Ask first; go on with then. title and words say what will happen. no and no_then: the other button's words and what
+## it does (by default Keep playing, which closes the card); yes_kind: the go-on button's kit piece.
+func _ask(t: String, words: String, yes: String, then: Callable, no := "Keep playing", no_then := Callable(), yes_kind := "danger") -> void:
+	confirm_words = [t, words, yes, no, yes_kind]
 	confirm_then = then
+	confirm_no_then = no_then
 	confirm_from_menu = game_menu.visible
 	game_menu.visible = false   # the Menu is hidden while the confirm card is up
 	confirm_card.visible = true
@@ -1387,6 +1428,11 @@ func _on_confirm_yes() -> void:
 
 func _on_confirm_no() -> void:
 	confirm_card.visible = false
+	if confirm_no_then.is_valid():
+		var then := confirm_no_then
+		confirm_no_then = Callable()
+		then.call()
+		return
 	if confirm_from_menu:
 		game_menu.visible = true
 		_raise(game_menu)
@@ -6284,7 +6330,7 @@ func shape_counts(root: Node) -> Dictionary:
 
 var news: Array = []            # a seat: what happened to them since their last turn (the pass page shows the last 3)
 var copy_words := "Copy log"    # the log card's copy button
-var confirm_words := ["", "", ""]   # the confirm card: title, words, the go-on button
+var confirm_words := ["", "", "", "Keep playing", "danger"]   # the confirm card: title, words, the go-on button, the other button, the go-on button's kind
 var sin_show: Array = []        # the Sin card: title, sin, words
 
 
@@ -7514,9 +7560,9 @@ func _fill_confirm() -> void:
 	v.add_child(confirm_title)
 	confirm_text = _pb_text(str(confirm_words[1]))
 	v.add_child(confirm_text)
-	confirm_yes_btn = _pb_button("confirm_yes", str(confirm_words[2]), _on_confirm_yes, "danger")
+	confirm_yes_btn = _pb_button("confirm_yes", str(confirm_words[2]), _on_confirm_yes, str(confirm_words[4]))
 	v.add_child(confirm_yes_btn)
-	confirm_no_btn = _pb_button("confirm_no", "Keep playing", _on_confirm_no)
+	confirm_no_btn = _pb_button("confirm_no", str(confirm_words[3]), _on_confirm_no)
 	v.add_child(confirm_no_btn)
 
 

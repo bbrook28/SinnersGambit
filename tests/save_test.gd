@@ -43,6 +43,7 @@ func _initialize() -> void:
 	await test_leaving()
 	await test_broken()
 	await test_real_kill()
+	await test_continue_card()
 	MatchSave.clear()
 	print("save_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -441,3 +442,52 @@ func _after_tag(text: String, tag: String) -> String:
 		if at >= 0:
 			return line.substr(at + tag.length()).strip_edges()
 	return ""
+
+
+## A launch as the app opens it (main menu first, saving on), with nothing continued yet.
+func launch() -> void:
+	_drop()
+	h = TableScreen.new()
+	h.menu_first = true
+	h.saves = true
+	h.rng = RandomNumberGenerator.new()
+	h.size = Vector2(1080, 2341)
+	root.add_child(h)
+	await process_frame
+	await process_frame
+
+
+## Stage 10b3 (Ben's cards, 2026-12-08: "Play opens a choice card (Rec.)", "Ask first (Rec.)"): with a match saved, Play
+## asks Continue match or New match; New match asks "Start a new match? The saved one ends." before the save goes.
+func test_continue_card() -> void:
+	MatchSave.clear()
+	await launch()
+	tap("play")
+	check("continue card: no save, Play goes straight to the setup page", not h.confirm_card.visible and not h.main_menu.visible and h.fresh)
+	await screen(Faces.new([]))
+	turns(1)
+	var before := picture()
+	await launch()
+	tap("play")
+	check("continue card: with a save, Play opens the choice card over the main menu", h.confirm_card.visible and h.main_menu.visible)
+	check("continue card: its buttons are Continue match (gold) and New match", h.confirm_yes_btn.text == "Continue match"
+		and h.confirm_yes_btn.get_meta("kind") == "main" and h.confirm_no_btn.text == "New match")
+	tap("confirm_yes")
+	check("continue card: Continue match returns to the saved turn's pass page", not h.confirm_card.visible and not h.main_menu.visible and pass_to(2))
+	check("continue card: the same match as saved", picture() == before)
+	await launch()
+	tap("play")
+	tap("confirm_no")
+	check("new match: asks first, with the words of Ben's card", h.confirm_card.visible and h.confirm_title.text == "Start a new match?"
+		and h.confirm_text.text == "The saved one ends." and h.confirm_yes_btn.text == "New match" and h.confirm_no_btn.text == "Back")
+	check("new match: the save is still there while it asks", MatchSave.exists())
+	tap("confirm_no")
+	check("new match: Back returns to the choice card", h.confirm_card.visible and h.confirm_yes_btn.text == "Continue match" and MatchSave.exists())
+	tap("confirm_no")
+	tap("confirm_yes")
+	check("new match: confirmed, the save is gone and the setup page is up", not MatchSave.exists() and not h.confirm_card.visible
+		and not h.main_menu.visible and h.fresh)
+	await launch()
+	tap("play")
+	check("new match: on the next launch Play asks nothing", not h.confirm_card.visible and not h.main_menu.visible)
+	_drop()
