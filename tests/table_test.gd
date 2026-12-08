@@ -6340,8 +6340,7 @@ func test_stage10a() -> void:
 	var ticks: Array = []
 	var k := src.find("Time.get_ticks")
 	while k >= 0:
-		ticks.append(src.substr(src.rfind("
-", k) + 1, 60).strip_edges())
+		ticks.append(src.substr(src.rfind("\n", k) + 1, 60).strip_edges())
 		k = src.find("Time.get_ticks", k + 1)
 	# the one use left is the candlelight's slow swell (_BoardLight), a look that no rule or check reads
 	check("10a: the screen's delayed calls are on the game's clock: no SceneTree timer (%d), the machine's ticks only for the candlelight's swell (%s)" % [timers, str(ticks)],
@@ -6385,12 +6384,10 @@ func test_stage10a() -> void:
 	var saved: bool = c.load(TableScreen.settings_path) == OK and bool(c.get_value("debug", "perf_readout", false))
 	await frames(30)
 	var words: String = h.perf.words()
-	var lines: PackedStringArray = words.split("
-")
+	var lines: PackedStringArray = words.split("\n")
 	var shape: bool = lines.size() == 4 and lines[0].begins_with("FRAME ") and lines[1].begins_with("WORST ") and lines[2].begins_with("TEX ") and lines[3].begins_with("LOAD ")
 	var in_corner: bool = h.perf.label.position.x < h.size.x * 0.2 and h.perf.label.mouse_filter == Control.MOUSE_FILTER_IGNORE and h.perf.back.mouse_filter == Control.MOUSE_FILTER_IGNORE
-	check("10a readout: off by default (%s), the Test notes card's switch says Off (%s), turns it on and saves it (%s, %s); four lines, small in the top-left corner, taking no taps (%s, %s): %s" % [str(off_first), str(says_off), str(on_now), str(saved), str(shape), str(in_corner), words.replace("
-", " | ")],
+	check("10a readout: off by default (%s), the Test notes card's switch says Off (%s), turns it on and saves it (%s, %s); four lines, small in the top-left corner, taking no taps (%s, %s): %s" % [str(off_first), str(says_off), str(on_now), str(saved), str(shape), str(in_corner), words.replace("\n", " | ")],
 		off_first and says_off and on_now and saved and shape and in_corner)
 	var again = TableScreen.new()
 	again.rng = Faces.new([4])
