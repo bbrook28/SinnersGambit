@@ -78,6 +78,35 @@
 ##   (strike_round); 50 plus a fifth of the target's lead over Wrath, rounded to 10 (strike_lead); Spark of Rage rerolls
 ##   two of the target's dice showing 5 or 6 (6s first) in the final round (spark2). The bots weigh Strike and Spark with
 ##   the option's numbers.
+## Stage 10b3 (the sim checked against docs/step1-rules.md, the game as built and Ben's two match logs,
+## build/main_screen/playtest_logs/): six bot fixes, each switched by fixsets= so its effect can be measured alone
+## (fixsets=none,whisper,grasp,glance,hubris,feast,deal,buy,all; "a+b" for two; default all):
+## - whisper: Lust names only whose die, and the game takes the best swap with that player (Rules.whisper_best, as the
+##   screen does since 0.29.0); the bot names the player whose best swap gains the most points. Before, the bot picked any
+##   pair by the faces' difference, which the screen cannot do.
+## - grasp: Jealous Grasp copies what is worth the most (a copied Whisper takes Rules.whisper_best, Feast and Spark are
+##   weighed as below), and only when that is worth more than its cost. Before: the first copy that worked, and a copied
+##   Whisper took the first pair in the list.
+## - glance: in Purgatory Glance goes through the rules (Rules.use; allowed since 0.27.0), not set by the sim.
+## - hubris: Pride declares when it is worth more on average than not declaring (the exact score distribution of its
+##   dice against the number to beat). Before: only when the number to beat was under 20 a die (Ben's 0.34.1 Pride
+##   declared at 100 to 180 with 4 or 5 dice).
+## - feast: Feast when it is worth more than the die it costs: 90 against a die's 25 a turn for the turns likely left,
+##   or 90 less the 50 to buy it straight back (and The Vig's 20 to a Greed rival) when the supply was empty and the die
+##   can be bought back at once. Before: every time it was open, so early Feasts used the one buy a turn to replace the
+##   die instead of adding one.
+## - deal: a Cut a Deal target pays 50 or lends its die as Ben's players did (tchoice=logs: pays 3 times in 5 when it
+##   can do both; both match logs: 3 paid, 2 lent), and Greed weighs the Deal at that mix. Before: pays whenever it had
+##   150 (tchoice=bot); tchoice=bot,cheap,logs override it.
+## - buy: buy a die only if it is likely to be rolled twice or more (25 a roll against its 50; the turns left are the
+##   points the leader still needs at the leader's pace, none in the final round). Before: whenever allowed. Ben's
+##   players bought whenever they could in rounds 1 to 3, when the supply ran out; the fix changes only late buys.
+## style=base,spark_own,hubris_always,logs (the bots' habits against Ben's two match logs, the sim only):
+## - spark_own: Wrath's Spark of Rage only on Wrath's own turn, as in both logs (every Spark there was on Wrath's turn);
+##   base: also on other players' turns, as the game allows.
+## - hubris_always: Pride declares Hubris on every turn it may, as Ben's 0.34.1 Pride did (6 of 7 turns, at 0 to 180 to
+##   beat); base: the hubris fix's expected-value rule (with the fix off, the old rule).
+## - logs: both.
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -114,7 +143,15 @@ var whisper_last := {}    # this match: seat -> turn_count of its last own Whisp
 var r27 := false
 var allure_opt := "base"  # Stage 10b: base, free, match30, miss10
 var deal_opt := "base"    # Stage 10b: base, grow10, share10, share10_50, lend2late
-var tchoice := "bot"      # Stage 10b: bot, cheap
+var tchoice := ""         # Stage 10b: bot, cheap; Stage 10b3: logs; "": logs with the deal fix, else bot
+var fix := {}             # Stage 10b3: the bot fixes on in this row (see the top of the file)
+const FIXES := ["whisper", "grasp", "glance", "hubris", "feast", "deal", "buy"]
+const LOG_PAY := 0.6      # Stage 10b3: a Cut a Deal target that can pay or lend pays this often (Ben's logs: 3 of 5)
+var spark_mode := "out"   # Stage 10b3: out, own (style=)
+var hubris_bot := "ev"    # Stage 10b3: ev, always (style=)
+var style := "base"       # Stage 10b3: base, spark_own, hubris_always, logs
+var fix_name := "all"     # Stage 10b3: this row's fixsets item
+var dists := {}           # Stage 10b3: dice -> {score: chance} for one roll (the hubris fix)
 var deal_pay0 := 50       # this row's Cut a Deal payment and lend before deal_opt
 var deal_rounds0 := 1
 var vig_opt := "base"     # Stage 10b part 2: base, empty_pay, always_pay, empty_move
@@ -141,7 +178,9 @@ func _initialize() -> void:
 	var pact_list := ["small"]
 	var allure_list := ["base"]
 	var deal_list2 := ["base"]
-	var tchoice_list := ["bot"]
+	var tchoice_list := [""]
+	var fix_list := ["all"]
+	var spark_list := ["base"]
 	var vig_list := ["base"]
 	var hubris_list := ["base"]
 	var purg_list := ["base"]
@@ -169,6 +208,8 @@ func _initialize() -> void:
 			"allure": allure_list = Array(kv[1].split(","))
 			"deal": deal_list2 = Array(kv[1].split(","))
 			"tchoice": tchoice_list = Array(kv[1].split(","))
+			"fixsets": fix_list = Array(kv[1].split(","))
+			"style": spark_list = Array(kv[1].split(","))
 			"vig": vig_list = Array(kv[1].split(","))
 			"hubris": hubris_list = Array(kv[1].split(","))
 			"purg": purg_list = Array(kv[1].split(","))
@@ -213,7 +254,16 @@ func _initialize() -> void:
 														var o2: Dictionary = o.duplicate()
 														if al == "free":
 															o2["allure_cost"] = 0
-														out.append_array(_row(n, ps, matches, seed_value, o2, md))
+														for fx in fix_list:
+															for sm in spark_list:
+																fix_name = fx
+																fix = {}
+																for k in FIXES:
+																	fix[k] = fx == "all" or Array(fx.split("+")).has(k)
+																style = sm
+																spark_mode = "own" if sm == "spark_own" or sm == "logs" else "out"
+																hubris_bot = "always" if sm == "hubris_always" or sm == "logs" else "ev"
+																out.append_array(_row(n, ps, matches, seed_value, o2, md))
 	var text := "\n".join(out)
 	print(text)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/sim_step1"))
@@ -352,7 +402,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 						was_bound[s.turn] = true
 				_gambit(s)
 			var cap := 5 if ps == "lean" else 99
-			if Rules.max_buy(s) > 0 and p.dice < cap and not (reverse and s.round_number == 1):
+			if Rules.max_buy(s) > 0 and p.dice < cap and not (reverse and s.round_number == 1) and _buy_worth(s):
 				var g: int = Rules.vig_seat(s, s.turn)
 				Rules.buy(s, 1)
 				bought += 1
@@ -444,7 +494,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var fair := 100.0 / n
 	var lines := PackedStringArray()
 	lines.append("")
-	lines.append("-- allure %s, deal %s, target choice %s, vig %s, hubris %s, purg %s, late %s" % [allure_opt, deal_opt, tchoice, vig_opt, hubris_opt, purg_opt, late_opt])
+	lines.append("-- allure %s, deal %s, target choice %s, vig %s, hubris %s, purg %s, late %s, fixes %s, style %s" % [allure_opt, deal_opt, _tchoice(), vig_opt, hubris_opt, purg_opt, late_opt, fix_name, style])
 	lines.append("== %d players, %s, attack %s, row %s, whisper rest %s, mode %s, deals %s, pacts %s: draws %d (%.2f%%); rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
 		n, ps, attack_mode, arow, whisper_rest, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, 100.0 * ties / matches, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
 		100.0 * supply_out / matches, float(supply_out_round) / maxi(1, supply_out), 100.0 * lead4_wins / maxi(1, lead4), float(margins) / matches])
@@ -635,8 +685,13 @@ func _try(s, key: String, a: Dictionary) -> bool:
 func _before_roll(s) -> void:
 	var me: int = s.turn
 	var p = s.seats[me]
-	if p.sin == "pride" and _hubris_bar(s) < 20 * (p.dice):
+	if p.sin == "pride" and fix.get("hubris", false):
+		if not p.purgatory and (hubris_bot == "always" or _hubris_worth(s)):
+			_try(s, "hubris", {})
+	elif p.sin == "pride" and (hubris_bot == "always" or _hubris_bar(s) < 20 * (p.dice)):
 		_try(s, "hubris", {})
+	elif p.sin == "envy" and r27 and p.purgatory and fix.get("glance", false):
+		_try(s, "glance", {})   # Stage 10b3: through the rules (glance_pick takes a low die; its rest is checked there)
 	elif p.sin == "envy" and r27 and p.purgatory:
 		# d) in Purgatory Glance may be used and takes a low die (the rules as built refuse abilities in Purgatory, so the
 		# sim sets the copy itself, with Glance's rest)
@@ -666,6 +721,26 @@ func _whisper(s) -> Dictionary:
 	if whisper_rest and s.turn_count - int(whisper_last.get(me, -99)) <= s.seats.size():
 		return {}
 	var mine: Array = s.seats[me].last_roll
+	if fix.get("whisper", false):
+		# Stage 10b3: Lust names whose die; the game takes the best swap with that player (Rules.whisper_best)
+		var bt := -1
+		var bw := []
+		var bg := 0
+		for t in s.seats.size():
+			if t == me or (pact.has(me) and pact[me].partner == t) or locked.has(t):
+				continue
+			var w: Array = Rules.whisper_best(s, me, t)
+			if w.is_empty():
+				continue
+			var g := _swap_gain(s, mine, w[0], s.seats[t].last_roll[w[1]])
+			if g > bg:
+				bt = t
+				bw = w
+				bg = g
+		if bt >= 0 and _try(s, "whisper", {"mine": bw[0], "target": bt, "theirs": bw[1]}):
+			whisper_last[me] = s.turn_count
+			return last_use
+		return {}
 	var pairs: Array = Rules.whisper_pairs(s, me).filter(func(pr): return not (pact.has(me) and pact[me].partner == pr[1]) and not locked.has(pr[1]))
 	pairs.sort_custom(func(x, y): return s.seats[x[1]].last_roll[x[2]] - mine[x[0]] > s.seats[y[1]].last_roll[y[2]] - mine[y[0]])
 	for pr in pairs:
@@ -681,7 +756,7 @@ func _spark_out_of_turn(s) -> void:
 	for i in s.seats.size():
 		if s.seats[i].sin == "wrath" and i != s.turn:
 			w = i
-	if w < 0:
+	if w < 0 or spark_mode == "own":
 		return
 	var t: int = s.turn
 	var roll: Array = s.seats[t].last_roll
@@ -707,7 +782,15 @@ func _choice(s, t: int, key: String) -> String:
 	var tp = s.seats[t]
 	if key == "deal":
 		_deal_cfg(s, t)
-		if tchoice == "cheap":
+		var tc := _tchoice()
+		if tc == "logs":
+			# Stage 10b3: as Ben's players chose (both match logs: 3 paid, 2 lent)
+			var pays: bool = tp.points >= int(s.cfg.deal_pay)
+			var lends: bool = Rules.spare(s, t)
+			if pays and lends:
+				return "points" if rng.randf() < LOG_PAY else "die"
+			return "points" if pays else "die"
+		if tc == "cheap":
 			var pay: int = int(s.cfg.deal_pay)
 			var lend: int = 25 * int(s.cfg.deal_rounds)
 			var can_pay: bool = tp.points >= pay
@@ -845,12 +928,16 @@ func _weigh_turn(s, me: int) -> void:
 				if j < 0:
 					continue
 				a["index"] = j
+			elif key == "deal" and _tchoice() == "logs":
+				pass   # Stage 10b3: weighed at the targets' mix below; the target chooses only when the Deal is made
 			elif key == "strike" or key == "deal":
 				choice = _choice(s, t, key)
 				a["choice"] = choice
 			elif key == "allure":
 				continue   # weighed as a pair below
 			var v := _value(s, me, t, key, choice)
+			if key == "deal" and _tchoice() == "logs":
+				v = _deal_mix(s, me, t)
 			if v > best_v and Rules.block(s, key, a) == "":
 				best = t
 				best_v = v
@@ -873,6 +960,8 @@ func _weigh_turn(s, me: int) -> void:
 					a2["take"] = lead[0]
 				_attack(s, me, "allure", a2)
 		if best >= 0:
+			if key == "deal" and not best_a.has("choice"):
+				best_a["choice"] = _choice(s, best, "deal")
 			_attack(s, me, key, best_a)
 	if p.sin == "pride" and _can_spend(s, "superiority") and not p.armed:
 		var cost: int = 0 if _free(s, me, "superiority") else Sins.cost(s.cfg, "superiority")
@@ -911,7 +1000,8 @@ func _gambit(s) -> void:
 		for j in p.last_roll.size():
 			if p.last_roll[j] >= 4 and (fb < 0 or p.last_roll[j] < p.last_roll[fb]):
 				fb = j
-		if fb >= 0:
+		# Stage 10b3, the feast fix: only when Feast is worth more than the die it costs, and more than a Bite now
+		if fb >= 0 and (not fix.get("feast", false) or (_feast_value(s, me) > 0.0 and _feast_value(s, me) >= _best_bite(s, me))):
 			_try(s, "feast", {"index": fb})
 	if not every:
 		_weigh_turn(s, me)
@@ -963,7 +1053,7 @@ func _gambit(s) -> void:
 			for j in p.last_roll.size():
 				if p.last_roll[j] >= 4 and (best < 0 or p.last_roll[j] < p.last_roll[best]):
 					best = j
-			if best >= 0:
+			if best >= 0 and not (r27 and fix.get("feast", false)):   # with the feast fix it was weighed above
 				_try(s, "feast", {"index": best})
 			if every and _can_spend(s, "bite"):
 				for t in lead:
@@ -1139,9 +1229,66 @@ func _betray(s, me: int, t: int, key: String, a: Dictionary) -> void:
 					break
 
 
-## Envy's Jealous Grasp: the first copy that works, Feast first.
+## Envy's Jealous Grasp: the first copy that works, Feast first (with the grasp fix: the copy worth the most, if it is
+## worth more than Grasp's cost).
 func _grasp(s, me: int, lead: Array) -> void:
 	var p = s.seats[me]
+	if fix.get("grasp", false):
+		var opts := []   # [value, args]
+		for k in Rules.grasp_seen(s):
+			var a := {"key": k}
+			var v := 0.0
+			match k:
+				"feast":
+					var j := -1
+					for i in p.last_roll.size():
+						if p.last_roll[i] >= 4 and (j < 0 or p.last_roll[i] < p.last_roll[j]):
+							j = i
+					if j < 0:
+						continue
+					a["index"] = j
+					v = _feast_value(s, me)
+				"spark":
+					var bt := -1
+					for i in lead:
+						var roll: Array = s.seats[i].last_roll
+						if not (roll.has(6) or roll.has(5)):
+							continue
+						var vi := _value(s, me, i, "spark")
+						if bt < 0 or vi > v:
+							bt = i
+							v = vi
+					if bt < 0:
+						continue
+					a["target"] = bt
+					a["index"] = s.seats[bt].last_roll.find(6) if s.seats[bt].last_roll.has(6) else s.seats[bt].last_roll.find(5)
+				"drip":
+					v = float(s.cfg.drip_gain)
+				"whisper":
+					var bt := -1
+					for i in lead:
+						var w: Array = Rules.whisper_best(s, me, i, true)
+						if w.is_empty():
+							continue
+						var g: float = (Rules.face_score(s.cfg, s.seats[i].last_roll[w[1]]) - Rules.face_score(s.cfg, p.last_roll[w[0]])) * p.last_mult
+						if bt < 0 or g > v:
+							bt = i
+							v = g
+							a["mine"] = w[0]
+							a["theirs"] = w[1]
+					if bt < 0:
+						continue
+					a["target"] = bt
+				_:
+					continue
+			opts.append([v, a])
+		opts.sort_custom(func(x, y): return x[0] > y[0])
+		for o in opts:
+			if o[0] - Sins.cost(s.cfg, "grasp") <= 0.0:
+				return
+			if _try(s, "grasp", o[1]):
+				return
+		return
 	for k in ["feast", "spark", "drip", "whisper"]:
 		var a := {"key": k}
 		match k:
@@ -1294,3 +1441,118 @@ func _purg_opt(s, r: Dictionary, was_in: bool, pts_before: int) -> void:
 		s.phase = Rules.END
 		r["purgatory"] = true
 		r["fell"] = purg_opt
+
+
+# ---- Stage 10b3: the bot fixes' helpers
+
+## The Cut a Deal target choice in use: tchoice=, or logs with the deal fix, else the old bot.
+func _tchoice() -> String:
+	if tchoice != "":
+		return tchoice
+	return "logs" if fix.get("deal", false) else "bot"
+
+
+## What a Cut a Deal on t is worth to me with the targets choosing as in Ben's logs (pay LOG_PAY of the time when they
+## can do both).
+func _deal_mix(s, me: int, t: int) -> float:
+	var tp = s.seats[t]
+	_deal_cfg(s, t)
+	var pays: bool = tp.points >= int(s.cfg.deal_pay)
+	var lends: bool = Rules.spare(s, t)
+	if pays and lends:
+		return LOG_PAY * _value(s, me, t, "deal", "points") + (1.0 - LOG_PAY) * _value(s, me, t, "deal", "die")
+	return _value(s, me, t, "deal", "points" if pays else "die")
+
+
+## Points a Whisper swap gains on an unscored roll (mine): the roll with their face in place of mine at i, against the
+## roll as it is; a roll of all 1-3s scores nothing (Purgatory).
+func _swap_gain(s, mine: Array, i: int, got: int) -> int:
+	var before: int = 0 if Rules.lows(s.cfg, mine) == mine.size() else Rules.score(s.cfg, mine)
+	var after_roll: Array = mine.duplicate()
+	after_roll[i] = got
+	var after: int = 0 if Rules.lows(s.cfg, after_roll) == after_roll.size() else Rules.score(s.cfg, after_roll)
+	return after - before
+
+
+## One roll of n dice: {score: chance}. A 1-3 scores 0 (chance 1/2), a 4, 5 or 6 its 40, 50 or 60 (1/6 each); a score
+## of 0 is the all-low roll (Purgatory).
+func _dist(n: int) -> Dictionary:
+	if dists.has(n):
+		return dists[n]
+	var d := {0: 1.0}
+	for k in n:
+		var nd := {}
+		for sc in d:
+			for f in [[0, 0.5], [40, 1.0 / 6.0], [50, 1.0 / 6.0], [60, 1.0 / 6.0]]:
+				nd[sc + f[0]] = nd.get(sc + f[0], 0.0) + d[sc] * f[1]
+		d = nd
+	dists[n] = d
+	return d
+
+
+## Is declaring Hubris worth more on average than not? With the dice Pride rolls now (a Lethargic Aura or a Glance is
+## not in it), against the number to beat (scaled, for hubris=scale), with this row's loss rule (half, half_few).
+func _hubris_worth(s) -> bool:
+	var p = s.seats[s.turn]
+	var n: int = p.dice
+	var bar: int = _hubris_bar(s)
+	var add := int(s.cfg.hubris_win_add)
+	var half: bool = hubris_opt == "half" or (hubris_opt == "half_few" and n <= 3)
+	var ev_no := 0.0
+	var ev_yes := 0.0
+	var d := _dist(n)
+	for sc in d:
+		ev_no += sc * d[sc]
+		if sc > bar:
+			ev_yes += (sc * int(s.cfg.hubris_win_pct) / 100 + add) * d[sc]
+		elif half:
+			ev_yes += (sc / 2 / 10 * 10) * d[sc]
+	return ev_yes > ev_no
+
+
+## What a Feast by this seat now is worth, against the die it costs (see the top of the file, the feast fix). Turns left:
+## the points the leader still needs at the leader's pace so far (none in the final round).
+func _feast_value(s, me: int) -> float:
+	var p = s.seats[me]
+	var cfg: Dictionary = s.cfg
+	var left := _turns_left(s)
+	var cap := 5 if policy == "lean" else 99
+	var buys: bool = int(cfg.buys_a_turn) - p.bought > 0
+	var gain := float(cfg.feast_gain)
+	var die := 25.0 * left   # a die scores about 25 a roll
+	if s.supply > 0 and buys and p.points >= int(cfg.die_cost) and p.dice < cap and _buy_worth(s):
+		return gain - die   # the one buy this turn replaces the Feasted die instead of adding one
+	if buys and p.points + int(cfg.feast_gain) >= int(cfg.die_cost) and p.dice - 1 < cap and _buy_worth(s):
+		var g: int = Rules.vig_seat(s, me)
+		var vig := 0.0 if g < 0 else (1.0 if g == _leader(s, me) else 0.4) * int(cfg.vig)
+		return gain - int(cfg.die_cost) - vig   # bought straight back
+	return gain - die
+
+
+## The turn player's turns likely left after this one: the points the leader still needs at the leader's pace so far
+## (none once the final round has begun). An estimate for the bots, not a rule.
+func _turns_left(s) -> float:
+	if Rules.final_leader(s) >= 0:
+		return 0.0
+	var top := 0
+	for q in s.seats:
+		top = maxi(top, q.points)
+	var pace: float = maxf(80.0, float(top) / maxi(1, s.round_number))
+	return ceilf(maxf(0.0, int(s.cfg.win) - top) / pace)
+
+
+## The buy fix: a die bought now is rolled from the next turn; it is worth its price (50) if it is likely to be rolled
+## twice or more (about 25 a roll). Without the fix, a bot buys whenever it may.
+func _buy_worth(s) -> bool:
+	return not fix.get("buy", false) or 25.0 * _turns_left(s) >= int(s.cfg.die_cost)
+
+
+## The best Voracious Bite I could make now (0 if none): to set Feast against it.
+func _best_bite(s, me: int) -> float:
+	if s.seats[me].sin != "gluttony" or not _can_spend(s, "bite"):
+		return 0.0
+	var best := 0.0
+	for t in _others(s, me):
+		if Rules.block(s, "bite", {"target": t}) == "":
+			best = maxf(best, _value(s, me, t, "bite"))
+	return best
