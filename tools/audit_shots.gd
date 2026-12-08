@@ -140,7 +140,12 @@ func _all() -> void:
 	await _shot("b02_after_roll")
 	tap("buy")
 	await _shot("b03_after_buy")
-	tap("sin1")
+	tap("ledger_open")   # Stage 10d: TOTAL opens the turn explained
+	await _shot("b03b_ledger_card")
+	tap("ledger_close")
+	tap("sin1")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
+	await _shot("b04a_seat_card")
+	tap("seat_sin")
 	await _shot("b04_sin_card")
 	tap("close")
 	tap("menu")
@@ -330,6 +335,18 @@ func _all() -> void:
 	await _shot("c41_spark_out_of_turn_armed")   # named result until Stage 7e (audit 2.7): it is the armed state
 	tap("target1")
 	await _shot("c42_spark_out_of_turn_result")
+	# Stage 10d: the turn player is Wrath's one target (no other 5 or 6 shown): the button names the die and Sparks it
+	flow = "spark_named"
+	await _mock(GLW, 1, [6, 4, 2], func():
+		h.s.seats[0].last_roll = [4, 3, 2, 2, 1]
+		h.s.seats[3].last_roll = [4, 4, 3])
+	tap("ready")
+	tap("roll")
+	if h.btn.has("settle") and not h.btn.settle.disabled:
+		tap("settle")
+	await _shot("c43_spark_named")
+	tap("spark_out")
+	await _shot("c44_spark_named_result")
 	flow = "spark_own"
 	await _mock(["wrath", "lust", "gluttony", "pride"], 0, [4, 5, 1], func(): h.s.seats[1].last_roll = [2, 2, 6])
 	tap("ready")
@@ -575,7 +592,7 @@ func _shot(name: String) -> void:
 	_walk(h, 1.0, false, "", items)
 	var d: Dictionary = TableScreen.DEVICES[dev]
 	var cover := -1   # the topmost full-screen card or page that is up: layers under it are covered
-	for ov in [h.howto, h.sin_card, h.log_card, h.pick_card, h.main_menu, h.game_menu, h.confirm_card, h.notes_card, h.rules_page]:
+	for ov in [h.howto, h.sin_card, h.seat_card, h.ledger_card, h.log_card, h.pick_card, h.main_menu, h.game_menu, h.confirm_card, h.notes_card, h.rules_page]:
 		if ov != null and ov.visible and ov.get_parent() == h:
 			cover = maxi(cover, ov.get_index())
 	var info := {"shot": name, "flow": flow, "device": dev, "cover": cover, "size": [img.get_width(), img.get_height()], "pt": [d.w, d.h], "safe": [d.t, d.b, d.l, d.r],
