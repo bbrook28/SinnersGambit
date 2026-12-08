@@ -458,7 +458,7 @@ func _all() -> void:
 			await _shot("e43_main_menu_after_match")
 			tap("last_log")
 			await _shot("e44_last_match")
-	# a tie: the later seat wins
+	# a tie for the win: a draw since Stage 10b (it went to the later seat)
 	flow = "tie"
 	await _mock(GLW, 3, [1, 2, 4], Callable(), [3, 3, 3, 3])
 	_points(0, 1040)
@@ -479,7 +479,7 @@ func _state() -> Dictionary:
 		seats.append({"sin": st.sin, "points": st.points, "dice": st.dice, "held": st.held, "bought": st.bought, "purgatory": st.purgatory,
 			"last_roll": st.last_roll, "last_score": st.last_score, "tier2": st.tier2, "armed": st.armed, "hubris": st.hubris, "glance": st.glance})
 	return {"seats": seats, "supply": h.s.supply, "turn": h.s.turn, "round": h.s.round_number, "phase": h.s.phase, "winner": h.s.winner,
-		"tie": h.s.tie, "roll_before": h.roll_before, "view": h.view, "shares": str(h.shares), "flash_line": h.flash_line,
+		"draw": str(h.s.draw), "roll_before": h.roll_before, "view": h.view, "shares": str(h.shares), "flash_line": h.flash_line,
 		"log": h.log.entries.size(), "log_last": str(h.log.entries[-1]) if h.log.entries.size() > 0 else ""}
 
 

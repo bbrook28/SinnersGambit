@@ -372,7 +372,7 @@ func test_win() -> void:
 		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_label.text.ends_with("BEAT 1000") and h.final_label.text.begins_with("FINAL") and h.title.text == "You hold the score to beat." and can_tap("pass"))
 	tap("pass")
 	tap("ready")
-	check("Player 2, a later seat on 0, needs 1000 to tie and win: You need 1000 more to win. (%s)" % h.title.text, h.title.text == "You need 1000 more to win." and h.panels[0].plate.get_meta("leader"))
+	check("Player 2, a later seat on 0, needs 1001 to win (a tie is a draw since Stage 10b): You need 1001 more to win. (%s)" % h.title.text, h.title.text == "You need 1001 more to win." and h.panels[0].plate.get_meta("leader"))
 	tap("roll")
 	tap("pass")
 	turns(1)
@@ -395,7 +395,7 @@ func test_win() -> void:
 	tap("ready")
 	tap("roll")
 	check("1000 points and a roll into Purgatory: no winner, PURGATORY", h.s.winner == -1 and h.banner != null and h.banner.text == "PURGATORY" and can_tap("pass"))
-	# the seat rule: an earlier seat needs one more than the leader
+	# every other seat needs one more than the leader (Stage 10b: a tie is a draw, whatever the seat)
 	await screen([4, 4, 4])
 	h.s.seats[2].points = 1040
 	h.s.seats[1].points = 900
@@ -413,7 +413,11 @@ func test_win() -> void:
 	tap("pass")
 	tap("ready")
 	var lead: int = h.s.seats[2].points
-	check("Player 4, after the leader (now on %d), only has to tie: %d more" % [lead, lead], h.title.text == "You need %d more to win." % lead and h.need_to_win(3) == lead)
+	check("Player 4, after the leader (now on %d), also needs one more than the leader: %d more" % [lead, lead + 1], h.title.text == "You need %d more to win." % (lead + 1) and h.need_to_win(3) == lead + 1)
+	# a seat tied for the score to beat needs one more to win outright
+	h.s.seats[3].points = lead
+	h._refresh()
+	check("Player 4 tied with the leader on %d: You need 1 more to win. (%s)" % [lead, h.title.text], h.title.text == "You need 1 more to win." and h.need_to_win(3) == 1 and h.need_to_win(2) == 1)
 
 
 func test_abilities() -> void:
@@ -773,9 +777,9 @@ func test_display() -> void:
 	check("the leader's plate moves when the lead changes", h._leader() == 1 and h.panels[1].plate.get_meta("leader") and not h.panels[0].plate.get_meta("leader"))
 	h.s.seats[0].points = 180
 	h._refresh()
-	# Ben, Stage 7e B3: on a tie the later seat wears the leader's rim and crown (the rules give it the win)
-	check("tied for first (P1 and P2 on 180): the later seat, P2, has the leader's plate and P1 does not (%s)" % str(h._leader()), h._leader() == 1 and h.panels[1].plate.get_meta("leader") and not h.panels[0].plate.get_meta("leader")
-		and _crowns(h.panels[1].plate) == 1 and _crowns(h.panels[0].plate) == 0)
+	# Stage 10b (Ben, 2026-12-07): a tie for the win is a draw, and the 7e tie crown goes: no crown on a tie
+	check("tied for first (P1 and P2 on 180): no one has the leader's plate or a crown (%s)" % str(h._leader()), h._leader() == -1 and not h.panels[1].plate.get_meta("leader") and not h.panels[0].plate.get_meta("leader")
+		and _crowns(h.panels[1].plate) == 0 and _crowns(h.panels[0].plate) == 0)
 
 	await screen([6, 1, 1,  1, 2, 3], 1, false, ["wrath", "envy", "gluttony", "pride"])
 	turns(1)
@@ -2890,7 +2894,7 @@ func test_whole_match() -> void:
 		var taps := 0
 		var events := {}
 		var stuck := ""
-		while h.s.winner == -1 and taps < 60000:
+		while h.s.phase != Rules.OVER and taps < 60000:
 			taps += 1
 			var keys := []
 			for k in h.btn:
@@ -2911,9 +2915,9 @@ func test_whole_match() -> void:
 				break
 			if taps % 500 == 0:
 				await process_frame
-		check("seed %d, %d players: a whole match by random taps ends in a winner (%d taps, round %d, %s; %s)" % [seed_value, c[1], taps, h.s.round_number,
-			", ".join(h.s.seats.map(func(p): return p.sin)), stuck], stuck == "" and h.s.winner >= 0)
-		check("seed %d: the winner screen is up" % seed_value, h.title.text.ends_with(" wins") and can_tap("end_sins"))
+		check("seed %d, %d players: a whole match by random taps ends in a winner or a draw (%d taps, round %d, %s; %s)" % [seed_value, c[1], taps, h.s.round_number,
+			", ".join(h.s.seats.map(func(p): return p.sin)), stuck], stuck == "" and (h.s.winner >= 0) != (h.s.draw.size() >= 2))
+		check("seed %d: the winner screen is up" % seed_value, (h.title.text.ends_with(" wins") or h.title.text == "Draw") and can_tap("end_sins"))
 
 
 
@@ -3893,16 +3897,22 @@ func pb_pages(device: String) -> void:
 	h._refresh()
 	await pb_at("win screen")
 	h.s.seats[1].points = 1040
-	h.s.seats[0].points = 1040   # a real tie: the later seat wins it
-	h.s.tie = true
+	h.s.seats[0].points = 1040   # a tie for the win: a draw (Stage 10b)
+	h.s.winner = -1
+	h.s.draw = [0, 1]
 	h._refresh()
 	var tied := 0
 	for i in h.s.seats.size():
 		if h.panels[i].points.text == "1040":
 			tied += 1
 	if tied != 2:
-		pb_probs["win screen, a tie: scores"] = ["%d plates on 1040" % tied]
-	await pb_at("win screen, a tie")
+		pb_probs["win screen, a draw: scores"] = ["%d plates on 1040" % tied]
+	check("a draw: the title is Draw, the tied players share their score, the rule line says a tie is a draw, no window (%s)" % h.title.text,
+		h.title.text == "Draw" and _texts(h.page).has("Player 1 and Player 2 share 1040 points.") and _texts(h.page).has("A tie for the highest score of 1000 or more is a draw.")
+		and _meta_count(h.page, "subject") == 0)
+	await pb_at("win screen, a draw")
+	h.s.draw = []
+	h.s.winner = 1
 	await table_at(device, 1, [4, 4, 4])
 	tap("roll")
 	if can_tap("settle"):
@@ -6428,3 +6438,11 @@ func test_stage10a() -> void:
 	check("10a: the Sin pick's card rises (%s) at one size the whole way (%s), and its room is not built again (%d builds, was %d)" % [str(rose), str(sizes.keys()), h.pick_room.builds, b0],
 		rose and sizes.size() == 1 and h.pick_room.builds == b0 and h.pick_card.position.y == 0.0)
 	h.animate = false
+
+
+## How many nodes under n (n included) carry this meta key.
+func _meta_count(n: Node, key: String) -> int:
+	var c := 1 if n.has_meta(key) else 0
+	for k in n.get_children():
+		c += _meta_count(k, key)
+	return c

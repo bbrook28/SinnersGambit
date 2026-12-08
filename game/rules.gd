@@ -37,7 +37,9 @@
 ##
 ## The end of the match (Ben, 2026-11-28, in 0.25.0): no win on the spot. The match ends at the end of a round (after the
 ## last seat's turn, in pass_turn) in which a player not in Purgatory is on the goal (1000) or more; the highest such
-## score wins; a tie goes to the later seat. If no one qualifies then, play goes on. The same at every table size.
+## score wins. If no one qualifies then, play goes on. The same at every table size. A tie for that highest score is a
+## draw (Ben, 2026-12-07, Stage 10b; it went to the later seat from 0.25.0): the tied players share it and no one wins
+## (s.draw, final_draw).
 ## Whisper of Desire's limit is unchanged: a swap still cannot be what takes the player to the goal.
 ##
 ## 0.26.0 (Ben, 2026-11-29): Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite are free in the final round
@@ -61,7 +63,7 @@ const FATE := "fate"      # waiting for the roll
 const SWAP := "swap"      # Lust has rolled and may swap a die before scoring (whisper or settle)
 const GAMBIT := "gambit"  # rolled and free: buy, use abilities, then pass
 const END := "end"        # rolled into (or stayed in) Purgatory: the turn is over, only passing is left
-const OVER := "over"      # someone has won
+const OVER := "over"      # the match is over: someone has won, or a draw (s.draw)
 
 ## Why an ability is refused at a two-player table the turn after it was used ("twice running" with one opponent),
 ## and Green-Eyed Glance and Feast at any table.
@@ -301,8 +303,9 @@ static func cost_now(s, seat: int, key: String) -> int:
 	return 0 if free_attack(s, seat, key) else Sins.cost(s.cfg, key)
 
 
-## The seat that would win if the round ended now: the highest score of the goal or more, out of Purgatory; a tie goes to
-## the later seat. -1 if no one qualifies. While it is not -1 the round is the final round.
+## The seat holding the score to beat if the round ended now: the highest score of the goal or more, out of Purgatory; on
+## a tie the later of the tied seats (the match would be a draw: final_draw). -1 if no one qualifies. While it is not -1
+## the round is the final round.
 static func final_leader(s) -> int:
 	var best := -1
 	for i in s.seats.size():
@@ -314,7 +317,8 @@ static func final_leader(s) -> int:
 	return best
 
 
-## Would the final leader win on the tie-break: another qualifying seat, earlier in turn order, has the same score?
+## Does another qualifying seat share the final leader's score (the round would end in a draw)? The final leader is the
+## later of the tied seats, so only earlier seats are checked.
 static func final_tied(s) -> bool:
 	var w := final_leader(s)
 	if w < 0:
@@ -326,9 +330,23 @@ static func final_tied(s) -> bool:
 	return false
 
 
-## End the turn; the next seat's Fate Phase begins. False before the roll and after a win.
-## At the end of a round (the last seat's turn) the match ends if final_leader names a seat: s.winner, phase OVER, and
-## s.tie if the tie-break decided it. It still returns true.
+## The seats that would share a draw if the round ended now: every qualifying seat on the highest score, in seat order,
+## when there are two or more; [] otherwise.
+static func final_draw(s) -> Array:
+	var w := final_leader(s)
+	if w < 0:
+		return []
+	var out := []
+	for i in s.seats.size():
+		var q = s.seats[i]
+		if not q.purgatory and q.points == s.seats[w].points:
+			out.append(i)
+	return out if out.size() >= 2 else []
+
+
+## End the turn; the next seat's Fate Phase begins. False before the roll and after the match has ended.
+## At the end of a round (the last seat's turn) the match ends if final_leader names a seat: phase OVER, and s.winner, or
+## on a tie for the highest score a draw (s.draw holds the tied seats, s.winner stays -1). It still returns true.
 static func pass_turn(s) -> bool:
 	if s.phase != GAMBIT and s.phase != END:
 		return false
@@ -348,8 +366,8 @@ static func pass_turn(s) -> bool:
 	if s.turn == s.seats.size() - 1:
 		var w := final_leader(s)
 		if w >= 0:
-			s.tie = final_tied(s)
-			s.winner = w
+			s.draw = final_draw(s)
+			s.winner = w if s.draw.is_empty() else -1
 			s.phase = OVER
 			return true
 	s.turn = (s.turn + 1) % s.seats.size()

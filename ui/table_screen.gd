@@ -77,7 +77,7 @@ const LEVELS := {
 const WINDOW_RATIO := 0.78   # width / height of the Sin window art (assets/art/runtime/sins/<sin>_window.png, 640x820)
 ## The How to play card: shown before the first turn of each match, and from the How to play button at any time.
 const HOWTO := [
-	"Reach 1000 and that round is the last: then the highest score of 1000 or more wins.",
+	"Reach 1000 and that round is the last: then the highest score of 1000 or more wins. A tie for it is a draw.",
 	"On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60.",
 	"If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On your next turn, one die showing 1, 2 or 3 gets you out.",
 	"After rolling you can buy one die a turn for 50.",
@@ -1516,12 +1516,14 @@ func _on_pass() -> void:
 		event = ""
 		last_r = {}
 		if s.phase == Rules.OVER:
-			# the round has ended with someone on the goal: the match is over (0.25.0)
+			# the round has ended with someone on the goal: the match is over (0.25.0), won or drawn (Stage 10b)
 			view = "turn"
-			var w: int = s.winner
-			log.add(s.round_number, who(w), "wins at the end of round %d with %d points" % [s.round_number, s.seats[w].points], 0, s.seats[w].points)
-			if s.tie:
-				log.add(s.round_number, who(w), "tie at %d: the later player wins" % s.seats[w].points, 0, s.seats[w].points)
+			if not s.draw.is_empty():
+				var top: int = s.seats[s.draw[0]].points
+				log.add(s.round_number, " and ".join(s.draw.map(func(i): return who(i))), "draw at the end of round %d, tied on %d points: no one wins" % [s.round_number, top], 0, top)
+			else:
+				var w: int = s.winner
+				log.add(s.round_number, who(w), "wins at the end of round %d with %d points" % [s.round_number, s.seats[w].points], 0, s.seats[w].points)
 			_keep_log()
 	_refresh()
 
@@ -2144,17 +2146,24 @@ func _lent(i: int) -> int:
 	return n
 
 
-## The seat with the most points (on a tie, the later seat: the rules give it the win); -1 before anyone scores.
+## The seat with the most points; -1 on a tie for the most (no crown on a tie: a tie for the win is a draw, Stage 10b)
+## and before anyone scores.
 func _leader(shown := false) -> int:
 	var best := -1
 	var pts: Array = []
 	for i in s.seats.size():
 		pts.append(_shown_pts(i) if shown else s.seats[i].points)
-	# a tie for the lead: the later seat leads, as the rules give it the win (Ben, Stage 7e B3; before, no one did)
+	# a tie for the lead: no one leads (Ben, 2026-12-07: a tie for the win is a shared draw, and the 7e tie crown, which
+	# went to the later seat, goes)
 	for i in s.seats.size():
-		if best < 0 or pts[i] >= pts[best]:
+		if best < 0 or pts[i] > pts[best]:
 			best = i
-	return -1 if best < 0 or pts[best] == 0 else best
+	if best < 0 or pts[best] == 0:
+		return -1
+	for i in s.seats.size():
+		if i != best and pts[i] == pts[best]:
+			return -1
+	return best
 
 
 ## The note under the ledger's Roll row (Stage 8g): what the roll's own number includes, and the roll's notes that are not
@@ -2183,14 +2192,13 @@ func _roll_note(i: int) -> String:
 	return " · ".join(bits)
 
 
-## Points this seat still needs to win the final round: the leader's score less theirs, plus 1 if they sit before the
-## leader (a tie goes to the later seat, so a seat after the leader only has to tie).
+## Points this seat still needs to win the final round: the leader's score less theirs, plus 1 (a tie for it is a draw,
+## Stage 10b). 0 for the one seat that holds the highest score alone.
 func need_to_win(seat: int) -> int:
 	var fl := Rules.final_leader(s)
-	if fl < 0:
+	if fl < 0 or (fl == seat and not Rules.final_tied(s)):
 		return 0
-	var need: int = s.seats[fl].points - s.seats[seat].points + (1 if seat < fl else 0)
-	return maxi(0, need)
+	return maxi(0, s.seats[fl].points - s.seats[seat].points + 1)
 
 
 ## A button's one short line from what the rules say: its cost, Free, Used, or when it works.
@@ -3077,7 +3085,7 @@ func _hint_now(any_ability: bool) -> String:
 			# not yet rolled: it waits in its dashed slot, FROM Pn (Stage 7e B2)
 			return "%s's die joins %s roll. It goes back %s." % [seat_name(l.owner), "this" if s.phase == Rules.FATE else "your next", when]
 	if fl >= 0 and (s.phase == Rules.FATE or s.phase == Rules.GAMBIT):
-		return "You hold the score to beat." if fl == s.turn else "You need %d more to win." % need_to_win(s.turn)
+		return "You hold the score to beat." if need_to_win(s.turn) == 0 else "You need %d more to win." % need_to_win(s.turn)
 	if s.round_number == 1 and act.is_empty():
 		if s.phase == Rules.FATE:
 			return "Roll your dice."
@@ -6414,11 +6422,13 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 
 
 ## The win screen (Phase B, on the pass page's layout): the winner's window large, who won, the rule in one line, the
-## standings (each score once), then Restart match and the three ways out.
+## standings (each score once), then Restart match and the three ways out. A draw (Stage 10b) has no window for now:
+## the title Draw, the tied players, the rule, the standings (the Master's DRAW look is for Stage 10c and 10d).
 func _page_win() -> void:
 	pt_on = true
 	lay = _frames()
 	var w: int = s.winner
+	var drawn: bool = not s.draw.is_empty()
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -6429,20 +6439,27 @@ func _page_win() -> void:
 	var fixed: float = 46.0 + 44.0 + 22.0 * n + 52.0 * 2.0 + 12.0 * (6 + n)
 	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, 300.0)
 	var art_w: float = minf(art_h * WINDOW_RATIO, _pb_width())
-	var art := _pb_art(s.seats[w].sin, art_w)
-	art.set_meta("subject", true)
-	v.add_child(art)
-	_page_bg(root, Rect2((lay.w - art_w) / 2.0, 6.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the winner's window
-	title = _cinzel_label("%s wins" % seat_name(w), 40, Kit.ink("title"), true)
+	if drawn:
+		_page_bg(root, Rect2((lay.w - art_w) / 2.0, 6.0, art_w, 120.0))   # the candlelight, on the title
+	else:
+		var art := _pb_art(s.seats[w].sin, art_w)
+		art.set_meta("subject", true)
+		v.add_child(art)
+		_page_bg(root, Rect2((lay.w - art_w) / 2.0, 6.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the winner's window
+	title = _cinzel_label("Draw" if drawn else "%s wins" % seat_name(w), 40, Kit.ink("title"), true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.gilt(title)   # the win title: gold leaf (Ben, 2026-12-06); the winner's window and the standings carry the seat color
 	_fit_name(title, 40, _pb_width() * pt_k)
 	v.add_child(title)
-	var rule := _pb_text("The highest score of %d or more wins.%s" % [int(s.cfg.win), " A tie goes to the later player." if s.tie else ""], MUTED)
+	if drawn:
+		var tied := _pb_text("%s share %d points." % [_and_list(s.draw.map(func(i): return seat_name(i))), s.seats[s.draw[0]].points])
+		tied.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(tied)
+	var rule := _pb_text(("A tie for the highest score of %d or more is a draw." if drawn else "The highest score of %d or more wins.") % int(s.cfg.win), MUTED)
 	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(rule)
 	var order: Array = range(n)
-	order.sort_custom(func(a, b): return s.seats[a].points > s.seats[b].points or (s.seats[a].points == s.seats[b].points and a == w))
+	order.sort_custom(func(a, b): return s.seats[a].points > s.seats[b].points or (s.seats[a].points == s.seats[b].points and a < b))
 	for i in order:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", px(8))
@@ -6469,6 +6486,13 @@ func _page_win() -> void:
 	buttons = _pb_button("end_restart", "Restart match", restart_match, "danger")
 	v.add_child(buttons)
 	pt_on = false
+
+
+## "Player 1 and Player 2", "Player 1, Player 2 and Player 3".
+static func _and_list(names: Array) -> String:
+	if names.size() <= 1:
+		return "".join(names)
+	return ", ".join(names.slice(0, names.size() - 1)) + " and " + str(names[-1])
 
 
 ## Entangling Allure's secret pick (Phase B): who picks, the one instruction, their dice to tap, the other's dice, what is

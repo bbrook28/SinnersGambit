@@ -13,7 +13,8 @@
 ##
 ## Seat modes (the sim only; the game is unchanged):
 ## - A: as built. Since 0.25.0 the match ends at the end of a round in which a player out of Purgatory is on 1000 or
-##   more; the highest such score wins; a tie goes to the later seat (game/rules.gd, pass_turn).
+##   more; the highest such score wins; since Stage 10b a tie for it is a draw, counted as "draws" (game/rules.gd,
+##   pass_turn); before, it went to the later seat.
 ## - S: the rule before 0.25.0, emulated: the first to end a Fate Phase on 1000 or more, out of Purgatory, wins on the spot.
 ## - C: as A, but no one buys on their own turn in round 1; at its end the spare dice are sold last seat first (4, 3, 2,
 ##   1, then round again while any are left), one die a seat a pass, to each bot that would buy.
@@ -48,6 +49,15 @@
 ##   comes back after the same rounds; Lethargic Aura's one die rolled twice is not scaled).
 ## - D: costs as built, but free in the final round and for a player within 150 of the leader (not the leader itself):
 ##   the sim pays the cost back. D2: the same for Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite only.
+## Stage 10b options (the sim only; the game is unchanged), each a row against "base" (as built):
+## - allure=base,free,match30,miss10: Entangling Allure free (cost 0); a match also gives Lust 30; no match still gives
+##   Lust 10. The bots weigh Allure as before (it is always worth using to them), so the options change what a use pays
+##   and, for "free", how often a lean bot can afford it. The two picks are still random, as before.
+## - deal=base,grow10,share10,share10_50,lend2late: Cut a Deal's payment 50 + 10 a round after the first (round 5: 90);
+##   10% of the target's points, rounded to 10, at least 10; the larger of 50 and that 10%; the die lent for 2 turns
+##   (not 1) from round 5 on.
+## - tchoice=bot,cheap: what a Cut a Deal target chooses. bot: as before (points with 150 or more, else a die). cheap: the
+##   one that costs it less, counting a die lent as 25 a turn (points on a tie); a die only if it can spare one.
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -82,6 +92,11 @@ var whisper_last := {}    # this match: seat -> turn_count of its last own Whisp
 ## c) Entangling Allure only on two players who share a die value;
 ## d) Green-Eyed Glance takes the highest die; in Purgatory it may be used and takes a low die (1-3) if there is one.
 var r27 := false
+var allure_opt := "base"  # Stage 10b: base, free, match30, miss10
+var deal_opt := "base"    # Stage 10b: base, grow10, share10, share10_50, lend2late
+var tchoice := "bot"      # Stage 10b: bot, cheap
+var deal_pay0 := 50       # this row's Cut a Deal payment and lend before deal_opt
+var deal_rounds0 := 1
 var lock := true          # r27 with lock=0: rule b (the lock at 1000) left out
 var one_used := false     # r27: the turn player has used their one ability this turn
 var locked := {}          # r27: this match's locked seats        # this match: round -> [attacks used, abilities used]
@@ -97,6 +112,9 @@ func _initialize() -> void:
 	var name := "table"
 	var deal_list := ["none"]
 	var pact_list := ["small"]
+	var allure_list := ["base"]
+	var deal_list2 := ["base"]
+	var tchoice_list := ["bot"]
 	var arow_list := ["A"]   # out=<name>: the report goes to build/sim_step1/<name>_<seed>.txt
 	var over := {}
 	for a in OS.get_cmdline_user_args():
@@ -117,6 +135,9 @@ func _initialize() -> void:
 			"whisper_rest": whisper_rest = kv[1] == "1"
 			"r27": r27 = kv[1] == "1"
 			"lock": lock = kv[1] != "0"
+			"allure": allure_list = Array(kv[1].split(","))
+			"deal": deal_list2 = Array(kv[1].split(","))
+			"tchoice": tchoice_list = Array(kv[1].split(","))
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -140,7 +161,16 @@ func _initialize() -> void:
 								o.merge({"strike_cost": 25, "aura_cost": 10, "superiority_cost": 20, "bite_cost": 10, "deal_cost": 35}, true)
 							elif ar == "C":
 								o.merge({"strike_loss": 75, "deal_pay": 75, "bite_steal": 30, "superiority_loss": 30, "spark_loss": 15}, true)
-							out.append_array(_row(n, ps, matches, seed_value, o, md))
+							for al in allure_list:
+								for dlo in deal_list2:
+									for tc in tchoice_list:
+										allure_opt = al
+										deal_opt = dlo
+										tchoice = tc
+										var o2: Dictionary = o.duplicate()
+										if al == "free":
+											o2["allure_cost"] = 0
+										out.append_array(_row(n, ps, matches, seed_value, o2, md))
 	var text := "\n".join(out)
 	print(text)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/sim_step1"))
@@ -177,6 +207,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var cfg_over := over.duplicate()
 	cfg_over["seats"] = n
 	var cfg := Config.merged(cfg_over)
+	deal_pay0 = int(cfg.deal_pay)
+	deal_rounds0 = int(cfg.deal_rounds)
 	var wins := {}
 	var seen := {}
 	var seat_wins := []
@@ -193,6 +225,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var margins := 0
 	for m in matches:
 		var s = Rules.new_match(cfg, rng)
+		s.cfg = cfg.duplicate()   # deal_opt sets this match's Cut a Deal numbers on it (_deal_cfg)
 		for p in s.seats:
 			seen[p.sin] = seen.get(p.sin, 0) + 1
 		pact = {}
@@ -217,7 +250,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		var ep := {}            # seat -> [dice at entry, turns missed] while in Purgatory
 		var visits_here := 0
 		var long_here := false
-		while s.winner < 0 and turns < 4000:
+		while s.phase != Rules.OVER and turns < 4000:
 			turns += 1
 			var p = s.seats[s.turn]
 			if deals != "none":
@@ -251,7 +284,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				# S: the old rule, a win on the spot
 				s.winner = s.turn
 				s.phase = Rules.OVER
-			if s.winner >= 0:
+			if s.phase == Rules.OVER:
 				break
 			var f0 := _final_watch(s, fseat, fknocked)
 			fseat = f0[0]
@@ -292,8 +325,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			if last_seat and s.winner < 0:
 				fseat = -1
 				fknocked = false
-			if s.winner >= 0:
-				ties += 1 if s.tie else 0
+			if s.phase == Rules.OVER:
+				ties += 1 if not s.draw.is_empty() else 0   # Stage 10b: a tie for the win is a draw (s.draw)
 				break
 			if reverse and s.turn == 0 and s.round_number == 2:
 				bought += _reverse_buy(s, cap)
@@ -313,6 +346,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			if rd > rr - third:
 				use_last[0] += by_round[rd][0]
 				use_last[1] += by_round[rd][1]
+		if not s.draw.is_empty():
+			rounds.append(s.round_number)
 		if s.winner < 0:
 			continue
 		var w: String = s.seats[s.winner].sin
@@ -349,8 +384,9 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var fair := 100.0 / n
 	var lines := PackedStringArray()
 	lines.append("")
-	lines.append("== %d players, %s, attack %s, row %s, whisper rest %s, mode %s, deals %s, pacts %s: ties %d; rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
-		n, ps, attack_mode, arow, whisper_rest, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
+	lines.append("-- allure %s, deal %s, target choice %s" % [allure_opt, deal_opt, tchoice])
+	lines.append("== %d players, %s, attack %s, row %s, whisper rest %s, mode %s, deals %s, pacts %s: draws %d (%.2f%%); rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
+		n, ps, attack_mode, arow, whisper_rest, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, 100.0 * ties / matches, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
 		100.0 * supply_out / matches, float(supply_out_round) / maxi(1, supply_out), 100.0 * lead4_wins / maxi(1, lead4), float(margins) / matches])
 	lines.append("   per player per round: attacks %.2f in the first third of a match, %.2f in the last third; all abilities %.2f and %.2f; final rounds begun %.2f a match, the leader knocked under 1000 in %.0f%% of them" % [
 		float(use_first[0]) / maxi(1, third_turns), float(use_last[0]) / maxi(1, third_turns), float(use_first[1]) / maxi(1, third_turns), float(use_last[1]) / maxi(1, third_turns),
@@ -471,6 +507,8 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		return false
 	if r27 and locked.has(int(a.get("target", -1))):
 		return false
+	if key == "deal" and a.has("target"):
+		_deal_cfg(s, int(a.target))
 	var before := []
 	for q in s.seats:
 		before.append(q.points)
@@ -478,6 +516,12 @@ func _try(s, key: String, a: Dictionary) -> bool:
 	last_use = r
 	if r.is_empty():
 		return false
+	if key == "allure":
+		# Stage 10b: match30, a match also gives Lust 30; miss10, no match still gives Lust 10
+		if allure_opt == "match30" and r.match:
+			Rules.add_points(s, by, 30)
+		elif allure_opt == "miss10" and not r.match:
+			Rules.add_points(s, by, 10)
 	if by == s.turn:
 		one_used = true
 	if not by_round.has(s.round_number):
@@ -576,6 +620,15 @@ func _spark_out_of_turn(s) -> void:
 ## What a target of Vengeful Strike or Cut a Deal chooses.
 func _choice(s, t: int, key: String) -> String:
 	var tp = s.seats[t]
+	if key == "deal":
+		_deal_cfg(s, t)
+		if tchoice == "cheap":
+			var pay: int = int(s.cfg.deal_pay)
+			var lend: int = 25 * int(s.cfg.deal_rounds)
+			var can_pay: bool = tp.points >= pay
+			if Rules.spare(s, t) and (lend < pay or not can_pay):
+				return "die"
+			return "points" if can_pay else "die"
 	var cost: int = int(s.cfg.strike_loss) if key == "strike" else int(s.cfg.deal_pay)
 	if tp.points >= 150 or not Rules.spare(s, t):
 		return "points" if tp.points >= cost or key == "strike" else "die"
@@ -631,6 +684,7 @@ func _value(s, me: int, t: int, key: String, choice := "") -> float:
 			else:
 				dmg = mini(int(cfg.strike_loss), tp.points)
 		"deal":
+			_deal_cfg(s, t)
 			if choice == "die":
 				dmg = 25.0 * int(cfg.deal_rounds)
 			else:
@@ -1030,3 +1084,17 @@ func _grasp(s, me: int, lead: Array) -> void:
 				a["theirs"] = pairs[0][2]
 		if _try(s, "grasp", a):
 			return
+
+
+## Stage 10b: this match's Cut a Deal payment and lend for a Deal on seat t now (deal_opt), set on s.cfg.
+func _deal_cfg(s, t: int) -> void:
+	var pay := deal_pay0
+	var rounds := deal_rounds0
+	var share: int = maxi(10, int(round(s.seats[t].points * 0.1 / 10.0)) * 10)
+	match deal_opt:
+		"grow10": pay = deal_pay0 + 10 * (s.round_number - 1)
+		"share10": pay = share
+		"share10_50": pay = maxi(deal_pay0, share)
+		"lend2late": rounds = 2 if s.round_number >= 5 else deal_rounds0
+	s.cfg["deal_pay"] = pay
+	s.cfg["deal_rounds"] = rounds

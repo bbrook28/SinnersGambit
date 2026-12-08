@@ -13,7 +13,7 @@ const DEFAULTS := {
 	"escape_lows": 1,    # Ben, 2026-11-29, in 0.26.0: one (it was two). dice showing 1..low_max that free you from Purgatory
 	"die_cost": 50,      # Ben, 2026-11-29, in 0.29.0: 50 (it was 20; docs/ability-audit.md: a 20-point die paid for itself in one roll). points for one die from the supply
 	"buys_a_turn": 1,    # dice a player can buy in one turn (Ben, 2026-11-25); the die that replaces a Feasted one counts
-	"win": 1000,         # the match ends at the end of a round in which a player out of Purgatory is on this or more; the highest such score wins, a tie goes to the later seat (Ben, 2026-11-28, in 0.25.0). Ben, 2026-11-25: a starting value under test; the rulebook says 3000
+	"win": 1000,         # the match ends at the end of a round in which a player out of Purgatory is on this or more; the highest such score wins (Ben, 2026-11-28, in 0.25.0); a tie for it is a draw (Ben, 2026-12-07, Stage 10b; it went to the later seat before). Ben, 2026-11-25: a starting value under test; the rulebook says 3000
 	# Abilities (the Sin cards as written in docs/step1-rules.md; the words are in game/sins.gd)
 	"tier2_at": 350,          # reach this and Tier 2 opens, and stays open
 	"spark_min": 5,           # Spark of Rage: the die must show this or more

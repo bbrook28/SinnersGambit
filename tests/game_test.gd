@@ -242,7 +242,8 @@ func test_floor() -> void:
 
 
 ## The end of the match (Ben, 2026-11-28, 0.25.0): no win on the spot; at the end of a round the highest score of 1000
-## or more, out of Purgatory, wins; a tie goes to the later seat; if no one qualifies, play goes on.
+## or more, out of Purgatory, wins; a tie for it is a draw (Stage 10b; it went to the later seat before); if no one
+## qualifies, play goes on.
 func test_win() -> void:
 	var s = game([6, 1, 1])
 	s.seats[0].points = 940
@@ -252,7 +253,7 @@ func test_win() -> void:
 	check("seat 0's turn goes on: it can still buy", Rules.max_buy(s) == 1)
 	Rules.pass_turn(s)
 	play(s, 3)
-	check("at the end of the round, after seat 3's turn, seat 0 wins with 1000", s.winner == 0 and s.phase == Rules.OVER and s.turn == 3 and not s.tie)
+	check("at the end of the round, after seat 3's turn, seat 0 wins with 1000", s.winner == 0 and s.phase == Rules.OVER and s.turn == 3 and s.draw.is_empty())
 	check("nothing more can happen", Rules.roll(s).is_empty() and not Rules.buy(s, 1) and not Rules.pass_turn(s) and s.turn == 3)
 	s = game([5, 1, 1])
 	s.seats[0].points = 940
@@ -269,14 +270,34 @@ func test_final_round() -> void:
 	check("a later seat with a higher score takes the lead in the final round", Rules.final_leader(s) == 2 and s.winner == -1)
 	play(s)
 	check("and wins at the end of the round, 1080 to 1000", s.winner == 2 and s.seats[2].points == 1080)
-	# a tie goes to the later seat
+	# a tie for the highest score is a draw (Stage 10b, Ben 2026-12-07): shared, no winner
 	s = game([6, 1, 1,  1, 1, 4,  6, 1, 1,  1, 1, 4])
 	s.seats[0].points = 940
 	s.seats[2].points = 940
 	play(s, 3)
-	check("a tie in the final round names the later seat", Rules.final_leader(s) == 2 and Rules.final_tied(s))
+	check("a tie in the final round: the later seat holds the score, and it is tied", Rules.final_leader(s) == 2 and Rules.final_tied(s) and Rules.final_draw(s) == [0, 2])
 	play(s)
-	check("seat 2 wins the tie at 1000, and the tie-break is marked", s.winner == 2 and s.tie)
+	check("the round ends in a draw at 1000: seats 0 and 2 share it, no winner", s.winner == -1 and s.phase == Rules.OVER and s.draw == [0, 2])
+	check("nothing more can happen after a draw", Rules.roll(s).is_empty() and not Rules.buy(s, 1) and not Rules.pass_turn(s))
+	# a tie below the top is no draw: the higher score wins
+	s = game([6, 1, 1,  6, 1, 1,  6, 6, 1,  1, 1, 4])
+	s.seats[0].points = 940
+	s.seats[1].points = 940
+	s.seats[2].points = 940
+	play(s, 4)
+	check("two seats tied on 1000 under a third on 1060: no draw, the 1060 wins", s.winner == 2 and s.draw.is_empty())
+	# a seat in Purgatory on the same score does not share it
+	s = game([6, 1, 1,  1, 1, 4,  1, 1, 1,  1, 1, 4])
+	s.seats[0].points = 940
+	s.seats[2].points = 1000
+	play(s, 4)
+	check("a tie with a seat that fell into Purgatory is no draw: seat 0 wins", s.winner == 0 and s.draw.is_empty() and s.seats[2].purgatory)
+	# three-way draw
+	s = game([6, 1, 1,  6, 1, 1,  6, 1, 1,  1, 1, 4])
+	for i in 3:
+		s.seats[i].points = 940
+	play(s, 4)
+	check("three seats tied on 1000: a three-way draw", s.winner == -1 and s.draw == [0, 1, 2])
 	# the round's last seat reaches 1000: the match ends at once, at the end of that turn
 	s = game([4, 1, 1,  4, 1, 1,  4, 1, 1,  6, 1, 1])
 	s.seats[3].points = 940
@@ -1270,7 +1291,7 @@ func _match(s, rng, wild: bool, used: Dictionary, broken: Array, tag: String) ->
 	var dice: int = n * int(s.cfg.start_dice) + int(s.cfg.spare_dice)
 	var purgatories := 0
 	var turns := 0
-	while s.winner == -1 and turns < 5000:
+	while s.phase != Rules.OVER and turns < 5000:
 		turns += 1
 		if wild:
 			_fuzz(s, rng, used)
@@ -1294,17 +1315,29 @@ func _match(s, rng, wild: bool, used: Dictionary, broken: Array, tag: String) ->
 		for p in s.seats:
 			if p.points < 0 or p.dice < 2 or p.dice - p.held < 2 or s.supply < 0 or p.held < 0:
 				broken.append("%s: points %d, dice %d, held %d, supply %d" % [tag, p.points, p.dice, p.held, s.supply])
-		if s.winner == -1:
+		if s.phase != Rules.OVER:
 			Rules.pass_turn(s)
-	if s.winner == -1:
-		broken.append("%s: no winner" % tag)
+	if s.phase != Rules.OVER:
+		broken.append("%s: no end" % tag)
+	elif not s.draw.is_empty():
+		# a draw: two or more qualifying seats on the highest score, and no winner
+		var top := 0
+		for q in s.seats:
+			if not q.purgatory and q.points >= int(s.cfg.win):
+				top = maxi(top, q.points)
+		for i in n:
+			var q = s.seats[i]
+			if s.draw.has(i) != (not q.purgatory and q.points == top):
+				broken.append("%s: seat %d wrongly in or out of the draw" % [tag, i])
+		if s.winner != -1 or s.draw.size() < 2 or top < int(s.cfg.win):
+			broken.append("%s: a wrong draw" % tag)
 	elif s.seats[s.winner].points < int(s.cfg.win) or s.turn != n - 1 or s.seats[s.winner].purgatory:
 		broken.append("%s: a wrong winner" % tag)
 	else:
-		# the highest score of the goal or more out of Purgatory; a tie to the later seat
+		# the highest score of the goal or more out of Purgatory, alone (a tie for it is a draw)
 		for i in n:
 			var q = s.seats[i]
-			if not q.purgatory and q.points >= int(s.cfg.win) and (q.points > s.seats[s.winner].points or (q.points == s.seats[s.winner].points and i > s.winner)):
+			if i != s.winner and not q.purgatory and q.points >= s.seats[s.winner].points:
 				broken.append("%s: seat %d should have won" % [tag, i])
 	return purgatories
 
