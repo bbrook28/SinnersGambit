@@ -73,6 +73,7 @@ func _init() -> void:
 	test_grasp_dead_end()
 	test_no_target_dead_end()
 	test_vig_card()
+	test_tithe()
 	print("game_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -262,8 +263,11 @@ func test_win() -> void:
 
 
 func test_final_round() -> void:
+	# the seats here jump from 940 or 900 past 500 and 750 on one roll: the Master's tithe (test_tithe) is off, so the
+	# scripted dice are the rolls'
+	var off := {"tithe_at": []}
 	# seat 0 reaches 1000; seat 2 passes it later in the same round: seat 2 wins
-	var s = game([6, 1, 1,  1, 1, 4,  6, 6, 6,  1, 1, 4])
+	var s = game([6, 1, 1,  1, 1, 4,  6, 6, 6,  1, 1, 4], off)
 	s.seats[0].points = 940
 	s.seats[2].points = 900
 	play(s, 3)
@@ -271,7 +275,7 @@ func test_final_round() -> void:
 	play(s)
 	check("and wins at the end of the round, 1080 to 1000", s.winner == 2 and s.seats[2].points == 1080)
 	# a tie for the highest score is a draw (Stage 10b, Ben 2026-12-07): shared, no winner
-	s = game([6, 1, 1,  1, 1, 4,  6, 1, 1,  1, 1, 4])
+	s = game([6, 1, 1,  1, 1, 4,  6, 1, 1,  1, 1, 4], off)
 	s.seats[0].points = 940
 	s.seats[2].points = 940
 	play(s, 3)
@@ -280,26 +284,26 @@ func test_final_round() -> void:
 	check("the round ends in a draw at 1000: seats 0 and 2 share it, no winner", s.winner == -1 and s.phase == Rules.OVER and s.draw == [0, 2])
 	check("nothing more can happen after a draw", Rules.roll(s).is_empty() and not Rules.buy(s, 1) and not Rules.pass_turn(s))
 	# a tie below the top is no draw: the higher score wins
-	s = game([6, 1, 1,  6, 1, 1,  6, 6, 1,  1, 1, 4])
+	s = game([6, 1, 1,  6, 1, 1,  6, 6, 1,  1, 1, 4], off)
 	s.seats[0].points = 940
 	s.seats[1].points = 940
 	s.seats[2].points = 940
 	play(s, 4)
 	check("two seats tied on 1000 under a third on 1060: no draw, the 1060 wins", s.winner == 2 and s.draw.is_empty())
 	# a seat in Purgatory on the same score does not share it
-	s = game([6, 1, 1,  1, 1, 4,  1, 1, 1,  1, 1, 4])
+	s = game([6, 1, 1,  1, 1, 4,  1, 1, 1,  1, 1, 4], off)
 	s.seats[0].points = 940
 	s.seats[2].points = 1000
 	play(s, 4)
 	check("a tie with a seat that fell into Purgatory is no draw: seat 0 wins", s.winner == 0 and s.draw.is_empty() and s.seats[2].purgatory)
 	# three-way draw
-	s = game([6, 1, 1,  6, 1, 1,  6, 1, 1,  1, 1, 4])
+	s = game([6, 1, 1,  6, 1, 1,  6, 1, 1,  1, 1, 4], off)
 	for i in 3:
 		s.seats[i].points = 940
 	play(s, 4)
 	check("three seats tied on 1000: a three-way draw", s.winner == -1 and s.draw == [0, 1, 2])
 	# the round's last seat reaches 1000: the match ends at once, at the end of that turn
-	s = game([4, 1, 1,  4, 1, 1,  4, 1, 1,  6, 1, 1])
+	s = game([4, 1, 1,  4, 1, 1,  4, 1, 1,  6, 1, 1], off)
 	s.seats[3].points = 940
 	play(s, 3)
 	Rules.roll(s)
@@ -307,7 +311,7 @@ func test_final_round() -> void:
 	Rules.pass_turn(s)
 	check("its turn ends the round and the match", s.winner == 3 and s.phase == Rules.OVER)
 	# the leader drops below 1000 before the round ends: no one qualifies, play goes on
-	s = game([6, 1, 1,  4, 1, 1,  4, 1, 1,  4, 1, 1])
+	s = game([6, 1, 1,  4, 1, 1,  4, 1, 1,  4, 1, 1], off)
 	s.seats[0].points = 940
 	Rules.roll(s)
 	Rules.pass_turn(s)
@@ -315,7 +319,7 @@ func test_final_round() -> void:
 	play(s, 3)
 	check("below 1000 at the end of the round: no winner, play goes on into round 2", s.winner == -1 and s.round_number == 2 and s.turn == 0 and s.phase == Rules.FATE)
 	# 2 players: the same rule
-	s = Rules.new_match(Config.merged({"seats": 2}), Faces.new([6, 1, 1,  4, 1, 1]), ["", ""])
+	s = Rules.new_match(Config.merged({"seats": 2, "tithe_at": []}), Faces.new([6, 1, 1,  4, 1, 1]), ["", ""])
 	s.seats[0].points = 940
 	play(s)
 	check("2 players: 1000 is not a win on the spot", s.winner == -1 and Rules.final_leader(s) == 0)
@@ -471,8 +475,12 @@ func test_turn_order() -> void:
 
 
 ## A match with these Sins and scripted dice (past the script every die shows 4: a roll of three scores 120).
-func sg(sins: Array, faces: Array = []):
-	return Rules.new_match(Config.merged({}), Faces.new(faces), sins)
+func sg(sins: Array, faces: Array = [], over := {}):
+	return Rules.new_match(Config.merged(over), Faces.new(faces), sins)
+
+
+## The Master's tithe off, for a test whose scripted dice must all go to rolls while a seat passes 500 (test_tithe has it).
+const NO_TITHE := {"tithe_at": []}
 
 
 ## The player whose turn it is rolls (Lust scores without swapping) and passes; n times.
@@ -903,7 +911,7 @@ func test_grasp() -> void:
 	rolled(s)
 	r = Rules.use(s, "grasp", {"key": "drip"})
 	check("a copied Slow Drip: Envy scored 40 this turn and gains 40", r.get("ok", false) and s.seats[1].points == 440 + 40 - 20)
-	s = sg(["wrath", "envy", "", "lust"], [6, 5, 1,  4, 4, 4,  4, 4, 4,  2, 2, 4])
+	s = sg(["wrath", "envy", "", "lust"], [6, 5, 1,  4, 4, 4,  4, 4, 4,  2, 2, 4], NO_TITHE)
 	play(s)
 	play(s, 2)
 	Rules.roll(s)
@@ -1087,7 +1095,7 @@ func test_drip() -> void:
 
 func test_aura() -> void:
 	# Sloth rolls 4,4,4; seat 1's first die is rolled twice (6 then 2), then 5, 5
-	var s = sg(["sloth", "", "", ""], [4, 4, 4,  6, 2, 5, 5])
+	var s = sg(["sloth", "", "", ""], [4, 4, 4,  6, 2, 5, 5], NO_TITHE)
 	Rules.add_points(s, 0, 400)
 	rolled(s)
 	var r: Dictionary = Rules.use(s, "aura", {"target": 1})
@@ -1153,7 +1161,7 @@ func test_two_players() -> void:
 	check("2 players: Jealous Grasp is refused on the turn after a copy, and open again on the one after (%s)" % [seen],
 		seen[0] == "" and seen[1] == "" and seen[2] == Rules.TWO_RUNNING and seen[3] != "" and seen[4] == "" and seen[5] == "")
 	# Entangling Allure: Lust and the other player each pick one of their own dice
-	s = Rules.new_match(two, Faces.new([4, 4, 4,  5, 5, 2,  4, 5, 1]), ["lust", ""])
+	s = Rules.new_match(Config.merged({"seats": 2, "tithe_at": []}), Faces.new([4, 4, 4,  5, 5, 2,  4, 5, 1]), ["lust", ""])
 	Rules.add_points(s, 0, 400)
 	rolled(s)
 	check("2 players: the other player must have rolled", Rules.block(s, "allure", {"a": 0, "b": 1}) == "They have not rolled yet.")
@@ -1420,3 +1428,86 @@ func _fuzz(s, rng, used: Dictionary) -> void:
 		used[key] = true
 		if key == "grasp":
 			used["grasp:" + a.key] = true
+
+
+## The Master's tithe (Ben, 2026-12-08, Stage 10b4): the first time a player passes 500, and again 750, one die is rolled
+## at the end of their roll, and a 1, 2 or 3 sends them into Purgatory; their points stay.
+func test_tithe() -> void:
+	check("the tithe as built: at 500 and 750, a 1, 2 or 3 sends you in", Config.DEFAULTS.tithe_at == [500, 750] and int(Config.DEFAULTS.tithe_low) == 3)
+	# 380 + 120 = 500: the Master's die shows 5, nothing happens
+	var s = game([4, 4, 4,  5])
+	s.seats[0].points = 380
+	var r: Dictionary = Rules.roll(s)
+	check("passing 500 rolls the Master's die once: a 5 lets you play on", r.tithe == [{"at": 500, "face": 5, "fell": false}] and not s.seats[0].purgatory and s.phase == Rules.GAMBIT and s.seats[0].points == 500)
+	check("500 is marked as tithed", s.seats[0].tithed == [500])
+	# a 3: into Purgatory, the points kept, the turn over
+	s = game([6, 6, 4,  3])
+	s.seats[0].points = 400
+	r = Rules.roll(s)
+	check("a 3 sends you into Purgatory: the roll's 160 stays, the turn ends", r.tithe == [{"at": 500, "face": 3, "fell": true}] and r.purgatory and s.seats[0].purgatory and s.seats[0].points == 560 and s.phase == Rules.END and r.scored == 160)
+	check("in Purgatory you cannot buy", Rules.max_buy(s) == 0)
+	# each score once a match: the next roll past 500 rolls nothing
+	s = game([4, 4, 4,  4,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1])
+	s.seats[0].points = 400
+	Rules.roll(s)
+	Rules.pass_turn(s)
+	s.seats[0].points = 450
+	play(s, 3)
+	r = Rules.roll(s)
+	check("500 is tithed once a match: back under it and past it again, no die", r.tithe.is_empty() and not s.seats[0].purgatory and s.seats[0].points == 570)
+	# both scores on one roll: two dice, the second only if the first let you play on
+	s = game([6, 6, 6,  6,  5])
+	s.seats[0].points = 600
+	r = Rules.roll(s)
+	check("from 600 (500 never tithed) to 780: both scores are due, two dice, 500 first", r.tithe == [{"at": 500, "face": 6, "fell": false}, {"at": 750, "face": 5, "fell": false}] and s.seats[0].tithed == [500, 750])
+	s = game([6, 6, 6,  2])
+	s.seats[0].points = 600
+	r = Rules.roll(s)
+	check("the first die sends you in: the 750 waits", r.tithe.size() == 1 and r.tithe[0].fell and s.seats[0].tithed == [500])
+	# the escape roll is never tithed; the next roll is
+	play(s, 0)
+	Rules.pass_turn(s)
+	play(s, 3)
+	s.rng.queue = [1, 4, 4,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6]
+	r = Rules.roll(s)
+	check("the escape roll rolls no tithe, though 750 is still due", r.escaped and r.tithe.is_empty() and not s.seats[0].purgatory)
+	Rules.pass_turn(s)
+	play(s, 3)
+	r = Rules.roll(s)
+	check("the roll after it does: 750 is tithed", r.tithe == [{"at": 750, "face": 6, "fell": false}] and s.seats[0].tithed == [500, 750])
+	# a roll that falls on its own rolls no tithe
+	s = game([1, 2, 3])
+	s.seats[0].points = 700
+	r = Rules.roll(s)
+	check("a roll into Purgatory rolls no tithe", r.purgatory and r.tithe.is_empty() and s.seats[0].tithed.is_empty())
+	# a score passed some other way is tithed at the end of the next roll, even one that scores little
+	s = game([1, 1, 4,  1])
+	Rules.add_points(s, 0, 520)
+	r = Rules.roll(s)
+	check("500 passed by points from elsewhere: tithed at the end of the next roll (a 1: in)", r.tithe == [{"at": 500, "face": 1, "fell": true}] and s.seats[0].purgatory and s.seats[0].points == 560)
+	# Slow Drip counts toward it
+	s = sg(["sloth", "", "", ""], [4, 1, 1,  4])
+	s.seats[0].points = 430
+	r = Rules.roll(s)
+	check("Slow Drip's 40 counts: 430 + 40 + 40 = 510 is tithed", r.drip and r.tithe.size() == 1 and s.seats[0].points == 510)
+	# a won Hubris counts
+	s = sg(["pride", "", "", ""], [6, 1, 1,  4])
+	s.seats[0].points = 400
+	Rules.use(s, "hubris")
+	r = Rules.roll(s)
+	check("a won Hubris counts: 400 + 60 + 80 = 540 is tithed", r.hubris == "won" and r.tithe.size() == 1 and s.seats[0].points == 540)
+	# the final round: a tithe into Purgatory takes you out of the running
+	s = game([6, 6, 6,  4,  1,  4, 1, 1,  4, 1, 1,  4, 1, 1])
+	s.seats[0].points = 900
+	r = Rules.roll(s)
+	check("from 900 to 1080, the 750 die (a 1, after a 4 at 500) sends you in: no final round", s.seats[0].purgatory and s.seats[0].points == 1080 and Rules.final_leader(s) == -1)
+	play(s, 0)
+	Rules.pass_turn(s)
+	play(s, 3)
+	check("and no win at the end of the round", s.winner == -1 and s.phase == Rules.FATE)
+	# none: no tithe at all
+	s = game([6, 6, 6], {"tithe_at": []})
+	s.seats[0].points = 400
+	r = Rules.roll(s)
+	check("with tithe_at empty (the rules before Stage 10b4) no die is rolled", r.tithe.is_empty() and s.seats[0].tithed.is_empty())
+	check("docs/step1-rules.md has the tithe", FileAccess.get_file_as_string("res://docs/step1-rules.md").contains("The Master's tithe"))

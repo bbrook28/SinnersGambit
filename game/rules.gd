@@ -53,6 +53,12 @@
 ## that one; buying is not an ability; Wrath's Spark of Rage on another player's turn is not Wrath's turn and does not
 ## count). Entangling Allure only on two players who share a die value (allure_pairs). Green-Eyed Glance takes its die
 ## itself (glance_pick): the highest die another player shows; in Purgatory it may be used and takes a low die (1-3).
+##
+## The Master's tithe (Ben, 2026-12-08, Stage 10b4): when a player first passes 500, and again 750, one die is rolled and
+## a 1, 2 or 3 sends them into Purgatory (_tithe, in settle). Readings the card does not spell out: it is rolled at the
+## end of the player's own roll (the roll's score, a won Hubris and Slow Drip counted), never on an escape roll or a roll
+## that fell; a score passed some other way is tithed at the end of their next roll; points stay; both marks passed on one
+## roll are two dice, the second only if the first did not send them in.
 extends RefCounted
 
 const Config = preload("res://game/config.gd")
@@ -204,7 +210,8 @@ static func roll(s) -> Dictionary:
 
 ## Score the roll on the table and end the Fate Phase (after roll, or after Lust's swap or refusal).
 ## Returns {faces, scored, purgatory (in it after the roll), escaped (freed by this roll),
-## hubris ("" not declared, "won", "lost"), beat (what Hubris had to beat), drip (Slow Drip paid), aura, glance}.
+## hubris ("" not declared, "won", "lost"), beat (what Hubris had to beat), drip (Slow Drip paid), aura, glance,
+## tithe (the Master's dice: [{at, face, fell}], _tithe; purgatory is true after a fall)}.
 static func settle(s, extra := {}) -> Dictionary:
 	var p = s.seats[s.turn]
 	var faces: Array = p.last_roll
@@ -244,12 +251,37 @@ static func settle(s, extra := {}) -> Dictionary:
 		drip = true
 		add_points(s, s.turn, int(s.cfg.drip_gain))
 		_log(s, "drip")
+	var tithe := _tithe(s, was_in)
 	# No win here: the match ends at the end of a round (pass_turn, final_leader).
 	s.phase = END if p.purgatory else GAMBIT
 	var r := {"faces": faces.duplicate(), "scored": scored, "purgatory": p.purgatory, "escaped": escaped,
-		"hubris": hubris, "beat": beat, "drip": drip, "aura": false, "glance": 0}
+		"hubris": hubris, "beat": beat, "drip": drip, "aura": false, "glance": 0, "tithe": tithe}
 	r.merge(extra, true)
 	return r
+
+
+## The Master's tithe (Ben, 2026-12-08, Stage 10b4), at the end of a settled roll that is not an escape roll and did not
+## fall: for each score of cfg.tithe_at (500, 750) the player is on or past and has not been tithed for, one die is
+## rolled, and a 1 to cfg.tithe_low (3) sends them into Purgatory; their points stay. Each score is tithed once a match.
+## A score reached some other way (an ability, The Vig) is tithed at the end of their next roll. After a fall the next
+## score waits. Returns one {at, face, fell} a die rolled, in order ([] for none).
+static func _tithe(s, was_in: bool) -> Array:
+	var p = s.seats[s.turn]
+	var out := []
+	if was_in or p.purgatory:
+		return out
+	for m in s.cfg.get("tithe_at", []):
+		var at := int(m)
+		if p.points < at or p.tithed.has(at):
+			continue
+		p.tithed.append(at)
+		var face: int = s.rng.randi_range(1, 6)
+		var fell: bool = face <= int(s.cfg.tithe_low)
+		out.append({"at": at, "face": face, "fell": fell})
+		if fell:
+			p.purgatory = true
+			break
+	return out
 
 
 ## Dice the player whose turn it is can buy now: what they can pay for, the supply holds, and the turn still allows

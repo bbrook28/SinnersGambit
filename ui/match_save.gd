@@ -20,7 +20,7 @@ const Rules = preload("res://game/rules.gd")
 const MatchLog = preload("res://ui/match_log.gd")
 const Version = preload("res://ui/version.gd")
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2   # 2 since Stage 10b4: Seat.tithed (the Master's tithe)
 static var path := "user://match_save.json"   # the tests point it elsewhere
 
 ## The table screen's variables that belong to the match, saved as they are (types checked against the screen's own).
@@ -160,6 +160,9 @@ static func _check_state(st, n: int) -> String:
 		for f in p.last_roll:
 			if not (f is int and f >= 1 and f <= 6):
 				return "seat %d's last roll %s" % [i, str(p.last_roll)]
+		for m in p.tithed:
+			if not (m is int and m > 0):
+				return "seat %d's tithes %s" % [i, str(p.tithed)]
 	for l in st.loans:
 		if not (l is Dictionary and l.get("owner") is int and l.get("taker") is int and l.get("left") is int
 				and l.owner >= 0 and l.owner < n and l.taker >= 0 and l.taker < n):

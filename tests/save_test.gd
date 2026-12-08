@@ -173,6 +173,8 @@ func test_round_trip() -> void:
 		if h.s.phase == Rules.OVER:
 			break
 	check("a saved match reads back field for field, every turn of 24 (%s)" % bad, same)
+	var marks: Array = h.s.seats.map(func(q): return q.tithed)
+	check("the Master's tithe marks are among them (Stage 10b4; this match's: %s)" % str(marks), marks.any(func(m): return not m.is_empty()))
 	var st := State.new()
 	var p := State.Seat.new()
 	check("every field of the match and of a seat is in the file (State and Seat save all their fields)",
@@ -371,6 +373,8 @@ func test_broken() -> void:
 		"cut in half (killed while writing)": good.substr(0, good.length() / 2),
 		"a JSON list": "[1, 2, 3]",
 		"an older save version": _with(d, ["save_version"], 0),
+		"a version 1 save, from before the Master's tithe (Stage 10b4)": _with(JSON.parse_string(_without(d, ["state", "seats", 0], "tithed")), ["save_version"], 1),
+		"a tithe mark that is not a score": _with(d, ["state", "seats", 0, "tithed"], ["five hundred"]),
 		"another game version": _with(d, ["game_version"], "0.0.1"),
 		"a seat field missing": _without(d, ["state", "seats", 0], "points"),
 		"a field of another type": _with(d, ["state", "turn"], "two"),
