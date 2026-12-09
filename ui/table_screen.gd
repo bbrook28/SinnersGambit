@@ -110,6 +110,13 @@ const HOWTO := [
 @export var NOTICE_IN := 0.22
 @export var NOTICE_RISE_PT := 24.0
 @export var NOTICE_OUT := 0.14
+## The Quiet motion (Ben's card "As proposed (Rec.)", after 10c): a text or state that changes in place crossfades over
+## 0.16 s, with no movement. Reduce Motion keeps it; still or headless it is at once.
+@export var QUIET_S := 0.16
+## The ledger card when its rows scroll (Ben's card "Add a fade cue (Rec.)", asked during 10d2): the rows fade out over
+## this many points at an edge with more beyond it, and a thin bar beside them shows while they are dragged.
+@export var LEDGER_FADE_PT := 28.0
+@export var LEDGER_BAR_PT := 3.0
 ## Stage 8f, the Master moves the dice (MAIN_SCREEN_STAGES.md, "Stage 8f"; Ben: "These need to look like the master is
 ## doing the moving of the dice or teleporting them tbh"; card "Cast in a flare (Rec.)"). A rolled die appears where it
 ## lands in a small ember flare (_Ember), as if thrown there unseen, then settles, heavy and small: its face forms a
@@ -8180,6 +8187,8 @@ func _fill_ledger_card() -> void:
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(sc)
 	ledger_scroll = sc
+	ledger_fade = null
+	ledger_bar = null
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", px(10))
@@ -8238,9 +8247,128 @@ func _fill_ledger_card() -> void:
 	var room: float = lay.table.size.y - 2.0 * Kit.PANEL_PAD.y - 10.0 - 52.0
 	var rows_h: float = v.get_combined_minimum_size().y / pt_k
 	sc.custom_minimum_size.y = px(minf(rows_h, room))
-	# dragged, as a phone scrolls, with no bar: a shown bar would widen the card past the felt by its width
-	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if rows_h > room else ScrollContainer.SCROLL_MODE_DISABLED
 	ledger_card.set_meta("scrolls", rows_h > room)
+	if rows_h <= room:
+		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		return
+	# dragged, as a phone scrolls, with the engine's bar hidden (shown, it would widen the card past the felt by its width).
+	# The cue (Ben's card "Add a fade cue (Rec.)", asked during 10d2): the rows fade out over LEDGER_FADE_PT at an edge that
+	# has more beyond it (a shader on the rows, which every row's text and rule share: use_parent_material), and a thin bar
+	# in the kit's warm muted, in the panel's right margin beside the rows, shows only while they are dragged.
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	var wrap := Control.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.custom_minimum_size.y = sc.custom_minimum_size.y
+	sc.custom_minimum_size.y = 0
+	outer.add_child(wrap)
+	outer.move_child(wrap, 0)
+	sc.reparent(wrap, false)
+	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var mat := ShaderMaterial.new()
+	mat.shader = _ledger_fade_shader()
+	v.material = mat
+	for n in v.find_children("*", "CanvasItem", true, false):
+		(n as CanvasItem).use_parent_material = true
+	ledger_fade = mat
+	var bar := Panel.new()
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(MUTED, 0.8)
+	bs.set_corner_radius_all(int(ceil(LEDGER_BAR_PT * pt_k / 2.0)))
+	bar.add_theme_stylebox_override("panel", bs)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.modulate.a = 0.0
+	wrap.add_child(bar)
+	ledger_bar = bar
+	var sync := _EveryFrame.new()
+	sync.each = _ledger_edges
+	wrap.add_child(sync)
+	sc.scroll_started.connect(_ledger_drag.bind(true))
+	sc.scroll_ended.connect(_ledger_drag.bind(false))
+	_ledger_edges()
+
+
+var ledger_fade: ShaderMaterial   # the ledger card's fade on its scrolling rows (null when they do not scroll)
+var ledger_bar: Panel             # the thin bar beside them, shown while they are dragged
+
+
+## A node that calls `each` once a frame while it is in the tree (the ledger card's fade follows its rows' window, which
+## moves while the card rises in).
+class _EveryFrame extends Node:
+	var each: Callable
+	func _process(_d: float) -> void:
+		if each.is_valid():
+			each.call()
+
+
+## The rows fade out toward an edge of their window (canvas y, the same space as get_global_rect) where more lie beyond.
+func _ledger_fade_shader() -> Shader:
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform float top_y = 0.0;
+uniform float foot_y = 100000.0;
+uniform float fade_px = 1.0;
+uniform float fade_top = 0.0;
+uniform float fade_foot = 0.0;
+varying float wy;
+void vertex() {
+	wy = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).y;
+}
+void fragment() {
+	float a = 1.0;
+	a *= mix(1.0, smoothstep(top_y, top_y + fade_px, wy), fade_top);
+	a *= mix(1.0, 1.0 - smoothstep(foot_y - fade_px, foot_y, wy), fade_foot);
+	COLOR.a *= a;
+}
+"""
+	return sh
+
+
+## Which edges of the ledger card's rows have more beyond them: [above, below].
+func ledger_edges() -> Array:
+	if ledger_scroll == null or not is_instance_valid(ledger_scroll):
+		return [false, false]
+	var sb := ledger_scroll.get_v_scroll_bar()
+	return [sb.value > 0.5, sb.value < sb.max_value - sb.page - 0.5]
+
+
+## The cue for where the rows are: each edge with more beyond it fades out over LEDGER_FADE_PT, and the bar beside them is as
+## long as the part in view is of the whole, at its place. Every frame while the card is up (_EveryFrame).
+func _ledger_edges() -> void:
+	if ledger_fade == null or ledger_scroll == null or not is_instance_valid(ledger_scroll):
+		return
+	var e := ledger_edges()
+	var r: Rect2 = ledger_scroll.get_global_rect()
+	ledger_fade.set_shader_parameter("top_y", r.position.y)
+	ledger_fade.set_shader_parameter("foot_y", r.end.y)
+	ledger_fade.set_shader_parameter("fade_px", minf(LEDGER_FADE_PT * pt_k, r.size.y * 0.45))
+	ledger_fade.set_shader_parameter("fade_top", 1.0 if e[0] else 0.0)
+	ledger_fade.set_shader_parameter("fade_foot", 1.0 if e[1] else 0.0)
+	if ledger_bar == null or not is_instance_valid(ledger_bar):
+		return
+	var sb := ledger_scroll.get_v_scroll_bar()
+	var h: float = ledger_scroll.size.y
+	var whole: float = maxf(1.0, sb.max_value - sb.min_value)
+	var bh: float = h * clampf(sb.page / whole, 0.1, 1.0)
+	var by: float = (h - bh) * clampf(sb.value / maxf(1.0, whole - sb.page), 0.0, 1.0)
+	var w: float = LEDGER_BAR_PT * pt_k
+	# in the panel's right margin: a third of the way from the rows' edge to the panel's rim
+	ledger_bar.position = Vector2(ledger_scroll.size.x + Kit.PANEL_PAD.x * pt_k * 0.35 - w / 2.0, by)
+	ledger_bar.size = Vector2(w, bh)
+
+
+## The bar shows while the rows are dragged and goes when the drag ends: a Quiet fade either way (Reduce Motion keeps it);
+## still or headless it shows and goes at once.
+func _ledger_drag(on: bool) -> void:
+	if ledger_bar == null or not is_instance_valid(ledger_bar):
+		return
+	_ledger_edges()
+	if not animate:
+		ledger_bar.modulate.a = 1.0 if on else 0.0
+		return
+	var t := ledger_bar.create_tween()
+	if not on:
+		t.tween_interval(0.3)
+	t.tween_property(ledger_bar, "modulate:a", 1.0 if on else 0.0, QUIET_S)
 
 
 ## The seats the target card has a row for, when an ability that picks a player is armed on the turn screen: every seat

@@ -6922,6 +6922,7 @@ func test_stage10d2_cards() -> void:
 	var pan: Control = (h.ledger_card.get_meta("riser") as Control).get_child(1)
 	var tb: Rect2 = h.table_node.get_global_rect().grow(0.5)
 	check("10d2 ledger card: inside the felt (%s in %s), the felt's width, not scrolling when short" % [str(pan.get_global_rect()), str(tb)], tb.encloses(pan.get_global_rect()) and pan.size.x > tb.size.x - 2.0 and not h.ledger_card.get_meta("scrolls", true))
+	check("10d2 ledger fade: the short card has no fade and no bar", h.ledger_fade == null and h.ledger_bar == null)
 	tap("ledger_close")
 	for k in 8:
 		Rules.add_points(h.s, 0, -1)
@@ -6932,4 +6933,24 @@ func test_stage10d2_cards() -> void:
 	pan = (h.ledger_card.get_meta("riser") as Control).get_child(1)
 	check("10d2 ledger card: long, it still sits inside the felt (%s) and scrolls (%s), Close in view (%s)" % [str(pan.get_global_rect()), str(h.ledger_card.get_meta("scrolls", false)), str(can_tap("ledger_close"))],
 		tb.encloses(pan.get_global_rect()) and h.ledger_card.get_meta("scrolls", false) and can_tap("ledger_close") and tb.encloses(h.btn.ledger_close.get_global_rect()))
+	# the fade cue (Ben's card "Add a fade cue (Rec.)"): the rows fade at the cut edge with more beyond it, the bar only while dragged
+	await process_frame
+	var fade: ShaderMaterial = h.ledger_fade
+	var alphas := func() -> Array:   # how much each edge fades: [top, foot], 1 for a fade
+		return [fade.get_shader_parameter("fade_top"), fade.get_shader_parameter("fade_foot")]
+	var rows_r: Rect2 = h.ledger_scroll.get_global_rect()
+	check("10d2 ledger fade: at the top, more below: the foot fades, the top does not (%s, edges %s), at the rows' window (%.0f to %.0f of %s)" % [str(alphas.call()), str(h.ledger_edges()), fade.get_shader_parameter("top_y"), fade.get_shader_parameter("foot_y"), str(rows_r)],
+		fade != null and rows_r.size.y > 100.0 and h.ledger_edges() == [false, true] and alphas.call() == [0.0, 1.0] and absf(fade.get_shader_parameter("foot_y") - rows_r.end.y) < 1.0)
+	var bar: Panel = h.ledger_bar
+	var pr: Rect2 = pan.get_global_rect()
+	check("10d2 ledger bar: hidden until dragged, beside the rows inside the panel (%s in %s)" % [str(bar.get_global_rect()), str(pr)],
+		bar.modulate.a == 0.0 and bar.size.y > 10.0 and pr.encloses(bar.get_global_rect()) and bar.get_global_rect().position.x >= rows_r.end.x)
+	h.ledger_scroll.scroll_vertical = 100000
+	await process_frame
+	check("10d2 ledger fade: at the foot: the top fades, the foot does not (%s, edges %s)" % [str(alphas.call()), str(h.ledger_edges())], h.ledger_edges() == [true, false] and alphas.call() == [1.0, 0.0])
+	h.ledger_scroll.scroll_started.emit()
+	var shown: float = bar.modulate.a
+	h.ledger_scroll.scroll_ended.emit()
+	check("10d2 ledger bar: shown while dragged (%.1f), gone after (%.1f), at the foot of the rows (%s)" % [shown, bar.modulate.a, str(bar.get_global_rect())],
+		shown == 1.0 and bar.modulate.a == 0.0 and absf(bar.get_global_rect().end.y - rows_r.end.y) < 1.0)
 	tap("ledger_close")
