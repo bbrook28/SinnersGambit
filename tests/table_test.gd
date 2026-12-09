@@ -271,6 +271,7 @@ func _initialize() -> void:
 	await test_stage10d2_turnstart()
 	await test_stage10d2_win()
 	await test_stage10d2_tithe()
+	await test_stage10d3_tithe()
 	await test_stage10d2_motion()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -7241,6 +7242,57 @@ func test_stage10d2_tithe() -> void:
 		rot_rm == 0.0 and a_rm > 0.9 and m.back == 0.0)
 	h.animate = false
 	h.reduce_motion = false
+	TableScreen.rules_over = over_was
+
+
+## Stage 10d3, step 0 (Ben's card "Fix both (Rec.)"): on a tithe that falls, the hint naming his die's face waits until
+## that die has landed; and on any tithe the line under the score fades with the Master while he is up (as the header does
+## in the fall), the name and the counting score staying, and comes back as he sinks.
+func test_stage10d3_tithe() -> void:
+	var over_was: Dictionary = TableScreen.rules_over
+	TableScreen.rules_over = {}
+	# a 2: he sends Player 1 in
+	await screen([6, 6, 4,  2], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 480)
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	var m: Control = h.master_rise
+	var t0: float = h.tithe_t0_at
+	var lands: float = t0 + h.TITHE_AT_S + h.ANIM_DIE + h.TITHE_ROLL_S
+	var hint_text: String = h.title.text
+	var a_start: float = h.title.modulate.a
+	await _game_step(lands - 0.05)
+	var a_before: float = h.title.modulate.a
+	var line_up: float = h.text.self_modulate.a
+	var score_up: float = h.score_label.self_modulate.a
+	var only_line: bool = m.hides.size() == 1 and m.hides[0] == h.text   # the name is not among what he hides
+	var rise_up: float = m.rise
+	await _game_step(0.05 + h.QUIET_S + 0.05)
+	var a_after: float = h.title.modulate.a
+	_game_release()
+	check("10d3 tithe: the hint names his 2 (%s) and stays hidden until his die lands (alpha %.2f at the roll, %.2f just before, %.2f after)" % [hint_text.replace("\n", " / "), a_start, a_before, a_after],
+		hint_text.begins_with(h.tithe_hint_lead(2)) and a_start == 0.0 and a_before == 0.0 and a_after > 0.95)
+	check("10d3 tithe: while he is up (rise %.2f) the line under the score is faded (%.2f), the score (%.2f) is not, nor the name (he hides only the line: %s)" % [rise_up, line_up, score_up, str(only_line)],
+		rise_up > 0.9 and line_up < 0.1 and score_up == 1.0 and only_line)
+	# a 5: no fall, no hint about him; the line fades while he is up and comes back as he sinks
+	await screen([6, 6, 4,  5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 480)
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	m = h.master_rise
+	var hint5: String = h.title.text
+	await _game_step(h.tithe_t0_at + h.TITHE_AT_S + h.ANIM_DIE)
+	var line5_up: float = h.text.self_modulate.a
+	var rise5: float = m.rise
+	await _game_wait(h.tithe_span(1) + h.MASTER_SINK_S + 0.4)
+	var line5_back: float = h.text.self_modulate.a if is_instance_valid(h.text) else -1.0
+	check("10d3 tithe, a 5: no word of his die in the hint (%s); the line faded while he is up (%.2f at rise %.2f) and back after he sinks (%.2f)" % [hint5, line5_up, rise5, line5_back],
+		not hint5.contains("tithe") and rise5 > 0.9 and line5_up < 0.1 and line5_back == 1.0)
+	h.animate = false
 	TableScreen.rules_over = over_was
 
 

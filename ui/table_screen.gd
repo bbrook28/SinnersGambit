@@ -3509,6 +3509,12 @@ func _sgn(n: int) -> String:
 	return "0" if n == 0 else MatchLog.signed(n).replace("−", "-")
 
 
+## The hint's first words on a turn the Master's tithe sent the player into Purgatory: his die's face (Stage 10d3: shown
+## only once that die has landed, _tithe_sequence).
+func tithe_hint_lead(face: int) -> String:
+	return "The Master's tithe: a %d." % face
+
+
 ## The one line over the rows, only when it says something new.
 func _hint_now(any_ability: bool) -> String:
 	var p = s.seats[s.turn]
@@ -3521,7 +3527,7 @@ func _hint_now(any_ability: bool) -> String:
 		var lead := "All low." if went_in else "Still in."
 		var fell := tithe_fell()
 		if not fell.is_empty():
-			lead = "The Master's tithe: a %d.\n" % fell.face   # too long for one line: two whole lines, no word alone
+			lead = tithe_hint_lead(fell.face) + "\n"   # too long for one line: two whole lines, no word alone
 		return lead + ("" if lead.ends_with("\n") else " ") + "Next turn, one 1, 2 or 3 gets you out."
 	if not act.is_empty() and act.by == s.turn:
 		var ah := _armed_hint()
@@ -4118,6 +4124,12 @@ func _tithe_sequence() -> float:
 		tl.tween_property(tithe_label, "modulate:a", 1.0, QUIET_S)
 	var m: Control = master_rise if master_rise != null and is_instance_valid(master_rise) and str(master_rise.get_meta("kind", "")) == "tithe" else null
 	var fell := false
+	# Stage 10d3 (Ben's card "Fix both (Rec.)"): a hint that names his die's face waits, hidden, until that die has landed
+	# (it showed as soon as the roll landed, before his die had even formed)
+	var tf := tithe_fell()
+	var hint_waits: bool = not tf.is_empty() and title != null and is_instance_valid(title) and title.text.begins_with(tithe_hint_lead(int(tf.face)))
+	if hint_waits:
+		title.modulate.a = 0.0
 	if m != null:
 		m.light = MASTER_LIGHT * TITHE_MASTER_DIM
 		m.pose()
@@ -4147,6 +4159,10 @@ func _tithe_sequence() -> float:
 				n.rotation = sin(v * TAU * 1.5) * 0.18 * (1.0 - v), 0.0, 1.0, TITHE_ROLL_S)
 		else:
 			tw.tween_interval(TITHE_ROLL_S)
+		if hint_waits and bool(e.fell):
+			var ht: Tween = title.create_tween()
+			ht.tween_interval(t + ANIM_DIE + TITHE_ROLL_S)   # the moment this die lands on its face
+			ht.tween_property(title, "modulate:a", 1.0, QUIET_S)
 		if m != null:
 			tw.tween_callback(func():
 				if gen != page_gen or not is_instance_valid(m):
@@ -6014,6 +6030,12 @@ func _table_v2(i: int) -> Control:
 		master_rise.hides = [score, text]
 		if nm != null:
 			master_rise.hides.append(nm)
+		master_rise.pose()
+	elif master_rise != null:
+		# Stage 10d3 (Ben's card "Fix both (Rec.)"): for his tithe the name and the counting score stay, but the line under
+		# them ("from 630", "from 630, points kept") fades with him while he is up, as the header does in the fall; it ran
+		# across his figure
+		master_rise.hides = [text]
 		master_rise.pose()
 	ledger_node = null
 	if with_ledger:
