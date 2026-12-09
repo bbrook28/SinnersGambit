@@ -271,6 +271,7 @@ func _initialize() -> void:
 	await test_stage10d2_turnstart()
 	await test_stage10d2_win()
 	await test_stage10d2_tithe()
+	await test_stage10d2_motion()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -7241,6 +7242,137 @@ func test_stage10d2_tithe() -> void:
 	h.animate = false
 	h.reduce_motion = false
 	TableScreen.rules_over = over_was
+
+
+## Stage 10d2, step 5: the motion pass (Ben's Motion card "As proposed (Rec.)", after 10c): Quiet, a QUIET_S crossfade,
+## on every change a redraw makes to the same page or card (the old look kept over the new and faded out, taking no taps);
+## a new view drops it and fades in on its own; Reduce Motion keeps it (a fade). The choice card takes the Notice motion.
+## The winner's window gets its ember burst as it lights, once, and none under Reduce Motion.
+func test_stage10d2_motion() -> void:
+	await screen([4, 4, 4], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	for i in 4:
+		give(i, 400)
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	await _game_wait(1.0)
+	check("10d2 quiet: a new view leaves no old page over it (%d)" % h.ghost_root.get_child_count(), h.ghost_root.get_child_count() == 0)
+	tap("roll")
+	check("10d2 quiet: the roll (dice cast in their flares) has no old page over it (%d)" % h.ghost_root.get_child_count(), h.ghost_root.get_child_count() == 0 and h.moment_now)
+	await _game_wait(2.0)
+	var page_was: Control = h.page
+	tap("feast")   # armed: its row says Armed, the bottom button confirms, Cancel beside it; no card, no motion of its own
+	var g: CanvasGroup = h.ghost_root
+	var old_btns: Array = g.find_children("*", "BaseButton", true, false)
+	check("10d2 quiet: Feast armed on the same page: the page as it was is over the new one, at full alpha, taking no taps (%d nodes, %d buttons, all off %s)" % [g.get_child_count(), old_btns.size(), str(old_btns.all(func(b): return b.disabled and b.mouse_filter == Control.MOUSE_FILTER_IGNORE))],
+		g.get_child_count() == 1 and g.get_child(0) == page_was and g.self_modulate.a == 1.0 and not old_btns.is_empty() and old_btns.all(func(b): return b.disabled and b.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+		and g.get_index() == h.view_root.get_index() + 1 and can_tap("confirm") and words("feast").ends_with("Armed") and words("back") == "Cancel")
+	await _game_step(h.QUIET_S * 0.5)
+	var mid_a: float = g.self_modulate.a
+	await _game_step(h.QUIET_S * 0.5 + 0.05)
+	_game_release()
+	check("10d2 quiet: it fades out over QUIET_S (%.2f half way) and goes (%d left)" % [mid_a, g.get_child_count()], mid_a > 0.2 and mid_a < 0.8 and g.get_child_count() == 0)
+	# a second redraw inside the fade: one ghost, the newer, fading from the start
+	tap("back")   # Cancel
+	await _game_step(h.QUIET_S * 0.5)
+	tap("feast")
+	var a_again: float = g.self_modulate.a
+	await _game_step(h.QUIET_S * 0.75)
+	var n_mid: int = g.get_child_count()
+	await _game_step(h.QUIET_S * 0.5)
+	_game_release()
+	check("10d2 quiet: a redraw inside the fade keeps one ghost, the newer, fading from the start (alpha %.2f, %d mid, %d after)" % [a_again, n_mid, g.get_child_count()],
+		a_again == 1.0 and n_mid == 1 and g.get_child_count() == 0)
+	tap("confirm")
+	check("10d2 quiet: Feast used (its die burns away to the pot, the plate counts) has no old page over it (%d)" % g.get_child_count(), g.get_child_count() == 0 and h.moment_now)
+	await _game_wait(1.0)
+	# Strike: its target card and the choice card have their own Notice fades, so no crossfade over them
+	await screen([4, 4, 4], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	for i in 4:
+		give(i, 400)
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	await _game_wait(1.0)
+	tap("roll")
+	await _game_wait(2.0)
+	g = h.ghost_root
+	tap("strike")
+	check("10d2 quiet: Strike armed (its target card fades and rises in) has no old page over it (%d)" % g.get_child_count(), g.get_child_count() == 0 and h.moment_now)
+	await _game_wait(0.5)
+	# the choice card (Strike on Player 2: lose 50 or lend a die) comes in with the Notice motion
+	tap("pick2")
+	check("10d2 quiet: a target picked (the target card fades out) has no old page over it (%d)" % g.get_child_count(), g.get_child_count() == 0 and h.moment_now)
+	var cards: Array = h.page.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("table_card"))
+	var ca: float = cards[0].modulate.a if not cards.is_empty() else -1.0
+	await _game_wait(h.NOTICE_IN + 0.05)
+	check("10d2 notice: the choice card fades in (alpha %.2f at first, %.2f after NOTICE_IN)" % [ca, cards[0].modulate.a if not cards.is_empty() and is_instance_valid(cards[0]) else -1.0],
+		not cards.is_empty() and ca == 0.0 and is_instance_valid(cards[0]) and cards[0].modulate.a == 1.0)
+	# a move that changes points (the plates count) has no old page over it
+	tap("choose_points")
+	check("10d2 quiet: Lose 50 (the plates count) has no old page over it (%d)" % g.get_child_count(), g.get_child_count() == 0 and h.moment_now)
+	await _game_wait(1.0)
+	# Reduce Motion keeps the crossfade (a fade, not a move): the Menu put up builds the page again under it
+	h.reduce_motion = true
+	tap("menu")
+	check("10d2 quiet under Reduce Motion: the crossfade stays (%d, alpha %.2f)" % [g.get_child_count(), g.self_modulate.a], g.get_child_count() == 1 and g.self_modulate.a == 1.0 and not h.moment_now)
+	await _game_wait(h.QUIET_S + 0.05)
+	tap("menu_close")
+	await _game_wait(0.5)
+	h.reduce_motion = false
+	# a card's words: the Menu's Reduce motion switch fills the Menu again, its old words fading out over the new
+	tap("menu")
+	await _game_wait(0.5)
+	var rm_key: String = "menu_motion" if h.btn.has("menu_motion") else ""
+	if rm_key != "":
+		tap(rm_key)
+	var cg: CanvasGroup = h.card_ghost
+	check("10d2 quiet: a card filled again crossfades its words (%s: ghost %s, over the new words %s)" % [rm_key, str(cg != null and is_instance_valid(cg)), str(cg != null and is_instance_valid(cg) and cg.get_index() == cg.get_parent().get_child_count() - 1)],
+		rm_key != "" and cg != null and is_instance_valid(cg) and cg.get_child_count() > 0 and cg.get_index() == cg.get_parent().get_child_count() - 1)
+	await _game_wait(h.QUIET_S + 0.05)
+	check("10d2 quiet: and it goes", not is_instance_valid(cg))
+	if rm_key != "":
+		tap(rm_key)
+	await _game_wait(h.QUIET_S + 0.05)
+	tap("menu_close")
+	await _game_wait(0.5)
+	# the winner's ember burst: once, as the window lights; none under Reduce Motion
+	await screen([6, 1, 1,  4, 4, 4], 1, false, ["wrath", "lust", "gluttony", "pride"])
+	h.s.seats[0].points = 940
+	h._refresh()
+	turns(3)
+	_last_turn_animated()
+	await _game_wait(0.1)
+	var burst: Array = h.win_burst.filter(func(e): return is_instance_valid(e))
+	var around := true
+	var wr: Rect2 = h.win_window.get_global_rect() if h.win_window != null else Rect2()
+	for e in burst:
+		around = around and wr.grow(wr.size.x * 0.5).has_point(e.get_global_rect().get_center())
+	check("10d2 win burst: %d flares round the winner's window as it lights (%s, winner %d)" % [burst.size(), str(around), h.s.winner], h.s.winner == 0 and burst.size() == h.WIN_BURST_N and around)
+	await _game_wait(1.0)
+	h._refresh()
+	await _game_wait(0.1)
+	check("10d2 win burst: once (a redraw of the page plays none: %d)" % h.win_burst.filter(func(e): return is_instance_valid(e)).size(), h.win_burst.filter(func(e): return is_instance_valid(e)).is_empty())
+	await screen([6, 1, 1,  4, 4, 4], 1, false, ["wrath", "lust", "gluttony", "pride"])
+	h.s.seats[0].points = 940
+	h._refresh()
+	turns(3)
+	h.reduce_motion = true
+	_last_turn_animated()
+	await _game_wait(0.1)
+	check("10d2 win burst under Reduce Motion: none (%d), the window still lights" % h.win_burst.size(), h.s.winner == 0 and h.win_burst.filter(func(e): return is_instance_valid(e)).is_empty() and h.win_window != null)
+	h.animate = false
+	h.reduce_motion = false
+
+
+## The last turn of a round played still, then the motion on for the tap that ends the match (the win page as it comes).
+func _last_turn_animated() -> void:
+	tap("ready")
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	h.animate = true
+	tap("pass")
 
 
 ## Every Label's text under n, at any depth.

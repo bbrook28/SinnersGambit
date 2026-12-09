@@ -28,6 +28,10 @@
 ## at 500 and 750 for every seat, so it plays as it did before the tithe.
 ## Stage 10d: clip=target, the strike clip through the target card: Strike armed puts the card on the felt (its Notice
 ## motion), it is cancelled and armed again (the fade out, the fade in), then PICK on Player 2's row and the die lent.
+## Stage 10d2, step 5: clip=turn, a whole turn for the Quiet crossfade: Wrath rolls, buys a die, arms Strike (the target
+## card), picks Player 2, the choice card comes up, Player 2 lends a die, End turn, the pass page. Every one of those
+## starts a motion of its own, so none crossfades. clip=quiet: Gluttony arms Feast, cancels it, arms it again (each a
+## Quiet crossfade: no card, no motion of its own) and uses it (its die burns away to the pot: no crossfade).
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -83,7 +87,7 @@ func _initialize() -> void:
 			sets[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
 	var reduce := OS.get_cmdline_user_args().has("reduce=1")
 	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3], "fall": [1, 2, 3],
-		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "tithe_in": [6, 6, 4, 2], "tithe_free": [6, 6, 4, 5], "target": [6, 5, 4]}.get(clip, [])
+		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "tithe_in": [6, 6, 4, 2], "tithe_free": [6, 6, 4, 5], "target": [6, 5, 4], "turn": [6, 5, 4], "quiet": [6, 5, 4]}.get(clip, [])
 	if faces.is_empty():
 		push_error("motion_clips: clip=roll, pot, strike or bust")
 		quit(1)
@@ -112,7 +116,7 @@ func _initialize() -> void:
 		for k in EMBERS_8F:
 			h.set(k, EMBERS_8F[k])
 	# the strike clip: Wrath (seat 1) on the leader's 830 is to play, and Gluttony (seat 2) lends a die
-	h.sins = ["wrath", "gluttony", "lust", "pride"] if clip == "strike" or clip == "target" else ["gluttony", "lust", "wrath", "pride"]
+	h.sins = ["wrath", "gluttony", "lust", "pride"] if clip == "strike" or clip == "target" or clip == "turn" else ["gluttony", "lust", "wrath", "pride"]
 	if clip == "pass":   # Stage 9: a frames Sin, Wrath's puppet, Lust (the most frames) and Greed (idle only)
 		h.sins = ["pride", "wrath", "lust", "greed"]
 	# the frame each die meets the felt, from the screen's own ask for its haptic (asked for with sound off too)
@@ -129,7 +133,7 @@ func _initialize() -> void:
 		h.new_match(h.sins.duplicate(), false)
 		h.view = "handover"
 	# round 4 of a match, as the tests' table (table_at): every seat has points and a last roll
-	var pts := [830, 630, 610, 640] if clip == "strike" or clip == "target" else [630, 830, 610, 640]
+	var pts := [830, 630, 610, 640] if clip == "strike" or clip == "target" or clip == "turn" else [630, 830, 610, 640]
 	var rolls := [[6, 5, 4, 2, 1], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
 	for i in seats:
 		Rules.add_points(h.s, i, pts[i])
@@ -184,6 +188,22 @@ func _initialize() -> void:
 		await hold(0.8)
 		tap("choose_die")
 		await hold(1.8)
+	if clip == "turn":
+		tap("buy")
+		await hold(1.2)
+		tap("strike")
+		await hold(1.0)
+		tap("pick1")
+		await hold(1.0)
+		tap("choose_die")
+		await hold(1.6)
+		tap("pass")
+		await hold(1.2)
+	if clip == "quiet":
+		for k in ["feast", "back", "feast", "confirm"]:
+			tap(k)
+			await hold(1.0)
+		await hold(0.6)
 	if clip == "bust":
 		await hold(0.6)
 	if clip == "pass":

@@ -234,6 +234,10 @@ const HOWTO := [
 ## lands, when his eye sockets light and he comes up to his full light.
 @export var TITHE_ROLL_S := 0.5
 @export var TITHE_MASTER_DIM := 0.55
+## Stage 10d2: the ember burst around the winner's window as it lights (_win_burst): how many flares round the arch, and
+## each one's size as a share of the window's width
+@export var WIN_BURST_N := 7
+@export var WIN_BURST_K := 0.38
 const TITHE_LINE_GAP_PT := 12.0   # "TITHE AT 500" keeps this clear of the "from 630" line's ink beside it, points
 @export var CARVE_S := 0.12          # a low die turns into his carved die (the old red light-up's 0.12 s), or back
 @export var LAUGH_DB := -4.0         # the laugh's sound (bust.wav, a placeholder; behind SOUND_ON)
@@ -330,6 +334,12 @@ var own_win: Control         # the turn player's window (Purgatory's sequence da
 var header: Label            # the top bar: ROUND 4 · GOAL 1000
 var panels: Array = []       # one Dictionary of nodes a seat: window (sin), points, roll, tag (status), spark
 var view_root: Control       # holds the page on screen now: rebuilt at every redraw
+var ghost_root: CanvasGroup  # Stage 10d2, Quiet: the page as it was before this redraw, over the new one while it fades out
+var ghost_view := ""         # the view key the ghost was taken on (_transitions keeps it only on the same view)
+var card_ghost: CanvasGroup  # the same for the top card's words: its last contents, fading out over the new ones
+var seen_top: Control        # the top card the last redraw filled
+var seen_table_card := false # Stage 10d2: the turn page had a choice card (meta table_card) at the last redraw
+var moment_now := false      # Stage 10d2: this redraw started a motion of its own (_moment): no Quiet crossfade over it
 var page: Control            # the page on screen now (its minimum height is what it needs)
 var orphans: Array = []      # seat tiles built but not on screen this redraw: freed at the next
 var count_row: HBoxContainer # on the How to play card: how many players
@@ -2353,9 +2363,16 @@ func _touch(b: BaseButton, down: bool) -> void:
 
 
 func _build_view() -> void:
+	moment_now = false
+	_ghost_drop(ghost_root)
+	var keep: bool = animate and view_root.get_child_count() > 0
 	for c in view_root.get_children():
-		view_root.remove_child(c)
-		c.queue_free()
+		if keep:
+			_ghost_take(c, ghost_root)   # Stage 10d2, Quiet: _transitions fades it out, or drops it on a new view
+		else:
+			view_root.remove_child(c)
+			c.queue_free()
+	ghost_view = seen_view
 	for o in orphans:
 		if is_instance_valid(o) and o.get_parent() == null:
 			o.queue_free()
@@ -2615,6 +2632,7 @@ func _show_points(i: int, to: int) -> void:
 			seen_points[i] = to
 		return
 	seen_points[i] = to
+	_moment()   # a plate's count
 	var from := was
 	lbl.modulate = Color(1.0, 0.85, 0.45) if to > was else Color(1.0, 0.5, 0.45)
 	var t := lbl.create_tween().set_parallel(true)
@@ -2674,6 +2692,8 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 			var gen := page_gen
 			_after(delay + ANIM_DIE * DIE_FORM_PART, func(): if gen == page_gen: _land_fx())
 		k += 1
+	if k > 0:
+		_moment()   # dice cast in their flares
 	last_land = -INF
 
 
@@ -3023,10 +3043,24 @@ func _cards() -> void:
 	elif ledger_card.visible:
 		top = ledger_card
 	if top == null:
+		seen_top = null
 		return
 	btn = {}
 	pt_on = true
 	lay = _frames()
+	if card_ghost != null and is_instance_valid(card_ghost):
+		card_ghost.queue_free()
+	card_ghost = null
+	if animate and top == seen_top and top.visible:
+		# Stage 10d2, Quiet: the same card filled again (a How to play page, the Menu's switch, the log, the Sin pick
+		# without its slide): its last words fade out over the new ones (QUIET_S); the kept and bleeding parts stay
+		# Built off the tree and put on the card after the fill: _pb_clear frees every child that is not kept.
+		card_ghost = CanvasGroup.new()
+		card_ghost.name = "CardGhost"
+		for c in top.get_children():
+			if not (c.has_meta("bleed") or c.has_meta("keep")):
+				_ghost_take(c, card_ghost)
+	seen_top = top
 	_pb_clear(top)
 	match top:
 		notes_card: _fill_notes()
@@ -3041,6 +3075,9 @@ func _cards() -> void:
 		seat_card: _fill_seat_card()
 		ledger_card: _fill_ledger_card()
 	pt_on = false
+	if card_ghost != null:
+		top.add_child(card_ghost)
+		_quiet_out(card_ghost)
 
 
 ## What changed since the last redraw is shown moving: a new view fades in, a card put up rises.
@@ -3052,6 +3089,14 @@ func _transitions() -> void:
 	var vkey := "%s:%s:%d" % [view, s.phase, s.turn]
 	if v2_on:
 		vkey = "%s:%d" % [view, s.turn]   # layout v2: the turn screen stays put through a turn; only its dice and numbers move
+	if animate and page != null:
+		# Stage 10d2: the choice card (Strike's and Cut a Deal's, in the band) comes in with the Notice motion
+		var tc: Array = page.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("table_card"))
+		if not tc.is_empty() and not seen_table_card and vkey == seen_view:
+			_notice_in(tc[0])
+		seen_table_card = not tc.is_empty()
+	else:
+		seen_table_card = false
 	if animate and vkey != seen_view and page != null:
 		page.modulate.a = 0.0
 		var t := page.create_tween()
@@ -3068,6 +3113,77 @@ func _transitions() -> void:
 					_card_in(nodes[i])
 	seen_cards = cards
 	_effects()
+	if ghost_root.get_child_count() > 0:
+		# decided after _effects, which starts the moves, the tithe and the Master (_moment)
+		if animate and vkey == ghost_view and page != null and not moment_now:
+			_quiet_out(ghost_root)   # the same view built again: Quiet, its old look fades out over the new
+		else:
+			_ghost_drop(ghost_root)   # a new view fades in on its own (above); a moment plays with nothing over it
+
+
+## Stage 10d2, Quiet (Ben's Motion card "As proposed (Rec.)", after 10c; handoff_stage_10c.md section 6): what a redraw
+## changes on the same page (the hint, the strips' words, a plate's color and crown, a window's state and its badge, the
+## tokens arming and Cancel, the bottom button, die tags and rings, the POT number, the ledger's rows, the round line and
+## FINAL ROUND, a card's words) crossfades over QUIET_S with no movement: the page as it was is kept over the new one and
+## fades out, so what did not change reads the same throughout and what changed goes from the old look to the new. One
+## place for every such change: the page and each card are built whole at every redraw. A fade, so Reduce Motion keeps
+## it; still and headless there is none. The old page takes no taps (a tap always lands on the new page at once).
+## The ghost is a CanvasGroup faded by its self_modulate, Godot's way to fade a group as one picture: the felt and the
+## candlelight are shaders that write their own alpha (they drop a node's modulate), so faded part by part the old page's
+## backdrop stayed opaque and hid the new page under it (seen in the step-5 clip). The group draws the old page whole into
+## a buffer and lays that over the new page at one alpha. Its parts keep their own modulate.
+func _ghost_take(n: Node, into: CanvasGroup) -> void:
+	if n is Control:
+		# under the group (a Node2D) a Control's anchors would be taken against the viewport: pin it to its rect first
+		var r := Rect2(n.position, n.size)
+		n.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		n.position = r.position
+		n.size = r.size
+	n.reparent(into, false)
+	for c in [n] + n.find_children("*", "Control", true, false):
+		if c is Control:
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if c is BaseButton:
+				c.disabled = true
+				c.focus_mode = Control.FOCUS_NONE
+
+
+## Stage 10d2, step 5: this redraw starts a motion that is already there (dice cast in flares, a plate's count, a die
+## burning away and forming, the pot's bump, the tithe, Purgatory, the Master watching or starting, a card's Notice fade
+## in or out): the page as it was is dropped, not faded over it. Faded over those, the old dice, slots, totals and cards
+## showed doubled over the new ones in the step-5 clip (build/main_screen/stage10d2/s5/). Called where each one starts.
+func _moment() -> void:
+	moment_now = true
+
+
+func _ghost_drop(g: CanvasGroup) -> void:
+	if g == null or not is_instance_valid(g):
+		return
+	if g.has_meta("quiet_tw"):
+		var old = g.get_meta("quiet_tw")
+		if old is Tween and old.is_valid():
+			old.kill()   # a redraw inside the fade: the old fade must not drop the newer ghost
+		g.remove_meta("quiet_tw")
+	g.self_modulate.a = 1.0
+	for c in g.get_children():
+		g.remove_child(c)
+		c.queue_free()
+
+
+func _quiet_out(g: CanvasGroup) -> void:
+	g.self_modulate.a = 1.0
+	var t := g.create_tween()
+	g.set_meta("quiet_tw", t)
+	t.tween_property(g, "self_modulate:a", 0.0, QUIET_S)
+	var gw: WeakRef = weakref(g)
+	t.tween_callback(func():
+		var n = gw.get_ref()
+		if n == null:
+			return
+		if n == ghost_root:
+			_ghost_drop(n)
+		else:
+			n.queue_free())
 
 
 ## A card over the table fades in and rises; with Reduce Motion it fades in place (Ben, Stage 7e card E1: "Keep fades,
@@ -3115,6 +3231,9 @@ func _build() -> void:
 	view_root = Control.new()
 	view_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(view_root)
+	ghost_root = CanvasGroup.new()   # Stage 10d2, Quiet: see _ghost_take
+	ghost_root.name = "Ghost"
+	add_child(ghost_root)
 
 	# the cards: empty overlays, filled at each redraw in layout points (layout v2 Phase B, _cards)
 	howto = _overlay(BG)
@@ -3588,6 +3707,7 @@ func _effects() -> void:
 	if not animate or view != "turn" or page == null:
 		return
 	if not pending.is_empty():
+		_moment()   # a die burns away and forms where it went
 		# once the row is laid out: the slots' real places. One callable for the whole batch: two moves with the same
 		# from, to and face would be the same bound callable, and the second connect fails.
 		get_tree().process_frame.connect(func(): for f in pending: _move(f), CONNECT_ONE_SHOT)
@@ -3599,23 +3719,28 @@ func _effects() -> void:
 			var now: int = s.supply
 			_after(move_lands_at(), func(): if lbl.get_ref() != null: lbl.get_ref().text = "POT %d" % now)
 	if supply_changed and pending.is_empty() and pot_chip != null and not reduce_motion:
+		_moment()
 		_bump(pot_chip)
 	var p = s.seats[s.turn]
 	var after := 0.0
 	if not tithe_nodes.is_empty() and seen_tithe != s.turn_count:
 		seen_tithe = s.turn_count
+		_moment()
 		after = _tithe_sequence()
 	if p.purgatory and s.phase == Rules.END and seen_purg != s.turn_count:
 		seen_purg = s.turn_count
+		_moment()
 		_purgatory_sequence(after)
 	if master_rise != null and is_instance_valid(master_rise):
 		match str(master_rise.get_meta("kind", "")):
 			"watch":
 				if seen_watch != s.turn_count:
 					seen_watch = s.turn_count
+					_moment()
 					_master_rise(master_rise, ANIM_VIEW)   # once the page has faded in
 			"free":
 				seen_escape = s.turn_count
+				_moment()
 				_master_free(master_rise)
 
 
@@ -7292,9 +7417,14 @@ func _page_win() -> void:
 		win_window = arch
 		v.add_child(art)
 		_page_bg(root, Rect2((lay.w - art_w) / 2.0, 6.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the winner's window
-		if animate:
+		var wkey := "%d:%d" % [w, s.turn_count]
+		if animate and win_seen != wkey:
+			# once a match's end: a redraw of the page (the Menu opened and closed) does not light it again
 			arch.modulate = Color(0.45, 0.45, 0.45)
 			arch.create_tween().tween_property(arch, "modulate", Color.WHITE, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			if not reduce_motion:
+				_win_burst(arch, root)
+		win_seen = wkey
 	title = _cinzel_label("Draw" if drawn else "%s wins" % seat_name(w), 40, Kit.ink("title"), true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.gilt(title)   # the win title: gold leaf (Ben, 2026-12-06); the winner's window and the standings carry the seat color
@@ -7338,6 +7468,36 @@ func _page_win() -> void:
 
 
 const WIN_HEAD_PT := 22.0   # THE MATCH's label row on the win screen, points
+var win_seen := ""          # the match end (winner and turn) whose window has lit up already
+var win_burst: Array = []   # the ember burst's effects on the win page (tests read them)
+
+
+## Stage 10d2 (Ben's card "Add it (Rec.)", after step 3; the mock build/main_screen/stage10c/mockups/<device>/win_t0300.png):
+## a brief ember burst around the winner's window as it lights, once: Stage 8f's flare with its embers bursting out and no
+## die (_Ember "form", face 0), WIN_BURST_N of them around the arch's edge, each WIN_BURST_K of the window's width across,
+## on the page over the window. Not under Reduce Motion (the caller skips it), still or headless.
+func _win_burst(arch: Control, host: Control) -> void:
+	win_burst = []
+	var gen := page_gen
+	var aw: WeakRef = weakref(arch)
+	var hw: WeakRef = weakref(host)
+	get_tree().process_frame.connect(func():
+		var a = aw.get_ref()
+		var h = hw.get_ref()
+		if gen != page_gen or a == null or h == null or not a.is_inside_tree():
+			return
+		var g: Rect2 = a.get_global_rect()
+		var side: float = g.size.x * WIN_BURST_K
+		var c: Vector2 = g.get_center()
+		var rx: float = g.size.x / 2.0
+		var ry: float = g.size.y / 2.0
+		for k in WIN_BURST_N:
+			# round the arch from its left foot over the top to its right foot
+			var ang: float = PI + PI * float(k) / float(WIN_BURST_N - 1)
+			var at := Vector2(c.x + cos(ang) * rx, c.y + sin(ang) * ry * 0.9 + ry * 0.25)
+			var e := _ember(Rect2(at - Vector2(side, side) / 2.0, Vector2(side, side)), "form", 0, false, h)
+			e.set_meta("win_burst", true)
+			win_burst.append(e), CONNECT_ONE_SHOT)
 const DRAW_ROW_GAP_PT := 8.0   # a three-way Draw: the gap over the row of windows under the Master (twice it between them), points
 const WIN_ROW_PT := 32.0    # a player's row there
 const WIN_EDGE_PT := 2.0    # the winner's window's lit edge
@@ -8466,6 +8626,7 @@ const SPARK_EMBER := Color(1.0, 0.56, 0.22)   # Spark on another's turn: the rin
 func _notice_in(card: Control) -> void:
 	if not animate or card == null:
 		return
+	_moment()   # Stage 10d2: the card's own fade: no Quiet crossfade over it
 	card.modulate.a = 0.0
 	var t := card.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(card, "modulate:a", 1.0, NOTICE_IN)
@@ -9150,6 +9311,7 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 				par.remove_child(old)
 			ui.add_child(old)
 			old.set_meta("felt_ghost", true)
+			_moment()   # its own NOTICE_OUT fade, below
 			old.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			for b in _buttons_in(old):
 				b.disabled = true
