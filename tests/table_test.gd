@@ -7100,6 +7100,31 @@ func test_stage10d2_win() -> void:
 	check("10d2 draw: the Master is up with his eyes lit, the two tied windows at his sides (rise %.2f, glow %.2f, %d windows)" % [m.rise if m else -1.0, m.glow if m else -1.0, wins.size()],
 		m != null and m.rise == 1.0 and m.glow == 1.0 and wins.size() == 2 and wins[0].position.x + wins[0].size.x / 2.0 < m.position.x + m.size.x * 0.25 and wins[1].position.x + wins[1].size.x / 2.0 > m.position.x + m.size.x * 0.75)
 	check("10d2 draw: DRAW and the same summary", h.title.text == "Draw" and h.page.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("win_row")).size() == 4)
+	# 3b (Ben's card "Balance them (Rec.)"): three tied, a row under him; four tied, two on each side
+	h.s.seats[1].points = 1040
+	h.s.draw = [0, 1, 2]
+	h._refresh()
+	m = h.win_master
+	wins = h.page.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("draw_window"))
+	var mid: float = m.position.x + m.size.x / 2.0
+	var cx: Array = wins.map(func(a): return a.position.x + a.size.x / 2.0)
+	check("10d2 3b draw of three: a row under the Master, one under his middle, one each side at the same distance (%s, middle %.1f)" % [str(cx), mid],
+		wins.size() == 3 and wins.all(func(a): return is_equal_approx(a.position.y, wins[0].position.y) and a.position.y >= m.position.y + m.size.y - 0.5)
+		and absf(cx[1] - mid) < 1.0 and absf((cx[2] - mid) - (mid - cx[0])) < 1.0 and wins[1].position.x > wins[0].position.x + wins[0].size.x and wins[2].position.x > wins[1].position.x + wins[1].size.x)
+	h.s.seats[3].points = 1040
+	h.s.draw = [0, 1, 2, 3]
+	h._refresh()
+	m = h.win_master
+	wins = h.page.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("draw_window"))
+	var lefts: Array = wins.filter(func(a): return a.position.x + a.size.x / 2.0 < m.position.x + m.size.x * 0.25)
+	var rights: Array = wins.filter(func(a): return a.position.x + a.size.x / 2.0 > m.position.x + m.size.x * 0.75)
+	check("10d2 3b draw of four: two on each side of him, at the same heights (%d left, %d right)" % [lefts.size(), rights.size()],
+		wins.size() == 4 and lefts.size() == 2 and rights.size() == 2 and lefts.map(func(a): return snappedf(a.position.y, 0.5)) == rights.map(func(a): return snappedf(a.position.y, 0.5)))
+	h.s.seats[1].points = 700
+	h.s.seats[3].points = 640
+	h.s.draw = [0, 2]
+	h._refresh()
+	m = h.win_master
 	# animated: he rises, laughs once and stays up, eyes lit
 	h.animate = true
 	h.reduce_motion = false

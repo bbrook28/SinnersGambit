@@ -7228,6 +7228,7 @@ func _page_win() -> void:
 
 
 const WIN_HEAD_PT := 22.0   # THE MATCH's label row on the win screen, points
+const DRAW_ROW_GAP_PT := 8.0   # a three-way Draw: the gap over the row of windows under the Master (twice it between them), points
 const WIN_ROW_PT := 32.0    # a player's row there
 const WIN_EDGE_PT := 2.0    # the winner's window's lit edge
 const WIN_COLS := ["BEST", "TOOK", "LOST", "FALLS"]
@@ -7349,16 +7350,22 @@ func _draw_master_row(pw: float, art_h: float) -> Control:
 	box.custom_minimum_size = Vector2(pw, art_h) * pt_k
 	box.set_meta("draw_top", true)
 	var tied: Array = s.draw
+	# Stage 10d2 3b (Ben's card "Balance them (Rec.)", after step 3): the tied windows are placed evenly, never stacked on
+	# one side: two tied, one each side of him; three, a row under him; four, two on each side
+	var row: bool = tied.size() == 3
 	var left_n: int = int(ceil(tied.size() / 2.0))
 	var per_side: int = maxi(left_n, tied.size() - left_n)
 	var ww: float = minf(62.0, (art_h - 6.0 * (per_side - 1)) / per_side * WINDOW_RATIO)
+	if row:
+		ww = minf(62.0, art_h * 0.3 * WINDOW_RATIO)
 	var wh: float = ww / WINDOW_RATIO
 	var bw: float = _MasterRise.BUST.get_width()
 	var bh: float = _MasterRise.BUST.get_height()
-	var mw: float = minf(pw - 2.0 * ww * 0.6, art_h * bw / bh)
+	var m_h: float = art_h - (wh + DRAW_ROW_GAP_PT if row else 0.0)   # his height: over the row, or the band's
+	var mw: float = minf(pw - (0.0 if row else 2.0 * ww * 0.6), m_h * bw / bh)
 	var mh: float = mw * bh / bw
 	var m: Control = _master_node("draw")
-	m.position = Vector2((pw - mw) / 2.0, art_h - mh) * pt_k
+	m.position = Vector2((pw - mw) / 2.0, m_h - mh) * pt_k
 	m.size = Vector2(mw, mh) * pt_k
 	box.add_child(m)
 	win_master = m
@@ -7378,6 +7385,9 @@ func _draw_master_row(pw: float, art_h: float) -> Control:
 		var slot: int = k if left else k - left_n
 		var x: float = 0.0 if left else pw - ww
 		var y: float = art_h - wh - slot * (wh + 6.0)
+		if row:
+			x = pw / 2.0 + (k - 1) * (ww + DRAW_ROW_GAP_PT * 2.0) - ww / 2.0
+			y = art_h - wh
 		a.position = Vector2(x, y) * pt_k
 		a.size = Vector2(ww, wh) * pt_k
 		box.add_child(a)
