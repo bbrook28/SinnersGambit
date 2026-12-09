@@ -7092,6 +7092,11 @@ func test_stage10d2_win() -> void:
 		rows.size() == 4 and rows[0].get_meta("win_row") == 0 and cells.size() == 16 and _texts_deep(h.page).has("THE MATCH") and _texts_deep(h.page).has("FALLS"))
 	var lost0: Label = cells.filter(func(c): return c.get_parent().get_parent() == rows[0] and c.get_meta("win_cell") == "LOST")[0]
 	check("10d2 win: a loss reads −30 in danger red (%s)" % lost0.text, lost0.text == "−30" and lost0.get_theme_color("font_color").is_equal_approx(h.DANGER))
+	# Stage 10d3: nothing taken reads 0, as nothing lost does (it read +0 beside LOST's 0)
+	var took_of := func(seat: int) -> String:
+		var row = rows.filter(func(r): return r.get_meta("win_row") == seat)[0]
+		return cells.filter(func(c): return c.get_parent().get_parent() == row and c.get_meta("win_cell") == "TOOK")[0].text
+	check("10d3 win: TOOK reads 0 for nothing taken and +30 for 30 (%s, %s)" % [took_of.call(0), took_of.call(2)], took_of.call(0) == "0" and took_of.call(2) == "+30")
 	check("10d2 win: the winner's window is lit: an edge in their seat color with its glow (%s)" % str(h.win_window.edge if h.win_window != null else null),
 		h.win_window != null and h.win_window.edge.is_equal_approx(h.SEAT_COLORS[0]) and h.win_window.glow and h.win_window.width > 0.0)
 	check("10d2 win: points and the rule in one line (%s)" % str(_texts_deep(h.page).filter(func(t): return t.contains("wins."))),

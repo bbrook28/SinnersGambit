@@ -7570,7 +7570,8 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 	var cells := []   # for each row: [took, lost, falls, best] words
 	for i in order:
 		var e: Dictionary = st[i]
-		cells.append([str(e.best), "+%d" % int(e.took), ("−%d" % int(e.lost)) if int(e.lost) > 0 else "0", str(e.falls)])
+		# nothing taken reads 0, as nothing lost does (Stage 10d3: it read +0; the screen never writes +0, _sgn)
+		cells.append([str(e.best), ("+%d" % int(e.took)) if int(e.took) > 0 else "0", ("−%d" % int(e.lost)) if int(e.lost) > 0 else "0", str(e.falls)])
 	var col_w := []
 	for c in WIN_COLS.size():
 		var most: float = cinzel_bold.get_string_size(WIN_COLS[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x
