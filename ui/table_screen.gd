@@ -301,6 +301,7 @@ var picks: Array = []        # the Sins picked so far: picks[i] is seat i's
 var swap_refused: Array = [] # Lust's roll waiting to be scored: the swaps Whisper of Desire refuses, as [gave, got] faces
 
 var cinzel: FontVariation     # Cinzel (600): titles, the top bar, the banner, short labels
+var garamond_bold: FontVariation
 var cinzel_bold: FontVariation   # Cinzel Bold (700): scores, plate scores, dice numbers, the big result number, player names, button labels
 var garamond: FontVariation   # EB Garamond
 ## The tallest turn screen each level draws (5 dice each, the final round, Hubris armed, Purgatory's three lines), in
@@ -427,6 +428,9 @@ func _init() -> void:
 	cinzel_bold.variation_opentype = {wght: 700}
 	garamond = FontVariation.new()
 	garamond.base_font = GARAMOND_FILE
+	garamond_bold = FontVariation.new()   # Stage 10d2: the Hubris odds' emphasis only (docs/layout-v2.md, type rules)
+	garamond_bold.base_font = GARAMOND_FILE
+	garamond_bold.variation_opentype = {wght: 700}
 
 
 func _ready() -> void:
@@ -1638,7 +1642,7 @@ func _on_buy() -> void:
 		var g := Rules.vig_seat(s, s.turn)
 		if g >= 0:
 			flash[g] = "+%d" % int(s.cfg.vig)
-			_news(g, "The Vig: +%d when %s bought a die." % [int(s.cfg.vig), seat_name(s.turn)])
+			_news(g, {"by": s.turn, "you": "%s bought a die: the Vig" % seat_name(s.turn), "they": "%s bought a die: the Vig" % seat_name(s.turn), "change": "+%d" % int(s.cfg.vig)})
 			event = "The Vig: %s gained %d from the die %s bought." % [who(g), int(s.cfg.vig), seat_name(s.turn)]
 			_log_vig(g, s.turn)
 	_refresh()
@@ -1666,7 +1670,7 @@ func _on_pass() -> void:
 		for l in loans_before:
 			if not s.loans.has(l):
 				returned += ("" if returned == "" else " ") + "%s's die went back to them." % seat_name(l.owner)
-				_news(l.owner, "Your die came back from %s." % seat_name(l.taker))
+				_news(l.owner, {"by": l.taker, "you": "Your die came back from %s" % seat_name(l.taker), "they": "Their die came back from %s" % seat_name(l.taker), "change": ""})
 		view = "handover"
 		note = ""
 		event = ""
@@ -2187,7 +2191,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		if not bits.is_empty():
 			flash[i] = " · ".join(bits)
 	for i in flash:
-		_news(i, "%s's %s: %s." % [seat_name(by), SHORT.get(k, Sins.ability_name(k)), str(flash[i])])
+		_news(i, news_hit(by, k, r, i, str(flash[i])))
 	var line: String = result_line(r, k) if not r.is_empty() else event
 	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0:
 		line += " It cost %d." % Sins.cost(s.cfg, key)
@@ -2531,7 +2535,7 @@ func _short(key: String, why: String) -> String:
 
 func _view_handover() -> void:
 	var p = s.seats[s.turn]
-	var lines: Array = news[s.turn].slice(maxi(0, news[s.turn].size() - 3)) if news.size() > s.turn else []
+	var lines: Array = news[s.turn].slice(maxi(0, news[s.turn].size() - 3)).map(func(e): return news_line(e, "you")) if news.size() > s.turn else []
 	_page_pass(s.turn, "%s · %d points%s" % [sin_name(s.turn), p.points, " · in Purgatory" if p.purgatory else ""], "ready", "I'm %s" % seat_name(s.turn), _on_ready, lines)
 
 
@@ -2916,6 +2920,28 @@ func _tight(base: Font, size_px: int, top: float, bottom: float) -> Font:
 		f.spacing_bottom = -int(round(size_px * bottom))
 		tight_fonts[k] = f
 	return tight_fonts[k]
+
+
+## A Garamond sentence with emphasis, in BBCode: [b] Garamond bold, [color] a color (the Hubris odds only: Ben's card "Add
+## emphasis to Hubris (Rec.)", after 10d's first half; the exception is in docs/layout-v2.md's type rules). Its width,
+## layout points, is set where it is made (as _wpt), so its first height is its real one. Its plain words:
+## get_parsed_text().
+func _rich_text(bb: String, pts: float, color: Color, wpt: float) -> RichTextLabel:
+	var l := RichTextLabel.new()
+	var fs := fpx(maxf(pts, 16.0))
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("normal_font", _tight(garamond, fs, 0.12, 0.08))
+	l.add_theme_font_override("bold_font", _tight(garamond_bold, fs, 0.12, 0.08))
+	l.add_theme_font_size_override("normal_font_size", fs)
+	l.add_theme_font_size_override("bold_font_size", fs)
+	l.add_theme_color_override("default_color", color)
+	l.custom_minimum_size.x = px(wpt)
+	l.text = "[center]%s[/center]" % bb
+	return l
 
 
 ## A Garamond sentence: never under 16 points.
@@ -5672,7 +5698,7 @@ func _table_v2(i: int) -> Control:
 		ledger_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ledger_node.set_meta("ledger", true)
 		_put(t, ledger_node, lay.t_ledger)
-		_fill_ledger(i, banner != null)
+		_fill_ledger(i, banner != null or felt_target)   # the target card holds the band and below: TOTAL alone above it
 	# the pot: the spare dice, an object dice fly to and from
 	var pot := _Bowl.new()   # a round dish, drawn: not one more box on the table
 	pot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -6704,20 +6730,66 @@ var seat_show := -1             # ... whose
 var seat_words := ""            # its words as shown, joined (the tests read it)
 var ledger_card: Control        # TOTAL tapped: the turn explained line by line
 var ledger_words := ""          # its rows as shown, " | " between (the tests read it)
+var ledger_scroll: ScrollContainer   # its rows, scrolling inside the felt when they are longer than it
 var felt_card: Control          # the card on the felt now: the target card or the Hubris card (null for none)
 var felt_seen := ""             # the moment the felt card shown last was for ("" for none): the same moment does not move again
 var felt_words: Array = []      # its title, sentence and lines (the tests read them)
 var felt_marks: Control         # the Hubris card's ten marks
+var felt_rich: Array = []       # the Hubris card's three sentences with emphasis (RichTextLabel; the tests read their BBCode)
 var target_rows: Array = []     # the target card's rows: {seat, words, node}
 var felt_target := false        # the target card is up: the strips show each seat's status (the card holds what firing does)
 
 
-## A line for this seat's pass page.
-func _news(i: int, line: String) -> void:
-	if i >= 0 and i < news.size():
-		news[i].append(line)
-		if news[i].size() > 6:
-			news[i].pop_front()
+## A line for this seat's pass page and seat card: {by (the seat it came from, -1 for none), you (the pass page's words,
+## second person), they (the seat card's, third person: Ben's card "Third person on the seat card (Rec.)"), change (the
+## points or what it did: "-50", "Slowed"; "" for none)}. A plain String is the same words for both (older callers).
+func _news(i: int, entry) -> void:
+	if i < 0 or i >= news.size():
+		return
+	var e: Dictionary = entry if entry is Dictionary else {"by": -1, "you": str(entry), "they": str(entry), "change": ""}
+	news[i].append(e)
+	if news[i].size() > 6:
+		news[i].pop_front()
+
+
+## A news entry's words in one sentence, for the pass page (you) or the seat card (they): "Player 1 struck you: -50."
+static func news_line(e, voice := "you") -> String:
+	if not (e is Dictionary):
+		return str(e)
+	var w: String = str(e.get(voice, e.get("you", "")))
+	var c: String = str(e.get("change", ""))
+	if c != "":
+		w += ": " + c
+	return w if w.ends_with(".") else w + "."
+
+
+## What an ability did to seat i, as a news entry: who did it and the verb, in both voices, and the change (the flash's
+## words). The verb is the ability's; an ability with no verb here says its name ("Player 3's Feast").
+func news_hit(by: int, k: String, r: Dictionary, i: int, change: String) -> Dictionary:
+	var b := seat_name(by)
+	var verbs := {"strike": ["%s struck you", "%s struck them"], "deal": ["%s cut a deal with you", "%s cut a deal with them"],
+		"bite": ["%s bit you", "%s bit them"], "aura": ["%s slowed you", "%s slowed them"],
+		"whisper": ["%s swapped a die with you", "%s swapped a die with them"]}
+	var you := "%s's %s" % [b, SHORT.get(k, Sins.ability_name(k))]
+	var they := you
+	if k == "spark" and r.get("target", -1) == i:
+		you = "%s sparked your %d" % [b, int(r.get("was", 0))]
+		they = "%s sparked their %d" % [b, int(r.get("was", 0))]
+	elif verbs.has(k) and r.get("target", -1) == i:
+		you = verbs[k][0] % b
+		they = verbs[k][1] % b
+	# the change, without what the verb already says
+	var bits: Array = []
+	for part in change.split(" · ", false):
+		if (k == "aura" and part == "slowed") or (k == "whisper" and part == "swapped"):
+			continue
+		if k == "spark" and part.contains("→"):
+			bits.append("rerolled a %s" % part.get_slice("→", 1).strip_edges())
+			continue
+		bits.append(part)
+	if k == "aura" and bits.is_empty():
+		bits.append("Slowed")
+	return {"by": by, "you": you, "they": they, "change": " · ".join(bits)}
 
 
 ## Frees a card's content (its background and the title's moving parts stay).
@@ -8042,8 +8114,9 @@ func _fill_seat_card() -> void:
 		blk.add_child(_wpt(_pb_title(sec[0], Kit.ink("label"), 13.0), inner))
 		all.append(sec[0])
 		for line in sec[1]:
-			blk.add_child(_wpt(_pb_text(str(line)), inner))
-			all.append(str(line))
+			var said: String = news_line(line, "they") if sec[0] != "NOW" else str(line)
+			blk.add_child(_wpt(_pb_text(said), inner))
+			all.append(said)
 		v.add_child(blk)
 	var sb := _pb_button("seat_sin", "Sin card", _on_seat_sin, "outline")
 	var cb := _pb_button("seat_close", "Close", _on_seat_close, "main")
@@ -8088,7 +8161,29 @@ func roll_words(faces: Array) -> String:
 func _fill_ledger_card() -> void:
 	var i: int = s.turn
 	var lg := ledger(i)
-	var v := _pb_low(ledger_card)
+	# inside the felt (Ben's card "Ledger card stays in the felt (Rec.)", after 10d's first half): the panel stands on the
+	# table's foot and is never taller than the table, so the strips stay in view; its rows scroll when they are longer,
+	# Close stays under them
+	var holder := VBoxContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_theme_constant_override("separation", 0)
+	_put(ledger_card, holder, lay.table)
+	_pb_spacer(holder)
+	var pc := PanelContainer.new()
+	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	holder.add_child(pc)
+	ledger_card.set_meta("riser", holder)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", px(10))
+	pc.add_child(outer)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(sc)
+	ledger_scroll = sc
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", px(10))
+	sc.add_child(v)
 	var inner: float = lay.table.size.x - 2.0 * Kit.PANEL_PAD.x
 	var parts: Array = []
 	var t := _wpt(_pb_title("THIS TURN"), inner)
@@ -8137,8 +8232,15 @@ func _fill_ledger_card() -> void:
 	tr.add_child(tv)
 	v.add_child(tr)
 	parts.append("TOTAL %d" % int(lg.total))
-	v.add_child(_pb_button("ledger_close", "Close", _on_ledger_close, "main"))
+	outer.add_child(_pb_button("ledger_close", "Close", _on_ledger_close, "main"))
 	ledger_words = " | ".join(parts)
+	# the rows' height: all of them where they fit, else what is left of the table under its rim (they scroll)
+	var room: float = lay.table.size.y - 2.0 * Kit.PANEL_PAD.y - 10.0 - 52.0
+	var rows_h: float = v.get_combined_minimum_size().y / pt_k
+	sc.custom_minimum_size.y = px(minf(rows_h, room))
+	# dragged, as a phone scrolls, with no bar: a shown bar would widen the card past the felt by its width
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if rows_h > room else ScrollContainer.SCROLL_MODE_DISABLED
+	ledger_card.set_meta("scrolls", rows_h > room)
 
 
 ## The seats the target card has a row for, when an ability that picks a player is armed on the turn screen: every seat
@@ -8220,38 +8322,53 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	elif Rules.free_attack(s, act.by, act.key):
 		title_w += " · FREE"
 	var sentence := _target_sentence(k)
+	var n: int = seats_in.size()
+	# its height: the title, the sentence, the rows; where the card is short the rows are 44 (a PICK's height), then
+	# the sentence goes, then the gaps close to 4. Inside the kit's heavy pewter frame where that fits; else (4 players
+	# on the iPhone: 199 pt from the band's top to the hint's foot) inside the slim strip edge (Ben's card "Slim rim at
+	# 4 players (Rec.)", after 10d's first half), so the name, the big number and TOTAL stay in view above it.
+	var plan := func(pad: Vector2) -> Dictionary:
+		var iw: float = r.size.x - 2.0 * pad.x
+		var ih: float = r.size.y - 2.0 * pad.y
+		var th: float = _text_h(_pb_title(title_w), iw)
+		var sh: float = _text_h(_pb_text(sentence), iw) if sentence != "" else 0.0
+		var need := func(with_s: bool, rh: float, g: float) -> float:
+			return th + (g + sh if with_s else 0.0) + n * (g + rh)
+		var rh := 52.0
+		var g := 8.0
+		var ws: bool = sentence != ""
+		if need.call(ws, rh, g) > ih:
+			rh = 44.0
+		if ws and need.call(true, rh, g) > ih:
+			ws = false
+			if need.call(false, 52.0, g) <= ih:
+				rh = 52.0
+		if need.call(ws, rh, g) > ih:
+			g = 4.0
+		return {"pad": pad, "iw": iw, "ih": ih, "row_h": rh, "gap": g, "with_s": ws, "need": need.call(ws, rh, g)}
+	var pl: Dictionary = plan.call(Kit.PANEL_PAD)
+	var slim: bool = pl.need > pl.ih
+	if slim:
+		pl = plan.call(TARGET_SLIM_PAD)
 	var pc := PanelContainer.new()
-	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	if slim:
+		Kit.panel(pc, "inset_wood", TARGET_SLIM_PAD * pt_k, MUTED, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	else:
+		Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
 	pc.set_meta("felt_card", "target")
+	pc.set_meta("slim", slim)
+	var inner_w: float = pl.iw
+	var row_h: float = pl.row_h
+	var gap: float = pl.gap
+	var with_sentence: bool = pl.with_s
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", px(8))
+	v.add_theme_constant_override("separation", px(gap))
 	pc.add_child(v)
-	var inner_w: float = r.size.x - 2.0 * Kit.PANEL_PAD.x
-	var inner_h: float = r.size.y - 2.0 * Kit.PANEL_PAD.y
 	var t := _wpt(_pb_title(title_w), inner_w)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	# its height: the title, the sentence, the rows; where the card is short the rows are 44 (a PICK's height), then
-	# the sentence goes
-	var title_h: float = _text_h(_pb_title(title_w), inner_w)
-	var sent_h: float = _text_h(_pb_text(sentence), inner_w) if sentence != "" else 0.0
-	var row_h := 52.0
-	var n: int = seats_in.size()
-	var gap := 8.0
-	var need := func(with_s: bool, rh: float, g: float) -> float:
-		return title_h + (g + sent_h if with_s else 0.0) + n * (g + rh)
-	var with_sentence: bool = sentence != ""
-	if need.call(with_sentence, row_h, gap) > inner_h:
-		row_h = 44.0
-	if with_sentence and need.call(true, row_h, gap) > inner_h:
-		with_sentence = false
-		if need.call(false, 52.0, gap) <= inner_h:
-			row_h = 52.0
-	if need.call(with_sentence, row_h, gap) > inner_h:
-		gap = 4.0   # the SE's short felt
-		v.add_theme_constant_override("separation", px(gap))
-	if need.call(with_sentence, row_h, gap) > inner_h:
-		push_error("the target card: %d rows do not fit the felt (%.0f of %.0f pt)" % [n, need.call(with_sentence, row_h, gap), inner_h])
+	if pl.need > pl.ih:
+		push_error("the target card: %d rows do not fit the felt even in the slim edge (%.0f of %.0f pt)" % [n, pl.need, pl.ih])
 	felt_words = [title_w, sentence if with_sentence else ""]
 	if with_sentence:
 		var sl := _wpt(_pb_text(sentence, MUTED), inner_w)
@@ -8301,6 +8418,11 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	return pc
 
 
+## The target card's slim strip edge (Ben's card "Slim rim at 4 players (Rec.)"): its words this far inside, points. The slim
+## piece's rim is 2.5 pt and its corners 10 (Kit.SLIM_STRIP), so the rows clear the corners with 12 at the sides.
+const TARGET_SLIM_PAD := Vector2(12.0, 10.0)
+
+
 ## Hubris's odds as words for the ten marks: n in 10 to win and the rest to lose, "Under 1 in 10" and "Over 9 in 10" at
 ## the ends, so the two lines always add up to the marks.
 func odds_words(pct: int) -> Array:
@@ -8335,8 +8457,10 @@ func _hubris_card(r: Rect2) -> Control:
 	var t := _wpt(_pb_title("HUBRIS"), inner_w)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var sl := _wpt(_pb_text(sentence), inner_w)
-	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# the emphasis as mocked: the number to beat and the 80 in bold, the chance to win in bold gold (the marks' gold), the 0 red
+	var bar_bb := sentence.replace("Beat %d" % bar, "Beat [b]%d[/b]" % bar)
+	var sl := _rich_text(bar_bb, 16, BONE, inner_w)
+	sl.set_meta("rich", true)
 	v.add_child(sl)
 	var marks := _Marks.new()
 	marks.count = 10
@@ -8350,10 +8474,16 @@ func _hubris_card(r: Rect2) -> Control:
 	felt_marks = marks
 	var win := "%s: the roll scores %d more." % [ow[0], int(s.cfg.hubris_win_add)]
 	var lose := "%s: it scores 0." % ow[1]
-	for line in [win, lose]:
-		var l := _wpt(_pb_text(line), inner_w)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var chance: String = ow[0].trim_prefix("About ")
+	var win_bb := "%s[b][color=#%s]%s[/color][/b]: the roll scores [b]%d more[/b]." % [ow[0].trim_suffix(chance), GOLD.to_html(false), chance, int(s.cfg.hubris_win_add)]
+	var lose_bb := "%s: it scores [color=#%s]0[/color]." % [ow[1], DANGER.to_html(false)]
+	felt_rich = []
+	for bb in [win_bb, lose_bb]:
+		var l := _rich_text(bb, 16, BONE, inner_w)
+		l.set_meta("rich", true)
 		v.add_child(l)
+		felt_rich.append(l)
+	felt_rich.push_front(sl)
 	felt_words = ["HUBRIS", sentence, win, lose]
 	var need: float = _text_h(_pb_title("HUBRIS"), r.size.x - 2.0 * Kit.PANEL_PAD.x) + 4.0 * 8.0 + 24.0 + _text_h(_pb_text(sentence), r.size.x - 2.0 * Kit.PANEL_PAD.x) + 2.0 * PB_LINE
 	if need > r.size.y - 2.0 * Kit.PANEL_PAD.y:
@@ -8391,13 +8521,16 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 	felt_card = null
 	felt_words = []
 	felt_marks = null
+	felt_rich = []
 	target_rows = []
 	var key := ""
 	var tbl: Rect2 = lay.table
 	# the foot: the hint's foot where the hint is under the table (every layout today), else the table's
 	var foot: float = lay.hint.end.y if lay.hint.position.y >= tbl.end.y - 0.5 else tbl.end.y
 	if not seats_in.is_empty():
-		var top: float = tbl.position.y + lay.t_score.position.y
+		# under the score (Ben's card "Start under the score (Rec.)", after 10d's first half): from the band's top, so the
+		# name, the big number and TOTAL (alone above the band meanwhile: _fill_ledger's band_busy) stay in view
+		var top: float = tbl.position.y + lay.t_band.position.y
 		var r := Rect2(tbl.position.x, top, tbl.size.x, foot - top)
 		felt_card = _target_card(seats_in, r)
 		_put(ui, felt_card, r)

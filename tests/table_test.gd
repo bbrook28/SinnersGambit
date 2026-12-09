@@ -260,6 +260,7 @@ func _initialize() -> void:
 	await test_stage10a()
 	await test_stage10b4()
 	await test_stage10d1()
+	await test_stage10d2_cards()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -6801,7 +6802,7 @@ func test_stage10d1() -> void:
 	h.reduce_motion = true
 	tap("ledger_open")
 	var lr: Control = h.ledger_card.get_meta("riser")
-	var lr_home: float = 6.0 * h.pt_k
+	var lr_home: float = h.lay.table.position.y * h.pt_k   # Stage 10d2: the ledger card stands in the felt
 	check("10d notice under Reduce Motion: a fade, no rise (%.2f, %.1f)" % [h.ledger_card.modulate.a, lr.position.y - lr_home], h.ledger_card.modulate.a < 0.05 and absf(lr.position.y - lr_home) < 0.01)
 	await _game_wait(h.NOTICE_IN + 0.03)
 	tap("ledger_close")
@@ -6816,3 +6817,119 @@ func test_stage10d1() -> void:
 	await _game_wait(h.NOTICE_OUT + 0.05)
 	check("10d notice: cancelled, the target card fades out where it was (%d ghost, then %d)" % [ghosts, _meta_count(h, "felt_ghost")], ghosts == 1 and _meta_count(h, "felt_ghost") == 0 and h.felt_card == null)
 	h.animate = false
+
+
+## The first node under n with this meta, or null.
+func _meta_node(n: Node, key: String) -> Node:
+	if n.has_meta(key):
+		return n
+	for k in n.get_children():
+		var f := _meta_node(k, key)
+		if f != null:
+			return f
+	return null
+
+
+## Stage 10d2, 1 (Ben's cards after 10d's first half): the target card starts under the score, in the slim edge where the
+## heavy frame does not fit; the seat card's lines in the third person; the Hubris odds' emphasis; the ledger card in the
+## felt, scrolling when long.
+func test_stage10d2_cards() -> void:
+	# --- the target card under the score, at 2, 3 and 4 players: the name, the big number and TOTAL above it
+	# on the iPhone with its insets (the shortest felt designed for), then the iPhone Max
+	for dev_n in [["iphone", 2], ["iphone", 3], ["iphone", 4], ["iphone_max", 4]]:
+		var n: int = dev_n[1]
+		TableScreen.fake_device = dev_n[0]
+		var sins: Array = ["wrath", "pride", "gluttony", "envy"].slice(0, n)
+		await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], tall_of(dev_n[0]))
+		if n != 4:
+			h.seats = n
+			h.sins = sins
+			h.new_match(sins.duplicate(), false)
+			h.view = "handover"
+		for i in n:
+			give(i, 400)
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		tap("strike")
+		var fc: Control = h.felt_card
+		var tbl: Rect2 = h.table_node.get_global_rect()
+		var score: Control = _meta_node(h.table_node, "score")
+		var total: Control = _meta_node(h.table_node, "ledger_total")
+		var name_r := Rect2(tbl.position + h.lay.t_name.position * h.pt_k, h.lay.t_name.size * h.pt_k)
+		var top: float = fc.get_global_rect().position.y if fc != null else -1.0
+		var ok_total: bool = total != null and total.is_visible_in_tree() and total.get_global_rect().end.y <= top + 0.5
+		check("10d2 target on %s at %d players: the card starts at the band (%.1f), under the name (%.1f), the big number (%.1f) and TOTAL (%s)" % [dev_n[0], n, top / h.pt_k, name_r.end.y / h.pt_k, score.get_global_rect().end.y / h.pt_k if score != null else -1.0, str(total.get_global_rect().end.y / h.pt_k) if total != null else "none"],
+			fc != null and absf(top - (tbl.position.y + h.lay.t_band.position.y * h.pt_k)) < 1.0 and name_r.end.y <= top + 0.5 and score != null and score.get_global_rect().end.y <= top + 0.5 and ok_total)
+		var rows_in := true
+		for r in h.target_rows:
+			rows_in = rows_in and fc.get_global_rect().grow(0.5).encloses(r.node.get_global_rect())
+		var foot: float = h.title.get_global_rect().end.y
+		check("10d2 target on %s at %d players: every row inside the card (%s), the card's foot at the hint's (%.1f, %.1f), %s rim" % [dev_n[0], n, str(rows_in), fc.get_global_rect().end.y / h.pt_k, foot / h.pt_k, "slim" if fc.get_meta("slim", false) else "heavy"],
+			rows_in and absf(fc.get_global_rect().end.y - foot) < 1.0)
+		check("10d2 target on %s at %d players: PICK on each row, 44 tall at least (%s)" % [dev_n[0], n, str(h.target_rows.map(func(r): return h.btn["pick%d" % r.seat].size.y / h.pt_k))],
+			h.target_rows.all(func(r): return h.btn["pick%d" % r.seat].size.y >= 44.0 * h.pt_k - 0.5))
+	TableScreen.fake_device = ""
+
+	# --- the seat card in the third person, the pass page in the second
+	await screen([4, 5, 1,  2, 2, 2], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	for i in 4:
+		give(i, 400)
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	tap("pick2")
+	tap("choose_points")
+	tap("pass")   # Player 2
+	tap("ready")
+	tap("roll")
+	tap("sin2")
+	check("10d2 seat card: the news in the third person (%s)" % h.seat_words, h.seat_words.contains("Player 1 struck them: -50."))
+	tap("seat_close")
+	tap("pass")   # Player 3's pass page
+	var lines: Array = []
+	for l in h.page.find_children("*", "Control", true, false):
+		if l.has_meta("news"):
+			lines.append(l.get_meta("news_words", l.text if l is Label else ""))
+	check("10d2 pass page: the same news in the second person (%s)" % str(lines), lines.any(func(x): return str(x).contains("Player 1 struck you")))
+
+	# --- Hubris: the number to beat and the 80 in bold, the chance to win bold gold, the 0 red
+	await screen([4, 4, 4], 1, false, ["pride", "wrath", "gluttony", "envy"])
+	h.s.turn_count = 4
+	h.s.seats[3].last_roll = [4, 5, 1]
+	h.s.seats[3].last_score = 90
+	h._refresh()
+	tap("ready")
+	tap("hubris")
+	var rich: Array = h.felt_rich.map(func(l): return l.text)
+	var n10: int = int(round(h.hubris_odds(3, 90) / 10.0))
+	check("10d2 hubris emphasis (%s)" % " | ".join(rich), rich.size() == 3 and rich[0].contains("Beat [b]90[/b]")
+		and rich[1].contains("[b][color=#%s]%d in 10[/color][/b]" % [Kit.GOLD.to_html(false), n10]) and rich[1].contains("[b]80 more[/b]")
+		and rich[2].contains("[color=#%s]0[/color]" % Kit.DANGER.to_html(false)))
+	check("10d2 hubris: the plain words unchanged (%s)" % str(h.felt_rich.map(func(l): return l.get_parsed_text())),
+		h.felt_rich.size() == 3 and h.felt_rich[0].get_parsed_text() == h.felt_words[1] and h.felt_rich[1].get_parsed_text() == h.felt_words[2] and h.felt_rich[2].get_parsed_text() == h.felt_words[3])
+	var card_r: Rect2 = h.felt_card.get_global_rect().grow(0.5)
+	check("10d2 hubris: each sentence inside the card", h.felt_rich.all(func(l): return card_r.encloses(l.get_global_rect())))
+
+	# --- the ledger card inside the felt; long, it scrolls and Close stays in view
+	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 400)
+	tap("ready")
+	tap("roll")
+	tap("buy")
+	tap("ledger_open")
+	await process_frame
+	var pan: Control = (h.ledger_card.get_meta("riser") as Control).get_child(1)
+	var tb: Rect2 = h.table_node.get_global_rect().grow(0.5)
+	check("10d2 ledger card: inside the felt (%s in %s), the felt's width, not scrolling when short" % [str(pan.get_global_rect()), str(tb)], tb.encloses(pan.get_global_rect()) and pan.size.x > tb.size.x - 2.0 and not h.ledger_card.get_meta("scrolls", true))
+	tap("ledger_close")
+	for k in 8:
+		Rules.add_points(h.s, 0, -1)
+		h._turn_step("Test row %d" % k, -1, "A line to make the card long.")
+	h._refresh()
+	tap("ledger_open")
+	await process_frame
+	pan = (h.ledger_card.get_meta("riser") as Control).get_child(1)
+	check("10d2 ledger card: long, it still sits inside the felt (%s) and scrolls (%s), Close in view (%s)" % [str(pan.get_global_rect()), str(h.ledger_card.get_meta("scrolls", false)), str(can_tap("ledger_close"))],
+		tb.encloses(pan.get_global_rect()) and h.ledger_card.get_meta("scrolls", false) and can_tap("ledger_close") and tb.encloses(h.btn.ledger_close.get_global_rect()))
+	tap("ledger_close")

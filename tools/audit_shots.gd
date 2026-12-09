@@ -245,6 +245,17 @@ func _all() -> void:
 	await _shot("c10_wrath_turn")
 	tap("strike")
 	await _shot("c11_strike_armed")
+	# Stage 10d2: the target card at 2 and 3 players too (the slim edge where the heavy frame does not fit), then back
+	for n in [2, 3]:
+		await _mock(GLW.slice(0, n) if n == 3 else ["gluttony", "wrath"], 1 if n == 2 else 2, [6, 6, 5], Callable(), [5, 3, 3, 5].slice(0, n))
+		tap("ready")
+		tap("roll")
+		tap("strike")
+		await _shot("c11%s_strike_armed_%dp" % ["a" if n == 2 else "b", n])
+	await _mock(GLW, 2, [6, 6, 5])
+	tap("ready")
+	tap("roll")
+	tap("strike")
 	tap("target1")
 	await _shot("c12_strike_choice")
 	tap("choose_points")
