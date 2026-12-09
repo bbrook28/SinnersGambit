@@ -261,6 +261,7 @@ func _initialize() -> void:
 	await test_stage10b4()
 	await test_stage10d1()
 	await test_stage10d2_cards()
+	await test_stage10d2_turnstart()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -1344,7 +1345,7 @@ func test_fixes_030() -> void:
 	tap("ready")
 	tap("roll")
 	tap("pass")
-	check("the die went back at the end of Wrath's turn: the lender's pass page says so (%s)" % shown(), shown().contains("Your die came back from Player 1.") and h.s.loans.is_empty())
+	check("the die went back at the end of Wrath's turn: the lender's pass page says so (%s)" % shown(), shown().contains("Your die came back from P1") and h.s.loans.is_empty())   # Stage 10d2: the pass page's rows use the seat's tag, as mocked
 	tap("ready")
 	check("and Player 2 no longer shows a die out (%s)" % seat_text(1), not seat_text(1).contains("die out") and h.returned == "")
 
@@ -6954,3 +6955,96 @@ func test_stage10d2_cards() -> void:
 	check("10d2 ledger bar: shown while dragged (%.1f), gone after (%.1f), at the foot of the rows (%s)" % [shown, bar.modulate.a, str(bar.get_global_rect())],
 		shown == 1.0 and bar.modulate.a == 0.0 and absf(bar.get_global_rect().end.y - rows_r.end.y) < 1.0)
 	tap("ledger_close")
+
+
+## Stage 10d2, 2 (Ben's card "Both as mocked (Rec.)", after 10c): the turn start after "I'm Player n" (the window lifts and
+## lights, the name comes up large and settles into its line, the tokens, then the score, its line and the hint fade in;
+## about 0.6 s; nothing waits on it), and the pass page's "since your last turn" rows.
+func test_stage10d2_turnstart() -> void:
+	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.animate = true
+	h.reduce_motion = false
+	tap("ready")
+	var w: Control = h.own_win
+	var lift: float = h.TURN_LIFT_PT * h.pt_k
+	var y0: float = w.position.y   # where the turn start put it, TURN_LIFT_PT under its place
+	var w0: Color = w.modulate
+	var ghost: Label = h.turn_ghost
+	check("10d2 turn start: the window starts dim (%.2f)" % w0.r, w0.r < 0.7)
+	check("10d2 turn start: the tokens, the score and the hint start clear (%.2f, %.2f, %.2f)" % [h.buttons.modulate.a, h.score_label.modulate.a, h.title.modulate.a],
+		h.buttons.modulate.a < 0.05 and h.score_label.modulate.a < 0.05 and h.title.modulate.a < 0.05)
+	check("10d2 turn start: the large name (%s) in the seat's color, the name line clear meanwhile" % (ghost.text if ghost != null else "none"),
+		ghost != null and is_instance_valid(ghost) and ghost.text == "Player 1" and h.turn_name != null and h.turn_name.modulate.a < 0.05)
+	check("10d2 turn start: taps never wait: Roll is live from the first frame", can_tap("roll"))
+	await _game_wait(0.16)
+	check("10d2 turn start: the tokens are up by 0.15 s (%.2f), the score not yet (%.2f)" % [h.buttons.modulate.a, h.score_label.modulate.a], h.buttons.modulate.a > 0.95 and h.score_label.modulate.a < 0.05)
+	await _game_wait(0.5)
+	check("10d2 turn start: the window rose TURN_LIFT_PT into its place (%.1f px of %.1f)" % [y0 - w.position.y, lift], absf(y0 - w.position.y - lift) < 0.5)
+	var home_y: float = w.position.y
+	check("10d2 turn start: by 0.66 s all is home: the window lit (%s) and in place (%.1f), the name line (%.2f), score (%.2f), hint (%.2f), the large name gone (%s)" % [str(w.modulate), w.position.y - home_y, h.turn_name.modulate.a, h.score_label.modulate.a, h.title.modulate.a, str(is_instance_valid(ghost))],
+		w.modulate.is_equal_approx(Color.WHITE) and absf(w.position.y - home_y) < 0.5 and h.turn_name.modulate.a == 1.0 and h.score_label.modulate.a == 1.0 and h.title.modulate.a == 1.0 and not is_instance_valid(ghost))
+	h._refresh()
+	check("10d2 turn start: a redraw does not play it again", h.turn_ghost == null or not is_instance_valid(h.turn_ghost))
+	tap("roll")
+	check("10d2 turn start: the roll goes on as before", h.s.phase != Rules.FATE)
+	# a tap during it: the roll is taken at once
+	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.animate = true
+	h.reduce_motion = false
+	tap("ready")
+	tap("roll")
+	check("10d2 turn start: Roll tapped at once rolls (%s)" % str(h.s.seats[0].last_roll), h.s.seats[0].last_roll == [4, 5, 1])
+	await _game_wait(1.5)
+	# Reduce Motion: the fades alone (nothing rises, no large name)
+	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.animate = true
+	h.reduce_motion = true
+	tap("ready")
+	w = h.own_win
+	await process_frame
+	var y_rm: float = w.position.y
+	await _game_wait(0.05)
+	check("10d2 turn start under Reduce Motion: no rise (%.2f px), no large name, the name line fades in (%.2f)" % [w.position.y - y_rm, h.turn_name.modulate.a],
+		absf(w.position.y - y_rm) < 0.01 and (h.turn_ghost == null or not is_instance_valid(h.turn_ghost)) and h.turn_name.modulate.a < 0.05)
+	await _game_wait(0.7)
+	check("10d2 turn start under Reduce Motion: all at full by 0.75 s", h.turn_name.modulate.a == 1.0 and h.buttons.modulate.a == 1.0 and h.score_label.modulate.a == 1.0)
+	h.reduce_motion = false
+	h.animate = false
+	# still and headless: nothing
+	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	tap("ready")
+	check("10d2 turn start, still: nothing hidden", h.buttons.modulate.a == 1.0 and h.score_label.modulate.a == 1.0 and (h.turn_ghost == null or not is_instance_valid(h.turn_ghost)))
+
+	# --- the pass page's rows: SINCE YOUR LAST TURN, the last three, a dot in the acting seat's color, the change at the right
+	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 400)
+	h._news(0, h.news_hit(2, "bite", {"target": 0}, 0, "-20"))
+	h._news(0, h.news_hit(1, "strike", {"target": 0}, 0, "-50"))
+	h._news(0, h.news_hit(3, "aura", {"target": 0}, 0, "slowed"))
+	h._news(0, {"by": 2, "you": "Your die came back from Player 3", "they": "Their die came back from Player 3", "tag_you": "Your die came back from P3", "change": ""})
+	h._refresh()
+	var rows: Array = []
+	var head := ""
+	for l in h.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree() and l.has_meta("news"):
+			rows.append(l)
+		if l.is_visible_in_tree() and l.text == "SINCE YOUR LAST TURN":
+			head = l.text
+	var words: Array = rows.map(func(l): return l.text)
+	check("10d2 pass page: SINCE YOUR LAST TURN and the last three rows, oldest first (%s)" % str(words), head != "" and words == ["P2 struck you", "P4 slowed you", "Your die came back from P3"])
+	var r0: HBoxContainer = rows[0].get_parent() if rows.size() > 0 else null
+	var dot: Label = r0.get_child(0) if r0 != null else null
+	var change: Label = r0.get_child(2) if r0 != null and r0.get_child_count() > 2 else null
+	check("10d2 pass page: a row's dot in the acting seat's color, the loss at the right in red (%s, %s)" % [change.text if change != null else "none", str(dot.get_theme_color("font_color") if dot != null else "")],
+		dot != null and dot.get_theme_color("font_color").is_equal_approx(h.SEAT_COLORS[1]) and change != null and change.text == "−50" and change.get_theme_color("font_color").is_equal_approx(h.DANGER))
+	check("10d2 pass page: Slowed at the right in bone (%s)" % (rows[1].get_parent().get_child(2).text if rows.size() > 1 else ""), rows.size() > 1 and rows[1].get_parent().get_child(2).text == "Slowed")
+	var col_r: Rect2 = h.page.get_global_rect()
+	var inside := rows.all(func(l): return col_r.encloses(l.get_parent().get_global_rect()) and l.get_parent().get_global_rect().size.y >= 30.0 * h.pt_k - 0.5)
+	check("10d2 pass page: each row on the page, 30 pt tall; I'm Player 1 on screen (%s)" % str(can_tap("ready")), inside and can_tap("ready"))
+	h.news[0] = []
+	h._refresh()
+	var any := false
+	for l in h.find_children("*", "Label", true, false):
+		any = any or (l.is_visible_in_tree() and l.text == "SINCE YOUR LAST TURN")
+	check("10d2 pass page: no news, no heading", not any)
+

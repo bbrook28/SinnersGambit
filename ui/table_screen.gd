@@ -110,6 +110,10 @@ const HOWTO := [
 @export var NOTICE_IN := 0.22
 @export var NOTICE_RISE_PT := 24.0
 @export var NOTICE_OUT := 0.14
+## Stage 10d2, the turn start (Ben's card "Both as mocked (Rec.)", after 10c): the whole beat, seconds (its steps keep
+## their share of it: the storyboard's 0.15, 0.30, 0.45 and 0.60), and how far the player's window rises into place.
+@export var TURN_START_S := 0.6
+@export var TURN_LIFT_PT := 8.0
 ## The Quiet motion (Ben's card "As proposed (Rec.)", after 10c): a text or state that changes in place crossfades over
 ## 0.16 s, with no movement. Reduce Motion keeps it; still or headless it is at once.
 @export var QUIET_S := 0.16
@@ -948,6 +952,7 @@ func act_args(more := {}) -> Dictionary:
 
 func _on_ready() -> void:
 	returned = ""
+	turn_start_due = true   # the turn start plays on the page this builds (_turn_start)
 	if news.size() > s.turn:
 		news[s.turn] = []   # seen: the list starts again from this turn
 	view = "turn"
@@ -1649,7 +1654,7 @@ func _on_buy() -> void:
 		var g := Rules.vig_seat(s, s.turn)
 		if g >= 0:
 			flash[g] = "+%d" % int(s.cfg.vig)
-			_news(g, {"by": s.turn, "you": "%s bought a die: the Vig" % seat_name(s.turn), "they": "%s bought a die: the Vig" % seat_name(s.turn), "change": "+%d" % int(s.cfg.vig)})
+			_news(g, {"by": s.turn, "you": "The Vig: %s bought a die" % seat_name(s.turn), "they": "The Vig: %s bought a die" % seat_name(s.turn), "tag_you": "The Vig: %s bought a die" % seat_tag(s.turn), "change": "+%d" % int(s.cfg.vig)})
 			event = "The Vig: %s gained %d from the die %s bought." % [who(g), int(s.cfg.vig), seat_name(s.turn)]
 			_log_vig(g, s.turn)
 	_refresh()
@@ -1677,7 +1682,7 @@ func _on_pass() -> void:
 		for l in loans_before:
 			if not s.loans.has(l):
 				returned += ("" if returned == "" else " ") + "%s's die went back to them." % seat_name(l.owner)
-				_news(l.owner, {"by": l.taker, "you": "Your die came back from %s" % seat_name(l.taker), "they": "Their die came back from %s" % seat_name(l.taker), "change": ""})
+				_news(l.owner, {"by": l.taker, "you": "Your die came back from %s" % seat_name(l.taker), "they": "Their die came back from %s" % seat_name(l.taker), "tag_you": "Your die came back from %s" % seat_tag(l.taker), "change": ""})
 		view = "handover"
 		note = ""
 		event = ""
@@ -2542,7 +2547,7 @@ func _short(key: String, why: String) -> String:
 
 func _view_handover() -> void:
 	var p = s.seats[s.turn]
-	var lines: Array = news[s.turn].slice(maxi(0, news[s.turn].size() - 3)).map(func(e): return news_line(e, "you")) if news.size() > s.turn else []
+	var lines: Array = news[s.turn].slice(maxi(0, news[s.turn].size() - 3)) if news.size() > s.turn else []
 	_page_pass(s.turn, "%s · %d points%s" % [sin_name(s.turn), p.points, " · in Purgatory" if p.purgatory else ""], "ready", "I'm %s" % seat_name(s.turn), _on_ready, lines)
 
 
@@ -4680,6 +4685,79 @@ func _page_turn() -> void:
 		cover.position = (ctl.position - lay.table.position) * pt_k
 		cover.size = ctl.size * pt_k
 		_after(reveal_at, _reveal_now.bind(page_gen))
+	if turn_start_due:
+		turn_start_due = false
+		_turn_start(ui)
+
+
+var turn_start_due := false   # "I'm Player n" was tapped: the next turn page plays the turn start
+var turn_name: Label          # the table's name line ("Player 3 · Gluttony"), or null on a tight table
+var turn_ghost: Label         # the turn start's large name, while it settles into the name line (the tests read it)
+
+
+## The turn start (Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c; the storyboard is
+## build/main_screen/stage10c/mockups/storyboard_turnstart_iphone.png): after "I'm Player n" the player's window rises into
+## place and lights (0 to 0.30 of TURN_START_S's 0.6 s), their name comes up large in the middle of the felt (to 0.15) and
+## settles into the name line (0.15 to 0.45), the tokens and the bottom button fade in (0 to 0.15), then the score,
+## its line, the ledger and the hint (0.45 to 0.60). Only the look moves: every button takes its tap from the first
+## frame (nothing is locked). Reduce Motion: the fades alone (the name fades in where it is, the window lights where it
+## is). Still and headless: nothing (animate is off).
+func _turn_start(ui: Control) -> void:
+	if not animate:
+		return
+	var k: float = TURN_START_S / 0.6
+	var fade_in := func(n: Control, at: float, dur: float) -> void:
+		if n == null or not is_instance_valid(n):
+			return
+		n.modulate.a = 0.0
+		var tw := n.create_tween()
+		tw.tween_interval(at * k)
+		tw.tween_property(n, "modulate:a", 1.0, dur * k)
+	if own_win != null and is_instance_valid(own_win):
+		var w: Control = own_win
+		var lit: Color = w.modulate   # the window's own look (it is lit in place; nothing else is changed)
+		w.modulate = Color(lit.r * 0.45, lit.g * 0.45, lit.b * 0.45, lit.a)
+		var tw := w.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(w, "modulate", lit, 0.3 * k)
+		if not reduce_motion:
+			var home: float = w.position.y
+			w.position.y = home + TURN_LIFT_PT * pt_k
+			tw.tween_property(w, "position:y", home, 0.3 * k)
+	fade_in.call(buttons, 0.0, 0.15)   # the storyboard: the tokens and the bottom button are up by 0.15
+	for n in [score_label, text, ledger_node, title]:
+		fade_in.call(n, 0.45, 0.15)
+	if turn_name == null or not is_instance_valid(turn_name):
+		return
+	if reduce_motion:
+		fade_in.call(turn_name, 0.15, 0.3)
+		return
+	# the large name: Cinzel Bold 40 in the seat's color, drawn at 40 and scaled down to the line's 16 as it settles (not
+	# scaled up from 16, which would blur it)
+	turn_name.modulate.a = 0.0
+	var g := _cinzel_label(seat_name(s.turn), 40, SEAT_COLORS[s.turn], true)
+	g.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.set_meta("turn_ghost", true)
+	var gh: float = cinzel_bold.get_height(fpx(40))
+	var gw: float = cinzel_bold.get_string_size(g.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(40)).x + px(4)
+	ui.add_child(g)
+	g.size = Vector2(gw, gh)
+	g.pivot_offset = Vector2(0.0, gh / 2.0)
+	var felt_mid := Vector2(lay.table.position.x + lay.table.size.x / 2.0, lay.table.position.y + lay.t_band.get_center().y) * pt_k
+	g.position = felt_mid - Vector2(gw / 2.0, gh / 2.0)
+	var line_left := Vector2(lay.table.position.x + lay.t_name.position.x, lay.table.position.y + lay.t_name.get_center().y) * pt_k
+	var end_pos: Vector2 = line_left - g.pivot_offset
+	g.modulate.a = 0.0
+	turn_ghost = g
+	var tw2 := g.create_tween()
+	tw2.tween_property(g, "modulate:a", 1.0, 0.15 * k)
+	tw2.tween_property(g, "position", end_pos, 0.3 * k).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw2.parallel().tween_property(g, "scale", Vector2.ONE * (16.0 / 40.0), 0.3 * k).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw2.tween_property(g, "modulate:a", 0.0, 0.08 * k)
+	tw2.tween_callback(g.queue_free)
+	var tn := turn_name.create_tween()
+	tn.tween_interval(0.42 * k)
+	tn.tween_property(turn_name, "modulate:a", 1.0, 0.08 * k)
 
 
 ## FINAL ROUND · BEAT n in the top bar (FINAL · BEAT n where that does not fit), or the round; while a roll is still
@@ -5613,11 +5691,13 @@ func _table_v2(i: int) -> Control:
 		master_rise = _master_node(mk)
 		_put(t, master_rise, _master_rect())   # first on the felt: every word on the table is drawn over him
 	var nm: Label = null
+	turn_name = null
 	if lay.roomy:
 		nm = _cinzel_label("%s · %s" % [seat_name(i), sin_name(i)], 16, SEAT_COLORS[i], true)
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		_put(t, nm, lay.t_name)
+		turn_name = nm
 	# the big number (warm bone, flat: leaf is for headings): the roll's value after it, else your points; under it "from
 	# 630" (or what the dice are before the roll), at 20; the ledger on the right (Stage 8g); PURGATORY in the band
 	var big := str(p.points)
@@ -6773,7 +6853,13 @@ static func news_line(e, voice := "you") -> String:
 ## What an ability did to seat i, as a news entry: who did it and the verb, in both voices, and the change (the flash's
 ## words). The verb is the ability's; an ability with no verb here says its name ("Player 3's Feast").
 func news_hit(by: int, k: String, r: Dictionary, i: int, change: String) -> Dictionary:
-	var b := seat_name(by)
+	var e := _news_hit(seat_name(by), k, r, i, change)
+	e["by"] = by
+	e["tag_you"] = _news_hit(seat_tag(by), k, r, i, change).you   # the pass page's rows: "P1 struck you"
+	return e
+
+
+func _news_hit(b: String, k: String, r: Dictionary, i: int, change: String) -> Dictionary:
 	var verbs := {"strike": ["%s struck you", "%s struck them"], "deal": ["%s cut a deal with you", "%s cut a deal with them"],
 		"bite": ["%s bit you", "%s bit them"], "aura": ["%s slowed you", "%s slowed them"],
 		"whisper": ["%s swapped a die with you", "%s swapped a die with them"]}
@@ -6796,7 +6882,7 @@ func news_hit(by: int, k: String, r: Dictionary, i: int, change: String) -> Dict
 		bits.append(part)
 	if k == "aura" and bits.is_empty():
 		bits.append("Slowed")
-	return {"by": by, "you": you, "they": they, "change": " · ".join(bits)}
+	return {"you": you, "they": they, "change": " · ".join(bits)}
 
 
 ## Frees a card's content (its background and the title's moving parts stay).
@@ -6978,7 +7064,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	title = _pb_text("Pass the phone to", MUTED)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	var fixed: float = 22.0 + 46.0 + 22.0 * 2.0 + 22.0 * lines.size() + 52.0 + 12.0 * (5 + lines.size())
+	var fixed: float = 22.0 + 46.0 + 22.0 * 2.0 + (16.0 + 12.0 + PASS_ROW * lines.size() if not lines.is_empty() else 0.0) + 52.0 + 12.0 * 5
 	var art_h: float = clampf(lay.h - 66.0 - fixed - 20.0, 80.0, 300.0)
 	var art_w: float = minf(art_h * WINDOW_RATIO, _pb_width())
 	var art := _pb_art(s.seats[seat].sin, art_w)
@@ -6994,17 +7080,65 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	text = _pb_text(sub, MUTED)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(text)
-	for ln in lines:
-		var l := _pb_text(ln)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.set_meta("news", true)
-		v.add_child(l)
+	if not lines.is_empty():
+		v.add_child(_pass_news(lines))
 	_pb_spacer(v)
 	_even_gaps(root, v, 0, art, "pass")
 	buttons = _pb_button(key, label, then, "main")
 	_fit_name(buttons, 16, _pb_width() * pt_k - 2.0 * Kit.wood("frame_gold", 52.0 * pt_k))   # "I'm <name>" on the wood, between the fleur ends
 	v.add_child(buttons)
 	pt_on = false
+
+
+const PASS_ROW := 30.0   # a "since your last turn" row on the pass page, points (Garamond 20)
+
+
+## The pass page's "since your last turn" (Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c; the mockup
+## build/main_screen/stage10c/mockups/iphone/pass.png): SINCE YOUR LAST TURN (a 13 label in gold ink), then a row a line,
+## up to three: a dot in the color of the seat it came from, what happened in Garamond 20 ("P1 struck you"), and the
+## change at the right (danger red for a loss, else bone). The column is as wide as the page's at most 300.
+func _pass_news(lines: Array) -> Control:
+	var cw: float = minf(_pb_width(), 300.0)
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = px(cw)
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(v)
+	var head := _cinzel_label("SINCE YOUR LAST TURN", 13, Kit.ink("label"), true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.custom_minimum_size.y = px(16.0 + 12.0)
+	head.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	v.add_child(head)
+	for e in lines:
+		var d: Dictionary = e if e is Dictionary else {"by": -1, "you": str(e), "they": str(e), "change": ""}
+		var row := HBoxContainer.new()
+		row.custom_minimum_size.y = px(PASS_ROW)
+		row.add_theme_constant_override("separation", px(10))
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var by: int = int(d.get("by", -1))
+		var dot := _garamond_label("\u25CF", 16, SEAT_COLORS[by] if by >= 0 and by < SEAT_COLORS.size() else MUTED)
+		dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		dot.modulate.a = 1.0 if by >= 0 else 0.0
+		row.add_child(dot)
+		var words: String = str(d.get("tag_you", d.get("you", "")))
+		var wl := _garamond_label(words, 20, BONE)
+		wl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		wl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long line (an older entry's full sentence) takes a second line, never cut
+		wl.custom_minimum_size.x = 1
+		wl.set_meta("news", true)
+		wl.set_meta("news_words", news_line(d, "you"))
+		row.add_child(wl)
+		var ch: String = str(d.get("change", ""))
+		if ch != "":
+			var cl := _garamond_label(ch.replace("-", "\u2212") if ch.begins_with("-") else ch, 20, DANGER if ch.begins_with("-") else BONE)
+			cl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			row.add_child(cl)
+		v.add_child(row)
+	return holder
 
 
 ## The win screen (Phase B, on the pass page's layout): the winner's window large, who won, the rule in one line, the
