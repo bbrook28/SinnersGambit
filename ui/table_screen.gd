@@ -3995,8 +3995,10 @@ func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control 
 	e.set_meta("ember", mode)
 	e.set_meta("box", box)
 	parent.add_child(e)
-	if host != null:
+	if in_dish:
 		parent.move_child(e, 0)   # under the dish's number, its first child until now
+	# any other host draws it last, in front: the win page's own candlelight is that page's first child, so an ember put
+	# first there was drawn and hidden under it (Stage 10d2 step 6, the win clip)
 	var tw := e.create_tween()
 	tw.tween_property(e, "t", 1.0, BURN_S if mode == "burn" else ANIM_DIE)
 	tw.tween_callback(e.queue_free)

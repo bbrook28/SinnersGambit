@@ -7349,6 +7349,14 @@ func test_stage10d2_motion() -> void:
 	for e in burst:
 		around = around and wr.grow(wr.size.x * 0.5).has_point(e.get_global_rect().get_center())
 	check("10d2 win burst: %d flares round the winner's window as it lights (%s, winner %d)" % [burst.size(), str(around), h.s.winner], h.s.winner == 0 and burst.size() == h.WIN_BURST_N and around)
+	# drawn in front of the page's candlelight, not under it (Stage 10d2 step 6: in the win clip they were hidden under it)
+	var over_light := not burst.is_empty()
+	for e in burst:
+		var par: Node = e.get_parent()
+		for c in par.get_children():
+			if c is TableScreen._BoardLight and c.get_index() > e.get_index():
+				over_light = false
+	check("10d2 win burst: drawn over the page's candlelight (%s)" % str(over_light), over_light)
 	await _game_wait(1.0)
 	h._refresh()
 	await _game_wait(0.1)

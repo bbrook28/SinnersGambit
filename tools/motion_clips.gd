@@ -32,6 +32,9 @@
 ## card), picks Player 2, the choice card comes up, Player 2 lends a die, End turn, the pass page. Every one of those
 ## starts a motion of its own, so none crossfades. clip=quiet: Gluttony arms Feast, cancels it, arms it again (each a
 ## Quiet crossfade: no card, no motion of its own) and uses it (its die burns away to the pot: no crossfade).
+## Stage 10d2, step 6: clip=win (Player 4 ends the round with Player 1 on 1040: the win screen, the window lighting with
+## its ember burst), draw (Player 4 on 1000 rolls 40: a Draw of two, the Master rising between the windows) and draw3
+## (Player 2 on 1040 too: a Draw of three, the row under him). The match log has only this clip's turns.
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -87,7 +90,7 @@ func _initialize() -> void:
 			sets[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
 	var reduce := OS.get_cmdline_user_args().has("reduce=1")
 	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3], "fall": [1, 2, 3],
-		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "tithe_in": [6, 6, 4, 2], "tithe_free": [6, 6, 4, 5], "target": [6, 5, 4], "turn": [6, 5, 4], "quiet": [6, 5, 4]}.get(clip, [])
+		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "tithe_in": [6, 6, 4, 2], "tithe_free": [6, 6, 4, 5], "target": [6, 5, 4], "turn": [6, 5, 4], "quiet": [6, 5, 4], "win": [2, 2, 6], "draw": [1, 2, 4], "draw3": [1, 2, 4]}.get(clip, [])
 	if faces.is_empty():
 		push_error("motion_clips: clip=roll, pot, strike or bust")
 		quit(1)
@@ -146,6 +149,17 @@ func _initialize() -> void:
 		h.s.seats[0].dice = 3   # the last face is the Master's die
 	h.s.round_number = 4
 	h.s.turn_count = 12
+	if clip == "win" or clip.begins_with("draw"):
+		# Stage 10d2, step 6: the last seat of the round plays with Player 1 on 1040; its End turn ends the match (a win),
+		# or (draw: Player 4 on 1000 rolls 40; draw3: Player 2 on 1040 too) a Draw of two or three
+		Rules.add_points(h.s, 0, 1040 - h.s.seats[0].points)
+		if clip.begins_with("draw"):
+			Rules.add_points(h.s, 3, 1000 - h.s.seats[3].points)
+		if clip == "draw3":
+			Rules.add_points(h.s, 1, 1040 - h.s.seats[1].points)
+		h.s.seats[0].dice = 3
+		h.s.turn = 3
+		h.s.turn_count = 15
 	if clip.begins_with("escape"):
 		h.s.seats[0].purgatory = true
 		h.s.seats[0].last_roll = [1, 2, 3]
@@ -206,6 +220,12 @@ func _initialize() -> void:
 		await hold(0.6)
 	if clip == "bust":
 		await hold(0.6)
+	if clip == "win" or clip.begins_with("draw"):
+		if h.btn.has("settle") and is_instance_valid(h.btn.settle) and not h.btn.settle.disabled:
+			tap("settle")
+			await hold(0.6)
+		tap("pass")
+		await hold(4.5)
 	if clip == "pass":
 		# Stage 9: the turn passes from seat to seat (End turn, the pass page, I'm Player n), each new seat's window moving
 		for k in 3:
