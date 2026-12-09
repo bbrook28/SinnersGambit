@@ -186,6 +186,13 @@ func _initialize() -> void:
 	# rolls, so it is off but in test_tithe, which turns it on
 	TableScreen.rules_over = {"tithe_at": []}
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
+	# -- only=test_name runs that one test (a quick run while working; run_all.sh runs them all)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			await call(a.substr(5))
+			print("table_test: %d failure(s)" % _fails)
+			quit(1 if _fails > 0 else 0)
+			return
 	await test_howto()
 	await test_picker()
 	await test_pick_after_rules()
@@ -262,6 +269,7 @@ func _initialize() -> void:
 	await test_stage10d1()
 	await test_stage10d2_cards()
 	await test_stage10d2_turnstart()
+	await test_stage10d2_win()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -7048,3 +7056,70 @@ func test_stage10d2_turnstart() -> void:
 		any = any or (l.is_visible_in_tree() and l.text == "SINCE YOUR LAST TURN")
 	check("10d2 pass page: no news, no heading", not any)
 
+
+
+## Stage 10d2, step 3 (Ben's card "Both as mocked (Rec.)", after 10c): the win screen's summary from the match log, the
+## winner's lit window, and the Draw with the Master between the tied windows.
+func test_stage10d2_win() -> void:
+	await screen([6, 5, 4,  1, 2, 3,  6, 6, 5,  4, 4, 4], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	turns(2)
+	check("10d2 win: a roll of 1, 2 and 3 sent Player 2 into Purgatory (the fall the summary counts)", h.s.seats[1].purgatory)
+	# a move that takes points from another player, logged as the abilities log theirs (TableScreen._log with the snapshot)
+	var snap: Array = h._points()
+	var before: int = h.s.seats[2].points
+	Rules.add_points(h.s, 0, -30)
+	h._log(2, "used a test move on Player 1", before, snap)
+	var st: Array = h.win_stats()
+	check("10d2 win: stats from the log: best roll per seat, the fall, what was taken and lost (%s)" % str(st),
+		st[0].best == 150 and st[1].falls == 1 and st[1].best == 0 and st[2].took == 30 and st[0].lost == 30 and st[0].took == 0 and st[2].lost == 0)
+	check("10d2 win: the line under the summary names the most taken and the most falls (%s)" % h.win_foot(st),
+		h.win_foot(st) == "Most taken from others: Player 3. Most falls: Player 2.")
+	# the win screen itself
+	h.s.seats[0].points = 1040
+	h.s.winner = 0
+	h.s.phase = Rules.OVER
+	h.view = "turn"
+	h._refresh()
+	var rows: Array = h.page.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("win_row"))
+	var cells: Array = h.page.find_children("*", "Label", true, false).filter(func(n): return n.has_meta("win_cell"))
+	check("10d2 win: THE MATCH has a row a player, highest first, each with BEST, TOOK, LOST and FALLS (%d rows, %d cells)" % [rows.size(), cells.size()],
+		rows.size() == 4 and rows[0].get_meta("win_row") == 0 and cells.size() == 16 and _texts_deep(h.page).has("THE MATCH") and _texts_deep(h.page).has("FALLS"))
+	var lost0: Label = cells.filter(func(c): return c.get_parent().get_parent() == rows[0] and c.get_meta("win_cell") == "LOST")[0]
+	check("10d2 win: a loss reads −30 in danger red (%s)" % lost0.text, lost0.text == "−30" and lost0.get_theme_color("font_color").is_equal_approx(h.DANGER))
+	check("10d2 win: the winner's window is lit: an edge in their seat color with its glow (%s)" % str(h.win_window.edge if h.win_window != null else null),
+		h.win_window != null and h.win_window.edge.is_equal_approx(h.SEAT_COLORS[0]) and h.win_window.glow and h.win_window.width > 0.0)
+	check("10d2 win: points and the rule in one line (%s)" % str(_texts_deep(h.page).filter(func(t): return t.contains("wins."))),
+		_texts_deep(h.page).has("1040 points. The highest score of 1000 or more wins."))
+	# the Draw: the Master up between the tied windows, eyes lit (still: no motion)
+	h.s.seats[2].points = 1040
+	h.s.winner = -1
+	h.s.draw = [0, 2]
+	h._refresh()
+	var m: Control = h.win_master
+	var wins: Array = h.page.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("draw_window"))
+	check("10d2 draw: the Master is up with his eyes lit, the two tied windows at his sides (rise %.2f, glow %.2f, %d windows)" % [m.rise if m else -1.0, m.glow if m else -1.0, wins.size()],
+		m != null and m.rise == 1.0 and m.glow == 1.0 and wins.size() == 2 and wins[0].position.x + wins[0].size.x / 2.0 < m.position.x + m.size.x * 0.25 and wins[1].position.x + wins[1].size.x / 2.0 > m.position.x + m.size.x * 0.75)
+	check("10d2 draw: DRAW and the same summary", h.title.text == "Draw" and h.page.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("win_row")).size() == 4)
+	# animated: he rises, laughs once and stays up, eyes lit
+	h.animate = true
+	h.reduce_motion = false
+	h._refresh()
+	m = h.win_master
+	check("10d2 draw, animated: he starts in the dark (rise %.2f)" % m.rise, m.rise == 0.0)
+	await _game_wait(0.1 + h.MASTER_RISE_S + h.MASTER_LAUGH_S * 0.25)
+	check("10d2 draw, animated: he is up and laughing (rise %.2f, laugh %.2f)" % [m.rise, m.laugh], m.rise == 1.0 and m.laugh > 0.3)
+	await _game_wait(h.MASTER_LAUGH_S)
+	check("10d2 draw, animated: the laugh is over and he stays, eyes lit (rise %.2f, laugh %.2f, glow %.2f)" % [m.rise, m.laugh, m.glow], m.rise == 1.0 and m.laugh == 0.0 and m.glow == 1.0)
+	h.reduce_motion = true
+	h._refresh()
+	m = h.win_master
+	await _game_wait(0.1 + h.MASTER_RISE_S + h.MASTER_LAUGH_S * 0.25)
+	check("10d2 draw under Reduce Motion: no laugh's movement, the eyes glow (laugh %.2f, glow %.2f)" % [m.laugh, m.glow], m.laugh == 0.0 and m.glow > 0.3)
+	await _game_wait(h.MASTER_LAUGH_S)
+	h.animate = false
+	h.reduce_motion = false
+
+
+## Every Label's text under n, at any depth.
+func _texts_deep(n: Node) -> Array:
+	return n.find_children("*", "Label", true, false).map(func(l): return l.text)

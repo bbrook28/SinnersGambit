@@ -623,7 +623,7 @@ func _share(seat: int, key: String, points: int, unscored := 0) -> String:
 func _log_roll(r: Dictionary, whisper = null) -> void:
 	var seat: int = s.turn
 	var cfg: Dictionary = s.cfg
-	var words := "rolled %s, scored %d" % [faces_text(r.faces), r.scored]
+	var words := MatchLog.ROLLED + "%s, scored %d" % [faces_text(r.faces), r.scored]
 	var low := Rules.lows(cfg, r.faces)
 	if whisper != null:
 		words += _share(seat, "whisper", whisper)
@@ -645,10 +645,10 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 	elif r.purgatory and low < r.faces.size():
 		words += ", stays in Purgatory"
 	elif r.purgatory:
-		words += ", into Purgatory"
+		words += ", " + MatchLog.FELL
 	# the Master's tithe (Stage 10b4): one entry for each die he rolled
 	for e in tithed:
-		words += ", the Master's tithe at %d: a %d%s" % [e.at, e.face, ", into Purgatory" if e.fell else ""]
+		words += ", the Master's tithe at %d: a %d%s" % [e.at, e.face, ", " + MatchLog.FELL if e.fell else ""]
 	_log(seat, words, roll_before)
 
 
@@ -7141,9 +7141,14 @@ func _pass_news(lines: Array) -> Control:
 	return holder
 
 
-## The win screen (Phase B, on the pass page's layout): the winner's window large, who won, the rule in one line, the
-## standings (each score once), then Restart match and the three ways out. A draw (Stage 10b) has no window for now:
-## the title Draw, the tied players, the rule, the standings (the Master's DRAW look is for Stage 10c and 10d).
+## The win screen (Phase B, on the pass page's layout; Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c, the
+## designs build/main_screen/stage10c/mockups/<device>/win.png and draw.png): the winner's window large and lit (an edge
+## in their seat color with its glow; it lights up from dim as the page comes in), "PLAYER n WINS", their points and the
+## rule in one line, then THE MATCH: a row a player, highest first (Pn · SIN and points, then BEST, TOOK, LOST and FALLS,
+## read from the match log: MatchLog.stats), the most taken and the most falls in one line, then the three ways out and
+## Rematch. A draw (Stage 10b: shared, no winner) has the Master in place of the window, laughing between the tied
+## players' windows (he rises, laughs once and stays, his eyes lit), DRAW, the tied players and the rule, then the same
+## summary.
 func _page_win() -> void:
 	pt_on = true
 	lay = _frames()
@@ -7156,48 +7161,60 @@ func _page_win() -> void:
 	page = root
 	var v := _pb_col(root, 6.0)
 	var n: int = s.seats.size()
-	var fixed: float = 46.0 + 44.0 + 22.0 * n + 52.0 * 2.0 + 12.0 * (6 + n)
+	var pw: float = _pb_width()
+	# the sums of the page's fixed parts, points: title 46, one line of words (two on a draw), THE MATCH's label and a row
+	# a player, the line under them (room for two lines), the two rows of buttons, the column's gaps
+	var fixed: float = 46.0 + PB_LINE * (2.0 if drawn else 1.0) + WIN_HEAD_PT + WIN_ROW_PT * n + PB_LINE * 2.0 + 52.0 * 2.0 + 12.0 * (8.0 if drawn else 7.0)
 	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, 300.0)
-	var art_w: float = minf(art_h * WINDOW_RATIO, _pb_width())
+	var art_w: float = minf(art_h * WINDOW_RATIO, pw)
 	if drawn:
-		_page_bg(root, Rect2((lay.w - art_w) / 2.0, 6.0, art_w, 120.0))   # the candlelight, on the title
+		var top := _draw_master_row(pw, art_h)
+		v.add_child(top)
+		_page_bg(root, Rect2((lay.w - pw) / 2.0, 6.0, pw, art_h))   # the candlelight, on the Master
 	else:
 		var art := _pb_art(s.seats[w].sin, art_w)
 		art.set_meta("subject", true)
+		var arch: _Arch = art.get_child(0)
+		arch.edge = SEAT_COLORS[w]
+		arch.width = WIN_EDGE_PT * pt_k
+		arch.glow = true   # lit: a thin edge in the seat's color with its glow, not pulsing
+		arch.set_meta("win_lit", true)
+		win_window = arch
 		v.add_child(art)
 		_page_bg(root, Rect2((lay.w - art_w) / 2.0, 6.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the winner's window
+		if animate:
+			arch.modulate = Color(0.45, 0.45, 0.45)
+			arch.create_tween().tween_property(arch, "modulate", Color.WHITE, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	title = _cinzel_label("Draw" if drawn else "%s wins" % seat_name(w), 40, Kit.ink("title"), true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.gilt(title)   # the win title: gold leaf (Ben, 2026-12-06); the winner's window and the standings carry the seat color
-	_fit_name(title, 40, _pb_width() * pt_k)
+	_fit_name(title, 40, pw * pt_k)
 	v.add_child(title)
 	if drawn:
 		var tied := _pb_text("%s share %d points." % [_and_list(s.draw.map(func(i): return seat_name(i))), s.seats[s.draw[0]].points])
 		tied.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(tied)
-	var rule := _pb_text(("A tie for the highest score of %d or more is a draw." if drawn else "The highest score of %d or more wins.") % int(s.cfg.win), MUTED)
+	var said: String = ("A tie for the highest score of %d or more is a draw." % int(s.cfg.win)) if drawn else ("%d points. The highest score of %d or more wins." % [s.seats[w].points, int(s.cfg.win)])
+	var rule := _pb_text(said, MUTED)
 	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rule.set_meta("win_rule", true)
 	v.add_child(rule)
 	var order: Array = range(n)
 	order.sort_custom(func(a, b): return s.seats[a].points > s.seats[b].points or (s.seats[a].points == s.seats[b].points and a < b))
-	for i in order:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", px(8))
-		var nl := _cinzel_label("%s · %s" % [seat_name(i).to_upper(), sin_name(i).to_upper()], 16, SEAT_COLORS[i], true)
-		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nl.clip_text = true
-		var pl := _cinzel_label(str(s.seats[i].points), 16, Kit.ink("plate"), true)
-		_fit_name(nl, 16, _pb_width() * pt_k - px(8) - _cinzel_w(pl.text, 16))
-		row.add_child(nl)
-		row.add_child(pl)
-		v.add_child(row)
-		panels[i] = {"node": row, "points": pl}
+	var st: Array = win_stats()
+	var table := _win_table(order, st, pw)
+	v.add_child(table)
+	var foot := _pb_text(win_foot(st), MUTED)
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	foot.set_meta("win_foot", true)
+	foot.visible = foot.text != ""
+	v.add_child(foot)
 	_pb_spacer(v)
 	# Stage 10b4, quick win 8 (Ben's card "Rematch gold (Rec.)"): Menu opens the game's Menu, where Restart match now is
 	var trio := [_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Sins", to_sin_selection), _pb_button("end_menu", "Menu", _on_menu)]
 	# the three share the width; where a word is not 6 points clear of the pill's rim at 16, all three go to 13, a size
 	# the page already has, so the page keeps its sizes (Stage 7e, audit 3.4: "Match log" ran to its rim)
-	var each_px: float = (_pb_width() * pt_k - 2.0 * px(8)) / 3.0
+	var each_px: float = (pw * pt_k - 2.0 * px(8)) / 3.0
 	var room: float = each_px - 2.0 * Kit.wood("pill_pewter", 52.0 * pt_k) - 2.0 * px(6)
 	var trio_pt := 13.0 if trio.any(func(b): return _cinzel_w(b.text, 16.0) > room) else 16.0
 	for b in trio:
@@ -7208,6 +7225,205 @@ func _page_win() -> void:
 	buttons = _pb_button("end_rematch", "Rematch", restart_match, "main")
 	v.add_child(buttons)
 	pt_on = false
+
+
+const WIN_HEAD_PT := 22.0   # THE MATCH's label row on the win screen, points
+const WIN_ROW_PT := 32.0    # a player's row there
+const WIN_EDGE_PT := 2.0    # the winner's window's lit edge
+const WIN_COLS := ["BEST", "TOOK", "LOST", "FALLS"]
+
+var win_window: Control   # the winner's lit window (the tests read it)
+var win_master: Control   # the Master on the Draw screen (the tests read it)
+
+
+## Each seat's summary for the win screen, from this match's log (MatchLog.stats): no state of its own, so a saved match
+## brings it back with its log and the save file keeps its shape.
+func win_stats() -> Array:
+	var whos := []
+	var plain := []
+	for i in s.seats.size():
+		whos.append(who(i))
+		plain.append(seat_name(i))
+	return log.stats(whos, plain)
+
+
+## The line under the summary: "Most taken from others: Player 2. Most falls: Player 3." Each part only when someone has
+## more than 0; a tie names them all.
+func win_foot(st: Array) -> String:
+	var parts := []
+	for pair in [["took", "Most taken from others"], ["falls", "Most falls"]]:
+		var most := 0
+		for e in st:
+			most = maxi(most, int(e[pair[0]]))
+		if most <= 0:
+			continue
+		var who_n := []
+		for i in st.size():
+			if int(st[i][pair[0]]) == most:
+				who_n.append(seat_name(i))
+		parts.append("%s: %s." % [pair[1], _and_list(who_n)])
+	return " ".join(parts)
+
+
+## THE MATCH: a label row (THE MATCH, BEST, TOOK, LOST, FALLS) and a row a player in order: "Pn · SIN" in the seat's
+## color and their points (Cinzel Bold 16), then the four numbers (Garamond 18; a loss in danger red). Each number column
+## is as wide as its widest word, and the name gets what is left, its words fitted down (never under 13) to it.
+func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
+	var t := VBoxContainer.new()
+	t.add_theme_constant_override("separation", 0)
+	t.set_meta("win_table", true)
+	var cells := []   # for each row: [took, lost, falls, best] words
+	for i in order:
+		var e: Dictionary = st[i]
+		cells.append([str(e.best), "+%d" % int(e.took), ("−%d" % int(e.lost)) if int(e.lost) > 0 else "0", str(e.falls)])
+	var col_w := []
+	for c in WIN_COLS.size():
+		var most: float = cinzel_bold.get_string_size(WIN_COLS[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x
+		for r in cells:
+			most = maxf(most, garamond.get_string_size(r[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(18)).x)
+		col_w.append(most + px(10))
+	var cols_px: float = 0.0
+	for x in col_w:
+		cols_px += x
+	var name_px: float = pw * pt_k - cols_px
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 0)
+	head.custom_minimum_size.y = px(WIN_HEAD_PT)
+	var hl := _cinzel_label("THE MATCH", 13, Kit.ink("label"), true)
+	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(hl)
+	for c in WIN_COLS.size():
+		var l := _cinzel_label(WIN_COLS[c], 13, Kit.ink("label"), true)
+		l.custom_minimum_size.x = col_w[c]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		head.add_child(l)
+	t.add_child(head)
+	for r in order.size():
+		var i: int = order[r]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", px(6))
+		row.custom_minimum_size.y = px(WIN_ROW_PT)
+		row.set_meta("win_row", i)
+		var nl := _cinzel_label("%s · %s" % [seat_tag(i), sin_name(i).to_upper()], 16, SEAT_COLORS[i], true)
+		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nl.clip_text = true
+		var pl := _cinzel_label(str(s.seats[i].points), 16, Kit.ink("plate"), true)
+		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_fit_name(nl, 16, name_px - px(6) * 2.0 - _cinzel_w(pl.text, 16))
+		# clipped text asks for no width of its own: it is given the width its fitted words take (no more than allowed)
+		nl.custom_minimum_size.x = minf(nl.get_meta("name_max_px"), nl.get_theme_font("font").get_string_size(nl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, nl.get_theme_font_size("font_size")).x + px(2))
+		row.add_child(nl)
+		row.add_child(pl)
+		var nums := HBoxContainer.new()
+		nums.add_theme_constant_override("separation", 0)
+		for c in WIN_COLS.size():
+			var words: String = cells[r][c]
+			var l := _garamond_label(words, 18, DANGER if c == 2 and words != "0" else BONE)
+			l.custom_minimum_size.x = col_w[c]
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l.set_meta("win_cell", WIN_COLS[c])
+			nums.add_child(l)
+		row.add_child(nums)
+		t.add_child(row)
+		panels[i] = {"node": row, "points": pl}
+		# Notice for list rows (10c's motion language): each row fades and rises in, 0.04 s after the one above
+		if animate:
+			row.modulate.a = 0.0
+			var tw := row.create_tween()
+			tw.tween_interval(0.25 + 0.04 * r)
+			tw.tween_property(row, "modulate:a", 1.0, NOTICE_IN)
+	return t
+
+
+## The Draw screen's top (the design draw.png): the Master, head and shoulders as on the felt in Purgatory (_MasterRise),
+## standing in the middle of a band art_h high, and the tied players' windows at its two sides on the band's foot (half
+## of them, rounded up, on the left; more than one a side stack upward). He rises, laughs once and stays up, his eye
+## sockets left lit; still or headless he is simply up, eyes lit.
+func _draw_master_row(pw: float, art_h: float) -> Control:
+	var box := Control.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.custom_minimum_size = Vector2(pw, art_h) * pt_k
+	box.set_meta("draw_top", true)
+	var tied: Array = s.draw
+	var left_n: int = int(ceil(tied.size() / 2.0))
+	var per_side: int = maxi(left_n, tied.size() - left_n)
+	var ww: float = minf(62.0, (art_h - 6.0 * (per_side - 1)) / per_side * WINDOW_RATIO)
+	var wh: float = ww / WINDOW_RATIO
+	var bw: float = _MasterRise.BUST.get_width()
+	var bh: float = _MasterRise.BUST.get_height()
+	var mw: float = minf(pw - 2.0 * ww * 0.6, art_h * bw / bh)
+	var mh: float = mw * bh / bw
+	var m: Control = _master_node("draw")
+	m.position = Vector2((pw - mw) / 2.0, art_h - mh) * pt_k
+	m.size = Vector2(mw, mh) * pt_k
+	box.add_child(m)
+	win_master = m
+	for k in tied.size():
+		var i: int = tied[k]
+		var a := _Arch.new()
+		a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if real_art and s.seats[i].sin != "":
+			a.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % s.seats[i].sin)
+		else:
+			a.fill = Color("2b2230")
+		a.edge = SEAT_COLORS[i]
+		a.width = 2.0 * pt_k
+		a.glow = true
+		a.set_meta("draw_window", i)
+		var left: bool = k < left_n
+		var slot: int = k if left else k - left_n
+		var x: float = 0.0 if left else pw - ww
+		var y: float = art_h - wh - slot * (wh + 6.0)
+		a.position = Vector2(x, y) * pt_k
+		a.size = Vector2(ww, wh) * pt_k
+		box.add_child(a)
+	_draw_master_laugh(m)
+	return box
+
+
+## The Draw's Master: up out of the dark (_master_rise: Reduce Motion fades him only), then one laugh as in Purgatory
+## (Reduce Motion: the eyes glow, nothing moves), and he stays, his eyes lit. Not animated: up, eyes lit.
+func _draw_master_laugh(m: Control) -> void:
+	if not animate:
+		m.rise = 1.0
+		m.glow = 1.0
+		return
+	m.rise = 0.0
+	# as _master_rise, but his breath of smoke and embers is drawn in the page (the table's effects layer is not there),
+	# over him at his foot
+	m.back = 0.0 if reduce_motion else 1.0 - MASTER_ENTER_SCALE
+	var rt := m.create_tween()
+	rt.tween_interval(0.1)
+	rt.tween_property(m, "rise", 1.0, MASTER_RISE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if not reduce_motion:
+		var gen0 := page_gen
+		var mw: WeakRef = weakref(m)
+		_after(0.1, func():
+			var n = mw.get_ref()
+			if gen0 != page_gen or n == null or not n.is_inside_tree():
+				return
+			var g: Rect2 = n.get_global_rect()
+			var side: float = g.size.x / 3.0
+			for k in 3:
+				var e := _ember(Rect2(g.position.x + side * k, g.end.y - side * 1.15, side, side), "burn", 0, false, n.get_parent())
+				n.get_parent().move_child(e, -1)   # in front of him
+				e.set_meta("master_smoke", true))
+	var at: float = 0.1 + MASTER_RISE_S
+	var gen := page_gen
+	_after(at, func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB))
+	var tw := m.create_tween()
+	tw.tween_interval(at)
+	var moves: bool = not reduce_motion
+	tw.tween_method(func(v: float):
+		var c: float = 0.5 - 0.5 * cos(TAU * v)
+		m.glow = c if v < 0.5 else 1.0   # the eyes come up with the laugh and stay lit
+		if moves:
+			m.laugh = c, 0.0, 1.0, MASTER_LAUGH_S)
+	tw.tween_callback(func(): m.laugh = 0.0; m.glow = 1.0)
 
 
 ## "Player 1 and Player 2", "Player 1, Player 2 and Player 3".

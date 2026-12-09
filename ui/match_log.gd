@@ -63,6 +63,40 @@ func copy_text(names: Array, points: Array) -> String:
 	return "\n".join(([header] if header != "" else []) + lines() + ["Totals"] + totals(names, points))
 
 
+## The words of a roll's entry (TableScreen._log_roll) that stats reads: a roll's entry starts with ROLLED, and a fall,
+## by a roll or by the Master's tithe, says FELL. tests/table_test.gd (test_stage10d2_win) plays a match through to the
+## win screen and fails if a change to those words stops the summary counting.
+const ROLLED := "rolled "
+const FELL := "into Purgatory"
+
+
+## Each seat's summary for the win screen (Stage 10d2), read from the entries alone, so the save file needs no new field:
+## best, the most one roll of theirs added to their points (the roll's entry: the roll and what changed it as it scored);
+## took, the points other players lost to their moves (each other player's loss in the bracket of an entry of theirs:
+## Strike, a paid Deal, Spark, Bite and the rest); lost, the points they lost to other players' moves (the same losses,
+## counted on the loser); falls, their rolls that sent them into Purgatory, the tithe's included. whos: who(i) for each
+## seat, as the entries name the mover; plain: seat_name(i), as the bracket names the others.
+func stats(whos: Array, plain: Array) -> Array:
+	var out := []
+	for i in whos.size():
+		out.append({"best": 0, "took": 0, "lost": 0, "falls": 0})
+	for e in entries:
+		var by: int = whos.find(e.who)
+		if by < 0:
+			continue
+		if str(e.text).begins_with(ROLLED):
+			out[by].best = maxi(out[by].best, int(e.delta))
+			if str(e.text).contains(FELL):
+				out[by].falls += 1
+		for o in e.get("others", []):
+			var j: int = plain.find(o[0])
+			var d: int = int(o[1])
+			if j >= 0 and j != by and d < 0:
+				out[by].took -= d
+				out[j].lost -= d
+	return out
+
+
 ## The log as plain data for the save file (Stage 10b part 2). The tally's seat keys go as strings in JSON.
 func to_plain() -> Dictionary:
 	var t := {}
