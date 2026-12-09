@@ -228,6 +228,13 @@ const HOWTO := [
 @export var TITHE_DIE_PT := 60.0     # Stage 10b4, the Master's tithe: his carved die in the band's middle, this many points a side at most (the band's height caps it)
 @export var TITHE_AT_S := 0.25       # ... cast this long after the roll's last die has landed
 @export var TITHE_HOLD_S := 1.0      # ... held this long once formed, then it burns away (and a 1 to 3 starts the fall)
+## Stage 10d2, the tithe's look (Ben's card "As mocked (Rec.)", after 10c; storyboard
+## build/main_screen/stage10c/mockups/storyboard_tithe_iphone.png): the die tumbles this long once formed, its faces
+## turning, before it lands on its face; the Master watches from the felt behind it at this share of his light until it
+## lands, when his eye sockets light and he comes up to his full light.
+@export var TITHE_ROLL_S := 0.5
+@export var TITHE_MASTER_DIM := 0.55
+const TITHE_LINE_GAP_PT := 12.0   # "TITHE AT 500" keeps this clear of the "from 630" line's ink beside it, points
 @export var CARVE_S := 0.12          # a low die turns into his carved die (the old red light-up's 0.12 s), or back
 @export var LAUGH_DB := -4.0         # the laugh's sound (bust.wav, a placeholder; behind SOUND_ON)
 @export var START_DB := -2.0         # the start's sound (skull.wav, with snuff.wav 6 dB under; behind SOUND_ON)
@@ -390,6 +397,8 @@ var dim_untargeted := false     # Stage 10b4: an ability with targets is armed o
 var master_falls := 0           # Stage 10b4, quick win 7: falls the Master has played this match (on this screen; not saved)
 var seen_tithe := -1            # Stage 10b4: the turn whose Master's tithe has been shown
 var tithe_nodes: Array = []     # Stage 10b4: the Master's tithe dice on the felt of the page being shown (in order)
+var tithe_label: Label          # Stage 10d2: "TITHE AT 500" on the felt (the tests read it)
+var tithe_t0_at := -1.0         # Stage 10d2: when the count stops at the tithe's line (seconds from the page), or -1
 var seen_watch := -1            # Stage 8b: the turn whose escape roll the Master has risen to watch
 var seen_escape := -1           # Stage 8b: the turn whose escape roll's end (laugh, or start and release) has played
 var master_rise: Control        # Stage 8b: the Master on the felt (_MasterRise), or null
@@ -2680,7 +2689,7 @@ func _land_fx() -> void:
 ## step at most each TICK_GAP of the count's own time (rate-limited), and a haptic when it ends on +N. The counting stays
 ## with Reduce Motion on (it is not a movement: docs/layout-v2.md, "Motion"). Only the look counts: the match has the
 ## points already. after: "from 630" and the ledger, shown (faded in) when the count lands (Stage 8e; Stage 8g); [] for none.
-func _count_score(lbl: Label, n: int, delay: float, after: Array = []) -> void:
+func _count_score(lbl: Label, n: int, delay: float, after: Array = [], hold_at := -1, hold_s := 0.0) -> void:
 	var m: int = maxi(1, int(ceil(float(n) / float(maxi(1, SCORE_COUNT_STEP)))))
 	var state := {"shown": -1, "tick_at": -INF}
 	lbl.text = "+0"
@@ -2706,8 +2715,21 @@ func _count_score(lbl: Label, n: int, delay: float, after: Array = []) -> void:
 		_dice_fx("", SCORE_BUZZ_MS)
 	var tw := lbl.create_tween()
 	tw.tween_interval(delay)
-	tw.tween_method(step, 0.0, 1.0, SCORE_COUNT)
+	if hold_at > 0 and hold_at < n:
+		# Stage 10d2: up to the tithe's line, held while he takes it, then on to +N
+		var f: float = float(hold_at) / float(n)
+		tw.tween_method(step, 0.0, f, SCORE_COUNT * f)
+		tw.tween_callback(func(): if is_instance_valid(lbl): lbl.text = "+%d" % hold_at)
+		tw.tween_interval(hold_s)
+		tw.tween_method(step, f, 1.0, SCORE_COUNT * (1.0 - f))
+	else:
+		tw.tween_method(step, 0.0, 1.0, SCORE_COUNT)
 	tw.tween_callback(done)
+
+
+## Seconds the Master's tithe takes from the count's stop to its last die burning away, for n dice (_tithe_sequence).
+func tithe_span(n: int) -> float:
+	return TITHE_AT_S + n * (ANIM_DIE + TITHE_ROLL_S + TITHE_HOLD_S)
 
 
 var ticks := 0   # ticks asked for by the score's count so far (the tests read it)
@@ -3959,25 +3981,66 @@ func _bump(n: Control) -> void:
 ## Purgatory sequence's own start (the roll landing) to the end of the last die, where a fall begins. Reduce Motion: the
 ## dice fade in and out, no flare or smoke (_ember's plain).
 func _tithe_sequence() -> float:
-	var t0 := maxf(0.3, reveal_at)
+	var base := maxf(0.3, reveal_at)
+	var t0: float = tithe_t0_at if tithe_t0_at >= 0.0 else base
 	var t := t0 + TITHE_AT_S
 	var gen := page_gen
+	if tithe_label != null and is_instance_valid(tithe_label):
+		var tl := tithe_label.create_tween()
+		tl.tween_interval(t0)
+		tl.tween_property(tithe_label, "modulate:a", 1.0, QUIET_S)
+	var m: Control = master_rise if master_rise != null and is_instance_valid(master_rise) and str(master_rise.get_meta("kind", "")) == "tithe" else null
+	var fell := false
+	if m != null:
+		m.light = MASTER_LIGHT * TITHE_MASTER_DIM
+		m.pose()
+		_master_rise(m, t0)
 	for td in tithe_nodes:
 		if not is_instance_valid(td):
 			continue
+		var e: Dictionary = td.get_meta("tithe")
+		fell = fell or bool(e.fell)
 		var wd: WeakRef = weakref(td)
+		var art = td.get_meta("pips") if td.has_meta("pips") else null
 		var tw: Tween = td.create_tween()
 		tw.tween_interval(t)
 		tw.tween_callback(_flare_at.bind(wd, gen))
 		tw.tween_property(td, "modulate:a", 1.0, ANIM_DIE)
+		if art is _Face and not reduce_motion:
+			# it rolls: its faces turn as it tumbles, a little tilt each way, and it lands on its face (Reduce Motion: it
+			# forms on its face; nothing turns)
+			var seed_k: int = int(e.at) + int(e.face)
+			tw.tween_method(func(v: float):
+				var n = wd.get_ref()
+				if n == null:
+					return
+				art.face = int(e.face) if v >= 1.0 else 1 + (int(v * 9.0) * 5 + seed_k) % 6
+				art.queue_redraw()
+				n.pivot_offset = n.size / 2.0
+				n.rotation = sin(v * TAU * 1.5) * 0.18 * (1.0 - v), 0.0, 1.0, TITHE_ROLL_S)
+		else:
+			tw.tween_interval(TITHE_ROLL_S)
+		if m != null:
+			tw.tween_callback(func():
+				if gen != page_gen or not is_instance_valid(m):
+					return
+				var lt := m.create_tween().set_parallel(true)
+				lt.tween_method(func(v: float): m.light = v; m.pose(), MASTER_LIGHT * TITHE_MASTER_DIM, MASTER_LIGHT, 0.3)
+				lt.tween_property(m, "glow", 1.0, 0.3))
 		tw.tween_interval(TITHE_HOLD_S)
 		tw.tween_callback(func():
 			var n = wd.get_ref()
 			if gen == page_gen and n != null and n.is_inside_tree():
 				_ember(_die_rect(n.get_global_rect(), INF), "burn", 0))
 		tw.tween_property(td, "modulate:a", 0.0, BURN_S * 0.5)
-		t += ANIM_DIE + TITHE_HOLD_S
-	return t - t0
+		t += ANIM_DIE + TITHE_ROLL_S + TITHE_HOLD_S
+	if m != null and not fell:
+		# 4 to 6: he lets the eyes go dark and recedes
+		var st := m.create_tween()
+		st.tween_interval(t)
+		st.tween_property(m, "glow", 0.0, 0.2)
+		_master_sink_on(st, m)
+	return t - base
 
 
 func _purgatory_sequence(after := 0.0) -> void:
@@ -4044,6 +4107,10 @@ func _purgatory_sequence(after := 0.0) -> void:
 			master_falls += 1
 			# he rises as the window takes his look, PURGATORY comes in over him, then he laughs and sinks back
 			_master_rise(master_rise, rise_at)
+			_master_laugh(master_rise, t + 0.3)
+		elif kind == "tithe":
+			# Stage 10d2: he rose for the tithe and is up: the fall goes on with him (no second rise)
+			master_falls += 1
 			_master_laugh(master_rise, t + 0.3)
 		elif kind == "fail":
 			# he was watching: he laughs as the last die lands (PURGATORY comes in over him as before)
@@ -4652,7 +4719,9 @@ func _page_turn() -> void:
 	if reveal_at > 0.0:
 		# the big +N counts up from +0 as it comes in (Stage 8), only for a new roll's own score
 		var big_n: int = roll_after - roll_before
-		var counts: bool = score_label != null and is_instance_valid(score_label) and not s.seats[focus].purgatory and big_n > 0 and score_label.text == _sgn(big_n)
+		# a roll into Purgatory scores nothing and does not count, but a roll the Master's tithe sent in keeps its score and
+		# counts (Stage 10d2: the count stops at the tithe's line)
+		var counts: bool = score_label != null and is_instance_valid(score_label) and (not s.seats[focus].purgatory or (focus == s.turn and not tithe_fell().is_empty())) and big_n > 0 and score_label.text == _sgn(big_n)
 		# the line under the score, which already says the total, waits for the count to land (Stage 8e, Ben's card "Line
 		# after count"); with Reduce Motion on it comes with the score (the count still runs there, but nothing is held
 		# back for it)
@@ -4665,8 +4734,20 @@ func _page_turn() -> void:
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
 				tw.tween_property(n, "modulate:a", 1.0, 0.15)
+		tithe_t0_at = -1.0
 		if counts:
-			_count_score(score_label, big_n, reveal_at, [text, ledger_node] if line_waits else [])
+			# Stage 10d2 (Ben's card "As mocked (Rec.)", after 10c): a roll that passes the tithe's line counts up to the
+			# line and stops there while the Master takes his tithe, then counts on to +N
+			var hold_at := -1
+			var hold_s := 0.0
+			var tithed_now: Array = last_r.get("tithe", []) if focus == s.turn and not tithe_nodes.is_empty() and seen_tithe != s.turn_count else []
+			if not tithed_now.is_empty():
+				var stop: int = int(tithed_now[0].at) - roll_before
+				if stop > 0 and stop <= big_n:
+					hold_at = stop
+					tithe_t0_at = reveal_at + SCORE_COUNT * float(stop) / float(big_n)
+					hold_s = tithe_span(tithed_now.size())
+			_count_score(score_label, big_n, reveal_at, [text, ledger_node] if line_waits else [], hold_at, hold_s)
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
 		# the table, so a second tap on Roll lands on nothing
 		locked = []
@@ -5769,11 +5850,40 @@ func _table_v2(i: int) -> Control:
 	_put(t, text, fr)
 	if garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_PT)).x > px(fr.size.x) + 0.5:
 		push_error("the table: '%s' is wider than its %.0f pt row" % [line, fr.size.x])
+	# Stage 10d2 (Ben's card "As mocked (Rec.)", after 10c): "TITHE AT 500" in red on the turn the Master took a tithe,
+	# still and headless too; with motion it comes in when the count stops at the line (_tithe_sequence). Where it fits,
+	# at the right of the "from 630" row, 12 points clear of that line's ink and clear of the ledger's column (as mocked);
+	# else at the band's top right, which PURGATORY takes on a fall, so there it must fit beside the line (an error if not)
+	tithe_label = null
+	var tithed_now: Array = last_r.get("tithe", []) if i == s.turn and s.phase != Rules.FATE else []
+	if not tithed_now.is_empty():
+		tithe_label = _cinzel_label("TITHE AT " + " · ".join(tithed_now.map(func(e): return str(e.at))), 16, DANGER, true)
+		tithe_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tithe_label.vertical_alignment = text.vertical_alignment
+		tithe_label.set_meta("tithe_line", true)
+		var right: float = lay.t_band.end.x - 8.0
+		if with_ledger and lay.roomy:
+			right = minf(right, lay.t_ledger.position.x - 8.0)
+		var line_end: float = fr.position.x + garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_PT)).x / pt_k
+		var need: float = _cinzel_w(tithe_label.text, 16.0) / pt_k
+		if right - line_end - TITHE_LINE_GAP_PT < need:
+			# both lines at once ("TITHE AT 500 · 750") is wider: 13, a size the table already has, before the band
+			need = _cinzel_w(tithe_label.text, 13.0) / pt_k
+			tithe_label.add_theme_font_size_override("font_size", fpx(13))
+		if right - line_end - TITHE_LINE_GAP_PT >= need:
+			_put(t, tithe_label, Rect2(right - need, fr.position.y, need, fr.size.y))
+		else:
+			if banner != null:
+				push_error("the table: '%s' does not fit beside '%s' (%.0f pt, %.0f free) and PURGATORY holds the band" % [tithe_label.text, line, need, right - line_end - TITHE_LINE_GAP_PT])
+			tithe_label.add_theme_font_size_override("font_size", fpx(16))
+			_put(t, tithe_label, Rect2(lay.t_band.position.x, lay.t_band.position.y, right - lay.t_band.position.x, 22.0))
+		if animate and seen_tithe != s.turn_count:
+			tithe_label.modulate.a = 0.0
 	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the name, the big number and the line under it fade as
 	# he rises and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in
 	# front of him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still
 	# and headless he is not on the table at all.
-	if master_rise != null:
+	if master_rise != null and str(master_rise.get_meta("kind", "")) != "tithe":
 		master_rise.hides = [score, text]
 		if nm != null:
 			master_rise.hides.append(nm)
@@ -9262,6 +9372,8 @@ func _master_kind(i: int) -> String:
 		return "watch" if p.purgatory else ""
 	if last_r.is_empty():
 		return ""
+	if not last_r.get("tithe", []).is_empty() and seen_tithe != s.turn_count:
+		return "tithe"   # Stage 10d2: he rises for his tithe (and, if it falls, stays for the fall)
 	if p.purgatory and s.phase == Rules.END:
 		if roll_purg:
 			return "fail" if seen_escape != s.turn_count else ""

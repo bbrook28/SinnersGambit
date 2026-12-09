@@ -270,6 +270,7 @@ func _initialize() -> void:
 	await test_stage10d2_cards()
 	await test_stage10d2_turnstart()
 	await test_stage10d2_win()
+	await test_stage10d2_tithe()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -6613,15 +6614,18 @@ func test_stage10b4() -> void:
 	var p0 = h.s.seats[0]
 	var td: Control = h.tithe_nodes[0] if h.tithe_nodes.size() == 1 else null
 	var a_start: float = td.modulate.a if td != null else -1.0
-	await _game_step(maxf(0.3, h.reveal_at) + h.TITHE_AT_S + h.ANIM_DIE + 0.1)
+	# Stage 10d2: the die forms once the count has stopped at the line (tithe_t0_at), the Master rising behind it
+	var t0: float = h.tithe_t0_at if h.tithe_t0_at >= 0.0 else maxf(0.3, h.reveal_at)
+	var rise_before: float = h.master_rise.rise if h.master_rise != null else -1.0
+	await _game_step(t0 + h.TITHE_AT_S + h.ANIM_DIE + 0.1)
 	var a_up: float = td.modulate.a if is_instance_valid(td) else -1.0
 	var rise_then: float = h.master_rise.rise if h.master_rise != null else -1.0
-	await _game_step(h.TITHE_HOLD_S + h.BURN_S + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.4)
+	await _game_step(h.TITHE_ROLL_S + h.TITHE_HOLD_S + h.BURN_S + 3 * h.ANIM_PURG_STEP + 0.4 + 0.4)
 	_game_release()
 	var rise_later: float = h.master_rise.rise if h.master_rise != null else -1.0
 	var log_all: String = "\n".join(h.log.lines())
-	check("10b4 tithe: past 500 (%d) a 2 sends Player 1 in, points kept: his carved die in the felt's middle (%d, alpha %.2f then %.2f), the fall after it (his rise %.2f, then %.2f, %s; tithed %s, die at %s in the band %s)" % [p0.points, h.tithe_nodes.size(), a_start, a_up, rise_then, rise_later, str(h.master_rise.get_meta("kind", "") if h.master_rise != null else "none"), str(p0.tithed), str(Rect2(td.position / h.pt_k, td.size / h.pt_k)) if td != null else "-", str(h.lay.t_band)],
-		p0.purgatory and p0.points >= 500 and p0.tithed == [500] and td != null and td.get_meta("tithe").face == 2 and a_start == 0.0 and a_up > 0.9 and rise_then == 0.0 and rise_later > 0.0
+	check("10b4 tithe: past 500 (%d) a 2 sends Player 1 in, points kept: his carved die in the felt's middle (%d, alpha %.2f then %.2f), the Master up behind it and through the fall (his rise %.2f, %.2f, then %.2f, %s; tithed %s, die at %s in the band %s)" % [p0.points, h.tithe_nodes.size(), a_start, a_up, rise_before, rise_then, rise_later, str(h.master_rise.get_meta("kind", "") if h.master_rise != null else "none"), str(p0.tithed), str(Rect2(td.position / h.pt_k, td.size / h.pt_k)) if td != null else "-", str(h.lay.t_band)],
+		p0.purgatory and p0.points >= 500 and p0.tithed == [500] and td != null and td.get_meta("tithe").face == 2 and a_start == 0.0 and a_up > 0.9 and rise_before == 0.0 and rise_then == 1.0 and rise_later > 0.0
 		and h.lay.t_band.grow(1.0).encloses(Rect2(td.position / h.pt_k, td.size / h.pt_k)))
 	check("10b4 tithe: the hint, the line and the log say it (%s / %s)" % [h.title.text, log_all.get_slice("\n", log_all.get_slice_count("\n") - 1)],
 		h.title.text == "The Master's tithe: a 2.\nNext turn, one 1, 2 or 3 gets you out." and h.text.text.ends_with("points kept") and log_all.contains("the Master's tithe at 500: a 2, into Purgatory"))
@@ -6631,7 +6635,7 @@ func test_stage10b4() -> void:
 	h._refresh()
 	tap("ready")
 	tap("roll")
-	await _game_wait(maxf(0.3, h.reveal_at) + h.TITHE_AT_S + h.ANIM_DIE + h.TITHE_HOLD_S + h.BURN_S + 0.5)
+	await _game_wait((h.tithe_t0_at if h.tithe_t0_at >= 0.0 else maxf(0.3, h.reveal_at)) + h.TITHE_AT_S + h.ANIM_DIE + h.TITHE_ROLL_S + h.TITHE_HOLD_S + h.BURN_S + 0.5)
 	log_all = "\n".join(h.log.lines())
 	check("10b4 tithe: a 5 and play goes on: the die is shown (%d), no Purgatory, the log says it (tithed %s, %s, pass %s: %s)" % [h.tithe_nodes.size(), str(h.s.seats[0].tithed), str(h.s.seats[0].purgatory), str(can_tap("pass")), log_all.right(160)],
 		h.tithe_nodes.size() == 1 and not h.s.seats[0].purgatory and h.s.seats[0].tithed == [500] and log_all.contains("the Master's tithe at 500: a 5") and not log_all.contains("a 5, into") and can_tap("pass"))
@@ -7143,6 +7147,100 @@ func test_stage10d2_win() -> void:
 	await _game_wait(h.MASTER_LAUGH_S)
 	h.animate = false
 	h.reduce_motion = false
+
+
+## Stage 10d2, step 4: the tithe's look (Ben's card "As mocked (Rec.)", after 10c; storyboard
+## build/main_screen/stage10c/mockups/storyboard_tithe_iphone.png): the count stops at the line, TITHE AT 500 in red, the
+## Master rises dim behind his die, the die forms and rolls, his eyes light as it lands; a 1 to 3 starts the fall, a 4 to
+## 6 and he sinks.
+func test_stage10d2_tithe() -> void:
+	var over_was: Dictionary = TableScreen.rules_over
+	TableScreen.rules_over = {}
+	# still: the line is on the table where the turn ends, beside "from 480" and clear of PURGATORY
+	await screen([6, 6, 4,  2], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 480)
+	tap("ready")
+	tap("roll")
+	var tl: Label = h.tithe_label
+	var lr: Rect2 = Rect2(tl.position, tl.size) if tl != null else Rect2()
+	var fr: Rect2 = Rect2(h.text.position, h.text.size)
+	var ink_end: float = fr.position.x + h.garamond.get_string_size(h.text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(h.LEDGER_PT)).x
+	var br: Rect2 = Rect2(h.banner.position, h.banner.size) if h.banner != null else Rect2()
+	check("10d2 tithe, still: TITHE AT 500 in danger red at the right of the from row, clear of the line's ink and of PURGATORY (%s at %s, line ink to %.0f, banner %s)" % [tl.text if tl else "none", str(lr), ink_end, str(br)],
+		tl != null and tl.text == "TITHE AT 500" and tl.get_theme_color("font_color").is_equal_approx(h.DANGER) and is_equal_approx(lr.position.y, fr.position.y)
+		and lr.position.x >= ink_end + h.TITHE_LINE_GAP_PT * h.pt_k - 1.0 and h.banner != null and not lr.intersects(br) and tl.modulate.a == 1.0)
+	# both lines at once (a roll past 500 and 750): the wider words step down to 13 and still keep beside the line
+	h.last_r["tithe"] = [{"at": 500, "face": 5, "fell": false}, {"at": 750, "face": 2, "fell": true}]
+	h._refresh()
+	tl = h.tithe_label
+	lr = Rect2(tl.position, tl.size) if tl != null else Rect2()
+	fr = Rect2(h.text.position, h.text.size)
+	ink_end = fr.position.x + h.garamond.get_string_size(h.text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, h.fpx(h.LEDGER_PT)).x
+	br = Rect2(h.banner.position, h.banner.size) if h.banner != null else Rect2()
+	check("10d2 tithe, still, both lines: TITHE AT 500 · 750 at 13 beside the line, clear of PURGATORY (%s at %s, size %d, ink to %.0f)" % [tl.text if tl else "none", str(lr), tl.get_theme_font_size("font_size") if tl else -1, ink_end],
+		tl != null and tl.text == "TITHE AT 500 · 750" and tl.get_theme_font_size("font_size") == h.fpx(13) and is_equal_approx(lr.position.y, fr.position.y)
+		and lr.position.x >= ink_end + h.TITHE_LINE_GAP_PT * h.pt_k - 1.0 and not lr.intersects(br))
+	# animated, a 2: the count holds at +20 (480 to the line at 500) while he takes his tithe
+	await screen([6, 6, 4,  2], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 480)
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	var m: Control = h.master_rise
+	var t0: float = h.tithe_t0_at
+	var td: Control = h.tithe_nodes[0] if h.tithe_nodes.size() == 1 else null
+	check("10d2 tithe: the Master is the tithe's, in the dark, the line hidden until the count stops (%s, t0 %.2f, label alpha %.2f)" % [str(m.get_meta("kind", "") if m else "none"), t0, h.tithe_label.modulate.a if h.tithe_label else -1.0],
+		m != null and m.get_meta("kind") == "tithe" and m.rise == 0.0 and t0 > h.reveal_at and h.tithe_label != null and h.tithe_label.modulate.a == 0.0)
+	await _game_step(t0 + h.TITHE_AT_S * 0.5)
+	var held: String = h.score_label.text
+	var lab_a: float = h.tithe_label.modulate.a
+	var light_dim: float = m.light
+	await _game_step(h.TITHE_AT_S * 0.5 + h.ANIM_DIE + h.TITHE_ROLL_S * 0.5)
+	var rot_mid: float = absf(td.rotation) if td else -1.0
+	var face_mid: int = td.get_meta("pips").face if td and td.has_meta("pips") else -1
+	await _game_step(h.TITHE_ROLL_S * 0.5 + 0.35)
+	var light_up: float = m.light
+	var glow_up: float = m.glow
+	var face_end: int = td.get_meta("pips").face if td and td.has_meta("pips") else -1
+	_game_release()
+	check("10d2 tithe: the count holds at the line (%s), TITHE AT comes in (%.2f), he rises dim (light %.2f)" % [held, lab_a, light_dim],
+		held == "+20" and lab_a > 0.5 and m.rise > 0.5 and is_equal_approx(light_dim, h.MASTER_LIGHT * h.TITHE_MASTER_DIM))
+	check("10d2 tithe: the die rolls (tilt %.3f, face %d on the way), lands on a 2, and his eyes light at full light (light %.2f, glow %.2f)" % [rot_mid, face_mid, light_up, glow_up],
+		rot_mid > 0.0 and face_end == 2 and is_equal_approx(light_up, h.MASTER_LIGHT) and glow_up > 0.9)
+	await _game_wait(h.TITHE_HOLD_S + h.BURN_S + 3.0)
+	check("10d2 tithe: a 2 and the fall goes on, the count ends at the roll's +160 (%s, purgatory %s)" % [h.score_label.text, str(h.s.seats[0].purgatory)],
+		h.s.seats[0].purgatory and h.score_label.text == "+160")
+	# a 5: he lets his eyes go dark and recedes
+	await screen([6, 6, 4,  5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 480)
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	m = h.master_rise
+	await _game_wait(h.tithe_t0_at + h.tithe_span(1) + h.MASTER_SINK_S + 0.4)
+	check("10d2 tithe: a 5 and he sinks back (rise %.2f, glow %.2f), play goes on" % [m.rise if is_instance_valid(m) else -1.0, m.glow if is_instance_valid(m) else -1.0],
+		is_instance_valid(m) and m.rise == 0.0 and m.glow == 0.0 and not h.s.seats[0].purgatory and can_tap("pass"))
+	# Reduce Motion: the die does not turn, he does not grow; the fades stay
+	await screen([6, 6, 4,  5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 480)
+	h.animate = true
+	h.reduce_motion = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	m = h.master_rise
+	td = h.tithe_nodes[0] if h.tithe_nodes.size() == 1 else null
+	await _game_step(h.tithe_t0_at + h.TITHE_AT_S + h.ANIM_DIE + h.TITHE_ROLL_S * 0.5)
+	var rot_rm: float = td.rotation if td else -1.0
+	var a_rm: float = td.modulate.a if td else -1.0
+	_game_release()
+	check("10d2 tithe under Reduce Motion: the die fades in on its face, no tilt (%.3f, alpha %.2f), he does not grow (back %.2f)" % [rot_rm, a_rm, m.back],
+		rot_rm == 0.0 and a_rm > 0.9 and m.back == 0.0)
+	h.animate = false
+	h.reduce_motion = false
+	TableScreen.rules_over = over_was
 
 
 ## Every Label's text under n, at any depth.
