@@ -364,7 +364,6 @@ var menu_version: Label         # the version, beneath the links
 var menu_block: Control         # lies over the menu while the camera pushes in on Play: no second tap
 var skip_tap := false           # a touch skipped the room's entrance: the rest of that touch, to its release, reaches nothing
 var skip_downs := 0             # ... the pointer presses of that touch not yet released (a phone's touch and its emulated mouse press)
-var intro_players: Array = []   # the entrance's sounds playing now (stopped when a touch skips it)
 var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
 var confirm_card: Control       # "Restart match?" and the like: the destructive button, or Keep playing
 var confirm_title: Label
@@ -1347,23 +1346,11 @@ func _menu_look() -> void:
 	menu_version.modulate.a = room.text_alpha()
 
 
-## A sound the room says is due (the dice rolling in, landing, rattling, thrown): played only while the main menu is
-## what is on top (a card over it is read in quiet).
+## A sound the room says is due (the dice thrown on Play: since Stage 11a the menu's dice make no sound before Play):
+## played only while the main menu is what is on top (a card over it is read in quiet).
 func _on_room_cue(sound: String, db: float) -> void:
 	if main_menu.visible and not (notes_card.visible or rules_page.visible or confirm_card.visible or log_card.visible or game_menu.visible):
-		var p := _feedback(sound, 0, 0.05, db)
-		if p != null and room.intro_sounding():
-			intro_players = intro_players.filter(func(q): return is_instance_valid(q))
-			intro_players.append(p)   # an entrance sound: a skip stops it (_on_intro_skipped)
-
-
-## A touch skipped the room's entrance: its sounds still playing stop now (none still due: the room has dropped them).
-func _on_intro_skipped() -> void:
-	for p in intro_players:
-		if is_instance_valid(p):
-			p.stop()
-			p.queue_free()
-	intro_players = []
+		_feedback(sound, 0, 0.05, db)
 
 
 ## Play: with motion on the dice are thrown first (they lift, with a haptic, and fly up the screen as the room's camera
@@ -1433,15 +1420,14 @@ func _play_now() -> void:
 
 
 ## The room follows this screen: the safe zones it lays out from, whether anything may move (not while still, headless
-## or with Reduce Motion on), whether its sounds still come while it is held (with Reduce Motion on only: Ben,
-## 2026-12-01, "Reduce Motion should only remove movement, never sound or haptics"), and whether it is on screen at all.
+## or with Reduce Motion on), and whether it is on screen at all. (Its held sounds, for Reduce Motion, went in Stage 11a
+## with the entrance's and the rattle's dice sounds: Play's throw keeps its sound and haptic held, _throw.)
 func _room_sync() -> void:
 	if room == null:
 		_table_live_sync()
 		return
 	room.set_safe(safe_t, safe_b)
 	room.set_notes(test_notes)
-	room.set_sounds(animate and reduce_motion)
 	room.set_hold(not animate or reduce_motion)
 	# off while the Sin pick covers it (its own room fills the screen): nothing of it would show, so it is not drawn or
 	# moved, and its bow keeps its place for when it is shown again (Room.bow_pos)
@@ -3260,7 +3246,6 @@ func _build() -> void:
 	room.pushed.connect(_play_now)
 	room.applied.connect(_menu_look)
 	room.cue.connect(_on_room_cue)
-	room.skipped.connect(_on_intro_skipped)
 	main_menu.visible = false
 	game_menu = _overlay(Color(0, 0, 0, 0.62))
 	add_child(game_menu)
@@ -5563,7 +5548,7 @@ func _cue_wait() -> void:
 
 
 ## Any touch stops the pulse at once (a tap that rebuilds the page stops it too, and restarts the idle wait). On the main
-## menu any touch also ends the room's entrance at once and makes its idle rattle wait again (Room.touched).
+## menu any touch also ends the room's entrance at once (Room.touched).
 ## The skip (Ben, 2026-12-01): a touch while the entrance is shown only skips it. It and the rest of that touch, to its
 ## release, are marked handled here, before the menu's buttons see them (the engine sends a touch to every _input before
 ## the GUI, and a handled one goes no further), so the skip never also presses PLAY or a link. On a phone one touch comes

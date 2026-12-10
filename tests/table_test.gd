@@ -273,6 +273,7 @@ func _initialize() -> void:
 	await test_stage10d2_tithe()
 	await test_stage10d3_tithe()
 	await test_stage10d2_motion()
+	await test_stage11a_play()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -2290,6 +2291,28 @@ func dice_at_rest() -> bool:
 	return true
 
 
+## Every die where it rests (place, turn, size, its shadow's place and size), whatever its light: the dice never move on
+## the menu before Play (Stage 11a), only come out of the dark in the entrance.
+func dice_placed() -> bool:
+	var room = h.room
+	for nm in room.dice_pics:
+		var pic: Control = room.dice_pics[nm]
+		var shade: Control = room.nodes[nm].get_child(0)
+		if pic.position != Vector2.ZERO or pic.rotation != 0.0 or pic.scale != Vector2.ONE or pic.modulate != Color.WHITE:
+			return false
+		if shade.position != Vector2(shade.get_meta("rest")) or shade.scale != Vector2.ONE:
+			return false
+	return true
+
+
+## Each die's light and its shadow's strength now (both 1 at rest; the entrance brings them up from 0 with the pool).
+func dice_up() -> Array:
+	var out := []
+	for nm in h.room.dice_pics:
+		out.append([float(h.room.dice_pics[nm].material.get_shader_parameter("light")), h.room.nodes[nm].get_child(0).modulate.a])
+	return out
+
+
 ## Where a die's picture is now (its center), in the room's points: on the table, so before the camera's push-in.
 func die_drawn(nm: String) -> Vector2:
 	var pic: Control = h.room.dice_pics[nm]
@@ -2299,11 +2322,10 @@ func die_drawn(nm: String) -> Vector2:
 ## Step 5 of build/table_blockout/paper_round.md: motion. Held (Reduce Motion, still, headless): the clock is zero, the
 ## entrance is skipped and used up, every light level and the lettering are at their end values, the dice at rest, no
 ## shine, no sound. With motion on, driven through the room's own clock at the timings of "Timing of every motion": the
-## entrance once (the flames, the Master, the dice rolling in, the lettering, "PLAY" last, then its shine), the idle (a
-## die rocks every 5.5 s in turn, the shine 2.75 s after it, one rattle 8 s after the last touch, and no rock within 1 s
-## either side of the rattle's start), and the throw on Play;
-## every dice motion ends exactly at its rest rect and turn; a touch ends the entrance at once; the room's sounds are
-## asked for once each, and not while a card is over the menu.
+## entrance once (the flames, the Master, the dice coming out of the dark where they rest, the lettering, "PLAY" last,
+## then its shine), the idle (the shine every 5.5 s; the dice still), and the throw on Play;
+## the dice never move before Play (Ben, 2026-12-10, Stage 11a: "One button, dice still"); a touch ends the entrance at
+## once; the throw's sound is asked for once, and a room sound is not played while a card is over the menu.
 ## The Master is paused while the Sin pick is open (Ben, 2026-12-05; build/main_screen/MAIN_SCREEN_STAGES.md, Stage 1):
 ## the Sin pick's room shows the home room's Master on the frame he was on and does not bow, while its clock (the
 ## candles, the haze) goes on; the home room is off behind it. Closed, the home room's Master goes on from that frame.
@@ -2392,8 +2414,8 @@ func test_motion() -> void:
 	h.animate = true
 	h.reduce_motion = false   # motion on for this check
 	h._refresh()
-	check("motion on after a held first showing: no entrance (it was used up); a rock in 2.75 s, the shine in 5.5 s", room.running and room.enter_at == -1.0 and dice_at_rest() and all_one.call(lettering.call())
-		and absf(room.rock0 - room.clock - Room.SHINE_AFTER) < 0.0001 and absf(room.shine0 - room.clock - Room.IDLE_S) < 0.0001)
+	check("motion on after a held first showing: no entrance (it was used up); the shine in 5.5 s", room.running and room.enter_at == -1.0 and dice_at_rest() and all_one.call(lettering.call())
+		and absf(room.shine0 - room.clock - Room.IDLE_S) < 0.0001)
 	# the room as at a cold launch with motion on: its first showing
 	var cold := func() -> void:
 		h.main_menu.visible = false
@@ -2406,13 +2428,11 @@ func test_motion() -> void:
 	var go := func(to: float) -> void: room._process(to - room.clock)
 	cold.call()
 	var start: Array = lights.call()
-	var away_right := true
-	for d in Room.DICE:
-		away_right = away_right and die_drawn(d[0]).x - d[2] / 2.0 >= Room.W
-	check("entrance, 0.00: everything is dark, the stained glass masked out (its glass and the light behind it): no flame, glow, pool or candle light, the Master's own light at 0, the candles' bodies, the table's surface and the haze and dust dark with the flames, the dice past the right edge, no lettering (%s; %s)" % [str(start), str(lettering.call())],
+	var dark_dice: bool = dice_placed() and dice_up().all(func(a): return a == [0.0, 0.0])
+	check("entrance, 0.00: everything is dark, the stained glass masked out (its glass and the light behind it): no flame, glow, pool or candle light, the Master's own light at 0, the candles' bodies, the table's surface and the haze and dust dark with the flames, the dice dark where they rest (their light and shadows at 0), no lettering (%s; %s; %s)" % [str(start), str(dice_up()), str(lettering.call())],
 		room.entering() and room.enter_at == 0.0 and room.clock == 0.0 and room.enter_now().flame == [0.0, 0.0]
 		and room.nodes.candle_left_flame.scale.length() < 0.001 and room.nodes.candle_right_flame.scale.length() < 0.001   # a Control's scale is never exactly zero (the engine keeps it a hair over)
-		and all_zero.call(start.slice(0, 8)) and away_right and all_zero.call(lettering.call())
+		and all_zero.call(start.slice(0, 8)) and dark_dice and all_zero.call(lettering.call())
 		and all_zero.call(start.slice(8)) and room.fade_at == -1.0
 		and room.nodes.window_pride_glass.get_child(0).material.get_shader_parameter("dim") == Room.WINDOW_DIM and room.nodes.window_pride_glass.modulate == Color.WHITE)
 	var fl: Array = Room.ENTER_FLAMES
@@ -2468,41 +2488,28 @@ func test_motion() -> void:
 		not bow.has(false) and room.master_frames == 24 and Room.MASTER_GRID == Vector2i(6, 4) and bow_tex.region.size.x == bow_tex.region.size.y
 		and bow_tex.atlas.get_width() == bow_tex.region.size.x * 6 and bow_tex.atlas.get_height() == bow_tex.region.size.y * 4
 		and Room.BOW_AT == 0.0 and Room.BOW_AT < Room.ENTER_FLAMES[0][0] and Room.BOW_FPS == 16.0 and absf(24.0 / Room.BOW_FPS - 1.5) < 0.000001 and room.bow_fps == Room.BOW_FPS)
-	# the lights full at LIGHTS_FULL, a beat (BEAT_S) with nothing coming in, then the dice and the roll's sound at ROLL_AT
+	# the lights full at LIGHTS_FULL, a beat (BEAT_S) with nothing coming in, then the dice come out of the dark where they
+	# rest, with their pool, DICE_AT to DICE_IN, sine; nothing rolls in and no sound is asked for (Stage 11a)
 	var beat := []
 	go.call(Room.LIGHTS_FULL - 0.01)
 	beat.append(room.master_mat.get_shader_parameter("own") < 1.0 and cues.is_empty())
 	go.call(Room.LIGHTS_FULL + 0.01)
 	var lit_now: Dictionary = room.enter_now()
 	beat.append(room.master_mat.get_shader_parameter("own") == 1.0 and lit_now.flame == [1.0, 1.0] and lit_now.lit == [1.0, 1.0] and lit_now.master == 1.0 and lit_now.ambient == 1.0 and cues.is_empty())
-	go.call(Room.ROLL_AT - 0.01)
-	var still_out := true
-	for d in Room.DICE:
-		still_out = still_out and die_drawn(d[0]).x - d[2] / 2.0 >= Room.W
-	beat.append(still_out and cues.is_empty() and room.enter_now().pool == 0.0 and lettering.call()[0] == 0.0)
-	go.call(Room.ROLL_AT + 0.01)
-	beat.append(cues == [["dice_roll", 0.0]] and h.fx_last == ["dice_roll", 0])
-	check("entrance, the lights full at %.2f, then a beat of %.2f s with nothing coming in (the dice still past the right edge, no sound), then at %.2f the roll's sound is asked for once (%s)" % [Room.LIGHTS_FULL, Room.BEAT_S, Room.ROLL_AT, str(beat)],
-		not beat.has(false) and absf(Room.ROLL_AT - Room.LIGHTS_FULL - Room.BEAT_S) < 0.000001 and Room.BEAT_S > 0.0 and Room.ROLL_ORDER.size() - 1 == 2
-		and absf(Room.DICE_IN - (Room.ROLL_AT + Room.ROLL_GAP * (Room.ROLL_ORDER.size() - 1) + Room.ROLL_S)) < 0.000001)
-	# the dice: five, then the skull, then the two, ROLL_GAP apart, ROLL_S each, 1.25 turns; a squash on landing; each ends at rest
-	var r0: float = Room.ROLL_AT
-	var rolled := []
-	go.call(r0 + Room.ROLL_GAP * 0.7)   # the five rolling, the skull not yet
-	rolled.append(room.dice_pics.dice_five.rotation > 0.0 and die_drawn("dice_five").x < Room.W + Room.DICE[0][2] / 2.0 and die_drawn("dice_skull").x - Room.DICE[2][2] / 2.0 >= Room.W and absf(rad_to_deg(room.dice_pics.dice_skull.rotation) - 450.0) < 0.001)
-	go.call(r0 + Room.ROLL_S + 0.001)
-	rolled.append(room.dice_pics.dice_five.position == Vector2.ZERO and room.dice_pics.dice_five.rotation == 0.0 and room.dice_pics.dice_skull.position != Vector2.ZERO and cues.size() == 2)
-	go.call(r0 + Room.ROLL_S + Room.LAND_S * 0.5)   # the five's squash at its most
-	rolled.append(room.dice_pics.dice_five.scale.x > 1.05 and room.dice_pics.dice_five.scale.y < 0.95 and room.dice_pics.dice_five.position == Vector2.ZERO)
-	go.call(r0 + Room.ROLL_GAP + Room.ROLL_S + 0.001)
-	rolled.append(room.dice_pics.dice_skull.position == Vector2.ZERO and room.dice_pics.dice_skull.rotation == 0.0 and room.dice_pics.dice_two.position != Vector2.ZERO and cues.size() == 3)
+	go.call(Room.DICE_AT - 0.001)
+	beat.append(dice_placed() and dice_up().all(func(a): return a[0] < 0.001 and a[1] < 0.001) and cues.is_empty() and room.enter_now().pool < 0.001 and lettering.call()[0] == 0.0)
+	go.call((Room.DICE_AT + Room.DICE_IN) / 2.0)
+	beat.append(dice_placed() and dice_up().all(func(a): return absf(a[0] - 0.5) < 0.0001 and absf(a[1] - 0.5) < 0.0001) and absf(room.table_mat.get_shader_parameter("dice_on") - 0.5) < 0.0001 and cues.is_empty())
+	var placed_all := true
+	var t_up: float = Room.DICE_AT
+	while t_up < Room.DICE_IN + 0.2:   # every step of their coming up: never anywhere but at rest
+		go.call(t_up)
+		placed_all = placed_all and dice_placed()
+		t_up += 0.01
 	go.call(Room.DICE_IN + 0.001)
-	rolled.append(room.dice_pics.dice_two.position == Vector2.ZERO and room.dice_pics.dice_two.rotation == 0.0 and cues.size() == 4 and cues.slice(1) == [["die_land", 0.0], ["die_land", 0.0], ["die_land", 0.0]])
-	var pool_end: float = room.table_mat.get_shader_parameter("dice_on")
-	go.call(Room.DICE_IN + Room.LAND_S + 0.01)
-	rolled.append(dice_at_rest() and pool_end == 1.0)
-	check("entrance, %.2f to %.2f the dice roll in from past the right edge, the five, the skull, the two, %.3f s apart, %.2f s each, 1.25 turns each; a squash on landing; each lands exactly at its rest rect and turn with its landing sound; the dice's pool is up with them; the last down at 1.15 (%s)" % [Room.ROLL_AT, Room.DICE_IN, Room.ROLL_GAP, Room.ROLL_S, str(rolled)], not rolled.has(false) and rolled.size() == 6
-		and absf(Room.DICE_IN - 1.15) < 0.000001 and Room.LAND_S * 0.5 < Room.ROLL_GAP)   # the five's squash is seen before the skull lands
+	beat.append(dice_at_rest() and room.table_mat.get_shader_parameter("dice_on") == 1.0 and cues.is_empty() and placed_all)
+	check("entrance, the lights full at %.2f, a beat of %.2f s, then %.2f to %.2f the dice come out of the dark where they rest with their pool (half way at the middle, sine), never moving, and no sound (%s)" % [Room.LIGHTS_FULL, Room.BEAT_S, Room.DICE_AT, Room.DICE_IN, str(beat)],
+		not beat.has(false) and absf(Room.DICE_AT - Room.LIGHTS_FULL - Room.BEAT_S) < 0.000001 and Room.BEAT_S > 0.0 and absf(Room.DICE_IN - 1.15) < 0.001)
 	var text := []
 	go.call(Room.ENTER_TEXT[0])
 	text.append(lettering.call() == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -2520,57 +2527,30 @@ func test_motion() -> void:
 	go.call(e + 1.11)
 	text.append(absf(s0 - (-Room.SHINE_BAND / 2.0)) < 0.01 and absf(s1 - 0.5) < 0.0001 and absf(s1_drawn - s1) < 0.000001 and room.shine_pos() == -1.0 and room.letters.ui_play_label.mat.get_shader_parameter("shine_at") == -1.0)
 	check("entrance, %.2f to %.2f the title, links and version fade in, %.2f to %.2f PLAY, the last thing; at %.2f it is over and every level is at its end; then the first shine crosses PLAY (%s)" % [Room.ENTER_TEXT[0], Room.ENTER_TEXT[1], Room.ENTER_PLAY[0], Room.ENTER_PLAY[1], e, str(text)],
-		not text.has(false) and text.size() == 5 and cues.size() == 4 and absf(Room.ENTER_PLAY[0] - (Room.ENTER_TEXT[0] + Room.ENTER_TEXT[1]) / 2.0) < 0.000001 and Room.ENTER_TEXT[0] > Room.DICE_IN
+		not text.has(false) and text.size() == 5 and cues.is_empty() and absf(Room.ENTER_PLAY[0] - (Room.ENTER_TEXT[0] + Room.ENTER_TEXT[1]) / 2.0) < 0.000001 and Room.ENTER_TEXT[0] > Room.DICE_IN
 		and room.letters.ui_play_label.mat.get_shader_parameter("shine_band") == Room.SHINE_BAND and room.letters.ui_play_label.mat.get_shader_parameter("shine_gain") == Room.SHINE_LIGHT)
-	go.call(Room.BOW_AT + 49.0 / room.bow_fps + 0.001)   # twice round the 24 frames: frame 49 is frame 1 (after the shine, before the first rock)
+	go.call(Room.BOW_AT + 49.0 / room.bow_fps + 0.001)   # twice round the 24 frames: frame 49 is frame 1
 	check("the bowing goes on round its loop after the entrance (frame %d at %.2f s)" % [room.master_frame(), room.clock], room.master_frame() == 1 and at_grid.call(1) and absf(room.bow_at - Room.BOW_AT) < 0.000001)
-	# the idle, counted from the entrance's end e: a die rocks every 5.5 s (the five, the skull, the two), 2.75 s before
-	# each shine; the one rattle 8 s after the entrance
+	# the idle, from the entrance's end e (Ben, 2026-12-10, Stage 11a: "One button, dice still"): 45 s on the room's clock,
+	# a touch half way, every 1/30 s looked at: the dice never move and are never dimmed, and no sound is asked for; the
+	# shine still crosses PLAY every 5.5 s
 	var idle := []
-	var peak: float = Room.ROCK[3] * 0.125   # the first swing's peak
-	go.call(e + 2.75 + peak)
-	idle.append(absf(rad_to_deg(room.dice_pics.dice_five.rotation) - 3.0 * 0.875) < 0.0001 and absf(die_drawn("dice_five").y - (Room.slot_of(room.table, "dice_five").rect.get_center().y - 1.5 * 0.875)) < 0.001
-		and room.dice_pics.dice_skull.rotation == 0.0 and room.dice_pics.dice_two.rotation == 0.0 and room.nodes.dice_five.get_child(0).position == Vector2(room.nodes.dice_five.get_child(0).get_meta("rest")))
-	go.call(e + 2.75 + Room.ROCK[3] + 0.001)
-	idle.append(dice_at_rest())
+	var moved := 0
+	var t_idle: float = e
+	while t_idle < e + 45.0:
+		go.call(t_idle)
+		if not dice_at_rest():
+			moved += 1
+		if absf(t_idle - (e + 22.5)) < 0.017:
+			room.touched()
+		t_idle += 1.0 / 30.0
+	idle.append(moved == 0 and cues.is_empty())
 	go.call(e + 5.50 + 0.55)
-	idle.append(absf(room.shine_pos() - 0.5) < 0.0001)
-	go.call(e + 7.99)
-	idle.append(not room.rattled and cues.size() == 4)
-	go.call(e + 8.00 + Room.RATTLE[3] / 12.0)   # the rattle's first peak
-	var all_turned := true
-	for nm in room.dice_pics:
-		all_turned = all_turned and absf(absf(rad_to_deg(room.dice_pics[nm].rotation)) - 5.0 * (1.0 - 1.0 / 12.0)) < 0.0001
-	idle.append(room.rattled and all_turned and cues.size() == 5 and cues[4] == ["dice_roll", Room.RATTLE_DB] and h.fx_last == ["dice_roll", 0])
-	# the skull's rock would start at e + 8.25, 0.25 s after the rattle's start: skipped (Ben, 2026-11-30). Once the rattle
-	# has ended (e + 8.45) every die is at rest, where that rock's second swing would have had the skull turned
-	go.call(e + 8.475)
-	idle.append(dice_at_rest() and room.rock_skip == 1 and room.rock_n == 1)
-	go.call(e + 8.86)
-	idle.append(dice_at_rest())
-	go.call(e + 13.75 + peak)
-	idle.append(absf(rad_to_deg(room.dice_pics.dice_two.rotation) - 3.0 * 0.875) < 0.0001 and room.dice_pics.dice_five.rotation == 0.0 and room.dice_pics.dice_skull.rotation == 0.0)
-	go.call(e + 23.6)
-	idle.append(cues.size() == 5 and dice_at_rest())   # no second rattle without a touch
-	# a touch at e + 28.25: the rattle is due at e + 36.25. The rock at e + 30.25 (the two) is 6 s clear of it and plays; the
-	# rock at e + 35.75 (the five) would start 0.5 s before the rattle's start and is skipped; the one at e + 41.25 (the skull) plays
-	go.call(e + 28.25)
-	room.touched()
-	go.call(e + 30.25 + peak)
-	idle.append(absf(rad_to_deg(room.dice_pics.dice_two.rotation) - 3.0 * 0.875) < 0.0001 and room.rock_skip == -1)
-	go.call(e + 35.75 + peak)
-	idle.append(dice_at_rest() and room.rock_skip == 6 and cues.size() == 5)
-	go.call(e + 36.24)
-	idle.append(cues.size() == 5 and dice_at_rest())
-	go.call(e + 36.26)
-	idle.append(cues.size() == 6 and cues[5] == ["dice_roll", Room.RATTLE_DB])
-	go.call(e + 41.25 + peak)
-	idle.append(absf(rad_to_deg(room.dice_pics.dice_skull.rotation) - 3.0 * 0.875) < 0.0001 and room.dice_pics.dice_five.rotation == 0.0 and room.rock_skip == -1)
-	go.call(e + 41.9)
-	idle.append(dice_at_rest())
-	check("idle, from the entrance's end (%.2f): the five rocks 2.75 s later (3 degrees, 1.5 points of lift, fading, its shadow where it was) and the two 13.75 s later, each back exactly at rest; the shine again at 5.50; the rattle once at 8.00 (all three, 5 degrees, the roll's sound at -8 dB), not again until a touch and 8 s; a rock that would start less than 1 s after the rattle's start (the skull's, 8.25) or before it (35.75, the rattle at 36.25) is skipped, and the rocks clear of it play (%s)" % [e, str(idle)],
-		not idle.has(false) and idle.size() == 15 and Room.IDLE_S == 5.5 and Room.SHINE_AFTER == 2.75 and Room.RATTLE_AFTER == 8.0 and Room.ROCK == [3.0, 1.5, 2.0, 0.6] and Room.RATTLE == [5.0, 2.5, 3.0, 0.45]
-		and Room.ROCK_CLEAR == 1.0 and Room.ROCK[3] < Room.ROCK_CLEAR)
+	idle.append(absf(room.shine_pos() - 0.5) < 0.0001 and dice_at_rest())
+	go.call(e + 11.00 + 0.55)
+	idle.append(absf(room.shine_pos() - 0.5) < 0.0001 and dice_at_rest() and cues.is_empty())
+	check("idle, from the entrance's end (%.2f): 45 s looked at every 1/30 s, a touch half way: the dice still and lit at rest on every frame (%d moved), no sound asked for (%s); the shine crosses PLAY every 5.5 s (%s)" % [e, moved, str(cues), str(idle)],
+		not idle.has(false) and idle.size() == 3 and Room.IDLE_S == 5.5)
 	# the throw: Play, with motion on
 	var thrown := []
 	var n0: int = h.fx_n
@@ -2630,7 +2610,7 @@ func test_motion() -> void:
 	var bow_from: float = room.bow_at
 	go.call(room.clock + 3.0)
 	check("a touch anywhere during the entrance sets it to its end at once (lights full, the dice in place, the lettering there), the Master goes on bowing from the entrance's start, no jump back to frame 0 (from %.2f; frame %d 3 s on), and none of its sounds follow" % [bow_from, room.master_frame()],
-		mid_dark and ended and cues.is_empty() and absf(room.touch_at - 0.60) < 0.0001 and absf(bow_from - Room.BOW_AT) < 0.0001 and room.master_frame() == int(3.6 * room.bow_fps) % room.master_frames and skips[0] == 1)
+		mid_dark and ended and cues.is_empty() and absf(bow_from - Room.BOW_AT) < 0.0001 and room.master_frame() == int(3.6 * room.bow_fps) % room.master_frames and skips[0] == 1)
 	# the skip touch on Play: it skips and does nothing else; the next touch is a press
 	cold.call()
 	go.call(0.30)
@@ -2668,21 +2648,18 @@ func test_motion() -> void:
 	await frames(1)
 	check("a skip touch on HOW TO PLAY: nothing opens and nothing is asked for; the next tap opens How to play (%s)" % str(link_skip), link_skip and h.rules_page.visible and h.fx_n == n0 + 1)
 	tap("rules_done")
-	# the skip stops the entrance's sounds that are playing (the roll, 0.55 s long), and none still due follow. Sound is
-	# off in the build (Stage 8e, SOUND_ON): the code that stops a playing sound is kept, so it is checked with it on
+	# the entrance makes no dice sound (Stage 11a), with sound on as well (Stage 8e's SOUND_ON): nothing is asked for from
+	# its start to its end, and a skip half way asks for nothing either
 	h.SOUND_ON = true
 	cold.call()
-	go.call(Room.ROLL_AT + 0.05)
-	var playing: Array = h.intro_players.filter(func(p): return is_instance_valid(p))
-	var had: bool = cues == [["dice_roll", 0.0]] and playing.size() == 1 and playing[0].stream == h.SFX.dice_roll
+	var fx_in: int = h.fx_n
+	go.call(Room.DICE_AT + 0.05)
+	var quiet_in: bool = cues.is_empty() and h.fx_n == fx_in
 	touch(h.global_position + Vector2(8, 8), true)
 	touch(h.global_position + Vector2(8, 8), false)
-	var stopped := true
-	for p in playing:
-		stopped = stopped and (not is_instance_valid(p) or (p.is_queued_for_deletion() and not p.playing))
 	go.call(room.clock + 3.0)
-	check("a skip after the dice began rolling in stops the roll's sound that is playing, and no landing follows (had %s, %d playing; cues after %s)" % [str(had), playing.size(), str(cues)],
-		had and stopped and h.intro_players.is_empty() and cues == [["dice_roll", 0.0]] and skips[0] == 4)
+	check("the entrance asks for no sound, with sound on, up to a skip at %.2f and after it (%s)" % [Room.DICE_AT + 0.05, str(cues)],
+		quiet_in and cues.is_empty() and skips[0] == 4)
 	h.SOUND_ON = false
 	# a touch after the entrance is not a skip: it is a press as before
 	n0 = h.fx_n
@@ -2719,12 +2696,12 @@ func test_motion() -> void:
 	tap("main_rules")
 	n0 = h.fx_n
 	cues.clear()
-	go.call(room.touch_at + Room.RATTLE_AFTER + 0.01)
-	check("with a card over the menu the rattle's sound is not played (the room asked for it %d time, the helper was asked %d)" % [cues.size(), h.fx_n - n0], h.rules_page.visible and cues.size() == 1 and h.fx_n == n0)
+	room.cue.emit("dice_roll", 0.0)
+	check("with a card over the menu a room sound is not played (the room asked for it %d time, the helper was asked %d)" % [cues.size(), h.fx_n - n0], h.rules_page.visible and cues.size() == 1 and h.fx_n == n0)
 	tap("rules_done")
-	# Reduce Motion on at a cold launch (Ben, 2026-12-01: "Reduce Motion should only remove movement, never sound or
-	# haptics"; the entrance's and the rattle's sounds: "Yes, play them"): the room is held and nothing moves, but the
-	# sounds come at the moments they have with motion on, counted on the room's sound clock.
+	# Reduce Motion on at a cold launch: the room is held and nothing moves; the menu's dice make no sound before Play
+	# (Stage 11a), so none comes; Play still gives its haptic and the roll's sound (Ben, 2026-12-01: "Reduce Motion should
+	# only remove movement, never sound or haptics"), then the match opens at once
 	var cold_held := func() -> void:
 		h.main_menu.visible = false
 		h._refresh()
@@ -2733,38 +2710,21 @@ func test_motion() -> void:
 		cues.clear()
 		h.main_menu.visible = true
 		h._refresh()
-		room.set_process(false)   # the test moves the sound clock itself, through the room's own _process
+		room.set_process(false)
 	cold_held.call()
 	n0 = h.fx_n
 	var held := []
-	held.append(room.hold and room.quiet and not room.running and room.enter_at == -1.0 and room.clock == 0.0 and dice_at_rest() and all_one.call(lettering.call()) and cues.is_empty())
-	room._process(Room.ROLL_AT - 0.01)
-	held.append(cues.is_empty())
-	room._process(0.02)   # just past ROLL_AT: the roll
-	held.append(cues == [["dice_roll", 0.0]])
-	room._process(Room.DICE_IN - Room.ROLL_AT)   # just past DICE_IN: the three landings, the last at DICE_IN
-	held.append(cues == [["dice_roll", 0.0], ["die_land", 0.0], ["die_land", 0.0], ["die_land", 0.0]] and h.fx_n == n0 + 4)
-	room._process(Room.ENTER_S + Room.RATTLE_AFTER - (Room.DICE_IN + 0.01) - 0.01)   # a hair before the rattle
-	held.append(cues.size() == 4)
-	room._process(0.02)   # a hair after: the rattle's sound, due at ENTER_S + RATTLE_AFTER
-	held.append(cues.size() == 5 and cues[4] == ["dice_roll", Room.RATTLE_DB] and h.fx_last == ["dice_roll", 0])
-	room._process(20.0)
-	held.append(cues.size() == 5)   # once, until a touch
+	held.append(room.hold and not room.running and room.enter_at == -1.0 and room.clock == 0.0 and dice_at_rest() and all_one.call(lettering.call()) and cues.is_empty())
+	room._process(30.0)
 	touch(h.global_position + Vector2(8, 8), true)
 	touch(h.global_position + Vector2(8, 8), false)
-	room._process(Room.RATTLE_AFTER - 0.01)
-	held.append(cues.size() == 5)
-	room._process(0.02)
-	held.append(cues.size() == 6 and cues[5] == ["dice_roll", Room.RATTLE_DB])
-	held.append(room.clock == 0.0 and not room.running and dice_at_rest() and all_one.call(lettering.call()) and room.shine_pos() == -1.0 and not room.dust.emitting)
-	check("Reduce Motion on at a cold launch: nothing moves and the clock stays at zero (the Master on frame 0), and the sounds come as with motion on: the roll at %.2f, the three landings by %.2f, the rattle's once at %.2f (-8 dB) and again 8 s after a touch (%s)" % [Room.ROLL_AT, Room.DICE_IN, Room.ENTER_S + Room.RATTLE_AFTER, str(held)],
-		not held.has(false) and held.size() == 10 and room.master_frame() == 0)
-	cold_held.call()
-	room._process(0.60)
-	touch(h.global_position + Vector2(8, 8), true)
-	touch(h.global_position + Vector2(8, 8), false)
-	room._process(3.0)
-	check("Reduce Motion on: a touch during the entrance that is not shown stops its sounds too (%s)" % str(cues), cues.is_empty() and room.quiet_enter == -1.0)
+	room._process(30.0)
+	held.append(cues.is_empty() and h.fx_n == n0 and room.clock == 0.0 and dice_at_rest() and room.shine_pos() == -1.0 and not room.dust.emitting)
+	tap("play")
+	held.append(not h.main_menu.visible and can_tap("deal") and h.fx_n == n0 + 2 and h.fx_last == ["dice_roll", 0])
+	check("Reduce Motion on at a cold launch: nothing moves, the clock stays at zero (the Master on frame 0), no sound for 60 s with a touch; Play gives its haptic and the roll's sound and the match opens at once (%s)" % str(held),
+		not held.has(false) and held.size() == 3)
+	h.main_menu.visible = true
 	h.reduce_motion = false
 	h.animate = false
 	h._refresh()
@@ -7443,3 +7403,46 @@ func _last_turn_animated() -> void:
 ## Every Label's text under n, at any depth.
 func _texts_deep(n: Node) -> Array:
 	return n.find_children("*", "Label", true, false).map(func(l): return l.text)
+
+
+## Stage 11a (Ben, 2026-12-10, "One button, dice still (Rec.)" and "Keep the throw (Rec.)"): with motion on, after the
+## entrance, a pushed touch (down and up through the viewport, as on a phone) on the word PLAY, and one on the dice, each
+## presses Play: the dice are thrown (they move only now) and setup opens when the throw ends. On the iPhone and the
+## iPhone Max.
+func test_stage11a_play() -> void:
+	var Room = preload("res://ui/room.gd")
+	var bad := []
+	for device in ["iphone", "iphone15_max"]:
+		TableScreen.fake_device = device
+		var d: Dictionary = TableScreen.DEVICES[device]
+		await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], int(d.h * 2), int(d.w * 2))
+		h.animate = true
+		h.reduce_motion = false
+		for target in ["ui_play_label", "dice_five", "dice_skull", "dice_two"]:
+			h.main_menu.visible = true
+			h._refresh()
+			await frames(2)
+			var room = h.room
+			room._process(Room.ENTER_S + 0.1)   # past the entrance (or none): a touch now is a press, not a skip
+			if room.entering() or not room.running:
+				bad.append("%s %s: the room not running past its entrance" % [device, target])
+				continue
+			var r: Rect2 = Room.slot_of(room.table, target).rect
+			var at: Vector2 = h.global_position - Vector2(h.safe_l, h.safe_t) + r.get_center() * h.pt_k
+			if not h.btn.play.get_global_rect().has_point(at):
+				bad.append("%s %s: its middle %s is outside Play's tap area %s" % [device, target, str(at), str(h.btn.play.get_global_rect())])
+			var still_before: bool = dice_at_rest()
+			touch(at, true)
+			touch(at, false)
+			await frames(1)
+			var thrown: bool = room.push_at >= 0.0 and h.main_menu.visible and not can_tap("deal")
+			room._process(Room.LIFT_S + 0.05)
+			var moving: bool = not dice_at_rest()
+			room._process(Room.PUSH_S)
+			await frames(2)
+			if not (still_before and thrown and moving and not h.main_menu.visible and can_tap("deal")):
+				bad.append("%s %s: still before %s, thrown %s, dice moving %s, setup %s" % [device, target, still_before, thrown, moving, can_tap("deal")])
+	TableScreen.fake_device = ""
+	h.animate = false
+	h._refresh()
+	check("11a Play, motion on: a pushed touch on the word PLAY and on each die, on the iPhone and the iPhone Max, throws the dice (still before, moving after) and opens setup when the throw ends (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())

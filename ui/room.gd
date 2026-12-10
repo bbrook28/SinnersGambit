@@ -30,22 +30,24 @@
 ## - A die's slot node stays at its rect and rest turn; what moves is its picture (dice_pics), about its own center.
 ## - Motion (Ben, 2026-11-30; the timings are build/table_blockout/paper_round.md's, "Timing of every motion"), all of it
 ##   a function of the clock and a start mark: the entrance (enter_at: once, at the first showing; used up even when the
-##   room is held, so it never plays again and a held frame is the settled one), the idle (one die rocks, the shine
-##   crosses "PLAY", and once after RATTLE_AFTER without a touch all three dice rattle), and the throw on Play (push_at:
-##   the dice lift and fly up the screen as the camera pushes in). The Master bows (from BOW_AT in the entrance, else
-##   from when the clock starts; master_frame), sways and breathes, and the flames, their
-##   glows and pools and their light on him go on as before; nothing on the table itself moves but the dice. The room
-##   only says when a sound is due (cue); the owner plays it. While hold is set none of this happens.
-## - Held with sounds (sounds, the owner sets it for Reduce Motion; Ben, 2026-12-01: "Reduce Motion should only remove
-##   movement, never sound or haptics", and "Yes, play them" for the entrance's and the rattle's sounds): nothing moves
-##   and the clock stays at zero, but the sounds of the entrance and of the idle rattle are still due at their own
-##   moments, counted on a clock of their own (sound_clock, _quiet). Not while still or headless: no time passes there.
+##   room is held, so it never plays again and a held frame is the settled one), the idle (the shine crosses "PLAY"),
+##   and the throw on Play (push_at: the dice lift and fly up the screen as the camera pushes in). The Master bows (from
+##   BOW_AT in the entrance, else from when the clock starts; master_frame), sways and breathes, and the flames, their
+##   glows and pools and their light on him go on as before. The room only says when a sound is due (cue); the owner
+##   plays it. While hold is set none of this happens.
+## - The dice are still until Play is pressed (Ben, 2026-12-10, Stage 11a: "the issue is the dice are animated with it,
+##   when they should only do their roll animation after play is pressed"; his card "One button, dice still"): Play's
+##   tap area covers the dice and the word as one tap target, and at rest the dice do not move (only the candlelight on
+##   them does). In the entrance they come out of the dark with their pool where they rest; nothing rolls in, rocks or
+##   rattles, and the menu makes no dice sound before Play. Their one motion is the throw after Play's release, and the
+##   match opens when it ends (pushed). Held, the throw is not shown; its haptic and sound are still asked for (the
+##   owner, _throw).
 extends Control
 
 signal pushed   # the push-in on Play has ended
 signal applied  # everything is where the clock says: the owner sets its lettering from the same values
-signal cue(sound: String, db: float)   # a sound is due now: the dice rolling in, landing, rattling or thrown
-signal skipped  # a touch ended the entrance (shown, or only heard): the owner stops its sounds that are still playing
+signal cue(sound: String, db: float)   # a sound is due now: the dice thrown (Play)
+signal skipped  # a touch ended the entrance
 
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: main-thread loads are timed for the readout
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
@@ -246,11 +248,11 @@ void fragment() {
 }"
 ## The entrance: once, at the room's first showing with motion on. Seconds from its start. The arcade is there, dim, and
 ## everything else comes out of the dark. One thing at a time (Ben, 2026-12-01): the lights fade up, the Master bowing
-## from their start; the lights reach full; a beat; the dice come in (their
-## sounds with them); then the lettering. A tap anywhere skips to the end (touched).
-## Every time of the entrance is its first paced time (lights full 1.20, the last die down 2.34) times INTRO_K, so the
-## last die lands at 1.15 s (Ben, 2026-12-01: faster, the dice almost finished landing at about 1.15 s). The bow is not
-## scaled: it starts at 0 and plays at BOW_FPS.
+## from their start; the lights reach full; a beat; the dice come out of the dark where they rest, with their pool (since
+## Stage 11a they do not roll in: the room's header); then the lettering. A tap anywhere skips to the end (touched).
+## Every time of the entrance is its first paced time (lights full 1.20, the dice up 2.34) times INTRO_K, so the dice
+## are up at 1.15 s (Ben, 2026-12-01: faster, the dice almost finished landing at about 1.15 s, when they still rolled
+## in). The bow is not scaled: it starts at 0 and plays at BOW_FPS.
 const INTRO_K := 1.15 / 2.34
 const ENTER_FLAMES := [[0.20 * INTRO_K, 0.45 * INTRO_K], [0.45 * INTRO_K, 0.70 * INTRO_K]]   # the left flame lights, then the right: from, to (0.10 to 0.22, 0.22 to 0.34)
 const FLAME_OVER := 1.70158                          # ... growing from the wick, ease-out with a small overshoot (a tenth)
@@ -263,29 +265,17 @@ const ENTER_GLASS := [ENTER_FLAMES[0][0], LIGHTS_FULL]
 ## paused before he began when the bowing waited for his own light to reach a quarter, at 0.73 s).
 const BOW_AT := 0.0
 const BEAT_S := 0.50 * INTRO_K   # after the lights are full, nothing new for this long (0.25)
-const ROLL_AT := LIGHTS_FULL + BEAT_S   # the dice roll in from past the right edge and settle (0.84); the roll's sound here
-const ROLL_S := 0.50 * INTRO_K   # ... each this long (0.25), ease-out; each one's landing sound as it lands
-const ROLL_GAP := 0.07 * INTRO_K   # ... started this far apart (0.034)
-const ROLL_TURNS := 1.25
-const ROLL_ORDER := [0, 2, 1]   # five, skull, two (their places in DICE): the order they roll in, and rock
-const DICE_IN := ROLL_AT + ROLL_GAP * 2.0 + ROLL_S   # the last die lands (1.15): ROLL_ORDER's three dice, two gaps
-const LAND_SQUASH := 0.06    # on landing, for LAND_S
-const LAND_S := 0.10 * INTRO_K   # (0.049)
+const DICE_AT := LIGHTS_FULL + BEAT_S   # the dice and their pool come out of the dark where they rest, sine (0.84) ...
+const DICE_IN := DICE_AT + 0.64 * INTRO_K   # ... to here (1.15), where the last die used to land when they rolled in
 const ENTER_TEXT := [DICE_IN + 0.01 * INTRO_K, DICE_IN + 0.41 * INTRO_K]   # the title, links and version fade in, sine (1.15 to 1.35)
 const ENTER_PLAY := [DICE_IN + 0.21 * INTRO_K, DICE_IN + 0.56 * INTRO_K]   # "PLAY" fades in, sine (1.25 to 1.43)
 const ENTER_S := ENTER_PLAY[1]   # the entrance's end (1.43): the first shine starts here
 ## What the timing table does not list at the entrance's start comes out of the dark "With the flames" (Ben's card
 ## answer, 2026-11-30): each candle's body with its own flame, the table's surface and the haze and dust with the two
-## flames together. The dice's pool rises as the dice roll in.
-## The idle.
-const IDLE_S := 5.5          # one die rocks every 5.5 s, in ROLL_ORDER; the shine crosses "PLAY" every 5.5 s
-const SHINE_AFTER := 2.75    # ... the shine this long after the rock
-const ROCK := [3.0, 1.5, 2.0, 0.6]      # degrees each way, points of lift, fading swings, seconds
-const RATTLE := [5.0, 2.5, 3.0, 0.45]   # the idle nudge: all three dice
-const RATTLE_AFTER := 8.0    # ... once, this long after the last touch (or the entrance's end)
-const RATTLE_DB := -8.0      # ... with the roll's sound at this level
-const ROCK_CLEAR := 1.0      # a rock that would start less than this before or after the rattle's start is skipped (Ben, 2026-11-30: the 10.65 s rock ran into the 10.40 s rattle)
-const SHINE_S := 1.1         # the shine: a band SHINE_BAND of the word wide crosses it left to right in this long,
+## flames together. The dice and their pool come up together (DICE_AT to DICE_IN).
+## The idle: the dice are still (Stage 11a); only the shine moves on the table.
+const IDLE_S := 5.5          # the shine crosses "PLAY" every 5.5 s
+const SHINE_S := 1.1        # the shine: a band SHINE_BAND of the word wide crosses it left to right in this long,
 const SHINE_BAND := 0.30
 const SHINE_LIGHT := 0.18    # ... its faces' values times 1 plus this at its middle, past the headroom rule (LETTER_SHADER). Set so the faces there are about 30% lighter in relative luminance (Ben, 2026-12-01; measured by build/room_tools/pressed_letters.py: shine.txt)
 ## The throw, on Play's release: over PUSH_S, with the camera's push-in.
@@ -535,13 +525,7 @@ var dice_pics := {}              # a die's slot name -> its picture (what moves;
 var pressed := {}                # a tappable thing's slot name (ui_play, a link's) -> {on, off_at: the clock when let go}
 var redraws := 0                 # new draws asked for while held (the test reads it)
 var enter_at := -2.0             # the entrance: the clock at its start; -1: done; -2: the room has not been shown yet
-var rock0 := 0.0                 # the clock at the first rock (then every IDLE_S)
-var shine0 := 0.0                # ... and at the first shine
-var touch_at := 0.0              # the clock at the last touch (or the entrance's end)
-var rattle_at := -1.0            # the clock at the rattle's start (-1: none yet)
-var rattled := false             # the rattle has played since the last touch
-var rock_n := -1                 # the rock the clock is in or past (rock0 + rock_n * IDLE_S is its start); -1: none looked at yet
-var rock_skip := -1              # ... and that rock, if it is skipped (ROCK_CLEAR): settled once, as it comes due, so a later touch never starts it half way
+var shine0 := 0.0                # the clock at the first shine (then every IDLE_S)
 var master_mat: ShaderMaterial   # the Master's light (own: his own light, 0 to 1)
 var table_mat: ShaderMaterial    # the table's pools (dice_on: the dice's, 0 to 1)
 var table_pic: TextureRect       # the table's painted top
@@ -550,12 +534,6 @@ var letter_mats: Array = []      # the lettering's materials: they take the flam
 var links_off := {}              # a link's piece (its slot name) that is off: dimmed, no rule and ornament (the owner sets it: set_link)
 var fade_at := -1.0              # the clock when the menu was shown again (-1: no fade): the lettering fades in over MENU_IN
 var fade_due := false            # ... asked for while the room was not running (letters_in)
-var sounds := false              # while held, the entrance's and the rattle's sounds still come at their moments (the owner sets it: Reduce Motion)
-var quiet := false               # the room is on screen, held, and counting those sounds (_sync)
-var sound_clock := 0.0           # their clock, seconds: it runs only while quiet
-var quiet_enter := -1.0          # the sound clock at the start of the entrance that is not shown (-1: none)
-var quiet_touch := 0.0           # ... at the last touch (or that entrance's end)
-var quiet_rattled := false       # the rattle's sound has come since the last touch
 
 
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
@@ -703,13 +681,6 @@ func set_hold(v: bool) -> void:
 func set_active(v: bool) -> void:
 	if v != active:
 		active = v
-		_sync()
-
-
-## While held, the sounds of the entrance and the rattle still come (the owner: Reduce Motion on, not still or headless).
-func set_sounds(v: bool) -> void:
-	if v != sounds:
-		sounds = v
 		_sync()
 
 
@@ -1118,9 +1089,7 @@ func _sync() -> void:
 	if vp == null:
 		return
 	var was := running
-	var was_quiet := quiet
 	running = active and not hold and is_inside_tree()
-	quiet = active and hold and sounds and is_inside_tree()
 	if not active:
 		pressed = {}
 	if hold or not active:
@@ -1129,11 +1098,6 @@ func _sync() -> void:
 		clock = 0.0
 		push_at = -1.0
 		trauma = 0.0
-		rattle_at = -1.0
-		rattled = false
-		touch_at = 0.0
-		rock_n = -1
-		rock_skip = -1
 		fade_at = -1.0
 		bow_at = -1.0     # held: frame 0; the bowing starts again when the clock runs
 		if enter_at >= 0.0:
@@ -1147,31 +1111,16 @@ func _sync() -> void:
 			bow_at = clock + BOW_AT
 			bow_carry = 0.0   # the entrance's bow starts on frame 0
 			shine0 = clock + ENTER_S
-			rock0 = shine0 + SHINE_AFTER
-			touch_at = clock + ENTER_S
-			rock_n = -1
-			rock_skip = -1
 		else:
 			enter_at = -1.0
-			if quiet:
-				# held with sounds: the entrance is not shown, but its sounds are due as if it were, then the rattle's
-				sound_clock = 0.0
-				quiet_enter = 0.0
-				quiet_touch = ENTER_S
-				quiet_rattled = false
 	elif running and not was:
 		_idle_from(clock)   # shown again, or motion back on: no entrance
-	if quiet and not was_quiet and quiet_enter < 0.0:
-		quiet_touch = sound_clock   # shown again held, or held from now: the rattle's sound waits RATTLE_AFTER from here
-		quiet_rattled = false
-	if not quiet:
-		quiet_enter = -1.0   # an entrance's sounds cut short do not start again
 	if active:
 		if fade_due and running and enter_at < 0.0:
 			fade_at = clock
 		fade_due = false
 	_apply()
-	set_process(running or quiet)
+	set_process(running)
 	if dust != null:
 		dust.emitting = running   # stopped outright with the clock: no mote is drawn
 		dust.visible = running
@@ -1185,8 +1134,6 @@ func _sync() -> void:
 
 func _process(delta: float) -> void:
 	if not running:
-		if quiet:
-			_quiet(delta)
 		return
 	var before := clock
 	clock += delta
@@ -1194,62 +1141,24 @@ func _process(delta: float) -> void:
 	_cues(before, clock)
 	if enter_at >= 0.0 and clock - enter_at >= ENTER_S:
 		enter_at = -1.0
-	if not rattled and enter_at < 0.0 and push_at < 0.0 and clock >= touch_at + RATTLE_AFTER:
-		rattled = true
-		rattle_at = touch_at + RATTLE_AFTER
-		cue.emit("dice_roll", RATTLE_DB)
 	_apply()
 	if push_at >= 0.0 and clock - push_at >= PUSH_S:
 		pushed.emit()
 
 
-## The sounds whose moment lies between two readings of the clock: the dice rolling in and each landing (the entrance),
-## and the dice thrown (Play).
+## The sound whose moment lies between two readings of the clock: the dice thrown (Play). The menu has no other dice
+## sound (Stage 11a: the dice are still until Play).
 func _cues(before: float, now: float) -> void:
-	if enter_at >= 0.0:
-		_enter_cues(before, now, enter_at)
 	if push_at >= 0.0 and before < push_at + THROW_SOUND_AT and push_at + THROW_SOUND_AT <= now:
 		cue.emit("dice_roll", 0.0)
 
 
-## The entrance's sounds between two readings of a clock, for an entrance that started at start on it: the dice rolling
-## in, and each landing.
-func _enter_cues(before: float, now: float, start: float) -> void:
-	if before < start + ROLL_AT and start + ROLL_AT <= now:
-		cue.emit("dice_roll", 0.0)
-	for n in ROLL_ORDER.size():
-		var land: float = start + ROLL_AT + ROLL_GAP * n + ROLL_S
-		if before < land and land <= now:
-			cue.emit("die_land", 0.0)
-
-
-## Held with sounds (quiet): the sound clock goes on by delta and the sounds whose moment has come are asked for, at the
-## moments they have with motion on: the entrance's at the first showing, then the rattle's once, RATTLE_AFTER after the
-## last touch (or the entrance's end). Nothing is moved or drawn.
-func _quiet(delta: float) -> void:
-	var before := sound_clock
-	sound_clock += delta
-	if quiet_enter >= 0.0:
-		_enter_cues(before, sound_clock, quiet_enter)
-		if sound_clock - quiet_enter >= ENTER_S:
-			quiet_enter = -1.0
-	if not quiet_rattled and quiet_enter < 0.0 and sound_clock >= quiet_touch + RATTLE_AFTER:
-		quiet_rattled = true
-		cue.emit("dice_roll", RATTLE_DB)
-
-
-## The idle counted from a moment with no entrance before it: a rock SHINE_AFTER later, the shine a whole IDLE_S later,
-## and the rattle RATTLE_AFTER later if nothing is touched.
+## The idle counted from a moment with no entrance before it: the shine a whole IDLE_S later.
 func _idle_from(at: float) -> void:
 	enter_at = -1.0
 	if bow_at < 0.0 or bow_at > at:
 		bow_at = at   # bowing from now, if it had not started (an entrance skipped before BOW_AT, or the clock just started)
-	rock0 = at + SHINE_AFTER
 	shine0 = at + IDLE_S
-	touch_at = at
-	rattled = false
-	rock_n = -1
-	rock_skip = -1
 
 
 ## Is the entrance playing?
@@ -1258,29 +1167,12 @@ func entering() -> bool:
 
 
 ## A touch anywhere (the owner calls this on every touch down): the entrance, if it is playing, is at its end at once
-## (lights full, the Master bowing, the dice in place, the lettering there; none of its sounds still due), and skipped
-## is emitted so the owner stops the ones still playing. The rattle waits RATTLE_AFTER from now.
+## (lights full, the Master bowing, the dice up, the lettering there), and skipped is emitted.
 func touched() -> void:
-	var skip := false
-	if quiet:
-		skip = quiet_enter >= 0.0
-		quiet_enter = -1.0   # the entrance's sounds stop here too
-		quiet_touch = sound_clock
-		quiet_rattled = false
-	if running:
-		if enter_at >= 0.0:
-			skip = true
-			_idle_from(clock)
-			_apply()
-		touch_at = clock
-		rattled = false
-	if skip:
+	if running and enter_at >= 0.0:
+		_idle_from(clock)
+		_apply()
 		skipped.emit()
-
-
-## Is the entrance under way, shown or only heard (its sounds due while held with sounds)?
-func intro_sounding() -> bool:
-	return enter_at >= 0.0 or quiet_enter >= 0.0
 
 
 ## The Master's frame now: frame 0 until the bowing starts, then bow_fps frames a second round the loop, read from the
@@ -1326,7 +1218,7 @@ static func _span(t: float, stretch: Array) -> float:
 
 ## The entrance's values now. flame: each flame's size (0 to 1, with its overshoot); lit: each candle's light (its glow,
 ## its pool, its light on the Master, and its body); master: his own light; ambient: the table's surface and the haze
-## and dust (the two flames together); glass: the stained glass; pool: the dice's pool; text, play: the lettering. All 1
+## and dust (the two flames together); glass: the stained glass; pool: the dice and their pool; text, play: the lettering. All 1
 ## when no entrance is playing.
 func enter_now() -> Dictionary:
 	if enter_at < 0.0:
@@ -1341,7 +1233,7 @@ func enter_now() -> Dictionary:
 		lit.append(clampf(g, 0.0, 1.0))
 	return {"flame": flame, "lit": lit, "master": _sine(_span(e, ENTER_MASTER)),
 		"ambient": (lit[0] + lit[1]) / 2.0, "glass": _sine(_span(e, ENTER_GLASS)),
-		"pool": _sine(_span(e, [ROLL_AT, DICE_IN])),
+		"pool": _sine(_span(e, [DICE_AT, DICE_IN])),
 		"text": _sine(_span(e, ENTER_TEXT)), "play": _sine(_span(e, ENTER_PLAY))}
 
 
@@ -1399,29 +1291,6 @@ func shine_pos() -> float:
 		return -1.0
 	var u: float = fmod(clock - shine0, IDLE_S) / SHINE_S
 	return -SHINE_BAND / 2.0 + (1.0 + SHINE_BAND) * u if u < 1.0 else -1.0
-
-
-## Settles, as each rock comes due, whether it plays: a rock that would start less than ROCK_CLEAR before or after the
-## rattle's start is skipped, so the two never run into each other (a rock is shorter than ROCK_CLEAR). The rattle's
-## start is the one that has played (rattle_at) and the one now due (RATTLE_AFTER after the last touch). The die whose
-## turn it was is passed over: the next rock is the next die's.
-func _rock_latch() -> void:
-	if not running or enter_at >= 0.0 or clock < rock0:
-		return
-	var n: int = int(floor((clock - rock0) / IDLE_S))
-	if n == rock_n:
-		return
-	rock_n = n
-	var at: float = rock0 + n * IDLE_S
-	var near: bool = rattle_at >= 0.0 and absf(at - rattle_at) < ROCK_CLEAR
-	if not rattled and absf(at - (touch_at + RATTLE_AFTER)) < ROCK_CLEAR:
-		near = true
-	rock_skip = n if near else -1
-
-
-## A swing that fades: n swings as u goes 0 to 1, ending at rest.
-static func _swing(u: float, n: float) -> float:
-	return sin(TAU * n * u) * (1.0 - u) if u >= 0.0 and u < 1.0 else 0.0
 
 
 ## The middle of the three dice at rest.
@@ -1505,7 +1374,9 @@ func _redraw() -> void:
 
 ## A die now, about its rest: {offset: its picture, points in the room; turn: degrees; scale: Vector2; light; ground:
 ## where its shadow lies on the table, points; shade: the shadow's size; shade_a: its strength}. i: its place in DICE.
-## Every motion is zero at its own end, so the die ends exactly at its rest rect and turn.
+## At rest it does not move (Stage 11a: the dice are still until Play); what moves it is a press on Play (the dice and
+## the word as one) and the throw after Play's release. In the entrance it comes out of the dark where it rests (_apply,
+## by the entrance's pool), never from elsewhere.
 func die_pose(i: int) -> Dictionary:
 	var sl: Dictionary = slot_of(table, DICE[i][0])
 	var c: Vector2 = sl.rect.get_center()
@@ -1515,26 +1386,6 @@ func die_pose(i: int) -> Dictionary:
 	var grow := Vector2.ONE
 	var shade := 1.0
 	var shade_a := 1.0
-	if enter_at >= 0.0:
-		# the entrance: it rolls in along the table from past the right edge, then a squash on landing
-		var e: float = clock - enter_at - ROLL_AT - ROLL_GAP * ROLL_ORDER.find(i)
-		var left: float = pow(1.0 - clampf(e / ROLL_S, 0.0, 1.0), 3.0)   # ease-out: what is left of the way
-		ground.x += (W + sl.rect.size.x - c.x) * left
-		turn += 360.0 * ROLL_TURNS * left
-		var sq: float = LAND_SQUASH * sin(PI * clampf((e - ROLL_S) / LAND_S, 0.0, 1.0))
-		grow *= Vector2(1.0 + sq, 1.0 - sq)
-	if running and enter_at < 0.0:
-		# the idle: one die rocks every IDLE_S, in ROLL_ORDER; the rattle is all three
-		if clock >= rock0:
-			var n: int = int(floor((clock - rock0) / IDLE_S))
-			if ROLL_ORDER[n % ROLL_ORDER.size()] == i and n == rock_n and n != rock_skip:
-				var s: float = _swing((clock - rock0 - n * IDLE_S) / ROCK[3], ROCK[2])
-				turn += ROCK[0] * s
-				offset.y -= ROCK[1] * absf(s)
-		if rattle_at >= 0.0:
-			var s2: float = _swing((clock - rattle_at) / RATTLE[3], RATTLE[2]) * (-1.0 if i == 1 else 1.0)
-			turn += RATTLE[0] * s2
-			offset.y -= RATTLE[1] * absf(s2)
 	# pressed: Play's thing is the dice and the word, and they shrink about the tap area's center
 	var look := press_look("ui_play")
 	var mid: Vector2 = slot_of(table, "ui_play").rect.get_center()
@@ -1625,8 +1476,9 @@ func _apply() -> void:
 	nodes.haze_dust.modulate.a = amb
 	for wm in window_mats:
 		wm.set_shader_parameter("shown", float(en.glass))
-	# the dice: each picture about its rest (its slot node keeps its rect and rest turn)
-	_rock_latch()
+	# the dice: each picture about its rest (its slot node keeps its rect and rest turn). In the entrance each comes out of
+	# the dark with its pool (the light is DIE_SHADER's, a plain darkening under 1); its shadow with it
+	var up: float = en.pool
 	for i in DICE.size():
 		var pic: Control = dice_pics.get(DICE[i][0])
 		if pic == null:
@@ -1636,11 +1488,11 @@ func _apply() -> void:
 		pic.position = Vector2(pose.offset).rotated(back)
 		pic.rotation = deg_to_rad(pose.turn)
 		pic.scale = pose.scale
-		pic.material.set_shader_parameter("light", float(pose.light))   # not modulate: a plain multiply clips the channels unevenly (DIE_SHADER)
+		pic.material.set_shader_parameter("light", float(pose.light) * up)   # not modulate: a plain multiply clips the channels unevenly (DIE_SHADER)
 		var shade: Control = nodes[DICE[i][0]].get_child(0)   # its shadow stays on the table
 		shade.position = Vector2(shade.get_meta("rest")) + Vector2(pose.ground).rotated(back)
 		shade.scale = Vector2.ONE * float(pose.shade)
-		shade.modulate.a = pose.shade_a
+		shade.modulate.a = pose.shade_a * up
 	# the lettering: the press (the piece dips, shrinks about its tap area's center and is brighter), a link's off state,
 	# the entrance's and the throw's fades, and the shine on "PLAY"
 	var text_a := text_alpha()
