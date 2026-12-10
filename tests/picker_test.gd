@@ -344,7 +344,7 @@ func test_live() -> void:
 	if not SinLive.blend_for("Android", "Pixel 3") or not SinLive.blend_for("Windows", ""):
 		wrong.append("off iOS")
 	check("the portraits' tier by device: step on A10 and older, blend on newer and off iOS (%s)" % ", ".join(wrong), wrong.is_empty())
-	var files := {"pride": 30, "gluttony": 30, "sloth": 48, "envy": 48, "lust": 48, "greed": 24}   # Wrath is a puppet (test_puppet)
+	var files := {"pride": 30, "gluttony": 30, "sloth": 48, "envy": 48, "lust": 51, "greed": 24}   # Wrath is a puppet (test_puppet); Lust has her old frames again since Stage 11a (24 idle, 27 gesture)
 	for sin in Config.SINS:
 		if sin == "wrath":
 			continue

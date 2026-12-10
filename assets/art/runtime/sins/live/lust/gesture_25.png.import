@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfsvcfm6fyq83"
-path="res://.godot/imported/lust_window_prev.png-09c0071bd33cc4ac5d04257de5a5980b.ctex"
+uid="uid://ch5tgowm3wws5"
+path="res://.godot/imported/gesture_25.png-284fb4b3a1e7caeaee667ddf9eb8e108.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/runtime/sins/lust_window_prev.png"
-dest_files=["res://.godot/imported/lust_window_prev.png-09c0071bd33cc4ac5d04257de5a5980b.ctex"]
+source_file="res://assets/art/runtime/sins/live/lust/gesture_25.png"
+dest_files=["res://.godot/imported/gesture_25.png-284fb4b3a1e7caeaee667ddf9eb8e108.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

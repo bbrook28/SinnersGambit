@@ -7,11 +7,13 @@ import json, hashlib, os, shutil
 R = 'C:/Projects/SinnersGambit/'; V = R + 'build/art_pass/sins_live_v2/'; A = R + 'assets/art/runtime/sins/'
 h = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12]
 CLIPS = {'pride': ('pride_r7_reflected', 'play_r8.json'), 'gluttony': ('gluttony_r6', 'play_r8.json'), 'sloth': ('sloth_r7', 'play_r9.json'),
-         'envy': ('envy_r9', 'play_r9.json'), 'lust': ('lust_r14', 'play_r14.json'), 'greed': ('greed_r14', 'play_r14.json')}
+         'envy': ('envy_r9', 'play_r9.json'), 'greed': ('greed_r14', 'play_r14.json')}
+# Lust (lust_r14 and lust_window_v2.png) is out since Stage 11a (Ben, 2026-12-10: "I'd like to go back to her previous
+# design"): her old still and her old frames (git 9e32f42, assets/art/runtime/sins/lust_live/) are the game files now.
 # Wrath (wrath_r14) is out since Stage 2 (2026-12-05): his window is a puppet (tools/puppet_layers_copy.py, live/wrath/puppet.json).
 # Gluttony's still added 2026-12-06: 0.33.0 copied only Lust's and Greed's, so the table, pass page and win screen kept
 # the old chalice Gluttony while the Sin pick played the new one.
-STILLS = {'lust': ('lust_window_v2.png', 'dc7348b171a3'), 'greed': ('greed_window_v2.png', '28e5ff953314'),
+STILLS = {'greed': ('greed_window_v2.png', '28e5ff953314'),
           'gluttony': ('gluttony_window_v2.png', 'bb4de6f22531')}
 total = 0; n = 0; lines = []
 for sin, (clip, pj) in CLIPS.items():
