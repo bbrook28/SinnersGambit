@@ -142,6 +142,11 @@
 ##   dice (smitten).
 ## - Whisper of Desire against Purgatory (Ben: "Lust can cancel out going to purgatory by using whisper"): whisper_nofall,
 ##   no Whisper on a roll that would fall (every die 1 to 3); whisper_fall50, allowed on such a roll for 50 points.
+## - Several options together: join them with "+" in one row (o11=p70_none+feast_gone120+bite_lead+trib_gainonly20+
+##   allure_charm+whisper_fall50 is Ben's picks of 2026-12-10). With p60 or p70 on, the Whisper bot, its swap's worth
+##   and the Hubris bot's odds reckon a fall by that share (since the combined sim; before, as every die 1 to 3), and
+##   whisper_fall50 pays its 50 only for a swap that lifts the roll out of the fall. At 2 players an Allure replacement
+##   is "not on two of her turns running" (as Strike, Deal and Bite); before, it was once a match there.
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -195,9 +200,10 @@ var purg_opt := "base"    # Stage 10b part 2: base, none, no56_4, no56_5, tithe,
 var late_opt := "base"    # Stage 10b part 2: base, strike_round, strike_lead, spark2
 var envy_opt := "base"    # Stage 10b4, changed in 10c: base (no rest), glance_rest, glance_plus, grasp0
 var plus_die := false     # glance_plus: a die was added for this roll
-var o11 := "base"         # Stage 11b: this row's option (see the top of the file)
+var o11 := "base"         # Stage 11b: this row's option (see the top of the file); several joined with "+"
+var o11s: Array = ["base"] # o11 split at "+"
 var smitten := {}         # Stage 11b allure_smitten, this match: target seat -> Lust's seat, until the target's next roll
-var allure_last := {}     # Stage 11b allure_*, this match: Lust's seat -> the seat she picked last
+var allure_last := {}     # Stage 11b allure_*, this match: Lust's seat -> [the seat she picked last, its turn_count]
 var strike_loss0 := 50    # this row's Vengeful Strike loss before late_opt
 var late_uses := {}       # this match: round -> {ability key -> uses} for Spark of Rage and Vengeful Strike
 var lock := true          # r27 with lock=0: rule b (the lock at 1000) left out
@@ -319,16 +325,19 @@ func _initialize() -> void:
 																	hubris_bot = "always" if sm == "hubris_always" or sm == "logs" else "ev"
 																	for ov in o11_list:
 																		o11 = ov
+																		o11s = Array(ov.split("+"))
+																		dists = {}   # the Hubris bot's roll odds depend on the fall rule
 																		var o4: Dictionary = o3.duplicate()
-																		if ov.ends_with("_t48") or ov == "t48":
-																			o4["tithe_at"] = [400, 800]
-																		elif ov.ends_with("_none"):
-																			o4["tithe_at"] = []
-																		match ov:
-																			"bite_free40": o4.merge({"bite_cost": 0, "bite_steal": 40}, true)
-																			"bite_steal40": o4["bite_steal"] = 40
-																			"feast_gone120": o4["feast_gain"] = 120
-																			"trib_gainonly20": o4["vig"] = 0
+																		for item in o11s:
+																			if item.ends_with("_t48") or item == "t48":
+																				o4["tithe_at"] = [400, 800]
+																			elif item.ends_with("_none"):
+																				o4["tithe_at"] = []
+																			match item:
+																				"bite_free40": o4.merge({"bite_cost": 0, "bite_steal": 40}, true)
+																				"bite_steal40": o4["bite_steal"] = 40
+																				"feast_gone120": o4["feast_gain"] = 120
+																				"trib_gainonly20": o4["vig"] = 0
 																		out.append_array(_row(n, ps, matches, seed_value, o4, md))
 	var text := "\n".join(out)
 	print(text)
@@ -474,7 +483,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 						was_bound[s.turn] = true
 				_gambit(s)
 			var cap := 5 if ps == "lean" else 99
-			var fed: bool = o11 == "feast_nobuy" and int(p.last_used.get("feast", -99)) == s.turn_count
+			var fed: bool = _o("feast_nobuy") and int(p.last_used.get("feast", -99)) == s.turn_count
 			if Rules.max_buy(s) > 0 and p.dice < cap and not (reverse and s.round_number == 1) and _buy_worth(s) and not fed:
 				var g: int = Rules.vig_seat(s, s.turn)
 				Rules.buy(s, 1)
@@ -707,16 +716,16 @@ func _try(s, key: String, a: Dictionary) -> bool:
 	last_use = r
 	if r.is_empty():
 		return false
-	if key == "bite" and o11 == "bite_lead":
+	if key == "bite" and _o("bite_lead"):
 		# Stage 11b: 20 plus a fifth of the target's lead over Gluttony (before the Bite), rounded to 10
 		var t: int = int(a.target)
 		var lead: int = maxi(0, before[t] - before[by])
 		var extra: int = mini(_r10(lead / 5.0), s.seats[t].points)
 		Rules.add_points(s, t, -extra)
 		Rules.add_points(s, by, extra)
-	if key == "feast" and (o11 == "feast_gone" or o11 == "feast_gone120") and s.supply > supply0:
+	if key == "feast" and (_o("feast_gone") or _o("feast_gone120")) and s.supply > supply0:
 		s.supply -= 1   # Stage 11b: the Feasted die leaves the game
-	if o11 == "trib_cost50" and Sins.tier(key) == 2 and before[by] - s.seats[by].points > 0 and not r.get("free", false):
+	if _o("trib_cost50") and Sins.tier(key) == 2 and before[by] - s.seats[by].points > 0 and not r.get("free", false):
 		_tribute_pay(s, by, _r10(Sins.cost(s.cfg, key) / 2.0))
 	if key == "spark" and late_opt == "spark2" and Rules.final_leader(s) >= 0:
 		# Stage 10b part 2, spark2: in the final round a second die of the target's showing 5 or 6 is rerolled too
@@ -758,7 +767,7 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		# the swap's share of the roll it settled: the score less what the unswapped roll would have scored
 		var plain: Array = r.faces.duplicate()
 		plain[a.mine] = r.gave
-		mine = r.scored - (0 if Rules.lows(s.cfg, plain) == plain.size() else Rules.score(s.cfg, plain))
+		mine = r.scored - (0 if _falls(s.cfg, plain) else Rules.score(s.cfg, plain))
 	_count(key, mine, theirs)
 	_tribute_gain(s, by, mine)
 	if key == "spark" or key == "strike":
@@ -813,11 +822,11 @@ func _whisper(s) -> Dictionary:
 	if whisper_rest and s.turn_count - int(whisper_last.get(me, -99)) <= s.seats.size():
 		return {}
 	var mine: Array = s.seats[me].last_roll
-	# Stage 11b: Whisper against Purgatory, on a roll that would fall (every die 1 to 3)
-	var falls: bool = Rules.lows(s.cfg, mine) == mine.size()
-	if falls and (o11 == "whisper_nofall" or (o11 == "whisper_fall50" and s.seats[me].points < 50)):
+	# Stage 11b: Whisper against Purgatory, on a roll that would fall (every die 1 to 3, or the p60/p70 share)
+	var falls: bool = _falls(s.cfg, mine)
+	if falls and (_o("whisper_nofall") or (_o("whisper_fall50") and s.seats[me].points < 50)):
 		return {}
-	if falls and o11 == "whisper_fall50":
+	if falls and _o("whisper_fall50"):
 		var r50 := _whisper_pick(s, me, mine)
 		if not r50.is_empty():
 			Rules.add_points(s, me, -50)
@@ -971,7 +980,7 @@ func _value(s, me: int, t: int, key: String, choice := "") -> float:
 			gain = dmg
 		"bite":
 			var steal: int = int(cfg.bite_steal)
-			if o11 == "bite_lead":
+			if _o("bite_lead"):
 				steal += _r10(maxi(0, tp.points - s.seats[me].points) / 5.0)
 			dmg = mini(steal, tp.points)
 			gain = dmg
@@ -1051,7 +1060,7 @@ func _weigh_turn(s, me: int) -> void:
 				best = t
 				best_v = v
 				best_a = a
-		if key == "allure" and o11.begins_with("allure_"):
+		if key == "allure" and _allure_opt() != "":
 			_allure11(s, me)
 		elif key == "allure" and s.seats.size() > 2 and _can_spend(s, key):
 			var lead := _others(s, me)
@@ -1572,10 +1581,10 @@ func _deal_mix(s, me: int, t: int) -> float:
 ## Points a Whisper swap gains on an unscored roll (mine): the roll with their face in place of mine at i, against the
 ## roll as it is; a roll of all 1-3s scores nothing (Purgatory).
 func _swap_gain(s, mine: Array, i: int, got: int) -> int:
-	var before: int = 0 if Rules.lows(s.cfg, mine) == mine.size() else Rules.score(s.cfg, mine)
+	var before: int = 0 if _falls(s.cfg, mine) else Rules.score(s.cfg, mine)
 	var after_roll: Array = mine.duplicate()
 	after_roll[i] = got
-	var after: int = 0 if Rules.lows(s.cfg, after_roll) == after_roll.size() else Rules.score(s.cfg, after_roll)
+	var after: int = 0 if _falls(s.cfg, after_roll) else Rules.score(s.cfg, after_roll)
 	return after - before
 
 
@@ -1584,15 +1593,21 @@ func _swap_gain(s, mine: Array, i: int, got: int) -> int:
 func _dist(n: int) -> Dictionary:
 	if dists.has(n):
 		return dists[n]
-	var d := {0: 1.0}
+	# Stage 11b: keyed by [lows, score] first, so a roll that falls by this row's rule (_fall_pct) scores 0
+	var d := {Vector2i(0, 0): 1.0}
 	for k in n:
 		var nd := {}
-		for sc in d:
-			for f in [[0, 0.5], [40, 1.0 / 6.0], [50, 1.0 / 6.0], [60, 1.0 / 6.0]]:
-				nd[sc + f[0]] = nd.get(sc + f[0], 0.0) + d[sc] * f[1]
+		for key in d:
+			for f in [[1, 0, 0.5], [0, 40, 1.0 / 6.0], [0, 50, 1.0 / 6.0], [0, 60, 1.0 / 6.0]]:
+				var nk := Vector2i(key.x + f[0], key.y + f[1])
+				nd[nk] = nd.get(nk, 0.0) + d[key] * f[2]
 		d = nd
-	dists[n] = d
-	return d
+	var out := {}
+	for key in d:
+		var sc: int = 0 if key.x * 100 >= _fall_pct() * n else key.y
+		out[sc] = out.get(sc, 0.0) + d[key]
+	dists[n] = out
+	return out
 
 
 ## Is declaring Hubris worth more on average than not? With the dice Pride rolls now (a Lethargic Aura or a Glance is
@@ -1625,9 +1640,9 @@ func _feast_value(s, me: int) -> float:
 	var buys: bool = int(cfg.buys_a_turn) - p.bought > 0
 	var gain := float(cfg.feast_gain)
 	var die := 25.0 * left   # a die scores about 25 a roll
-	if o11 == "feast_nobuy":
+	if _o("feast_nobuy"):
 		return gain - die   # Stage 11b: no buy on a Feast turn
-	if o11 == "feast_gone" or o11 == "feast_gone120":
+	if _o("feast_gone") or _o("feast_gone120"):
 		buys = buys and s.supply > 0   # Stage 11b: the die does not go back to the supply
 	if s.supply > 0 and buys and p.points >= int(cfg.die_cost) and p.dice < cap and _buy_worth(s):
 		return gain - die   # the one buy this turn replaces the Feasted die instead of adding one
@@ -1669,6 +1684,34 @@ func _best_bite(s, me: int) -> float:
 
 # ---- Stage 11b options (o11; see the top of the file)
 
+## Is this Stage 11b option on in this row (o11 may join several with "+")?
+func _o(item: String) -> bool:
+	return o11s.has(item)
+
+
+## The Allure replacement on in this row ("" for Entangling Allure as built).
+func _allure_opt() -> String:
+	for item in o11s:
+		if item.begins_with("allure_"):
+			return item
+	return ""
+
+
+## The share of a roll's dice on 1 to 3 at which it falls into Purgatory: 100 as built (every die), 60 or 70 for the
+## p60 and p70 rows.
+func _fall_pct() -> int:
+	for item in o11s:
+		if item.begins_with("p60"):
+			return 60
+		if item.begins_with("p70"):
+			return 70
+	return 100
+
+
+## Does this roll fall into Purgatory by this row's rule? (Not for an escape roll: the caller checks.)
+func _falls(cfg: Dictionary, faces: Array) -> bool:
+	return not faces.is_empty() and Rules.lows(cfg, faces) * 100 >= _fall_pct() * faces.size()
+
 ## Rounded to the nearest 10 (5 up).
 func _r10(x: float) -> int:
 	return int(floor((x + 5.0) / 10.0)) * 10
@@ -1677,11 +1720,10 @@ func _r10(x: float) -> int:
 ## p60, p70 (and their _t48, _none rows): a settled roll, not an escape roll, falls when that share or more of its dice
 ## show 1 to 3; it scores nothing (Hubris, Slow Drip and the roll's points taken back) and is not tithed.
 func _o11_fall(s, r: Dictionary, was_in: bool, pts_before: int) -> void:
-	if not (o11.begins_with("p60") or o11.begins_with("p70")) or r.is_empty() or was_in:
+	if _fall_pct() == 100 or r.is_empty() or was_in:
 		return
-	var pct := 60 if o11.begins_with("p60") else 70
 	var faces: Array = r.faces
-	if faces.is_empty() or Rules.lows(s.cfg, faces) * 100 < pct * faces.size():
+	if faces.is_empty() or not _falls(s.cfg, faces):
 		return
 	var p = s.seats[s.turn]
 	for t in r.get("tithe", []):
@@ -1713,7 +1755,7 @@ func _o11_smitten(s, r: Dictionary) -> void:
 
 ## Tribute (trib_gain20, trib_gainonly20): a fifth of what another player gained from an ability, to Greed.
 func _tribute_gain(s, by: int, gained: int) -> void:
-	if (o11 != "trib_gain20" and o11 != "trib_gainonly20") or gained <= 0:
+	if not (_o("trib_gain20") or _o("trib_gainonly20")) or gained <= 0:
 		return
 	_tribute_pay(s, by, _r10(gained / 5.0))
 
@@ -1735,17 +1777,20 @@ func _allure11(s, me: int) -> void:
 	var p = s.seats[me]
 	if not p.tier2 or p.purgatory or one_used or not p.used.is_empty() or s.phase != Rules.GAMBIT:
 		return
-	var cost: int = 30 if o11 == "allure_charm" else 10
+	var opt := _allure_opt()
+	var cost: int = 30 if opt == "allure_charm" else 10
 	if p.points < cost or (policy == "lean" and p.points - cost < 100):
 		return
 	var best := -1
 	var best_v := -1.0
 	for t in _others(s, me):
-		if allure_last.get(me, -1) == t or locked.has(t):
+		# not the same player twice running; at 2 players, not on two of her turns running (as Strike, Deal and Bite)
+		var last: Array = allure_last.get(me, [-1, -99])
+		if (last[0] == t and (s.seats.size() > 2 or s.turn_count - int(last[1]) <= s.seats.size())) or locked.has(t):
 			continue
 		var q = s.seats[t]
 		var v := -1.0
-		match o11:
+		match opt:
 			"allure_charm":
 				if Rules.spare(s, t) and not q.purgatory:
 					v = float(q.points)
@@ -1766,7 +1811,7 @@ func _allure11(s, me: int) -> void:
 		return
 	Rules.add_points(s, me, -cost)
 	var mine := -cost
-	match o11:
+	match opt:
 		"allure_charm":
 			Rules._take_die(s, best, me, 1)   # what the die scores shows in her rolls, not here
 		"allure_smitten":
@@ -1775,7 +1820,7 @@ func _allure11(s, me: int) -> void:
 			Rules.add_points(s, me, 50)
 			Rules.add_points(s, best, 20)
 			mine += 50
-	allure_last[me] = best
+	allure_last[me] = [best, s.turn_count]
 	p.used["allure"] = true
 	p.used_t2 = true
 	one_used = true
