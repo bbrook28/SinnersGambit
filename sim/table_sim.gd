@@ -157,6 +157,9 @@
 ##   in two rounds running; w2_behind, Spark of Rage only on a player with more points than Wrath. Diagnostics, not
 ##   options (to find where Wrath's lead comes from): w2_nospark, no Spark of Rage at 2 players; w2_nostrike, no
 ##   Vengeful Strike at 2 players.
+## - Gluttony tunings (after the Envy and 2-player sims put Gluttony on top), with every pick on: feast_gone100, the
+##   Feasted die leaves the game, gain 100 (feast_gone is the same at 90, feast_gone120 at 120); bite_cap<N> (with
+##   bite_lead), the lead's fifth adds at most N to the steal (bite_cap30: a Bite steals at most 50; bite_cap20: 40).
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -348,6 +351,7 @@ func _initialize() -> void:
 																				"bite_free40": o4.merge({"bite_cost": 0, "bite_steal": 40}, true)
 																				"bite_steal40": o4["bite_steal"] = 40
 																				"feast_gone120": o4["feast_gain"] = 120
+																				"feast_gone100": o4["feast_gain"] = 100
 																				"trib_gainonly20": o4["vig"] = 0
 																				"glance_rest": o4["glance_rest"] = true
 																		out.append_array(_row(n, ps, matches, seed_value, o4, md))
@@ -737,10 +741,10 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		# Stage 11b: 20 plus a fifth of the target's lead over Gluttony (before the Bite), rounded to 10
 		var t: int = int(a.target)
 		var lead: int = maxi(0, before[t] - before[by])
-		var extra: int = mini(_r10(lead / 5.0), s.seats[t].points)
+		var extra: int = mini(_bite_extra(lead), s.seats[t].points)
 		Rules.add_points(s, t, -extra)
 		Rules.add_points(s, by, extra)
-	if key == "feast" and (_o("feast_gone") or _o("feast_gone120")) and s.supply > supply0:
+	if key == "feast" and _feast_gone() and s.supply > supply0:
 		s.supply -= 1   # Stage 11b: the Feasted die leaves the game
 	if _o("trib_cost50") and Sins.tier(key) == 2 and before[by] - s.seats[by].points > 0 and not r.get("free", false):
 		_tribute_pay(s, by, _r10(Sins.cost(s.cfg, key) / 2.0))
@@ -1007,7 +1011,7 @@ func _value(s, me: int, t: int, key: String, choice := "") -> float:
 		"bite":
 			var steal: int = int(cfg.bite_steal)
 			if _o("bite_lead"):
-				steal += _r10(maxi(0, tp.points - s.seats[me].points) / 5.0)
+				steal += _bite_extra(maxi(0, tp.points - s.seats[me].points))
 			dmg = mini(steal, tp.points)
 			gain = dmg
 		"aura":
@@ -1668,7 +1672,7 @@ func _feast_value(s, me: int) -> float:
 	var die := 25.0 * left   # a die scores about 25 a roll
 	if _o("feast_nobuy"):
 		return gain - die   # Stage 11b: no buy on a Feast turn
-	if _o("feast_gone") or _o("feast_gone120"):
+	if _feast_gone():
 		buys = buys and s.supply > 0   # Stage 11b: the die does not go back to the supply
 	if s.supply > 0 and buys and p.points >= int(cfg.die_cost) and p.dice < cap and _buy_worth(s):
 		return gain - die   # the one buy this turn replaces the Feasted die instead of adding one
@@ -1713,6 +1717,22 @@ func _best_bite(s, me: int) -> float:
 ## Is this Stage 11b option on in this row (o11 may join several with "+")?
 func _o(item: String) -> bool:
 	return o11s.has(item)
+
+
+## Does the Feasted die leave the game in this row (feast_gone, feast_gone100, feast_gone120)?
+func _feast_gone() -> bool:
+	return _o("feast_gone") or _o("feast_gone100") or _o("feast_gone120")
+
+
+## bite_lead's extra steal for a target lead of lead points: a fifth, rounded to 10, at most N with bite_cap<N>.
+func _bite_extra(lead: int) -> int:
+	var extra: int = _r10(lead / 5.0)
+	for item in o11s:
+		if item.begins_with("bite_cap"):
+			var cap_s: String = item.trim_prefix("bite_cap")
+			assert(cap_s.is_valid_int(), "bad o11 item " + item)
+			extra = mini(extra, int(cap_s))
+	return extra
 
 
 ## The two-player Wrath options and diagnostics (w2_*; see the top of the file): may this use of Spark of Rage or
