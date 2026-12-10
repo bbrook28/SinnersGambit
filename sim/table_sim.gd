@@ -147,6 +147,16 @@
 ##   and the Hubris bot's odds reckon a fall by that share (since the combined sim; before, as every die 1 to 3), and
 ##   whisper_fall50 pays its 50 only for a swap that lifts the roll out of the fall. At 2 players an Allure replacement
 ##   is "not on two of her turns running" (as Strike, Deal and Bite); before, it was once a match there.
+## - Envy trims (after the combined sim put Envy at 34% at 4 players with the picks), at any table size:
+##   glance_rest, Green-Eyed Glance not on two of Envy's turns running (cfg.glance_rest, the rule until Stage 10c);
+##   glance_m1, the copied die shows one pip less (a 6 copies as a 5, a 5 as a 4; not in Purgatory, where it copies a
+##   low die); glance_cost20, Glance costs 20 points (in Purgatory too; not used with under 20). The Envy bot still
+##   Glances when another player shows a 5 or 6, as before (a copied 5 or 6 is worth more than 20 over a rolled die).
+## - Two players only (Wrath won 62 to 69% there today and with the picks; at 3 and 4 players these change nothing):
+##   w2_own, Spark of Rage only on Wrath's own turn (it is then Wrath's one ability that turn); w2_rest, Spark of Rage not
+##   in two rounds running; w2_behind, Spark of Rage only on a player with more points than Wrath. Diagnostics, not
+##   options (to find where Wrath's lead comes from): w2_nospark, no Spark of Rage at 2 players; w2_nostrike, no
+##   Vengeful Strike at 2 players.
 ## Habits: honest keeps every promise; opportunist breaks one when its partner is on 850 or more and level with or ahead of
 ## it (to stop a win), or when the betrayal is worth more than it costs on average (never, at these numbers and abilities).
 extends SceneTree
@@ -204,6 +214,7 @@ var o11 := "base"         # Stage 11b: this row's option (see the top of the fil
 var o11s: Array = ["base"] # o11 split at "+"
 var smitten := {}         # Stage 11b allure_smitten, this match: target seat -> Lust's seat, until the target's next roll
 var allure_last := {}     # Stage 11b allure_*, this match: Lust's seat -> [the seat she picked last, its turn_count]
+var spark_last := {}      # Stage 11b w2_rest, this match: Wrath's seat -> the round of its last Spark of Rage
 var strike_loss0 := 50    # this row's Vengeful Strike loss before late_opt
 var late_uses := {}       # this match: round -> {ability key -> uses} for Spark of Rage and Vengeful Strike
 var lock := true          # r27 with lock=0: rule b (the lock at 1000) left out
@@ -338,6 +349,7 @@ func _initialize() -> void:
 																				"bite_steal40": o4["bite_steal"] = 40
 																				"feast_gone120": o4["feast_gain"] = 120
 																				"trib_gainonly20": o4["vig"] = 0
+																				"glance_rest": o4["glance_rest"] = true
 																		out.append_array(_row(n, ps, matches, seed_value, o4, md))
 	var text := "\n".join(out)
 	print(text)
@@ -417,6 +429,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		whisper_last = {}
 		smitten = {}
 		allure_last = {}
+		spark_last = {}
 		locked = {}
 		late_uses = {}
 		var fseat := -1         # the final round's leader when it began, this round
@@ -704,6 +717,10 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		return false
 	if r27 and locked.has(int(a.get("target", -1))):
 		return false
+	if not _o11_allows(s, key, by, int(a.get("target", -1))):
+		return false
+	if key == "glance" and _o("glance_cost20") and s.seats[by].points < 20:
+		return false
 	if key == "deal" and a.has("target"):
 		_deal_cfg(s, int(a.target))
 	if key == "strike" and a.has("target"):
@@ -747,6 +764,15 @@ func _try(s, key: String, a: Dictionary) -> bool:
 			Rules.add_points(s, by, 30)
 		elif allure_opt == "miss10" and not r.match:
 			Rules.add_points(s, by, 10)
+	if key == "glance":
+		var gp = s.seats[by]
+		if _o("glance_m1") and not gp.purgatory and gp.glance > 1:
+			gp.glance -= 1   # Stage 11b: the copy shows one pip less
+		if _o("glance_cost20"):
+			Rules.add_points(s, by, -20)
+			_count("glance_cost20", -20, 0)
+	if key == "spark":
+		spark_last[by] = s.round_number
 	if by == s.turn:
 		one_used = true
 	if not by_round.has(s.round_number):
@@ -1024,7 +1050,7 @@ func _weigh_turn(s, me: int) -> void:
 					choice = _choice(s, t, key)
 					a["choice"] = choice
 				var v := _value(s, me, t, key, choice)
-				if v > bv and Rules.block(s, key, a) == "":
+				if v > bv and Rules.block(s, key, a) == "" and _o11_allows(s, key, me, t):
 					bk = key
 					bv = v
 					ba = a
@@ -1056,7 +1082,7 @@ func _weigh_turn(s, me: int) -> void:
 			var v := _value(s, me, t, key, choice)
 			if key == "deal" and _tchoice() == "logs":
 				v = _deal_mix(s, me, t)
-			if v > best_v and Rules.block(s, key, a) == "":
+			if v > best_v and Rules.block(s, key, a) == "" and _o11_allows(s, key, me, t):
 				best = t
 				best_v = v
 				best_a = a
@@ -1687,6 +1713,24 @@ func _best_bite(s, me: int) -> float:
 ## Is this Stage 11b option on in this row (o11 may join several with "+")?
 func _o(item: String) -> bool:
 	return o11s.has(item)
+
+
+## The two-player Wrath options and diagnostics (w2_*; see the top of the file): may this use of Spark of Rage or
+## Vengeful Strike by seat by on seat t (-1: none yet) go ahead? Always true at 3 and 4 players and for other abilities.
+func _o11_allows(s, key: String, by: int, t: int) -> bool:
+	if s.seats.size() != 2 or (key != "spark" and key != "strike"):
+		return true
+	if key == "strike":
+		return not _o("w2_nostrike")
+	if _o("w2_nospark"):
+		return false
+	if _o("w2_own") and by != s.turn:
+		return false
+	if _o("w2_rest") and s.round_number - int(spark_last.get(by, -99)) < 2:
+		return false
+	if _o("w2_behind") and t >= 0 and s.seats[t].points <= s.seats[by].points:
+		return false
+	return true
 
 
 ## The Allure replacement on in this row ("" for Entangling Allure as built).
