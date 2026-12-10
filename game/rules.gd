@@ -566,6 +566,10 @@ static func grasp_seen(s) -> Array:
 	return out
 
 
+## The one ability that may be used in Purgatory (0.27.0: Glance takes a low die there); every other is blocked.
+const PURGATORY_OK := ["glance"]
+
+
 ## Why the ability cannot be used now, in plain words; "" if it can. The player is the one whose turn it is, unless
 ## a.by names another seat (Spark of Rage out of turn). Only the choices present in a are checked, so the screen can
 ## ask before every choice is made. a.copy: Envy is using it through Jealous Grasp (already paid for).
@@ -580,7 +584,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 	var cfg: Dictionary = s.cfg
 	if not copy and Sins.sin_of(key) != p.sin:
 		return "Not this Sin's ability."
-	if p.purgatory and key != "glance":
+	if p.purgatory and not PURGATORY_OK.has(key):
 		return "No abilities in Purgatory."
 	if Sins.PASSIVE.has(key) and not copy:
 		return "Always on."

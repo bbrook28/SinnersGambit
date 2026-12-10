@@ -6632,8 +6632,9 @@ func _tokens() -> bool:
 				detail = o2.left(1).to_upper() + o2.substr(1) + "."
 			var words := name + " · " + (reason.left(1).to_upper() + reason.substr(1) if why != "" else _row_out(key).left(1).to_upper() + _row_out(key).substr(1))
 			# in Purgatory a token that cannot be used says so, not its cost (Stage 11a, carried from 10d3: it read "Feast
-			# FREE", switched off); Glance, which works there, keeps its line
-			var sub: String = "In Purgatory" if p.purgatory and why != "" and act.is_empty() else _cost_words(key)
+			# FREE", switched off); Glance, which works there (Rules.PURGATORY_OK), keeps its line, also when another
+			# reason blocks it (no one has rolled, used this turn): Purgatory is not why
+			var sub: String = "In Purgatory" if p.purgatory and not Rules.PURGATORY_OK.has(key) and why != "" and act.is_empty() else _cost_words(key)
 			var tok := _token(key, short, sub, "off" if why != "" else "on", _on_ability.bind(key, s.turn), words, "%s: %s" % [name, detail])
 			slots.append(tok)
 			_cost_change(key, tok)

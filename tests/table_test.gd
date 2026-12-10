@@ -276,6 +276,7 @@ func _initialize() -> void:
 	await test_stage11a_play()
 	await test_stage11a_count()
 	await test_stage11a_notes()
+	await test_stage11a_purgatory_tokens()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -7523,3 +7524,45 @@ func test_stage11a_notes() -> void:
 		tap("notes_close")
 	TableScreen.fake_device = ""
 	check("11a Test notes: no note ends on a lone word, on the iPhone, iPhone 17 and iPhone Max (%d wrapped notes measured; lone: %s)" % [n, "; ".join(lone.slice(0, 4))], lone.is_empty() and n > 10)
+
+
+## Stage 11a (carried from 10d3: Feast read "FREE" on its switched-off token in Purgatory): in Purgatory every token that
+## cannot be used, and Buy a die, says "In Purgatory" under its name, before the escape roll and after one that fails;
+## Envy's Glance, which works there, keeps its own line. Out of Purgatory no token says it.
+func test_stage11a_purgatory_tokens() -> void:
+	var subs := func(key: String) -> String:
+		if not h.btn.has(key):
+			return "(none)"
+		var ls: Array = h.btn[key].find_children("*", "Label", true, false)
+		return ls[1].text if ls.size() > 1 else ""
+	var seen := []
+	var ok := true
+	for sins in [["gluttony", "pride", "wrath", "envy"], ["envy", "pride", "wrath", "gluttony"]]:
+		await screen([4, 6, 5], 1, false, sins)
+		h.s.seats[0].purgatory = true
+		h.s.seats[0].last_roll = [1, 2, 3]
+		h._refresh()
+		tap("ready")
+		for when in ["before the roll", "after a failed roll"]:
+			if when != "before the roll":
+				tap("roll")
+				await _game_wait(3.0)
+			var keys: Array = h.token_row.get_children().map(func(c): return str(c.get_meta("key", "")))
+			for k in keys:
+				if k == "" or k == "back":
+					continue
+				var sub: String = subs.call(k)
+				seen.append("%s %s: %s" % [sins[0], k, sub])
+				if k == "glance":
+					ok = ok and sub != "In Purgatory"
+				else:
+					ok = ok and sub == "In Purgatory"
+			ok = ok and keys.has("buy") and (sins[0] != "envy" or keys.has("glance"))
+	# out of Purgatory: a cost, never "In Purgatory"
+	await screen([4, 6, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	tap("ready")
+	tap("roll")
+	await _game_wait(3.0)
+	var free_subs: Array = h.token_row.get_children().map(func(c): return subs.call(str(c.get_meta("key", ""))))
+	check("11a Purgatory tokens: each off token and Buy a die say In Purgatory, Glance keeps its line, before and after a failed escape roll; none out of Purgatory (%s; out: %s)" % ["; ".join(seen), str(free_subs)],
+		ok and seen.size() >= 8 and not free_subs.has("In Purgatory"))
