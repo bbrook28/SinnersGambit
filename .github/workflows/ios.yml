@@ -84,6 +84,10 @@ jobs:
           ~/godot/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tests/load_check.gd
 
       - name: Tests (the rules and the screen; a failure stops the build before the export)
+        # 600 s for each test file (tests/run_all.sh's default is 300): table_test took about 340 s on this runner in
+        # run 65; run 66 timed it out at 300 once the image had a timeout command. The limit is there to catch a hung test.
+        env:
+          TEST_TIMEOUT: 600
         run: |
           GODOT=~/godot/Godot.app/Contents/MacOS/Godot bash tests/run_all.sh
 
