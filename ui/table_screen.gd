@@ -260,7 +260,7 @@ const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": 
 	"feast": "Feast", "bite": "Bite", "drip": "Slow Drip", "aura": "Aura"}
 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
-static var rules_over := {}  # Stage 10b4: game/config.gd keys a new match plays with (tests only: table_test plays without the Master's tithe but in its own tests); {} for the rules as built
+static var rules_over := {}  # Stage 10b4: game/config.gd keys a new match plays with (tests only: the table tests (tests/table_*_test.gd) play without the Master's tithe but in its own tests); {} for the rules as built
 ## The pages whose words and picture sit centered in the height the page leaves them, not at its top, set per page
 ## (Stage 7f, Ben's card 1, "Pass + secret pick"): the pass page and the secret pick. Setup stays top-aligned: centered,
 ## its players block came away from its title. The gaps are the same on all three supported phones.
@@ -3848,7 +3848,7 @@ func _beside_ok(r: Rect2, i: int) -> bool:
 ## dish's squash and the slot's bump come then.
 ## Calls cb sec from now on the game's own clock: a tween bound to this screen (gone with it), which runs as a SceneTree
 ## timer would (TWEEN_PAUSE_PROCESS). Every delayed call on this screen goes through here and none uses create_timer or
-## the machine's ticks, so the tests can step all of the screen's time at once with Tween.custom_step (table_test.gd's
+## the machine's ticks, so the tests can step all of the screen's time at once with Tween.custom_step (tests/table_base.gd's
 ## _game_step) and a slow frame can't reorder what the game does against what a check samples (Stage 10a: run 63).
 func _after(sec: float, cb: Callable) -> Tween:
 	var tw := create_tween()
@@ -5363,7 +5363,7 @@ class _Arch extends Control:
 	## art (at 4 players on an iPhone about 255 px from a 640 x 820 frame), and without mipmaps each new frame aliased in
 	## its own way, so the picture crawled as it moved. The frames and the stills are imported with mipmaps and drawn with
 	## them; the puppet's layers (children, filter inherited) and the blend shader's next frame (filter_linear_mipmap)
-	## too. tests/table_test.gd's test_stage10a fails if a frame, a still or this filter loses them.
+	## too. tests/table_stage9_11_test.gd's test_stage10a fails if a frame, a still or this filter loses them.
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	func _process(d: float) -> void:
@@ -9511,7 +9511,7 @@ func _fill_game_menu() -> void:
 ## button: the one gold frame is still Close.
 ## A sentence whose last two words are joined by a no-break space, so a wrap never leaves its last word alone on a line
 ## (Stage 11a, carried from 10d3: "again." alone on the Test notes card). The text server keeps U+00A0 unbroken
-## (tests/table_test.gd's test_stage11a_notes measures every note's last line).
+## (tests/table_stage9_11_test.gd's test_stage11a_notes measures every note's last line).
 static func no_widow(text: String) -> String:
 	var at: int = text.rfind(" ")
 	if at <= 0 or text.count(" ") < 3:

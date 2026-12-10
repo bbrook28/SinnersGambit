@@ -153,7 +153,7 @@ const RULE_TINT := 0.75      # ... at this much of the picture's own light
 ##   (_build). Without, a screen pixel read only part of what it covers and a link's light changed more from one screen
 ##   size to the next (it still does by a few percent, which the 5% has to hold). "PLAY" (about 10 pixels a point) and
 ##   the title (about 6) have them too, by Ben's word after round 5: all eight files (each piece and its mask) are
-##   imported with mipmaps, and tests/table_test.gd fails if one is not.
+##   imported with mipmaps, and the table tests (tests/table_*_test.gd) fail if one is not.
 const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "ui_test_notes_label": 1.07}
 const LINK_GAIN_MOST := 1.3
 ## The title's own gain, by the same rule (Ben, 2026-12-01: "a brightness gain for the title only in the lettering shader
@@ -788,7 +788,7 @@ static func over_of(sl: Dictionary) -> float:
 
 
 func _build() -> void:
-	builds += 1   # Stage 10a: a whole rebuild (a few hundred ms on a PC); tests/table_test.gd counts them
+	builds += 1   # Stage 10a: a whole rebuild (a few hundred ms on a PC); tests/table_stage9_11_test.gd counts them
 	for c in stage.get_children():
 		stage.remove_child(c)
 		c.queue_free()

@@ -86,6 +86,7 @@ jobs:
       - name: Tests (the rules and the screen; a failure stops the build before the export)
         # 600 s for each test file (tests/run_all.sh's default is 300): table_test took about 340 s on this runner in
         # run 65; run 66 timed it out at 300 once the image had a timeout command. The limit is there to catch a hung test.
+        # Since Stage 11b table_test is four files (tests/table_*_test.gd), about 45 to 65 s each on a PC.
         env:
           TEST_TIMEOUT: 600
         run: |

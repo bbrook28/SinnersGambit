@@ -64,7 +64,7 @@ func copy_text(names: Array, points: Array) -> String:
 
 
 ## The words of a roll's entry (TableScreen._log_roll) that stats reads: a roll's entry starts with ROLLED, and a fall,
-## by a roll or by the Master's tithe, says FELL. tests/table_test.gd (test_stage10d2_win) plays a match through to the
+## by a roll or by the Master's tithe, says FELL. tests/table_stage9_11_test.gd (test_stage10d2_win) plays a match through to the
 ## win screen and fails if a change to those words stops the summary counting.
 const ROLLED := "rolled "
 const FELL := "into Purgatory"
