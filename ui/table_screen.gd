@@ -6631,7 +6631,10 @@ func _tokens() -> bool:
 				var o2 := _row_out(key)
 				detail = o2.left(1).to_upper() + o2.substr(1) + "."
 			var words := name + " · " + (reason.left(1).to_upper() + reason.substr(1) if why != "" else _row_out(key).left(1).to_upper() + _row_out(key).substr(1))
-			var tok := _token(key, short, _cost_words(key), "off" if why != "" else "on", _on_ability.bind(key, s.turn), words, "%s: %s" % [name, detail])
+			# in Purgatory a token that cannot be used says so, not its cost (Stage 11a, carried from 10d3: it read "Feast
+			# FREE", switched off); Glance, which works there, keeps its line
+			var sub: String = "In Purgatory" if p.purgatory and why != "" and act.is_empty() else _cost_words(key)
+			var tok := _token(key, short, sub, "off" if why != "" else "on", _on_ability.bind(key, s.turn), words, "%s: %s" % [name, detail])
 			slots.append(tok)
 			_cost_change(key, tok)
 			any = any or why == ""
@@ -6654,7 +6657,7 @@ func _tokens() -> bool:
 		elif p.points < int(s.cfg.die_cost):
 			line = "Need %d" % int(s.cfg.die_cost)
 		detail = "Buy a die: %s." % (line if off else "%d points, and you roll %s from your next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)])
-		slots.append(_token("buy", "Buy a die", _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
+		slots.append(_token("buy", "Buy a die", "In Purgatory" if p.purgatory and act.is_empty() else _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
 		any = any or not off
 	for b in slots:
 		token_row.add_child(b)
@@ -9504,6 +9507,16 @@ func _fill_game_menu() -> void:
 ## Cinzel, each item a bullet with its words hung clear of the dot, an item's lead phrase in gold Cinzel 13 over its
 ## sentence in bone Garamond 16. The list scrolls when it is longer than the card. Gold here is small and not a
 ## button: the one gold frame is still Close.
+## A sentence whose last two words are joined by a no-break space, so a wrap never leaves its last word alone on a line
+## (Stage 11a, carried from 10d3: "again." alone on the Test notes card). The text server keeps U+00A0 unbroken
+## (tests/table_test.gd's test_stage11a_notes measures every note's last line).
+static func no_widow(text: String) -> String:
+	var at: int = text.rfind(" ")
+	if at <= 0 or text.count(" ") < 3:
+		return text
+	return text.substr(0, at) + " " + text.substr(at + 1)
+
+
 func _fill_notes() -> void:
 	var v := _pb_compact(notes_card)
 	v.add_child(_pb_title("Test notes"))
@@ -9539,11 +9552,11 @@ func _fill_notes() -> void:
 				col.add_theme_constant_override("separation", px(3))
 				if str(it.lead) != "":
 					col.add_child(_pb_title(str(it.lead), Kit.ink("label"), 13.0))
-				col.add_child(_pb_text(str(it.words)))
+				col.add_child(_pb_text(no_widow(str(it.words))))
 				row.add_child(col)
 				node = row
 			_:
-				node = _pb_text(str(it.words))
+				node = _pb_text(no_widow(str(it.words)))
 		node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		node.set_meta("note", str(it.kind))
 		notes_list.add_child(node)

@@ -275,6 +275,7 @@ func _initialize() -> void:
 	await test_stage10d2_motion()
 	await test_stage11a_play()
 	await test_stage11a_count()
+	await test_stage11a_notes()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -1168,7 +1169,7 @@ func test_notes() -> void:
 	tap("notes")
 	var items: Array = TableScreen.notes_items(file)
 	var drawn: Array = h.notes_list.get_children().filter(func(c): return c.has_meta("note"))
-	var seen := " ".join(_seen(h.notes_list))
+	var seen := " ".join(_seen(h.notes_list)).replace(" ", " ")   # Stage 11a: each note's last two words are joined (no_widow)
 	var lost := []
 	for it in items:
 		for part in [str(it.get("lead", "")), str(it.words)]:
@@ -7488,3 +7489,37 @@ func test_stage11a_count() -> void:
 			and ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 190")
 	h.animate = false
 	h.reduce_motion = false
+
+
+## Stage 11a (carried from 10d3: "again." alone on the last line of a note): no note on the Test notes card ends on a
+## line holding one word, on the iPhone, the iPhone 17 and the iPhone Max, measured with the label's own font, size and
+## width (a TextParagraph broken as the label breaks it).
+func test_stage11a_notes() -> void:
+	var lone := []
+	var n := 0
+	for device in ["iphone", "iphone17", "iphone_max"]:
+		TableScreen.fake_device = device
+		var d: Dictionary = TableScreen.DEVICES[device]
+		await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], int(d.h * 2), int(d.w * 2))
+		h.main_menu.visible = true
+		h._refresh()
+		tap("notes")
+		await frames(2)
+		for c in h.notes_list.find_children("*", "Label", true, false):
+			var lb: Label = c
+			if lb.autowrap_mode == TextServer.AUTOWRAP_OFF or lb.text.count(" ") + lb.text.count(" ") < 3:
+				continue
+			var tp := TextParagraph.new()
+			tp.width = lb.size.x
+			tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+			tp.add_string(lb.text, lb.get_theme_font("font"), lb.get_theme_font_size("font_size"))
+			n += 1
+			if tp.get_line_count() < 2:
+				continue
+			var r: Vector2i = tp.get_line_range(tp.get_line_count() - 1)
+			var last: String = lb.text.substr(r.x, r.y - r.x).strip_edges()
+			if not (last.contains(" ") or last.contains(" ")):
+				lone.append("%s: '%s'" % [device, last])
+		tap("notes_close")
+	TableScreen.fake_device = ""
+	check("11a Test notes: no note ends on a lone word, on the iPhone, iPhone 17 and iPhone Max (%d wrapped notes measured; lone: %s)" % [n, "; ".join(lone.slice(0, 4))], lone.is_empty() and n > 10)
