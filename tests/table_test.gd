@@ -274,6 +274,7 @@ func _initialize() -> void:
 	await test_stage10d3_tithe()
 	await test_stage10d2_motion()
 	await test_stage11a_play()
+	await test_stage11a_count()
 	print("table_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -4904,22 +4905,23 @@ func test_stage7e() -> void:
 	await frames()
 	check("7e B2: and on the next player's turn Wrath's roll shows it ringed", _ringed_dice(h.panels[0].roll) == 1)
 
-	# B1: "+N" stays the roll's value after every change; the ledger spells each change out, then the total (Stage 8g)
+	# Stage 11a (Ben's card "The turn's total change (Rec.)"; it replaces 7e's B1, the roll's own value): the big number
+	# is the turn's total change after every change; the ledger spells each change out, then the total (Stage 8g)
 	await screen([4, 5, 1,  1, 1, 5])
 	tap("ready")
 	tap("roll")
 	check("7e B1: after the roll, +90 from 0; Roll +90, TOTAL 90 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+90" and h.text.text == "from 0" and ledger_text() == "Roll +90 TOTAL 90")
 	tap("buy")
-	check("7e B1: after a buy, +90 from 0; Roll +90, Buy a die −50, TOTAL 40 (%s / %s)" % [_score_text(), ledger_text()], _score_text() == "+90" and ledger_text() == "Roll +90 Buy a die −50 TOTAL 40")
+	check("11a: after a buy, +40 from 0; Roll +90, Buy a die −50, TOTAL 40 (%s / %s)" % [_score_text(), ledger_text()], _score_text() == "+40" and ledger_text() == "Roll +90 Buy a die −50 TOTAL 40")
 	await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	give(0, 400)
 	tap("ready")
 	tap("roll")
 	tap("feast")
 	tap("confirm")
-	check("7e B1: after Feast, the same look: +150 from 400; Roll +150, Feast +90, TOTAL 640 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+150" and h.text.text == "from 400" and ledger_text() == "Roll +150 Feast +90 TOTAL 640" and h.text.visible)
+	check("11a: after Feast, +240 from 400; Roll +150, Feast +90, TOTAL 640 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+240" and h.text.text == "from 400" and ledger_text() == "Roll +150 Feast +90 TOTAL 640" and h.text.visible)
 	tap("buy")
-	check("7e B1: and a buy after it adds its own row (%s)" % ledger_text(), ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 590" and h.s.seats[0].points == 590)
+	check("11a: and a buy after it adds its own row, +190 (%s / %s)" % [_score_text(), ledger_text()], _score_text() == "+190" and ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 590" and h.s.seats[0].points == 590)
 
 
 ## The big number on the table now.
@@ -5817,8 +5819,8 @@ func test_stage8g() -> void:
 			# Feast merged into Earlier (2 and 3 players, where every row would bring it to 6)
 			var full_ok: bool = ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 820" and h.ledger_node.get_meta("form") == "full"
 			var merged_ok: bool = ledger_text() == "Earlier +240 Buy a die −50 TOTAL 820" and h.ledger_node.get_meta("form") == "earlier"
-			check("8g: %s at %d players, Feast then a buy: +150 from 630, %s; every row or Earlier, adds up; clear of the dice, the pot, the score and \"from N\" (%s)" % [dev, n, ledger_text(), why],
-				_score_text() == "+150" and h.text.text == "from 630" and (full_ok if n == 4 else merged_ok) and _ledger_adds() and why == "")
+			check("8g: %s at %d players, Feast then a buy: +190 from 630 (Stage 11a: the turn's total change), %s; every row or Earlier, adds up; clear of the dice, the pot, the score and \"from N\" (%s)" % [dev, n, ledger_text(), why],
+				_score_text() == "+190" and h.text.text == "from 630" and (full_ok if n == 4 else merged_ok) and _ledger_adds() and why == "")
 			# sizes and inks: rows and "from N" Garamond 20; TOTAL's word Cinzel Bold 16 in gold label ink, the total Cinzel
 			# Bold 24 in warm bone; labels warm muted, amounts bone
 			var k: float = h.pt_k
@@ -7446,3 +7448,44 @@ func test_stage11a_play() -> void:
 	h.animate = false
 	h._refresh()
 	check("11a Play, motion on: a pushed touch on the word PLAY and on each die, on the iPhone and the iPhone Max, throws the dice (still before, moving after) and opens setup when the throw ends (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())
+
+
+## Stage 11a (Ben's card "The turn's total change (Rec.)"): the big number is the turn's total change and counts live
+## after every change: +150 after the roll, then counting up to +240 as Feast lands, then down to +190 as a die is
+## bought; the ledger keeps each step. With motion on and with Reduce Motion (a count is not a movement); still, whole at
+## once with no tick.
+func test_stage11a_count() -> void:
+	for mode in ["still", "motion on", "Reduce Motion"]:
+		await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
+		h.animate = mode != "still"
+		h.reduce_motion = mode == "Reduce Motion"
+		tap("ready")
+		tap("roll")
+		await _game_wait(3.0)   # the dice formed and the roll's count over
+		var after_roll: String = _score_text()
+		var t0: int = h.ticks
+		tap("feast")
+		tap("confirm")
+		await _game_wait(h.SCORE_COUNT * 0.5)
+		var mid_up: String = _score_text()
+		await _game_wait(h.SCORE_COUNT * 0.5 + 1.5)
+		var after_feast: String = _score_text()
+		var ledger_feast: String = ledger_text()
+		var t1: int = h.ticks
+		tap("buy")
+		await _game_wait(h.SCORE_COUNT * 0.5)
+		var mid_down: String = _score_text()
+		await _game_wait(h.SCORE_COUNT * 0.5 + 1.5)
+		var after_buy: String = _score_text()
+		var n_up: int = int(mid_up.replace("+", "")) if mid_up.begins_with("+") else -1
+		var n_down: int = int(mid_down.replace("+", "")) if mid_down.begins_with("+") else -1
+		var counted: bool
+		if mode == "still":
+			counted = mid_up == "+240" and mid_down == "+190" and h.ticks == t0
+		else:
+			counted = n_up > 150 and n_up < 240 and n_down > 190 and n_down < 240 and t1 > t0 and h.ticks > t1
+		check("11a big number, %s: +150 after the roll, +240 after Feast, +190 after a die bought, %s (%s, %s half way to Feast's, %s, %s half way to the buy's, %s; ledger %s)" % [mode, "whole at once, no tick" if mode == "still" else "counting up then down, with ticks", after_roll, mid_up, after_feast, mid_down, after_buy, ledger_feast],
+			after_roll == "+150" and after_feast == "+240" and after_buy == "+190" and counted and ledger_feast == "Roll +150 Feast +90 TOTAL 240"
+			and ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 190")
+	h.animate = false
+	h.reduce_motion = false

@@ -137,11 +137,12 @@ def run(dev):
                 m = re.match(r'from (\d+)$', from_t)
                 if m and amounts and int(m.group(1)) + sum(amounts) != ltotal:
                     flags.append(f"from {m.group(1)} and the rows {amounts} make {int(m.group(1)) + sum(amounts)}, TOTAL {ltotal}")
-                if amounts and labels and labels[0] == 'Roll':
+                if amounts:
+                    # since Stage 11a the big number is the turn's total change: the rows' sum (it was the Roll row)
                     try:
                         n = 0 if big in ('0', '') else int(big.replace('+', '').replace('−', '-'))
-                        if amounts[0] != n:
-                            flags.append(f"Roll {amounts[0]:+d}, big says {big}")
+                        if sum(amounts) != n:
+                            flags.append(f"rows {amounts} sum {sum(amounts):+d}, big says {big}")
                     except ValueError:
                         pass
             if pot and re.search(r'\d+', pot) and int(re.search(r'\d+', pot).group()) != st['supply']:

@@ -314,7 +314,9 @@ var btn := {}                # the buttons on screen now, by key (the test taps 
 var log = MatchLog.new()     # every move of this match
 var shares: Array = []       # a seat: [what an ability added to their last roll ("Glance +60", or ""), points of it that last_score leaves out (Slow Drip)]
 var roll_before := 0         # the turn player's points before their roll
-var roll_after := 0          # ... and right after it is scored (the big +N on the table is the difference)
+var roll_after := 0          # ... and right after it is scored (the roll's own score, the ledger's Roll row)
+var big_seen := 0            # the big number last shown for the turn player this turn: the turn's total change so far
+var big_turn := -1           # ... and the turn it was shown on (-1: none since the last roll)
 var turn_steps: Array = []   # each later change to the turn player's points this turn: [label, change] ("Buy a die", -50; "Feast", 90)
 var copied := ""             # the text Copy log last put on the clipboard
 var dealt := false           # the table has been shown this match: the Sins are dealt or picked
@@ -1610,6 +1612,7 @@ func _on_roll() -> void:
 		_step()
 	_clear_flash()
 	roll_before = s.seats[s.turn].points
+	big_turn = -1   # a new roll: its own count (_count_score) shows it first
 	roll_purg = s.seats[s.turn].purgatory
 	var first: bool = log.entries.is_empty()
 	var r: Dictionary = Rules.roll(s)
@@ -2731,6 +2734,36 @@ func _count_score(lbl: Label, n: int, delay: float, after: Array = [], hold_at :
 	else:
 		tw.tween_method(step, 0.0, 1.0, SCORE_COUNT)
 	tw.tween_callback(done)
+
+
+## The big number counts from one total change to another (Stage 11a: after a change later in the turn), up or down, in
+## steps of SCORE_COUNT_STEP over SCORE_COUNT, a tick at most each TICK_GAP, and a haptic when it lands. As the roll's
+## count, it stays with Reduce Motion on (not a movement); still and headless the number is whole at once (not called).
+func _count_change(lbl: Label, from: int, to: int) -> void:
+	var span: int = absi(to - from)
+	var m: int = maxi(1, int(ceil(float(span) / float(maxi(1, SCORE_COUNT_STEP)))))
+	var dir: int = 1 if to > from else -1
+	var state := {"shown": from, "tick_at": -INF}
+	lbl.text = _sgn(from)
+	lbl.set_meta("counting_to", to)
+	var step := func(v: float) -> void:
+		var val: int = from + dir * mini(span, int(floor(v * m + 0.0001)) * SCORE_COUNT_STEP)
+		if val == int(state.shown) or not is_instance_valid(lbl):
+			return
+		state.shown = val
+		lbl.text = _sgn(val)
+		var at: float = v * SCORE_COUNT
+		if at - float(state.tick_at) >= TICK_GAP - 0.0001:
+			state.tick_at = at
+			ticks += 1
+			_dice_fx("tick", 0, 0.03, TICK_DB)
+	var tw := lbl.create_tween()
+	tw.tween_method(step, 0.0, 1.0, SCORE_COUNT)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(lbl):
+			lbl.text = _sgn(to)
+			lbl.remove_meta("counting_to")
+		_dice_fx("", SCORE_BUZZ_MS))
 
 
 ## Seconds the Master's tithe takes from the count's stop to its last die burning away, for n dice (_tithe_sequence).
@@ -5933,7 +5966,9 @@ func _table_v2(i: int) -> Control:
 		line = "%d, no score this turn" % roll_before
 		line_col = DANGER
 	else:
-		big = _sgn(roll_after - roll_before)   # the roll's own value, after every later change too (Ben's card B1)
+		# the turn's total change so far (Stage 11a, Ben's card "The turn's total change (Rec.)"; it replaces 7e's B1, the
+		# roll's own value): +90 after the roll, +180 after Feast, +130 after a die bought; the ledger keeps each step
+		big = _sgn(p.points - roll_before)
 		line = "from %d" % roll_before
 		with_ledger = true
 	var score := _cinzel_label(big, float(lay.score_pt), big_col, true)
@@ -5943,6 +5978,14 @@ func _table_v2(i: int) -> Control:
 	if with_ledger and lay.roomy:
 		sr.size.x = minf(sr.size.x, lay.t_ledger.position.x - 8.0 - sr.position.x)   # its box stops short of the ledger's column (Stage 8g)
 	_put(t, score, sr)
+	if with_ledger and i == s.turn:
+		# a change after the roll (Feast, a die bought, an ability's cost or gain) counts from what was shown to the new
+		# total change, as it happens (Stage 11a); the roll's own count is _count_score's (the turn's first showing here)
+		var now_big: int = p.points - roll_before
+		if big_turn == s.turn_count and big_seen != now_big and animate:
+			_count_change(score, big_seen, now_big)
+		big_turn = s.turn_count
+		big_seen = now_big
 	if cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x > px(sr.size.x) + 0.5:
 		push_error("the table: the score '%s' is wider than its %.0f pt box" % [big, sr.size.x])
 	banner = null
