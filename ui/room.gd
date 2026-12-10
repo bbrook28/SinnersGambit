@@ -24,8 +24,8 @@
 ## - One clock (clock) feeds every shader and motion function: no tweens, no shader TIME. While hold is set (Reduce Motion,
 ##   TableScreen.still, headless) it stays at zero, where every slot sits exactly at its rect, and the dust is stopped.
 ## - Press feedback (press, press_look): a tappable thing held down dips, shrinks and is brighter, at once; let go, it is
-##   back at rest in PRESS_BACK_S. The room keeps this for all four tappable things: the dice and the lettering are both
-##   drawn here, from the same clock (the owner's version line follows on applied). While hold is set it is the brighter look
+##   back at rest in PRESS_BACK_S. The room keeps this for all four tappable things: the lettering (and PLAY's gold
+##   frame) is drawn here, from the same clock (the owner's version line follows on applied). While hold is set it is the brighter look
 ##   only, and the room asks for one new draw (a held room is drawn once).
 ## - A die's slot node stays at its rect and rest turn; what moves is its picture (dice_pics), about its own center.
 ## - Motion (Ben, 2026-11-30; the timings are build/table_blockout/paper_round.md's, "Timing of every motion"), all of it
@@ -36,8 +36,10 @@
 ##   glows and pools and their light on him go on as before. The room only says when a sound is due (cue); the owner
 ##   plays it. While hold is set none of this happens.
 ## - The dice are still until Play is pressed (Ben, 2026-12-10, Stage 11a: "the issue is the dice are animated with it,
-##   when they should only do their roll animation after play is pressed"; his card "One button, dice still"): Play's
-##   tap area covers the dice and the word as one tap target, and at rest the dice do not move (only the candlelight on
+##   when they should only do their roll animation after play is pressed"). Since Stage 11b only the word PLAY is the
+##   button (Ben's card after 0.35.1, "Separate them (Rec.)", which replaces 11a's "One button, dice still"): the word sits
+##   on the kit's gold frame (Kit's frame_gold, the one control to press now; PLAY_FRAME), which is Play's tap area, and
+##   the dice are decoration that no touch reaches or moves. At rest the dice do not move (only the candlelight on
 ##   them does). In the entrance they come out of the dark with their pool where they rest; nothing rolls in, rocks or
 ##   rattles, and the menu makes no dice sound before Play. Their one motion is the throw after Play's release, and the
 ##   match opens when it ends (pushed). Held, the throw is not shown; its haptic and sound are still asked for (the
@@ -50,6 +52,7 @@ signal cue(sound: String, db: float)   # a sound is due now: the dice thrown (Pl
 signal skipped  # a touch ended the entrance
 
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: main-thread loads are timed for the readout
+const Kit = preload("res://ui/kit.gd")   # Stage 11b: PLAY's gold frame is the kit's
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
 const ART := "res://assets/art/room/"
 const SIN_ART := "res://assets/art/runtime/sins/%s.png"
@@ -99,6 +102,11 @@ const DICE_ART := "res://assets/art/runtime/dice/%s.png"
 const TITLE_PT := [53.5, 70.5]   # the title's two lines ("GAMBIT" 300 pt wide, "SINNERS'" at 0.76 of its size)
 const TITLE_GAP := 8.0     # between the first line's foot and the second line's capitals
 const PLAY_PT := 34.0      # "PLAY" under the dice
+## Stage 11b: PLAY's button, the kit's gold frame under the word, and Play's tap area: x and width, and its top and height
+## from the safe bottom. Centered on the word (its slot, bot - 110, 40 tall); 48 tall so its foot meets the links' row
+## (bot - 66) with no overlap and the word's capitals (27 pt) clear its rim; 180 wide so the fleur ends (Kit.FRAME_WOOD
+## of its height each) leave the word's 90 pt on the wood.
+const PLAY_FRAME := Rect2(106.5, -114.0, 180.0, 48.0)
 const LINK_PT := 13.0      # the three links' words
 const LINK_WORD := Rect2(0, 4, 0, 20)     # a link's word in its tap area: from its top, and its height (centered on the anchor's x)
 const LINK_RULE := Rect2(-36, 25, 72, 72.0 * 109.0 / 464.0)   # ... and its rule and ornament (divider_fleur.png, 464 x 109), from the anchor's x and the tap area's top
@@ -595,12 +603,8 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionar
 	# the dice, their pool and the candles are further up it.
 	for i in mids.size():
 		add.call(LABELS[i], Rect2(mids[i] - LINK_LABEL_W / 2.0, bot - 66.0 + LINK_WORD.position.y, LINK_LABEL_W, LINK_WORD.size.y), "center", 0.0, "mix", "lettering", ART + LABELS[i] + ".png")
-	# Play's tap area: the dice and the word. The sheet's rect, grown to take in each die at rest, turned, so a die never
-	# lies outside it (Ben, 2026-12-03: grow the tap area to cover all three dice rather than move them)
-	var play := Rect2(86.5, ty + 14.0, 220, bot - 70.0 - (ty + 14.0))
-	for d in DICE:
-		play = play.merge(die_bounds(d, ty))
-	add.call("ui_play", play, "center", 0.0, "mix", "ui", "", false)
+	# Play's tap area: the word's gold frame alone (Stage 11b, Ben's card "Separate them (Rec.)"); the dice are not in it
+	add.call("ui_play", Rect2(PLAY_FRAME.position.x, bot + PLAY_FRAME.position.y, PLAY_FRAME.size.x, PLAY_FRAME.size.y), "center", 0.0, "mix", "ui", "", false)
 	for i in mids.size():
 		add.call(LINKS[i], Rect2(edges[i], bot - 66.0, edges[i + 1] - edges[i], 44), "center", 0.0, "mix", "ui", "", false)
 		a["link %d" % i] = Vector2(mids[i], bot - 44.0)
@@ -850,7 +854,7 @@ func _build() -> void:
 				table_pic = art
 			"lettering":
 				# a painted piece: its picture reaches LETTER_BLEED past the slot's rect, and its file has that shape. What a
-				# press moves (look) turns about the piece's tap area's center, as the dice do about Play's.
+				# press moves (look) turns about the piece's tap area's center.
 				var tex := _tex(sl.src)
 				var mask := _tex(sl.src.trim_suffix(".png") + "_mask.png")
 				var tap: String = LETTER_TAP.get(sl.name, "")
@@ -859,6 +863,17 @@ func _build() -> void:
 				_fill(n, look)
 				if tap != "":
 					look.pivot_offset = slot_of(table, tap).rect.get_center() - sl.rect.position
+				if sl.name == "ui_play_label":
+					# Stage 11b: PLAY's button, the kit's gold frame under the word, in what a press moves (so it dips and
+					# shrinks with the word) at Play's tap area; drawn before the word, so the word lies on its wood
+					var frame := Panel.new()
+					frame.name = "frame"
+					frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					Kit.panel(frame, "frame_gold")
+					look.add_child(frame)
+					var fr: Rect2 = slot_of(table, "ui_play").rect
+					frame.position = fr.position - sl.rect.position
+					frame.size = fr.size
 				var pic := _picture(look, tex)
 				pic.name = "picture"
 				pic.position = -Vector2.ONE * LETTER_BLEED
@@ -1374,8 +1389,8 @@ func _redraw() -> void:
 
 ## A die now, about its rest: {offset: its picture, points in the room; turn: degrees; scale: Vector2; light; ground:
 ## where its shadow lies on the table, points; shade: the shadow's size; shade_a: its strength}. i: its place in DICE.
-## At rest it does not move (Stage 11a: the dice are still until Play); what moves it is a press on Play (the dice and
-## the word as one) and the throw after Play's release. In the entrance it comes out of the dark where it rests (_apply,
+## At rest it does not move (Stage 11a: the dice are still until Play); since Stage 11b a press on Play (the word alone)
+## does not move it either: what moves it is the throw after Play's release. In the entrance it comes out of the dark where it rests (_apply,
 ## by the entrance's pool), never from elsewhere.
 func die_pose(i: int) -> Dictionary:
 	var sl: Dictionary = slot_of(table, DICE[i][0])
@@ -1386,11 +1401,6 @@ func die_pose(i: int) -> Dictionary:
 	var grow := Vector2.ONE
 	var shade := 1.0
 	var shade_a := 1.0
-	# pressed: Play's thing is the dice and the word, and they shrink about the tap area's center
-	var look := press_look("ui_play")
-	var mid: Vector2 = slot_of(table, "ui_play").rect.get_center()
-	offset += (c - mid) * (float(look.scale) - 1.0) + Vector2(0.0, look.dip)
-	grow *= float(look.scale)
 	if push_at >= 0.0:
 		# the throw: a lift, the shadows spreading; then up the screen toward the viewer, one turn, the shadows left behind
 		var u: float = clock - push_at
@@ -1403,7 +1413,7 @@ func die_pose(i: int) -> Dictionary:
 		turn += 360.0 * THROW_TURNS * v
 		shade = 1.0 + 0.35 * lift + 0.4 * v
 		shade_a = (1.0 - 0.4 * lift) * (1.0 - v)
-	return {"offset": offset + ground, "turn": turn, "scale": grow, "light": float(look.light), "ground": ground, "shade": shade, "shade_a": shade_a}
+	return {"offset": offset + ground, "turn": turn, "scale": grow, "light": 1.0, "ground": ground, "shade": shade, "shade_a": shade_a}
 
 
 ## A flame at the clock: [turn in degrees, taller by, brightness]. The slow waver (7.3, 11.9, 17.1 s) and a small quick
@@ -1508,6 +1518,9 @@ func _apply() -> void:
 		m.set_shader_parameter("alpha", play_alpha() if name == "ui_play_label" else text_a)
 		if name == "ui_play_label":
 			m.set_shader_parameter("shine_at", shine_pos())
+			# the frame: the kit's pressed look (15% darker, Kit.PRESSED) as the press goes in, and the word's fades
+			var fp: float = lerpf(1.0, Kit.PRESSED, press_amount(lt.tap))
+			lt.look.get_node("frame").modulate = Color(fp, fp, fp, play_alpha())
 		if lt.rule != null:
 			var rl: float = RULE_TINT * float(look.light)   # under 1 when held too: a plain multiply never clips it
 			lt.rule.visible = not off

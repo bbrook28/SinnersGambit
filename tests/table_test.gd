@@ -1590,7 +1590,7 @@ func test_room() -> void:
 		"candle_right_body": [330.549, 473, 50.902, 145, 0, "mix"], "candle_right_flame": [342.457, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.042, 431.205, 70.048, 70.048, 0, "add"],
 		"dice_five": [110, 612, 72, 72, 0, "mix"], "dice_two": [226, 630, 72, 72, 0, "mix"], "dice_skull": [172, 586, 72, 72, 0, "mix"],
 		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
-		"ui_play": [86.5, 576.637, 220, 171.363, 0, "mix"],   # the sheet's 586 and 162, grown to take in the skull at rest, turned (Ben, 2026-12-03)
+		"ui_play": [106.5, 704, 180, 48, 0, "mix"],   # Stage 11b: PLAY's gold frame alone (Room.PLAY_FRAME); until then the dice and the word
 		"ui_how_to_play": [16, 752, 119.887, 44, 0, "mix"], "ui_last_match_log": [135.887, 752, 134.575, 44, 0, "mix"], "ui_test_notes": [270.462, 752, 106.538, 44, 0, "mix"],
 		"ui_version": [96.5, 796, 200, 22, 0, "mix"]}
 	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 774), "link 1": Vector2(203.175, 774), "link 2": Vector2(335.225, 774), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
@@ -1643,8 +1643,8 @@ func test_room() -> void:
 	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top: grown
 	# past the sheet's to take in the dice at rest, turned, since 2026-12-03), the
 	# three links (w, w, w, h, top), the wicks (left, right), the crown, the title's bottom
-	var lines := {"iphone": [572, 220, 171, 577, 120, 135, 107, 44, 752, 412, 473, 202, 196], "iphone17": [588, 225, 175, 593, 123, 138, 109, 45, 772, 425, 487, 210, 202],
-		"iphone_max": [647, 246, 192, 652, 134, 151, 119, 49, 848, 468, 536, 233, 215]}
+	var lines := {"iphone": [572, 180, 48, 704, 120, 135, 107, 44, 752, 412, 473, 202, 196], "iphone17": [588, 184, 49, 723, 123, 138, 109, 45, 772, 425, 487, 210, 202],
+		"iphone_max": [647, 202, 54, 794, 134, 151, 119, 49, 848, 468, 536, 233, 215]}
 	for device in TableScreen.SUPPORTED:
 		var d: Dictionary = TableScreen.DEVICES[device]
 		var u: float = d.w / 393.0
@@ -1669,10 +1669,10 @@ func test_room() -> void:
 				rules.append("%s %s" % [nm, str(r)])
 		if tb.anchors["wick left"].y >= tb.mid:
 			rules.append("the left wick below the middle")
-		# every die at rest, turned, lies inside Play's tap area (Ben, 2026-12-03: the tap area grows to cover the dice)
+		# Stage 11b (Ben's card "Separate them (Rec.)"): no die's middle is in Play's tap area, which is PLAY's frame alone
 		for dd in Room.DICE:
-			if not play.grow(0.001).encloses(Room.die_bounds(dd, tb.table_y)):
-				rules.append("%s outside Play's tap area" % dd[0])
+			if play.has_point(Room.die_bounds(dd, tb.table_y).get_center()):
+				rules.append("%s in Play's tap area" % dd[0])
 		if absf(l0.end.x - l1.position.x) > 0.001 or absf(l1.end.x - l2.position.x) > 0.001:
 			rules.append("the links do not meet")
 		if Room.slot_of(tb, "ui_title").rect.position.y < d.t / u or Room.slot_of(tb, "ui_version").rect.end.y > d.h / u - d.b / u + 0.001:
@@ -1822,8 +1822,11 @@ func test_room() -> void:
 			elif lt.mat.get_shader_parameter("dim") != 1.0:
 				letter_bad.append("%s is dimmed" % nm)
 		var title_at: Rect2 = Room.slot_of(room.table, "ui_title").rect
-		var play_at: Rect2 = Room.slot_of(room.table, "ui_play_label").rect
-		if title_at.end.y > room.table.anchors["eye socket L"].y or not Room.slot_of(room.table, "ui_play").rect.grow(0.001).encloses(play_at):
+		# PLAY's inked letters (its file's opaque part) inside its tap area, the gold frame (Stage 11b)
+		var play_pic: Control = room.letters.ui_play_label.pic
+		var play_ink: Rect2 = play_pic.get_meta("inked", Rect2())
+		var play_at := Rect2(Room.slot_of(room.table, "ui_play_label").rect.position + play_pic.position + play_ink.position, play_ink.size)
+		if title_at.end.y > room.table.anchors["eye socket L"].y or play_ink.size.x <= 0.0 or not Room.slot_of(room.table, "ui_play").rect.grow(0.001).encloses(play_at):
 			letter_bad.append("the title ends under the Master's eyes, or PLAY is outside its tap area")
 		# the shine is measured across PLAY's inked width, read from the file: inside the picture and narrower than it
 		var inked: Rect2 = room.letters.ui_play_label.pic.get_meta("inked", Rect2())
@@ -2102,11 +2105,9 @@ func press_seen(key: String) -> Array:
 	if lt.pic.modulate != Color.WHITE or absf(lt.look.scale.y - out[1]) > 0.0001:
 		return [-1.0, -1.0, -1.0]
 	if key == "play":
-		for nm in room.dice_pics:
-			var p: Control = room.dice_pics[nm]
-			# a die's light is its own material's (Room.DIE_SHADER: warm, its color kept), never its modulate
-			if absf(float(p.material.get_shader_parameter("light")) - out[0]) > 0.0001 or p.modulate != Color.WHITE or absf(p.scale.x - out[1]) > 0.0001 or absf(p.scale.y - out[1]) > 0.0001:
-				return [-1.0, -1.0, -1.0]
+		# Stage 11b (Ben's card "Separate them (Rec.)"): only the word and its gold frame are pressed; the dice stay at rest
+		if not dice_at_rest() or lt.look.get_node_or_null("frame") == null:
+			return [-1.0, -1.0, -1.0]
 		return out
 	if lt.rule.get_parent() != lt.look or absf(lt.rule.modulate.r - h.Room.RULE_TINT * out[0]) > 0.0001 or lt.rule.modulate.r > 1.0:
 		return [-1.0, -1.0, -1.0]
@@ -2118,7 +2119,8 @@ func press_seen(key: String) -> Array:
 ## helper once (press.wav, 10 ms); the others stay as they are. Held, it stays so; the finger slid off, it goes back and
 ## nothing else happens; let go off it, nothing is opened. While nothing may move (headless, as with Reduce Motion or
 ## still) the look is the brighter one only, and the room, which is drawn once when held, asks for a new draw. With
-## motion on it also dips 2 points and shrinks to 0.97 about its tap area's center (the dice with the word), and is back
+## motion on it also dips 2 points and shrinks to 0.97 about its tap area's center (since Stage 11b PLAY's word and gold
+## frame, not the dice), and is back
 ## exactly at rest 0.12 s after it is let go. A link that is off gives nothing.
 func test_press() -> void:
 	var Room = preload("res://ui/room.gd")
@@ -2229,15 +2231,13 @@ func test_press() -> void:
 		if h.fx_n != n0 + 1 or h.fx_last != ["press", 10]:
 			bad.append("%s down: %d asked" % [key, h.fx_n - n0])
 		if key == "play":
-			# each die's picture where the shrink about the tap area's center and the dip put it; its slot node at its rect
-			var mid: Vector2 = Room.slot_of(room.table, "ui_play").rect.get_center()
-			for d in Room.DICE:
-				var sl: Dictionary = Room.slot_of(room.table, d[0])
-				var pic: Control = room.dice_pics[d[0]]
-				var drawn: Vector2 = pic.get_global_transform() * pic.pivot_offset / room.stage.scale.x
-				var want_at: Vector2 = sl.rect.get_center() + (sl.rect.get_center() - mid) * (Room.PRESS_SCALE - 1.0) + Vector2(0, Room.PRESS_DIP)
-				if (drawn - want_at).length() > 0.01 or room.nodes[d[0]].position != sl.rect.position or absf(room.nodes[d[0]].rotation - deg_to_rad(sl.turn)) > 0.0001:
-					bad.append("%s drawn at %s, not %s" % [d[0], str(drawn), str(want_at)])
+			# Stage 11b: a press on PLAY moves its word and frame only; the dice stay at rest, and the frame is the kit's
+			# pressed tone
+			if not dice_at_rest():
+				bad.append("play down: the dice moved")
+			var fm: Color = room.letters.ui_play_label.look.get_node("frame").modulate
+			if absf(fm.r - Kit.PRESSED) > 0.001:
+				bad.append("play down: the frame's tone %.3f, not the kit's pressed %.2f" % [fm.r, Kit.PRESSED])
 		slide(away)
 		touch(away, false)
 		var let_go: float = room.pressed[th[1]].off_at
@@ -2258,7 +2258,7 @@ func test_press() -> void:
 					bad.append("%s not exactly at rest" % nm)
 		if not h.main_menu.visible or not can_tap("play"):
 			bad.append("%s: something opened" % key)
-	check("press, motion on: a touch down dips each thing 2 points, shrinks it to 0.97 about its tap area's center and is 25%% brighter, in that call, asking once; the dice move with PLAY; let go, it eases out and is exactly at rest 0.12 s later (%s)" % "; ".join(bad.slice(0, 4)),
+	check("press, motion on: a touch down dips each thing 2 points, shrinks it to 0.97 about its tap area's center and is 25%% brighter, in that call, asking once; the dice stay still (Stage 11b); let go, it eases out and is exactly at rest 0.12 s later (%s)" % "; ".join(bad.slice(0, 4)),
 		bad.is_empty() and room.running and Room.PRESS_DIP == 2.0 and Room.PRESS_SCALE == 0.97 and Room.PRESS_BACK_S == 0.12)
 	# Play with Reduce Motion on (Ben, 2026-12-01: "Reduce Motion should only remove movement, never sound or haptics"):
 	# the room is held, so there is no throw and the menu goes at once, but the throw's 25 ms haptic and the roll's sound
@@ -2631,7 +2631,7 @@ func test_motion() -> void:
 	check("a skip touch on Play 0.30 s in: the menu is finished at once, the Master bowing (frame %d, then %d), and the touch is not a press: no press look, sound or haptic, and its release throws nothing (%s, %s, %s)" % [f0, room.master_frame(), str(skip_down), str(skip_up), str(bowing)],
 		skip_down and skip_up and bowing and skips[0] == 2)
 	touch(centre("play"), true)
-	var press_ok: bool = h.fx_n == n0 + 1 and h.fx_last == ["press", 10] and absf(room.dice_pics.dice_five.scale.x - Room.PRESS_SCALE) < 0.0001
+	var press_ok: bool = h.fx_n == n0 + 1 and h.fx_last == ["press", 10] and absf(room.letters.ui_play_label.look.scale.x - Room.PRESS_SCALE) < 0.0001 and room.dice_pics.dice_five.scale.x == 1.0
 	touch(centre("play"), false)
 	check("then the next touch on Play is a press, and its release throws the dice from where they rest", press_ok and room.push_at >= 0.0 and h.fx_last == ["", 25]
 		and room.die_pose(0).ground == Vector2.ZERO and room.die_pose(0).turn == 0.0 and settled.call() and skips[0] == 2)
@@ -7408,10 +7408,11 @@ func _texts_deep(n: Node) -> Array:
 	return n.find_children("*", "Label", true, false).map(func(l): return l.text)
 
 
-## Stage 11a (Ben, 2026-12-10, "One button, dice still (Rec.)" and "Keep the throw (Rec.)"): with motion on, after the
-## entrance, a pushed touch (down and up through the viewport, as on a phone) on the word PLAY, and one on the dice, each
-## presses Play: the dice are thrown (they move only now) and setup opens when the throw ends. On the iPhone and the
-## iPhone Max.
+## Stage 11b (Ben's card after 0.35.1, "Separate them (Rec.)", replacing 11a's "One button, dice still"; "Keep the throw
+## (Rec.)" stands): with motion on, after the entrance, a pushed touch (down and up through the viewport, as on a phone)
+## on each die does nothing (no press, no sound or haptic, no throw, the dice at rest, the menu stays); one on the word
+## PLAY throws the dice (they move only now) and setup opens when the throw ends. PLAY wears the kit's gold frame. On the
+## iPhone and the iPhone Max.
 func test_stage11a_play() -> void:
 	var Room = preload("res://ui/room.gd")
 	var bad := []
@@ -7421,21 +7422,25 @@ func test_stage11a_play() -> void:
 		await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], int(d.h * 2), int(d.w * 2))
 		h.animate = true
 		h.reduce_motion = false
-		for target in ["ui_play_label", "dice_five", "dice_skull", "dice_two"]:
-			h.main_menu.visible = true
-			h._refresh()
-			await frames(2)
-			var room = h.room
-			room._process(Room.ENTER_S + 0.1)   # past the entrance (or none): a touch now is a press, not a skip
-			if room.entering() or not room.running:
-				bad.append("%s %s: the room not running past its entrance" % [device, target])
-				continue
+		h.main_menu.visible = true
+		h._refresh()
+		await frames(2)
+		var room = h.room
+		room._process(Room.ENTER_S + 0.1)   # past the entrance (or none): a touch now is a press, not a skip
+		if room.entering() or not room.running:
+			bad.append("%s: the room not running past its entrance" % device)
+			continue
+		var frame: Control = room.letters.ui_play_label.look.get_node_or_null("frame")
+		if frame == null or frame.get_meta("piece", "") != "frame_gold":
+			bad.append("%s: PLAY has no gold frame" % device)
+		for target in ["dice_five", "dice_skull", "dice_two", "ui_play_label"]:
 			var r: Rect2 = Room.slot_of(room.table, target).rect
 			var at: Vector2 = h.global_position - Vector2(h.safe_l, h.safe_t) + r.get_center() * h.pt_k
-			if not h.btn.play.get_global_rect().has_point(at):
-				bad.append("%s %s: its middle %s is outside Play's tap area %s" % [device, target, str(at), str(h.btn.play.get_global_rect())])
+			var in_play: bool = h.btn.play.get_global_rect().has_point(at)
 			var still_before: bool = dice_at_rest()
+			var n0: int = h.fx_n
 			touch(at, true)
+			var pressed: bool = room.press_amount("ui_play") > 0.0
 			touch(at, false)
 			await frames(1)
 			var thrown: bool = room.push_at >= 0.0 and h.main_menu.visible and not can_tap("deal")
@@ -7443,12 +7448,15 @@ func test_stage11a_play() -> void:
 			var moving: bool = not dice_at_rest()
 			room._process(Room.PUSH_S)
 			await frames(2)
-			if not (still_before and thrown and moving and not h.main_menu.visible and can_tap("deal")):
-				bad.append("%s %s: still before %s, thrown %s, dice moving %s, setup %s" % [device, target, still_before, thrown, moving, can_tap("deal")])
+			if target.begins_with("dice"):
+				if in_play or pressed or thrown or moving or h.fx_n != n0 or not h.main_menu.visible or room.push_at >= 0.0:
+					bad.append("%s %s: in Play's area %s, pressed %s, thrown %s, moving %s, feedback %d, menu %s" % [device, target, in_play, pressed, thrown, moving, h.fx_n - n0, h.main_menu.visible])
+			elif not (in_play and pressed and still_before and thrown and moving and not h.main_menu.visible and can_tap("deal")):
+				bad.append("%s PLAY: in its area %s, pressed %s, still before %s, thrown %s, dice moving %s, setup %s" % [device, in_play, pressed, still_before, thrown, moving, can_tap("deal")])
 	TableScreen.fake_device = ""
 	h.animate = false
 	h._refresh()
-	check("11a Play, motion on: a pushed touch on the word PLAY and on each die, on the iPhone and the iPhone Max, throws the dice (still before, moving after) and opens setup when the throw ends (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())
+	check("11b Play, motion on: on the iPhone and the iPhone Max PLAY wears the gold frame; a pushed touch on each die does nothing (no press, feedback, throw or move); one on the word PLAY throws the dice (still before, moving after) and opens setup when the throw ends (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())
 
 
 ## Stage 11a (Ben's card "The turn's total change (Rec.)"): the big number is the turn's total change and counts live

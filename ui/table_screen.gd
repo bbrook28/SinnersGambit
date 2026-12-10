@@ -7862,7 +7862,8 @@ func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
 ## The main menu, over the room: each piece at its rect of the room's slot table (Room.layout, the ui_* slots: points of
 ## a 393-wide screen from the screen's top-left). No piece has a box: the room is the picture, and it draws the
 ## lettering itself (the title, "PLAY", the links' words with their rule and ornament: painted pieces in its slots).
-## - Play: a tap area over the dice and the word (a Button under the key play that draws nothing).
+## - Play: a tap area over the word and its gold frame (a Button under the key play that draws nothing; the room draws
+##   the frame). Since Stage 11b the dice are not in it (Ben's card "Separate them (Rec.)"): a touch on them does nothing.
 ## - The links: each a tap area that draws nothing, over its piece in the room. A link that is off (Last match with no
 ##   last match) is told to the room, which dims its piece and leaves out its rule and ornament.
 ## - The version beneath, above the home bar: live text.
@@ -7883,7 +7884,7 @@ func _fill_main() -> void:
 	menu_col = Control.new()
 	menu_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(main_menu, menu_col, Rect2(0, 0, size.x / pt_k, size.y / pt_k))
-	# Play: the tap area over the dice and the word (the room draws both); a Button under the key "play", so a tap is a tap
+	# Play: the tap area over the word and its gold frame (the room draws both); a Button under the key "play", so a tap is a tap
 	var play := _pb_button("play", "", _on_play)
 	_flat(play)
 	play.set_meta("words", "PLAY")
