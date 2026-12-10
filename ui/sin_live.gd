@@ -6,8 +6,9 @@
 ## The timeline: the idle loops; every GAP seconds, rounded up to the moment the idle is back at its frame 0, the gesture
 ## plays once, then the idle goes on from resume_idle_at. The timeline starts as if a gesture had just ended (idle at
 ## resume_idle_at) and repeats at the end of a gesture, so its repeat is the same seam as any gesture's end.
-## Two tiers (Ben's brief, 2026-12-03, kept from picker v2): "blend" (newer phones) draws the frame due now mixed with the
-## next by how far the clock is between them; "step" (A10 and older) draws the frame due now.
+## Frames: every phone draws the frame due now (Stage 11a: the blend tier, which mixed it with the next by how far the
+## clock was between them, read as a double image while they moved; Ben, after 0.35.0: "The sin animations are still
+## blurry during movement"). The two tiers below are the puppet's only (Wrath).
 ## Memory: a frame is 640 x 820 RGBA, 2.1 MB in memory, and a Sin has up to 48, so only the Sin in view has its frames in
 ## memory: focus(sin) loads that Sin's on a thread and lets every other Sin's go. Until they are all in, its window draws
 ## its rest frame (idle_00, which each Sin keeps loaded) and its clock waits, so it starts at the frame after idle_00.
@@ -25,16 +26,8 @@ const ROOT := "res://assets/art/runtime/sins/live/"
 const GAP := [5.0, 9.0]   # seconds of idle between gestures, uniform (Lust's rule from picker v2), then rounded up as above
 const SEED := 7
 const SPAN_S := 600.0     # the timeline's gestures cover this long, then it repeats
-const BLEND := """shader_type canvas_item;
-uniform sampler2D next_frame : filter_linear_mipmap;   // Stage 10a: as the frame due now is drawn (the window's mipmaps)
-uniform float mix_t = 0.0;
-varying vec4 tint;
-void vertex() { tint = COLOR; }
-void fragment() { COLOR = mix(texture(TEXTURE, UV), texture(next_frame, UV), mix_t) * tint; }
-"""
 
-static var tier := ""            # "blend" or "step": set from the device the first time it is asked
-static var shader: Shader
+static var tier := ""            # the puppet's: "blend" (posed every frame) or "step" (in steps of 1 / step_fps), from the device the first time it is asked
 static var players := {}         # sin -> its player
 static var focused := ""         # the Sin whose frames are loaded or loading ("" for none)
 static var last_frame := -1      # the process frame the clock and the loads last moved on
@@ -78,13 +71,6 @@ static func blend() -> bool:
 	if tier == "":
 		tier = "blend" if blend_for(OS.get_name(), OS.get_model_name()) else "step"
 	return tier == "blend"
-
-
-static func blend_shader() -> Shader:
-	if shader == null:
-		shader = Shader.new()
-		shader.code = BLEND
-	return shader
 
 
 ## The player of a Sin, made the first time it is asked (its play list read and its timeline laid out).
@@ -304,14 +290,14 @@ func tex_at(n: int) -> Texture2D:
 	return frames.get(name_at(n), rest)
 
 
-## [the frame to draw, the frame after it, how far between them (0 on the step tier)]; the rest frame until every frame
-## is in. A puppet's window draws the puppet node instead, and this, its still, under it while it is not shown.
+## [the frame to draw, the frame after it, how far between them: always 0, the frame due now alone (Stage 11a)]; the rest
+## frame until every frame is in. A puppet's window draws the puppet node instead, and this, its still, under it while it is not shown.
 func now() -> Array:
 	if puppet or not ready():
 		return still()
 	var x: float = t * fps
 	var n := int(floor(x))
-	return [tex_at(n), tex_at(n + 1), x - n if blend() else 0.0]
+	return [tex_at(n), tex_at(n + 1), 0.0]
 
 
 ## Held (still, headless, Reduce Motion), or not in view: idle frame 0.

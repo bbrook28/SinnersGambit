@@ -351,6 +351,17 @@ func test_live() -> void:
 		var p = SinLive.of(sin)
 		p.load_now()
 		var bad := []
+		# Stage 11a (Ben, after 0.35.0: "The sin animations are still blurry during movement"): the frame due now alone on
+		# every tier, never two frames mixed
+		var was_tier: String = SinLive.tier
+		for tr in ["blend", "step"]:
+			SinLive.tier = tr
+			p.t = (p.starts[0] if not p.starts.is_empty() else 0) / p.fps + 0.5 / p.fps   # half way between two frames
+			var f: Array = p.now()
+			if f[2] != 0.0 or f[0] != p.tex_at(int(floor(p.t * p.fps))):
+				bad.append("the %s tier mixes frames (%.2f)" % [tr, f[2]])
+		SinLive.tier = was_tier
+		p.t = 0.0
 		if p.broken or not p.ready() or p.frames.size() != files[sin]:
 			bad.append("%d of %d frames loaded" % [p.frames.size(), files[sin]])
 		var L: int = p.idle.size()

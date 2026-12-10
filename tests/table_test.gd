@@ -6394,9 +6394,8 @@ func test_stage10a() -> void:
 	var arch = TableScreen._Arch.new()
 	var filt: int = arch.texture_filter
 	arch.free()
-	var shader_mips: bool = TableScreen.SinLive.BLEND.contains("next_frame : filter_linear_mipmap")
-	check("10a: every moving window's frame, layer and still has mipmaps (%d files, without: %s), the window draws with them (%d), and so does the blend's next frame (%s)" % [files.size(), str(no_mips.slice(0, 4)), filt, str(shader_mips)],
-		files.size() > 200 and no_mips.is_empty() and filt == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and shader_mips)
+	check("10a: every moving window's frame, layer and still has mipmaps (%d files, without: %s), and the window draws with them (%d)" % [files.size(), str(no_mips.slice(0, 4)), filt],
+		files.size() > 200 and no_mips.is_empty() and filt == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
 	# the readout: off by default; on and off on the Test notes card, saved
 	var notes_was: bool = TableScreen.test_notes
 	TableScreen.test_notes = true

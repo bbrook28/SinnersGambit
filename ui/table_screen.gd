@@ -5349,17 +5349,13 @@ class _Arch extends Control:
 		return pts
 	## A Sin's living portrait (ui/sin_live.gd), on the Sin pick only: live_sin's frames drawn in place of tex, moving
 	## while it is the Sin in view (SinLive.focused) unless live_hold (still, headless, Reduce Motion), else its idle
-	## frame 0. Its still (tex) if the Sin's frames are missing. On the blend tier the shader mixes the frame due now with
-	## the next one. A puppet Sin (Wrath, Stage 2) draws its puppet node (ui/sin_puppet.gd) while it moves, behind this
+	## frame 0. Its still (tex) if the Sin's frames are missing. The frame due now alone (Stage 11a: no blend). A puppet Sin (Wrath, Stage 2) draws its puppet node (ui/sin_puppet.gd) while it moves, behind this
 	## window's own drawing (the edge); else its still. The node is made when its layers are in and freed when it stops.
 	var live_sin := ""
 	var live := false:
 		set(v):
 			live = v
 			set_process(v)
-			if v and SinLive.blend():
-				material = ShaderMaterial.new()
-				material.shader = SinLive.blend_shader()
 	var live_hold := true
 	var hold_tex := false   # the table (Stage 9): held, it draws its still (tex), not the frames' rest frame
 	var puppet: Node2D
@@ -5399,13 +5395,8 @@ class _Arch extends Control:
 				pass   # the puppet node draws the picture
 			elif lp != null and not lp.broken and not (hold_tex and live_hold and tex != null):
 				var f: Array = lp.now() if not live_hold and SinLive.focused == live_sin else lp.still()
-				if material is ShaderMaterial:
-					material.set_shader_parameter("next_frame", f[1])
-					material.set_shader_parameter("mix_t", f[2])
 				draw_texture_rect(f[0], Rect2(Vector2.ZERO, size), false)
 			elif tex != null:
-				if material is ShaderMaterial:
-					material.set_shader_parameter("mix_t", 0.0)   # the still alone (a held table window: Stage 9)
 				draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
 			elif fill.a > 0.0:
 				draw_colored_polygon(arch(0.0), fill)
