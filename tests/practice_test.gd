@@ -15,6 +15,7 @@ const ORDER := ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08", "r1s", "
 	"s26", "s27", "s28", "s29", "r8w", "s32", "s33", "r8s"]   # then "end", a wait for the match to end
 
 var only := ""
+var stolen := -1   # the Bite lesson's "STOLE n", read at s28 by play()
 
 
 func _initialize() -> void:
@@ -81,6 +82,8 @@ func play(strike := "points", bite := false, stop := "") -> Array:
 		if str(st.kind) != "card" or pr.card == null:
 			await _game_wait(0.1)   # a rival's turn plays on the game's clock
 			continue
+		if id == "s28":
+			stolen = pr._stolen()
 		if st.get("read", false):
 			pr.tapped()
 		else:
@@ -127,6 +130,21 @@ func test_order_and_win() -> void:
 	check("1070 against 1040 (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.seats[1].points == 1070 and h.s.seats[0].points == 1040)
 	check("the win page has Play a real match (gold), Practice again, Main menu", can_tap("practice_real") and can_tap("practice_again") and can_tap("practice_main"))
 	check("... and the practice's line", _texts(h).has("Practice done. Tips will help in your first real match."))
+	# Stage 11e (Ben's card "Fix it (Rec.)"): TOOK and LOST count the Bite and the Strike as in a real match, the jump to
+	# round 8 included (its points are set, the log goes on)
+	var ws: Array = h.win_stats()
+	var strike_loss: int = int(h.s.cfg.strike_loss)
+	check("the Bite stole something (%d)" % stolen, stolen > 0)
+	check("Gluttony TOOK the Bite's %d (stats %s)" % [stolen, str(ws)], int(ws[Practice.ME].took) == stolen)
+	check("Wrath LOST the Bite's %d" % stolen, int(ws[0].lost) == stolen)
+	check("Wrath TOOK Strike's %d, Gluttony LOST it" % strike_loss, int(ws[0].took) == strike_loss and int(ws[Practice.ME].lost) == strike_loss)
+	var cells := {}
+	for l in h.page.find_children("*", "Label", true, false):
+		if l.has_meta("win_cell"):
+			var row: Node = l.get_parent().get_parent()
+			cells["%d:%s" % [int(row.get_meta("win_row")), l.get_meta("win_cell")]] = l.text
+	check("the page reads Gluttony TOOK +%d (%s)" % [stolen, str(cells)], cells.get("%d:TOOK" % Practice.ME, "") == "+%d" % stolen)
+	check("the page reads Wrath LOST −%d" % stolen, cells.get("0:LOST", "") == "−%d" % stolen)
 	var c := ConfigFile.new()
 	c.load(TableScreen.settings_path)
 	check("every tip counts as seen after the practice", TableScreen.TIPS.all(func(k): return bool(c.get_value("prompts", k, false))))

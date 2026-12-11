@@ -381,7 +381,11 @@ func _jump() -> void:
 	st.turn = 0
 	st.turn_count = 7 * 3
 	st.seats[0].spark_used = false
+	# the match's log goes on through the jump (Stage 11e, Ben's card "Fix it (Rec.)"): the win page's TOOK, LOST and
+	# FALLS are read from it (TableScreen.win_stats), so the lessons' Strike, Bite and fall count as in a real match
+	var kept = t.log
 	t.practice_table(st)
+	t.log = kept
 	t._on_ready()
 
 
