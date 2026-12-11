@@ -9826,6 +9826,10 @@ func _tip_check() -> void:
 	tip_hit = []
 
 
+const TIP_GAP := 6.0   # points between the tip strip's corner ornaments and its coin or words, the same on both sides (Stage 11e)
+const TIP_GAP_Y := 2.0   # ... and between its rim and its words' line box, above and below
+
+
 ## The tip strip (the storyboard's p1 to p7): a pewter "i" coin and the tip's words on the kit's pewter panel, over the
 ## hint line (the ability tip at the top, clear of the target card). It takes no taps; the next tap anywhere closes it.
 func _tip_show(k: String, words: String) -> void:
@@ -9838,7 +9842,6 @@ func _tip_show(k: String, words: String) -> void:
 	pt_on = true
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Kit.panel(pc, "panel_pewter", Vector2(12, 8) * pt_k, null, pt_k)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", px(10))
@@ -9854,7 +9857,6 @@ func _tip_show(k: String, words: String) -> void:
 	var w_pt: float = lay.w - 2.0 * 16.0
 	var l := _garamond_label(words, 16, BONE)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = (w_pt - 24.0 - INFO_D - 10.0) * pt_k
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(l)
 	pt_on = was_on
@@ -9862,7 +9864,20 @@ func _tip_show(k: String, words: String) -> void:
 	pc.set_meta("words", words)
 	add_child(pc)
 	move_child(pc, view_root.get_index() + 1)
-	var h: float = pc.get_combined_minimum_size().y
+	# Stage 11e: the coin and the words sit inside the frame's inner edge, TIP_GAP clear of the corner ornaments on both
+	# sides (they ran under the right one) and TIP_GAP_Y clear of the rim above and below (a third line sat on it). The ornaments shrink with a short strip (Kit.panel_reach), and the strip's
+	# height comes from the words' wrap, so the first pass takes the ornaments at the strip's tallest (full size) and the
+	# second at the height that gave: the words can only get wider, so the strip only gets shorter and its ornaments
+	# smaller, and the words stay inside.
+	var h := 0.0
+	for pass_n in 2:
+		var sz := Vector2(w_pt * pt_k, h if pass_n > 0 else INF)
+		var side: float = Kit.panel_reach(sz, pt_k) + TIP_GAP * pt_k
+		Kit.panel(pc, "panel_pewter", Vector2(side, Kit.panel_rim(sz, pt_k) + TIP_GAP_Y * pt_k), null, pt_k)
+		l.custom_minimum_size.x = w_pt * pt_k - 2.0 * side - (INFO_D + 10.0) * pt_k
+		for c in [l, row, pc]:
+			c.update_minimum_size()   # the row's and the panel's cached minimum sizes would keep the words' last wrap
+		h = pc.get_combined_minimum_size().y
 	var y: float = (lay.hint.end.y * pt_k - h) if k != "ability" else 6.0 * pt_k
 	pc.position = Vector2(16.0 * pt_k, maxf(0.0, y))
 	pc.size = Vector2(w_pt * pt_k, h)

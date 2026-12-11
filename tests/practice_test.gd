@@ -29,7 +29,7 @@ func _initialize() -> void:
 			only = a.substr(5)
 	_wipe()
 	for t in ["test_order_and_win", "test_off_target", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
-			"test_resume", "test_leave", "test_rival_pace"]:
+			"test_resume", "test_leave", "test_rival_pace", "test_tip_fit"]:
 		if only == "" or only == t:
 			print("-- " + t)
 			await call(t)
@@ -258,6 +258,43 @@ func test_tips() -> void:
 	c.load(TableScreen.settings_path)
 	check("Show tips again clears [prompts]", not c.has_section("prompts") or c.get_section_keys("prompts").size() <= 1)
 	check("... and the roll tip shows again", h.tip_key == "roll")
+
+
+## Stage 11e: a tip's coin and words sit inside the tip frame's inner edge (clear of its corner ornaments, which shrink
+## with a short strip: Kit.panel_reach), the same distance from it on both sides, on every phone, the SE included, for
+## the longest words each tip can have. (They ran under the right ornament in p1 and p2.)
+func test_tip_fit() -> void:
+	var tips := [["roll", "Roll your dice. 4, 5 and 6 score 40, 50 and 60; 1, 2 and 3 score nothing."],
+		["buy", "A die costs 50 and rolls from your next turn. One a turn."],
+		["awaken", "Abilities are open: one a turn. Tap an ability to arm it, or a window's i to read it."],
+		["ability", "Pick a player, or tap Cancel. Nothing is spent until you pick."],
+		["fall", "Purgatory: 70% or more of the dice showed 1, 2 or 3. Next turn, one 1, 2 or 3 gets you out."],
+		["hit", "Gluttony's Bite took 50 from Player 4. A hit flashes the window and the score."],
+		["final", "Final round: everyone after Player 4 gets one last turn. Beat 1040 to win."]]
+	for dev in ["se", "iphone", "iphone17", "iphone_max"]:
+		await table_at(dev, 0, [4, 5, 1])
+		await process_frame
+		for t in tips:
+			h._tip_show(t[0], t[1])
+			await process_frame
+			var pc: Control = h.tip_strip
+			var row: Control = pc.get_child(0)
+			var coin: Control = row.get_child(0)
+			var l: Label = row.get_child(1)
+			var reach: float = Kit.panel_reach(pc.size, h.pt_k)
+			var left: float = coin.global_position.x - pc.global_position.x - reach
+			var right: float = pc.global_position.x + pc.size.x - (l.global_position.x + l.size.x) - reach
+			var lines: int = l.get_line_count()
+			check("%s, tip %s: the strip is as tall as its words (strip %.0f, words %.0f px)" % [dev, t[0], pc.size.y, l.size.y], pc.size.y <= l.size.y + 2.0 * (Kit.panel_rim(Vector2(pc.size.x, INF), h.pt_k) + h.TIP_GAP_Y * h.pt_k) + 1.0)
+			var rim: float = Kit.panel_rim(pc.size, h.pt_k)
+			var top: float = l.global_position.y - pc.global_position.y - rim
+			var bottom: float = pc.global_position.y + pc.size.y - (l.global_position.y + l.size.y) - rim
+			check("%s, tip %s: the words' lines inside the rim above and below (%.1f, %.1f px)" % [dev, t[0], top, bottom], top >= h.TIP_GAP_Y * h.pt_k - 0.5 and bottom >= h.TIP_GAP_Y * h.pt_k - 0.5)
+			check("%s, tip %s: inside the frame's inner edge (left %.1f, right %.1f px past the ornaments, %d lines)" % [dev, t[0], left, right, lines],
+				left >= h.TIP_GAP * h.pt_k - 0.5 and right >= h.TIP_GAP * h.pt_k - 0.5 and absf(left - right) <= 1.0)
+			check("%s, tip %s: the words take their whole line box (no line cut)" % [dev, t[0]], l.get_visible_line_count() == lines and l.size.y >= l.get_minimum_size().y - 0.5)
+			h._tip_close()
+	TableScreen.fake_device = ""
 
 
 ## "New here?" on the first Play, once; How to play's first card has the Practice match pill.

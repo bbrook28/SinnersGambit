@@ -115,6 +115,7 @@ func _initialize() -> void:
 	TableScreen.still = true
 	await test_pieces()
 	test_tiling()
+	test_panel_edge()
 	var devices: Array = TableScreen.SUPPORTED.duplicate()
 	if not devices.has("se"):
 		devices.append("se")   # the smallest screen the shots are made on
@@ -161,6 +162,41 @@ func test_pieces() -> void:
 	if not (wood.r > wood.g and wood.g - wood.b > 0.03):
 		off.append("inset_wood is not brown (%s)" % str(wood))
 	check("each piece's picture has its own colors: gold metal, gray pewter, red wood on the danger pieces, brown plain wood (%s)" % "; ".join(off), off.is_empty())
+
+
+## Stage 11e: the panel's inner edge as Kit uses it (Kit.panel_reach, Kit.panel_rim: the tip strip keeps its words
+## inside them) is measured again on the picture: its top and bottom rim (the first and last row of wood down the
+## middle) and its corner ornaments' metal (gray, lit) on every row of wood, from either side. A new panel picture
+## that reaches further in fails here; one that reaches much less asks for the numbers to be measured again.
+func test_panel_edge() -> void:
+	var img: Image = Kit.tex("panel_pewter").get_image()
+	if img.is_compressed():
+		img.decompress()
+	var w := img.get_width()
+	var hh := img.get_height()
+	var is_wood := func(c: Color) -> bool: return c.r - c.b > 25.0 / 255.0
+	var top := 0
+	while top < hh and not is_wood.call(img.get_pixel(w / 2, top)):
+		top += 1
+	var bottom := 0
+	while bottom < hh and not is_wood.call(img.get_pixel(w / 2, hh - 1 - bottom)):
+		bottom += 1
+	var reach := 0
+	for y in range(top, hh - bottom):
+		for x in range(250, -1, -1):
+			var l := img.get_pixel(x, y)
+			if maxf(l.r, maxf(l.g, l.b)) - minf(l.r, minf(l.g, l.b)) < 20.0 / 255.0 and (l.r + l.g + l.b) / 3.0 > 45.0 / 255.0:
+				reach = maxi(reach, x + 1)
+				break
+		for x in range(250, -1, -1):
+			var r := img.get_pixel(w - 1 - x, y)
+			if maxf(r.r, maxf(r.g, r.b)) - minf(r.r, minf(r.g, r.b)) < 20.0 / 255.0 and (r.r + r.g + r.b) / 3.0 > 45.0 / 255.0:
+				reach = maxi(reach, x + 1)
+				break
+	check("the panel's rim: wood from row %d at the top and %d at the bottom, inside Kit.PANEL_RIM (%d)" % [top, bottom, int(Kit.PANEL_RIM)],
+		maxi(top, bottom) <= Kit.PANEL_RIM and maxi(top, bottom) >= Kit.PANEL_RIM - 8.0)
+	check("the panel's corner ornaments reach %d px in, inside Kit.PANEL_REACH (%d)" % [reach, int(Kit.PANEL_REACH)],
+		reach <= Kit.PANEL_REACH and reach >= Kit.PANEL_REACH - 8.0)
 
 
 ## A piece picture's colors: [the mean of its brightest tenth (the metal's lit faces), the mean of all of it].

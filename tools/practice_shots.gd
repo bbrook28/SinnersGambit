@@ -287,16 +287,19 @@ func _tips() -> void:
 	tap("ready")
 	tap("roll")
 	await _tip_pic("fall", "p5_fall")
-	# p6: a hit: Wrath's Strike on Player 2, who takes the loss
+	# p6: a hit: Player 1's (Wrath's) Strike on Player 2, who takes the loss. The scores stay the table's own (P1 780,
+	# P2 830), as in every other tip, so the pictures side by side show P1 up by the roll and P2 down by the hit (Stage
+	# 11e: p6 set P1 to 690 first, so beside p1's 780 P1 looked like the one who lost 50; the tip's words were right)
 	await _tip_table("hit", [4, 1, 1])
-	_points(0, 690)
-	_points(1, 880)
+	var was := [h.s.seats[0].points, h.s.seats[1].points]
 	tap("ready")
 	tap("roll")
 	tap("strike")
 	tap("target1")
 	tap("choose_points")
 	await _tip_pic("hit", "p6_hit")
+	if not failed:
+		print("p6: P1 %d -> %d, P2 %d -> %d; the tip: %s" % [was[0], h.s.seats[0].points, was[1], h.s.seats[1].points, h.tip_strip.get_meta("words")])
 	# p7: the final round: Player 2 on 1040, Player 1 to play
 	await _tip_table("final", [4, 5, 1])
 	_points(0, 690)

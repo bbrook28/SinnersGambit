@@ -29,6 +29,8 @@ const PILL_WOOD := 0.16       # ... and a pill's (its rim)
 const PANEL_MARGIN := 112.0   # the panel's corners and rim, pixels: kept at their size
 const ART_PT := 64.0 / 219.0  # points per pixel of the panel: the Take frame's scale (64 pt tall)
 const PANEL_PAD := Vector2(26.0, 30.0)   # inside the panel's rim and corners, points
+const PANEL_REACH := 96.0     # how far in from the panel's side its corner ornaments' metal reaches at its widest, pixels of the picture (92 measured on panel_pewter.png's wood rows, plus its shadow; kit_test re-measures it)
+const PANEL_RIM := 48.0       # the panel's top and bottom rim, pixels of the picture: its wood starts 42 rows in at the top and 47 at the bottom (kit_test re-measures it)
 const SLIM_ROW := 80.0        # a slim piece's corner: this many of the pill's rows (its round end's top), the rest of the end stretches
 const SLIM_STRIP := 0.09      # a slim piece's scale, points a pixel: a strip and a choice button (a 2.5 pt rim, 10 pt corners; two lines of 16 clear it in a 44 pt strip)
 const SLIM_PLATE := 0.08      # ... and a plate (22 pt tall: a 2 pt rim)
@@ -376,6 +378,24 @@ static func _darker(c):
 
 static func _faded(c):
 	return null if c == null else Color(c.r, c.g, c.b, c.a * OFF)
+
+
+## How far in from its left or right side the panel's corner ornaments reach, viewport units, on a panel sz big
+## (viewport units) at pt_k viewport units a point: its corners shrink to meet on a box under two corners (Piece._nine),
+## and their ornaments with them. Words kept this far in from each side stay inside the frame's inner edge.
+static func panel_reach(sz: Vector2, pt_k := 1.0) -> float:
+	return PANEL_REACH * _panel_k(sz, pt_k)
+
+
+## ... and how far down from its top, or up from its bottom, its rim reaches.
+static func panel_rim(sz: Vector2, pt_k := 1.0) -> float:
+	return PANEL_RIM * _panel_k(sz, pt_k)
+
+
+## Viewport units a pixel of the panel's corners on a panel sz big.
+static func _panel_k(sz: Vector2, pt_k: float) -> float:
+	var k: float = ART_PT * pt_k
+	return k * minf(1.0, minf(sz.x * 0.5 / (PANEL_MARGIN * k), sz.y * 0.5 / (PANEL_MARGIN * k)))
 
 
 ## Dresses a Panel or a PanelContainer in a piece.
