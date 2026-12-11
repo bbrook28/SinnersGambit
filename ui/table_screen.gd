@@ -3298,7 +3298,7 @@ func _row_out(key: String) -> String:
 		"aura":
 			return pay + "they roll worse, you +%d" % int(cfg.aura_gain)
 		"tribute":
-			return "Always on: a fifth of others' ability gains"
+			return "Always on: %s of others' ability gains" % Rules.part_word(int(cfg.tribute_part))
 		"drip":
 			return "Always on: +%d under %d" % [int(cfg.drip_gain), int(cfg.drip_under)]
 	return ""
@@ -7765,7 +7765,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"strike":
 			return "Player chooses: lose %d or lend a die." % int(cfg.strike_loss)
 		"tribute":
-			return "Gain a fifth of others' ability gains."
+			return "Gain %s of others' ability gains." % Rules.part_word(int(cfg.tribute_part))
 		"deal":
 			return "Player chooses: pay %d or lend a die." % int(cfg.deal_pay)
 		"whisper":
@@ -8704,7 +8704,9 @@ func _target_sentence(k: String) -> String:
 		"aura":
 			return "Next turn they roll one die twice and keep the lower. You gain %d." % int(cfg.aura_gain)
 		"spark":
-			return "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 they lose %d." % int(cfg.spark_loss)
+			if Rules.spark_loss(cfg) <= 0:
+				return "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores 0."
+			return "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 they lose %d." % Rules.spark_loss(cfg)
 		"whisper":
 			if Rules.whisper_costs(s, act.by, act.key == "grasp"):
 				return "Your lowest die swaps for their highest before your roll is scored. Your roll would fall: it costs %d." % int(cfg.whisper_save_cost)

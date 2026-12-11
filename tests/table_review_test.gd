@@ -756,7 +756,7 @@ func test_tribute_purgatory() -> void:
 		tap("ready")
 		await frames()
 		var free := sig()
-		check("%s: a free Greed's token says Always on (%s)" % [device, str(_texts(h.btn.tribute))], _texts(h.btn.tribute) == ["Tribute", "Always on"] and words("tribute") == "Tribute · Always on: a fifth of others' ability gains")
+		check("%s: a free Greed's token says Always on (%s)" % [device, str(_texts(h.btn.tribute))], _texts(h.btn.tribute) == ["Tribute", "Always on"] and words("tribute") == "Tribute · Always on: a sixth of others' ability gains")
 		tap("roll")
 		await frames()
 		check("%s: Greed in Purgatory: the token says Off in Purgatory (%s / %s)" % [device, str(_texts(h.btn.tribute)), words("tribute")], h.s.seats[1].purgatory and _texts(h.btn.tribute) == ["Tribute", "Off in\nPurgatory"]
@@ -783,4 +783,4 @@ func test_tribute_purgatory() -> void:
 	await screen([4, 4, 4])
 	tap("ready")
 	for seats_n in [4, 2]:
-		check("the Sin card has Tribute's words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a fifth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."))
+		check("the Sin card has Tribute's words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."))

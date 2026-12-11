@@ -68,10 +68,15 @@ Sources: Ben's 2025 printed rulebook (`Sinners Gambit.pdf`, 21 pages), his rulin
 **Stage 11d1d (Ben's card "Slow Drip under 150 (Rec.)", after Stage 11d1c's Sloth sim, `build/main_screen/handoff_stage_11d1c.md`):**
 - **Slow Drip** gains 40 on a roll that scores under 150 (was under 120 since 0.26.0). A roll of 150 or more gains nothing; a Jealous Grasp copy of Slow Drip needs Envy's own roll under 150 too. In that sim (row drip_u150, 20,000 matches a row, two seeds) Sloth won 24.0 to 24.7% at 4 players and 31.7 to 33.3% at 3, from 18.7 to 20.1% and 26.2 to 27.4%.
 
+**Stage 11d2 (Ben's card "Build the recommended row (Rec.)", after Stage 11d1d's sim, `build/main_screen/handoff_stage_11d1d.md`, row w2_loss0+trib_part6):**
+- **Tribute** pays a sixth of the gain (was a fifth), still rounded down to the nearest 10: a gain under 60 pays 0 (a Bite of 50 pays 0), 60 to 119 pays 10 (Feast's 70 pays 10), 120 pays 20.
+- **Spark of Rage at two players:** a reroll that lands 1, 2 or 3 costs the target nothing; the die still scores 0. At 3 and 4 players the target still loses 10.
+- In that sim (20,000 matches a row, two seeds) every Sin was within 2.7 of fair at 4 players and 4.2 at 3; Wrath at 2 players 49.2 to 54.9% (from 52.0 to 56.6).
+
 | Sin | Tier 1 (free) | Tier 2 |
 |---|---|---|
-| Wrath | **Spark of Rage:** Once a round, on any turn: a player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0 and they lose 10. | **Vengeful Strike (50):** A player loses 50, or lends you a die for your next 2 turns. They choose. Not the same player twice in a row. Free in the final round, or within 150 of the leader. |
-| Greed | **Tribute:** Always on. When another player gains points from an ability, you gain a fifth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory. | **Cut a Deal (30):** A player pays you 50, or lends you a die for your next turn. They choose. Not the same player twice in a row. |
+| Wrath | **Spark of Rage:** Once a round, on any turn: a player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0 and they lose 10 (at 2 players it costs nothing more, below). | **Vengeful Strike (50):** A player loses 50, or lends you a die for your next 2 turns. They choose. Not the same player twice in a row. Free in the final round, or within 150 of the leader. |
+| Greed | **Tribute:** Always on. When another player gains points from an ability, you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory. | **Cut a Deal (30):** A player pays you 50, or lends you a die for your next turn. They choose. Not the same player twice in a row. |
 | Lust | **Whisper of Desire:** Before your roll scores, swap your lowest die for a player's highest. A swap on a roll that would fall into Purgatory costs 50. Not to reach 1000. Not two turns in a row. | **Charm (30):** A player lends you one of their dice for your next turn. Not the same player twice in a row. Not a player in Purgatory. |
 | Envy | **Green-Eyed Glance:** Before you roll, one of your dice copies the highest die another player shows, one pip less: a 6 becomes a 5. In Purgatory it copies a 1, 2 or 3 as it is. | **Jealous Grasp (20):** Use Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out. Not the same one twice in a row. |
 | Pride | **Hubris:** Call it before you roll. Beat the last roll of the player before you: your roll scores 80 more. Miss: it scores 0. | **Superiority (40):** Until your next turn, the first player to use an ability on you loses 20. Free in the final round, or within 150 of the leader. |
@@ -88,7 +93,7 @@ How four of them work on one phone:
 ## Two players
 Ben's rulings, 2026-11-26. Everything else is as above: 3 dice each and 6 spare (12 dice in all), a goal of 1000 (the match does not end on reaching it: it ends at the end of a round, as at any size), Hubris against the other player's last roll, and Feast not on two of your own turns running (Green-Eyed Glance too, until Stage 10c).
 - **"Not the same target twice running"** (Vengeful Strike, Cut a Deal, Voracious Bite, Charm) and Jealous Grasp's "not the same one twice running": with one opponent there is no one else to choose, so it means not on two of your turns running. After a use it is refused on your next turn and open again on the one after. At 3 or 4 players it is as before: refused until you choose another target.
-- **Spark of Rage:** only on Wrath's own turn, where it is that turn's one ability (Stage 11d1; Entangling Allure's two-player reading went with it).
+- **Spark of Rage:** only on Wrath's own turn, where it is that turn's one ability (Stage 11d1; Entangling Allure's two-player reading went with it). A reroll that lands 1, 2 or 3 scores 0 and costs nothing more (Stage 11d2; 10 at 3 and 4 players).
 - The Sin cards for six abilities have their own words at a two-player table (`TWO` in `game/sins.gd`).
 - Measured since Stage 11b: the sims run at 2, 3 and 4 seats.
 

@@ -13,7 +13,7 @@ const INFO := {
 		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Once a round, on any turn: a player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0 and they lose 10."},
 		"t2": {"key": "strike", "name": "Vengeful Strike", "text": "A player loses 50, or lends you a die for your next 2 turns. They choose. Not the same player twice in a row. " + FREE_LINE}},
 	"greed": {
-		"t1": {"key": "tribute", "name": "Tribute", "text": "Always on. When another player gains points from an ability, you gain a fifth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."},
+		"t1": {"key": "tribute", "name": "Tribute", "text": "Always on. When another player gains points from an ability, you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."},
 		"t2": {"key": "deal", "name": "Cut a Deal", "text": "A player pays you 50, or lends you a die for your next turn. They choose. Not the same player twice in a row."}},
 	"lust": {
 		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll scores, swap your lowest die for a player's highest. A swap on a roll that would fall into Purgatory costs 50. Not to reach 1000. Not two turns in a row."},
@@ -34,9 +34,10 @@ const INFO := {
 
 ## The cards whose words change at a two-player table (Ben, 2026-11-26; Stage 11c's 2-player column since Stage 11d1).
 ## With one opponent, "not the same player twice in a row" means not on two of your turns in a row, and Spark of Rage is
-## only on Wrath's own turn (Ben's card "Spark only on Wrath's turn (Rec.)", 2026-12-10).
+## only on Wrath's own turn (Ben's card "Spark only on Wrath's turn (Rec.)", 2026-12-10), where a reroll that lands 1 to 3
+## costs nothing (Stage 11d2, Rules.spark_loss).
 const TWO := {
-	"spark": "On your turn only: the other player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0 and they lose 10. It is your ability that turn.",
+	"spark": "On your turn only: the other player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0. It is your ability that turn.",
 	"strike": "The other player loses 50, or lends you a die for your next 2 turns. They choose. Not two turns in a row. " + FREE_LINE,
 	"deal": "The other player pays you 50, or lends you a die for your next turn. They choose. Not two turns in a row.",
 	"charm": "The other player lends you one of their dice for your next turn. Not two turns in a row. Not while they are in Purgatory.",

@@ -690,7 +690,7 @@ func test_strike() -> void:
 
 
 ## Tribute (Stage 11d1, Ben's card "A fifth of others' ability gains (Rec.)"; it replaced The Vig): when another player
-## gains points from an ability, Greed gains a fifth, to the nearest 10, from nowhere.
+## gains points from an ability, Greed gains a fifth, to the nearest 10, from nowhere. Since Stage 11d2 a sixth, rounded down.
 func test_tribute() -> void:
 	var s = sg(["gluttony", "greed", "", ""], [6, 6, 6])
 	rolled(s)
@@ -699,25 +699,27 @@ func test_tribute() -> void:
 	s = sg(["gluttony", "greed", "", ""], [6, 6, 6])
 	rolled(s)
 	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
-	check("Feast's 70: Greed gains 10 (a fifth of 70 is 14, rounded down: Stage 11d1c), and Gluttony keeps all 70", r.tribute == {"seat": 1, "gain": 10} and s.seats[1].points == 10 and s.seats[0].points == 250)
+	check("Feast's 70: Greed gains 10 (a sixth of 70 is 11.7, rounded down: Stage 11d2), and Gluttony keeps all 70", r.tribute == {"seat": 1, "gain": 10} and s.seats[1].points == 10 and s.seats[0].points == 250)
 	check("Tribute is never a button", Rules.block(s, "tribute", {"by": 1}) != "")
 	# the gain is gross (Ben, 2026-12-11): a Bite's 20 stolen counts in full, its cost of 20 not counted against it
 	s = sg(["gluttony", "greed", "", ""])
 	rolled(s)
 	s.seats[2].points = 120   # level with Gluttony: no lead, a plain 20
 	r = Rules.use(s, "bite", {"target": 2})
-	check("a Bite that steals 20 for 20 pays Tribute on the 20 (gross): Greed gains 0 (a fifth is 4)", r.stolen == 20 and r.gross == 20 and r.tribute.is_empty() and s.seats[1].points == 0)
+	check("a Bite that steals 20 for 20 pays Tribute on the 20 (gross): Greed gains 0 (a sixth is 3)", r.stolen == 20 and r.gross == 20 and r.tribute.is_empty() and s.seats[1].points == 0)
 	s = sg(["gluttony", "greed", "", ""])
 	rolled(s)
 	s.seats[2].points = 370   # 250 ahead of Gluttony (120): 20 + 50 capped to 50
 	r = Rules.use(s, "bite", {"target": 2})
-	check("a Bite that steals 50 for 20 pays a fifth of 50, not of the net 30: 10", r.stolen == 50 and r.gross == 50 and r.tribute == {"seat": 1, "gain": 10})
+	check("a Bite that steals 50 for 20: a sixth of 50 is 8, rounded down to 0 (Stage 11d2)", r.stolen == 50 and r.gross == 50 and r.tribute.is_empty())
+	s = sg(["gluttony", "greed", "", ""])
+	check("gross is what is divided: a gain of 60 pays 10 (Rules._tribute, the sixth's first step)", Rules._tribute(s, 0, 60) == {"seat": 1, "gain": 10})
 	s = sg(["gluttony", "greed", "pride", ""])
 	rolled(s)
 	s.seats[2].points = 370
 	s.seats[2].armed = true
 	r = Rules.use(s, "bite", {"target": 2})
-	check("an armed Pride's 20 does not count against the gain either", r.superiority == [2] and r.gross == 50 and r.tribute == {"seat": 1, "gain": 10})
+	check("an armed Pride's 20 does not count against the gain either (gross 50)", r.superiority == [2] and r.gross == 50)
 	s = sg(["greed", "", "", ""])
 	Rules.add_points(s, 1, 100)
 	rolled(s)
@@ -726,7 +728,7 @@ func test_tribute() -> void:
 	# Tribute counts from round 1 (Ben, 2026-12-11): it does not sleep, though no ability can gain in round 1 as built
 	s = Rules.new_match(Config.merged({}), Faces.new([6, 6, 6]), ["gluttony", "greed", "", ""])
 	rolled(s)
-	check("round 1: Tribute pays (a gain of 100 in round 1 pays 20)", s.round_number == 1 and not Rules.awake(s) and Rules._tribute(s, 0, 100) == {"seat": 1, "gain": 20} and s.seats[1].points == 20)
+	check("round 1: Tribute pays (a gain of 120 in round 1 pays 20)", s.round_number == 1 and not Rules.awake(s) and Rules._tribute(s, 0, 120) == {"seat": 1, "gain": 20} and s.seats[1].points == 20)
 	# Greed's own gains pay Greed nothing; in Purgatory nothing either
 	s = sg(["sloth", "greed", "", ""], [4, 1, 2,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 1, 2])
 	s.seats[1].purgatory = true
@@ -737,13 +739,13 @@ func test_tribute() -> void:
 	play(s, 3)
 	var greed_before: int = s.seats[1].points
 	r = Rules.roll(s)
-	check("Slow Drip's 40 pays Greed nothing (a fifth of 40 is 8, rounded down to 0: Ben's example)", r.drip and r.tribute.is_empty() and s.seats[1].points == greed_before)
+	check("Slow Drip's 40 pays Greed nothing (a sixth of 40 is 6.7, rounded down to 0)", r.drip and r.tribute.is_empty() and s.seats[1].points == greed_before)
 	# the rounding (Stage 11d1c): down to 10; the Bite's fifth keeps round10 (to the nearest 10)
 	var paid := []
-	for g in [40, 49, 50, 70, 99, 100, 140]:
+	for g in [40, 59, 60, 70, 119, 120, 140]:
 		s = sg(["gluttony", "greed", "", ""])
 		paid.append(int(Rules._tribute(s, 0, g).get("gain", 0)))
-	check("Tribute down to 10: 40, 49, 50, 70, 99, 100, 140 pay %s" % [paid], paid == [0, 0, 10, 10, 10, 20, 20])
+	check("Tribute a sixth, down to 10 (Stage 11d2): 40, 59, 60, 70, 119, 120, 140 pay %s" % [paid], paid == [0, 0, 10, 10, 10, 20, 20])
 	check("round10_down: 9.99 is 0, 10 is 10, 14 is 10; round10 (the Bite) still a half up", Rules.round10_down(9.99) == 0 and Rules.round10_down(10.0) == 10 and Rules.round10_down(14.0) == 10
 		and Rules.round10(5.0) == 10 and Rules.round10(4.8) == 0)
 
@@ -1352,7 +1354,8 @@ func test_no_target_dead_end() -> void:
 ## The cards' words (Stage 11d1: Stage 11c's rewrite, the free line on the four attacks).
 func test_cards() -> void:
 	var text: String = Sins.card("tribute").text
-	check("Tribute's card (%s)" % text, text.contains("a fifth as much, rounded down to the nearest 10") and int(Config.DEFAULTS.tribute_part) == 5)
+	check("Tribute's card (%s)" % text, text.contains("a sixth as much, rounded down to the nearest 10") and int(Config.DEFAULTS.tribute_part) == 6
+		and Rules.part_word(6) == "a sixth")
 	for key in Rules.FREE_KEYS:
 		check("%s's card says when it is free" % key, Sins.card(key).text.ends_with(Sins.FREE_LINE) and (not Sins.TWO.has(key) or Sins.TWO[key].ends_with(Sins.FREE_LINE)))
 	check("the other cards do not", not Sins.card("deal").text.contains("Free in") and not Sins.card("charm").text.contains("Free in"))
@@ -1597,3 +1600,14 @@ func test_spark_two() -> void:
 	s = sg(["", "wrath", "", ""], [6, 6, 6])
 	rolled(s)
 	check("3 or more players: still on any turn", Rules.block(s, "spark", {"by": 1, "target": 0, "index": 0}) == "")
+	# Stage 11d2 (Ben's card "Build the recommended row (Rec.)"): at 2 players a reroll that lands 1 to 3 costs nothing
+	s = Rules.new_match(Config.merged({"abilities_round": 1, "seats": 2}), Faces.new([6, 6, 6,  4, 4, 4,  2]), ["", "wrath"])
+	play(s)
+	rolled(s)
+	var r: Dictionary = Rules.use(s, "spark", {"target": 0, "index": 0})
+	check("2 players: the 6 rerolled to a 2 scores 0 and costs nothing more (180 - 60 = 120; %d)" % s.seats[0].points,
+		r.get("ok", false) and r.face == 2 and r.change == -60 and r.lost == 0 and s.seats[0].points == 120)
+	check("Rules.spark_loss: 0 at 2 players, 10 at 3 and 4", Rules.spark_loss(s.cfg) == 0 and Rules.spark_loss(Config.merged({"seats": 3})) == 10
+		and Rules.spark_loss(Config.merged({"seats": 4})) == 10)
+	check("the 2-player card says so", Sins.text("spark", 2) == "On your turn only: the other player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0. It is your ability that turn."
+		and Sins.text("spark", 3).ends_with("it scores 0 and they lose 10."))

@@ -723,7 +723,7 @@ func test_abilities() -> void:
 	h._refresh()
 	check("then the lender shows 1 die out (%s)" % seat_text(2), seat_text(2).contains("1 die out"))
 
-	# Tribute (Stage 11d1, it replaced The Vig): a die bought pays Greed nothing; another player's ability gain pays a fifth
+	# Tribute (Stage 11d1, it replaced The Vig): a die bought pays Greed nothing; another player's ability gain pays a sixth (Stage 11d2)
 	await screen([6, 6, 4], 1, false, ["gluttony", "greed", "wrath", "envy"])
 	tap("ready")
 	tap("roll")
@@ -735,7 +735,7 @@ func test_abilities() -> void:
 	tap("roll")
 	tap("feast")
 	tap("confirm")
-	check("Tribute: Gluttony's Feast gained 70, so Greed gains a fifth, rounded down to 10: 10, from nowhere (%s / %s)" % [h.panels[1].points.text, str(h.flash)],
+	check("Tribute: Gluttony's Feast gained 70, so Greed gains a sixth, rounded down to 10: 10, from nowhere (%s / %s)" % [h.panels[1].points.text, str(h.flash)],
 		h.panels[1].points.text == "10" and h.panels[0].points.text == str(160 + 70) and h.flash.get(1, "") == "Tribute +10")
 	var heard: Array = h.news[1].map(func(e): return TableScreen.news_line(e))
 	check("Tribute: Greed hears of it on their next pass page (%s)" % str(heard), heard.has("Tribute from Player 1's Feast: +10."))
@@ -743,7 +743,7 @@ func test_abilities() -> void:
 	give(1, 400)
 	tap("ready")
 	tap("roll")
-	check("Tribute is always on: its token says so and cannot be tapped (%s)" % words("tribute"), not can_tap("tribute") and words("tribute") == "Tribute · Always on: a fifth of others' ability gains")
+	check("Tribute is always on: its token says so and cannot be tapped (%s)" % words("tribute"), not can_tap("tribute") and words("tribute") == "Tribute · Always on: a sixth of others' ability gains")
 	tap("deal")
 	check("a player with neither 50 points nor a spare die cannot be chosen... others can", can_tap("target0") and can_tap("target2"))
 	tap("target2")
@@ -802,6 +802,9 @@ func test_two_players() -> void:
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
 	check("2 players: Gluttony's card says not two turns in a row", h.sin_words.contains("Not two turns in a row") and not h.sin_words.contains("same player"))
 	tap("close")
+	# Stage 11d2: at 2 players a Spark reroll on 1 to 3 costs nothing, and the target card says so (3 and 4: they lose 10)
+	check("2 players: Spark's target sentence has no loss (%s)" % h._target_sentence("spark"),
+		h._target_sentence("spark") == "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores 0.")
 	give(0, 400)
 	give(1, 400)
 	tap("roll")

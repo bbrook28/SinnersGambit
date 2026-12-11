@@ -18,11 +18,12 @@ const DEFAULTS := {
 	# Abilities (the Sin cards as written in docs/step1-rules.md; the words are in game/sins.gd)
 	"abilities_round": 2,     # Ben's card "Abilities open from round 2 (Rec.)", 2026-12-10, and 11c's "both abilities open in round 2", in Stage 11d1: round 1 is roll and buy only; both of a Sin's abilities, the always-on ones included, work from this round. (Until then the second opened at 350 points.)
 	"spark_min": 5,           # Spark of Rage: the die must show this or more
-	"spark_loss": 10,         # ... and a reroll of 1-3 costs this
+	"spark_loss": 10,         # ... and a reroll of 1-3 costs this (at 3 and 4 players) ...
+	"spark_loss_two": 0,      # ... and this at 2 players (Ben's card "Build the recommended row (Rec.)", Stage 11d2; it was 10): the die still scores 0 (Rules.spark_loss)
 	"strike_cost": 50,        # Vengeful Strike
 	"strike_loss": 50,
 	"strike_rounds": 2,
-	"tribute_part": 5,        # Tribute (Ben's card "A fifth of others' ability gains (Rec.)", 2026-12-10; it replaced The Vig in Stage 11d1): Greed gains the points another player gains from an ability divided by this, rounded down to the nearest 10 (Ben's card "Both (Rec.)", Stage 11d1c; it was to the nearest 10), from nowhere
+	"tribute_part": 6,        # Tribute (Ben's card "A fifth of others' ability gains (Rec.)", 2026-12-10; it replaced The Vig in Stage 11d1): Greed gains the points another player gains from an ability divided by this, rounded down to the nearest 10 (Ben's card "Both (Rec.)", Stage 11d1c; it was to the nearest 10), from nowhere. A sixth since Ben's card "Build the recommended row (Rec.)", Stage 11d2 (a fifth before; Rules.part_word names it on screen)
 	"deal_cost": 30,          # Ben, 2026-11-29, after the 0.30.0 playtests: 30 (Greed won both matches; 6 Deals, Greed +190, the others -250). In 0.29.0: 10 (it was 50 from 0.26.0, 70 from 2026-11-25; the audit: the target hands over a die for one round, worth about 25). Cut a Deal (Ben, 2026-11-25: a starting value under test; the card says 50)
 	"deal_pay": 50,
 	"deal_rounds": 1,

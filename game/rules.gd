@@ -86,6 +86,10 @@
 ## this turn max_buy is 0 (fed_this_turn; the Buy token says why, FED_NO_BUY); after a die bought this turn Feast is refused
 ## (BOUGHT_NO_FEAST). A Feast copied by Jealous Grasp is a Feast here too (it sets last_used.feast and goes through
 ## block's "feast" case).
+##
+## Stage 11d2 (Ben's card "Build the recommended row (Rec.)", after Stage 11d1d's sim): Tribute pays a sixth
+## (cfg.tribute_part 6), still rounded down to the nearest 10 (a gain under 60 pays 0, 60 to 119 pays 10); at a two-player
+## table a Spark of Rage reroll that lands 1 to 3 costs its target nothing (spark_loss; the die still scores 0).
 extends RefCounted
 
 const Config = preload("res://game/config.gd")
@@ -324,7 +328,7 @@ static func settle(s, extra := {}) -> Dictionary:
 	return r
 
 
-## Tribute (Stage 11d1): a free Greed who is not seat gains gained (gross) / cfg.tribute_part (a fifth), rounded down
+## Tribute (Stage 11d1): a free Greed who is not seat gains gained (gross) / cfg.tribute_part (a sixth since Stage 11d2), rounded down
 ## to 10 (Stage 11d1c), from nowhere, from round 1 (Ben, 2026-12-11: Tribute does not sleep). Returns {seat, gain}, or {}
 ## when nothing is paid.
 static func _tribute(s, seat: int, gained: int) -> Dictionary:
@@ -345,6 +349,18 @@ static func round10(x: float) -> int:
 
 ## Down to 10 (9.9 is 0, 14 is 10): Tribute's fifth since Stage 11d1c (a gain of 40 pays 0, of 70 pays 10). The small
 ## epsilon keeps a whole fifth whole: 50 / 5 is 10 exactly in floats, but a sum of floats might land at 9.999...
+## What a Spark of Rage reroll that lands 1 to 3 costs its target: cfg.spark_loss (10), or cfg.spark_loss_two (0) at a
+## two-player table (Ben's card "Build the recommended row (Rec.)", Stage 11d2). The die scores 0 either way.
+static func spark_loss(cfg: Dictionary) -> int:
+	return int(cfg.spark_loss_two) if int(cfg.seats) == 2 else int(cfg.spark_loss)
+
+
+## The word for 1/n on screen ("a fifth", "a sixth"): Tribute's part (cfg.tribute_part). Unknown parts say "1/n of".
+static func part_word(n: int) -> String:
+	var words := {2: "half", 3: "a third", 4: "a quarter", 5: "a fifth", 6: "a sixth", 8: "an eighth", 10: "a tenth"}
+	return str(words.get(n, "1/%d of" % n))
+
+
 static func round10_down(x: float) -> int:
 	return int(floor(x / 10.0 + 0.000001)) * 10
 
@@ -898,7 +914,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			var change := _change_die(s, t, a.index, face)
 			var lost := 0
 			if face <= int(cfg.low_max):
-				lost = -add_points(s, t, -int(cfg.spark_loss))
+				lost = -add_points(s, t, -spark_loss(cfg))
 			r.merge({"target": t, "was": was, "face": face, "change": change, "lost": lost})
 		"strike", "deal":
 			_targeted(s, seat, t, r)
