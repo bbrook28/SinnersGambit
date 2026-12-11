@@ -9538,6 +9538,15 @@ func _drive(host: Node, secs: float, f: Callable, delay := 0.0) -> Tween:
 	return tw
 
 
+## The felt's fill on the table (_felt: the table's first child), whose index a piece drawn on the felt goes after.
+func _felt_fill_index() -> int:
+	for c in table_node.get_children():
+		if c.has_meta("surface_art"):
+			return c.get_index()
+	push_error("the table has no felt fill")
+	return -1
+
+
 ## The table's rect on the page (points) and a rect given in the table's own points, on the page.
 func _on_table(r: Rect2) -> Rect2:
 	return Rect2(lay.table.position + r.position, r.size)
@@ -9924,7 +9933,8 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	m.eye_col = CROSS_EYE_COL
 	m.rise = 0.0
 	_put(table_node, m, _master_rect())
-	table_node.move_child(m, 0)   # first on the felt: the words are drawn over him
+	# first on the felt, over its fill: the words are drawn over him (Stage 11d3c: 11d3 put him under the fill, unseen)
+	table_node.move_child(m, _felt_fill_index() + 1)
 	m.hides = [score_label, total_box]
 	m.pose()
 	cross_node = m

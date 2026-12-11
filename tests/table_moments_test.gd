@@ -250,7 +250,11 @@ func test_cross() -> void:
 	await _game_step(at + 0.2)
 	check("11d3 crossing: the count has landed, FINAL ROUND not in the top bar yet (%s), the Master in the dark with gold eyes (%s)" % [str(h.final_box.visible), str(h.cross_node.eye_col) if h.cross_node != null else "none"],
 		not h.final_box.visible and h.cross_node != null and h.cross_node.eye_col == h.CROSS_EYE_COL and h.cross_node.rise < 0.1)
-	await _game_step(1.0)   # 1.2 s into it
+	var over: Array = await _over_number(0.4)   # 0.6 s into it
+	var felt_i: int = h._felt_fill_index()
+	check("11d3c crossing at 0.6 s: the Master rising (%.2f) on the felt, drawn over its fill (his place %d, the fill's %d), seen (%s)" % [h.cross_node.rise, h.cross_node.get_index(), felt_i, str(h.cross_node.is_visible_in_tree())],
+		h.cross_node.rise > 0.3 and h.cross_node.rise < 1.0 and felt_i >= 0 and h.cross_node.get_parent() == h.table_node and h.cross_node.get_index() > felt_i and h.cross_node.get_index() < h.score_label.get_index() and h.cross_node.is_visible_in_tree() and h.cross_node.modulate.a == 1.0)
+	over += await _over_number(0.6)   # 1.2 s into it
 	var title_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
 	var line_l: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("cross_line"))
 	check("11d3 crossing at 1.2 s: he is up (%.2f), FINAL ROUND in gold leaf with its line (%s, %.2f), the big number faded (%.2f)" % [h.cross_node.rise, line_l[0].text if not line_l.is_empty() else "-", title_l[0].modulate.a if not title_l.is_empty() else -1.0, h.score_label.self_modulate.a],
