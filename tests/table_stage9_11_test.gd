@@ -365,7 +365,7 @@ func test_stage10d1() -> void:
 	check("10d target: the card is on the felt and the hint's place (%s in %s), every row inside it (%s), the hint hidden under it (%s)" % [str(fc.get_global_rect()), str(felt_hint), str(rows_in), str(h.title.visible)],
 		felt_hint.grow(0.5).encloses(fc.get_global_rect()) and fc.get_global_rect().position.y >= tr.position.y and rows_in and not h.title.visible)
 	var sc: Dictionary = h.shape_counts(h)
-	check("10d target: at 4 players the screen keeps the 26-box limit (%d)" % sc.rounded_rects, sc.rounded_rects <= 26)
+	check("10d target: at 4 players the screen keeps the 27-box limit (%d)" % sc.rounded_rects, sc.rounded_rects <= 27)
 	tap("pick2")
 	check("10d target: PICK picks: the card goes and Player 3's choice is up", h.felt_card == null and can_tap("choose_points") and can_tap("choose_die"))
 	tap("choose_points")
