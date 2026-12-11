@@ -143,7 +143,8 @@ func _script() -> Array:
 		{"id": "s13", "lesson": 4, "kind": "card", "place": "low", "title": "FEAST", "lit": ["feast"],
 			"body": func(): return "Your lowest 4, 5 or 6 leaves the game for good, and you gain %d. Tap Feast." % int(t.s.cfg.feast_gain),
 			"done": func(): return not t.act.is_empty() and t.act.key == "feast"},
-		{"id": "s14", "lesson": 4, "kind": "card", "place": "felt0", "title": "CHECK, THEN CONFIRM", "lit": ["primary", "gone"], "tap": ["primary"],
+		{"id": "s14", "lesson": 4, "kind": "card", "place": "top",   # the approved frame's place (the mock's felt0 fell back to it)
+			 "title": "CHECK, THEN CONFIRM", "lit": ["primary", "gone"], "tap": ["primary"],
 			"body": func(): return "The marked die is the one that goes. Tap the gold button to Feast, or Cancel.",
 			"done": func(): return me.call().used.has("feast")},
 		{"id": "s15", "lesson": 4, "kind": "card", "place": "felt0", "title": "ONE A TURN", "lit": ["primary"],

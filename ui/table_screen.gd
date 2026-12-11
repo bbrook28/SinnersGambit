@@ -7571,9 +7571,9 @@ func _page_win() -> void:
 	_pb_spacer(v)
 	if practice != null:
 		# Stage 10e (s34): Play a real match (the one gold control), Practice again and Main menu
-		v.add_child(_pb_row([_pb_button("practice_again", "Practice again", _on_practice_again), _pb_button("practice_main", "Main menu", end_practice)]))
 		buttons = _pb_button("practice_real", "Play a real match", end_practice.bind("setup"), "main")
 		v.add_child(buttons)
+		v.add_child(_pb_row([_pb_button("practice_again", "Practice again", _on_practice_again), _pb_button("practice_main", "Main menu", end_practice)]))
 		pt_on = false
 		return
 	# Stage 10b4, quick win 8 (Ben's card "Rematch gold (Rec.)"): Menu opens the game's Menu, where Restart match now is
