@@ -163,8 +163,8 @@ func test_stage7e_c() -> void:
 			tag = c
 			fed = c.get_parent()
 	var tl: Label = tag.get_child(0) if tag != null else null
-	check("7e 3.3: Feast's tag reads POT +90 on one line, above its die and clear of it, its words %.1f points inside the rim at top and bottom (tag %s, words %s, die %s)" % [h.TAG_PAD_Y, str(tag.get_global_rect() if tag != null else null), str(tl.get_global_rect() if tl != null else null), str(fed.get_global_rect() if fed != null else null)],
-		tag != null and tl.text == "POT +90" and not tl.text.contains("\n") and tag.get_global_rect().end.y <= fed.get_global_rect().position.y - 1.0
+	check("7e 3.3: Feast's tag reads GONE +90 on one line, above its die and clear of it, its words %.1f points inside the rim at top and bottom (tag %s, words %s, die %s)" % [h.TAG_PAD_Y, str(tag.get_global_rect() if tag != null else null), str(tl.get_global_rect() if tl != null else null), str(fed.get_global_rect() if fed != null else null)],
+		tag != null and tl.text == "GONE +90" and not tl.text.contains("\n") and tag.get_global_rect().end.y <= fed.get_global_rect().position.y - 1.0
 		and tl.get_global_rect().position.y - tag.get_global_rect().position.y >= round(h.TAG_PAD_Y * h.pt_k) - 0.5 and tag.get_global_rect().end.y - tl.get_global_rect().end.y >= round(h.TAG_PAD_Y * h.pt_k) - 0.5)
 
 	# 3.5: "In Purgatory" on one line in a rival's strip; 3.6: a framed two-line badge is broken evenly, at 13
@@ -211,9 +211,10 @@ func test_stage7e_c() -> void:
 
 ## Stage 7f (Ben's card answers in build/main_screen/MAIN_SCREEN_STAGES.md, "Stage 7f").
 func test_stage7f() -> void:
-	# 1, "Pass + secret pick": the pass page's and the secret pick's words and picture sit centered in the free height
-	# (the spacer above them as tall as the one above the buttons); setup stays top-aligned (one spacer, under its block)
-	check("7f 1: centering is set per page: pass and secret pick on, setup off", TableScreen.CENTERED == {"pass": true, "secret_pick": true, "setup": false})
+	# 1, "Pass + secret pick": the pass page's words and picture sit centered in the free height (the spacer above them as
+	# tall as the one above the buttons); setup stays top-aligned (one spacer, under its block). The secret pick went with
+	# Entangling Allure in Stage 11d1.
+	check("7f 1: centering is set per page: pass on, setup off", TableScreen.CENTERED == {"pass": true, "setup": false})
 	for dev in ["iphone", "se"]:
 		TableScreen.fake_device = dev
 		await screen([], 1, false, ["lust", "pride", "gluttony", "envy"], tall_of(dev))
@@ -229,20 +230,6 @@ func test_stage7f() -> void:
 		var mid: Vector2 = h.global_position + (g.get_meta("spot") as Rect2).get_center() * h.pt_k if g != null and is_instance_valid(g) else Vector2(-1, -1)
 		check("7f 1: %s, pass page: the candlelight's pool follows the window to its centered place (%s in %s)" % [dev, str(mid), str(art.get_global_rect() if art != null else null)],
 			art != null and art.get_global_rect().has_point(mid) and absf(mid.y - art.get_global_rect().get_center().y) <= 1.0)
-		give(0, 400)
-		turns(4)
-		tap("ready")
-		tap("roll")
-		if can_tap("settle"):
-			tap("settle")
-		tap("allure")
-		tap("target1")
-		tap("target2")
-		tap("ready")
-		await frames()
-		col = _column_of(h.view_root, "lock")
-		sp = _spacers(col) if col != null else []
-		check("7f 1: %s, secret pick: two spacers of one height (%s)" % [dev, str(sp.map(func(c): return c.size.y))], col != null and col.has_meta("centered") and sp.size() == 2 and absf(sp[0].size.y - sp[1].size.y) <= 1.0)
 		await screen([], 1, true, ["lust", "pride", "gluttony", "envy"], tall_of(dev))
 		await frames()
 		col = _column_of(h.howto, "deal")
@@ -543,8 +530,8 @@ func test_stage8_motion() -> void:
 			faces_of.call().all(func(a): return a.at_rest()) and rolls == 1 and lands == 3 and fed.has(["die_land", h.LAND_BUZZ_MS]) and ((flares_mid == 0) if reduce else flares_mid >= 1))
 		check("8 motion, %s: the +100 counts up (%s half way), %d ticks (at most %d, rate-limited; 10 steps), a haptic at the end, then +100" % [tag, mid, tk, most],
 			mid_n > 0 and mid_n < 100 and tk >= 2 and tk <= mini(most, 10) and fed.has(["", h.SCORE_BUZZ_MS]) and _score_text() == "+100" and not h.btn.pass.disabled)
-		# the pot: Feast's die burns away in its place and forms in the dish, which squashes and lights; then a die bought
-		# out of it burns away there (the dish dips) and forms in its slot
+		# Feast's die leaves the game (Stage 11d1): it burns away in its place and forms nowhere, and the dish does not
+		# react; then a die bought out of the pot burns away there (the dish dips) and forms in its slot
 		fed.clear()
 		var hole_x: float = h.tray.get_children().filter(func(c): return c.has_meta("pips"))[1].get_global_rect().get_center().x   # the 4 Feast gives up (the second die)
 		tap("feast")
@@ -556,19 +543,14 @@ func test_stage8_motion() -> void:
 		await _game_wait(h.REFORM_AT + 0.05)
 		var forms: Array = embers.call("form")
 		var pot_c: Vector2 = h.pot_chip.get_global_rect().get_center()
-		var at_pot: bool = forms.size() == 1 and ((forms[0].get_meta("box") as Rect2).position + forms[0].core.get_center()).distance_to(pot_c) < 1.0
 		var flying: int = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")).size()
-		# Stage 8i: in the dish it forms dim with no flare (POT_FLARE_LIGHT 0), in both modes
-		check("8 motion, %s: Feast's die %s where it was (x %.0f, its place %.0f) and fades in dim in the dish, no flare (%s), nothing flies (%d)" % [tag, "fades out" if reduce else "burns away with embers and smoke", burn_x, hole_x, str(at_pot), flying],
-			burns.size() == 1 and absf(burn_x - hole_x) < 1.0 and (lit_burns == 0) == reduce and at_pot and forms[0].light == null and forms[0].dim == h.POT_DIE_LIGHT and flying == 0)
+		check("8 motion, %s: Feast's die %s where it was (x %.0f, its place %.0f) and forms nowhere (%d forms), nothing flies (%d)" % [tag, "fades out" if reduce else "burns away with embers and smoke", burn_x, hole_x, forms.size(), flying],
+			burns.size() == 1 and absf(burn_x - hole_x) < 1.0 and (lit_burns == 0) == reduce and forms.is_empty() and flying == 0)
 		await _game_wait(h.move_lands_at() - h.REFORM_AT - 0.05 + h.POT_REACT * 0.3)
-		var squashed: bool = h.pot_chip.squash != Vector2.ONE and h.pot_chip.lit > 0.0 and h.pot_chip.scale == Vector2.ONE
+		var squashed: bool = h.pot_chip.squash != Vector2.ONE or h.pot_chip.lit > 0.0 or h.pot_chip.has_meta("reacting")
 		await _game_wait(h.POT_REACT + 0.3)
-		if reduce:
-			check("8 motion, Reduce Motion: the dish does not react, the die's coming is heard (%s)" % str(fed), not h.pot_chip.has_meta("reacting") and fed.has(["die_land", h.LAND_BUZZ_MS]))
-		else:
-			check("8 motion, motion on: the dish squashes (drawn, its number and the die in it unsquashed) and its rim lights as the die forms in it, then rests (%s), heard" % str(h.pot_chip.squash),
-				squashed and h.pot_chip.squash == Vector2.ONE and h.pot_chip.lit == 0.0 and fed.has(["die_land", h.LAND_BUZZ_MS]))
+		check("8 motion, %s: the dish does not react to a die that leaves the game, and no die lands (%s)" % [tag, str(fed)], not squashed and not fed.has(["die_land", h.LAND_BUZZ_MS]))
+		if not reduce:
 			tap("buy")
 			await _game_wait(2 / 60.0)
 			var out: Array = embers.call("burn")
@@ -738,9 +720,9 @@ func test_stage8f() -> void:
 		tap("feast")
 		tap("confirm")
 		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
-		# Stage 8i: the form in the pot's dish has no embers (POT_FLARE_LIGHT 0), so only the burn in the row is lit
-		check("8f Feast, %s: one burn, one form, %s; nothing flies (%s)" % [tag, "plain fades" if reduce else "embers on the burn, none in the dish", _watch_words(w)],
-			w.burns == 1 and w.forms == 1 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == (0 if reduce else 1) and w.flying == 0)
+		# Stage 11d1: the fed die leaves the game: it burns away in the row and forms nowhere
+		check("8f Feast, %s: one burn, no form (the die leaves the game), %s; nothing flies (%s)" % [tag, "a plain fade" if reduce else "embers on the burn", _watch_words(w)],
+			w.burns == 1 and w.forms == 0 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == (0 if reduce else 1) and w.flying == 0)
 		tap("buy")
 		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
 		check("8f a die bought, %s: one burn at the pot, one form in its slot, nothing flies (%s)" % [tag, _watch_words(w)],
@@ -890,9 +872,12 @@ func test_stage8h() -> void:
 				tap("feast")
 				tap("confirm")
 				tap("buy")
-				if worst:
+				if worst and n >= 3:
 					tap("spark_out")
 					spark_pick(0)
+				elif worst and can_tap("spark_out"):
+					# Stage 11d1: at 2 players Spark of Rage is only on Wrath's own turn: no button on another's
+					bad.append("%s/2w: Wrath's Spark offered on Gluttony's turn at 2 players" % dev)
 				await frames()
 				var clear := _total_clear()
 				var why := _ledger_clear([h.tray.get_global_rect(), h.pot_chip.get_global_rect(), h.text.get_global_rect()])
@@ -945,13 +930,12 @@ func test_stage8h() -> void:
 	tap("confirm")
 	await _game_wait(h.REFORM_AT + 0.03)
 	var pf: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
-	var under: bool = pf.size() == 1 and pf[0].get_index() < h.pot_label.get_index()
-	var side: float = pf[0].core.size.x if pf.size() == 1 else 0.0
 	var in_fx: int = h.fx_layer.get_children().filter(func(c): return c.get_meta("ember", "") == "form").size()
 	var w: Dictionary = await _watch_embers(h.ANIM_DIE)
 	var still_label: bool = h.pot_label.get_global_rect().is_equal_approx(label_rect) and h.pot_chip.scale == Vector2.ONE
-	check("8h pot, Feast: the die forms in the dish (%s, none on the effects layer: %d), under POT n (%s), %.1f of the dish's %.1f px (want %.2f), the number and the dish's node unmoved, unscaled (%s); %s" % [str(pf.size()), in_fx, str(under), side, dish.size.x, h.POT_DIE, str(still_label), _watch_words(w)],
-		under and in_fx == 0 and absf(side - minf(dish.size.x, dish.size.y) * h.POT_DIE) < 0.6 and still_label and w.moved < 0.5 and w.outside.is_empty())
+	# Stage 11d1: the fed die leaves the game: nothing forms in the dish or anywhere else, and POT n stays as it was
+	check("8h pot, Feast: no die forms in the dish (%d) or on the effects layer (%d), the number and the dish's node unmoved, unscaled (%s), POT %d (%s); %s" % [pf.size(), in_fx, str(still_label), h.s.supply, h.pot_label.text, _watch_words(w)],
+		pf.is_empty() and in_fx == 0 and still_label and h.pot_label.text == "POT %d" % h.s.supply and w.moved < 0.5 and w.outside.is_empty())
 	# Stage 8i: the ring is gone (the number reads without it: build/main_screen/stage8i/)
 	var ring: int = h.pot_label.get_theme_constant("outline_size")
 	check("8i pot: POT n has no ring (%d px)" % ring, ring == 0)
@@ -999,8 +983,7 @@ func test_stage8i() -> void:
 	tap("confirm")
 	await _game_wait(h.REFORM_AT + 0.03)
 	var pf: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
-	var ok: bool = pf.size() == 1 and absf(pf[0].core.size.x - half) < 0.6 and pf[0].dim <= 0.5 and pf[0].light == null and not pf[0].blank
-	check("8i pot, Feast: the die forms in the dish at half its width (%.1f of %.1f), dim (%.2f), no flare (%s)" % [pf[0].core.size.x if pf.size() == 1 else 0.0, half, pf[0].dim if pf.size() == 1 else -1.0, str(pf[0].light == null) if pf.size() == 1 else "-"], ok)
+	check("8i pot, Feast: the fed die leaves the game, nothing forms in the dish (Stage 11d1; %d)" % pf.size(), pf.is_empty())
 	await _game_wait(h.ANIM_DIE + 0.2)
 	tap("buy")
 	await _game_wait(2.0 / 60.0)

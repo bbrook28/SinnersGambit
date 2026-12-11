@@ -79,19 +79,10 @@ func _initialize() -> void:
 	tap("roll")
 	if h.btn.has("settle") and not h.btn.settle.disabled:
 		tap("settle")
-	tap("allure")
-	tap("target1")
-	await _shot("33_allure_first_step")
-	tap("target2")
-	tap("ready")
-	tap("d1_1")
-	tap("lock")
-	tap("ready")
-	tap("d2_0")
-	tap("lock")
-	tap("ready")
-	tap("target1")   # both picked a 4: Lust takes Player 2's, which arrives next turn
-	await _shot("34_allure_result")
+	tap("charm")   # Stage 11d1: Charm in place of Entangling Allure
+	await _shot("33_charm_armed")
+	tap("target1")   # Player 2 lends Lust a die, which arrives next turn
+	await _shot("34_charm_result")
 	quit(0)
 
 

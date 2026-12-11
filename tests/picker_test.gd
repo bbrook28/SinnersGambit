@@ -289,7 +289,7 @@ func test_power_lines() -> void:
 				bad.append("%s: %d words" % [key, shown.split(" ", false).size()])
 	check("every short line is pick_short's, says player and is at most 8 words (%s)" % "; ".join(bad), bad.is_empty())
 	# the numbers: each one as the config has it now, then each changed
-	var nums := {"strike": ["strike_loss"], "vig": ["vig"], "deal": ["deal_pay"], "hubris": ["hubris_win_add"], "superiority": ["superiority_loss"],
+	var nums := {"strike": ["strike_loss"], "deal": ["deal_pay"], "hubris": ["hubris_win_add"], "superiority": ["superiority_loss"],
 		"feast": ["feast_gain"], "bite": ["bite_steal"], "drip": ["drip_under", "drip_gain"]}
 	var miss := []
 	for key in nums:

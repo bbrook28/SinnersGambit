@@ -95,7 +95,7 @@ func _initialize() -> void:
 		await _nine_dice()
 		if all_device == "":   # with device= every state is already on one device: 06 would be 01 again
 			await _turn_after_roll("06_turn_smallest_supported_device", _smallest_supported())
-		await _allure()
+		await _charm()
 	await _result()
 	if true:   # every state
 		await _pass()
@@ -222,7 +222,8 @@ func _nine_dice() -> void:
 	await _shot("05_nine_dice")
 
 
-func _allure() -> void:
+## Charm (Stage 11d1; it replaced Entangling Allure and its secret pick): armed, then the die lent.
+func _charm() -> void:
 	await _table([4, 4, 4], ["lust", "pride", "gluttony", "envy"])
 	h.s.seats[1].last_roll = [6, 5, 4]
 	h.s.seats[2].last_roll = [3, 2, 1]
@@ -232,13 +233,10 @@ func _allure() -> void:
 	tap("roll")
 	if h.btn.has("settle") and not h.btn.settle.disabled:
 		tap("settle")
-	tap("allure")
+	tap("charm")
+	await _shot("07_charm_armed")
 	tap("target2")
-	await _shot("07_allure_pick_players")
-	tap("target3")
-	tap("ready")
-	tap("d2_1")
-	await _shot("08_secret_pick")
+	await _shot("08_charm_result")
 
 
 func _result() -> void:

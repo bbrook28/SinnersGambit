@@ -22,7 +22,7 @@ var out := "main_screen/stage7d"   # -- out=PATH under build/ (Stage 7e: main_sc
 func _initialize() -> void:
 	TableScreen.still = true
 	TableScreen.real_art = true
-	TableScreen.rules_over = {"tithe_at": []}   # Stage 10b4: the scripted scores cross 500 and 750; the tithe is captured by motion_clips
+	TableScreen.rules_over = {}   # the rules as built (Stage 11d1: the tithe that was turned off here is gone); every state that uses an ability is on a round-4 or later table (_mock, _table)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("device="):
 			dev = a.substr(7)
@@ -293,14 +293,13 @@ func _all() -> void:
 	await _shot("c22_deal_choice")
 	tap("choose_points")
 	await _shot("c23_deal_result_points")
-	flow = "vig"
-	await _mock(["greed", "lust", "wrath", "pride"], 1, [6, 4, 2])
+	flow = "tribute"
+	await _mock(["gluttony", "greed", "wrath", "pride"], 0, [6, 4, 2])
 	tap("ready")
 	tap("roll")
-	if h.btn.has("settle") and not h.btn.settle.disabled:
-		tap("settle")
-	tap("buy")
-	await _shot("c24_buy_with_greed_at_table_vig")
+	tap("feast")
+	tap("confirm")
+	await _shot("c24_feast_with_greed_at_table_tribute")
 	flow = "hubris"
 	await _mock(GLW, 3, [6, 6, 5, 2, 1], func():
 		h.s.seats[2].last_roll = [6, 6, 5]
@@ -375,7 +374,7 @@ func _all() -> void:
 	await _shot("c51_whisper_armed")
 	tap("target3")
 	await _shot("c52_whisper_result")
-	flow = "allure"
+	flow = "charm"
 	await _mock(["lust", "pride", "gluttony", "envy"], 0, [4, 4, 4], func():
 		h.s.seats[1].last_roll = [6, 4, 2]
 		h.s.seats[2].last_roll = [4, 3, 1])
@@ -383,25 +382,10 @@ func _all() -> void:
 	tap("roll")
 	if h.btn.has("settle") and not h.btn.settle.disabled:
 		tap("settle")
-	tap("allure")
-	await _shot("c60_allure_armed")
+	tap("charm")
+	await _shot("c60_charm_armed")
 	tap("target1")
-	await _shot("c61_allure_first_picked")
-	tap("target2")
-	await _shot("c62_allure_pass_to_p2")
-	tap("ready")
-	await _shot("c63_secret_pick")
-	tap("d1_1")
-	await _shot("c64_secret_pick_chosen")
-	tap("lock")
-	tap("ready")
-	tap("d2_0")
-	tap("lock")
-	await _shot("c65_allure_hand_back")
-	tap("ready")
-	await _shot("c66_allure_match_take")
-	tap("target1")
-	await _shot("c67_allure_result")
+	await _shot("c61_charm_result")
 	flow = "glance"
 	await _mock(["envy", "lust", "wrath", "pride"], 0, [6, 5, 4, 2, 1])
 	tap("ready")
@@ -450,14 +434,14 @@ func _all() -> void:
 		await _shot("d%d4_bite_result" % n)
 		tap("menu")
 		await _shot("d%d5_menu" % n)
-	flow = "allure2"
+	flow = "charm2"
 	await _mock(["lust", "pride"], 0, [4, 4, 4], func(): h.s.seats[1].last_roll = [6, 4, 2], [3, 3])
 	tap("ready")
 	tap("roll")
 	if h.btn.has("settle") and not h.btn.settle.disabled:
 		tap("settle")
-	tap("allure")
-	await _shot("d26_allure_two_players")
+	tap("charm")
+	await _shot("d26_charm_two_players")
 
 	# --- a played ending at 2, 3 and 4 players: the round played whole from its first seat, who reaches 1000 (960 + 150),
 	# so the log has every final-round move (Stage 7e, audit 2.7: only the last turn was played); the last seat passes

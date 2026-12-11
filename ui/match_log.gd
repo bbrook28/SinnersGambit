@@ -64,7 +64,7 @@ func copy_text(names: Array, points: Array) -> String:
 
 
 ## The words of a roll's entry (TableScreen._log_roll) that stats reads: a roll's entry starts with ROLLED, and a fall,
-## by a roll or by the Master's tithe, says FELL. tests/table_stage9_11_test.gd (test_stage10d2_win) plays a match through to the
+## says FELL (Stage 11d1: "3 of 4 low, into Purgatory" when not every die is low). tests/table_stage9_11_test.gd (test_stage10d2_win) plays a match through to the
 ## win screen and fails if a change to those words stops the summary counting.
 const ROLLED := "rolled "
 const FELL := "into Purgatory"
@@ -74,7 +74,7 @@ const FELL := "into Purgatory"
 ## best, the most one roll of theirs added to their points (the roll's entry: the roll and what changed it as it scored);
 ## took, the points other players lost to their moves (each other player's loss in the bracket of an entry of theirs:
 ## Strike, a paid Deal, Spark, Bite and the rest); lost, the points they lost to other players' moves (the same losses,
-## counted on the loser); falls, their rolls that sent them into Purgatory, the tithe's included. whos: who(i) for each
+## counted on the loser); falls, their rolls that sent them into Purgatory. whos: who(i) for each
 ## seat, as the entries name the mover; plain: seat_name(i), as the bracket names the others.
 func stats(whos: Array, plain: Array) -> Array:
 	var out := []

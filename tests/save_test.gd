@@ -37,7 +37,6 @@ func _initialize() -> void:
 	await test_round_trip()
 	await test_after_turn()
 	await test_mid_turn()
-	await test_allure()
 	await test_purgatory()
 	await test_final_round()
 	await test_leaving()
@@ -173,8 +172,6 @@ func test_round_trip() -> void:
 		if h.s.phase == Rules.OVER:
 			break
 	check("a saved match reads back field for field, every turn of 24 (%s)" % bad, same)
-	var marks: Array = h.s.seats.map(func(q): return q.tithed)
-	check("the Master's tithe marks are among them (Stage 10b4; this match's: %s)" % str(marks), marks.any(func(m): return not m.is_empty()))
 	var st := State.new()
 	var p := State.Seat.new()
 	check("every field of the match and of a seat is in the file (State and Seat save all their fields)",
@@ -215,59 +212,6 @@ func test_mid_turn() -> void:
 	check("... and no second die can be bought this turn", not can_tap("buy"))
 	tap("pass")
 	check("the turn passes on to Player 3", pass_to(3))
-
-
-## Entangling Allure: killed between the two secret picks, and again with both picks in. The first pick is never shown,
-## and the match ends up as it does with no save at all.
-func test_allure() -> void:
-	# the same Allure with no save (every die shows 4: a match both can spare; Lust takes from Player 3)
-	await screen(Faces.new([]), ["lust", "pride", "gluttony", "envy"], true, false)
-	await _allure_to_picks()
-	tap("ready")
-	tap("d1_0")
-	tap("lock")
-	tap("ready")
-	tap("d2_0")
-	tap("lock")
-	tap("ready")
-	tap("target2")
-	var control := picture()
-
-	await screen(Faces.new([]), ["lust", "pride", "gluttony", "envy"])
-	await _allure_to_picks()
-	tap("ready")
-	tap("d1_0")
-	tap("lock")
-	check("Allure: after the first secret pick the phone goes to Player 3", pass_to(3))
-	background()
-	await relaunch(Faces.new([]))
-	check("after the first pick, killed: Continue opens Player 3's pass page for their secret pick (%s)" % shown(),
-		pass_to(3) and h.view == "ability" and shown().contains("secret") and not h.btn.has("d1_0"))
-	check("... the first pick is kept and not on screen", h.act.args.get("pick_a", -1) == 0 and not shown().contains("Lock in"))
-	tap("ready")
-	check("Player 3 picks from their own dice only", can_tap("d2_0") and not h.btn.has("d1_0"))
-	tap("d2_0")
-	tap("lock")
-	check("both picks in: the phone goes back to Lust", pass_to(1) and shown().contains("Both picks are in"))
-	background()
-	await relaunch(Faces.new([]))
-	check("killed with both picks in: Continue opens Lust's hand-back page, nothing shown yet", pass_to(1) and shown().contains("Both picks are in"))
-	tap("ready")
-	check("Lust taps whose die to take", can_tap("target1") and can_tap("target2"))
-	tap("target2")
-	check("Allure ends as it does with no save: Lust took Player 3's die, the same points, dice and log", h.s.seats[0].dice == 4 and h.s.seats[2].dice == 2 and picture() == control)
-
-
-func _allure_to_picks() -> void:
-	give(0, 400)
-	turns(4)
-	tap("ready")
-	tap("roll")
-	if can_tap("settle"):
-		tap("settle")
-	tap("allure")
-	tap("target1")
-	tap("target2")
 
 
 ## Purgatory: killed after the fall, and before the escape roll.
@@ -373,8 +317,8 @@ func test_broken() -> void:
 		"cut in half (killed while writing)": good.substr(0, good.length() / 2),
 		"a JSON list": "[1, 2, 3]",
 		"an older save version": _with(d, ["save_version"], 0),
-		"a version 1 save, from before the Master's tithe (Stage 10b4)": _with(JSON.parse_string(_without(d, ["state", "seats", 0], "tithed")), ["save_version"], 1),
-		"a tithe mark that is not a score": _with(d, ["state", "seats", 0, "tithed"], ["five hundred"]),
+		"a version 2 save, from before Stage 11d1 (the tithe and Allure)": _with(d, ["save_version"], 2),
+		"a negative count of dice gone from the game": _with(d, ["state", "gone"], -1),
 		"another game version": _with(d, ["game_version"], "0.0.1"),
 		"a seat field missing": _without(d, ["state", "seats", 0], "points"),
 		"a field of another type": _with(d, ["state", "turn"], "two"),

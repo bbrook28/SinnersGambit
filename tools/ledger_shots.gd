@@ -6,7 +6,7 @@
 ## The states (the stage's list): a plain roll, a buy, Feast then a buy, Bite, Slow Drip, a Hubris loss, Purgatory (no
 ## ledger, the sentence; Stage 8h deleted version A, the ledger), Strike's choice card up, and the worst case (the most
 ## changes in one turn: Slowed by Aura, Feast, a die bought, then Wrath's Spark on the roll; at 2 players, with no room
-## for Sloth, without Slowed). only=: the states named (their flow names, without the player count), the rest skipped.
+## for Sloth, without Slowed, and since Stage 11d1 without the Spark, which is only on Wrath's own turn there). only=: the states named (their flow names, without the player count), the rest skipped.
 extends "res://tools/audit_shots.gd"
 
 
@@ -66,8 +66,9 @@ func _states(n: int) -> void:
 		tap("feast")
 		tap("confirm")
 		tap("buy")
-		tap("spark_out")
-		tap("target0")
+		if n >= 3:   # Stage 11d1: at 2 players Spark of Rage is only on Wrath's own turn
+			tap("spark_out")
+			tap("target0")
 		await _shot(p + "09_worst_case")
 
 

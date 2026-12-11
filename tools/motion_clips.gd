@@ -23,15 +23,13 @@
 ## shows what is under them: tools/master_contrast.py compares the two runs.
 ## Stage 9: clip=pass, four seats (Pride, Wrath's puppet, Lust, Greed), each takes a turn in seat order through the pass
 ## page: the window of the seat whose turn it is moves, and hands over to the next seat's.
-## Stage 10b4, the Master's tithe: clip=tithe_in (Player 1 on 630 rolls past 750: his carved die comes up a 2 and the
-## fall plays) and tithe_free (the same roll, the die a 5: play goes on). Every other clip has the tithe already taken
-## at 500 and 750 for every seat, so it plays as it did before the tithe.
+## (Stage 10b4's tithe clips, tithe_in and tithe_free, went with the Master's tithe in Stage 11d1.)
 ## Stage 10d: clip=target, the strike clip through the target card: Strike armed puts the card on the felt (its Notice
 ## motion), it is cancelled and armed again (the fade out, the fade in), then PICK on Player 2's row and the die lent.
 ## Stage 10d2, step 5: clip=turn, a whole turn for the Quiet crossfade: Wrath rolls, buys a die, arms Strike (the target
 ## card), picks Player 2, the choice card comes up, Player 2 lends a die, End turn, the pass page. Every one of those
 ## starts a motion of its own, so none crossfades. clip=quiet: Gluttony arms Feast, cancels it, arms it again (each a
-## Quiet crossfade: no card, no motion of its own) and uses it (its die burns away to the pot: no crossfade).
+## Quiet crossfade: no card, no motion of its own) and uses it (its die burns away and leaves the game: no crossfade).
 ## Stage 10d2, step 6: clip=win (Player 4 ends the round with Player 1 on 1040: the win screen, the window lighting with
 ## its ember burst), draw (Player 4 on 1000 rolls 40: a Draw of two, the Master rising between the windows) and draw3
 ## (Player 2 on 1040 too: a Draw of three, the row under him). The match log has only this clip's turns.
@@ -90,7 +88,7 @@ func _initialize() -> void:
 			sets[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
 	var reduce := OS.get_cmdline_user_args().has("reduce=1")
 	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3], "fall": [1, 2, 3],
-		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "tithe_in": [6, 6, 4, 2], "tithe_free": [6, 6, 4, 5], "target": [6, 5, 4], "turn": [6, 5, 4], "quiet": [6, 5, 4], "win": [2, 2, 6], "draw": [1, 2, 4], "draw3": [1, 2, 4]}.get(clip, [])
+		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "target": [6, 5, 4], "turn": [6, 5, 4], "quiet": [6, 5, 4], "win": [2, 2, 6], "draw": [1, 2, 4], "draw3": [1, 2, 4]}.get(clip, [])
 	if faces.is_empty():
 		push_error("motion_clips: clip=roll, pot, strike or bust")
 		quit(1)
@@ -143,10 +141,6 @@ func _initialize() -> void:
 		h.s.seats[i].last_roll = rolls[i]
 		h.s.seats[i].dice = 3
 	h.s.seats[0].dice = faces.size()
-	for i in seats:   # the tithe taken already, but in its own clips: Player 1 has passed 500, not 750
-		h.s.seats[i].tithed = [500] if clip.begins_with("tithe") and i == 0 else [500, 750]
-	if clip.begins_with("tithe"):
-		h.s.seats[0].dice = 3   # the last face is the Master's die
 	h.s.round_number = 4
 	h.s.turn_count = 12
 	if clip == "win" or clip.begins_with("draw"):
@@ -238,9 +232,7 @@ func _initialize() -> void:
 			await hold(2.5)
 			tap("roll")
 			await hold(h.reveal_at + 1.4)
-	if clip.begins_with("tithe"):
-		await hold(h.TITHE_AT_S + h.ANIM_DIE + h.TITHE_HOLD_S + h.BURN_S + 0.4)
-	if clip == "fall" or clip.begins_with("escape") or clip == "tithe_in":
+	if clip == "fall" or clip.begins_with("escape"):
 		# Stage 9: the tail follows his laugh, hold and recede (1.95 s together in Stage 8b, 1.8 s tail then)
 		await hold(1.8 + maxf(0.0, h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S - 1.95))
 	quit(0)

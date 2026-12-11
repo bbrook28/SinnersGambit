@@ -102,7 +102,7 @@ func _initialize() -> void:
 	await _shot("11b_spark_hidden_no_5_or_6")
 	await _final_round("13a_final_round_393")
 	await _grasp("15_grasp_two_to_copy")
-	# Entangling Allure: two players picked, the secret pick, the phone handed back, the result
+	# Charm (Stage 11d1, in place of Entangling Allure's pick, secret pick and hand-back): armed, then the result
 	await _seated(["lust", "pride", "gluttony", "envy"], 0, [4, 4, 4], func():
 		h.s.seats[1].last_roll = [6, 4, 2]
 		h.s.seats[2].last_roll = [4, 3, 1])
@@ -110,21 +110,10 @@ func _initialize() -> void:
 	tap("roll")
 	if h.btn.has("settle") and not h.btn.settle.disabled:
 		tap("settle")
-	tap("allure")
-	tap("target1")
-	await _shot("33_allure_first_step")
-	tap("target2")
-	tap("ready")
-	tap("d1_1")
-	await _shot("16_allure_secret_pick")
-	tap("lock")
-	tap("ready")
-	tap("d2_0")
-	tap("lock")
-	await _shot("17_allure_hand_back")
-	tap("ready")
-	tap("target1")   # both picked a 4: Lust takes Player 2's
-	await _shot("34_allure_result")
+	tap("charm")
+	await _shot("33_charm_armed")
+	tap("target1")   # Player 2 lends Lust a die for her next turn
+	await _shot("34_charm_result")
 	await _table(0, [6, 5, 4, 2, 1])
 	tap("ready")
 	tap("roll")

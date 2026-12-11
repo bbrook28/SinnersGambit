@@ -2052,12 +2052,18 @@ func _step() -> void:
 			log.add(s.round_number, who(by), words, -int(r.get("paid", 0)), pts[by] - int(r.get("paid", 0)))
 			var plain: Array = r.faces.duplicate()
 			plain[args.mine] = r.gave
-			roll_before = pts[by] - int(r.get("paid", 0))
+			var paid_w: int = int(r.get("paid", 0))
+			var keep_before: int = roll_before
+			roll_before = pts[by] - paid_w   # the roll's own log line counts from after the 50
 			var roll_r: Dictionary = r.duplicate()
 			roll_r["tribute"] = r.get("roll_tribute", {})
 			_log_roll(roll_r, r.scored - (0 if Rules.falls(s.cfg, plain) else Rules.score(s.cfg, plain)))
+			roll_before = keep_before
 			_tribute_show(r.get("tribute", {}), by, Sins.ability_name("whisper"))
-			roll_after = s.seats[s.turn].points - _tribute_on(r, s.turn)   # the swap settled the roll: this is the roll's own score
+			# the swap settled the roll: Roll is the roll's own score, and the 50 a swap on a falling roll costs is its own
+			# step in the ledger (Stage 11d1)
+			roll_after = s.seats[s.turn].points + paid_w
+			_turn_step(SHORT.whisper, -paid_w, "On a roll that would fall.")
 		else:
 			# any later change to the turn player's points, whoever used the ability (Spark out of turn included)
 			var kk: String = r.get("copied", act.key) if act.key == "grasp" else act.key
@@ -3485,7 +3491,7 @@ func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 
 ## A borrowed die in the tray: ringed blue, tagged with its lender and the turns left.
 ## The die Feast will give up, while Feast is armed: a bone frame 4 points outside it and a bone tag above it, one line,
-## saying where it goes and what it gains ("POT +90").
+## saying what happens and what it gains ("GONE +90": since Stage 11d1 the die leaves the game).
 func _feast_tag(d: Control) -> void:
 	d.set_meta("feast_pick", true)
 	var frame := Panel.new()
@@ -3503,7 +3509,7 @@ func _feast_tag(d: Control) -> void:
 	var gain := int(s.cfg.feast_gain)
 	# above the die, outside it (Stage 7e, audit 3.3: across its top it hid the upper pips, so a 4 read as a 2): one
 	# line, at least as wide as the die, centered on it, in the band's empty space over the row
-	var words := "POT +%d" % gain
+	var words := "GONE +%d" % gain   # Stage 11d1: the fed die leaves the game (it went to the pot)
 	var pc := _die_tag(BONE)
 	var lab := _cinzel_label(words, tag_pt, Kit.ink("button"), true)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -6522,7 +6528,7 @@ func _bottom_v2() -> Control:
 			return b
 		if k == "glance":
 			var gp := Rules.glance_pick(s, s.turn)
-			var g: String = "One die shows %s's %d." % [seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]]] if not gp.is_empty() else ""
+			var g: String = "One die shows %d, from %s's %d." % [Rules.glance_face(s, s.turn, s.seats[gp[0]].last_roll[gp[1]]), seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]]] if not gp.is_empty() else ""
 			var b2 := _primary_v2("roll", "Roll with Glance", _on_roll)
 			b2.set_meta("words", "Roll with Glance · " + g)
 			return b2
@@ -6538,7 +6544,7 @@ func _bottom_v2() -> Control:
 
 
 ## Feast, Superiority and a Grasp copy of Feast or Slow Drip, armed: the bottom button confirms, as Roll with Hubris does
-## ("Feast: 4 to the pot, +90"). null for any other armed ability (it waits for a window or a choice).
+## ("Feast: lose the 4, +90"). null for any other armed ability (it waits for a window or a choice).
 func _confirm_primary() -> Button:
 	if act.is_empty() or act.by != s.turn:
 		return null
@@ -6549,7 +6555,7 @@ func _confirm_primary() -> Button:
 			var j := _feast_die(s.turn)
 			if j < 0:
 				return null
-			words = "Feast: %d to the pot, +%d" % [s.seats[s.turn].last_roll[j], int(s.cfg.feast_gain)]
+			words = "Feast: lose the %d, +%d" % [s.seats[s.turn].last_roll[j], int(s.cfg.feast_gain)]
 		"superiority":
 			var c: int = Rules.cost_now(s, s.turn, "superiority")
 			words = "Superiority: free" if c == 0 else "Superiority: -%d" % c

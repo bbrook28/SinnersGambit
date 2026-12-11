@@ -1,5 +1,5 @@
 ## The painted kit (ui/kit.gd, Stage 7b): every piece's picture loads; each kind of control wears its piece on setup,
-## the pass page, the turn screen, the Menu, the confirm, How to play, the log, the win screen and the secret pick; only
+## the pass page, the turn screen, the Menu, the confirm, How to play, the log and the win screen; only
 ## the one control to press wears the gold frame, and it has the shine; the shine and the candlelight are held while
 ## still, headless or with Reduce Motion on, and move when they may; the candlelight's pool sits on each page's subject
 ## (setup and a Sin's card too, since Stage 7c); words stay on the wood; the wood repeats at its own size on a piece
@@ -219,7 +219,8 @@ func test_tiling() -> void:
 	# numbers the call had just been given, so it could not fail; dropped)
 
 
-## The pages Stage 7c added to the check: setup's and a Sin's card's candlelight, the win screen, the secret pick.
+## The pages Stage 7c added to the check: setup's and a Sin's card's candlelight, the win screen (the secret pick went
+## with Entangling Allure in Stage 11d1).
 func test_more_pages(device: String) -> void:
 	var bad := []
 	await screen(device, 786, ["lust", "wrath", "pride", "envy"])
@@ -235,45 +236,6 @@ func test_more_pages(device: String) -> void:
 	if why != "" or not golds(h.sin_card).size() <= 1:
 		bad.append("a Sin's card: light: %s, %d gold frames" % [why, golds(h.sin_card).size()])
 	await tap("close")
-	# the secret pick: Entangling Allure between two players who share a value
-	h.rng.seed = 1
-	await tap("roll")
-	if can_tap("settle"):
-		await tap("settle")
-	for i in h.s.seats.size():
-		Rules.add_points(h.s, i, 400)   # Tier 2 is open
-		if i == h.s.turn:
-			# as if the turn player had them before the roll, so the line under the score stays a true sum (Stage 7e)
-			h.roll_before += 400
-			h.roll_after += 400
-		if i != 0:
-			h.s.seats[i].last_roll = [4, 4, 5]
-	h._refresh()
-	await frames()
-	if not can_tap("allure"):
-		bad.append("secret pick: Allure cannot be armed here (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))))
-	else:
-		await tap("allure")
-		var targets: Array = h.btn.keys().filter(func(k): return str(k).begins_with("target") and can_tap(k))
-		for k in targets.slice(0, 2):
-			if can_tap(k):
-				await tap(k)
-		if can_tap("ready"):
-			await tap("ready")
-		var dice: Array = h.btn.keys().filter(func(k): return str(k).begins_with("d") and str(k).contains("_") and can_tap(k))
-		if dice.is_empty() or not h.btn.has("lock"):
-			bad.append("secret pick: not reached (%s)" % ", ".join(h.btn.keys().slice(0, 8)))
-		else:
-			why = light_on_subject(h.page)
-			if piece("lock") != "pill_pewter" or not golds(h.page).is_empty() or why != "":
-				bad.append("secret pick, nothing chosen: Pick a die %s, %d gold frames, light: %s" % [piece("lock"), golds(h.page).size(), why])
-			await tap(dice[0])
-			var frames_on: Array = h.page.find_children("*", "Panel", true, false).filter(func(c): return c.has_meta("picked_frame") and c.is_visible_in_tree())
-			var sb = frames_on[0].get_theme_stylebox("panel") if frames_on.size() == 1 else null
-			why = light_on_subject(h.page)
-			if piece("lock") != "frame_gold" or golds(h.page).size() != 1 or why != "" or not (sb is Kit.Piece) or sb.piece != "rim_tint" or sb.tone != h.BONE or sb.slim <= 0.0:
-				bad.append("secret pick, a die chosen: Lock in %s, %d gold frames, light: %s, %d PICKED frames of the kit's rim in bone" % [piece("lock"), golds(h.page).size(), why, frames_on.size()])
-			bad.append_array(off_wood(h.page))
 	# the win screen
 	await screen(device)
 	await tap("deal")
@@ -287,7 +249,7 @@ func test_more_pages(device: String) -> void:
 	if piece("end_rematch") != "frame_gold" or piece("log_win") != "pill_pewter" or piece("end_sins") != "pill_pewter" or piece("end_menu") != "pill_pewter" or golds(h.page).size() != 1 or why != "" or h.btn.has("end_restart"):
 		bad.append("win: Rematch %s, Match log %s, Sins %s, Menu %s, %d gold frames, light: %s" % [piece("end_rematch"), piece("log_win"), piece("end_sins"), piece("end_menu"), golds(h.page).size(), why])
 	bad.append_array(off_wood(h.page))
-	check("kit at %s: the candlelight on setup's fields and a Sin's card; the secret pick (Pick a die pewter, Lock in gold, the PICKED frame the kit's rim in bone) and the win screen wear their pieces (%s)" % [device, " | ".join(bad.slice(0, 5))], bad.is_empty())
+	check("kit at %s: the candlelight on setup's fields and a Sin's card; the win screen wears their pieces (%s)" % [device, " | ".join(bad.slice(0, 5))], bad.is_empty())
 
 
 func test_pages(device: String) -> void:

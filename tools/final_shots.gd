@@ -96,7 +96,7 @@ func _initialize() -> void:
 	tap("roll")
 	tap("grasp")
 	await _shot("15_grasp_two_to_copy")
-	# Entangling Allure: the secret pick, then the phone handed back
+	# Charm (Stage 11d1; Entangling Allure's secret pick and hand-back went with it): armed, then the result
 	await _seated(["lust", "pride", "gluttony", "envy"], 0, [4, 4, 4], func():
 		h.s.seats[1].last_roll = [6, 4, 2]
 		h.s.seats[2].last_roll = [4, 3, 1])
@@ -104,17 +104,10 @@ func _initialize() -> void:
 	tap("roll")
 	if h.btn.has("settle") and not h.btn.settle.disabled:
 		tap("settle")
-	tap("allure")
+	tap("charm")
+	await _shot("16_charm_armed")
 	tap("target1")
-	tap("target2")
-	tap("ready")
-	tap("d1_1")
-	await _shot("16_allure_secret_pick")
-	tap("lock")
-	tap("ready")
-	tap("d2_0")
-	tap("lock")
-	await _shot("17_allure_hand_back")
+	await _shot("17_charm_result")
 	await _table(0, [6, 5, 4, 2, 1])
 	tap("ready")
 	tap("roll")

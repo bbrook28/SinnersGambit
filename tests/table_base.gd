@@ -115,7 +115,7 @@ func turns(n := 1) -> void:
 		tap("pass")
 
 
-## Gives a seat points as the rules would (so 350 opens Tier 2) and redraws.
+## Gives a seat points as the rules would and redraws.
 ## After the turn player's roll, as if they had had them before it: the line under the score stays a true sum.
 func give(seat: int, points: int) -> void:
 	var had: int = h.s.seats[seat].points
@@ -458,7 +458,7 @@ func _same(a: Dictionary, b: Dictionary) -> String:
 	return "; ".join(bad)
 
 
-## Round 4, layout v2: what firing does (Bite, Spark, Whisper, Aura, Allure, Strike) is in the strip under the window,
+## Round 4, layout v2: what firing does (Bite, Spark, Whisper, Aura, Charm, Strike) is in the strip under the window,
 ## never on the art: inside its seat's column, under the plate, in one box size, two lines at most, at 393 and 375.
 func _badge_boxes(n: Node, out: Array) -> void:
 	for c in n.get_children():
@@ -637,18 +637,10 @@ func v2_states(device: String, look: Callable, all := true) -> void:
 	tap("roll")
 	if can_tap("settle"):
 		tap("settle")
-	tap("allure")
+	tap("charm")
+	await look.call("Charm armed: picking a target")
 	tap("target0")
-	await look.call("Allure: one picked")
-	tap("target3")
-	tap("ready")
-	tap("d0_0")
-	tap("lock")
-	tap("ready")
-	tap("d3_0")
-	tap("lock")
-	tap("ready")
-	await look.call("Allure: the take")
+	await look.call("Charm result")
 	await table_at(device, 3, [6, 5, 4, 2, 1])
 	tap("roll")
 	tap("superiority")
@@ -779,7 +771,7 @@ func pb_pages(device: String) -> void:
 	tap("pick_back")
 	tap("deal")
 	await pb_at("pass page")
-	h.news[0] = ["Player 4's Bite: -20.", "The Vig: +20 when Player 2 bought a die.", "Your die came back from Player 3."]
+	h.news[0] = ["Player 4's Bite: -20.", "Tribute from Player 2's Voracious Bite: +10.", "Your die came back from Player 3."]
 	h._refresh()
 	await pb_at("pass page, three lines of news")
 	h.s.seats[0].purgatory = true
@@ -833,78 +825,6 @@ func pb_pages(device: String) -> void:
 	await pb_at("win screen, a draw")
 	h.s.draw = []
 	h.s.winner = 1
-	await table_at(device, 1, [4, 4, 4])
-	tap("roll")
-	if can_tap("settle"):
-		tap("settle")
-	tap("allure")
-	tap("target0")
-	tap("target3")
-	await pb_at("pass page, a secret pick")
-	tap("ready")
-	await pb_at("secret pick")
-	tap("d0_0")
-	await pb_at("secret pick, a die chosen")
-	var mk := secret_mark_problems(0, 0)
-	if not mk.is_empty():
-		pb_probs["secret pick: the chosen die"] = mk
-	tap("lock")
-	tap("ready")
-	tap("d3_0")
-	tap("lock")
-	await pb_at("pass page, hand back")
-	await table_at(device, 0, [2, 2, 6], ["lust", "gluttony"])
-	tap("roll")
-	if can_tap("settle"):
-		tap("settle")
-	tap("allure")
-	await pb_at("2-player Allure: Lust picks first")
-	tap("d0_1")
-	await pb_at("2-player Allure: Lust's die chosen")
-	var mk2 := secret_mark_problems(0, 1)
-	if not mk2.is_empty():
-		pb_probs["2-player secret pick: the chosen die"] = mk2
-
-
-## The secret pick's chosen die (seat t, die j) differs from the others by more than colour: a frame clear of the die
-## (not gold), PICKED under it, the others dimmed; the slots the same size, so nothing moves.
-func secret_mark_problems(t: int, j: int) -> Array:
-	var out := []
-	var n: int = h.s.seats[t].last_roll.size()
-	var sz := []
-	for k in n:
-		var key := "d%d_%d" % [t, k]
-		if not h.btn.has(key):
-			out.append("no %s" % key)
-			continue
-		var b: Button = h.btn[key]
-		sz.append(b.size)
-		var frames: Array = b.get_children().filter(func(c): return c.has_meta("picked_frame") and c.is_visible_in_tree())
-		var words: Array = b.get_children().filter(func(c): return c is Label and c.text == "PICKED" and c.is_visible_in_tree())
-		var die: Control = b.get_children().filter(func(c): return c.has_meta("face"))[0]
-		if k == j:
-			if frames.size() != 1 or words.size() != 1:
-				out.append("chosen die: frame %d, PICKED %d" % [frames.size(), words.size()])
-			else:
-				var sb = frames[0].get_theme_stylebox("panel")   # the kit's rim alone (Stage 7c), in bone: gold is the one button to press
-				var fr: Rect2 = frames[0].get_global_rect()
-				var dr: Rect2 = die.get_global_rect()
-				if not (sb is Kit.Piece) or sb.piece != "rim_tint" or sb.tone == h.GOLD or sb.slim * Kit.SLIM_WOOD < h.pt(2) - 0.5:
-					out.append("frame not the kit's rim, gold or thin")
-				if not (fr.encloses(dr) and dr.position.x - fr.position.x >= h.pt(3)):
-					out.append("frame not clear of the die (%s around %s)" % [str(fr), str(dr)])
-			if die.modulate.a < 0.99:
-				out.append("chosen die dimmed")
-		else:
-			if not frames.is_empty() or not words.is_empty():
-				out.append("die %d marked too" % k)
-			if die.modulate.a > 0.6:
-				out.append("die %d not dimmed" % k)
-	for v in sz:
-		if v != sz[0]:
-			out.append("slots differ in size %s" % str(sz))
-			break
-	return out
 
 
 ## Counts the engine's warnings while a test runs.
@@ -1396,9 +1316,9 @@ func _texts_deep(n: Node) -> Array:
 func run(name: String, tests: Array) -> void:
 	# Stage 8b: the Menu's Reduce motion switch is saved; each test file keeps its own file, empty at the start
 	TableScreen.settings_path = "user://%s_settings.cfg" % name
-	# Stage 10b4: the seats here jump past 500 and 750 on scripted dice; the Master's tithe would take faces meant for the
-	# rolls, so it is off but in the tithe tests, which turn it on
-	TableScreen.rules_over = {"tithe_at": []}
+	# Stage 11d1: round 1 is roll and buy only as built; the table tests use abilities from the first turn, so they open
+	# them in round 1 (the round-1 test plays the rule as built, rules_over {})
+	TableScreen.rules_over = {"abilities_round": 1}
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("only="):

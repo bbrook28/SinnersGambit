@@ -1,6 +1,6 @@
 ## Table screen tests (part of what was tests/table_test.gd until Stage 11b; the helpers are in tests/table_base.gd):
 ## The layout v2 reviews: the box budget, fixed seats, resizing, phase B pages, reveal cards, names that fit, cues,
-## dead ends and The Vig in Purgatory.
+## dead ends and Tribute in Purgatory.
 ## godot --headless --path . --script res://tests/table_review_test.gd [-- only=test_name]
 extends "res://tests/table_base.gd"
 
@@ -26,7 +26,7 @@ func _initialize() -> void:
 		test_cues,
 		test_no_leaks,
 		test_dead_ends,
-		test_vig_purgatory,
+		test_tribute_purgatory,
 	])
 
 
@@ -90,7 +90,7 @@ func test_token_hint() -> void:
 	tap("roll")
 	var before: int = h.s.seats[0].points
 	await press("feast", 0.6)
-	check("a long press on Feast shows what it does and does not use it (%s)" % h.title.text, h.title.text == "Feast: +90, your 4 goes to the pot." and h.act.is_empty() and h.s.seats[0].points == before)
+	check("a long press on Feast shows what it does and does not use it (%s)" % h.title.text, h.title.text == "Feast: +90, your 4 leaves the game." and h.act.is_empty() and h.s.seats[0].points == before)
 	await press("buy", 0.6)
 	check("a long press on Buy a die shows its detail (%s)" % h.title.text, h.title.text.begins_with("Buy a die: 50 points") and h.s.seats[0].bought == 0)
 	await press("feast")
@@ -450,18 +450,18 @@ func test_feast_preview() -> void:
 				if c.has_meta("feast_words"):
 					words = str(c.get_meta("feast_words"))
 	check("Feast armed: only the 4 (the third die) is marked to go (marked %s)" % str(marked), marked == [2] and h.s.seats[0].last_roll[2] == 4)
-	check("Feast armed: the mark says it goes to the pot and gains 90 (%s)" % words, words.contains("POT") and words.contains("+90"))
+	check("Feast armed: the mark says it leaves the game and gains 90 (%s)" % words, words.contains("GONE") and words.contains("+90"))
 	check("Feast armed: nothing has happened yet (points %d, pot %d)" % [h.s.seats[0].points, h.s.supply], h.s.seats[0].points == pts and h.s.supply == pot and h.s.seats[0].dice == 3)
-	check("Feast armed: the bottom button confirms it and says what it does (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: 4 to the pot, +90" and h.buttons.is_ancestor_of(h.btn.confirm))
+	check("Feast armed: the bottom button confirms it and says what it does (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +90" and h.buttons.is_ancestor_of(h.btn.confirm))
 	tap("confirm")
-	check("Feast confirmed: +90, the die is in the pot, the mark is gone", h.s.seats[0].points == pts + 90 and h.s.supply == pot + 1 and h.s.seats[0].dice == 2
+	check("Feast confirmed: +90, the die left the game (not the pot: Stage 11d1), the mark is gone", h.s.seats[0].points == pts + 90 and h.s.supply == pot and h.s.gone == 1 and h.s.seats[0].dice == 2
 		and h.tray.get_children().filter(func(c): return c.has_meta("feast_pick")).is_empty())
 
 
 ## A second tap on an armed ability's own token backs out, as Cancel does (Ben, 0.30.0 playtest), for every ability that
 ## arms, with no exceptions (Ben, 2026-11-29): Feast, Superiority and a Grasp copy of Feast confirm on the bottom button.
 func test_armed_tap_backs_out() -> void:
-	var cases := [["wrath", "spark"], ["wrath", "strike"], ["greed", "deal"], ["lust", "whisper"], ["lust", "allure"],
+	var cases := [["wrath", "spark"], ["wrath", "strike"], ["greed", "deal"], ["lust", "whisper"], ["lust", "charm"],
 		["envy", "glance"], ["envy", "grasp"], ["pride", "hubris"], ["pride", "superiority"], ["gluttony", "feast"],
 		["gluttony", "bite"], ["sloth", "aura"]]
 	for c in cases:
@@ -746,9 +746,9 @@ func test_dead_ends() -> void:
 	TableScreen.fake_safe = false
 
 
-## The Vig pays nothing while Greed is in Purgatory: the card says so, and on Greed's own turn in Purgatory the token's
+## Tribute (Stage 11d1; The Vig before it) pays nothing while Greed is in Purgatory: the card says so, and on Greed's own turn in Purgatory the token's
 ## second line reads "Off in Purgatory" in place of "Always on". At the three sizes it fits, and nothing moves.
-func test_vig_purgatory() -> void:
+func test_tribute_purgatory() -> void:
 	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
 		await screen([4, 4, 4,  1, 2, 3], 1, false, ["wrath", "greed", "gluttony", "envy"], tall_of(device))
@@ -756,19 +756,19 @@ func test_vig_purgatory() -> void:
 		tap("ready")
 		await frames()
 		var free := sig()
-		check("%s: a free Greed's token says Always on (%s)" % [device, str(_texts(h.btn.vig))], _texts(h.btn.vig) == ["The Vig", "Always on"] and words("vig") == "The Vig · Always on: +20 a buy")
+		check("%s: a free Greed's token says Always on (%s)" % [device, str(_texts(h.btn.tribute))], _texts(h.btn.tribute) == ["Tribute", "Always on"] and words("tribute") == "Tribute · Always on: a fifth of others' ability gains")
 		tap("roll")
 		await frames()
-		check("%s: Greed in Purgatory: the token says Off in Purgatory (%s / %s)" % [device, str(_texts(h.btn.vig)), words("vig")], h.s.seats[1].purgatory and _texts(h.btn.vig) == ["The Vig", "Off in\nPurgatory"]
-			and words("vig") == "The Vig · Off in Purgatory" and not can_tap("vig"))
-		await press("vig")
-		check("%s: a tap on it says why (%s)" % [device, h.title.text], h.title.text == "The Vig: pays nothing while you are in Purgatory.")
+		check("%s: Greed in Purgatory: the token says Off in Purgatory (%s / %s)" % [device, str(_texts(h.btn.tribute)), words("tribute")], h.s.seats[1].purgatory and _texts(h.btn.tribute) == ["Tribute", "Off in\nPurgatory"]
+			and words("tribute") == "Tribute · Off in Purgatory" and not can_tap("tribute"))
+		await press("tribute")
+		check("%s: a tap on it says why (%s)" % [device, h.title.text], h.title.text == "Tribute: pays nothing while you are in Purgatory.")
 		await frames()
 		var lp := layout_problems() + type_problems()
 		var moved := _same(free, sig())
 		# the words inside the token's own box: a label wider or taller than its button draws over its neighbours
-		var box: Rect2 = h.btn.vig.get_global_rect()
-		for l in h.btn.vig.find_children("*", "Label", true, false):
+		var box: Rect2 = h.btn.tribute.get_global_rect()
+		for l in h.btn.tribute.find_children("*", "Label", true, false):
 			var need: Vector2 = l.get_minimum_size()
 			if need.x > box.size.x - h.pt(4) or not box.grow(0.5).encloses(l.get_global_rect()):
 				lp.append("'%s' does not fit its token (%d of %d wide)" % [l.text, int(need.x), int(box.size.x)])
@@ -783,4 +783,4 @@ func test_vig_purgatory() -> void:
 	await screen([4, 4, 4])
 	tap("ready")
 	for seats_n in [4, 2]:
-		check("the Sin card has The Vig's new words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("20 of its price goes to you. Not in Purgatory."))
+		check("the Sin card has Tribute's words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a fifth as much, to the nearest 10. They keep theirs. Not while you are in Purgatory."))

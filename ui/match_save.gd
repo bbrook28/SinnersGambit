@@ -1,7 +1,7 @@
 ## Save and resume (Stage 10b part 2; Ben's card, 2026-12-08: "Save and resume (Rec.)"): the match under way on the
 ## table screen (ui/table_screen.gd), as one JSON file. The screen writes it after each turn and when the app goes to the
 ## background, and deletes it when the match ends or is left; continue_match() reads it back and opens the pass page of
-## the turn it was saved on, so no secret shows.
+## the turn it was saved on.
 ##
 ## What a file holds: SAVE_VERSION and the game's version (a file of another one is old and ignored), the match
 ## (State.to_plain: every field of State and Seat but cfg and rng), the match log, the screen's own match variables
@@ -20,14 +20,14 @@ const Rules = preload("res://game/rules.gd")
 const MatchLog = preload("res://ui/match_log.gd")
 const Version = preload("res://ui/version.gd")
 
-const SAVE_VERSION := 2   # 2 since Stage 10b4: Seat.tithed (the Master's tithe)
+const SAVE_VERSION := 3   # 3 since Stage 11d1: Seat.tier2 and Seat.tithed gone, State.gone added (2 since Stage 10b4: Seat.tithed)
 static var path := "user://match_save.json"   # the tests point it elsewhere
 
 ## The table screen's variables that belong to the match, saved as they are (types checked against the screen's own).
 const SCREEN := ["seats", "player_names", "picked", "fresh", "view", "note", "event", "last_r", "act", "shares",
 	"roll_before", "roll_after", "roll_purg", "turn_steps", "swap_refused", "arrivals", "returned", "final_seen", "news",
 	"flash", "flash_line"]
-const VIEWS := ["handover", "turn", "ability", "handback"]
+const VIEWS := ["handover", "turn"]   # Stage 11d1: the ability and handback pages went with Entangling Allure
 const PHASES := [Rules.FATE, Rules.SWAP, Rules.GAMBIT, Rules.END]   # not OVER: a finished match is never saved
 
 
@@ -130,8 +130,6 @@ static func _check(d: Dictionary, t):
 		if not (Rules.NEEDS.has(act.get("key")) and act.get("by") is int and act.by >= 0 and act.by < n
 				and act.get("args") is Dictionary):
 			return "the ability under way is malformed: %s" % str(act)
-	elif sc.view == "ability":
-		return "the ability page with no ability under way"
 	var rng := []
 	if d.has("rng"):
 		var r = d.rng
@@ -147,8 +145,8 @@ static func _check_state(st, n: int) -> String:
 		return "%d seats in the match, %d on the screen" % [st.seats.size(), n]
 	if not PHASES.has(st.phase):
 		return "phase %s" % st.phase
-	if st.turn < 0 or st.turn >= n or st.round_number < 1 or st.supply < 0 or st.turn_count < 0:
-		return "turn %d, round %d, supply %d" % [st.turn, st.round_number, st.supply]
+	if st.turn < 0 or st.turn >= n or st.round_number < 1 or st.supply < 0 or st.turn_count < 0 or st.gone < 0:
+		return "turn %d, round %d, supply %d, gone %d" % [st.turn, st.round_number, st.supply, st.gone]
 	var sins := []
 	for i in n:
 		var p = st.seats[i]
@@ -160,9 +158,6 @@ static func _check_state(st, n: int) -> String:
 		for f in p.last_roll:
 			if not (f is int and f >= 1 and f <= 6):
 				return "seat %d's last roll %s" % [i, str(p.last_roll)]
-		for m in p.tithed:
-			if not (m is int and m > 0):
-				return "seat %d's tithes %s" % [i, str(p.tithed)]
 	for l in st.loans:
 		if not (l is Dictionary and l.get("owner") is int and l.get("taker") is int and l.get("left") is int
 				and l.owner >= 0 and l.owner < n and l.taker >= 0 and l.taker < n):
