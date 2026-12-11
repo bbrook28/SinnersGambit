@@ -342,8 +342,9 @@ func test_reveal_card() -> void:
 ## Item 10 of docs/full-inventory.md (Ben approved, 2026-11-29): the Hubris odds count Lethargic Aura, and the Buy
 ## line counts the dice that go back or come home at the end of this turn. Display only.
 func test_item10() -> void:
-	# 3 dice, the match's first roll, so beat 50: 63% on plain dice, 51% when the first die is rolled twice, lower kept
+	# 3 dice, beat 50 (the player before scored 50): 63% on plain dice, 51% when the first die is rolled twice, lower kept
 	await screen([], 1, false, ["pride", "wrath", "gluttony", "envy"])
+	h.s.seats[3].last_score = 50
 	tap("ready")
 	check("item 10: Hubris row, 3 dice, beat 50: about 63%% (%s)" % words("hubris"), words("hubris").contains("Beat 50: about 63%"))
 	h.s.seats[0].lethargic = true

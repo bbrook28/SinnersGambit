@@ -218,13 +218,14 @@ static func spare(s, seat: int) -> bool:
 	return p.dice - p.held > int(s.cfg.min_dice)
 
 
-## What a declared Hubris must beat: the points the player before scored on their last roll; 50 if no one has rolled.
+## What a declared Hubris must beat: the points the player before scored on their last roll (0 if they have not rolled).
+## The match's first roll had its own bar of 50 (cfg.hubris_first) until Stage 11d2: with round 1 roll and buy only
+## (cfg.abilities_round) no one can declare Hubris before the player before has rolled, so it was removed (Ben's card
+## "Delete dead Hubris code (Rec.)").
 static func hubris_target(s) -> int:
 	var prev = s.seats[(s.turn + s.seats.size() - 1) % s.seats.size()]
 	var bar: int = prev.last_score
-	if s.turn_count == 0 and prev.last_roll.is_empty():
-		bar = int(s.cfg.hubris_first)
-	elif int(s.cfg.hubris_bar) == 1:
+	if int(s.cfg.hubris_bar) == 1:
 		# Option under test: the best roll any other player made since your last turn.
 		for i in s.seats.size():
 			if i != s.turn:

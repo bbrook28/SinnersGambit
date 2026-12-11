@@ -511,6 +511,7 @@ func test_abilities() -> void:
 
 	# Hubris, before the roll
 	await screen([6, 1, 1], 1, false, ["pride", "wrath", "gluttony", "envy"])
+	h.s.seats[3].last_score = 50   # the player before scored 50 (Stage 11d2: no first-roll bar any more)
 	tap("ready")
 	check("Pride's Hubris row shows the bar and the odds before the roll (%s)" % words("hubris"), can_tap("hubris") and words("hubris") == "Hubris · Beat 50: about 63%, +80 or 0" and h.title.text == "Roll your dice.")
 	tap("hubris")
@@ -582,6 +583,19 @@ func test_abilities() -> void:
 	check("the log: the swap with its -50, then the roll counted from after it (%s)" % " | ".join(h.log.lines().slice(-2)), h.log.lines().slice(-2) == [
 		"R1 Player 2 (Lust): used Whisper of Desire on Player 1: swapped a 1 for their 6. It cost 50, on a roll that would fall. [-50, total 50]",
 		"R1 Player 2 (Lust): rolled 6, 2, 3, scored 60, Whisper +60 [+60, total 110]"])
+
+	# Stage 11d2 (Ben's card "Warn, still allow (Rec.)"): on 4 dice showing 1, 1, 1, 2 one swap leaves three lows, so the
+	# roll still falls; the badge warns, the swap is still allowed and still costs 50
+	await screen([6, 5, 1,  1, 1, 1, 2], 1, false, ["wrath", "lust", "gluttony", "pride"])
+	turns(1)
+	give(1, 100)
+	h.s.seats[1].dice = 4
+	tap("ready")
+	tap("roll")
+	tap("whisper")
+	check("a swap that won't save the roll: its badge says -50, still falls (%s / %s)" % [words("target0"), row_words(0)], can_tap("target0") and words("target0") == "-50, still falls" and row_words(0) == "-50, still falls")
+	tap("target0")
+	check("still allowed: 50 paid and the roll falls (%s, Purgatory %s)" % [h.panels[1].points.text, str(h.s.seats[1].purgatory)], h.panels[1].points.text == "50" and h.s.seats[1].purgatory)
 
 	# Whisper of Desire cannot be what takes Lust to 1000: Player 1 shows 6, 5, 1; Lust on 900 rolls 4, 1, 1
 	await screen([6, 5, 1,  4, 1, 1], 1, false, ["wrath", "lust", "gluttony", "pride"])

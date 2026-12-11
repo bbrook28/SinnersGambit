@@ -32,7 +32,6 @@ const DEFAULTS := {
 	"whisper_save_cost": 50,  # ... and a Whisper of Desire swap on a roll that would fall costs this, whether or not it lifts the roll out (Ben, 2026-12-11); a swap on a roll that would not fall is free
 	"glance_less": 1,         # Green-Eyed Glance copies the highest die shown less this many pips, out of Purgatory (Ben's card "One pip less (Rec.)", 2026-12-10, in Stage 11d1)
 	"grasp_cost": 20,         # Ben, 2026-11-29, in 0.26.0: 20 (it was 30). Jealous Grasp
-	"hubris_first": 50,       # Hubris: what the match's first roll must beat
 	# Ben, 2026-11-26: a won Hubris scores the roll plus a fixed number (50 then, 80 since 0.26.0: hubris_win_add); the card
 	# said the score doubles (Pride won 46% of sim matches at a five-Sin table with doubling). A starting value under test.
 	# The Sin card (game/sins.gd) and the screen say "80 more".

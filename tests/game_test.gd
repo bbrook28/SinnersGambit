@@ -1030,13 +1030,15 @@ func test_grasp() -> void:
 
 func test_hubris() -> void:
 	var s = sg(["pride", "", "", ""], [6, 1, 1])
+	s.seats[3].last_score = 50   # the player before scored 50 (Stage 11d2: no first-roll bar any more)
 	var r: Dictionary = Rules.use(s, "hubris")
-	check("Hubris is declared before the roll; the first player must beat 50", r.get("ok", false) and r.beat == 50)
+	check("Hubris is declared before the roll; it must beat the 50 the player before scored", r.get("ok", false) and r.beat == 50)
 	r = Rules.roll(s)
 	check("60 beats 50: the roll scores 80 more, 140", r.hubris == "won" and s.seats[0].points == 140 and s.seats[0].last_score == 140)
 	check("the Hubris card says the number the rules use", Sins.card("hubris").text.contains("scores %d more" % int(s.cfg.hubris_win_add)) and int(s.cfg.hubris_win_pct) == 100)
 	check("after the roll it is too late", Rules.block(s, "hubris") != "")
 	s = sg(["pride", "", "", ""], [5, 1, 1])
+	s.seats[3].last_score = 50
 	Rules.use(s, "hubris")
 	r = Rules.roll(s)
 	check("50 does not beat 50: the roll scores 0, and it is not Purgatory", r.hubris == "lost" and s.seats[0].points == 0 and not s.seats[0].purgatory and s.phase == Rules.GAMBIT)
@@ -1044,6 +1046,8 @@ func test_hubris() -> void:
 	s = sg(["", "", "", "pride"], [4, 4, 4,  4, 4, 4,  6, 5, 4,  6, 6, 4,  4, 4, 4,  4, 4, 4,  1, 1, 1,  4, 1, 1])
 	play(s, 3)
 	check("what Hubris must beat is what the player before scored on their last roll", Rules.hubris_target(s) == 150)
+	check("Stage 11d2: no first-roll bar (cfg.hubris_first is gone)", not Config.DEFAULTS.has("hubris_first")
+		and Rules.hubris_target(sg(["pride", "", "", ""])) == 0)
 	Rules.use(s, "hubris")
 	r = Rules.roll(s)
 	check("160 beats 150: 240", r.hubris == "won" and r.beat == 150 and s.seats[3].points == 240)

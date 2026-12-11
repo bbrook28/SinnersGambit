@@ -3248,6 +3248,10 @@ func _badge_words(k: String, i: int) -> String:
 			var got: int = q.last_roll[best[1]]
 			var gain: int = Rules.face_score(s.cfg, got) - Rules.face_score(s.cfg, gave)
 			if Rules.whisper_costs(s, by, act.key == "grasp"):
+				# Stage 11d2 (Ben's card "Warn, still allow (Rec.)"): a swap that leaves the roll falling still costs 50 and is
+				# still allowed; its badge warns before the tap
+				if not Rules.whisper_saves(s, by, gave, got, act.key == "grasp"):
+					return "-%d, still falls" % int(s.cfg.whisper_save_cost)
 				return "-%d: your %d for %d" % [int(s.cfg.whisper_save_cost), gave, got]   # Stage 11d1: a swap on a falling roll
 			return ("+%d: " % gain if gain > 0 else "") + "your %d for %d" % [gave, got]
 	return ""
