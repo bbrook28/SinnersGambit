@@ -193,12 +193,19 @@ func test_awaken_held_and_greed() -> void:
 func test_awaken_holds() -> void:
 	await _round2(["wrath", "pride", "gluttony", "envy"], 0, [6, 6, 5], func(): h.s.round_number = 3)
 	check("11d3 awakening: none in round 3", h.awaken_state == "" and not h.btn.has("awaken_ok"))
+	# Ben's card "Show the card (Rec.)": motion off (still, headless): the card alone, at once, over the board; a tap clears it
 	TableScreen.rules_over = {}
 	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.round_number = 2
+	give(1, 300)   # Wrath more than 150 behind: Strike has its price (Ben's card "Today's price (Rec.)")
 	h._refresh()
 	tap("ready")
-	check("11d3 awakening: none while motion is off (still, headless)", not h.btn.has("awaken_ok") and h.moment_layer.get_child_count() == 0)
+	var still_words: String = str(h.awaken_card.get_meta("words", "")) if h.awaken_card != null and is_instance_valid(h.awaken_card) else ""
+	check("11d3c awakening, motion off: the card at once (%s), no flare, wash or embers (%d, %d, %d), the board out (%.2f), the tokens as they are (%.2f)" % [still_words.get_slice("\n", 0), _pieces("Flare").size(), _pieces("Wash").size(), _pieces("Sparks").size(), _board_a(), h.btn.spark.modulate.a],
+		h.awaken_state == "card" and still_words.begins_with("WRATH AWAKENS\n") and still_words.contains("\nVENGEFUL STRIKE · %d\n" % h.Sins.cost(h.s.cfg, "strike")) and _card_a() == 1.0 and can_tap("awaken_ok") and _pieces("Flare").is_empty() and _pieces("Wash").is_empty() and _pieces("Sparks").is_empty() and _board_a() == 0.0 and h.btn.spark.modulate.a > 0.0)
+	tap("awaken_ok")
+	check("11d3c awakening, motion off: a tap clears it, the board back (%s, %.2f)" % [h.awaken_state, _board_a()],
+		h.awaken_state == "done" and not h.btn.has("awaken_ok") and _card_a() == 0.0 and _board_a() == 1.0 and can_tap("roll"))
 	await _round2(["wrath", "pride", "gluttony", "envy"], 0, [6, 6, 5], func(): h.reduce_motion = true)
 	var name_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "WRATH")
 	var y0: float = name_l[0].position.y

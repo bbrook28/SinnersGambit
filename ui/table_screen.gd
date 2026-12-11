@@ -9614,8 +9614,9 @@ static func _inout(T: float, t0: float, d: float, t1: float, d2: float) -> float
 
 ## Is the awakening to play, or still up (its sequence or its card), on this turn page? Before the roll of the turn
 ## player's one turn in the round abilities open (every player has exactly one turn a round), with motion on.
+## Stage 11d3c (Ben's card "Show the card (Rec.)"): with motion off (still, headless) the card alone shows, at once.
 func _awaken_on() -> bool:
-	if not animate or view != "turn" or s == null or s.phase != Rules.FATE:
+	if view != "turn" or s == null or s.phase != Rules.FATE:
 		return false
 	var r := int(s.cfg.abilities_round)
 	if r <= 1 or s.round_number != r or not Sins.INFO.has(s.seats[s.turn].sin):
@@ -9658,7 +9659,7 @@ func _awaken_start() -> void:
 	catcher.pressed.connect(_on_awaken_tap)
 	btn["awaken_ok"] = catcher
 	_put(moment_layer, catcher, Rect2(0, 0, lay.w, lay.h))
-	if again:
+	if again or not animate:
 		awaken_state = "card"
 		_awaken_board(1.0, 1.0)
 		_awaken_card(false)
