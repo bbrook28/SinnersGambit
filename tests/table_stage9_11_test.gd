@@ -489,7 +489,7 @@ func test_stage10d1() -> void:
 	h.reduce_motion = true
 	tap("ledger_open")
 	var lr: Control = h.ledger_card.get_meta("riser")
-	var lr_home: float = h.lay.table.position.y * h.pt_k   # Stage 10d2: the ledger card stands in the felt
+	var lr_home: float = h.LEDGER_TOP_PT * h.pt_k   # Stage 11g: the ledger card's reach starts at the page's top margin (10d2 to 11e: the felt's top)
 	check("10d notice under Reduce Motion: a fade, no rise (%.2f, %.1f)" % [h.ledger_card.modulate.a, lr.position.y - lr_home], h.ledger_card.modulate.a < 0.05 and absf(lr.position.y - lr_home) < 0.01)
 	await _game_wait(h.NOTICE_IN + 0.03)
 	tap("ledger_close")
@@ -596,18 +596,21 @@ func test_stage10d2_cards() -> void:
 	await process_frame
 	var pan: Control = (h.ledger_card.get_meta("riser") as Control).get_child(1)
 	var tb: Rect2 = h.table_node.get_global_rect().grow(0.5)
-	check("10d2 ledger card: inside the felt (%s in %s), the felt's width, not scrolling when short" % [str(pan.get_global_rect()), str(tb)], tb.encloses(pan.get_global_rect()) and pan.size.x > tb.size.x - 2.0 and not h.ledger_card.get_meta("scrolls", true))
+	# Stage 11g (Ben's card after 11e, "Fit to its rows (Rec.)"): the card stands on the table's foot and grows as tall as
+	# its rows, up to the page's top margin; until then it stayed inside the felt
+	var reach := Rect2(tb.position.x, h.LEDGER_TOP_PT * h.pt_k, tb.size.x, tb.end.y - h.LEDGER_TOP_PT * h.pt_k).grow(0.5)
+	check("10d2 ledger card: on the table's foot, inside its reach (%s in %s), the felt's width, not scrolling when short" % [str(pan.get_global_rect()), str(reach)], reach.encloses(pan.get_global_rect()) and absf(pan.get_global_rect().end.y - tb.end.y) < 1.0 and pan.size.x > tb.size.x - 2.0 and not h.ledger_card.get_meta("scrolls", true))
 	check("10d2 ledger fade: the short card has no fade and no bar", h.ledger_fade == null and h.ledger_bar == null)
 	tap("ledger_close")
-	for k in 8:
+	for k in 24:   # 8 until Stage 11g; the card now grows to the page's top first
 		Rules.add_points(h.s, 0, -1)
 		h._turn_step("Test row %d" % k, -1, "A line to make the card long.")
 	h._refresh()
 	tap("ledger_open")
 	await process_frame
 	pan = (h.ledger_card.get_meta("riser") as Control).get_child(1)
-	check("10d2 ledger card: long, it still sits inside the felt (%s) and scrolls (%s), Close in view (%s)" % [str(pan.get_global_rect()), str(h.ledger_card.get_meta("scrolls", false)), str(can_tap("ledger_close"))],
-		tb.encloses(pan.get_global_rect()) and h.ledger_card.get_meta("scrolls", false) and can_tap("ledger_close") and tb.encloses(h.btn.ledger_close.get_global_rect()))
+	check("10d2 ledger card: long, it fills its reach (%s in %s) and scrolls (%s), Close in view (%s)" % [str(pan.get_global_rect()), str(reach), str(h.ledger_card.get_meta("scrolls", false)), str(can_tap("ledger_close"))],
+		reach.encloses(pan.get_global_rect()) and pan.get_global_rect().position.y < reach.position.y + 2.0 and h.ledger_card.get_meta("scrolls", false) and can_tap("ledger_close") and reach.encloses(h.btn.ledger_close.get_global_rect()))
 	# the fade cue (Ben's card "Add a fade cue (Rec.)"): the rows fade at the cut edge with more beyond it, the bar only while dragged
 	await process_frame
 	var fade: ShaderMaterial = h.ledger_fade

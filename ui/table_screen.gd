@@ -9027,13 +9027,15 @@ func roll_words(faces: Array) -> String:
 func _fill_ledger_card() -> void:
 	var i: int = s.turn
 	var lg := ledger(i)
-	# inside the felt (Ben's card "Ledger card stays in the felt (Rec.)", after 10d's first half): the panel stands on the
-	# table's foot and is never taller than the table, so the strips stay in view; its rows scroll when they are longer,
-	# Close stays under them
+	# the panel stands on the table's foot, as wide as the table, and is as tall as its rows, TOTAL and Close (Ben's card
+	# after 11e, "Fit to its rows (Rec.)"; it replaces 10d's "Ledger card stays in the felt (Rec.)", under which it was never
+	# taller than the table and its rows scrolled). It may reach up to the page's top margin (LEDGER_TOP_PT under the safe
+	# area's top); only rows that would go past that scroll, Close staying under them.
 	var holder := VBoxContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_theme_constant_override("separation", 0)
-	_put(ledger_card, holder, lay.table)
+	var reach := Rect2(lay.table.position.x, LEDGER_TOP_PT, lay.table.size.x, lay.table.end.y - LEDGER_TOP_PT)
+	_put(ledger_card, holder, reach)
 	_pb_spacer(holder)
 	var pc := PanelContainer.new()
 	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
@@ -9098,12 +9100,13 @@ func _fill_ledger_card() -> void:
 	var tv := _cinzel_label(str(lg.total), LEDGER_TOTAL_PT, Kit.ink("score"), true)
 	tv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	tr.add_child(tv)
+	tr.set_meta("ledger_total", true)
 	v.add_child(tr)
 	parts.append("TOTAL %d" % int(lg.total))
 	outer.add_child(_pb_button("ledger_close", "Close", _on_ledger_close, "main"))
 	ledger_words = " | ".join(parts)
-	# the rows' height: all of them where they fit, else what is left of the table under its rim (they scroll)
-	var room: float = lay.table.size.y - 2.0 * Kit.PANEL_PAD.y - 10.0 - 52.0
+	# the rows' height: all of them where they fit, else what is left of the reach (they scroll)
+	var room: float = reach.size.y - 2.0 * Kit.PANEL_PAD.y - 10.0 - 52.0
 	var rows_h: float = v.get_combined_minimum_size().y / pt_k
 	sc.custom_minimum_size.y = px(minf(rows_h, room))
 	ledger_card.set_meta("scrolls", rows_h > room)
@@ -9146,6 +9149,7 @@ func _fill_ledger_card() -> void:
 	_ledger_edges()
 
 
+const LEDGER_TOP_PT := 6.0        # the ledger card's top at its tallest: the page's own top margin under the safe area (_frames' y0)
 var ledger_fade: ShaderMaterial   # the ledger card's fade on its scrolling rows (null when they do not scroll)
 var ledger_bar: Panel             # the thin bar beside them, shown while they are dragged
 

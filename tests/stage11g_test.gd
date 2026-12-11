@@ -9,6 +9,7 @@ func _initialize() -> void:
 	await run("stage11g_test", [
 		test_seat_row,
 		test_crowded,
+		test_ledger_fits,
 	])
 
 
@@ -106,4 +107,39 @@ func test_crowded() -> void:
 					card_ok = faces_seen == faces and on_screen
 				check("11g crowded %s %dp, %d dice: the seat's card shows all %d (%d), on the screen (%s)" % [dev, n, k, k, all_in, h.seat_words.substr(0, 80)],
 					card_ok and h.seat_words.contains("LAST ROLL " + " ".join(faces.map(func(f): return str(f)))))
+	TableScreen.fake_device = ""
+
+
+## Step 5 (Ben's card after 11e, "Fit to its rows (Rec.)"): the "This turn" ledger card (a tap on the total's pill) grows
+## to show every row and TOTAL, and scrolls only past the screen's safe area. After a roll, after a roll and a die bought,
+## and after a roll and a Feast, on the SE, the iPhone, the iPhone 17 and the iPhone Max at 4 players: no scroll, TOTAL
+## and Close wholly inside the safe area, the panel on the table's foot, every row in the panel.
+func test_ledger_fits() -> void:
+	for dev in ["se", "iphone", "iphone17", "iphone_max"]:
+		for what in ["roll", "buy", "feast"]:
+			await table_at(dev, 0, [4, 5, 6])
+			tap("roll")
+			if what == "buy":
+				tap("buy")
+			elif what == "feast":
+				tap("feast")
+				tap("confirm")
+			tap("ledger_open")
+			await process_frame
+			await process_frame
+			var safe: Rect2 = h.get_global_rect().grow(0.5)
+			var pan: Control = (h.ledger_card.get_meta("riser") as Control).get_child(1)
+			var pr: Rect2 = pan.get_global_rect()
+			var tot: Array = h.ledger_card.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("ledger_total"))
+			var tr: Rect2 = tot[0].get_global_rect() if tot.size() == 1 else Rect2()
+			var tb: Rect2 = h.table_node.get_global_rect()
+			var rows_in := true
+			for c in h.ledger_scroll.get_child(0).get_children():
+				rows_in = rows_in and pr.grow(0.5).encloses(c.get_global_rect()) and safe.encloses(c.get_global_rect())
+			var words: String = h.ledger_words
+			var step_ok: bool = (what == "roll") or (what == "buy" and words.contains("Buy a die")) or (what == "feast" and words.contains("Feast"))
+			check("11g ledger %s %s: no scroll, TOTAL (%s) and Close inside the safe area (%s), the panel on the table's foot, every row in it (%s)" % [dev, what, str(tr), str(safe), words],
+				tr.has_area() and not h.ledger_card.get_meta("scrolls", true) and safe.encloses(tr) and safe.encloses(h.btn.ledger_close.get_global_rect())
+				and absf(pr.end.y - tb.end.y) < 1.0 and rows_in and step_ok and can_tap("ledger_close"))
+			tap("ledger_close")
 	TableScreen.fake_device = ""
