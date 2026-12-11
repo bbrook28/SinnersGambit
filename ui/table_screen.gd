@@ -2373,6 +2373,10 @@ func _final_round() -> void:
 	var pts: int = s.seats[w].points
 	var key := "%d:%d:%d" % [s.round_number, w, pts]
 	if key != final_seen:
+		if final_seen == "":
+			# Stage 11d3: the final round starts: crossing 1000 plays on the turn page (_effects); the top bar's plank waits
+			cross_due = {"w": w, "pts": pts, "turn": s.turn_count}
+			cross_hold = animate
 		log.add(s.round_number, who(w), ("FINAL ROUND: on %d, the score to beat" if final_seen == "" else "the score to beat is now %d") % pts, 0, pts)
 		final_seen = key
 
@@ -3594,6 +3598,12 @@ func _effects() -> void:
 	flies = []
 	var hits := hit_due
 	hit_due = {}
+	var cross := cross_due
+	cross_due = {}
+	if not cross.is_empty() and not (animate and view == "turn" and page != null and int(cross.turn) == s.turn_count):
+		cross_hold = false   # no moment to play it: the top bar shows FINAL ROUND at once
+		if final_box != null and is_instance_valid(final_box):
+			_final_banner()
 	var supply_changed: bool = seen_supply >= 0 and s.supply != seen_supply
 	var supply_was := seen_supply
 	seen_supply = s.supply
@@ -3630,9 +3640,16 @@ func _effects() -> void:
 				seen_escape = s.turn_count
 				_moment()
 				_master_free(master_rise)
-	# Stage 11d3: the hit on each seat that lost points
+	# Stage 11d3: the hit on each seat that lost points, and crossing 1000 (after the count, or after the escape)
 	for i in hits:
 		_hit_start(i, int(hits[i]))
+	if not cross.is_empty() and int(cross.turn) == s.turn_count:
+		var at: float = SCORE_COUNT
+		if escape_end >= 0.0:
+			at = escape_end
+		elif reveal_at > 0.0:
+			at = reveal_at + SCORE_COUNT
+		_cross_start(int(cross.w), int(cross.pts), at)
 
 
 ## The rect of a place a die moves from or to.
@@ -4873,6 +4890,8 @@ func _final_banner() -> void:
 	var words := ""
 	if holding:
 		words = final_shown
+	elif cross_hold:
+		words = ""   # Stage 11d3: crossing 1000 brings the plank in when it ends
 	else:
 		var fl := Rules.final_leader(s)
 		if fl >= 0:
@@ -9804,6 +9823,117 @@ func _hit_start(i: int, change: int) -> void:
 			strip.modulate.a = clampf((T - HIT_STRIP_AT) / 0.15, 0.0, 1.0)
 	update.call(0.0)
 	_drive(moment_layer, HIT_STRIP_AT + 0.15, update)
+
+
+# ---- 3. Crossing 1000: the final round starts
+
+## The players who still get a turn in this round after the turn player's (the round ends with the last seat's turn).
+func _turns_left() -> Array:
+	var out: Array = []
+	for i in range(s.turn + 1, s.seats.size()):
+		out.append(i)
+	return out
+
+
+## Names joined as the cards join them: "Player 2", "Player 2 and Player 3", "Player 2, Player 3 and Player 4".
+func _names_said(seats_in: Array) -> String:
+	var n: Array = seats_in.map(func(i): return seat_name(i))
+	if n.size() <= 1:
+		return "" if n.is_empty() else str(n[0])
+	return ", ".join(n.slice(0, -1)) + " and " + str(n[-1])
+
+
+## The line under FINAL ROUND when it starts: the mock's "Wrath has 1040. Everyone else gets one last turn." when every
+## other player still has a turn; else who does (or that the round ends with this turn).
+func cross_line(w: int, pts: int) -> String:
+	var left := _turns_left()
+	var first := "%s has %d." % [sin_name(w), pts]
+	if left.size() == s.seats.size() - 1:
+		return first + " Everyone else gets one last turn."
+	if left.is_empty():
+		return first + " The round ends with this turn."
+	return first + " %s %s one last turn." % [_names_said(left), "gets" if left.size() == 1 else "each get"]
+
+
+## The hint after it: the mock's "Players 2, 3 and 4 each get one last turn to beat 1040." ("" when no one is left).
+func cross_hint(pts: int) -> String:
+	var left := _turns_left()
+	if left.is_empty():
+		return ""
+	return "%s %s one last turn to beat %d." % [_names_said(left), "gets" if left.size() == 1 else "each get", pts]
+
+
+## When the count has landed (or, on an escape roll, when the escape has played: Ben's card "FREE, then FINAL (Rec.)"):
+## the Master rises on the felt with gold eyes (0.35 to 0.85 s), the felt washed; at 0.9 s FINAL ROUND in gold leaf over
+## a dark band with its line and embers; out from 1.8 to 2.2 s; then the top bar's FINAL ROUND plank comes in and the
+## hint says who still plays (cross_hold kept the plank back until then).
+func _cross_start(w: int, pts: int, at: float) -> void:
+	_moment()
+	var moves: bool = not reduce_motion
+	var gen := page_gen
+	var m: Control = _master_node("cross")
+	m.eye_col = CROSS_EYE_COL
+	m.rise = 0.0
+	_put(table_node, m, _master_rect())
+	table_node.move_child(m, 0)   # first on the felt: the words are drawn over him
+	m.hides = [score_label, total_box]
+	m.pose()
+	cross_node = m
+	_master_rise(m, at + 0.35)
+	var tws := m.create_tween()
+	tws.tween_interval(at + 1.8)
+	_master_sink_on(tws, m)
+	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
+	wash.most = 0.55
+	wash.radius = 12.0 * pt_k
+	var line := cross_line(w, pts)
+	var top: float = _block_top(40.0 * 1.2 + 6.0 + 44.0)
+	var band: Control = _moment_piece(Moments.Band.new(), Rect2(lay.table.position.x, top - 10.0, lay.table.size.x, 40.0 * 1.2 + 6.0 + 44.0 + 20.0))
+	var title_l := _moment_title("FINAL ROUND", 40.0, top)
+	var line_l := _moment_line(line, 16.0, BONE, top + 40.0 * 1.2 + 6.0, 44.0)
+	line_l.set_meta("cross_line", true)
+	var sp: Control = null
+	if moves:
+		sp = _moment_piece(Moments.Sparks.new(), Rect2(lay.table.get_center().x - 150.0, top - 10.0, 300.0, 70.0))
+		sp.count = 18
+		sp.dot = 1.8 * pt_k
+		sp.rise = 30.0 * pt_k
+		sp.seed = 11
+	var update := func(T: float) -> void:
+		if gen != page_gen:
+			return
+		var up: float = clampf((T - 0.35) / 0.5, 0.0, 1.0)
+		var down: float = 1.0 if T <= 1.8 else maxf(0.0, 1.0 - (T - 1.8) / 0.4)
+		wash.a = up * down
+		m.glow = up * down
+		if moves:
+			# a small laugh while FINAL ROUND is up (the mock's tilt, 0.9 to 1.6 s)
+			m.laugh = 0.5 - 0.5 * cos(TAU * clampf((T - 0.9) / 0.7, 0.0, 1.0)) if T > 0.9 and T < 1.6 else 0.0
+		var b: float = clampf((T - 0.9) / 0.25, 0.0, 1.0) * down
+		band.a = b
+		title_l.modulate.a = b
+		line_l.modulate.a = b
+		if sp != null:
+			sp.a = b
+			sp.t = T / 2.2
+	update.call(0.0)
+	var tw := _drive(moment_layer, CROSS_S, update, at)
+	tw.tween_callback(func():
+		if gen != page_gen:
+			return
+		cross_hold = false
+		if final_box != null and is_instance_valid(final_box):
+			_final_banner()
+			final_box.modulate.a = 0.0
+			final_box.create_tween().tween_property(final_box, "modulate:a", 1.0, 0.25)
+		var h := cross_hint(pts)
+		if h != "" and title != null and is_instance_valid(title) and act.is_empty():
+			# the hint says who still plays; a FREE ATTACKS head from this draw goes (its why is replaced)
+			for c in title.get_parent().get_children():
+				if c.has_meta("free_head"):
+					c.queue_free()
+			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			title.text = h)
 
 
 # ---- Stage 8b: the Master owns Purgatory (build/main_screen/master_purgatory.md, Ben's cards after Stage 6b) ----
