@@ -9,6 +9,11 @@
 ## clip=1: the whole practice with motion on, each card held HOLD_S before its tap, for the movie writer:
 ##   godot --path . --resolution 590x1278 --fixed-fps 30 --write-movie build/main_screen/stage10e_build/clip/practice_iphone.avi
 ##     --audio-driver Dummy --script res://tools/practice_shots.gd -- device=iphone clip=1
+## tips=1 (Stage 11e, Ben's card "Yes, shoot them (Rec.)"): the tips p1 to p7 instead, each in a real match at its
+## moment, shown by the game's own check (TableScreen._tip_check) on a screen that shows tips (as ui/main.gd's), with
+## every other tip counted as seen so only that one can come up:
+##   godot --path . --audio-driver Dummy --script res://tools/practice_shots.gd -- device=iphone tips=1
+##     [out=main_screen/stage11e/tips]   -> build/<out>/<device>/p1_roll.png ... p7_final.png
 extends "res://tools/table_shots.gd"
 
 const Practice = preload("res://ui/practice.gd")
@@ -18,6 +23,7 @@ const HOLD_READ_S := 3.0
 
 var dev := "iphone"
 var clip := false
+var tips_mode := false
 var outd := "main_screen/stage10e_build/shots"
 var got: Array = []   # the pictures saved, in order
 
@@ -30,6 +36,10 @@ func _initialize() -> void:
 			outd = a.substr(4)
 		if a == "clip=1":
 			clip = true
+		if a == "tips=1":
+			tips_mode = true
+			if not Array(OS.get_cmdline_user_args()).any(func(x): return x.begins_with("out=")):
+				outd = "main_screen/stage11e/tips"
 	if not TableScreen.DEVICES.has(dev):
 		printerr("FAILED: device= wants one of ", TableScreen.DEVICES.keys())
 		quit(1)
@@ -54,9 +64,12 @@ func _initialize() -> void:
 	show.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	show.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(show)
-	await _practice()
-	if not clip:
-		await _resume_card()
+	if tips_mode:
+		await _tips()
+	else:
+		await _practice()
+		if not clip:
+			await _resume_card()
 	_wipe()
 	print("done: %d pictures%s" % [got.size(), ", FAILED" if failed else ""])
 	quit(1 if failed else 0)
@@ -217,3 +230,81 @@ func _resume_card() -> void:
 	await _app()
 	h._on_play()
 	await _pic("x_resume")
+
+
+# ---- tips=1: the tips p1 to p7 at their moments in a real match
+
+## A real 4-player table (tools/table_shots.gd's: Wrath, Lust, Gluttony, Pride on the mock's scores, round 4, Player 1
+## to play) on the device, showing tips, every tip but k already seen.
+func _tip_table(k: String, faces: Array) -> void:
+	_wipe()
+	await _table(faces, ["wrath", "lust", "gluttony", "pride"], dev)
+	h.tips = true
+	for o in TableScreen.TIPS:
+		if o != k:
+			h.tips_seen[o] = true
+
+
+## Waits for tip k to come up by the game's own check, then shoots it as name.
+func _tip_pic(k: String, name: String) -> void:
+	if failed:
+		return
+	for i in 120:
+		_clear_awaken()
+		if h.tip_key == k:
+			break
+		await process_frame
+	if h.tip_key != k:
+		_fail("tip %s did not come up (tip now: '%s', step: view %s, phase %s)" % [k, h.tip_key, h.view, h.s.phase])
+		return
+	await _pic(name)
+
+
+func _tips() -> void:
+	# p1: the first turn, before the roll
+	await _tip_table("roll", [])
+	tap("ready")
+	await _tip_pic("roll", "p1_roll")
+	# p2: after a roll, with a die to buy
+	await _tip_table("buy", [4, 5, 1])
+	tap("ready")
+	tap("roll")
+	await _tip_pic("buy", "p2_buy")
+	# p3: round 2 (abilities_round), once the Sin's awakening has played
+	await _tip_table("awaken", [])
+	h.s.round_number = int(h.s.cfg.abilities_round)
+	h._refresh()
+	tap("ready")
+	await _tip_pic("awaken", "p3_awaken")
+	# p4: an ability armed, its targets up (Wrath's Strike)
+	await _tip_table("ability", [4, 5, 1])
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	await _tip_pic("ability", "p4_ability")
+	# p5: a roll that falls into Purgatory
+	await _tip_table("fall", [1, 2, 3])
+	tap("ready")
+	tap("roll")
+	await _tip_pic("fall", "p5_fall")
+	# p6: a hit: Wrath's Strike on Player 2, who takes the loss
+	await _tip_table("hit", [4, 1, 1])
+	_points(0, 690)
+	_points(1, 880)
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	tap("target1")
+	tap("choose_points")
+	await _tip_pic("hit", "p6_hit")
+	# p7: the final round: Player 2 on 1040, Player 1 to play
+	await _tip_table("final", [4, 5, 1])
+	_points(0, 690)
+	_points(1, 1040)
+	h.s.seats[1].last_roll = [5, 6, 6]
+	_points(2, 905)
+	_points(3, 870)
+	h.s.round_number = 9
+	h._refresh()
+	tap("ready")
+	await _tip_pic("final", "p7_final")
