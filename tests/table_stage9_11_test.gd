@@ -23,6 +23,7 @@ func _initialize() -> void:
 		test_stage11d1_fall,
 		test_stage11d1_round1,
 		test_stage11d2_plates,
+		test_stage11d2_setup,
 	])
 
 
@@ -1218,3 +1219,48 @@ func test_stage11d2_plates() -> void:
 			check("11d2 marks: %s at %d players: none while Strike is armed (%d)" % [dev, n, left], left == 0)
 	TableScreen.fake_device = ""
 
+
+## Stage 11d2, setup option B (Ben's card "Setup screen: B"): the counts and the names at the top, one name a row (44
+## tall, 12 apart), then at the bottom the sentence, Deal them out and Pick Sins, How to play and Main menu side by side;
+## on every supported phone, at 2, 3 and 4 players, with and without Last match; nothing off the screen. Where one name
+## a row would not fit (the SE at 4 players with Last match), two a row.
+func test_stage11d2_setup() -> void:
+	for dev in TableScreen.SUPPORTED + ["se"]:   # the SE too: the audit's fourth size
+		for with_log in [false, true]:
+			for n in [2, 3, 4]:
+				TableScreen.fake_device = dev
+				await screen([], 1, true, ["gluttony", "lust", "wrath", "pride"], tall_of(dev))
+				if with_log:
+					h.last_log = h.log
+				tap("seats%d" % n)
+				await frames()
+				var bad: Array = layout_problems()
+				var r := func(k: String) -> Rect2: return h.btn[k].get_global_rect()
+				var f: Array = range(n).map(func(i): return h.name_fields[i].get_global_rect())
+				var one_row: bool = h.names_cols == 1
+				for i in n:
+					if absf(f[i].size.y - h.pt(44)) > 1.0:
+						bad.append("name %d is %.1f tall" % [i, f[i].size.y / h.pt_k])
+					if one_row and i > 0 and absf((f[i].position.y - f[i - 1].end.y) / h.pt_k - 12.0) > 0.6:
+						bad.append("names %d and %d not 12 apart" % [i - 1, i])
+				if one_row and absf(f[0].size.x - h.count_row.get_global_rect().size.x) > 1.0:
+					bad.append("a name is not the column's width")
+				var col: VBoxContainer = h.btn.deal.get_parent().get_parent()
+				var worked: float = h._setup_h(1, col.get_child(0), col.get_child(1), col.get_child(col.get_child_count() - 4))
+				if one_row != (worked <= h.lay.h - 14.0):
+					bad.append("names %d a row, one a row worked out at %.1f of %.1f" % [h.names_cols, worked, h.lay.h - 14.0])
+				if not one_row and dev != "se":
+					bad.append("two names a row on a supported phone")
+				for k in ["seats2", "seats3", "seats4"]:
+					if absf(r.call(k).size.x - h.pt(88)) > 1.0:
+						bad.append("%s is %.1f wide" % [k, r.call(k).size.x / h.pt_k])
+				var deal: Rect2 = r.call("deal")
+				var pick: Rect2 = r.call("pick")
+				var how: Rect2 = r.call("setup_rules")
+				var menu: Rect2 = r.call("sins_menu")
+				if absf(deal.position.y - pick.position.y) > 0.5 or absf(how.position.y - menu.position.y) > 0.5 or how.position.y <= deal.end.y 						or deal.position.y <= f[n - 1].end.y or pick.position.x <= deal.end.x or menu.position.x <= how.end.x or h.btn.pick.get_meta("kind", "") != "main":
+					bad.append("the bottom rows are not Deal / Pick Sins over How to play / Main menu")
+				if with_log != h.btn.has("last_log") or (with_log and not (r.call("last_log").end.y < deal.position.y and r.call("last_log").position.y > f[n - 1].end.y)):
+					bad.append("Last match missing or out of place")
+				check("11d2 setup on %s at %d players%s (%s)" % [dev, n, ", with Last match" if with_log else "", "; ".join(bad)], bad.is_empty())
+	TableScreen.fake_device = ""

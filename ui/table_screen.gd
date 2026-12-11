@@ -7555,49 +7555,94 @@ func _flat(b: Button) -> void:
 		b.remove_meta("piece")
 
 
-## Setup (Sin selection) and How to play: the players and Deal or Pick first; the rules on demand.
+## Setup (Sin selection): option B (Stage 11d2; Ben's card "Setup screen: B (players, then names, then Deal / Pick Sins
+## and How to play / Main menu at the bottom)"; mock build/main_screen/stage11c/mockups/setup_*.png). At the top the
+## players (the three counts across the column) and the names (one field a row); at the bottom, in reach of the thumb,
+## the sentence on the two ways to start, Deal them out and Pick Sins, then How to play and Main menu side by side. The
+## rules are their own page (_fill_rules), so nothing here scrolls.
 func _fill_howto() -> void:
-	# setup only (Ben, 2026-11-29): the players, the start buttons, the names, How to play and the ways out; the rules are
-	# their own page (_fill_rules), so nothing here scrolls
 	var v := _pb_col(howto)
 	v.add_child(_pb_title("New match"))
 	v.add_child(_pb_text(SETUP_LINE, MUTED))
-	# the players, the start buttons and the names are one block, the page's subject: the candlelight sits on it
+	var how := _pb_text(START_LINE, MUTED)
+	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	names_cols = 1 if _setup_h(1, v.get_child(0), v.get_child(1), how) <= lay.h - 6.0 - 8.0 else 2
+	# the players and the names are one block, the page's subject: the candlelight sits on it
 	var block := VBoxContainer.new()
-	block.add_theme_constant_override("separation", px(12))
+	block.add_theme_constant_override("separation", 0)
 	block.set_meta("subject", true)
+	var label := func(words: String) -> Label:
+		var l := _cinzel_label(words, 13, Kit.ink("label"), true)
+		l.custom_minimum_size.y = px(SETUP_LABEL_ROW)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		return l
+	block.add_child(_pb_gap(SETUP_TOP_GAP))
+	block.add_child(label.call("PLAYERS"))
 	count_row = HBoxContainer.new()
-	count_row.add_theme_constant_override("separation", px(8))
-	var pl := _cinzel_label("PLAYERS", 13, Kit.ink("label"), true)
-	pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pl.custom_minimum_size = Vector2(72 * pt_k, 0)
-	count_row.add_child(pl)
+	count_row.add_theme_constant_override("separation", px(SETUP_COUNT_GAP))
 	for n in SEAT_CHOICES:
-		count_row.add_child(_pb_button("seats%d" % n, str(n), _on_seats.bind(n), "chosen" if n == seats else "outline"))
+		# each count SETUP_COUNT_W wide, centered in its third of the column (the mock's counts())
+		var cell := CenterContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var cb := _pb_button("seats%d" % n, str(n), _on_seats.bind(n), "chosen" if n == seats else "outline")
+		cb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cb.custom_minimum_size.x = px(SETUP_COUNT_W)
+		cell.add_child(cb)
+		count_row.add_child(cell)
 	block.add_child(count_row)
-	deal_btn = _pb_button("deal", "Deal them out", _on_deal)
-	pick_btn = _pb_button("pick", "Pick Sins", _on_pick_sins, "main")
-	start_row = _pb_row([deal_btn, pick_btn])
-	block.add_child(start_row)
+	block.add_child(_pb_gap(SETUP_SECTION_GAP))
+	block.add_child(label.call("NAMES (OPTIONAL)"))
 	block.add_child(_name_fields())
 	v.add_child(block)
 	_pb_spacer(v)
 	_even_gaps(howto, v, 2, block, "setup")
-	v.add_child(_pb_button("setup_rules", "How to play", _on_help.bind("setup")))
-	sins_menu_btn = _pb_button("sins_menu", "Main menu", _ask_main_from_sins)
-	var side: Array = [sins_menu_btn]
 	if last_log != null:
+		# not in the mock (it had no finished match): Last match on a row of its own above the two ways to start (a
+		# question for Ben in build/main_screen/handoff_stage_11d2.md)
 		sins_log_btn = _pb_button("last_log", "Last match", _on_last_log)
-		side.append(sins_log_btn)
-	side_row = _pb_row(side)
+		v.add_child(sins_log_btn)
+	v.add_child(how)
+	v.add_child(_pb_gap(SETUP_START_GAP - 2.0 * 12.0))   # the column's own two gaps of 12 make up the rest
+	deal_btn = _pb_button("deal", "Deal them out", _on_deal)
+	pick_btn = _pb_button("pick", "Pick Sins", _on_pick_sins, "main")
+	start_row = _pb_row([deal_btn, pick_btn])
+	v.add_child(start_row)
+	sins_menu_btn = _pb_button("sins_menu", "Main menu", _ask_main_from_sins)
+	side_row = _pb_row([_pb_button("setup_rules", "How to play", _on_help.bind("setup")), sins_menu_btn])
+	side_row.add_theme_constant_override("separation", px(SETUP_COUNT_GAP))
 	v.add_child(side_row)
-	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)"), on the block: under the title and its sentence, whose
-	# heights are worked out from their own fonts and words
+	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)"), on the block: placed now from its rows' own sums, and moved
+	# onto the block where the column lays it out (its rect-changed signal; no timing)
 	var head: Label = v.get_child(0)
 	var line: Label = v.get_child(1)
 	var line_h: float = line.get_theme_font("font").get_multiline_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, _pb_width() * pt_k, line.get_theme_font_size("font_size")).y
 	var top: float = 6.0 + (head.get_theme_font("font").get_height(head.get_theme_font_size("font_size")) + line_h) / pt_k + 2.0 * 12.0
-	_page_bg(howto, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), 52.0 * 2.0 + _names_h() + 2.0 * 12.0))
+	var block_h: float = SETUP_TOP_GAP + 2.0 * SETUP_LABEL_ROW + 52.0 + SETUP_SECTION_GAP + _names_h()
+	_page_bg(howto, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), block_h))
+	block.item_rect_changed.connect(func():
+		if is_instance_valid(howto) and is_instance_valid(block) and block.is_inside_tree():
+			_move_light(howto, Rect2((block.global_position - howto.global_position) / pt_k, block.size / pt_k)))
+
+
+## Setup option B's spacing, points (the 11c mock, src/mock.html "setup_B"): 28 from the sentence to PLAYERS, each
+## label's row 25 (13 pt capitals, the gap under them included), the counts 88 wide in thirds 12 apart, 32 from the counts to NAMES, the
+## sentence on starting 28 over Deal them out; the column's 12 between rows is part of each.
+const SETUP_TOP_GAP := 28.0 - 12.0
+const SETUP_LABEL_ROW := 25.0
+const SETUP_COUNT_GAP := 12.0
+const SETUP_COUNT_W := 88.0
+const SETUP_SECTION_GAP := 32.0
+const SETUP_START_GAP := 28.0
+const START_LINE := "Deal at random, or let each player pick one."
+
+
+## An empty row of the given height (points) in a page's column.
+func _pb_gap(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = px(maxf(0.0, h))
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
 
 
 const SETUP_LINE := "Choose how many play, then deal the Sins out or let each player pick one."
@@ -7673,12 +7718,35 @@ func _fill_rules() -> void:
 ## Setup: a name field for each seat, two to a row, empty by default ("Player n" shows in it, greyed), up to NAME_MAX
 ## characters, Cinzel Bold. A name is kept as it is typed; nothing is redrawn, so the keyboard stays up.
 const NAME_H := 44.0
-const NAME_GAP := 8.0
+const NAME_GAP := 12.0   # Stage 11d2 (setup option B): one field a row, 12 apart (8 apart, two a row, until then)
 
 
-func _names_h() -> float:
-	var rows: int = int(ceil(seats / 2.0))
-	return rows * NAME_H + (rows - 1) * NAME_GAP
+## One name field a row (setup option B); two a row, 8 apart as before Stage 11d2, only where one a row does not fit the
+## page (the SE at 4 players with Last match on it: a question for Ben in build/main_screen/handoff_stage_11d2.md).
+var names_cols := 1
+
+
+func _names_h(cols := -1) -> float:
+	if cols < 0:
+		cols = names_cols
+	var rows: int = int(ceil(seats / float(cols)))
+	return rows * NAME_H + (rows - 1) * (NAME_GAP if cols == 1 else 8.0)
+
+
+## Setup's column height (points) with the names cols a row: the rows' own heights and the column's gaps of 12.
+func _setup_h(cols: int, head: Label, line: Label, how: Label) -> float:
+	var font_h := func(l: Label) -> float:
+		return l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, _pb_width() * pt_k, l.get_theme_font_size("font_size")).y / pt_k
+	var rows: Array = [font_h.call(head), font_h.call(line),
+		SETUP_TOP_GAP + 2.0 * SETUP_LABEL_ROW + 52.0 + SETUP_SECTION_GAP + _names_h(cols),
+		0.0,   # the free height
+		font_h.call(how), SETUP_START_GAP - 2.0 * 12.0, 52.0, 52.0]
+	if last_log != null:
+		rows.append(52.0)
+	var sum := 0.0
+	for r in rows:
+		sum += r
+	return sum + 12.0 * (rows.size() - 1)
 
 
 var name_fields := {}   # seat -> its name field on setup
@@ -7687,9 +7755,9 @@ var name_fields := {}   # seat -> its name field on setup
 func _name_fields() -> GridContainer:
 	name_fields = {}
 	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", px(NAME_GAP))
-	g.add_theme_constant_override("v_separation", px(NAME_GAP))
+	g.columns = names_cols
+	g.add_theme_constant_override("h_separation", px(8.0))
+	g.add_theme_constant_override("v_separation", px(NAME_GAP if names_cols == 1 else 8.0))
 	for i in seats:
 		var e := LineEdit.new()
 		e.max_length = NAME_MAX
