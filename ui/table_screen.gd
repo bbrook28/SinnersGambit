@@ -2520,10 +2520,11 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 	var k := 0
 	var on_table: bool = holder == tray
 	var dice: Array = holder.get_children().filter(func(c): return c.has_meta("face") and int(c.get_meta("face")) > 0)
-	for j in dice.size():
+	for jd in dice.size():
+		var d: Control = dice[jd]
+		var j: int = int(d.get_meta("fi", jd))   # a crowded rival row skips some of the roll's dice (Stage 11h)
 		if j < was.size() and j < roll.size() and was[j] == roll[j] and was.size() == roll.size():
 			continue
-		var d: Control = dice[j]
 		var delay: float = k * ANIM_DIE_STEP
 		if on_table and k == 0:
 			_dice_fx("dice_roll", 0, 0.05, ROLL_DB)
@@ -5192,11 +5193,29 @@ func _seat_v2(i: int, focus: int) -> Control:
 					waiting += 1
 	# Stage 11g (Ben's cards after 11f, "A (Rec.)" and "2 dice + '+N' (Rec.)"): one row at RIVAL_D; a seat with more dice
 	# than fit shows the ones that fit less one, then "+N" for the rest (_more_tag); the seat's card shows them all
+	# Stage 11h (Ben's card after 11g, "Show them first (Rec.)"): in a crowded row a borrowed die (ringed, the roll's last
+	# rolled_in) and a lent die waiting in its slot always take visible places; the places left go to the plain dice, in
+	# the roll's order, and "+N" counts the plain dice not shown. A borrowed or waiting die past every place (more of
+	# them than the row's places, which no legal match reaches) is counted in "+N" too, and logged.
 	var n_all: int = faces.size() + waiting
 	var shown: int = rival_shown(n_all, c.dice.size.x)
-	for j in mini(shown, faces.size()):
-		roll.add_child(_rival_die(i, faces, j, rolled_in, RIVAL_D))
-	for k in clampi(shown - faces.size(), 0, waiting):
+	var plain: int = faces.size() - rolled_in
+	var special: int = rolled_in + waiting
+	var special_shown: int = mini(special, shown)
+	if special_shown < special:
+		push_error("seat %d: %d borrowed or waiting dice and only %d places in its row" % [i, special, shown])
+	var plain_shown: int = shown - special_shown
+	var borrowed_shown: int = mini(rolled_in, special_shown)
+	for j in plain_shown:
+		var pd := _rival_die(i, faces, j, rolled_in, RIVAL_D)
+		pd.set_meta("fi", j)
+		roll.add_child(pd)
+	for b in borrowed_shown:
+		var j: int = plain + b
+		var bd := _rival_die(i, faces, j, rolled_in, RIVAL_D)
+		bd.set_meta("fi", j)
+		roll.add_child(bd)
+	for k in special_shown - borrowed_shown:
 		var wd := _die(-1, px(RIVAL_D), -1, "")
 		wd.set_meta("waiting", true)
 		roll.add_child(wd)

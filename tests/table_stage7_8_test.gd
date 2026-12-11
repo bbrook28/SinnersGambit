@@ -64,12 +64,13 @@ func test_stage7e() -> void:
 	tap("pass")
 	tap("ready")
 	await frames()
-	# Stage 11g: at 4 players Wrath's 3 dice and the waiting slot are more than the row's 3, so the row shows 2 and "+2"
-	# (Ben's card after 11f, "2 dice + '+N' (Rec.)"); the seat's card shows them all, the slot included
+	# Stage 11g: at 4 players Wrath's 3 dice and the waiting slot are more than the row's 3, so the row shows 2 places and
+	# "+2" (Ben's card after 11f, "2 dice + '+N' (Rec.)"); since Stage 11h one of the 2 is the waiting slot (Ben's card
+	# after 11g, "Show them first (Rec.)"), and "+2" counts the plain dice; the seat's card shows them all
 	var more: Array = h.panels[0].roll.get_children().filter(func(c): return c.has_meta("more")).map(func(c): return c.text)
 	var on_card: Array = await _seat_card_dice(0)
 	check("7e B2: on the next player's turn Wrath's old roll has no ringed die and the lent die waits in a slot, on the seat's card; the row says +2 (waiting, ringed: %s; %s)" % [str(on_card), str(more)],
-		on_card == [1, 0] and more == ["+2"])
+		on_card == [1, 0] and more == ["+2"] and h.panels[0].roll.get_children().filter(func(c): return c.has_meta("waiting")).size() == 1)
 	for i in 3:
 		if i > 0:
 			tap("ready")
@@ -86,7 +87,7 @@ func test_stage7e() -> void:
 	tap("pass")
 	tap("ready")
 	await frames()
-	check("7e B2: and on the next player's turn Wrath's roll shows it ringed, on the seat's card (Stage 11g: the row is 2 and +2)", (await _seat_card_dice(0))[1] == 1)
+	check("7e B2: and on the next player's turn Wrath's roll shows it ringed, on the seat's card and in its row (Stage 11h: the ringed die takes a place before +N)", (await _seat_card_dice(0))[1] == 1 and _ringed_dice(h.panels[0].roll) == 1)
 
 	# Stage 11a (Ben's card "The turn's total change (Rec.)"; it replaces 7e's B1, the roll's own value): the big number
 	# is the turn's total change after every change; the ledger spells each change out, then the total (Stage 8g)

@@ -9,6 +9,7 @@ func _initialize() -> void:
 	await run("stage11g_test", [
 		test_seat_row,
 		test_crowded,
+		test_crowded_loans,
 		test_ledger_fits,
 	])
 
@@ -108,6 +109,61 @@ func test_crowded() -> void:
 				check("11g crowded %s %dp, %d dice: the seat's card shows all %d (%d), on the screen (%s)" % [dev, n, k, k, all_in, h.seat_words.substr(0, 80)],
 					card_ok and h.seat_words.contains("LAST ROLL " + " ".join(faces.map(func(f): return str(f)))))
 	TableScreen.fake_device = ""
+
+
+## Stage 11h (Ben's card after 11g, "Show them first (Rec.)"): "in a crowded rival row a lent or borrowed die always takes
+## a visible place; '+N' counts the plain dice." Seat 0 (P1, Gluttony) is a rival on P2's turn at 4 players, on the
+## supported phones: 3 to 6 plain dice with a lent die waiting in its slot, and 3 to 6 dice whose last was rolled with a
+## borrowed die (ringed). The row shows the waiting slot or the ringed die, last; the plain dice before it in the roll's
+## order; "+N" is the plain dice not shown; the seat's card still shows every die.
+func test_crowded_loans() -> void:
+	for dev in TableScreen.SUPPORTED:
+		for kind in ["waiting", "rolled"]:
+			for k in [3, 4, 5, 6]:
+				var faces: Array = [6, 5, 4, 3, 2, 1].slice(0, k)
+				var setup := func():
+					h.s.seats[0].last_roll = faces.duplicate()
+					h.s.loans.append({"owner": 2, "taker": 0, "left": 1, "fresh": false, "rolled": kind == "rolled"})
+				await table_at(dev, 1, [4, 5, 6], ["gluttony", "lust", "wrath", "pride"], setup)
+				await process_frame
+				var row: Control = h.panels[0].roll
+				var kids: Array = row.get_children()
+				var fit: int = int(floor((h.lay.cols[0].dice.size.x + 3.0) / 27.0))
+				var n_all: int = k + (1 if kind == "waiting" else 0)
+				var plain: int = k - (1 if kind == "rolled" else 0)
+				var shown: int = n_all if n_all <= fit else fit - 1
+				var dice: Array = kids.filter(func(c): return c.has_meta("face"))
+				var tags: Array = kids.filter(func(c): return c.has_meta("more"))
+				var waits: Array = kids.filter(func(c): return c.has_meta("waiting"))
+				var ringed: int = _ringed_dice(row)
+				# the special die is the last die in the row, before the tag
+				var last_die: Control = dice[-1] if not dice.is_empty() else null
+				var special_ok: bool = waits.size() == 1 and last_die == waits[0] and ringed == 0 if kind == "waiting" \
+					else waits.is_empty() and ringed == 1 and last_die != null and int(last_die.get_meta("face")) == int(faces[-1])
+				var plain_seen: Array = dice.filter(func(c): return int(c.get_meta("face")) > 0 and c != last_die).map(func(c): return int(c.get_meta("face")))
+				var plain_ok: bool = plain_seen == faces.slice(0, shown - 1)
+				var want_tag: String = "+%d" % (plain - (shown - 1)) if shown < n_all else ""
+				var tag_ok: bool = (tags.is_empty() and want_tag == "") or (tags.size() == 1 and tags[0].text == want_tag and kids[-1] == tags[0])
+				check("11h crowded %s 4p, %d dice, %s die (%d fit): %d shown, the %s die last%s (plain %s)" % [dev, k, kind, fit, dice.size(), kind, (", then " + tags[0].text) if not tags.is_empty() else "", str(plain_seen)],
+					dice.size() == shown and special_ok and plain_ok and tag_ok)
+				var on_card: Array = await _card_dice_marks(0)
+				check("11h crowded %s 4p, %d dice, %s die: the seat's card shows every die (waiting, ringed: %s)" % [dev, k, kind, str(on_card)],
+					on_card == ([1, 0, k] if kind == "waiting" else [0, 1, k]))
+	TableScreen.fake_device = ""
+
+
+## [waiting slots, ringed dice, dice with a face] on seat i's card.
+func _card_dice_marks(i: int) -> Array:
+	tap("sin%d" % i)
+	await process_frame
+	var cd: Array = h.seat_card.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("seat_card_dice"))
+	var out := [-1, -1, -1]
+	if cd.size() == 1:
+		out = [cd[0].get_children().filter(func(c): return c.has_meta("waiting")).size(), _ringed_dice(cd[0]),
+			cd[0].get_children().filter(func(c): return c.has_meta("face") and int(c.get_meta("face")) > 0).size()]
+	tap("seat_close")
+	await frames()
+	return out
 
 
 ## Step 5 (Ben's card after 11e, "Fit to its rows (Rec.)"): the "This turn" ledger card (a tap on the total's pill) grows
