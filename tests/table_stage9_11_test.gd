@@ -526,12 +526,11 @@ func test_stage10d2_cards() -> void:
 		var fc: Control = h.felt_card
 		var tbl: Rect2 = h.table_node.get_global_rect()
 		var score: Control = _meta_node(h.table_node, "score")
-		var total: Control = _meta_node(h.table_node, "ledger_total")
-		var name_r := Rect2(tbl.position + h.lay.t_name.position * h.pt_k, h.lay.t_name.size * h.pt_k)
+		var total: Control = h.total_box
 		var top: float = fc.get_global_rect().position.y if fc != null else -1.0
 		var ok_total: bool = total != null and total.is_visible_in_tree() and total.get_global_rect().end.y <= top + 0.5
-		check("10d2 target on %s at %d players: the card starts at the band (%.1f), under the name (%.1f), the big number (%.1f) and TOTAL (%s)" % [dev_n[0], n, top / h.pt_k, name_r.end.y / h.pt_k, score.get_global_rect().end.y / h.pt_k if score != null else -1.0, str(total.get_global_rect().end.y / h.pt_k) if total != null else "none"],
-			fc != null and absf(top - (tbl.position.y + h.lay.t_band.position.y * h.pt_k)) < 1.0 and name_r.end.y <= top + 0.5 and score != null and score.get_global_rect().end.y <= top + 0.5 and ok_total)
+		check("10d2 target on %s at %d players: the card starts at the band (%.1f), under the big number (%.1f) and the total's pill (%s)" % [dev_n[0], n, top / h.pt_k, score.get_global_rect().end.y / h.pt_k if score != null else -1.0, str(total.get_global_rect().end.y / h.pt_k) if total != null else "none"],
+			fc != null and absf(top - (tbl.position.y + h.lay.t_band.position.y * h.pt_k)) < 1.0 and score != null and score.get_global_rect().end.y <= top + 0.5 and ok_total)
 		var rows_in := true
 		for r in h.target_rows:
 			rows_in = rows_in and fc.get_global_rect().grow(0.5).encloses(r.node.get_global_rect())
@@ -639,22 +638,20 @@ func test_stage10d2_turnstart() -> void:
 	var lift: float = h.TURN_LIFT_PT * h.pt_k
 	var y0: float = w.position.y   # where the turn start put it, TURN_LIFT_PT under its place
 	var w0: Color = w.modulate
-	var ghost: Label = h.turn_ghost
 	check("10d2 turn start: the window starts dim (%.2f)" % w0.r, w0.r < 0.7)
 	check("10d2 turn start: the tokens, the score and the hint start clear (%.2f, %.2f, %.2f)" % [h.buttons.modulate.a, h.score_label.modulate.a, h.title.modulate.a],
 		h.buttons.modulate.a < 0.05 and h.score_label.modulate.a < 0.05 and h.title.modulate.a < 0.05)
-	check("10d2 turn start: the large name (%s) in the seat's color, the name line clear meanwhile" % (ghost.text if ghost != null else "none"),
-		ghost != null and is_instance_valid(ghost) and ghost.text == "Player 1" and h.turn_name != null and h.turn_name.modulate.a < 0.05)
+	check("10d2 turn start: no large name since Stage 11d2 (the felt has no name line)", not ("turn_ghost" in h) and not ("turn_name" in h))
 	check("10d2 turn start: taps never wait: Roll is live from the first frame", can_tap("roll"))
 	await _game_wait(0.16)
 	check("10d2 turn start: the tokens are up by 0.15 s (%.2f), the score not yet (%.2f)" % [h.buttons.modulate.a, h.score_label.modulate.a], h.buttons.modulate.a > 0.95 and h.score_label.modulate.a < 0.05)
 	await _game_wait(0.5)
 	check("10d2 turn start: the window rose TURN_LIFT_PT into its place (%.1f px of %.1f)" % [y0 - w.position.y, lift], absf(y0 - w.position.y - lift) < 0.5)
 	var home_y: float = w.position.y
-	check("10d2 turn start: by 0.66 s all is home: the window lit (%s) and in place (%.1f), the name line (%.2f), score (%.2f), hint (%.2f), the large name gone (%s)" % [str(w.modulate), w.position.y - home_y, h.turn_name.modulate.a, h.score_label.modulate.a, h.title.modulate.a, str(is_instance_valid(ghost))],
-		w.modulate.is_equal_approx(Color.WHITE) and absf(w.position.y - home_y) < 0.5 and h.turn_name.modulate.a == 1.0 and h.score_label.modulate.a == 1.0 and h.title.modulate.a == 1.0 and not is_instance_valid(ghost))
+	check("10d2 turn start: by 0.66 s all is home: the window lit (%s) and in place (%.1f), score (%.2f), hint (%.2f)" % [str(w.modulate), w.position.y - home_y, h.score_label.modulate.a, h.title.modulate.a],
+		w.modulate.is_equal_approx(Color.WHITE) and absf(w.position.y - home_y) < 0.5 and h.score_label.modulate.a == 1.0 and h.title.modulate.a == 1.0)
 	h._refresh()
-	check("10d2 turn start: a redraw does not play it again", h.turn_ghost == null or not is_instance_valid(h.turn_ghost))
+	check("10d2 turn start: a redraw does not play it again (score %.2f)" % h.score_label.modulate.a, h.score_label.modulate.a == 1.0)
 	tap("roll")
 	check("10d2 turn start: the roll goes on as before", h.s.phase != Rules.FATE)
 	# a tap during it: the roll is taken at once
@@ -674,16 +671,16 @@ func test_stage10d2_turnstart() -> void:
 	await process_frame
 	var y_rm: float = w.position.y
 	await _game_wait(0.05)
-	check("10d2 turn start under Reduce Motion: no rise (%.2f px), no large name, the name line fades in (%.2f)" % [w.position.y - y_rm, h.turn_name.modulate.a],
-		absf(w.position.y - y_rm) < 0.01 and (h.turn_ghost == null or not is_instance_valid(h.turn_ghost)) and h.turn_name.modulate.a < 0.05)
+	check("10d2 turn start under Reduce Motion: no rise (%.2f px), the score fades in (%.2f)" % [w.position.y - y_rm, h.score_label.modulate.a],
+		absf(w.position.y - y_rm) < 0.01 and h.score_label.modulate.a < 0.05)
 	await _game_wait(0.7)
-	check("10d2 turn start under Reduce Motion: all at full by 0.75 s", h.turn_name.modulate.a == 1.0 and h.buttons.modulate.a == 1.0 and h.score_label.modulate.a == 1.0)
+	check("10d2 turn start under Reduce Motion: all at full by 0.75 s", h.buttons.modulate.a == 1.0 and h.score_label.modulate.a == 1.0)
 	h.reduce_motion = false
 	h.animate = false
 	# still and headless: nothing
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	tap("ready")
-	check("10d2 turn start, still: nothing hidden", h.buttons.modulate.a == 1.0 and h.score_label.modulate.a == 1.0 and (h.turn_ghost == null or not is_instance_valid(h.turn_ghost)))
+	check("10d2 turn start, still: nothing hidden", h.buttons.modulate.a == 1.0 and h.score_label.modulate.a == 1.0)
 
 	# --- the pass page's rows: SINCE YOUR LAST TURN, the last three, a dot in the acting seat's color, the change at the right
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])

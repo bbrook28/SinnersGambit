@@ -410,8 +410,8 @@ var returned := ""              # the pass page's line when a lent die went back
 var take_btn: Button
 var final_seen := ""            # the final round's leader and score last written in the match log
 var title: Label             # the page's heading: the hint line on the turn screen, the title of a page
-var text: Label              # under the score: "from 630", or the dice before the roll (the turn screen); the instruction on a page
-var ledger_node: Control     # the score ledger on the table (Stage 8g), or null
+var text: Label              # under the score: the total on its pill or the Purgatory line (the turn screen); the instruction on a page
+var total_box: Control       # the turn screen's total row as drawn: the pill (with text in it) or the Purgatory line, or null
 var buttons: Control         # the page's buttons at the bottom
 var safe_l := 0.0              # the safe area's insets, in viewport units (_apply_safe): this whole screen sits inside them,
 var safe_t := 0.0              # ... and only the backgrounds and dimmers (bleeds) reach out under the status bar and home bar
@@ -1812,154 +1812,6 @@ func ledger(i: int) -> Dictionary:
 	if run != p.points:
 		push_error("the score ledger: from %d the rows add up to %d, the player has %d (%s)" % [roll_before, run, p.points, str(turn_steps)])
 	return {"rows": rows, "note": _roll_note(i), "from": roll_before, "total": p.points}
-
-
-## Fills the ledger's column (Stage 8g): the rows, the note under the Roll row, the rule and TOTAL, from its top down.
-## band_busy: the band holds a card, so the ledger is TOTAL alone, above the band (Ben's cards: it never collides with
-## the band or the dice; Stage 8h, "TOTAL only (Rec.)"), or nothing where TOTAL does not fit there. Otherwise its room
-## ends where TOTAL's ink would come within LEDGER_TOTAL_CLEAR of the dice's row (Stage 8h, "Merge sooner, keep 8 pt
-## (Rec.)"; 6 or more dice are drawn smaller, centered in the row, so they sit further off),
-## and where its full form does not fit it is shortened, in this order: the note goes; the oldest rows are merged into
-## one "Earlier" row (their sum), until one row is left; then TOTAL alone; else nothing. The rows always add up to
-## TOTAL. The form used is the node's meta "form" (the tests and the captures read it).
-func _fill_ledger(i: int, band_busy: bool) -> void:
-	if ledger_node == null or not is_instance_valid(ledger_node):
-		return
-	for c in ledger_node.get_children():
-		ledger_node.remove_child(c)
-		c.queue_free()
-	var lg := ledger(i)
-	# TOTAL's ink, LEDGER_TOTAL_INK_FOOT inside its row, keeps LEDGER_TOTAL_CLEAR above the dice (the column's foot is
-	# LEDGER_FOOT_GAP above them)
-	var room: float = lay.t_ledger.size.y - maxf(0.0, LEDGER_TOTAL_CLEAR - LEDGER_FOOT_GAP - LEDGER_TOTAL_INK_FOOT)
-	if band_busy:
-		room = minf(room, lay.t_band.position.y - LEDGER_FOOT_GAP - lay.t_ledger.position.y) if lay.roomy else 0.0
-	var total_h: float = _tight(cinzel_bold, fpx(LEDGER_TOTAL_PT), 0.2, 0.25).get_height(fpx(LEDGER_TOTAL_PT)) / pt_k
-	var rule_h: float = LEDGER_RULE[0] + LEDGER_RULE[1] + LEDGER_RULE[2]
-	var rows: Array = lg.rows.duplicate(true)
-	# the note on as few lines as the column takes, broken between its parts (" · "); a part too wide for the column on
-	# its own (Stage 10c's "Hubris lost: you needed to beat 100, you rolled 40") is broken between its words
-	var note := ""
-	var col_w: float = px(lay.t_ledger.size.x)
-	var parts: Array = []
-	for part in str(lg.note).split(" · ", false):
-		if garamond.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_NOTE_PT)).x <= col_w:
-			parts.append(part)
-			continue
-		var lines: Array = []
-		var cur := ""
-		# whole clauses first (after ": " and ", "), so a number stays with its words; a clause still too wide by words
-		var pieces: Array = []
-		for clause in part.replace(": ", ":\u0001").replace(", ", ",\u0001").split("\u0001", false):
-			if garamond.get_string_size(clause, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_NOTE_PT)).x <= col_w:
-				pieces.append(clause)
-			else:
-				pieces.append_array(clause.split(" ", false))
-		for word in pieces:
-			var tryw: String = word if cur == "" else cur + " " + word
-			if cur != "" and garamond.get_string_size(tryw, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_NOTE_PT)).x > col_w:
-				lines.append(cur)
-				cur = word
-			else:
-				cur = tryw
-		lines.append(cur)
-		parts.append("\n".join(lines))
-	for part in parts:
-		var tryl: String = part if note == "" else note + " · " + part
-		var last_line: String = tryl.get_slice("\n", tryl.count("\n"))
-		if note != "" and garamond.get_string_size(last_line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_NOTE_PT)).x > px(lay.t_ledger.size.x):
-			tryl = note + "\n" + part
-		note = tryl
-	var form := "full" if note == "" else "full_note"
-	if band_busy:
-		rows = []   # TOTAL alone while a card is up (the checks below keep it, or drop it where it does not fit)
-		note = ""
-	var need := func(rs: Array, nt: String) -> float:
-		return rs.size() * LEDGER_ROW + (LEDGER_NOTE_ROW * (nt.count("\n") + 1) if nt != "" else 0.0) + rule_h + total_h
-	if need.call(rows, note) > room and note != "":
-		note = ""
-		form = "no_note"
-	while need.call(rows, note) > room and rows.size() > 1:
-		rows = [["Earlier", int(rows[0][1]) + int(rows[1][1])]] + rows.slice(2)
-		form = "earlier"
-	if band_busy or need.call(rows, note) > room:
-		rows = []
-		form = "total" if total_h <= room else "none"
-	ledger_node.set_meta("form", form)
-	ledger_node.set_meta("room", room)
-	ledger_node.visible = form != "none"
-	if form == "none":
-		return
-	var w: float = lay.t_ledger.size.x
-	var aw := 0.0   # the amounts' column: as wide as the widest amount, so the figures line up on the right
-	for r in rows:
-		aw = maxf(aw, garamond.get_string_size(_signed_line(int(r[1])), HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_PT)).x / pt_k)
-	aw = ceilf(aw) + 1.0
-	var y := 0.0
-	for k in rows.size():
-		var lab := _ledger_label(str(rows[k][0]), LEDGER_PT, MUTED)
-		lab.set_meta("ledger_label", true)
-		_put(ledger_node, lab, Rect2(0, y, w - aw - 8.0, LEDGER_ROW))
-		var amt := _ledger_label(_signed_line(int(rows[k][1])), LEDGER_PT, BONE)
-		amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		amt.set_meta("ledger_amount", int(rows[k][1]))
-		_put(ledger_node, amt, Rect2(w - aw, y, aw, LEDGER_ROW))
-		y += LEDGER_ROW
-		if k == 0 and note != "":
-			var nl := _ledger_label(note, LEDGER_NOTE_PT, MUTED)
-			nl.set_meta("ledger_note", true)
-			_put(ledger_node, nl, Rect2(0, y, w, LEDGER_NOTE_ROW * (note.count("\n") + 1)))
-			y += LEDGER_NOTE_ROW * (note.count("\n") + 1)
-	if not rows.is_empty():
-		var rule := ColorRect.new()
-		rule.color = Color(MUTED, 0.6)
-		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rule.set_meta("ledger_rule", true)
-		_put(ledger_node, rule, Rect2(0, y + LEDGER_RULE[0], w, LEDGER_RULE[1]))
-		y += rule_h
-	var tw := _cinzel_label("TOTAL", LEDGER_TOTAL_WORD_PT, Kit.ink("label"), true)
-	tw.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_put(ledger_node, tw, Rect2(0, y, w * 0.5, total_h))
-	var tv := _cinzel_label(str(lg.total), LEDGER_TOTAL_PT, Kit.ink("score"), true)
-	tv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	tv.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tv.set_meta("ledger_total", int(lg.total))
-	_put(ledger_node, tv, Rect2(w * 0.5, y, w * 0.5, total_h))
-	# Stage 10d (Ben's card "Ledger card on TOTAL (Rec.)"): a tap on the ledger opens the turn explained; a tap area over its
-	# ink, 44 tall at least, while nothing else waits (no card in the band, nothing armed)
-	if not band_busy and act.is_empty():
-		var tb := Button.new()
-		tb.focus_mode = Control.FOCUS_NONE
-		_flat(tb)
-		tb.pressed.connect(_on_ledger_open)
-		tb.set_meta("key", "ledger_open")
-		tb.set_meta("words", "This turn, line by line")
-		btn["ledger_open"] = tb
-		var ink_h: float = y + total_h
-		_put(ledger_node, tb, Rect2(0, minf(0.0, ink_h - 44.0), w, maxf(ink_h, 44.0)))
-	var sum: int = int(lg.from)
-	for r in rows:
-		sum += int(r[1])
-	if not rows.is_empty() and sum != int(lg.total):
-		push_error("the score ledger as drawn: from %d the rows make %d, TOTAL says %d" % [lg.from, sum, lg.total])
-
-
-## The part of the ledger's column its rows fill, global (the column runs on down to the dice, mostly empty).
-func _ledger_ink(n: Control) -> Rect2:
-	var r := Rect2()
-	for c in n.get_children():
-		if c is Control and c.visible and not c is BaseButton:   # its tap area (Stage 10d) is not ink
-			r = c.get_global_rect() if r.size == Vector2.ZERO else r.merge(c.get_global_rect())
-	return r
-
-
-## A ledger row's words: EB Garamond with its line trimmed to the row's pitch (LEDGER_ROW at 20, LEDGER_NOTE_ROW at 16).
-func _ledger_label(t: String, pts: float, col: Color) -> Label:
-	var l := _garamond_label(t, pts, col)
-	l.add_theme_font_override("font", _tight(garamond, fpx(pts), 0.16, 0.1))
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	return l
 
 
 func _clear_flash() -> void:
@@ -3917,15 +3769,15 @@ func _ember_box(core: Rect2, reach: Array) -> Rect2:
 	return r
 
 
-## The rects the embers keep clear of (_ember_box), global: the score, "from 630", the ledger (the part its rows fill)
-## and the hint while they are on this page, and every button on it.
+## The rects the embers keep clear of (_ember_box), global: the score, its total and the hint while they are on this
+## page, and every button on it.
 func _keep_clear() -> Array:
 	var out: Array = []
 	if page == null or not is_instance_valid(page):
 		return out
-	for n in [score_label, text, title, ledger_node]:
+	for n in [score_label, total_box, title]:
 		if n != null and is_instance_valid(n) and page.is_ancestor_of(n) and n.is_visible_in_tree():
-			out.append(_ledger_ink(n) if n == ledger_node else n.get_global_rect())
+			out.append(n.get_global_rect())
 	for b in page.find_children("*", "BaseButton", true, false):
 		if b.is_visible_in_tree():
 			out.append(b.get_global_rect())
@@ -4159,39 +4011,37 @@ const RIM_PT := 9.0               # the rim's width on a roomy table (6 on a tig
 const RIM_TIGHT_PT := 6.0
 ## The felt's inset (Stage 7c; Ben, 2026-12-06, on the header block: "this area is also oddly spaced"; his cards during
 ## the build: "one inset for everything on the felt", "4 pt inset on the SE's short table, 8 pt on the roomy table"):
-## everything on the felt (the name, the score, its line, the dice, the pot) starts this far from the rim's inner edge.
-## On a tight table 8 would leave the dice at their smallest (48).
-const INSET_PT := 8.0
+## everything on the felt (the score, its total, the dice, the pot) starts this far from the rim's inner edge. 16 on a
+## roomy table since Stage 11d2 (Ben's card "Line them up at 16 (Rec.)"; 8 before). On a tight table 8 would leave the
+## dice at their smallest (48).
+const INSET_PT := 16.0
 const INSET_TIGHT_PT := 4.0
-## Where a text's ink sits in its row, layout points, so the header's gaps are set between the letters and not between
-## their line boxes. Measured on screen (tools/header_shots.gd, header_boxes.py): Cinzel Bold's and EB
-## Garamond's own shapes at these sizes. A new font, or a new size for one of these rows, means measuring them again.
-const NAME_INK_TOP := 3.3         # the name line (Cinzel Bold 16, centered in its 20 row): its capitals' top, from the row's top
-const NAME_INK_H := 12.0          # ... and their height
+## Where a text's ink sits in its row, layout points, so the felt's gaps are set between the letters and not between
+## their line boxes. Measured on screen (tools/header_shots.gd, header_boxes.py): Cinzel Bold's and EB Garamond's own
+## shapes at these sizes. A new font, or a new size for one of these rows, means measuring them again.
 const SCORE_INK := {56: [8.0, 42.7], 40: [6.4, 30.4]}   # the score (centered in its row, 4 taller than its size): [its digits' top from the row's top, their height]
-const FROM_INK_TOP := 3.7         # "from 630" under the score (Garamond 20, at its FROM_H row's top): its ink's top (the f's), measured on the iPhone (Stage 8g; 4.0 on the iPhone Max, by pixel rounding)
-const FROM_H := 26.0              # the row of "from 630" (Garamond 20 with its line trimmed is 23; room for a descender)
-const HEAD_NAME_GAP := 8.0        # the name's foot to the score's top, ink to ink: the same as the inset
-const HEAD_LINE_GAP := 8.0        # the score's foot to the top of "from 630", ink to ink: 8, as the name's gap (Stage 8; Ben's card, "8 pt gap (Rec.)"; it was 4)
-## The score ledger (Stage 8g; Ben, 2026-12-07: "we still need a better way to display this information. Its too tight
-## and hard to read"; his cards "A: ledger (Rec.)" and "19–20 pt, bone (Rec.)"). The big +N on the left with "from 630"
-## under it; on the right, under POT, a column: Roll +150, one row for each later change this turn in order, a thin rule,
-## then TOTAL (gold label ink) and the total (warm bone) a size up. Rows and "from 630" Garamond 20; a roll's bonus or
-## note (Slow Drip, Hubris, Slowed, Out of Purgatory) a 16 note under the Roll row, so the rows still add up to TOTAL.
-const LEDGER_W := 150.0           # the column's width, right-aligned to the pot's right edge (the widest row, Superiority −40, is 131)
-const LEDGER_PT := 20.0           # the rows' size, and "from 630"'s
-const LEDGER_ROW := 22.0          # a row's pitch (Garamond 20, its line trimmed to 22: _ledger_font)
-const LEDGER_NOTE_PT := 16.0      # a note under the Roll row
-const LEDGER_NOTE_ROW := 18.0
+const HEAD_LINE_GAP := 8.0        # the score's foot to the top of the total's pill, and the total's row to the band (Stage 8, Ben's card "8 pt gap (Rec.)")
+## The cleaner board (Stage 11d2; Ben's cards after the 11c renders, build/main_screen/handoff_stage_11c.md section 8):
+## under the big number the player's new total on a small pewter pill, "830 ›" (Garamond 20, bone; "Small pewter pill
+## (Rec.)"): pewter means tappable, and a tap on the number or the pill opens the ledger card. Before the roll the
+## points alone ("Points alone (Rec.)"); in Purgatory "740, no score this turn" in red in the pill's row, no pill.
+const TOTAL_ROW := 30.0           # the pill's height (its tap area is the number and the pill together, 44 or more)
+const TOTAL_PT := 20.0            # the total's size on the pill, and the Purgatory line's
+const TOTAL_PAD := 12.0           # the pill's words from its ends
+const TOTAL_TAP := " ›"      # the tappable look after the total: a single right angle quote ("830 ›")
+const BLOCK_POT_GAP := 16.0       # the number's and the total's boxes stop this far short of the pot
+const BAND_TOP_PT := 125.0        # the band's top (a choice card), from the table's top, where Stage 8g left it ...
+const BAND_DICE_GAP := 4.0        # ... and at least this far above the dice (2 and 3 players on the iPhone: 116.5)
+## PURGATORY (Cinzel Bold 40, centered in its 44 row) and the Purgatory line (Garamond 20, centered in TOTAL_ROW): their
+## ink in their rows, measured on the iPhone's capture (Stage 11d2, scratch/stage11d2/ink_rows.py on
+## scratch/stage11d2/d2_shots.gd's 4p_purg; the line's height includes its comma): [ink top from the row's top, ink
+## height]. PURGATORY's capitals sit midway between the line's ink and the dice. A new font or size means measuring again.
+const PURG_CAP_INK := [6.1, 29.0]
+const PURG_LINE_INK := [7.6, 17.0]
+## The score ledger's words (Stage 8g; Ben's cards "A: ledger (Rec.)" and "19–20 pt, bone (Rec.)"): since Stage 11d2 only
+## in the ledger card (the column on the felt is gone). TOTAL (gold label ink) and the total (warm bone) a size up.
 const LEDGER_TOTAL_PT := 24.0     # the total, Cinzel Bold, a size up from the rows
 const LEDGER_TOTAL_WORD_PT := 16.0   # the word TOTAL, Cinzel Bold in gold label ink (its capitals stand as tall as the rows' figures)
-const LEDGER_RULE := [3.0, 1.0, 2.0]   # the rule: room above it, its thickness, room under it
-const LEDGER_TOP_GAP := 2.0       # under the pot's dish
-const LEDGER_FOOT_GAP := 2.0      # its box above the dice's boxes
-const LEDGER_TOTAL_INK_FOOT := 2.5   # TOTAL's figures' ink this far above the foot of their row (measured in Stage 8g)
-## Stage 8h (Ben's card "Merge sooner, keep 8 pt (Rec.)"): TOTAL's ink stays at least this far above the dice; the
-## oldest rows merge into Earlier sooner to keep it (_fill_ledger).
-const LEDGER_TOTAL_CLEAR := 8.0
 var board_flick_still := 0.0      # the swell while held: 0 its rest; the contrast check sets 1, its brightest
 var board_glow: Control           # the light node on screen now (the tests read it)
 
@@ -4500,7 +4350,8 @@ func _frames() -> Dictionary:
 	# beside it (no name: the lit seat names the player), the band, the dice. The band holds a choice card or PURGATORY,
 	# so neither ever covers the pot, the score, the line or the dice.
 	var roomy: bool = th >= ROOMY_MIN
-	# one inset from the rim's inner edge for everything on the felt (Stage 7c): 17 from the table's edge roomy, 10 tight
+	# one inset from the rim's inner edge for everything on the felt (Stage 7c; 16 since Stage 11d2): 25 from the table's
+	# edge roomy, 10 tight
 	var pad: float = (RIM_PT + INSET_PT) if roomy else (RIM_TIGHT_PT + INSET_TIGHT_PT)
 	var pot: float = 56.0 if roomy else 48.0
 	var base_die: float = 56.0 if roomy else 48.0
@@ -4512,35 +4363,37 @@ func _frames() -> Dictionary:
 		push_error("layout: no measured ink for a score of %d (SCORE_INK): the header's gaps cannot be set" % int(f.score_pt))
 	var s_ink: Array = SCORE_INK.get(int(f.score_pt), [0.0, f.score_pt])
 	var sc_h: float = f.score_pt + 4.0   # the score's row: 60 for the 56 score, 44 for 40
+	# Stage 11d2, the cleaner board (Ben's cards "Big number, total, pot, dice (Rec.)", "Left (Rec.)", "Small pewter pill
+	# (Rec.)", "Points alone (Rec.)", "Line them up at 16 (Rec.)"): the felt holds the big number, the total under it on a
+	# small pewter pill (t_from: the total's row), POT and the dice; no name line and no ledger column (the ledger is its
+	# card). The block's digits start on the inset, as the pot's top does, at the felt's left on the dice's edge
+	f.t_name = Rect2()
 	if roomy:
-		# the header's rows are placed by their ink (Stage 7c): the name's capitals start at the inset, as the pot does;
-		# HEAD_NAME_GAP to the score's digits; HEAD_LINE_GAP from their foot to the line's
-		var name_foot: float = pad + NAME_INK_H
-		var score_y: float = name_foot + HEAD_NAME_GAP - float(s_ink[0])
-		f.t_name = Rect2(pad, pad - NAME_INK_TOP, iw - pot - 8.0, 20)
-		f.t_score = Rect2(pad, score_y, iw - pot - 8.0, sc_h)
-		f.t_from = Rect2(pad, score_y + float(s_ink[0]) + float(s_ink[1]) + HEAD_LINE_GAP - FROM_INK_TOP, iw, FROM_H)
-		f.t_band = Rect2(pad, 65.0 + sc_h, iw, 44)   # where it was (3 higher: the dice's foot is 3 higher, and the dice keep their place under it)
+		f.t_score = Rect2(pad, pad - float(s_ink[0]), iw - pot - BLOCK_POT_GAP, sc_h)
+		f.t_from = Rect2(pad, pad + float(s_ink[1]) + HEAD_LINE_GAP, iw - pot - BLOCK_POT_GAP, TOTAL_ROW)
+		f.t_band = Rect2(pad, BAND_TOP_PT, iw, 44)   # the band's top where it was; it rises over dice that reach it (below)
 		if not land and th < ROOMY_NEED - 0.5:
 			push_error("layout: a roomy table of %.1f is under the %.1f its rows need; the dice would cover the band" % [th, ROOMY_NEED])
 	else:
-		# tight: the score's digits start at the inset, as the pot does; the band is 2 under the pot
-		f.t_name = Rect2()
+		# tight: the score's digits start at the inset, as the pot does, the total's row beside it; the band is 2 under
+		# the pot
 		f.t_score = Rect2(pad, pad - float(s_ink[0]), 120, sc_h)
-		f.t_from = Rect2(pad + 128.0, pad - float(s_ink[0]), iw - 128.0 - pot - 8.0, sc_h)
+		f.t_from = Rect2(pad + 128.0, pad - float(s_ink[0]) + (sc_h - TOTAL_ROW) / 2.0, iw - 128.0 - pot - 8.0, TOTAL_ROW)
 		f.t_band = Rect2(pad, pad + pot + 2.0, iw, 44)
-	# the dice grow into the table's free height (4 of it kept under the band), never past five across, at most DIE_MAX,
-	# never smaller than the table's base size
+	# the dice grow into the table's free height (4 of it kept under the band), at most DIE_MAX, never smaller than the
+	# table's base size, except that five across always fit inside the inset (Stage 11d2: at 4 players on the iPhone five
+	# 56 pt dice need 312 of the 311 there, so every die there is 55 and a fifth die moves nothing)
 	var free: float = th - pad - f.t_band.end.y - base_die
 	var across: float = floorf((iw - 4.0 * 8.0) / 5.0)
-	f.die = floorf(maxf(base_die, minf(minf(DIE_MAX, across), base_die + maxf(0.0, free - 4.0))))
+	f.die = minf(across, floorf(maxf(base_die, minf(DIE_MAX, base_die + maxf(0.0, free - 4.0)))))
 	f.t_pot = Rect2(tw - pad - pot, pad, pot, pot)
 	f.t_dice = Rect2(pad, th - pad - f.die, iw, f.die)
-	# the ledger's column (Stage 8g): right-aligned to the pot, from under its dish (roomy) or the band's top (tight: the
-	# dish reaches the band) down to above the dice. While the band holds a card or PURGATORY it ends above the band
-	# (_fill_ledger)
-	var lt: float = (f.t_pot.end.y + LEDGER_TOP_GAP) if roomy else f.t_band.position.y
-	f.t_ledger = Rect2(pad + iw - LEDGER_W, lt, LEDGER_W, f.t_dice.position.y - LEDGER_FOOT_GAP - lt)
+	if roomy:
+		# at the 16 inset the dice of a 245.5 table (2 and 3 players on the iPhone) reach 4.5 into the band's old place: the
+		# band (a choice card) rises to stay BAND_DICE_GAP above them, and must stay HEAD_LINE_GAP under the total's row
+		f.t_band.position.y = minf(f.t_band.position.y, f.t_dice.position.y - BAND_DICE_GAP - f.t_band.size.y)
+		if f.t_band.position.y < f.t_from.end.y + HEAD_LINE_GAP - 0.01:
+			push_error("layout: the band (%.1f) is within %.0f of the total's row (%.1f) on a %.1f table" % [f.t_band.position.y, HEAD_LINE_GAP, f.t_from.end.y, th])
 	f.card = Rect2(f.table.position + f.t_band.position, f.t_band.size)
 	return f
 
@@ -4622,8 +4475,7 @@ func _page_turn() -> void:
 	# Strike's or Deal's choice, or Jealous Grasp's copies: a card on the table, in the chooser's seat colour
 	var card := _table_card()
 	if card != null:
-		_place_card(ui, card)
-		_fill_ledger(focus, true)   # the card holds the band: the ledger ends above it (Stage 8g)
+		_place_card(ui, card)   # an ability is armed, so the total's pill is off (_table_v2)
 	# the one instruction: the hint line
 	title = _garamond_label("", 16, BONE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4672,16 +4524,16 @@ func _page_turn() -> void:
 		# after count"); with Reduce Motion on it comes with the score (the count still runs there, but nothing is held
 		# back for it)
 		var line_waits: bool = counts and not reduce_motion
-		for n in [score_label, text, ledger_node, token_row, bottom]:
+		for n in [score_label, total_box, token_row, bottom]:
 			if n != null and is_instance_valid(n):
 				n.modulate.a = 0.0
-				if (n == text or n == ledger_node) and line_waits:
+				if n == total_box and line_waits:
 					continue   # _count_score shows them
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
 				tw.tween_property(n, "modulate:a", 1.0, 0.15)
 		if counts:
-			_count_score(score_label, big_n, reveal_at, [text, ledger_node] if line_waits else [])
+			_count_score(score_label, big_n, reveal_at, [total_box] if line_waits else [])
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
 		# the table, so a second tap on Roll lands on nothing
 		locked = []
@@ -4706,17 +4558,16 @@ func _page_turn() -> void:
 
 
 var turn_start_due := false   # "I'm Player n" was tapped: the next turn page plays the turn start
-var turn_name: Label          # the table's name line ("Player 3 · Gluttony"), or null on a tight table
-var turn_ghost: Label         # the turn start's large name, while it settles into the name line (the tests read it)
 
 
 ## The turn start (Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c; the storyboard is
 ## build/main_screen/stage10c/mockups/storyboard_turnstart_iphone.png): after "I'm Player n" the player's window rises into
-## place and lights (0 to 0.30 of TURN_START_S's 0.6 s), their name comes up large in the middle of the felt (to 0.15) and
-## settles into the name line (0.15 to 0.45), the tokens and the bottom button fade in (0 to 0.15), then the score,
-## its line, the ledger and the hint (0.45 to 0.60). Only the look moves: every button takes its tap from the first
-## frame (nothing is locked). Reduce Motion: the fades alone (the name fades in where it is, the window lights where it
-## is). Still and headless: nothing (animate is off).
+## place and lights (0 to 0.30 of TURN_START_S's 0.6 s), the tokens and the bottom button fade in (0 to 0.15), then the
+## score, its total and the hint (0.45 to 0.60). Until Stage 11d2 their name also came up large in the middle of the felt
+## and settled into the name line; the cleaner board has no name line, so that part is gone with it (a question for Ben
+## in build/main_screen/handoff_stage_11d2.md). Only the look moves: every button takes its tap from the first
+## frame (nothing is locked). Reduce Motion: the fades alone (the window lights where it is). Still and headless:
+## nothing (animate is off).
 func _turn_start(ui: Control) -> void:
 	if not animate:
 		return
@@ -4739,40 +4590,8 @@ func _turn_start(ui: Control) -> void:
 			w.position.y = home + TURN_LIFT_PT * pt_k
 			tw.tween_property(w, "position:y", home, 0.3 * k)
 	fade_in.call(buttons, 0.0, 0.15)   # the storyboard: the tokens and the bottom button are up by 0.15
-	for n in [score_label, text, ledger_node, title]:
+	for n in [score_label, total_box, title]:
 		fade_in.call(n, 0.45, 0.15)
-	if turn_name == null or not is_instance_valid(turn_name):
-		return
-	if reduce_motion:
-		fade_in.call(turn_name, 0.15, 0.3)
-		return
-	# the large name: Cinzel Bold 40 in the seat's color, drawn at 40 and scaled down to the line's 16 as it settles (not
-	# scaled up from 16, which would blur it)
-	turn_name.modulate.a = 0.0
-	var g := _cinzel_label(seat_name(s.turn), 40, SEAT_COLORS[s.turn], true)
-	g.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	g.set_meta("turn_ghost", true)
-	var gh: float = cinzel_bold.get_height(fpx(40))
-	var gw: float = cinzel_bold.get_string_size(g.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(40)).x + px(4)
-	ui.add_child(g)
-	g.size = Vector2(gw, gh)
-	g.pivot_offset = Vector2(0.0, gh / 2.0)
-	var felt_mid := Vector2(lay.table.position.x + lay.table.size.x / 2.0, lay.table.position.y + lay.t_band.get_center().y) * pt_k
-	g.position = felt_mid - Vector2(gw / 2.0, gh / 2.0)
-	var line_left := Vector2(lay.table.position.x + lay.t_name.position.x, lay.table.position.y + lay.t_name.get_center().y) * pt_k
-	var end_pos: Vector2 = line_left - g.pivot_offset
-	g.modulate.a = 0.0
-	turn_ghost = g
-	var tw2 := g.create_tween()
-	tw2.tween_property(g, "modulate:a", 1.0, 0.15 * k)
-	tw2.tween_property(g, "position", end_pos, 0.3 * k).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw2.parallel().tween_property(g, "scale", Vector2.ONE * (16.0 / 40.0), 0.3 * k).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw2.tween_property(g, "modulate:a", 0.0, 0.08 * k)
-	tw2.tween_callback(g.queue_free)
-	var tn := turn_name.create_tween()
-	tn.tween_interval(0.42 * k)
-	tn.tween_property(turn_name, "modulate:a", 1.0, 0.08 * k)
 
 
 ## FINAL ROUND · BEAT n in the top bar (FINAL · BEAT n where that does not fit), or the round; while a roll is still
@@ -5696,47 +5515,32 @@ func _table_v2(i: int) -> Control:
 	if mk != "":
 		master_rise = _master_node(mk)
 		_put(t, master_rise, _master_rect())   # first on the felt: every word on the table is drawn over him
-	var nm: Label = null
-	turn_name = null
-	if lay.roomy:
-		nm = _cinzel_label("%s · %s" % [seat_name(i), sin_name(i)], 16, SEAT_COLORS[i], true)
-		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		nm.clip_text = true
-		_put(t, nm, lay.t_name)
-		turn_name = nm
-	# the big number (warm bone, flat: leaf is for headings): the roll's value after it, else your points; under it "from
-	# 630" (or what the dice are before the roll), at 20; the ledger on the right (Stage 8g); PURGATORY in the band
+	# no name line since Stage 11d2 (the lit window and the strip's "Your turn" say whose turn it is)
+	# Stage 11d2, the cleaner board: the big number (warm bone, flat: leaf is for headings), under it the new total on a
+	# small pewter pill that opens the ledger card, POT and the dice. The number is the turn's total change after the roll
+	# (Stage 11a, Ben's card "The turn's total change (Rec.)": +90 after the roll, +180 after Feast, +130 after a die
+	# bought; the ledger card keeps each step), your points before it (Ben's card "Points alone (Rec.)": no line), 0 after
+	# a fall with "740, no score this turn" in red where the total goes (no pill, no tap)
 	var big := str(p.points)
 	var big_col := Kit.ink("score")
 	var line := ""
-	var line_col := MUTED
-	var with_ledger := false
-	if s.phase == Rules.FATE:
-		var n: int = p.dice - (1 if p.glance > 0 else 0)
-		line = "In Purgatory" if p.purgatory else "%s ready" % dice_text(n) + (", plus a copied %d" % p.glance if p.glance > 0 else "")
-		line_col = DANGER if p.purgatory else MUTED
-	elif s.phase == Rules.SWAP:
-		line = "Swap before scoring"
+	var with_total := false
+	if s.phase == Rules.FATE or s.phase == Rules.SWAP:
+		pass
 	elif p.purgatory:
-		# nothing changes a player's points after a roll in Purgatory (no buy, no ability): no ledger, a sentence says so
-		# (Stage 8g version B; Ben's card "B, no ledger (Rec.)", Stage 8h, which deleted version A)
+		# nothing changes a player's points after a roll in Purgatory (no buy, no ability), so there is no ledger
 		big = "0"
 		line = "%d, no score this turn" % roll_before
-		line_col = DANGER
 	else:
-		# the turn's total change so far (Stage 11a, Ben's card "The turn's total change (Rec.)"; it replaces 7e's B1, the
-		# roll's own value): +90 after the roll, +180 after Feast, +130 after a die bought; the ledger keeps each step
 		big = _sgn(p.points - roll_before)
-		line = "from %d" % roll_before
-		with_ledger = true
+		line = str(p.points)
+		with_total = true
 	var score := _cinzel_label(big, float(lay.score_pt), big_col, true)
 	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	score.set_meta("score", true)
 	var sr: Rect2 = lay.t_score
-	if with_ledger and lay.roomy:
-		sr.size.x = minf(sr.size.x, lay.t_ledger.position.x - 8.0 - sr.position.x)   # its box stops short of the ledger's column (Stage 8g)
 	_put(t, score, sr)
-	if with_ledger and i == s.turn:
+	if with_total and i == s.turn:
 		# a change after the roll (Feast, a die bought, an ability's cost or gain) counts from what was shown to the new
 		# total change, as it happens (Stage 11a); the roll's own count is _count_score's (the turn's first showing here)
 		var now_big: int = p.points - roll_before
@@ -5746,42 +5550,69 @@ func _table_v2(i: int) -> Control:
 		big_seen = now_big
 	if cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x > px(sr.size.x) + 0.5:
 		push_error("the table: the score '%s' is wider than its %.0f pt box" % [big, sr.size.x])
+	# the total's row: the pill (with_total: the turn after a roll), or the Purgatory line, or nothing (before the roll)
+	var fr: Rect2 = lay.t_from
+	var tappable: bool = with_total and i == s.turn and act.is_empty() and not felt_target
+	total_box = null
+	text = _garamond_label(line + (TOTAL_TAP if with_total else ""), TOTAL_PT, DANGER if p.purgatory else BONE)
+	text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text.set_meta("from_line", true)
+	if with_total:
+		# the pill hugs its words; while an ability is armed or a card is up it is off (the kit's off look) and takes no tap
+		var w: float = ceilf(garamond.get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(TOTAL_PT)).x / pt_k) + 2.0 * TOTAL_PAD
+		var pill := Panel.new()
+		pill.name = "TotalPill"
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Kit.panel(pill, "pill_pewter", Vector2.ZERO, null, 1.0, Color.WHITE if tappable else Color(1, 1, 1, Kit.OFF))
+		pill.set_meta("total_pill", true)
+		pill.set_meta("off", not tappable)
+		_put(t, pill, Rect2(fr.position, Vector2(minf(w, fr.size.x), fr.size.y)))
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if not tappable:
+			text.modulate.a = Kit.OFF
+		_put(pill, text, Rect2(Vector2.ZERO, Vector2(minf(w, fr.size.x), fr.size.y)))
+		total_box = pill
+		if w > fr.size.x + 0.5:
+			push_error("the table: the total '%s' is wider than its %.0f pt row" % [text.text, fr.size.x])
+	else:
+		text.visible = line != ""
+		_put(t, text, fr)
+		total_box = text
+		if garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(TOTAL_PT)).x > px(fr.size.x) + 0.5:
+			push_error("the table: '%s' is wider than its %.0f pt row" % [line, fr.size.x])
+	if tappable:
+		# the tap area: the number and the pill together, 44 or more tall (Ben's card: "opened by a tap on the number or
+		# total (it must look tappable)")
+		var tb := Button.new()
+		tb.focus_mode = Control.FOCUS_NONE
+		_flat(tb)
+		tb.pressed.connect(_on_ledger_open)
+		tb.set_meta("key", "ledger_open")
+		tb.set_meta("words", "This turn, line by line")
+		btn["ledger_open"] = tb
+		var tw_: float = maxf(cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x / pt_k, total_box.size.x / pt_k)
+		_put(t, tb, Rect2(sr.position, Vector2(maxf(44.0, tw_), fr.end.y - sr.position.y)))
 	banner = null
 	if p.purgatory and s.phase == Rules.END:
 		banner = _cinzel_label("PURGATORY", 40, DANGER, true)
 		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		Kit.gilt(banner, true)   # engraved in red
-		_put(t, banner, lay.t_band)
-	# "from 630" and the lines before the roll: one short phrase at 20 (Ben's card "19–20 pt, bone (Rec.)"), on one line;
-	# beside the ledger it keeps clear of the ledger's column
-	text = _garamond_label(line, LEDGER_PT, line_col)
-	text.autowrap_mode = TextServer.AUTOWRAP_OFF
-	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP if lay.roomy else VERTICAL_ALIGNMENT_CENTER
-	text.set_meta("from_line", true)
-	var fr: Rect2 = lay.t_from
-	if with_ledger and lay.roomy:
-		fr.size.x = lay.t_ledger.position.x - 8.0 - fr.position.x
-	_put(t, text, fr)
-	if garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_PT)).x > px(fr.size.x) + 0.5:
-		push_error("the table: '%s' is wider than its %.0f pt row" % [line, fr.size.x])
-	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the name, the big number and the line under it fade as
-	# he rises and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in
-	# front of him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still
-	# and headless he is not on the table at all.
+		var br: Rect2 = lay.t_band
+		if lay.roomy:
+			# placed by its measured ink (Stage 11d2): its capitals midway between the Purgatory line's ink and the dice
+			var above: float = fr.position.y + float(PURG_LINE_INK[0]) + float(PURG_LINE_INK[1])
+			var mid: float = (above + lay.t_dice.position.y) / 2.0
+			br.position.y = mid - float(PURG_CAP_INK[1]) / 2.0 - float(PURG_CAP_INK[0])
+		_put(t, banner, br)
+	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and the line under it fade as he rises
+	# and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in front of
+	# him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still and
+	# headless he is not on the table at all.
 	if master_rise != null:
-		master_rise.hides = [score, text]
-		if nm != null:
-			master_rise.hides.append(nm)
+		master_rise.hides = [score, total_box]
 		master_rise.pose()
-	ledger_node = null
-	if with_ledger:
-		ledger_node = Control.new()
-		ledger_node.name = "Ledger"
-		ledger_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ledger_node.set_meta("ledger", true)
-		_put(t, ledger_node, lay.t_ledger)
-		_fill_ledger(i, banner != null or felt_target)   # the target card holds the band and below: TOTAL alone above it
 	# the pot: the spare dice, an object dice fly to and from
 	var pot := _Bowl.new()   # a round dish, drawn: not one more box on the table
 	pot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5830,6 +5661,8 @@ func _table_v2(i: int) -> Control:
 	if count > 5:
 		gpt = 6.0
 		dpt = minf(dpt, floorf((room - (count - 1) * gpt) / float(count)))
+	elif count * dpt + (count - 1) * gpt > room + 0.01:
+		push_error("the table: %d dice of %.0f pt do not fit the felt's %.1f (_frames sizes the die so five fit)" % [count, dpt, room])
 	var d: int = px(dpt)
 	var flow := HBoxContainer.new()
 	flow.add_theme_constant_override("separation", px(gpt))

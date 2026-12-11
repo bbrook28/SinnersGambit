@@ -172,14 +172,19 @@ func gold() -> String:
 	return " ".join(_seen(h.panels[h.s.turn].node))
 
 
-## The score ledger as it reads, its words in order ("Roll +90 Buy a die −50 TOTAL 40"); "" when there is none (Stage 8g).
+## The score ledger's words in order ("Roll +90 Buy a die −50 TOTAL 40"); "" when the board shows no total (before the
+## roll, in Purgatory). Since Stage 11d2 the rows are in the ledger card only (the felt shows the total on its pill), so
+## this reads the rows the card is filled from (h.ledger), the Roll row's note after it.
 func ledger_text() -> String:
-	if h.ledger_node == null or not is_instance_valid(h.ledger_node) or not h.ledger_node.visible:
+	if h.total_box == null or not is_instance_valid(h.total_box) or not h.total_box.is_visible_in_tree() or not h.total_box.has_meta("total_pill"):
 		return ""
+	var lg: Dictionary = h.ledger(h.s.turn)
 	var out := []
-	for c in h.ledger_node.get_children():
-		if c is Label and c.visible:
-			out.append(c.text.replace("\n", " "))
+	for r in lg.rows:
+		out.append("%s %s" % [r[0], h._signed_line(int(r[1]))])
+		if out.size() == 1 and str(lg.note) != "":
+			out.append(str(lg.note).replace(" · ", " "))
+	out.append("TOTAL %d" % int(lg.total))
 	return " ".join(out)
 
 
@@ -1163,70 +1168,6 @@ func _clear_rects() -> Array:
 			if b.is_visible_in_tree():
 				out.append(["a button (%s)" % b.name, b.get_global_rect()])
 	return out
-
-
-## Stage 8g, the score ledger (Ben, 2026-12-07; cards "A: ledger (Rec.)" and "19–20 pt, bone (Rec.)"): the big +N with
-## "from 630" under it; under POT the rows, a rule and TOTAL. On every supported size at 2, 3 and 4 players: Feast then a
-## buy has every row; the rows add up to TOTAL; nothing in the ledger leaves its column, meets "from N", the dice, the
-## pot or a card in the band; the sizes and inks. Then the shortened forms, Purgatory (no ledger) and before the roll.
-func _ledger_parts() -> Dictionary:
-	var out := {"labels": [], "amounts": [], "notes": [], "total": null, "word": null, "rule": null, "all": []}
-	for c in h.ledger_node.get_children():
-		if not c.visible:
-			continue
-		out.all.append(c)
-		if c.has_meta("ledger_label"):
-			out.labels.append(c)
-		elif c.has_meta("ledger_amount"):
-			out.amounts.append(c)
-		elif c.has_meta("ledger_note"):
-			out.notes.append(c)
-		elif c.has_meta("ledger_total"):
-			out.total = c
-		elif c.has_meta("ledger_rule"):
-			out.rule = c
-		elif c is Label and c.text == "TOTAL":
-			out.word = c
-	return out
-
-
-## The rows add up: "from N" plus each amount is TOTAL, and TOTAL is the player's points.
-func _ledger_adds() -> bool:
-	var parts := _ledger_parts()
-	var from_n := int(h.text.text.trim_prefix("from "))
-	var sum := from_n
-	for a in parts.amounts:
-		sum += int(a.get_meta("ledger_amount"))
-	return parts.total != null and int(parts.total.get_meta("ledger_total")) == h.s.seats[h.s.turn].points and (parts.amounts.is_empty() or sum == h.s.seats[h.s.turn].points)
-
-
-## Nothing of the ledger meets these rects (global), and every text fits its own box.
-func _ledger_clear(of: Array) -> String:
-	var bad := []
-	var col: Rect2 = h.ledger_node.get_global_rect()
-	for c in _ledger_parts().all:
-		var r: Rect2 = c.get_global_rect()
-		if not col.grow(0.5).encloses(r):
-			bad.append("%s out of its column" % c.name)
-		for o in of:
-			if r.intersects(o):
-				bad.append("'%s' meets %s" % [c.text if c is Label else "the rule", str(o)])
-		if c is Label:
-			var w: float = c.get_theme_font("font").get_string_size(c.text.get_slice("\n", 0), HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x
-			if w > c.size.x + 0.5:
-				bad.append("'%s' %.0f px wide in %.0f" % [c.text, w, c.size.x])
-	return "; ".join(bad)
-
-
-## Stage 8h (Ben's card answers in build/main_screen/MAIN_SCREEN_STAGES.md): the ledger's TOTAL keeps 8 pt above the
-## dice (merging sooner) and is alone while a choice card is up; the embers' stronger values; a die forming in or burning
-## away from the pot is POT_DIE of the dish, under "POT n", the dish's squash drawn so neither moves; a lent die burns
-## away and forms blank.
-func _total_clear() -> float:
-	var parts := _ledger_parts()
-	var top: float = h.tray.get_global_rect().position.y   # the dice's row (6 or more dice are drawn smaller, lower in it)
-	var foot: float = parts.total.get_global_rect().end.y - h.LEDGER_TOTAL_INK_FOOT * h.pt_k
-	return (top - foot) / h.pt_k
 
 
 ## Stage 8i (Ben's card answers in build/main_screen/MAIN_SCREEN_STAGES.md): a die forming in or leaving the pot's dish is

@@ -318,13 +318,13 @@ func test_first_turn() -> void:
 	check("all four players show 0 points; 3 dice each", ok)
 	check("each player's Sin is a window", sin_of(0) == "Wrath" and sin_of(3) == "Envy" and h.btn.sin1.get_meta("state") == "normal")
 	check("the top bar shows the round, the goal and the pot; the log is in the Menu (%s)" % h.header.text, h.header.text == "ROUND 1 · TO 1000" and not h.btn.has("log") and can_tap("menu") and h.pot_label.text == "POT 6")
-	check("Player 1 is on the table: 0, 3 dice ready, three empty dice (%s)" % seat_text(0), seat_text(0).contains("0") and seat_text(0).contains("3 dice ready")
+	check("Player 1 is on the table: the points alone (Stage 11d2), three empty dice (%s)" % seat_text(0), seat_text(0).contains("0") and not seat_text(0).contains("dice ready") and _score_text() == "0"
 		and h.panels[0].roll.get_child_count() == 3 and h.n_dice(0).is_empty())
 	check("then one primary button, Roll 3 dice; Buy die says After roll; the hint says to roll (%s / %s)" % [h.title.text, words("buy")], can_tap("roll") and acts() == 1 and h.btn.roll.text == "Roll 3 dice"
 		and words("buy") == "Buy a die · After your roll" and h.title.text == "Roll your dice." and words("strike").begins_with("Vengeful Strike · ") and not can_tap("strike"))
 	check("the old explanations are gone from the page: no Supply line, no LEADING or TIER tags", not shown().contains("Supply") and not shown().contains("LEADING") and not shown().contains("TIER"))
 	tap("roll")
-	check("the roll: +90 as the big number, from 0 under it, Roll +90 and TOTAL 90 in the ledger, and three dice (%s / %s)" % [gold(), ledger_text()], gold().contains("+90") and h.text.text == "from 0" and ledger_text() == "Roll +90 TOTAL 90" and h.panels[0].points.text == "90" and h.n_dice(0).size() == 3)
+	check("the roll: +90 as the big number, the total 90 on its pill under it, Roll +90 and TOTAL 90 in the ledger, and three dice (%s / %s)" % [gold(), ledger_text()], gold().contains("+90") and h.text.text == "90 ›" and ledger_text() == "Roll +90 TOTAL 90" and h.panels[0].points.text == "90" and h.n_dice(0).size() == 3)
 	# Stage 11d1: the 350 gate is gone; the table tests open the abilities in round 1 (rules_over), so Strike can be used
 	check("after the roll: Buy die (50 points), Spark (No 5 or 6: Wrath's own turn), Strike (-50, open), End turn (%s, %s, %s; %s)" % [words("buy"), words("spark"), words("strike"), h.title.text],
 		can_tap("buy") and can_tap("pass") and can_tap("strike") and words("buy") == "Buy a die · -50, 4 dice next turn" and words("strike") == "Vengeful Strike · -50: they lose 50 or lend a die" and words("spark") == "Spark of Rage · No 5 or 6"
@@ -367,7 +367,7 @@ func test_purgatory() -> void:
 		tap("pass")
 	tap("ready")
 	tap("roll")
-	check("one low die: out of Purgatory, ringed gold, the roll scores, the abilities open (%s)" % gold(), gold().contains("Out of Purgatory") and h.panels[0].points.text == "90" and h.tray.get_children().filter(func(d): return d.has_meta("ringed")).size() == 1 and not str(h.btn.sin0.get_meta("state")).ends_with("purgatory") and can_tap("buy"))
+	check("one low die: out of Purgatory, ringed gold, the roll scores, the abilities open (%s)" % gold(), ledger_text().contains("Out of Purgatory") and h.panels[0].points.text == "90" and h.tray.get_children().filter(func(d): return d.has_meta("ringed")).size() == 1 and not str(h.btn.sin0.get_meta("state")).ends_with("purgatory") and can_tap("buy"))
 
 
 func test_buy() -> void:
@@ -554,7 +554,7 @@ func test_abilities() -> void:
 	tap("ready")
 	tap("roll")
 	check("Lust's roll stops before scoring: swap, or score it as it is (%s)" % h.title.text, h.title.text == "Swap a die before scoring, or score the roll." and can_tap("whisper") and can_tap("settle")
-		and h.btn.settle.text == "Score the roll" and h.panels[1].points.text == "0" and gold().contains("Swap before scoring"))
+		and h.btn.settle.text == "Score the roll" and h.panels[1].points.text == "0" and _score_text() == "0")
 	tap("whisper")
 	check("Whisper asks only whose die: the windows of players who have rolled, each badge the swap it makes (%s)" % words("target0"), can_tap("target0") and not h.btn.has("target2")
 		and words("target0") == "+60: your 1 for 6" and row_words(0) == "+60: your 1 for 6" and row_words(2) == "No roll yet")
@@ -2820,10 +2820,9 @@ func test_frames_doc() -> void:
 			for k in names:
 				got[k] = f[names[k]]
 			var tp: Vector2 = f.table.position
-			for k in (["name"] if f.roomy else []) + ["score", "pot"]:
+			for k in ["score", "pot"]:
 				got["table: " + k] = Rect2(tp + f["t_" + k].position, f["t_" + k].size)
-			got["table: from N"] = Rect2(tp + f.t_from.position, f.t_from.size)   # Stage 8g: "from 630" (it was the line)
-			got["table: ledger (column)"] = Rect2(tp + f.t_ledger.position, f.t_ledger.size)
+			got["table: total (pill row)"] = Rect2(tp + f.t_from.position, f.t_from.size)   # Stage 11d2: the new total on its pill (no name line, no ledger column)
 			got["table: band (card, PURGATORY)"] = f.card
 			got["table: dice (die %d)" % int(f.die)] = Rect2(tp + f.t_dice.position, f.t_dice.size)
 			for i in seats_n:
@@ -2843,15 +2842,14 @@ func test_frames_doc() -> void:
 						bad.append("%s %dp %s: %s, doc %s" % [device, seats_n, k, str(vals.map(func(v): return snappedf(v, 0.1))), str(w)])
 						break
 	TableScreen.fake_device = ""
-	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 216)   # the 3 supported sizes (Ben, 2026-11-29), zones at 2, 3 and 4 players (Stage 4)
+	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 207)   # 207 since Stage 11d2 (no name or ledger rows)   # the 3 supported sizes (Ben, 2026-11-29), zones at 2, 3 and 4 players (Stage 4)
 
 
 ## Layout B (Stage 4; Ben, 2026-12-05: "B, Score up"): the window zone is as tall as this player count's windows; a roomy
 ## table has the 56 score and room for its rows (245.5 or taller), a tight one keeps 40; the dice never cover the band,
 ## never pass five across or 72, and the table keeps its 360 cap. The numbers Ben's card named: on the iPhone the score
-## 56, the windows 134 tall at 2 and 3, and the SE keeps 40. The dice at 4 players are 59 on the iPhone and 55 on the
-## SE since Stage 7c (Ben, 2026-12-06: one inset for everything on the felt; "The 60 was a proposal number, not a
-## requirement").
+## 56, the windows 134 tall at 2 and 3, and the SE keeps 40. Since Stage 11d2 (Ben's card "Line them up at 16 (Rec.)")
+## five dice fit inside the 16 inset on every table, so the iPhones' dice are 55 (311 pt for five; 56 needed 312).
 func test_layout_b() -> void:
 	var bad := []
 	var seen := {}
@@ -2887,8 +2885,8 @@ func test_layout_b() -> void:
 				bad.append("%s: the score label is not drawn at %d" % [tag, int(f.score_pt)])
 			seen[tag] = [snappedf(wh, 0.1), int(f.score_pt), int(f.die)]
 	TableScreen.fake_device = ""
-	var named: bool = seen.get("iphone 2p", []) == [134.4, 56, 56] and seen.get("iphone 3p", []) == [134.4, 56, 56] and seen.get("iphone 4p", []) == [108.0, 56, 59] and seen.get("se 4p", []) == [102.2, 40, 55] and seen.get("se 2p", [0, 0])[1] == 40
-	check("layout B: window zone = windows, score 56 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 134.4, 4p dice 59, SE 40 with 4p dice 55 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
+	var named: bool = seen.get("iphone 2p", []) == [134.4, 56, 55] and seen.get("iphone 3p", []) == [134.4, 56, 55] and seen.get("iphone 4p", []) == [108.0, 56, 55] and seen.get("se 4p", []) == [102.2, 40, 55] and seen.get("se 2p", [0, 0])[1] == 40
+	check("layout B: window zone = windows, score 56 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 134.4, dice 55 (five across inside the 16 inset, Stage 11d2), SE 40 with 4p dice 55 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the

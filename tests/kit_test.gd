@@ -389,11 +389,10 @@ func test_type(device: String) -> void:
 		bad.append("pass: %s; the name %s" % [why, ink(h.pass_name).to_html(false)])
 	# the turn: the round line gold, the score warm bone and flat, POT and Menu bone, the gold frame's words gold
 	await tap("ready")
-	var name_line: Label = label(h.table_node, "%s · %s" % [h.seat_name(0), h.sin_name(0)])
 	if ink(h.header) != Kit.GOLD or h.header.has_meta("gilt") or ink(h.score_label) != Kit.WARM_BONE or h.score_label.has_meta("gilt") or ink(h.pot_label) != Kit.BONE or ink(h.btn.menu) != Kit.BONE or ink(h.btn.roll) != Kit.GOLD:
 		bad.append("turn: the round line %s, the score %s, POT %s, Menu %s, Roll %s" % [ink(h.header).to_html(false), ink(h.score_label).to_html(false), ink(h.pot_label).to_html(false), ink(h.btn.menu).to_html(false), ink(h.btn.roll).to_html(false)])
-	if h.lay.roomy and (name_line == null or ink(name_line) != Kit.SEATS[0] or name_line.has_meta("gilt")):
-		bad.append("turn: the name line is not flat in its seat's color")
+	if label(h.table_node, "%s · %s" % [h.seat_name(0), h.sin_name(0)]) != null:
+		bad.append("turn: a name line on the felt (gone since Stage 11d2)")
 	# a card's title: the Menu, the confirm
 	await tap("menu")
 	why = leaf(label(h.game_menu, "Menu"), "gold")
