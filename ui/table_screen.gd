@@ -1,7 +1,7 @@
 ## Step 1: 2, 3 or 4 players pass one phone (rules: docs/step1-rules.md, in game/).
 ## The screen as built is layout v2 (docs/layout-v2.md): sizes are layout points (pt_k, px with pt_on, fpx) from the
 ## frames of _frames(); the turn screen (_page_turn: the seats, _seat_v2; the table, _table_v2; the hint; the tokens; the
-## bottom button), the pass page (_page_pass), the secret pick (_page_secret), setup (_fill_howto), the Sin pick
+## bottom button), the pass page (_page_pass), setup (_fill_howto), the Sin pick
 ## (_fill_pick), the win screen (_page_win) and the cards over them (the confirm, the Menu, the log, Test notes, a Sin's
 ## card, How to play). Every control is a piece of the painted kit (ui/kit.gd). The 0.28.0 pieces (_sin_window, _plate,
 ## _action_button, _primary, the result card) were deleted in Stage 7e; the levels (LEVELS) still size the pages drawn
@@ -85,9 +85,9 @@ const WINDOW_RATIO := 0.78   # width / height of the Sin window art (assets/art/
 const HOWTO := [
 	"Reach 1000 and that round is the last: then the highest score of 1000 or more wins. A tie for it is a draw.",
 	"On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60.",
-	"If every die shows 1, 2 or 3 you are in Purgatory: no score, and your turn ends. On your next turn, one die showing 1, 2 or 3 gets you out.",
+	"If 70% or more of your dice show 1, 2 or 3 (3 of 3 or 4 dice, 4 of 5) you are in Purgatory: no score, and your turn ends. On your next turn, one die showing 1, 2 or 3 gets you out.",
 	"After rolling you can buy one die a turn for 50.",
-	"Each Sin has two abilities. Tap a Sin's window to read them. The second opens at 350 points.",
+	"Each Sin has two abilities. Tap a Sin's window to read them. Both open in round 2.",
 	"One ability a turn, before or after you roll.",
 	"Talk and make deals. Promises are not binding.",
 	"Then pass the phone.",
@@ -225,20 +225,10 @@ const HOWTO := [
 @export var MASTER_FLINCH_IN := 0.08
 @export var MASTER_FLINCH_OUT := 0.4
 @export var HELD_FADE_S := 0.4       # a window takes or loses his look (the old darkening's 0.4 s)
-@export var TITHE_DIE_PT := 60.0     # Stage 10b4, the Master's tithe: his carved die in the band's middle, this many points a side at most (the band's height caps it)
-@export var TITHE_AT_S := 0.25       # ... cast this long after the roll's last die has landed
-@export var TITHE_HOLD_S := 1.0      # ... held this long once formed, then it burns away (and a 1 to 3 starts the fall)
-## Stage 10d2, the tithe's look (Ben's card "As mocked (Rec.)", after 10c; storyboard
-## build/main_screen/stage10c/mockups/storyboard_tithe_iphone.png): the die tumbles this long once formed, its faces
-## turning, before it lands on its face; the Master watches from the felt behind it at this share of his light until it
-## lands, when his eye sockets light and he comes up to his full light.
-@export var TITHE_ROLL_S := 0.5
-@export var TITHE_MASTER_DIM := 0.55
 ## Stage 10d2: the ember burst around the winner's window as it lights (_win_burst): how many flares round the arch, and
 ## each one's size as a share of the window's width
 @export var WIN_BURST_N := 7
 @export var WIN_BURST_K := 0.38
-const TITHE_LINE_GAP_PT := 12.0   # "TITHE AT 500" keeps this clear of the "from 630" line's ink beside it, points
 @export var CARVE_S := 0.12          # a low die turns into his carved die (the old red light-up's 0.12 s), or back
 @export var LAUGH_DB := -4.0         # the laugh's sound (bust.wav, a placeholder; behind SOUND_ON)
 @export var START_DB := -2.0         # the start's sound (skull.wav, with snuff.wav 6 dB under; behind SOUND_ON)
@@ -255,16 +245,17 @@ const SEAT_CHOICES := [2, 3, 4]   # the table sizes the How to play card offers
 ## The abilities that change what a roll scores, as the short name shown beside the score: "Glance +60".
 const SHARE_NAMES := {"glance": "Glance", "hubris": "Hubris", "whisper": "Whisper", "drip": "Slow Drip"}
 ## Short names on buttons; full names on cards (Ben, 2026-11-29).
-const SHORT := {"spark": "Spark", "strike": "Strike", "vig": "The Vig", "deal": "Cut a Deal", "whisper": "Whisper",
-	"allure": "Allure", "glance": "Glance", "grasp": "Grasp", "hubris": "Hubris", "superiority": "Superiority",
+const SHORT := {"spark": "Spark", "strike": "Strike", "tribute": "Tribute", "deal": "Cut a Deal", "whisper": "Whisper",
+	"charm": "Charm", "glance": "Glance", "grasp": "Grasp", "hubris": "Hubris", "superiority": "Superiority",
 	"feast": "Feast", "bite": "Bite", "drip": "Slow Drip", "aura": "Aura"}
 
 static var still := false    # no transitions at all: set by the tests and the screenshot tool
-static var rules_over := {}  # Stage 10b4: game/config.gd keys a new match plays with (tests only: the table tests (tests/table_*_test.gd) play without the Master's tithe but in its own tests); {} for the rules as built
+static var rules_over := {}  # Stage 10b4: game/config.gd keys a new match plays with (tests only: the table tests (tests/table_*_test.gd) open the abilities in round 1, Stage 11d1, but in the round-1 tests); {} for the rules as built
 ## The pages whose words and picture sit centered in the height the page leaves them, not at its top, set per page
-## (Stage 7f, Ben's card 1, "Pass + secret pick"): the pass page and the secret pick. Setup stays top-aligned: centered,
-## its players block came away from its title. The gaps are the same on all three supported phones.
-const CENTERED := {"pass": true, "secret_pick": true, "setup": false}
+## (Stage 7f, Ben's card 1, "Pass + secret pick"): the pass page (the secret pick went with Entangling Allure in Stage
+## 11d1). Setup stays top-aligned: centered, its players block came away from its title. The gaps are the same on all
+## three supported phones.
+const CENTERED := {"pass": true, "setup": false}
 static var test_notes := true   # ONE switch (on for now, Ben 2026-11-29): the Test notes button on the main menu and the pass-the-phone page; off for a release build
 const NOTES_FILE := "res://docs/what-to-test.md"   # the testers' notes, bundled by the export's include_filter; also the TestFlight What to Test text (ios.yml)
 static var fake_safe := false   # DEBUG switch (off): an iPhone's safe area on desktop (59 pt top, 34 pt bottom of a 393x852 pt screen), the unsafe zones drawn as red bars
@@ -406,10 +397,6 @@ var cost_seen := {}             # Stage 10b4: {turn: turn_count, key: free} of t
 var cost_line := ""             # ... why one of them changed this draw ("" for none), for the hint
 var dim_untargeted := false     # Stage 10b4: an ability with targets is armed on the page being built
 var master_falls := 0           # Stage 10b4, quick win 7: falls the Master has played this match (on this screen; not saved)
-var seen_tithe := -1            # Stage 10b4: the turn whose Master's tithe has been shown
-var tithe_nodes: Array = []     # Stage 10b4: the Master's tithe dice on the felt of the page being shown (in order)
-var tithe_label: Label          # Stage 10d2: "TITHE AT 500" on the felt (the tests read it)
-var tithe_t0_at := -1.0         # Stage 10d2: when the count stops at the tithe's line (seconds from the page), or -1
 var seen_watch := -1            # Stage 8b: the turn whose escape roll the Master has risen to watch
 var seen_escape := -1           # Stage 8b: the turn whose escape roll's end (laugh, or start and release) has played
 var master_rise: Control        # Stage 8b: the Master on the felt (_MasterRise), or null
@@ -564,8 +551,7 @@ func can_continue() -> bool:
 	return not MatchSave.read(self).is_empty()
 
 
-## Continue: the saved match, at the turn it was saved on, on a pass page so no secret shows: the turn player's, or for
-## Entangling Allure's secret picks the picker's (before their pick) or the turn player's (both picks in). Returns false,
+## Continue: the saved match, at the turn it was saved on, on the turn player's pass page. Returns false,
 ## changing nothing, if there is no saved match or it is old or broken (MatchSave.read logs which).
 func continue_match() -> bool:
 	var got := MatchSave.read(self)
@@ -591,11 +577,7 @@ func continue_match() -> bool:
 	seen_watch = s.turn_count
 	seen_escape = s.turn_count
 	flies = []
-	act.erase("sel")   # a secret pick half made is made again
-	if view == "ability" and not act.get("handback", false):
-		act.ready = false   # the picker's pass page, before their secret pick
-	elif view != "ability" and view != "handback":
-		view = "handover"
+	view = "handover"
 	main_menu.visible = false
 	_refresh()
 	return true
@@ -657,19 +639,47 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 		words += _share(seat, "drip", int(cfg.drip_gain), int(cfg.drip_gain))
 	if r.get("aura", false):
 		words += ", Lethargic Aura (one die rolled twice, the lower kept)"
-	var tithed: Array = r.get("tithe", [])
 	if r.escaped:
 		words += ", out of Purgatory"
-	elif r.purgatory and not tithed.is_empty():
-		pass   # the Master's tithe sent them in: said below
-	elif r.purgatory and low < r.faces.size():
+	elif r.purgatory and not Rules.falls(cfg, r.faces):
 		words += ", stays in Purgatory"
 	elif r.purgatory:
-		words += ", " + MatchLog.FELL
-	# the Master's tithe (Stage 10b4): one entry for each die he rolled
-	for e in tithed:
-		words += ", the Master's tithe at %d: a %d%s" % [e.at, e.face, ", " + MatchLog.FELL if e.fell else ""]
-	_log(seat, words, roll_before)
+		words += ", %d of %d low, " % [low, r.faces.size()] + MatchLog.FELL
+	_log(seat, words, roll_before - _tribute_on(r, seat))
+	_tribute_show(r.get("tribute", {}), seat, _roll_gain_name(r))
+
+
+## What Tribute paid this seat out of a result ({seat, gain}), or 0: so a log line's change is the seat's own.
+func _tribute_on(r: Dictionary, seat: int) -> int:
+	var t: Dictionary = r.get("tribute", {})
+	return int(t.gain) if not t.is_empty() and int(t.seat) == seat else 0
+
+
+## The roll's ability gains Tribute was paid on, in words: "Slow Drip", "Hubris and Green-Eyed Glance".
+func _roll_gain_name(r: Dictionary) -> String:
+	var parts := []
+	if r.get("hubris", "") == "won":
+		parts.append(Sins.ability_name("hubris"))
+	if r.get("drip", false):
+		parts.append(Sins.ability_name("drip"))
+	if r.get("glance", 0) > 0:
+		parts.append(Sins.ability_name("glance"))
+	return " and ".join(parts)
+
+
+## Tribute paid Greed (Stage 11d1): t is {seat, gain} from the rules ({} for none); from: the seat whose ability gained;
+## what: that ability's name. Greed's plate flashes, Greed hears of it, and it goes in the log and Greed's totals.
+func _tribute_show(t: Dictionary, from: int, what: String) -> void:
+	if t.is_empty():
+		return
+	var g: int = int(t.seat)
+	var gain: int = int(t.gain)
+	var bit := "Tribute +%d" % gain
+	flash[g] = bit if not flash.has(g) else str(flash[g]) + " · " + bit
+	_news(g, {"by": from, "you": "Tribute from %s's %s" % [seat_name(from), what], "they": "Tribute from %s's %s" % [seat_name(from), what],
+		"tag_you": "Tribute from %s's %s" % [seat_tag(from), what], "change": "+%d" % gain})
+	log.add(s.round_number, who(g), "Tribute: gained %d from %s's %s" % [gain, seat_name(from), what], gain, s.seats[g].points)
+	log.count(g, Sins.ability_name("tribute"), gain)
 
 
 func _on_log() -> void:
@@ -804,7 +814,7 @@ func who(i: int) -> String:
 ## The dice a seat will have on its next turn, as far as is already decided: a die it holds on loan that is not fresh
 ## with 1 turn left goes back at the end of this turn, and a die it lent that is not fresh with 1 turn left comes home
 ## at the end of the taker's turn, which comes first (game/rules.gd, pass_turn). Dice taken from it before then
-## (Strike, Deal, Allure on another's turn) cannot be known yet.
+## (Strike, Deal or Charm on another's turn) cannot be known yet.
 func next_dice(i: int) -> int:
 	var n: int = s.seats[i].dice
 	for l in s.loans:
@@ -859,17 +869,14 @@ func roll_note(r: Dictionary) -> String:
 	var faces := faces_text(r.faces)
 	var low := Rules.lows(s.cfg, r.faces)
 	var out := ""
-	var tithed: Array = r.get("tithe", [])
 	if r.escaped:
 		out = "You rolled %s. %s showing 1, 2 or 3: you are out of Purgatory, and the roll scores %d." % [faces, dice_text(low).capitalize(), r.scored]
-	elif r.purgatory and not tithed.is_empty():
-		out = "You rolled %s and scored %d." % [faces, r.scored]
-	elif r.purgatory and low < r.faces.size():
+	elif r.purgatory and not Rules.falls(s.cfg, r.faces):
 		out = "You rolled %s. No die showing 1, 2 or 3: you need one. You stay in Purgatory and score nothing." % faces
 	elif r.purgatory and s.seats[s.turn].points >= int(s.cfg.win):
-		out = "You rolled %s. Every die shows 1, 2 or 3: Purgatory. You score 0 and your turn ends. You cannot win while in Purgatory." % faces
+		out = "You rolled %s. %s: Purgatory. You score 0 and your turn ends. You cannot win while in Purgatory." % [faces, fall_words(low, r.faces.size())]
 	elif r.purgatory:
-		out = "You rolled %s. Every die shows 1, 2 or 3: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out." % faces
+		out = "You rolled %s. %s: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out." % [faces, fall_words(low, r.faces.size())]
 	else:
 		out = "You rolled %s and scored %d." % [faces, r.scored]
 	if r.get("glance", 0) > 0:
@@ -882,12 +889,15 @@ func roll_note(r: Dictionary) -> String:
 		out += " Hubris: it did not beat %d, so the roll scores 0." % r.beat
 	if r.get("drip", false):
 		out += " Slow Drip: under %d, so %d more." % [int(s.cfg.drip_under), int(s.cfg.drip_gain)]
-	for e in tithed:
-		if e.fell:
-			out += " The Master's tithe at %d: he rolled a %d. Purgatory: your points stay and your turn ends." % [e.at, e.face]
-		else:
-			out += " The Master's tithe at %d: he rolled a %d. You play on." % [e.at, e.face]
 	return out
+
+
+## The 70% fall in words (Stage 11d1): "Every die shows 1, 2 or 3" when all of them do, else "3 of your 4 dice show 1, 2
+## or 3".
+static func fall_words(low: int, n: int) -> String:
+	if low >= n:
+		return "Every die shows 1, 2 or 3"
+	return "%d of your %d dice show 1, 2 or 3" % [low, n]
 
 
 ## Who did what to whom, from what Rules.use returned. key: the ability (a copy passes the copied one).
@@ -918,21 +928,10 @@ func event_line(r: Dictionary, key := "") -> String:
 				out = "%s used %s on %s, who chose to pay %d." % [me, ab, t, r.paid]
 		"whisper":
 			out = "%s used %s on %s: swapped a %d for their %d." % [me, ab, t, r.gave, r.got]
-		"allure":
-			var two: bool = r.a == r.by or r.b == r.by   # two players: Lust is one of the two
-			if two:
-				var them: int = r.b if r.a == r.by else r.a
-				out = "%s used %s on %s: %s picked a %d and %s a %d." % [me, ab, seat_name(them), seat_name(r.a), r.face_a, seat_name(r.b), r.face_b]
-			else:
-				out = "%s used %s on %s and %s: they picked a %d and a %d." % [me, ab, seat_name(r.a), seat_name(r.b), r.face_a, r.face_b]
-			if not r.match:
-				out += " No match: the two dice swapped."
-			elif r.take >= 0:
-				out += " A match: %s took that die from %s, to keep." % [seat_name(r.by), seat_name(r.take)]
-			elif two:
-				out += " A match, but no one can go below %d dice: no die taken." % int(s.cfg.min_dice)
-			else:
-				out += " A match, but neither can go below %d dice: no die taken." % int(s.cfg.min_dice)
+			if int(r.get("paid", 0)) > 0:
+				out += " It cost %d, on a roll that would fall%s." % [int(r.paid), "" if r.get("saved", false) else ", and did not save it"]
+		"charm":
+			out = "%s used %s on %s, who lends a die %s." % [me, ab, t, loan_words(int(s.cfg.charm_rounds), "their")]
 		"glance":
 			out = "%s used %s: one die of the next roll is not rolled and shows %d, copied from %s." % [me, ab, r.face, t]
 		"grasp":
@@ -942,7 +941,7 @@ func event_line(r: Dictionary, key := "") -> String:
 		"superiority":
 			out = "%s armed %s: the first player to target them before their next turn loses %d." % [me, ab, int(s.cfg.superiority_loss)]
 		"feast":
-			out = "%s used %s: a %d went to the supply for %d points." % [me, ab, r.face, r.gain]
+			out = "%s used %s: a %d left the game for %d points." % [me, ab, r.face, r.gain]
 		"bite":
 			out = "%s used %s on %s: stole %d." % [me, ab, t, r.stolen]
 		"aura":
@@ -1659,24 +1658,6 @@ func _on_buy() -> void:
 		_log(s.turn, "bought a die for %d" % int(s.cfg.die_cost), before, snap)
 		_turn_step("Buy a die", s.seats[s.turn].points - before, "You roll it from your next turn.")
 		flies.append({"from": "pot", "to": "bought", "face": 0})
-		var g := Rules.vig_seat(s, s.turn)
-		if g >= 0:
-			flash[g] = "+%d" % int(s.cfg.vig)
-			_news(g, {"by": s.turn, "you": "The Vig: %s bought a die" % seat_name(s.turn), "they": "The Vig: %s bought a die" % seat_name(s.turn), "tag_you": "The Vig: %s bought a die" % seat_tag(s.turn), "change": "+%d" % int(s.cfg.vig)})
-			event = "The Vig: %s gained %d from the die %s bought." % [who(g), int(s.cfg.vig), seat_name(s.turn)]
-			_log_vig(g, s.turn)
-	_refresh()
-
-
-## The Vig paid Greed for a die this seat bought.
-func _log_vig(greed: int, buyer: int) -> void:
-	var gain := int(s.cfg.vig)
-	_log(greed, "The Vig: gained %d from the die %s bought" % [gain, seat_name(buyer)], s.seats[greed].points - gain)
-	log.count(greed, Sins.ability_name("vig"), gain)
-
-
-func _on_handback_done() -> void:
-	view = "turn"
 	_refresh()
 
 
@@ -1725,16 +1706,7 @@ func _on_ability(key: String, by: int, preset := {}) -> void:
 		_on_back()
 		return
 	_clear_flash()
-	act = {"key": key, "by": by, "args": preset.duplicate(), "back": "turn", "pair": [], "ready": false, "away": false}
-	if key == "allure" and only_other(by) >= 0:
-		# Two players: Lust is one of the two, and picks first with the phone already in hand.
-		act.args["a"] = by
-		act.args["b"] = only_other(by)
-		act.ready = true
-		act.away = true
-		view = "ability"
-		_step()
-		return
+	act = {"key": key, "by": by, "args": preset.duplicate(), "back": "turn"}
 	if key == "grasp":
 		# one thing to copy: it is armed at once; more: the choices take the bottom button's place
 		var can := _grasp_options()
@@ -2002,21 +1974,6 @@ func _on_grasp_key(key: String) -> void:
 
 func _on_target(i: int) -> void:
 	var k := act_key()
-	if k == "allure":
-		var a: Dictionary = act.args
-		if a.has("pick_a") and a.has("pick_b"):
-			a["take"] = i
-			_step()
-			return
-		if act.pair.has(i):
-			act.pair.erase(i)
-		elif act.pair.size() < 2:
-			act.pair.append(i)
-		if act.pair.size() == 2:
-			_on_pair()
-			return
-		_refresh()
-		return
 	act.args["target"] = i
 	if k == "whisper":
 		# the best swap with this player, taken for you (0.29.0)
@@ -2032,23 +1989,9 @@ func _on_target(i: int) -> void:
 	_step()
 
 
-func _on_pair() -> void:
-	if act.pair.size() == 2:
-		act.args["a"] = act.pair[0]
-		act.args["b"] = act.pair[1]
-		act.away = true
-		view = "ability"   # the secret picks: the phone goes to each in turn
-	_step()
-
-
 func _on_choice(c: String) -> void:
 	act.args["choice"] = c
 	_step()
-
-
-func _on_secret_ready() -> void:
-	act.ready = true
-	_refresh()
 
 
 func _on_die(seat: int, index: int) -> void:
@@ -2059,50 +2002,7 @@ func _on_die(seat: int, index: int) -> void:
 			a["index"] = index
 		"feast":
 			a["index"] = index
-		"allure":
-			a["pick_b" if a.has("pick_a") else "pick_a"] = index
-			act.ready = false
 	_step()
-
-
-## The secret pick: tapping a die selects it (gold frame); Lock in the N makes it the pick.
-func _on_select(index: int) -> void:
-	act["sel"] = index
-	_refresh()
-
-
-func _on_lock() -> void:
-	var sel: int = act.get("sel", -1)
-	if sel < 0:
-		return
-	act.erase("sel")
-	var a: Dictionary = act.args
-	var t: int = a.b if a.has("pick_a") else a.a
-	if a.has("pick_a"):
-		act["handback"] = true   # both picks in: hand the phone back before anything is shown
-	_on_die(t, sel)
-
-
-## Back in the player's hands after the secret picks.
-func _on_handback() -> void:
-	act.erase("handback")
-	act.away = false
-	if act.is_empty() or not act_complete():
-		view = "turn"   # a match both can spare: the player taps whose die to take, on the windows
-		_refresh()
-		return
-	_step()
-
-
-## Entangling Allure, both dice picked and matching: the seats Lust may take from.
-func allure_takes() -> Array:
-	var a: Dictionary = act.args
-	var out := []
-	if s.seats[a.a].last_roll[a.pick_a] == s.seats[a.b].last_roll[a.pick_b]:
-		for i in [a.a, a.b]:
-			if i != act.by and Rules.spare(s, i):
-				out.append(i)
-	return out
 
 
 ## Are all the choices made?
@@ -2114,24 +2014,14 @@ func act_complete() -> bool:
 	for k in needs:
 		if not a.has(k):
 			return false
-	if act_key() == "allure" and not a.has("take"):
-		var takes := allure_takes()
-		if takes.size() == 2:
-			return false
-		if takes.size() == 1:
-			a["take"] = takes[0]
 	return true
 
 
 ## After each choice: ask the next one, or use the ability.
 func _step() -> void:
-	if act.get("handback", false):
-		_refresh()
-		return
 	if not act_complete():
 		_refresh()
 		return
-	var away: bool = act.away
 	var whisper: bool = act.key == "whisper"
 	var by: int = act.by
 	var args := act_args()
@@ -2158,23 +2048,33 @@ func _step() -> void:
 			# Lust's swap, then the roll it settled: what the swap added is the score less the unswapped roll's.
 			note = roll_note(r) + _log_refused(by, swap_refused, pts[by])
 			last_r = r
-			log.add(s.round_number, who(by), words, 0, pts[by])
+			# the 50 a swap on a falling roll costs (Stage 11d1) is the swap's own line; the roll's line has the rest
+			log.add(s.round_number, who(by), words, -int(r.get("paid", 0)), pts[by] - int(r.get("paid", 0)))
 			var plain: Array = r.faces.duplicate()
 			plain[args.mine] = r.gave
-			_log_roll(r, r.scored - (0 if Rules.lows(s.cfg, plain) == plain.size() else Rules.score(s.cfg, plain)))
-			roll_after = s.seats[s.turn].points   # the swap settled the roll: this is the roll's own score
+			roll_before = pts[by] - int(r.get("paid", 0))
+			var roll_r: Dictionary = r.duplicate()
+			roll_r["tribute"] = r.get("roll_tribute", {})
+			_log_roll(roll_r, r.scored - (0 if Rules.falls(s.cfg, plain) else Rules.score(s.cfg, plain)))
+			_tribute_show(r.get("tribute", {}), by, Sins.ability_name("whisper"))
+			roll_after = s.seats[s.turn].points - _tribute_on(r, s.turn)   # the swap settled the roll: this is the roll's own score
 		else:
 			# any later change to the turn player's points, whoever used the ability (Spark out of turn included)
 			var kk: String = r.get("copied", act.key) if act.key == "grasp" else act.key
 			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), s.seats[s.turn].points - pts[s.turn], ("%s: " % seat_name(by) if by != s.turn else "") + result_line(r, kk))
 			event += _log_refused(by, copy_refused, pts[by])
-			_log(by, words, pts[by], pts)
+			var tri: Dictionary = r.get("tribute", {})
+			var snap: Array = pts.duplicate()
+			if not tri.is_empty():
+				snap[int(tri.seat)] += int(tri.gain)   # Tribute is its own line, under this one
+			_log(by, words, pts[by], snap)
+			_tribute_show(tri, by, Sins.ability_name(r.get("copied", act.key)))
 			# Spark of Rage rerolled a die of the target's roll: the score shown is no longer the one the share was part of.
 			if r.get("copied", act.key) == "spark":
 				shares[r.target] = ["", 0]
 			# Hubris and Green-Eyed Glance are counted when the roll they change is scored.
 			if not ["hubris", "glance"].has(act.key):
-				var others := 0
+				var others := -int(r.get("tribute", {}).get("gain", 0))   # Tribute is Greed's own, counted as such
 				for i in s.seats.size():
 					if i != by:
 						others += s.seats[i].points - pts[i]
@@ -2183,20 +2083,29 @@ func _step() -> void:
 	view = "turn"
 	act = {}
 	feast_index = int(args.get("index", -1)) if r.get("copied", used_key) == "feast" else -1
-	_show_result(used_key, pts, rolls_before, dice_before, r, away)
+	_show_result(used_key, pts, rolls_before, dice_before, r)
 
 
 ## The result card after an ability (0.27.0; drawn as the mock in 0.28.0): the ability, who it hit, the change in
 ## points huge, from and to, one short line; tap Continue.
-func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Array, r := {}, away := false) -> void:
+func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Array, r := {}) -> void:
 	var by: int = r.get("by", s.turn)
 	var k: String = r.get("copied", key) if key == "grasp" else key
+	# Tribute (Stage 11d1) has its own flash, set by _tribute_show: kept beside the hit, and kept out of the hit's sums
+	var paid := {}
+	for t in [r.get("tribute", {}), r.get("roll_tribute", {})]:
+		if not t.is_empty():
+			paid[int(t.seat)] = int(paid.get(int(t.seat), 0)) + int(t.gain)
+	var keep_flash: Dictionary = {}
+	for g in paid:
+		if flash.has(g):
+			keep_flash[g] = flash[g]
 	flash = {}
 	for i in s.seats.size():
 		if i == by and by == s.turn:
 			continue
 		var bits := []
-		var d: int = s.seats[i].points - pts[i]
+		var d: int = s.seats[i].points - pts[i] - int(paid.get(i, 0))
 		if d != 0:
 			bits.append(MatchLog.signed(d).replace("−", "-"))
 		if s.seats[i].dice < dice_before[i]:
@@ -2212,6 +2121,8 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 			flash[i] = " · ".join(bits)
 	for i in flash:
 		_news(i, news_hit(by, k, r, i, str(flash[i])))
+	for i in keep_flash:
+		flash[i] = keep_flash[i] if not flash.has(i) else str(flash[i]) + " · " + str(keep_flash[i])
 	var line: String = result_line(r, k) if not r.is_empty() else event
 	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0:
 		line += " It cost %d." % Sins.cost(s.cfg, key)
@@ -2224,14 +2135,10 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 	if r.is_empty():
 		pass
 	elif k == "feast":
-		flies.append({"from": "gone" if feast_index >= 0 else "tray", "to": "pot", "face": r.get("face", 6), "index": feast_index})
-	elif (k == "strike" or k == "deal") and r.get("choice", "") == "die":
+		# Stage 11d1: the fed die leaves the game: it burns away where it was, and forms nowhere
+		flies.append({"from": "gone" if feast_index >= 0 else "tray", "to": "none", "face": r.get("face", 6), "index": feast_index})
+	elif ((k == "strike" or k == "deal") and r.get("choice", "") == "die") or k == "charm":
 		flies.append({"from": "seat%d" % r.target, "to": "arrive%d" % r.target if by == s.turn else "seat%d" % by, "face": 0})
-	elif k == "allure" and r.get("take", -1) >= 0:
-		flies.append({"from": "seat%d" % r.take, "to": "arrive%d" % r.take if by == s.turn else "seat%d" % by, "face": r.face_a})
-		arrivals.append({"seat": by, "from": r.take})
-	if away and k == "allure" and view == "turn":
-		view = "handback"
 	_refresh()
 
 
@@ -2249,14 +2156,10 @@ func result_line(r: Dictionary, k: String) -> String:
 				out = "%s chose to %s %d." % [t, "lose" if k == "strike" else "pay", r.paid]
 		"whisper":
 			out = "Your %d for %s's %d." % [r.gave, t, r.got]
-		"allure":
-			out = "They picked a %d and a %d. " % [r.face_a, r.face_b]
-			if not r.match:
-				out += "No match: the two dice swapped."
-			elif r.take >= 0:
-				out += "A match: you took the die from %s." % seat_name(r.take)
-			else:
-				out += "A match, but no die could be taken."
+			if int(r.get("paid", 0)) > 0:
+				out += " It cost %d." % int(r.paid)
+		"charm":
+			out = "%s lends you a die %s." % [t, loan_words(int(s.cfg.charm_rounds), "your" if r.by == s.turn else "their")]
 		"glance":
 			out = "Your next roll: one die shows %d, copied from %s." % [r.face, t]
 		"hubris":
@@ -2264,7 +2167,7 @@ func result_line(r: Dictionary, k: String) -> String:
 		"superiority":
 			out = "The first player to target you loses %d." % int(s.cfg.superiority_loss)
 		"feast":
-			out = "Your %d went to the pot for %d." % [r.face, r.gain]
+			out = "Your %d left the game for %d." % [r.face, r.gain]
 		"bite":
 			out = "Stole %d from %s." % [r.stolen, t]
 		"aura":
@@ -2381,12 +2284,6 @@ func _build_view() -> void:
 		# for a seat the Master holds (its window does not move: _arch_window). Nothing on this page draws the frames.
 		if real_art and s.phase != Rules.OVER and str(s.seats[s.turn].sin) != "" and _held_alpha(s.turn) < 1.0:
 			table_live = str(s.seats[s.turn].sin)
-	elif view == "handback":
-		_page_pass(s.turn, "Both picks are in. Hand the phone back.", "ready", "I'm %s" % seat_name(s.turn), _on_handback_done)
-	elif view == "ability" and act.get("handback", false):
-		_page_pass(act.by, "Both picks are in. Hand the phone back.", "ready", "I'm %s" % seat_name(act.by), _on_handback)
-	elif view == "ability":
-		_view_ability()
 	else:
 		_page_turn()
 
@@ -2467,16 +2364,6 @@ func _roll_note(i: int) -> String:
 	return " · ".join(bits)
 
 
-## The Master's tithe die that sent the turn player into Purgatory on this turn's roll ({at, face, fell}), or {}.
-func tithe_fell() -> Dictionary:
-	if last_r.is_empty() or not s.seats[s.turn].purgatory:
-		return {}
-	for e in last_r.get("tithe", []):
-		if e.fell:
-			return e
-	return {}
-
-
 ## Points this seat still needs to win the final round: the leader's score less theirs, plus 1 (a tie for it is a draw,
 ## Stage 10b). 0 for the one seat that holds the highest score alone.
 func need_to_win(seat: int) -> int:
@@ -2497,7 +2384,7 @@ func _short(key: String, why: String) -> String:
 			return "Beat %d" % Rules.hubris_target(s)
 		if key == "glance":
 			var gp := Rules.glance_pick(s, s.turn)
-			return "Copy a %d" % s.seats[gp[0]].last_roll[gp[1]] if not gp.is_empty() else "Free"
+			return "Copy a %d" % Rules.glance_face(s, s.turn, s.seats[gp[0]].last_roll[gp[1]]) if not gp.is_empty() else "Free"
 		return "Free"
 	if why == "Before you roll.":
 		return "Before your roll"
@@ -2513,12 +2400,16 @@ func _short(key: String, why: String) -> String:
 		return "one ability a turn"
 	if why == Rules.NO_SPARK:
 		return "No 5 or 6"
-	if why == Rules.NO_SHARED:
-		return "No pair"
 	if why == Rules.TWO_RUNNING:
 		return "Next turn"
-	if why.begins_with("Tier 2 opens"):
-		return "At %d" % int(s.cfg.tier2_at)
+	if why == Rules.asleep_text(s.cfg):
+		return "Round %d" % int(s.cfg.abilities_round)
+	if why == Rules.whisper_save_text(s.cfg):
+		return "Need %d" % int(s.cfg.whisper_save_cost)
+	if why == Rules.NO_CHARM_PURGATORY:
+		return "In Purgatory"
+	if why == Rules.OWN_TURN_TWO:
+		return "Your turn only"
 	if why.begins_with("Costs "):
 		return "Need %d" % Sins.cost(s.cfg, key)
 	if why == Rules.whisper_cross_text(s.cfg):
@@ -2543,8 +2434,6 @@ func _short(key: String, why: String) -> String:
 		return "Can't pay"
 	if why == "They have not rolled yet.":
 		return "No roll yet"
-	if why == "They share no die value.":
-		return "No match"
 	if why.begins_with("You scored"):
 		return "Scored %d+" % int(s.cfg.drip_under)
 	if why == "Not used this round.":
@@ -2569,27 +2458,6 @@ func _view_handover() -> void:
 # ---- pass the phone
 
 var pass_name: Label   # the pass-the-phone page's name
-
-
-# ---- the ability page
-
-
-## The ability page: only Entangling Allure's secret picks leave the turn screen (0.30.0): before each pick the phone is
-## passed (the pass page), then the pick itself (_page_secret). Every other choice is made on the turn screen.
-func _view_ability() -> void:
-	var a: Dictionary = act.args
-	var by: int = act.by
-	if act_key() == "allure" and a.has("a") and not (a.has("pick_a") and a.has("pick_b")):
-		var t: int = a.b if a.has("pick_a") else a.a
-		if not act.ready:
-			_page_pass(t, "%s used Entangling Allure. Your pick is secret: keep the screen to yourself." % seat_name(by), "ready", "I'm %s" % seat_name(t), _on_secret_ready)
-		else:
-			_page_secret(t, a, by, only_other(by) >= 0)
-		return
-	# no other state reaches the ability page: said loudly, and the turn screen is drawn in its place
-	push_error("ability page with nothing to ask (%s): drawing the turn screen" % str(act))
-	view = "turn"
-	_page_turn()
 
 
 # ---- the final round, points and dice
@@ -2698,7 +2566,7 @@ func _land_fx() -> void:
 ## step at most each TICK_GAP of the count's own time (rate-limited), and a haptic when it ends on +N. The counting stays
 ## with Reduce Motion on (it is not a movement: docs/layout-v2.md, "Motion"). Only the look counts: the match has the
 ## points already. after: "from 630" and the ledger, shown (faded in) when the count lands (Stage 8e; Stage 8g); [] for none.
-func _count_score(lbl: Label, n: int, delay: float, after: Array = [], hold_at := -1, hold_s := 0.0) -> void:
+func _count_score(lbl: Label, n: int, delay: float, after: Array = []) -> void:
 	var m: int = maxi(1, int(ceil(float(n) / float(maxi(1, SCORE_COUNT_STEP)))))
 	var state := {"shown": -1, "tick_at": -INF}
 	lbl.text = "+0"
@@ -2724,15 +2592,7 @@ func _count_score(lbl: Label, n: int, delay: float, after: Array = [], hold_at :
 		_dice_fx("", SCORE_BUZZ_MS)
 	var tw := lbl.create_tween()
 	tw.tween_interval(delay)
-	if hold_at > 0 and hold_at < n:
-		# Stage 10d2: up to the tithe's line, held while he takes it, then on to +N
-		var f: float = float(hold_at) / float(n)
-		tw.tween_method(step, 0.0, f, SCORE_COUNT * f)
-		tw.tween_callback(func(): if is_instance_valid(lbl): lbl.text = "+%d" % hold_at)
-		tw.tween_interval(hold_s)
-		tw.tween_method(step, f, 1.0, SCORE_COUNT * (1.0 - f))
-	else:
-		tw.tween_method(step, 0.0, 1.0, SCORE_COUNT)
+	tw.tween_method(step, 0.0, 1.0, SCORE_COUNT)
 	tw.tween_callback(done)
 
 
@@ -2764,11 +2624,6 @@ func _count_change(lbl: Label, from: int, to: int) -> void:
 			lbl.text = _sgn(to)
 			lbl.remove_meta("counting_to")
 		_dice_fx("", SCORE_BUZZ_MS))
-
-
-## Seconds the Master's tithe takes from the count's stop to its last die burning away, for n dice (_tithe_sequence).
-func tithe_span(n: int) -> float:
-	return TITHE_AT_S + n * (ANIM_DIE + TITHE_ROLL_S + TITHE_HOLD_S)
 
 
 var ticks := 0   # ticks asked for by the score's count so far (the tests read it)
@@ -3133,7 +2988,7 @@ func _transitions() -> void:
 	seen_cards = cards
 	_effects()
 	if ghost_root.get_child_count() > 0:
-		# decided after _effects, which starts the moves, the tithe and the Master (_moment)
+		# decided after _effects, which starts the moves and the Master (_moment)
 		if animate and vkey == ghost_view and page != null and not moment_now:
 			_quiet_out(ghost_root)   # the same view built again: Quiet, its old look fades out over the new
 		else:
@@ -3168,7 +3023,7 @@ func _ghost_take(n: Node, into: CanvasGroup) -> void:
 
 
 ## Stage 10d2, step 5: this redraw starts a motion that is already there (dice cast in flares, a plate's count, a die
-## burning away and forming, the pot's bump, the tithe, Purgatory, the Master watching or starting, a card's Notice fade
+## burning away and forming, the pot's bump, Purgatory, the Master watching or starting, a card's Notice fade
 ## in or out): the page as it was is dropped, not faded over it. Faded over those, the old dice, slots, totals and cards
 ## showed doubled over the new ones in the step-5 clip (build/main_screen/stage10d2/s5/). Called where each one starts.
 func _moment() -> void:
@@ -3328,7 +3183,7 @@ func _row(items: Array) -> HBoxContainer:
 # ---- 0.30.0: everything happens on the turn screen (docs/layout-mock, docs/layout-audit.md)
 
 ## What a window shows while an ability is armed: {target} (tap it to fire, with a badge saying what it does), {picked}
-## (Allure's first pick), {choose} (Strike or Deal: its two choices on it), or {why} (greyed, the reason). {} if nothing.
+## (unused since Allure went, Stage 11d1), {choose} (Strike or Deal: its two choices on it), or {why} (greyed, the reason). {} if nothing.
 func _arm_info(i: int) -> Dictionary:
 	if act.is_empty() or view != "turn":
 		return {}
@@ -3340,26 +3195,7 @@ func _arm_info(i: int) -> Dictionary:
 	if act.key == "grasp" and not a.has("key"):
 		return {}
 	match k:
-		"allure":
-			if a.has("pick_a") and a.has("pick_b"):
-				if not [a.a, a.b].has(i):
-					return {}
-				var ok: bool = allure_takes().has(i)
-				return {"target": true, "badge": "take the %d" % s.seats[a.a].last_roll[a.pick_a]} if ok else {"why": "2 dice left"}
-			if act.pair.has(i):
-				return {"picked": true, "badge": "picked"}
-			var w := Rules.block(s, "allure", {"a": i})
-			if w != "":
-				return {"why": _short("allure", w)}
-			if act.pair.size() == 1:
-				if not Rules.shares_value(s, act.pair[0], i):
-					return {"why": "No match"}
-				return {"target": true, "badge": "shares a %d" % _shared(act.pair[0], i)}
-			for pr in Rules.allure_pairs(s, by):
-				if pr.has(i):
-					return {"target": true}
-			return {"why": "No match"}
-		"strike", "deal", "bite", "aura", "spark", "whisper":
+		"strike", "deal", "bite", "aura", "spark", "whisper", "charm":
 			if a.has("target"):
 				return {"choose": true} if a.target == i and ["strike", "deal"].has(k) else {}
 			if ["spark", "whisper"].has(k) and s.seats[i].last_roll.is_empty():
@@ -3371,15 +3207,6 @@ func _arm_info(i: int) -> Dictionary:
 	return {}
 
 
-## The value two players' last rolls share (the highest).
-func _shared(x: int, y: int) -> int:
-	var best := 0
-	for f in s.seats[x].last_roll:
-		if s.seats[y].last_roll.has(f):
-			best = maxi(best, f)
-	return best
-
-
 ## A target's badge: what firing on this window does, in a few words.
 func _badge_words(k: String, i: int) -> String:
 	var by: int = act.by
@@ -3388,7 +3215,7 @@ func _badge_words(k: String, i: int) -> String:
 	var cost: int = 0 if act.key == "grasp" else Rules.cost_now(s, by, act.key)
 	match k:
 		"bite":
-			var stolen: int = mini(int(s.cfg.bite_steal), q.points)
+			var stolen: int = Rules.bite_steal_for(s, by, i)   # Stage 11d1: 20 plus a fifth of their lead, at most 50
 			return "you %s, %s\u00a0-%d" % [_sgn(stolen - cost - sup), seat_tag(i), stolen]   # the player and their loss on one line
 		"aura":
 			return "you %s, %s\u00a0slowed" % [_sgn(int(s.cfg.aura_gain) - cost - sup), seat_tag(i)]
@@ -3396,6 +3223,8 @@ func _badge_words(k: String, i: int) -> String:
 			return "-%d or a die" % int(s.cfg.strike_loss)
 		"deal":
 			return "pay %d or a die" % int(s.cfg.deal_pay)
+		"charm":
+			return "borrow a die" if sup == 0 else "borrow a die\nyou -%d" % sup
 		"spark":
 			# read by whoever holds the phone (on another's turn, not Wrath): names, never "you" or "their"; what an armed
 			# Pride's Superiority costs on a line of its own, and nothing when it costs nothing
@@ -3410,6 +3239,8 @@ func _badge_words(k: String, i: int) -> String:
 			var gave: int = s.seats[by].last_roll[best[0]]
 			var got: int = q.last_roll[best[1]]
 			var gain: int = Rules.face_score(s.cfg, got) - Rules.face_score(s.cfg, gave)
+			if Rules.whisper_costs(s, by, act.key == "grasp"):
+				return "-%d: your %d for %d" % [int(s.cfg.whisper_save_cost), gave, got]   # Stage 11d1: a swap on a falling roll
 			return ("+%d: " % gain if gain > 0 else "") + "your %d for %d" % [gave, got]
 	return ""
 
@@ -3429,12 +3260,14 @@ func _row_out(key: String) -> String:
 		"deal":
 			return pay + "pay %d or lend a die" % int(cfg.deal_pay)
 		"whisper":
+			if Rules.whisper_costs(s, by):
+				return "-%d: your lowest for a higher die" % int(cfg.whisper_save_cost)
 			return "your lowest for a higher die"
-		"allure":
-			return pay + "2 who share a number"
+		"charm":
+			return pay + "borrow a die for your next turn"
 		"glance":
 			var gp := Rules.glance_pick(s, by)
-			return "copy %s's %d" % [seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]]] if not gp.is_empty() else "copy the highest die"
+			return glance_words(by, gp) if not gp.is_empty() else "copy the highest die"
 		"grasp":
 			var names := []
 			for k in _grasp_options():
@@ -3447,15 +3280,17 @@ func _row_out(key: String) -> String:
 			return pay + "first attacker loses %d" % int(cfg.superiority_loss)
 		"feast":
 			var j := _feast_die(by)
-			return "+%d, your %d goes to the pot" % [int(cfg.feast_gain), p.last_roll[j]] if j >= 0 else "+%d for a 4, 5 or 6" % int(cfg.feast_gain)
+			return "+%d, your %d leaves the game" % [int(cfg.feast_gain), p.last_roll[j]] if j >= 0 else "+%d for a 4, 5 or 6" % int(cfg.feast_gain)
 		"bite":
+			# Stage 11d1: the steal grows with the target's lead: the range over the players it could bite now
+			var take := bite_range(by)
 			if Rules.free_attack(s, by, key):
-				return "Free: take %d from a player" % int(cfg.bite_steal)
-			return "pay %d, take %d from a player" % [c, int(cfg.bite_steal)]
+				return "Free: take %s from a player" % take
+			return "pay %d, take %s from a player" % [c, take]
 		"aura":
 			return pay + "they roll worse, you +%d" % int(cfg.aura_gain)
-		"vig":
-			return "Always on: +%d a buy" % int(cfg.vig)
+		"tribute":
+			return "Always on: a fifth of others' ability gains"
 		"drip":
 			return "Always on: +%d under %d" % [int(cfg.drip_gain), int(cfg.drip_under)]
 	return ""
@@ -3464,21 +3299,46 @@ func _row_out(key: String) -> String:
 ## The chance that n dice score more than bar (a roll of only 1-3 scores nothing and is not a win).
 ## lethargic: under Lethargic Aura the first die is rolled twice and the lower kept (game/rules.gd, roll), so face f
 ## comes up with chance (13 - 2f)/36 on that die.
+## A roll that falls into Purgatory (Rules.falls: 70% of its dice on 1 to 3, Stage 11d1) scores nothing and is not a win.
 func hubris_odds(n: int, bar: int, lethargic := false) -> int:
-	var dist := {0: 1.0}
+	var dist := {Vector2i(0, 0): 1.0}   # (score, dice showing 1 to 3): chance
 	for k in n:
 		var next := {}
-		for sc in dist:
+		for key in dist:
 			for f in range(1, 7):
-				var v: int = sc + Rules.face_score(s.cfg, f)
+				var v := Vector2i(key.x + Rules.face_score(s.cfg, f), key.y + (1 if f <= int(s.cfg.low_max) else 0))
 				var w: float = (13.0 - 2.0 * f) / 36.0 if k == 0 and lethargic else 1.0 / 6.0
-				next[v] = next.get(v, 0.0) + dist[sc] * w
+				next[v] = next.get(v, 0.0) + dist[key] * w
 		dist = next
 	var p := 0.0
-	for sc in dist:
-		if sc > bar and sc > 0:
-			p += dist[sc]
+	for key in dist:
+		if key.x > bar and key.x > 0 and key.y * 100 < int(s.cfg.fall_pct) * n:
+			p += dist[key]
 	return int(round(p * 100.0))
+
+
+## What Green-Eyed Glance would copy from the die at gp ([seat, index]), in words (Stage 11d1: one pip less out of
+## Purgatory): "copy P2's 6 as a 5"; in Purgatory, or when the pip less is the same face, "copy P2's 2".
+func glance_words(by: int, gp: Array) -> String:
+	var seen: int = s.seats[gp[0]].last_roll[gp[1]]
+	var face := Rules.glance_face(s, by, seen)
+	return "copy %s's %d" % [seat_name(gp[0]), seen] + ("" if face == seen else " as a %d" % face)
+
+
+## What Voracious Bite would steal now (Stage 11d1: 20 plus a fifth of the target's lead, at most 50), over the players
+## it could bite: "20" when it is the same for all, else "20 to 40".
+func bite_range(by: int) -> String:
+	var lo := 1 << 30
+	var hi := -1
+	for i in s.seats.size():
+		if i == by or Rules.block(s, "bite", {"target": i}) != "":
+			continue
+		var v := Rules.bite_steal_for(s, by, i)
+		lo = mini(lo, v)
+		hi = maxi(hi, v)
+	if hi < 0:
+		return str(int(s.cfg.bite_steal))
+	return str(lo) if lo == hi else "%d to %d" % [lo, hi]
 
 
 ## Round 4: while an ability is armed, the hint says in one sentence what it does.
@@ -3493,14 +3353,16 @@ func _armed_hint() -> String:
 	match k:
 		"feast":
 			var j := _feast_die(s.turn)
-			return "Your %d goes to the pot for %d." % [p.last_roll[j], int(s.cfg.feast_gain)] if j >= 0 else ""
+			return "Your %d leaves the game for %d." % [p.last_roll[j], int(s.cfg.feast_gain)] if j >= 0 else ""
 		"superiority":
 			return "The first player to target you loses %d." % int(s.cfg.superiority_loss)
 		"bite":
-			return "Tap a player to take %d of their points." % int(s.cfg.bite_steal)
+			return "Tap a player: take %d, plus a fifth of their lead over you, %d at most." % [int(s.cfg.bite_steal), int(s.cfg.bite_max)]
 		"aura":
 			return "Tap a player: next turn they roll one die twice and keep the lower, and you gain %d." % int(s.cfg.aura_gain)
 		"whisper":
+			if Rules.whisper_costs(s, s.turn, act.key == "grasp"):
+				return "Tap a player: your lowest die for their highest. On a falling roll it costs %d." % int(s.cfg.whisper_save_cost)
 			return "Tap a player: your lowest die swaps for their highest one before your roll is scored."
 		"spark":
 			return "Tap a player with a 5 or 6: they reroll it."
@@ -3510,27 +3372,22 @@ func _armed_hint() -> String:
 				return "%s chooses on the table: %s, or lend you a die %s." % [seat_name(a.target), lose, turns.call(int(s.cfg[k + "_rounds"]))]
 			var n_turns: int = int(s.cfg[k + "_rounds"])
 			return "Tap a player: they %s or lend you a die for %s." % [lose, "1 turn" if n_turns == 1 else "%d turns" % n_turns]
-		"allure":
-			if a.has("pick_a") and a.has("pick_b"):
-				return "Both picked a %d: tap whose die you keep." % s.seats[a.a].last_roll[a.pick_a]
-			return "Tap two players who share a number: on a secret match you keep one die, else they swap."
+		"charm":
+			return "Tap a player: they lend you a die %s." % turns.call(int(s.cfg.charm_rounds))
 		"hubris":
 			return "Beat %d and the roll scores %d more; fail and it scores 0." % [Rules.hubris_target(s), int(s.cfg.hubris_win_add)]
 		"glance":
 			var gp := Rules.glance_pick(s, s.turn)
-			return "One of your dice shows %s's %d and is not rolled." % [seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]]] if not gp.is_empty() else ""
+			if gp.is_empty():
+				return ""
+			var face := Rules.glance_face(s, s.turn, s.seats[gp[0]].last_roll[gp[1]])
+			return "One of your dice shows %d, copied from %s's %d, and is not rolled." % [face, seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]]]
 	return ""
 
 
 ## A change of points as the screen writes it: +20, -20, and 0 (never +0).
 func _sgn(n: int) -> String:
 	return "0" if n == 0 else MatchLog.signed(n).replace("−", "-")
-
-
-## The hint's first words on a turn the Master's tithe sent the player into Purgatory: his die's face (Stage 10d3: shown
-## only once that die has landed, _tithe_sequence).
-func tithe_hint_lead(face: int) -> String:
-	return "The Master's tithe: a %d." % face
 
 
 ## The one line over the rows, only when it says something new.
@@ -3540,13 +3397,12 @@ func _hint_now(any_ability: bool) -> String:
 	if not act.is_empty() and act.by != s.turn:
 		return "%s: tap a window with a 5 or 6." % seat_name(act.by)
 	if p.purgatory and s.phase != Rules.FATE and s.phase != Rules.OVER and not p.last_roll.is_empty():
-		var went_in: bool = Rules.lows(s.cfg, p.last_roll) == p.last_roll.size()
-		# Stage 10b4, quick win 6: short enough that no word is left alone on the second line
-		var lead := "All low." if went_in else "Still in."
-		var fell := tithe_fell()
-		if not fell.is_empty():
-			lead = tithe_hint_lead(fell.face) + "\n"   # too long for one line: two whole lines, no word alone
-		return lead + ("" if lead.ends_with("\n") else " ") + "Next turn, one 1, 2 or 3 gets you out."
+		var low: int = Rules.lows(s.cfg, p.last_roll)
+		# Stage 10b4, quick win 6: short enough that no word is left alone on the second line; Stage 11d1: the 70% fall
+		var lead := "Still in."
+		if Rules.falls(s.cfg, p.last_roll):
+			lead = "All low." if low == p.last_roll.size() else "%d of %d low." % [low, p.last_roll.size()]
+		return lead + " Next turn, one 1, 2 or 3 gets you out."
 	if not act.is_empty() and act.by == s.turn:
 		var ah := _armed_hint()
 		if ah != "":
@@ -3746,15 +3602,10 @@ func _effects() -> void:
 		_moment()
 		_bump(pot_chip)
 	var p = s.seats[s.turn]
-	var after := 0.0
-	if not tithe_nodes.is_empty() and seen_tithe != s.turn_count:
-		seen_tithe = s.turn_count
-		_moment()
-		after = _tithe_sequence()
 	if p.purgatory and s.phase == Rules.END and seen_purg != s.turn_count:
 		seen_purg = s.turn_count
 		_moment()
-		_purgatory_sequence(after)
+		_purgatory_sequence(0.0)
 	if master_rise != null and is_instance_valid(master_rise):
 		match str(master_rise.get_meta("kind", "")):
 			"watch":
@@ -3873,7 +3724,9 @@ func _move(f: Dictionary) -> void:
 	if fx_layer == null or not is_instance_valid(fx_layer) or lay.is_empty():
 		return
 	var from := _place(str(f.from))
-	var to := _place(str(f.to))
+	# Stage 11d1: "none" is a die that leaves the game (Feast): it burns away where it was and forms nowhere
+	var none: bool = str(f.to) == "none"
+	var to := from if none else _place(str(f.to))
 	if from.size == Vector2.ZERO or to.size == Vector2.ZERO:
 		return
 	var face: int = int(f.face) if int(f.face) > 0 else 6   # a die with no value yet is drawn blank (below), at a 6's light
@@ -3892,19 +3745,21 @@ func _move(f: Dictionary) -> void:
 	var into: Rect2 = _pot_or_die(str(f.to), to, most)
 	var into_parent: Control = _pot_parent(str(f.to))
 	var pw: WeakRef = weakref(into_parent) if into_parent != null else null
-	_after(REFORM_AT, func():
-		if gen != page_gen:
-			return
-		if pw != null and pw.get_ref() == null:
-			return   # the dish was drawn again: page_gen says so first, this is only a guard
-		_ember(into, "form", face, blank, pw.get_ref() if pw != null else null))
+	if not none:
+		_after(REFORM_AT, func():
+			if gen != page_gen:
+				return
+			if pw != null and pw.get_ref() == null:
+				return   # the dish was drawn again: page_gen says so first, this is only a guard
+			_ember(into, "form", face, blank, pw.get_ref() if pw != null else null))
 	var land_at := move_lands_at()
 	last_move_to = to
 	if str(f.from) == "pot" and pot_chip != null and not reduce_motion:
 		_pot_react(pot_chip, POT_DIP, 0.0)
 	if f.to == "pot" and pot_chip != null and not reduce_motion:
 		_pot_react(pot_chip, POT_SQUASH, POT_RIM_FLASH, land_at)
-	_after(land_at, func(): if gen == page_gen: _land_fx())
+	if not none:
+		_after(land_at, func(): if gen == page_gen: _land_fx())
 	var target_node: Control = null
 	if str(f.to).begins_with("arrive") and tray != null:
 		target_node = tray
@@ -4127,90 +3982,13 @@ func _bump(n: Control) -> void:
 ## Purgatory (about 1.3 s after the dice land): the low dice are lit red one by one, the window darkens, PURGATORY drops
 ## in, and as it does the hit (Stage 8): the table, and only the table, shakes (_shake; not with Reduce Motion on), with
 ## the hit's sound and haptic (kept with Reduce Motion on).
-## The Master's tithe (Stage 10b4, a first look; 10c may restyle it): each of his dice in turn is cast in the felt's middle
-## in an ember flare once the roll has landed, held TITHE_HOLD_S, then burns away in smoke. Returns the seconds from the
-## Purgatory sequence's own start (the roll landing) to the end of the last die, where a fall begins. Reduce Motion: the
-## dice fade in and out, no flare or smoke (_ember's plain).
-func _tithe_sequence() -> float:
-	var base := maxf(0.3, reveal_at)
-	var t0: float = tithe_t0_at if tithe_t0_at >= 0.0 else base
-	var t := t0 + TITHE_AT_S
-	var gen := page_gen
-	if tithe_label != null and is_instance_valid(tithe_label):
-		var tl := tithe_label.create_tween()
-		tl.tween_interval(t0)
-		tl.tween_property(tithe_label, "modulate:a", 1.0, QUIET_S)
-	var m: Control = master_rise if master_rise != null and is_instance_valid(master_rise) and str(master_rise.get_meta("kind", "")) == "tithe" else null
-	var fell := false
-	# Stage 10d3 (Ben's card "Fix both (Rec.)"): a hint that names his die's face waits, hidden, until that die has landed
-	# (it showed as soon as the roll landed, before his die had even formed)
-	var tf := tithe_fell()
-	var hint_waits: bool = not tf.is_empty() and title != null and is_instance_valid(title) and title.text.begins_with(tithe_hint_lead(int(tf.face)))
-	if hint_waits:
-		title.modulate.a = 0.0
-	if m != null:
-		m.light = MASTER_LIGHT * TITHE_MASTER_DIM
-		m.pose()
-		_master_rise(m, t0)
-	for td in tithe_nodes:
-		if not is_instance_valid(td):
-			continue
-		var e: Dictionary = td.get_meta("tithe")
-		fell = fell or bool(e.fell)
-		var wd: WeakRef = weakref(td)
-		var art = td.get_meta("pips") if td.has_meta("pips") else null
-		var tw: Tween = td.create_tween()
-		tw.tween_interval(t)
-		tw.tween_callback(_flare_at.bind(wd, gen))
-		tw.tween_property(td, "modulate:a", 1.0, ANIM_DIE)
-		if art is _Face and not reduce_motion:
-			# it rolls: its faces turn as it tumbles, a little tilt each way, and it lands on its face (Reduce Motion: it
-			# forms on its face; nothing turns)
-			var seed_k: int = int(e.at) + int(e.face)
-			tw.tween_method(func(v: float):
-				var n = wd.get_ref()
-				if n == null:
-					return
-				art.face = int(e.face) if v >= 1.0 else 1 + (int(v * 9.0) * 5 + seed_k) % 6
-				art.queue_redraw()
-				n.pivot_offset = n.size / 2.0
-				n.rotation = sin(v * TAU * 1.5) * 0.18 * (1.0 - v), 0.0, 1.0, TITHE_ROLL_S)
-		else:
-			tw.tween_interval(TITHE_ROLL_S)
-		if hint_waits and bool(e.fell):
-			var ht: Tween = title.create_tween()
-			ht.tween_interval(t + ANIM_DIE + TITHE_ROLL_S)   # the moment this die lands on its face
-			ht.tween_property(title, "modulate:a", 1.0, QUIET_S)
-		if m != null:
-			tw.tween_callback(func():
-				if gen != page_gen or not is_instance_valid(m):
-					return
-				var lt := m.create_tween().set_parallel(true)
-				lt.tween_method(func(v: float): m.light = v; m.pose(), MASTER_LIGHT * TITHE_MASTER_DIM, MASTER_LIGHT, 0.3)
-				lt.tween_property(m, "glow", 1.0, 0.3))
-		tw.tween_interval(TITHE_HOLD_S)
-		tw.tween_callback(func():
-			var n = wd.get_ref()
-			if gen == page_gen and n != null and n.is_inside_tree():
-				_ember(_die_rect(n.get_global_rect(), INF), "burn", 0))
-		tw.tween_property(td, "modulate:a", 0.0, BURN_S * 0.5)
-		t += ANIM_DIE + TITHE_ROLL_S + TITHE_HOLD_S
-	if m != null and not fell:
-		# 4 to 6: he lets the eyes go dark and recedes
-		var st := m.create_tween()
-		st.tween_interval(t)
-		st.tween_property(m, "glow", 0.0, 0.2)
-		_master_sink_on(st, m)
-	return t - base
-
-
 func _purgatory_sequence(after := 0.0) -> void:
 	var lows := []
 	if tray != null:
 		for d in tray.get_children():
 			if d.has_meta("ringed"):
 				lows.append(d.get_meta("ringed"))
-	var t := maxf(0.3, reveal_at) + after   # Stage 8: once the dice have landed (they fall for longer than the old pop); after the Master's tithe (Stage 10b4)
+	var t := maxf(0.3, reveal_at) + after   # Stage 8: once the dice have landed (they fall for longer than the old pop)
 	# Stage 8b: each low die turns into the Master's carved die on its beat (CARVE_S, the old light-up's time), in a
 	# small ember flare (Stage 8f's), its dim red edge coming in with it
 	var lows_d := []
@@ -4268,10 +4046,6 @@ func _purgatory_sequence(after := 0.0) -> void:
 			master_falls += 1
 			# he rises as the window takes his look, PURGATORY comes in over him, then he laughs and sinks back
 			_master_rise(master_rise, rise_at)
-			_master_laugh(master_rise, t + 0.3)
-		elif kind == "tithe":
-			# Stage 10d2: he rose for the tithe and is up: the fall goes on with him (no second rise)
-			master_falls += 1
 			_master_laugh(master_rise, t + 0.3)
 		elif kind == "fail":
 			# he was watching: he laughs as the last die lands (PURGATORY comes in over him as before)
@@ -4880,9 +4654,8 @@ func _page_turn() -> void:
 	if reveal_at > 0.0:
 		# the big +N counts up from +0 as it comes in (Stage 8), only for a new roll's own score
 		var big_n: int = roll_after - roll_before
-		# a roll into Purgatory scores nothing and does not count, but a roll the Master's tithe sent in keeps its score and
-		# counts (Stage 10d2: the count stops at the tithe's line)
-		var counts: bool = score_label != null and is_instance_valid(score_label) and (not s.seats[focus].purgatory or (focus == s.turn and not tithe_fell().is_empty())) and big_n > 0 and score_label.text == _sgn(big_n)
+		# a roll into Purgatory scores nothing and does not count
+		var counts: bool = score_label != null and is_instance_valid(score_label) and not s.seats[focus].purgatory and big_n > 0 and score_label.text == _sgn(big_n)
 		# the line under the score, which already says the total, waits for the count to land (Stage 8e, Ben's card "Line
 		# after count"); with Reduce Motion on it comes with the score (the count still runs there, but nothing is held
 		# back for it)
@@ -4895,20 +4668,8 @@ func _page_turn() -> void:
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
 				tw.tween_property(n, "modulate:a", 1.0, 0.15)
-		tithe_t0_at = -1.0
 		if counts:
-			# Stage 10d2 (Ben's card "As mocked (Rec.)", after 10c): a roll that passes the tithe's line counts up to the
-			# line and stops there while the Master takes his tithe, then counts on to +N
-			var hold_at := -1
-			var hold_s := 0.0
-			var tithed_now: Array = last_r.get("tithe", []) if focus == s.turn and not tithe_nodes.is_empty() and seen_tithe != s.turn_count else []
-			if not tithed_now.is_empty():
-				var stop: int = int(tithed_now[0].at) - roll_before
-				if stop > 0 and stop <= big_n:
-					hold_at = stop
-					tithe_t0_at = reveal_at + SCORE_COUNT * float(stop) / float(big_n)
-					hold_s = tithe_span(tithed_now.size())
-			_count_score(score_label, big_n, reveal_at, [text, ledger_node] if line_waits else [], hold_at, hold_s)
+			_count_score(score_label, big_n, reveal_at, [text, ledger_node] if line_waits else [])
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
 		# the table, so a second tap on Roll lands on nothing
 		locked = []
@@ -5944,12 +5705,6 @@ func _table_v2(i: int) -> Control:
 		line_col = DANGER if p.purgatory else MUTED
 	elif s.phase == Rules.SWAP:
 		line = "Swap before scoring"
-	elif p.purgatory and not tithe_fell().is_empty():
-		# the Master's tithe sent them in (Stage 10b4): the roll scored and the points stay; no ledger (nothing else can
-		# change them this turn), the line says so
-		big = _sgn(roll_after - roll_before)
-		line = "from %d, points kept" % roll_before
-		line_col = DANGER
 	elif p.purgatory:
 		# nothing changes a player's points after a roll in Purgatory (no buy, no ability): no ledger, a sentence says so
 		# (Stage 8g version B; Ben's card "B, no ledger (Rec.)", Stage 8h, which deleted version A)
@@ -5986,20 +5741,6 @@ func _table_v2(i: int) -> Control:
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		Kit.gilt(banner, true)   # engraved in red
 		_put(t, banner, lay.t_band)
-	# the Master's tithe (Stage 10b4): his carved die for each one he rolled this turn, in the band's middle, unseen until
-	# _tithe_sequence casts it; with motion only (still and headless show the table as it ends)
-	tithe_nodes = []
-	if animate and i == s.turn and seen_tithe != s.turn_count and not last_r.get("tithe", []).is_empty():
-		for e in last_r.tithe:
-			var side: float = minf(TITHE_DIE_PT, lay.t_band.size.y)   # inside the band, clear of the score and the dice
-			var td := _die(int(e.face), px(side))
-			_carve(td, 1.0)
-			_ring(td, PURG_EDGE, px(2))
-			td.set_meta("tithe", e)
-			td.modulate.a = 0.0
-			var c: Vector2 = lay.t_band.get_center()
-			_put(t, td, Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side)))
-			tithe_nodes.append(td)
 	# "from 630" and the lines before the roll: one short phrase at 20 (Ben's card "19–20 pt, bone (Rec.)"), on one line;
 	# beside the ledger it keeps clear of the ledger's column
 	text = _garamond_label(line, LEDGER_PT, line_col)
@@ -6012,49 +5753,14 @@ func _table_v2(i: int) -> Control:
 	_put(t, text, fr)
 	if garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_PT)).x > px(fr.size.x) + 0.5:
 		push_error("the table: '%s' is wider than its %.0f pt row" % [line, fr.size.x])
-	# Stage 10d2 (Ben's card "As mocked (Rec.)", after 10c): "TITHE AT 500" in red on the turn the Master took a tithe,
-	# still and headless too; with motion it comes in when the count stops at the line (_tithe_sequence). Where it fits,
-	# at the right of the "from 630" row, 12 points clear of that line's ink and clear of the ledger's column (as mocked);
-	# else at the band's top right, which PURGATORY takes on a fall, so there it must fit beside the line (an error if not)
-	tithe_label = null
-	var tithed_now: Array = last_r.get("tithe", []) if i == s.turn and s.phase != Rules.FATE else []
-	if not tithed_now.is_empty():
-		tithe_label = _cinzel_label("TITHE AT " + " · ".join(tithed_now.map(func(e): return str(e.at))), 16, DANGER, true)
-		tithe_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		tithe_label.vertical_alignment = text.vertical_alignment
-		tithe_label.set_meta("tithe_line", true)
-		var right: float = lay.t_band.end.x - 8.0
-		if with_ledger and lay.roomy:
-			right = minf(right, lay.t_ledger.position.x - 8.0)
-		var line_end: float = fr.position.x + garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(LEDGER_PT)).x / pt_k
-		var need: float = _cinzel_w(tithe_label.text, 16.0) / pt_k
-		if right - line_end - TITHE_LINE_GAP_PT < need:
-			# both lines at once ("TITHE AT 500 · 750") is wider: 13, a size the table already has, before the band
-			need = _cinzel_w(tithe_label.text, 13.0) / pt_k
-			tithe_label.add_theme_font_size_override("font_size", fpx(13))
-		if right - line_end - TITHE_LINE_GAP_PT >= need:
-			_put(t, tithe_label, Rect2(right - need, fr.position.y, need, fr.size.y))
-		else:
-			if banner != null:
-				push_error("the table: '%s' does not fit beside '%s' (%.0f pt, %.0f free) and PURGATORY holds the band" % [tithe_label.text, line, need, right - line_end - TITHE_LINE_GAP_PT])
-			tithe_label.add_theme_font_size_override("font_size", fpx(16))
-			_put(t, tithe_label, Rect2(lay.t_band.position.x, lay.t_band.position.y, right - lay.t_band.position.x, 22.0))
-		if animate and seen_tithe != s.turn_count:
-			tithe_label.modulate.a = 0.0
 	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the name, the big number and the line under it fade as
 	# he rises and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in
 	# front of him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still
 	# and headless he is not on the table at all.
-	if master_rise != null and str(master_rise.get_meta("kind", "")) != "tithe":
+	if master_rise != null:
 		master_rise.hides = [score, text]
 		if nm != null:
 			master_rise.hides.append(nm)
-		master_rise.pose()
-	elif master_rise != null:
-		# Stage 10d3 (Ben's card "Fix both (Rec.)"): for his tithe the name and the counting score stay, but the line under
-		# them ("from 630", "from 630, points kept") fades with him while he is up, as the header does in the fall; it ran
-		# across his figure
-		master_rise.hides = [text]
 		master_rise.pose()
 	ledger_node = null
 	if with_ledger:
@@ -6080,7 +5786,7 @@ func _table_v2(i: int) -> Control:
 	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
 	var faces: Array = []
 	var empty := 0
-	# dice that arrive next turn (taken with Allure, or lent by a Strike or a Deal this turn): dashed slots, labelled;
+	# dice that arrive next turn (lent by a Strike, a Deal or Charm this turn): dashed slots, labelled;
 	# before the roll, a die held from another player and not yet rolled waits in one too (Ben, Stage 7e B2)
 	var incoming: Array = []
 	if s.phase == Rules.FATE:
@@ -6605,8 +6311,13 @@ func _tokens() -> bool:
 			var short: String = SHORT.get(key, name)
 			if Sins.PASSIVE.has(key):
 				if p.purgatory:
-					# neither pays in Purgatory (game/rules.gd: vig_seat, settle): the token says so in place of "Always on"
+					# neither pays in Purgatory (game/rules.gd: tribute_seat, settle): the token says so in place of "Always on"
 					slots.append(_token(key, short, PASSIVE_OFF.replace(" in ", " in\n"), "passive", Callable(), name + " · " + PASSIVE_OFF, "%s: pays nothing while you are in Purgatory." % name))
+					continue
+				if key == "drip" and not Rules.awake(s):
+					# Stage 11d1: round 1 is roll and buy only; Slow Drip sleeps with the rest (Tribute counts from round 1)
+					var asleep := _short(key, Rules.asleep_text(s.cfg))
+					slots.append(_token(key, short, asleep, "passive", Callable(), name + " · " + asleep, "%s: %s" % [name, Rules.asleep_text(s.cfg)]))
 					continue
 				var out := _row_out(key)
 				slots.append(_token(key, short, "Always on", "passive", Callable(), name + " · " + out.left(1).to_upper() + out.substr(1), "%s: %s." % [name, out.trim_prefix("Always on: ")]))
@@ -7761,104 +7472,6 @@ static func _and_list(names: Array) -> String:
 	return ", ".join(names.slice(0, names.size() - 1)) + " and " + str(names[-1])
 
 
-## Entangling Allure's secret pick (Phase B): who picks, the one instruction, their dice to tap, the other's dice, what is
-## at stake, Lock in.
-func _page_secret(t: int, a: Dictionary, by: int, two: bool) -> void:
-	pt_on = true
-	lay = _frames()
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	view_root.add_child(root)
-	page = root
-	var v := _pb_col(root, 6.0)
-	v.add_child(_cinzel_label("ENTANGLING ALLURE", 13, Kit.ink("label"), true))
-	title = _pb_title(seat_name(t), SEAT_COLORS[t])
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_fit_name(title, 20, _pb_width() * pt_k)
-	v.add_child(title)
-	text = _pb_text("Pick 1 of your dice in secret.")
-	v.add_child(text)
-	var roll: Array = s.seats[t].last_roll
-	var sel: int = act.get("sel", -1)
-	var row := HFlowContainer.new()
-	row.alignment = FlowContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("h_separation", px(4))
-	row.add_theme_constant_override("v_separation", px(6))
-	for j in roll.size():
-		# each die sits in a 64 x 82 slot: the die, room for a frame 4 points outside it, and a tag line under it, so a
-		# choice moves nothing. The chosen die gets the frame (clear of the die by a dark gap, so it shows on a bone die
-		# and an outlined one alike) and PICKED under it; the others dim. Shape, words and brightness: not colour alone.
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(64, 82) * pt_k
-		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
-			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-		var d := _die(roll[j], int(56 * pt_k))
-		d.position = Vector2(4, 4) * pt_k
-		b.add_child(d)
-		var tag := _cinzel_label("PICKED" if j == sel else "", 13, BONE, true)
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tag.position = Vector2(-8, 66) * pt_k
-		tag.size = Vector2(80, 16) * pt_k
-		b.add_child(tag)
-		if j == sel:
-			var frame := Panel.new()
-			frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			# the kit's rim alone, in bone (Ben, 2026-12-06: "Keep, fix PICKED (Rec.)"): a point outside the slot's 64, so
-			# its 3 points of metal end 2 points clear of the die
-			Kit.panel(frame, "rim_tint", Vector2.ZERO, null, 1.0, BONE, Kit.SLIM_STRIP * pt_k)
-			frame.position = Vector2(-1, -1) * pt_k
-			frame.size = Vector2(66, 66) * pt_k
-			frame.set_meta("picked_frame", true)
-			b.add_child(frame)
-			b.set_meta("picked", true)
-		elif sel >= 0:
-			d.modulate.a = 0.45
-		b.pressed.connect(_on_select.bind(j))
-		b.set_meta("key", "d%d_%d" % [t, j])
-		btn["d%d_%d" % [t, j]] = b
-		row.add_child(b)
-	row.set_meta("subject", true)
-	v.add_child(row)
-	# the candlelight, on the dice to pick from: under the page's three lines of words (13, 20 and a sentence)
-	var rows: int = int(ceil(roll.size() / floor((_pb_width() + 4.0) / 68.0)))
-	_page_bg(root, Rect2((lay.w - _pb_width()) / 2.0, 6.0 + 16.0 + 26.0 + PB_LINE + 3.0 * 12.0, _pb_width(), 82.0 * rows + 6.0 * (rows - 1)))
-	var o: int = a.a if t == a.b else a.b
-	var ol := _cinzel_label("%s's dice" % seat_name(o), 13, SEAT_COLORS[o], true)
-	ol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(ol)
-	var orow := HBoxContainer.new()
-	orow.alignment = BoxContainer.ALIGNMENT_CENTER
-	orow.add_theme_constant_override("separation", px(4))
-	for f in s.seats[o].last_roll:
-		orow.add_child(_die(f, int(24 * pt_k)))
-	orow.set_meta("other_roll", o)
-	v.add_child(orow)
-	var stake_words := "Match and %s keeps one of these dice. No match and you two swap them." % sin_name(by)
-	if t == by:
-		stake_words = "Match and you keep their die. No match and you two swap them."
-	elif o == by:
-		stake_words = "Match and %s keeps your die. No match and you two swap them." % sin_name(by)
-	var stakes := _pb_text(stake_words)
-	stakes.set_meta("stakes", true)
-	v.add_child(stakes)
-	var next_words := "Keep the screen hidden."
-	if not a.has("pick_a"):
-		next_words += " %s picks next." % seat_name(a.b)
-	v.add_child(_pb_text(next_words, MUTED))
-	_pb_spacer(v)
-	_even_gaps(root, v, 0, row, "secret_pick")
-	if two and t == by:
-		v.add_child(_pb_button("back", "Cancel", _on_back))
-	var lock := _pb_button("lock", "Lock in the %d" % roll[sel] if sel >= 0 else "Pick a die", _on_lock, "main" if sel >= 0 else "outline")
-	lock.disabled = sel < 0
-	buttons = lock
-	v.add_child(lock)
-	pt_on = false
-
-
 ## The main menu, over the room: each piece at its rect of the room's slot table (Room.layout, the ui_* slots: points of
 ## a 393-wide screen from the screen's top-left). No piece has a box: the room is the picture, and it draws the
 ## lettering itself (the title, "PLAY", the links' words with their rule and ornament: painted pieces in its slots).
@@ -8139,16 +7752,16 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 			return "Force a player's %s to reroll." % said
 		"strike":
 			return "Player chooses: lose %d or lend a die." % int(cfg.strike_loss)
-		"vig":
-			return "Earn %d from each die a player buys." % int(cfg.vig)
+		"tribute":
+			return "Gain a fifth of others' ability gains."
 		"deal":
 			return "Player chooses: pay %d or lend a die." % int(cfg.deal_pay)
 		"whisper":
 			return "Swap your lowest die for a player's highest."
-		"allure":
-			return "Two players pick secretly; you keep a match."
+		"charm":
+			return "Borrow a player's die for your next turn."
 		"glance":
-			return "Before you roll, copy a player's highest die."
+			return "Copy the highest die shown, one pip less."
 		"grasp":
 			return "Copy a player's Spark, Whisper, Feast or Drip."
 		"hubris":
@@ -8158,7 +7771,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"feast":
 			return "Lose your lowest scoring die, gain %d." % int(cfg.feast_gain)
 		"bite":
-			return "Steal %d from a player." % int(cfg.bite_steal)
+			return "Steal %d plus a fifth of their lead." % int(cfg.bite_steal)
 		"drip":
 			return "Rolls under %d gain %d more." % [int(cfg.drip_under), int(cfg.drip_gain)]
 		"aura":
@@ -8602,9 +8215,7 @@ func sin_card_words(sin: String, n: int) -> Array:
 	var t1: Dictionary = Sins.INFO[sin].t1
 	var t2: Dictionary = Sins.INFO[sin].t2
 	out.append([t1.name, "" if Sins.PASSIVE.has(t1.key) else "Free.", Sins.text(t1.key, n)])
-	var price := "Costs %d. Opens when you reach %d points." % [Sins.cost(s.cfg, t2.key), int(s.cfg.tier2_at)]
-	if Rules.FREE_KEYS.has(t2.key):
-		price += " Free in the final round, or when you trail the leader by %d or less." % int(s.cfg.free_gap)
+	var price := "Costs %d." % Sins.cost(s.cfg, t2.key)   # Stage 11d1: both open in round 2; the free line is on the card
 	out.append([t2.name, price, Sins.text(t2.key, n)])
 	return out
 
@@ -9077,18 +8688,17 @@ func _target_sentence(k: String) -> String:
 		"deal":
 			return "They choose: pay you %d, or lend you a die %s." % [int(cfg.deal_pay), loan_words(int(cfg.deal_rounds))]
 		"bite":
-			return "Take %d of their points." % int(cfg.bite_steal)
+			return "Take %d of their points, plus a fifth of their lead over you, %d at most." % [int(cfg.bite_steal), int(cfg.bite_max)]
 		"aura":
 			return "Next turn they roll one die twice and keep the lower. You gain %d." % int(cfg.aura_gain)
 		"spark":
 			return "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 they lose %d." % int(cfg.spark_loss)
 		"whisper":
+			if Rules.whisper_costs(s, act.by, act.key == "grasp"):
+				return "Your lowest die swaps for their highest before your roll is scored. Your roll would fall: it costs %d." % int(cfg.whisper_save_cost)
 			return "Your lowest die swaps for their highest before your roll is scored."
-		"allure":
-			var a: Dictionary = act.args
-			if a.has("pick_a") and a.has("pick_b"):
-				return "Both picked a %d: pick whose die you keep." % s.seats[a.a].last_roll[a.pick_a]
-			return "Pick two players who share a number. On a secret match you keep one die, else they swap."
+		"charm":
+			return "They lend you one of their dice %s." % loan_words(int(cfg.charm_rounds))
 	return ""
 
 
@@ -9096,11 +8706,9 @@ func _target_sentence(k: String) -> String:
 func _target_row_words(k: String, i: int, info: Dictionary) -> String:
 	if info.has("why"):
 		return str(info.why)
-	if info.get("picked", false):
-		return "Picked"
 	var q = s.seats[i]
 	var sup: int = int(s.cfg.superiority_loss) if q.sin == "pride" and q.armed and not q.purgatory else 0
-	if sup > 0 and k != "allure":
+	if sup > 0:
 		return "Superiority: %s lose%s %d too" % (["you", "", sup] if act.by == s.turn else [sin_name(act.by), "s", sup])
 	match k:
 		"strike":
@@ -9108,11 +8716,13 @@ func _target_row_words(k: String, i: int, info: Dictionary) -> String:
 		"deal":
 			return "Pay %d or lend a die" % int(s.cfg.deal_pay)
 		"bite":
-			return "Take %d" % mini(int(s.cfg.bite_steal), q.points)
+			return "Take %d" % Rules.bite_steal_for(s, act.by, i)
 		"aura":
 			return "Slowed next turn"
-	# Spark, Whisper, Allure and the rest: the words the windows' badges have said since Stage 7e (Reroll 6, +60: your 1
-	# for 6, Shares a 2), capitalized
+		"charm":
+			return "Lend you a die"
+	# Spark, Whisper and the rest: the words the windows' badges have said since Stage 7e (Reroll 6, +60: your 1 for 6),
+	# capitalized
 	var bw := str(info.get("badge", ""))
 	return bw.left(1).to_upper() + bw.substr(1)
 
@@ -9593,8 +9203,6 @@ func _master_kind(i: int) -> String:
 		return "watch" if p.purgatory else ""
 	if last_r.is_empty():
 		return ""
-	if not last_r.get("tithe", []).is_empty() and seen_tithe != s.turn_count:
-		return "tithe"   # Stage 10d2: he rises for his tithe (and, if it falls, stays for the fall)
 	if p.purgatory and s.phase == Rules.END:
 		if roll_purg:
 			return "fail" if seen_escape != s.turn_count else ""
