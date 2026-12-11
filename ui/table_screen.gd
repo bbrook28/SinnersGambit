@@ -4790,6 +4790,8 @@ func _page_turn() -> void:
 		title.text = _armed_hint()
 	if cost_line != "" and act.is_empty():
 		title.text = cost_line   # a free attack's cost changed: why (Stage 10b4)
+	var free_said: String = cost_line if free_head and act.is_empty() else ""
+	title.set_meta("free_key", free_key)
 	cost_line = ""
 	if card_hint != "":
 		title.text = card_hint   # the card is the instruction: the hint says what happened
@@ -4839,6 +4841,8 @@ func _page_turn() -> void:
 		cover.position = (ctl.position - lay.table.position) * pt_k
 		cover.size = ctl.size * pt_k
 		_after(reveal_at, _reveal_now.bind(page_gen))
+	if free_said != "" and title.text == free_said:
+		_free_head()   # Stage 11d3: FREE ATTACKS over the hint's why
 	if turn_start_due:
 		turn_start_due = false
 		_turn_start(ui)
@@ -6639,6 +6643,14 @@ func _cost_change(key: String, tok: Button) -> void:
 		return
 	cost_line = free_why(key)
 	tok.set_meta("cost_flash", true)
+	if free and not was:
+		# Stage 11d3 (Ben's card "Only on a change (Rec.)"): paid to free: the gold glow with embers, FREE ATTACKS over why
+		cost_line = free_line(key)
+		free_head = true
+		free_key = key
+		if animate:
+			_free_glow(tok)
+		return
 	if motion_held():
 		return
 	var tw := tok.create_tween()
@@ -9999,6 +10011,76 @@ func _final_open_start() -> void:
 			sp.t = T / 1.3
 	update.call(0.0)
 	_drive(moment_layer, FINAL_OPEN_S, update)
+
+
+# ---- 5. Free attacks (Ben's card "Only on a change (Rec.)": when a token goes from paid to free, never at the awakening)
+
+## The hint's second line when an attack has just gone free (the mock's "Final round: Strike costs nothing this turn.").
+## short: the same in fewer words ("Final round: Superiority is free."), where the mock's do not fit the hint's one line.
+func free_line(key: String, short := false) -> String:
+	var name: String = SHORT.get(key, Sins.ability_name(key))
+	var why: String = "Final round" if Rules.final_leader(s) >= 0 else "Within %d of the leader" % int(s.cfg.get("free_gap", 150))
+	return "%s: %s %s." % [why, name, "is free" if short else "costs nothing this turn"]
+
+
+## The token glows gold once (a sine pulse over FREE_GLOW_S) with embers over 0.6 s, once the roll has landed. Reduce
+## Motion: the glow alone.
+func _free_glow(tok: Button) -> void:
+	var gen := page_gen
+	var go := func():
+		if gen != page_gen or not is_instance_valid(tok) or not tok.is_inside_tree():
+			return
+		_moment()
+		var inv: Transform2D = moment_layer.get_global_transform().affine_inverse()
+		var g: Rect2 = tok.get_global_rect()
+		var r := Rect2(inv * g.position, g.size)
+		var reach: float = 12.0 * pt_k
+		var glow := Moments.PillGlow.new()
+		glow.col = Color(1.0, 214.0 / 255.0, 120.0 / 255.0)
+		glow.k = pt_k
+		glow.inner = 0.4
+		glow.set_meta("free_glow", true)
+		moment_layer.add_child(glow)
+		glow.position = r.position - Vector2(reach, reach)
+		glow.size = r.size + Vector2(reach, reach) * 2.0
+		var sp: Control = null
+		if not reduce_motion:
+			sp = Moments.Sparks.new()
+			sp.count = 10
+			sp.dot = 1.8 * pt_k
+			sp.rise = 18.0 * pt_k
+			sp.seed = 21
+			moment_layer.add_child(sp)
+			sp.position = Vector2(r.get_center().x - r.size.x * 0.45, r.position.y - 20.0 * pt_k)
+			sp.size = Vector2(r.size.x * 0.9, 30.0 * pt_k)
+		var update := func(T: float) -> void:
+			glow.a = 0.0 if T >= FREE_GLOW_S else sin(T / FREE_GLOW_S * PI)
+			if sp != null:
+				sp.a = maxf(0.0, 1.0 - T / 0.6)
+				sp.t = T / 0.6
+		update.call(0.0)
+		_drive(moment_layer, maxf(FREE_GLOW_S, 0.6), update)
+	if reveal_at > 0.0:
+		_after(reveal_at, go)
+	else:
+		get_tree().process_frame.connect(go, CONNECT_ONE_SHOT)   # the row is laid out by then
+
+
+## Puts "FREE ATTACKS" (Cinzel Bold 13, gold) over the hint's line, which says why (the mock's two lines).
+func _free_head() -> void:
+	var r: Rect2 = lay.hint
+	var hd := _cinzel_label("FREE ATTACKS", 13, GOLD, true)
+	hd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hd.set_meta("free_head", true)
+	# the hint keeps its rect (no board piece moves); its line sits at the rect's foot and the head over it
+	_put(title.get_parent(), hd, Rect2(r.position.x, r.position.y + 2.0, r.size.x, 18.0))
+	title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	if title.get_line_count() > 1:
+		var key := str(title.get_meta("free_key", ""))
+		title.text = free_line(key, true)   # one line under the head: the shorter words
+		if title.get_line_count() > 1:
+			push_error("the hint: '%s' wraps under FREE ATTACKS" % title.text)
 
 
 # ---- Stage 8b: the Master owns Purgatory (build/main_screen/master_purgatory.md, Ben's cards after Stage 6b) ----

@@ -398,7 +398,7 @@ func test_win() -> void:
 	tap("ready")
 	tap("roll")
 	check("1000 is no win on the spot (0.25.0): the gold banner FINAL ROUND · BEAT 1000, and the turn goes on (%s / %s)" % [h.final_label.text, h.title.text],
-		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_label.text.ends_with("BEAT 1000") and h.final_label.text.begins_with("FINAL") and h.title.text == "Vengeful Strike is free: it is the final round." and can_tap("pass"))
+		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_label.text.ends_with("BEAT 1000") and h.final_label.text.begins_with("FINAL") and h.title.text == "Final round: Strike costs nothing this turn." and h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
 	h._refresh()
 	check("Stage 10b4, quick win 3: the cost line is said once; the next redraw says the hint again (%s)" % h.title.text, h.title.text == "You hold the score to beat.")
 	tap("pass")

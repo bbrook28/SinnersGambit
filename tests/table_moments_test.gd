@@ -13,6 +13,7 @@ func _initialize() -> void:
 		test_hit,
 		test_cross,
 		test_final_open,
+		test_free,
 	])
 
 
@@ -230,3 +231,24 @@ func test_final_open() -> void:
 		_game_release()
 		h._refresh()
 		check("11d3 FINAL ROUND opening: once a turn", h.moment_layer.get_children().filter(func(x): return x.has_meta("final_open_line")).is_empty())
+
+
+## Free attacks: the glow and the hint when a token goes from paid to free (Ben's card "Only on a change (Rec.)").
+func test_free() -> void:
+	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	give(0, 400)
+	give(1, 700)
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	check("11d3 free: more than 150 behind, Strike costs (%s), no glow" % words("strike"), not words("strike").contains("Free") and h.moment_layer.get_children().filter(func(c): return c.has_meta("free_glow")).is_empty())
+	tap("roll")
+	await _game_step(h.reveal_at + 0.05)
+	var glow: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("free_glow"))
+	await _game_step(0.2)
+	var g_mid: float = glow[0].a if not glow.is_empty() else -1.0
+	await _game_step(0.5)
+	var head: Array = h.title.get_parent().get_children().filter(func(c): return c.has_meta("free_head"))
+	check("11d3 free: the roll brings Wrath within 150: the token glows once (%.2f, then %.2f), FREE ATTACKS over the why (%s / %s)" % [g_mid, glow[0].a if not glow.is_empty() else -1.0, head[0].text if not head.is_empty() else "-", h.title.text],
+		glow.size() == 1 and g_mid > 0.5 and glow[0].a == 0.0 and head.size() == 1 and head[0].text == "FREE ATTACKS" and h.title.text == "Within 150 of the leader: Strike costs nothing this turn." and words("strike").contains("Free"))
+	_game_release()
