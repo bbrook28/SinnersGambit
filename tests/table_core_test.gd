@@ -193,8 +193,11 @@ func test_target_rows() -> void:
 		var inside := true
 		for d in faces:
 			inside = inside and zone.grow(1.0).encloses(d.get_global_rect())
-		check("at %d: the 8-dice player is a target with the Bite's outcome, and all 8 dice sit inside the space under the plate (%s)" % [tall, words("target1")],
-			can_tap("target1") and words("target1") == "You 0, P2\u00a0−20" and faces.size() == 8 and inside)
+		# Stage 11g (Ben's card after 11f, "2 dice + '+N' (Rec.)"): at 4 players the row shows 2 dice and "+6"
+		var shown_d: int = faces.filter(func(c): return c.has_meta("face")).size()
+		var tag: Array = faces.filter(func(c): return c.has_meta("more"))
+		check("at %d: the 8-dice player is a target with the Bite's outcome; their row shows 2 dice and +6, inside the space under the plate (%s)" % [tall, words("target1")],
+			can_tap("target1") and words("target1") == "You 0, P2\u00a0−20" and shown_d == 2 and tag.size() == 1 and tag[0].text == "+6" and inside)
 		check("at %d: the window that cannot be picked is greyed, the reason on the target card's row (%s)" % [tall, row_words(2)], not can_tap("target2") and row_words(2).replace("\n", " ").contains("Not the last target twice")
 			and h.btn.sin2.get_meta("state") == "dimmed")
 		var lp := layout_problems()

@@ -64,15 +64,12 @@ func test_stage7e() -> void:
 	tap("pass")
 	tap("ready")
 	await frames()
-	var rival: Control = h.panels[0].roll
-	var ringed := 0
-	var waiting := 0
-	for d in rival.get_children():
-		if d.has_meta("waiting"):
-			waiting += 1
-		elif d.has_meta("ringed") or _metas(d, "ring").size() > 0:
-			ringed += 1
-	check("7e B2: on the next player's turn Wrath's old roll has no ringed die and the lent die waits in a slot (%d ringed, %d waiting)" % [ringed, waiting], waiting == 1 and _ringed_dice(rival) == 0)
+	# Stage 11g: at 4 players Wrath's 3 dice and the waiting slot are more than the row's 3, so the row shows 2 and "+2"
+	# (Ben's card after 11f, "2 dice + '+N' (Rec.)"); the seat's card shows them all, the slot included
+	var more: Array = h.panels[0].roll.get_children().filter(func(c): return c.has_meta("more")).map(func(c): return c.text)
+	var on_card: Array = await _seat_card_dice(0)
+	check("7e B2: on the next player's turn Wrath's old roll has no ringed die and the lent die waits in a slot, on the seat's card; the row says +2 (waiting, ringed: %s; %s)" % [str(on_card), str(more)],
+		on_card == [1, 0] and more == ["+2"])
 	for i in 3:
 		if i > 0:
 			tap("ready")
@@ -89,7 +86,7 @@ func test_stage7e() -> void:
 	tap("pass")
 	tap("ready")
 	await frames()
-	check("7e B2: and on the next player's turn Wrath's roll shows it ringed", _ringed_dice(h.panels[0].roll) == 1)
+	check("7e B2: and on the next player's turn Wrath's roll shows it ringed, on the seat's card (Stage 11g: the row is 2 and +2)", (await _seat_card_dice(0))[1] == 1)
 
 	# Stage 11a (Ben's card "The turn's total change (Rec.)"; it replaces 7e's B1, the roll's own value): the big number
 	# is the turn's total change after every change; the ledger spells each change out, then the total (Stage 8g)
@@ -1128,3 +1125,17 @@ func test_stage8b() -> void:
 		if c.has_meta("carved"):
 			rival = true
 	check("8b a held player's low dice are his carved dice in their row on another's turn (%s)" % str(rival), rival)
+
+
+## Stage 11g: the dice on seat i's card (its LAST ROLL row): opens the card, counts the dice waiting in a dashed slot and
+## the dice ringed as borrowed, closes the card. [waiting, ringed], or [-1, -1] with no such row.
+func _seat_card_dice(i: int) -> Array:
+	tap("sin%d" % i)
+	await process_frame
+	var cd: Array = h.seat_card.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("seat_card_dice"))
+	var out := [-1, -1]
+	if cd.size() == 1:
+		out = [cd[0].get_children().filter(func(c): return c.has_meta("waiting")).size(), _ringed_dice(cd[0])]
+	tap("seat_close")
+	await frames()
+	return out

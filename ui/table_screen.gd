@@ -3791,6 +3791,12 @@ func _place(where: String) -> Rect2:
 					if c.has_meta("waiting"):
 						return c.get_global_rect()
 				var rr: Rect2 = row.get_global_rect()
+				# Stage 11g: a crowded row's dice past the "+N" tag form and leave at the tag (a die's square on its middle)
+				for c in row.get_children():
+					if c.has_meta("more") and not c.is_queued_for_deletion():
+						var tr: Rect2 = c.get_global_rect()
+						var sd: float = minf(rr.size.y, RIVAL_D * pt_k)
+						return Rect2(tr.get_center() - Vector2(sd, sd) / 2.0, Vector2(sd, sd))
 				if not kids.is_empty():
 					var last: Rect2 = kids[-1].get_global_rect()
 					var next := Rect2(last.position + Vector2(last.size.x + 3.0 * pt_k, 0.0), last.size)
@@ -5171,23 +5177,18 @@ func _seat_v2(i: int, focus: int) -> Control:
 					rolled_in += 1
 				else:
 					waiting += 1
-	# Stage 11g step 1 (Ben's card after 11f, "A (Rec.)"): one row at RIVAL_D; more than fit are smaller in that row
+	# Stage 11g (Ben's cards after 11f, "A (Rec.)" and "2 dice + '+N' (Rec.)"): one row at RIVAL_D; a seat with more dice
+	# than fit shows the ones that fit less one, then "+N" for the rest (_more_tag); the seat's card shows them all
 	var n_all: int = faces.size() + waiting
-	var dpt := RIVAL_D
-	if n_all > 0 and n_all * RIVAL_D + (n_all - 1) * RIVAL_GAP > c.dice.size.x:
-		dpt = floorf((c.dice.size.x - (n_all - 1) * RIVAL_GAP) / n_all)
-	for j in faces.size():
-		var dd := _die(faces[j], px(dpt))
-		if j >= faces.size() - rolled_in:
-			_ring(dd, BORROWED, maxi(1, px(1.5)))
-		elif _shown_purg(i) and int(faces[j]) <= int(s.cfg.low_max) and int(faces[j]) > 0:
-			_carve(dd, 1.0)   # Stage 8b: a held player's low dice are his carved dice in their row too
-			_ring(dd, PURG_EDGE, maxi(1, px(1.5)))
-		roll.add_child(dd)
-	for k in waiting:
-		var wd := _die(-1, px(dpt), -1, "")
+	var shown: int = rival_shown(n_all, c.dice.size.x)
+	for j in mini(shown, faces.size()):
+		roll.add_child(_rival_die(i, faces, j, rolled_in, RIVAL_D))
+	for k in clampi(shown - faces.size(), 0, waiting):
+		var wd := _die(-1, px(RIVAL_D), -1, "")
 		wd.set_meta("waiting", true)
 		roll.add_child(wd)
+	if shown < n_all:
+		roll.add_child(_more_tag(n_all - shown))
 	# the strip: Spark, a preview, a reason, a result or the seat's status; never on the art
 	var strip := _strip(i, info, focus)
 	_put(col, strip, Rect2(c.strip.position - o, c.strip.size))
@@ -5202,6 +5203,36 @@ func _seat_v2(i: int, focus: int) -> Control:
 	if i != focus:
 		later.append(_pop_dice.bind(i, faces, roll))
 	return col
+
+
+## How many of a seat's n rival dice its one row of w points shows (Stage 11g; Ben's card after 11f, "2 dice + '+N'
+## (Rec.)"): all n where they fit at RIVAL_D, else the number that fit less one, the last place going to the "+N" tag.
+## 3 fit at 4 players on the iPhones and the Max (84.3 wide), 4 at 2 and 3 players.
+static func rival_shown(n: int, w: float) -> int:
+	var fit: int = int(floor((w + RIVAL_GAP) / (RIVAL_D + RIVAL_GAP)))
+	return n if n <= fit else maxi(0, fit - 1)
+
+
+## Die j of seat i's last roll (faces) at dpt points, as its row shows it: the last rolled_in dice ringed as borrowed, a
+## held player's low dice carved with the Purgatory edge (Stage 8b). The seat row and the seat's card both use it.
+func _rival_die(i: int, faces: Array, j: int, rolled_in: int, dpt: float) -> Control:
+	var dd := _die(faces[j], px(dpt))
+	if j >= faces.size() - rolled_in:
+		_ring(dd, BORROWED, maxi(1, px(1.5)))
+	elif _shown_purg(i) and int(faces[j]) <= int(s.cfg.low_max) and int(faces[j]) > 0:
+		_carve(dd, 1.0)   # Stage 8b: a held player's low dice are his carved dice in their row too
+		_ring(dd, PURG_EDGE, maxi(1, px(1.5)))
+	return dd
+
+
+## The "+N" tag that ends a crowded seat row (Stage 11g): Garamond 16 in bone, on the dice's line, as tall as a die.
+func _more_tag(n: int) -> Label:
+	var l := _garamond_label("+%d" % n, 16, BONE)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.custom_minimum_size = Vector2(0, px(RIVAL_D))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_meta("more", n)
+	return l
 
 
 ## The Sin window (v2): the art masked to its arch, no square frame; the state is drawn as an arch outline.
@@ -8898,6 +8929,36 @@ func _fill_seat_card() -> void:
 	col.add_child(_wpt(_pb_text(sub, MUTED), inner - 76.0))
 	all.append_array([nm.text, sub])
 	v.add_child(head)
+	# Stage 11g: every die of their last roll (and a lent die waiting for them), as their row shows it, wrapping; the row
+	# itself shows at most what fits, then "+N" (Ben's card after 11f, "2 dice + '+N' (Rec.)": "the full set is on the
+	# seat's card"). The seat card had no dice before.
+	var faces: Array = p.last_roll
+	var rolled_in := 0
+	var waiting := 0
+	for l in s.loans:
+		if l.taker == i:
+			if l.get("rolled", false):
+				rolled_in += 1
+			else:
+				waiting += 1
+	if faces.size() + waiting > 0:
+		var blk := VBoxContainer.new()
+		blk.add_theme_constant_override("separation", px(4))
+		blk.add_child(_wpt(_pb_title("LAST ROLL", Kit.ink("label"), 13.0), inner))
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", px(RIVAL_GAP))
+		flow.add_theme_constant_override("v_separation", px(RIVAL_GAP))
+		flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flow.set_meta("seat_card_dice", true)
+		for j in faces.size():
+			flow.add_child(_rival_die(i, faces, j, rolled_in, RIVAL_D))
+		for k in waiting:
+			var wd := _die(-1, px(RIVAL_D), -1, "")
+			wd.set_meta("waiting", true)
+			flow.add_child(wd)
+		blk.add_child(flow)
+		v.add_child(blk)
+		all.append("LAST ROLL " + " ".join(faces.map(func(f): return str(f))))
 	for sec in [["NOW", _seat_now(i)], ["SINCE THEIR LAST TURN", news[i] if i < news.size() else []]]:
 		if sec[1].is_empty():
 			continue

@@ -8,6 +8,7 @@ extends "res://tests/table_base.gd"
 func _initialize() -> void:
 	await run("stage11g_test", [
 		test_seat_row,
+		test_crowded,
 	])
 
 
@@ -47,4 +48,62 @@ func test_seat_row() -> void:
 				var wr: Rect2 = Rect2(f.cols[2].strip.position * h.pt_k, f.cols[2].strip.size * h.pt_k)
 				check("11g %s %dp: Spark's button is up, 44 pt tall (%.1f) in Wrath's strip" % [dev, n, sb.size.y / h.pt_k],
 					sb.has_area() and sb.size.y / h.pt_k >= 44.0 - 0.05 and absf(sb.size.y - wr.size.y) < 1.0)
+	TableScreen.fake_device = ""
+
+
+## Step 2 (Ben's card "2 dice + '+N' (Rec.)"): "a seat with more rival dice than fit a row at today's size shows the ones
+## that fit less one, then a '+N' tag (Garamond, bone, on the dice's line); the full set is on the seat's card." Seat 1 (P1,
+## Gluttony) is a rival on P2's turn, with 3, 4, 6 and 9 dice, at 2, 3 and 4 players, on the supported phones.
+func test_crowded() -> void:
+	for dev in TableScreen.SUPPORTED:
+		for n in [2, 3, 4]:
+			for k in [3, 4, 6, 9]:
+				var faces: Array = [6, 5, 4, 3, 2, 1, 6, 5, 4].slice(0, k)
+				await table_at(dev, 1, [4, 5, 6], ["gluttony", "lust", "wrath", "pride"].slice(0, n), func(): h.s.seats[0].last_roll = faces.duplicate())
+				await process_frame
+				var row: Control = h.panels[0].roll
+				var fit: int = int(floor((h.lay.cols[0].dice.size.x + 3.0) / 27.0))
+				var want_dice: int = k if k <= fit else fit - 1
+				var dice: Array = row.get_children().filter(func(c): return c.has_meta("face"))
+				var tags: Array = row.get_children().filter(func(c): return c.has_meta("more"))
+				var rr: Rect2 = row.get_global_rect().grow(0.5)
+				var inside := true
+				var line_ok := true
+				var size_ok := true
+				for d in dice:
+					inside = inside and rr.encloses(d.get_global_rect())
+					size_ok = size_ok and absf(d.size.x / h.pt_k - 24.0) < 0.6
+				var tag_ok: bool = k <= fit and tags.is_empty()
+				if k > fit:
+					tag_ok = false
+					if tags.size() == 1 and not dice.is_empty():
+						var t: Label = tags[0]
+						var tr: Rect2 = t.get_global_rect()
+						inside = inside and rr.encloses(tr)
+						line_ok = absf(tr.get_center().y - dice[0].get_global_rect().get_center().y) < 1.0
+						var fs: int = t.get_theme_font_size("font_size")
+						var fnt: Font = t.get_theme_font("font")
+						tag_ok = t.text == "+%d" % (k - want_dice) and absf(fs / h.pt_k - 16.0) < 0.6 \
+							and fnt != null and str(fnt.get_font_name()).contains("Garamond") \
+							and t.get_theme_color("font_color").is_equal_approx(h.BONE)
+				check("11g crowded %s %dp, %d dice (%d fit): %d dice of 24 shown%s, in the row, on its line" % [dev, n, k, fit, dice.size(), (" and " + tags[0].text) if not tags.is_empty() else ""],
+					dice.size() == want_dice and tag_ok and inside and line_ok and size_ok)
+				# the seat's card: every die, at the row's size
+				tap("sin0")
+				await process_frame
+				var cd: Array = h.seat_card.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("seat_card_dice"))
+				var all_in := 0
+				var card_ok := false
+				if cd.size() == 1:
+					var fl: Control = cd[0]
+					var ds: Array = fl.get_children().filter(func(c): return c.has_meta("face"))
+					all_in = ds.size()
+					var faces_seen: Array = ds.map(func(c): return int(c.get_meta("face")))
+					var on_screen := true
+					var scr: Rect2 = h.get_global_rect().grow(0.5)
+					for d in ds:
+						on_screen = on_screen and scr.encloses(d.get_global_rect()) and d.is_visible_in_tree()
+					card_ok = faces_seen == faces and on_screen
+				check("11g crowded %s %dp, %d dice: the seat's card shows all %d (%d), on the screen (%s)" % [dev, n, k, k, all_in, h.seat_words.substr(0, 80)],
+					card_ok and h.seat_words.contains("LAST ROLL " + " ".join(faces.map(func(f): return str(f)))))
 	TableScreen.fake_device = ""
