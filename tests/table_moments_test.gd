@@ -12,6 +12,7 @@ func _initialize() -> void:
 		test_awaken_holds,
 		test_hit,
 		test_cross,
+		test_final_open,
 	])
 
 
@@ -209,3 +210,23 @@ func test_cross() -> void:
 	tap("ready")
 	tap("roll")
 	check("11d3 crossing, motion off: the plank at once, no Master", h.final_box.visible and h.cross_node == null and not h.cross_hold)
+
+
+## FINAL ROUND opening each remaining turn, with the lead and tie lines (Ben's card "Lead / tie lines (Rec.)").
+func test_final_open() -> void:
+	for c in [[500, 1040, "Your last turn. Beat 1040 (Player 2) to win."], [1060, 1040, "Your last turn. You lead with 1060. Hold on."], [1040, 1040, "Your last turn. Level with Player 2 at 1040. Beat it to win."]]:
+		await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+		h.s.seats[0].points = c[0]
+		h.s.seats[1].points = c[1]
+		h.animate = true
+		h._refresh()
+		tap("ready")
+		var line_l: Array = h.moment_layer.get_children().filter(func(x): return x.has_meta("final_open_line"))
+		await _game_step(0.5)
+		var a_mid: float = line_l[0].modulate.a if not line_l.is_empty() else -1.0
+		await _game_step(0.9)
+		check("11d3 FINAL ROUND opening (%d vs %d): \"%s\", up at 0.5 s (%.2f), gone by 1.4 s (%.2f), the plank stays" % [c[0], c[1], line_l[0].text if not line_l.is_empty() else "-", a_mid, line_l[0].modulate.a if not line_l.is_empty() else -1.0],
+			line_l.size() == 1 and line_l[0].text == c[2] and a_mid == 1.0 and line_l[0].modulate.a == 0.0 and h.final_box.visible and h.score_label.self_modulate.a == 1.0)
+		_game_release()
+		h._refresh()
+		check("11d3 FINAL ROUND opening: once a turn", h.moment_layer.get_children().filter(func(x): return x.has_meta("final_open_line")).is_empty())

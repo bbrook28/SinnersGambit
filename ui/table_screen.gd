@@ -4845,6 +4845,8 @@ func _page_turn() -> void:
 	# Stage 11d3: the awakening on a player's first turn of round 2, else FINAL ROUND opening a turn of the final round
 	if _awaken_on():
 		_awaken_start()
+	elif _final_open_on():
+		_final_open_start()
 
 
 var turn_start_due := false   # "I'm Player n" was tapped: the next turn page plays the turn start
@@ -9934,6 +9936,69 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 					c.queue_free()
 			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			title.text = h)
+
+
+# ---- 4. FINAL ROUND opening each remaining turn
+
+## The line under FINAL ROUND as a turn opens in the final round: the turn player holding the top score alone, level
+## with another, or behind (Ben's card "Lead / tie lines (Rec.)"; the mock's "Your last turn. Beat 1040 (Player 2) to win.").
+func final_open_line() -> String:
+	var me = s.seats[s.turn]
+	var w := Rules.final_leader(s)
+	var top: int = s.seats[w].points
+	if not me.purgatory and me.points == top:
+		for j in s.seats.size():
+			var q = s.seats[j]
+			if j != s.turn and not q.purgatory and q.points == top:
+				return "Your last turn. Level with %s at %d. Beat it to win." % [seat_name(j), top]
+		return "Your last turn. You lead with %d. Hold on." % top
+	return "Your last turn. Beat %d (%s) to win." % [top, seat_name(w)]
+
+
+func _final_open_on() -> bool:
+	return animate and view == "turn" and s.phase == Rules.FATE and Rules.final_leader(s) >= 0 and final_open_seen != s.turn_count and not _awaken_on()
+
+
+## The felt darkened (0.9), FINAL ROUND in gold leaf 40 and its line (Garamond 20) in over 0.25 s, held to 1.0 s, then
+## out by 1.3 s shrinking to 0.6 (Reduce Motion: no shrink); embers.
+func _final_open_start() -> void:
+	final_open_seen = s.turn_count
+	_moment()
+	var moves: bool = not reduce_motion
+	var gen := page_gen
+	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
+	wash.most = 0.9
+	wash.radius = 12.0 * pt_k
+	var top: float = _block_top(40.0 * 1.2 + 8.0 + 56.0)
+	var title_l := _moment_title("FINAL ROUND", 40.0, top)
+	var line_l := _moment_line(final_open_line(), 20.0, BONE, top + 40.0 * 1.2 + 8.0, 56.0)
+	line_l.set_meta("final_open_line", true)
+	var sp: Control = null
+	if moves:
+		sp = _moment_piece(Moments.Sparks.new(), Rect2(lay.table.get_center().x - 140.0, top - 10.0, 280.0, 70.0))
+		sp.count = 16
+		sp.dot = 1.8 * pt_k
+		sp.rise = 26.0 * pt_k
+		sp.seed = 5
+	var holds_header: bool = master_rise == null or not is_instance_valid(master_rise)
+	var update := func(T: float) -> void:
+		if gen != page_gen:
+			return
+		var a: float = _inout(T, 0.0, 0.25, 1.0, 0.3)
+		wash.a = a
+		title_l.modulate.a = a
+		line_l.modulate.a = a
+		if holds_header:
+			_hide_header(a)
+		if moves:
+			var sc: float = 1.0 - 0.4 * clampf((T - 1.0) / 0.3, 0.0, 1.0)
+			for n in [title_l, line_l]:
+				n.pivot_offset = n.size / 2.0
+				n.scale = Vector2.ONE * sc
+			sp.a = a
+			sp.t = T / 1.3
+	update.call(0.0)
+	_drive(moment_layer, FINAL_OPEN_S, update)
 
 
 # ---- Stage 8b: the Master owns Purgatory (build/main_screen/master_purgatory.md, Ben's cards after Stage 6b) ----
