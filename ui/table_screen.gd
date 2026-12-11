@@ -1996,6 +1996,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		if flash.has(g):
 			keep_flash[g] = flash[g]
 	flash = {}
+	hit_due = {}
 	for i in s.seats.size():
 		if i == by and by == s.turn:
 			continue
@@ -2003,6 +2004,8 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		var d: int = s.seats[i].points - pts[i] - int(paid.get(i, 0))
 		if d != 0:
 			bits.append(MatchLog.signed(d))
+		if d < 0 and i != by and i != s.turn:
+			hit_due[i] = d   # Stage 11d3: the hit, on a loss only (a gain keeps the gold plate flash)
 		if s.seats[i].dice < dice_before[i]:
 			bits.append("Lent a die to %s" % seat_tag(by) if k == "strike" or k == "deal" else "Die taken")
 		if r.get("target", -1) == i:
@@ -2388,6 +2391,13 @@ func _show_points(i: int, to: int) -> void:
 	seen_points[i] = to
 	_moment()   # a plate's count
 	var from := was
+	if hit_due.has(i) and to < was:
+		# Stage 11d3, the hit: the plate counts down over HIT_COUNT_S in red, then bone
+		lbl.modulate = Color(1.0, 0.36, 0.34)
+		var th := lbl.create_tween()
+		th.tween_method(func(v: float): lbl.text = str(int(round(v))), float(from), float(to), HIT_COUNT_S)
+		th.tween_property(lbl, "modulate", Color.WHITE, 0.1)
+		return
 	lbl.modulate = Color(1.0, 0.85, 0.45) if to > was else Color(1.0, 0.5, 0.45)
 	var t := lbl.create_tween().set_parallel(true)
 	t.tween_method(func(v: float): lbl.text = str(int(round(v))), float(from), float(to), ANIM_POINTS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -3582,6 +3592,8 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 func _effects() -> void:
 	var pending := flies
 	flies = []
+	var hits := hit_due
+	hit_due = {}
 	var supply_changed: bool = seen_supply >= 0 and s.supply != seen_supply
 	var supply_was := seen_supply
 	seen_supply = s.supply
@@ -3618,6 +3630,9 @@ func _effects() -> void:
 				seen_escape = s.turn_count
 				_moment()
 				_master_free(master_rise)
+	# Stage 11d3: the hit on each seat that lost points
+	for i in hits:
+		_hit_start(i, int(hits[i]))
 
 
 ## The rect of a place a die moves from or to.
@@ -9735,6 +9750,60 @@ func _awaken_card(fade: bool) -> void:
 	if fade:
 		pc.modulate.a = 0.0
 		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
+
+
+# ---- 2. The hit (a loss on another seat; a gain keeps the gold plate flash: Ben's card "Keep gold flash (Rec.)")
+
+## The hit on seat i for change (below 0): the window's rim and the plate glow red, fading over HIT_GLOW_S; the plate
+## counts down over HIT_COUNT_S in red (_show_points); the change floats up HIT_RISE_PT from over the plate's score over
+## HIT_FLOAT_S, fading from 0.55 of it; the strip's words come in at HIT_STRIP_AT. Reduce Motion: no float rise.
+func _hit_start(i: int, change: int) -> void:
+	if i >= panels.size() or not panels[i].has("window"):
+		return
+	_moment()
+	var c: Dictionary = lay.cols[i]
+	var rim: Control = _moment_piece(Moments.RimGlow.new(), c.window)
+	rim.col = DANGER
+	var pr: Rect2 = Rect2(c.plate.position, c.plate.size).grow(10.0)
+	var glow: Control = _moment_piece(Moments.PillGlow.new(), pr)
+	glow.col = DANGER
+	glow.inner = 0.6
+	var amount := _cinzel_label(MatchLog.signed(change), 20, DANGER, true)
+	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	amount.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	amount.set_meta("hit_amount", i)
+	amount.modulate.a = 0.0
+	moment_layer.add_child(amount)
+	var strip: Control = panels[i].get("strip")
+	if strip != null and is_instance_valid(strip):
+		strip.modulate.a = 0.0
+	var pts_lbl: Control = panels[i].get("points")
+	var gen := page_gen
+	var home := {}
+	var update := func(T: float) -> void:
+		if gen != page_gen:
+			return
+		var a: float = maxf(0.0, 1.0 - T / HIT_GLOW_S)
+		rim.a = a
+		glow.a = a
+		if home.is_empty() and pts_lbl != null and is_instance_valid(pts_lbl) and pts_lbl.is_inside_tree():
+			# over the plate's score (laid out by now): the label's middle, 24 pt over its top (the mock)
+			var g: Rect2 = pts_lbl.get_global_rect()
+			var inv: Transform2D = moment_layer.get_global_transform().affine_inverse()
+			var at: Vector2 = inv * Vector2(g.get_center().x, g.position.y)
+			var w: float = 120.0 * pt_k
+			amount.size = Vector2(w, 30.0 * pt_k)
+			home["x"] = at.x - w / 2.0
+			home["y"] = at.y - 24.0 * pt_k - amount.size.y / 2.0
+		if not home.is_empty():
+			var rise: float = 0.0 if reduce_motion else minf(1.0, T / HIT_FLOAT_S) * HIT_RISE_PT * pt_k
+			amount.position = Vector2(home.x, home.y - rise)
+			amount.modulate.a = 1.0 if T < 0.55 * HIT_FLOAT_S / 0.9 else maxf(0.0, 1.0 - (T - 0.55 * HIT_FLOAT_S / 0.9) / (0.4 * HIT_FLOAT_S / 0.9))
+		if strip != null and is_instance_valid(strip):
+			strip.modulate.a = clampf((T - HIT_STRIP_AT) / 0.15, 0.0, 1.0)
+	update.call(0.0)
+	_drive(moment_layer, HIT_STRIP_AT + 0.15, update)
 
 
 # ---- Stage 8b: the Master owns Purgatory (build/main_screen/master_purgatory.md, Ben's cards after Stage 6b) ----

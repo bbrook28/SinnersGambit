@@ -10,6 +10,7 @@ func _initialize() -> void:
 		test_awaken,
 		test_awaken_held_and_greed,
 		test_awaken_holds,
+		test_hit,
 	])
 
 
@@ -138,3 +139,33 @@ func test_awaken_holds() -> void:
 		_pieces("Flare").is_empty() and _pieces("Sparks").is_empty() and name_l[0].position.y == y0 and name_l[0].modulate.a > 0.5 and h.btn.spark.scale == Vector2.ONE)
 	_game_release()
 	TableScreen.rules_over = {"abilities_round": 1}
+
+
+## The hit: a loss only (Ben's card "Keep gold flash (Rec.)").
+func test_hit() -> void:
+	await screen([6, 6, 5], 1, false, ["wrath", "lust", "gluttony", "pride"])
+	give(0, 400)
+	give(1, 500)
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	await _game_wait(h.reveal_at + h.SCORE_COUNT + 0.1)
+	tap("strike")
+	tap("target1")
+	tap("choose_points")
+	var amount: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_amount"))
+	var strip: Control = h.panels[1].strip
+	check("11d3 hit: Player 2's window rim and plate glow red (%d, %d), the strip's words wait (%.2f), the plate counts in red (%s)" % [_pieces("RimGlow").size(), _pieces("PillGlow").size(), strip.modulate.a, str(h.panels[1].points.modulate)],
+		_pieces("RimGlow").size() == 1 and _pieces("PillGlow").size() == 1 and strip.modulate.a == 0.0 and h.panels[1].points.modulate.g < 0.5 and amount.size() == 1 and amount[0].text == "−50")
+	await _game_step(1 / 60.0)
+	var y0: float = amount[0].position.y
+	await _game_step(0.3)
+	var mid := int(h.panels[1].points.text)
+	check("11d3 hit at 0.3 s: the plate counting down (%d), −50 rising (%.1f px) and shown (%.2f), the glow fading (%.2f)" % [mid, y0 - amount[0].position.y, amount[0].modulate.a, _pieces("RimGlow")[0].a],
+		mid < 500 and mid > 450 and amount[0].position.y < y0 and amount[0].modulate.a == 1.0 and _pieces("RimGlow")[0].a < 0.6)
+	await _game_step(0.9)
+	check("11d3 hit at 1.2 s: 450 in bone, −50 gone (%.2f), the strip's words in (%.2f), the glow out" % [amount[0].modulate.a, strip.modulate.a],
+		h.panels[1].points.text == "450" and h.panels[1].points.modulate == Color.WHITE and amount[0].modulate.a == 0.0 and strip.modulate.a == 1.0 and _pieces("RimGlow")[0].a == 0.0)
+	_game_release()
+	check("11d3 hit: none on the player who struck", amount.size() == 1 and int(amount[0].get_meta("hit_amount")) == 1)
