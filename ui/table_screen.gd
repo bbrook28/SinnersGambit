@@ -9913,12 +9913,41 @@ func cross_line(w: int, pts: int) -> String:
 	return first + " %s %s one last turn." % [_names_said(left), "gets" if left.size() == 1 else "each get"]
 
 
-## The hint after it: the mock's "Players 2, 3 and 4 each get one last turn to beat 1040." ("" when no one is left).
-func cross_hint(pts: int) -> String:
+## Who still plays, for the hint: "Players 2, 3 and 4" when every one of them has the default name, else the names as
+## the cards join them ("Ann, Player 3 and Bo").
+func _players_said(seats_in: Array) -> String:
+	var plain := seats_in.all(func(i): return str(player_names[i] if i < player_names.size() else "").strip_edges() == "")
+	if not plain or seats_in.size() <= 1:
+		return _names_said(seats_in)
+	var n: Array = seats_in.map(func(i): return str(i + 1))
+	return "Players " + ", ".join(n.slice(0, -1)) + " and " + str(n[-1])
+
+
+## The hint after it, one line (Ben's card "Fix all three (Rec.)"): the mock's "Players 2, 3 and 4 each get one last turn
+## to beat 1040." ("" when no one is left). The longer forms first; fits(text) says whether a form fits the hint's one
+## line, and the first that fits is used (the last, the shortest, if none does).
+func cross_hint(pts: int, fits := Callable()) -> String:
 	var left := _turns_left()
 	if left.is_empty():
 		return ""
-	return "%s %s one last turn to beat %d." % [_names_said(left), "gets" if left.size() == 1 else "each get", pts]
+	var who := _players_said(left)
+	var forms: Array = ["%s %s one last turn to beat %d." % [who, "gets" if left.size() == 1 else "each get", pts],
+		"%s: one last turn to beat %d." % [who, pts],
+		("One last turn to beat %d." if left.size() == 1 else "One last turn each to beat %d.") % pts]
+	if fits.is_valid():
+		for f in forms:
+			if fits.call(f):
+				return f
+	return forms[0] if not fits.is_valid() else forms[-1]
+
+
+## Whether words fit the hint's one line (its own font, size and width).
+func hint_fits(words: String) -> bool:
+	if title == null or not is_instance_valid(title):
+		return true
+	var f: Font = title.get_theme_font("font")
+	var fs: int = title.get_theme_font_size("font_size")
+	return f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= title.size.x
 
 
 ## When the count has landed (or, on an escape roll, when the escape has played: Ben's card "FREE, then FINAL (Rec.)"):
@@ -9985,14 +10014,16 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 			_final_banner()
 			final_box.modulate.a = 0.0
 			final_box.create_tween().tween_property(final_box, "modulate:a", 1.0, 0.25)
-		var h := cross_hint(pts)
+		var h := cross_hint(pts, hint_fits)
 		if h != "" and title != null and is_instance_valid(title) and act.is_empty():
 			# the hint says who still plays; a FREE ATTACKS head from this draw goes (its why is replaced)
 			for c in title.get_parent().get_children():
 				if c.has_meta("free_head"):
 					c.queue_free()
 			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			title.text = h)
+			title.text = h
+			if title.get_line_count() > 1:
+				push_error("the hint: '%s' wraps after crossing 1000" % h))
 
 
 # ---- 4. FINAL ROUND opening each remaining turn

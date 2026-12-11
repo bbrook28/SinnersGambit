@@ -262,7 +262,7 @@ func test_cross() -> void:
 	over += await _over_number(1.4)   # 2.6 s
 	check("11d3c crossing, frame by frame to 2.6 s: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
 	check("11d3 crossing at 2.6 s: the words gone (%.2f), the plank in (%s), the hint (%s), no FREE ATTACKS head under it" % [title_l[0].modulate.a, h.final_label.text, h.title.text],
-		title_l[0].modulate.a == 0.0 and h.final_box.visible and h.final_label.text.begins_with("FINAL") and h.title.text == "Player 2, Player 3 and Player 4 each get one last turn to beat 1000."
+		title_l[0].modulate.a == 0.0 and h.final_box.visible and h.final_label.text.begins_with("FINAL") and h.title.text == "Players 2, 3 and 4 each get one last turn to beat 1000." and h.title.get_line_count() == 1
 		and not h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.visible))
 	await _game_step(0.6)
 	check("11d3 crossing: he has gone back (%.2f), the big number back (%.2f)" % [h.cross_node.rise, h.score_label.self_modulate.a], h.cross_node.rise == 0.0 and h.score_label.self_modulate.a == 1.0)
