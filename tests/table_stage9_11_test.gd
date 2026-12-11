@@ -1138,20 +1138,41 @@ func test_stage11d1_round1() -> void:
 	TableScreen.rules_over = {}
 	await screen([6, 6, 4,  4, 1, 1], 1, false, ["gluttony", "sloth", "greed", "wrath"])
 	tap("ready")
-	check("11d1 round 1: abilities are asleep before the roll: Feast and Bite say Round 2 (%s / %s)" % [words("feast"), words("bite")], not can_tap("feast") and not can_tap("bite")
-		and words("feast") == "Feast · Round 2" and words("bite") == "Voracious Bite · Round 2" and h.Rules.block(h.s, "feast", {}) == h.Rules.asleep_text(h.s.cfg))
+	# Stage 11d2: the two ability slots are one plate, GLUTTONY AWAKENS / IN ROUND 2, with the round-1 hint lines
+	var plate_ok := func() -> String:
+		var b: Control = h.btn.get("asleep")
+		if b == null or not b.is_visible_in_tree():
+			return "no plate"
+		var buy: Control = h.btn.buy
+		var row: Rect2 = h.token_row.get_global_rect()
+		var want: float = 2.0 * buy.size.x + h.pt(8)
+		var seen: String = " / ".join(b.find_children("*", "Label", true, false).map(func(l): return l.text))
+		if h.btn.has("feast") or h.btn.has("bite") or absf(b.size.x - want) > h.pt(1.5) or absf(b.get_global_rect().position.x - row.position.x) > 0.5 or not b.disabled:   # the row rounds each share to whole pixels
+			return "plate %.1f wide (want %.1f), feast %s" % [b.size.x, want, str(h.btn.has("feast"))]
+		if seen != "GLUTTONY AWAKENS / IN ROUND 2":
+			return "words " + seen
+		return ""
+	await frames()
+	var why: String = plate_ok.call()
+	check("11d2 round 1: before the roll one plate across both ability slots, Buy a die beside it; the hint (%s / %s)" % [why, h.title.text], why == "" and not can_tap("asleep")
+		and h.title.text == "Round 1: roll your dice. Abilities open in round 2." and h.Rules.block(h.s, "feast", {}) == h.Rules.asleep_text(h.s.cfg) and words("asleep") == "Gluttony awakens in round 2")
 	tap("roll")
-	check("11d1 round 1: after the roll the abilities still say Round 2, buying works (%s / %s)" % [words("feast"), words("buy")], not can_tap("feast") and not can_tap("bite")
-		and words("feast") == "Feast · Round 2" and words("bite") == "Voracious Bite · Round 2" and can_tap("buy"))
+	await frames()
+	why = plate_ok.call()
+	check("11d2 round 1: after the roll the plate stays, buying works; the hint (%s / %s)" % [why, h.title.text], why == "" and can_tap("buy") and h.title.text == "Round 1: buy a die for 50, or end your turn.")
 	tap("buy")
 	check("11d1 round 1: a die bought (%d dice, %d points)" % [h.s.seats[0].dice, h.s.seats[0].points], h.s.seats[0].dice == 4 and h.s.seats[0].points == 160 - 50)
 	tap("pass")
 	tap("ready")
-	check("11d1 round 1: Slow Drip's token says Round 2 too (%s)" % words("drip"), not can_tap("drip") and words("drip") == "Slow Drip · Round 2")
+	check("11d2 round 1: Sloth's Slow Drip sleeps too: the plate (%s)" % words("asleep"), not h.btn.has("drip") and words("asleep") == "Sloth awakens in round 2")
 	tap("roll")
 	check("11d1 round 1: Slow Drip pays nothing in round 1: 4, 1, 1 scores 40 (%s)" % h.panels[1].points.text, h.panels[1].points.text == "40")
 	tap("pass")
-	turns(2)
+	tap("ready")
+	check("11d2 round 1: Greed's Tribute counts from round 1, so its tokens stay (%s / %s)" % [words("tribute"), str(h.btn.has("asleep"))], not h.btn.has("asleep") and words("tribute").begins_with("Tribute · ") and not can_tap("deal"))
+	tap("roll")
+	tap("pass")
+	turns(1)
 	tap("ready")
 	check("11d1 round 2: the round line says so", h.s.round_number == 2 and h.header.text.begins_with("ROUND 2"))
 	tap("roll")

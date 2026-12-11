@@ -3353,6 +3353,14 @@ func _hint_now(any_ability: bool) -> String:
 			return "%s's die joins %s roll. It goes back %s." % [seat_name(l.owner), "this" if s.phase == Rules.FATE else "your next", when]
 	if fl >= 0 and (s.phase == Rules.FATE or s.phase == Rules.GAMBIT):
 		return "You hold the score to beat." if need_to_win(s.turn) == 0 else "You need %d more to win." % need_to_win(s.turn)
+	# round 1 (Stage 11d2, the round-1 plate's two hint lines as mocked, lock_*.png): roll, then buy or end
+	if act.is_empty() and not Rules.awake(s):
+		if s.phase == Rules.FATE:
+			return "Round %d: roll your dice. Abilities open in round %d." % [s.round_number, int(s.cfg.abilities_round)]
+		if s.phase == Rules.GAMBIT:
+			if Rules.max_buy(s) > 0:
+				return "Round %d: buy a die for %d, or end your turn." % [s.round_number, int(s.cfg.die_cost)]
+			return "Round %d: end your turn." % s.round_number
 	# the next step, in plain words, every turn (Stage 10b4, polish audit quick win 1; it was round 1 only)
 	if act.is_empty():
 		if s.phase == Rules.FATE:
@@ -6256,7 +6264,9 @@ func _tokens() -> bool:
 	var any := false
 	var mine: bool = not act.is_empty() and act.by == s.turn
 	var slots: Array = []
-	if Sins.INFO.has(p.sin):
+	if Sins.INFO.has(p.sin) and _asleep_plate(s.turn):
+		slots.append(_awake_plate(s.turn))
+	elif Sins.INFO.has(p.sin):
 		for tk in ["t1", "t2"]:
 			var key: String = Sins.INFO[p.sin][tk].key
 			var name: String = Sins.ability_name(key)
@@ -6266,7 +6276,7 @@ func _tokens() -> bool:
 					# neither pays in Purgatory (game/rules.gd: tribute_seat, settle): the token says so in place of "Always on"
 					slots.append(_token(key, short, PASSIVE_OFF.replace(" in ", " in\n"), "passive", Callable(), name + " · " + PASSIVE_OFF, "%s: pays nothing while you are in Purgatory." % name))
 					continue
-				if key == "drip" and not Rules.awake(s):
+				if _sleeps(key) and not Rules.awake(s):
 					# Stage 11d1: round 1 is roll and buy only; Slow Drip sleeps with the rest (Tribute counts from round 1)
 					var asleep := _short(key, Rules.asleep_text(s.cfg))
 					slots.append(_token(key, short, asleep, "passive", Callable(), name + " · " + asleep, "%s: %s" % [name, Rules.asleep_text(s.cfg)]))
@@ -6330,6 +6340,60 @@ func _tokens() -> bool:
 	for b in slots:
 		token_row.add_child(b)
 	return any
+
+
+## Whether an ability sleeps until abilities open (Stage 11d1: round 1 is roll and buy only): every ability but an
+## always-on one, and Slow Drip of those (Tribute counts from round 1).
+static func _sleeps(key: String) -> bool:
+	return not Sins.PASSIVE.has(key) or key == "drip"
+
+
+## Round 1 (Stage 11d2; Ben's card "Round 1: B, one plate across both ability slots ("Wrath awakens in round 2"), with
+## the two hint lines as mocked", build/main_screen/stage11c/mockups/lock_*.png): while abilities sleep, the Sin's two
+## ability slots are one plate, unless one of its two is live (Greed's Tribute counts from round 1: its tokens stay as
+## they are; a question for Ben in build/main_screen/handoff_stage_11d2.md).
+func _asleep_plate(i: int) -> bool:
+	if Rules.awake(s) or not Sins.INFO.has(s.seats[i].sin):
+		return false
+	for tk in ["t1", "t2"]:
+		if not _sleeps(str(Sins.INFO[s.seats[i].sin][tk].key)):
+			return false
+	return true
+
+
+## The round-1 plate: the kit's rimless wood (not a button, as an "Always on" token), "WRATH AWAKENS" in gold label ink
+## over "IN ROUND 2" warm muted, Cinzel Bold 13, as wide as the two slots it takes and the gap between them.
+func _awake_plate(i: int) -> Button:
+	var round_n := int(s.cfg.abilities_round)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.disabled = true
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# two slots and their gap against one slot (Buy a die): the row is three slots px(8) apart, in the row's own pixels
+	var gap: float = px(8)
+	var one: float = (lay.tokens.size.x * pt_k - 2.0 * gap) / 3.0
+	b.size_flags_stretch_ratio = (2.0 * one + gap) / one
+	b.custom_minimum_size = Vector2(0, lay.tokens.size.y * pt_k)
+	Kit.button(b, "inset_wood", lay.tokens.size.y * pt_k, null, false, true)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", px(2))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var name := sin_name(i)
+	for pair in [["%s AWAKENS" % name.to_upper(), Kit.ink("label")], ["IN ROUND %d" % round_n, MUTED]]:
+		var l := _cinzel_label(pair[0], 13, pair[1], true)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	b.gui_input.connect(_on_token_input.bind("asleep"))
+	b.set_meta("key", "asleep")
+	b.set_meta("words", "%s awakens in round %d" % [name, round_n])
+	b.set_meta("detail", Rules.asleep_text(s.cfg))
+	b.set_meta("token", "passive")
+	btn["asleep"] = b
+	return b
 
 
 ## Stage 10b4, quick win 3 (Ben's card "Flash and say why (Rec.)"): when one of the turn player's Vengeful Strike, Lethargic
