@@ -26,6 +26,7 @@ func _initialize() -> void:
 		test_stage11d2_setup,
 		test_stage11e_whisper_count,
 		test_stage11e_short_lines,
+		test_stage11e_menu_se,
 	])
 
 
@@ -1321,4 +1322,26 @@ func test_stage11e_short_lines() -> void:
 			check("11e %s, 4 players: the off %s token draws %s inside its wood (%.1f px), not its words' \"%s\"; tokens %s; its tap says why (%s)" % [dev, case[1], str(drawn), wood, case[2], str(widths), str(b.get_meta("detail", "")) if b != null else ""],
 				b != null and b.disabled and lines.size() == 2 and widest <= wood and not lines.any(func(l): return l.text == case[2]) and words(case[1]).ends_with(case[2])
 				and widths.size() == 3 and widths.max() - widths.min() <= 1.0 and str(b.get_meta("detail", "")) == case[3])
+	TableScreen.fake_device = ""
+
+
+## Stage 11e (POLISH.md, 10e build): the Menu is a line taller since Show tips again; on the smallest supported phone (the
+## SE, 375 x 667) and the others, in a match at 4 players, its card is on the screen, inside the safe area, with all
+## eight buttons 44 points or more and no label cut (layout_problems on the card).
+func test_stage11e_menu_se() -> void:
+	for dev in ["se", "iphone", "iphone_max"]:
+		await table_at(dev, 0, [4, 5, 6])
+		tap("menu")
+		await process_frame
+		var out: Array = []
+		var scr := Rect2(h.global_position, h.size)
+		_walk(h.game_menu, scr, h.pt(44) - 1.0, out)
+		var keys: Array = ["menu_log", "menu_restart", "menu_sins", "menu_main", "menu_rules", "menu_tips", "menu_motion", "menu_close"]
+		var rects: Array = keys.map(func(k): return h.btn[k].get_global_rect() if h.btn.has(k) else Rect2())
+		var top: float = rects.map(func(r): return r.position.y).min()
+		var bottom: float = rects.map(func(r): return r.end.y).max()
+		var smallest: float = rects.map(func(r): return r.size.y).min() / h.pt_k
+		check("11e %s: the Menu's eight buttons are on the screen and 44 pt or more (smallest %.1f pt; %.0f to %.0f of %.0f px), nothing cut (%s)" % [dev, smallest, top, bottom, scr.size.y, ", ".join(out)],
+			out.is_empty() and keys.all(func(k): return can_tap(k)) and smallest >= 44.0 - 0.5 and top >= scr.position.y and bottom <= scr.end.y)
+		tap("menu_close")
 	TableScreen.fake_device = ""
