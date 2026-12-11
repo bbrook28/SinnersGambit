@@ -259,7 +259,8 @@ func test_cross() -> void:
 	var line_l: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("cross_line"))
 	check("11d3 crossing at 1.2 s: he is up (%.2f), FINAL ROUND in gold leaf with its line (%s, %.2f), the big number faded (%.2f)" % [h.cross_node.rise, line_l[0].text if not line_l.is_empty() else "-", title_l[0].modulate.a if not title_l.is_empty() else -1.0, h.score_label.self_modulate.a],
 		h.cross_node.rise >= 0.999 and title_l.size() == 1 and title_l[0].has_meta("gilt") and title_l[0].modulate.a == 1.0 and line_l[0].text == "Wrath has 1000. Everyone else gets one last turn." and h.score_label.self_modulate.a < 0.01)
-	await _game_step(1.4)   # 2.6 s
+	over += await _over_number(1.4)   # 2.6 s
+	check("11d3c crossing, frame by frame to 2.6 s: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
 	check("11d3 crossing at 2.6 s: the words gone (%.2f), the plank in (%s), the hint (%s), no FREE ATTACKS head under it" % [title_l[0].modulate.a, h.final_label.text, h.title.text],
 		title_l[0].modulate.a == 0.0 and h.final_box.visible and h.final_label.text.begins_with("FINAL") and h.title.text == "Player 2, Player 3 and Player 4 each get one last turn to beat 1000."
 		and not h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.visible))
@@ -359,13 +360,15 @@ func test_escape() -> void:
 	tap("roll")
 	var release: float = h.escape_end - h.ESCAPE_S
 	var word: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("escape_word"))
-	await _game_step(release + 0.32)
+	await _game_step(release)
+	var over: Array = await _over_number(0.32)
 	var y_in: float = word[0].position.y
-	await _game_step(0.3)
+	over += await _over_number(0.3)
 	check("11d3 escape: FREE in gold leaf comes in and rises (%.1f px, %.2f), a pale flare on the window (%.2f), over a band (%.2f)" % [y_in - word[0].position.y, word[0].modulate.a, _pieces("Flare")[0].a if not _pieces("Flare").is_empty() else -1.0, _pieces("Band")[0].a if not _pieces("Band").is_empty() else -1.0],
 		word.size() == 1 and word[0].has_meta("gilt") and word[0].position.y < y_in and word[0].modulate.a == 1.0 and _pieces("Flare")[0].a > 0.2 and _pieces("Band")[0].a == 1.0)
 	var r: Rect2 = word[0].get_global_rect()
 	check("11d3 escape: FREE sits between the total's row and the dice (%s, dice at %.0f)" % [str(r), h.tray.get_global_rect().position.y], r.end.y <= h.tray.get_global_rect().position.y + 1.0)
-	await _game_step(1.2)
+	over += await _over_number(1.2)
 	check("11d3 escape: gone by 1.8 s after the release (%.2f)" % word[0].modulate.a, word[0].modulate.a == 0.0)
+	check("11d3c escape, frame by frame from the release to 1.8 s: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
 	_game_release()

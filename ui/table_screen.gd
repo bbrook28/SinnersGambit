@@ -9938,10 +9938,10 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	m.hides = [score_label, total_box]
 	m.pose()
 	cross_node = m
-	_master_rise(m, at + 0.35)
+	_master_rise(m, at + 0.35, false)
 	var tws := m.create_tween()
 	tws.tween_interval(at + 1.8)
-	_master_sink_on(tws, m)
+	_master_sink_on(tws, m, false)
 	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
 	wash.most = 0.55
 	wash.radius = 12.0 * pt_k
@@ -10267,13 +10267,14 @@ func _master_node(kind: String) -> Control:
 ## He comes up out of the dark at `at` (seconds from now), over MASTER_RISE_S, easing out: from black and unseen to his
 ## light, and from MASTER_ENTER_SCALE of his size to his size, where he stands (nothing slides), with a breath of smoke
 ## and embers at his foot. Reduce Motion: he only fades in (no growth, no embers: Ben's card E1, "Keep fades, drop moves").
-func _master_rise(m: Control, at: float) -> void:
+## smoke false (Stage 11d3c, crossing 1000): his embers without the smoke's puffs, which rise over the big number.
+func _master_rise(m: Control, at: float, smoke := true) -> void:
 	m.back = 0.0 if reduce_motion else 1.0 - MASTER_ENTER_SCALE
 	var tw := m.create_tween()
 	tw.tween_interval(at)
 	tw.tween_property(m, "rise", 1.0, MASTER_RISE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if not reduce_motion:
-		_master_smoke_at(m, at, true)
+		_master_smoke_at(m, at, true, smoke)
 
 
 ## The laugh at `at` (Ben's card "Slow and small (Rec.)"): once, over MASTER_LAUGH_S, his head tilts back with the jaw
@@ -10322,17 +10323,19 @@ func master_skip() -> bool:
 	return true
 
 
-func _master_sink_on(tw: Tween, m: Control) -> void:
+## smoke false (Stage 11d3c: crossing 1000 and the escape): no wisp, whose puffs rise over the big number and the moment's
+## words (the "grey circles" Ben saw in the 11d3 strips).
+func _master_sink_on(tw: Tween, m: Control, smoke := true) -> void:
 	tw.tween_callback(func():
 		m.back = 0.0 if reduce_motion else 1.0 - MASTER_EXIT_SCALE
-		if not reduce_motion:
+		if not reduce_motion and smoke:
 			_master_smoke_at(m, 0.0, false))
 	tw.tween_property(m, "rise", 0.0, MASTER_SINK_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 
 
 ## His breath of smoke and embers as he comes (embers true), or the wisp of smoke he leaves: Stage 8f's burn with no die
 ## (_Ember, face 0), three across his foot, each a third of his width, at `at` seconds from now; none after a redraw.
-func _master_smoke_at(m: Control, at: float, embers: bool) -> void:
+func _master_smoke_at(m: Control, at: float, embers: bool, puffs := true) -> void:
 	var gen := page_gen
 	var mw: WeakRef = weakref(m)
 	var go := func():
@@ -10347,6 +10350,8 @@ func _master_smoke_at(m: Control, at: float, embers: bool) -> void:
 			e.set_meta("master_smoke", true)
 			if not embers:
 				e.embers = 0
+			if not puffs:
+				e.puffs = 0
 	if at <= 0.0:
 		go.call()
 	else:
@@ -10384,7 +10389,7 @@ func _master_free(m: Control) -> void:
 	_escape_start(release)
 	var tw2 := m.create_tween()
 	tw2.tween_interval(release)
-	_master_sink_on(tw2, m)
+	_master_sink_on(tw2, m, false)   # Stage 11d3c: no wisp over the escape's FREE and the number
 	var held: Control = own_win.get_meta("held") if own_win != null and own_win.has_meta("held") else null
 	if held != null:
 		var twh := held.create_tween()
