@@ -1844,7 +1844,7 @@ func _grasp_options() -> Array:
 ## Ben's card "Seat card on a portrait (Rec.)"); else the Sin's card.
 func _on_window(i: int) -> void:
 	var info := _arm_info(i)
-	if info.get("target", false) or info.get("picked", false):
+	if info.get("target", false):
 		_on_target(i)
 	elif act.is_empty() and view == "turn" and s.phase != Rules.OVER and Sins.INFO.has(str(s.seats[i].sin)):
 		seat_show = i
@@ -3242,8 +3242,9 @@ func _row(items: Array) -> HBoxContainer:
 
 # ---- 0.30.0: everything happens on the turn screen (docs/layout-mock, docs/layout-audit.md)
 
-## What a window shows while an ability is armed: {target} (tap it to fire, with a badge saying what it does), {picked}
-## (unused since Allure went, Stage 11d1), {choose} (Strike or Deal: its two choices on it), or {why} (greyed, the reason). {} if nothing.
+## What a window shows while an ability is armed: {target} (tap it to fire, with a badge saying what it does), {choose}
+## (Strike or Deal: its two choices on it), or {why} (greyed, the reason). {} if nothing. (A {picked} state, Entangling
+## Allure's, was deleted in Stage 11e: nothing reached it after Allure went in Stage 11d1.)
 func _arm_info(i: int) -> Dictionary:
 	if act.is_empty() or view != "turn":
 		return {}
@@ -4837,7 +4838,7 @@ func _page_turn() -> void:
 	if not act.is_empty():
 		for i in s.seats.size():
 			var ai := _arm_info(i)
-			dim_untargeted = dim_untargeted or ai.get("target", false) or ai.get("picked", false)
+			dim_untargeted = dim_untargeted or ai.get("target", false)
 	# Stage 10d: the target card holds what firing does on each player, so the strips show each seat's status meanwhile
 	var target_in := _target_seats()
 	felt_target = not target_in.is_empty()
@@ -5109,8 +5110,6 @@ func _seat_v2(i: int, focus: int) -> Control:
 		state = "purgatory" if i != focus else "active_purgatory"
 	if info.has("why"):
 		state = "dimmed"
-	elif info.get("picked", false):
-		state = "picked"
 	elif info.get("target", false):
 		state = "target"
 	elif info.get("choose", false):
@@ -5128,7 +5127,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 		sg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		sg.set_meta("spark_glow", true)
 		win.add_child(sg)
-	if info.get("target", false) or info.get("picked", false):
+	if info.get("target", false):
 		btn["target%d" % i] = win
 		var bw := str(info.get("badge", ""))
 		win.set_meta("words", bw.left(1).to_upper() + bw.substr(1))
@@ -5191,7 +5190,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 
 
 ## The Sin window (v2): the art masked to its arch, no square frame; the state is drawn as an arch outline.
-## States: normal, active (its seat colour), active_purgatory, purgatory, target, picked, choose, dimmed, hit.
+## States: normal, active (its seat colour), active_purgatory, purgatory, target, choose, dimmed, hit.
 func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 	var sn: String = s.seats[i].sin
 	var b := Button.new()
@@ -5242,10 +5241,9 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		"purgatory":
 			edge.edge = DANGER
 			edge.width = px(1.5)
-		"target", "picked":
+		"target":
 			edge.edge = TARGETABLE
 			edge.width = px(3)
-			edge.glow = state == "picked"
 		"choose":
 			edge.edge = SEAT_COLORS[i]
 			edge.width = px(3)
@@ -5725,7 +5723,7 @@ const PLATE_GAP := 8.0   # Stage 11d2: a plate's name and score, centered under 
 
 
 ## The strip under a window (v2): one thing at a time, in this order. Spark of Rage on another's turn (a button);
-## what firing would do, framed in the targetable colour; Picked; why it cannot be picked; Choosing; what the last
+## what firing would do, framed in the targetable colour; why it cannot be picked; Choosing; what the last
 ## ability did to this seat; else the seat's status.
 const STRIP_RIM := 4.0   # a framed strip: its words start this far in, points (on the wood, inside the thin rim)
 
@@ -5738,7 +5736,6 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	var box := PanelContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var frame := Color(0, 0, 0, 0)
-	var fill := Color(0, 0, 0, 0)
 	var words := ""
 	var col := BONE
 	var other_armed: bool = not act.is_empty() and not (act.key == "spark" and act.by == i)
@@ -5787,10 +5784,6 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	if info.has("badge") and str(info.badge) != "":
 		words = str(info.badge)
 		frame = TARGETABLE
-	elif info.get("picked", false):
-		words = "Picked"
-		frame = TARGETABLE
-		fill = Color(TARGETABLE, 0.16)
 	elif info.has("why"):
 		words = str(info.why)
 		col = MUTED
@@ -5814,11 +5807,11 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			col = DANGER
 		elif _lent(i) > 0 and not p.armed:
 			col = BORROWED
-	# the kit: what firing would do and Picked on wood in a rim of the targetable color (Picked lit); "P2 is choosing" on plain
+	# the kit: what firing would do on wood in a rim of the targetable color; "P2 is choosing" on plain
 	# wood; every other strip is words only
 	var room_pt: float = sz.x - 8.0
 	if frame.a > 0:
-		Kit.panel(box, "inset_wood", Vector2(px(STRIP_RIM), 0), frame, 1.0, Color(Kit.LIT, Kit.LIT, Kit.LIT) if fill.a > 0 else Color.WHITE, Kit.SLIM_STRIP * pt_k)
+		Kit.panel(box, "inset_wood", Vector2(px(STRIP_RIM), 0), frame, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 		room_pt = sz.x - 2.0 * STRIP_RIM
 	elif info.get("choose", false) and words.ends_with(" is choosing"):
 		box.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(3), 0)))
@@ -9106,7 +9099,7 @@ func _ledger_drag(on: bool) -> void:
 
 
 ## The seats the target card has a row for, when an ability that picks a player is armed on the turn screen: every seat
-## whose window takes part (a target, Picked, or refused with a reason), when at least one can be picked. [] otherwise.
+## whose window takes part (a target, or refused with a reason), when at least one can be picked. [] otherwise.
 func _target_seats() -> Array:
 	if act.is_empty() or view != "turn" or s.phase == Rules.OVER:
 		return []
@@ -9114,7 +9107,7 @@ func _target_seats() -> Array:
 	var any := false
 	for i in s.seats.size():
 		var ai := _arm_info(i)
-		if ai.get("target", false) or ai.get("picked", false):
+		if ai.get("target", false):
 			any = true
 			out.append(i)
 		elif ai.has("why"):
@@ -9266,8 +9259,7 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(wl)
 		row.add_child(col)
-		var picked: bool = info.get("picked", false)
-		var b := _pb_button("pick%d" % i, "Picked" if picked else "Pick", _on_target.bind(i), "chosen" if picked else "outline", 44.0)
+		var b := _pb_button("pick%d" % i, "Pick", _on_target.bind(i), "outline", 44.0)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_END
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.custom_minimum_size.x = pick_w * pt_k
