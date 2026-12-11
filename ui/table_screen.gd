@@ -10083,6 +10083,61 @@ func _free_head() -> void:
 			push_error("the hint: '%s' wraps under FREE ATTACKS" % title.text)
 
 
+# ---- 6. The escape
+
+## From the release (_master_free): a pale flare on the window (0.1 to 1.2 s) with embers, FREE in gold leaf over a dark
+## band on the felt where PURGATORY stood, rising 10 pt, in 0.3 to 0.6 s, out 1.3 to 1.8 s. The window's held look
+## fades as _master_free has it.
+func _escape_start(at: float) -> void:
+	var moves: bool = not reduce_motion
+	var gen := page_gen
+	var win: Rect2 = lay.cols[s.turn].window
+	var flare: Control = null
+	var wsp: Control = null
+	if moves:
+		var fr: float = win.size.x
+		var wc := Vector2(win.get_center().x, win.position.y + win.size.y * 0.5)
+		flare = _moment_piece(Moments.Flare.new(), Rect2(wc - Vector2(fr, fr), Vector2(fr, fr) * 2.0))
+		flare.col = Color(1.0, 0.97, 0.88)
+		wsp = _moment_piece(Moments.Sparks.new(), Rect2(wc - Vector2(win.size.x * 0.75, win.size.x * 0.6), Vector2(win.size.x * 1.5, win.size.x)))
+		wsp.count = 18
+		wsp.dot = 1.8 * pt_k
+		wsp.rise = 20.0 * pt_k
+		wsp.seed = 17
+	# FREE where PURGATORY stood: midway between the total's row and the dice
+	var mid: float = lay.table.position.y + (lay.t_from.end.y + lay.t_dice.position.y) / 2.0
+	var top: float = mid - 40.0 * 1.2 / 2.0
+	var band: Control = _moment_piece(Moments.Band.new(), Rect2(lay.table.position.x, top - 8.0, lay.table.size.x, 58.0))
+	var word := _moment_title("FREE", 40.0, top)
+	word.set_meta("escape_word", true)
+	var sp: Control = null
+	if moves:
+		sp = _moment_piece(Moments.Sparks.new(), Rect2(lay.table.get_center().x - 90.0, top - 14.0, 180.0, 64.0))
+		sp.count = 14
+		sp.dot = 1.8 * pt_k
+		sp.rise = 30.0 * pt_k
+		sp.seed = 23
+	var update := func(T: float) -> void:
+		if gen != page_gen:
+			return
+		if flare != null:
+			var a: float = 0.0 if T < 0.1 or T >= 1.2 else ((T - 0.1) / 0.25 if T < 0.35 else maxf(0.0, 1.0 - (T - 0.35) / 0.85))
+			flare.a = a
+			wsp.a = a
+			wsp.t = T / 1.2
+		var k: float = clampf((T - 0.3) / 0.3, 0.0, 1.0)
+		var o: float = _inout(T, 0.3, 0.3, 1.3, 0.5)
+		band.a = o
+		word.modulate.a = o
+		if moves:
+			word.position.y = (top + ESCAPE_RISE_PT * (1.0 - k)) * pt_k
+			sp.a = o
+			sp.t = T / 1.8
+	update.call(0.0)
+	_moment()
+	_drive(moment_layer, ESCAPE_S, update, at)
+
+
 # ---- Stage 8b: the Master owns Purgatory (build/main_screen/master_purgatory.md, Ben's cards after Stage 6b) ----
 
 ## Purgatory's dice edge: dim red (Ben's card "His carved dice (Rec.)": "a dim red edge"), no glow.
@@ -10280,6 +10335,8 @@ func _master_free(m: Control) -> void:
 	else:
 		tw.tween_property(m, "flash", 0.0, 0.45)
 	var release: float = land + MASTER_FLINCH_IN + 0.1
+	escape_end = release + ESCAPE_S   # Stage 11d3: crossing 1000 on this roll waits for the escape
+	_escape_start(release)
 	var tw2 := m.create_tween()
 	tw2.tween_interval(release)
 	_master_sink_on(tw2, m)

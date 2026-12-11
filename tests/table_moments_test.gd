@@ -12,8 +12,10 @@ func _initialize() -> void:
 		test_awaken_holds,
 		test_hit,
 		test_cross,
+		test_cross_escape,
 		test_final_open,
 		test_free,
+		test_escape,
 	])
 
 
@@ -213,6 +215,31 @@ func test_cross() -> void:
 	check("11d3 crossing, motion off: the plank at once, no Master", h.final_box.visible and h.cross_node == null and not h.cross_hold)
 
 
+## Ben's card "FREE, then FINAL (Rec.)": an escape roll that crosses 1000 plays the escape, then FINAL ROUND.
+func test_cross_escape() -> void:
+	await screen([5, 2, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.s.seats[0].points = 960
+	h.s.seats[0].purgatory = true
+	h.s.seats[0].last_roll = [1, 2, 3]
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	await _game_wait(2 / 60.0)
+	tap("roll")
+	var escaped: bool = not h.s.seats[0].purgatory and h.s.seats[0].points >= 1000
+	var end: float = h.escape_end
+	await _game_step(end - 0.05)
+	var title_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
+	var word: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("escape_word"))
+	check("11d3 escape over 1000 (%s, %d): FREE has played (%d), FINAL ROUND not yet (%.2f), no plank" % [str(escaped), h.s.seats[0].points, word.size(), title_l[0].modulate.a if not title_l.is_empty() else -1.0],
+		escaped and end > 0.0 and word.size() == 1 and title_l.size() == 1 and title_l[0].modulate.a == 0.0 and not h.final_box.visible)
+	await _game_step(1.2)
+	check("11d3 escape over 1000: then FINAL ROUND (%.2f)" % title_l[0].modulate.a, title_l[0].modulate.a == 1.0)
+	await _game_step(1.4)
+	check("11d3 escape over 1000: then the plank (%s)" % h.final_label.text, h.final_box.visible and h.final_label.text.begins_with("FINAL"))
+	_game_release()
+
+
 ## FINAL ROUND opening each remaining turn, with the lead and tie lines (Ben's card "Lead / tie lines (Rec.)").
 func test_final_open() -> void:
 	for c in [[500, 1040, "Your last turn. Beat 1040 (Player 2) to win."], [1060, 1040, "Your last turn. You lead with 1060. Hold on."], [1040, 1040, "Your last turn. Level with Player 2 at 1040. Beat it to win."]]:
@@ -251,4 +278,28 @@ func test_free() -> void:
 	var head: Array = h.title.get_parent().get_children().filter(func(c): return c.has_meta("free_head"))
 	check("11d3 free: the roll brings Wrath within 150: the token glows once (%.2f, then %.2f), FREE ATTACKS over the why (%s / %s)" % [g_mid, glow[0].a if not glow.is_empty() else -1.0, head[0].text if not head.is_empty() else "-", h.title.text],
 		glow.size() == 1 and g_mid > 0.5 and glow[0].a == 0.0 and head.size() == 1 and head[0].text == "FREE ATTACKS" and h.title.text == "Within 150 of the leader: Strike costs nothing this turn." and words("strike").contains("Free"))
+	_game_release()
+
+
+## The escape: FREE in gold leaf on the felt, a pale flare on the window, after the release.
+func test_escape() -> void:
+	await screen([5, 2, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.s.seats[0].purgatory = true
+	h.s.seats[0].last_roll = [1, 2, 3]
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	await _game_wait(2 / 60.0)
+	tap("roll")
+	var release: float = h.escape_end - h.ESCAPE_S
+	var word: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("escape_word"))
+	await _game_step(release + 0.32)
+	var y_in: float = word[0].position.y
+	await _game_step(0.3)
+	check("11d3 escape: FREE in gold leaf comes in and rises (%.1f px, %.2f), a pale flare on the window (%.2f), over a band (%.2f)" % [y_in - word[0].position.y, word[0].modulate.a, _pieces("Flare")[0].a if not _pieces("Flare").is_empty() else -1.0, _pieces("Band")[0].a if not _pieces("Band").is_empty() else -1.0],
+		word.size() == 1 and word[0].has_meta("gilt") and word[0].position.y < y_in and word[0].modulate.a == 1.0 and _pieces("Flare")[0].a > 0.2 and _pieces("Band")[0].a == 1.0)
+	var r: Rect2 = word[0].get_global_rect()
+	check("11d3 escape: FREE sits between the total's row and the dice (%s, dice at %.0f)" % [str(r), h.tray.get_global_rect().position.y], r.end.y <= h.tray.get_global_rect().position.y + 1.0)
+	await _game_step(1.2)
+	check("11d3 escape: gone by 1.8 s after the release (%.2f)" % word[0].modulate.a, word[0].modulate.a == 0.0)
 	_game_release()
