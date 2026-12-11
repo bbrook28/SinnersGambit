@@ -22,6 +22,7 @@ func _initialize() -> void:
 		test_stage11a_purgatory_tokens,
 		test_stage11d1_fall,
 		test_stage11d1_round1,
+		test_stage11d2_plates,
 	])
 
 
@@ -1156,3 +1157,43 @@ func test_stage11d1_round1() -> void:
 	tap("roll")
 	check("11d1 round 2: Gluttony's abilities open (%s / %s)" % [words("feast"), words("bite")], can_tap("feast") and can_tap("bite") and not words("feast").ends_with("Round 2"))
 	TableScreen.rules_over = over_was
+
+
+## Stage 11d2, 4 (Ben's cards in Stage 11, "11c decided"): each plate's name and score centered under its window, 8 pt
+## apart; a small pewter "i" mark on each window while a tap on it opens the seat's card (nothing armed), none while an
+## ability is armed. The marks take no taps (the window does) and are circles, not rounded rectangles.
+func test_stage11d2_plates() -> void:
+	for dev in TableScreen.SUPPORTED:
+		for n in [2, 3, 4]:
+			await table_at(dev, 0, [4, 5, 6], ["wrath", "lust", "gluttony", "pride"].slice(0, n))
+			tap("roll")
+			await frames()
+			var bad: Array = []
+			for i in n:
+				var win: Control = h.btn["sin%d" % i]
+				var plate: Control = h.panels[i].plate
+				var row: HBoxContainer = plate.get_child(0)
+				var who: Control = row.get_child(0)
+				var pts: Control = row.get_child(1)
+				var mid_w: float = win.get_global_rect().get_center().x
+				var group := who.get_global_rect().merge(pts.get_global_rect())
+				var gap: float = (pts.get_global_rect().position.x - who.get_global_rect().end.x) / h.pt_k
+				if absf(group.get_center().x - mid_w) > 1.0 or absf(gap - 8.0) > 0.5:
+					bad.append("P%d: group middle %.1f, window %.1f, gap %.1f" % [i + 1, group.get_center().x, mid_w, gap])
+				var marks: Array = win.get_children().filter(func(c): return c.has_meta("info_mark"))
+				if marks.size() != 1 or marks[0].mouse_filter != Control.MOUSE_FILTER_IGNORE or not win.get_global_rect().encloses(marks[0].get_global_rect()):
+					bad.append("P%d: %d marks" % [i + 1, marks.size()])
+				elif absf(marks[0].size.x / h.pt_k - 22.0) > 0.5:
+					bad.append("P%d: mark %.1f across" % [i + 1, marks[0].size.x / h.pt_k])
+			var counts: Dictionary = h.shape_counts(h.page)
+			check("11d2 plates: %s at %d players: name and score centered under each window, 8 apart; one 22 pt mark on each window, taking no taps; %d circles (the pot and %d marks) (%s)" % [dev, n, counts.circle, n, "; ".join(bad)],
+				bad.is_empty() and counts.circle == 1 + n)
+			# armed: the windows are targets, no marks
+			tap("strike")
+			await frames()
+			var left := 0
+			for i in n:
+				left += h.btn["sin%d" % i].get_children().filter(func(c): return c.has_meta("info_mark")).size()
+			check("11d2 marks: %s at %d players: none while Strike is armed (%d)" % [dev, n, left], left == 0)
+	TableScreen.fake_device = ""
+

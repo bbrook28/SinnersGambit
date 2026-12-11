@@ -2629,7 +2629,7 @@ func test_result_card() -> void:
 		and h.btn.sin1.get_meta("state") == "hit" and h.flash_line == "Player 2 chose to lose 50." and h.log.lines()[-1].contains("Vengeful Strike (free)"))
 	var big: Array = h.panels[1].strip.find_children("*", "Label", true, false).filter(func(l): return l.text == "-50")
 	check("the change is in the strip under the window, not on the art: -50 in the danger red, 16 points", big.size() == 1 and big[0].get_theme_font_size("font_size") == int(ceil(h.pt(16) - 0.001))
-		and big[0].get_theme_color("font_color") == h.DANGER and h.btn.sin1.find_children("*", "Label", true, false).is_empty())
+		and big[0].get_theme_color("font_color") == h.DANGER and h.btn.sin1.find_children("*", "Label", true, false).filter(func(l): return not l.get_parent().has_meta("info_mark")).is_empty())   # the info mark's "i" is not a change (Stage 11d2)
 	tap("buy")
 	check("the next tap clears the marks", h.flash.is_empty() and h.flash_line == "")
 	tap("pass")

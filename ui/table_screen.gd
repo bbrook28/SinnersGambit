@@ -2534,6 +2534,70 @@ class _Crown extends Control:
 			Vector2(w * 0.72, h * 0.6), Vector2(w, h * 0.25), Vector2(w, h)]), color)
 
 
+## The info mark (Stage 11d2; Ben's card "Info buttons: a small pewter "i" mark on each portrait"; the 11c mock's coin,
+## build/main_screen/stage11c/mockups/info_board_*.png): a pewter coin lit from its upper left, the kit's wood inside a
+## 2.5 pt rim with a dark inner edge, and an "i" (a child label). Drawn in code, no picture; a circle, like the pot's
+## dish (shape_counts), not one of the rounded rectangles. It takes no taps: the window under it does.
+class _InfoMark extends Control:
+	const WOOD := preload("res://assets/art/ui/kit/inset_wood.png")
+	const WOOD_IN := Rect2(80, 65, 655, 90)   # the wood inside the file's rounded rim and its dark edge, in the file's pixels (opaque rows 43 to 176)
+	var k := 1.0   # pixels a point
+	## The mock's pewter at f of the way from the light spot to the farthest corner.
+	static func _pewter(f: float) -> Color:
+		var stops := [[0.0, Color("f1f3f6")], [0.38, Color("a3a9b2")], [0.7, Color("5c626b")], [1.0, Color("33373d")]]
+		for q in range(stops.size() - 1):
+			if f <= stops[q + 1][0]:
+				return (stops[q][1] as Color).lerp(stops[q + 1][1], (f - stops[q][0]) / (stops[q + 1][0] - stops[q][0]))
+		return stops[-1][1]
+	func _circle(c: Vector2, r: float, n := 40) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		for j in n:
+			var a := TAU * j / n
+			pts.append(c + Vector2(cos(a), sin(a)) * r)
+		return pts
+	func _draw() -> void:
+		var r := minf(size.x, size.y) / 2.0
+		var c := size / 2.0
+		draw_circle(c + Vector2(0, k), r, Color(0, 0, 0, 0.55))   # its shadow, 1 pt down
+		# the pewter: the mock's radial gradient (CSS "circle at 35% 30%": its stops run from that spot out to the
+		# coin's farthest corner), drawn as rays from the spot to the rim in steps, each step's ends in their colors
+		var spot := Vector2(size.x * 0.35, size.y * 0.30)
+		var reach: float = spot.distance_to(size)   # the farthest corner from the spot
+		var n := 40
+		var parts := 5
+		var edge := []
+		for j in n + 1:
+			var u := Vector2.from_angle(TAU * j / n)
+			var q := spot - c
+			var bq := u.dot(q)
+			var tt := -bq + sqrt(bq * bq - (q.length_squared() - r * r))
+			var ray := []
+			for m in parts + 1:
+				ray.append(spot + u * tt * m / parts)
+			edge.append(ray)
+		for j in n:
+			for m in parts:
+				var quad := PackedVector2Array([edge[j][m], edge[j][m + 1], edge[j + 1][m + 1], edge[j + 1][m]])
+				var cols := PackedColorArray()
+				for pt in quad:
+					cols.append(_pewter(pt.distance_to(spot) / reach))
+				draw_primitive(quad, cols, PackedVector2Array())
+		# the wood: a square from the middle of the kit's inset wood, inside its rim (WOOD_IN; the mock tiled the whole
+		# strip, so its coin showed bands of the file's clear margin)
+		var ri := r - 2.5 * k
+		var poly := _circle(c, ri)
+		var uvs := PackedVector2Array()
+		var tw := float(WOOD.get_width())
+		var th := float(WOOD.get_height())
+		var side: float = WOOD_IN.size.y
+		var mid: Vector2 = Vector2(tw / 2.0, WOOD_IN.get_center().y)
+		for pt in poly:
+			var d := (pt - c) / (2.0 * ri)
+			uvs.append(Vector2((mid.x + d.x * side) / tw, (mid.y + d.y * side) / th))
+		draw_colored_polygon(poly, Color.WHITE, uvs, WOOD)
+		draw_arc(c, ri - 0.5 * k, PI * 1.05, PI * 1.95, 24, Color(0, 0, 0, 0.6), 1.5 * k, true)   # its inner edge, dark at the top
+
+
 ## Die: scoring (bone fill, dark number), non-scoring (outline, muted number), unrolled (face 0: an empty outline),
 ## bought (face -1: dashed outline, "New next turn", or "New" when small). A face below -1 is a non-scoring look for the
 ## face -2 - face (a die that cannot make a pair).
@@ -4867,6 +4931,8 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		b.add_child(held)
 		b.set_meta("held", held)
 	b.add_child(edge)
+	if act.is_empty() and not felt_target and view == "turn" and not b.disabled:
+		b.add_child(_info_mark(sz))
 	if state == "dimmed":
 		art.modulate = Color(1, 1, 1, 0.4)
 	elif state == "purgatory" or state == "active_purgatory":
@@ -4884,6 +4950,37 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 	b.set_meta("arch", true)
 	btn["sin%d" % i] = b
 	return b
+
+
+## The info mark on a window of sz points (Stage 11d2): INFO_D across, its middle INFO_IN in from the window's right and
+## INFO_UP up from its foot (the 11c mock's places), while a tap on the window opens the seat's card (nothing armed).
+const INFO_D := 22.0
+const INFO_IN := Vector2(15.0, 16.0)
+
+
+func _info_mark(sz: Vector2) -> Control:
+	var m := _InfoMark.new()
+	m.k = pt_k
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.set_meta("info_mark", true)
+	var r := Rect2(sz - INFO_IN - Vector2(INFO_D, INFO_D) / 2.0, Vector2(INFO_D, INFO_D))
+	m.position = r.position * pt_k
+	m.size = r.size * pt_k
+	var l := Label.new()
+	l.text = "i"
+	var f := FontVariation.new()
+	f.base_font = GARAMOND_FILE   # its own variation of the file: a variation of a variation does not keep the weight
+	f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
+	f.variation_transform = Transform2D(Vector2(1.0, 0.2), Vector2(0.0, 1.0), Vector2.ZERO)   # slanted, as the FontVariation docs show it: EB Garamond has no italic file here
+	l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", fpx(16))
+	l.add_theme_color_override("font_color", BONE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(l)
+	return m
 
 
 ## The window art in its arch (the art's corners are already clear), or a flat arch; or only the arch's outline.
@@ -5252,37 +5349,47 @@ func _plate_v2(i: int) -> Control:
 		# it takes the 4-player table over the 26-box limit (Purgatory 27, Spark armed out of turn 27, nine dice 29)
 		pc.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, Vector2(side, 0)))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Stage 11d2 (Ben's card "Plates: each name and score centered under its window, 8 pt apart"): the name (with the
+	# leader's crown 3 before it) and the score are one group, centered under the window, PLATE_GAP apart
 	var nr := HBoxContainer.new()
-	nr.add_theme_constant_override("separation", px(3))
+	nr.add_theme_constant_override("separation", px(PLATE_GAP))
+	nr.alignment = BoxContainer.ALIGNMENT_CENTER
 	nr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(nr)
+	var who := HBoxContainer.new()
+	who.add_theme_constant_override("separation", px(3))
+	who.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nr.add_child(who)
 	if leader:
 		var cr := _Crown.new()
 		cr.color = LEADER
 		cr.custom_minimum_size = Vector2(px(11), px(8))
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		nr.add_child(cr)
+		who.add_child(cr)
 	var wide: bool = plate_long
 	var nm := _cinzel_label(seat_name(i).to_upper() if wide else seat_tag(i), 13, LEADER if leader else (BONE if purg else SEAT_COLORS[i]), true)
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
 	# what the plate leaves the name: its width less the margins, the gap, the score and the crown. A tag that does not
 	# fit there even at 13 shows as many of its letters as fit (2, then 1), so it is never cut (Ben, 2026-11-29)
-	var room_px: float = lay.cols[i].plate.size.x * pt_k - 2.0 * side - px(3) - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + px(3) if leader else 0) - 2.0
+	var room_px: float = lay.cols[i].plate.size.x * pt_k - 2.0 * side - px(PLATE_GAP) - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + px(3) if leader else 0) - 2.0
 	if not _fit_name(nm, 13, room_px) and not wide:
 		var tg := seat_tag(i)
 		for n in [2, 1]:
 			nm.text = tg.left(n)
 			if _fit_name(nm, 13, room_px):
 				break
-	nr.add_child(nm)
+	nm.custom_minimum_size.x = minf(ceilf(_cinzel_w(nm.text, 13)) + 1.0, room_px)   # its own width (centered with the score), at most the room
+	who.add_child(nm)
 	var pts := _cinzel_label(str(_shown_pts(i)), 13, LEADER if leader else BONE, true)
 	pts.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nr.add_child(pts)
 	pc.set_meta("points", pts)
 	pc.set_meta("leader", leader)
 	return pc
+
+
+const PLATE_GAP := 8.0   # Stage 11d2: a plate's name and score, centered under the window, this far apart (points)
 
 
 ## The strip under a window (v2): one thing at a time, in this order. Spark of Rage on another's turn (a button);
@@ -6610,8 +6717,8 @@ func shape_counts(root: Node) -> Dictionary:
 		if c is _Dashed:
 			out.dashed += 1
 			continue
-		if c is _Bowl:
-			out.circle += 1
+		if c is _Bowl or c is _InfoMark:
+			out.circle += 1   # the pot's dish and the info marks: circles, not rounded rectangles (docs/layout-v2.md)
 			continue
 		if c is _Arch:
 			if c.outline_only and c.width > 0.0 and c.edge.a > 0.0:
