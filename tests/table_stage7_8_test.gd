@@ -261,17 +261,19 @@ func test_stage7f() -> void:
 				for c in h.table_node.find_children("*", "Label", true, false):
 					if c.has_meta("score"):
 						score_r = c.get_global_rect()
-				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; score and \"from N\" in view and clear" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, h.lay.card.size.x],
+				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; the score in view and clear; roomy: the pill hidden under the card (Stage 11d2b), tight: the line in view and clear" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, h.lay.card.size.x],
 					words("choose_points") == want_p and words("choose_die") == want_d and cr.size.x <= band.size.x + 1.0
-					and h.table_node.get_global_rect().grow(1.0).encloses(cr) and _score_text() != "" and h.text.visible and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect()))
+					and h.table_node.get_global_rect().grow(1.0).encloses(cr) and _score_text() != "" and not cr.intersects(score_r)
+					and (not h.total_box.is_visible_in_tree() if h.lay.roomy else (h.text.visible and not cr.intersects(h.text.get_global_rect()))))
 	fit_names = []
 	TableScreen.fake_device = ""
 
 
 func test_stage8a() -> void:
-	# 1: the gaps, from the frames and the measured ink (SCORE_INK), on every size and player count; since Stage 11d2 the
-	# number's ink starts on the 16 inset (as the pot and the dice do), the total's pill 8 under its digits, and the
-	# band (a choice card, PURGATORY's place) under the pill
+	# 1: the gaps, from the frames and the number's ink box (_number_ink), on every size and player count; since Stage
+	# 11d2b the figures (MAIN_SCREEN_STAGES.md, "After 11d2"), minimums: 32 from the felt's inner edge to the number's
+	# ink, the pot and the dice, 16 from the number's ink to the pill, the pot's middle the number's. The drawn pixels
+	# are measured by tests/stage11d2b_room_test.gd; this checks the frames on the four sizes
 	for dev in ["iphone", "se", "iphone17", "iphone_max"]:
 		for n in [2, 3, 4]:
 			await table_at(dev, 0, [4, 5, 1], ["gluttony", "lust", "wrath", "pride"].slice(0, n))
@@ -279,14 +281,17 @@ func test_stage8a() -> void:
 			if not f.roomy:
 				check("8 gap: %s at %d players: a tight table, the total beside the score (no gap under it)" % [dev, n], f.t_from.position.x > f.t_score.position.x)
 				continue
-			var ink: Array = h.SCORE_INK[int(f.score_pt)]
-			var pad: float = f.t_pot.position.y
-			var score_top: float = f.t_score.position.y + float(ink[0])
-			var score_foot: float = score_top + float(ink[1])
-			check("8 gap: %s at %d players: the number's ink at the inset (%.1f, the pot at %.1f), the pill %.1f under it; the band under the pill (%.1f <= %.1f), the dice on the inset (%.1f)" % [dev, n, score_top, pad, f.t_from.position.y - score_foot, f.t_from.end.y, f.t_band.position.y, f.table.size.y - f.t_dice.end.y],
-				absf(score_top - pad) < 0.05 and absf(f.t_from.position.y - score_foot - 8.0) < 0.05 and f.t_from.end.y + 8.0 <= f.t_band.position.y + 0.01 and absf(f.table.size.y - f.t_dice.end.y - pad) < 0.05)
-	# five dice fit inside the inset: 55 on the iPhone and the SE at 4 players (Stage 11d2)
-	for pair in [["iphone", 55.0], ["se", 55.0]]:
+			var ink: Array = h._number_ink(float(f.score_pt))
+			var rim: float = h.RIM_PT
+			var tw: float = f.table.size.x
+			var th: float = f.table.size.y
+			var top: float = f.t_score.position.y + float(ink[0])
+			var foot: float = top + float(ink[1])
+			var g := [top - rim, f.t_from.position.y - foot, f.t_pot.position.y - rim, tw - rim - f.t_pot.end.x, absf(f.t_pot.get_center().y - (top + foot) / 2.0), f.t_dice.position.x - rim, th - rim - f.t_dice.end.y]
+			check("11d2b frames: %s at %d players: the number's ink %.1f from the felt's top (32), the pill %.1f under it (16), POT %.1f from the top and %.1f from the right (32), its middle %.2f off the number's, the dice %.1f from the left and %.1f from the bottom (32); the band under the number (%.1f >= %.1f)" % [dev, n, g[0], g[1], g[2], g[3], g[4], g[5], g[6], f.t_band.position.y, foot],
+				g[0] >= 31.99 and g[1] >= 15.99 and g[2] >= 31.99 and g[3] >= 31.99 and g[4] < 0.01 and g[5] >= 31.99 and g[6] >= 31.99 and f.t_band.position.y >= foot + 15.99)
+	# five dice in one row inside the figures: 49 on the iPhone at 4 players (Stage 11d2b; 55 in 11d2), the SE's tight table 55
+	for pair in [["iphone", 49.0], ["se", 55.0]]:
 		await table_at(pair[0], 0, [4, 5, 1])
 		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
 
@@ -816,7 +821,8 @@ func test_stage8g() -> void:
 	await frames()
 	check("11d2 worst case: iPhone, 4 players: %s; the pill says %s" % [ledger_text(), h.text.text], ledger_text().contains("Spark") and ledger_text().contains("Slowed") and h.text.text == "%d ›" % h.s.seats[0].points)
 
-	# a choice card in the band: the pill is off (the kit's off look) and takes no tap, and the card never meets it
+	# a choice card in the band: the pill is off (the kit's off look) and takes no tap; since Stage 11d2b the band is the
+	# pill's place on a roomy table, so the pill is hidden while the card is up
 	for dev in TableScreen.SUPPORTED:
 		for n in [2, 4]:
 			await table_at(dev, 0, [6, 6, 5], ["wrath", "lust", "gluttony", "pride"].slice(0, n))
@@ -826,8 +832,8 @@ func test_stage8g() -> void:
 			await frames()
 			var card: Control = h.btn.choose_points.get_parent().get_parent()
 			var pr2: Rect2 = h.total_box.get_global_rect()
-			check("11d2 card: %s at %d players, Strike's choice up: the pill off, no tap, clear of the card (%s, %s)" % [dev, n, str(h.total_box.get_meta("off")), str(card.get_global_rect().intersects(pr2))],
-				h.total_box.get_meta("off") and not can_tap("ledger_open") and not card.get_global_rect().intersects(pr2) and h.text.text == "800 ›")
+			check("11d2 card: %s at %d players, Strike's choice up: the pill off, no tap, hidden under the card (%s, %s, %s)" % [dev, n, str(h.total_box.get_meta("off")), str(h.total_box.is_visible_in_tree()), str(card.get_global_rect().intersects(pr2))],
+				h.total_box.get_meta("off") and not can_tap("ledger_open") and not h.total_box.is_visible_in_tree() and h.text.text == "800 ›")
 	TableScreen.fake_device = ""
 
 	# Purgatory: a red sentence where the total goes, no pill, no tap (version B; Stage 8h deleted version A)

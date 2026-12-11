@@ -3314,6 +3314,28 @@ func _armed_hint() -> String:
 
 
 ## A change of points as the screen writes it: +20, -20, and 0 (never +0).
+## How far a text's ink starts right of where it is drawn (pixels): its first glyph's outline, at this pixel size. The
+## big number is placed by its ink (Stage 11d2b), so "+90", "740" and "0" all start on the figure.
+func _ink_left(font: Font, text: String, size_px: int) -> float:
+	if text == "":
+		return 0.0
+	var tl := TextLine.new()
+	tl.add_string(text, font, size_px)
+	var ts := TextServerManager.get_primary_interface()
+	var gl: Array = ts.shaped_text_get_glyphs(tl.get_rid())
+	if gl.is_empty():
+		return 0.0
+	var g0: Dictionary = gl[0]
+	var c: Dictionary = ts.font_get_glyph_contours(g0.font_rid, g0.font_size, g0.index)
+	var x := INF
+	for p in c.get("points", PackedVector3Array()):
+		x = minf(x, p.x)
+	if x == INF:
+		push_error("the table: no outline for the first glyph of '%s'; its ink is placed by its box" % text)
+		return 0.0
+	return x + float(g0.get("offset", Vector2.ZERO).x)
+
+
 func _sgn(n: int) -> String:
 	return "0" if n == 0 else MatchLog.signed(n).replace("−", "-")
 
@@ -4086,13 +4108,19 @@ const RIM_TIGHT_PT := 6.0
 ## everything on the felt (the score, its total, the dice, the pot) starts this far from the rim's inner edge. 16 on a
 ## roomy table since Stage 11d2 (Ben's card "Line them up at 16 (Rec.)"; 8 before). On a tight table 8 would leave the
 ## dice at their smallest (48).
-const INSET_PT := 16.0
-const INSET_TIGHT_PT := 4.0
+const INSET_TIGHT_PT := 4.0       # the tight table's inset (the roomy table's figures are ROOM_PT's since Stage 11d2b)
+## Stage 11d2b (MAIN_SCREEN_STAGES.md, "After 11d2"; _room_frames): the roomy felt's figures, minimums, measured on the
+## drawn ink by tests/stage11d2b_room_test.gd.
+const ROOM_PT := 32.0             # the felt's inner edge to the number's ink (left, top), POT's ring (top, right), the dice (left, bottom)
+const ROOM_PILL_GAP := 16.0       # the foot of the number's ink to the top of the total's pill (in Purgatory, its line's row)
+const PURG_GAP_PT := 8.0          # PURGATORY's capitals clear of the Purgatory line's ink and of the dice, at least (not Ben's figure: handoff question)
+const DIE_FLOOR := 40.0           # dice under this on a roomy table: the number drops to 40 first (Ben's order: dice, then the number)
+const CARD_H := 44.0              # a choice card's height (it takes the pill's place)
+const CARD_INSET_PT := 16.0       # a choice card's band from the felt's sides (11d2's inset: the card needs the width)
 ## Where a text's ink sits in its row, layout points, so the felt's gaps are set between the letters and not between
 ## their line boxes. Measured on screen (tools/header_shots.gd, header_boxes.py): Cinzel Bold's and EB Garamond's own
 ## shapes at these sizes. A new font, or a new size for one of these rows, means measuring them again.
 const SCORE_INK := {56: [8.0, 42.7], 40: [6.4, 30.4]}   # the score (centered in its row, 4 taller than its size): [its digits' top from the row's top, their height]
-const HEAD_LINE_GAP := 8.0        # the score's foot to the top of the total's pill, and the total's row to the band (Stage 8, Ben's card "8 pt gap (Rec.)")
 ## The cleaner board (Stage 11d2; Ben's cards after the 11c renders, build/main_screen/handoff_stage_11c.md section 8):
 ## under the big number the player's new total on a small pewter pill, "830 ›" (Garamond 20, bone; "Small pewter pill
 ## (Rec.)"): pewter means tappable, and a tap on the number or the pill opens the ledger card. Before the roll the
@@ -4102,8 +4130,7 @@ const TOTAL_PT := 20.0            # the total's size on the pill, and the Purgat
 const TOTAL_PAD := 12.0           # the pill's words from its ends
 const TOTAL_TAP := " ›"      # the tappable look after the total: a single right angle quote ("830 ›")
 const BLOCK_POT_GAP := 16.0       # the number's and the total's boxes stop this far short of the pot
-const BAND_TOP_PT := 125.0        # the band's top (a choice card), from the table's top, where Stage 8g left it ...
-const BAND_DICE_GAP := 4.0        # ... and at least this far above the dice (2 and 3 players on the iPhone: 116.5)
+const BAND_DICE_GAP := 4.0        # a choice card at least this far above the dice
 ## PURGATORY (Cinzel Bold 40, centered in its 44 row) and the Purgatory line (Garamond 20, centered in TOTAL_ROW): their
 ## ink in their rows, measured on the iPhone's capture (Stage 11d2, scratch/stage11d2/ink_rows.py on
 ## scratch/stage11d2/d2_shots.gd's 4p_purg; the line's height includes its comma): [ink top from the row's top, ink
@@ -4418,56 +4445,109 @@ func _frames() -> Dictionary:
 	# the table's parts, from the table's own top-left
 	var tw: float = f.table.size.x
 	var th: float = f.table.size.y
-	# roomy (230 or taller): name, score, line, the band, the dice, the pot top right. Tight: the score with the line
-	# beside it (no name: the lit seat names the player), the band, the dice. The band holds a choice card or PURGATORY,
-	# so neither ever covers the pot, the score, the line or the dice.
+	# roomy (230 or taller): the number, the total's pill under it, the pot top right, the dice along the foot
+	# (_room_frames). Tight: the score with the line beside it, the band, the dice (_tight_frames).
 	var roomy: bool = th >= ROOMY_MIN
-	# one inset from the rim's inner edge for everything on the felt (Stage 7c; 16 since Stage 11d2): 25 from the table's
-	# edge roomy, 10 tight
-	var pad: float = (RIM_PT + INSET_PT) if roomy else (RIM_TIGHT_PT + INSET_TIGHT_PT)
-	var pot: float = 56.0 if roomy else 48.0
-	var base_die: float = 56.0 if roomy else 48.0
-	var iw: float = tw - 2.0 * pad
 	f.roomy = roomy
-	# the landscape arrangement (no device reaches it) gives the windows nothing back, so a short roomy table there keeps 40
-	f.score_pt = SCORE_ROOMY if roomy and (not land or th >= ROOMY_NEED - 0.5) else SCORE_TIGHT
-	if not SCORE_INK.has(int(f.score_pt)):
-		push_error("layout: no measured ink for a score of %d (SCORE_INK): the header's gaps cannot be set" % int(f.score_pt))
-	var s_ink: Array = SCORE_INK.get(int(f.score_pt), [0.0, f.score_pt])
-	var sc_h: float = f.score_pt + 4.0   # the score's row: 60 for the 56 score, 44 for 40
-	# Stage 11d2, the cleaner board (Ben's cards "Big number, total, pot, dice (Rec.)", "Left (Rec.)", "Small pewter pill
-	# (Rec.)", "Points alone (Rec.)", "Line them up at 16 (Rec.)"): the felt holds the big number, the total under it on a
-	# small pewter pill (t_from: the total's row), POT and the dice; no name line and no ledger column (the ledger is its
-	# card). The block's digits start on the inset, as the pot's top does, at the felt's left on the dice's edge
 	f.t_name = Rect2()
 	if roomy:
-		f.t_score = Rect2(pad, pad - float(s_ink[0]), iw - pot - BLOCK_POT_GAP, sc_h)
-		f.t_from = Rect2(pad, pad + float(s_ink[1]) + HEAD_LINE_GAP, iw - pot - BLOCK_POT_GAP, TOTAL_ROW)
-		f.t_band = Rect2(pad, BAND_TOP_PT, iw, 44)   # the band's top where it was; it rises over dice that reach it (below)
-		if not land and th < ROOMY_NEED - 0.5:
-			push_error("layout: a roomy table of %.1f is under the %.1f its rows need; the dice would cover the band" % [th, ROOMY_NEED])
+		_room_frames(f, tw, th)
 	else:
-		# tight: the score's digits start at the inset, as the pot does, the total's row beside it; the band is 2 under
-		# the pot
-		f.t_score = Rect2(pad, pad - float(s_ink[0]), 120, sc_h)
-		f.t_from = Rect2(pad + 128.0, pad - float(s_ink[0]) + (sc_h - TOTAL_ROW) / 2.0, iw - 128.0 - pot - 8.0, TOTAL_ROW)
-		f.t_band = Rect2(pad, pad + pot + 2.0, iw, 44)
+		_tight_frames(f, tw, th)
+	f.card = Rect2(f.table.position + f.t_band.position, f.t_band.size)
+	return f
+
+
+## The roomy table (Stage 11d2b; Ben, after 11d2: "do you not feel that this is far too cramped?", and the figures in
+## build/main_screen/MAIN_SCREEN_STAGES.md, "After 11d2"). Fixed figures, minimums, measured on the drawn ink by
+## tests/stage11d2b_room_test.gd: 32 from the felt's inner edge (the rim's inner edge) to the big number's ink (left and
+## top), 16 from its ink to the total's pill, POT's ring 32 in from the top and right with its middle level with the
+## number's, the dice 32 from the left and the bottom. The pot keeps its 56, so its middle sets the number's: the number's
+## ink starts ROOM_PT + (pot - ink) / 2 down (38.7 for the 56 number), more than 32, never less.
+## What gives way where a table is short (Ben's order: "shrink the dice first (keep five dice on one row), then the big
+## number's size"): the die is the largest that keeps five across, PURGATORY clear of the Purgatory line and the dice by
+## PURG_GAP_PT, and a choice card (in the pill's place) clear of the dice; under DIE_FLOOR the number drops to 40 and the
+## dice are worked out again. At 2 and 3 players the iPhone's table is 245.5 tall: there the number is 40 and the dice
+## are under the floor (build/main_screen/handoff_stage_11d2b.md says by how much).
+func _room_frames(f: Dictionary, tw: float, th: float) -> void:
+	# antialiasing lights a pixel past an outline (the ring's, a glyph's, a die face's filtered edge), and where a frame
+	# falls between pixels (the Max: 3.36 pixels a point) that pixel is one further out: every figure is kept two pixels
+	# clear, so the drawn ink meets the figure on every screen scale (tests/stage11d2b_room_test.gd measures it)
+	var aa: float = 2.0 / pt_k
+	var e: float = RIM_PT + ROOM_PT + aa   # the figure's 32 from the felt's inner edge, from the table's own edge
+	var pot := 56.0
+	var bottom: float = th - e         # the dice's foot
+	var row_w: float = tw - 2.0 * e
+	var across: float = floorf((row_w - 4.0 * 8.0) / 5.0)
+	for sp in [SCORE_ROOMY, SCORE_TIGHT]:
+		var ink: Array = _number_ink(sp)
+		var ink_top: float = e + maxf(0.0, (pot - float(ink[1])) / 2.0)
+		var mid: float = ink_top + float(ink[1]) / 2.0
+		var pill_top: float = ink_top + float(ink[1]) + ROOM_PILL_GAP + aa
+		var line_foot: float = pill_top + float(PURG_LINE_INK[0]) + float(PURG_LINE_INK[1])
+		var by_purg: float = bottom - line_foot - 2.0 * PURG_GAP_PT - float(PURG_CAP_INK[1])
+		var by_card: float = bottom - pill_top - CARD_H - BAND_DICE_GAP
+		var die: float = floorf(minf(minf(across, DIE_MAX), minf(by_purg, by_card)))
+		var bw: float = tw - e - pot - BLOCK_POT_GAP - e
+		f.score_pt = sp
+		f.die = die
+		f.t_score = Rect2(e, ink_top - float(ink[0]), bw, sp + 4.0)   # x: where the ink starts (_table_v2 takes off the first glyph's bearing)
+		f.t_from = Rect2(e, pill_top, bw, TOTAL_ROW)
+		f.t_pot = Rect2(tw - e - pot, mid - pot / 2.0, pot, pot)
+		f.t_dice = Rect2(e, bottom - die, row_w, die)
+		# a choice card takes the pill's place (the pill is off and hidden meanwhile); it is not one of the figures and
+		# needs the felt's width (Strike's is 294 wide, the 32 figures leave 278), so its band keeps 11d2's 16 inset
+		f.t_band = Rect2(RIM_PT + CARD_INSET_PT, pill_top, tw - 2.0 * (RIM_PT + CARD_INSET_PT), CARD_H)
+		if die >= DIE_FLOOR:
+			break
+	if f.die < 24.0:
+		push_error("layout: a roomy table of %.1f leaves dice of %.0f at the 11d2b figures" % [th, f.die])
+
+
+## The big number's ink in its row at this size, [top from the row's top, height] (layout points): the box of every
+## digit and sign it can show ("+", "−", 0 to 9) from the glyphs' outlines, so any number's ink is inside it (round
+## digits stand taller than flat ones). Worked out from the font, not measured: a new font or size needs nothing.
+func _number_ink(size_pt: float) -> Array:
+	var sz := int(ceil(size_pt * pt_k - 0.001))   # the label's pixel size on the turn screen (fpx with pt_on; _frames runs before pt_on is set)
+	var f: Font = _tight(cinzel_bold, sz, 0.2, 0.25)   # the label's font (_cinzel_label)
+	var ts := TextServerManager.get_primary_interface()
+	var tl := TextLine.new()
+	tl.add_string("+−0123456789", f, sz)
+	var y0 := INF
+	var y1 := -INF
+	for g in ts.shaped_text_get_glyphs(tl.get_rid()):
+		var c: Dictionary = ts.font_get_glyph_contours(g.font_rid, g.font_size, g.index)
+		for p in c.get("points", PackedVector3Array()):
+			y0 = minf(y0, p.y)
+			y1 = maxf(y1, p.y)
+	if y0 == INF:
+		push_error("the table: no outlines for the big number's glyphs; its ink is taken from SCORE_INK")
+		return SCORE_INK.get(int(size_pt), [0.0, size_pt])
+	# the label centers its line in its row (size + 4): the baseline is the line's top plus the ascent
+	var base: float = ((size_pt + 4.0) * pt_k - f.get_height(sz)) / 2.0 + f.get_ascent(sz)
+	return [(base + y0) / pt_k, (y1 - y0) / pt_k]
+
+
+## The tight table (the SE's short one; the SE is not a supported size): as Stage 11d2 left it.
+func _tight_frames(f: Dictionary, tw: float, th: float) -> void:
+	var pad: float = RIM_TIGHT_PT + INSET_TIGHT_PT
+	var pot := 48.0
+	var base_die := 48.0
+	var iw: float = tw - 2.0 * pad
+	f.score_pt = SCORE_TIGHT
+	var s_ink: Array = SCORE_INK[int(f.score_pt)]
+	var sc_h: float = f.score_pt + 4.0
+	# the score's digits start at the inset, as the pot does, the total's row beside it; the band is 2 under the pot
+	f.t_score = Rect2(pad, pad - float(s_ink[0]), 120, sc_h)
+	f.t_from = Rect2(pad + 128.0, pad - float(s_ink[0]) + (sc_h - TOTAL_ROW) / 2.0, iw - 128.0 - pot - 8.0, TOTAL_ROW)
+	f.t_band = Rect2(pad, pad + pot + 2.0, iw, 44)
 	# the dice grow into the table's free height (4 of it kept under the band), at most DIE_MAX, never smaller than the
-	# table's base size, except that five across always fit inside the inset (Stage 11d2: at 4 players on the iPhone five
-	# 56 pt dice need 312 of the 311 there, so every die there is 55 and a fifth die moves nothing)
+	# table's base size, except that five across always fit inside the inset
 	var free: float = th - pad - f.t_band.end.y - base_die
 	var across: float = floorf((iw - 4.0 * 8.0) / 5.0)
 	f.die = minf(across, floorf(maxf(base_die, minf(DIE_MAX, base_die + maxf(0.0, free - 4.0)))))
 	f.t_pot = Rect2(tw - pad - pot, pad, pot, pot)
 	f.t_dice = Rect2(pad, th - pad - f.die, iw, f.die)
-	if roomy:
-		# at the 16 inset the dice of a 245.5 table (2 and 3 players on the iPhone) reach 4.5 into the band's old place: the
-		# band (a choice card) rises to stay BAND_DICE_GAP above them, and must stay HEAD_LINE_GAP under the total's row
-		f.t_band.position.y = minf(f.t_band.position.y, f.t_dice.position.y - BAND_DICE_GAP - f.t_band.size.y)
-		if f.t_band.position.y < f.t_from.end.y + HEAD_LINE_GAP - 0.01:
-			push_error("layout: the band (%.1f) is within %.0f of the total's row (%.1f) on a %.1f table" % [f.t_band.position.y, HEAD_LINE_GAP, f.t_from.end.y, th])
-	f.card = Rect2(f.table.position + f.t_band.position, f.t_band.size)
-	return f
 
 
 ## A full-screen layer of the turn screen; it takes no taps itself.
@@ -4548,6 +4628,8 @@ func _page_turn() -> void:
 	var card := _table_card()
 	if card != null:
 		_place_card(ui, card)   # an ability is armed, so the total's pill is off (_table_v2)
+		if lay.roomy and total_box != null and is_instance_valid(total_box):
+			total_box.visible = false   # the card is in the pill's place (Stage 11d2b, _room_frames)
 	# the one instruction: the hint line
 	title = _garamond_label("", 16, BONE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5654,6 +5736,8 @@ func _table_v2(i: int) -> Control:
 	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	score.set_meta("score", true)
 	var sr: Rect2 = lay.t_score
+	if lay.roomy:
+		sr.position.x -= _ink_left(score.get_theme_font("font"), big, fpx(lay.score_pt)) / pt_k   # the ink, not the label's box, on the figure (Stage 11d2b)
 	_put(t, score, sr)
 	if with_total and i == s.turn:
 		# a change after the roll (Feast, a die bought, an ability's cost or gain) counts from what was shown to the new
@@ -5783,7 +5867,9 @@ func _table_v2(i: int) -> Control:
 	flow.add_theme_constant_override("separation", px(gpt))
 	flow.alignment = BoxContainer.ALIGNMENT_BEGIN
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(t, flow, lay.t_dice)
+	flow.set_meta("dice_row", true)
+	# a row of smaller dice (six or more) keeps the row's foot, so its dice stay on the figure from the felt's bottom
+	_put(t, flow, Rect2(lay.t_dice.position + Vector2(0, lay.t_dice.size.y - dpt), Vector2(lay.t_dice.size.x, dpt)) if lay.roomy else lay.t_dice)
 	var mine: Array = []
 	for l in s.loans:
 		if l.taker == i and l.get("rolled", false):
@@ -9038,7 +9124,11 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 	if not seats_in.is_empty():
 		# under the score (Ben's card "Start under the score (Rec.)", after 10d's first half): from the band's top, so the
 		# name, the big number and TOTAL (alone above the band meanwhile: _fill_ledger's band_busy) stay in view
+		# from the band's top: on a roomy table that is the total's pill's place since Stage 11d2b, so the pill is hidden
+		# while the card is up (it is off then anyway); starting under the pill left the card too short for its rows
 		var top: float = tbl.position.y + lay.t_band.position.y
+		if lay.roomy and total_box != null and is_instance_valid(total_box):
+			total_box.visible = false
 		var r := Rect2(tbl.position.x, top, tbl.size.x, foot - top)
 		felt_card = _target_card(seats_in, r)
 		_put(ui, felt_card, r)

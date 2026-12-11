@@ -224,13 +224,14 @@ func test_fixes_030() -> void:
 		for n in [h.pot_chip] + h.tray.get_children():
 			if a.grow(-0.5).intersects(n.get_global_rect().grow(-0.5)) or b.grow(-0.5).intersects(n.get_global_rect().grow(-0.5)):
 				clear = false
-		# Stage 7e (Ben's card C3): the card sits in the band, so the score and its line stay in view while it is up
+		# Stage 7e (Ben's card C3): the card sits in the band, so the score stays in view while it is up; since Stage 11d2b
+		# the band is the total's pill's place on a roomy table, and the pill is hidden while the card is up
 		var score_r: Rect2 = Rect2()
 		for c in h.table_node.find_children("*", "Label", true, false):
 			if c.has_meta("score"):
 				score_r = c.get_global_rect()
-		check("at %d: Strike's choices sit on a card in the table's band in the chooser's colour, clear of the pot, the dice, the score and its line, which stay in view, each %.0f and %.0f points tall, %.0f apart" % [tall, a.size.y / k, b.size.y / k, (b.position.x - a.end.x) / k],
-			table.grow(1.0).encloses(cr) and card.has_meta("table_card") and clear and h.text.visible and _score_text() != "" and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect())
+		check("at %d: Strike's choices sit on a card in the table's band in the chooser's colour, clear of the pot, the dice and the score, which stay in view, the pill hidden under it, each %.0f and %.0f points tall, %.0f apart" % [tall, a.size.y / k, b.size.y / k, (b.position.x - a.end.x) / k],
+			table.grow(1.0).encloses(cr) and card.has_meta("table_card") and clear and not h.total_box.is_visible_in_tree() and _score_text() != "" and not cr.intersects(score_r)
 			and a.size.y >= h.pt(44) - 1 and b.size.y >= h.pt(44) - 1 and b.position.x - a.end.x >= h.pt(8) - 1
 			and h.btn.choose_points.get_meta("piece", "") == "inset_wood" and h.btn.choose_points.get_theme_stylebox("normal").rim_tone == h.SEAT_COLORS[1])
 		check("at %d: Ben's words (Stage 7f): Lose 50 with no second line, Lend a die over for P1's next 2 turns (%s; %s), and the hint says what happened, not the choice (%s)" % [tall, words("choose_points"), words("choose_die"), h.title.text],
@@ -2871,7 +2872,7 @@ func test_layout_b() -> void:
 			if absf(f.win - wh) > 0.05:   # every window height (Stage 7e, audit 10.4: windows of 100 or taller were skipped)
 				bad.append("%s: window zone %.1f, windows %.1f" % [tag, f.win, wh])
 			var th: float = f.table.size.y
-			if f.roomy and (int(f.score_pt) != 56 or th < 245.0):
+			if f.roomy and ((int(f.score_pt) != 56 and int(f.score_pt) != 40) or th < 245.0):   # 40 where the 11d2b figures leave the dice under DIE_FLOOR
 				bad.append("%s: roomy table %.1f, score %d" % [tag, th, int(f.score_pt)])
 			if not f.roomy and int(f.score_pt) != 40:
 				bad.append("%s: tight table, score %d" % [tag, int(f.score_pt)])
@@ -2885,8 +2886,8 @@ func test_layout_b() -> void:
 				bad.append("%s: the score label is not drawn at %d" % [tag, int(f.score_pt)])
 			seen[tag] = [snappedf(wh, 0.1), int(f.score_pt), int(f.die)]
 	TableScreen.fake_device = ""
-	var named: bool = seen.get("iphone 2p", []) == [134.4, 56, 55] and seen.get("iphone 3p", []) == [134.4, 56, 55] and seen.get("iphone 4p", []) == [108.0, 56, 55] and seen.get("se 4p", []) == [102.2, 40, 55] and seen.get("se 2p", [0, 0])[1] == 40
-	check("layout B: window zone = windows, score 56 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 134.4, dice 55 (five across inside the 16 inset, Stage 11d2), SE 40 with 4p dice 55 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
+	var named: bool = seen.get("iphone 2p", []) == [134.4, 40, 31] and seen.get("iphone 3p", []) == [134.4, 40, 31] and seen.get("iphone 4p", []) == [108.0, 56, 49] and seen.get("se 4p", []) == [102.2, 40, 55] and seen.get("se 2p", [0, 0])[1] == 40
+	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 134.4, number 40, dice 31 (the 11d2b figures), 4p number 56, dice 49, SE 40 with 4p dice 55 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the

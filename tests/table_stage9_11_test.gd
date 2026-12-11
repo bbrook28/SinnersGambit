@@ -530,8 +530,8 @@ func test_stage10d2_cards() -> void:
 		var score: Control = _meta_node(h.table_node, "score")
 		var total: Control = h.total_box
 		var top: float = fc.get_global_rect().position.y if fc != null else -1.0
-		var ok_total: bool = total != null and total.is_visible_in_tree() and total.get_global_rect().end.y <= top + 0.5
-		check("10d2 target on %s at %d players: the card starts at the band (%.1f), under the big number (%.1f) and the total's pill (%s)" % [dev_n[0], n, top / h.pt_k, score.get_global_rect().end.y / h.pt_k if score != null else -1.0, str(total.get_global_rect().end.y / h.pt_k) if total != null else "none"],
+		var ok_total: bool = total != null and not total.is_visible_in_tree()   # Stage 11d2b: the card takes the pill's place, the pill hidden
+		check("10d2 target on %s at %d players: the card starts at the band (%.1f; since Stage 11d2b the total's pill's place), under the big number (%.1f), the pill hidden (%s)" % [dev_n[0], n, top / h.pt_k, score.get_global_rect().end.y / h.pt_k if score != null else -1.0, str(total.get_global_rect().end.y / h.pt_k) if total != null else "none"],
 			fc != null and absf(top - (tbl.position.y + h.lay.t_band.position.y * h.pt_k)) < 1.0 and score != null and score.get_global_rect().end.y <= top + 0.5 and ok_total)
 		var rows_in := true
 		for r in h.target_rows:
