@@ -32,6 +32,8 @@ var flat := false          # -- flat=1: the slots without the window art
 var all_device := ""       # -- device=NAME: every state on this device (TableScreen.DEVICES), not at want's pixels
 var screen_script = TableScreen   # -- screen=res://...: a script that extends ui/table_screen.gd (a layout proposal)
 var variant := ""          # -- variant=NAME: set on the screen= script
+var keep_awaken := false   # -- awaken=1: keep the awakening's card in the pictures (Stage 10e, Ben's card "Skip by default":
+                           # a shot clears it unless asked; a shot can also set this before it and back after)
 
 
 class Faces:
@@ -47,6 +49,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("dir="):
 			dir = a.substr(4)
+		if a == "awaken=1":
+			keep_awaken = true
 		if a == "flat=1":
 			flat = true
 		if a.begins_with("device="):
@@ -350,9 +354,21 @@ func _fail(why: String) -> void:
 	quit(1)
 
 
+## The awakening's card (Stage 11d3) taken away as a player's tap would, unless keep_awaken: the shot is the turn under it
+## (Ben's card after 11d3c, "Skip by default"). The game itself is unchanged.
+func _clear_awaken() -> void:
+	if keep_awaken or h == null:
+		return
+	for i in 4:
+		if not h.btn.has("awaken_ok") or not is_instance_valid(h.btn.awaken_ok):
+			return
+		h.btn.awaken_ok.pressed.emit()
+
+
 func _shot(name: String) -> void:
 	if failed:
 		return
+	_clear_awaken()
 	for i in 6:
 		await process_frame
 	var img := vp.get_texture().get_image()

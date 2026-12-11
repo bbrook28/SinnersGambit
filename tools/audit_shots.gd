@@ -3,7 +3,7 @@
 ## size, ink, piece, button or not, clipping numbers) and the match's own numbers (dice, points, pot, phase), and with
 ## contrast=1 a second picture with every text cleared by color (Stage 7's method) for the contrast measure.
 ## Nothing is set by hand after a roll (tools/table_shots.gd's _points guard); other fields are set before "I'm Player n".
-## godot --path . --audio-driver Dummy --script res://tools/audit_shots.gd -- device=iphone [bright=1] [contrast=1]
+## godot --path . --audio-driver Dummy --script res://tools/audit_shots.gd -- device=iphone [bright=1] [contrast=1] [awaken=1]
 ##   [out=main_screen/stage7e]  -> build/<out>/<shots|bright>_<device>/ (out default main_screen/stage7d)
 ## All four sizes: bash tools/audit_all.sh; then python tools/audit_sums.py build/<out> and tools/audit_contrast.py.
 extends "res://tools/table_shots.gd"
@@ -30,6 +30,8 @@ func _initialize() -> void:
 			bright = true
 		if a == "contrast=1":
 			contrast = true
+		if a == "awaken=1":
+			keep_awaken = true
 		if a.begins_with("out="):
 			out = a.substr(4)
 	if bright:
@@ -494,7 +496,7 @@ func _state() -> Dictionary:
 	var seats: Array = []
 	for st in h.s.seats:
 		seats.append({"sin": st.sin, "points": st.points, "dice": st.dice, "held": st.held, "bought": st.bought, "purgatory": st.purgatory,
-			"last_roll": st.last_roll, "last_score": st.last_score, "tier2": st.tier2, "armed": st.armed, "hubris": st.hubris, "glance": st.glance})
+			"last_roll": st.last_roll, "last_score": st.last_score, "armed": st.armed, "hubris": st.hubris, "glance": st.glance})
 	return {"seats": seats, "supply": h.s.supply, "turn": h.s.turn, "round": h.s.round_number, "phase": h.s.phase, "winner": h.s.winner,
 		"draw": str(h.s.draw), "roll_before": h.roll_before, "view": h.view, "shares": str(h.shares), "flash_line": h.flash_line,
 		"log": h.log.entries.size(), "log_last": str(h.log.entries[-1]) if h.log.entries.size() > 0 else ""}
@@ -576,6 +578,7 @@ func _walk(n: Node, alpha: float, off: bool, piece: String, out: Array, top := -
 
 
 func _shot(name: String) -> void:
+	_clear_awaken()   # Stage 10e: the awakening's card cleared unless awaken=1 (tools/table_shots.gd)
 	for i in 8:
 		await process_frame
 	if h.safe_bars != null:
