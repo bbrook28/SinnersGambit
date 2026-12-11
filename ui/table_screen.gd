@@ -246,6 +246,7 @@ const HOWTO := [
 @export var HIT_FLOAT_S := 0.9        # ... the change floats up over this long
 @export var HIT_RISE_PT := 30.0       # ... this far
 @export var HIT_STRIP_AT := 0.95      # ... and the strip's words come in at this time
+@export var HIT_MARK_GAP := 2.0       # ... starting with its box this many points over the window's "i" mark (Stage 11e)
 @export var CROSS_S := 2.2            # crossing 1000: the whole moment, before the top bar's plank comes in
 @export var CROSS_EYE_COL := Color(1.0, 214.0 / 255.0, 120.0 / 255.0)   # the Master's eyes as the final round starts (the mock's gold)
 @export var FINAL_OPEN_S := 1.3       # FINAL ROUND opening a turn: in 0.25, held to 1.0, out by this
@@ -10220,6 +10221,14 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 			amount.size = Vector2(w, 30.0 * pt_k)
 			home["x"] = at.x - w / 2.0
 			home["y"] = at.y - 24.0 * pt_k - amount.size.y / 2.0
+			# Stage 11e (POLISH.md, 11d3c): lifted clear of the window's "i" mark (_info_mark: INFO_D across, its middle
+			# INFO_IN up from the window's foot), still straight over the plate's score: its box ends HIT_MARK_GAP over the
+			# mark's top, wherever the window is drawn now
+			var win: Control = panels[i].get("window") if i < panels.size() else null
+			if win != null and is_instance_valid(win) and win.is_inside_tree():
+				var wg: Rect2 = win.get_global_rect()
+				var mark_top: float = (inv * Vector2(0.0, wg.end.y - (INFO_IN.y + INFO_D / 2.0) * pt_k)).y
+				home["y"] = minf(home.y, mark_top - HIT_MARK_GAP * pt_k - amount.size.y)
 		if not home.is_empty():
 			var rise: float = 0.0 if reduce_motion else minf(1.0, T / HIT_FLOAT_S) * HIT_RISE_PT * pt_k
 			amount.position = Vector2(home.x, home.y - rise)

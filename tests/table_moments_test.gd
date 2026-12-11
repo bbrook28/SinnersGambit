@@ -236,6 +236,15 @@ func test_hit() -> void:
 		_pieces("RimGlow").size() == 1 and _pieces("PillGlow").size() == 1 and strip.modulate.a == 0.0 and h.panels[1].points.modulate.g < 0.5 and amount.size() == 1 and amount[0].text == "−50")
 	await _game_step(1 / 60.0)
 	var y0: float = amount[0].position.y
+	# Stage 11e (POLISH.md, 11d3c): the float starts clear of the window's "i" mark, still over the plate's score
+	await process_frame
+	await _game_step(1 / 60.0)   # the plate laid out (the float follows it from its first laid-out frame)
+	var marks: Array = h.panels[1].window.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("info_mark"))
+	var ar: Rect2 = amount[0].get_global_rect()
+	var mr: Rect2 = marks[0].get_global_rect() if not marks.is_empty() else Rect2()
+	var sx: float = h.panels[1].points.get_global_rect().get_center().x
+	check("11e hit: the −50 float starts above the window's i mark (float bottom %.1f, mark top %.1f) over the plate's score (%.1f vs %.1f)" % [ar.end.y, mr.position.y, ar.get_center().x, sx],
+		not marks.is_empty() and ar.end.y <= mr.position.y and absf(ar.get_center().x - sx) < 2.0)
 	await _game_step(0.3)
 	var mid := int(h.panels[1].points.text)
 	check("11d3 hit at 0.3 s: the plate counting down (%d), −50 rising (%.1f px) and shown (%.2f), the glow fading (%.2f)" % [mid, y0 - amount[0].position.y, amount[0].modulate.a, _pieces("RimGlow")[0].a],
