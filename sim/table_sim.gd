@@ -13,7 +13,9 @@
 ##
 ## The bots, the same for every Sin:
 ## - full: use every ability whenever allowed and worth it (see attack=), buy a die when it is worth it (the buy fix).
-## - lean: as full, but a Tier 2 only with 100 points left after paying, and no buying past 5 dice.
+## - lean: as full, but a Tier 2 only with 100 points left after paying, and no buying past 5 dice of its own (a die
+##   borrowed through Vengeful Strike, Cut a Deal or Charm does not count: Stage 11d1b; counting it stopped Wrath buying
+##   while it held a struck die, Wrath 13% at 4 players; capall=1 brings the old count back).
 ## - plain: no abilities, buy as full (the dice race alone).
 ## Lust: Whisper of Desire names the player whose best swap (Rules.whisper_best, as the screen does) gains the most; on a
 ## roll that would fall the swap costs 50, so it is made only when it gains more than 50 (it lifts the roll out); on any
@@ -80,7 +82,11 @@
 ##   so anyway); Pride declares Hubris on every turn it may; logs, both.
 ## - envy=base,glance_rest,glance_plus,grasp0: Glance not on two of Envy's turns running (cfg.glance_rest); the copied
 ##   die is an extra die (the sim adds a die for the roll); Jealous Grasp costs 0.
-## - o11=<items joined with "+">: feast_nobuy, no die bought on the turn you Feast; whisper_nofall, no Whisper on a roll
+## - diag=1: under each row, a line per Sin: its points at the end and where they came from (rolls, its own abilities,
+##   other players' abilities, Tribute, dice bought), falls, turns held, and its turns with a die to buy (Stage 11d1b).
+## - o11=<items joined with "+">: trib_cap10, Tribute at most 10 a payment (one a turn); trib_down, Tribute's share
+##   rounded down to 10, not to the nearest 10 (a fifth of 40 pays 0, of 90 pays 10); feast_supply, a Feast also takes a
+##   die out of the supply if one is left (Stage 11d1b; Tribute at a sixth is tribute_part=6); feast_nobuy, no die bought on the turn you Feast; whisper_nofall, no Whisper on a roll
 ##   that would fall; glance_rest, as envy=glance_rest; glance_cost20, Glance costs 20 (in Purgatory too). Two players
 ##   only: w2_rest, Spark of Rage not in two rounds running; w2_behind, Spark of Rage only on a player with more points
 ##   than Wrath; diagnostics w2_nospark, w2_nostrike (no Spark, no Strike at 2 players).
@@ -134,8 +140,11 @@ var late_uses := {}       # this match: round -> {ability key -> uses} for Spark
 var lock := false         # lock=1: the 0.27.0 candidate lock at 1000 (never built)
 var one_used := false     # r27: the turn player has used their one ability this turn
 var locked := {}          # lock: this match's locked seats
+var cap_all := false      # capall=1: the lean bots' 5-dice cap counts borrowed dice too (the habit before Stage 11d1b)
+var diag := false         # diag=1: a line per Sin on where its points came from (see _diag_lines)
+var sinstat := {}         # diag: Sin -> {seats, end, dice, own, taken, hits, trib, buys, falls, held, wins}
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]   # the abilities aimed at another player
-const O11_ITEMS := ["base", "feast_nobuy", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike"]
+const O11_ITEMS := ["base", "trib_cap10", "trib_down", "feast_supply", "feast_nobuy", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike"]
 
 
 func _initialize() -> void:
@@ -182,6 +191,8 @@ func _initialize() -> void:
 			"late": late_list = Array(kv[1].split(","))
 			"envy": envy_list = Array(kv[1].split(","))
 			"o11": o11_list = Array(kv[1].split(","))
+			"diag": diag = kv[1] == "1"
+			"capall": cap_all = kv[1] == "1"
 			"allure", "vig", "purg", "whisper_rest":
 				push_error("table_sim: option %s was removed in Stage 11d1 (see the top of the file)" % kv[0])
 				quit(1)
@@ -282,6 +293,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var no_purg := 0          # matches with no visit at all
 	policy = ps
 	gains = {}
+	sinstat = {}
 	dists = {}
 	rng.seed = seed_value * 1000 + n
 	var cfg_over := over.duplicate()
@@ -361,6 +373,10 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			if p.purgatory:
 				purg += 1
 			# Purgatory runs: the entry turn and each failed escape are missed turns
+			if diag and p.purgatory:
+				_ss(p.sin).held += 1
+				if not was_in:
+					_ss(p.sin).falls += 1
 			if p.purgatory and not was_in:
 				ep[s.turn] = [p.dice, 1]
 				purg_visits += 1
@@ -391,10 +407,16 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 						was_bound[s.turn] = true
 				_gambit(s)
 			var cap := 5 if ps == "lean" else 99
+			if diag and s.supply > 0 and _dice_own(p) < cap and p.bought == 0 and not p.purgatory:
+				var why := "poor" if p.points < int(s.cfg.die_cost) else ("unworth" if not _buy_worth(s) else "buys")
+				_ss(p.sin)["b_" + why] = _ss(p.sin).get("b_" + why, 0) + 1
+				_ss(p.sin)["pts_at_buy"] = _ss(p.sin).get("pts_at_buy", 0) + p.points
 			var fed: bool = _o("feast_nobuy") and int(p.last_used.get("feast", -99)) == s.turn_count
-			if Rules.max_buy(s) > 0 and p.dice < cap and not (reverse and s.round_number == 1) and _buy_worth(s) and not fed:
+			if Rules.max_buy(s) > 0 and _dice_own(p) < cap and not (reverse and s.round_number == 1) and _buy_worth(s) and not fed:
 				Rules.buy(s, 1)   # a die bought pays no Tribute
 				bought += 1
+				if diag:
+					_ss(p.sin).buys += 1
 			if s.supply == 0 and out_at == 0:
 				out_at = s.round_number
 			var f1 := _final_watch(s, fseat, fknocked)
@@ -427,6 +449,13 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		var rr: int = s.round_number
 		var third: int = maxi(1, rr / 3)
 		third_turns += third * n
+		if diag:
+			for i in n:
+				var st: Dictionary = _ss(s.seats[i].sin)
+				st.seats += 1
+				st.end += s.seats[i].points
+				st.dice += s.seats[i].dice
+				st.wins += 1 if i == s.winner else 0
 		for q in s.seats:
 			if q.sin == "wrath":
 				wrath_matches += 1
@@ -533,7 +562,42 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		for k in keys:
 			g.append("%s %.2f/match (%+.0f to user, %+.0f to others, each use)" % [Sins.ability_name(k), float(gains[k][0]) / matches, float(gains[k][1]) / gains[k][0], -float(gains[k][2]) / gains[k][0]])
 		lines.append("   ability uses: " + "; ".join(g))
+		if diag:
+			lines.append_array(_diag_lines(sins))
 	return lines
+
+
+## The dice a player counts against the lean bots' cap of 5: their own (Stage 11d1b; a borrowed die goes back, and
+## counting it stopped Wrath buying while it held a die taken by Vengeful Strike); capall=1 counts every die it holds.
+func _dice_own(p) -> int:
+	return p.dice if cap_all else p.dice - p.held
+
+
+## diag: this row's Sin, its points at the end and where they came from, a match each (per seat dealt that Sin).
+func _ss(sn: String) -> Dictionary:
+	if not sinstat.has(sn):
+		sinstat[sn] = {"seats": 0, "end": 0, "dice": 0, "own": 0, "taken": 0, "hits": 0, "trib": 0, "buys": 0, "falls": 0, "held": 0, "wins": 0}
+	return sinstat[sn]
+
+
+## diag: own = the points its own abilities' uses moved on its score (costs, steals, Feast, a Whisper's swap; not Hubris,
+## Glance or Slow Drip, which are part of the roll); taken = what other players' abilities did to it (hits: how many took
+## points); rolls = the rest (every roll's score, Hubris, Glance and Slow Drip included), after the dice it bought (50 each).
+func _diag_lines(order: Array) -> PackedStringArray:
+	var out := PackedStringArray()
+	out.append("   diag, a match each (end points = rolls + own abilities + taken + Tribute - 50 x dice bought):")
+	for sn in order:
+		if not sinstat.has(sn):
+			continue
+		var st: Dictionary = sinstat[sn]
+		var k := float(maxi(1, st.seats))
+		var rolls: float = st.end - st.own - st.taken - st.trib + 50 * st.buys
+		out.append("     %-8s end %4.0f  rolls %4.0f  own %+4.0f  taken %+4.0f (%.2f hits)  Tribute %+3.0f  bought %.2f  dice at end %.2f  falls %.2f  turns held %.2f" % [
+			sn.capitalize(), st.end / k, rolls / k, st.own / k, st.taken / k, st.hits / k, st.trib / k, st.buys / k, st.dice / k, st.falls / k, st.held / k])
+		var chances: int = st.get("b_poor", 0) + st.get("b_unworth", 0) + st.get("b_buys", 0)
+		out.append("              turns with a die to buy and room for it: %.2f a match; too poor %.2f, not worth it %.2f, would buy %.2f; points then %.0f" % [
+			chances / k, st.get("b_poor", 0) / k, st.get("b_unworth", 0) / k, st.get("b_buys", 0) / k, float(st.get("pts_at_buy", 0)) / maxi(1, chances)])
+	return out
 
 
 ## C: the spare dice sold at the end of round 1, last seat first, one a seat a pass, while any are left.
@@ -545,7 +609,7 @@ func _reverse_buy(s, cap: int) -> int:
 		more = false
 		for i in range(n - 1, -1, -1):
 			var q = s.seats[i]
-			if s.supply > 0 and q.points >= int(s.cfg.die_cost) and q.dice < cap and not q.purgatory:
+			if s.supply > 0 and q.points >= int(s.cfg.die_cost) and _dice_own(q) < cap and not q.purgatory:
 				Rules.add_points(s, i, -int(s.cfg.die_cost))
 				q.dice += 1
 				s.supply -= 1
@@ -588,10 +652,23 @@ func _count(k: String, to_user: int, from_others: int) -> void:
 	gains[k][2] += from_others
 
 
-## Tribute the rules paid Greed ({seat, gain} or {}), counted under "tribute".
-func _count_tribute(t) -> void:
+## Tribute the rules paid Greed ({seat, gain} or {}), counted under "tribute"; gained is the gross gain it was paid on.
+## The o11 Tribute options take back what the rule tried would not have paid (t.gain is set to what Greed keeps):
+## trib_down, the share rounded down to 10 instead of to the nearest 10; trib_cap10, at most 10 a payment (a turn).
+func _count_tribute(s, t, gained: int) -> void:
 	if t is Dictionary and not t.is_empty():
+		var keep: int = int(t.gain)
+		if _o("trib_down"):
+			keep = int(floor(float(gained) / float(int(s.cfg.tribute_part)) / 10.0)) * 10
+		if _o("trib_cap10"):
+			keep = mini(keep, 10)
+		if keep != int(t.gain):
+			Rules.add_points(s, int(t.seat), keep - int(t.gain))
+			t["gain"] = keep
+		if keep == 0:
+			return   # nothing paid: not a payment
 		_count("tribute", int(t.gain), 0)
+		_ss("greed").trib += int(t.gain)
 
 
 ## What the abilities that act inside a roll added to it (Hubris, Green-Eyed Glance, Slow Drip), and the Tribute the
@@ -609,7 +686,14 @@ func _credit_roll(s, r: Dictionary) -> void:
 		_count("glance", 0 if r.purgatory else Rules.face_score(cfg, r.glance), 0)
 	if r.get("drip", false):
 		_count("drip", int(cfg.drip_gain), 0)
-	_count_tribute(r.roll_tribute if r.has("roll_tribute") else r.get("tribute", {}))
+	var gained := 0   # as Rules.roll works out a roll's Tribute
+	if r.get("hubris", "") == "won":
+		gained += r.scored - Rules.score(cfg, r.faces)
+	if r.get("drip", false):
+		gained += int(cfg.drip_gain)
+	if r.get("glance", 0) > 0 and not r.purgatory:
+		gained += Rules.face_score(cfg, r.glance)
+	_count_tribute(s, r.roll_tribute if r.has("roll_tribute") else r.get("tribute", {}), gained)
 
 
 ## Use an ability and count what it did to the user's and the others' points (Tribute counted on its own).
@@ -663,7 +747,10 @@ func _try(s, key: String, a: Dictionary) -> bool:
 	if key == "hubris" or key == "glance":
 		return true   # counted when the roll is scored (_credit_roll)
 	var trib: Dictionary = r.get("tribute", {})
-	_count_tribute(trib)
+	_count_tribute(s, trib, int(r.get("gross", 0)))
+	if key == "feast" and _o("feast_supply") and s.supply > 0:
+		s.supply -= 1   # feast_supply: a Feast also takes a die out of the supply, if any is left
+		s.gone += 1
 	var mine := 0
 	var theirs := 0
 	for i in s.seats.size():
@@ -683,6 +770,21 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		if not rt.is_empty():
 			theirs += int(rt.gain)
 	_count(key, mine, theirs)
+	if diag:
+		var tg: int = trib.get("seat", -1)
+		for i in s.seats.size():
+			var d: int = s.seats[i].points - before[i]
+			if i == tg:
+				d -= int(trib.gain)   # counted as Tribute
+			var rtd: Dictionary = r.get("roll_tribute", {})
+			if not rtd.is_empty() and i == int(rtd.seat):
+				d -= int(rtd.gain)    # a Whisper's settled roll: its Tribute is counted in _credit_roll
+			if i == by:
+				_ss(s.seats[i].sin).own += mine if key == "whisper" else d   # a Whisper's use settles the roll: only the swap's share
+			elif d != 0:
+				_ss(s.seats[i].sin).taken += d
+				if d < 0:
+					_ss(s.seats[i].sin).hits += 1
 	if key == "spark" or key == "strike":
 		if not late_uses.has(s.round_number):
 			late_uses[s.round_number] = {}
@@ -1464,9 +1566,9 @@ func _feast_value(s, me: int) -> float:
 	var die := 25.0 * left   # a die scores about 25 a roll
 	if not buys:
 		return gain - die
-	if p.points >= int(cfg.die_cost) and p.dice < cap and _buy_worth(s):
+	if p.points >= int(cfg.die_cost) and _dice_own(p) < cap and _buy_worth(s):
 		return gain - die   # the one buy this turn replaces the Feasted die instead of adding one
-	if p.points + int(cfg.feast_gain) >= int(cfg.die_cost) and p.dice - 1 < cap and _buy_worth(s):
+	if p.points + int(cfg.feast_gain) >= int(cfg.die_cost) and _dice_own(p) - 1 < cap and _buy_worth(s):
 		return gain - int(cfg.die_cost)   # the Feast pays for a die bought at once in its place
 	return gain - die
 
