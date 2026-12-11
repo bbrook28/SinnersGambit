@@ -430,7 +430,8 @@ var take_btn: Button
 var final_seen := ""            # the final round's leader and score last written in the match log
 var moment_layer: Control       # Stage 11d3: the turn page's moments, over the board and the controls
 var awaken_seen := -1           # Stage 11d3: the turn whose awakening has started
-var awaken_state := ""          # ... "play" (its sequence), "card" (its card up), "done"
+var awaken_state := ""          # ... "play" (its sequence), "card" (its card up), "leaving" (the card fading out), "done"
+var awaken_closed := false      # ... its card has gone: the redraw after it drops the page as it was (no Quiet crossfade)
 var awaken_card: Control        # ... its card (the tests read its words)
 var hit_due := {}               # Stage 11d3: seat -> its loss from the ability just shown (_show_result), for the hit
 var cross_due := {}             # Stage 11d3: {w, pts, turn} when the final round has just started (_final_round)
@@ -4846,6 +4847,9 @@ func _page_turn() -> void:
 	if turn_start_due:
 		turn_start_due = false
 		_turn_start(ui)
+	if awaken_closed:
+		awaken_closed = false
+		_moment()   # Stage 11d3c: the awakening's card has gone and the board is back: no crossfade of the old page
 	# Stage 11d3: the awakening on a player's first turn of round 2, else FINAL ROUND opening a turn of the final round
 	if _awaken_on():
 		_awaken_start()
@@ -9607,7 +9611,19 @@ func _awaken_on() -> bool:
 	var r := int(s.cfg.abilities_round)
 	if r <= 1 or s.round_number != r or not Sins.INFO.has(s.seats[s.turn].sin):
 		return false
-	return awaken_seen != s.turn_count or awaken_state != "done"
+	return awaken_seen != s.turn_count or (awaken_state != "done" and awaken_state != "leaving")
+
+
+## The board under the awakening (Stage 11d3c, Ben's card "Fix all three (Rec.)"): the big number, the line under it,
+## POT and the dice slots. num: how far the number and its line are out; rest: how far POT and the slots are out. All of
+## it is out before the card comes in and comes back only once the card has gone, so no frame shows the board under it.
+func _awaken_board(num: float, rest: float) -> void:
+	for n in [score_label, total_box]:
+		if n != null and is_instance_valid(n):
+			n.modulate.a = 1.0 - num
+	for n in [pot_chip, tray]:
+		if n != null and is_instance_valid(n):
+			n.modulate.a = 1.0 - rest
 
 
 ## The two ability keys of the turn player's Sin, and those of them that forge in (the ones that slept in round 1:
@@ -9635,6 +9651,7 @@ func _awaken_start() -> void:
 	_put(moment_layer, catcher, Rect2(0, 0, lay.w, lay.h))
 	if again:
 		awaken_state = "card"
+		_awaken_board(1.0, 1.0)
 		_awaken_card(false)
 		return
 	awaken_state = "play"
@@ -9686,7 +9703,8 @@ func _awaken_start() -> void:
 		wash.a = o
 		name.modulate.a = o
 		under.modulate.a = o
-		_hide_header(o)
+		# the number and its line go as the name comes; POT and the slots as it goes: all out by 2.3 s, before the card
+		_awaken_board(k, clampf((T - 1.9) / 0.4, 0.0, 1.0))
 		if moves:
 			var dy: float = (AWAKEN_RISE_PT * (1.0 - k)) * pt_k
 			name.position.y = top * pt_k + dy
@@ -9715,13 +9733,30 @@ func _awaken_start() -> void:
 			_awaken_card(true))
 
 
-## A tap while the awakening is up: during its sequence the card comes at once; on the card, the turn goes on.
+## A tap while the awakening is up: during its sequence the card comes at once; on the card, the turn goes on: the card
+## fades out (NOTICE_OUT), then the board fades back in (NOTICE_IN), then the page is drawn without it (dropping the page as
+## it was, so nothing crossfades over the board). Taps in between do nothing. Motion off: at once.
 func _on_awaken_tap() -> void:
 	if awaken_state == "play":
 		awaken_state = "card"
+		_refresh()
 	elif awaken_state == "card":
-		awaken_state = "done"
-	_refresh()
+		if not animate or awaken_card == null or not is_instance_valid(awaken_card):
+			awaken_state = "done"
+			_refresh()
+			return
+		awaken_state = "leaving"
+		var gen := page_gen
+		var card := awaken_card
+		var tw := card.create_tween()
+		tw.tween_property(card, "modulate:a", 0.0, NOTICE_OUT)
+		tw.tween_method(func(v: float): if gen == page_gen: _awaken_board(1.0 - v, 1.0 - v), 0.0, 1.0, NOTICE_IN)
+		tw.tween_callback(func():
+			if gen != page_gen or awaken_state != "leaving":
+				return
+			awaken_state = "done"
+			awaken_closed = true
+			_refresh())
 
 
 ## Card A (the 11c mock): "WRATH AWAKENS" in gold leaf 20, each ability's name and price (Cinzel Bold 13, the ability
