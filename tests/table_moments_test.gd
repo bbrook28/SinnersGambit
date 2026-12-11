@@ -275,6 +275,9 @@ func test_hit_own() -> void:
 	check("11d3c hit on the own seat once the die has landed: the window's rim and the plate glow red (%.2f, %d) on Player 2's window (%s), the plate counts down in red (%s, %s), %s floats" % [rims[0].a, _pieces("PillGlow").size(), str(rims[0].position == h.lay.cols[1].window.position * h.pt_k), h.panels[1].points.text, str(h.panels[1].points.modulate), amount[0].text],
 		rims[0].a > 0.5 and _pieces("PillGlow").size() == 1 and rims[0].position == h.lay.cols[1].window.position * h.pt_k and int(h.panels[1].points.text) > h.s.seats[1].points and h.panels[1].points.modulate.g < 0.5
 		and int(amount[0].get_meta("hit_amount")) == 1 and amount[0].text == h.MatchLog.signed(lost) and amount[0].modulate.a == 1.0)
+	var ax: float = amount[0].get_global_rect().get_center().x
+	var sx: float = h.panels[1].points.get_global_rect().get_center().x
+	check("11d3c hit on the own seat: the float is over the redrawn plate's score (%.1f vs %.1f)" % [ax, sx], absf(ax - sx) < 2.0 and h.panels[1].points.size.x > 0.0)
 	await _game_step(1.2)
 	check("11d3c hit on the own seat at 1.2 s after: the plate counted down to %d in bone (%s), the glow and the float out" % [h.s.seats[1].points, h.panels[1].points.text],
 		h.panels[1].points.text == str(h.s.seats[1].points) and h.panels[1].points.modulate == Color.WHITE and rims[0].a == 0.0 and amount[0].modulate.a == 0.0)

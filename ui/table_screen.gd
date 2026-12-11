@@ -9880,8 +9880,9 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 		rim.a = a
 		glow.a = a
 		var pts_lbl: Control = panels[i].get("points") if i < panels.size() else null   # the plate as drawn now
-		if home.is_empty() and pts_lbl != null and is_instance_valid(pts_lbl) and pts_lbl.is_inside_tree():
-			# over the plate's score (laid out by now): the label's middle, 24 pt over its top (the mock)
+		if pts_lbl != null and is_instance_valid(pts_lbl) and pts_lbl.is_inside_tree() and pts_lbl.size.x > 0.0:
+			# over the plate's score: the label's middle, 24 pt over its top (the mock). Measured every frame once laid out:
+			# a plate drawn again when a roll lands (_reveal_now) has no size on its first frame (Stage 11d3c)
 			var g: Rect2 = pts_lbl.get_global_rect()
 			var inv: Transform2D = moment_layer.get_global_transform().affine_inverse()
 			var at: Vector2 = inv * Vector2(g.get_center().x, g.position.y)
