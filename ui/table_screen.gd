@@ -4552,7 +4552,7 @@ func _frames() -> Dictionary:
 	var btn_h: float = 48.0 if tight else 52.0
 	var y0 := 6.0
 	var y1: float = hs - 8.0
-	var f := {"land": land, "tight": tight, "zoom": zoom, "w": ws, "h": hs}
+	var f := {"room_third": 0.0, "land": land, "tight": tight, "zoom": zoom, "w": ws, "h": hs}
 	var bw: float
 	var bx := 16.0
 	var sy: float
@@ -4663,14 +4663,20 @@ func _room_frames(f: Dictionary, tw: float, th: float) -> void:
 	var aa: float = 2.0 / pt_k
 	var e: float = RIM_PT + ROOM_PT + aa   # the figure's 32 from the felt's inner edge, from the table's own edge
 	var pot := 56.0
-	var bottom: float = th - e         # the dice's foot
+	# Stage 11g (Ben's card after 11f, "Even spacing (Rec.)"): the height past what the pieces at full size and the 11d2b
+	# figures need (_room_need) is shared in thirds: above the number and POT, between the pill's row and the dice, below
+	# the dice. The sizes stay (number 56, dice as five across allow, POT 56); the middle third is what is left once the
+	# other two are placed, as the dice keep their size. A table with no spare is as in 11d2b.
+	var third: float = maxf(0.0, th - _room_need(tw)) / 3.0
+	f.room_third = third
+	var bottom: float = th - e - third   # the dice's foot
 	var row_w: float = tw - 2.0 * e
 	var across: float = floorf((row_w - 4.0 * 8.0) / 5.0)
 	var cap_ink: Array = _purg_cap_ink()
 	var line_ink: Array = _purg_line_ink()
 	for sp in [SCORE_ROOMY, SCORE_TIGHT]:
 		var ink: Array = _number_ink(sp)
-		var ink_top: float = e + maxf(0.0, (pot - float(ink[1])) / 2.0)
+		var ink_top: float = e + third + maxf(0.0, (pot - float(ink[1])) / 2.0)
 		var mid: float = ink_top + float(ink[1]) / 2.0
 		var pill_top: float = ink_top + float(ink[1]) + ROOM_PILL_GAP + aa
 		var line_foot: float = pill_top + float(line_ink[0]) + float(line_ink[1])
@@ -4707,12 +4713,19 @@ func _room_need(tw: float) -> float:
 	var ink: Array = _number_ink(SCORE_ROOMY)
 	var ink_top: float = e + maxf(0.0, (pot - float(ink[1])) / 2.0)
 	var pill_top: float = ink_top + float(ink[1]) + ROOM_PILL_GAP + aa
-	var line_ink: Array = _purg_line_ink()
-	var line_foot: float = pill_top + float(line_ink[0]) + float(line_ink[1])
-	var by_purg: float = line_foot + 2.0 * (PURG_GAP_PT + aa) + float(_purg_cap_ink()[1])
-	var by_card: float = pill_top + CARD_H + BAND_DICE_GAP
 	# 0.01 over, so _room_frames' floorf lands on the die and not one under it
-	return maxf(by_purg, by_card) + die + e + 0.01
+	return pill_top + _room_mid_need() + die + e + 0.01
+
+
+## The least height from the top of the pill's row to the top of the dice on a roomy table (Stage 11g's middle third
+## comes on top of it): PURGATORY PURG_GAP_PT clear of the Purgatory line's ink and of the dice, or a choice card clear
+## of the dice, whichever needs more.
+func _room_mid_need() -> float:
+	var aa: float = 2.0 / pt_k
+	var line_ink: Array = _purg_line_ink()
+	var by_purg: float = float(line_ink[0]) + float(line_ink[1]) + 2.0 * (PURG_GAP_PT + aa) + float(_purg_cap_ink()[1])
+	var by_card: float = CARD_H + BAND_DICE_GAP
+	return maxf(by_purg, by_card)
 
 
 ## The big number's ink in its row at this size, [top from the row's top, height] (layout points): the box of every

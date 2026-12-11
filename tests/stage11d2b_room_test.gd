@@ -244,6 +244,21 @@ func _measure(dev: String, n: int, st: String) -> void:
 	check("%s: the dice %.1f pt from the felt's bottom (32)" % [tag, g.dice_bottom], g.dice_bottom >= ROOM - 0.05)
 	if st == "purg":
 		check("%s: PURGATORY %.1f clear of the line and %.1f of the dice (8)" % [tag, g.total_banner, g.banner_dice], g.total_banner >= PURG_GAP - 0.05 and g.banner_dice >= PURG_GAP - 0.05)
+	# Stage 11g (Ben's card after 11f, "Even spacing (Rec.)"): the felt's spare height, past what the pieces at full size and
+	# the figures above need, in thirds: above the number and POT (POT's ring past its 32, on the pixels), below the dice
+	# (the dice past their 32, on the pixels), and between the pill's row and the dice (from the frames: the dice's top
+	# less the pill row's top, less the least that gap may be, _room_mid_need: PURGATORY or a choice card). Each within
+	# 1 pt of a third of the spare (the frames' share, lay.room_third, checked against the table's height too).
+	var spare: float = h.lay.table.size.y - (h._room_need(h.lay.table.size.x) - 0.01)
+	var third: float = spare / 3.0
+	g.third = third
+	g.top_third = g.pot_top - ROOM
+	g.bottom_third = g.dice_bottom - ROOM
+	g.mid_third = h.lay.t_dice.position.y - h.lay.t_from.position.y - h._room_mid_need()
+	for key in ["third", "top_third", "bottom_third", "mid_third"]:
+		g[key] = snappedf(g[key], 0.1)
+	check("%s: the spare %.1f pt in thirds of %.1f: above POT %.1f, between the pill's row and the dice %.1f, below the dice %.1f (each within 1)" % [tag, spare, third, g.top_third, g.mid_third, g.bottom_third],
+		spare > 1.0 and absf(h.lay.room_third - third) < 0.05 and absf(g.top_third - third) <= 1.0 and absf(g.mid_third - third) <= 1.0 and absf(g.bottom_third - third) <= 1.0)
 	# Stage 11d3 (Ben's card after 11d2b, "Shorter windows (Rec.)"): the board is the 4-player one at every count, and at 2
 	# and 3 players the windows stay taller than 4 players' 108
 	check("%s: the number %d and the dice %d (56 and 49 at every player count)" % [tag, h.lay.score_pt, h.lay.die], is_equal_approx(h.lay.score_pt, 56.0) and is_equal_approx(h.lay.die, 49.0))
