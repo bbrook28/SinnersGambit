@@ -25,6 +25,7 @@ func _initialize() -> void:
 		test_stage11d2_plates,
 		test_stage11d2_setup,
 		test_stage11e_whisper_count,
+		test_stage11e_short_lines,
 	])
 
 
@@ -1291,3 +1292,33 @@ func test_stage11e_whisper_count() -> void:
 	check("11e Whisper on a falling roll, motion on: the big number counts up to the roll less the 50 (%s half way, then %s; want +%d, %d ticks; ledger %s)" % [mid, _score_text(), want, h.ticks - ticks0, ledger_text()],
 		want > 0 and mid_n > 0 and mid_n < want and _score_text() == "+%d" % want and h.ticks > ticks0 and ledger_text().contains("Whisper −50"))
 	h.animate = false
+
+
+## Stage 11e (POLISH.md, 11d1c, measured on the SE at 4 players): the Buy token's "Not on a Feast turn" (after a Feast)
+## and Feast's "Not after a buy" (after a die bought) are not drawn on the token: they are its words for the tests and
+## the screen reader. The off token draws its name and cost, dimmed, and a tap on it puts its detail in the hint. On every
+## supported phone at 4 players: each drawn line is inside the pill's wood (the token less Kit.wood at each end, where the
+## kit keeps words), the three tokens are one width, and the detail says why.
+func test_stage11e_short_lines() -> void:
+	for dev in ["se", "iphone", "iphone17", "iphone_max"]:
+		for case in [["feast", "buy", "Not on a Feast turn", "Buy a die: No buying a die on a turn you Feast."], ["buy", "feast", "Not after a buy", "Feast: Not on a turn you bought a die."]]:
+			await table_at(dev, 0, [4, 5, 6])
+			tap("roll")
+			tap(case[0])
+			if case[0] == "feast":
+				tap("confirm")
+			await process_frame
+			var b: Button = h.btn.get(case[1])
+			var lines: Array = b.find_children("*", "Label", true, false) if b != null else []
+			var wood: float = b.size.x - 2.0 * Kit.wood("pill_pewter", b.size.y) if b != null else 0.0
+			var drawn: Array = []
+			var widest := 0.0
+			for l in lines:
+				var w: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+				widest = maxf(widest, w)
+				drawn.append("%s %.0f" % [l.text, w])
+			var widths: Array = h.token_row.get_children().filter(func(c): return c is Button and c.visible).map(func(c): return snappedf(c.size.x, 0.5))
+			check("11e %s, 4 players: the off %s token draws %s inside its wood (%.1f px), not its words' \"%s\"; tokens %s; its tap says why (%s)" % [dev, case[1], str(drawn), wood, case[2], str(widths), str(b.get_meta("detail", "")) if b != null else ""],
+				b != null and b.disabled and lines.size() == 2 and widest <= wood and not lines.any(func(l): return l.text == case[2]) and words(case[1]).ends_with(case[2])
+				and widths.size() == 3 and widths.max() - widths.min() <= 1.0 and str(b.get_meta("detail", "")) == case[3])
+	TableScreen.fake_device = ""
