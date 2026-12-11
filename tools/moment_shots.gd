@@ -2,7 +2,9 @@
 ## attacks, the escape) on a phone's own pixels (3 per point: the iPhone 1179 x 2556, the iPhone Max 1320 x 2868), drawn
 ## off screen at a fixed 30 frames a second, so the frames keep the game's own times.
 ##   godot --path . --fixed-fps 30 --script res://tools/moment_shots.gd -- moment=awaken device=iphone out=build/main_screen/stage11d3/moments/frames
-## moment=awaken|hit|cross|final_open|free|escape; device=iphone|iphone_max. Saves <out>/<moment>_<device>/NNN.png from
+## moment=awaken|hit|cross|final_open|free|escape; device=iphone|iphone_max. Stage 11d3c adds awaken_still (the awakening's
+## card with motion off, one still) and hit_own (the hit on the turn player's own seat: a Spark of Rage out of turn on
+## Player 2's 6, T 0 at the tap; no storyboard, so moment_strips.py skips it). Saves <out>/<moment>_<device>/NNN.png from
 ## the moment's start (frame 0 = T 0, as the 11c mocks count T) and t0.txt with the frame the moment started on.
 ## all=1 saves every frame (the clips), else only the frames at the mock's storyboard times (TIMES) and 0.1 s around them.
 ## Needs a window (not --headless): the screen's motion is on there as on a phone. Then
@@ -15,7 +17,8 @@ const Rules = preload("res://game/rules.gd")
 
 ## The 11c storyboards' frame times (build/main_screen/stage11c/mockups/iphone/<moment>_tNNNN.png), seconds.
 const TIMES := {"awaken": [0.0, 0.5, 1.1, 1.5, 2.5], "hit": [0.0, 0.25, 0.6, 1.0], "cross": [0.2, 0.6, 1.2, 2.4],
-	"final_open": [0.1, 0.6, 1.3], "free": [0.25, 0.8], "escape": [0.0, 0.3, 0.6, 1.5]}
+	"final_open": [0.1, 0.6, 1.3], "free": [0.25, 0.8], "escape": [0.0, 0.3, 0.6, 1.5],
+	"awaken_still": [0.1], "hit_own": [0.0, 0.3, 0.5, 0.7, 1.0, 1.5]}
 
 
 class Faces:
@@ -48,7 +51,7 @@ func _initialize() -> void:
 		if a == "all=1":
 			all = true
 	if not TIMES.has(moment) or out == "":
-		push_error("moment_shots: moment=awaken|hit|cross|final_open|free|escape out=<dir>")
+		push_error("moment_shots: moment=awaken|hit|cross|final_open|free|escape|awaken_still|hit_own out=<dir>")
 		quit(1)
 		return
 	out = ProjectSettings.globalize_path("res://" + out) + "/%s_%s%s" % [moment, device, "_all" if all else ""]
@@ -64,15 +67,17 @@ func _initialize() -> void:
 	vp.size = Vector2i(int(dev.w * 3.0), int(dev.h * 3.0))
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
-	var faces: Array = {"awaken": [6, 6, 5], "hit": [6, 5, 4], "cross": [4, 5, 1], "final_open": [6, 6, 5], "free": [6, 6, 5], "escape": [5, 2, 6]}[moment]
-	TableScreen.rules_over = {} if moment == "awaken" else {"abilities_round": 1}
+	var faces: Array = {"awaken": [6, 6, 5], "hit": [6, 5, 4], "cross": [4, 5, 1], "final_open": [6, 6, 5], "free": [6, 6, 5], "escape": [5, 2, 6],
+		"awaken_still": [6, 6, 5], "hit_own": [6, 5, 1, 2]}[moment]
+	var awakens: bool = moment == "awaken" or moment == "awaken_still"
+	TableScreen.rules_over = {} if awakens else {"abilities_round": 1}
 	h = TableScreen.new()
 	h.rng = Faces.new(faces)
 	h.sins = ["gluttony", "pride", "wrath", "envy"] if moment == "hit" or moment == "escape" else ["wrath", "lust", "gluttony", "pride"]
 	h.size = Vector2(vp.size)
 	vp.add_child(h)
 	await process_frame
-	h.animate = true
+	h.animate = moment != "awaken_still"   # Ben's card "Show the card (Rec.)": the card with motion off
 	tap("deal")
 	# the 11c mocks' table: Player 1 740, Player 2 830, Player 3 610, Player 4 640
 	var pts := [740, 830, 610, 640]
@@ -81,8 +86,8 @@ func _initialize() -> void:
 		Rules.add_points(h.s, i, pts[i])
 		h.s.seats[i].last_roll = rolls[i]
 		h.s.seats[i].dice = 3
-	h.s.round_number = 2 if moment == "awaken" else 4
-	h.s.turn_count = 4 if moment == "awaken" else 12
+	h.s.round_number = 2 if awakens else 4
+	h.s.turn_count = 4 if awakens else 12
 	match moment:
 		"cross":
 			Rules.add_points(h.s, 0, 950 - 740)
@@ -94,10 +99,31 @@ func _initialize() -> void:
 		"escape":
 			h.s.seats[0].purgatory = true
 			h.s.seats[0].last_roll = [1, 2, 3]
+		"hit_own":
+			h.s.turn = 1   # Player 2's turn: Wrath (Player 1) Sparks their 6 out of turn
+			h.s.turn_count = 13
+			h.s.seats[0].last_roll = [4, 2, 1]
+			h.s.seats[2].last_roll = [1, 3, 4]   # no 5 or 6 but Player 2's: the Spark names that die and fires at once
+			h.s.seats[3].last_roll = [2, 4, 4]
 	h._refresh()
 	if h.safe_bars != null:
 		h.safe_bars.visible = false
 	match moment:
+		"awaken_still":
+			t0 = frame + 1
+			tap("ready")
+			await hold(0.4)
+		"hit_own":
+			tap("ready")
+			await hold(0.8)
+			tap("roll")
+			await hold(h.reveal_at + h.SCORE_COUNT + 0.4)
+			if h.btn.has("settle"):
+				tap("settle")   # Lust's turn: score the roll (no Whisper), then Wrath's Spark shows
+				await hold(h.reveal_at + h.SCORE_COUNT + 0.4)
+			t0 = frame + 1
+			tap("spark_out")
+			await hold(1.8)
 		"awaken", "final_open":
 			t0 = frame + 1
 			tap("ready")
