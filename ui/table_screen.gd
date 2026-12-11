@@ -4899,8 +4899,10 @@ func _page_turn() -> void:
 		f.call()
 	later = []
 	if reveal_at > 0.0:
-		# the big +N counts up from +0 as it comes in (Stage 8), only for a new roll's own score
-		var big_n: int = roll_after - roll_before
+		# the big +N counts up from +0 as it comes in (Stage 8), to the number it shows: the roll's own score, or (Stage
+		# 11e) the turn's total change when a step came with the roll (a Whisper swap that saved a falling roll pays 50 as
+		# it settles it: the number shows the roll less 50, and it did not count; POLISH.md, 11d1)
+		var big_n: int = s.seats[focus].points - roll_before
 		# a roll into Purgatory scores nothing and does not count
 		var counts: bool = score_label != null and is_instance_valid(score_label) and not s.seats[focus].purgatory and big_n > 0 and score_label.text == _sgn(big_n)
 		# the line under the score, which already says the total, waits for the count to land (Stage 8e, Ben's card "Line

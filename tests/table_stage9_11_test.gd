@@ -24,6 +24,7 @@ func _initialize() -> void:
 		test_stage11d1_round1,
 		test_stage11d2_plates,
 		test_stage11d2_setup,
+		test_stage11e_whisper_count,
 	])
 
 
@@ -1264,3 +1265,29 @@ func test_stage11d2_setup() -> void:
 					bad.append("Last match missing or out of place")
 				check("11d2 setup on %s at %d players%s (%s)" % [dev, n, ", with Last match" if with_log else "", "; ".join(bad)], bad.is_empty())
 	TableScreen.fake_device = ""
+
+
+## Stage 11e (POLISH.md, 11d1): a Whisper swap that saves a falling roll pays 50 as it settles the roll, so the big
+## number shows the roll's score less 50; it counts up from +0 to that number with motion on, as a roll's own score does
+## (before, the count ran only when the number was the roll's own score, so this one came in whole).
+func test_stage11e_whisper_count() -> void:
+	await screen([6, 5, 1,  1, 1, 1, 6], 1, false, ["wrath", "lust", "gluttony", "pride"])
+	turns(1)
+	give(1, 100)
+	h.s.seats[1].dice = 4
+	h.animate = true
+	tap("ready")
+	tap("roll")
+	await _game_wait(3.0)
+	var ticks0: int = h.ticks
+	tap("whisper")
+	tap("target0")
+	var want: int = h.s.seats[1].points - h.roll_before
+	var reveal: float = h.reveal_at
+	await _game_wait(reveal + h.SCORE_COUNT * 0.5)
+	var mid: String = _score_text()
+	var mid_n: int = int(mid.replace("+", "")) if mid.begins_with("+") else -1
+	await _game_wait(h.SCORE_COUNT * 0.5 + 1.0)
+	check("11e Whisper on a falling roll, motion on: the big number counts up to the roll less the 50 (%s half way, then %s; want +%d, %d ticks; ledger %s)" % [mid, _score_text(), want, h.ticks - ticks0, ledger_text()],
+		want > 0 and mid_n > 0 and mid_n < want and _score_text() == "+%d" % want and h.ticks > ticks0 and ledger_text().contains("Whisper −50"))
+	h.animate = false
