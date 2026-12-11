@@ -1,0 +1,140 @@
+## Table screen tests, Stage 11d3 part 2: the moments (build/main_screen/stage11c/mockups/src/mock.html, SC.awaken,
+## SC.hit, SC.cross, SC.final_open, SC.free, SC.escape; Ben's cards in MAIN_SCREEN_STAGES.md, "11c decided" and "After
+## 11d3 step 1"). Each test turns the screen's motion on (h.animate) and steps the game's own clock (_game_step).
+## godot --headless --path . --script res://tests/table_moments_test.gd [-- only=test_name]
+extends "res://tests/table_base.gd"
+
+
+func _initialize() -> void:
+	await run("table_moments_test", [
+		test_awaken,
+		test_awaken_held_and_greed,
+		test_awaken_holds,
+	])
+
+
+## The moment pieces on the page now, by class name in ui/moments.gd (Wash, Band, Flare, Sparks, RimGlow, PillGlow).
+func _pieces(kind: String) -> Array:
+	if h.moment_layer == null or not is_instance_valid(h.moment_layer):
+		return []
+	var cls = h.Moments.get(kind)
+	return h.moment_layer.get_children().filter(func(c): return is_instance_of(c, cls))
+
+
+func _meta_in(n: Node, key: String) -> Array:
+	if n == null or not is_instance_valid(n):
+		return []
+	return n.find_children("*", "", true, false).filter(func(c): return c.has_meta(key))
+
+
+## The board's pieces' places (global rects), to check a moment moves none of them.
+func _board_rects() -> Array:
+	var out: Array = [h.table_node.get_global_rect(), h.score_label.get_global_rect(), h.token_row.get_global_rect()]
+	for p in h.panels:
+		out.append(p.plate.get_global_rect())
+		out.append(p.window.get_global_rect())
+	return out
+
+
+## A table at round 2 (abilities open there, as built), seat's first turn of it, motion on, after "I'm Player n".
+func _round2(sins: Array, seat := 0, faces := [6, 6, 5], more := Callable()) -> void:
+	TableScreen.rules_over = {}
+	await screen(faces, 1, false, sins)
+	for i in sins.size():
+		Rules.add_points(h.s, i, [600, 640, 610, 630][i])
+	h.s.round_number = 2
+	h.s.turn = seat
+	h.s.turn_count = 4 + seat
+	if more.is_valid():
+		more.call()
+	h.animate = true
+	h._refresh()
+	tap("ready")
+
+
+func test_awaken() -> void:
+	await _round2(["wrath", "pride", "gluttony", "envy"])
+	var forge: Array = [h.btn.get("spark"), h.btn.get("strike")]
+	var base: Array = [0.45, 0.45]   # both are off before the roll (Spark is never for your own turn; Strike after the roll)
+	check("11d3 awakening: it starts on Wrath's first turn of round 2 (%s), a catcher over the page takes taps, both tokens hidden until they forge (%s)" % [h.awaken_state, str(forge.map(func(b): return b.modulate.a if b != null else -1.0))],
+		h.awaken_state == "play" and can_tap("awaken_ok") and forge.all(func(b): return b != null and b.modulate.a == 0.0))
+	var name_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "WRATH")
+	var under: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "awakens")
+	var y0: float = name_l[0].position.y if not name_l.is_empty() else -1.0
+	await _game_step(0.5)
+	var before := _board_rects()   # once the turn start's lift of the window (0.3 s) is done
+	var flare_a: float = _pieces("Flare")[0].a if not _pieces("Flare").is_empty() else -1.0
+	var wash_a: float = _pieces("Wash")[0].a if not _pieces("Wash").is_empty() else -1.0
+	var name_a: float = name_l[0].modulate.a if not name_l.is_empty() else -1.0
+	check("11d3 awakening at 0.5 s: the window flares (%.2f), the felt washed (%.2f), WRATH in gold leaf over awakens coming in (%.2f) and rising (%.1f px), the big number fading (%.2f)" % [flare_a, wash_a, name_a, y0 - (name_l[0].position.y if not name_l.is_empty() else 0.0), h.score_label.self_modulate.a],
+		flare_a > 0.3 and wash_a > 0.2 and name_a > 0.4 and under.size() == 1 and name_l[0].has_meta("gilt") and name_l[0].position.y < y0 and h.score_label.self_modulate.a < 0.6)
+	await _game_step(0.7)   # 1.2 s
+	check("11d3 awakening at 1.2 s: Spark of Rage forging in (%.2f), Vengeful Strike not yet (%.2f), an ember flare under it (%d)" % [forge[0].modulate.a, forge[1].modulate.a, h.embers_now().size()],
+		forge[0].modulate.a > 0.1 and forge[0].modulate.a < 0.45 and forge[1].modulate.a == 0.0 and h.embers_now().size() >= 1)
+	await _game_step(1.3)   # 2.5 s
+	var words: String = str(h.awaken_card.get_meta("words", "")) if h.awaken_card != null and is_instance_valid(h.awaken_card) else ""
+	var want: String = "WRATH AWAKENS\nSPARK OF RAGE · FREE\n%s\nVENGEFUL STRIKE · %d\n%s\nOne ability a turn. Tap to play." % [TableScreen.pick_short("spark", h.s.cfg), h.Sins.cost(h.s.cfg, "strike"), TableScreen.pick_short("strike", h.s.cfg)]
+	check("11d3 awakening at 2.5 s: card A is up (%s), both tokens in (%s), the name gone (%.2f), the big number back (%.2f)" % [words.replace("\n", " / "), str(forge.map(func(b): return b.modulate.a)), name_l[0].modulate.a, h.score_label.self_modulate.a],
+		h.awaken_state == "card" and words == want and forge.all(func(b): return absf(b.modulate.a - 0.45) < 0.001 and b.scale == Vector2.ONE) and name_l[0].modulate.a == 0.0 and h.score_label.self_modulate.a == 1.0)
+	var after := _board_rects()
+	check("11d3 awakening: no board piece moved (%d rects the same)" % before.size(), before == after)
+	_game_release()
+	check("11d3 awakening: the roll waits under the card (the catcher over it)", h.btn.awaken_ok.get_global_rect().encloses(h.btn.roll.get_global_rect()))
+	tap("awaken_ok")
+	check("11d3 awakening: a tap on the card ends it; the turn goes on (%s, catcher %s, card %s)" % [h.awaken_state, str(h.btn.has("awaken_ok")), str(h.moment_layer.find_children("*", "", true, false).any(func(c): return c.has_meta("awaken_card")))],
+		h.awaken_state == "done" and not h.btn.has("awaken_ok") and not h.moment_layer.find_children("*", "", true, false).any(func(c): return c.has_meta("awaken_card")) and can_tap("roll") and _pieces("Wash").is_empty())
+	h._refresh()
+	check("11d3 awakening: once a turn: drawn again it does not come back", not h.btn.has("awaken_ok"))
+	# a tap during the sequence brings the card at once
+	await _round2(["wrath", "pride", "gluttony", "envy"])
+	await _game_step(0.4)
+	tap("awaken_ok")
+	check("11d3 awakening: a tap during it brings the card at once (%s)" % h.awaken_state, h.awaken_state == "card" and h.awaken_card != null and is_instance_valid(h.awaken_card) and absf(h.btn.spark.modulate.a - 0.45) < 0.001)
+	_game_release()
+	TableScreen.rules_over = {"abilities_round": 1}
+
+
+## Ben's cards "Awakening first (Rec.)" and "Deal forges, card both (Rec.)".
+func test_awaken_held_and_greed() -> void:
+	await _round2(["wrath", "pride", "gluttony", "envy"], 0, [4, 5, 6], func():
+		h.s.seats[0].purgatory = true
+		h.s.seats[0].last_roll = [1, 2, 3])
+	await _game_step(0.3)
+	check("11d3 held at round 2: the awakening first, no Master yet (%s)" % str(h.master_rise), h.awaken_state == "play" and (h.master_rise == null or not is_instance_valid(h.master_rise)))
+	tap("awaken_ok")
+	tap("awaken_ok")
+	await _game_step(h.ANIM_VIEW + h.MASTER_RISE_S + 0.2)
+	check("11d3 held at round 2: once the card is tapped away the Master rises to watch (%s, rise %.2f)" % [str(h.master_rise.get_meta("kind", "")) if h.master_rise != null else "none", h.master_rise.rise if h.master_rise != null else -1.0],
+		h.awaken_state == "done" and h.master_rise != null and h.master_rise.get_meta("kind", "") == "watch" and h.master_rise.rise >= 0.999)
+	_game_release()
+	await _round2(["wrath", "greed", "gluttony", "envy"], 1)
+	var trib: Control = h.btn.get("tribute")
+	var deal: Control = h.btn.get("deal")
+	check("11d3 Greed: only Cut a Deal forges in (deal %.2f), Tribute stays lit (%.2f)" % [deal.modulate.a if deal != null else -1.0, trib.modulate.a if trib != null else -1.0],
+		deal != null and trib != null and deal.modulate.a == 0.0 and trib.modulate.a == 1.0)
+	await _game_step(h.AWAKEN_CARD_AT + 0.1)
+	var words: String = str(h.awaken_card.get_meta("words", ""))
+	check("11d3 Greed: the card lists both, Tribute already working (%s)" % words.replace("\n", " / "),
+		words.begins_with("GREED AWAKENS\nTRIBUTE · ALREADY WORKING\n") and words.contains("\nCUT A DEAL · %d\n" % h.Sins.cost(h.s.cfg, "deal")))
+	_game_release()
+	TableScreen.rules_over = {"abilities_round": 1}
+
+
+## Not before round 2, not in round 3, not still; Reduce Motion: fades only.
+func test_awaken_holds() -> void:
+	await _round2(["wrath", "pride", "gluttony", "envy"], 0, [6, 6, 5], func(): h.s.round_number = 3)
+	check("11d3 awakening: none in round 3", h.awaken_state == "" and not h.btn.has("awaken_ok"))
+	TableScreen.rules_over = {}
+	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.s.round_number = 2
+	h._refresh()
+	tap("ready")
+	check("11d3 awakening: none while motion is off (still, headless)", not h.btn.has("awaken_ok") and h.moment_layer.get_child_count() == 0)
+	await _round2(["wrath", "pride", "gluttony", "envy"], 0, [6, 6, 5], func(): h.reduce_motion = true)
+	var name_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "WRATH")
+	var y0: float = name_l[0].position.y
+	await _game_step(0.6)
+	check("11d3 awakening, Reduce Motion: fades only: no flare or embers (%d, %d), the name does not rise (%.1f), but it fades in (%.2f)" % [_pieces("Flare").size(), _pieces("Sparks").size(), name_l[0].position.y - y0, name_l[0].modulate.a],
+		_pieces("Flare").is_empty() and _pieces("Sparks").is_empty() and name_l[0].position.y == y0 and name_l[0].modulate.a > 0.5 and h.btn.spark.scale == Vector2.ONE)
+	_game_release()
+	TableScreen.rules_over = {"abilities_round": 1}

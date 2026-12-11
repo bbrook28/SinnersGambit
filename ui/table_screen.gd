@@ -20,6 +20,7 @@ const CINZEL_FILE := preload("res://assets/fonts/Cinzel.ttf")          # titles,
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
 const Kit = preload("res://ui/kit.gd")     # the painted kit: the one set of pieces every control, strip, plate and card is drawn from
+const Moments = preload("res://ui/moments.gd")   # Stage 11d3: the moments' drawn light (washes, bands, flares, embers, glows)
 const SinLive = preload("res://ui/sin_live.gd")   # the Sins' windows as living portraits (the Sin pick)
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: the hidden performance readout (Test notes)
 const MatchSave = preload("res://ui/match_save.gd")   # Stage 10b part 2: the match saved and resumed
@@ -232,6 +233,24 @@ const HOWTO := [
 @export var CARVE_S := 0.12          # a low die turns into his carved die (the old red light-up's 0.12 s), or back
 @export var LAUGH_DB := -4.0         # the laugh's sound (bust.wav, a placeholder; behind SOUND_ON)
 @export var START_DB := -2.0         # the start's sound (skull.wav, with snuff.wav 6 dB under; behind SOUND_ON)
+## Stage 11d3: the moments (the 11c mocks' times; the rest of each moment's curve is in its update, _awaken_start and on).
+@export_subgroup("Moments")
+@export var AWAKEN_CARD_AT := 2.4     # the awakening's card comes up this long after the turn page
+@export var AWAKEN_RISE_PT := 14.0    # the Sin's name rises this far as it comes in (0.3 to 0.7 s)
+@export var AWAKEN_FORGE_AT := 1.0    # the first ability token forges in at this time ...
+@export var AWAKEN_FORGE_GAP := 0.35  # ... the second this much later
+@export var AWAKEN_FORGE_S := 0.35    # each over this long
+@export var HIT_GLOW_S := 0.5         # the hit: the window's rim and the plate glow red, fading over this long
+@export var HIT_COUNT_S := 0.6        # ... the plate counts down in red over this long
+@export var HIT_FLOAT_S := 0.9        # ... the change floats up over this long
+@export var HIT_RISE_PT := 30.0       # ... this far
+@export var HIT_STRIP_AT := 0.95      # ... and the strip's words come in at this time
+@export var CROSS_S := 2.2            # crossing 1000: the whole moment, before the top bar's plank comes in
+@export var CROSS_EYE_COL := Color(1.0, 214.0 / 255.0, 120.0 / 255.0)   # the Master's eyes as the final round starts (the mock's gold)
+@export var FINAL_OPEN_S := 1.3       # FINAL ROUND opening a turn: in 0.25, held to 1.0, out by this
+@export var FREE_GLOW_S := 0.5        # a token gone free glows gold once over this long
+@export var ESCAPE_S := 1.8           # the escape: FREE is gone by this long after the release
+@export var ESCAPE_RISE_PT := 10.0    # ... and rises this far as it comes in
 ## Stage 8e (Ben's card, "Sounds: Off for now"; 2026-12-07: "The TestFlight build is silent and keeps its haptics"),
 ## narrowed in Stage 8f (card "Sound: Keep home sounds"): the switch for the dice sounds added in Stage 8 (the roll, a
 ## landing, the score's ticks, Purgatory's hit: _dice_fx), off. The home screen and the room keep the sounds 0.33.0 had
@@ -409,6 +428,18 @@ var arrivals: Array = []        # round 4: dice taken this turn that the taker r
 var returned := ""              # the pass page's line when a lent die went back at the end of the turn
 var take_btn: Button
 var final_seen := ""            # the final round's leader and score last written in the match log
+var moment_layer: Control       # Stage 11d3: the turn page's moments, over the board and the controls
+var awaken_seen := -1           # Stage 11d3: the turn whose awakening has started
+var awaken_state := ""          # ... "play" (its sequence), "card" (its card up), "done"
+var awaken_card: Control        # ... its card (the tests read its words)
+var hit_due := {}               # Stage 11d3: seat -> its loss from the ability just shown (_show_result), for the hit
+var cross_due := {}             # Stage 11d3: {w, pts, turn} when the final round has just started (_final_round)
+var cross_hold := false         # ... the top bar's FINAL ROUND waits for the crossing moment
+var cross_node: Control         # ... the Master on the felt for it
+var escape_end := -1.0          # Stage 11d3: on this page, seconds from its build until the escape has played (-1: none)
+var final_open_seen := -1       # Stage 11d3: the turn whose FINAL ROUND opening has played
+var free_head := false          # Stage 11d3: an attack went free on this draw: FREE ATTACKS over the hint
+var free_key := ""              # ... which
 var title: Label             # the page's heading: the hint line on the turn screen, the title of a page
 var text: Label              # under the score: the total on its pill or the Purgatory line (the turn screen); the instruction on a page
 var total_box: Control       # the turn screen's total row as drawn: the pill (with text in it) or the Purgatory line, or null
@@ -490,6 +521,12 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	last_r = {}
 	master_falls = 0
 	cost_seen = {}
+	awaken_seen = -1
+	awaken_state = ""
+	hit_due = {}
+	cross_due = {}
+	cross_hold = false
+	final_open_seen = -1
 	log = MatchLog.new()
 	picked = was_picked or (chosen.size() == seats and card)
 	_log_header(picked)
@@ -4651,6 +4688,9 @@ func _page_turn() -> void:
 	_board_bg(root)   # the background layer, first: under the board, the effects and the controls
 	fx_layer = _layer(root, "effects")
 	var ui := _layer(root, "controls")
+	moment_layer = _layer(root, "moments")   # Stage 11d3: the moments, over everything on the page
+	escape_end = -1.0
+	free_head = false
 	var focus: int = s.turn
 	page_gen += 1
 	# a new roll: until its last die has landed the roller's plate keeps the total it had, the crown and FINAL ROUND
@@ -4770,6 +4810,9 @@ func _page_turn() -> void:
 	if turn_start_due:
 		turn_start_due = false
 		_turn_start(ui)
+	# Stage 11d3: the awakening on a player's first turn of round 2, else FINAL ROUND opening a turn of the final round
+	if _awaken_on():
+		_awaken_start()
 
 
 var turn_start_due := false   # "I'm Player n" was tapped: the next turn page plays the turn start
@@ -9427,6 +9470,273 @@ func _fill_notes() -> void:
 	_page_bg(notes_card, Rect2(16.0, 10.0, lay.w - 32.0, lay.h - 20.0))   # the candlelight, on the card (it fills the page)
 
 
+# ---- Stage 11d3: the moments (build/main_screen/stage11c/mockups/src/mock.html, SC.awaken, SC.hit, SC.cross,
+# SC.final_open, SC.free, SC.escape; Ben's cards in MAIN_SCREEN_STAGES.md, "11c decided" and "After 11d3 step 1").
+# Overlays only: every piece is on the page's moments layer (over the board and the controls) or is a fade of a piece
+# that is already there; no board piece is moved. The times inside each moment's update are the mock's (T seconds from
+# the moment's start). Each moment is driven by one tween on the game's own clock (_drive), so the tests step it.
+# Reduce Motion: fades only (no rise, scale, flare or embers). Still and headless: none (animate off).
+
+## A moment's driver: f(T) for T from 0 to secs, after delay, on host's own tween (freed with the page).
+func _drive(host: Node, secs: float, f: Callable, delay := 0.0) -> Tween:
+	var tw := host.create_tween()
+	if delay > 0.0:
+		tw.tween_interval(delay)
+	tw.tween_method(f, 0.0, secs, secs)
+	return tw
+
+
+## The table's rect on the page (points) and a rect given in the table's own points, on the page.
+func _on_table(r: Rect2) -> Rect2:
+	return Rect2(lay.table.position + r.position, r.size)
+
+
+## The felt's wash (the mock: the table's inside from 8 pt in, down to 12 pt above the dice), on the page.
+func _wash_rect() -> Rect2:
+	return _on_table(Rect2(8.0, 8.0, lay.table.size.x - 16.0, lay.t_dice.position.y - 12.0))
+
+
+## The top of a block of words block_h tall, centered between the big number's top and the dice (page points): the
+## mocks' titles sit on the felt over the score's place, which fades while they are up.
+func _block_top(block_h: float) -> float:
+	return lay.table.position.y + (lay.t_score.position.y + lay.t_dice.position.y) / 2.0 - block_h / 2.0
+
+
+## A gold-leaf title (Cinzel Bold, gilt) across the table, centered, at page points y.
+func _moment_title(words: String, size_pt: float, y: float) -> Label:
+	var l := _cinzel_label(words, size_pt, Kit.ink("title"), true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.gilt(l)
+	_put(moment_layer, l, Rect2(lay.table.position.x, y, lay.table.size.x, size_pt * 1.2))
+	return l
+
+
+## A Garamond line across the table (16 pt in from its sides), centered, wrapping, at page points y, h tall.
+func _moment_line(words: String, size_pt: float, col: Color, y: float, h: float) -> Label:
+	var l := _garamond_label(words, size_pt, col)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(moment_layer, l, Rect2(lay.table.position.x + 16.0, y, lay.table.size.x - 32.0, h))
+	return l
+
+
+func _moment_piece(n: Control, r: Rect2) -> Control:
+	_put(moment_layer, n, r)
+	if "k" in n:
+		n.k = pt_k
+	return n
+
+
+## The table's big number and the line under it fade while a moment's words are over their place (their self_modulate,
+## as the Master's hides): a = how far the words are up.
+func _hide_header(a: float) -> void:
+	for n in [score_label, total_box]:
+		if n != null and is_instance_valid(n):
+			n.self_modulate.a = 1.0 - a
+
+
+## How far a fade is in at T: 0 before t0, up over d, held, then down over d2 from t1 (the mocks' in-and-out curves).
+static func _inout(T: float, t0: float, d: float, t1: float, d2: float) -> float:
+	if T < t0:
+		return 0.0
+	var a: float = minf(1.0, (T - t0) / d) if d > 0.0 else 1.0
+	if T > t1:
+		a = minf(a, maxf(0.0, 1.0 - (T - t1) / d2))
+	return a
+
+
+# ---- 1. The awakening (card A): each player's own first turn of round 2 (cfg.abilities_round)
+
+## Is the awakening to play, or still up (its sequence or its card), on this turn page? Before the roll of the turn
+## player's one turn in the round abilities open (every player has exactly one turn a round), with motion on.
+func _awaken_on() -> bool:
+	if not animate or view != "turn" or s == null or s.phase != Rules.FATE:
+		return false
+	var r := int(s.cfg.abilities_round)
+	if r <= 1 or s.round_number != r or not Sins.INFO.has(s.seats[s.turn].sin):
+		return false
+	return awaken_seen != s.turn_count or awaken_state != "done"
+
+
+## The two ability keys of the turn player's Sin, and those of them that forge in (the ones that slept in round 1:
+## Greed's Tribute counts from round 1, so only Cut a Deal forges; Ben's card "Deal forges, card both (Rec.)").
+func _awaken_keys() -> Array:
+	var sin: String = s.seats[s.turn].sin
+	return [str(Sins.INFO[sin].t1.key), str(Sins.INFO[sin].t2.key)]
+
+
+## Starts the awakening on the page just built, or shows its card at once when the page was built again while it played.
+## A catcher over the whole page takes every tap while it is up: during the sequence a tap brings the card at once; on
+## the card a tap ends it ("Tap to play"), and a player the Master holds sees him rise after it (Ben's card "Awakening
+## first (Rec.)": _master_kind holds the watch back until then).
+func _awaken_start() -> void:
+	var again: bool = awaken_seen == s.turn_count and awaken_state != ""
+	awaken_seen = s.turn_count
+	_moment()
+	var catcher := Button.new()
+	catcher.focus_mode = Control.FOCUS_NONE
+	_flat(catcher)
+	catcher.set_meta("key", "awaken_ok")
+	catcher.set_meta("words", "Tap to play")
+	catcher.pressed.connect(_on_awaken_tap)
+	btn["awaken_ok"] = catcher
+	_put(moment_layer, catcher, Rect2(0, 0, lay.w, lay.h))
+	if again:
+		awaken_state = "card"
+		_awaken_card(false)
+		return
+	awaken_state = "play"
+	var moves: bool = not reduce_motion
+	var win: Rect2 = lay.cols[s.turn].window
+	var flare: Control = null
+	var wsp: Control = null
+	if moves:
+		var fr: float = win.size.x * 1.1
+		var wc := Vector2(win.get_center().x, win.position.y + win.size.y * 0.45)
+		flare = _moment_piece(Moments.Flare.new(), Rect2(wc - Vector2(fr, fr), Vector2(fr, fr) * 2.0))
+		wsp = _moment_piece(Moments.Sparks.new(), Rect2(wc - Vector2(win.size.x * 0.7, win.size.x * 0.6), Vector2(win.size.x * 1.4, win.size.x)))
+		wsp.count = 16
+		wsp.dot = 1.8 * pt_k
+		wsp.rise = 30.0 * pt_k
+		wsp.seed = 4
+	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
+	wash.radius = 12.0 * pt_k
+	var top: float = _block_top(40.0 * 1.2 + 6.0 + 24.0)
+	var name := _moment_title(sin_name(s.turn).to_upper(), 40.0, top)
+	var under := _moment_line("awakens", 20.0, MUTED, top + 40.0 * 1.2 + 6.0, 28.0)
+	var nsp: Control = null
+	if moves:
+		nsp = _moment_piece(Moments.Sparks.new(), Rect2(lay.table.get_center().x - 110.0, top - 20.0, 220.0, 90.0))
+		nsp.count = 22
+		nsp.dot = 1.8 * pt_k
+		nsp.rise = 40.0 * pt_k
+		nsp.seed = 13
+	# the tokens that forge in: hidden until their time (AWAKEN_FORGE_AT, then AWAKEN_FORGE_GAP later)
+	var forging: Array = []
+	var base: Array = []   # each token's own alpha (an off token is dimmed): the forge brings it to that
+	for key in _awaken_keys():
+		if _sleeps(key) and btn.has(key) and is_instance_valid(btn[key]):
+			forging.append(btn[key])
+			base.append(btn[key].modulate.a)
+			btn[key].modulate.a = 0.0
+	var lifts := {}
+	var gen := page_gen
+	var update := func(T: float) -> void:
+		if gen != page_gen:
+			return
+		if flare != null:
+			flare.a = 0.0 if T >= 0.9 else (T / 0.25 if T < 0.25 else maxf(0.0, 1.0 - (T - 0.25) / 0.65))
+			wsp.a = flare.a
+			wsp.t = T / 0.9
+		# the name rises AWAKEN_RISE_PT over 0.3 to 0.7 and goes 1.9 to 2.3 (the mock: by = top + 14 - 14 k)
+		var k: float = clampf((T - 0.3) / 0.4, 0.0, 1.0)
+		var o: float = _inout(T, 0.3, 0.4, 1.9, 0.4)
+		wash.a = o
+		name.modulate.a = o
+		under.modulate.a = o
+		_hide_header(o)
+		if moves:
+			var dy: float = (AWAKEN_RISE_PT * (1.0 - k)) * pt_k
+			name.position.y = top * pt_k + dy
+			under.position.y = (top + 40.0 * 1.2 + 6.0) * pt_k + dy
+			nsp.a = o
+			nsp.t = T / 2.3
+		for n in forging.size():
+			var b: Control = forging[n]
+			if not is_instance_valid(b):
+				continue
+			var t0: float = AWAKEN_FORGE_AT + AWAKEN_FORGE_GAP * n
+			var f: float = clampf((T - t0) / AWAKEN_FORGE_S, 0.0, 1.0)
+			b.modulate.a = f * float(base[n])
+			if moves:
+				b.pivot_offset = b.size / 2.0
+				b.scale = Vector2.ONE * (1.08 - 0.08 * f)
+				if T >= t0 and not lifts.has(n):
+					lifts[n] = true
+					var r: Rect2 = b.get_global_rect()
+					_ember(Rect2(r.get_center() - Vector2(r.size.y, r.size.y) / 2.0, Vector2(r.size.y, r.size.y)), "form", 0)
+	update.call(0.0)
+	var tw := _drive(moment_layer, AWAKEN_CARD_AT, update)
+	tw.tween_callback(func():
+		if gen == page_gen and awaken_state == "play":
+			awaken_state = "card"
+			_awaken_card(true))
+
+
+## A tap while the awakening is up: during its sequence the card comes at once; on the card, the turn goes on.
+func _on_awaken_tap() -> void:
+	if awaken_state == "play":
+		awaken_state = "card"
+	elif awaken_state == "card":
+		awaken_state = "done"
+	_refresh()
+
+
+## Card A (the 11c mock): "WRATH AWAKENS" in gold leaf 20, each ability's name and price (Cinzel Bold 13, the ability
+## ink) over its short line (pick_short), then "One ability a turn. Tap to play." (warm muted), on the pewter panel,
+## over the felt. A key that worked in round 1 (Tribute) says ALREADY WORKING in place of its price.
+func _awaken_card(fade: bool) -> void:
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(moment_layer, holder, Rect2(lay.table.position.x, lay.table.position.y, lay.table.size.x, lay.table.size.y))
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	pc.set_meta("awaken_card", true)
+	holder.add_child(pc)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.custom_minimum_size = Vector2((lay.table.size.x - 12.0 - 2.0 * Kit.PANEL_PAD.x) * pt_k, 0)
+	v.add_theme_constant_override("separation", px(4))
+	pc.add_child(v)
+	var head := _cinzel_label("%s AWAKENS" % sin_name(s.turn).to_upper(), 20, Kit.ink("title"), true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.gilt(head)
+	v.add_child(head)
+	var words: Array = [head.text]
+	for key in _awaken_keys():
+		var price := ""
+		if not _sleeps(key):
+			price = "ALREADY WORKING"
+		elif Sins.PASSIVE.has(key):
+			price = "ALWAYS ON"
+		else:
+			var c: int = Sins.cost(s.cfg, key)
+			price = "FREE" if c == 0 else str(c)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, px(4))
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(gap)
+		var nl := _cinzel_label("%s · %s" % [Sins.ability_name(key).to_upper(), price], 13, Kit.ink("ability"), true)
+		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(nl)
+		var sl := _garamond_label(pick_short(key, s.cfg), 16, BONE)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(sl)
+		words.append(nl.text)
+		words.append(sl.text)
+	var gap2 := Control.new()
+	gap2.custom_minimum_size = Vector2(0, px(6))
+	gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(gap2)
+	var tail := _garamond_label("One ability a turn. Tap to play.", 16, MUTED)
+	tail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(tail)
+	words.append(tail.text)
+	pc.set_meta("words", "\n".join(words))
+	awaken_card = pc
+	if fade:
+		pc.modulate.a = 0.0
+		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
+
+
 # ---- Stage 8b: the Master owns Purgatory (build/main_screen/master_purgatory.md, Ben's cards after Stage 6b) ----
 
 ## Purgatory's dice edge: dim red (Ben's card "His carved dice (Rec.)": "a dim red edge"), no glow.
@@ -9443,7 +9753,7 @@ func _master_kind(i: int) -> String:
 		return ""
 	var p = s.seats[i]
 	if s.phase == Rules.FATE:
-		return "watch" if p.purgatory else ""
+		return "watch" if p.purgatory and not _awaken_on() else ""   # Stage 11d3: after the awakening's card
 	if last_r.is_empty():
 		return ""
 	if p.purgatory and s.phase == Rules.END:
