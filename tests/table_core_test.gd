@@ -1471,7 +1471,7 @@ func test_menus() -> void:
 	# Restart match
 	var line: String = await _one_move()
 	tap("menu")
-	check("Menu in a match: Restart match, Back to Sin selection, Main menu, How to play, Reduce motion (Stage 8b) and Close", can_tap("menu_restart") and can_tap("menu_sins") and can_tap("menu_main") and can_tap("menu_rules") and can_tap("menu_motion") and can_tap("menu_close") and can_tap("menu_log") and acts() == 7)
+	check("Menu in a match: Restart match, Back to Sin selection, Main menu, How to play, Reduce motion (Stage 8b), Show tips again (Stage 10e) and Close", can_tap("menu_restart") and can_tap("menu_sins") and can_tap("menu_main") and can_tap("menu_rules") and can_tap("menu_motion") and can_tap("menu_tips") and can_tap("menu_close") and can_tap("menu_log") and acts() == 8)
 	tap("menu_restart")
 	check("Restart asks first, and says where the log stays in the menu's own words, Last match (%s)" % h.confirm_text.text, h.confirm_card.is_visible_in_tree() and can_tap("confirm_yes") and can_tap("confirm_no") and h.confirm_title.text == "Restart the match?"
 		and h.confirm_text.text.ends_with("Its log stays under Last match until the next match's first roll.") and not h.confirm_text.text.contains("Last match log"))
