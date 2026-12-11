@@ -73,7 +73,7 @@ Sources: Ben's 2025 printed rulebook (`Sinners Gambit.pdf`, 21 pages), his rulin
 - **Spark of Rage at two players:** a reroll that lands 1, 2 or 3 costs the target nothing; the die still scores 0. At 3 and 4 players the target still loses 10.
 - In that sim (20,000 matches a row, two seeds) every Sin was within 2.7 of fair at 4 players and 4.2 at 3; Wrath at 2 players 49.2 to 54.9% (from 52.0 to 56.6).
 - **Hubris** has no first-roll bar (Ben's card "Delete dead Hubris code (Rec.)"): the match's first roll had to beat 50, but with round 1 roll and buy only no one can call Hubris before the player before has rolled. What to beat is the last roll of the player before (0 if they have not rolled).
-- On screen (Ben's card "Warn, still allow (Rec.)"): a Whisper swap on a falling roll that would still fall shows "-50, still falls" on its badge before the tap; it is still allowed and still costs 50.
+- On screen (Ben's card "Warn, still allow (Rec.)"): a Whisper swap on a falling roll that would still fall shows "−50, still falls" (the true minus sign since Stage 11d2b, Ben's card "Minus sign (Rec.)", as on every loss shown) on its badge before the tap; it is still allowed and still costs 50.
 
 | Sin | Tier 1 (free) | Tier 2 |
 |---|---|---|

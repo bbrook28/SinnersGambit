@@ -26,7 +26,7 @@ func count(seat: int, ability: String, mine: int, others := 0) -> void:
 
 
 static func signed(n: int) -> String:
-	return "+%d" % n if n >= 0 else str(n)
+	return "+%d" % n if n >= 0 else "−%d" % -n   # the true minus sign (U+2212; Stage 11d2b, Ben's card "Minus sign (Rec.)")
 
 
 ## An entry as one line of plain text: the same words on screen and in the copy. Another player's change goes in the

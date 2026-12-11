@@ -379,20 +379,20 @@ func test_item10() -> void:
 	pr.dice = 2
 	h.s.loans = [{"owner": 1, "taker": 0, "left": 2, "fresh": false}]
 	h._refresh()
-	check("item 10: holding a die with 2 turns left, Buy says 5 dice (%s)" % words("buy"), words("buy") == "Buy a die · -50, 5 dice next turn")
+	check("item 10: holding a die with 2 turns left, Buy says 5 dice (%s)" % words("buy"), words("buy") == "Buy a die · −50, 5 dice next turn")
 	h.s.loans[0].left = 1
 	h._refresh()
-	check("item 10: holding a die with 1 turn left, Buy names one die fewer: 4 dice (%s)" % words("buy"), words("buy") == "Buy a die · -50, 4 dice next turn")
+	check("item 10: holding a die with 1 turn left, Buy names one die fewer: 4 dice (%s)" % words("buy"), words("buy") == "Buy a die · −50, 4 dice next turn")
 	w.dice = 2
 	w.held = 0
 	pr.dice = 4
 	pr.held = 1
 	h.s.loans = [{"owner": 0, "taker": 1, "left": 2, "fresh": false}]
 	h._refresh()
-	check("item 10: a die lent with 2 turns left, Buy says 3 dice (%s)" % words("buy"), words("buy") == "Buy a die · -50, 3 dice next turn")
+	check("item 10: a die lent with 2 turns left, Buy says 3 dice (%s)" % words("buy"), words("buy") == "Buy a die · −50, 3 dice next turn")
 	h.s.loans[0].left = 1
 	h._refresh()
-	check("item 10: a die lent with 1 turn left, Buy names one die more: 4 dice (%s)" % words("buy"), words("buy") == "Buy a die · -50, 4 dice next turn")
+	check("item 10: a die lent with 1 turn left, Buy names one die more: 4 dice (%s)" % words("buy"), words("buy") == "Buy a die · −50, 4 dice next turn")
 
 
 ## A bought die flies from the pot to the first open slot of the buyer's row (Ben, 0.30.0 playtest: it went to the first
@@ -683,7 +683,7 @@ func test_dead_ends() -> void:
 	h.s.seats[1].last_score = 40   # the same turn with a roll under 150: the copy would pay
 	h._refresh()
 	await frames()
-	check("with the copy open the token is live (%s)" % words("grasp"), can_tap("grasp") and words("grasp") == "Jealous Grasp · -20: copy Slow Drip")
+	check("with the copy open the token is live (%s)" % words("grasp"), can_tap("grasp") and words("grasp") == "Jealous Grasp · −20: copy Slow Drip")
 	var moved := _same(off, sig())
 	check("Grasp dimmed or live: nothing on the turn screen moves (%s)" % moved, moved == "")
 	# 2 players: Strike and Bite, each the turn after its use

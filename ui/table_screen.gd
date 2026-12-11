@@ -1965,7 +1965,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		var bits := []
 		var d: int = s.seats[i].points - pts[i] - int(paid.get(i, 0))
 		if d != 0:
-			bits.append(MatchLog.signed(d).replace("−", "-"))
+			bits.append(MatchLog.signed(d))
 		if s.seats[i].dice < dice_before[i]:
 			bits.append("Lent a die to %s" % seat_tag(by) if k == "strike" or k == "deal" else "Die taken")
 		if r.get("target", -1) == i:
@@ -3140,21 +3140,21 @@ func _badge_words(k: String, i: int) -> String:
 	match k:
 		"bite":
 			var stolen: int = Rules.bite_steal_for(s, by, i)   # Stage 11d1: 20 plus a fifth of their lead, at most 50
-			return "you %s, %s\u00a0-%d" % [_sgn(stolen - cost - sup), seat_tag(i), stolen]   # the player and their loss on one line
+			return "you %s, %s\u00a0−%d" % [_sgn(stolen - cost - sup), seat_tag(i), stolen]   # the player and their loss on one line
 		"aura":
 			return "you %s, %s\u00a0slowed" % [_sgn(int(s.cfg.aura_gain) - cost - sup), seat_tag(i)]
 		"strike":
-			return "-%d or a die" % int(s.cfg.strike_loss)
+			return "−%d or a die" % int(s.cfg.strike_loss)
 		"deal":
 			return "pay %d or a die" % int(s.cfg.deal_pay)
 		"charm":
-			return "borrow a die" if sup == 0 else "borrow a die\nyou -%d" % sup
+			return "borrow a die" if sup == 0 else "borrow a die\nyou −%d" % sup
 		"spark":
 			# read by whoever holds the phone (on another's turn, not Wrath): names, never "you" or "their"; what an armed
 			# Pride's Superiority costs on a line of its own, and nothing when it costs nothing
 			var words := "reroll %d" % q.last_roll[_spark_die(i)]   # under the seat's own window: the seat is where it is shown
 			if sup > 0:
-				words += "\n%s -%d" % ([sin_name(by), sup] if by != s.turn else ["you", sup])
+				words += "\n%s −%d" % ([sin_name(by), sup] if by != s.turn else ["you", sup])
 			return words
 		"whisper":
 			var best := Rules.whisper_best(s, by, i, act.key == "grasp")
@@ -3167,8 +3167,8 @@ func _badge_words(k: String, i: int) -> String:
 				# Stage 11d2 (Ben's card "Warn, still allow (Rec.)"): a swap that leaves the roll falling still costs 50 and is
 				# still allowed; its badge warns before the tap
 				if not Rules.whisper_saves(s, by, gave, got, act.key == "grasp"):
-					return "-%d, still falls" % int(s.cfg.whisper_save_cost)
-				return "-%d: your %d for %d" % [int(s.cfg.whisper_save_cost), gave, got]   # Stage 11d1: a swap on a falling roll
+					return "−%d, still falls" % int(s.cfg.whisper_save_cost)
+				return "−%d: your %d for %d" % [int(s.cfg.whisper_save_cost), gave, got]   # Stage 11d1: a swap on a falling roll
 			return ("+%d: " % gain if gain > 0 else "") + "your %d for %d" % [gave, got]
 	return ""
 
@@ -3179,7 +3179,7 @@ func _row_out(key: String) -> String:
 	var p = s.seats[by]
 	var cfg: Dictionary = s.cfg
 	var c: int = Rules.cost_now(s, by, key)
-	var pay := "Free: " if Rules.free_attack(s, by, key) else ("-%d: " % c if c > 0 else "")
+	var pay := "Free: " if Rules.free_attack(s, by, key) else ("−%d: " % c if c > 0 else "")
 	match key:
 		"spark":
 			return "They reroll their %d" % _spark_face()
@@ -3189,7 +3189,7 @@ func _row_out(key: String) -> String:
 			return pay + "pay %d or lend a die" % int(cfg.deal_pay)
 		"whisper":
 			if Rules.whisper_costs(s, by):
-				return "-%d: your lowest for a higher die" % int(cfg.whisper_save_cost)
+				return "−%d: your lowest for a higher die" % int(cfg.whisper_save_cost)
 			return "your lowest for a higher die"
 		"charm":
 			return pay + "borrow a die for your next turn"
@@ -3336,8 +3336,14 @@ func _ink_left(font: Font, text: String, size_px: int) -> float:
 	return x + float(g0.get("offset", Vector2.ZERO).x)
 
 
+## A shown change that is a loss: it starts with the minus sign (U+2212 since Stage 11d2b, Ben's card "Minus sign
+## (Rec.)"), or a hyphen in older words.
+static func is_loss(w: String) -> bool:
+	return w.begins_with("−") or w.begins_with("-")
+
+
 func _sgn(n: int) -> String:
-	return "0" if n == 0 else MatchLog.signed(n).replace("−", "-")
+	return "0" if n == 0 else MatchLog.signed(n)
 
 
 ## The one line over the rows, only when it says something new.
@@ -4875,7 +4881,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 		state = "target"
 	elif info.get("choose", false):
 		state = "choose"
-	elif flash.has(i) and str(flash[i]).begins_with("-") and i != focus:
+	elif flash.has(i) and is_loss(str(flash[i])) and i != focus:
 		state = "hit"
 	var win := _arch_window(i, c.window.size, state)
 	_put(col, win, Rect2(c.window.position - o, c.window.size))
@@ -5557,7 +5563,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		col = SEAT_COLORS[i]
 	elif flash.has(i) and i != focus:
 		words = str(flash[i])
-		col = DANGER if words.begins_with("-") else BONE
+		col = DANGER if is_loss(words) else BONE
 	else:
 		words = _status(i)
 		if s.winner == i:
@@ -6402,7 +6408,7 @@ func _tokens() -> bool:
 		slots.append(_token("back", "Cancel", "", "cancel", _on_back, "Cancel", "Cancel: nothing is used."))
 	else:
 		var off := Rules.max_buy(s) == 0 or not act.is_empty()
-		var line := "-%d, %s next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)]
+		var line := "−%d, %s next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)]
 		var detail := ""
 		if not act.is_empty():
 			line = _armed_reason()
@@ -6658,7 +6664,7 @@ func _confirm_primary() -> Button:
 			words = "Feast: lose the %d, +%d" % [s.seats[s.turn].last_roll[j], int(s.cfg.feast_gain)]
 		"superiority":
 			var c: int = Rules.cost_now(s, s.turn, "superiority")
-			words = "Superiority: free" if c == 0 else "Superiority: -%d" % c
+			words = "Superiority: free" if c == 0 else "Superiority: −%d" % c
 		"drip":
 			words = "Slow Drip: +%d" % int(s.cfg.drip_gain)
 		_:
@@ -7232,7 +7238,7 @@ func _pass_news(lines: Array) -> Control:
 		row.add_child(wl)
 		var ch: String = str(d.get("change", ""))
 		if ch != "":
-			var cl := _garamond_label(ch.replace("-", "\u2212") if ch.begins_with("-") else ch, 20, DANGER if ch.begins_with("-") else BONE)
+			var cl := _garamond_label(ch.replace("-", "\u2212"), 20, DANGER if is_loss(ch) else BONE)
 			cl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			row.add_child(cl)

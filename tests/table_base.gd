@@ -776,7 +776,7 @@ func pb_pages(device: String) -> void:
 	tap("pick_back")
 	tap("deal")
 	await pb_at("pass page")
-	h.news[0] = ["Player 4's Bite: -20.", "Tribute from Player 2's Voracious Bite: +10.", "Your die came back from Player 3."]
+	h.news[0] = ["Player 4's Bite: −20.", "Tribute from Player 2's Voracious Bite: +10.", "Your die came back from Player 3."]
 	h._refresh()
 	await pb_at("pass page, three lines of news")
 	h.s.seats[0].purgatory = true

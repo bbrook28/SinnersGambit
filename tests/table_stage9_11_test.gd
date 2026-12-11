@@ -556,7 +556,7 @@ func test_stage10d2_cards() -> void:
 	tap("ready")
 	tap("roll")
 	tap("sin2")
-	check("10d2 seat card: the news in the third person (%s)" % h.seat_words, h.seat_words.contains("Player 1 struck them: -50."))
+	check("10d2 seat card: the news in the third person (%s)" % h.seat_words, h.seat_words.contains("Player 1 struck them: −50."))
 	tap("seat_close")
 	tap("pass")   # Player 3's pass page
 	var lines: Array = []
@@ -687,8 +687,8 @@ func test_stage10d2_turnstart() -> void:
 	# --- the pass page's rows: SINCE YOUR LAST TURN, the last three, a dot in the acting seat's color, the change at the right
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	give(0, 400)
-	h._news(0, h.news_hit(2, "bite", {"target": 0}, 0, "-20"))
-	h._news(0, h.news_hit(1, "strike", {"target": 0}, 0, "-50"))
+	h._news(0, h.news_hit(2, "bite", {"target": 0}, 0, "−20"))
+	h._news(0, h.news_hit(1, "strike", {"target": 0}, 0, "−50"))
 	h._news(0, h.news_hit(3, "aura", {"target": 0}, 0, "slowed"))
 	h._news(0, {"by": 2, "you": "Your die came back from Player 3", "they": "Their die came back from Player 3", "tag_you": "Your die came back from P3", "change": ""})
 	h._refresh()
