@@ -553,6 +553,17 @@ static func _swapped(roll: Array, gave: int, got: int) -> Array:
 	return out
 
 
+## What this seat's roll scores with its die showing gave turned to got: before scoring (Lust), the swapped roll's
+## points, 0 if it falls (the cost of a swap on a falling roll is the same for every swap, so it is left out); for a copy
+## (Jealous Grasp, after scoring, no fall), the change the copied die makes, times the roll's multiplier.
+static func whisper_result(s, seat: int, gave: int, got: int, copy := false) -> int:
+	var p = s.seats[seat]
+	if copy:
+		return (face_score(s.cfg, got) - face_score(s.cfg, gave)) * p.last_mult
+	var swapped := _swapped(p.last_roll, gave, got)
+	return 0 if falls(s.cfg, swapped) else score(s.cfg, swapped)
+
+
 ## Would this swap, before scoring, lift Lust's roll out of a fall (Stage 11d1)? Never for a copy (it comes after scoring).
 static func whisper_saves(s, seat: int, gave: int, got: int, copy := false) -> bool:
 	if copy:
@@ -595,8 +606,11 @@ static func whisper_why(s, seat: int, copy := false) -> String:
 
 
 ## The swap Whisper of Desire takes with target t (0.29.0: the player chooses only whose die): [mine, theirs], indices in
-## the two last rolls, of the allowed swap (their die higher, not refused by whisper_refused) that gains the most
-## points; on a tie, your lowest die for their highest. [] if there is none.
+## the two last rolls, of the allowed swap (their die higher, not refused by whisper_refused) whose roll then scores
+## the most; on a tie, your lowest die for their highest. [] if there is none.
+## Stage 11e: ranked by the roll's result (whisper_result: a swap that leaves the roll falling scores 0), not by the two
+## faces' difference. With today's numbers the two pick the same swap (a low die swapped out always gains the most and
+## is what lifts a fall), but that was by luck of the numbers, not by design.
 static func whisper_best(s, seat: int, t: int, copy := false) -> Array:
 	var mine: Array = s.seats[seat].last_roll
 	var theirs: Array = s.seats[t].last_roll
@@ -606,7 +620,7 @@ static func whisper_best(s, seat: int, t: int, copy := false) -> Array:
 		for j in theirs.size():
 			if theirs[j] <= mine[i] or whisper_refused(s, seat, mine[i], theirs[j], copy) != "":
 				continue
-			var k := [face_score(s.cfg, theirs[j]) - face_score(s.cfg, mine[i]), -mine[i], theirs[j]]
+			var k := [whisper_result(s, seat, mine[i], theirs[j], copy), -mine[i], theirs[j]]
 			var better: bool = best.is_empty()
 			for x in 3:
 				if better or k[x] != key[x]:

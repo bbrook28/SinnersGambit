@@ -863,6 +863,17 @@ func test_whisper_best() -> void:
 	s.seats[1].last_roll = [4, 1, 1]
 	s.seats[1].points = 900
 	check("whisper_best: the 6 would make 1000, so the 1 for the 5", Rules.whisper_best(s, 1, 0) == [1, 1])
+	# Stage 11e: ranked by what the roll then scores. A falling roll (4 dice, three 1s): a 1 for the 5 lifts it out
+	# (5, 1, 1, 4: 90); the 4 for the 5 leaves it falling (0); the 1 for the 2 too
+	s.seats[1].points = 300
+	s.seats[0].last_roll = [2, 5]
+	s.seats[1].last_roll = [1, 1, 1, 4]
+	check("whisper_best on a falling roll: the swap that lifts it out (the 1 for the 5)", Rules.whisper_best(s, 1, 0) == [0, 1])
+	check("whisper_result: the 1 for the 5 scores 90, the 4 for the 5 still falls (0), the 1 for the 2 too",
+		Rules.whisper_result(s, 1, 1, 5) == 90 and Rules.whisper_result(s, 1, 4, 5) == 0 and Rules.whisper_result(s, 1, 1, 2) == 0)
+	# no swap lifts it (four 1s: one swapped out still leaves three of four): all score 0, so your lowest die for their highest
+	s.seats[1].last_roll = [1, 1, 1, 1]
+	check("whisper_best when every swap still falls: a 1 for their highest (the 5)", Rules.whisper_best(s, 1, 0) == [0, 1])
 
 
 ## Charm (Stage 11d1, Ben's card "Charm + Whisper costs 50 to save (Rec.)"; it replaced Entangling Allure): the player
