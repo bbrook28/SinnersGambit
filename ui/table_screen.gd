@@ -3966,9 +3966,10 @@ func _flare_at(wd: WeakRef, gen: int) -> void:
 ## lent die, Stage 8h). On the effects layer, over the board and under the controls, or under host's first child (the
 ## pot's dish, under "POT n"), in its box (_ember_box); freed when it ends. Reduce Motion: the face fades only (burn)
 ## or comes in only (form), no embers, smoke or flare, no settle.
-func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control = null) -> _Ember:
+func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control = null, pill := false) -> _Ember:
 	var e := _Ember.new()
 	e.mode = mode
+	e.pill = pill
 	e.face = face
 	e.blank = blank
 	var in_dish: bool = host != null and host == pot_chip
@@ -3988,7 +3989,7 @@ func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control 
 	e.rebound = DIE_REBOUND
 	e.candle = BOARD_POOL_COL
 	e.seed = int(absf(core.position.x) * 7.0 + absf(core.position.y) * 13.0) + (1 if mode == "burn" else 0)
-	var box: Rect2 = core if reduce_motion else _ember_box(core, e.reach(core.size.x))
+	var box: Rect2 = core if reduce_motion else _ember_box(core, e.reach(minf(core.size.x, core.size.y)))
 	var parent: Control = host if host != null else fx_layer
 	var inv: Transform2D = parent.get_global_transform().affine_inverse()
 	e.position = inv * box.position
@@ -6410,6 +6411,7 @@ void fragment() {
 class _Ember extends Control:
 	var mode := "form"
 	var face := 0
+	var pill := false    # Stage 11e: core is a token's whole rect, and the flare is its pill shape (form, face 0 only)
 	var blank := false   # Stage 8h: a lent die, drawn as a plain ivory die with no pips (BLANK_DIE); Stage 8i: a bought die too
 	var dim := 1.0       # Stage 8i: the share of its light a die is drawn at (POT_DIE_LIGHT in the pot's dish)
 	var light_k := 1.0   # Stage 8i: the share of their light its flare and embers are drawn at (POT_FLARE_LIGHT there)
@@ -6534,7 +6536,9 @@ class _Ember extends Control:
 		var mid: Vector2 = core.get_center()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed * 31 + 7
-		if mode == "form":
+		if mode == "form" and pill:
+			_pill_light(on)
+		elif mode == "form":
 			# the flare: up to its brightest at 0.35 of the way, gone by 0.9
 			var g: float = glow * (smoothstep(0.0, 0.35, t) if t < 0.35 else 1.0 - smoothstep(0.35, 0.9, t))
 			for k in 5:
@@ -6570,6 +6574,46 @@ class _Ember extends Control:
 				var col: Color = Kit.GILT_TOP.lerp(candle, u)
 				col.a = (1.0 - u) * (0.75 + 0.25 * sin(u * 40.0 + ph))
 				dot(on, c, sz * (1.0 - 0.6 * u), col)
+
+
+	## Stage 11e: the pill flare (a token forging in): the round flare's five layers and timing, each a pill the token's
+	## shape (corner radius half its height), grown or shrunk from the token's rect by what the round flare's layer is
+	## past or short of the die's edge, with the height as the die's side; the embers burst out from along the pill's
+	## length. Each layer is cut to this node's rect (the box _ember_box kept clear of the score and the other buttons).
+	func _pill_light(on: CanvasItem) -> void:
+		var h: float = core.size.y
+		var mid: Vector2 = core.get_center()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed * 31 + 7
+		var g: float = glow * (smoothstep(0.0, 0.35, t) if t < 0.35 else 1.0 - smoothstep(0.35, 0.9, t))
+		var sb := StyleBoxFlat.new()
+		sb.anti_aliasing = true
+		for k in 5:
+			var grow: float = (flare * (1.0 - float(k) / 5.0) - 1.0) * h * 0.5
+			var r: Rect2 = core.grow(grow).intersection(Rect2(Vector2.ZERO, size))
+			if r.size.x <= 0.5 or r.size.y <= 0.5 or g <= 0.003:
+				continue
+			var col: Color = candle.lerp(Kit.GILT_TOP, float(k) / 5.0)
+			col.a = g * 0.22
+			sb.bg_color = col
+			sb.set_corner_radius_all(int(r.size.y * 0.5))
+			on.draw_style_box(sb, r)
+			drawn = r if drawn.size == Vector2.ZERO else drawn.merge(r)
+		var run: float = maxf(0.0, core.size.x - h)   # the pill's straight length, between its round ends
+		for i in embers:
+			var t0: float = rng.randf() * 0.15
+			var ang: float = rng.randf() * TAU
+			var along: float = (rng.randf() - 0.5) * run
+			var sz: float = (0.7 + 0.6 * rng.randf()) * ember_r * h
+			var u: float = clampf((t - t0) / 0.75, 0.0, 1.0)
+			if u <= 0.0 or u >= 1.0:
+				continue
+			var dir := Vector2(cos(ang), sin(ang))
+			var out: float = h * 0.4 + spread * h * (1.0 - (1.0 - u) * (1.0 - u))
+			var c: Vector2 = mid + Vector2(along, 0.0) + dir * out + Vector2(0, -0.15 * h * u)
+			var col: Color = Kit.GILT_TOP.lerp(Kit.GOLD, u).lerp(candle, u * u)
+			col.a = (1.0 - u) * 0.9
+			dot(on, c, sz * (1.0 - 0.5 * u), col)
 
 
 class _EmberLight extends Control:
@@ -10081,8 +10125,10 @@ func _awaken_start() -> void:
 				b.scale = Vector2.ONE * (1.08 - 0.08 * f)
 				if T >= t0 and not lifts.has(n):
 					lifts[n] = true
-					var r: Rect2 = b.get_global_rect()
-					_ember(Rect2(r.get_center() - Vector2(r.size.y, r.size.y) / 2.0, Vector2(r.size.y, r.size.y)), "form", 0)
+					# Stage 11e: a flare in the token's own pill shape, round its whole rect (it was the dice's round flare at the
+					# token's middle, a pale disc; POLISH.md, 11d3 part 2), at its resting size: it is scaled up as it forges
+					var rest: Vector2 = b.size * b.get_global_transform().get_scale() / b.scale
+					_ember(Rect2(b.get_global_rect().get_center() - rest / 2.0, rest), "form", 0, false, null, true)
 	update.call(0.0)
 	var tw := _drive(moment_layer, AWAKEN_CARD_AT, update)
 	tw.tween_callback(func():

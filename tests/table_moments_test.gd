@@ -130,6 +130,15 @@ func test_awaken() -> void:
 	await _game_step(0.7)   # 1.2 s
 	check("11d3 awakening at 1.2 s: Spark of Rage forging in (%.2f), Vengeful Strike not yet (%.2f), an ember flare under it (%d)" % [forge[0].modulate.a, forge[1].modulate.a, h.embers_now().size()],
 		forge[0].modulate.a > 0.1 and forge[0].modulate.a < 0.45 and forge[1].modulate.a == 0.0 and h.embers_now().size() >= 1)
+	# Stage 11e: the flare is the token's own pill, round its whole rect (it was the dice's round flare, a disc at its middle)
+	var pills: Array = h.embers_now().filter(func(e): return e.pill)
+	var rest: Vector2 = forge[0].size * forge[0].get_global_transform().get_scale() / forge[0].scale   # it is scaled up as it forges
+	var tok: Rect2 = Rect2(forge[0].get_global_rect().get_center() - rest / 2.0, rest)
+	var pe = pills[0] if not pills.is_empty() else null
+	var pcore: Rect2 = Rect2(pe.get_meta("box").position + pe.core.position, pe.core.size) if pe != null else Rect2()
+	var pdrawn: Rect2 = pe.drawn if pe != null else Rect2()
+	check("11e awakening at 1.2 s: Spark's flare is a pill on the token's whole rect at its resting size (core %s, token %s), its light drawn across the token's width (%.0f of %.0f)" % [str(pcore), str(tok), pdrawn.size.x, tok.size.x],
+		pills.size() == 1 and pcore.position.distance_to(tok.position) < 1.0 and pcore.size.distance_to(tok.size) < 1.0 and pdrawn.size.x >= tok.size.x * 0.9)
 	await _game_step(0.9)   # 2.1 s
 	var bad: Array = await _card_over_board(0.4)   # 2.1 to 2.5 s, every frame: the card comes in at 2.4 s
 	var card_words: String = str(h.awaken_card.get_meta("words", "")) if h.awaken_card != null and is_instance_valid(h.awaken_card) else ""
