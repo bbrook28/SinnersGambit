@@ -11,6 +11,7 @@ const MatchSave = preload("res://ui/match_save.gd")
 const Rules = preload("res://game/rules.gd")
 const State = preload("res://game/state.gd")
 const Version = preload("res://ui/version.gd")
+const Practice = preload("res://ui/practice.gd")
 
 var _fails := 0
 var h
@@ -34,6 +35,12 @@ func _initialize() -> void:
 	TableScreen.settings_path = "user://save_test_settings.cfg"
 	MatchSave.path = "user://save_test_match.json"
 	MatchSave.clear()
+	Practice.practice_path = "user://save_test_practice.json"   # never the phone's own practice
+	Practice.clear()
+	# Stage 10e: a phone that has answered "New here?" (tests/practice_test.gd tests that card), so Play goes as before
+	var c := ConfigFile.new()
+	c.set_value("practice", "offered", true)
+	c.save(TableScreen.settings_path)
 	await test_round_trip()
 	await test_after_turn()
 	await test_mid_turn()

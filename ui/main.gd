@@ -10,5 +10,6 @@ func _ready() -> void:
 	var t := TableScreen.new()
 	t.menu_first = true   # 0.27.0: the app opens on the main menu
 	t.saves = true        # Stage 10b part 2: the match under way is saved (ui/match_save.gd)
+	t.tips = true         # Stage 10e: the tips show, once a phone each
 	t.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(t)

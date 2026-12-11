@@ -1,0 +1,314 @@
+## Stage 10e: the practice match (ui/practice.gd) and the tips in real matches. The practice is played through as a
+## learner would, by taps: the lessons come in the storyboard's order, a tap off target does nothing but pulse the ring,
+## Strike's choice goes on either way, the last roll wins 1070 to 1040, and the tips show once a phone, count as seen
+## after the practice and come back with the Menu's Show tips again. A practice left part way comes back at its lesson,
+## and a saved real match is never touched by it.
+## godot --headless --path . --script res://tests/practice_test.gd   (only=<test name> runs one)
+extends "res://tests/table_base.gd"
+
+const Practice = preload("res://ui/practice.gd")
+const MatchSave = preload("res://ui/match_save.gd")
+
+## The steps a learner meets, in order, when End turn is tapped at the last turn (no Bite there).
+const ORDER := ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08", "r1s", "r2w", "s10", "s12", "s13", "s14", "s15",
+	"r2s", "r3w", "s16", "s18", "s19", "r3s", "r4w", "s20", "s22", "s22b", "r4s", "s23", "s24", "s25", "r5w", "s26a",
+	"s26", "s27", "s28", "s29", "r8w", "s32", "s33", "r8s"]   # then "end", a wait for the match to end
+
+var only := ""
+
+
+func _initialize() -> void:
+	TableScreen.still = true
+	TableScreen.settings_path = "user://practice_test_settings.cfg"
+	MatchSave.path = "user://practice_test_match.json"
+	Practice.practice_path = "user://practice_test_practice.json"
+	TableScreen.rules_over = {}
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = a.substr(5)
+	_wipe()
+	for t in ["test_order_and_win", "test_off_target", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
+			"test_resume", "test_leave"]:
+		if only == "" or only == t:
+			print("-- " + t)
+			await call(t)
+	_wipe()
+	print("practice_test: %d failure(s)" % _fails)
+	quit(1 if _fails > 0 else 0)
+
+
+func _wipe() -> void:
+	for f in [TableScreen.settings_path, MatchSave.path, Practice.practice_path]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+
+
+## A screen as the app opens it (main menu, saving on), the practice started from it.
+func practice_screen(saves := false) -> void:
+	if h != null:
+		h.queue_free()
+	h = TableScreen.new()
+	h.rng = Faces.new([])
+	h.saves = saves
+	h.menu_first = true
+	h.size = Vector2(1080, TALL)
+	root.add_child(h)
+	await process_frame
+	await process_frame
+
+
+## Plays the practice by taps to its end (or to the step stop). strike: "points" or "die"; bite: Bite at the last turn.
+## Returns the step ids met, in order.
+func play(strike := "points", bite := false, stop := "") -> Array:
+	var met: Array = []
+	var pr = h.practice
+	for n in 4000:
+		if h.practice == null or not is_instance_valid(pr):
+			break
+		var id: String = pr.step_id()
+		if id == stop:
+			break
+		if met.is_empty() or met[-1] != id:
+			met.append(id)
+		if id == "" or id == "end" and h.s.phase == Rules.OVER:
+			break
+		var st: Dictionary = pr.steps[pr.at]
+		if str(st.kind) == "wait":
+			if can_tap("awaken_ok"):
+				tap("awaken_ok")
+			await _game_wait(0.05)
+			continue
+		if str(st.kind) != "card" or pr.card == null:
+			await _game_wait(0.1)   # a rival's turn plays on the game's clock
+			continue
+		if st.get("read", false):
+			pr.tapped()
+		else:
+			match id:
+				"s02", "s12", "s16", "s20", "s26a", "s32":
+					tap("roll")
+				"s05":
+					tap("buy")
+				"s08", "s15", "s19", "s22b", "s28", "s33c":
+					tap("pass")
+				"s13":
+					tap("feast")
+				"s14":
+					tap("confirm")
+				"s24":
+					tap("choose_points" if strike == "points" else "choose_die")
+				"s26":
+					tap("bite")
+				"s27", "s33b":
+					tap("pick0")
+				"s33":
+					tap("bite" if bite else "pass")
+				_:
+					check("a step the driver knows (%s)" % id, false)
+					break
+		await process_frame
+		await process_frame
+	return met
+
+
+func test_order_and_win() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	check("the practice starts on the learner's turn, Wrath has rolled", h.practice != null and h.s.turn == Practice.ME and h.view == "turn" and h.s.seats[0].last_roll == [5, 5, 3])
+	check("three players: Wrath, Gluttony, Sloth", h.s.seats.map(func(q): return q.sin) == Practice.SINS)
+	check("the main menu is down", not h.main_menu.visible)
+	var met := await play()
+	check("the steps in the storyboard's order (met %s)" % str(met), met == ORDER)
+	check("the match is over, the learner wins", h.s.phase == Rules.OVER and h.s.winner == Practice.ME)
+	check("1070 against 1040 (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.seats[1].points == 1070 and h.s.seats[0].points == 1040)
+	check("the win page has Play a real match (gold), Practice again, Main menu", can_tap("practice_real") and can_tap("practice_again") and can_tap("practice_main"))
+	check("... and the practice's line", _texts(h).has("Practice done. Tips will help in your first real match."))
+	var c := ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	check("every tip counts as seen after the practice", TableScreen.TIPS.all(func(k): return bool(c.get_value("prompts", k, false))))
+	check("no practice save once it is done", not FileAccess.file_exists(Practice.practice_path))
+	tap("practice_real")
+	await process_frame
+	check("Play a real match: the setup page, the practice gone", h.practice == null and not h.main_menu.visible and h.howto.visible and h.s.seats.size() == 4)
+
+
+func test_off_target() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	var pr = h.practice
+	pr.tapped()   # the first card (a read) goes on
+	await process_frame
+	await process_frame
+	check("on the Roll lesson", pr.step_id() == "s02" and pr.card != null)
+	var before: int = pr.pulses
+	var pts: Array = h.s.seats.map(func(q): return q.points)
+	# a tap on the felt, nowhere near Roll: the practice takes it, and nothing happens but one pulse
+	var away := Vector2(h.size.x / 2.0, h.size.y * 0.3)
+	check("the practice takes a tap off target", pr._has_point(away - pr.global_position + h.global_position))
+	pr._gui_input(_press(away))
+	await process_frame
+	check("a tap off target pulses the ring once", pr.pulses == before + 1)
+	check("... and changes nothing (still before the roll, same step, same points)", h.s.phase == Rules.FATE and pr.step_id() == "s02" and h.s.seats.map(func(q): return q.points) == pts)
+	var roll: Control = h.btn.roll
+	var mid: Vector2 = roll.get_global_rect().get_center() - pr.get_global_rect().position
+	check("a tap on the lit Roll reaches the table", not pr._has_point(mid))
+	var b: Control = h.btn.menu
+	check("the Menu is always open", not pr._has_point(b.get_global_rect().get_center() - pr.get_global_rect().position))
+	check("the lit control has a ring", pr.lit_rects.size() == 1)
+	tap("roll")
+	await process_frame
+	await process_frame
+	check("Roll goes on", pr.step_id() == "s03")
+	before = pr.pulses
+	pr.tapped()
+	await process_frame
+	await process_frame
+	check("a tap on a read card goes on, with no pulse", pr.step_id() == "s04" and pr.pulses == before)
+
+
+func _press(p: Vector2) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = p
+	e.global_position = p
+	return e
+
+
+func test_strike_lend() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	var met := await play("die")
+	check("Lend a die: the practice goes on to its end (met %s)" % str(met), met == ORDER)
+	check("... and still wins (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.winner == Practice.ME and h.s.seats[1].points > h.s.seats[0].points)
+
+
+func test_final_bite() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	var met := await play("points", true)
+	var want: Array = ORDER.duplicate()
+	want.insert(want.find("r8s"), "s33c")
+	want.insert(want.find("s33c"), "s33b")
+	check("a Bite at the last turn: pick, then End turn (met %s)" % str(met), met == want)
+	check("a free Bite widens the win (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.winner == Practice.ME and h.s.seats[1].points == 1090)
+
+
+## Tips: each once a phone, in a real match; the Menu's Show tips again brings them back.
+func test_tips() -> void:
+	_wipe()
+	await screen([4, 5, 6, 1])
+	tap("ready")
+	await process_frame
+	await process_frame
+	check("a test's or a tool's table shows no tip (only ui/main.gd's screen does)", h.tip_strip == null and not FileAccess.file_exists(TableScreen.settings_path))
+	await screen([4, 5, 6, 1])
+	h.tips = true   # as ui/main.gd's screen
+	tap("ready")
+	await process_frame
+	check("the roll tip on the first turn", h.tip_key == "roll" and h.tip_strip != null)
+	check("... in its words", str(h.tip_strip.get_meta("words")).begins_with("Roll your dice. 4, 5 and 6 score 40, 50 and 60"))
+	var c := ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	check("... saved as seen", bool(c.get_value("prompts", "roll", false)))
+	check("the tip takes no taps", h.tip_strip.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	h._input(_press(Vector2(10, 10)))
+	await process_frame
+	check("the next tap closes it", h.tip_strip == null or h.tip_key == "buy")
+	# a new screen on the same phone: the roll tip is not shown again
+	await screen([4, 5, 6, 1])
+	h.tips = true   # as ui/main.gd's screen
+	tap("ready")
+	await process_frame
+	check("a tip shows once a phone", h.tip_key != "roll")
+	tap("menu")
+	tap("menu_tips")
+	await process_frame
+	await process_frame
+	await process_frame
+	c = ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	check("Show tips again clears [prompts]", not c.has_section("prompts") or c.get_section_keys("prompts").size() <= 1)
+	check("... and the roll tip shows again", h.tip_key == "roll")
+
+
+## "New here?" on the first Play, once; How to play's first card has the Practice match pill.
+func test_entry() -> void:
+	_wipe()
+	await practice_screen(true)
+	h._on_play()
+	await process_frame
+	check("the first Play asks New here?", h.confirm_card.visible and h.confirm_words[0] == "New here?")
+	tap("confirm_no")
+	await process_frame
+	check("Not now: the setup page, no practice", h.practice == null and not h.main_menu.visible)
+	h.to_main_menu()
+	h._on_play()
+	await process_frame
+	check("New here? is asked once", not h.confirm_card.visible)
+	h.to_main_menu()
+	h._on_help("main")
+	await process_frame
+	check("How to play's first card has the Practice match pill", can_tap("rules_practice"))
+	tap("rules_practice")
+	await process_frame
+	check("the pill starts the practice", h.practice != null and h.practice.step_id() == "s01")
+	h.end_practice()
+
+
+## A practice left part way: saved at its lesson's first turn, and the next Play offers it back; a real match's save is
+## never touched by it.
+func test_resume() -> void:
+	_wipe()
+	await practice_screen(true)
+	MatchSave.write_at(MatchSave.path, {"marker": "a real match"})
+	var real := FileAccess.get_file_as_string(MatchSave.path)
+	h.start_practice()
+	await process_frame
+	await play("points", false, "s18")
+	var got := Practice.saved(h)
+	check("saved at the Purgatory lesson's first turn", got.get("step", "") == "s16" and got.get("lesson", 0) == 5)
+	check("the real match's save is untouched", FileAccess.get_file_as_string(MatchSave.path) == real)
+	# killed: a new screen, Play offers the practice back (the real save is broken here, so it is not offered first)
+	DirAccess.remove_absolute(MatchSave.path)
+	await practice_screen(true)
+	h._on_play()
+	await process_frame
+	check("Play offers the practice back", h.confirm_card.visible and h.confirm_words[0] == "Practice match" and str(h.confirm_words[1]).begins_with("You stopped at lesson 5 of 7"))
+	tap("confirm_yes")
+	await process_frame
+	await process_frame
+	check("Continue practice: back at the start of that turn", h.practice != null and h.practice.step_id() == "s16" and h.s.turn == Practice.ME and h.s.phase == Rules.FATE)
+	var met := await play()
+	check("... and on to the end", h.s.phase == Rules.OVER and h.s.winner == Practice.ME and met[0] == "s16")
+
+
+func test_leave() -> void:
+	_wipe()
+	await practice_screen(true)
+	h.start_practice()
+	await process_frame
+	await play("points", false, "s05")
+	await process_frame
+	tap("practice_skip")
+	await process_frame
+	check("Skip asks Leave the practice?", h.confirm_card.visible and h.confirm_words[0] == "Leave the practice?")
+	tap("confirm_no")
+	await process_frame
+	check("Stay keeps the lesson", h.practice != null and h.practice.step_id() == "s05")
+	tap("menu")
+	check("the Menu has Leave practice", can_tap("menu_leave") and not can_tap("menu_restart"))
+	tap("menu_leave")
+	tap("confirm_yes")
+	await process_frame
+	check("Leave: the main menu, the practice gone", h.practice == null and h.main_menu.visible)
+	check("... its place kept", Practice.saved(h).get("step", "") == "s01")
+	check("... and the table as it was (4 players)", h.seats == 4)

@@ -34,6 +34,11 @@ const PHASES := [Rules.FATE, Rules.SWAP, Rules.GAMBIT, Rules.END]   # not OVER: 
 ## Writes the screen's match. A temporary file is renamed over the old one, so a kill while writing leaves the old file
 ## whole. Returns false (and logs why) if it could not be written.
 static func write(t) -> bool:
+	return write_at(path, to_dict(t))
+
+
+## The screen's match as the file holds it (Stage 10e: the practice's save, ui/practice.gd, holds one of these too).
+static func to_dict(t) -> Dictionary:
 	var screen := {}
 	for k in SCREEN:
 		screen[k] = t.get(k)
@@ -43,16 +48,21 @@ static func write(t) -> bool:
 	if t.rng is RandomNumberGenerator:
 		# as strings: a 64-bit state does not survive a JSON number
 		d["rng"] = {"seed": str(t.rng.seed), "state": str(t.rng.state)}
-	var tmp := path + ".tmp"
+	return d
+
+
+## Writes d as JSON at at: a temporary file renamed over the old one.
+static func write_at(at: String, d: Dictionary) -> bool:
+	var tmp := at + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		push_error("match save: could not open %s (%d)" % [tmp, FileAccess.get_open_error()])
 		return false
 	f.store_string(JSON.stringify(d))
 	f.close()
-	var err := DirAccess.rename_absolute(tmp, path)
+	var err := DirAccess.rename_absolute(tmp, at)
 	if err != OK:
-		push_error("match save: could not rename %s to %s (%d)" % [tmp, path, err])
+		push_error("match save: could not rename %s to %s (%d)" % [tmp, at, err])
 		return false
 	return true
 
@@ -78,14 +88,19 @@ static func read(t) -> Dictionary:
 	if not parsed is Dictionary:
 		push_error("match save: %s is not a saved match (broken JSON); ignored" % path)
 		return {}
+	return from_dict(parsed, t, path)
+
+
+## A match as to_dict made it, checked (read's checks): empty, and logged as from `where`, if it is old or broken.
+static func from_dict(parsed: Dictionary, t, where: String) -> Dictionary:
 	var d: Dictionary = _ints(parsed)
 	if d.get("save_version") != SAVE_VERSION or d.get("game_version") != Version.VERSION:
-		push_error("match save: %s is from save version %s, game %s (this is %d, %s); ignored" % [path,
+		push_error("match save: %s is from save version %s, game %s (this is %d, %s); ignored" % [where,
 			str(d.get("save_version")), str(d.get("game_version")), SAVE_VERSION, Version.VERSION])
 		return {}
 	var got = _check(d, t)
 	if got is String:
-		push_error("match save: %s is broken (%s); ignored" % [path, got])
+		push_error("match save: %s is broken (%s); ignored" % [where, got])
 		return {}
 	return got
 

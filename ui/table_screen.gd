@@ -25,6 +25,7 @@ const SinLive = preload("res://ui/sin_live.gd")   # the Sins' windows as living 
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: the hidden performance readout (Test notes)
 const MatchSave = preload("res://ui/match_save.gd")   # Stage 10b part 2: the match saved and resumed
 const State = preload("res://game/state.gd")
+const Practice = preload("res://ui/practice.gd")   # Stage 10e: the practice match (the tutorial), over this screen
 ## The home screen's sounds, and since Stage 8 the table's (the roll, each landing, the score's ticks, Purgatory's hit).
 ## Dice poker's files, used as placeholders: listed for replacement before 1.0 in docs/standing-requirements.md (Ben,
 ## 2026-11-30).
@@ -398,7 +399,16 @@ var last_points: Array = []     # ... and points at its end
 var shown_log = null            # the log on the log card now: this match's, or the last match's
 var confirm_from_menu := false  # the confirm card was asked from the Menu (Cancel goes back to it)
 var confirm_no_then: Callable   # the confirm card's second button, when it does more than close the card
-var play_then := ""             # Play's throw ends in: "" the setup page, "continue" the saved match (Stage 10b3)
+var play_then := ""             # Play's throw ends in: "" the setup page, "continue" the saved match (Stage 10b3), "practice" (Stage 10e)
+var practice = null             # Stage 10e: the practice match over this screen (ui/practice.gd), or null
+## Stage 10e: the tips in real matches (the storyboard's section 5): each shows once a phone, the first time its moment
+## happens, as a strip over the hint line; saved under [prompts] in settings_path, one key a tip.
+const TIPS := ["roll", "buy", "awaken", "ability", "fall", "hit", "final"]
+var tips := false               # this screen shows the tips: ui/main.gd sets it (as saves), so no test or tool table shows them unasked
+var tips_seen := {}             # tip key -> true
+var tip_strip: Control = null   # the tip up now, or null
+var tip_key := ""               # ... which
+var tip_hit: Array = []         # the last hit for the hit tip: [by, ability key, seat hit, change]
 var notes_card: Control         # Test notes: docs/what-to-test.md on a centred card, scrollable, Close
 var notes_scroll: ScrollContainer
 var notes_list: VBoxContainer   # the notes as drawn: one child a heading, a label, a line or an item (meta "note")
@@ -575,6 +585,8 @@ func match_under_way() -> bool:
 ## Saves the match under way (after each turn, and when the app goes to the background). Nothing on a screen that does
 ## not save (tests, tools) or with no match under way, so an unplayed fresh table never replaces a saved match.
 func save_now() -> void:
+	if practice != null:
+		return   # Stage 10e: the practice keeps its own save (ui/practice.gd); a saved real match is never touched by it
 	if saves and match_under_way():
 		MatchSave.write(self)
 
@@ -582,6 +594,8 @@ func save_now() -> void:
 ## The match here has ended or been left: its save goes. Not for a table that was never dealt (Sin selection after a
 ## launch), so a saved match stays until a match is played over it or left.
 func save_clear() -> void:
+	if practice != null:
+		return   # Stage 10e: as save_now
 	if saves and dealt:
 		MatchSave.clear()
 
@@ -743,8 +757,8 @@ func _on_last_log() -> void:
 
 ## Keep this match's log as the last match's, if anything happened: at the end of a match, and on leaving one.
 func _keep_log() -> void:
-	if log.entries.is_empty():
-		return
+	if log.entries.is_empty() or practice != null:
+		return   # Stage 10e: the practice's log is not a match's: Last match keeps the real one
 	last_log = log
 	last_names = []
 	last_points = []
@@ -1163,6 +1177,10 @@ func _load_settings() -> void:
 	var ok: bool = c.load(settings_path) == OK
 	reduce_setting = ok and bool(c.get_value("motion", "reduce", false))
 	perf_setting = ok and bool(c.get_value("debug", "perf_readout", false))
+	tips_seen = {}
+	for k in TIPS:
+		if ok and bool(c.get_value("prompts", k, false)):
+			tips_seen[k] = true
 
 
 ## Stage 10a: the Test notes card's switch for the performance readout (PerfReadout): saved, and on or off at once.
@@ -1405,7 +1423,56 @@ func _on_play() -> void:
 	if saves and play_then == "" and not confirm_card.visible and can_continue():
 		_ask_saved()
 		return
+	if saves and play_then == "" and not confirm_card.visible:
+		# Stage 10e: a practice left part way comes back ("Practice match: You stopped at lesson n of 7"); a phone that
+		# has never answered "New here?" is asked once (Ben's card "New here? on the first Play, plus a pill on How to
+		# play (Rec.)")
+		var pg := Practice.saved(self)
+		if not pg.is_empty():
+			_ask_practice_back(int(pg.lesson))
+			return
+		if not practice_offered():
+			_ask("New here?", "A practice match teaches the game in about 4 minutes, against two rivals the game plays.", "Practice match", _on_new_here.bind(true), "Not now", _on_new_here.bind(false), "main")
+			return
 	_throw()
+
+
+## "New here?" answered either way: it is not asked again ([practice] offered in settings_path).
+func _on_new_here(yes: bool) -> void:
+	_set_setting("practice", "offered", true)
+	play_then = "practice" if yes else ""
+	if not yes:
+		confirm_card.visible = false
+	_throw()
+
+
+func practice_offered() -> bool:
+	var c := ConfigFile.new()
+	return c.load(settings_path) == OK and bool(c.get_value("practice", "offered", false))
+
+
+## The practice left part way: Continue practice (gold) or Start a real match (its save goes).
+func _ask_practice_back(lesson_n: int) -> void:
+	_ask("Practice match", "You stopped at lesson %d of %d: %s." % [lesson_n, Practice.LESSONS, Practice.NAMES[lesson_n]], "Continue practice", _on_practice_back.bind(true), "Start a real match", _on_practice_back.bind(false), "main")
+
+
+func _on_practice_back(yes: bool) -> void:
+	if yes:
+		play_then = "practice"
+	else:
+		Practice.clear()
+		confirm_card.visible = false
+	_throw()
+
+
+## One key of settings_path set and saved, keeping the rest of the file.
+func _set_setting(section: String, key: String, v) -> void:
+	var c := ConfigFile.new()
+	c.load(settings_path)
+	c.set_value(section, key, v)
+	var err := c.save(settings_path)
+	if err != OK:
+		push_error("settings: could not save %s (%d)" % [settings_path, err])
 
 
 ## The saved match's choice card: Continue match (gold, the one thing to press) or New match.
@@ -1453,6 +1520,10 @@ func _play_now() -> void:
 	var then := play_then
 	play_then = ""
 	if then == "continue" and continue_match():
+		room.end_push()
+		return
+	if then == "practice":
+		start_practice(Practice.saved(self))   # at its saved step (Continue practice), else from the start (New here?)
 		room.end_push()
 		return
 	main_menu.visible = false
@@ -1657,8 +1728,8 @@ func _on_roll() -> void:
 	var r: Dictionary = Rules.roll(s)
 	if r.is_empty():
 		return
-	if first:
-		last_log = null   # a new match's first roll: the last match's log goes
+	if first and practice == null:
+		last_log = null   # a new match's first roll: the last match's log goes (not the practice's: Stage 10e)
 	event = ""
 	shares[s.turn] = ["", 0]
 	swap_refused = []
@@ -1726,6 +1797,9 @@ func _on_pass() -> void:
 				var w: int = s.winner
 				log.add(s.round_number, who(w), "wins at the end of round %d with %d points" % [s.round_number, s.seats[w].points], 0, s.seats[w].points)
 			_keep_log()
+	if practice != null and view == "handover":
+		_on_ready()   # Stage 10e: the practice has no pass page: the next turn opens at once
+		return
 	_refresh()
 	if s.phase == Rules.OVER:
 		save_clear()
@@ -2011,6 +2085,8 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 			# Stage 11d3: the hit, on a loss only (a gain keeps the gold plate flash); since 11d3c on the turn player's own
 			# seat too (Ben's card "Hit own seat too": a Spark of Rage out of turn), never on the one who used the ability
 			hit_due[i] = d
+			if tip_hit.is_empty() or tip_hit[2] != i or tip_hit[3] != d:
+				tip_hit = [by, k, i, d]   # Stage 10e: the hit tip names it
 		if s.seats[i].dice < dice_before[i]:
 			bits.append("Lent a die to %s" % seat_tag(by) if k == "strike" or k == "deal" else "Die taken")
 		if r.get("target", -1) == i:
@@ -2107,6 +2183,9 @@ func _refresh() -> void:
 	_redraw()
 	_room_sync()
 	_transitions()
+	if practice != null and is_instance_valid(practice):
+		practice.redrawn()   # Stage 10e: the practice's holes, ring and card follow the page just built
+	_tip_check()   # Stage 10e: a tip the first time a thing happens in a real match
 
 
 ## The page on screen is built again at every redraw, at the largest level whose turn screen fits.
@@ -4810,6 +4889,8 @@ func _page_turn() -> void:
 	if hint_override != "":
 		title.text = hint_override
 		hint_override = ""
+	if practice != null and practice.hint() != "":
+		title.text = practice.hint()   # Stage 10e: "Tap to speed up." while a rival plays
 	pt_on = false
 	for f in later:
 		f.call()
@@ -5527,6 +5608,8 @@ func _input(ev: InputEvent) -> void:
 		return
 	if not (pointer and ev.pressed):
 		return
+	if tip_strip != null:
+		_tip_close()   # Stage 10e: the next tap anywhere closes a tip; the tap itself goes on to what it was on
 	if not cue_tweens.is_empty():
 		_cue_stop()
 	master_skip()   # Stage 10b4: after his first fall in a match, a tap sends the Master back early
@@ -5722,6 +5805,8 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			col = GOLD
 		elif i == focus:
 			words = "Your turn" if words == "" else words
+			if practice != null and words == "Your turn":
+				words = practice.turn_words(i)   # Stage 10e: a rival's turn says "Sloth is playing"
 			col = SEAT_COLORS[i]
 		elif p.purgatory:
 			words = "In Purgatory" if words == "" else "In Purgatory · " + words
@@ -7479,9 +7564,18 @@ func _page_win() -> void:
 	var foot := _pb_text(win_foot(st), MUTED)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.set_meta("win_foot", true)
+	if practice != null:
+		foot.text = "Practice done. Tips will help in your first real match."   # Stage 10e (s34)
 	foot.visible = foot.text != ""
 	v.add_child(foot)
 	_pb_spacer(v)
+	if practice != null:
+		# Stage 10e (s34): Play a real match (the one gold control), Practice again and Main menu
+		v.add_child(_pb_row([_pb_button("practice_again", "Practice again", _on_practice_again), _pb_button("practice_main", "Main menu", end_practice)]))
+		buttons = _pb_button("practice_real", "Play a real match", end_practice.bind("setup"), "main")
+		v.add_child(buttons)
+		pt_on = false
+		return
 	# Stage 10b4, quick win 8 (Ben's card "Rematch gold (Rec.)"): Menu opens the game's Menu, where Restart match now is
 	var trio := [_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Sins", to_sin_selection), _pb_button("end_menu", "Menu", _on_menu)]
 	# the three share the width; where a word is not 6 points clear of the pill's rim at 16, all three go to 13, a size
@@ -7957,6 +8051,12 @@ func _fill_rules() -> void:
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rules_words = words
 	col.add_child(words)
+	if rules_i == 0 and practice == null and not match_under_way():
+		# Stage 10e (Ben's card "New here? on the first Play, plus a pill on How to play (Rec.)")
+		var pp := _pb_button("rules_practice", "Practice match", _on_rules_practice, "outline", 44.0)
+		pp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		pp.custom_minimum_size.x = px(200)
+		col.add_child(pp)
 	v.add_child(card)
 	var back := _pb_button("rules_back", "Back", _on_rules_step.bind(-1))
 	back.disabled = rules_i == 0
@@ -9449,9 +9549,15 @@ func _fill_game_menu() -> void:
 	var t := _pb_title("Menu")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	for it in [["menu_log", "Match log", _on_menu_log], ["menu_restart", "Restart match", _ask_restart], ["menu_sins", "Back to Sin selection", _ask_sins],
-			["menu_main", "Main menu", _ask_main], ["menu_rules", "How to play", _on_menu_rules]]:
+	var items: Array = [["menu_log", "Match log", _on_menu_log], ["menu_restart", "Restart match", _ask_restart], ["menu_sins", "Back to Sin selection", _ask_sins],
+			["menu_main", "Main menu", _ask_main], ["menu_rules", "How to play", _on_menu_rules]]
+	if practice != null:
+		# Stage 10e: in the practice, Leave practice ("Leave the practice?", as Skip) stands for the three ways out
+		items = [["menu_log", "Match log", _on_menu_log], ["menu_leave", "Leave practice", practice.ask_leave], ["menu_rules", "How to play", _on_menu_rules]]
+	for it in items:
 		v.add_child(_pb_button(it[0], it[1], it[2]))
+	# Stage 10e (Ben's card "On the table's Menu (Rec.)"): every tip shows once more
+	v.add_child(_pb_button("menu_tips", "Show tips again", _on_tips_again))
 	# Stage 8b (Ben's card "Add, in Stage 8b (Rec.)"): Reduce motion, the game's own switch, remembered between launches
 	# (settings_path); it feeds the same holds as the phone's setting, which Godot cannot read on an iPhone. Pewter: lit
 	# with a bone rim while on. While the phone itself says on, it shows on and cannot be turned off here.
@@ -9542,10 +9648,234 @@ func _fill_notes() -> void:
 ## A moment's driver: f(T) for T from 0 to secs, after delay, on host's own tween (freed with the page).
 func _drive(host: Node, secs: float, f: Callable, delay := 0.0) -> Tween:
 	var tw := host.create_tween()
+	moment_tweens.append(tw)   # Stage 10e: moment_busy
 	if delay > 0.0:
 		tw.tween_interval(delay)
 	tw.tween_method(f, 0.0, secs, secs)
 	return tw
+
+
+var moment_tweens: Array = []   # Stage 10e: the tweens of the moments and the Master now playing (moment_busy)
+
+
+## Stage 10e: is a moment still playing on the turn page: a roll still landing, the awakening's sequence or its card
+## leaving, the Master up or on his way (Purgatory, the escape, crossing 1000), or a moment's own tween (_drive)? The
+## practice (ui/practice.gd) shows its next card only once this is false, so no card sits over a moment. A tween that has
+## finished, or whose node has gone, is no longer valid (Tween.is_valid), so nothing here depends on a moment's length.
+func moment_busy() -> bool:
+	if holding or awaken_state == "play" or awaken_state == "leaving":
+		return true
+	var live: Array = []
+	for tw in moment_tweens:
+		if tw != null and tw.is_valid():
+			live.append(tw)
+	moment_tweens = live
+	return not live.is_empty()
+
+
+# ---- Stage 10e: the practice match (ui/practice.gd) and the tips
+
+## The practice's table: a 3-player match on st (the practice built it), dealt, on the turn player's page next.
+func practice_table(st) -> void:
+	seats = st.seats.size()
+	player_names = ["", "", "", ""]
+	new_match([], false)   # the screen's own state for a new match
+	s = st
+	if s.rng == null:
+		s.rng = rng
+	log = MatchLog.new()
+	_log_header(false)
+	picked = false
+	dealt = true
+	fresh = false
+	howto.visible = false
+	view = "handover"
+
+
+## The practice starts (or comes back at a saved step, got from Practice.saved) over this screen. The table's player
+## names and size are kept and put back when it ends; a saved real match is not touched.
+func start_practice(got := {}) -> void:
+	if practice != null:
+		return
+	var pr = Practice.new(self)
+	pr.kept_names = player_names.duplicate()
+	pr.kept_seats = seats
+	practice = pr
+	add_child(pr)
+	_bleed(pr)
+	move_child(pr, view_root.get_index() + 1)   # over the table, under every card (the Menu, the confirm card)
+	_tip_close()
+	for c in [main_menu, rules_page, howto, game_menu, confirm_card, log_card]:
+		c.visible = false
+	if got.is_empty():
+		Practice.clear()
+		pr.begin()
+	else:
+		pr.resume(got)
+
+
+## The practice ends: to the main menu (Leave, Main menu), the setup page (Play a real match) or nowhere (Practice
+## again starts it once more). Its save stays when it was left part way (Practice.finished deletes it at the end).
+func end_practice(to := "main") -> void:
+	var pr = practice
+	if pr == null:
+		return
+	practice = null
+	player_names = pr.kept_names
+	seats = pr.kept_seats
+	bleeds.erase(pr)
+	remove_child(pr)
+	pr.queue_free()
+	new_match()
+	if to == "main":
+		main_menu.visible = true
+	elif to == "setup":
+		main_menu.visible = false
+	_refresh()
+
+
+func _on_practice_again() -> void:
+	end_practice("none")
+	start_practice()
+
+
+## How to play's Practice match pill: the practice, at its saved step if it was left part way.
+func _on_rules_practice() -> void:
+	_set_setting("practice", "offered", true)
+	rules_page.visible = false
+	start_practice(Practice.saved(self))
+	_refresh()
+
+
+## The practice played to its end: every tip counts as seen (Ben's card "No, the practice counts as seen (Rec.)").
+func tips_all_seen() -> void:
+	var c := ConfigFile.new()
+	c.load(settings_path)
+	for k in TIPS:
+		c.set_value("prompts", k, true)
+		tips_seen[k] = true
+	var err := c.save(settings_path)
+	if err != OK:
+		push_error("settings: could not save %s (%d)" % [settings_path, err])
+
+
+## The Menu's Show tips again: [prompts] is cleared, so each tip shows once more.
+func _on_tips_again() -> void:
+	var c := ConfigFile.new()
+	c.load(settings_path)
+	if c.has_section("prompts"):
+		c.erase_section("prompts")
+	var err := c.save(settings_path)
+	if err != OK:
+		push_error("settings: could not save %s (%d)" % [settings_path, err])
+	tips_seen = {}
+	game_menu.visible = false
+	_refresh()
+
+
+func _process(_delta: float) -> void:
+	if tips and s != null and practice == null and tips_seen.size() < TIPS.size():
+		_tip_check()
+
+
+## The tip whose moment is now, if it has not been seen on this phone: shown, and saved as seen. Not in the practice,
+## not over a card or the main menu, not while a moment plays.
+func _tip_check() -> void:
+	if not tips or practice != null or s == null or tip_strip != null:
+		return
+	if view != "turn" or s.phase == Rules.OVER or main_menu == null or main_menu.visible:
+		return
+	for c in [game_menu, confirm_card, rules_page, log_card, howto, sin_card, seat_card, ledger_card, notes_card]:
+		if c != null and c.visible:
+			return
+	if moment_busy() or (_awaken_on() and awaken_state != "done"):
+		return
+	var shown := func(k): return btn.has(k) and is_instance_valid(btn[k]) and btn[k].is_visible_in_tree()
+	var me = s.seats[s.turn]
+	for k in TIPS:
+		if tips_seen.has(k):
+			continue
+		var words := ""
+		match k:
+			"roll":
+				if s.phase == Rules.FATE and shown.call("roll") and not me.purgatory:
+					words = "Roll your dice. 4, 5 and 6 score %d, %d and %d; 1, 2 and 3 score nothing." % [Rules.face_score(s.cfg, 4), Rules.face_score(s.cfg, 5), Rules.face_score(s.cfg, 6)]
+			"buy":
+				if shown.call("buy") and not btn.buy.disabled:
+					words = "A die costs %d and rolls from your next turn. One a turn." % int(s.cfg.die_cost)
+			"awaken":
+				if awaken_state == "done" and s.round_number >= int(s.cfg.get("abilities_round", 2)):
+					words = "Abilities are open: one a turn. Tap an ability to arm it, or a window's i to read it."
+			"ability":
+				if not act.is_empty() and range(s.seats.size()).any(func(i): return shown.call("pick%d" % i) or shown.call("target%d" % i)):
+					words = "Pick a player, or tap Cancel. Nothing is spent until you pick."
+			"fall":
+				if me.purgatory and s.phase != Rules.FATE:
+					words = "Purgatory: %d%% or more of the dice showed 1, 2 or 3. Next turn, one 1, 2 or 3 gets you out." % int(s.cfg.fall_pct)
+			"hit":
+				if not tip_hit.is_empty():
+					words = "%s's %s took %d from %s. A hit flashes the window and the score." % [sin_name(tip_hit[0]), SHORT.get(tip_hit[1], Sins.ability_name(tip_hit[1])), -int(tip_hit[3]), seat_name(tip_hit[2])]
+			"final":
+				var fl: int = Rules.final_leader(s)
+				if fl >= 0:
+					words = "Final round: everyone after %s gets one last turn. Beat %d to win." % [seat_name(fl), s.seats[fl].points]
+		if words != "":
+			_tip_show(k, words)
+			return
+	tip_hit = []
+
+
+## The tip strip (the storyboard's p1 to p7): a pewter "i" coin and the tip's words on the kit's pewter panel, over the
+## hint line (the ability tip at the top, clear of the target card). It takes no taps; the next tap anywhere closes it.
+func _tip_show(k: String, words: String) -> void:
+	tips_seen[k] = true
+	_set_setting("prompts", k, true)
+	tip_key = k
+	if k == "hit":
+		tip_hit = []
+	var was_on := pt_on
+	pt_on = true
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(pc, "panel_pewter", Vector2(12, 8) * pt_k, null, pt_k)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", px(10))
+	pc.add_child(row)
+	var coin := Control.new()
+	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin.custom_minimum_size = Vector2(INFO_D, INFO_D) * pt_k
+	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var m := _info_mark(Vector2(INFO_D, INFO_D) + INFO_IN + Vector2(INFO_D, INFO_D) / 2.0)
+	m.position = Vector2.ZERO
+	coin.add_child(m)
+	row.add_child(coin)
+	var w_pt: float = lay.w - 2.0 * 16.0
+	var l := _garamond_label(words, 16, BONE)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = (w_pt - 24.0 - INFO_D - 10.0) * pt_k
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(l)
+	pt_on = was_on
+	pc.set_meta("tip", k)
+	pc.set_meta("words", words)
+	add_child(pc)
+	move_child(pc, view_root.get_index() + 1)
+	var h: float = pc.get_combined_minimum_size().y
+	var y: float = (lay.hint.end.y * pt_k - h) if k != "ability" else 6.0 * pt_k
+	pc.position = Vector2(16.0 * pt_k, maxf(0.0, y))
+	pc.size = Vector2(w_pt * pt_k, h)
+	tip_strip = pc
+	if animate:
+		pc.modulate.a = 0.0
+		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
+
+
+func _tip_close() -> void:
+	if tip_strip != null and is_instance_valid(tip_strip):
+		tip_strip.queue_free()
+	tip_strip = null
+	tip_key = ""
 
 
 ## The felt's fill on the table (_felt: the table's first child), whose index a piece drawn on the felt goes after.
@@ -9991,6 +10321,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	cross_node = m
 	_master_rise(m, at + 0.35, false)
 	var tws := m.create_tween()
+	moment_tweens.append(tws)   # Stage 10e: the practice waits for the Master (moment_busy)
 	tws.tween_interval(at + 1.8)
 	_master_sink_on(tws, m, false)
 	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
@@ -10324,6 +10655,7 @@ func _master_node(kind: String) -> Control:
 func _master_rise(m: Control, at: float, smoke := true) -> void:
 	m.back = 0.0 if reduce_motion else 1.0 - MASTER_ENTER_SCALE
 	var tw := m.create_tween()
+	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
 	tw.tween_interval(at)
 	tw.tween_property(m, "rise", 1.0, MASTER_RISE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if not reduce_motion:
@@ -10339,6 +10671,7 @@ func _master_laugh(m: Control, at: float) -> void:
 	var gen := page_gen
 	_after(at, func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB))
 	var tw := m.create_tween()
+	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
 	tw.tween_interval(at)
 	var moves: bool = not reduce_motion
 	tw.tween_method(func(v: float):
@@ -10429,6 +10762,7 @@ func _master_free(m: Control) -> void:
 			_dice_fx("skull", 0, 0.05, START_DB)
 			_dice_fx("snuff", 0, 0.05, START_DB - 6.0))
 	var tw := m.create_tween()
+	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
 	tw.tween_interval(land)
 	tw.tween_property(m, "flash", 1.0, 0.06)
 	if not reduce_motion:
@@ -10441,6 +10775,7 @@ func _master_free(m: Control) -> void:
 	escape_end = release + ESCAPE_S   # Stage 11d3: crossing 1000 on this roll waits for the escape
 	_escape_start(release)
 	var tw2 := m.create_tween()
+	moment_tweens.append(tw2)   # Stage 10e: the practice waits for the Master (moment_busy)
 	tw2.tween_interval(release)
 	_master_sink_on(tw2, m, false)   # Stage 11d3c: no wisp over the escape's FREE and the number
 	var held: Control = own_win.get_meta("held") if own_win != null and own_win.has_meta("held") else null
