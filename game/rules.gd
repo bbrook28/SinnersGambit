@@ -9,9 +9,9 @@
 ## - A die taken "for N full rounds" is rolled by the taker on their next N turns, then goes back to its owner.
 ## - In Purgatory no ability works, the passive ones included, except Green-Eyed Glance (since 0.27.0). A player in
 ##   Purgatory can be a target.
-## - Round 1 is roll and buy only (Stage 11d1): no ability works before cfg.abilities_round (2), the always-on ones
-##   (Tribute, Slow Drip) and Spark of Rage on another player's turn included (awake). Both of a Sin's abilities open
-##   then; the 350-point gate for the second is gone.
+## - Round 1 is roll and buy only (Stage 11d1): no ability works before cfg.abilities_round (2), Slow Drip and Spark of
+##   Rage on another player's turn included (awake). Tribute does not sleep: it counts from round 1 (Ben, 2026-12-11).
+##   Both of a Sin's abilities open then; the 350-point gate for the second is gone.
 ## - "Targeted" (Superiority) is being chosen by Spark of Rage, Vengeful Strike, Cut a Deal, Whisper of Desire,
 ##   Charm, Voracious Bite or Lethargic Aura; not by Green-Eyed Glance, which only copies.
 ## - A die changed after its roll was scored (Spark of Rage, a copied Whisper) changes that roll's score by the difference.
@@ -66,14 +66,15 @@
 ## - Feast gains 90 and the fed die leaves the game (s.gone counts such dice; it went to the supply). Voracious Bite steals
 ##   20 plus a fifth of the target's lead over Gluttony before the Bite, to the nearest 10, at most 50 (bite_steal_for).
 ## - Tribute replaces The Vig: when another player gains points from an ability, Greed gains a fifth of it, to the
-##   nearest 10, from nowhere (the other player keeps all theirs); not while Greed is in Purgatory (_tribute). Readings:
-##   the gain is the user's own net change from that one use (what it paid counted against it: a Bite that steals 30 for
-##   20 gained 10); a Whisper's gain is the swapped roll's score less the unswapped roll's, less the 50 if it paid to
-##   escape; at a roll, a won Hubris's 80, Slow Drip's 40 and a Glance's copied die count as one gain for that roll;
-##   rounding is half up (25 pays 10, 24 pays 0).
+##   nearest 10, from nowhere (the other player keeps all theirs); not while Greed is in Purgatory; from round 1
+##   (_tribute). The gain is gross (Ben, 2026-12-11): what the ability gave its user, its cost not counted against it (a
+##   Bite that steals 30 for 20 gained 30; a Superiority loss on the way does not count either); a Whisper's gain is the
+##   swapped roll's score less the unswapped roll's (the 50 it paid not counted); at a roll, a won Hubris's 80, Slow
+##   Drip's 40 and a Glance's copied die count as one gain for that roll; rounding is half up (25 pays 10, 24 pays 0).
 ## - Charm replaces Entangling Allure: the player picked lends Lust a die for her next turn, as a Cut a Deal die (not from
-##   a player on 2 dice), cost 30, not the same player twice running. Whisper of Desire may swap away a fall: a swap that
-##   lifts the roll out of it costs cfg.whisper_save_cost (50) (whisper_saves); any other swap stays free.
+##   a player on 2 dice), cost 30, not the same player twice running, not a player in Purgatory (Ben, 2026-12-11).
+##   Whisper of Desire may swap away a fall: any swap on a roll that would fall costs cfg.whisper_save_cost (50), whether
+##   or not it lifts the roll out (Ben, 2026-12-11; whisper_costs); a swap on a roll that would not fall stays free.
 ## - Green-Eyed Glance copies the highest die shown less cfg.glance_less (1) pip, out of Purgatory (a copied 1 stays a 1).
 ## - At 2 players Spark of Rage only on Wrath's own turn (above).
 ## - Both abilities open in round 2 (cfg.abilities_round; awake).
@@ -113,9 +114,13 @@ static func whisper_cross_text(cfg: Dictionary) -> String:
 	return "A swap cannot be what takes you to %d." % int(cfg.win)
 
 
-## Why a Whisper of Desire swap that would lift the roll out of a fall is refused: its cost is more than Lust has.
+## Why a Whisper of Desire swap on a roll that would fall is refused: its cost is more than Lust has.
 static func whisper_save_text(cfg: Dictionary) -> String:
-	return "Escaping Purgatory costs %d: not enough points." % int(cfg.whisper_save_cost)
+	return "A swap on a falling roll costs %d: not enough points." % int(cfg.whisper_save_cost)
+
+
+## Why Charm cannot pick a player in Purgatory (Ben, 2026-12-11).
+const NO_CHARM_PURGATORY := "Not a player in Purgatory."
 
 ## The choices every use(s, key, args) needs.
 const NEEDS := {"spark": ["target", "index"], "strike": ["target", "choice"], "deal": ["target", "choice"],
@@ -308,10 +313,10 @@ static func settle(s, extra := {}) -> Dictionary:
 	return r
 
 
-## Tribute (Stage 11d1): a free, awake Greed who is not seat gains gained / cfg.tribute_part (a fifth), to the nearest 10,
-## from nowhere. Returns {seat, gain}, or {} when nothing is paid.
+## Tribute (Stage 11d1): a free Greed who is not seat gains gained (gross) / cfg.tribute_part (a fifth), to the nearest
+## 10, from nowhere, from round 1 (Ben, 2026-12-11: Tribute does not sleep). Returns {seat, gain}, or {} when nothing is paid.
 static func _tribute(s, seat: int, gained: int) -> Dictionary:
-	if gained <= 0 or not awake(s):
+	if gained <= 0:
 		return {}
 	var g := tribute_seat(s, seat)
 	var gain := round10(float(gained) / float(int(s.cfg.tribute_part)))
@@ -507,8 +512,7 @@ static func _swapped(roll: Array, gave: int, got: int) -> Array:
 	return out
 
 
-## Would this swap, before scoring, lift Lust's roll out of a fall (Stage 11d1)? Such a swap costs
-## cfg.whisper_save_cost (50). Never for a copy (it comes after scoring).
+## Would this swap, before scoring, lift Lust's roll out of a fall (Stage 11d1)? Never for a copy (it comes after scoring).
 static func whisper_saves(s, seat: int, gave: int, got: int, copy := false) -> bool:
 	if copy:
 		return false
@@ -516,12 +520,18 @@ static func whisper_saves(s, seat: int, gave: int, got: int, copy := false) -> b
 	return falls(s.cfg, roll) and not falls(s.cfg, _swapped(roll, gave, got))
 
 
-## Why this one swap is refused ("" if it is allowed): it takes the player to the goal, or it escapes a fall Lust cannot
-## pay for.
+## Does a swap now cost cfg.whisper_save_cost (50)? Every swap on Lust's roll before scoring when that roll would fall,
+## whether or not the swap lifts it out (Ben, 2026-12-11). Never for a copy (it comes after scoring).
+static func whisper_costs(s, seat: int, copy := false) -> bool:
+	return not copy and falls(s.cfg, s.seats[seat].last_roll)
+
+
+## Why this one swap is refused ("" if it is allowed): it takes the player to the goal, or it is on a falling roll and
+## Lust cannot pay for it (whisper_costs).
 static func whisper_refused(s, seat: int, gave: int, got: int, copy := false) -> String:
 	if whisper_crosses(s, seat, gave, got, copy):
 		return whisper_cross_text(s.cfg)
-	if whisper_saves(s, seat, gave, got, copy) and s.seats[seat].points < int(s.cfg.whisper_save_cost):
+	if whisper_costs(s, seat, copy) and s.seats[seat].points < int(s.cfg.whisper_save_cost):
 		return whisper_save_text(s.cfg)
 	return ""
 
@@ -725,6 +735,8 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 			if tp != null and a.get("choice", "") == "die" and not spare(s, t):
 				return "No one can go below %d dice." % int(cfg.min_dice)
 		"charm":
+			if tp != null and tp.purgatory:
+				return NO_CHARM_PURGATORY
 			if tp != null and not spare(s, t):
 				return "No one can go below %d dice." % int(cfg.min_dice)
 		"deal":
@@ -818,10 +830,12 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 ## Use an ability with every choice made (NEEDS). Returns {} (and nothing changes) if it is not allowed, else what
 ## happened: always {ok, key, by}; "superiority": [seats whose Superiority fired] where someone was targeted; and per
 ## ability: spark {target, was, face, change, lost}; strike/deal {target, choice, paid}; whisper {target, gave, got,
-## saved (paid cfg.whisper_save_cost to escape a fall), + the settled roll before scoring}; charm {target}; glance
+## saved (lifted out of a fall), paid (cfg.whisper_save_cost, on a roll that would fall, else 0), + the settled roll
+## before scoring}; charm {target}; glance
 ## {target, seen (the face shown), face (the face copied)}; grasp {copied, + the copy's result}; feast {face, gain}; bite
-## {target, stolen}; aura {target}; drip {gain}. And tribute: what Tribute paid Greed for this use ({seat, gain} or {});
-## a Whisper's settled roll may hold its own (roll_tribute).
+## {target, stolen}; aura {target}; drip {gain}. And gross: what the use gave its user, its cost not counted (Tribute's
+## base); tribute: what Tribute paid Greed for this use ({seat, gain} or {}); a Whisper's settled roll may hold its own
+## (roll_tribute).
 static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 	if block(s, key, a) != "":
 		return {}
@@ -833,7 +847,6 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 	var p = s.seats[seat]
 	var cfg: Dictionary = s.cfg
 	var r := {"ok": true, "key": key, "by": seat, "superiority": []}
-	var before: int = p.points
 	var t: int = a.get("target", -1)
 	var bite_take: int = bite_steal_for(s, seat, t) if key == "bite" else 0   # the lead before the Bite is paid for
 	if seat == s.turn:
@@ -850,7 +863,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			p.used_t2 = true
 			r["free"] = free_attack(s, seat, key)
 			add_points(s, seat, -cost_now(s, seat, key))
-	var gained := 0   # for Tribute: the user's own net change from this use (set by each ability below)
+	var gained := 0   # for Tribute: what this use gave its user, gross (set by each ability below; Ben, 2026-12-11)
 	match key:
 		"spark":
 			_targeted(s, seat, t, r)
@@ -872,7 +885,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 				paid = -add_points(s, t, -int(cfg.strike_loss))
 			else:
 				paid = -add_points(s, t, -int(cfg.deal_pay))
-				add_points(s, seat, paid)
+				gained = add_points(s, seat, paid)
 			r.merge({"target": t, "choice": a.choice, "paid": paid})
 		"whisper":
 			_targeted(s, seat, t, r)
@@ -880,12 +893,13 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			var gave: int = p.last_roll[a.mine]
 			var got: int = s.seats[t].last_roll[a.theirs]
 			var saved := whisper_saves(s, seat, gave, got, copy)
-			if saved:
-				add_points(s, seat, -int(cfg.whisper_save_cost))
+			var paid_w: int = int(cfg.whisper_save_cost) if whisper_costs(s, seat, copy) else 0
+			if paid_w > 0:
+				add_points(s, seat, -paid_w)
 			s.seats[t].last_roll[a.theirs] = gave
 			if copy:
-				_change_die(s, seat, a.mine, got)   # already scored: the better die changes the score
-				r.merge({"target": t, "gave": gave, "got": got, "saved": false})
+				gained = _change_die(s, seat, a.mine, got)   # already scored: the better die changes the score
+				r.merge({"target": t, "gave": gave, "got": got, "saved": false, "paid": 0})
 			else:
 				var plain_roll: Array = p.last_roll.duplicate()
 				var plain: int = 0 if falls(cfg, plain_roll) else score(cfg, plain_roll)
@@ -894,9 +908,9 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 				settled["roll_tribute"] = settled.get("tribute", {})
 				settled.erase("tribute")
 				r.merge(settled)
-				r.merge({"target": t, "gave": gave, "got": got, "saved": saved})
-				# the swap's own gain: the swapped roll's score less the unswapped roll's, less the 50 to escape
-				gained = (0 if r.purgatory else score(cfg, p.last_roll)) - plain - (int(cfg.whisper_save_cost) if saved else 0)
+				r.merge({"target": t, "gave": gave, "got": got, "saved": saved, "paid": paid_w})
+				# the swap's own gain: the swapped roll's score less the unswapped roll's (the 50 not counted)
+				gained = (0 if r.purgatory else score(cfg, p.last_roll)) - plain
 		"charm":
 			_targeted(s, seat, t, r)
 			p.last_target[key] = t
@@ -917,6 +931,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			sub.erase("key")
 			sub["copy"] = true
 			var got_r := use(s, a.key, sub)
+			gained = int(got_r.get("gross", 0))   # the copy's gain (the 20 not counted)
 			r["superiority"] = got_r.get("superiority", [])
 			got_r.erase("superiority")
 			got_r.erase("key")
@@ -934,28 +949,27 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			p.dice -= 1
 			s.gone += 1   # Stage 11d1: the fed die leaves the game (it went to the supply)
 			p.last_used[key] = s.turn_count
-			add_points(s, seat, int(cfg.feast_gain))
+			gained = add_points(s, seat, int(cfg.feast_gain))
 			r.merge({"face": f, "gain": int(cfg.feast_gain)})
 		"bite":
 			_targeted(s, seat, t, r)
 			p.last_target[key] = t
 			p.last_used[key] = s.turn_count
 			var stolen := -add_points(s, t, -bite_take)
-			add_points(s, seat, stolen)
+			gained = add_points(s, seat, stolen)
 			r.merge({"target": t, "stolen": stolen})
 		"aura":
 			_targeted(s, seat, t, r)
 			s.seats[t].lethargic = true
-			add_points(s, seat, int(cfg.aura_gain))
+			gained = add_points(s, seat, int(cfg.aura_gain))
 			r["target"] = t
 		"drip":
-			add_points(s, seat, int(cfg.drip_gain))
+			gained = add_points(s, seat, int(cfg.drip_gain))
 			r["gain"] = int(cfg.drip_gain)
-	# Tribute: what this use gained its user, net (a Whisper's own share, set above); a copy is paid at its Grasp
-	# (Hubris and Glance gain at the roll: settle pays for them)
+	# Tribute: what this use gave its user, gross (set above; Spark, Strike, Charm and Superiority give nothing); a copy
+	# is paid at its Grasp (Hubris and Glance gain at the roll: settle pays for them)
+	r["gross"] = maxi(0, gained)
 	if not copy:
-		if key != "whisper":
-			gained = p.points - before
 		r["tribute"] = {} if key == "hubris" or key == "glance" else _tribute(s, seat, gained)
 	return r
 

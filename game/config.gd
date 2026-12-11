@@ -28,7 +28,7 @@ const DEFAULTS := {
 	"deal_rounds": 1,
 	"charm_cost": 30,         # Charm (Ben's card "Charm + Whisper costs 50 to save (Rec.)", 2026-12-10; it replaced Entangling Allure in Stage 11d1): the player picked lends Lust a die ...
 	"charm_rounds": 1,        # ... for her next turn
-	"whisper_save_cost": 50,  # ... and a Whisper of Desire swap that lifts Lust's roll out of a fall costs this (any other swap is free)
+	"whisper_save_cost": 50,  # ... and a Whisper of Desire swap on a roll that would fall costs this, whether or not it lifts the roll out (Ben, 2026-12-11); a swap on a roll that would not fall is free
 	"glance_less": 1,         # Green-Eyed Glance copies the highest die shown less this many pips, out of Purgatory (Ben's card "One pip less (Rec.)", 2026-12-10, in Stage 11d1)
 	"grasp_cost": 20,         # Ben, 2026-11-29, in 0.26.0: 20 (it was 30). Jealous Grasp
 	"hubris_first": 50,       # Hubris: what the match's first roll must beat

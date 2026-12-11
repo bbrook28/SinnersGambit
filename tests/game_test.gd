@@ -674,12 +674,32 @@ func test_tribute() -> void:
 	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
 	check("Feast's 90: Greed gains 20 (a fifth of 90 is 18), and Gluttony keeps all 90", r.tribute == {"seat": 1, "gain": 20} and s.seats[1].points == 20 and s.seats[0].points == 220)
 	check("Tribute is never a button", Rules.block(s, "tribute", {"by": 1}) != "")
-	# a Bite's gain is net of its cost: 20 stolen for 20 is no gain
+	# the gain is gross (Ben, 2026-12-11): a Bite's 20 stolen counts in full, its cost of 20 not counted against it
 	s = sg(["gluttony", "greed", "", ""])
 	rolled(s)
 	s.seats[2].points = 120   # level with Gluttony: no lead, a plain 20
 	r = Rules.use(s, "bite", {"target": 2})
-	check("a Bite that steals 20 for 20 pays no Tribute", r.stolen == 20 and r.tribute.is_empty() and s.seats[1].points == 0)
+	check("a Bite that steals 20 for 20 pays Tribute on the 20 (gross): Greed gains 0 (a fifth is 4)", r.stolen == 20 and r.gross == 20 and r.tribute.is_empty() and s.seats[1].points == 0)
+	s = sg(["gluttony", "greed", "", ""])
+	rolled(s)
+	s.seats[2].points = 370   # 250 ahead of Gluttony (120): 20 + 50 capped to 50
+	r = Rules.use(s, "bite", {"target": 2})
+	check("a Bite that steals 50 for 20 pays a fifth of 50, not of the net 30: 10", r.stolen == 50 and r.gross == 50 and r.tribute == {"seat": 1, "gain": 10})
+	s = sg(["gluttony", "greed", "pride", ""])
+	rolled(s)
+	s.seats[2].points = 370
+	s.seats[2].armed = true
+	r = Rules.use(s, "bite", {"target": 2})
+	check("an armed Pride's 20 does not count against the gain either", r.superiority == [2] and r.gross == 50 and r.tribute == {"seat": 1, "gain": 10})
+	s = sg(["greed", "", "", ""])
+	Rules.add_points(s, 1, 100)
+	rolled(s)
+	r = Rules.use(s, "deal", {"target": 1, "choice": "points"})
+	check("Greed's own Deal pays Greed no Tribute", r.paid == 50 and r.tribute.is_empty())
+	# Tribute counts from round 1 (Ben, 2026-12-11): it does not sleep, though no ability can gain in round 1 as built
+	s = Rules.new_match(Config.merged({}), Faces.new([6, 6, 6]), ["gluttony", "greed", "", ""])
+	rolled(s)
+	check("round 1: Tribute pays (a gain of 90 in round 1 pays 20)", s.round_number == 1 and not Rules.awake(s) and Rules._tribute(s, 0, 90) == {"seat": 1, "gain": 20} and s.seats[1].points == 20)
 	# Greed's own gains pay Greed nothing; in Purgatory nothing either
 	s = sg(["sloth", "greed", "", ""], [4, 1, 2,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 1, 2])
 	s.seats[1].purgatory = true
@@ -834,8 +854,16 @@ func test_charm() -> void:
 	check("a player on 2 dice cannot lend one", Rules.block(s, "charm", {"target": 2}).contains("below 2"))
 	s.seats[1].sin = "pride"
 	s.seats[1].armed = true
+	s.seats[3].purgatory = true
+	check("not a player in Purgatory (Ben, 2026-12-11)", Rules.block(s, "charm", {"target": 3}) == Rules.NO_CHARM_PURGATORY)
 	r = Rules.use(s, "charm", {"target": 1})
 	check("Charm targets: an armed Pride makes Lust lose 20", r.superiority == [1])
+	s = sg(["lust", "", "", ""])
+	Rules.add_points(s, 0, 200)
+	rolled(s)
+	for i in [1, 2, 3]:
+		s.seats[i].purgatory = true
+	check("with every other player in Purgatory Charm is off, and says why", Rules.block(s, "charm") == Rules.NO_CHARM_PURGATORY)
 
 
 func test_glance() -> void:
@@ -1484,9 +1512,26 @@ func test_whisper_save() -> void:
 	s.seats[1].last_roll = [6, 2, 2]
 	Rules.roll(s)
 	check("Lust rolls 1, 2, 3 and may swap", s.phase == Rules.SWAP and s.seats[0].last_roll == [1, 2, 3])
-	check("the swap of her 1 for the 6 saves her: it costs 50", Rules.whisper_saves(s, 0, 1, 6) and not Rules.whisper_saves(s, 0, 1, 2))
+	check("the swap of her 1 for the 6 saves her; every swap on this roll costs 50", Rules.whisper_saves(s, 0, 1, 6) and not Rules.whisper_saves(s, 0, 1, 2) and Rules.whisper_costs(s, 0))
 	var r: Dictionary = Rules.use(s, "whisper", {"mine": 0, "target": 1, "theirs": 0})
-	check("saved: 180 - 50 + 60 = 190, out of Purgatory", r.saved and not r.purgatory and s.seats[0].points == 190)
+	check("saved: 180 - 50 + 60 = 190, out of Purgatory", r.saved and r.paid == 50 and not r.purgatory and s.seats[0].points == 190)
+	# a swap on a falling roll that does not save it still costs 50 (Ben, 2026-12-11)
+	s = sg(["lust", "", "", ""], [6, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 2, 3])
+	play(s, 4)
+	s.seats[1].last_roll = [3, 2, 2]
+	s.seats[2].last_roll = [2, 2, 2]
+	s.seats[3].last_roll = [2, 2, 2]
+	Rules.roll(s)
+	check("Lust rolls 1, 2, 3; the only swaps are for a 2 or a 3: none saves her", s.phase == Rules.SWAP and not Rules.whisper_saves(s, 0, 1, 3))
+	r = Rules.use(s, "whisper", {"mine": 0, "target": 1, "theirs": 0})
+	check("the swap that does not save still costs 50: 180 - 50 = 130, in Purgatory", r.get("ok", false) and not r.saved and r.paid == 50 and r.purgatory and s.seats[0].points == 130)
+	# a swap on a roll that would not fall stays free
+	s = sg(["lust", "", "", ""], [6, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 5, 5])
+	play(s, 4)
+	s.seats[1].last_roll = [6, 2, 2]
+	Rules.roll(s)
+	r = Rules.use(s, "whisper", {"mine": 0, "target": 1, "theirs": 0})
+	check("a swap on a roll that would not fall is free: 180 + 160 = 340", not Rules.falls(s.cfg, [1, 5, 5]) and r.paid == 0 and s.seats[0].points == 340)
 	s = sg(["lust", "", "", ""], [1, 2, 3])
 	s.seats[1].last_roll = [6, 2, 2]
 	Rules.add_points(s, 0, 40)
@@ -1494,7 +1539,9 @@ func test_whisper_save() -> void:
 	check("with under 50 points the saving swap is refused, and says why", Rules.block(s, "whisper", {"mine": 0, "target": 1, "theirs": 0}) == Rules.whisper_save_text(s.cfg)
 		and Rules.use(s, "whisper", {"mine": 0, "target": 1, "theirs": 0}).is_empty() and s.seats[0].points == 40)
 	s.seats[1].last_roll = [6, 5, 4]
-	check("with only saving swaps to make, Whisper is off and says why", Rules.block(s, "whisper") == Rules.whisper_save_text(s.cfg))
+	check("with under 50 points and a falling roll, Whisper is off and says why", Rules.block(s, "whisper") == Rules.whisper_save_text(s.cfg))
+	s.seats[1].last_roll = [3, 2, 2]
+	check("even when no swap would save her", Rules.block(s, "whisper") == Rules.whisper_save_text(s.cfg))
 
 
 ## At two players Spark of Rage only on Wrath's own turn, as that turn's one ability (Stage 11d1).
