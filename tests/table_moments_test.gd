@@ -258,7 +258,7 @@ func test_cross() -> void:
 	var title_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
 	var line_l: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("cross_line"))
 	check("11d3 crossing at 1.2 s: he is up (%.2f), FINAL ROUND in gold leaf with its line (%s, %.2f), the big number faded (%.2f)" % [h.cross_node.rise, line_l[0].text if not line_l.is_empty() else "-", title_l[0].modulate.a if not title_l.is_empty() else -1.0, h.score_label.self_modulate.a],
-		h.cross_node.rise >= 0.999 and title_l.size() == 1 and title_l[0].has_meta("gilt") and title_l[0].modulate.a == 1.0 and line_l[0].text == "Wrath has 1000. Everyone else gets one last turn." and h.score_label.self_modulate.a < 0.01)
+		h.cross_node.rise >= 0.999 and title_l.size() == 1 and title_l[0].has_meta("gilt") and title_l[0].modulate.a == 1.0 and line_l[0].text == "Player 1 has 1000. Everyone else gets one last turn." and h.score_label.self_modulate.a < 0.01)
 	over += await _over_number(1.4)   # 2.6 s
 	check("11d3c crossing, frame by frame to 2.6 s: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
 	check("11d3 crossing at 2.6 s: the words gone (%.2f), the plank in (%s), the hint (%s), no FREE ATTACKS head under it" % [title_l[0].modulate.a, h.final_label.text, h.title.text],
@@ -267,12 +267,25 @@ func test_cross() -> void:
 	await _game_step(0.6)
 	check("11d3 crossing: he has gone back (%.2f), the big number back (%.2f)" % [h.cross_node.rise, h.score_label.self_modulate.a], h.cross_node.rise == 0.0 and h.score_label.self_modulate.a == 1.0)
 	_game_release()
-	check("11d3 crossing: the line names who still plays", h.cross_line(0, 1000) == "Wrath has 1000. Everyone else gets one last turn.")
+	check("11d3c crossing: the line names the player (Ben's card \"Player names (Rec.)\")", h.cross_line(0, 1000) == "Player 1 has 1000. Everyone else gets one last turn.")
+	h.s.turn = 1
+	check("11d3c crossing: from the second seat (%s)" % h.cross_hint(1000), h.cross_hint(1000) == "Players 3 and 4 each get one last turn to beat 1000.")
 	h.s.turn = 2
-	check("11d3 crossing: from the third seat (%s / %s)" % [h.cross_line(2, 1000), h.cross_hint(1000)], h.cross_line(2, 1000) == "Gluttony has 1000. Player 4 gets one last turn." and h.cross_hint(1000) == "Player 4 gets one last turn to beat 1000.")
+	check("11d3 crossing: from the third seat (%s / %s)" % [h.cross_line(2, 1000), h.cross_hint(1000)], h.cross_line(2, 1000) == "Player 3 has 1000. Player 4 gets one last turn." and h.cross_hint(1000) == "Player 4 gets one last turn to beat 1000.")
 	h.s.turn = 3
-	check("11d3 crossing: from the last seat (%s)" % h.cross_line(3, 1000), h.cross_line(3, 1000) == "Envy has 1000. The round ends with this turn." and h.cross_hint(1000) == "")
+	check("11d3 crossing: from the last seat (%s)" % h.cross_line(3, 1000), h.cross_line(3, 1000) == "Player 4 has 1000. The round ends with this turn." and h.cross_hint(1000) == "")
 	h.s.turn = 0
+	# typed names: listed, and shortened where the hint's one line would wrap (Ben's card "Fix all three (Rec.)")
+	var was_names: Array = h.player_names.duplicate()
+	h.player_names = ["Ann", "Bo", "", "Cy"]
+	check("11d3c crossing, typed names: the line and the hint name them (%s / %s)" % [h.cross_line(0, 1040), h.cross_hint(1040, h.hint_fits)],
+		h.cross_line(0, 1040) == "Ann has 1040. Everyone else gets one last turn." and h.cross_hint(1040, h.hint_fits) == "Bo, Player 3 and Cy each get one last turn to beat 1040.")
+	h.player_names = ["Ann", "Bartholomew", "Maximiliana", "Konstantin"]
+	var long_hint: String = h.cross_hint(1040, h.hint_fits)
+	h.title.text = long_hint
+	check("11d3c crossing, long typed names: a shorter form on one line (%s, %d lines)" % [long_hint, h.title.get_line_count()],
+		h.title.get_line_count() == 1 and long_hint != h.cross_hint(1040))
+	h.player_names = was_names
 	# still: no moment, the plank at once
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940

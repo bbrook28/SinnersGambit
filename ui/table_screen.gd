@@ -9905,7 +9905,7 @@ func _names_said(seats_in: Array) -> String:
 ## other player still has a turn; else who does (or that the round ends with this turn).
 func cross_line(w: int, pts: int) -> String:
 	var left := _turns_left()
-	var first := "%s has %d." % [sin_name(w), pts]
+	var first := "%s has %d." % [seat_name(w), pts]   # the player, as the hint names them (Ben's card "Player names (Rec.)")
 	if left.size() == s.seats.size() - 1:
 		return first + " Everyone else gets one last turn."
 	if left.is_empty():
