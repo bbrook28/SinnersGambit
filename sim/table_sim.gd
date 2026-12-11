@@ -88,7 +88,9 @@
 ## - o11=<items joined with "+">: trib_cap10, Tribute at most 10 a payment (one a turn); feast_supply, a Feast also
 ##   takes a die out of the supply if one is left (Stage 11d1b; Tribute at a sixth is tribute_part=6); whisper_nofall, no
 ##   Whisper on a roll that would fall; glance_rest, as envy=glance_rest; glance_cost20, Glance costs 20 (in Purgatory
-##   too). Two players
+##   too). Sloth (Stage 11d1c, the rules' numbers in the row's config): drip_u140 and drip_u150, Slow Drip on a roll under
+##   140 or 150 (120 as built); drip_g50 and drip_g60, Slow Drip gains 50 or 60 (40); aura_c20, Lethargic Aura costs 20
+##   (30); aura_g20 and aura_g30, it gains 20 or 30 (10). Two players
 ##   only: w2_rest, Spark of Rage not in two rounds running; w2_behind, Spark of Rage only on a player with more points
 ##   than Wrath; diagnostics w2_nospark, w2_nostrike (no Spark, no Strike at 2 players).
 ## Removed in Stage 11d1 (the rules now do them, or what they changed is gone): o11's p60/p70 and the tithe rows,
@@ -146,7 +148,11 @@ var cap_all := false      # capall=1: the lean bots' 5-dice cap counts borrowed 
 var diag := false         # diag=1: a line per Sin on where its points came from (see _diag_lines)
 var sinstat := {}         # diag: Sin -> {seats, end, dice, own, taken, hits, trib, buys, falls, held, wins}
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]   # the abilities aimed at another player
-const O11_ITEMS := ["base", "trib_cap10", "feast_supply", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike"]
+const O11_ITEMS := ["base", "trib_cap10", "feast_supply", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike",
+	"drip_u140", "drip_u150", "drip_g50", "drip_g60", "aura_c20", "aura_g20", "aura_g30"]
+## The Sloth o11 items (Stage 11d1c): each sets one of the rules' numbers for the row.
+const SLOTH_ITEMS := {"drip_u140": ["drip_under", 140], "drip_u150": ["drip_under", 150], "drip_g50": ["drip_gain", 50], "drip_g60": ["drip_gain", 60],
+	"aura_c20": ["aura_cost", 20], "aura_g20": ["aura_gain", 20], "aura_g30": ["aura_gain", 30]}
 
 
 func _initialize() -> void:
@@ -262,6 +268,9 @@ func _initialize() -> void:
 															var o4: Dictionary = o3.duplicate()
 															if _o("glance_rest"):
 																o4["glance_rest"] = true
+															for item in SLOTH_ITEMS:
+																if _o(item):
+																	o4[SLOTH_ITEMS[item][0]] = SLOTH_ITEMS[item][1]
 															out.append_array(_row(n, ps, matches, seed_value, o4, md))
 	var text := "\n".join(out)
 	print(text)
