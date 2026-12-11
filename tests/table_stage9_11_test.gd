@@ -992,8 +992,8 @@ func test_stage11a_play() -> void:
 
 
 ## Stage 11a (Ben's card "The turn's total change (Rec.)"): the big number is the turn's total change and counts live
-## after every change: +150 after the roll, then counting up to +240 as Feast lands, then down to +190 as a die is
-## bought; the ledger keeps each step. With motion on and with Reduce Motion (a count is not a movement); still, whole at
+## after every change: +150 after the roll, then counting up to +220 as Feast lands, then down to +200 as Wrath's Spark
+## rerolls the 6 to a 4 (Stage 11d1c: no die is bought on a Feast turn; the down step was a buy); the ledger keeps each step. With motion on and with Reduce Motion (a count is not a movement); still, whole at
 ## once with no tick.
 func test_stage11a_count() -> void:
 	for mode in ["still", "motion on", "Reduce Motion"]:
@@ -1013,7 +1013,8 @@ func test_stage11a_count() -> void:
 		var after_feast: String = _score_text()
 		var ledger_feast: String = ledger_text()
 		var t1: int = h.ticks
-		tap("buy")
+		tap("spark_out")
+		spark_pick(0)
 		await _game_wait(h.SCORE_COUNT * 0.5)
 		var mid_down: String = _score_text()
 		await _game_wait(h.SCORE_COUNT * 0.5 + 1.5)
@@ -1022,12 +1023,12 @@ func test_stage11a_count() -> void:
 		var n_down: int = int(mid_down.replace("+", "")) if mid_down.begins_with("+") else -1
 		var counted: bool
 		if mode == "still":
-			counted = mid_up == "+240" and mid_down == "+190" and h.ticks == t0
+			counted = mid_up == "+220" and mid_down == "+200" and h.ticks == t0
 		else:
-			counted = n_up > 150 and n_up < 240 and n_down > 190 and n_down < 240 and t1 > t0 and h.ticks > t1
-		check("11a big number, %s: +150 after the roll, +240 after Feast, +190 after a die bought, %s (%s, %s half way to Feast's, %s, %s half way to the buy's, %s; ledger %s)" % [mode, "whole at once, no tick" if mode == "still" else "counting up then down, with ticks", after_roll, mid_up, after_feast, mid_down, after_buy, ledger_feast],
-			after_roll == "+150" and after_feast == "+240" and after_buy == "+190" and counted and ledger_feast == "Roll +150 Feast +90 TOTAL 240"
-			and ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 190")
+			counted = n_up > 150 and n_up < 220 and n_down > 200 and n_down < 220 and t1 > t0 and h.ticks > t1
+		check("11a big number, %s: +150 after the roll, +220 after Feast, +200 after Wrath's Spark, %s (%s, %s half way to Feast's, %s, %s half way to the Spark's, %s; ledger %s / %s)" % [mode, "whole at once, no tick" if mode == "still" else "counting up then down, with ticks", after_roll, mid_up, after_feast, mid_down, after_buy, ledger_feast, ledger_text()],
+			after_roll == "+150" and after_feast == "+220" and after_buy == "+200" and counted and ledger_feast == "Roll +150 Feast +70 TOTAL 220"
+			and ledger_text().begins_with("Roll +150 Feast +70 Spark") and ledger_text().ends_with("TOTAL 200"))
 	h.animate = false
 	h.reduce_motion = false
 

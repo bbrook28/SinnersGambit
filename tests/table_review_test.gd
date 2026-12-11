@@ -90,7 +90,7 @@ func test_token_hint() -> void:
 	tap("roll")
 	var before: int = h.s.seats[0].points
 	await press("feast", 0.6)
-	check("a long press on Feast shows what it does and does not use it (%s)" % h.title.text, h.title.text == "Feast: +90, your 4 leaves the game." and h.act.is_empty() and h.s.seats[0].points == before)
+	check("a long press on Feast shows what it does and does not use it (%s)" % h.title.text, h.title.text == "Feast: +70, your 4 leaves the game." and h.act.is_empty() and h.s.seats[0].points == before)
 	await press("buy", 0.6)
 	check("a long press on Buy a die shows its detail (%s)" % h.title.text, h.title.text.begins_with("Buy a die: 50 points") and h.s.seats[0].bought == 0)
 	await press("feast")
@@ -450,11 +450,11 @@ func test_feast_preview() -> void:
 				if c.has_meta("feast_words"):
 					words = str(c.get_meta("feast_words"))
 	check("Feast armed: only the 4 (the third die) is marked to go (marked %s)" % str(marked), marked == [2] and h.s.seats[0].last_roll[2] == 4)
-	check("Feast armed: the mark says it leaves the game and gains 90 (%s)" % words, words.contains("GONE") and words.contains("+90"))
+	check("Feast armed: the mark says it leaves the game and gains 70 (%s)" % words, words.contains("GONE") and words.contains("+70"))
 	check("Feast armed: nothing has happened yet (points %d, pot %d)" % [h.s.seats[0].points, h.s.supply], h.s.seats[0].points == pts and h.s.supply == pot and h.s.seats[0].dice == 3)
-	check("Feast armed: the bottom button confirms it and says what it does (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +90" and h.buttons.is_ancestor_of(h.btn.confirm))
+	check("Feast armed: the bottom button confirms it and says what it does (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +70" and h.buttons.is_ancestor_of(h.btn.confirm))
 	tap("confirm")
-	check("Feast confirmed: +90, the die left the game (not the pot: Stage 11d1), the mark is gone", h.s.seats[0].points == pts + 90 and h.s.supply == pot and h.s.gone == 1 and h.s.seats[0].dice == 2
+	check("Feast confirmed: +70, the die left the game (not the pot: Stage 11d1), the mark is gone", h.s.seats[0].points == pts + 70 and h.s.supply == pot and h.s.gone == 1 and h.s.seats[0].dice == 2
 		and h.tray.get_children().filter(func(c): return c.has_meta("feast_pick")).is_empty())
 
 
@@ -602,8 +602,8 @@ func test_cues() -> void:
 	await _cue_case("b (Confirm on the bottom button)", func(): tap("feast"), "b:confirm")
 	check("b: the pulse is on the bottom button", h.cue_nodes.size() == 1 and h.cue_nodes[0].get_parent() == h.btn.confirm)
 	tap("confirm")
-	# b: nothing else to do but End turn (Feast used, Bite once a turn gone, the die bought)
-	tap("buy")
+	# b: nothing else to do but End turn (Feast used, Bite once a turn gone, and no die bought on a Feast turn: Stage 11d1c)
+	check("11d1c: Buy a die is off after the Feast", not can_tap("buy"))
 	await frames()
 	await _cue_case("b (End turn, the only thing left)", func(): await frames(1), "b:pass")
 	check("b: on End turn", h.cue_nodes.size() == 1 and h.cue_nodes[0].get_parent() == h.btn.pass)
@@ -783,4 +783,4 @@ func test_tribute_purgatory() -> void:
 	await screen([4, 4, 4])
 	tap("ready")
 	for seats_n in [4, 2]:
-		check("the Sin card has Tribute's words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a fifth as much, to the nearest 10. They keep theirs. Not while you are in Purgatory."))
+		check("the Sin card has Tribute's words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a fifth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."))

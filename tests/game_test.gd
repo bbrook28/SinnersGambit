@@ -223,7 +223,32 @@ func test_buy() -> void:
 	s = sg(["gluttony", "", "", ""], [6, 6, 6])
 	rolled(s)
 	p = s.seats[0]
-	check("after Feast the die bought back is the one buy of the turn", not Rules.use(s, "feast", {"index": 0}).is_empty() and p.dice == 2 and Rules.buy(s, 1) and p.dice == 3 and not Rules.buy(s, 1) and Rules.max_buy(s) == 0)
+	# Stage 11d1c (Ben's card "Both (Rec.)"): no die bought on a turn you Feast, either way round
+	check("after a Feast no die can be bought that turn", not Rules.use(s, "feast", {"index": 0}).is_empty() and p.dice == 2 and Rules.fed_this_turn(s, 0) and Rules.max_buy(s) == 0 and not Rules.buy(s, 1) and p.dice == 2 and p.points == 180 + 70)
+	Rules.pass_turn(s)
+	play(s, 3)
+	rolled(s)
+	check("on the next turn (Feast resting) a die can be bought again", not Rules.fed_this_turn(s, 0) and Rules.max_buy(s) == 1 and Rules.buy(s, 1) and p.dice == 3)
+	s = sg(["gluttony", "", "", ""], [6, 6, 6])
+	rolled(s)
+	p = s.seats[0]
+	check("after a die bought, Feast is refused that turn, and says why", Rules.buy(s, 1) and Rules.block(s, "feast", {"index": 0}) == Rules.BOUGHT_NO_FEAST and Rules.block(s, "feast") == Rules.BOUGHT_NO_FEAST
+		and Rules.use(s, "feast", {"index": 0}).is_empty() and p.dice == 4 and s.gone == 0)
+	# a Feast copied by Jealous Grasp is a Feast for this rule
+	s = sg(["gluttony", "envy", "", ""], [6, 4, 1,  6, 5, 4])
+	rolled(s)
+	Rules.use(s, "feast", {"index": 0})
+	Rules.pass_turn(s)
+	Rules.add_points(s, 1, 400)
+	rolled(s)
+	check("Envy copies Feast: no die can be bought that turn", not Rules.use(s, "grasp", {"key": "feast", "index": 0}).is_empty() and Rules.fed_this_turn(s, 1) and Rules.max_buy(s) == 0 and not Rules.buy(s, 1))
+	s = sg(["gluttony", "envy", "", ""], [6, 4, 1,  6, 5, 4])
+	rolled(s)
+	Rules.use(s, "feast", {"index": 0})
+	Rules.pass_turn(s)
+	Rules.add_points(s, 1, 400)
+	rolled(s)
+	check("Envy bought a die: copying Feast is refused, and says why", Rules.buy(s, 1) and Rules.block(s, "grasp", {"key": "feast", "index": 0}) == Rules.BOUGHT_NO_FEAST and Rules.use(s, "grasp", {"key": "feast", "index": 0}).is_empty())
 	s = game([6, 6, 6])
 	Rules.roll(s)
 	p = s.seats[0]
@@ -671,8 +696,10 @@ func test_tribute() -> void:
 	rolled(s)
 	Rules.buy(s, 1)
 	check("a die bought pays Greed nothing now", s.seats[1].points == 0 and s.seats[0].points == 130)
+	s = sg(["gluttony", "greed", "", ""], [6, 6, 6])
+	rolled(s)
 	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
-	check("Feast's 90: Greed gains 20 (a fifth of 90 is 18), and Gluttony keeps all 90", r.tribute == {"seat": 1, "gain": 20} and s.seats[1].points == 20 and s.seats[0].points == 220)
+	check("Feast's 70: Greed gains 10 (a fifth of 70 is 14, rounded down: Stage 11d1c), and Gluttony keeps all 70", r.tribute == {"seat": 1, "gain": 10} and s.seats[1].points == 10 and s.seats[0].points == 250)
 	check("Tribute is never a button", Rules.block(s, "tribute", {"by": 1}) != "")
 	# the gain is gross (Ben, 2026-12-11): a Bite's 20 stolen counts in full, its cost of 20 not counted against it
 	s = sg(["gluttony", "greed", "", ""])
@@ -699,7 +726,7 @@ func test_tribute() -> void:
 	# Tribute counts from round 1 (Ben, 2026-12-11): it does not sleep, though no ability can gain in round 1 as built
 	s = Rules.new_match(Config.merged({}), Faces.new([6, 6, 6]), ["gluttony", "greed", "", ""])
 	rolled(s)
-	check("round 1: Tribute pays (a gain of 90 in round 1 pays 20)", s.round_number == 1 and not Rules.awake(s) and Rules._tribute(s, 0, 90) == {"seat": 1, "gain": 20} and s.seats[1].points == 20)
+	check("round 1: Tribute pays (a gain of 100 in round 1 pays 20)", s.round_number == 1 and not Rules.awake(s) and Rules._tribute(s, 0, 100) == {"seat": 1, "gain": 20} and s.seats[1].points == 20)
 	# Greed's own gains pay Greed nothing; in Purgatory nothing either
 	s = sg(["sloth", "greed", "", ""], [4, 1, 2,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 1, 2])
 	s.seats[1].purgatory = true
@@ -708,9 +735,17 @@ func test_tribute() -> void:
 	s.seats[1].purgatory = false
 	Rules.pass_turn(s)
 	play(s, 3)
+	var greed_before: int = s.seats[1].points
 	r = Rules.roll(s)
-	check("Slow Drip's 40 pays Greed 10 (a fifth of 40 is 8)", r.drip and r.tribute == {"seat": 1, "gain": 10} and s.seats[1].points >= 10)
-	check("the rounding: 25 pays 10, 24 pays 0", Rules.round10(5.0) == 10 and Rules.round10(4.8) == 0 and Rules.round10(24.0) == 20)
+	check("Slow Drip's 40 pays Greed nothing (a fifth of 40 is 8, rounded down to 0: Ben's example)", r.drip and r.tribute.is_empty() and s.seats[1].points == greed_before)
+	# the rounding (Stage 11d1c): down to 10; the Bite's fifth keeps round10 (to the nearest 10)
+	var paid := []
+	for g in [40, 49, 50, 70, 99, 100, 140]:
+		s = sg(["gluttony", "greed", "", ""])
+		paid.append(int(Rules._tribute(s, 0, g).get("gain", 0)))
+	check("Tribute down to 10: 40, 49, 50, 70, 99, 100, 140 pay %s" % [paid], paid == [0, 0, 10, 10, 10, 20, 20])
+	check("round10_down: 9.99 is 0, 10 is 10, 14 is 10; round10 (the Bite) still a half up", Rules.round10_down(9.99) == 0 and Rules.round10_down(10.0) == 10 and Rules.round10_down(14.0) == 10
+		and Rules.round10(5.0) == 10 and Rules.round10(4.8) == 0)
 
 
 func test_deal() -> void:
@@ -936,7 +971,7 @@ func test_grasp() -> void:
 	check("Hubris cannot be copied after the roll", Rules.block(s, "grasp", {"key": "hubris"}).contains("too late"))
 	check("an ability no one used this round cannot be copied", Rules.block(s, "grasp", {"key": "spark"}) == "Not used this round.")
 	var r: Dictionary = Rules.use(s, "grasp", {"key": "feast", "index": 0})
-	check("Jealous Grasp costs 20 and copies Feast: a 5 to the supply for 90", r.get("ok", false) and r.copied == "feast" and s.seats[2].points == 490 + 90 - 20 and s.seats[2].dice == 2 and s.seats[2].last_roll == [4, 1])
+	check("Jealous Grasp costs 20 and copies Feast: a 5 leaves the game for 70", r.get("ok", false) and r.copied == "feast" and s.seats[2].points == 490 + 70 - 20 and s.seats[2].dice == 2 and s.seats[2].last_roll == [4, 1])
 	check("at most once a turn", Rules.block(s, "grasp") == "Already used this turn.")
 	Rules.pass_turn(s)
 	play(s)
@@ -1073,16 +1108,17 @@ func test_feast() -> void:
 	rolled(s)
 	check("the die must show 4, 5 or 6", Rules.use(s, "feast", {"index": 2}).is_empty())
 	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
-	check("Feast: the 6 leaves the game for 90 (Stage 11d1: not to the supply)", r.get("ok", false) and r.gain == 90 and s.seats[0].points == 190 and s.seats[0].dice == 2 and s.supply == 6 and s.gone == 1 and s.seats[0].last_roll == [4, 1])
+	check("Feast: the 6 leaves the game for 70 (Stage 11d1: not to the supply; 70 since Stage 11d1c)", r.get("ok", false) and r.gain == 70 and s.seats[0].points == 170 and s.seats[0].dice == 2 and s.supply == 6 and s.gone == 1 and s.seats[0].last_roll == [4, 1])
 	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("gain %d." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("Not two turns in a row"))
 	check("still 18 dice in all", Rules.total_dice(s) == 18)
 	check("once a turn", Rules.block(s, "feast") == "Already used this turn.")
-	Rules.buy(s, 1)
+	check("and no die bought that turn (Stage 11d1c)", not Rules.buy(s, 1) and s.seats[0].dice == 2)
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
-	check("on the turn after a Feast it is refused, with the reason, and nothing changes", s.seats[0].dice == 3 and Rules.block(s, "feast") == Rules.TWO_RUNNING and Rules.block(s, "feast", {"index": 0}) == Rules.TWO_RUNNING
-		and Rules.use(s, "feast", {"index": 0}).is_empty() and s.seats[0].dice == 3 and s.supply == 5)
+	check("on the turn after a Feast it is refused, with the reason, and nothing changes", s.seats[0].dice == 2 and Rules.block(s, "feast") == Rules.TWO_RUNNING and Rules.block(s, "feast", {"index": 0}) == Rules.TWO_RUNNING
+		and Rules.use(s, "feast", {"index": 0}).is_empty() and s.seats[0].dice == 2 and s.supply == 6)
+	Rules.buy(s, 1)   # no Feast this turn: a die may be bought
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
@@ -1312,7 +1348,7 @@ func test_no_target_dead_end() -> void:
 ## The cards' words (Stage 11d1: Stage 11c's rewrite, the free line on the four attacks).
 func test_cards() -> void:
 	var text: String = Sins.card("tribute").text
-	check("Tribute's card (%s)" % text, text.contains("a fifth as much, to the nearest 10") and int(Config.DEFAULTS.tribute_part) == 5)
+	check("Tribute's card (%s)" % text, text.contains("a fifth as much, rounded down to the nearest 10") and int(Config.DEFAULTS.tribute_part) == 5)
 	for key in Rules.FREE_KEYS:
 		check("%s's card says when it is free" % key, Sins.card(key).text.ends_with(Sins.FREE_LINE) and (not Sins.TWO.has(key) or Sins.TWO[key].ends_with(Sins.FREE_LINE)))
 	check("the other cards do not", not Sins.card("deal").text.contains("Free in") and not Sins.card("charm").text.contains("Free in"))
@@ -1501,7 +1537,7 @@ func test_feast_gone() -> void:
 	rolled(s)
 	var supply: int = s.supply
 	var r: Dictionary = Rules.use(s, "feast", {"index": 2})
-	check("Feast 90: the 4 leaves the game", r.gain == 90 and s.seats[0].dice == 2 and s.supply == supply and s.gone == 1)
+	check("Feast 70: the 4 leaves the game", r.gain == 70 and s.seats[0].dice == 2 and s.supply == supply and s.gone == 1)
 	check("every die is still counted (held, supply, gone)", Rules.total_dice(s) == 18)
 
 

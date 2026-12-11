@@ -5,9 +5,10 @@
 ##
 ## The base row is the rules as built: since Stage 11d1 the final rule set of Stage 11 (game/rules.gd, its top comment;
 ## docs/step1-rules.md). Every rule is played by Rules.roll/settle/use/buy/pass_turn; the sim only chooses. In short:
-## Purgatory when 70% or more of a roll's dice show 1 to 3 (no tithe); round 1 is roll and buy only; Feast 90 and the
-## fed die leaves the game; Voracious Bite steals 20 plus a fifth of the lead, at most 50; Tribute (Greed) is paid by
-## the rules (r.tribute on a use or a settled roll, r.roll_tribute on a Whisper's settled roll); Charm (Lust) borrows a
+## Purgatory when 70% or more of a roll's dice show 1 to 3 (no tithe); round 1 is roll and buy only; Feast 70 and the
+## fed die leaves the game, and no die is bought on a Feast turn (Stage 11d1c: Rules.max_buy says 0); Voracious Bite
+## steals 20 plus a fifth of the lead, at most 50; Tribute (Greed), a fifth rounded down to 10 since Stage 11d1c, is paid
+## by the rules (r.tribute on a use or a settled roll, r.roll_tribute on a Whisper's settled roll); Charm (Lust) borrows a
 ## die for her next turn; a Whisper swap on a roll that would fall costs 50 (paid by the rules); Green-Eyed Glance copies
 ## one pip less; at 2 players Spark of Rage only on Wrath's own turn. Before Stage 11d1 these were o11= options here.
 ##
@@ -84,15 +85,16 @@
 ##   die is an extra die (the sim adds a die for the roll); Jealous Grasp costs 0.
 ## - diag=1: under each row, a line per Sin: its points at the end and where they came from (rolls, its own abilities,
 ##   other players' abilities, Tribute, dice bought), falls, turns held, and its turns with a die to buy (Stage 11d1b).
-## - o11=<items joined with "+">: trib_cap10, Tribute at most 10 a payment (one a turn); trib_down, Tribute's share
-##   rounded down to 10, not to the nearest 10 (a fifth of 40 pays 0, of 90 pays 10); feast_supply, a Feast also takes a
-##   die out of the supply if one is left (Stage 11d1b; Tribute at a sixth is tribute_part=6); feast_nobuy, no die bought on the turn you Feast; whisper_nofall, no Whisper on a roll
-##   that would fall; glance_rest, as envy=glance_rest; glance_cost20, Glance costs 20 (in Purgatory too). Two players
+## - o11=<items joined with "+">: trib_cap10, Tribute at most 10 a payment (one a turn); feast_supply, a Feast also
+##   takes a die out of the supply if one is left (Stage 11d1b; Tribute at a sixth is tribute_part=6); whisper_nofall, no
+##   Whisper on a roll that would fall; glance_rest, as envy=glance_rest; glance_cost20, Glance costs 20 (in Purgatory
+##   too). Two players
 ##   only: w2_rest, Spark of Rage not in two rounds running; w2_behind, Spark of Rage only on a player with more points
 ##   than Wrath; diagnostics w2_nospark, w2_nostrike (no Spark, no Strike at 2 players).
 ## Removed in Stage 11d1 (the rules now do them, or what they changed is gone): o11's p60/p70 and the tithe rows,
 ## trib_*, bite_lead/bite_cap*/bite_free40/bite_steal40, feast_gone*, glance_m1, w2_own, whisper_fall50, allure_*;
-## allure=, vig=, purg=, whisper_rest= (Whisper rests in the rules since 0.26.0).
+## allure=, vig=, purg=, whisper_rest= (Whisper rests in the rules since 0.26.0). Removed in Stage 11d1c (the rules do
+## them): o11's trib_down and feast_nobuy.
 extends SceneTree
 
 const Rules = preload("res://game/rules.gd")
@@ -144,7 +146,7 @@ var cap_all := false      # capall=1: the lean bots' 5-dice cap counts borrowed 
 var diag := false         # diag=1: a line per Sin on where its points came from (see _diag_lines)
 var sinstat := {}         # diag: Sin -> {seats, end, dice, own, taken, hits, trib, buys, falls, held, wins}
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]   # the abilities aimed at another player
-const O11_ITEMS := ["base", "trib_cap10", "trib_down", "feast_supply", "feast_nobuy", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike"]
+const O11_ITEMS := ["base", "trib_cap10", "feast_supply", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike"]
 
 
 func _initialize() -> void:
@@ -211,7 +213,7 @@ func _initialize() -> void:
 				quit(1)
 				return
 	var out := PackedStringArray()
-	out.append("Step 1 sim (rules of Stage 11d1), %d matches a row, seed %d%s" % [matches, seed_value, ("" if over.is_empty() else ", " + str(over))])
+	out.append("Step 1 sim (rules of Stage 11d1c), %d matches a row, seed %d%s" % [matches, seed_value, ("" if over.is_empty() else ", " + str(over))])
 	for n in tables:
 		for ps in passes:
 			for md in modes:
@@ -411,8 +413,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				var why := "poor" if p.points < int(s.cfg.die_cost) else ("unworth" if not _buy_worth(s) else "buys")
 				_ss(p.sin)["b_" + why] = _ss(p.sin).get("b_" + why, 0) + 1
 				_ss(p.sin)["pts_at_buy"] = _ss(p.sin).get("pts_at_buy", 0) + p.points
-			var fed: bool = _o("feast_nobuy") and int(p.last_used.get("feast", -99)) == s.turn_count
-			if Rules.max_buy(s) > 0 and _dice_own(p) < cap and not (reverse and s.round_number == 1) and _buy_worth(s) and not fed:
+			if Rules.max_buy(s) > 0 and _dice_own(p) < cap and not (reverse and s.round_number == 1) and _buy_worth(s):   # no buy on a Feast turn: Rules.max_buy (Stage 11d1c)
 				Rules.buy(s, 1)   # a die bought pays no Tribute
 				bought += 1
 				if diag:
@@ -653,13 +654,11 @@ func _count(k: String, to_user: int, from_others: int) -> void:
 
 
 ## Tribute the rules paid Greed ({seat, gain} or {}), counted under "tribute"; gained is the gross gain it was paid on.
-## The o11 Tribute options take back what the rule tried would not have paid (t.gain is set to what Greed keeps):
-## trib_down, the share rounded down to 10 instead of to the nearest 10; trib_cap10, at most 10 a payment (a turn).
-func _count_tribute(s, t, gained: int) -> void:
+## The o11 Tribute option takes back what the rule tried would not have paid (t.gain is set to what Greed keeps):
+## trib_cap10, at most 10 a payment (a turn). (trib_down is the rule since Stage 11d1c.)
+func _count_tribute(s, t, _gained: int) -> void:
 	if t is Dictionary and not t.is_empty():
 		var keep: int = int(t.gain)
-		if _o("trib_down"):
-			keep = int(floor(float(gained) / float(int(s.cfg.tribute_part)) / 10.0)) * 10
 		if _o("trib_cap10"):
 			keep = mini(keep, 10)
 		if keep != int(t.gain):
@@ -1554,23 +1553,11 @@ func _hubris_worth(s) -> bool:
 
 
 ## What a Feast by this seat now is worth, against the die it costs (the feast fix). The fed die leaves the game (Stage
-## 11d1), so a die comes back only from the supply. Turns left: the points the leader still needs at the leader's pace
-## so far (none in the final round).
-func _feast_value(s, me: int) -> float:
-	var p = s.seats[me]
-	var cfg: Dictionary = s.cfg
-	var left := _turns_left(s)
-	var cap := 5 if policy == "lean" else 99
-	var buys: bool = int(cfg.buys_a_turn) - p.bought > 0 and s.supply > 0 and not _o("feast_nobuy")
-	var gain := float(cfg.feast_gain)
-	var die := 25.0 * left   # a die scores about 25 a roll
-	if not buys:
-		return gain - die
-	if p.points >= int(cfg.die_cost) and _dice_own(p) < cap and _buy_worth(s):
-		return gain - die   # the one buy this turn replaces the Feasted die instead of adding one
-	if p.points + int(cfg.feast_gain) >= int(cfg.die_cost) and _dice_own(p) - 1 < cap and _buy_worth(s):
-		return gain - int(cfg.die_cost)   # the Feast pays for a die bought at once in its place
-	return gain - die
+## 11d1) and no die is bought on a Feast turn (Stage 11d1c), so the Feast costs the die for every turn left: the points
+## the leader still needs at the leader's pace so far (none in the final round). The bots Feast before they buy, so a
+## Feast also costs this turn's buy; that is not counted (11d1b's feast_nobuy row did not count it either).
+func _feast_value(s, _me: int) -> float:
+	return float(s.cfg.feast_gain) - 25.0 * _turns_left(s)   # a die scores about 25 a roll
 
 
 ## The turn player's turns likely left after this one: the points the leader still needs at the leader's pace so far

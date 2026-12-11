@@ -622,32 +622,34 @@ func test_abilities() -> void:
 	await screen([6, 4, 1,  5, 4, 1], 1, false, ["gluttony", "envy", "wrath", "pride"])
 	tap("ready")
 	tap("roll")
-	check("the Feast row says what it does: the lowest scoring die, the 4, goes (%s)" % words("feast"), words("feast") == "Feast · +90, your 4 leaves the game")
+	check("the Feast row says what it does: the lowest scoring die, the 4, goes (%s)" % words("feast"), words("feast") == "Feast · +70, your 4 leaves the game")
 	tap("feast")
-	check("armed: the bottom button confirms Feast with what it does, the row says Armed, and a Cancel beside it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +90" and words("feast") == "Feast · Armed" and h.title.text == "Your 4 leaves the game for 90." and can_tap("back") and not can_tap("pass"))
+	check("armed: the bottom button confirms Feast with what it does, the row says Armed, and a Cancel beside it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +70" and words("feast") == "Feast · Armed" and h.title.text == "Your 4 leaves the game for 70." and can_tap("back") and not can_tap("pass"))
 	tap("confirm")
 	check("Feast is used for this turn: its row says used this turn", not can_tap("feast") and words("feast") == "Feast · Used this turn")
-	check("the 4 left the game for 90: not in the pot (%s)" % h.event, h.panels[0].points.text == "190" and h.s.seats[0].dice == 2 and h.s.seats[0].last_roll == [6, 1] and h.event.contains("a 4 left the game for 90 points") and h.s.supply == 6 and h.s.gone == 1 and h.pot_label.text == "POT 6")
+	check("the 4 left the game for 70: not in the pot (%s)" % h.event, h.panels[0].points.text == "170" and h.s.seats[0].dice == 2 and h.s.seats[0].last_roll == [6, 1] and h.event.contains("a 4 left the game for 70 points") and h.s.supply == 6 and h.s.gone == 1 and h.pot_label.text == "POT 6")
+	check("Stage 11d1c: after the Feast the Buy token is off and says why (%s / %s)" % [words("buy"), str(h.btn.buy.get_meta("detail", ""))], not can_tap("buy") and words("buy") == "Buy a die · Not on a Feast turn"
+		and h.btn.buy.get_meta("detail", "") == "Buy a die: No buying a die on a turn you Feast.")
 	tap("pass")
 	give(1, 400)
 	tap("ready")
 	tap("roll")
 	check("at 400 Envy's Tier 2 is open: Grasp says its cost and what it copies (%s)" % words("grasp"), can_tap("grasp") and words("grasp") == "Jealous Grasp · -20: copy Feast")
 	tap("grasp")
-	check("one thing to copy: Grasp arms the copied Feast at once; the bottom button confirms it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +90" and words("grasp") == "Jealous Grasp · Armed")
+	check("one thing to copy: Grasp arms the copied Feast at once; the bottom button confirms it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +70" and words("grasp") == "Jealous Grasp · Armed")
 	tap("confirm")
-	check("Envy paid 20, a 4 left the game and Envy gained 90", h.panels[1].points.text == str(400 + 90 + 90 - 20) and h.event.contains("Jealous Grasp") and h.event.contains("Feast") and h.s.gone == 2 and h.s.supply == 6)
+	check("Envy paid 20, a 4 left the game and Envy gained 70", h.panels[1].points.text == str(400 + 90 + 70 - 20) and h.event.contains("Jealous Grasp") and h.event.contains("Feast") and h.s.gone == 2 and h.s.supply == 6)
 	await screen([6, 4, 1], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	tap("ready")
 	tap("roll")
 	tap("feast")
 	tap("confirm")
-	tap("buy")
 	tap("pass")
 	turns(3)
 	tap("ready")
 	tap("roll")
-	check("on Gluttony's next turn Feast is off and says Next turn", h.s.seats[0].dice == 3 and not can_tap("feast") and words("feast") == "Feast · Next turn")
+	check("on Gluttony's next turn Feast is off and says Next turn", h.s.seats[0].dice == 2 and not can_tap("feast") and words("feast") == "Feast · Next turn")
+	tap("buy")   # no Feast this turn: a die may be bought (Stage 11d1c), so Gluttony is on 3 dice again
 	tap("pass")
 	turns(3)
 	tap("ready")
@@ -655,7 +657,7 @@ func test_abilities() -> void:
 	check("and on the turn after that it can be used again", can_tap("feast"))
 	tap("sin0")
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
-	check("Gluttony's card has the new words", h.sin_words.contains("gain 90") and h.sin_words.contains("leaves the game") and h.sin_words.contains("Not two turns in a row") and not h.sin_words.contains("gain 150") and h.sin_words.contains("Voracious Bite") and h.sin_words.contains("Free in the final round"))
+	check("Gluttony's card has the new words", h.sin_words.contains("gain 70") and h.sin_words.contains("No buying a die that turn") and h.sin_words.contains("leaves the game") and h.sin_words.contains("Not two turns in a row") and not h.sin_words.contains("gain 150") and h.sin_words.contains("Voracious Bite") and h.sin_words.contains("Free in the final round"))
 	tap("close")
 
 	# Voracious Bite: pick the target
@@ -727,12 +729,16 @@ func test_abilities() -> void:
 	tap("roll")
 	tap("buy")
 	check("Tribute: a die bought pays Greed nothing", h.panels[1].points.text == "0" and not h.event.contains("Tribute") and not h.flash.has(1))
+	check("Stage 11d1c: after a die bought Feast is off and says why (%s)" % words("feast"), not can_tap("feast") and words("feast") == "Feast · Not after a buy")
+	await screen([6, 6, 4], 1, false, ["gluttony", "greed", "wrath", "envy"])
+	tap("ready")
+	tap("roll")
 	tap("feast")
 	tap("confirm")
-	check("Tribute: Gluttony's Feast gained 90, so Greed gains a fifth, to the nearest 10: 20, from nowhere (%s / %s)" % [h.panels[1].points.text, str(h.flash)],
-		h.panels[1].points.text == "20" and h.panels[0].points.text == str(160 - 50 + 90) and h.flash.get(1, "") == "Tribute +20")
+	check("Tribute: Gluttony's Feast gained 70, so Greed gains a fifth, rounded down to 10: 10, from nowhere (%s / %s)" % [h.panels[1].points.text, str(h.flash)],
+		h.panels[1].points.text == "10" and h.panels[0].points.text == str(160 + 70) and h.flash.get(1, "") == "Tribute +10")
 	var heard: Array = h.news[1].map(func(e): return TableScreen.news_line(e))
-	check("Tribute: Greed hears of it on their next pass page (%s)" % str(heard), heard.has("Tribute from Player 1's Feast: +20."))
+	check("Tribute: Greed hears of it on their next pass page (%s)" % str(heard), heard.has("Tribute from Player 1's Feast: +10."))
 	tap("pass")
 	give(1, 400)
 	tap("ready")
@@ -911,21 +917,25 @@ func test_log() -> void:
 	tap("roll")
 	check("a roll out of Purgatory is logged, in round 3", h.log.lines()[-1] == "R3 Player 1 (Wrath): rolled 3, 3, 5, scored 50, out of Purgatory [+50, total 50]")
 
-	# Tribute (Stage 11d1): its own line under the ability's, and Greed's totals count it
+	# Tribute (Stage 11d1): its own line under the ability's, and Greed's totals count it. A die bought pays none; since
+	# Stage 11d1c no die is bought on a Feast turn, so the buy is a match of its own
+	await screen([6, 6, 4], 1, false, ["gluttony", "greed", "wrath", "envy"])
+	tap("ready")
+	tap("roll")
+	tap("buy")
+	check("a die bought pays no Tribute (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 1 (Gluttony): bought a die for 50 [-50, total 110]")
 	await screen([6, 6, 4], 1, false, ["gluttony", "greed", "wrath", "envy"])
 	tap("ready")
 	tap("roll")
 	tap("feast")
 	tap("confirm")
 	check("Tribute is logged for Greed, under the Feast, which keeps its own change alone in its bracket (%s)" % " | ".join(h.log.lines().slice(-2)), h.log.lines().slice(-2) == [
-		"R1 Player 1 (Gluttony): used Feast: a 4 left the game for 90 points. [+90, total 250]",
-		"R1 Player 2 (Greed): Tribute: gained 20 from Player 1's Feast [+20, total 20]"])
-	tap("buy")
-	check("a die bought pays no Tribute (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 1 (Gluttony): bought a die for 50 [-50, total 200]")
+		"R1 Player 1 (Gluttony): used Feast: a 4 left the game for 70 points. [+70, total 230]",
+		"R1 Player 2 (Greed): Tribute: gained 10 from Player 1's Feast [+10, total 10]"])
 	open_log()
 	tap("copy_log")
-	check("the totals count Tribute for Greed, and Feast for Gluttony with nothing taken from the others", h.copied.contains("Player 2 (Greed), 20 points: Tribute x1 +20")
-		and h.copied.contains("Player 1 (Gluttony), 200 points: Feast x1 +90") and not h.copied.contains("others"))
+	check("the totals count Tribute for Greed, and Feast for Gluttony with nothing taken from the others", h.copied.contains("Player 2 (Greed), 10 points: Tribute x1 +10")
+		and h.copied.contains("Player 1 (Gluttony), 230 points: Feast x1 +70") and not h.copied.contains("others"))
 	tap("close_log")
 
 	# Charm (Stage 11d1): logged with who lends the die

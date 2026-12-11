@@ -70,7 +70,8 @@
 ##   (_tribute). The gain is gross (Ben, 2026-12-11): what the ability gave its user, its cost not counted against it (a
 ##   Bite that steals 30 for 20 gained 30; a Superiority loss on the way does not count either); a Whisper's gain is the
 ##   swapped roll's score less the unswapped roll's (the 50 it paid not counted); at a roll, a won Hubris's 80, Slow
-##   Drip's 40 and a Glance's copied die count as one gain for that roll; rounding is half up (25 pays 10, 24 pays 0).
+##   Drip's 40 and a Glance's copied die count as one gain for that roll; rounding was half up (25 paid 10) until Stage
+##   11d1c, when it became down (below).
 ## - Charm replaces Entangling Allure: the player picked lends Lust a die for her next turn, as a Cut a Deal die (not from
 ##   a player on 2 dice), cost 30, not the same player twice running, not a player in Purgatory (Ben, 2026-12-11).
 ##   Whisper of Desire may swap away a fall: any swap on a roll that would fall costs cfg.whisper_save_cost (50), whether
@@ -78,6 +79,13 @@
 ## - Green-Eyed Glance copies the highest die shown less cfg.glance_less (1) pip, out of Purgatory (a copied 1 stays a 1).
 ## - At 2 players Spark of Rage only on Wrath's own turn (above).
 ## - Both abilities open in round 2 (cfg.abilities_round; awake).
+##
+## Stage 11d1c (Ben's card "Both (Rec.)", after Stage 11d1b's sim): Tribute's fifth is rounded down to the nearest 10
+## (a gain of 40 pays 0, Feast's 70 pays 10: _tribute, round10_down); Feast gains 70 (config.gd); no die is bought on a
+## turn the player Feasts. Read both ways (Ben's words: "a player can't buy a die on a turn they Feast"): after a Feast
+## this turn max_buy is 0 (fed_this_turn; the Buy token says why, FED_NO_BUY); after a die bought this turn Feast is refused
+## (BOUGHT_NO_FEAST). A Feast copied by Jealous Grasp is a Feast here too (it sets last_used.feast and goes through
+## block's "feast" case).
 extends RefCounted
 
 const Config = preload("res://game/config.gd")
@@ -121,6 +129,9 @@ static func whisper_save_text(cfg: Dictionary) -> String:
 
 ## Why Charm cannot pick a player in Purgatory (Ben, 2026-12-11).
 const NO_CHARM_PURGATORY := "Not a player in Purgatory."
+## Why no die can be bought after a Feast this turn, and why Feast is refused after a die was bought (Stage 11d1c).
+const FED_NO_BUY := "No buying a die on a turn you Feast."
+const BOUGHT_NO_FEAST := "Not on a turn you bought a die."
 
 ## The choices every use(s, key, args) needs.
 const NEEDS := {"spark": ["target", "index"], "strike": ["target", "choice"], "deal": ["target", "choice"],
@@ -313,31 +324,44 @@ static func settle(s, extra := {}) -> Dictionary:
 	return r
 
 
-## Tribute (Stage 11d1): a free Greed who is not seat gains gained (gross) / cfg.tribute_part (a fifth), to the nearest
-## 10, from nowhere, from round 1 (Ben, 2026-12-11: Tribute does not sleep). Returns {seat, gain}, or {} when nothing is paid.
+## Tribute (Stage 11d1): a free Greed who is not seat gains gained (gross) / cfg.tribute_part (a fifth), rounded down
+## to 10 (Stage 11d1c), from nowhere, from round 1 (Ben, 2026-12-11: Tribute does not sleep). Returns {seat, gain}, or {}
+## when nothing is paid.
 static func _tribute(s, seat: int, gained: int) -> Dictionary:
 	if gained <= 0:
 		return {}
 	var g := tribute_seat(s, seat)
-	var gain := round10(float(gained) / float(int(s.cfg.tribute_part)))
+	var gain := round10_down(float(gained) / float(int(s.cfg.tribute_part)))
 	if g < 0 or gain <= 0:
 		return {}
 	add_points(s, g, gain)
 	return {"seat": g, "gain": gain}
 
 
-## To the nearest 10, a half up (5 is 10, 4 is 0; Tribute's fifth of 25 is 5, so it pays 10).
+## To the nearest 10, a half up (5 is 10, 4 is 0): Voracious Bite's fifth of the lead.
 static func round10(x: float) -> int:
 	return int(floor((x + 5.0) / 10.0)) * 10
 
 
+## Down to 10 (9.9 is 0, 14 is 10): Tribute's fifth since Stage 11d1c (a gain of 40 pays 0, of 70 pays 10). The small
+## epsilon keeps a whole fifth whole: 50 / 5 is 10 exactly in floats, but a sum of floats might land at 9.999...
+static func round10_down(x: float) -> int:
+	return int(floor(x / 10.0 + 0.000001)) * 10
+
+
 ## Dice the player whose turn it is can buy now: what they can pay for, the supply holds, and the turn still allows
-## (buys_a_turn: one die a turn).
+## (buys_a_turn: one die a turn; none on a turn they Feast, Stage 11d1c).
 static func max_buy(s) -> int:
-	if s.phase != GAMBIT:
+	if s.phase != GAMBIT or fed_this_turn(s, s.turn):
 		return 0
 	var p = s.seats[s.turn]
 	return maxi(0, mini(mini(s.supply, p.points / int(s.cfg.die_cost)), int(s.cfg.buys_a_turn) - p.bought))
+
+
+## Did this seat Feast on this turn (its own, or a copy by Jealous Grasp)? Stage 11d1c: then no die is bought.
+static func fed_this_turn(s, seat: int) -> bool:
+	return seat == s.turn and int(s.seats[seat].last_used.get("feast", -99)) == s.turn_count
+
 
 
 ## The seat Tribute pays when this seat gains points from an ability: a free Greed who is not that seat; else -1.
@@ -815,6 +839,8 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 		"feast":
 			if s.turn_count - int(p.last_used.get(key, -99)) <= s.seats.size():
 				return TWO_RUNNING
+			if p.bought > 0:
+				return BOUGHT_NO_FEAST   # Stage 11d1c: no die bought on a turn you Feast
 			if not spare(s, seat):
 				return "No one can go below %d dice." % int(cfg.min_dice)
 			if score(cfg, p.last_roll) == 0:

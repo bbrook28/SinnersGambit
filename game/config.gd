@@ -22,7 +22,7 @@ const DEFAULTS := {
 	"strike_cost": 50,        # Vengeful Strike
 	"strike_loss": 50,
 	"strike_rounds": 2,
-	"tribute_part": 5,        # Tribute (Ben's card "A fifth of others' ability gains (Rec.)", 2026-12-10; it replaced The Vig in Stage 11d1): Greed gains the points another player gains from an ability divided by this, to the nearest 10, from nowhere
+	"tribute_part": 5,        # Tribute (Ben's card "A fifth of others' ability gains (Rec.)", 2026-12-10; it replaced The Vig in Stage 11d1): Greed gains the points another player gains from an ability divided by this, rounded down to the nearest 10 (Ben's card "Both (Rec.)", Stage 11d1c; it was to the nearest 10), from nowhere
 	"deal_cost": 30,          # Ben, 2026-11-29, after the 0.30.0 playtests: 30 (Greed won both matches; 6 Deals, Greed +190, the others -250). In 0.29.0: 10 (it was 50 from 0.26.0, 70 from 2026-11-25; the audit: the target hands over a die for one round, worth about 25). Cut a Deal (Ben, 2026-11-25: a starting value under test; the card says 50)
 	"deal_pay": 50,
 	"deal_rounds": 1,
@@ -43,7 +43,7 @@ const DEFAULTS := {
 	"hubris_min": 0,          # what to beat is never under this
 	"superiority_cost": 40,   # Superiority
 	"superiority_loss": 20,
-	"feast_gain": 90,         # Ben, 2026-11-29, in 0.26.0: 90 (it was 120); kept at 90 by Ben's card "Feast 90 + Bite capped (Rec.)", 2026-12-10, where since Stage 11d1 the fed die leaves the game (it went to the supply). Feast (Ben, 2026-11-26, after the 0.21.0 playtest: 150 before; and not on two turns running. Sim: build/sim_step1/table_sim_feast2.gd)
+	"feast_gain": 70,         # Ben's card "Both (Rec.)", Stage 11d1c: 70, and no die bought on a Feast turn (Rules.max_buy). Before: Ben, 2026-11-29, in 0.26.0: 90 (it was 120); kept at 90 by Ben's card "Feast 90 + Bite capped (Rec.)", 2026-12-10, where since Stage 11d1 the fed die leaves the game (it went to the supply). Feast (Ben, 2026-11-26, after the 0.21.0 playtest: 150 before; and not on two turns running. Sim: build/sim_step1/table_sim_feast2.gd)
 	"bite_cost": 20,          # Voracious Bite
 	"bite_steal": 20,         # Voracious Bite steals this ...
 	"bite_lead_part": 5,      # ... plus the target's lead over Gluttony divided by this, to the nearest 10 (Ben's card "Feast 90 + Bite capped (Rec.)", 2026-12-10, in Stage 11d1) ...

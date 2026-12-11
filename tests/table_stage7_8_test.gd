@@ -105,9 +105,8 @@ func test_stage7e() -> void:
 	tap("roll")
 	tap("feast")
 	tap("confirm")
-	check("11a: after Feast, +240 from 400; Roll +150, Feast +90, TOTAL 640 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+240" and h.text.text == "from 400" and ledger_text() == "Roll +150 Feast +90 TOTAL 640" and h.text.visible)
-	tap("buy")
-	check("11a: and a buy after it adds its own row, +190 (%s / %s)" % [_score_text(), ledger_text()], _score_text() == "+190" and ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 590" and h.s.seats[0].points == 590)
+	check("11a: after Feast, +220 from 400; Roll +150, Feast +70, TOTAL 620 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+220" and h.text.text == "from 400" and ledger_text() == "Roll +150 Feast +70 TOTAL 620" and h.text.visible)
+	check("11d1c: no die is bought on a Feast turn: Buy a die is off and the ledger keeps its rows (%s)" % words("buy"), not can_tap("buy") and ledger_text() == "Roll +150 Feast +70 TOTAL 620" and h.s.seats[0].points == 620)
 
 
 ## Stage 7e, group C: the choice card on the small level, the rim fixes (audit 3.3 to 3.6, 3.9) and the chosen count.
@@ -163,8 +162,8 @@ func test_stage7e_c() -> void:
 			tag = c
 			fed = c.get_parent()
 	var tl: Label = tag.get_child(0) if tag != null else null
-	check("7e 3.3: Feast's tag reads GONE +90 on one line, above its die and clear of it, its words %.1f points inside the rim at top and bottom (tag %s, words %s, die %s)" % [h.TAG_PAD_Y, str(tag.get_global_rect() if tag != null else null), str(tl.get_global_rect() if tl != null else null), str(fed.get_global_rect() if fed != null else null)],
-		tag != null and tl.text == "GONE +90" and not tl.text.contains("\n") and tag.get_global_rect().end.y <= fed.get_global_rect().position.y - 1.0
+	check("7e 3.3: Feast's tag reads GONE +70 on one line, above its die and clear of it, its words %.1f points inside the rim at top and bottom (tag %s, words %s, die %s)" % [h.TAG_PAD_Y, str(tag.get_global_rect() if tag != null else null), str(tl.get_global_rect() if tl != null else null), str(fed.get_global_rect() if fed != null else null)],
+		tag != null and tl.text == "GONE +70" and not tl.text.contains("\n") and tag.get_global_rect().end.y <= fed.get_global_rect().position.y - 1.0
 		and tl.get_global_rect().position.y - tag.get_global_rect().position.y >= round(h.TAG_PAD_Y * h.pt_k) - 0.5 and tag.get_global_rect().end.y - tl.get_global_rect().end.y >= round(h.TAG_PAD_Y * h.pt_k) - 0.5)
 
 	# 3.5: "In Purgatory" on one line in a rival's strip; 3.6: a framed two-line badge is broken evenly, at 13
@@ -551,6 +550,13 @@ func test_stage8_motion() -> void:
 		await _game_wait(h.POT_REACT + 0.3)
 		check("8 motion, %s: the dish does not react to a die that leaves the game, and no die lands (%s)" % [tag, str(fed)], not squashed and not fed.has(["die_land", h.LAND_BUZZ_MS]))
 		if not reduce:
+			# Stage 11d1c: no die is bought on a Feast turn: the buy on a turn of its own, the same roll
+			await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+			h.animate = true
+			tap("ready")
+			tap("roll")
+			await _game_wait(2.0 * h.ANIM_DIE_STEP * 2.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
+			pot_c = h.pot_chip.get_global_rect().get_center()
 			tap("buy")
 			await _game_wait(2 / 60.0)
 			var out: Array = embers.call("burn")
@@ -723,6 +729,16 @@ func test_stage8f() -> void:
 		# Stage 11d1: the fed die leaves the game: it burns away in the row and forms nowhere
 		check("8f Feast, %s: one burn, no form (the die leaves the game), %s; nothing flies (%s)" % [tag, "a plain fade" if reduce else "embers on the burn", _watch_words(w)],
 			w.burns == 1 and w.forms == 0 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == (0 if reduce else 1) and w.flying == 0)
+		# Stage 11d1c: no die is bought on a Feast turn: the buy on a turn of its own, the same five-dice roll
+		await screen([6, 4, 5, 5, 6,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+		h.s.seats[0].dice = 5
+		h._refresh()
+		h.animate = true
+		h.reduce_motion = reduce
+		tap("ready")
+		tap("roll")
+		await _watch_embers(2.0 * h.ANIM_DIE_STEP * 2.0 + h.ANIM_DIE + 0.2)
+		await create_timer(h.SCORE_COUNT + 0.3).timeout
 		tap("buy")
 		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
 		check("8f a die bought, %s: one burn at the pot, one form in its slot, nothing flies (%s)" % [tag, _watch_words(w)],
@@ -767,21 +783,23 @@ func test_stage8g() -> void:
 	for dev in TableScreen.SUPPORTED:
 		for n in [2, 3, 4]:
 			await table_at(dev, 0, [4, 5, 6], ["gluttony", "lust", "wrath", "pride"].slice(0, n))
+			# Stage 11d1c: no die is bought on a Feast turn, so the three-row case is a buy, then a Bite on Lust (830, 100
+			# ahead of Gluttony's 730 after the buy: 20 + a fifth of 100 = 40): +140 from 630, TOTAL 770
 			tap("roll")
-			tap("feast")
-			tap("confirm")
 			tap("buy")
+			tap("bite")
+			tap("target1")
 			await frames()
 			var parts := _ledger_parts()
 			var dice_r: Rect2 = h.tray.get_global_rect()
 			var pot_r: Rect2 = h.pot_chip.get_global_rect()
 			var why: String = _ledger_clear([dice_r, pot_r, h.text.get_global_rect(), h.score_label.get_global_rect()])
 			# Stage 8h ("Merge sooner, keep 8 pt"): every row where TOTAL keeps 8 pt above the dice (4 players), else Roll and
-			# Feast merged into Earlier (2 and 3 players, where every row would bring it to 6)
-			var full_ok: bool = ledger_text() == "Roll +150 Feast +90 Buy a die −50 TOTAL 820" and h.ledger_node.get_meta("form") == "full"
-			var merged_ok: bool = ledger_text() == "Earlier +240 Buy a die −50 TOTAL 820" and h.ledger_node.get_meta("form") == "earlier"
-			check("8g: %s at %d players, Feast then a buy: +190 from 630 (Stage 11a: the turn's total change), %s; every row or Earlier, adds up; clear of the dice, the pot, the score and \"from N\" (%s)" % [dev, n, ledger_text(), why],
-				_score_text() == "+190" and h.text.text == "from 630" and (full_ok if n == 4 else merged_ok) and _ledger_adds() and why == "")
+			# the buy merged into Earlier (2 and 3 players, where every row would bring it to 6)
+			var full_ok: bool = ledger_text() == "Roll +150 Buy a die −50 Bite +40 TOTAL 770" and h.ledger_node.get_meta("form") == "full"
+			var merged_ok: bool = ledger_text() == "Earlier +100 Bite +40 TOTAL 770" and h.ledger_node.get_meta("form") == "earlier"
+			check("8g: %s at %d players, a buy then Bite: +140 from 630 (Stage 11a: the turn's total change), %s; every row or Earlier, adds up; clear of the dice, the pot, the score and \"from N\" (%s)" % [dev, n, ledger_text(), why],
+				_score_text() == "+140" and h.text.text == "from 630" and (full_ok if n == 4 else merged_ok) and _ledger_adds() and why == "")
 			# sizes and inks: rows and "from N" Garamond 20; TOTAL's word Cinzel Bold 16 in gold label ink, the total Cinzel
 			# Bold 24 in warm bone; labels warm muted, amounts bone
 			var k: float = h.pt_k
@@ -800,17 +818,18 @@ func test_stage8g() -> void:
 			check("8g: %s at %d players: sizes 20 / 16 / 24, inks muted / bone / gold / warm bone, figures right-aligned on one edge" % [dev, n], ok)
 	TableScreen.fake_device = ""
 
-	# the worst case, at 4 players on the iPhone: Slowed by Aura, Feast, a die bought, then Wrath's Spark on the roll
+	# the worst case, at 4 players on the iPhone: Slowed by Aura, a die bought, a Bite (Stage 11d1c: no buy on a Feast turn,
+	# so Feast's row is the Bite's), then Wrath's Spark on the roll
 	await table_at("iphone", 0, [6, 5, 4, 2, 1, 3, 6], ["gluttony", "wrath", "sloth", "pride"], func(): h.s.seats[0].lethargic = true)
 	tap("roll")
-	tap("feast")
-	tap("confirm")
 	tap("buy")
+	tap("bite")
+	tap("target1")
 	tap("spark_out")
 	spark_pick(0)
 	await frames()
 	var why4: String = _ledger_clear([h.tray.get_global_rect(), h.pot_chip.get_global_rect(), h.text.get_global_rect()])
-	check("8g worst case: iPhone, 4 players: %s (%s); Roll and Feast merged into Earlier (Stage 8h: four rows would bring TOTAL within 8 pt of the dice's row), the note dropped; adds up; clear (%s)" % [ledger_text(), h.ledger_node.get_meta("form"), why4],
+	check("8g worst case: iPhone, 4 players: %s (%s); Roll and the buy merged into Earlier (Stage 8h: four rows would bring TOTAL within 8 pt of the dice's row), the note dropped; adds up; clear (%s)" % [ledger_text(), h.ledger_node.get_meta("form"), why4],
 		_ledger_parts().amounts.size() == 3 and ledger_text().begins_with("Earlier ") and ledger_text().contains("Spark") and h.ledger_node.get_meta("form") == "earlier" and _ledger_adds() and why4 == "")
 
 	# shortened: in a column too short for every row the oldest merge into Earlier, the rows still add up; then TOTAL alone
@@ -860,7 +879,8 @@ func test_stage8g() -> void:
 
 
 func test_stage8h() -> void:
-	# the ledger: Feast then a buy, and the worst case, on every supported size at 2, 3 and 4 players
+	# the ledger: a buy then a Bite (Stage 11d1c: Feast then a buy is no longer a turn), and the worst case, on every
+	# supported size at 2, 3 and 4 players
 	var forms: Array = []
 	var bad: Array = []
 	for dev in TableScreen.SUPPORTED:
@@ -869,9 +889,9 @@ func test_stage8h() -> void:
 				var need: Array = ["gluttony", "wrath", "sloth", "pride"] if worst and n >= 3 else ["gluttony", "wrath", "lust", "pride"]
 				await table_at(dev, 0, [6, 5, 4, 2, 1, 3, 6] if worst else [4, 5, 6], need.slice(0, n), func(): if worst and n >= 3: h.s.seats[0].lethargic = true)
 				tap("roll")
-				tap("feast")
-				tap("confirm")
 				tap("buy")
+				tap("bite")
+				tap("target1")
 				if worst and n >= 3:
 					tap("spark_out")
 					spark_pick(0)
@@ -939,6 +959,15 @@ func test_stage8h() -> void:
 	# Stage 8i: the ring is gone (the number reads without it: build/main_screen/stage8i/)
 	var ring: int = h.pot_label.get_theme_constant("outline_size")
 	check("8i pot: POT n has no ring (%d px)" % ring, ring == 0)
+	# Stage 11d1c: no die is bought on a Feast turn: the buy on a turn of its own, the same roll
+	await screen([6, 4, 5, 5, 6,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.s.seats[0].dice = 5
+	h._refresh()
+	h.animate = true
+	tap("ready")
+	tap("roll")
+	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
+	dish = h.pot_chip.get_global_rect()
 	tap("buy")
 	await _game_wait(2.0 / 60.0)
 	var pb: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
@@ -985,6 +1014,16 @@ func test_stage8i() -> void:
 	var pf: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
 	check("8i pot, Feast: the fed die leaves the game, nothing forms in the dish (Stage 11d1; %d)" % pf.size(), pf.is_empty())
 	await _game_wait(h.ANIM_DIE + 0.2)
+	# Stage 11d1c: no die is bought on a Feast turn: the buy on a turn of its own, the same roll
+	await screen([6, 4, 5, 5, 6,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.s.seats[0].dice = 5
+	h._refresh()
+	h.animate = true
+	tap("ready")
+	tap("roll")
+	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
+	dish = h.pot_chip.get_global_rect()
+	half = minf(dish.size.x, dish.size.y) * 0.5
 	tap("buy")
 	await _game_wait(2.0 / 60.0)
 	var pb: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")

@@ -86,7 +86,7 @@ const HOWTO := [
 	"Reach 1000 and that round is the last: then the highest score of 1000 or more wins. A tie for it is a draw.",
 	"On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60.",
 	"If 70% or more of your dice show 1, 2 or 3 (3 of 3 or 4 dice, 4 of 5) you are in Purgatory: no score, and your turn ends. On your next turn, one die showing 1, 2 or 3 gets you out.",
-	"After rolling you can buy one die a turn for 50.",
+	"After rolling you can buy one die a turn for 50. Not on a turn you Feast.",
 	"Each Sin has two abilities. Tap a Sin's window to read them. Both open in round 2.",
 	"One ability a turn, before or after you roll.",
 	"Talk and make deals. Promises are not binding.",
@@ -2414,6 +2414,8 @@ func _short(key: String, why: String) -> String:
 		return "Need %d" % int(s.cfg.whisper_save_cost)
 	if why == Rules.NO_CHARM_PURGATORY:
 		return "In Purgatory"
+	if why == Rules.BOUGHT_NO_FEAST:
+		return "Not after a buy"   # Stage 11d1c: no die bought on a turn you Feast
 	if why == Rules.OWN_TURN_TWO:
 		return "Your turn only"
 	if why.begins_with("Costs "):
@@ -6368,6 +6370,8 @@ func _tokens() -> bool:
 			line = "No buying in Purgatory"
 		elif s.phase == Rules.FATE or s.phase == Rules.SWAP:
 			line = "After your roll"
+		elif Rules.fed_this_turn(s, s.turn):
+			line = "Not on a Feast turn"   # Stage 11d1c (Ben's card "Both (Rec.)"): no die bought on a turn you Feast
 		elif p.bought >= int(s.cfg.buys_a_turn):
 			line = "Bought this turn"
 		elif s.supply < 1:
@@ -6375,6 +6379,8 @@ func _tokens() -> bool:
 		elif p.points < int(s.cfg.die_cost):
 			line = "Need %d" % int(s.cfg.die_cost)
 		detail = "Buy a die: %s." % (line if off else "%d points, and you roll %s from your next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)])
+		if act.is_empty() and Rules.fed_this_turn(s, s.turn):
+			detail = "Buy a die: " + Rules.FED_NO_BUY
 		slots.append(_token("buy", "Buy a die", "In Purgatory" if p.purgatory and act.is_empty() else _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
 		any = any or not off
 	for b in slots:
