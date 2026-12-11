@@ -132,10 +132,11 @@ func test_awaken() -> void:
 	await _game_step(0.9)   # 2.1 s
 	var bad: Array = await _card_over_board(0.4)   # 2.1 to 2.5 s, every frame: the card comes in at 2.4 s
 	var card_words: String = str(h.awaken_card.get_meta("words", "")) if h.awaken_card != null and is_instance_valid(h.awaken_card) else ""
-	var want: String = "WRATH AWAKENS\nSPARK OF RAGE · FREE\n%s\nVENGEFUL STRIKE · %d\n%s\nOne ability a turn. Tap to play." % [TableScreen.pick_short("spark", h.s.cfg), h.Sins.cost(h.s.cfg, "strike"), TableScreen.pick_short("strike", h.s.cfg)]
+	# Ben's card "Today's price (Rec.)": at 600 to 640 everyone is within 150 of the leader, so Strike's token reads Free
+	var want: String = "WRATH AWAKENS\nSPARK OF RAGE · FREE\n%s\nVENGEFUL STRIKE · FREE\n%s\nOne ability a turn. Tap to play." % [TableScreen.pick_short("spark", h.s.cfg), TableScreen.pick_short("strike", h.s.cfg)]
 	check("11d3c awakening, 2.1 to 2.5 s frame by frame: no frame shows the card over the board (%s)" % ", ".join(bad), bad.is_empty() and _card_a() > 0.0)
 	check("11d3 awakening at 2.5 s: card A is up (%s), both tokens in (%s), the name gone (%.2f), the board out (%.2f), Strike's price now %d" % [card_words.replace("\n", " / "), str(forge.map(func(b): return b.modulate.a)), name_l[0].modulate.a, _board_a(), Rules.cost_now(h.s, 0, "strike")],
-		h.awaken_state == "card" and card_words == want and forge.all(func(b): return absf(b.modulate.a - 0.45) < 0.001 and b.scale == Vector2.ONE) and name_l[0].modulate.a == 0.0 and _board_a() == 0.0)
+		h.awaken_state == "card" and card_words == want and Rules.cost_now(h.s, 0, "strike") == 0 and forge.all(func(b): return absf(b.modulate.a - 0.45) < 0.001 and b.scale == Vector2.ONE) and name_l[0].modulate.a == 0.0 and _board_a() == 0.0)
 	var after := _board_rects()
 	check("11d3 awakening: no board piece moved (%d rects the same)" % before.size(), before == after)
 	check("11d3 awakening: the roll waits under the card (the catcher over it)", h.btn.awaken_ok.get_global_rect().encloses(h.btn.roll.get_global_rect()))

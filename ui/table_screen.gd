@@ -9798,7 +9798,8 @@ func _awaken_card(fade: bool) -> void:
 		elif Sins.PASSIVE.has(key):
 			price = "ALWAYS ON"
 		else:
-			var c: int = Sins.cost(s.cfg, key)
+			# today's price, as its token reads it (Stage 11d3c, Ben's card "Today's price (Rec.)")
+			var c: int = Rules.cost_now(s, s.turn, key) if Sins.tier(key) == 2 else Sins.cost(s.cfg, key)
 			price = "FREE" if c == 0 else str(c)
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, px(4))
