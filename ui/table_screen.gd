@@ -434,6 +434,7 @@ var awaken_state := ""          # ... "play" (its sequence), "card" (its card up
 var awaken_closed := false      # ... its card has gone: the redraw after it drops the page as it was (no Quiet crossfade)
 var awaken_card: Control        # ... its card (the tests read its words)
 var hit_due := {}               # Stage 11d3: seat -> its loss from the ability just shown (_show_result), for the hit
+var hit_reveal := {}            # ... the same, kept until a roll still landing has landed (_reveal_now counts them)
 var cross_due := {}             # Stage 11d3: {w, pts, turn} when the final round has just started (_final_round)
 var cross_hold := false         # ... the top bar's FINAL ROUND waits for the crossing moment
 var cross_node: Control         # ... the Master on the felt for it
@@ -525,6 +526,7 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	awaken_seen = -1
 	awaken_state = ""
 	hit_due = {}
+	hit_reveal = {}
 	cross_due = {}
 	cross_hold = false
 	final_open_seen = -1
@@ -2005,8 +2007,10 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		var d: int = s.seats[i].points - pts[i] - int(paid.get(i, 0))
 		if d != 0:
 			bits.append(MatchLog.signed(d))
-		if d < 0 and i != by and i != s.turn:
-			hit_due[i] = d   # Stage 11d3: the hit, on a loss only (a gain keeps the gold plate flash)
+		if d < 0 and i != by:
+			# Stage 11d3: the hit, on a loss only (a gain keeps the gold plate flash); since 11d3c on the turn player's own
+			# seat too (Ben's card "Hit own seat too": a Spark of Rage out of turn), never on the one who used the ability
+			hit_due[i] = d
 		if s.seats[i].dice < dice_before[i]:
 			bits.append("Lent a die to %s" % seat_tag(by) if k == "strike" or k == "deal" else "Die taken")
 		if r.get("target", -1) == i:
@@ -2396,7 +2400,7 @@ func _show_points(i: int, to: int) -> void:
 	seen_points[i] = to
 	_moment()   # a plate's count
 	var from := was
-	if hit_due.has(i) and to < was:
+	if (hit_due.has(i) or hit_reveal.has(i)) and to < was:
 		# Stage 11d3, the hit: the plate counts down over HIT_COUNT_S in red, then bone
 		lbl.modulate = Color(1.0, 0.36, 0.34)
 		var th := lbl.create_tween()
@@ -3642,8 +3646,13 @@ func _effects() -> void:
 				_moment()
 				_master_free(master_rise)
 	# Stage 11d3: the hit on each seat that lost points, and crossing 1000 (after the count, or after the escape)
+	# Stage 11d3c: when the change comes with a roll still landing (a Spark of Rage out of turn rerolls the turn player's
+	# die), the hit waits for it: the plates are drawn again then (_reveal_now) and count it as a hit (hit_reveal)
+	var hit_wait: float = reveal_at if holding and reveal_at > 0.0 else 0.0
+	if hit_wait > 0.0:
+		hit_reveal = hits
 	for i in hits:
-		_hit_start(i, int(hits[i]))
+		_hit_start(i, int(hits[i]), hit_wait)
 	if not cross.is_empty() and int(cross.turn) == s.turn_count:
 		var at: float = SCORE_COUNT
 		if escape_end >= 0.0:
@@ -4964,6 +4973,7 @@ func _reveal_now(gen: int) -> void:
 		panels[i].plate = nw
 		panels[i].points = nw.get_meta("points")
 		_show_points(i, s.seats[i].points)
+	hit_reveal = {}
 	if final_box != null and is_instance_valid(final_box):
 		_final_banner()
 	pt_on = false
@@ -9831,12 +9841,15 @@ func _awaken_card(fade: bool) -> void:
 		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
 
 
-# ---- 2. The hit (a loss on another seat; a gain keeps the gold plate flash: Ben's card "Keep gold flash (Rec.)")
+# ---- 2. The hit (a loss to another player's ability, the turn player's own seat included since 11d3c; a gain keeps the gold plate
+# flash: Ben's card "Keep gold flash (Rec.)")
 
 ## The hit on seat i for change (below 0): the window's rim and the plate glow red, fading over HIT_GLOW_S; the plate
 ## counts down over HIT_COUNT_S in red (_show_points); the change floats up HIT_RISE_PT from over the plate's score over
 ## HIT_FLOAT_S, fading from 0.55 of it; the strip's words come in at HIT_STRIP_AT. Reduce Motion: no float rise.
-func _hit_start(i: int, change: int) -> void:
+## delay: seconds until it starts (a roll still landing, Stage 11d3c). The plate's label and the strip are held weakly:
+## the plates are drawn again when a roll lands (_reveal_now), freeing the label this hit first measured.
+func _hit_start(i: int, change: int, delay := 0.0) -> void:
 	if i >= panels.size() or not panels[i].has("window"):
 		return
 	_moment()
@@ -9857,7 +9870,7 @@ func _hit_start(i: int, change: int) -> void:
 	var strip: Control = panels[i].get("strip")
 	if strip != null and is_instance_valid(strip):
 		strip.modulate.a = 0.0
-	var pts_lbl: Control = panels[i].get("points")
+	var strip_ref: WeakRef = weakref(strip)
 	var gen := page_gen
 	var home := {}
 	var update := func(T: float) -> void:
@@ -9866,6 +9879,7 @@ func _hit_start(i: int, change: int) -> void:
 		var a: float = maxf(0.0, 1.0 - T / HIT_GLOW_S)
 		rim.a = a
 		glow.a = a
+		var pts_lbl: Control = panels[i].get("points") if i < panels.size() else null   # the plate as drawn now
 		if home.is_empty() and pts_lbl != null and is_instance_valid(pts_lbl) and pts_lbl.is_inside_tree():
 			# over the plate's score (laid out by now): the label's middle, 24 pt over its top (the mock)
 			var g: Rect2 = pts_lbl.get_global_rect()
@@ -9879,10 +9893,15 @@ func _hit_start(i: int, change: int) -> void:
 			var rise: float = 0.0 if reduce_motion else minf(1.0, T / HIT_FLOAT_S) * HIT_RISE_PT * pt_k
 			amount.position = Vector2(home.x, home.y - rise)
 			amount.modulate.a = 1.0 if T < 0.55 * HIT_FLOAT_S / 0.9 else maxf(0.0, 1.0 - (T - 0.55 * HIT_FLOAT_S / 0.9) / (0.4 * HIT_FLOAT_S / 0.9))
-		if strip != null and is_instance_valid(strip):
-			strip.modulate.a = clampf((T - HIT_STRIP_AT) / 0.15, 0.0, 1.0)
-	update.call(0.0)
-	_drive(moment_layer, HIT_STRIP_AT + 0.15, update)
+		var st: Control = strip_ref.get_ref()
+		if st != null:
+			st.modulate.a = clampf((T - HIT_STRIP_AT) / 0.15, 0.0, 1.0)
+	if delay > 0.0:
+		rim.a = 0.0
+		glow.a = 0.0
+	else:
+		update.call(0.0)
+	_drive(moment_layer, HIT_STRIP_AT + 0.15, update, delay)
 
 
 # ---- 3. Crossing 1000: the final round starts

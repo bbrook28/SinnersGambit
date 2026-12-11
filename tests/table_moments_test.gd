@@ -11,6 +11,7 @@ func _initialize() -> void:
 		test_awaken_held_and_greed,
 		test_awaken_holds,
 		test_hit,
+		test_hit_own,
 		test_cross,
 		test_cross_escape,
 		test_final_open,
@@ -244,6 +245,41 @@ func test_hit() -> void:
 		h.panels[1].points.text == "450" and h.panels[1].points.modulate == Color.WHITE and amount[0].modulate.a == 0.0 and strip.modulate.a == 1.0 and _pieces("RimGlow")[0].a == 0.0)
 	_game_release()
 	check("11d3 hit: none on the player who struck", amount.size() == 1 and int(amount[0].get_meta("hit_amount")) == 1)
+
+
+## Ben's card "Hit own seat too": a Spark of Rage out of turn hits the turn player's own window and plate.
+func test_hit_own() -> void:
+	await screen([4, 4, 4,  6, 5, 1,  2])
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	await _game_wait(0.6)
+	tap("roll")
+	await _game_wait(h.reveal_at + h.SCORE_COUNT + 0.2)
+	tap("pass")
+	await _game_wait(0.6)
+	tap("ready")
+	await _game_wait(0.6)
+	tap("roll")
+	await _game_wait(h.reveal_at + h.SCORE_COUNT + 0.2)
+	var was: int = h.s.seats[1].points
+	tap("spark_out")
+	var lost: int = h.s.seats[1].points - was
+	var amount: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_amount"))
+	var rims: Array = _pieces("RimGlow")
+	var wait: float = h.reveal_at
+	check("11d3c hit on the turn player's own seat (Player 2, %d): it waits for the rerolled die to land (%.2f s; glow %.2f)" % [lost, wait, rims[0].a if not rims.is_empty() else -1.0],
+		lost < 0 and h.s.turn == 1 and wait > 0.0 and rims.size() == 1 and rims[0].a == 0.0 and amount.size() == 1 and amount[0].modulate.a == 0.0)
+	await _game_step(wait + 0.1)
+	rims = _pieces("RimGlow")
+	check("11d3c hit on the own seat once the die has landed: the window's rim and the plate glow red (%.2f, %d) on Player 2's window (%s), the plate counts down in red (%s, %s), %s floats" % [rims[0].a, _pieces("PillGlow").size(), str(rims[0].position == h.lay.cols[1].window.position * h.pt_k), h.panels[1].points.text, str(h.panels[1].points.modulate), amount[0].text],
+		rims[0].a > 0.5 and _pieces("PillGlow").size() == 1 and rims[0].position == h.lay.cols[1].window.position * h.pt_k and int(h.panels[1].points.text) > h.s.seats[1].points and h.panels[1].points.modulate.g < 0.5
+		and int(amount[0].get_meta("hit_amount")) == 1 and amount[0].text == h.MatchLog.signed(lost) and amount[0].modulate.a == 1.0)
+	await _game_step(1.2)
+	check("11d3c hit on the own seat at 1.2 s after: the plate counted down to %d in bone (%s), the glow and the float out" % [h.s.seats[1].points, h.panels[1].points.text],
+		h.panels[1].points.text == str(h.s.seats[1].points) and h.panels[1].points.modulate == Color.WHITE and rims[0].a == 0.0 and amount[0].modulate.a == 0.0)
+	_game_release()
+	check("11d3c hit: none on Wrath, who used it", amount.size() == 1)
 
 
 ## Crossing 1000 on a roll: after the count, the Master with gold eyes, FINAL ROUND, then the plank and the hint.
