@@ -108,6 +108,8 @@ func play(strike := "points", bite := false, stop := "") -> Array:
 					break
 		await process_frame
 		await process_frame
+	if not met.is_empty() and met[-1] == "end":
+		met.pop_back()   # the last wait (the match ending) is met or not depending on the frame the driver looks in
 	return met
 
 
