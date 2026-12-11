@@ -172,11 +172,11 @@ func _initialize() -> void:
 	print("motion_clips: embers=%s (%d embers, flare %.2f, glow %.2f)" % [embers, h.EMBER_COUNT, h.FLARE_SIZE, h.FLARE_GLOW])
 	print("motion_clips: clip=%s: %d dice, roll tapped at clip frame %d, the score waits %.3f s (%.1f frames), the last die met the felt at clip frame %d (%d frames after the tap), %d dice" % [clip, faces.size(), roll_frame, wait, wait * 30.0, last, last - roll_frame, lands.size()])
 	if clip == "pot":
+		# the fed die goes into the pot's dish; since 11d1c no die is bought on a Feast turn, so the die out of the pot
+		# (a buy) is clip=turn's (Stage 11e: the buy after the Feast here did nothing)
 		tap("feast")
 		await hold(0.6)
 		tap("confirm")
-		await hold(1.6)
-		tap("buy")
 		await hold(1.8)
 	if clip == "strike":
 		tap("strike")

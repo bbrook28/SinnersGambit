@@ -238,8 +238,15 @@ func _all() -> void:
 	await _shot("c05_feast_confirm")
 	tap("confirm")
 	await _shot("c06_feast_result")
+	# Stage 11e: no die is bought on a Feast turn (11d1c), so c07 is a buy then Bite (it was Feast then a buy)
+	flow = "buy_bite"
+	await _mock(GLW, 0, [6, 5, 4, 2, 1])
+	tap("ready")
+	tap("roll")
 	tap("buy")
-	await _shot("c07_feast_then_buy")
+	tap("bite")
+	tap("target1")
+	await _shot("c07_buy_then_bite")
 	flow = "strike"
 	await _mock(GLW, 2, [6, 6, 5])
 	tap("ready")
@@ -499,7 +506,8 @@ func _state() -> Dictionary:
 			"last_roll": st.last_roll, "last_score": st.last_score, "armed": st.armed, "hubris": st.hubris, "glance": st.glance})
 	return {"seats": seats, "supply": h.s.supply, "turn": h.s.turn, "round": h.s.round_number, "phase": h.s.phase, "winner": h.s.winner,
 		"draw": str(h.s.draw), "roll_before": h.roll_before, "view": h.view, "shares": str(h.shares), "flash_line": h.flash_line,
-		"log": h.log.entries.size(), "log_last": str(h.log.entries[-1]) if h.log.entries.size() > 0 else ""}
+		"log": h.log.entries.size(), "log_last": str(h.log.entries[-1]) if h.log.entries.size() > 0 else "",
+		"ledger_words": h.ledger_words if h.ledger_card != null and h.ledger_card.visible else ""}   # Stage 11e: the ledger card's rows, for tools/audit_sums.py
 
 
 func _walk(n: Node, alpha: float, off: bool, piece: String, out: Array, top := -1, clip := Rect2(-1e6, -1e6, 2e6, 2e6)) -> void:

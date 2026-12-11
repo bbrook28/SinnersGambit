@@ -87,14 +87,23 @@ def run(dev):
         line = next((it['text'].replace('\n', ' · ') for it in texts(vis) if '→' in it['text'] and len(it['text']) < 60), '')
         big = next((it['text'] for it in vis if it.get('m_score') and it.get('text')), '')
         pot = next((it['text'] for it in texts(vis) if it['text'].startswith('POT')), '')
-        # since Stage 8g the score's line is the ledger: "from N" under the big number, then the rows and TOTAL (metas
-        # ledger_amount, ledger_total, from_line); the line above stays for pictures of the code before it
-        from_t = next((it['text'] for it in vis if it.get('m_from_line') and it.get('text')), '')
-        amounts = [int(it['m_ledger_amount']) for it in vis if 'm_ledger_amount' in it]
-        labels = [it['text'] for it in vis if it.get('m_ledger_label')]
-        ltotal = next((int(it['m_ledger_total']) for it in vis if 'm_ledger_total' in it), None)
-        if ltotal is not None:
-            line = 'from ' + from_t.replace('from ', '') + ' | ' + ' · '.join(f"{l} {a:+d}" for l, a in zip(labels, amounts)) + f' | TOTAL {ltotal}'
+        # since Stage 11d2 the ledger is a card (the pill "830 >" opens it); Stage 11e: its rows come from the shot's
+        # state (ledger_words, set by tools/audit_shots.gd while the card is up): "THIS TURN | From 630 | Roll: 6, 5, 4
+        # +150 | <notes> | Buy a die −50 | TOTAL 730". The felt's ledger metas of Stage 8g are gone with the felt's ledger.
+        from_t, amounts, ltotal = '', [], None
+        lw = (st or {}).get('ledger_words', '')
+        if lw:
+            parts = lw.split(' | ')
+            fm = re.match(r'From (\d+)$', parts[1]) if len(parts) > 1 else None
+            tm = re.match(r'TOTAL (\d+)$', parts[-1])
+            if fm and tm:
+                from_t = 'from ' + fm.group(1)
+                ltotal = int(tm.group(1))
+                for part in parts[2:-1]:
+                    am = re.match(r'^.* ([+−-]\d+)$', part)
+                    if am:
+                        amounts.append(int(am.group(1).replace('−', '-')))
+            line = lw
         if st and st.get('seats'):
             me = st['seats'][st['turn']] if st['turn'] < len(st['seats']) else None
             plates = [it['text'] for it in texts(vis) if re.fullmatch(r'\d{1,4}', it['text'])]
@@ -137,7 +146,7 @@ def run(dev):
                 m = re.match(r'from (\d+)$', from_t)
                 if m and amounts and int(m.group(1)) + sum(amounts) != ltotal:
                     flags.append(f"from {m.group(1)} and the rows {amounts} make {int(m.group(1)) + sum(amounts)}, TOTAL {ltotal}")
-                if amounts:
+                if amounts and big != '':   # with the ledger card up the big number is under it
                     # since Stage 11a the big number is the turn's total change: the rows' sum (it was the Roll row)
                     try:
                         n = 0 if big in ('0', '') else int(big.replace('+', '').replace('−', '-'))
@@ -148,7 +157,7 @@ def run(dev):
             if pot and re.search(r'\d+', pot) and int(re.search(r'\d+', pot).group()) != st['supply']:
                 flags.append(f"POT {pot} != supply {st['supply']}")
             for s in st['seats']:
-                if st['view'] == 'turn' and str(s['points']) not in plates and big != str(s['points']):
+                if st['view'] == 'turn' and not lw and str(s['points']) not in plates and big != str(s['points']):
                     flags.append(f"points {s['points']} not on a plate")
             row['flag'] = '; '.join(flags)
             if flags:

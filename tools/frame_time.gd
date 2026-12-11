@@ -126,10 +126,11 @@ func _round() -> void:
 	counting = true
 	tap("roll")
 	await hold(1.6)
-	tap("feast")
-	tap("confirm")
-	await hold(1.2)
+	# Stage 11e: a buy then Bite (no buy on a Feast turn since 11d1c: the buy after the Feast did nothing)
 	tap("buy")
+	await hold(1.2)
+	tap("bite")
+	tap("target1")
 	await hold(1.6)
 	# Wrath's turn: Strike on Gluttony (seat 1 here is Wrath), who lends a die
 	tap("pass")
