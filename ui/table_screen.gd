@@ -10783,6 +10783,13 @@ func _master_free(m: Control) -> void:
 	var release: float = land + MASTER_FLINCH_IN + 0.1
 	escape_end = release + ESCAPE_S   # Stage 11d3: crossing 1000 on this roll waits for the escape
 	_escape_start(release)
+	# Stage 11e (POLISH.md, 11d3c): the big number and the total stay down while FREE is up (gone ESCAPE_S after the
+	# release), then fade in over NOTICE_IN; before, they came back as he sank, under FREE
+	m.hold = 1.0
+	var twn := m.create_tween()
+	moment_tweens.append(twn)   # the practice waits for it too (moment_busy)
+	twn.tween_interval(release + ESCAPE_S)
+	twn.tween_property(m, "hold", 0.0, NOTICE_IN)
 	var tw2 := m.create_tween()
 	moment_tweens.append(tw2)   # Stage 10e: the practice waits for the Master (moment_busy)
 	tw2.tween_interval(release)
@@ -10987,6 +10994,12 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 	## self_modulate's alpha is 1 - rise, so they go as he rises and come back as he sinks. self_modulate, not modulate:
 	## the page's reveal fades the same labels in by their modulate (_refresh), and the two multiply.
 	var hides: Array = []
+	## Stage 11e (POLISH.md, 11d3c): the escape keeps the words he hid down while FREE is up, as the mock shows: they
+	## come back by 1 - max(rise, hold), and _master_free lets hold go once FREE has gone.
+	var hold := 0.0:
+		set(v):
+			hold = v
+			_apply()
 	func pose() -> void:
 		_apply()
 	func _init() -> void:
@@ -11081,4 +11094,4 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 		fig.visible = rise > 0.0 and fade > 0.0
 		for n in hides:
 			if n != null and is_instance_valid(n):
-				n.self_modulate.a = 1.0 - rise
+				n.self_modulate.a = 1.0 - maxf(rise, hold)

@@ -437,7 +437,16 @@ func test_escape() -> void:
 		word.size() == 1 and word[0].has_meta("gilt") and word[0].position.y < y_in and word[0].modulate.a == 1.0 and _pieces("Flare")[0].a > 0.2 and _pieces("Band")[0].a == 1.0)
 	var r: Rect2 = word[0].get_global_rect()
 	check("11d3 escape: FREE sits between the total's row and the dice (%s, dice at %.0f)" % [str(r), h.tray.get_global_rect().position.y], r.end.y <= h.tray.get_global_rect().position.y + 1.0)
-	over += await _over_number(1.2)
+	# Stage 11e (POLISH.md, 11d3c): the big number stays hidden while FREE is up, as the mock shows (the Master sinking
+	# brought it back under FREE before)
+	var seen_num: Array = []
+	for f in 72:   # 0.62 s to 1.82 s after the release, a frame at a time
+		over += await _over_number(1.0 / 60.0)
+		if word[0].modulate.a > 0.0:
+			seen_num.append(h.score_label.self_modulate.a)
+	check("11e escape: the big number hidden while FREE is up (most %.2f)" % (seen_num.max() if not seen_num.is_empty() else -1.0), not seen_num.is_empty() and seen_num.max() == 0.0)
 	check("11d3 escape: gone by 1.8 s after the release (%.2f)" % word[0].modulate.a, word[0].modulate.a == 0.0)
+	await _game_step(0.5)
+	check("11e escape: then the big number and the total come back (%.2f, %.2f)" % [h.score_label.self_modulate.a, h.total_box.self_modulate.a], h.score_label.self_modulate.a == 1.0 and h.total_box.self_modulate.a == 1.0)
 	check("11d3c escape, frame by frame from the release to 1.8 s: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
 	_game_release()
