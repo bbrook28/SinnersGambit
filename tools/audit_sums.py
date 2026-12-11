@@ -156,8 +156,12 @@ def run(dev):
                         pass
             if pot and re.search(r'\d+', pot) and int(re.search(r'\d+', pot).group()) != st['supply']:
                 flags.append(f"POT {pot} != supply {st['supply']}")
+            # Stage 11g (chat's call after 11e): a plate under a card (the Sin card, the seat card, the ledger card, the
+            # Menu, the log: any layer tools/audit_shots.gd records as covered) is not on show, so its points are not
+            # looked for; only a seat whose points are on no plate at all, shown or covered, is flagged
+            under = [it['text'] for it in texts(covered) if re.fullmatch(r'\d{1,4}', it['text'])]
             for s in st['seats']:
-                if st['view'] == 'turn' and not lw and str(s['points']) not in plates and big != str(s['points']):
+                if st['view'] == 'turn' and not lw and str(s['points']) not in plates and str(s['points']) not in under and big != str(s['points']):
                     flags.append(f"points {s['points']} not on a plate")
             row['flag'] = '; '.join(flags)
             if flags:
