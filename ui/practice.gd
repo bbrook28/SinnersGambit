@@ -47,10 +47,12 @@ const LIT_PAD_PT := 5.0        # a lit control's ring stands this far out from i
 const LIT_RADIUS_PT := 14.0    # at most (a pill's ends: half its height)
 const PULSE_S := 0.5           # the ring's one pulse on a tap off target
 const CARD_SIDE_PT := 16.0
-## A rival's turn (Ben's card "On their own, about 1.5 s each, a tap to speed up (Rec.)"): this long after the turn
-## opens it rolls, and this long after the roll has landed it ends (or it arms an ability, and picks).
+## A rival's turn (Ben's card "On their own, about 1.5 s each, a tap to speed up (Rec.)", again after the 10e build:
+## "1.5 s as approved (Rec.)"): this long after the turn opens it rolls, and this long after the roll has landed (about
+## 0.7 s of the table's own landing) it ends (or it arms an ability, and picks): about 1.5 s for a plain turn, measured
+## with scratch/stage11e/rival_time.gd. A moment on the turn (the awakening, a hit) plays out on top.
 const RIVAL_BEFORE_S := 0.35
-const RIVAL_AFTER_S := 0.6
+const RIVAL_AFTER_S := 0.45
 
 
 class Faces:
@@ -504,7 +506,12 @@ func _rival_tick() -> void:
 		"roll":
 			t.s.rng = Faces.new(st.faces)
 			t._on_roll()
-			_rival_next("strike" if st.has("strike") else "pass", RIVAL_AFTER_S)
+			# the wait after the roll starts once it has landed (this tick runs only on a quiet table: TableScreen.holding
+			# is on while the dice land), so the pause reads the same however long the landing takes
+			rival.next = "strike" if st.has("strike") else "pass"
+			rival.phase = "landed"
+		"landed":
+			_rival_next(str(rival.next), RIVAL_AFTER_S)
 		"strike":
 			t._on_ability("strike", seat)
 			_rival_next("target", RIVAL_BEFORE_S)

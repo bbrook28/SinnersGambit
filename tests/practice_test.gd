@@ -29,7 +29,7 @@ func _initialize() -> void:
 			only = a.substr(5)
 	_wipe()
 	for t in ["test_order_and_win", "test_off_target", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
-			"test_resume", "test_leave"]:
+			"test_resume", "test_leave", "test_rival_pace"]:
 		if only == "" or only == t:
 			print("-- " + t)
 			await call(t)
@@ -332,3 +332,44 @@ func test_leave() -> void:
 	check("Leave: the main menu, the practice gone", h.practice == null and h.main_menu.visible)
 	check("... its place kept", Practice.saved(h).get("step", "") == "s01")
 	check("... and the table as it was (4 players)", h.seats == 4)
+
+
+## A rival's turn (Ben's card "1.5 s as approved (Rec.)"): it rolls RIVAL_BEFORE_S after it opens and ends RIVAL_AFTER_S
+## after the roll has landed (a still table lands at once; with motion on the landing adds about 0.7 s, measured by
+## scratch/stage11e/rival_time.gd), and a tap speeds it up.
+func test_rival_pace() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	await play("points", false, "r1s")
+	var pr = h.practice
+	check("on Sloth's first turn", pr.step_id() == "r1s")
+	var frames := 0
+	# frame by frame (the phase "landed" lasts one frame on a still table, where the dice land at once)
+	while str(pr.rival.get("phase", "")) != "landed" and frames < 2000:
+		await process_frame
+		frames += 1
+	check("Sloth rolls", str(pr.rival.get("phase", "")) == "landed" and not h.s.seats[2].last_roll.is_empty())
+	# the dice still landing: the turn waits for them, however long
+	h.holding = true
+	await _game_wait(1.0)
+	await process_frame
+	check("the turn waits while the dice land", pr.step_id() == "r1s")
+	h.holding = false
+	await process_frame   # the landed tick: the wait after the roll starts now
+	check("the wait after the roll starts once the dice have landed", str(pr.rival.get("phase", "")) == "pass" and not pr.rival.ready)
+	var waited := 0.0
+	while not pr.rival.get("ready", true) and waited < 5.0:
+		await _game_wait(1.0 / 60.0)   # the game's own clock (its step is 1/60 s), no frames in between
+		waited += 1.0 / 60.0
+	check("then ends %.2f s after the landing (RIVAL_AFTER_S %.2f)" % [waited, Practice.RIVAL_AFTER_S], absf(waited - Practice.RIVAL_AFTER_S) <= 0.04)
+	await process_frame
+	await process_frame
+	check("... Wrath's turn next", pr.step_id() == "r2w")
+	pr.tapped()   # a tap speeds it up
+	frames = 0
+	while pr.step_id() == "r2w" and frames < 30:
+		await process_frame
+		frames += 1
+	check("a tap ends a rival's turn at once (%d frames, no game time)" % frames, pr.step_id() != "r2w")
