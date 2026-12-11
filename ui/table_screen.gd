@@ -4244,6 +4244,15 @@ const ROOMY_MIN := 229.5     # a table this tall or taller uses the roomy layout
 const SCORE_ROOMY := 56.0    # the score on a roomy table (Stage 4, layout B; Ben, 2026-12-05); the turn screen's fifth size
 const SCORE_TIGHT := 40.0    # the score on a tight table (beside its line in a 120-wide box)
 const DIE_MAX := 72.0        # the table's dice are never bigger than this (layout B's cap; on an iPad they would reach 109)
+## The seat row under the windows (Stage 11g; Ben's card after 11f, "A (Rec.)": "rival dice in one row, no reserved second
+## row; the table takes the 27 pt. The strip, the art and Spark's 44 pt tap stay"): plate 22, one row of rival dice
+## (RIVAL_D), the strip 44, 4 between them. Until 11g the dice held two rows (51), 129 in all.
+const RIVAL_D := 24.0        # a rival die, and the one row they sit in
+const RIVAL_GAP := 3.0       # between two rival dice
+const SEAT_UNDER := 4.0 + 22.0 + 4.0 + RIVAL_D + 4.0 + 44.0   # 102
+## The windows are sized as they were with the two rows held (the sums below run with SEAT_UNDER_WIN), so they do not
+## grow at 2 and 3 players; the 27 the one row frees goes to the table (Ben's card: "the table takes the 27 pt").
+const SEAT_UNDER_WIN := 129.0
 var pt_on := false           # px() is in layout points: the turn screen is being drawn
 var v2_on := false           # this redraw's page is the layout v2 turn screen
 var pt_k := 1.0              # viewport units a layout point (the turn screen)
@@ -4525,7 +4534,7 @@ func _frames() -> Dictionary:
 	var B: float = safe_b / real_k
 	var zoom: float = maxf(1.0, minf(pts.x / 393.0, pts.y / 852.0))
 	var land: bool = pts.x > pts.y
-	var need: float = (6.0 + 118.0 + 129.0 + 8.0 + 162.0 + 8.0) if land else (6.0 + 44.0 + 8.0 + 100.0 + 129.0 + 8.0 + 162.0 + 8.0 + 44.0 + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
+	var need: float = (6.0 + 118.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0) if land else (6.0 + 44.0 + 8.0 + 100.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0 + 44.0 + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
 	if (pts.y - T - B) / zoom < need:
 		zoom = (pts.y - T - B) / need
 	pt_k = real_k * zoom
@@ -4546,11 +4555,11 @@ func _frames() -> Dictionary:
 	if not land:
 		win = 118.0 if tight else 150.0
 		bw = ws - 32.0
-		seats_h = win + 129.0
+		seats_h = win + SEAT_UNDER_WIN
 		var rest: float = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
 		if rest < 162.0:
 			win = maxf(100.0, win - (162.0 - rest))   # the table keeps the 162 its tight layout needs
-			seats_h = win + 129.0
+			seats_h = win + SEAT_UNDER_WIN
 			rest = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
 		# The window zone is as tall as this player count's windows (Stage 4, layout B; Ben, 2026-12-05): a window is as
 		# wide as its column allows, so at 3 and 4 players it is shorter than the zone, and the table takes what it leaves.
@@ -4565,7 +4574,9 @@ func _frames() -> Dictionary:
 		if t0 >= ROOMY_MIN and t0 < room_need:
 			fit -= room_need - t0
 		win = maxf(100.0, fit)
-		seats_h = win + 129.0
+		# the windows are settled (with the two rows' 129, SEAT_UNDER_WIN); the row under them is SEAT_UNDER, and the
+		# height that frees goes to the table
+		seats_h = win + SEAT_UNDER
 		rest = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
 		var table: float = minf(rest, TABLE_MAX)
 		var spare: float = rest - table
@@ -4589,8 +4600,8 @@ func _frames() -> Dictionary:
 		bw = ws - 32.0 - 8.0 - ctl
 		var cx2: float = 16.0 + bw + 8.0
 		var avail: float = y1 - y0
-		win = minf(minf(220.0, maxf(118.0, avail - 129.0 - 8.0 - 260.0)), (bw - 8.0) / 2.0 / WINDOW_RATIO)
-		seats_h = win + 129.0
+		win = minf(minf(220.0, maxf(118.0, avail - SEAT_UNDER_WIN - 8.0 - 260.0)), (bw - 8.0) / 2.0 / WINDOW_RATIO)
+		seats_h = win + SEAT_UNDER
 		var rest2: float = avail - seats_h - 8.0
 		sy = y0
 		f.bar = Rect2(cx2, y0, ctl, 44)
@@ -4610,7 +4621,8 @@ func _frames() -> Dictionary:
 		var c: float = bx + i * (colw + 8.0)
 		var sx: float = c + (colw - sw) / 2.0
 		f.cols.append({"column": Rect2(c, sy, colw, seats_h), "window": Rect2(c + (colw - ww) / 2.0, sy + win - wh, ww, wh),
-			"plate": Rect2(sx, sy + win + 4.0, sw, 22), "dice": Rect2(sx, sy + win + 30.0, sw, 51), "strip": Rect2(sx, sy + win + 85.0, sw, 44)})
+			"plate": Rect2(sx, sy + win + 4.0, sw, 22), "dice": Rect2(sx, sy + win + 30.0, sw, RIVAL_D),
+			"strip": Rect2(sx, sy + win + 34.0 + RIVAL_D, sw, 44)})
 	# the table's parts, from the table's own top-left
 	var tw: float = f.table.size.x
 	var th: float = f.table.size.y
@@ -5136,7 +5148,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 		win.set_meta("words", bw.left(1).to_upper() + bw.substr(1))
 	var plate := _plate_v2(i)
 	_put(col, plate, Rect2(c.plate.position - o, c.plate.size))
-	# the rival dice: 24 pt with pips, up to what two rows hold; smaller only past that. The active seat's are on the table.
+	# the rival dice, in one row (Stage 11g). The active seat's are on the table.
 	var hold := Control.new()
 	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(col, hold, Rect2(c.dice.position - o, c.dice.size))
@@ -5159,11 +5171,11 @@ func _seat_v2(i: int, focus: int) -> Control:
 					rolled_in += 1
 				else:
 					waiting += 1
-	var per: int = int(floor((c.dice.size.x + 3.0) / 27.0))
-	var dpt := 24.0
-	if faces.size() + waiting > per * 2:
-		var need: int = int(ceil((faces.size() + waiting) / 2.0))
-		dpt = floorf((c.dice.size.x - (need - 1) * 3.0) / need)
+	# Stage 11g step 1 (Ben's card after 11f, "A (Rec.)"): one row at RIVAL_D; more than fit are smaller in that row
+	var n_all: int = faces.size() + waiting
+	var dpt := RIVAL_D
+	if n_all > 0 and n_all * RIVAL_D + (n_all - 1) * RIVAL_GAP > c.dice.size.x:
+		dpt = floorf((c.dice.size.x - (n_all - 1) * RIVAL_GAP) / n_all)
 	for j in faces.size():
 		var dd := _die(faces[j], px(dpt))
 		if j >= faces.size() - rolled_in:

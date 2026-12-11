@@ -290,8 +290,9 @@ func test_stage8a() -> void:
 			var g := [top - rim, f.t_from.position.y - foot, f.t_pot.position.y - rim, tw - rim - f.t_pot.end.x, absf(f.t_pot.get_center().y - (top + foot) / 2.0), f.t_dice.position.x - rim, th - rim - f.t_dice.end.y]
 			check("11d2b frames: %s at %d players: the number's ink %.1f from the felt's top (32), the pill %.1f under it (16), POT %.1f from the top and %.1f from the right (32), its middle %.2f off the number's, the dice %.1f from the left and %.1f from the bottom (32); the band under the number (%.1f >= %.1f)" % [dev, n, g[0], g[1], g[2], g[3], g[4], g[5], g[6], f.t_band.position.y, foot],
 				g[0] >= 31.99 and g[1] >= 15.99 and g[2] >= 31.99 and g[3] >= 31.99 and g[4] < 0.01 and g[5] >= 31.99 and g[6] >= 31.99 and f.t_band.position.y >= foot + 15.99)
-	# five dice in one row inside the figures: 49 on the iPhone at 4 players (Stage 11d2b; 55 in 11d2), the SE's tight table 55
-	for pair in [["iphone", 49.0], ["se", 55.0]]:
+	# five dice in one row inside the figures: 49 on the iPhone at 4 players (Stage 11d2b; 55 in 11d2), the SE's tight table 58
+	# (55 until Stage 11g, when its table took the 27 the one row of rival dice frees)
+	for pair in [["iphone", 49.0], ["se", 58.0]]:
 		await table_at(pair[0], 0, [4, 5, 1])
 		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
 

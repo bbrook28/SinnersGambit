@@ -2888,8 +2888,8 @@ func test_layout_b() -> void:
 				bad.append("%s: the score label is not drawn at %d" % [tag, int(f.score_pt)])
 			seen[tag] = [snappedf(wh, 0.1), int(f.score_pt), int(f.die)]
 	TableScreen.fake_device = ""
-	var named: bool = str(seen.get("iphone 2p", [])) == str([108.7, 56, 49]) and str(seen.get("iphone 3p", [])) == str([108.7, 56, 49]) and str(seen.get("iphone_max 2p", [])) == str([118.1, 56, 49]) and str(seen.get("iphone 4p", [])) == str([108.0, 56, 49]) and str(seen.get("se 4p", [])) == str([102.2, 40, 55]) and seen.get("se 2p", [0, 0])[1] == 40
-	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 108.7 (Max 118.1), number 56, dice 49 as at 4p (Stage 11d3, Shorter windows), 4p number 56, dice 49, SE 40 with 4p dice 55 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
+	var named: bool = str(seen.get("iphone 2p", [])) == str([108.7, 56, 49]) and str(seen.get("iphone 3p", [])) == str([108.7, 56, 49]) and str(seen.get("iphone_max 2p", [])) == str([118.1, 56, 49]) and str(seen.get("iphone 4p", [])) == str([108.0, 56, 49]) and str(seen.get("se 4p", [])) == str([102.2, 40, 58]) and seen.get("se 2p", [0, 0])[1] == 40
+	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 108.7 (Max 118.1), number 56, dice 49 as at 4p (Stage 11d3, Shorter windows), 4p number 56, dice 49, SE 40 with 4p dice 58 (Stage 11g: its table 27 taller) (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the
