@@ -29,7 +29,12 @@ const SINS := ["", "", "", ""]   # no Sins: the base rules alone
 
 ## A match with scripted dice and no Sins (so no number is spent on the deal, and no ability acts).
 func game(faces: Array, over := {}):
-	return Rules.new_match(Config.merged(over), Faces.new(faces), SINS)
+	return Rules.new_match(Config.merged(OPEN.merged(over, true)), Faces.new(faces), SINS)
+
+
+## Stage 11d1: round 1 is roll and buy only (cfg.abilities_round 2). The tests of single abilities use them from the first
+## turn, so they play with abilities open from round 1; test_round_two plays the rule as built, as the whole matches do.
+const OPEN := {"abilities_round": 1}
 
 
 func _init() -> void:
@@ -50,15 +55,15 @@ func _init() -> void:
 	test_whisper_rest()
 	test_one_a_turn()
 	test_turn_order()
-	test_tier2()
+	test_round_two()
 	test_once_a_turn()
 	test_spark()
 	test_strike()
-	test_vig()
+	test_tribute()
 	test_deal()
 	test_whisper()
 	test_whisper_best()
-	test_allure()
+	test_charm()
 	test_glance()
 	test_grasp()
 	test_hubris()
@@ -72,8 +77,12 @@ func _init() -> void:
 	test_small_tables()
 	test_grasp_dead_end()
 	test_no_target_dead_end()
-	test_vig_card()
-	test_tithe()
+	test_cards()
+	test_fall_share()
+	test_bite_lead()
+	test_feast_gone()
+	test_whisper_save()
+	test_spark_two()
 	print("game_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
 
@@ -265,7 +274,7 @@ func test_win() -> void:
 func test_final_round() -> void:
 	# the seats here jump from 940 or 900 past 500 and 750 on one roll: the Master's tithe (test_tithe) is off, so the
 	# scripted dice are the rolls'
-	var off := {"tithe_at": []}
+	var off := {}
 	# seat 0 reaches 1000; seat 2 passes it later in the same round: seat 2 wins
 	var s = game([6, 1, 1,  1, 1, 4,  6, 6, 6,  1, 1, 4], off)
 	s.seats[0].points = 940
@@ -319,7 +328,7 @@ func test_final_round() -> void:
 	play(s, 3)
 	check("below 1000 at the end of the round: no winner, play goes on into round 2", s.winner == -1 and s.round_number == 2 and s.turn == 0 and s.phase == Rules.FATE)
 	# 2 players: the same rule
-	s = Rules.new_match(Config.merged({"seats": 2, "tithe_at": []}), Faces.new([6, 1, 1,  4, 1, 1]), ["", ""])
+	s = Rules.new_match(Config.merged({"abilities_round": 1, "seats": 2}), Faces.new([6, 1, 1,  4, 1, 1]), ["", ""])
 	s.seats[0].points = 940
 	play(s)
 	check("2 players: 1000 is not a win on the spot", s.winner == -1 and Rules.final_leader(s) == 0)
@@ -338,7 +347,7 @@ func test_free_attacks() -> void:
 	var r: Dictionary = Rules.use(s, "strike", {"target": 1, "choice": "points"})
 	check("a free Strike costs nothing and says so", r.get("free", false) and s.seats[0].points == 400 and s.seats[1].points == 450)
 	check("the leader pays as usual", not Rules.free_attack(s, 1, "strike") and not Rules.free_attack(s, 1, "bite"))
-	check("Cut a Deal and the Tier 1 abilities are never free", not Rules.free_attack(s, 0, "deal") and not Rules.free_attack(s, 0, "spark") and not Rules.free_attack(s, 0, "allure"))
+	check("Cut a Deal and the Tier 1 abilities are never free", not Rules.free_attack(s, 0, "deal") and not Rules.free_attack(s, 0, "spark") and not Rules.free_attack(s, 0, "charm"))
 	s = sg(["gluttony", "", "", ""], [4, 1, 1])
 	Rules.add_points(s, 0, 360)
 	Rules.add_points(s, 1, 700)
@@ -347,7 +356,7 @@ func test_free_attacks() -> void:
 	Rules.add_points(s, 1, 300)
 	check("in the final round it is free for everyone, the leader too", Rules.final_leader(s) == 1 and Rules.free_attack(s, 0, "bite") and Rules.free_attack(s, 1, "superiority"))
 	r = Rules.use(s, "bite", {"target": 1})
-	check("a free Bite steals 20 and pays nothing", r.get("free", false) and s.seats[0].points == 420 and s.seats[1].points == 980)
+	check("a free Bite pays nothing and, 600 behind, steals the most, 50", r.get("free", false) and s.seats[0].points == 450 and s.seats[1].points == 950)
 	s = sg(["sloth", "", "", ""], [4, 1, 1])
 	Rules.add_points(s, 0, 360)
 	Rules.add_points(s, 1, 500)
@@ -387,19 +396,6 @@ func test_one_a_turn() -> void:
 	Rules.pass_turn(s)
 	rolled(s)
 	check("Spark of Rage on Player 2's turn is allowed after Wrath used Vengeful Strike on Wrath's own", not Rules.use(s, "spark", {"by": 0, "target": 1, "index": 0}).is_empty())
-	# Allure: only on two players who share a die value
-	s = sg(["lust", "", "", ""])
-	Rules.add_points(s, 0, 400)
-	s.seats[1].last_roll = [6, 5, 4]
-	s.seats[2].last_roll = [3, 2, 1]
-	s.seats[3].last_roll = [1, 1, 2]
-	s.seats[0].last_roll = [4, 4, 4]
-	s.phase = Rules.GAMBIT
-	check("only the pair that shares a value is offered", Rules.allure_pairs(s, 0) == [[2, 3]])
-	check("a pair with no value in common is refused, and says why", Rules.block(s, "allure", {"a": 1, "b": 2}) == "They share no die value." and Rules.block(s, "allure", {"a": 2, "b": 3}) == "")
-	s.seats[3].last_roll = [6, 6, 6]
-	s.seats[1].last_roll = [5, 5, 4]
-	check("when no two share a value the button is off with the reason", Rules.block(s, "allure") == Rules.NO_SHARED)
 	# Glance in Purgatory takes a low die, and so frees you
 	s = sg(["", "envy", "", ""], [6, 3, 1,  1, 1, 1,  4, 4, 4,  4, 4, 4,  6, 3, 1,  5, 6])
 	play(s)
@@ -437,7 +433,7 @@ func test_whisper_rest() -> void:
 	play(s, 3)
 	Rules.roll(s)
 	check("and on the turn after it is open again", s.phase == Rules.SWAP and Rules.block(s, "whisper", {"mine": 0, "target": 1, "theirs": 0}) == "")
-	check("the card says so", Sins.card("whisper").text.contains("Not two turns running"))
+	check("the card says so", Sins.card("whisper").text.contains("Not two turns in a row"))
 
 
 func test_win_only_on_your_own_fate_phase() -> void:
@@ -476,11 +472,9 @@ func test_turn_order() -> void:
 
 ## A match with these Sins and scripted dice (past the script every die shows 4: a roll of three scores 120).
 func sg(sins: Array, faces: Array = [], over := {}):
-	return Rules.new_match(Config.merged(over), Faces.new(faces), sins)
+	return Rules.new_match(Config.merged(OPEN.merged(over, true)), Faces.new(faces), sins)
 
 
-## The Master's tithe off, for a test whose scripted dice must all go to rolls while a seat passes 500 (test_tithe has it).
-const NO_TITHE := {"tithe_at": []}
 
 
 ## The player whose turn it is rolls (Lust scores without swapping) and passes; n times.
@@ -499,17 +493,30 @@ func rolled(s) -> void:
 		Rules.settle(s)
 
 
-func test_tier2() -> void:
-	var s = sg(["gluttony", "", "", ""])
+## Stage 11d1 (Ben's card "Abilities open from round 2 (Rec.)", and 11c's "both abilities open in round 2"): round 1 is
+## roll and buy only; from round 2 both abilities work, whatever the points (the 350-point gate is gone).
+func test_round_two() -> void:
+	var s = Rules.new_match(Config.merged({}), Faces.new([6, 6, 6,  1, 1, 1]), ["gluttony", "greed", "sloth", "wrath"])
+	check("abilities open in round 2 as built", int(Config.DEFAULTS.abilities_round) == 2 and not Config.DEFAULTS.has("tier2_at"))
 	rolled(s)
-	check("Tier 2 is shut below 350, and says so", Rules.block(s, "bite", {"target": 1}).contains("350") and Rules.use(s, "bite", {"target": 1}).is_empty())
-	Rules.add_points(s, 0, 230)
-	check("reaching 350 opens Tier 2", s.seats[0].points == 350 and s.seats[0].tier2 and Rules.block(s, "bite", {"target": 1}) == "")
-	Rules.add_points(s, 0, -300)
-	check("it stays open after dropping below 350", s.seats[0].points == 50 and Rules.block(s, "bite", {"target": 1}) == "")
+	check("round 1: Feast and Bite are refused, and say why", Rules.block(s, "feast", {"index": 0}) == Rules.asleep_text(s.cfg)
+		and Rules.block(s, "bite") == Rules.asleep_text(s.cfg) and Rules.use(s, "feast", {"index": 0}).is_empty())
+	check("round 1: buying is allowed", Rules.buy(s, 1))
+	Rules.pass_turn(s)
+	rolled(s)
+	Rules.pass_turn(s)
+	var r: Dictionary = Rules.roll(s)
+	check("round 1: Slow Drip pays nothing (the Sins sleep)", not r.drip and r.scored == 120 and s.seats[2].points == 120)
+	Rules.pass_turn(s)
+	rolled(s)
+	check("round 1: Spark of Rage on another turn is refused", Rules.block(s, "spark", {"by": 3, "target": 0, "index": 0}) == Rules.asleep_text(s.cfg))
+	Rules.pass_turn(s)
+	check("round 2 begins", s.round_number == 2)
+	rolled(s)
+	check("round 2: Voracious Bite opens at %d points, no gate" % s.seats[0].points, s.seats[0].points < 350 and Rules.block(s, "bite", {"target": 1}) == "")
+	check("round 2: so does Feast", Rules.block(s, "feast", {"index": 0}) == "")
 	check("at most once a turn", not Rules.use(s, "bite", {"target": 1}).is_empty() and Rules.block(s, "bite", {"target": 2}) == "Already used this turn.")
-	Rules.add_points(s, 0, -1000)
-	play(s, 4)
+	s = sg(["gluttony", "", "", ""])
 	rolled(s)
 	Rules.add_points(s, 0, -1000)
 	Rules.add_points(s, 0, 10)
@@ -522,7 +529,7 @@ func test_tier2() -> void:
 func test_once_a_turn() -> void:
 	# each ability with a button: used once, then refused with the reason, then free again on the next turn
 	var cases := [["wrath", "spark", {"target": 1, "index": 0}], ["wrath", "strike", {"target": 1, "choice": "points"}],
-		["greed", "deal", {"target": 1, "choice": "points"}], ["lust", "allure", {"a": 1, "b": 2, "pick_a": 0, "pick_b": 1}],
+		["greed", "deal", {"target": 1, "choice": "points"}], ["lust", "charm", {"target": 1}],
 		["envy", "grasp", {"key": "feast", "index": 0}], ["pride", "superiority", {}], ["gluttony", "feast", {"index": 0}],
 		["gluttony", "bite", {"target": 1}], ["sloth", "aura", {"target": 1}]]
 	var bad := []
@@ -553,8 +560,8 @@ func test_once_a_turn() -> void:
 	s = sg(["", "envy", "", ""], [6, 1, 1])
 	play(s)
 	Rules.use(s, "glance", {"target": 0, "index": 0})
-	check("Green-Eyed Glance twice before one roll", Rules.block(s, "glance") == "Already used this turn." and s.seats[1].glance == 6)
-	s = sg(["", "lust", "", ""], [6, 5, 1,  1, 2, 3])
+	check("Green-Eyed Glance twice before one roll", Rules.block(s, "glance") == "Already used this turn." and s.seats[1].glance == 5)
+	s = sg(["", "lust", "", ""], [6, 5, 1,  1, 2, 4])
 	play(s)
 	Rules.roll(s)
 	Rules.use(s, "whisper", {"mine": 0, "target": 0, "theirs": 0})
@@ -576,11 +583,6 @@ func test_once_a_turn() -> void:
 	play(s, 2)
 	rolled(s)
 	check("and on Wrath's next turn it can be used", Rules.block(s, "spark", {"target": 1, "index": 1}) == "")
-	# the passives are unchanged
-	s = sg(["", "greed", "", ""], [6, 6, 6])
-	rolled(s)
-	Rules.buy(s, 1)
-	check("The Vig pays for the die, as before", s.seats[1].points == 20)
 	# not the same target twice running still holds
 	s = sg(["gluttony", "", "", ""])
 	Rules.add_points(s, 0, 400)
@@ -662,22 +664,33 @@ func test_strike() -> void:
 	check("a loss stops at 0: a target on 20 loses 20", s.seats[1].points == 0)
 
 
-func test_vig() -> void:
-	var s = sg(["", "greed", "", ""], [6, 6, 6])
+## Tribute (Stage 11d1, Ben's card "A fifth of others' ability gains (Rec.)"; it replaced The Vig): when another player
+## gains points from an ability, Greed gains a fifth, to the nearest 10, from nowhere.
+func test_tribute() -> void:
+	var s = sg(["gluttony", "greed", "", ""], [6, 6, 6])
 	rolled(s)
 	Rules.buy(s, 1)
-	check("The Vig: an opponent buys a die for 50, Greed gains 20 of it", s.seats[1].points == 20 and s.seats[0].points == 130)
-	Rules.pass_turn(s)
+	check("a die bought pays Greed nothing now", s.seats[1].points == 0 and s.seats[0].points == 130)
+	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
+	check("Feast's 90: Greed gains 20 (a fifth of 90 is 18), and Gluttony keeps all 90", r.tribute == {"seat": 1, "gain": 20} and s.seats[1].points == 20 and s.seats[0].points == 220)
+	check("Tribute is never a button", Rules.block(s, "tribute", {"by": 1}) != "")
+	# a Bite's gain is net of its cost: 20 stolen for 20 is no gain
+	s = sg(["gluttony", "greed", "", ""])
 	rolled(s)
-	var before: int = s.seats[1].points
-	Rules.buy(s, 1)
-	check("Greed's own die pays no Vig", s.seats[1].points == before - 50)
-	s = sg(["", "greed", "", ""], [6, 6, 6])
+	s.seats[2].points = 120   # level with Gluttony: no lead, a plain 20
+	r = Rules.use(s, "bite", {"target": 2})
+	check("a Bite that steals 20 for 20 pays no Tribute", r.stolen == 20 and r.tribute.is_empty() and s.seats[1].points == 0)
+	# Greed's own gains pay Greed nothing; in Purgatory nothing either
+	s = sg(["sloth", "greed", "", ""], [4, 1, 2,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 1, 2])
 	s.seats[1].purgatory = true
-	rolled(s)
-	Rules.buy(s, 1)
-	check("in Purgatory The Vig is off", s.seats[1].points == 0)
-	check("The Vig is never a button", Rules.block(s, "vig", {"by": 1}) != "")
+	r = Rules.roll(s)
+	check("in Purgatory Tribute is off (Slow Drip paid Sloth 40)", r.drip and r.tribute.is_empty() and s.seats[1].points == 0)
+	s.seats[1].purgatory = false
+	Rules.pass_turn(s)
+	play(s, 3)
+	r = Rules.roll(s)
+	check("Slow Drip's 40 pays Greed 10 (a fifth of 40 is 8)", r.drip and r.tribute == {"seat": 1, "gain": 10} and s.seats[1].points >= 10)
+	check("the rounding: 25 pays 10, 24 pays 0", Rules.round10(5.0) == 10 and Rules.round10(4.8) == 0 and Rules.round10(24.0) == 20)
 
 
 func test_deal() -> void:
@@ -707,15 +720,16 @@ func test_deal() -> void:
 
 
 func test_whisper() -> void:
-	# seat 0 rolls 6,5,1 (110); Lust rolls 1,2,3
+	# seat 0 rolls 6,5,1 (110); Lust, on 100, rolls 1,2,3
 	var s = sg(["", "lust", "", ""], [6, 5, 1,  1, 2, 3,  1, 2, 3])
 	play(s)
+	Rules.add_points(s, 1, 100)
 	var r: Dictionary = Rules.roll(s)
-	check("Lust's roll waits before scoring when a swap can be made", r.get("pending", false) and s.phase == Rules.SWAP and s.seats[1].points == 0)
+	check("Lust's roll waits before scoring when a swap can be made", r.get("pending", false) and s.phase == Rules.SWAP and s.seats[1].points == 100)
 	check("their die must be higher", Rules.use(s, "whisper", {"mine": 1, "target": 0, "theirs": 2}).is_empty())
 	r = Rules.use(s, "whisper", {"mine": 0, "target": 0, "theirs": 0})
 	check("Whisper of Desire: Lust's 1 for their 6", r.get("ok", false) and s.seats[1].last_roll == [6, 2, 3] and s.seats[0].last_roll == [1, 5, 1])
-	check("then the roll is scored: not Purgatory, 60", not s.seats[1].purgatory and s.seats[1].points == 60 and s.phase == Rules.GAMBIT and r.scored == 60)
+	check("then the roll is scored: not Purgatory, 60, and the swap that saved it cost 50 (Stage 11d1)", not s.seats[1].purgatory and s.seats[1].points == 110 and s.phase == Rules.GAMBIT and r.scored == 60 and r.saved)
 	check("the other player keeps what they scored", s.seats[0].points == 110)
 	s = sg(["", "lust", "", ""], [6, 5, 1,  1, 2, 3])
 	play(s)
@@ -728,7 +742,7 @@ func test_whisper() -> void:
 	check("after scoring it is too late", Rules.block(s, "whisper") == "Before scoring.")
 	# Ben, 2026-11-26: a swap is refused if it is what takes the player to 1000 or more
 	var cross: String = Rules.whisper_cross_text(Config.DEFAULTS)
-	check("the reason names the goal", cross.contains("1000") and Sins.card("whisper").text.contains("take you to %d" % int(Config.DEFAULTS.win)))
+	check("the reason names the goal", cross.contains("1000") and Sins.card("whisper").text.contains("Not to reach %d" % int(Config.DEFAULTS.win)))
 	# seat 0 shows 6,5,1; Lust on 900 rolls 4,1,1: 940 as it is, 1000 with the 6, 990 with the 5
 	s = sg(["", "lust", "", ""], [6, 5, 1,  4, 1, 1])
 	play(s)
@@ -794,33 +808,34 @@ func test_whisper_best() -> void:
 	check("whisper_best: the 6 would make 1000, so the 1 for the 5", Rules.whisper_best(s, 1, 0) == [1, 1])
 
 
-func test_allure() -> void:
-	var s = sg(["lust", "", "", ""], [4, 4, 4])
-	Rules.add_points(s, 0, 400)
-	rolled(s)
-	check("the chosen players must have rolled", Rules.block(s, "allure", {"a": 1, "b": 2}) == "They have not rolled yet.")
-	Rules.pass_turn(s)
-	s.rng.queue = [5, 5, 2,  5, 3, 3,  4, 4, 4,  1, 1, 4]
-	play(s, 3)
+## Charm (Stage 11d1, Ben's card "Charm + Whisper costs 50 to save (Rec.)"; it replaced Entangling Allure): the player
+## picked lends Lust a die for her next turn, cost 30, not the same player twice running, not from a player on 2 dice.
+func test_charm() -> void:
+	var s = sg(["lust", "", "", ""])
+	Rules.add_points(s, 0, 200)
+	play(s, 4)
 	rolled(s)
 	var before: int = s.seats[0].points
-	check("two different other players", Rules.block(s, "allure", {"a": 1, "b": 1}) != "" and Rules.block(s, "allure", {"a": 0, "b": 1}) != "")
-	var r: Dictionary = Rules.use(s, "allure", {"a": 1, "b": 2, "pick_a": 2, "pick_b": 0})
-	check("Entangling Allure costs 10", r.get("ok", false) and s.seats[0].points == before - 10)
-	check("a 2 and a 5 do not match: they swap", not r.match and s.seats[1].last_roll == [5, 5, 5] and s.seats[2].last_roll == [2, 3, 3])
-	check("the swap changes no one's points", s.seats[1].points == 100 and s.seats[2].points == 50)
+	var r: Dictionary = Rules.use(s, "charm", {"target": 1})
+	check("Charm costs 30 and Player 2 lends Lust a die", r.get("ok", false) and s.seats[0].points == before - 30 and s.seats[0].dice == 4 and s.seats[0].held == 1 and s.seats[1].dice == 2)
+	check("the die is Lust's for her next turn", s.loans.size() == 1 and int(s.loans[0].left) == 1)
 	Rules.pass_turn(s)
 	play(s, 3)
-	s.seats[1].last_roll = [5, 5, 2]
-	s.seats[2].last_roll = [5, 3, 3]
+	Rules.roll(s)
+	check("she rolls it on her next turn", s.seats[0].last_roll.size() == 4)
+	check("not the same player twice running", Rules.block(s, "charm", {"target": 1}) == "Not the same target twice running.")
+	check("not from a player on 2 dice (Player 2 is on 2 until it comes back)", s.seats[1].dice == 2 and Rules.block(s, "charm", {"target": 2}) == "")
+	Rules.pass_turn(s)
+	check("it goes back at the end of that turn", s.seats[0].dice == 3 and s.seats[1].dice == 3 and s.loans.is_empty())
+	s = sg(["lust", "", "", ""])
+	Rules.add_points(s, 0, 200)
+	s.seats[2].dice = 2
 	rolled(s)
-	r = Rules.use(s, "allure", {"a": 1, "b": 2, "pick_a": 0, "pick_b": 0, "take": 2})
-	check("a 5 and a 5 match: Lust takes one of them, to keep", r.get("ok", false) and r.match and r.take == 2 and s.seats[0].dice == 4 and s.seats[2].dice == 2 and s.seats[2].last_roll == [3, 3] and s.seats[1].dice == 3)
-	check("still 18 dice in all", Rules.total_dice(s) == 18)
-	s.seats[0].used_t2 = false
-	s.seats[0].used = {}
-	s.seats[1].last_roll = [5, 5, 3]   # 0.27.0: the two must share a value to be chosen at all
-	check("a player on 2 dice cannot have theirs taken", Rules.block(s, "allure", {"a": 1, "b": 2, "take": 2}).contains("below 2"))
+	check("a player on 2 dice cannot lend one", Rules.block(s, "charm", {"target": 2}).contains("below 2"))
+	s.seats[1].sin = "pride"
+	s.seats[1].armed = true
+	r = Rules.use(s, "charm", {"target": 1})
+	check("Charm targets: an armed Pride makes Lust lose 20", r.superiority == [1])
 
 
 func test_glance() -> void:
@@ -830,19 +845,19 @@ func test_glance() -> void:
 	check("only before your own roll", Rules.block(s, "glance", {"by": 1, "target": 0, "index": 0}) == "Not your turn.")
 	Rules.pass_turn(s)
 	var r: Dictionary = Rules.use(s, "glance", {"target": 0, "index": 0})
-	check("Green-Eyed Glance copies an opponent's 6", r.get("ok", false) and r.face == 6)
+	check("Green-Eyed Glance copies an opponent's 6", r.get("ok", false) and r.seen == 6 and r.face == 5)
 	r = Rules.roll(s)
-	check("the copied 6 stands in for one die, which is not rolled: two dice rolled, three shown", s.seats[1].last_roll == [1, 2, 6] and r.faces.size() == 3 and r.glance == 6
-		and s.rng.queue.is_empty() and s.seats[1].points == 60 and not s.seats[1].purgatory and s.seats[1].dice == 3)
+	check("the copied 6, one pip less, stands in for one die, which is not rolled: two dice rolled, three shown", s.seats[1].last_roll == [1, 2, 5] and r.faces.size() == 3 and r.glance == 5
+		and s.rng.queue.is_empty() and s.seats[1].points == 50 and not s.seats[1].purgatory and s.seats[1].dice == 3)
 	check("the opponent's die is untouched", s.seats[0].last_roll == [6, 1, 1])
 	Rules.pass_turn(s)
 	play(s, 3)
 	# Stage 10c (Ben, 2026-12-08, card "Glance with no rest (Rec.)"): no rest
 	check("on the turn after a use it is open again: no rest since Stage 10c", Rules.block(s, "glance") == "")
 	r = Rules.use(s, "glance", {})
-	check("used on two turns running, it copies again (Player 1 now shows 4s)", r.get("ok", false) and r.face == 4 and s.seats[1].glance == 4)
+	check("used on two turns running, it copies again (Player 1 now shows 4s, copied as 3s)", r.get("ok", false) and r.face == 3 and s.seats[1].glance == 3)
 	Rules.roll(s)
-	check("that turn two dice are rolled and the copy is the third", s.seats[1].last_roll.size() == 3 and s.seats[1].last_roll[2] == 4 and s.seats[1].dice == 3)
+	check("that turn two dice are rolled and the copy is the third", s.seats[1].last_roll.size() == 3 and s.seats[1].last_roll[2] == 3 and s.seats[1].dice == 3)
 	check("after the roll it is too late", Rules.block(s, "glance", {"target": 0}) == "Before you roll.")
 	Rules.add_points(s, 1, 400)
 	s.seats[1].used = {}   # Glance was this turn's one ability (no rest since Stage 10c); clear it to ask Grasp alone
@@ -865,14 +880,14 @@ func test_glance() -> void:
 	play(s)
 	Rules.use(s, "glance", {"target": 0, "index": 0})
 	r = Rules.roll(s)
-	check("on 2 dice one is rolled and the other is the copy", s.seats[1].last_roll == [2, 6] and s.seats[1].points == 60)
+	check("on 2 dice one is rolled and the other is the copy", s.seats[1].last_roll == [2, 5] and s.seats[1].points == 50)
 	# 0.27.0: Glance takes the highest die itself, whatever is asked for
 	s = sg(["", "envy", "", ""], [6, 1, 1,  1, 2])
 	play(s)
 	r = Rules.use(s, "glance", {"target": 0, "index": 1})
-	check("Glance takes the highest die shown, the 6, not the 1 asked for", r.get("face", 0) == 6 and s.seats[1].glance == 6)
+	check("Glance takes the highest die shown, the 6 (copied as a 5), not the 1 asked for", r.get("seen", 0) == 6 and r.get("face", 0) == 5 and s.seats[1].glance == 5)
 	# two players: the same rule
-	s = Rules.new_match(Config.merged({"seats": 2}), Faces.new([6, 1, 1,  1, 2]), ["", "envy"])
+	s = Rules.new_match(Config.merged({"abilities_round": 1, "seats": 2}), Faces.new([6, 1, 1,  1, 2]), ["", "envy"])
 	play(s)
 	Rules.use(s, "glance", {"target": 0, "index": 0})
 	play(s, 2)
@@ -920,7 +935,7 @@ func test_grasp() -> void:
 	rolled(s)
 	r = Rules.use(s, "grasp", {"key": "drip"})
 	check("a copied Slow Drip: Envy scored 40 this turn and gains 40", r.get("ok", false) and s.seats[1].points == 440 + 40 - 20)
-	s = sg(["wrath", "envy", "", "lust"], [6, 5, 1,  4, 4, 4,  4, 4, 4,  2, 2, 4], NO_TITHE)
+	s = sg(["wrath", "envy", "", "lust"], [6, 5, 1,  4, 4, 4,  4, 4, 4,  2, 2, 4], {})
 	play(s)
 	play(s, 2)
 	Rules.roll(s)
@@ -1030,8 +1045,8 @@ func test_feast() -> void:
 	rolled(s)
 	check("the die must show 4, 5 or 6", Rules.use(s, "feast", {"index": 2}).is_empty())
 	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
-	check("Feast: the 6 goes to the supply for 90", r.get("ok", false) and r.gain == 90 and s.seats[0].points == 190 and s.seats[0].dice == 2 and s.supply == 7 and s.seats[0].last_roll == [4, 1])
-	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("gain %d." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("Not two turns running"))
+	check("Feast: the 6 leaves the game for 90 (Stage 11d1: not to the supply)", r.get("ok", false) and r.gain == 90 and s.seats[0].points == 190 and s.seats[0].dice == 2 and s.supply == 6 and s.gone == 1 and s.seats[0].last_roll == [4, 1])
+	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("gain %d." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("Not two turns in a row"))
 	check("still 18 dice in all", Rules.total_dice(s) == 18)
 	check("once a turn", Rules.block(s, "feast") == "Already used this turn.")
 	Rules.buy(s, 1)
@@ -1039,7 +1054,7 @@ func test_feast() -> void:
 	play(s, 3)
 	rolled(s)
 	check("on the turn after a Feast it is refused, with the reason, and nothing changes", s.seats[0].dice == 3 and Rules.block(s, "feast") == Rules.TWO_RUNNING and Rules.block(s, "feast", {"index": 0}) == Rules.TWO_RUNNING
-		and Rules.use(s, "feast", {"index": 0}).is_empty() and s.seats[0].dice == 3 and s.supply == 6)
+		and Rules.use(s, "feast", {"index": 0}).is_empty() and s.seats[0].dice == 3 and s.supply == 5)
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
@@ -1049,7 +1064,7 @@ func test_feast() -> void:
 	rolled(s)
 	check("no one goes below 2 dice", Rules.block(s, "feast").contains("below 2") and Rules.use(s, "feast", {"index": 0}).is_empty())
 	# two players: the same rest, two of your own turns
-	s = Rules.new_match(Config.merged({"seats": 2}), Faces.new([]), ["gluttony", ""])
+	s = Rules.new_match(Config.merged({"abilities_round": 1, "seats": 2}), Faces.new([]), ["gluttony", ""])
 	var got := []
 	for turn in 4:
 		s.seats[0].dice = 3
@@ -1104,7 +1119,7 @@ func test_drip() -> void:
 
 func test_aura() -> void:
 	# Sloth rolls 4,4,4; seat 1's first die is rolled twice (6 then 2), then 5, 5
-	var s = sg(["sloth", "", "", ""], [4, 4, 4,  6, 2, 5, 5], NO_TITHE)
+	var s = sg(["sloth", "", "", ""], [4, 4, 4,  6, 2, 5, 5], {})
 	Rules.add_points(s, 0, 400)
 	rolled(s)
 	var r: Dictionary = Rules.use(s, "aura", {"target": 1})
@@ -1121,7 +1136,7 @@ func test_aura() -> void:
 ## Two players (Ben, 2026-11-26): the same game with two seats. Two readings change with one opponent: "twice running"
 ## means two of your turns running, and Entangling Allure is between Lust and the other player.
 func test_two_players() -> void:
-	var two: Dictionary = Config.merged({"seats": 2})
+	var two: Dictionary = Config.merged({"abilities_round": 1, "seats": 2})
 	var s = Rules.new_match(two, Faces.new([]), ["", ""])
 	check("2 players: 2 seats, 3 dice each, 6 spare, 12 dice in all", s.seats.size() == 2 and s.seats[1].dice == 3 and s.supply == 6 and Rules.total_dice(s) == 12)
 	play(s, 2)
@@ -1169,51 +1184,23 @@ func test_two_players() -> void:
 		Rules.pass_turn(s)
 	check("2 players: Jealous Grasp is refused on the turn after a copy, and open again on the one after (%s)" % [seen],
 		seen[0] == "" and seen[1] == "" and seen[2] == Rules.TWO_RUNNING and seen[3] != "" and seen[4] == "" and seen[5] == "")
-	# Entangling Allure: Lust and the other player each pick one of their own dice
-	s = Rules.new_match(Config.merged({"seats": 2, "tithe_at": []}), Faces.new([4, 4, 4,  5, 5, 2,  4, 5, 1]), ["lust", ""])
+	# Charm at two players: "not the same player twice running" is two of Lust's turns running
+	s = Rules.new_match(Config.merged({"abilities_round": 1, "seats": 2}), Faces.new([]), ["lust", ""])
 	Rules.add_points(s, 0, 400)
 	rolled(s)
-	check("2 players: the other player must have rolled", Rules.block(s, "allure", {"a": 0, "b": 1}) == "They have not rolled yet.")
+	var r: Dictionary = Rules.use(s, "charm", {"target": 1})
+	check("2 players: Charm borrows the other player's die", r.get("ok", false) and s.seats[0].dice == 4)
 	Rules.pass_turn(s)
 	play(s)
 	rolled(s)
-	check("2 players: Entangling Allure is between Lust and the other player", Rules.block(s, "allure", {"a": 0, "b": 1}) == "" and Rules.block(s, "allure", {"a": 1, "b": 1}) != "")
-	var before: int = s.seats[0].points
-	var theirs: int = s.seats[1].points
-	var r: Dictionary = Rules.use(s, "allure", {"a": 0, "b": 1, "pick_a": 0, "pick_b": 2})
-	check("2 players: a 4 and a 2 do not match: the two dice swap", r.get("ok", false) and not r.match and s.seats[0].last_roll == [2, 5, 1] and s.seats[1].last_roll == [5, 5, 4])
-	check("2 players: it costs 10 and the swap changes no one's points", s.seats[0].points == before - 10 and s.seats[1].points == theirs)
+	check("2 players: Charm is refused on Lust's next turn", Rules.block(s, "charm", {"target": 1}) == Rules.TWO_RUNNING)
 	Rules.pass_turn(s)
 	play(s)
 	rolled(s)
-	s.seats[0].last_roll = [5, 4, 4]
-	s.seats[1].last_roll = [5, 3, 3]
-	check("2 players: Lust never takes their own die", Rules.block(s, "allure", {"a": 0, "b": 1, "take": 0}) != "")
-	r = Rules.use(s, "allure", {"a": 0, "b": 1, "pick_a": 0, "pick_b": 0})
-	check("2 players: a 5 and a 5 match: Lust takes the other player's die, to keep", r.get("ok", false) and r.match and r.take == 1 and s.seats[0].dice == 4 and s.seats[1].dice == 2
-		and s.seats[1].last_roll == [3, 3] and s.seats[0].last_roll == [5, 4, 4] and Rules.total_dice(s) == 12)
-	s.seats[0].used_t2 = false
-	s.seats[0].used = {}
-	s.seats[1].last_roll = [5, 3]
-	r = Rules.use(s, "allure", {"a": 0, "b": 1, "pick_a": 0, "pick_b": 0})
-	check("2 players: a match with the other player on 2 dice takes nothing", r.get("ok", false) and r.match and r.take == -1 and s.seats[0].dice == 4 and s.seats[1].dice == 2)
-	# only the other player is targeted: an armed Pride makes Lust lose 20 once, and Lust does not target themselves
-	s = Rules.new_match(two, Faces.new([]), ["lust", "pride"])
-	Rules.add_points(s, 0, 400)
-	play(s, 2)
-	rolled(s)
-	s.seats[1].armed = true
-	r = Rules.use(s, "allure", {"a": 0, "b": 1, "pick_a": 0, "pick_b": 0})
-	check("2 players: Entangling Allure targets the other player only", r.superiority == [1])
-	# at a bigger table nothing changed
-	s = sg(["lust", "", "", ""])
-	Rules.add_points(s, 0, 400)
-	play(s, 4)
-	rolled(s)
-	check("3 or more players: Lust is still not one of the two", Rules.block(s, "allure", {"a": 0, "b": 1}) == "Choose two other players.")
+	check("2 players: and open on the one after", Rules.block(s, "charm", {"target": 1}) == "")
 	for key in Sins.TWO:
 		check("2 players: the %s card has its own words" % key, Sins.text(key, 2) == Sins.TWO[key] and Sins.text(key, 3) == Sins.card(key).text and Sins.text(key, 2) != Sins.card(key).text)
-	check("2 players: the other cards are unchanged", Sins.text("feast", 2) == Sins.card("feast").text and Sins.TWO.size() == 5)
+	check("2 players: the other cards are unchanged", Sins.text("feast", 2) == Sins.card("feast").text and Sins.TWO.size() == 6)
 
 
 ## Jealous Grasp with no copy chosen yet is open only if at least one ability seen this round can be copied now
@@ -1249,7 +1236,7 @@ func test_grasp_dead_end() -> void:
 ## An ability that needs a target, asked with no target yet, is open only if at least one player can be picked
 ## (0.31.0 audit: at 2 players Strike, Cut a Deal and Bite stayed live the turn after a use, with no one to pick).
 func test_no_target_dead_end() -> void:
-	var two: Dictionary = Config.merged({"seats": 2})
+	var two: Dictionary = Config.merged({"abilities_round": 1, "seats": 2})
 	var bad := []
 	for c in [["wrath", "strike", {"target": 1, "choice": "points"}], ["greed", "deal", {"target": 1, "choice": "points"}], ["gluttony", "bite", {"target": 1}]]:
 		var s = Rules.new_match(two, Faces.new([]), [c[0], ""])
@@ -1294,11 +1281,15 @@ func test_no_target_dead_end() -> void:
 	check("one player who can pay opens it", Rules.block(s, "deal") == "")
 
 
-## The Vig's card says what the rules do: nothing while Greed is in Purgatory (requirement 59).
-func test_vig_card() -> void:
-	var text: String = Sins.card("vig").text
-	check("The Vig's card (%s)" % text, text == "When another player buys a die, %d of its price goes to you. Not in Purgatory." % int(Config.DEFAULTS.vig))
-	check("docs/step1-rules.md has the same words", FileAccess.get_file_as_string("res://docs/step1-rules.md").contains("**The Vig:** " + text))
+## The cards' words (Stage 11d1: Stage 11c's rewrite, the free line on the four attacks).
+func test_cards() -> void:
+	var text: String = Sins.card("tribute").text
+	check("Tribute's card (%s)" % text, text.contains("a fifth as much, to the nearest 10") and int(Config.DEFAULTS.tribute_part) == 5)
+	for key in Rules.FREE_KEYS:
+		check("%s's card says when it is free" % key, Sins.card(key).text.ends_with(Sins.FREE_LINE) and (not Sins.TWO.has(key) or Sins.TWO[key].ends_with(Sins.FREE_LINE)))
+	check("the other cards do not", not Sins.card("deal").text.contains("Free in") and not Sins.card("charm").text.contains("Free in"))
+	check("the free line's 150 is the rules' (cfg.free_gap)", Sins.FREE_LINE.contains(str(int(Config.DEFAULTS.free_gap))))
+	check("no card names The Vig, Entangling Allure or 350 points", not str(Sins.INFO).contains("Vig") and not str(Sins.INFO).contains("Allure") and not str(Sins.INFO).contains("350"))
 
 
 ## One whole match: seats buy and use abilities (wild) at random, allowed or not. What broke goes in broken.
@@ -1439,84 +1430,83 @@ func _fuzz(s, rng, used: Dictionary) -> void:
 			used["grasp:" + a.key] = true
 
 
-## The Master's tithe (Ben, 2026-12-08, Stage 10b4): the first time a player passes 500, and again 750, one die is rolled
-## at the end of their roll, and a 1, 2 or 3 sends them into Purgatory; their points stay.
-func test_tithe() -> void:
-	check("the tithe as built: at 500 and 750, a 1, 2 or 3 sends you in", Config.DEFAULTS.tithe_at == [500, 750] and int(Config.DEFAULTS.tithe_low) == 3)
-	# 380 + 120 = 500: the Master's die shows 5, nothing happens
-	var s = game([4, 4, 4,  5])
-	s.seats[0].points = 380
+## Purgatory at 70% (Stage 11d1, Ben's card "70%, drop the tithe (Rec.)"): a roll falls when at least 70% of its dice show
+## 1, 2 or 3. The Master's tithe is gone.
+func test_fall_share() -> void:
+	var cfg: Dictionary = Config.merged({})
+	check("fall_pct is 70 and the tithe is gone", int(cfg.fall_pct) == 70 and not cfg.has("tithe_at"))
+	check("3 dice: all 3 low falls, 2 of 3 does not", Rules.falls(cfg, [1, 2, 3]) and not Rules.falls(cfg, [1, 2, 4]))
+	check("4 dice: 3 low falls", Rules.falls(cfg, [1, 2, 3, 6]) and not Rules.falls(cfg, [1, 2, 5, 6]))
+	check("5 dice: 4 low falls, 3 does not", Rules.falls(cfg, [1, 1, 2, 3, 6]) and not Rules.falls(cfg, [1, 2, 3, 5, 6]))
+	check("6 dice: 5 low falls, 4 does not", Rules.falls(cfg, [1, 1, 1, 2, 3, 6]) and not Rules.falls(cfg, [1, 1, 2, 3, 5, 6]))
+	check("2 dice: both low", Rules.falls(cfg, [1, 2]) and not Rules.falls(cfg, [1, 6]))
+	var s = game([1, 2, 3, 6])
+	s.seats[0].dice = 4
 	var r: Dictionary = Rules.roll(s)
-	check("passing 500 rolls the Master's die once: a 5 lets you play on", r.tithe == [{"at": 500, "face": 5, "fell": false}] and not s.seats[0].purgatory and s.phase == Rules.GAMBIT and s.seats[0].points == 500)
-	check("500 is marked as tithed", s.seats[0].tithed == [500])
-	# a 3: into Purgatory, the points kept, the turn over
-	s = game([6, 6, 4,  3])
-	s.seats[0].points = 400
-	r = Rules.roll(s)
-	check("a 3 sends you into Purgatory: the roll's 160 stays, the turn ends", r.tithe == [{"at": 500, "face": 3, "fell": true}] and r.purgatory and s.seats[0].purgatory and s.seats[0].points == 560 and s.phase == Rules.END and r.scored == 160)
-	check("in Purgatory you cannot buy", Rules.max_buy(s) == 0)
-	# each score once a match: the next roll past 500 rolls nothing
-	s = game([4, 4, 4,  4,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1])
-	s.seats[0].points = 400
+	check("4 dice, 3 low: into Purgatory, the 6 scores nothing", r.purgatory and r.scored == 0 and s.seats[0].points == 0 and s.phase == Rules.END)
+	s = game([1, 1, 1, 4,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 1, 1, 6])
+	s.seats[0].dice = 4
 	Rules.roll(s)
 	Rules.pass_turn(s)
-	s.seats[0].points = 450
 	play(s, 3)
 	r = Rules.roll(s)
-	check("500 is tithed once a match: back under it and past it again, no die", r.tithe.is_empty() and not s.seats[0].purgatory and s.seats[0].points == 570)
-	# both scores on one roll: two dice, the second only if the first let you play on
-	s = game([6, 6, 6,  6,  5])
-	s.seats[0].points = 600
-	r = Rules.roll(s)
-	check("from 600 (500 never tithed) to 780: both scores are due, two dice, 500 first", r.tithe == [{"at": 500, "face": 6, "fell": false}, {"at": 750, "face": 5, "fell": false}] and s.seats[0].tithed == [500, 750])
-	s = game([6, 6, 6,  2])
-	s.seats[0].points = 600
-	r = Rules.roll(s)
-	check("the first die sends you in: the 750 waits", r.tithe.size() == 1 and r.tithe[0].fell and s.seats[0].tithed == [500])
-	# the escape roll is never tithed; the next roll is
-	play(s, 0)
+	check("the escape roll is never checked for the share: 3 lows and a 6 free you and score 60", r.escaped and not r.purgatory and r.scored == 60)
+	check("docs/step1-rules.md has no tithe", not FileAccess.get_file_as_string("res://docs/step1-rules.md").contains("The Master's tithe ("))
+
+
+## Voracious Bite (Stage 11d1, Ben's card "Feast 90 + Bite capped (Rec.)"): 20 plus a fifth of the target's lead over
+## Gluttony before the Bite, to the nearest 10, at most 50.
+func test_bite_lead() -> void:
+	var s = sg(["gluttony", "", "", ""])
+	rolled(s)   # Gluttony 120
+	for c in [[120, 20], [220, 40], [245, 50], [500, 50], [10, 10]]:
+		s.seats[1].points = c[0]
+		check("Bite on %d points (Gluttony on 120) takes %d" % c, Rules.bite_steal_for(s, 0, 1) == c[1])
+	s.seats[1].points = 400
+	var r: Dictionary = Rules.use(s, "bite", {"target": 1})
+	check("280 behind (not free): the Bite takes 50 for 20", not r.free and r.stolen == 50 and s.seats[1].points == 350 and s.seats[0].points == 150)
+
+
+## Feast (Stage 11d1): the fed die leaves the game; the supply does not gain it.
+func test_feast_gone() -> void:
+	var s = sg(["gluttony", "", "", ""], [6, 5, 4])
+	rolled(s)
+	var supply: int = s.supply
+	var r: Dictionary = Rules.use(s, "feast", {"index": 2})
+	check("Feast 90: the 4 leaves the game", r.gain == 90 and s.seats[0].dice == 2 and s.supply == supply and s.gone == 1)
+	check("every die is still counted (held, supply, gone)", Rules.total_dice(s) == 18)
+
+
+## Whisper of Desire against a fall (Stage 11d1): a swap that lifts the roll out of it costs 50; any other swap is free.
+func test_whisper_save() -> void:
+	var s = sg(["lust", "", "", ""], [6, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 2, 3])
+	play(s, 4)   # Lust 180; the others roll 4s
+	s.seats[1].last_roll = [6, 2, 2]
+	Rules.roll(s)
+	check("Lust rolls 1, 2, 3 and may swap", s.phase == Rules.SWAP and s.seats[0].last_roll == [1, 2, 3])
+	check("the swap of her 1 for the 6 saves her: it costs 50", Rules.whisper_saves(s, 0, 1, 6) and not Rules.whisper_saves(s, 0, 1, 2))
+	var r: Dictionary = Rules.use(s, "whisper", {"mine": 0, "target": 1, "theirs": 0})
+	check("saved: 180 - 50 + 60 = 190, out of Purgatory", r.saved and not r.purgatory and s.seats[0].points == 190)
+	s = sg(["lust", "", "", ""], [1, 2, 3])
+	s.seats[1].last_roll = [6, 2, 2]
+	Rules.add_points(s, 0, 40)
+	Rules.roll(s)
+	check("with under 50 points the saving swap is refused, and says why", Rules.block(s, "whisper", {"mine": 0, "target": 1, "theirs": 0}) == Rules.whisper_save_text(s.cfg)
+		and Rules.use(s, "whisper", {"mine": 0, "target": 1, "theirs": 0}).is_empty() and s.seats[0].points == 40)
+	s.seats[1].last_roll = [6, 5, 4]
+	check("with only saving swaps to make, Whisper is off and says why", Rules.block(s, "whisper") == Rules.whisper_save_text(s.cfg))
+
+
+## At two players Spark of Rage only on Wrath's own turn, as that turn's one ability (Stage 11d1).
+func test_spark_two() -> void:
+	var s = Rules.new_match(Config.merged({"abilities_round": 1, "seats": 2}), Faces.new([6, 6, 6,  6, 5, 1]), ["", "wrath"])
+	rolled(s)
+	check("2 players: not on the other player's turn", Rules.block(s, "spark", {"by": 1, "target": 0, "index": 0}) == Rules.OWN_TURN_TWO)
 	Rules.pass_turn(s)
-	play(s, 3)
-	s.rng.queue = [1, 4, 4,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6]
-	r = Rules.roll(s)
-	check("the escape roll rolls no tithe, though 750 is still due", r.escaped and r.tithe.is_empty() and not s.seats[0].purgatory)
-	Rules.pass_turn(s)
-	play(s, 3)
-	r = Rules.roll(s)
-	check("the roll after it does: 750 is tithed", r.tithe == [{"at": 750, "face": 6, "fell": false}] and s.seats[0].tithed == [500, 750])
-	# a roll that falls on its own rolls no tithe
-	s = game([1, 2, 3])
-	s.seats[0].points = 700
-	r = Rules.roll(s)
-	check("a roll into Purgatory rolls no tithe", r.purgatory and r.tithe.is_empty() and s.seats[0].tithed.is_empty())
-	# a score passed some other way is tithed at the end of the next roll, even one that scores little
-	s = game([1, 1, 4,  1])
-	Rules.add_points(s, 0, 520)
-	r = Rules.roll(s)
-	check("500 passed by points from elsewhere: tithed at the end of the next roll (a 1: in)", r.tithe == [{"at": 500, "face": 1, "fell": true}] and s.seats[0].purgatory and s.seats[0].points == 560)
-	# Slow Drip counts toward it
-	s = sg(["sloth", "", "", ""], [4, 1, 1,  4])
-	s.seats[0].points = 430
-	r = Rules.roll(s)
-	check("Slow Drip's 40 counts: 430 + 40 + 40 = 510 is tithed", r.drip and r.tithe.size() == 1 and s.seats[0].points == 510)
-	# a won Hubris counts
-	s = sg(["pride", "", "", ""], [6, 1, 1,  4])
-	s.seats[0].points = 400
-	Rules.use(s, "hubris")
-	r = Rules.roll(s)
-	check("a won Hubris counts: 400 + 60 + 80 = 540 is tithed", r.hubris == "won" and r.tithe.size() == 1 and s.seats[0].points == 540)
-	# the final round: a tithe into Purgatory takes you out of the running
-	s = game([6, 6, 6,  4,  1,  4, 1, 1,  4, 1, 1,  4, 1, 1])
-	s.seats[0].points = 900
-	r = Rules.roll(s)
-	check("from 900 to 1080, the 750 die (a 1, after a 4 at 500) sends you in: no final round", s.seats[0].purgatory and s.seats[0].points == 1080 and Rules.final_leader(s) == -1)
-	play(s, 0)
-	Rules.pass_turn(s)
-	play(s, 3)
-	check("and no win at the end of the round", s.winner == -1 and s.phase == Rules.FATE)
-	# none: no tithe at all
-	s = game([6, 6, 6], {"tithe_at": []})
-	s.seats[0].points = 400
-	r = Rules.roll(s)
-	check("with tithe_at empty (the rules before Stage 10b4) no die is rolled", r.tithe.is_empty() and s.seats[0].tithed.is_empty())
-	check("docs/step1-rules.md has the tithe", FileAccess.get_file_as_string("res://docs/step1-rules.md").contains("The Master's tithe"))
+	rolled(s)
+	check("on Wrath's own turn it is allowed", Rules.block(s, "spark", {"target": 0, "index": 0}) == "")
+	Rules.use(s, "spark", {"target": 0, "index": 0})
+	check("and it is the turn's one ability", Rules.block(s, "strike", {"target": 0, "choice": "points"}) == Rules.ONE_A_TURN)
+	s = sg(["", "wrath", "", ""], [6, 6, 6])
+	rolled(s)
+	check("3 or more players: still on any turn", Rules.block(s, "spark", {"by": 1, "target": 0, "index": 0}) == "")

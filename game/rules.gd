@@ -9,8 +9,11 @@
 ## - A die taken "for N full rounds" is rolled by the taker on their next N turns, then goes back to its owner.
 ## - In Purgatory no ability works, the passive ones included, except Green-Eyed Glance (since 0.27.0). A player in
 ##   Purgatory can be a target.
+## - Round 1 is roll and buy only (Stage 11d1): no ability works before cfg.abilities_round (2), the always-on ones
+##   (Tribute, Slow Drip) and Spark of Rage on another player's turn included (awake). Both of a Sin's abilities open
+##   then; the 350-point gate for the second is gone.
 ## - "Targeted" (Superiority) is being chosen by Spark of Rage, Vengeful Strike, Cut a Deal, Whisper of Desire,
-##   Entangling Allure, Voracious Bite or Lethargic Aura; not by Green-Eyed Glance, which only copies.
+##   Charm, Voracious Bite or Lethargic Aura; not by Green-Eyed Glance, which only copies.
 ## - A die changed after its roll was scored (Spark of Rage, a copied Whisper) changes that roll's score by the difference.
 ##   A die another player swaps into your scored roll changes nothing you scored.
 ##
@@ -18,8 +21,8 @@
 ## - "Not the same target twice running" (Vengeful Strike, Cut a Deal, Voracious Bite) and Jealous Grasp's "not the same
 ##   one twice running": there is no one else to choose, so it means two of your turns running. Refused on your next turn
 ##   after a use, open again on the one after (_running).
-## - Entangling Allure: Lust is one of the two. Lust and the other player each pick one of their own dice in secret.
-##   Match: Lust takes the other player's die. No match: the two dice swap. Only the other player is targeted.
+## - Spark of Rage (Ben's card "Spark only on Wrath's turn (Rec.)", 2026-12-10, in Stage 11d1): only on Wrath's own
+##   turn, where it is that turn's one ability.
 ##
 ## Whisper of Desire's limit (Ben, 2026-11-26): a swap is refused if it is what takes the player to the goal (1000) or
 ## more. A roll that reaches the goal without the swap can still be swapped. A Whisper copied by Jealous Grasp, after
@@ -53,14 +56,27 @@
 ##
 ## 0.27.0 (Ben, 2026-11-29): one ability a turn in all, before or after the roll (ONE_A_TURN; a Jealous Grasp copy is
 ## that one; buying is not an ability; Wrath's Spark of Rage on another player's turn is not Wrath's turn and does not
-## count). Entangling Allure only on two players who share a die value (allure_pairs). Green-Eyed Glance takes its die
-## itself (glance_pick): the highest die another player shows; in Purgatory it may be used and takes a low die (1-3).
+## count). Green-Eyed Glance takes its die itself (glance_pick): the highest die another player shows; in Purgatory it
+## may be used and takes a low die (1-3). (0.27.0's Entangling Allure rule went with Allure in Stage 11d1.)
 ##
-## The Master's tithe (Ben, 2026-12-08, Stage 10b4): when a player first passes 500, and again 750, one die is rolled and
-## a 1, 2 or 3 sends them into Purgatory (_tithe, in settle). Readings the card does not spell out: it is rolled at the
-## end of the player's own roll (the roll's score, a won Hubris and Slow Drip counted), never on an escape roll or a roll
-## that fell; a score passed some other way is tithed at the end of their next roll; points stay; both marks passed on one
-## roll are two dice, the second only if the first did not send them in.
+## Stage 11d1, the final rule set of Stage 11 (Ben's cards of 2026-12-10, build/main_screen/MAIN_SCREEN_STAGES.md,
+## "After the Gluttony round"):
+## - Purgatory when at least cfg.fall_pct (70) percent of a roll's dice show 1 to 3 (falls); never on an escape roll. The
+##   Master's tithe (Stage 10b4 to 11c) is gone.
+## - Feast gains 90 and the fed die leaves the game (s.gone counts such dice; it went to the supply). Voracious Bite steals
+##   20 plus a fifth of the target's lead over Gluttony before the Bite, to the nearest 10, at most 50 (bite_steal_for).
+## - Tribute replaces The Vig: when another player gains points from an ability, Greed gains a fifth of it, to the
+##   nearest 10, from nowhere (the other player keeps all theirs); not while Greed is in Purgatory (_tribute). Readings:
+##   the gain is the user's own net change from that one use (what it paid counted against it: a Bite that steals 30 for
+##   20 gained 10); a Whisper's gain is the swapped roll's score less the unswapped roll's, less the 50 if it paid to
+##   escape; at a roll, a won Hubris's 80, Slow Drip's 40 and a Glance's copied die count as one gain for that roll;
+##   rounding is half up (25 pays 10, 24 pays 0).
+## - Charm replaces Entangling Allure: the player picked lends Lust a die for her next turn, as a Cut a Deal die (not from
+##   a player on 2 dice), cost 30, not the same player twice running. Whisper of Desire may swap away a fall: a swap that
+##   lifts the roll out of it costs cfg.whisper_save_cost (50) (whisper_saves); any other swap stays free.
+## - Green-Eyed Glance copies the highest die shown less cfg.glance_less (1) pip, out of Purgatory (a copied 1 stays a 1).
+## - At 2 players Spark of Rage only on Wrath's own turn (above).
+## - Both abilities open in round 2 (cfg.abilities_round; awake).
 extends RefCounted
 
 const Config = preload("res://game/config.gd")
@@ -80,20 +96,31 @@ const TWO_RUNNING := "Not on two turns running: open again next turn."
 const NO_SPARK := "No die showing 5 or 6."
 const FREE_KEYS := ["strike", "aura", "superiority", "bite"]   # free in the final round and close behind the leader
 const ONE_A_TURN := "One ability a turn: you have used yours."
-const NO_SHARED := "No two players share a die value."
-## The abilities whose one choice of player block() tries for itself when none is given yet (Spark of Rage, Whisper of
-## Desire and Entangling Allure have their own checks: spark_open, whisper_open, allure_pairs).
-const NO_TARGET_YET := ["strike", "deal", "bite", "aura"]
+## Why every ability is refused in round 1 (Stage 11d1: abilities open in round 2, cfg.abilities_round).
+static func asleep_text(cfg: Dictionary) -> String:
+	return "Abilities open in round %d." % int(cfg.abilities_round)
+## Why Spark of Rage is refused on another player's turn at a two-player table (Stage 11d1).
+const OWN_TURN_TWO := "At two players, only on your own turn."
+## The abilities whose one choice of player block() tries for itself when none is given yet (Spark of Rage and Whisper
+## of Desire have their own checks: spark_open, whisper_open).
+const NO_TARGET_YET := ["strike", "deal", "bite", "aura", "charm"]
+## The abilities that keep "not the same target twice running" (_running).
+const ONE_TARGET_RUNNING := ["strike", "deal", "bite", "charm"]
 
 
 ## Why a Whisper of Desire swap is refused when it is what would take the player to the goal.
 static func whisper_cross_text(cfg: Dictionary) -> String:
 	return "A swap cannot be what takes you to %d." % int(cfg.win)
 
+
+## Why a Whisper of Desire swap that would lift the roll out of a fall is refused: its cost is more than Lust has.
+static func whisper_save_text(cfg: Dictionary) -> String:
+	return "Escaping Purgatory costs %d: not enough points." % int(cfg.whisper_save_cost)
+
 ## The choices every use(s, key, args) needs.
 const NEEDS := {"spark": ["target", "index"], "strike": ["target", "choice"], "deal": ["target", "choice"],
-	"whisper": ["mine", "target", "theirs"], "allure": ["a", "b", "pick_a", "pick_b"], "glance": [],
-	"grasp": ["key"], "vig": [], "hubris": [], "superiority": [], "feast": ["index"], "bite": ["target"], "aura": ["target"], "drip": []}
+	"whisper": ["mine", "target", "theirs"], "charm": ["target"], "glance": [],
+	"grasp": ["key"], "tribute": [], "hubris": [], "superiority": [], "feast": ["index"], "bite": ["target"], "aura": ["target"], "drip": []}
 
 
 ## A new match. sins: one name a seat, or empty to deal them at random from rng.
@@ -124,9 +151,9 @@ static func _deal(rng, n: int) -> Array:
 	return deck.slice(0, n)
 
 
-## Every die in the match: the seats' dice and the supply.
+## Every die the match started with: the seats' dice, the supply, and the dice that left the game (s.gone).
 static func total_dice(s) -> int:
-	var n: int = s.supply
+	var n: int = s.supply + s.gone
 	for p in s.seats:
 		n += p.dice
 	return n
@@ -143,6 +170,17 @@ static func score(cfg: Dictionary, faces: Array) -> int:
 	for f in faces:
 		total += face_score(cfg, f)
 	return total
+
+
+## Does this roll fall into Purgatory (Stage 11d1): at least cfg.fall_pct (70) percent of its dice show 1, 2 or 3?
+## (Not asked of an escape roll.) An empty roll never falls.
+static func falls(cfg: Dictionary, faces: Array) -> bool:
+	return not faces.is_empty() and lows(cfg, faces) * 100 >= int(cfg.fall_pct) * faces.size()
+
+
+## Have the Sins woken (Stage 11d1)? Round 1 is roll and buy only; every ability works from cfg.abilities_round.
+static func awake(s) -> bool:
+	return s.round_number >= int(s.cfg.abilities_round)
 
 
 ## How many of the faces show 1, 2 or 3.
@@ -202,7 +240,7 @@ static func roll(s) -> Dictionary:
 		if l.taker == s.turn and not l.fresh:
 			l.rolled = true
 	var extra := {"aura": aura, "glance": glanced}
-	if p.sin == "lust" and not p.purgatory and not p.used_t1 and p.used.is_empty() and not whisper_pairs(s, s.turn).is_empty() \
+	if p.sin == "lust" and awake(s) and not p.purgatory and not p.used_t1 and p.used.is_empty() and not whisper_pairs(s, s.turn).is_empty() \
 			and s.turn_count - int(p.last_used.get("whisper", -99)) > s.seats.size():
 		s.phase = SWAP
 		extra.merge({"faces": faces, "pending": true})
@@ -213,7 +251,7 @@ static func roll(s) -> Dictionary:
 ## Score the roll on the table and end the Fate Phase (after roll, or after Lust's swap or refusal).
 ## Returns {faces, scored, purgatory (in it after the roll), escaped (freed by this roll),
 ## hubris ("" not declared, "won", "lost"), beat (what Hubris had to beat), drip (Slow Drip paid), aura, glance,
-## tithe (the Master's dice: [{at, face, fell}], _tithe; purgatory is true after a fall)}.
+## tribute (what Tribute paid Greed for the roll's ability gains: {seat, gain}, or {})}.
 static func settle(s, extra := {}) -> Dictionary:
 	var p = s.seats[s.turn]
 	var faces: Array = p.last_roll
@@ -225,7 +263,7 @@ static func settle(s, extra := {}) -> Dictionary:
 		escaped = low >= int(s.cfg.escape_lows)
 		p.purgatory = not escaped
 	else:
-		p.purgatory = low == faces.size()
+		p.purgatory = falls(s.cfg, faces)
 	var scored := 0 if p.purgatory else score(s.cfg, faces)
 	p.last_mult = 0 if p.purgatory else 1
 	var hubris := ""
@@ -249,45 +287,47 @@ static func settle(s, extra := {}) -> Dictionary:
 	add_points(s, s.turn, scored)
 	# Slow Drip: a free Sloth who scores under drip_under (120) gains drip_gain (40) more.
 	var drip := false
-	if p.sin == "sloth" and not p.purgatory and scored < int(s.cfg.drip_under):
+	if p.sin == "sloth" and awake(s) and not p.purgatory and scored < int(s.cfg.drip_under):
 		drip = true
 		add_points(s, s.turn, int(s.cfg.drip_gain))
 		_log(s, "drip")
-	var tithe := _tithe(s, was_in)
+	# Tribute on the roll's ability gains: a won Hubris's 80, Slow Drip's 40, the die Green-Eyed Glance copied
+	var gained := 0
+	if hubris == "won":
+		gained += scored - score(s.cfg, faces)
+	if drip:
+		gained += int(s.cfg.drip_gain)
+	if int(extra.get("glance", 0)) > 0 and not p.purgatory:
+		gained += face_score(s.cfg, int(extra.glance))
+	var tribute := _tribute(s, s.turn, gained)
 	# No win here: the match ends at the end of a round (pass_turn, final_leader).
 	s.phase = END if p.purgatory else GAMBIT
 	var r := {"faces": faces.duplicate(), "scored": scored, "purgatory": p.purgatory, "escaped": escaped,
-		"hubris": hubris, "beat": beat, "drip": drip, "aura": false, "glance": 0, "tithe": tithe}
+		"hubris": hubris, "beat": beat, "drip": drip, "aura": false, "glance": 0, "tribute": tribute}
 	r.merge(extra, true)
 	return r
 
 
-## The Master's tithe (Ben, 2026-12-08, Stage 10b4), at the end of a settled roll that is not an escape roll and did not
-## fall: for each score of cfg.tithe_at (500, 750) the player is on or past and has not been tithed for, one die is
-## rolled, and a 1 to cfg.tithe_low (3) sends them into Purgatory; their points stay. Each score is tithed once a match.
-## A score reached some other way (an ability, The Vig) is tithed at the end of their next roll. After a fall the next
-## score waits. Returns one {at, face, fell} a die rolled, in order ([] for none).
-static func _tithe(s, was_in: bool) -> Array:
-	var p = s.seats[s.turn]
-	var out := []
-	if was_in or p.purgatory:
-		return out
-	for m in s.cfg.get("tithe_at", []):
-		var at := int(m)
-		if p.points < at or p.tithed.has(at):
-			continue
-		p.tithed.append(at)
-		var face: int = s.rng.randi_range(1, 6)
-		var fell: bool = face <= int(s.cfg.tithe_low)
-		out.append({"at": at, "face": face, "fell": fell})
-		if fell:
-			p.purgatory = true
-			break
-	return out
+## Tribute (Stage 11d1): a free, awake Greed who is not seat gains gained / cfg.tribute_part (a fifth), to the nearest 10,
+## from nowhere. Returns {seat, gain}, or {} when nothing is paid.
+static func _tribute(s, seat: int, gained: int) -> Dictionary:
+	if gained <= 0 or not awake(s):
+		return {}
+	var g := tribute_seat(s, seat)
+	var gain := round10(float(gained) / float(int(s.cfg.tribute_part)))
+	if g < 0 or gain <= 0:
+		return {}
+	add_points(s, g, gain)
+	return {"seat": g, "gain": gain}
+
+
+## To the nearest 10, a half up (5 is 10, 4 is 0; Tribute's fifth of 25 is 5, so it pays 10).
+static func round10(x: float) -> int:
+	return int(floor((x + 5.0) / 10.0)) * 10
 
 
 ## Dice the player whose turn it is can buy now: what they can pay for, the supply holds, and the turn still allows
-## (buys_a_turn: one die a turn; after Feast the die bought back is that one).
+## (buys_a_turn: one die a turn).
 static func max_buy(s) -> int:
 	if s.phase != GAMBIT:
 		return 0
@@ -295,10 +335,10 @@ static func max_buy(s) -> int:
 	return maxi(0, mini(mini(s.supply, p.points / int(s.cfg.die_cost)), int(s.cfg.buys_a_turn) - p.bought))
 
 
-## The seat The Vig pays when this seat buys a die: a free Greed who is not the buyer; else -1.
-static func vig_seat(s, buyer: int) -> int:
+## The seat Tribute pays when this seat gains points from an ability: a free Greed who is not that seat; else -1.
+static func tribute_seat(s, seat: int) -> int:
 	for i in s.seats.size():
-		if i != buyer and s.seats[i].sin == "greed" and not s.seats[i].purgatory:
+		if i != seat and s.seats[i].sin == "greed" and not s.seats[i].purgatory:
 			return i
 	return -1
 
@@ -312,9 +352,6 @@ static func buy(s, n: int) -> bool:
 	p.dice += n
 	p.bought += n
 	s.supply -= n
-	var g := vig_seat(s, s.turn)
-	if g >= 0:
-		add_points(s, g, n * int(s.cfg.vig))
 	return true
 
 
@@ -422,13 +459,11 @@ static func pass_turn(s) -> bool:
 	return true
 
 
-## Change a seat's points; they never go below 0. Returns the change that happened. Reaching 350 opens Tier 2 for good.
+## Change a seat's points; they never go below 0. Returns the change that happened.
 static func add_points(s, seat: int, delta: int) -> int:
 	var p = s.seats[seat]
 	var before: int = p.points
 	p.points = maxi(0, before + delta)
-	if p.points >= int(s.cfg.tier2_at):
-		p.tier2 = true
 	return p.points - before
 
 
@@ -460,23 +495,56 @@ static func whisper_crosses(s, seat: int, gave: int, got: int, copy := false) ->
 	if copy:
 		return p.points < win and p.points + change * p.last_mult >= win
 	var roll: Array = p.last_roll
-	var low: int = lows(cfg, roll)
-	var plain: int = 0 if low == roll.size() else score(cfg, roll)
-	var low_after: int = low - (1 if gave <= int(cfg.low_max) else 0) + (1 if got <= int(cfg.low_max) else 0)
-	var swapped: int = 0 if low_after == roll.size() else score(cfg, roll) + change
+	var plain: int = 0 if falls(cfg, roll) else score(cfg, roll)
+	var swapped: int = 0 if falls(cfg, _swapped(roll, gave, got)) else score(cfg, roll) + change
 	return p.points + plain < win and p.points + swapped >= win
 
 
-## Is there a swap Whisper of Desire allows this seat that is not refused by whisper_crosses?
+## The roll with one die showing gave turned to got.
+static func _swapped(roll: Array, gave: int, got: int) -> Array:
+	var out: Array = roll.duplicate()
+	out[out.find(gave)] = got
+	return out
+
+
+## Would this swap, before scoring, lift Lust's roll out of a fall (Stage 11d1)? Such a swap costs
+## cfg.whisper_save_cost (50). Never for a copy (it comes after scoring).
+static func whisper_saves(s, seat: int, gave: int, got: int, copy := false) -> bool:
+	if copy:
+		return false
+	var roll: Array = s.seats[seat].last_roll
+	return falls(s.cfg, roll) and not falls(s.cfg, _swapped(roll, gave, got))
+
+
+## Why this one swap is refused ("" if it is allowed): it takes the player to the goal, or it escapes a fall Lust cannot
+## pay for.
+static func whisper_refused(s, seat: int, gave: int, got: int, copy := false) -> String:
+	if whisper_crosses(s, seat, gave, got, copy):
+		return whisper_cross_text(s.cfg)
+	if whisper_saves(s, seat, gave, got, copy) and s.seats[seat].points < int(s.cfg.whisper_save_cost):
+		return whisper_save_text(s.cfg)
+	return ""
+
+
+## Is there a swap Whisper of Desire allows this seat that is not refused (whisper_refused)?
 static func whisper_open(s, seat: int, copy := false) -> bool:
+	return whisper_why(s, seat, copy) == ""
+
+
+## Why no swap is open to this seat ("" if one is): the reason of the first refused pair, the goal's before the cost's.
+static func whisper_why(s, seat: int, copy := false) -> String:
+	var first := ""
 	for pr in whisper_pairs(s, seat):
-		if not whisper_crosses(s, seat, s.seats[seat].last_roll[pr[0]], s.seats[pr[1]].last_roll[pr[2]], copy):
-			return true
-	return false
+		var w := whisper_refused(s, seat, s.seats[seat].last_roll[pr[0]], s.seats[pr[1]].last_roll[pr[2]], copy)
+		if w == "":
+			return ""
+		if first == "" or w == whisper_cross_text(s.cfg):
+			first = w
+	return first
 
 
 ## The swap Whisper of Desire takes with target t (0.29.0: the player chooses only whose die): [mine, theirs], indices in
-## the two last rolls, of the allowed swap (their die higher, not refused by whisper_crosses) that gains the most
+## the two last rolls, of the allowed swap (their die higher, not refused by whisper_refused) that gains the most
 ## points; on a tie, your lowest die for their highest. [] if there is none.
 static func whisper_best(s, seat: int, t: int, copy := false) -> Array:
 	var mine: Array = s.seats[seat].last_roll
@@ -485,7 +553,7 @@ static func whisper_best(s, seat: int, t: int, copy := false) -> Array:
 	var key := []
 	for i in mine.size():
 		for j in theirs.size():
-			if theirs[j] <= mine[i] or whisper_crosses(s, seat, mine[i], theirs[j], copy):
+			if theirs[j] <= mine[i] or whisper_refused(s, seat, mine[i], theirs[j], copy) != "":
 				continue
 			var k := [face_score(s.cfg, theirs[j]) - face_score(s.cfg, mine[i]), -mine[i], theirs[j]]
 			var better: bool = best.is_empty()
@@ -510,32 +578,9 @@ static func spark_open(s, seat: int) -> bool:
 	return false
 
 
-## Do these two players' last rolls share a die value?
-static func shares_value(s, a: int, b: int) -> bool:
-	for f in s.seats[a].last_roll:
-		if s.seats[b].last_roll.has(f):
-			return true
-	return false
-
-
-## The pairs Entangling Allure may be used on now (0.27.0: they share a die value): [a, b] with a before b. At two
-## players Lust is one of the two.
-static func allure_pairs(s, seat: int) -> Array:
-	var n: int = s.seats.size()
-	var out := []
-	for x in n:
-		for y in range(x + 1, n):
-			if n > 2 and (x == seat or y == seat):
-				continue
-			if n == 2 and x != seat and y != seat:
-				continue
-			if not s.seats[x].last_roll.is_empty() and not s.seats[y].last_roll.is_empty() and shares_value(s, x, y):
-				out.append([x, y])
-	return out
-
-
 ## The die Green-Eyed Glance copies for this seat (0.27.0): [seat, index] of the highest die another player shows; in
-## Purgatory the highest low die (1-3) another player shows. [] if there is none. Ties: the first in seat order after this seat.
+## Purgatory the highest low die (1-3) another player shows. [] if there is none. Ties: the first in seat order after this
+## seat. What it copies is glance_face of that die.
 static func glance_pick(s, seat: int) -> Array:
 	var n: int = s.seats.size()
 	var low: bool = s.seats[seat].purgatory
@@ -552,6 +597,22 @@ static func glance_pick(s, seat: int) -> Array:
 				best_f = f
 				best = [i, j]
 	return best
+
+
+## The face Green-Eyed Glance copies from a die showing f (Stage 11d1): f less cfg.glance_less (1) pip, never under 1;
+## in Purgatory f as it is.
+static func glance_face(s, seat: int, f: int) -> int:
+	if s.seats[seat].purgatory:
+		return f
+	return maxi(1, f - int(s.cfg.glance_less))
+
+
+## Voracious Bite's steal from seat t by seat by (Stage 11d1): cfg.bite_steal (20) plus a fifth (cfg.bite_lead_part) of
+## t's lead over by, to the nearest 10, at most cfg.bite_max (50) in all; never more than t has.
+static func bite_steal_for(s, by: int, t: int) -> int:
+	var lead: int = maxi(0, s.seats[t].points - s.seats[by].points)
+	var want: int = mini(int(s.cfg.bite_max), int(s.cfg.bite_steal) + round10(float(lead) / float(int(s.cfg.bite_lead_part))))
+	return mini(want, s.seats[t].points)
 
 
 ## The Tier 1 abilities used in the last round (since this player's last turn), newest first, each once: what Jealous Grasp sees.
@@ -584,11 +645,15 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 	var cfg: Dictionary = s.cfg
 	if not copy and Sins.sin_of(key) != p.sin:
 		return "Not this Sin's ability."
+	if not awake(s):
+		return asleep_text(cfg)
 	if p.purgatory and not PURGATORY_OK.has(key):
 		return "No abilities in Purgatory."
 	if Sins.PASSIVE.has(key) and not copy:
 		return "Always on."
 	if key == "spark" and seat != s.turn:
+		if s.seats.size() == 2:
+			return OWN_TURN_TWO
 		if s.phase == SWAP:
 			return "Wait for the roll to be scored."
 		if p.spark_used:
@@ -616,8 +681,6 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 			if key == "spark" and p.spark_used:
 				return "Once a round."
 		else:
-			if not p.tier2:
-				return "Tier 2 opens at %d points." % int(cfg.tier2_at)
 			if p.used_t2:
 				return "One Tier 2 a turn."
 			if p.points < cost_now(s, seat, key):
@@ -627,7 +690,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 	if a.has("target"):
 		if t == seat or t < 0 or t >= s.seats.size():
 			return "Choose another player."
-		if ["strike", "deal", "bite"].has(key) and p.last_target.get(key, -1) == t and _running(s, p, key):
+		if ONE_TARGET_RUNNING.has(key) and p.last_target.get(key, -1) == t and _running(s, p, key):
 			return TWO_RUNNING if s.seats.size() == 2 else "Not the same target twice running."
 	elif NO_TARGET_YET.has(key):
 		# No player chosen yet: open only if at least one can be picked, else the reason the first one cannot. At two
@@ -661,6 +724,9 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 		"strike":
 			if tp != null and a.get("choice", "") == "die" and not spare(s, t):
 				return "No one can go below %d dice." % int(cfg.min_dice)
+		"charm":
+			if tp != null and not spare(s, t):
+				return "No one can go below %d dice." % int(cfg.min_dice)
 		"deal":
 			if tp != null:
 				var can_pay: bool = tp.points >= int(cfg.deal_pay)
@@ -675,8 +741,9 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 				return TWO_RUNNING
 			if whisper_pairs(s, seat).is_empty():
 				return "No other player shows a die higher than one of yours."
-			if not whisper_open(s, seat, copy):
-				return whisper_cross_text(cfg)
+			var why_w := whisper_why(s, seat, copy)
+			if why_w != "":
+				return why_w
 			if tp != null and not a.has("mine"):
 				var higher := false
 				for g in tp.last_roll:
@@ -685,36 +752,20 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 				if not higher:
 					return "No die higher than one of yours."
 				if whisper_best(s, seat, t, copy).is_empty():
-					return whisper_cross_text(cfg)
+					var first := ""
+					for j in tp.last_roll.size():
+						for i in p.last_roll.size():
+							if tp.last_roll[j] > p.last_roll[i] and first == "":
+								first = whisper_refused(s, seat, p.last_roll[i], tp.last_roll[j], copy)
+					return first if first != "" else whisper_cross_text(cfg)
 			if tp != null and a.has("mine") and a.has("theirs"):
 				if a.mine < 0 or a.mine >= p.last_roll.size() or a.theirs < 0 or a.theirs >= tp.last_roll.size():
 					return "Choose a die."
 				if tp.last_roll[a.theirs] <= p.last_roll[a.mine]:
 					return "Their die must be higher than yours."
-				if whisper_crosses(s, seat, p.last_roll[a.mine], tp.last_roll[a.theirs], copy):
-					return whisper_cross_text(cfg)
-		"allure":
-			for k in ["a", "b"]:
-				if a.has(k):
-					# With one opponent, Lust is one of the two.
-					if a[k] < 0 or a[k] >= s.seats.size() or (a[k] == seat and s.seats.size() > 2):
-						return "Choose two other players."
-					if s.seats[a[k]].last_roll.is_empty():
-						return "They have not rolled yet."
-					var pick: String = "pick_" + k
-					if a.has(pick) and (a[pick] < 0 or a[pick] >= s.seats[a[k]].last_roll.size()):
-						return "Choose a die."
-			if a.has("a") and a.has("b") and a.a == a.b:
-				return "Choose two different players."
-			# 0.27.0: only two players who share a die value
-			if a.has("a") and a.has("b") and not shares_value(s, a.a, a.b):
-				return "They share no die value."
-			if not a.has("a") and allure_pairs(s, seat).is_empty():
-				return NO_SHARED
-			if a.has("take") and a.take == seat:
-				return "You cannot take your own die."
-			if a.has("take") and (not [a.get("a", -1), a.get("b", -1)].has(a.take) or not spare(s, a.take)):
-				return "No one can go below %d dice." % int(cfg.min_dice)
+				var why_s := whisper_refused(s, seat, p.last_roll[a.mine], tp.last_roll[a.theirs], copy)
+				if why_s != "":
+					return why_s
 		"glance":
 			# no rest since Stage 10c (Ben, 2026-12-08); cfg.glance_rest brings it back for the sim
 			if cfg.get("glance_rest", false) and s.turn_count - int(p.last_used.get(key, -99)) <= s.seats.size():
@@ -766,9 +817,11 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 
 ## Use an ability with every choice made (NEEDS). Returns {} (and nothing changes) if it is not allowed, else what
 ## happened: always {ok, key, by}; "superiority": [seats whose Superiority fired] where someone was targeted; and per
-## ability: spark {target, was, face, change, lost}; strike/deal {target, choice, paid}; whisper {target, gave, got, + the
-## settled roll before scoring}; allure {a, b, face_a, face_b, match, take}; glance {target, face}; grasp {copied, + the
-## copy's result}; feast {face, gain}; bite {target, stolen}; aura {target}; drip {gain}.
+## ability: spark {target, was, face, change, lost}; strike/deal {target, choice, paid}; whisper {target, gave, got,
+## saved (paid cfg.whisper_save_cost to escape a fall), + the settled roll before scoring}; charm {target}; glance
+## {target, seen (the face shown), face (the face copied)}; grasp {copied, + the copy's result}; feast {face, gain}; bite
+## {target, stolen}; aura {target}; drip {gain}. And tribute: what Tribute paid Greed for this use ({seat, gain} or {});
+## a Whisper's settled roll may hold its own (roll_tribute).
 static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 	if block(s, key, a) != "":
 		return {}
@@ -780,6 +833,9 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 	var p = s.seats[seat]
 	var cfg: Dictionary = s.cfg
 	var r := {"ok": true, "key": key, "by": seat, "superiority": []}
+	var before: int = p.points
+	var t: int = a.get("target", -1)
+	var bite_take: int = bite_steal_for(s, seat, t) if key == "bite" else 0   # the lead before the Bite is paid for
 	if seat == s.turn:
 		p.used[key] = true
 	# pay, and mark the use
@@ -794,7 +850,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			p.used_t2 = true
 			r["free"] = free_attack(s, seat, key)
 			add_points(s, seat, -cost_now(s, seat, key))
-	var t: int = a.get("target", -1)
+	var gained := 0   # for Tribute: the user's own net change from this use (set by each ability below)
 	match key:
 		"spark":
 			_targeted(s, seat, t, r)
@@ -823,44 +879,37 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			p.last_used[key] = s.turn_count
 			var gave: int = p.last_roll[a.mine]
 			var got: int = s.seats[t].last_roll[a.theirs]
+			var saved := whisper_saves(s, seat, gave, got, copy)
+			if saved:
+				add_points(s, seat, -int(cfg.whisper_save_cost))
 			s.seats[t].last_roll[a.theirs] = gave
 			if copy:
 				_change_die(s, seat, a.mine, got)   # already scored: the better die changes the score
-				r.merge({"target": t, "gave": gave, "got": got})
+				r.merge({"target": t, "gave": gave, "got": got, "saved": false})
 			else:
+				var plain_roll: Array = p.last_roll.duplicate()
+				var plain: int = 0 if falls(cfg, plain_roll) else score(cfg, plain_roll)
 				p.last_roll[a.mine] = got
-				r.merge(settle(s))
-				r.merge({"target": t, "gave": gave, "got": got})
-		"allure":
-			# With one opponent Lust is one of the two, and does not target or take from themselves.
-			for i in [a.a, a.b]:
-				if i != seat:
-					_targeted(s, seat, i, r)
-			var pa = s.seats[a.a]
-			var pb = s.seats[a.b]
-			var fa: int = pa.last_roll[a.pick_a]
-			var fb: int = pb.last_roll[a.pick_b]
-			var take: int = -1
-			if fa == fb:
-				# a match: Lust takes one of the two dice, for good, if its owner can spare it
-				take = a.get("take", -1)
-				for i in [a.a, a.b]:
-					if take < 0 and i != seat and spare(s, i):
-						take = i
-				if take >= 0:
-					s.seats[take].dice -= 1
-					s.seats[take].last_roll.remove_at(a.pick_a if take == a.a else a.pick_b)
-					p.dice += 1
-			else:
-				pa.last_roll[a.pick_a] = fb
-				pb.last_roll[a.pick_b] = fa
-			r.merge({"a": a.a, "b": a.b, "face_a": fa, "face_b": fb, "match": fa == fb, "take": take})
+				var settled := settle(s)
+				settled["roll_tribute"] = settled.get("tribute", {})
+				settled.erase("tribute")
+				r.merge(settled)
+				r.merge({"target": t, "gave": gave, "got": got, "saved": saved})
+				# the swap's own gain: the swapped roll's score less the unswapped roll's, less the 50 to escape
+				gained = (0 if r.purgatory else score(cfg, p.last_roll)) - plain - (int(cfg.whisper_save_cost) if saved else 0)
+		"charm":
+			_targeted(s, seat, t, r)
+			p.last_target[key] = t
+			p.last_used[key] = s.turn_count
+			_take_die(s, t, seat, int(cfg.charm_rounds))
+			r["target"] = t
 		"glance":
 			var gp := glance_pick(s, seat)
 			t = gp[0]
-			p.glance = s.seats[t].last_roll[gp[1]]
+			var seen: int = s.seats[t].last_roll[gp[1]]
+			p.glance = glance_face(s, seat, seen)
 			p.last_used[key] = s.turn_count
-			r.merge({"target": t, "face": p.glance})
+			r.merge({"target": t, "seen": seen, "face": p.glance})
 		"grasp":
 			p.last_grasp = a.key
 			p.last_used[key] = s.turn_count
@@ -871,6 +920,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			r["superiority"] = got_r.get("superiority", [])
 			got_r.erase("superiority")
 			got_r.erase("key")
+			got_r.erase("tribute")
 			r.merge(got_r)
 			r["copied"] = a.key
 		"hubris":
@@ -882,7 +932,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			var f: int = p.last_roll[a.index]
 			p.last_roll.remove_at(a.index)
 			p.dice -= 1
-			s.supply += 1
+			s.gone += 1   # Stage 11d1: the fed die leaves the game (it went to the supply)
 			p.last_used[key] = s.turn_count
 			add_points(s, seat, int(cfg.feast_gain))
 			r.merge({"face": f, "gain": int(cfg.feast_gain)})
@@ -890,7 +940,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			_targeted(s, seat, t, r)
 			p.last_target[key] = t
 			p.last_used[key] = s.turn_count
-			var stolen := -add_points(s, t, -int(cfg.bite_steal))
+			var stolen := -add_points(s, t, -bite_take)
 			add_points(s, seat, stolen)
 			r.merge({"target": t, "stolen": stolen})
 		"aura":
@@ -901,6 +951,12 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 		"drip":
 			add_points(s, seat, int(cfg.drip_gain))
 			r["gain"] = int(cfg.drip_gain)
+	# Tribute: what this use gained its user, net (a Whisper's own share, set above); a copy is paid at its Grasp
+	# (Hubris and Glance gain at the roll: settle pays for them)
+	if not copy:
+		if key != "whisper":
+			gained = p.points - before
+		r["tribute"] = {} if key == "hubris" or key == "glance" else _tribute(s, seat, gained)
 	return r
 
 
