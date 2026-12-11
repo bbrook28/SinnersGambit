@@ -10,7 +10,8 @@
 ## steals 20 plus a fifth of the lead, at most 50; Tribute (Greed), a fifth rounded down to 10 since Stage 11d1c, is paid
 ## by the rules (r.tribute on a use or a settled roll, r.roll_tribute on a Whisper's settled roll); Charm (Lust) borrows a
 ## die for her next turn; a Whisper swap on a roll that would fall costs 50 (paid by the rules); Green-Eyed Glance copies
-## one pip less; at 2 players Spark of Rage only on Wrath's own turn. Before Stage 11d1 these were o11= options here.
+## one pip less; at 2 players Spark of Rage only on Wrath's own turn; Slow Drip on a roll under 150 (Stage 11d1d). Before
+## Stage 11d1 these were o11= options here.
 ##
 ## The bots, the same for every Sin:
 ## - full: use every ability whenever allowed and worth it (see attack=), buy a die when it is worth it (the buy fix).
@@ -88,15 +89,16 @@
 ## - o11=<items joined with "+">: trib_cap10, Tribute at most 10 a payment (one a turn); feast_supply, a Feast also
 ##   takes a die out of the supply if one is left (Stage 11d1b; Tribute at a sixth is tribute_part=6); whisper_nofall, no
 ##   Whisper on a roll that would fall; glance_rest, as envy=glance_rest; glance_cost20, Glance costs 20 (in Purgatory
-##   too). Sloth (Stage 11d1c, the rules' numbers in the row's config): drip_u140 and drip_u150, Slow Drip on a roll under
-##   140 or 150 (120 as built); drip_g50 and drip_g60, Slow Drip gains 50 or 60 (40); aura_c20, Lethargic Aura costs 20
+##   too). Sloth (Stage 11d1c, the rules' numbers in the row's config): drip_g50 and drip_g60, Slow Drip gains 50 or 60
+##   (40); aura_c20, Lethargic Aura costs 20
 ##   (30); aura_g20 and aura_g30, it gains 20 or 30 (10). Two players
 ##   only: w2_rest, Spark of Rage not in two rounds running; w2_behind, Spark of Rage only on a player with more points
 ##   than Wrath; diagnostics w2_nospark, w2_nostrike (no Spark, no Strike at 2 players).
 ## Removed in Stage 11d1 (the rules now do them, or what they changed is gone): o11's p60/p70 and the tithe rows,
 ## trib_*, bite_lead/bite_cap*/bite_free40/bite_steal40, feast_gone*, glance_m1, w2_own, whisper_fall50, allure_*;
 ## allure=, vig=, purg=, whisper_rest= (Whisper rests in the rules since 0.26.0). Removed in Stage 11d1c (the rules do
-## them): o11's trib_down and feast_nobuy.
+## them): o11's trib_down and feast_nobuy. Removed in Stage 11d1d: drip_u140 and drip_u150 (Slow Drip is under 150 in the
+## rules now, Ben's card "Slow Drip under 150 (Rec.)").
 extends SceneTree
 
 const Rules = preload("res://game/rules.gd")
@@ -149,9 +151,9 @@ var diag := false         # diag=1: a line per Sin on where its points came from
 var sinstat := {}         # diag: Sin -> {seats, end, dice, own, taken, hits, trib, buys, falls, held, wins}
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]   # the abilities aimed at another player
 const O11_ITEMS := ["base", "trib_cap10", "feast_supply", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike",
-	"drip_u140", "drip_u150", "drip_g50", "drip_g60", "aura_c20", "aura_g20", "aura_g30"]
+	"drip_g50", "drip_g60", "aura_c20", "aura_g20", "aura_g30"]
 ## The Sloth o11 items (Stage 11d1c): each sets one of the rules' numbers for the row.
-const SLOTH_ITEMS := {"drip_u140": ["drip_under", 140], "drip_u150": ["drip_under", 150], "drip_g50": ["drip_gain", 50], "drip_g60": ["drip_gain", 60],
+const SLOTH_ITEMS := {"drip_g50": ["drip_gain", 50], "drip_g60": ["drip_gain", 60],
 	"aura_c20": ["aura_cost", 20], "aura_g20": ["aura_gain", 20], "aura_g30": ["aura_gain", 30]}
 
 
@@ -219,7 +221,7 @@ func _initialize() -> void:
 				quit(1)
 				return
 	var out := PackedStringArray()
-	out.append("Step 1 sim (rules of Stage 11d1c), %d matches a row, seed %d%s" % [matches, seed_value, ("" if over.is_empty() else ", " + str(over))])
+	out.append("Step 1 sim (rules of Stage 11d1d), %d matches a row, seed %d%s" % [matches, seed_value, ("" if over.is_empty() else ", " + str(over))])
 	for n in tables:
 		for ps in passes:
 			for md in modes:

@@ -28,7 +28,7 @@ const INFO := {
 		"t1": {"key": "feast", "name": "Feast", "text": "Your lowest 4, 5 or 6 leaves the game and you gain 70. No buying a die that turn. Not two turns in a row."},
 		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 from a player, plus a fifth of their lead over you, to the nearest 10. 50 at most. Not the same player twice in a row. " + FREE_LINE}},
 	"sloth": {
-		"t1": {"key": "drip", "name": "Slow Drip", "text": "Always on. A roll that scores under 120 gains 40 more. Not in Purgatory."},
+		"t1": {"key": "drip", "name": "Slow Drip", "text": "Always on. A roll that scores under 150 gains 40 more. Not in Purgatory."},
 		"t2": {"key": "aura", "name": "Lethargic Aura", "text": "On their next turn, a player rolls one of their dice twice and keeps the lower. You gain 10. " + FREE_LINE}},
 }
 

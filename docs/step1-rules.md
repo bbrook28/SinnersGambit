@@ -65,6 +65,9 @@ Sources: Ben's 2025 printed rulebook (`Sinners Gambit.pdf`, 21 pages), his rulin
 - **Feast** gains 70 (was 90).
 - **No die is bought on a turn you Feast.** As built this works both ways: after a Feast this turn Buy a die is off and says why, and after a die is bought this turn Feast is refused and says why. A Feast copied by Jealous Grasp is a Feast for this rule too (Envy cannot buy a die on that turn, nor copy Feast after buying). Reading of "a player can't buy a die on a turn they Feast" for Ben to confirm: `build/main_screen/handoff_stage_11d1c.md`.
 
+**Stage 11d1d (Ben's card "Slow Drip under 150 (Rec.)", after Stage 11d1c's Sloth sim, `build/main_screen/handoff_stage_11d1c.md`):**
+- **Slow Drip** gains 40 on a roll that scores under 150 (was under 120 since 0.26.0). A roll of 150 or more gains nothing; a Jealous Grasp copy of Slow Drip needs Envy's own roll under 150 too. In that sim (row drip_u150, 20,000 matches a row, two seeds) Sloth won 24.0 to 24.7% at 4 players and 31.7 to 33.3% at 3, from 18.7 to 20.1% and 26.2 to 27.4%.
+
 | Sin | Tier 1 (free) | Tier 2 |
 |---|---|---|
 | Wrath | **Spark of Rage:** Once a round, on any turn: a player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0 and they lose 10. | **Vengeful Strike (50):** A player loses 50, or lends you a die for your next 2 turns. They choose. Not the same player twice in a row. Free in the final round, or within 150 of the leader. |
@@ -73,7 +76,7 @@ Sources: Ben's 2025 printed rulebook (`Sinners Gambit.pdf`, 21 pages), his rulin
 | Envy | **Green-Eyed Glance:** Before you roll, one of your dice copies the highest die another player shows, one pip less: a 6 becomes a 5. In Purgatory it copies a 1, 2 or 3 as it is. | **Jealous Grasp (20):** Use Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out. Not the same one twice in a row. |
 | Pride | **Hubris:** Call it before you roll. Beat the last roll of the player before you: your roll scores 80 more. Miss: it scores 0. | **Superiority (40):** Until your next turn, the first player to use an ability on you loses 20. Free in the final round, or within 150 of the leader. |
 | Gluttony | **Feast:** Your lowest 4, 5 or 6 leaves the game and you gain 70. No buying a die that turn. Not two turns in a row. | **Voracious Bite (20):** Steal 20 from a player, plus a fifth of their lead over you, to the nearest 10. 50 at most. Not the same player twice in a row. Free in the final round, or within 150 of the leader. |
-| Sloth | **Slow Drip:** Always on. A roll that scores under 120 gains 40 more. Not in Purgatory. | **Lethargic Aura (30):** On their next turn, a player rolls one of their dice twice and keeps the lower. You gain 10. Free in the final round, or within 150 of the leader. |
+| Sloth | **Slow Drip:** Always on. A roll that scores under 150 gains 40 more. Not in Purgatory. | **Lethargic Aura (30):** On their next turn, a player rolls one of their dice twice and keeps the lower. You gain 10. Free in the final round, or within 150 of the leader. |
 
 How four of them work on one phone:
 - **Wrath's Spark of Rage.** Every other player's roll result that has a 5 or 6 shows a Spark of Rage button; a roll with no 5 or 6 shows none, and on Wrath's own turn the ability button is not shown while no other player's roll has one (Ben, 2026-11-26). Wrath calls it out loud and taps it, at most once a round. The phone is not passed to Wrath and there is no hidden prompt: everyone is in the same room.

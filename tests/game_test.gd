@@ -1168,26 +1168,30 @@ func test_bite() -> void:
 
 
 func test_drip() -> void:
-	var s = sg(["sloth", "", "", ""], [4, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6, 6, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 1, 1])
+	var s = sg(["sloth", "", "", ""], [4, 1, 1,  4, 4, 4,  4, 4, 4,  4, 4, 4,  5, 5, 5,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 5, 5,  4, 4, 4,  4, 4, 4,  4, 4, 4,  1, 1, 1])
 	var r: Dictionary = Rules.roll(s)
 	check("Slow Drip: a roll of 40 gains 40 more", r.drip and s.seats[0].points == 80)
 	Rules.pass_turn(s)
 	play(s, 3)
 	r = Rules.roll(s)
-	check("a roll of 120 is not under 120 (0.26.0; it was 60)", not r.drip and s.seats[0].points == 200)
+	check("a roll of 150 is not under 150 (Stage 11d1d; 120 from 0.26.0, 60 before)", not r.drip and s.seats[0].points == 230)
 	Rules.pass_turn(s)
 	play(s, 3)
 	r = Rules.roll(s)
-	check("a roll into Purgatory gains nothing", not r.drip and s.seats[0].points == 200 and s.seats[0].purgatory)
+	check("a roll of 140 is under 150: it gains 40 more (Stage 11d1d; under 120 it gained nothing)", r.drip and r.scored == 140 and s.seats[0].points == 410)
+	Rules.pass_turn(s)
+	play(s, 3)
+	r = Rules.roll(s)
+	check("a roll into Purgatory gains nothing", not r.drip and s.seats[0].points == 410 and s.seats[0].purgatory)
 
 
 func test_aura() -> void:
-	# Sloth rolls 4,4,4; seat 1's first die is rolled twice (6 then 2), then 5, 5
-	var s = sg(["sloth", "", "", ""], [4, 4, 4,  6, 2, 5, 5], {})
+	# Sloth rolls 5,5,5 (150: no Slow Drip); seat 1's first die is rolled twice (6 then 2), then 5, 5
+	var s = sg(["sloth", "", "", ""], [5, 5, 5,  6, 2, 5, 5], {})
 	Rules.add_points(s, 0, 400)
 	rolled(s)
 	var r: Dictionary = Rules.use(s, "aura", {"target": 1})
-	check("Lethargic Aura costs 30 and Sloth gains 10", r.get("ok", false) and s.seats[0].points == 500 and s.seats[1].lethargic)
+	check("Lethargic Aura costs 30 and Sloth gains 10", r.get("ok", false) and s.seats[0].points == 530 and s.seats[1].lethargic)
 	Rules.pass_turn(s)
 	r = Rules.roll(s)
 	check("next turn the target rolls one die twice and keeps the lower: 6 and 2 make 2", r.aura and s.seats[1].last_roll == [2, 5, 5] and s.seats[1].points == 100)
@@ -1270,13 +1274,13 @@ func test_two_players() -> void:
 ## Jealous Grasp with no copy chosen yet is open only if at least one ability seen this round can be copied now
 ## (0.31.0 audit: the row armed and said "Pick a copy" with nothing to pick).
 func test_grasp_dead_end() -> void:
-	# Slow Drip paid out for Sloth; Envy rolls 4, 4, 4 and scores 120, so the copy pays nothing
-	var s = sg(["sloth", "envy", "", ""], [4, 1, 1])
+	# Slow Drip paid out for Sloth; Envy rolls 5, 5, 5 and scores 150 (not under 150), so the copy pays nothing
+	var s = sg(["sloth", "envy", "", ""], [4, 1, 1,  5, 5, 5])
 	play(s)
 	Rules.add_points(s, 1, 400)
 	rolled(s)
 	var drip: String = Rules.block(s, "grasp", {"key": "drip"})
-	check("Slow Drip was seen, and Envy scored 120: that copy is refused (%s)" % drip, Rules.grasp_seen(s) == ["drip"] and drip == "You scored 120 or more this turn.")
+	check("Slow Drip was seen, and Envy scored 150: that copy is refused (%s)" % drip, Rules.grasp_seen(s) == ["drip"] and drip == "You scored 150 or more this turn.")
 	check("so Jealous Grasp itself is refused, with the copy's reason (%s)" % Rules.block(s, "grasp"), Rules.block(s, "grasp") == drip)
 	s.t1_log.append({"turn": s.turn_count, "key": "feast"})
 	check("with a Feast seen too, one copy is open: Jealous Grasp is open", Rules.block(s, "grasp", {"key": "feast"}) == "" and Rules.block(s, "grasp") == "")

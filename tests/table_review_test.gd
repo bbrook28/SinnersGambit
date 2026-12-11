@@ -663,22 +663,22 @@ func test_no_leaks() -> void:
 ## rules' reason, and nothing on the turn screen moves when it dims (requirement 46).
 func test_dead_ends() -> void:
 	TableScreen.fake_safe = true
-	# Jealous Grasp: Slow Drip paid out for Sloth, and Envy scores 120
-	await screen([4, 1, 1], 1, false, ["sloth", "envy", "wrath", "pride"], 2340)
+	# Jealous Grasp: Slow Drip paid out for Sloth, and Envy scores 150 (5, 5, 5: not under 150)
+	await screen([4, 1, 1,  5, 5, 5], 1, false, ["sloth", "envy", "wrath", "pride"], 2340)
 	turns(1)
 	give(1, 400)
 	tap("ready")
 	tap("roll")
 	await frames()
 	var off := sig()
-	check("Grasp, the only copy refused: the token is dimmed with the copy's reason, and cannot be armed (%s)" % words("grasp"), not can_tap("grasp") and words("grasp") == "Jealous Grasp · Scored 120+"
+	check("Grasp, the only copy refused: the token is dimmed with the copy's reason, and cannot be armed (%s)" % words("grasp"), not can_tap("grasp") and words("grasp") == "Jealous Grasp · Scored 150+"
 		and str(h.btn.grasp.get_meta("token")) == "off" and h.act.is_empty() and can_tap("pass"))
 	await press("grasp")
-	check("a tap on it puts the rules' reason in the hint (%s)" % h.title.text, h.title.text == "Jealous Grasp: You scored 120 or more this turn." and h.act.is_empty())
+	check("a tap on it puts the rules' reason in the hint (%s)" % h.title.text, h.title.text == "Jealous Grasp: You scored 150 or more this turn." and h.act.is_empty())
 	await frames()
 	var lp := layout_problems()
 	check("nothing cut off or off screen with Grasp dimmed (%s)" % "; ".join(lp.slice(0, 3)), lp.is_empty())
-	h.s.seats[1].last_score = 40   # the same turn with a roll under 120: the copy would pay
+	h.s.seats[1].last_score = 40   # the same turn with a roll under 150: the copy would pay
 	h._refresh()
 	await frames()
 	check("with the copy open the token is live (%s)" % words("grasp"), can_tap("grasp") and words("grasp") == "Jealous Grasp · -20: copy Slow Drip")
