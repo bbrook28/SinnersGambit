@@ -87,8 +87,11 @@ jobs:
         # 600 s for each test file (tests/run_all.sh's default is 300): table_test took about 340 s on this runner in
         # run 65; run 66 timed it out at 300 once the image had a timeout command. The limit is there to catch a hung test.
         # Since Stage 11b table_test is four files (tests/table_*_test.gd), about 45 to 65 s each on a PC.
+        # The windowed pixel test (stage11d2b_room_test.gd) is skipped here (Ben's card after 11d2b, "Skip it on CI");
+        # it starts a second Godot with a window, not tried on this runner. It runs in every local full run.
         env:
           TEST_TIMEOUT: 600
+          SKIP_TESTS: stage11d2b_room_test.gd
         run: |
           GODOT=~/godot/Godot.app/Contents/MacOS/Godot bash tests/run_all.sh
 

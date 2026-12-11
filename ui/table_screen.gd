@@ -4082,7 +4082,6 @@ const CONTROLS_MAX := 430.0  # the controls column is at most this wide (portrai
 const ROOMY_MIN := 229.5     # a table this tall or taller uses the roomy layout (name line, score row, line, band, dice)
 const SCORE_ROOMY := 56.0    # the score on a roomy table (Stage 4, layout B; Ben, 2026-12-05); the turn screen's fifth size
 const SCORE_TIGHT := 40.0    # the score on a tight table (beside its line in a 120-wide box)
-const ROOMY_NEED := ROOMY_MIN + SCORE_ROOMY - SCORE_TIGHT   # what the roomy rows need with the bigger score
 const DIE_MAX := 72.0        # the table's dice are never bigger than this (layout B's cap; on an iPad they would reach 109)
 var pt_on := false           # px() is in layout points: the turn screen is being drawn
 var v2_on := false           # this redraw's page is the layout v2 turn screen
@@ -4397,10 +4396,13 @@ func _frames() -> Dictionary:
 		var n0: int = s.seats.size()
 		var colw0: float = (bw - (n0 - 1) * 8.0) / n0
 		var fit: float = minf(colw0, win * WINDOW_RATIO) / WINDOW_RATIO
-		# a roomy table needs SCORE_ROOMY - SCORE_TIGHT more for its bigger score: where it is short, the windows give it
+		# A roomy table is as tall as the 4-player board needs (Ben's card after 11d2b, "Shorter windows (Rec.)"): the
+		# number at 56 and five full dice inside the 11d2b figures, PURGATORY and a choice card clear (_room_need).
+		# Where it is short (the iPhones at 2 and 3 players), the windows give it, so at every count the board is the same.
 		var t0: float = minf(rest + (win - fit), TABLE_MAX)
-		if t0 >= ROOMY_MIN and t0 < ROOMY_NEED:
-			fit -= ROOMY_NEED - t0
+		var room_need: float = _room_need(bw)
+		if t0 >= ROOMY_MIN and t0 < room_need:
+			fit -= room_need - t0
 		win = maxf(100.0, fit)
 		seats_h = win + 129.0
 		rest = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
@@ -4485,13 +4487,15 @@ func _room_frames(f: Dictionary, tw: float, th: float) -> void:
 	var bottom: float = th - e         # the dice's foot
 	var row_w: float = tw - 2.0 * e
 	var across: float = floorf((row_w - 4.0 * 8.0) / 5.0)
+	var cap_ink: Array = _purg_cap_ink()
+	var line_ink: Array = _purg_line_ink()
 	for sp in [SCORE_ROOMY, SCORE_TIGHT]:
 		var ink: Array = _number_ink(sp)
 		var ink_top: float = e + maxf(0.0, (pot - float(ink[1])) / 2.0)
 		var mid: float = ink_top + float(ink[1]) / 2.0
 		var pill_top: float = ink_top + float(ink[1]) + ROOM_PILL_GAP + aa
-		var line_foot: float = pill_top + float(PURG_LINE_INK[0]) + float(PURG_LINE_INK[1])
-		var by_purg: float = bottom - line_foot - 2.0 * PURG_GAP_PT - float(PURG_CAP_INK[1])
+		var line_foot: float = pill_top + float(line_ink[0]) + float(line_ink[1])
+		var by_purg: float = bottom - line_foot - 2.0 * (PURG_GAP_PT + aa) - float(cap_ink[1])
 		var by_card: float = bottom - pill_top - CARD_H - BAND_DICE_GAP
 		var die: float = floorf(minf(minf(across, DIE_MAX), minf(by_purg, by_card)))
 		var bw: float = tw - e - pot - BLOCK_POT_GAP - e
@@ -4510,15 +4514,67 @@ func _room_frames(f: Dictionary, tw: float, th: float) -> void:
 		push_error("layout: a roomy table of %.1f leaves dice of %.0f at the 11d2b figures" % [th, f.die])
 
 
+## The table height a roomy table of width tw needs for the 4-player board (Ben's card after 11d2b, "Shorter windows
+## (Rec.)"): the number at SCORE_ROOMY and the die as big as five across allow (at most DIE_MAX), with every 11d2b figure,
+## PURGATORY PURG_GAP_PT clear of its line and the dice, and a choice card clear of the dice. The same sums as
+## _room_frames, solved for the table's height, so the two cannot drift apart (tests/stage11d2b_room_test.gd checks the
+## outcome: number 56, dice 49 at 2, 3 and 4 players on the iPhones).
+func _room_need(tw: float) -> float:
+	var aa: float = 2.0 / pt_k
+	var e: float = RIM_PT + ROOM_PT + aa
+	var pot := 56.0
+	var across: float = floorf((tw - 2.0 * e - 4.0 * 8.0) / 5.0)
+	var die: float = minf(across, DIE_MAX)
+	var ink: Array = _number_ink(SCORE_ROOMY)
+	var ink_top: float = e + maxf(0.0, (pot - float(ink[1])) / 2.0)
+	var pill_top: float = ink_top + float(ink[1]) + ROOM_PILL_GAP + aa
+	var line_ink: Array = _purg_line_ink()
+	var line_foot: float = pill_top + float(line_ink[0]) + float(line_ink[1])
+	var by_purg: float = line_foot + 2.0 * (PURG_GAP_PT + aa) + float(_purg_cap_ink()[1])
+	var by_card: float = pill_top + CARD_H + BAND_DICE_GAP
+	# 0.01 over, so _room_frames' floorf lands on the die and not one under it
+	return maxf(by_purg, by_card) + die + e + 0.01
+
+
 ## The big number's ink in its row at this size, [top from the row's top, height] (layout points): the box of every
 ## digit and sign it can show ("+", "−", 0 to 9) from the glyphs' outlines, so any number's ink is inside it (round
 ## digits stand taller than flat ones). Worked out from the font, not measured: a new font or size needs nothing.
 func _number_ink(size_pt: float) -> Array:
+	var ink: Array = _text_ink(cinzel_bold, [0.2, 0.25], size_pt, size_pt + 4.0, "+−0123456789")
+	if ink.is_empty():
+		push_error("the table: no outlines for the big number's glyphs; its ink is taken from SCORE_INK")
+		return SCORE_INK.get(int(size_pt), [0.0, size_pt])
+	return ink
+
+
+## PURGATORY's capitals (Cinzel Bold 40, centered in the band's CARD_H row) and the Purgatory line (Garamond TOTAL_PT,
+## centered in TOTAL_ROW, any points: every digit and the line's words, the comma's tail included), [ink top from the
+## row's top, ink height], from the glyphs' outlines as _number_ink (Stage 11d3: the hand-measured PURG_CAP_INK and
+## PURG_LINE_INK put PURGATORY 7.3 from the dice where 8 was meant; they stay only as the fallback).
+func _purg_cap_ink() -> Array:
+	var ink: Array = _text_ink(cinzel_bold, [0.2, 0.25], 40.0, CARD_H, "PURGATORY")
+	if ink.is_empty():
+		push_error("the table: no outlines for PURGATORY's glyphs; its ink is taken from PURG_CAP_INK")
+		return PURG_CAP_INK
+	return ink
+
+
+func _purg_line_ink() -> Array:
+	var ink: Array = _text_ink(garamond, [0.12, 0.08], TOTAL_PT, TOTAL_ROW, "0123456789, no score this turn")
+	if ink.is_empty():
+		push_error("the table: no outlines for the Purgatory line's glyphs; its ink is taken from PURG_LINE_INK")
+		return PURG_LINE_INK
+	return ink
+
+
+## The ink of any of these characters in a label of this font (trimmed as _tight, at size_pt) centered in a row row_pt
+## tall: [the ink's top from the row's top, its height] in layout points; empty if the font gives no outlines.
+func _text_ink(base: Font, trims: Array, size_pt: float, row_pt: float, chars: String) -> Array:
 	var sz := int(ceil(size_pt * pt_k - 0.001))   # the label's pixel size on the turn screen (fpx with pt_on; _frames runs before pt_on is set)
-	var f: Font = _tight(cinzel_bold, sz, 0.2, 0.25)   # the label's font (_cinzel_label)
+	var f: Font = _tight(base, sz, trims[0], trims[1])   # the label's font (_cinzel_label, _garamond_label)
 	var ts := TextServerManager.get_primary_interface()
 	var tl := TextLine.new()
-	tl.add_string("+−0123456789", f, sz)
+	tl.add_string(chars, f, sz)
 	var y0 := INF
 	var y1 := -INF
 	for g in ts.shaped_text_get_glyphs(tl.get_rid()):
@@ -4527,11 +4583,10 @@ func _number_ink(size_pt: float) -> Array:
 			y0 = minf(y0, p.y)
 			y1 = maxf(y1, p.y)
 	if y0 == INF:
-		push_error("the table: no outlines for the big number's glyphs; its ink is taken from SCORE_INK")
-		return SCORE_INK.get(int(size_pt), [0.0, size_pt])
-	# the label centers its line in its row (size + 4): the baseline is the line's top plus the ascent
-	var base: float = ((size_pt + 4.0) * pt_k - f.get_height(sz)) / 2.0 + f.get_ascent(sz)
-	return [(base + y0) / pt_k, (y1 - y0) / pt_k]
+		return []
+	# the label centers its line in its row: the baseline is the line's top plus the ascent
+	var base_y: float = (row_pt * pt_k - f.get_height(sz)) / 2.0 + f.get_ascent(sz)
+	return [(base_y + y0) / pt_k, (y1 - y0) / pt_k]
 
 
 ## The tight table (the SE's short one; the SE is not a supported size): as Stage 11d2 left it.
@@ -5806,10 +5861,12 @@ func _table_v2(i: int) -> Control:
 		Kit.gilt(banner, true)   # engraved in red
 		var br: Rect2 = lay.t_band
 		if lay.roomy:
-			# placed by its measured ink (Stage 11d2): its capitals midway between the Purgatory line's ink and the dice
-			var above: float = fr.position.y + float(PURG_LINE_INK[0]) + float(PURG_LINE_INK[1])
+			# placed by its ink from the outlines (Stage 11d2; Stage 11d3: _purg_cap_ink): its capitals midway between the Purgatory line's ink and the dice
+			var line_ink: Array = _purg_line_ink()
+			var cap_ink: Array = _purg_cap_ink()
+			var above: float = fr.position.y + float(line_ink[0]) + float(line_ink[1])
 			var mid: float = (above + lay.t_dice.position.y) / 2.0
-			br.position.y = mid - float(PURG_CAP_INK[1]) / 2.0 - float(PURG_CAP_INK[0])
+			br.position.y = mid - float(cap_ink[1]) / 2.0 - float(cap_ink[0])
 		_put(t, banner, br)
 	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and the line under it fade as he rises
 	# and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in front of

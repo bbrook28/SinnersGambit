@@ -20,6 +20,7 @@ const Rules = preload("res://game/rules.gd")
 const ROOM := 32.0       # the felt's inner edge to the number, the pot and the dice
 const PILL_GAP := 16.0   # the number's ink to the pill
 const LEVEL := 1.0       # the pot's middle and the number's middle, at most this far apart
+const PURG_GAP := 8.0    # PURGATORY's capitals clear of the Purgatory line's ink and of the dice (Ben's card after 11d2b)
 ## A pixel is a piece's ink where the piece makes it lighter, by more than this (of full scale) in a channel: the letters',
 ## the ring's, the pill's and the dice faces' antialiased edges count; a shadow the piece casts on the felt (darker) does
 ## not. Checked at 1:1 on the iPhone Max: a rolled die's face ends on its frame and its shadow reaches about 3.5 pt
@@ -242,7 +243,12 @@ func _measure(dev: String, n: int, st: String) -> void:
 	check("%s: the dice %.1f pt from the felt's left (32)" % [tag, g.dice_left], g.dice_left >= ROOM - 0.05)
 	check("%s: the dice %.1f pt from the felt's bottom (32)" % [tag, g.dice_bottom], g.dice_bottom >= ROOM - 0.05)
 	if st == "purg":
-		check("%s: PURGATORY clear of the line (%.1f) and the dice (%.1f)" % [tag, g.total_banner, g.banner_dice], g.total_banner > 0.0 and g.banner_dice > 0.0)
+		check("%s: PURGATORY %.1f clear of the line and %.1f of the dice (8)" % [tag, g.total_banner, g.banner_dice], g.total_banner >= PURG_GAP - 0.05 and g.banner_dice >= PURG_GAP - 0.05)
+	# Stage 11d3 (Ben's card after 11d2b, "Shorter windows (Rec.)"): the board is the 4-player one at every count, and at 2
+	# and 3 players the windows stay taller than 4 players' 108
+	check("%s: the number %d and the dice %d (56 and 49 at every player count)" % [tag, h.lay.score_pt, h.lay.die], is_equal_approx(h.lay.score_pt, 56.0) and is_equal_approx(h.lay.die, 49.0))
+	if n < 4:
+		check("%s: the windows %.1f tall, taller than 4 players' 108" % [tag, h.lay.win], h.lay.win > 108.0)
 	var pk := func(r: Rect2) -> Array: return [snappedf(r.position.x / k, 0.1), snappedf(r.position.y / k, 0.1), snappedf(r.size.x / k, 0.1), snappedf(r.size.y / k, 0.1)]
 	measures.append({"device": dev, "players": n, "state": st, "gaps": g, "pt_k": k, "die": h.lay.die, "score_pt": h.lay.score_pt,
 		"inner": pk.call(inner), "number": pk.call(num), "total": pk.call(total), "pot": pk.call(pot), "dice": pk.call(dice), "banner": pk.call(banner)})

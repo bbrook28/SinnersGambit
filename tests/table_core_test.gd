@@ -2851,6 +2851,8 @@ func test_frames_doc() -> void:
 ## never pass five across or 72, and the table keeps its 360 cap. The numbers Ben's card named: on the iPhone the score
 ## 56, the windows 134 tall at 2 and 3, and the SE keeps 40. Since Stage 11d2 (Ben's card "Line them up at 16 (Rec.)")
 ## five dice fit inside the 16 inset on every table, so the iPhones' dice are 55 (311 pt for five; 56 needed 312).
+## Since Stage 11d3 (Ben's card after 11d2b, "Shorter windows (Rec.)") the windows give a 2- or 3-player table what the
+## 4-player board needs: number 56 and dice 49 at every count on the iPhones, the windows still over 108.
 func test_layout_b() -> void:
 	var bad := []
 	var seen := {}
@@ -2886,8 +2888,8 @@ func test_layout_b() -> void:
 				bad.append("%s: the score label is not drawn at %d" % [tag, int(f.score_pt)])
 			seen[tag] = [snappedf(wh, 0.1), int(f.score_pt), int(f.die)]
 	TableScreen.fake_device = ""
-	var named: bool = seen.get("iphone 2p", []) == [134.4, 40, 31] and seen.get("iphone 3p", []) == [134.4, 40, 31] and seen.get("iphone 4p", []) == [108.0, 56, 49] and seen.get("se 4p", []) == [102.2, 40, 55] and seen.get("se 2p", [0, 0])[1] == 40
-	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 134.4, number 40, dice 31 (the 11d2b figures), 4p number 56, dice 49, SE 40 with 4p dice 55 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
+	var named: bool = str(seen.get("iphone 2p", [])) == str([108.7, 56, 49]) and str(seen.get("iphone 3p", [])) == str([108.7, 56, 49]) and str(seen.get("iphone_max 2p", [])) == str([118.1, 56, 49]) and str(seen.get("iphone 4p", [])) == str([108.0, 56, 49]) and str(seen.get("se 4p", [])) == str([102.2, 40, 55]) and seen.get("se 2p", [0, 0])[1] == 40
+	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone 2p/3p windows 108.7 (Max 118.1), number 56, dice 49 as at 4p (Stage 11d3, Shorter windows), 4p number 56, dice 49, SE 40 with 4p dice 55 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the
