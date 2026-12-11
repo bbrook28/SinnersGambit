@@ -93,7 +93,11 @@
 ##   (40); aura_c20, Lethargic Aura costs 20
 ##   (30); aura_g20 and aura_g30, it gains 20 or 30 (10). Two players
 ##   only: w2_rest, Spark of Rage not in two rounds running; w2_behind, Spark of Rage only on a player with more points
-##   than Wrath; diagnostics w2_nospark, w2_nostrike (no Spark, no Strike at 2 players).
+##   than Wrath; diagnostics w2_nospark, w2_nostrike (no Spark, no Strike at 2 players). Stage 11d1d, the rules' numbers
+##   in the row's config: at 2 players only, w2_loss0, a Spark reroll that lands 1 to 3 costs its target nothing (10 as
+##   built: the die still scores 0), and w2_strike1, a die lent to Vengeful Strike for 1 turn (2 as built); at every
+##   table size, Greed: trib_part6, Tribute a sixth (rounded down to 10 as built; a fifth as built), and deal_c40, Cut a
+##   Deal costs 40 (30 as built).
 ## Removed in Stage 11d1 (the rules now do them, or what they changed is gone): o11's p60/p70 and the tithe rows,
 ## trib_*, bite_lead/bite_cap*/bite_free40/bite_steal40, feast_gone*, glance_m1, w2_own, whisper_fall50, allure_*;
 ## allure=, vig=, purg=, whisper_rest= (Whisper rests in the rules since 0.26.0). Removed in Stage 11d1c (the rules do
@@ -151,10 +155,14 @@ var diag := false         # diag=1: a line per Sin on where its points came from
 var sinstat := {}         # diag: Sin -> {seats, end, dice, own, taken, hits, trib, buys, falls, held, wins}
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]   # the abilities aimed at another player
 const O11_ITEMS := ["base", "trib_cap10", "feast_supply", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike",
-	"drip_g50", "drip_g60", "aura_c20", "aura_g20", "aura_g30"]
+	"drip_g50", "drip_g60", "aura_c20", "aura_g20", "aura_g30",
+	"w2_loss0", "w2_strike1", "trib_part6", "deal_c40"]
 ## The Sloth o11 items (Stage 11d1c): each sets one of the rules' numbers for the row.
 const SLOTH_ITEMS := {"drip_g50": ["drip_gain", 50], "drip_g60": ["drip_gain", 60],
-	"aura_c20": ["aura_cost", 20], "aura_g20": ["aura_gain", 20], "aura_g30": ["aura_gain", 30]}
+	"aura_c20": ["aura_cost", 20], "aura_g20": ["aura_gain", 20], "aura_g30": ["aura_gain", 30],
+	"trib_part6": ["tribute_part", 6], "deal_c40": ["deal_cost", 40]}   # Greed (Stage 11d1d), at every table size too
+## The two-player Wrath o11 items (Stage 11d1d): each sets one of the rules' numbers for the row at 2 players only.
+const W2_ITEMS := {"w2_loss0": ["spark_loss", 0], "w2_strike1": ["strike_rounds", 1]}
 
 
 func _initialize() -> void:
@@ -273,6 +281,9 @@ func _initialize() -> void:
 															for item in SLOTH_ITEMS:
 																if _o(item):
 																	o4[SLOTH_ITEMS[item][0]] = SLOTH_ITEMS[item][1]
+															for item in W2_ITEMS:
+																if n == 2 and _o(item):
+																	o4[W2_ITEMS[item][0]] = W2_ITEMS[item][1]
 															out.append_array(_row(n, ps, matches, seed_value, o4, md))
 	var text := "\n".join(out)
 	print(text)
