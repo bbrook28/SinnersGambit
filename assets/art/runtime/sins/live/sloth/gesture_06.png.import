@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbowwqgesdn47"
-path="res://.godot/imported/gesture_06.png-7da9b6886aaa5f3e4182baacb59753ee.ctex"
+path.bptc="res://.godot/imported/gesture_06.png-7da9b6886aaa5f3e4182baacb59753ee.bptc.ctex"
+path.astc="res://.godot/imported/gesture_06.png-7da9b6886aaa5f3e4182baacb59753ee.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/runtime/sins/live/sloth/gesture_06.png"
-dest_files=["res://.godot/imported/gesture_06.png-7da9b6886aaa5f3e4182baacb59753ee.ctex"]
+dest_files=["res://.godot/imported/gesture_06.png-7da9b6886aaa5f3e4182baacb59753ee.bptc.ctex", "res://.godot/imported/gesture_06.png-7da9b6886aaa5f3e4182baacb59753ee.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

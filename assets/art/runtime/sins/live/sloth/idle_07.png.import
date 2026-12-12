@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bc4s83ov7tehb"
-path="res://.godot/imported/idle_07.png-b6d33933f52785c940fa6348f01946bf.ctex"
+path.bptc="res://.godot/imported/idle_07.png-b6d33933f52785c940fa6348f01946bf.bptc.ctex"
+path.astc="res://.godot/imported/idle_07.png-b6d33933f52785c940fa6348f01946bf.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/runtime/sins/live/sloth/idle_07.png"
-dest_files=["res://.godot/imported/idle_07.png-b6d33933f52785c940fa6348f01946bf.ctex"]
+dest_files=["res://.godot/imported/idle_07.png-b6d33933f52785c940fa6348f01946bf.bptc.ctex", "res://.godot/imported/idle_07.png-b6d33933f52785c940fa6348f01946bf.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
