@@ -97,7 +97,9 @@
 ##   in the row's config: at 2 players only, w2_strike1, a die lent to Vengeful Strike for 1 turn (2 as built); at every
 ##   table size, Greed: deal_c40, Cut a Deal costs 40 (30 as built).
 ## - lineups=1 (Stage 12a): no random deal. Every set of n Sins (21 pairs at 2 players, 35 trios at 3, 35 at 4) plays
-##   matches= matches each, the seats rotated so each Sin sits in each seat matches/n times (matches must divide by n).
+##   matches= matches each, in every seating order alike (n! orders: 2, 6 or 24; matches must divide by n!). Every
+##   order, not only rotations: rotating keeps each Sin's neighbors, and the seat before Pride sets what her Hubris must
+##   beat (rotations alone put Pride at 20.8% at 4 players against 24% dealt at random).
 ##   Under the row, a LINEUP line per set: each Sin's wins, draws, wins by seat, each ability's uses and points to the user,
 ##   and three exact counterfactuals: charm_die, what Charm's borrowed die added to Lust's scored roll (the roll's score
 ##   less its average with one die taken out, the 70% fall counted); charm_owner, what the lender's roll lost while the die
@@ -362,8 +364,10 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var timeouts := 0
 	var hero_wins := 0
 	var sets: Array = _sets(Config.SINS, n) if lineups else [[]]
-	if lineups and matches % n != 0:
-		push_error("table_sim: lineups=1 needs matches divisible by the seats")
+	var orders: Array = _orders(n)
+	if lineups and matches % orders.size() != 0:
+		push_error("table_sim: lineups=1 needs matches divisible by %d (the seating orders)" % orders.size())
+		quit(1)
 	var per_set := matches
 	if lineups:
 		matches = per_set * sets.size()
@@ -384,9 +388,9 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				ldraws = 0
 				lx = {}
 				lgains = gains.duplicate(true)
-			var rot: int = (m % per_set) % n
+			var order: Array = orders[(m % per_set) % orders.size()]
 			for i in n:
-				sins_now.append(sets[set_i][(i + rot) % n])
+				sins_now.append(sets[set_i][order[i]])
 		var s = Rules.new_match(cfg, rng, sins_now)
 		hero_seat = m % n if hero != "" else -1
 		s.cfg = cfg.duplicate()   # deal_opt and late_opt set this match's numbers on it (_deal_cfg, _strike_cfg)
@@ -656,6 +660,19 @@ func _sets(list: Array, k: int) -> Array:
 	for i in list.size() - k + 1:
 		for rest in _sets(list.slice(i + 1), k - 1):
 			out.append([list[i]] + rest)
+	return out
+
+
+## lineups: every order of the seats 0..n-1.
+func _orders(n: int) -> Array:
+	if n == 0:
+		return [[]]
+	var out := []
+	for rest in _orders(n - 1):
+		for i in n:
+			var o: Array = rest.duplicate()
+			o.insert(i, n - 1)
+			out.append(o)
 	return out
 
 
