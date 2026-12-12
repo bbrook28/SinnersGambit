@@ -2747,7 +2747,7 @@ func _reveal_start() -> float:
 
 
 ## Starts the reveal (the dice are landing; reveal_at is when the last one has settled).
-func _score_reveal(i: int, big: int, pops: Array) -> void:
+func _score_reveal(i: int, big: int, pops: Array, bottom: Control) -> void:
 	var lows := []
 	for d in tray.get_children():
 		if d.has_meta("face") and Rules.face_score(s.cfg, int(d.get_meta("face"))) == 0:
@@ -2773,7 +2773,7 @@ func _score_reveal(i: int, big: int, pops: Array) -> void:
 	rev_after = start + span + AFTER_FADE - reveal_at
 	rev_now_at = start + span
 	rev_count_at = start + span
-	rev = {"pops": pops, "lows": lows, "span": span, "big": big, "sum": sum, "shown": 0, "seat": i, "gen": page_gen, "start": start}
+	rev = {"pops": pops, "lows": lows, "span": span, "big": big, "sum": sum, "shown": 0, "seat": i, "gen": page_gen, "start": start, "bottom": bottom}
 	score_label.text = "+0"
 	score_label.set_meta("counting_to", big)
 	var tw := score_label.create_tween()
@@ -2836,7 +2836,7 @@ func _reveal_pose(t: float) -> void:
 		var fl: float = 1.0 + PILL_FLASH * (1.0 - pv) if t >= punch else 1.0
 		total_box.modulate = Color(fl, fl, fl, clampf((t - punch) / (PUNCH_S * 0.4), 0.0, 1.0))
 	var lit: float = clampf((t - span) / AFTER_FADE, 0.0, 1.0)
-	for n in [token_row, buttons.get_child(buttons.get_child_count() - 1) if buttons != null and is_instance_valid(buttons) and buttons.get_child_count() > 1 else null, title]:
+	for n in [token_row, rev.bottom, title]:   # the page's bottom button, as the page build hid it
 		if n != null and is_instance_valid(n):
 			n.modulate.a = lit
 
@@ -5214,7 +5214,7 @@ func _page_turn() -> void:
 				tw.tween_interval(reveal_at)
 				tw.tween_property(n, "modulate:a", 1.0, 0.15)
 		if not pops.is_empty():
-			_score_reveal(focus, big_n, pops)
+			_score_reveal(focus, big_n, pops, bottom)
 		elif counts:
 			_count_score(score_label, big_n, reveal_at, [total_box] if line_waits else [])
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and

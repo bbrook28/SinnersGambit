@@ -43,8 +43,8 @@ func test_stage12b_reveal() -> void:
 	var floats: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("pop_float"))
 	var shown_float: int = floats.filter(func(f): return f.modulate.a > 0.0).size()
 	var light: float = float(low.material.get_shader_parameter("light")) if low.material is ShaderMaterial else -1.0
-	check("12b: just after the landing the first die has popped: +60 (%s), its +60 floats over it (%d shown), the 2 dims (light %.2f), the tokens, button and hint dark (%.2f, %.2f), End turn off" % [_score_text(), shown_float, light, h.token_row.modulate.a, h.title.modulate.a],
-		_score_text() == "+60" and shown_float == 1 and light < 1.0 and light > 0.55 and h.token_row.modulate.a == 0.0 and h.title.modulate.a == 0.0 and not can_tap("pass"))
+	check("12b: just after the landing the first die has popped: +60 (%s), its +60 floats over it (%d shown), the 2 dims (light %.2f), the tokens, the bottom button and the hint dark (%.2f, %.2f, %.2f), End turn off" % [_score_text(), shown_float, light, h.token_row.modulate.a, h.btn.pass.modulate.a, h.title.modulate.a],
+		_score_text() == "+60" and shown_float == 1 and light < 1.0 and light > 0.55 and h.token_row.modulate.a == 0.0 and h.btn.pass.modulate.a == 0.0 and h.title.modulate.a == 0.0 and not can_tap("pass"))
 	await _game_step(want1 - want0)
 	check("12b: the second pop brings the number to +100 (%s)" % _score_text(), _score_text() == "+100")
 	await _game_step(span - want1 - h.PUNCH_S * 0.5 - 0.06 + want0)
@@ -55,8 +55,8 @@ func test_stage12b_reveal() -> void:
 	await _game_step(h.PUNCH_S * 0.5 + h.AFTER_FADE + 0.05)
 	_game_release()
 	floats = h.fx_layer.get_children().filter(func(c): return c.has_meta("pop_float") and not c.is_queued_for_deletion())
-	check("12b: then the tokens, button and hint are lit (%.2f, %.2f), End turn taps, the number at rest on +100, the 2 on the shared dim, no float left (%d)" % [h.token_row.modulate.a, h.title.modulate.a, floats.size()],
-		h.token_row.modulate.a == 1.0 and h.title.modulate.a == 1.0 and can_tap("pass") and h.score_label.scale == Vector2.ONE and _score_text() == "+100" and low.dim and low.material == TableScreen._Face._dim_material() and floats.is_empty() and h.rev.is_empty())
+	check("12b: then the tokens, End turn and the hint are lit (%.2f, %.2f, %.2f), End turn taps, the number at rest on +100, the 2 on the shared dim, no float left (%d)" % [h.token_row.modulate.a, h.btn.pass.modulate.a, h.title.modulate.a, floats.size()],
+		h.token_row.modulate.a == 1.0 and h.btn.pass.modulate.a == 1.0 and h.title.modulate.a == 1.0 and can_tap("pass") and h.score_label.scale == Vector2.ONE and _score_text() == "+100" and low.dim and low.material == TableScreen._Face._dim_material() and floats.is_empty() and h.rev.is_empty())
 
 
 ## A tap on the table while the roll is revealed ends it, the landing included.
@@ -72,8 +72,8 @@ func test_stage12b_reveal_skip() -> void:
 	h._on_reveal_tap(ev)
 	await process_frame
 	var faces: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips")).map(func(c): return c.get_meta("pips"))
-	check("12b skip: a tap 0.1 s into the roll ends it at once: +150 (%s), every die at rest and lit, End turn taps, the tokens lit (%.2f)" % [_score_text(), h.token_row.modulate.a],
-		_score_text() == "+150" and faces.all(func(a): return a.at_rest()) and h.tray.get_children().all(func(c): return c.modulate.a == 1.0) and can_tap("pass") and h.token_row.modulate.a == 1.0 and h.rev.is_empty())
+	check("12b skip: a tap 0.1 s into the roll ends it at once: +150 (%s), every die at rest and lit, End turn taps and is lit (%.2f), the tokens lit (%.2f)" % [_score_text(), h.btn.pass.modulate.a, h.token_row.modulate.a],
+		_score_text() == "+150" and h.btn.pass.modulate.a == 1.0 and faces.all(func(a): return a.at_rest()) and h.tray.get_children().all(func(c): return c.modulate.a == 1.0) and can_tap("pass") and h.token_row.modulate.a == 1.0 and h.rev.is_empty())
 	_game_release()
 
 
