@@ -21,6 +21,7 @@ Turn screen:
 - Seats: Names and scores sit under each window. Rival dice sit in one row; a crowded seat shows a few and "+N", and a lent or borrowed die always shows. Tap a portrait to see every die.
 - Losses: Every loss shows a true minus sign, the match log included.
 - Purgatory: Abilities you cannot use, and Buy a die, say Purgatory under their name, inside the token.
+- Aura: After Lethargic Aura, the line under the felt ends with what Sloth gains, You gain 10.
 
 Moments:
 - Awakening: Your first turn in round 2 opens with your Sin waking and a card of its two abilities. Tap to start.
