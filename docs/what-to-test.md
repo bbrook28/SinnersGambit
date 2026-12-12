@@ -1,34 +1,19 @@
-0.36.0, iPhone only, upright only
-
-Rules:
-- Purgatory: You fall when 70% of a roll's dice show 1 to 3. The Master's tithe is gone.
-- Round 1: Roll and buy only. Each Sin's two abilities open in round 2.
-- Gluttony: Feast gains 70 and the fed die leaves the game. No die is bought on a Feast turn, either way round.
-- Greed: Tribute replaces The Vig. Greed gains a sixth of the other players' ability gains, rounded down to 10.
-- Lust: Charm replaces Entangling Allure: borrow a die for your next turn, never from a player in Purgatory. A Whisper swap on a falling roll costs 50.
-- Others: Bite takes 20 plus a fifth of the lead, at most 50. Glance copies one pip less. Slow Drip gains 40 on a roll under 150.
-- Two players: Spark only on Wrath's own turn, and a reroll that lands 1 to 3 costs the target nothing.
-- Cards: Check that each Sin's card and How to play say what the game does.
-
-Main menu and setup:
-- Play: Only the word PLAY is the button, on a gold frame.
-- New here: The first Play asks if you want a practice match of 7 short lessons. How to play has a Practice match button too.
-- Setup: The players and names are at the top, the buttons at the bottom.
+0.37.0, iPhone only, upright only
 
 Turn screen:
-- Felt: It shows the big number, your new total on a small pill, POT and the dice. Tap the pill or the number for the This turn card, which should show every row and TOTAL.
-- Spacing: The board sits higher, and the felt's spare room is shared evenly above, between and below.
-- Seats: Names and scores sit under each window. Rival dice sit in one row; a crowded seat shows a few and "+N", and a lent or borrowed die always shows. Tap a portrait to see every die.
-- Losses: Every loss shows a true minus sign, the match log included.
-- Purgatory: Abilities you cannot use, and Buy a die, say Purgatory under their name, inside the token.
-- Aura: After Lethargic Aura, the line under the felt ends with what Sloth gains, You gain 10.
+- Roll: After a roll the scoring dice pop one by one, each with its points floating up, and the big number counts up with them, then lands with a punch. Dice that score nothing dim. End turn lights only after that.
+- Lust: A Whisper swap that saves a falling roll pops like any roll, then the number drops by 50 in red as its own step, then settles.
+- Turn start: After I'm Player n, your window lights first, then the tokens, then the bottom button, then the score and the hint, each a beat apart.
+- Cards: Check that no card from the last turn is still up when the next player's turn starts.
+- Sloth: Sloth's moving portrait is now compressed to save memory. Look for banding in the blue and around the candle, and compare it with the other Sins.
 
 Moments:
-- Awakening: Your first turn in round 2 opens with your Sin waking and a card of its two abilities. Tap to start.
-- Hits: A player who loses points to an ability flashes red, and the loss floats up over their plate.
-- 1000: The Master rises with gold eyes and FINAL ROUND names the score to beat. Later final-round turns open with your own line.
-- Free attacks: An attack that becomes free glows gold, and the hint says why.
-- Escape: Getting out of Purgatory shows FREE in gold.
+- Pacing: Each moment now comes in beats a little apart, with one punch on its main word, and is shorter than before. Check Purgatory, the awakening, crossing 1000, a hit, the escape and the final-round opener.
+- Purgatory: The Master rises, PURGATORY lands with a shake, then he laughs once and sinks. It should take about 3 seconds from the roll.
+- Skip: A tap during any moment ends it at once and does nothing else. The next tap works as usual.
 
-Tips:
-- Tips: The first real match shows a tip at each new moment, once per phone. Show tips again in the Menu brings them back.
+Cards:
+- Centered: Card titles, sentences and single lines sit in the middle of their cards, among them the empty Match log's line and the target's name on a choice card. Lists stay left-aligned.
+
+Everything else:
+- Art: Check that every screen, portrait and sound still loads. Unused files were left out of this build.
