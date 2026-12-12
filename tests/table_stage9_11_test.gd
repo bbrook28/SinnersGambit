@@ -647,13 +647,31 @@ func test_stage10d2_turnstart() -> void:
 	var y0: float = w.position.y   # where the turn start put it, TURN_LIFT_PT under its place
 	var w0: Color = w.modulate
 	check("10d2 turn start: the window starts dim (%.2f)" % w0.r, w0.r < 0.7)
-	check("10d2 turn start: the tokens, the score and the hint start clear (%.2f, %.2f, %.2f)" % [h.buttons.modulate.a, h.score_label.modulate.a, h.title.modulate.a],
-		h.buttons.modulate.a < 0.05 and h.score_label.modulate.a < 0.05 and h.title.modulate.a < 0.05)
+	# Stage 12c: the tokens and the bottom button fade in as two beats of their own (TURN_TOKENS_AT, TURN_BOTTOM_AT, 0.15
+	# each), not with their parent row as until 12c, so each is read on its own
+	var bottom: Control = h.btn.roll
+	while bottom != null and bottom.get_parent() != h.buttons:
+		bottom = bottom.get_parent()
+	var tok: Control = h.token_row
+	check("10d2 turn start: the tokens, the bottom button, the score and the hint start clear (%.2f, %.2f, %.2f, %.2f)" % [tok.modulate.a, bottom.modulate.a if bottom != null else -1.0, h.score_label.modulate.a, h.title.modulate.a],
+		bottom != null and tok.modulate.a < 0.05 and bottom.modulate.a < 0.05 and h.score_label.modulate.a < 0.05 and h.title.modulate.a < 0.05)
 	check("10d2 turn start: no large name since Stage 11d2 (the felt has no name line)", not ("turn_ghost" in h) and not ("turn_name" in h))
 	check("10d2 turn start: taps never wait: Roll is live from the first frame", can_tap("roll"))
-	await _game_wait(0.16)
-	check("10d2 turn start: the tokens are up by 0.15 s (%.2f), the score not yet (%.2f)" % [h.buttons.modulate.a, h.score_label.modulate.a], h.buttons.modulate.a > 0.95 and h.score_label.modulate.a < 0.05)
-	await _game_wait(0.5)
+	# sampled in whole 1/60 s steps of the game's clock, one step either side of each boundary (the tokens' end is the
+	# bottom button's start, its end the score's start), so no sample sits on one
+	var tok_end: int = roundi((h.TURN_TOKENS_AT + 0.15) * 60.0)
+	var bot_end: int = roundi((h.TURN_BOTTOM_AT + 0.15) * 60.0)
+	await _game_step((tok_end - 1) / 60.0)
+	check("12c turn start: a step before the tokens are up (%.2f s): the bottom button (%.2f) and the score (%.2f) not started" % [(tok_end - 1) / 60.0, bottom.modulate.a, h.score_label.modulate.a],
+		bottom.modulate.a < 0.05 and h.score_label.modulate.a < 0.05)
+	await _game_step(1.0 / 60.0)
+	check("12c turn start: the tokens are up by %.2f s (%.2f)" % [tok_end / 60.0, tok.modulate.a], tok.modulate.a > 0.95)
+	await _game_step((bot_end - tok_end - 1) / 60.0)
+	check("12c turn start: a step before the bottom button is up (%.2f s): the score not started (%.2f)" % [(bot_end - 1) / 60.0, h.score_label.modulate.a],
+		h.score_label.modulate.a < 0.05)
+	await _game_step(1.0 / 60.0)
+	check("12c turn start: the bottom button is up by %.2f s (%.2f)" % [bot_end / 60.0, bottom.modulate.a], bottom.modulate.a > 0.95)
+	await _game_wait((40 - bot_end) / 60.0)   # to 40 steps, 0.67 s, as before 12c (0.16 + 0.5 s)
 	check("10d2 turn start: the window rose TURN_LIFT_PT into its place (%.1f px of %.1f)" % [y0 - w.position.y, lift], absf(y0 - w.position.y - lift) < 0.5)
 	var home_y: float = w.position.y
 	check("10d2 turn start: by 0.66 s all is home: the window lit (%s) and in place (%.1f), score (%.2f), hint (%.2f)" % [str(w.modulate), w.position.y - home_y, h.score_label.modulate.a, h.title.modulate.a],
@@ -682,13 +700,13 @@ func test_stage10d2_turnstart() -> void:
 	check("10d2 turn start under Reduce Motion: no rise (%.2f px), the score fades in (%.2f)" % [w.position.y - y_rm, h.score_label.modulate.a],
 		absf(w.position.y - y_rm) < 0.01 and h.score_label.modulate.a < 0.05)
 	await _game_wait(0.7)
-	check("10d2 turn start under Reduce Motion: all at full by 0.75 s", h.buttons.modulate.a == 1.0 and h.score_label.modulate.a == 1.0)
+	check("10d2 turn start under Reduce Motion: all at full by 0.75 s", h.buttons.get_children().all(func(c): return c.modulate.a == 1.0) and h.score_label.modulate.a == 1.0)
 	h.reduce_motion = false
 	h.animate = false
 	# still and headless: nothing
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	tap("ready")
-	check("10d2 turn start, still: nothing hidden", h.buttons.modulate.a == 1.0 and h.score_label.modulate.a == 1.0)
+	check("10d2 turn start, still: nothing hidden", h.buttons.get_children().all(func(c): return c.modulate.a == 1.0) and h.score_label.modulate.a == 1.0)
 
 	# --- the pass page's rows: SINCE YOUR LAST TURN, the last three, a dot in the acting seat's color, the change at the right
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
@@ -1274,8 +1292,9 @@ func test_stage11d2_setup() -> void:
 
 
 ## Stage 11e (POLISH.md, 11d1): a Whisper swap that saves a falling roll pays 50 as it settles the roll, so the big
-## number shows the roll's score less 50; it counts up from +0 to that number with motion on, as a roll's own score does
-## (before, the count ran only when the number was the roll's own score, so this one came in whole).
+## number shows the roll's score less 50 and it counts with motion on (before 11e it came in whole). Since Stage 12c
+## (Ben's 12b card "Pop, with -50 step", which replaces the 11e "Straight up" count) the dice pop up to the roll's own
+## score, then the 50 is its own last step: the number drops to the roll less the 50, then rests there.
 func test_stage11e_whisper_count() -> void:
 	await screen([6, 5, 1,  1, 1, 1, 6], 1, false, ["wrath", "lust", "gluttony", "pride"])
 	turns(1)
@@ -1289,13 +1308,24 @@ func test_stage11e_whisper_count() -> void:
 	tap("whisper")
 	tap("target0")
 	var want: int = h.s.seats[1].points - h.roll_before
-	var reveal: float = h.reveal_at
-	await _game_wait(reveal + h.SCORE_COUNT * 0.5)
-	var mid: String = _score_text()
-	var mid_n: int = int(mid.replace("+", "")) if mid.begins_with("+") else -1
-	await _game_wait(h.SCORE_COUNT * 0.5 + 1.0)
-	check("11e Whisper on a falling roll, motion on: the big number counts up to the roll less the 50 (%s half way, then %s; want +%d, %d ticks; ledger %s)" % [mid, _score_text(), want, h.ticks - ticks0, ledger_text()],
-		want > 0 and mid_n > 0 and mid_n < want and _score_text() == "+%d" % want and h.ticks > ticks0 and ledger_text().contains("Whisper −50"))
+	var pops: Array = h.rev.get("pops", [])
+	var cost: Dictionary = h.rev.get("cost", {})
+	if pops.is_empty() or cost.is_empty():
+		_game_release()
+		check("11e Whisper on a falling roll, motion on: the reveal pops the dice and has the 50 as its own step (%d pops, cost %s)" % [pops.size(), str(cost)], false)
+		h.animate = false
+		return
+	var start: float = float(h.rev.start)
+	var last_at: float = float(pops[-1].at)
+	await _game_step(start + last_at + 0.03)
+	var popped: String = _score_text()
+	await _game_step(float(cost.at) - last_at)
+	var stepped: String = _score_text()
+	await _game_step(float(h.rev.span) - float(cost.at) + h.AFTER_FADE + 0.05)
+	_game_release()
+	check("11e Whisper on a falling roll, motion on: the number pops up to the roll's own score, then steps down by the 50 (%s after the pops, %s after the step, then %s; want +%d, %d ticks; ledger %s)" % [popped, stepped, _score_text(), want, h.ticks - ticks0, ledger_text()],
+		want > 0 and int(cost.n) == 50 and popped == "+%d" % (want + 50) and stepped == "+%d" % want and _score_text() == "+%d" % want
+		and h.ticks - ticks0 == pops.size() + 1 and ledger_text().contains("Whisper −50"))
 	h.animate = false
 
 
