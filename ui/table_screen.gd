@@ -2735,6 +2735,7 @@ var rev_after := 0.45    # how long after the landing the last roll's reveal end
 ## roll (a hit, crossing 1000, a token gone free) reads these, so it keeps its place whichever reveal plays.
 var rev_now_at := 0.0
 var rev_count_at := 0.0
+const COST_RED := Color(1.0, 0.36, 0.34)   # Stage 12c: the Whisper's cost step, the hit's count red (_show_points)
 
 
 ## How long after the last die has settled (reveal_at) the reveal of the roll on the page ends (taps back, the tokens lit): the pops'
@@ -2744,9 +2745,13 @@ func reveal_after() -> float:
 
 
 ## The pops of seat i's new roll on the table: one for each die on the tray that scores, in row order, with its time
-## from the landing. [] when the dice's points do not add up to at most the number shown (a cost paid with the roll,
-## as a Whisper swap that saved a falling roll: then the number counts as before, _count_score).
+## from the landing. Stage 12c (Ben's decision 3): a Whisper swap that saved a falling roll paid its cost with the roll
+## (the turn's last step, _turn_step): the pops count the dice, then the cost is its own last step, a beat after the last
+## pop (pop_cost: the number drops by it in red, with a tick), then the punch. [] when the dice's points still do not add
+## up to the number shown with that (then the number counts as before, _count_score).
+var pop_cost := {}   # Stage 12c: {"n": the cost, "at": its time from the landing} for the reveal being planned; {} for none
 func _pop_plan(i: int, big: int) -> Array:
+	pop_cost = {}
 	if i != s.turn or tray == null or not is_instance_valid(tray):
 		return []
 	var out := []
@@ -2765,8 +2770,13 @@ func _pop_plan(i: int, big: int) -> Array:
 		sum += pts
 		at += gap
 		gap = maxf(POP_GAP_MIN, gap * POP_DECAY)
-	if out.is_empty() or sum > big:
+	if out.is_empty():
 		return []
+	if sum > big:
+		var last: Array = turn_steps[-1] if not turn_steps.is_empty() else []
+		if last.size() < 2 or str(last[0]) != SHORT.whisper or int(last[1]) != big - sum:
+			return []
+		pop_cost = {"n": sum - big, "at": at}   # the next beat after the last pop
 	return out
 
 
@@ -2799,11 +2809,14 @@ func _score_reveal(i: int, big: int, pops: Array, bottom: Control) -> void:
 		fx_layer.add_child(f)
 		p["float"] = f
 	var span: float = float(pops[-1].at) + POP_S + PUNCH_S
+	var cost: Dictionary = pop_cost
+	if not cost.is_empty():
+		span = float(cost.at) + POP_S + PUNCH_S   # the cost's own beat before the punch
 	var start: float = _reveal_start()
 	rev_after = start + span + AFTER_FADE - reveal_at
 	rev_now_at = start + span
 	rev_count_at = start + span
-	rev = {"pops": pops, "lows": lows, "span": span, "big": big, "sum": sum, "shown": 0, "seat": i, "gen": page_gen, "start": start, "bottom": bottom}
+	rev = {"pops": pops, "lows": lows, "span": span, "big": big, "sum": sum, "shown": 0, "seat": i, "gen": page_gen, "start": start, "bottom": bottom, "cost": cost}
 	score_label.text = "+0"
 	score_label.set_meta("counting_to", big)
 	var tw := score_label.create_tween()
@@ -2843,6 +2856,10 @@ func _reveal_pose(t: float) -> void:
 			var rise: float = 0.0 if reduce_motion else px(POP_FLOAT_PT) * (1.0 - pow(1.0 - clampf(v, 0.0, 1.0), 2.0))
 			f.size = Vector2(r.size.x * 2.0, f.get_minimum_size().y)
 			f.position = top - Vector2(f.size.x / 2.0, f.size.y + rise)
+	var cost: Dictionary = rev.get("cost", {})
+	var paying: bool = not cost.is_empty() and t >= float(cost.at) and t < punch
+	if paying:
+		shown -= int(cost.n)   # Stage 12c: the Whisper's cost, its own step (red until the punch)
 	if t >= punch:
 		shown = int(rev.big)   # a bonus that is not a die joins at the punch
 	if shown != int(rev.shown):
@@ -2851,7 +2868,8 @@ func _reveal_pose(t: float) -> void:
 		_dice_fx("tick", 0, 0.03, TICK_DB)
 	if is_instance_valid(score_label):
 		score_label.text = "+%d" % shown
-		score_label.modulate.a = clampf(t / 0.1, 0.0, 1.0)
+		var ink: Color = COST_RED if paying else Color.WHITE
+		score_label.modulate = Color(ink, clampf(t / 0.1, 0.0, 1.0))
 		score_label.pivot_offset = score_label.size / 2.0
 		var pu: float = (t - punch) / PUNCH_S
 		var k2: float = 1.0 + (PUNCH_SCALE - 1.0) * sin(PI * pu) if pu > 0.0 and pu < 1.0 and not reduce_motion else 1.0
@@ -2889,6 +2907,7 @@ func _reveal_end() -> void:
 	if is_instance_valid(score_label):
 		score_label.text = "+%d" % int(rev.big)
 		score_label.scale = Vector2.ONE
+		score_label.modulate = Color.WHITE
 		score_label.remove_meta("counting_to")
 	if total_box != null and is_instance_valid(total_box):
 		total_box.modulate = Color.WHITE

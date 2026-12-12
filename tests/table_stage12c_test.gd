@@ -1,5 +1,5 @@
-## Table screen tests, Stage 12c: the other moments' pacing and a tap skipping every moment (the helpers are in
-## tests/table_base.gd and table_stage12_test.gd).
+## Table screen tests, Stage 12c: the other moments' pacing, a tap skipping every moment, and the Whisper's −50 step in the
+## roll's reveal (the helpers are in tests/table_base.gd and table_stage12_test.gd).
 ## godot --headless --path . --script res://tests/table_stage12c_test.gd [-- only=test_name]
 extends "res://tests/table_stage12_test.gd"
 
@@ -8,6 +8,7 @@ func _initialize() -> void:
 	await run("table_stage12c_test", [
 		test_stage12c_skip,
 		test_stage12c_lengths,
+		test_stage12c_whisper,
 	])
 
 
@@ -287,3 +288,35 @@ func test_stage12c_lengths() -> void:
 	print("12c lengths: " + ", ".join(lines))
 	check("12c lengths: Purgatory (roll's tap to the Master gone) %.2f s (at most 3.2), the awakening's card at %.2f s (at most 1.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank faded in, %.2f s (at most 2.0), the final-round opener %.2f s (at most 1.4), the escape after the release, the number back, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
 		out.purgatory <= 3.2 and out.awaken_card <= 1.6 and out.hit <= 1.1 and out.cross <= 2.0 and out.final_open <= 1.4 and out.escape <= 1.5)
+
+
+## A Lust Whisper swap that saves a falling roll (6, 2, 3 after the swap, 50 paid): the 6 pops (+60), then the −50 is its
+## own step (the number drops to +10 in red, with a tick), then the punch on +10 in its own ink.
+func test_stage12c_whisper() -> void:
+	await screen([6, 5, 1,  1, 2, 3], 1, false, ["wrath", "lust", "gluttony", "pride"])
+	turns(1)
+	give(1, 100)
+	tap("ready")
+	tap("roll")
+	h.animate = true
+	tap("whisper")
+	tap("target0")
+	var cost: Dictionary = h.rev.get("cost", {})
+	var pops: Array = h.rev.get("pops", [])
+	check("12c Whisper: the reveal pops the 6 and has the 50 as its own last step (%d pops, cost %s)" % [pops.size(), str(cost)],
+		pops.size() == 1 and int(cost.get("n", 0)) == 50 and float(cost.get("at", -1.0)) > float(pops[0].at) if not pops.is_empty() else false)
+	if cost.is_empty() or pops.is_empty():
+		_game_release()
+		return
+	var start: float = float(h.rev.start)
+	await _game_step(start + float(pops[0].at) + 0.03)
+	var after_pop: String = _score_text()
+	var ticks0: int = h.ticks
+	await _game_step(float(cost.at) - float(pops[0].at))
+	var red: Color = h.score_label.modulate
+	check("12c Whisper: +60 with the pop (%s), then the −50 step: +10 in red (%s, %s), with a tick (%d more)" % [after_pop, _score_text(), str(red), h.ticks - ticks0],
+		after_pop == "+60" and _score_text() == "+10" and red.g < 0.5 and red.r > 0.9 and h.ticks - ticks0 == 1)
+	await _game_step(float(h.rev.span) - float(cost.at) + h.AFTER_FADE + 0.05)
+	_game_release()
+	check("12c Whisper: then the punch, and +10 at rest in its own ink (%s, %s), End turn taps" % [_score_text(), str(h.score_label.modulate)],
+		_score_text() == "+10" and h.score_label.modulate == Color.WHITE and h.score_label.scale == Vector2.ONE and can_tap("pass") and h.panels[1].points.text == "110")
