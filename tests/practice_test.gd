@@ -394,13 +394,21 @@ func test_rival_pace() -> void:
 	await process_frame
 	check("the turn waits while the dice land", pr.step_id() == "r1s")
 	h.holding = false
-	await process_frame   # the landed tick: the wait after the roll starts now
+	# the landed tick (the practice's _process runs this same call each frame), run here so the wait below is all on the
+	# game's clock: a tween made during a real frame is advanced by that frame's whole time before the clock starts
+	# (Godot steps tweens after the nodes' _process), so a slow frame shortened what this measured (run 68's runner:
+	# 0.40 s; forced 10 fps frames: 0.37 s)
+	pr._rival_tick()
 	check("the wait after the roll starts once the dice have landed", str(pr.rival.get("phase", "")) == "pass" and not pr.rival.ready)
 	var waited := 0.0
 	while not pr.rival.get("ready", true) and waited < 5.0:
 		await _game_wait(1.0 / 60.0)   # the game's own clock (its step is 1/60 s), no frames in between
 		waited += 1.0 / 60.0
-	check("then ends %.2f s after the landing (RIVAL_AFTER_S %.2f)" % [waited, Practice.RIVAL_AFTER_S], absf(waited - Practice.RIVAL_AFTER_S) <= 0.04)
+	# it ends in the 1/60 s step that reaches RIVAL_AFTER_S (the tween's summed steps can fall a hair short of it, so
+	# that may be the step after: 0.467 s)
+	var step := 1.0 / 60.0
+	check("then ends %.3f s after the landing, in the step that reaches RIVAL_AFTER_S %.2f" % [waited, Practice.RIVAL_AFTER_S],
+		waited >= Practice.RIVAL_AFTER_S - 0.001 and waited <= Practice.RIVAL_AFTER_S + step + 0.001)
 	await process_frame
 	await process_frame
 	check("... Wrath's turn next", pr.step_id() == "r2w")
