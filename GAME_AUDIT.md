@@ -334,6 +334,46 @@ and the load check after the change.
 3. Inner-class preloads (the Master's pictures for `_Held` and Purgatory) load at startup.
 4. No low-processor mode (battery): a design call.
 
+### 7.5 Part B: what changed (2026-12-12)
+
+Ben approved items 1 to 4 below. Commits on `feat/layout-v2`, local, not pushed. Hand-over with the full numbers and
+the questions for Ben: `build/main_screen/handoff_audit_b.md`. Evidence: `build/audit_2026-12-12/part_b/`.
+
+| Item | Commit | What changed | Why it was safe | Result |
+|---|---|---|---|---|
+| 1. Dead code | `8522df5` | All 11 items of 7.1 removed, and the stale comments it names (`ui/kit.gd`, `ui/table_screen.gd`). 3 files, 46 lines removed, 12 changed (the comments, `_die`'s signature and its callers' arguments) | Each item's proof was checked again on the current code by a whole-repository grep before removal; none had a caller. None skipped | Load check passed; the suite and every render unchanged (section 8) |
+| 2. Export | `7667985` | Both presets' `exclude_filter` leave out the 131 unreferenced files and the 38 used only by dice poker: 169 files, written as 78 entries (whole folders where every file in them is listed, else full paths, never a bare file name). The files stay in `assets/` | The dry export lost exactly those 169 files' entries (331 entries with their imports and converted copies) and nothing else. A clone with the 169 files deleted passed every test except the two dice poker files, which need them (2,190 PASS) | Shipped pack: 1,001 entries and 332.5 MB before, 670 entries and 272.5 MB after (60.0 MB less). By the import sum: 330.0 MB to 270.1 MB |
+| 3. Portrait compression test | none (test only) | Nothing committed. Sloth's and Lust's frames were re-imported four ways in a throwaway clone; the main tree's imports were never touched | Lust: import settings only; `tools/live_frames_copy.py` was not run | Table below |
+| 4. CLAUDE.md | `f259da2` | The target line is iOS only | One line | |
+
+Item 3, measured in a clone (Sloth: 48 frames, Lust: 51, each 640 x 820 RGBA, mipmaps on in every variant):
+
+| Variant | Sloth imported | Lust imported | Texture memory, Sloth at seat 0 (mean / peak) | Lust at seat 0 | Difference from lossless, whole window (PSNR, rest / gesture) |
+|---|---|---|---|---|---|
+| Lossless (today, `compress/mode=0`) | 48.9 MB | 51.1 MB | 253.3 / 319.9 MB | 317.7 / 317.7 MB | |
+| VRAM, high quality off (writes ETC2 for phones) | 32.1 MB | 34.1 MB | 191.3 / 212.6 MB | 203.8 / 203.8 MB | Sloth 31.9 / 31.7 dB, Lust 33.7 / 33.0 dB |
+| VRAM, high quality on (writes ASTC 4x4) | 32.1 MB | 34.1 MB | 190.9 / 212.6 MB | 203.8 / 203.8 MB | Sloth 42.2 / 42.0 dB, Lust 43.0 / 42.6 dB |
+| Lossy WebP, quality 0.9 | 12.6 MB | 11.9 MB | 254.8 / 319.9 MB | 320.9 / 326.6 MB | Sloth 35.7 / 35.6 dB, Lust 37.2 / 36.5 dB |
+
+- The VRAM sizes are the phone file only; the import also writes a desktop copy (S3TC or BPTC) of the same size, which
+  the iOS export should leave out (UNVERIFIED: only the Web export template is installed, so no iOS export was made).
+  Which phone format each setting writes was read from the `.import` files: high quality off writes `.etc2.ctex`, on
+  writes `.astc.ctex`.
+- Texture memory is the whole turn screen's, from `frame_time.gd` with that Sin at seat 0 (its frames load on its turn).
+  Lossy saves no memory: WebP is unpacked to full RGBA on load. VRAM saves about 60 to 115 MB on this PC. The PC holds
+  VRAM textures as S3TC or BPTC, the same 8 bits a pixel as ETC2 RGBA and ASTC 4x4, so the phone's figure should be close
+  (UNVERIFIED on a phone).
+- The crops show the phone formats' own pixels: this PC cannot draw ETC2 or ASTC, so each shown frame's phone file was
+  decoded with Godot's own decoder (`Image.decompress`) and drawn through the Sin pick in place of the frame. The window
+  is drawn larger than the frame (1048 x 1343 px from 640 x 820), so the drawn level is the full-size one in every
+  variant.
+- Crops (1:1 at the iPhone Max's 1320 x 2868, four variants side by side): `part_b/portraits/crops/`, 20 sheets (each
+  Sin, rest and gesture frames, five regions: face, hand, glass leading, the darkest gradient, the candle or the hair) and
+  `psnr.txt`. The gesture render shows gesture_13 (the capture's clock moves one frame while the shot settles; it prints
+  gesture_12).
+- Projected for all seven Sins (240.5 MB of `live/` today), by the two Sins' ratios: about 160 MB with VRAM, about 59 MB
+  lossy. An estimate, not measured. The change for all seven waits for Ben's card.
+
 ---
 
 ## 8. Verification record
@@ -354,6 +394,26 @@ All on this Windows PC, 2026-12-12, at `29a856f` (the working tree adds only Ben
 | Fact check | a separate agent that did not write this report checked its references, numbers and proofs | 1 wrong (H6), 11 imprecise; all corrected in this version. Table: `build/audit_2026-12-12/factcheck.md` | |
 
 Not done: play on a phone; feel; any timing of a human turn; the IPA's real size; on-device frame time.
+
+### Part B (2026-12-12): before at `4948760`, after at `f259da2`
+
+Each in a fresh clone of its commit, nothing else running for the suite and the frame times. The after clone is at the
+last code commit; the commit that adds this section changes only this file.
+
+| Check | Command | Before | After |
+|---|---|---|---|
+| Full suite | `TEST_TIMEOUT=600 bash tests/run_all.sh` (the windowed room test included) | ALL PASSED, 2,395 PASS, 0 FAIL, 523 s | ALL PASSED, 2,395 PASS, 0 FAIL, 530 s |
+| Frame time, blend | `tools/frame_time.gd -- rounds=6 tier=blend` | wall mean 0.500 ms, p95 0.841, worst 52.6; 42 over 16.7; texture 220.4 / 265.4 MB; static 90.4 / 108.9 | wall mean 0.482, p95 0.805, worst 46.5; 42 over; texture 220.4 / 265.4; static 91.1 / 110.0 |
+| Frame time, step | same, `tier=step` | 0.487 / 0.813 / 46.2; 42 over; texture 220.5 / 265.4; static 90.9 / 109.6 | 0.487 / 0.815 / 46.9; 42 over; texture 220.5 / 265.4; static 91.0 / 109.7 |
+| Shipped total | dry export `godot --headless --export-pack "Web" <file>.zip` (the Web and iOS filters are the same string) | 1,001 entries, 332.5 MB | 670 entries, 272.5 MB |
+| Export contents | compare the two pack listings | | exactly the 169 excluded files' 331 entries gone, nothing added |
+| Without the files | clone with the 169 files deleted, every test except `dice_test` and `ui_test` | | ALL PASSED, 2,190 PASS |
+| Load check | `godot --headless --path . --script res://tests/load_check.gd` | passed, 69 scripts and scenes | passed, 69 (in the main tree, with the local untracked scratch scripts, it counts 154 and also passed after item 1) |
+| Renders, iPhone and iPhone Max | `tools/audit_shots.gd -- device=<d> out=partb` (119 a device) and `tools/practice_shots.gd -- device=<d> out=partb_practice` (33 a device) | all exit 0 | all exit 0; all 304 pictures pixel-identical to before (`scratch/partb/diff_dirs.py`) |
+
+Logs: `build/audit_2026-12-12/part_b/logs/`. Limits: the frame-time and suite differences are within this PC's run-to-run
+noise; `ui/table_screen.gd` (about 11,000 lines) was not read in full before its exact-match deletions, which were backed
+by whole-repository greps of every caller instead.
 
 ---
 
