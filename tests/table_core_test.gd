@@ -1412,8 +1412,8 @@ func test_transitions() -> void:
 	tap("roll")
 	check("the roll is scored at the tap: 150 in the match; while the dice land End turn and Buy take no taps and the plate still says 0 (points shown %s)" % h.panels[0].points.text,
 		h.s.seats[0].points == 150 and not can_tap("pass") and not can_tap("buy") and h.panels[0].points.text == "0")
-	await _game_wait(h.reveal_at + 0.05)
-	check("once the last die lands End turn and Buy take taps again", can_tap("pass") and can_tap("buy"))
+	await _game_wait(h.reveal_at + h.reveal_after() + 0.05)
+	check("once the roll's reveal ends End turn and Buy take taps again", can_tap("pass") and can_tap("buy"))
 	tap("buy")
 	await _game_wait(1.0)
 	var dice_still := true

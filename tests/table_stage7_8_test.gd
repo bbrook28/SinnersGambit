@@ -497,6 +497,7 @@ func test_stage8_motion() -> void:
 		h.fed.connect(on_fed)
 		h.animate = true
 		h.reduce_motion = reduce
+		h.REVEAL_POPS = false   # Stage 12b: this checks the even count (still the fallback); test_stage12b_reveal the pops
 		tap("ready")
 		fed.clear()
 		var ticks0: int = h.ticks
@@ -553,7 +554,7 @@ func test_stage8_motion() -> void:
 			h.animate = true
 			tap("ready")
 			tap("roll")
-			await _game_wait(2.0 * h.ANIM_DIE_STEP * 2.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
+			await _game_wait(2.0 * h.ANIM_DIE_STEP * 2.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
 			pot_c = h.pot_chip.get_global_rect().get_center()
 			tap("buy")
 			await _game_wait(2 / 60.0)
@@ -626,6 +627,7 @@ func test_stage8e() -> void:
 		var tag: String = "Reduce Motion" if reduce else "motion on"
 		await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
 		h.animate = true
+		h.REVEAL_POPS = false   # Stage 12b: the even count (still the fallback)
 		h.reduce_motion = reduce
 		tap("ready")
 		tap("roll")
@@ -718,7 +720,7 @@ func test_stage8f() -> void:
 		var w: Dictionary = await _watch_embers(2.0 * h.ANIM_DIE_STEP * 2.0 + h.ANIM_DIE + 0.2)
 		check("8f roll, %s: %s (%s)" % [tag, "no particles, no flare" if reduce else "each die cast in its own flare, staying put, inside its rect, clear of the score, line and buttons", _watch_words(w)],
 			w.forms == (0 if reduce else 5) and w.burns == 0 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == (0 if reduce else 5))
-		await create_timer(h.SCORE_COUNT + 0.3).timeout
+		await create_timer(h.reveal_after() + 0.3).timeout
 		tap("feast")
 		tap("confirm")
 		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
@@ -734,7 +736,7 @@ func test_stage8f() -> void:
 		tap("ready")
 		tap("roll")
 		await _watch_embers(2.0 * h.ANIM_DIE_STEP * 2.0 + h.ANIM_DIE + 0.2)
-		await create_timer(h.SCORE_COUNT + 0.3).timeout
+		await create_timer(h.reveal_after() + 0.3).timeout
 		tap("buy")
 		w = await _watch_embers(h.move_lands_at() + h.ANIM_DIE + 0.3)
 		check("8f a die bought, %s: one burn at the pot, one form in its slot, nothing flies (%s)" % [tag, _watch_words(w)],
@@ -746,7 +748,7 @@ func test_stage8f() -> void:
 		h.reduce_motion = reduce
 		tap("ready")
 		tap("roll")
-		await create_timer(h.reveal_at + 0.2).timeout
+		await create_timer(h.reveal_at + h.reveal_after() + 0.2).timeout
 		tap("strike")
 		tap("target1")
 		tap("choose_die")
@@ -863,7 +865,7 @@ func test_stage8h() -> void:
 	h.animate = true
 	tap("ready")
 	tap("roll")
-	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
+	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
 	var label_rect: Rect2 = h.pot_label.get_global_rect()
 	var dish: Rect2 = h.pot_chip.get_global_rect()
 	tap("feast")
@@ -886,7 +888,7 @@ func test_stage8h() -> void:
 	h.animate = true
 	tap("ready")
 	tap("roll")
-	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
+	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
 	dish = h.pot_chip.get_global_rect()
 	tap("buy")
 	await _game_wait(2.0 / 60.0)
@@ -903,7 +905,7 @@ func test_stage8h() -> void:
 		h.reduce_motion = reduce
 		tap("ready")
 		tap("roll")
-		await _game_wait(h.reveal_at + 0.2)
+		await _game_wait(h.reveal_at + h.reveal_after() + 0.2)
 		tap("strike")
 		tap("target1")
 		tap("choose_die")
@@ -925,7 +927,7 @@ func test_stage8i() -> void:
 	h.animate = true
 	tap("ready")
 	tap("roll")
-	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
+	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
 	var dish: Rect2 = h.pot_chip.get_global_rect()
 	var half: float = minf(dish.size.x, dish.size.y) * 0.5
 	tap("feast")
@@ -941,7 +943,7 @@ func test_stage8i() -> void:
 	h.animate = true
 	tap("ready")
 	tap("roll")
-	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.SCORE_COUNT + 0.3)
+	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
 	dish = h.pot_chip.get_global_rect()
 	half = minf(dish.size.x, dish.size.y) * 0.5
 	tap("buy")
@@ -965,7 +967,7 @@ func test_stage8i() -> void:
 		await table_at("iphone", 0, [6, 6, 6], ["wrath", "gluttony", "sloth", "pride"].slice(0, n))   # the rivals' rows show their last rolls
 		h.animate = true
 		tap("roll")
-		await _game_wait(h.reveal_at + 0.2)
+		await _game_wait(h.reveal_at + h.reveal_after() + 0.2)
 		var row: Control = h.panels[target].roll
 		var dice: Array = row.get_children().filter(func(c): return c.has_meta("face"))
 		var last: Rect2 = dice[-1].get_global_rect()

@@ -102,6 +102,7 @@ const HOWTO := [
 @export var ANIM_RISE := 24      # cards rise from this far below
 @export var ANIM_DIE := 0.40     # a cast die forms in its ember flare and settles (Stage 8f; 0.34 s falling in Stage 8)
 @export var ANIM_DIE_STEP := 0.10  # the gap between one die and the next (0.08 in Stage 8)
+@export var LAND_SPREAD_MAX := 0.45  # Stage 12b: the first die to the last at most this far apart (_die_step)
 @export var ANIM_POINTS := 0.35  # points count to the new total
 @export var ANIM_FLASH := 0.5    # and flash gold (gained) or red (lost) back to plain
 @export var ANIM_PURG_STEP := 0.15  # Purgatory: each low die lit red, one after another
@@ -163,6 +164,20 @@ const HOWTO := [
 ## never over the score, the ledger or a button (_ember_box). Stage 8f's values, for the side-by-side clip
 ## (tools/motion_clips.gd embers=8f): EMBER_COUNT 9, SMOKE_PUFFS 4, SMOKE_RISE 0.55, FLARE_SIZE 1.3, EMBER_SPREAD 0.45,
 ## EMBER_SIZE 0.04, FLARE_GLOW 0.5.
+@export_subgroup("Reveal")   # Stage 12b: the roll's reveal (see "Stage 12b: the roll's reveal" below)
+@export var REVEAL_POPS := true   # false: the roll's number counts up evenly over SCORE_COUNT, as before Stage 12b
+@export var POP_GAP := 0.18
+@export var POP_DECAY := 0.8
+@export var POP_GAP_MIN := 0.07
+@export var POP_S := 0.16
+@export var POP_SCALE := 1.18
+@export var POP_FLOAT_S := 0.55
+@export var POP_FLOAT_PT := 22.0
+@export var DIM_S := 0.1
+@export var PUNCH_SCALE := 1.15
+@export var PUNCH_S := 0.2
+@export var PILL_FLASH := 0.8
+@export var AFTER_FADE := 0.15
 @export_subgroup("Embers")
 @export var BURN_S := 0.32          # a die burns away where it was
 @export var REFORM_AT := 0.18       # the die forms where it goes this long after its burn starts
@@ -2520,17 +2535,27 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 			return   # a die left the row (Feast, a die lent): the others stay as they are
 	var k := 0
 	var on_table: bool = holder == tray
+	if on_table:
+		land_tweens = []
 	var dice: Array = holder.get_children().filter(func(c): return c.has_meta("face") and int(c.get_meta("face")) > 0)
+	var moving := 0
+	for jd in dice.size():
+		var j0: int = int(dice[jd].get_meta("fi", jd))
+		if not (j0 < was.size() and j0 < roll.size() and was[j0] == roll[j0] and was.size() == roll.size()):
+			moving += 1
+	var step: float = _die_step(moving)
 	for jd in dice.size():
 		var d: Control = dice[jd]
 		var j: int = int(d.get_meta("fi", jd))   # a crowded rival row skips some of the roll's dice (Stage 11h)
 		if j < was.size() and j < roll.size() and was[j] == roll[j] and was.size() == roll.size():
 			continue
-		var delay: float = k * ANIM_DIE_STEP
+		var delay: float = k * step
 		if on_table and k == 0:
 			_dice_fx("dice_roll", 0, 0.05, ROLL_DB)
 		d.modulate.a = 0.0
 		var t := d.create_tween().set_parallel(true)
+		if on_table:
+			land_tweens.append(t)   # Stage 12b: a tap on the table ends the reveal, the landing included
 		t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * DIE_FORM_PART).set_delay(delay)
 		var art = d.get_meta("pips") if d.has_meta("pips") else null
 		if art is _Face and not reduce_motion:
@@ -2546,6 +2571,7 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 			last_land = delay
 			var gen := page_gen
 			_after(delay + ANIM_DIE * DIE_FORM_PART, func(): if gen == page_gen: _land_fx())
+		d.set_meta("settle_at", delay + ANIM_DIE)   # Stage 12b: no pop on this die before it has settled
 		k += 1
 	if k > 0:
 		_moment()   # dice cast in their flares
@@ -2553,6 +2579,15 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 
 
 var last_land := -INF   # _pop_dice: the last landing given a sound in this roll (seconds from its start)
+var land_tweens: Array = []   # Stage 12b: the table's dice landing now (a tap skips them with the reveal)
+
+
+## Stage 12b: the gap between one die's landing and the next: ANIM_DIE_STEP, closer for a big roll so the landing is
+## never longer than LAND_SPREAD_MAX from the first die to the last (nine dice: 0.45 s, not 0.8).
+func _die_step(n: int) -> float:
+	if n <= 1:
+		return ANIM_DIE_STEP
+	return minf(ANIM_DIE_STEP, LAND_SPREAD_MAX / float(n - 1))
 
 
 ## A die landed on the table or in the pot: dice poker's landing sound (a placeholder) and a short haptic.
@@ -2625,6 +2660,205 @@ func _count_change(lbl: Label, from: int, to: int) -> void:
 
 
 var ticks := 0   # ticks asked for by the score's count so far (the tests read it)
+
+
+## ---- Stage 12b: the roll's reveal (Ben after 0.36.0: "Too much at once", "Too slow in places", "Not enough punch";
+## the stages file's 12b plan: the roll first, for Ben to approve before the other moments). On the game's own clock,
+## one tween over the reveal's time driving _reveal_pose, so a tap ends it in one step (_on_reveal_tap) and the tests step
+## it. Once the dice have landed (reveal_at): each scoring die in row order pops (its face up to POP_SCALE and back over
+## POP_S) with its points floating up over it ("+40"), POP_GAP apart, each gap POP_DECAY of the last and never under
+## POP_GAP_MIN; the big number counts up with each pop (a tick each); the dice that score nothing dim over DIM_S as the
+## first pop starts (they land lit). Then the number ends on a punch (PUNCH_SCALE and back over PUNCH_S) as the total's
+## pill comes in with a flash; a bonus that is not a die (Slow Drip, Hubris) joins the number at the punch. Only then do
+## the tokens, the bottom button and the hint light (AFTER_FADE), and the plates take the new totals (_reveal_now). Reduce
+## Motion: fades only (no pop, rise or punch; the number still counts, as before, and the pill still flashes).
+
+signal revealed   # _reveal_now has run: the roll's new totals are on the plates and the tokens light
+var rev := {}            # the reveal under way: {pops, lows, span, big, sum, shown, gen}; {} when none
+var rev_tween: Tween     # the tween that drives it
+var rev_after := 0.45    # how long after the landing the last roll's reveal ends (reveal_after)
+## From the roll's tap: when the plates take their new totals and the tokens light (_reveal_now), and when the big number
+## has landed. The even count: reveal_at and reveal_at + SCORE_COUNT; the pops: both at the punch's end. What waits for the
+## roll (a hit, crossing 1000, a token gone free) reads these, so it keeps its place whichever reveal plays.
+var rev_now_at := 0.0
+var rev_count_at := 0.0
+
+
+## How long after the last die has settled (reveal_at) the reveal of the roll on the page ends (taps back, the tokens lit): the pops'
+## span and the fade after it, or SCORE_COUNT for the even count. The tests wait on it.
+func reveal_after() -> float:
+	return rev_after
+
+
+## The pops of seat i's new roll on the table: one for each die on the tray that scores, in row order, with its time
+## from the landing. [] when the dice's points do not add up to at most the number shown (a cost paid with the roll,
+## as a Whisper swap that saved a falling roll: then the number counts as before, _count_score).
+func _pop_plan(i: int, big: int) -> Array:
+	if i != s.turn or tray == null or not is_instance_valid(tray):
+		return []
+	var out := []
+	var sum := 0
+	var at := 0.0
+	var gap := POP_GAP
+	var start: float = _reveal_start()
+	for d in tray.get_children():
+		if not d.has_meta("face"):
+			continue
+		var pts: int = Rules.face_score(s.cfg, int(d.get_meta("face")))
+		if pts <= 0:
+			continue
+		at = maxf(at, float(d.get_meta("settle_at", 0.0)) - start)   # a die still settling pops when it has settled
+		out.append({"die": d, "pts": pts, "at": at})
+		sum += pts
+		at += gap
+		gap = maxf(POP_GAP_MIN, gap * POP_DECAY)
+	if out.is_empty() or sum > big:
+		return []
+	return out
+
+
+## When the reveal starts, from the roll's tap: as the last die to come touches the table (its settle after that is
+## its own; _pop_plan keeps a die from popping before it has settled).
+func _reveal_start() -> float:
+	return maxf(0.0, reveal_at - ANIM_DIE * (1.0 - DIE_FORM_PART))
+
+
+## Starts the reveal (the dice are landing; reveal_at is when the last one has settled).
+func _score_reveal(i: int, big: int, pops: Array) -> void:
+	var lows := []
+	for d in tray.get_children():
+		if d.has_meta("face") and Rules.face_score(s.cfg, int(d.get_meta("face"))) == 0:
+			var art = d.get_meta("pips") if d.has_meta("pips") else null
+			if art is _Face:
+				art.dim = false
+				var m: ShaderMaterial = _Face._dim_material().duplicate()
+				m.set_shader_parameter("light", 1.0)
+				m.set_shader_parameter("gray", 0.0)
+				art.material = m   # its own, to dim over DIM_S; the shared one again at the end
+				lows.append(art)
+	var sum := 0
+	for p in pops:
+		sum += int(p.pts)
+		var f := _cinzel_label("+%d" % int(p.pts), 15, Kit.ink("title"), true)
+		f.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		f.modulate.a = 0.0
+		f.set_meta("pop_float", true)
+		fx_layer.add_child(f)
+		p["float"] = f
+	var span: float = float(pops[-1].at) + POP_S + PUNCH_S
+	var start: float = _reveal_start()
+	rev_after = start + span + AFTER_FADE - reveal_at
+	rev_now_at = start + span
+	rev_count_at = start + span
+	rev = {"pops": pops, "lows": lows, "span": span, "big": big, "sum": sum, "shown": 0, "seat": i, "gen": page_gen, "start": start}
+	score_label.text = "+0"
+	score_label.set_meta("counting_to", big)
+	var tw := score_label.create_tween()
+	rev_tween = tw
+	tw.tween_interval(start)
+	tw.tween_method(_reveal_pose, 0.0, span, span)
+	tw.tween_callback(_reveal_now.bind(page_gen))
+	tw.tween_method(_reveal_pose, span, span + AFTER_FADE, AFTER_FADE)
+	tw.tween_callback(_reveal_end)
+
+
+## The reveal at t seconds after the landing (see the section's top).
+func _reveal_pose(t: float) -> void:
+	if rev.is_empty() or int(rev.gen) != page_gen:
+		return
+	var span: float = rev.span
+	var punch: float = span - PUNCH_S
+	var shown := 0
+	for p in rev.pops:
+		var u: float = (t - float(p.at)) / POP_S
+		var art = p.die.get_meta("pips") if is_instance_valid(p.die) and p.die.has_meta("pips") else null
+		if art is _Face and not reduce_motion and u >= 0.0:   # before its pop the die is its landing's (still settling)
+			var k: float = 1.0 + (POP_SCALE - 1.0) * sin(PI * u) if u < 1.0 else 1.0
+			art.pose(0.0, 0.0, Vector2(k, k), 0.0)
+		if t >= float(p.at):
+			shown += int(p.pts)
+		var f: Label = p.float
+		if is_instance_valid(f) and is_instance_valid(p.die):
+			var v: float = (t - float(p.at)) / POP_FLOAT_S
+			var a := 0.0
+			if v >= 0.0 and v < 1.0:
+				a = clampf(v / 0.15, 0.0, 1.0) * clampf((1.0 - v) / 0.4, 0.0, 1.0)
+			f.modulate.a = a
+			var r: Rect2 = p.die.get_global_rect()
+			var to_fx: Transform2D = fx_layer.get_global_transform().affine_inverse()
+			var top: Vector2 = to_fx * Vector2(r.get_center().x, r.position.y)
+			var rise: float = 0.0 if reduce_motion else px(POP_FLOAT_PT) * (1.0 - pow(1.0 - clampf(v, 0.0, 1.0), 2.0))
+			f.size = Vector2(r.size.x * 2.0, f.get_minimum_size().y)
+			f.position = top - Vector2(f.size.x / 2.0, f.size.y + rise)
+	if t >= punch:
+		shown = int(rev.big)   # a bonus that is not a die joins at the punch
+	if shown != int(rev.shown):
+		rev.shown = shown
+		ticks += 1
+		_dice_fx("tick", 0, 0.03, TICK_DB)
+	if is_instance_valid(score_label):
+		score_label.text = "+%d" % shown
+		score_label.modulate.a = clampf(t / 0.1, 0.0, 1.0)
+		score_label.pivot_offset = score_label.size / 2.0
+		var pu: float = (t - punch) / PUNCH_S
+		var k2: float = 1.0 + (PUNCH_SCALE - 1.0) * sin(PI * pu) if pu > 0.0 and pu < 1.0 and not reduce_motion else 1.0
+		score_label.scale = Vector2(k2, k2)
+	for art in rev.lows:
+		if is_instance_valid(art) and art.material is ShaderMaterial:
+			var d: float = clampf(t / DIM_S, 0.0, 1.0)
+			art.material.set_shader_parameter("light", lerpf(1.0, _Face.DIM_LIGHT, d))
+			art.material.set_shader_parameter("gray", lerpf(0.0, _Face.DIM_GRAY, d))
+	if total_box != null and is_instance_valid(total_box):
+		var pv: float = clampf((t - punch) / PUNCH_S, 0.0, 1.0)
+		var fl: float = 1.0 + PILL_FLASH * (1.0 - pv) if t >= punch else 1.0
+		total_box.modulate = Color(fl, fl, fl, clampf((t - punch) / (PUNCH_S * 0.4), 0.0, 1.0))
+	var lit: float = clampf((t - span) / AFTER_FADE, 0.0, 1.0)
+	for n in [token_row, buttons.get_child(buttons.get_child_count() - 1) if buttons != null and is_instance_valid(buttons) and buttons.get_child_count() > 1 else null, title]:
+		if n != null and is_instance_valid(n):
+			n.modulate.a = lit
+
+
+## The reveal has ended (or was skipped): every piece at rest, the dim dice on the shared dim again.
+func _reveal_end() -> void:
+	if rev.is_empty():
+		return
+	_reveal_pose(float(rev.span) + AFTER_FADE)
+	for p in rev.pops:
+		if is_instance_valid(p.float):
+			p.float.queue_free()
+		var art = p.die.get_meta("pips") if is_instance_valid(p.die) and p.die.has_meta("pips") else null
+		if art is _Face:
+			art.pose(0.0, 0.0, Vector2.ONE, 0.0)
+	for art in rev.lows:
+		if is_instance_valid(art):
+			art.material = null
+			art.dim = true
+	if is_instance_valid(score_label):
+		score_label.text = "+%d" % int(rev.big)
+		score_label.scale = Vector2.ONE
+		score_label.remove_meta("counting_to")
+	if total_box != null and is_instance_valid(total_box):
+		total_box.modulate = Color.WHITE
+	_dice_fx("", SCORE_BUZZ_MS)
+	rev = {}
+
+
+## A tap while the roll is revealed: the landing and the reveal end at once (Ben's brief: "Tap to skip ends it at once").
+func _on_reveal_tap(ev: InputEvent) -> void:
+	var down: bool = (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed)
+	if down:
+		skip_reveal()
+
+
+func skip_reveal() -> void:
+	for tw in land_tweens:
+		if tw != null and tw.is_valid():
+			tw.custom_step(100.0)
+	land_tweens = []
+	if rev_tween != null and rev_tween.is_valid():
+		rev_tween.custom_step(100.0)
+	elif holding:
+		_reveal_now(page_gen)
 
 
 ## A face's pose at v (0 to 1 of ANIM_DIE), cast where it lies (Stage 8f): in the first DIE_FORM_PART it forms, a touch
@@ -3731,7 +3965,7 @@ func _effects() -> void:
 	# Stage 11d3: the hit on each seat that lost points, and crossing 1000 (after the count, or after the escape)
 	# Stage 11d3c: when the change comes with a roll still landing (a Spark of Rage out of turn rerolls the turn player's
 	# die), the hit waits for it: the plates are drawn again then (_reveal_now) and count it as a hit (hit_reveal)
-	var hit_wait: float = reveal_at if holding and reveal_at > 0.0 else 0.0
+	var hit_wait: float = rev_now_at if holding and reveal_at > 0.0 else 0.0
 	if hit_wait > 0.0:
 		hit_reveal = hits
 	for i in hits:
@@ -3741,7 +3975,7 @@ func _effects() -> void:
 		if escape_end >= 0.0:
 			at = escape_end
 		elif reveal_at > 0.0:
-			at = reveal_at + SCORE_COUNT
+			at = rev_count_at
 		_cross_start(int(cross.w), int(cross.pts), at)
 
 
@@ -4942,15 +5176,23 @@ func _page_turn() -> void:
 		# after count"); with Reduce Motion on it comes with the score (the count still runs there, but nothing is held
 		# back for it)
 		var line_waits: bool = counts and not reduce_motion
-		for n in [score_label, total_box, token_row, bottom]:
+		# Stage 12b: the scoring dice pop one by one and the number counts with them (_score_reveal); else as before
+		var pops: Array = _pop_plan(focus, big_n) if counts and REVEAL_POPS else []
+		rev_after = SCORE_COUNT
+		rev_now_at = reveal_at
+		rev_count_at = reveal_at + SCORE_COUNT
+		var hidden: Array = [score_label, total_box, token_row, bottom] + ([title] if not pops.is_empty() else [])
+		for n in hidden:
 			if n != null and is_instance_valid(n):
 				n.modulate.a = 0.0
-				if n == total_box and line_waits:
-					continue   # _count_score shows them
+				if not pops.is_empty() or (n == total_box and line_waits):
+					continue   # _count_score or _score_reveal shows them
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
 				tw.tween_property(n, "modulate:a", 1.0, 0.15)
-		if counts:
+		if not pops.is_empty():
+			_score_reveal(focus, big_n, pops)
+		elif counts:
 			_count_score(score_label, big_n, reveal_at, [total_box] if line_waits else [])
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
 		# the table, so a second tap on Roll lands on nothing
@@ -4969,7 +5211,11 @@ func _page_turn() -> void:
 		reveal_block.add_child(cover)
 		cover.position = (ctl.position - lay.table.position) * pt_k
 		cover.size = ctl.size * pt_k
-		_after(reveal_at, _reveal_now.bind(page_gen))
+		# Stage 12b: a tap on the table or the controls while the roll is revealed ends the reveal at once
+		reveal_block.gui_input.connect(_on_reveal_tap)
+		cover.gui_input.connect(_on_reveal_tap)
+		if rev.is_empty():
+			_after(reveal_at, _reveal_now.bind(page_gen))
 	if free_said != "" and title.text == free_said:
 		_free_head()   # Stage 11d3: FREE ATTACKS over the hint's why
 	if turn_start_due:
@@ -5054,7 +5300,7 @@ func _reveal_time(i: int) -> float:
 	for j in faces.size():
 		if not (j < was_r.size() and was_r[j] == faces[j] and was_r.size() == faces.size()):
 			changed += 1
-	return (changed - 1) * ANIM_DIE_STEP + ANIM_DIE if changed > 0 else 0.0
+	return (changed - 1) * _die_step(changed) + ANIM_DIE if changed > 0 else 0.0
 
 
 ## The total a plate shows: the turn player's from before the roll while it is still landing.
@@ -5103,6 +5349,7 @@ func _reveal_now(gen: int) -> void:
 	if reveal_block != null and is_instance_valid(reveal_block):
 		reveal_block.queue_free()
 	reveal_block = null
+	revealed.emit()
 	_cue_update()   # the roll has landed: what to tap next can be shown
 
 
@@ -10672,8 +10919,8 @@ func _free_glow(tok: Button) -> void:
 				sp.t = T / 0.6
 		update.call(0.0)
 		_drive(moment_layer, maxf(FREE_GLOW_S, 0.6), update)
-	if reveal_at > 0.0:
-		_after(reveal_at, go)
+	if holding:
+		revealed.connect(go, CONNECT_ONE_SHOT)   # Stage 12b: when the tokens light (_reveal_now), whichever reveal plays
 	else:
 		get_tree().process_frame.connect(go, CONNECT_ONE_SHOT)   # the row is laid out by then
 
@@ -10938,7 +11185,7 @@ func _master_free(m: Control) -> void:
 		if int(faces[k]) <= int(s.cfg.low_max):
 			j = k
 			break
-	var land: float = j * ANIM_DIE_STEP + ANIM_DIE * DIE_FORM_PART
+	var land: float = j * _die_step(faces.size()) + ANIM_DIE * DIE_FORM_PART
 	var gen := page_gen
 	_after(land, func():
 		if gen == page_gen:

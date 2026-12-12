@@ -33,6 +33,8 @@
 ## Stage 10d2, step 6: clip=win (Player 4 ends the round with Player 1 on 1040: the win screen, the window lighting with
 ## its ember burst), draw (Player 4 on 1000 rolls 40: a Draw of two, the Master rising between the windows) and draw3
 ## (Player 2 on 1040 too: a Draw of three, the row under him). The match log has only this clip's turns.
+## Stage 12b: clip=roll dice=N rolls the first N of ROLL_FACES (3: two scoring dice, 5: three, as before, 9: six), for
+## the roll's reveal at 3, 5 and 9 dice; REVEAL_POPS=0 shows the even count it replaced (the landing stays 12b's).
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -59,9 +61,11 @@ var words_log: Array = []
 var shot := 0
 var label_log: Array = []
 var device := "iphone"   # Stage 8i: device=iphone_max draws the Max's insets (its shape is the iPhone's within a pixel here)
+var roll_n := 0   # Stage 12b: dice=N for the roll clip
 var seats := 4   # Stage 8i: seats=3 plays the clip at 3 players (the first three Sins)
 var sets := {}   # Stage 8i: KEY=value args set the table screen's exported values (POT_DIE_LIGHT=0.4, say)
 var roll_frame := -1
+const ROLL_FACES := [6, 4, 2, 5, 1, 6, 3, 5, 4]
 var lands: Array = []
 
 
@@ -80,6 +84,8 @@ func _initialize() -> void:
 			device = a.substr(7)
 		if a.begins_with("seats="):
 			seats = int(a.substr(6))
+		if a.begins_with("dice="):
+			roll_n = int(a.substr(5))
 		if a == "potlabel=0":
 			hide_pot = true
 		if a == "inks=0":
@@ -89,6 +95,8 @@ func _initialize() -> void:
 	var reduce := OS.get_cmdline_user_args().has("reduce=1")
 	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3], "fall": [1, 2, 3],
 		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "target": [6, 5, 4], "turn": [6, 5, 4], "quiet": [6, 5, 4], "win": [2, 2, 6], "draw": [1, 2, 4], "draw3": [1, 2, 4]}.get(clip, [])
+	if clip == "roll" and roll_n > 0:
+		faces = ROLL_FACES.slice(0, roll_n)
 	if faces.is_empty():
 		push_error("motion_clips: clip=roll, pot, strike or bust")
 		quit(1)

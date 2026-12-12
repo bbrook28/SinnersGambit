@@ -83,7 +83,7 @@ func test_stage9() -> void:
 	# the turn passes: the pass page draws no moving window but loads the next seat's (Stage 10a: Wrath's puppet layers,
 	# on a thread, Pride's frames let go), so his window moves from the first frames of his turn screen
 	tap("roll")
-	await _game_wait(h.reveal_at + h.SCORE_COUNT + 0.4)   # the score and End Turn wait for the last die
+	await _game_wait(h.reveal_at + h.reveal_after() + 0.4)   # the score and End Turn wait for the last die
 	tap("pass")
 	await frames(2)
 	var w = SL.of("wrath")

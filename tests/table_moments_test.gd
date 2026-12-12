@@ -235,7 +235,7 @@ func test_hit() -> void:
 	h._refresh()
 	tap("ready")
 	tap("roll")
-	await _game_wait(h.reveal_at + h.SCORE_COUNT + 0.1)
+	await _game_wait(h.reveal_at + h.reveal_after() + 0.1)
 	tap("strike")
 	tap("target1")
 	tap("choose_points")
@@ -273,13 +273,13 @@ func test_hit_own() -> void:
 	tap("ready")
 	await _game_wait(0.6)
 	tap("roll")
-	await _game_wait(h.reveal_at + h.SCORE_COUNT + 0.2)
+	await _game_wait(h.reveal_at + h.reveal_after() + 0.2)
 	tap("pass")
 	await _game_wait(0.6)
 	tap("ready")
 	await _game_wait(0.6)
 	tap("roll")
-	await _game_wait(h.reveal_at + h.SCORE_COUNT + 0.2)
+	await _game_wait(h.reveal_at + h.reveal_after() + 0.2)
 	var was: int = h.s.seats[1].points
 	tap("spark_out")
 	var lost: int = h.s.seats[1].points - was
@@ -311,7 +311,7 @@ func test_cross() -> void:
 	h._refresh()
 	tap("ready")
 	tap("roll")
-	var at: float = h.reveal_at + h.SCORE_COUNT
+	var at: float = h.reveal_at + h.reveal_after()
 	await _game_step(at + 0.2)
 	check("11d3 crossing: the count has landed, FINAL ROUND not in the top bar yet (%s), the Master in the dark with gold eyes (%s)" % [str(h.final_box.visible), str(h.cross_node.eye_col) if h.cross_node != null else "none"],
 		not h.final_box.visible and h.cross_node != null and h.cross_node.eye_col == h.CROSS_EYE_COL and h.cross_node.rise < 0.1)
@@ -415,7 +415,7 @@ func test_free() -> void:
 	tap("ready")
 	check("11d3 free: more than 150 behind, Strike costs (%s), no glow" % words("strike"), not words("strike").contains("Free") and h.moment_layer.get_children().filter(func(c): return c.has_meta("free_glow")).is_empty())
 	tap("roll")
-	await _game_step(h.reveal_at + 0.05)
+	await _game_step(h.reveal_at + h.reveal_after() + 0.05)
 	var glow: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("free_glow"))
 	await _game_step(0.2)
 	var g_mid: float = glow[0].a if not glow.is_empty() else -1.0

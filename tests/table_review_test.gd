@@ -287,8 +287,9 @@ func test_review_d() -> void:
 	check("Done goes back to the main menu", not h.rules_page.visible and can_tap("play"))
 
 
-## A roll with the transitions on: until the last die has landed the roller's plate keeps its old total, and a second
-## tap on Roll (or a tap on a token) does nothing; then the total counts up and the controls take taps.
+## A roll with the transitions on: until the reveal ends the roller's plate keeps its old total, and a tap on a token does
+## nothing. Stage 12b (the brief: "Tap to skip ends it at once"): a second tap on the table or a control while the roll
+## is revealed ends the reveal and does nothing else; the tap after it acts.
 func test_roll_reveal() -> void:
 	TableScreen.fake_device = "iphone"   # 786 x 1704 (twice its points): the whole screen inside the test window, so a pushed tap reaches it
 	await screen([6, 6, 5, 4, 1], 1, false, ["gluttony", "lust", "wrath", "pride"], 1704, 786)
@@ -305,12 +306,14 @@ func test_roll_reveal() -> void:
 	check("a real tap on Roll rolls (log %d, points %d) and the plate still shows 0, the crown still on Player 2 (%s, %s)" % [after_roll, pts, h.panels[0].points.text, str(leader_before)],
 		pts > 100 and h.panels[0].points.text == "0" and h.panels[1].plate.get_meta("leader") and h.reveal_at > 0.0)
 	await finger(roll_at)
-	await finger(buy_at)
-	check("a second tap on Roll and a tap on Buy while the dice land do nothing (turn %d, log %d, bought %d)" % [h.s.turn, h.log.entries.size(), h.s.seats[0].bought],
-		h.s.turn == 0 and h.log.entries.size() == after_roll and h.s.seats[0].bought == 0 and h.s.seats[0].points == pts)
-	await _game_wait(h.reveal_at + h.ANIM_POINTS + 0.1)
-	check("once landed the plate shows %d (%s), the crown moves to Player 1, and End turn takes a tap" % [pts, h.panels[0].points.text],
+	check("a second tap on Roll while the dice land ends the reveal and does nothing else (turn %d, log %d, bought %d, points %d)" % [h.s.turn, h.log.entries.size(), h.s.seats[0].bought, h.s.seats[0].points],
+		h.s.turn == 0 and h.log.entries.size() == after_roll and h.s.seats[0].bought == 0 and h.s.seats[0].points == pts and h.rev.is_empty() and not h.holding)
+	await _game_wait(h.ANIM_POINTS + 0.1)
+	check("then the plate shows %d (%s), the crown moves to Player 1, and End turn takes a tap" % [pts, h.panels[0].points.text],
 		h.panels[0].points.text == str(pts) and h.panels[0].plate.get_meta("leader") and not h.panels[1].plate.get_meta("leader") and can_tap("pass"))
+	await finger(buy_at)
+	check("the tap after it acts: Buy buys (bought %d)" % h.s.seats[0].bought, h.s.seats[0].bought == 1)
+	await _game_wait(1.0)
 	await finger(centre("pass"))
 	check("then a real tap on End turn ends the turn", h.s.turn == 1)
 	TableScreen.fake_device = ""
@@ -334,7 +337,7 @@ func test_reveal_card() -> void:
 	await _game_wait(2 / 60.0)
 	check("a Sin card opened and closed while the dice land: the plate still 0, the crown on Player 2, End turn off (%s, %s, %s)" % [h.panels[0].points.text, str(h.panels[1].plate.get_meta("leader")), str(can_tap("pass"))],
 		h.panels[0].points.text == "0" and h.panels[1].plate.get_meta("leader") and not can_tap("pass") and h.holding)
-	await _game_wait(h.reveal_at + h.ANIM_POINTS + 0.15)
+	await _game_wait(h.reveal_at + h.reveal_after() + h.ANIM_POINTS + 0.15)
 	check("then, once landed, the plate shows %d (%s), the crown moves and End turn is on" % [pts, h.panels[0].points.text],
 		h.panels[0].points.text == str(pts) and h.panels[0].plate.get_meta("leader") and can_tap("pass"))
 	TableScreen.fake_device = ""
