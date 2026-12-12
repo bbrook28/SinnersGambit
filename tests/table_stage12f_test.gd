@@ -10,6 +10,7 @@ func _initialize() -> void:
 		test_stage12f_card_up,
 		test_stage12f_hubris,
 		test_stage12f_band,
+		test_stage12f_awaken,
 	])
 
 
@@ -199,3 +200,33 @@ func test_stage12f_band() -> void:
 			check("a real tap on it rolls with Glance", h.act.is_empty() and not h.s.seats[0].last_roll.is_empty())
 	else:
 		check("Glance can be armed in this set-up", false)
+
+
+## The awakening's card (Stage 12f, Ben's card "18 pt, band cards, 'Continue' (Rec.)"): a tap while it plays brings the
+## card at once; once the card is up only its Continue ends it: a real tap on the felt or on the roll's place does
+## nothing, and the Menu still opens.
+func test_stage12f_awaken() -> void:
+	await _round2(["wrath", "pride", "gluttony", "envy"])
+	await _game_step(0.4)
+	await _tap_felt()
+	await _game_step(h.NOTICE_IN + 0.05)
+	var go: Button = h.btn.get("awaken_ok", null)
+	check("the awakening: a tap while it plays brings its card (%s), Continue on the card (%s)" % [h.awaken_state, go.text if go != null else "-"],
+		h.awaken_state == "card" and go != null and go.text == "Continue" and h.awaken_card != null and h.awaken_card.is_ancestor_of(go))
+	var words: String = str(h.awaken_card.get_meta("words", ""))
+	check("the awakening card's words end with its one-ability line and Continue (%s)" % words.replace("\n", " / "), words.ends_with("\nOne ability a turn.\nContinue"))
+	check("Continue is inside the table (%s)" % str(go.get_global_rect()), h.table_node.get_global_rect().grow(1.0).encloses(go.get_global_rect()))
+	await _tap_at(h.table_node.get_global_rect().get_center())
+	await _tap_at(Vector2(h.table_node.get_global_rect().get_center().x, h.table_node.get_global_rect().position.y + 4.0 * h.pt_k))
+	await _tap_at(_mid(h.btn.roll))
+	check("taps on the felt and on the roll's place do nothing while the card is up (%s, phase %s)" % [h.awaken_state, str(h.s.phase)], h.awaken_state == "card" and h.s.phase == Rules.FATE)
+	await _tap_at(_mid(h.help_btn))
+	check("the Menu still opens over the awakening's card", h.game_menu.visible)
+	tap("menu_close")
+	await process_frame
+	check("the card is still up after the Menu (%s)" % h.awaken_state, h.awaken_state == "card" and h.btn.has("awaken_ok"))
+	await _tap_at(_mid(h.btn.awaken_ok))
+	check("a real tap on Continue ends it (%s)" % h.awaken_state, h.awaken_state == "leaving" or h.awaken_state == "done")
+	await _game_wait(h.NOTICE_OUT + h.NOTICE_IN + 0.1)
+	check("once it has gone the turn goes on (%s, roll %s)" % [h.awaken_state, str(can_tap("roll"))], h.awaken_state == "done" and can_tap("roll") and not h.btn.has("awaken_ok"))
+	_game_release()

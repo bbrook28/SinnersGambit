@@ -10745,18 +10745,23 @@ func _awaken_keys() -> Array:
 
 ## Starts the awakening on the page just built, or shows its card at once when the page was built again while it played.
 ## A catcher over the whole page takes every tap while it is up: during the sequence a tap brings the card at once; on
-## the card a tap ends it ("Tap to play"), and a player the Master holds sees him rise after it (Ben's card "Awakening
+## the card its Continue ends it (Stage 12f; a tap there did before), and a player the Master holds sees him rise after it (Ben's card "Awakening
 ## first (Rec.)": _master_kind holds the watch back until then).
 func _awaken_start() -> void:
 	var again: bool = awaken_seen == s.turn_count and awaken_state != ""
 	awaken_seen = s.turn_count
 	_moment()
-	var catcher := Button.new()
+	# Stage 12f: the catcher skips the sequence to the card; on the card only its Continue ends it (a tap elsewhere does
+	# nothing), and the Menu stays live through it (_AwakenCatch's hole)
+	var catcher := _AwakenCatch.new()
 	catcher.focus_mode = Control.FOCUS_NONE
 	_flat(catcher)
 	catcher.set_meta("key", "awaken_ok")
 	catcher.set_meta("words", "Tap to play")
-	catcher.pressed.connect(_on_awaken_tap)
+	catcher.set_meta("awaken_catch", true)
+	catcher.pressed.connect(_on_awaken_catch)
+	if help_btn != null and is_instance_valid(help_btn):
+		catcher.hole = Rect2(help_btn.position, help_btn.size)
 	btn["awaken_ok"] = catcher
 	_put(moment_layer, catcher, Rect2(0, 0, lay.w, lay.h))
 	if again or not animate:
@@ -10855,6 +10860,20 @@ func _awaken_start() -> void:
 ## A tap while the awakening is up: during its sequence the card comes at once; on the card, the turn goes on: the card
 ## fades out (NOTICE_OUT), then the board fades back in (NOTICE_IN), then the page is drawn without it (dropping the page as
 ## it was, so nothing crossfades over the board). Taps in between do nothing. Motion off: at once.
+## Stage 12f: a tap anywhere while the awakening plays brings its card at once; once the card is up only its Continue
+## ends it.
+func _on_awaken_catch() -> void:
+	if awaken_state == "play":
+		_on_awaken_tap()
+
+
+## A Button that takes no tap over its hole (the Menu): the engine asks _has_point before it gives a Control a tap.
+class _AwakenCatch extends Button:
+	var hole := Rect2()
+	func _has_point(p: Vector2) -> bool:
+		return not hole.has_point(p) and Rect2(Vector2.ZERO, size).has_point(p)
+
+
 func _on_awaken_tap() -> void:
 	if awaken_state == "play":
 		awaken_state = "card"
@@ -10879,7 +10898,7 @@ func _on_awaken_tap() -> void:
 
 
 ## Card A (the 11c mock): "WRATH AWAKENS" in gold leaf 20, each ability's name and price (Cinzel Bold 13, the ability
-## ink) over its short line (pick_short), then "One ability a turn. Tap to play." (warm muted), on the pewter panel,
+## ink) over its short line (pick_short), then "One ability a turn." (warm muted) and Continue (Stage 12f), on the pewter panel,
 ## over the felt. A key that worked in round 1 (Tribute) says ALREADY WORKING in place of its price.
 func _awaken_card(fade: bool) -> void:
 	var holder := CenterContainer.new()
@@ -10930,16 +10949,30 @@ func _awaken_card(fade: bool) -> void:
 	gap2.custom_minimum_size = Vector2(0, px(6))
 	gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(gap2)
-	var tail := _garamond_label("One ability a turn. Tap to play.", 16, MUTED)
+	var tail := _garamond_label("One ability a turn.", 16, MUTED)
 	tail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(tail)
 	words.append(tail.text)
+	# Stage 12f (Ben's card "18 pt, band cards, 'Continue' (Rec.)"): the card's own button ends it
+	var gap3 := Control.new()
+	gap3.custom_minimum_size = Vector2(0, px(8))
+	gap3.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(gap3)
+	var go := _pb_button("awaken_ok", "Continue", _on_awaken_tap, "main", 44.0)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	go.custom_minimum_size.x = AWAKEN_GO_W * pt_k
+	go.set_meta("words", "Continue")
+	v.add_child(go)
+	words.append(go.text)
 	pc.set_meta("words", "\n".join(words))
 	awaken_card = pc
 	if fade:
 		pc.modulate.a = 0.0
 		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
+
+
+const AWAKEN_GO_W := 160.0   # Stage 12f: the awakening card's Continue (the gold frame), points
 
 
 # ---- 2. The hit (a loss to another player's ability, the turn player's own seat included since 11d3c; a gain keeps the gold plate
