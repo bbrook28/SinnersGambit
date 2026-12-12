@@ -6701,6 +6701,7 @@ class _EmberLight extends Control:
 
 
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
+const PURG_SUB := "Purgatory"   # an off token's second line in Purgatory (Ben's card after 11h, "'Purgatory' (Rec.)": "In Purgatory" ran over the pill's rim on every phone)
 
 
 ## The tokens (v2): the Sin's two abilities and Buy a die, in one row, name and cost only. Armed: a gold outline
@@ -6751,9 +6752,9 @@ func _tokens() -> bool:
 				detail = o2.left(1).to_upper() + o2.substr(1) + "."
 			var words := name + " · " + (reason.left(1).to_upper() + reason.substr(1) if why != "" else _row_out(key).left(1).to_upper() + _row_out(key).substr(1))
 			# in Purgatory a token that cannot be used says so, not its cost (Stage 11a, carried from 10d3: it read "Feast
-			# FREE", switched off); Glance, which works there (Rules.PURGATORY_OK), keeps its line, also when another
+			# FREE", switched off; "Purgatory" since 11h, PURG_SUB); Glance, which works there (Rules.PURGATORY_OK), keeps its line, also when another
 			# reason blocks it (no one has rolled, used this turn): Purgatory is not why
-			var sub: String = "In Purgatory" if p.purgatory and not Rules.PURGATORY_OK.has(key) and why != "" and act.is_empty() else _cost_words(key)
+			var sub: String = PURG_SUB if p.purgatory and not Rules.PURGATORY_OK.has(key) and why != "" and act.is_empty() else _cost_words(key)
 			var tok := _token(key, short, sub, "off" if why != "" else "on", _on_ability.bind(key, s.turn), words, "%s: %s" % [name, detail])
 			slots.append(tok)
 			_cost_change(key, tok)
@@ -6781,7 +6782,7 @@ func _tokens() -> bool:
 		detail = "Buy a die: %s." % (line if off else "%d points, and you roll %s from your next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)])
 		if act.is_empty() and Rules.fed_this_turn(s, s.turn):
 			detail = "Buy a die: " + Rules.FED_NO_BUY
-		slots.append(_token("buy", "Buy a die", "In Purgatory" if p.purgatory and act.is_empty() else _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
+		slots.append(_token("buy", "Buy a die", PURG_SUB if p.purgatory and act.is_empty() else _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
 		any = any or not off
 	for b in slots:
 		token_row.add_child(b)

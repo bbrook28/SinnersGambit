@@ -1073,7 +1073,8 @@ func test_stage11a_notes() -> void:
 
 
 ## Stage 11a (carried from 10d3: Feast read "FREE" on its switched-off token in Purgatory): in Purgatory every token that
-## cannot be used, and Buy a die, says "In Purgatory" under its name, before the escape roll and after one that fails;
+## cannot be used, and Buy a die, says "Purgatory" under its name (Ben's card after 11h; "In Purgatory" until then),
+## before the escape roll and after one that fails;
 ## Envy's Glance, which works there, keeps its own line. Out of Purgatory no token says it.
 func test_stage11a_purgatory_tokens() -> void:
 	var subs := func(key: String) -> String:
@@ -1100,18 +1101,18 @@ func test_stage11a_purgatory_tokens() -> void:
 				var sub: String = subs.call(k)
 				seen.append("%s %s: %s" % [sins[0], k, sub])
 				if k == "glance":
-					ok = ok and sub != "In Purgatory"
+					ok = ok and sub != h.PURG_SUB
 				else:
-					ok = ok and sub == "In Purgatory"
+					ok = ok and sub == h.PURG_SUB
 			ok = ok and keys.has("buy") and (sins[0] != "envy" or keys.has("glance"))
-	# out of Purgatory: a cost, never "In Purgatory"
+	# out of Purgatory: a cost, never "Purgatory"
 	await screen([4, 6, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	tap("ready")
 	tap("roll")
 	await _game_wait(3.0)
 	var free_subs: Array = h.token_row.get_children().map(func(c): return subs.call(str(c.get_meta("key", ""))))
-	check("11a Purgatory tokens: each off token and Buy a die say In Purgatory, Glance keeps its line, before and after a failed escape roll; none out of Purgatory (%s; out: %s)" % ["; ".join(seen), str(free_subs)],
-		ok and seen.size() >= 8 and not free_subs.has("In Purgatory"))
+	check("11a Purgatory tokens: each off token and Buy a die say Purgatory, Glance keeps its line, before and after a failed escape roll; none out of Purgatory (%s; out: %s)" % ["; ".join(seen), str(free_subs)],
+		ok and seen.size() >= 8 and not free_subs.has(h.PURG_SUB))
 
 
 ## Stage 11d1 (Ben's card "70%, drop the tithe (Rec.)"): a roll falls into Purgatory when at least 70% of its dice show 1
