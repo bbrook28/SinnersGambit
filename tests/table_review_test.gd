@@ -95,7 +95,7 @@ func test_token_hint() -> void:
 	await press("buy", 0.6)
 	check("a long press on Buy a die shows its detail (%s)" % h.title.text, h.title.text.begins_with("Buy a die: 50 points") and h.s.seats[0].bought == 0)
 	await press("feast")
-	check("a short tap on Feast arms it: the gold Confirm, Cancel in the third place", can_tap("confirm") and h.token_row.get_child(2) == h.btn.back and h.btn.confirm.get_meta("piece", "") == "frame_gold")
+	check("a short tap on Feast arms it: the gold Confirm and Cancel on its band card (Stage 12f)", can_tap("confirm") and _on_card(h.btn.back) and _on_card(h.btn.confirm) and h.btn.confirm.get_meta("piece", "") == "frame_gold")
 	TableScreen.fake_safe = false
 
 
@@ -457,7 +457,7 @@ func test_feast_preview() -> void:
 	check("Feast armed: only the 4 (the third die) is marked to go (marked %s)" % str(marked), marked == [2] and h.s.seats[0].last_roll[2] == 4)
 	check("Feast armed: the mark says it leaves the game and gains 70 (%s)" % words, words.contains("GONE") and words.contains("+70"))
 	check("Feast armed: nothing has happened yet (points %d, pot %d)" % [h.s.seats[0].points, h.s.supply], h.s.seats[0].points == pts and h.s.supply == pot and h.s.seats[0].dice == 3)
-	check("Feast armed: the bottom button confirms it and says what it does (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +70" and h.buttons.is_ancestor_of(h.btn.confirm))
+	check("Feast armed: the band card's gold button confirms it and says what it does (Stage 12f; %s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +70" and _on_card(h.btn.confirm))
 	tap("confirm")
 	check("Feast confirmed: +70, the die left the game (not the pot: Stage 11d1), the mark is gone", h.s.seats[0].points == pts + 70 and h.s.supply == pot and h.s.gone == 1 and h.s.seats[0].dice == 2
 		and h.tray.get_children().filter(func(c): return c.has_meta("feast_pick")).is_empty())

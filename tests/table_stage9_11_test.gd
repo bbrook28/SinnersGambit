@@ -280,7 +280,7 @@ func test_stage10b4() -> void:
 	var own = h.btn.get("sin0", null)
 	check("10c dim: Strike armed: the felt stays lit (%s), Wrath's own window stays lit (%s), the %d target windows do not dim (%s; %d dimmed in all)" % [str(h.table_node.modulate), str(own != null and not own.has_meta("armed_dim")), targets, str(lit_targets), _meta_count(h, "armed_dim")],
 		not h.table_node.has_meta("armed_dim") and h.table_node.modulate == Color.WHITE and own != null and not own.has_meta("armed_dim") and targets == 3 and lit_targets and _meta_count(h, "armed_dim") == 0)
-	tap("strike")
+	tap("back")   # Stage 12f: Cancel is on the card
 	check("10b4 dim: cancelled, nothing is dimmed (%d)" % _meta_count(h, "armed_dim"), _meta_count(h, "armed_dim") == 0)
 
 	# --- quick win 7: the first fall in a match plays in full; after it a tap sends the Master back
@@ -350,7 +350,9 @@ func test_stage10d1() -> void:
 	check("10d target: Strike armed puts the target card on the felt (%s), one row a player (%s)" % [str(fc != null and fc.get_meta("felt_card", "")), str(rows.map(func(r): return r.seat))],
 		fc != null and fc.is_visible_in_tree() and fc.get_meta("felt_card") == "target" and rows.map(func(r): return r.seat) == [1, 2, 3])
 	check("10d target: its title and sentence (%s / %s)" % [h.felt_words[0] if h.felt_words.size() > 0 else "", h.felt_words[1] if h.felt_words.size() > 1 else ""],
-		h.felt_words.size() >= 2 and h.felt_words[0] == "VENGEFUL STRIKE · 50" and h.felt_words[1] == "They choose: lose 50, or lend you a die for your next 2 turns.")
+		# Stage 12f: Cancel shares the header (44 tall), so on a short card the sentence goes, as the card's plan says
+		h.felt_words.size() >= 2 and h.felt_words[0] == "VENGEFUL STRIKE · 50" and (h.felt_words[1] == "They choose: lose 50, or lend you a die for your next 2 turns." or (h.felt_words[1] == "" and h.target_rows.size() == 3))
+		and can_tap("back") and fc.is_ancestor_of(h.btn.back))
 	var w1: String = rows[0].words if rows.size() > 0 else ""
 	var w2: String = rows[1].words if rows.size() > 1 else ""
 	check("10d target: each row says what it would do; Pride's says what Superiority takes (%s / %s)" % [w1, w2], w1 == "Superiority: you lose 20 too" and w2 == "Lose 50 or lend a die")
@@ -461,10 +463,10 @@ func test_stage10d1() -> void:
 	check("10d hubris: armed, its card is on the felt with ten marks, %d filled for %d%% (%s)" % [n, pc, str(h.felt_marks.filled if h.felt_marks != null else -1)],
 		fc != null and fc.get_meta("felt_card") == "hubris" and h.felt_marks != null and h.felt_marks.count == 10 and h.felt_marks.filled == n)
 	check("10d hubris: the words (%s)" % " | ".join(h.felt_words),
-		h.felt_words == ["HUBRIS", "Beat 90 (Player 4's last roll) with your 3 dice.", "About %d in 10: the roll scores 80 more." % n, "About %d in 10: it scores 0." % (10 - n)])
+		h.felt_words == ["HUBRIS", "BEAT 90", "(Player 4's last roll) with your 3 dice.", "About %d in 10: the roll scores 80 more." % n, "About %d in 10: it scores 0." % (10 - n)])   # Stage 12f: BEAT n on its own line
 	check("10d hubris words at the ends: under 1 and over 9 in 10 (%s / %s)" % [str(h.odds_words(3)), str(h.odds_words(97))],
 		h.odds_words(3) == ["Under 1 in 10", "Over 9 in 10"] and h.odds_words(97) == ["Over 9 in 10", "Under 1 in 10"] and h.odds_words(40) == ["About 4 in 10", "About 6 in 10"])
-	tap("hubris")
+	tap("back")   # Stage 12f: Cancel is on the card
 	check("10d hubris: cancelled, the card goes", h.felt_card == null)
 
 	# --- the Notice motion: open 0.22 s fade and 24 pt rise, close a 0.14 s fade; Reduce Motion keeps the fades
@@ -499,7 +501,7 @@ func test_stage10d1() -> void:
 	var fa: float = h.felt_card.modulate.a if h.felt_card != null else -1.0
 	await _game_wait(h.NOTICE_IN + 0.03)
 	check("10d notice: the target card fades in (%.2f, then %.2f)" % [fa, h.felt_card.modulate.a if h.felt_card != null else -1.0], fa >= 0.0 and fa < 0.05 and h.felt_card != null and h.felt_card.modulate.a == 1.0)
-	tap("strike")
+	tap("back")   # Stage 12f: Cancel is on the card
 	var ghosts := _meta_count(h, "felt_ghost")
 	await _game_wait(h.NOTICE_OUT + 0.05)
 	check("10d notice: cancelled, the target card fades out where it was (%d ghost, then %d)" % [ghosts, _meta_count(h, "felt_ghost")], ghosts == 1 and _meta_count(h, "felt_ghost") == 0 and h.felt_card == null)
@@ -578,11 +580,14 @@ func test_stage10d2_cards() -> void:
 	tap("hubris")
 	var rich: Array = h.felt_rich.map(func(l): return l.text)
 	var n10: int = int(round(h.hubris_odds(3, 90) / 10.0))
-	check("10d2 hubris emphasis (%s)" % " | ".join(rich), rich.size() == 3 and rich[0].contains("Beat [b]90[/b]")
-		and rich[1].contains("[b][color=#%s]%d in 10[/color][/b]" % [Kit.GOLD.to_html(false), n10]) and rich[1].contains("[b]80 more[/b]")
-		and rich[2].contains("[color=#%s]0[/color]" % Kit.DANGER.to_html(false)))
+	# Stage 12f: the number to beat is its own line, BEAT 90 in Cinzel Bold 40 (it was bold inside the sentence); the
+	# outcomes keep their emphasis
+	var beats: Array = h.felt_card.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("hubris_beat"))
+	check("10d2 hubris emphasis (%s; %s)" % [" | ".join(rich), beats.map(func(l): return l.text)], rich.size() == 2 and beats.size() == 1 and beats[0].text == "BEAT 90"
+		and rich[0].contains("[b][color=#%s]%d in 10[/color][/b]" % [Kit.GOLD.to_html(false), n10]) and rich[0].contains("[b]80 more[/b]")
+		and rich[1].contains("[color=#%s]0[/color]" % Kit.DANGER.to_html(false)))
 	check("10d2 hubris: the plain words unchanged (%s)" % str(h.felt_rich.map(func(l): return l.get_parsed_text())),
-		h.felt_rich.size() == 3 and h.felt_rich[0].get_parsed_text() == h.felt_words[1] and h.felt_rich[1].get_parsed_text() == h.felt_words[2] and h.felt_rich[2].get_parsed_text() == h.felt_words[3])
+		h.felt_rich.size() == 2 and h.felt_rich[0].get_parsed_text() == h.felt_words[3] and h.felt_rich[1].get_parsed_text() == h.felt_words[4])
 	var card_r: Rect2 = h.felt_card.get_global_rect().grow(0.5)
 	check("10d2 hubris: each sentence inside the card", h.felt_rich.all(func(l): return card_r.encloses(l.get_global_rect())))
 
@@ -851,21 +856,36 @@ func test_stage10d2_motion() -> void:
 	check("10d2 quiet: the roll (dice cast in their flares) has no old page over it (%d)" % h.ghost_root.get_child_count(), h.ghost_root.get_child_count() == 0 and h.moment_now)
 	await _game_wait(2.0)
 	var page_was: Control = h.page
-	tap("feast")   # armed: its row says Armed, the bottom button confirms, Cancel beside it; no card, no motion of its own
+	# Stage 12f: Feast armed puts its band card up (its name, the gold confirm, Cancel), which comes in with the Notice
+	# motion, so the page as it was is dropped, not faded over it (before 12f Feast had no card and was Quiet's example)
+	tap("feast")
 	var g: CanvasGroup = h.ghost_root
+	var fcards: Array = h.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("band_card"))
+	var fa0: float = fcards[0].modulate.a if not fcards.is_empty() else -1.0
+	check("10d2 quiet: Feast armed: its band card, no old page over it (%d), the gold confirm and Cancel on the card (%s, %s)" % [g.get_child_count(), str(can_tap("confirm")), words("back")],
+		g.get_child_count() == 0 and h.moment_now and not fcards.is_empty() and can_tap("confirm") and fcards[0].is_ancestor_of(h.btn.confirm) and fcards[0].is_ancestor_of(h.btn.back) and words("back") == "Cancel")
+	await _game_wait(h.NOTICE_IN + 0.05)
+	check("10d2 notice: Feast's band card fades in (alpha %.2f, then %.2f)" % [fa0, fcards[0].modulate.a if not fcards.is_empty() and is_instance_valid(fcards[0]) else -1.0],
+		fa0 == 0.0 and is_instance_valid(fcards[0]) and fcards[0].modulate.a == 1.0)
+	tap("back")   # Cancel, on the card
+	await _game_wait(0.5)
+	# Quiet on the same page: the Menu put up builds the page again under it; the page as it was is over the new one at
+	# full alpha, taking no taps, and fades out over QUIET_S
+	page_was = h.page
+	tap("menu")
 	var old_btns: Array = g.find_children("*", "BaseButton", true, false)
-	check("10d2 quiet: Feast armed on the same page: the page as it was is over the new one, at full alpha, taking no taps (%d nodes, %d buttons, all off %s)" % [g.get_child_count(), old_btns.size(), str(old_btns.all(func(b): return b.disabled and b.mouse_filter == Control.MOUSE_FILTER_IGNORE))],
+	check("10d2 quiet: the Menu put up on the same page: the page as it was is over the new one, at full alpha, taking no taps (%d nodes, %d buttons, all off %s)" % [g.get_child_count(), old_btns.size(), str(old_btns.all(func(b): return b.disabled and b.mouse_filter == Control.MOUSE_FILTER_IGNORE))],
 		g.get_child_count() == 1 and g.get_child(0) == page_was and g.self_modulate.a == 1.0 and not old_btns.is_empty() and old_btns.all(func(b): return b.disabled and b.mouse_filter == Control.MOUSE_FILTER_IGNORE)
-		and g.get_index() == h.view_root.get_index() + 1 and can_tap("confirm") and words("feast").ends_with("Armed") and words("back") == "Cancel")
+		and g.get_index() == h.view_root.get_index() + 1)
 	await _game_step(h.QUIET_S * 0.5)
 	var mid_a: float = g.self_modulate.a
 	await _game_step(h.QUIET_S * 0.5 + 0.05)
 	_game_release()
 	check("10d2 quiet: it fades out over QUIET_S (%.2f half way) and goes (%d left)" % [mid_a, g.get_child_count()], mid_a > 0.2 and mid_a < 0.8 and g.get_child_count() == 0)
 	# a second redraw inside the fade: one ghost, the newer, fading from the start
-	tap("back")   # Cancel
+	tap("menu_close")
 	await _game_step(h.QUIET_S * 0.5)
-	tap("feast")
+	tap("menu")
 	var a_again: float = g.self_modulate.a
 	await _game_step(h.QUIET_S * 0.75)
 	var n_mid: int = g.get_child_count()
@@ -873,6 +893,10 @@ func test_stage10d2_motion() -> void:
 	_game_release()
 	check("10d2 quiet: a redraw inside the fade keeps one ghost, the newer, fading from the start (alpha %.2f, %d mid, %d after)" % [a_again, n_mid, g.get_child_count()],
 		a_again == 1.0 and n_mid == 1 and g.get_child_count() == 0)
+	tap("menu_close")
+	await _game_wait(0.5)
+	tap("feast")
+	await _game_wait(0.5)
 	tap("confirm")
 	check("10d2 quiet: Feast used (its die burns away and leaves the game, the plate counts) has no old page over it (%d)" % g.get_child_count(), g.get_child_count() == 0 and h.moment_now)
 	await _game_wait(1.0)
@@ -893,7 +917,7 @@ func test_stage10d2_motion() -> void:
 	# the choice card (Strike on Player 2: lose 50 or lend a die) comes in with the Notice motion
 	tap("pick2")
 	check("10d2 quiet: a target picked (the target card fades out) has no old page over it (%d)" % g.get_child_count(), g.get_child_count() == 0 and h.moment_now)
-	var cards: Array = h.page.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("table_card"))
+	var cards: Array = h.page.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("table_card"))   # Stage 12f: a VBoxContainer
 	var ca: float = cards[0].modulate.a if not cards.is_empty() else -1.0
 	await _game_wait(h.NOTICE_IN + 0.05)
 	check("10d2 notice: the choice card fades in (alpha %.2f at first, %.2f after NOTICE_IN)" % [ca, cards[0].modulate.a if not cards.is_empty() and is_instance_valid(cards[0]) else -1.0],

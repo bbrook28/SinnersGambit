@@ -3331,7 +3331,7 @@ func _transitions() -> void:
 		vkey = "%s:%d" % [view, s.turn]   # layout v2: the turn screen stays put through a turn; only its dice and numbers move
 	if animate and page != null:
 		# Stage 10d2: the choice card (Strike's and Cut a Deal's, in the band) comes in with the Notice motion
-		var tc: Array = page.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("table_card"))
+		var tc: Array = page.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("table_card"))   # Stage 12f: the band card is a VBoxContainer
 		if not tc.is_empty() and not seen_table_card and vkey == seen_view:
 			_notice_in(tc[0])
 		seen_table_card = not tc.is_empty()
@@ -5178,7 +5178,7 @@ func _page_turn() -> void:
 	# Strike's or Deal's choice, or Jealous Grasp's copies: a card on the table, in the chooser's seat colour
 	var card := _table_card()
 	if card != null:
-		_place_card(ui, card)   # an ability is armed, so the total's pill is off (_table_v2)
+		_place_card(card_layer, card)   # Stage 12f: a card up, on the cards layer   # an ability is armed, so the total's pill is off (_table_v2)
 		if lay.roomy and total_box != null and is_instance_valid(total_box):
 			total_box.visible = false   # the card is in the pill's place (Stage 11d2b, _room_frames)
 	# the one instruction: the hint line
@@ -5190,7 +5190,7 @@ func _page_turn() -> void:
 	_put(ui, title, lay.hint)
 	# Stage 10d: the target card or the Hubris card on the felt, down over the hint's place (its sentence says it)
 	_felt_cards(card_layer, target_in)
-	card_up = felt_card != null
+	card_up = felt_card != null or card != null
 	if card_up:
 		_card_block()
 	# the tokens and the bottom button
@@ -7422,8 +7422,8 @@ func _table_card() -> Control:
 		var opts := _grasp_options()
 		if opts.size() < 2:
 			return null
-		who_i = act.by
-		head = "Copy"
+		who_i = -2
+		head = _armed_title("grasp") + " · COPY"
 		for x in opts:
 			items.append(["copy_" + x, SHORT.get(x, x), "", false, _on_grasp_key.bind(x), "Copy %s · %s" % [SHORT.get(x, x), _row_out(x)]])
 		var c: int = Rules.cost_now(s, s.turn, "grasp")
@@ -7454,40 +7454,86 @@ func _table_card() -> Control:
 			if not found and _card_w(hd[1], [[pn, ps], ["Lend a die", ds[1]]]) <= band_px:
 				pick = hd
 				found = true
-		if not found:
-			push_error("the choice card does not fit the band (%d px) with Ben's words (Stage 7f): %s / %s" % [int(band_px), pn, ds[1]])
-		head = pick[0]
+		head = seat_name(who_i)   # Stage 12f: the label line has the band's width: the name, never the tag
 		head_px = pick[1]
 		items.append(["choose_points", pn, ps, no_points != "", _on_choice.bind("points"), pn + (" · " + ps if ps != "" else "")])
 		items.append(["choose_die", "Lend a die", ds[0], no_die != "", _on_choice.bind("die"), "Lend a die · " + ds[0], ds[1]])
 		card_hint = "%s used %s on %s." % [seat_name(act.by), Sins.ability_name(act.key), seat_name(who_i)]
+	elif k == "bite" and act.by == s.turn and not a.has("target"):
+		# Stage 12f (Ben's card "Big card for these (Rec.)": only Bite uses band tiles): one tile a player it can take
+		# from, the whole tile the Pick (tag and points over "Take n"); a player it cannot reach has no tile
+		who_i = -2
+		head = _armed_title(k)
+		for i in _bite_seats():
+			var tw := Rules.bite_steal_for(s, act.by, i)
+			items.append(["pick%d" % i, "%s · %d" % [seat_tag(i), s.seats[i].points], "Take %d" % tw, false, _on_target.bind(i), "%s · Take %d" % [seat_tag(i), tw], "", i])
+	elif act.by == s.turn and (["feast", "superiority", "drip"].has(k) or (k == "glance" and s.phase == Rules.FATE)):
+		# Stage 12f (Ben's card "18 pt, band cards, 'Continue' (Rec.)"): the confirm on a small band card, with Cancel
+		who_i = -2
+		head = _armed_title(k)
+		var gold: Button = _bottom_v2() if k == "glance" else _confirm_primary()
+		if gold == null:
+			return null
+		items.append(["gold", gold])
 	else:
 		return null
-	var col: Color = SEAT_COLORS[who_i]
-	var card := PanelContainer.new()
-	# no wood strip under it (Stage 7e, audit 3.7: the buttons, 44 tall for the tap, filled the strip and their rims sat
-	# on its edge): the head's words on the felt and the buttons are the card
-	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var col: Color = SEAT_COLORS[who_i] if who_i >= 0 else Kit.ink("label")
+	var band: Rect2 = _band_rect()
+	var card := VBoxContainer.new()
 	card.set_meta("table_card", true)
+	card.set_meta("band_card", k)
+	card.add_theme_constant_override("separation", px(BAND_GAP))
+	card.alignment = BoxContainer.ALIGNMENT_BEGIN
+	# the label line: who chooses, in their seat color, or the ability's name in gold label ink (Cinzel Bold 13)
+	var label: String = ("%s is choosing" % head) if who_i >= 0 else head
+	var hl := _cinzel_label(label, 13, col, true)
+	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hl.custom_minimum_size = Vector2(0, BAND_LABEL_H * pt_k)
+	hl.clip_text = true
+	hl.set_meta("band_label", true)
+	_fit_name(hl, 13, px(band.size.x))
+	if band.size.y >= BAND_LABEL_H + BAND_GAP + CARD_H:
+		card.add_child(hl)
+	else:
+		push_error("the band card's label line does not fit above its tiles (%.1f pt of %.1f)" % [band.size.y, BAND_LABEL_H + BAND_GAP + CARD_H])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", px(8))
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(row)
-	var hl := _cinzel_label(head, 13, col, true)
-	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Stage 12c: the name in the middle of its own box
-	hl.clip_text = true
-	row.add_child(hl)
-	# the head has one fixed width (head_px), so a name never changes the card
-	_fit_name(hl, 13, head_px)
-	hl.custom_minimum_size.x = head_px
-	var w_px: float = head_px   # the card's width: what is on it
+	var tiles: Array = items.filter(func(it): return str(it[0]) != "gold")
+	var cancel_w: float = _band_cancel_w()
+	# a choice's and a copy's tiles are as wide as their words: where they, Cancel and the 8 pt gaps are wider than the
+	# band (Strike's choice on the SE: 333 of 323), the gaps close to 4 and Cancel keeps 12 pt around its word
+	if k != "bite" and not tiles.is_empty():
+		var tw_px: float = 0.0
+		for it in tiles:
+			tw_px += _card_button_w(it[1], it[6] if it.size() > 6 and str(it[6]) != "" else it[2])
+		if tw_px + cancel_w + px(8.0 * tiles.size()) > px(band.size.x):
+			row.add_theme_constant_override("separation", px(4))
+			cancel_w = ceilf(_cinzel_w("Cancel", 13) + px(12))
+			if tw_px + cancel_w + px(4.0 * tiles.size()) > px(band.size.x) + 0.5:
+				push_error("the band card's tiles and Cancel are wider than the band (%.1f pt of %.1f)" % [(tw_px + cancel_w) / pt_k + 4.0 * tiles.size(), band.size.x])
+	# Bite's tiles share the width left by Cancel
+	var even_w: float = 0.0
+	if k == "bite" and not tiles.is_empty():
+		even_w = (band.size.x - cancel_w / pt_k - 8.0 * tiles.size()) / tiles.size()
 	for it in items:
+		if str(it[0]) == "gold":
+			var g: Button = it[1]
+			g.custom_minimum_size = Vector2(0, CARD_H * pt_k)
+			g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			Kit.button(g, "frame_gold", CARD_H * pt_k)
+			_fit_name(g, 16, px(band.size.x - 8.0) - cancel_w - 2.0 * Kit.wood("frame_gold", CARD_H * pt_k))
+			row.add_child(g)
+			continue
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.disabled = it[3]
-		b.custom_minimum_size = Vector2(_card_button_w(it[1], it[6] if it.size() > 6 else it[2]), lay.card.size.y * pt_k)   # it[6]: the widest wording a name could make
-		w_px += px(8) + b.custom_minimum_size.x
-		Kit.button(b, "inset_wood", lay.card.size.y * pt_k, LINE2 if it[3] else col, false, true, Kit.SLIM_STRIP * pt_k)   # a thin rim in the chooser's seat color
+		var tcol: Color = SEAT_COLORS[int(it[7])] if it.size() > 7 else col
+		var w: float = px(even_w) if even_w > 0.0 else _card_button_w(it[1], it[6] if it.size() > 6 and str(it[6]) != "" else it[2])
+		b.custom_minimum_size = Vector2(w, CARD_H * pt_k)
+		Kit.button(b, "inset_wood", CARD_H * pt_k, LINE2 if it[3] else tcol, false, true, Kit.SLIM_STRIP * pt_k)   # a thin rim in the seat's color
 		if it[3]:
 			b.modulate = Color(1, 1, 1, 0.45)
 		var bv := VBoxContainer.new()
@@ -7496,12 +7542,15 @@ func _table_card() -> Control:
 		bv.add_theme_constant_override("separation", 0)
 		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(bv)
-		var nl := _cinzel_label(it[1], 13, Kit.ink("ability"), true)
+		var top_words: String = it[1]
+		if even_w > 0.0 and _cinzel_w(top_words, 13) > w - px(12):
+			top_words = seat_tag(int(it[7]))   # a long tag and points: the tag alone
+		var nl := _cinzel_label(top_words, 13, tcol if it.size() > 7 else Kit.ink("ability"), true)
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bv.add_child(nl)
 		if str(it[2]) != "":
-			var l := _garamond_label(it[2], 16, MUTED)
+			var l := _garamond_label(it[2], 16, BONE if it.size() > 7 else MUTED)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bv.add_child(l)
@@ -7510,8 +7559,54 @@ func _table_card() -> Control:
 		b.set_meta("words", it[5])
 		btn[it[0]] = b
 		row.add_child(b)
-	card.set_meta("w_pt", w_px / pt_k)
+	var cancel := _pb_button("back", "Cancel", _on_back, "outline", CARD_H)
+	cancel.add_theme_font_size_override("font_size", fpx(13))
+	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	cancel.custom_minimum_size.x = cancel_w
+	cancel.set_meta("words", "Cancel")
+	row.add_child(cancel)
 	return card
+
+
+## Stage 12f: the band card's frame, layout points on the page: across the felt BAND_CARD_IN in from its inner edge, from
+## the band's top down to BAND_DICE_GAP above the dice (at most a label line, its gap and a row of tiles).
+func _band_rect() -> Rect2:
+	var tbl: Rect2 = lay.table
+	var x0: float = RIM_PT + BAND_CARD_IN if lay.roomy else lay.t_band.position.x   # a tight table: its band as it is
+	var top: float = lay.t_band.position.y
+	var room: float = lay.t_dice.position.y - BAND_DICE_GAP - top
+	var h: float = minf(BAND_LABEL_H + BAND_GAP + CARD_H, room)
+	return Rect2(tbl.position + Vector2(x0, top), Vector2(tbl.size.x - 2.0 * x0, maxf(h, CARD_H)))
+
+
+## Cancel's width on a band card (pixels): its word at 13 with room for the pill's ends, never under 64 points.
+func _band_cancel_w() -> float:
+	return ceilf(maxf(_cinzel_w("Cancel", 13) + px(20), px(64)))
+
+
+## An armed ability's name on a card, with its cost now or FREE ("VORACIOUS BITE · FREE").
+func _armed_title(k: String) -> String:
+	var cost: int = 0 if act.key == "grasp" else Rules.cost_now(s, act.by, act.key)
+	var t: String = Sins.ability_name(k).to_upper()
+	if cost > 0 and not ["feast", "superiority", "drip"].has(k):
+		t += " · %d" % cost
+	elif Rules.free_attack(s, act.by, act.key):
+		t += " · FREE"
+	return t
+
+
+## The players Bite can take from now (its tiles).
+func _bite_seats() -> Array:
+	var out := []
+	for i in s.seats.size():
+		if _arm_info(i).get("target", false):
+			out.append(i)
+	return out
+
+
+const BAND_CARD_IN := 6.0    # Stage 12f: a band card's sides this far in from the felt's inner edge
+const BAND_LABEL_H := 16.0   # its label line (Cinzel Bold 13)
+const BAND_GAP := 4.0        # between the label line and the tiles
 
 
 ## A choice button's width on the band card (pixels): its name or its second line, whichever is wider, with room for its
@@ -7531,9 +7626,7 @@ func _card_w(head_w: float, buttons: Array) -> float:
 
 ## Puts the card in the table's band, as wide as what is on it (at most the band), centred.
 func _place_card(ui: Control, card: Control) -> void:
-	var band: Rect2 = lay.card
-	var w: float = minf(float(card.get_meta("w_pt")), band.size.x)
-	_put(ui, card, Rect2(band.position + Vector2((band.size.x - w) / 2.0, 0), Vector2(w, band.size.y)))
+	_put(ui, card, _band_rect())   # Stage 12f: across the band, its label over its tiles
 
 
 ## The one phrase for how long a lent die stays: "for your next 2 turns", "for their next turn" (the cards' words).
@@ -9635,6 +9728,8 @@ func _ledger_drag(on: bool) -> void:
 func _target_seats() -> Array:
 	if act.is_empty() or view != "turn" or s.phase == Rules.OVER:
 		return []
+	if act_key() == "bite" and act.by == s.turn:
+		return []   # Stage 12f: Bite's targets are tiles on its band card (_table_card)
 	var out := []
 	var any := false
 	for i in s.seats.size():

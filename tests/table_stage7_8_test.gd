@@ -254,12 +254,13 @@ func test_stage7f() -> void:
 				var want_d: String = ("Lend a die · for %s's next 2 turns" if key == "strike" else "Lend a die · for %s's next turn") % tag
 				var card: Control = h.btn.choose_points.get_parent().get_parent()
 				var cr: Rect2 = card.get_global_rect()
-				var band := Rect2(h.lay.card.position * h.pt_k, h.lay.card.size * h.pt_k)
+				var band_pt: Rect2 = h._band_rect()   # Stage 12f: the band card's own frame (its label line over its tiles)
+				var band := Rect2(band_pt.position * h.pt_k, band_pt.size * h.pt_k)
 				var score_r := Rect2()
 				for c in h.table_node.find_children("*", "Label", true, false):
 					if c.has_meta("score"):
 						score_r = c.get_global_rect()
-				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; the score in view and clear; roomy: the pill hidden under the card (Stage 11d2b), tight: the line in view and clear" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, h.lay.card.size.x],
+				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; the score in view and clear; roomy: the pill hidden under the card (Stage 11d2b), tight: the line in view and clear" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, band_pt.size.x],
 					words("choose_points") == want_p and words("choose_die") == want_d and cr.size.x <= band.size.x + 1.0
 					and h.table_node.get_global_rect().grow(1.0).encloses(cr) and _score_text() != "" and not cr.intersects(score_r)
 					and (not h.total_box.is_visible_in_tree() if h.lay.roomy else (h.text.visible and not cr.intersects(h.text.get_global_rect()))))

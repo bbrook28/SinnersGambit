@@ -9,6 +9,7 @@ func _initialize() -> void:
 	await run("table_stage12f_test", [
 		test_stage12f_card_up,
 		test_stage12f_hubris,
+		test_stage12f_band,
 	])
 
 
@@ -99,3 +100,102 @@ func test_stage12f_hubris() -> void:
 	await _tap_at(_mid(h.btn.roll))
 	await process_frame
 	check("Roll with Hubris on the card rolls with Hubris: 60 beats 50, +140 (%s)" % ledger_text(), h.act.is_empty() and ledger_text().begins_with("Roll +140 incl. Hubris +80 ") and h.log.lines()[0].contains("declared Hubris"))
+
+
+## A band card's checks: on the cards layer, inside the felt from the band's top, its tiles 44 tall, clear of the dice
+## by BAND_DICE_GAP, Cancel on it.
+func _band_ok(name: String) -> bool:
+	var cards: Array = h.card_layer.get_children().filter(func(c): return c.has_meta("band_card"))
+	if cards.size() != 1:
+		check("%s: one band card up (%d)" % [name, cards.size()], false)
+		return false
+	var c: Control = cards[0]
+	var r: Rect2 = c.get_global_rect()
+	var felt: Rect2 = Rect2((h.lay.table.position + Vector2(h.RIM_PT, h.RIM_PT)) * h.pt_k, (h.lay.table.size - 2.0 * Vector2(h.RIM_PT, h.RIM_PT)) * h.pt_k)
+	var dice_top: float = (h.lay.table.position.y + h.lay.t_dice.position.y) * h.pt_k
+	var ok: bool = felt.encloses(r) and r.end.y <= dice_top - h.BAND_DICE_GAP * h.pt_k + 1.0 and _on_card(h.btn.back) and c.is_ancestor_of(h.btn.back)
+	var tiles_ok := true
+	for b in h._buttons_in(c):
+		tiles_ok = tiles_ok and absf(b.size.y - 44.0 * h.pt_k) < 1.0 and r.encloses(b.get_global_rect())
+	check("%s: the band card is in the felt, clear of the dice, its buttons 44 tall inside it, Cancel on it (card %s, dice top %.0f)" % [name, str(r), dice_top], ok and tiles_ok and h.card_up)
+	return ok and tiles_ok
+
+
+## The band cards: Strike's choice (a label line over Lose 50, Lend a die and Cancel), Bite's tiles (the whole tile the
+## Pick), Feast's, Superiority's and Glance's confirm with Cancel; real taps on them do what the bottom row did.
+func test_stage12f_band() -> void:
+	# Strike's choice, Player 2 choosing
+	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	for i in 4:
+		Rules.add_points(h.s, i, 200)
+	h.s.seats[1].last_roll = [5, 4]
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	tap("pick1")
+	await process_frame
+	if _band_ok("Strike's choice"):
+		var lab: Array = h.card_layer.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("band_label"))
+		check("its label says who chooses (%s)" % (lab[0].text if not lab.is_empty() else "none"), not lab.is_empty() and lab[0].text == "Player 2 is choosing")
+		await _tap_at(_mid(h.panels[1].window))
+		check("a real tap on a window does nothing while the choice is up", h.card_up and not h.act.is_empty() and h.btn.has("choose_points"))
+		var pts: int = h.s.seats[1].points
+		await _tap_at(_mid(h.btn.choose_points))
+		await process_frame
+		check("a real tap on Lose 50 makes the choice: Player 2 loses 50 (%d to %d)" % [pts, h.s.seats[1].points], h.act.is_empty() and h.s.seats[1].points == pts - 50 and not h.card_up)
+
+	# Bite's tiles
+	await screen([6, 6, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	for i in 4:
+		Rules.add_points(h.s, i, 200)
+	tap("ready")
+	tap("roll")
+	tap("bite")
+	await process_frame
+	check("Bite armed: no big target card; its tiles are on the band", h.felt_card == null and h.btn.has("pick1") and _on_card(h.btn.pick1))
+	if _band_ok("Bite"):
+		var p1: int = h.s.seats[1].points
+		await _tap_at(_mid(h.btn.pick1))
+		await process_frame
+		check("a real tap on a tile takes from that player (%d to %d)" % [p1, h.s.seats[1].points], h.act.is_empty() and h.s.seats[1].points < p1)
+
+	# Feast's confirm
+	await screen([6, 6, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	tap("ready")
+	tap("roll")
+	tap("feast")
+	await process_frame
+	if _band_ok("Feast"):
+		check("Feast's confirm is the gold frame on the card (%s)" % h.btn.confirm.text, _on_card(h.btn.confirm) and str(h.btn.confirm.get_meta("piece", "")) == "frame_gold" and not h.buttons.is_ancestor_of(h.btn.confirm))
+		var pts2: int = h.s.seats[0].points
+		await _tap_at(_mid(h.btn.confirm))
+		await process_frame
+		check("a real tap on it feasts (%d to %d)" % [pts2, h.s.seats[0].points], h.act.is_empty() and h.s.seats[0].points > pts2)
+
+	# Superiority's confirm, then Cancel
+	await screen([6, 6, 5], 1, false, ["pride", "wrath", "gluttony", "envy"])
+	Rules.add_points(h.s, 0, 300)
+	tap("ready")
+	tap("roll")
+	tap("superiority")
+	await process_frame
+	if _band_ok("Superiority"):
+		await _tap_at(_mid(h.btn.back))
+		await process_frame
+		check("Cancel on Superiority's card backs out, nothing used", h.act.is_empty() and h.s.seats[0].used.is_empty() and not h.card_up)
+
+	# Glance's roll, before the roll
+	await screen([6, 6, 5], 1, false, ["envy", "pride", "wrath", "gluttony"])
+	h.s.seats[1].last_roll = [6, 4]
+	h._refresh()
+	tap("ready")
+	if can_tap("glance"):
+		tap("glance")
+		await process_frame
+		if _band_ok("Glance"):
+			check("Roll with Glance is the gold frame on the card", _on_card(h.btn.roll) and str(h.btn.roll.get_meta("piece", "")) == "frame_gold")
+			await _tap_at(_mid(h.btn.roll))
+			await process_frame
+			check("a real tap on it rolls with Glance", h.act.is_empty() and not h.s.seats[0].last_roll.is_empty())
+	else:
+		check("Glance can be armed in this set-up", false)

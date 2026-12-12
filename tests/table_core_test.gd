@@ -198,8 +198,9 @@ func test_target_rows() -> void:
 		var tag: Array = faces.filter(func(c): return c.has_meta("more"))
 		check("at %d: the 8-dice player is a target with the Bite's outcome; their row shows 2 dice and +6, inside the space under the plate (%s)" % [tall, words("target1")],
 			can_tap("target1") and words("target1") == "You 0, P2\u00a0−20" and shown_d == 2 and tag.size() == 1 and tag[0].text == "+6" and inside)
-		check("at %d: the window that cannot be picked is greyed, the reason on the target card's row (%s)" % [tall, row_words(2)], not can_tap("target2") and row_words(2).replace("\n", " ").contains("Not the last target twice")
-			and h.btn.sin2.get_meta("state") == "dimmed")
+		# Stage 12f: Bite's targets are tiles on its band card; a player it cannot reach has no tile, the reason on their strip
+		check("at %d: the window that cannot be picked is greyed, no tile for it, the reason on its strip (%s)" % [tall, seat_text(2).replace("\n", " ")], not can_tap("target2") and not can_tap("pick2") and can_tap("pick1")
+			and seat_text(2).replace("\n", " ").contains("Not the last target twice") and h.btn.sin2.get_meta("state") == "dimmed")
 		var lp := layout_problems()
 		check("at %d: nothing off screen or cut off with Bite armed (%s)" % [tall, "; ".join(lp.slice(0, 3))], lp.is_empty())
 
@@ -730,7 +731,8 @@ func test_abilities() -> void:
 	tap("strike")
 	tap("target2")
 	await frames()
-	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel or the armed token (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and can_tap("strike") and acts() == 4
+	# Stage 12f: Cancel is on the band card; the armed token is under it, off
+	check("the target's two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel on the card (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and _on_card(h.btn.back) and not can_tap("strike") and acts() == 3
 		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · for P1's next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
 	check("they lent a die: Wrath holds 4 dice, the lender's strip says Lent a die to P1 (Stage 10b4, quick win 4; %s / %s)" % [seat_text(2).replace(char(10), ' '), str(h.flash)], h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).replace("\n", " ").contains("Lent a die to P1")
@@ -1319,7 +1321,8 @@ func test_badges(tall: int) -> void:
 	tap("ready")
 	tap("roll")
 	tap("bite")
-	await look.call("Bite")
+	# Stage 12f: Bite's previews are tiles on its band card (tests/table_stage12f_test.gd), not target card rows
+	check("at %d Bite's targets are band tiles, no target card" % tall, h.felt_card == null and _on_card(h.btn.get("pick1")))
 	tap("back")
 	tap("pass")
 	tap("ready")

@@ -351,8 +351,10 @@ func test_stage12c_centered() -> void:
 		var o_name := 999.0
 		var name_txt := "-"
 		if h.btn.has("choose_points"):
-			var row: Node = h.btn.choose_points.get_parent()
-			var hl: Array = row.get_children().filter(func(c): return c is Label)
+			# Stage 12f: the chooser's name is the band card's label line ("Player 3 is choosing"), over the tiles;
+			# its ink's middle is measured against the card's middle
+			var card: Control = h.btn.choose_points.get_parent().get_parent()
+			var hl: Array = card.get_children().filter(func(c): return c is Label and c.has_meta("band_label"))
 			if not hl.is_empty():
 				var l: Label = hl[0]
 				name_txt = l.text
@@ -361,7 +363,9 @@ func test_stage12c_centered() -> void:
 				var x: float = r.get_center().x
 				if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT:
 					x = r.position.x + w / 2.0
-				o_name = (x - r.get_center().x) / h.pt_k
+				elif l.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+					x = r.end.x - w / 2.0
+				o_name = (x - card.get_global_rect().get_center().x) / h.pt_k
 		report.append("CENTER12c %s | Choice card | %s (in its own box) | %+.1f pt" % [dev, name_txt, o_name])
 		ok = ok and absf(o_name) <= 1.0
 	TableScreen.fake_device = ""
