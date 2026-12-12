@@ -7,6 +7,8 @@
 ## Player 2's 6, T 0 at the tap; no storyboard, so moment_strips.py skips it). Saves <out>/<moment>_<device>/NNN.png from
 ## the moment's start (frame 0 = T 0, as the 11c mocks count T) and t0.txt with the frame the moment started on.
 ## all=1 saves every frame (the clips), else only the frames at the mock's storyboard times (TIMES) and 0.1 s around them.
+## Stage 12c: reduce=1 turns the phone's Reduce Motion on (TableScreen.fake_reduce); crossing 1000's T 0 is when the
+## count has landed (rev_count_at), which Stage 12b's reveal moved.
 ## Needs a window (not --headless): the screen's motion is on there as on a phone. Then
 ##   python tools/moment_strips.py build/main_screen/stage11d3/moments
 ## puts each moment's frames under its 11c storyboard frames, and makes the clips.
@@ -50,6 +52,8 @@ func _initialize() -> void:
 			out = a.substr(4)
 		if a == "all=1":
 			all = true
+		if a == "reduce=1":
+			TableScreen.fake_reduce = true   # Stage 12c: the phone's Reduce Motion on, from the first frame
 	if not TIMES.has(moment) or out == "":
 		push_error("moment_shots: moment=awaken|hit|cross|final_open|free|escape|awaken_still|hit_own out=<dir>")
 		quit(1)
@@ -150,7 +154,8 @@ func _initialize() -> void:
 			var at := frame + 1
 			tap("roll")
 			if moment == "cross":
-				t0 = at + int(round((h.reveal_at + h.SCORE_COUNT) * 30.0))
+				# Stage 12c: from when the count has landed (rev_count_at: the reveal's punch since Stage 12b)
+				t0 = at + int(round(h.rev_count_at * 30.0))
 				await hold(h.reveal_at + h.SCORE_COUNT + 3.0)
 			elif moment == "free":
 				t0 = at + int(round(h.reveal_at * 30.0))

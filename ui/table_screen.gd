@@ -117,6 +117,11 @@ const HOWTO := [
 ## their share of it: the storyboard's 0.15, 0.30, 0.45 and 0.60), and how far the player's window rises into place.
 @export var TURN_START_S := 0.6
 @export var TURN_LIFT_PT := 8.0
+## Stage 12c: the turn start in beats, on the same 0.6 s scale: the window lights at 0, the tokens at TURN_TOKENS_AT, the
+## bottom button at TURN_BOTTOM_AT, the score, its total and the hint at 0.45 (until 12c the tokens and the button came at 0
+## with the window: the 12b table's AT ONCE).
+@export var TURN_TOKENS_AT := 0.15
+@export var TURN_BOTTOM_AT := 0.3
 ## The Quiet motion (Ben's card "As proposed (Rec.)", after 10c): a text or state that changes in place crossfades over
 ## 0.16 s, with no movement. Reduce Motion keeps it; still or headless it is at once.
 @export var QUIET_S := 0.16
@@ -228,15 +233,15 @@ const HOWTO := [
 @export var MASTER_GAP_PT := 6.0     # clear of the pot's dish above and the dice below
 @export var MASTER_RISE_S := 0.52    # he comes up out of the dark as the window takes his look (0.4 until Stage 9: Ben's card after 8b, "About 1.3x (Rec.)", scaled the four timings)
 @export var MASTER_ENTER_SCALE := 0.94   # ... from this share of his size, up to his size (toward the viewer)
-@export var MASTER_LAUGH_S := 1.43   # (1.1 until Stage 9, x 1.3) the laugh: his head goes back and comes forward again over this long, once
+@export var MASTER_LAUGH_S := 0.9    # Stage 12c (was 1.43; 1.1 until Stage 9, x 1.3) the laugh: his head goes back and comes forward again over this long, once
 @export var MASTER_HEAVE_PT := 2.5   # his shoulders heave up this far at its top, once
 @export var MASTER_JAW_DEG := 4.0    # the jaw opens this far about its hinge at its top
 @export var MASTER_JAW_DROP := 5.0   # and drops this far (the cut's pixels)
 @export var MASTER_HEAD_DEG := 6.0   # the skull tilts back this far at its top
 @export var MASTER_EYE_GLOW := 1.0   # his eye sockets' glow at its top (added light, 0 to 1; 0.85 with the candle color)
 @export var MASTER_EYE_COL := Color(0.92, 0.19, 0.04)   # Ben's card "Ember red (Rec.)": the mean color of Wrath's painted eyes (head.png through eyes_glow.png, assets/art/runtime/sins/live/wrath/: 234, 49, 11)
-@export var MASTER_HOLD_S := 0.455   # after the laugh, before he recedes (0.35 until Stage 9, x 1.3)
-@export var MASTER_SINK_S := 0.65    # he recedes into the dark (0.5 until Stage 9, x 1.3)
+@export var MASTER_HOLD_S := 0.15   # Stage 12c (was 0.455); after the laugh, before he recedes (0.35 until Stage 9, x 1.3)
+@export var MASTER_SINK_S := 0.45    # Stage 12c (was 0.65); he recedes into the dark (0.5 until Stage 9, x 1.3)
 @export var MASTER_EXIT_SCALE := 0.95    # ... drawing back to this share of his size
 @export var MASTER_FLINCH := Vector2(1.05, 0.96)   # the start (dice poker's _flinch()): squashed, then back
 @export var MASTER_FLINCH_IN := 0.08
@@ -250,24 +255,54 @@ const HOWTO := [
 @export var LAUGH_DB := -4.0         # the laugh's sound (bust.wav, a placeholder; behind SOUND_ON)
 @export var START_DB := -2.0         # the start's sound (skull.wav, with snuff.wav 6 dB under; behind SOUND_ON)
 ## Stage 11d3: the moments (the 11c mocks' times; the rest of each moment's curve is in its update, _awaken_start and on).
+## Stage 12c (Ben's 12b cards: "Approve as is (Rec.)", then the same pacing for the other moments): no more than about
+## 0.6 s with nothing new, things that come together staged as beats 0.15 to 0.2 s apart (as the reveal's pops), and one
+## punch a moment (MOMENT_PUNCH_SCALE and back over MOMENT_PUNCH_S, the reveal's approved 1.15 over 0.2 s). Every time
+## of every moment is here, so the CPU work can shorten a CPU's moments without touching the moments' code. Seconds from
+## the moment's start. The values before 12c are in each comment ("was"). build/main_screen/stage12c/timing_table.md.
 @export_subgroup("Moments")
-@export var AWAKEN_CARD_AT := 2.4     # the awakening's card comes up this long after the turn page
-@export var AWAKEN_RISE_PT := 14.0    # the Sin's name rises this far as it comes in (0.3 to 0.7 s)
-@export var AWAKEN_FORGE_AT := 1.0    # the first ability token forges in at this time ...
-@export var AWAKEN_FORGE_GAP := 0.35  # ... the second this much later
-@export var AWAKEN_FORGE_S := 0.35    # each over this long
-@export var HIT_GLOW_S := 0.5         # the hit: the window's rim and the plate glow red, fading over this long
-@export var HIT_COUNT_S := 0.6        # ... the plate counts down in red over this long
-@export var HIT_FLOAT_S := 0.9        # ... the change floats up over this long
+@export var MOMENT_PUNCH_SCALE := 1.15   # a moment's one punch: its word (or the hit's amount) lands this much larger and comes back
+@export var MOMENT_PUNCH_S := 0.2        # ... over this long (Reduce Motion: none)
+@export var AWAKEN_NAME_AT := 0.15    # the awakening: the Sin's name starts to come in (was 0.3) ...
+@export var AWAKEN_NAME_IN := 0.3     # ... rising AWAKEN_RISE_PT over this long, then its punch (was 0.4, no punch)
+@export var AWAKEN_RISE_PT := 14.0    # the Sin's name rises this far as it comes in
+@export var AWAKEN_FLARE_S := 0.6     # the window's flare and embers, gone by this (was 0.9)
+@export var AWAKEN_FORGE_AT := 0.6    # the first ability token forges in at this time (was 1.0) ...
+@export var AWAKEN_FORGE_GAP := 0.18  # ... the second this much later, a beat (was 0.35)
+@export var AWAKEN_FORGE_S := 0.3     # each over this long (was 0.35)
+@export var AWAKEN_NAME_OUT_AT := 1.15   # the name, the wash, POT and the dice slots go from this time (was 1.9) ...
+@export var AWAKEN_NAME_OUT := 0.3    # ... over this long (was 0.4)
+@export var AWAKEN_CARD_AT := 1.45    # the awakening's card comes up this long after the turn page (was 2.4)
+@export var HIT_GLOW_S := 0.5         # the hit: the window's rim and the plate glow red at 0, fading over this long
+@export var HIT_FLOAT_AT := 0.15      # ... the change pops in over the plate (the punch) and floats up from this time (was 0)
+@export var HIT_FLOAT_S := 0.75       # ... over this long (was 0.9)
 @export var HIT_RISE_PT := 30.0       # ... this far
-@export var HIT_STRIP_AT := 0.95      # ... and the strip's words come in at this time
+@export var HIT_COUNT_AT := 0.3       # ... the plate counts down in red from this time (was 0)
+@export var HIT_COUNT_S := 0.45       # ... over this long (was 0.6)
+@export var HIT_STRIP_AT := 0.75      # ... and the strip's words come in at this time (was 0.95)
 @export var HIT_MARK_GAP := 2.0       # ... starting with its box this many points over the window's "i" mark (Stage 11e)
-@export var CROSS_S := 2.2            # crossing 1000: the whole moment, before the top bar's plank comes in
+@export var CROSS_MASTER_AT := 0.1    # crossing 1000, from the count's landing: the Master rises with gold eyes (was 0.35)
+@export var CROSS_TITLE_AT := 0.45    # ... FINAL ROUND comes in with its punch (was 0.9)
+@export var CROSS_LINE_AT := 0.6      # ... its line, a beat after (was with the title)
+@export var CROSS_LAUGH_AT := 0.7     # ... his small laugh, over 0.5 s (was 0.9, over 0.7)
+@export var CROSS_OUT_AT := 1.4       # ... all of it goes from this time (was 1.8) ...
+@export var CROSS_OUT_S := 0.3        # ... over this long (was 0.4)
+@export var CROSS_S := 1.7            # ... the whole moment, before the top bar's plank comes in (was 2.2)
 @export var CROSS_EYE_COL := Color(1.0, 214.0 / 255.0, 120.0 / 255.0)   # the Master's eyes as the final round starts (the mock's gold)
-@export var FINAL_OPEN_S := 1.3       # FINAL ROUND opening a turn: in 0.25, held to 1.0, out by this
+@export var FINAL_LINE_AT := 0.15     # FINAL ROUND opening a turn: the title in with its punch at 0, its line a beat later (was with the title)
+@export var FINAL_OUT_AT := 1.0       # ... held to this, then out by FINAL_OPEN_S
+@export var FINAL_OPEN_S := 1.3
 @export var FREE_GLOW_S := 0.5        # a token gone free glows gold once over this long
-@export var ESCAPE_S := 1.8           # the escape: FREE is gone by this long after the release
-@export var ESCAPE_RISE_PT := 10.0    # ... and rises this far as it comes in
+@export var ESCAPE_WORD_AT := 0.2     # the escape, from the release: FREE comes in with its punch (was 0.3) ...
+@export var ESCAPE_WORD_IN := 0.2     # ... over this long (was 0.3)
+@export var ESCAPE_OUT_AT := 0.9      # ... and goes from this time (was 1.3)
+@export var ESCAPE_S := 1.2           # ... gone by this long after the release (was 1.8)
+@export var ESCAPE_FLARE_S := 0.8     # the window's pale flare, gone by this (was 1.2)
+@export var ESCAPE_RISE_PT := 10.0    # FREE rises this far as it comes in
+## Purgatory, from the last low die's carve (the times before 12c: PURGATORY 0.4 after it, the laugh 0.3 after that, 1.43
+## long, held 0.455, sunk over 0.65: the 2.1 s of nothing new the 12b table marked)
+@export var PURG_WORD_AT := 0.25      # PURGATORY comes in with its punch and the table's shake (was 0.4)
+@export var PURG_LAUGH_AT := 0.0      # the Master laughs this long after it (was 0.3); MASTER_LAUGH_S, MASTER_HOLD_S and MASTER_SINK_S follow
 ## Stage 8e (Ben's card, "Sounds: Off for now"; 2026-12-07: "The TestFlight build is silent and keeps its haptics"),
 ## narrowed in Stage 8f (card "Sound: Keep home sounds"): the switch for the dice sounds added in Stage 8 (the roll, a
 ## landing, the score's ticks, Purgatory's hit: _dice_fx), off. The home screen and the room keep the sounds 0.33.0 had
@@ -2515,7 +2550,9 @@ func _show_points(i: int, to: int) -> void:
 	if (hit_due.has(i) or hit_reveal.has(i)) and to < was:
 		# Stage 11d3, the hit: the plate counts down over HIT_COUNT_S in red, then bone
 		lbl.modulate = Color(1.0, 0.36, 0.34)
+		lbl.text = str(from)
 		var th := lbl.create_tween()
+		th.tween_interval(HIT_COUNT_AT)   # Stage 12c: a beat after the glow and the change (was at once)
 		th.tween_method(func(v: float): lbl.text = str(int(round(v))), float(from), float(to), HIT_COUNT_S)
 		th.tween_property(lbl, "modulate", Color.WHITE, 0.1)
 		return
@@ -4396,23 +4433,29 @@ func _purgatory_sequence(after := 0.0) -> void:
 		twh.tween_interval(t)
 		twh.tween_property(held, "modulate:a", 1.0, HELD_FADE_S)
 	var rise_at := t
-	t += 0.4
+	t += PURG_WORD_AT   # Stage 12c: PURGATORY a beat after the last carve (was 0.4)
 	if master_rise != null and is_instance_valid(master_rise):
 		var kind: String = master_rise.get_meta("kind", "")
 		if kind == "fall":
 			master_falls += 1
 			# he rises as the window takes his look, PURGATORY comes in over him, then he laughs and sinks back
 			_master_rise(master_rise, rise_at)
-			_master_laugh(master_rise, t + 0.3)
+			_master_laugh(master_rise, t + PURG_LAUGH_AT)
 		elif kind == "fail":
 			# he was watching: he laughs as the last die lands (PURGATORY comes in over him as before)
 			seen_escape = s.turn_count
 			_master_laugh(master_rise, maxf(0.0, reveal_at))
 	if banner != null:
 		banner.modulate.a = 0.0
-		var tw3 := banner.create_tween()
+		var bn: Label = banner
+		var tw3 := bn.create_tween()
 		tw3.tween_interval(t)
-		tw3.tween_property(banner, "modulate:a", 1.0, 0.3)
+		tw3.tween_property(bn, "modulate:a", 1.0, 0.15)   # Stage 12c: it lands with the shake and the punch (was a 0.3 fade)
+		if not reduce_motion:
+			tw3.parallel().tween_method(func(u: float):
+				if is_instance_valid(bn):
+					bn.pivot_offset = bn.size / 2.0
+					bn.scale = Vector2.ONE * (1.0 + (MOMENT_PUNCH_SCALE - 1.0) * sin(PI * u)), 0.0, 1.0, MOMENT_PUNCH_S)
 	var gen := page_gen
 	var tbl: WeakRef = weakref(table_node)   # weak: a redraw may free the table first
 	_after(t, func():
@@ -5253,7 +5296,10 @@ func _turn_start(ui: Control) -> void:
 			var home: float = w.position.y
 			w.position.y = home + TURN_LIFT_PT * pt_k
 			tw.tween_property(w, "position:y", home, 0.3 * k)
-	fade_in.call(buttons, 0.0, 0.15)   # the storyboard: the tokens and the bottom button are up by 0.15
+	# Stage 12c: the tokens, then the bottom button, a beat each after the window (they came with it until 12c)
+	if buttons != null and is_instance_valid(buttons):
+		for c in buttons.get_children():
+			fade_in.call(c, TURN_TOKENS_AT if c == token_row else TURN_BOTTOM_AT, 0.15)
 	for n in [score_label, total_box, title]:
 		fade_in.call(n, 0.45, 0.15)
 
@@ -10367,6 +10413,15 @@ static func _inout(T: float, t0: float, d: float, t1: float, d2: float) -> float
 	return a
 
 
+## Stage 12c: a moment's one punch at T, starting at t0 (seconds from the moment's start): 1 before and after, up to
+## MOMENT_PUNCH_SCALE and back over MOMENT_PUNCH_S, the reveal's curve (_reveal_pose). 1 with Reduce Motion on.
+func _punch_at(T: float, t0: float) -> float:
+	var u: float = (T - t0) / maxf(0.001, MOMENT_PUNCH_S)
+	if reduce_motion or u <= 0.0 or u >= 1.0:
+		return 1.0
+	return 1.0 + (MOMENT_PUNCH_SCALE - 1.0) * sin(PI * u)
+
+
 # ---- 1. The awakening (card A): each player's own first turn of round 2 (cfg.abilities_round)
 
 ## Is the awakening to play, or still up (its sequence or its card), on this turn page? Before the roll of the turn
@@ -10461,23 +10516,30 @@ func _awaken_start() -> void:
 		if gen != page_gen:
 			return
 		if flare != null:
-			flare.a = 0.0 if T >= 0.9 else (T / 0.25 if T < 0.25 else maxf(0.0, 1.0 - (T - 0.25) / 0.65))
+			# Stage 12c: in over the first 0.28 of AWAKEN_FLARE_S, out over the rest (the 11d3 curve, 0.25 and 0.65 of 0.9)
+			var fs: float = maxf(0.01, AWAKEN_FLARE_S)
+			flare.a = 0.0 if T >= fs else (T / (fs * 0.28) if T < fs * 0.28 else maxf(0.0, 1.0 - (T - fs * 0.28) / (fs * 0.72)))
 			wsp.a = flare.a
-			wsp.t = T / 0.9
-		# the name rises AWAKEN_RISE_PT over 0.3 to 0.7 and goes 1.9 to 2.3 (the mock: by = top + 14 - 14 k)
-		var k: float = clampf((T - 0.3) / 0.4, 0.0, 1.0)
-		var o: float = _inout(T, 0.3, 0.4, 1.9, 0.4)
+			wsp.t = T / fs
+		# the name rises AWAKEN_RISE_PT from AWAKEN_NAME_AT over AWAKEN_NAME_IN, lands with the punch, and goes from
+		# AWAKEN_NAME_OUT_AT over AWAKEN_NAME_OUT (the mock: by = top + 14 - 14 k)
+		var k: float = clampf((T - AWAKEN_NAME_AT) / AWAKEN_NAME_IN, 0.0, 1.0)
+		var o: float = _inout(T, AWAKEN_NAME_AT, AWAKEN_NAME_IN, AWAKEN_NAME_OUT_AT, AWAKEN_NAME_OUT)
 		wash.a = o
 		name.modulate.a = o
 		under.modulate.a = o
-		# the number and its line go as the name comes; POT and the slots as it goes: all out by 2.3 s, before the card
-		_awaken_board(k, clampf((T - 1.9) / 0.4, 0.0, 1.0))
+		# the number and its line go as the name comes; POT and the slots as it goes: all out before the card
+		_awaken_board(k, clampf((T - AWAKEN_NAME_OUT_AT) / AWAKEN_NAME_OUT, 0.0, 1.0))
 		if moves:
 			var dy: float = (AWAKEN_RISE_PT * (1.0 - k)) * pt_k
 			name.position.y = top * pt_k + dy
 			under.position.y = (top + 40.0 * 1.2 + 6.0) * pt_k + dy
+			var pk: float = _punch_at(T, AWAKEN_NAME_AT + AWAKEN_NAME_IN)
+			for n in [name, under]:
+				n.pivot_offset = n.size / 2.0
+				n.scale = Vector2(pk, pk)
 			nsp.a = o
-			nsp.t = T / 2.3
+			nsp.t = T / (AWAKEN_NAME_OUT_AT + AWAKEN_NAME_OUT)
 		for n in forging.size():
 			var b: Control = forging[n]
 			if not is_instance_valid(b):
@@ -10650,9 +10712,14 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 				var mark_top: float = (inv * Vector2(0.0, wg.end.y - (INFO_IN.y + INFO_D / 2.0) * pt_k)).y
 				home["y"] = minf(home.y, mark_top - HIT_MARK_GAP * pt_k - amount.size.y)
 		if not home.is_empty():
-			var rise: float = 0.0 if reduce_motion else minf(1.0, T / HIT_FLOAT_S) * HIT_RISE_PT * pt_k
+			# Stage 12c: the change pops in at HIT_FLOAT_AT (the moment's punch), a beat after the glow, then floats up
+			var tf: float = T - HIT_FLOAT_AT
+			var rise: float = 0.0 if reduce_motion or tf < 0.0 else minf(1.0, tf / HIT_FLOAT_S) * HIT_RISE_PT * pt_k
 			amount.position = Vector2(home.x, home.y - rise)
-			amount.modulate.a = 1.0 if T < 0.55 * HIT_FLOAT_S / 0.9 else maxf(0.0, 1.0 - (T - 0.55 * HIT_FLOAT_S / 0.9) / (0.4 * HIT_FLOAT_S / 0.9))
+			amount.modulate.a = 0.0 if tf < 0.0 else (1.0 if tf < 0.55 * HIT_FLOAT_S / 0.9 else maxf(0.0, 1.0 - (tf - 0.55 * HIT_FLOAT_S / 0.9) / (0.4 * HIT_FLOAT_S / 0.9)))
+			amount.pivot_offset = amount.size / 2.0
+			var pk: float = _punch_at(T, HIT_FLOAT_AT)
+			amount.scale = Vector2(pk, pk)
 		var st: Control = strip_ref.get_ref()
 		if st != null:
 			st.modulate.a = clampf((T - HIT_STRIP_AT) / 0.15, 0.0, 1.0)
@@ -10661,7 +10728,14 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 		glow.a = 0.0
 	else:
 		update.call(0.0)
-	_drive(moment_layer, HIT_STRIP_AT + 0.15, update, delay)
+	_drive(moment_layer, hit_length(), update, delay).tween_callback(func():
+		if is_instance_valid(amount):
+			amount.modulate.a = 0.0)   # its end state exactly (the fade's last step can leave a trace of it)
+
+
+## Stage 12c: the hit's length, from its start to its last change (the strip's words in, or the float gone).
+func hit_length() -> float:
+	return maxf(HIT_STRIP_AT + 0.15, HIT_FLOAT_AT + HIT_FLOAT_S * 0.95 / 0.9)
 
 
 # ---- 3. Crossing 1000: the final round starts
@@ -10748,10 +10822,10 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	m.hides = [score_label, total_box]
 	m.pose()
 	cross_node = m
-	_master_rise(m, at + 0.35, false)
+	_master_rise(m, at + CROSS_MASTER_AT, false)
 	var tws := m.create_tween()
 	moment_tweens.append(tws)   # Stage 10e: the practice waits for the Master (moment_busy)
-	tws.tween_interval(at + 1.8)
+	tws.tween_interval(at + CROSS_OUT_AT)
 	_master_sink_on(tws, m, false)
 	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
 	wash.most = 0.55
@@ -10772,20 +10846,24 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	var update := func(T: float) -> void:
 		if gen != page_gen:
 			return
-		var up: float = clampf((T - 0.35) / 0.5, 0.0, 1.0)
-		var down: float = 1.0 if T <= 1.8 else maxf(0.0, 1.0 - (T - 1.8) / 0.4)
+		var up: float = clampf((T - CROSS_MASTER_AT) / 0.5, 0.0, 1.0)
+		var down: float = 1.0 if T <= CROSS_OUT_AT else maxf(0.0, 1.0 - (T - CROSS_OUT_AT) / CROSS_OUT_S)
 		wash.a = up * down
 		m.glow = up * down
 		if moves:
-			# a small laugh while FINAL ROUND is up (the mock's tilt, 0.9 to 1.6 s)
-			m.laugh = 0.5 - 0.5 * cos(TAU * clampf((T - 0.9) / 0.7, 0.0, 1.0)) if T > 0.9 and T < 1.6 else 0.0
-		var b: float = clampf((T - 0.9) / 0.25, 0.0, 1.0) * down
+			# a small laugh while FINAL ROUND is up (the mock's tilt), over 0.5 s from CROSS_LAUGH_AT
+			m.laugh = 0.5 - 0.5 * cos(TAU * clampf((T - CROSS_LAUGH_AT) / 0.5, 0.0, 1.0)) if T > CROSS_LAUGH_AT and T < CROSS_LAUGH_AT + 0.5 else 0.0
+			title_l.pivot_offset = title_l.size / 2.0
+			var pk: float = _punch_at(T, CROSS_TITLE_AT)
+			title_l.scale = Vector2(pk, pk)
+		# Stage 12c: FINAL ROUND in over 0.15 with its punch, its line a beat later
+		var b: float = clampf((T - CROSS_TITLE_AT) / 0.15, 0.0, 1.0) * down
 		band.a = b
 		title_l.modulate.a = b
-		line_l.modulate.a = b
+		line_l.modulate.a = clampf((T - CROSS_LINE_AT) / 0.2, 0.0, 1.0) * down
 		if sp != null:
 			sp.a = b
-			sp.t = T / 2.2
+			sp.t = T / CROSS_S
 	update.call(0.0)
 	var tw := _drive(moment_layer, CROSS_S, update, at)
 	tw.tween_callback(func():
@@ -10854,19 +10932,21 @@ func _final_open_start() -> void:
 	var update := func(T: float) -> void:
 		if gen != page_gen:
 			return
-		var a: float = _inout(T, 0.0, 0.25, 1.0, 0.3)
+		# Stage 12c: the title in with its punch, its line a beat later (FINAL_LINE_AT), held to FINAL_OUT_AT, out by FINAL_OPEN_S
+		var out_s: float = maxf(0.01, FINAL_OPEN_S - FINAL_OUT_AT)
+		var a: float = _inout(T, 0.0, 0.2, FINAL_OUT_AT, out_s)
 		wash.a = a
 		title_l.modulate.a = a
-		line_l.modulate.a = a
+		line_l.modulate.a = _inout(T, FINAL_LINE_AT, 0.2, FINAL_OUT_AT, out_s)
 		if holds_header:
 			_hide_header(a)
 		if moves:
-			var sc: float = 1.0 - 0.4 * clampf((T - 1.0) / 0.3, 0.0, 1.0)
+			var sc: float = 1.0 - 0.4 * clampf((T - FINAL_OUT_AT) / out_s, 0.0, 1.0)
 			for n in [title_l, line_l]:
 				n.pivot_offset = n.size / 2.0
-				n.scale = Vector2.ONE * sc
+				n.scale = Vector2.ONE * sc * (_punch_at(T, 0.05) if n == title_l else 1.0)
 			sp.a = a
-			sp.t = T / 1.3
+			sp.t = T / FINAL_OPEN_S
 	update.call(0.0)
 	_drive(moment_layer, FINAL_OPEN_S, update)
 
@@ -10979,18 +11059,23 @@ func _escape_start(at: float) -> void:
 		if gen != page_gen:
 			return
 		if flare != null:
-			var a: float = 0.0 if T < 0.1 or T >= 1.2 else ((T - 0.1) / 0.25 if T < 0.35 else maxf(0.0, 1.0 - (T - 0.35) / 0.85))
+			var fs: float = maxf(0.4, ESCAPE_FLARE_S)
+			var a: float = 0.0 if T < 0.1 or T >= fs else ((T - 0.1) / 0.25 if T < 0.35 else maxf(0.0, 1.0 - (T - 0.35) / (fs - 0.35)))
 			flare.a = a
 			wsp.a = a
-			wsp.t = T / 1.2
-		var k: float = clampf((T - 0.3) / 0.3, 0.0, 1.0)
-		var o: float = _inout(T, 0.3, 0.3, 1.3, 0.5)
+			wsp.t = T / fs
+		# Stage 12c: FREE in from ESCAPE_WORD_AT over ESCAPE_WORD_IN, its punch as it lands, out from ESCAPE_OUT_AT
+		var k: float = clampf((T - ESCAPE_WORD_AT) / ESCAPE_WORD_IN, 0.0, 1.0)
+		var o: float = _inout(T, ESCAPE_WORD_AT, ESCAPE_WORD_IN, ESCAPE_OUT_AT, maxf(0.01, ESCAPE_S - ESCAPE_OUT_AT))
 		band.a = o
 		word.modulate.a = o
 		if moves:
 			word.position.y = (top + ESCAPE_RISE_PT * (1.0 - k)) * pt_k
+			word.pivot_offset = word.size / 2.0
+			var pk: float = _punch_at(T, ESCAPE_WORD_AT + ESCAPE_WORD_IN)
+			word.scale = Vector2(pk, pk)
 			sp.a = o
-			sp.t = T / 1.8
+			sp.t = T / ESCAPE_S
 	update.call(0.0)
 	_moment()
 	_drive(moment_layer, ESCAPE_S, update, at)

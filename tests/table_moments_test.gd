@@ -120,15 +120,15 @@ func test_awaken() -> void:
 	var name_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "WRATH")
 	var under: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "awakens")
 	var y0: float = name_l[0].position.y if not name_l.is_empty() else -1.0
-	await _game_step(0.5)
+	await _game_step(0.35)   # Stage 12c: the name lands at 0.45 s (AWAKEN_NAME_AT + AWAKEN_NAME_IN)
 	var before := _board_rects()   # once the turn start's lift of the window (0.3 s) is done
 	var flare_a: float = _pieces("Flare")[0].a if not _pieces("Flare").is_empty() else -1.0
 	var wash_a: float = _pieces("Wash")[0].a if not _pieces("Wash").is_empty() else -1.0
 	var name_a: float = name_l[0].modulate.a if not name_l.is_empty() else -1.0
-	check("11d3 awakening at 0.5 s: the window flares (%.2f), the felt washed (%.2f), WRATH in gold leaf over awakens coming in (%.2f) and rising (%.1f px), the big number fading (%.2f)" % [flare_a, wash_a, name_a, y0 - (name_l[0].position.y if not name_l.is_empty() else 0.0), h.score_label.modulate.a],
+	check("11d3 awakening at 0.35 s: the window flares (%.2f), the felt washed (%.2f), WRATH in gold leaf over awakens coming in (%.2f) and rising (%.1f px), the big number fading (%.2f)" % [flare_a, wash_a, name_a, y0 - (name_l[0].position.y if not name_l.is_empty() else 0.0), h.score_label.modulate.a],
 		flare_a > 0.3 and wash_a > 0.2 and name_a > 0.4 and under.size() == 1 and name_l[0].has_meta("gilt") and name_l[0].position.y < y0 and h.score_label.modulate.a < 0.6)
-	await _game_step(0.7)   # 1.2 s
-	check("11d3 awakening at 1.2 s: Spark of Rage forging in (%.2f), Vengeful Strike not yet (%.2f), an ember flare under it (%d)" % [forge[0].modulate.a, forge[1].modulate.a, h.embers_now().size()],
+	await _game_step(0.35)   # 0.7 s (Stage 12c: Spark forges from 0.6 s, Strike from 0.78 s)
+	check("11d3 awakening at 0.7 s: Spark of Rage forging in (%.2f), Vengeful Strike not yet (%.2f), an ember flare under it (%d)" % [forge[0].modulate.a, forge[1].modulate.a, h.embers_now().size()],
 		forge[0].modulate.a > 0.1 and forge[0].modulate.a < 0.45 and forge[1].modulate.a == 0.0 and h.embers_now().size() >= 1)
 	# Stage 11e: the flare is the token's own pill, round its whole rect (it was the dice's round flare, a disc at its middle)
 	var pills: Array = h.embers_now().filter(func(e): return e.pill)
@@ -137,15 +137,15 @@ func test_awaken() -> void:
 	var pe = pills[0] if not pills.is_empty() else null
 	var pcore: Rect2 = Rect2(pe.get_meta("box").position + pe.core.position, pe.core.size) if pe != null else Rect2()
 	var pdrawn: Rect2 = pe.drawn if pe != null else Rect2()
-	check("11e awakening at 1.2 s: Spark's flare is a pill on the token's whole rect at its resting size (core %s, token %s), its light drawn across the token's width (%.0f of %.0f)" % [str(pcore), str(tok), pdrawn.size.x, tok.size.x],
+	check("11e awakening at 0.7 s: Spark's flare is a pill on the token's whole rect at its resting size (core %s, token %s), its light drawn across the token's width (%.0f of %.0f)" % [str(pcore), str(tok), pdrawn.size.x, tok.size.x],
 		pills.size() == 1 and pcore.position.distance_to(tok.position) < 1.0 and pcore.size.distance_to(tok.size) < 1.0 and pdrawn.size.x >= tok.size.x * 0.9)
-	await _game_step(0.9)   # 2.1 s
-	var bad: Array = await _card_over_board(0.4)   # 2.1 to 2.5 s, every frame: the card comes in at 2.4 s
+	await _game_step(0.55)   # 1.25 s
+	var bad: Array = await _card_over_board(0.4)   # 1.25 to 1.65 s, every frame: the card comes in at 1.45 s (Stage 12c)
 	var card_words: String = str(h.awaken_card.get_meta("words", "")) if h.awaken_card != null and is_instance_valid(h.awaken_card) else ""
 	# Ben's card "Today's price (Rec.)": at 600 to 640 everyone is within 150 of the leader, so Strike's token reads Free
 	var want: String = "WRATH AWAKENS\nSPARK OF RAGE · FREE\n%s\nVENGEFUL STRIKE · FREE\n%s\nOne ability a turn. Tap to play." % [TableScreen.pick_short("spark", h.s.cfg), TableScreen.pick_short("strike", h.s.cfg)]
-	check("11d3c awakening, 2.1 to 2.5 s frame by frame: no frame shows the card over the board (%s)" % ", ".join(bad), bad.is_empty() and _card_a() > 0.0)
-	check("11d3 awakening at 2.5 s: card A is up (%s), both tokens in (%s), the name gone (%.2f), the board out (%.2f), Strike's price now %d" % [card_words.replace("\n", " / "), str(forge.map(func(b): return b.modulate.a)), name_l[0].modulate.a, _board_a(), Rules.cost_now(h.s, 0, "strike")],
+	check("11d3c awakening, 1.25 to 1.65 s frame by frame: no frame shows the card over the board (%s)" % ", ".join(bad), bad.is_empty() and _card_a() > 0.0)
+	check("11d3 awakening at 1.65 s: card A is up (%s), both tokens in (%s), the name gone (%.2f), the board out (%.2f), Strike's price now %d" % [card_words.replace("\n", " / "), str(forge.map(func(b): return b.modulate.a)), name_l[0].modulate.a, _board_a(), Rules.cost_now(h.s, 0, "strike")],
 		h.awaken_state == "card" and card_words == want and Rules.cost_now(h.s, 0, "strike") == 0 and forge.all(func(b): return absf(b.modulate.a - 0.45) < 0.001 and b.scale == Vector2.ONE) and name_l[0].modulate.a == 0.0 and _board_a() == 0.0)
 	var after := _board_rects()
 	check("11d3 awakening: no board piece moved (%d rects the same)" % before.size(), before == after)
@@ -288,7 +288,7 @@ func test_hit_own() -> void:
 	var wait: float = h.reveal_at
 	check("11d3c hit on the turn player's own seat (Player 2, %d): it waits for the rerolled die to land (%.2f s; glow %.2f)" % [lost, wait, rims[0].a if not rims.is_empty() else -1.0],
 		lost < 0 and h.s.turn == 1 and wait > 0.0 and rims.size() == 1 and rims[0].a == 0.0 and amount.size() == 1 and amount[0].modulate.a == 0.0)
-	await _game_step(wait + 0.1)
+	await _game_step(wait + h.HIT_FLOAT_AT + 0.05)   # Stage 12c: the change pops in a beat after the glow
 	rims = _pieces("RimGlow")
 	check("11d3c hit on the own seat once the die has landed: the window's rim and the plate glow red (%.2f, %d) on Player 2's window (%s), the plate counts down in red (%s, %s), %s floats" % [rims[0].a, _pieces("PillGlow").size(), str(rims[0].position == h.lay.cols[1].window.position * h.pt_k), h.panels[1].points.text, str(h.panels[1].points.modulate), amount[0].text],
 		rims[0].a > 0.5 and _pieces("PillGlow").size() == 1 and rims[0].position == h.lay.cols[1].window.position * h.pt_k and int(h.panels[1].points.text) > h.s.seats[1].points and h.panels[1].points.modulate.g < 0.5
@@ -312,7 +312,7 @@ func test_cross() -> void:
 	tap("ready")
 	tap("roll")
 	var at: float = h.reveal_at + h.reveal_after()
-	await _game_step(at + 0.2)
+	await _game_step(h.rev_count_at + 0.05)   # Stage 12c: he starts up 0.1 s after the count lands (CROSS_MASTER_AT)
 	check("11d3 crossing: the count has landed, FINAL ROUND not in the top bar yet (%s), the Master in the dark with gold eyes (%s)" % [str(h.final_box.visible), str(h.cross_node.eye_col) if h.cross_node != null else "none"],
 		not h.final_box.visible and h.cross_node != null and h.cross_node.eye_col == h.CROSS_EYE_COL and h.cross_node.rise < 0.1)
 	var over: Array = await _over_number(0.4)   # 0.6 s into it
