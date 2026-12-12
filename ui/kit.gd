@@ -21,7 +21,7 @@ extends RefCounted
 
 const DIR := "res://assets/art/ui/kit/"
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: main-thread loads are timed for the readout
-const NAMES := ["frame_gold", "pill_gold", "pill_pewter", "pill_danger", "inset_wood", "inset_danger", "rim_tint", "panel_pewter"]
+const NAMES := ["frame_gold", "pill_gold", "pill_pewter", "pill_danger", "inset_wood", "inset_danger", "rim_tint", "panel_pewter", "panel_pewter_rim"]
 const PILL_CAP := 112.0       # a pill's round end, pixels of its picture: kept, the middle stretches
 const FRAME_CAP := 200.0      # the gold frame's end (the fleur and the round end), pixels
 const FRAME_WOOD := 0.58      # where the gold frame's wood starts, from its end, in button heights (the words stay on the wood)
@@ -322,7 +322,7 @@ static func style(piece: String, tone := Color.WHITE, pad := Vector2.ZERO, rim_t
 	sb.tone = tone
 	if piece == "frame_gold":
 		sb.cap_px = FRAME_CAP
-	elif piece == "panel_pewter":
+	elif piece == "panel_pewter" or piece == "panel_pewter_rim":   # the rim: its metal alone (Stage 12g, the felt's frame)
 		sb.cap_px = PANEL_MARGIN
 		sb.panel_k = ART_PT * pt_k
 	else:

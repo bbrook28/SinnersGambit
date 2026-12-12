@@ -8,3 +8,4 @@ output inset_wood.png 7ddb45671c29 814x219
 output inset_danger.png 156669e1a9b3 814x219
 output rim_tint.png c129d123dd16 814x219
 output panel_pewter.png c21f128c429e 952x562
+output panel_pewter_rim.png dd2e9ce25c12 952x562

@@ -431,7 +431,7 @@ func frames(n := 3) -> void:
 	for i in n:
 		await process_frame
 
-## Round 3, layout v2: nothing moves. Where every seat (column and window), its strip, the table, the first die, the
+## Round 3, layout v2: nothing moves. Where every seat (column and window), its strip, the table, the dice row's middle and die size (the first die until Stage 12g), the
 ## tokens, the hint and the bottom button (when it is shown) sit, and the dice size.
 func sig() -> Dictionary:
 	var m := {}
@@ -442,8 +442,17 @@ func sig() -> Dictionary:
 		seats.append(h.panels[i].strip.get_global_rect())
 	m.seats = seats
 	m.table = [h.table_node.get_global_rect()]
-	var dice: Array = h.tray.get_children()
-	m.die = [dice[0].get_global_rect() if not dice.is_empty() else Rect2()]
+	# Stage 12g: the dice are centered on the felt (Ben's card after the board mockup), so the place that stays is the
+	# row's middle (a die-sized box centered on it) and the die's size; until then it was the first die's place
+	var dice: Array = h.tray.get_children().filter(func(c): return c is Control and c.visible and not c.has_meta("row_gap"))
+	if dice.is_empty():
+		m.die = [Rect2()]
+	else:
+		var span: Rect2 = dice[0].get_global_rect()
+		for c in dice:
+			span = span.merge(c.get_global_rect())
+		var ds: Vector2 = dice[0].get_global_rect().size
+		m.die = [Rect2(span.get_center() - ds / 2.0, ds)]
 	m.tokens = h.token_row.get_children().map(func(c): return c.get_global_rect())
 	m.hint = [h.title.get_global_rect()]
 	for key in ["roll", "pass", "settle"]:
@@ -462,8 +471,11 @@ func _same(a: Dictionary, b: Dictionary) -> String:
 		if x.size() != y.size():
 			bad.append("%s count %d/%d" % [key, x.size(), y.size()])
 			continue
+		# Stage 12g: a centered row (the dice) is laid out in whole pixels, so its middle may sit one pixel either way
+		# with the count of dice; everything else holds within a pixel
+		var near: float = 1.01 if key == "die" else 1.0
 		for j in x.size():
-			if not (x[j].position - y[j].position).length() < 1.0 or not (x[j].size - y[j].size).length() < 1.0:
+			if not (x[j].position - y[j].position).length() < near or not (x[j].size - y[j].size).length() < 1.0:
 				bad.append("%s %d %s/%s" % [key, j, str(x[j]), str(y[j])])
 	return "; ".join(bad)
 

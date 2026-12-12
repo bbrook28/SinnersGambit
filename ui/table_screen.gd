@@ -4586,6 +4586,9 @@ const WOOD_LIP := 60.0            # the picture's first rows are its far edge's 
 const WOOD_PX_PT := 1152.0 / 393.0   # the room draws the picture across a 393 pt screen: its pixels a point
 const RIM_PT := 9.0               # the rim's width on a roomy table (6 on a tight one)
 const RIM_TIGHT_PT := 6.0
+const FRAME_METAL_PX := 41.0      # Stage 12g: panel_pewter's metal rim, pixels of its picture (wood from about x 40, y 42; measured for the 12e mockup)
+const FELT_UNDER_PX := 36.0       # Stage 12g: the felt's edge, pixels of the frame's picture from its edge (its wood starts at 38)
+const FELT_RADIUS_PX := 32.0      # ... and its corners' radius (the wood's is 30 at 38)
 ## The felt's inset (Stage 7c; Ben, 2026-12-06, on the header block: "this area is also oddly spaced"; his cards during
 ## the build: "one inset for everything on the felt", "4 pt inset on the SE's short table, 8 pt on the roomy table"):
 ## everything on the felt (the score, its total, the dice, the pot) starts this far from the rim's inner edge. 16 on a
@@ -4741,18 +4744,38 @@ class _BoardLight extends ColorRect:
 ## node's own rect, so no frame moves; the table is still one rounded rectangle (shape_counts counts it).
 func _felt(t: Control) -> void:
 	t.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	# Stage 12g (Ben's card after 12e, "9 pt (Rec.)"): the felt in the cards' metal frame (the kit's pewter panel), drawn
+	# so its metal is as thick as the wood rim it replaces (RIM_PT, 9; RIM_TIGHT_PT on a tight table): the felt's inner
+	# edge, and every figure measured from it, stays where it was. The frame is the panel's metal alone
+	# (panel_pewter_rim, tools/kit_pieces.py) drawn over the felt: its corner fleurs reach over the wood's corners, and
+	# with the felt drawn over a whole panel they were cut off (Ben, 2026-12-12: "the fleur de lis on the edges of the
+	# frame appear trimmed or cropped"). The felt reaches under the metal to FELT_UNDER_PX of the picture, 2 pixels
+	# outside the panel's wood (PANEL_WOOD_INSET 38, radius 30 in tools/kit_pieces.py), so no gap shows between them.
+	var rim: float = RIM_PT if lay.roomy else RIM_TIGHT_PT
+	var frame_k: float = rim * pt_k / FRAME_METAL_PX   # viewport units a pixel of the frame's picture
+	var under: float = FELT_UNDER_PX * frame_k / pt_k  # the felt's edge from the table's, points
+	var frame := Panel.new()
+	frame.name = "felt_frame"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	Kit.panel(frame, "panel_pewter_rim", Vector2.ZERO, null, pt_k)
+	var piece: Kit.Piece = frame.get_theme_stylebox("panel")
+	piece.panel_k = frame_k
+	frame.set_meta("felt_frame", true)
 	var fill := ColorRect.new()
 	fill.name = "surface_art"
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fill.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	fill.position = Vector2(under, under) * pt_k
+	fill.size = (lay.table.size - Vector2(2.0 * under, 2.0 * under)) * pt_k
 	fill.set_meta("surface_art", true)
 	var mat := ShaderMaterial.new()
 	mat.shader = _felt_shader()
 	var wood: Texture2D = PerfReadout.load_timed(WOOD_PIC)
 	mat.set_shader_parameter("wood", wood)
-	mat.set_shader_parameter("size_pt", lay.table.size)
-	mat.set_shader_parameter("radius_pt", 18.0)
-	mat.set_shader_parameter("rim_pt", RIM_PT if lay.roomy else RIM_TIGHT_PT)
+	mat.set_shader_parameter("size_pt", lay.table.size - Vector2(2.0 * under, 2.0 * under))
+	mat.set_shader_parameter("radius_pt", FELT_RADIUS_PX * frame_k / pt_k)
+	mat.set_shader_parameter("rim_pt", 0.0)   # the frame is the rim
 	mat.set_shader_parameter("px_pt", WOOD_PX_PT)
 	mat.set_shader_parameter("wood_px", Vector2(wood.get_width(), wood.get_height()))
 	mat.set_shader_parameter("lip_px", WOOD_LIP)
@@ -4760,6 +4783,8 @@ func _felt(t: Control) -> void:
 	fill.material = mat
 	t.add_child(fill)
 	t.move_child(fill, 0)
+	t.add_child(frame)
+	t.move_child(frame, 1)   # over the felt, under everything placed on it
 
 
 var _felt_sh: Shader
@@ -5375,6 +5400,8 @@ func _final_banner() -> void:
 		final_shown = words
 	final_box.visible = words != ""
 	header.visible = words == ""
+	if round_plaque != null and is_instance_valid(round_plaque):
+		round_plaque.visible = header.visible
 	final_label.text = words
 
 
@@ -5448,7 +5475,17 @@ func _top_bar(ui: Control) -> void:
 	var bar: Rect2 = lay.bar
 	header = _cinzel_label("ROUND %d · TO %d" % [s.round_number, int(s.cfg.win)], 13, Kit.ink("label"), true)
 	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_put(ui, header, Rect2(bar.position, Vector2(bar.size.x - 72, bar.size.y)))
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Stage 12g (Ben's card after the board mockup, "Adopt, all four": "the round on a plaque"): the round line on the
+	# kit's wood in a thin rim, PLAQUE_PAD past its words each side, PLAQUE_H tall, centered in the bar's height
+	var pw: float = minf(_cinzel_w(header.text, 13) / pt_k + 2.0 * PLAQUE_PAD, bar.size.x - 72)
+	round_plaque = Panel.new()
+	round_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(round_plaque, "inset_wood", Vector2.ZERO, Kit.BONE.darkened(0.25), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	round_plaque.set_meta("plaque", true)
+	var plr := Rect2(bar.position + Vector2(0, (bar.size.y - PLAQUE_H) / 2.0), Vector2(pw, PLAQUE_H))
+	_put(ui, round_plaque, plr)
+	_put(ui, header, plr)
 	var fl := Rules.final_leader(s)
 	final_box = PanelContainer.new()
 	Kit.panel(final_box, "inset_wood", Vector2(px(8), 0), BONE, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)   # the kit: wood in a thin bone rim
@@ -5464,6 +5501,11 @@ func _top_bar(ui: Control) -> void:
 	help_btn.add_theme_font_override("font", cinzel_bold)
 	Kit.button(help_btn, "pill_pewter", 44.0 * pt_k)
 	_put(ui, help_btn, Rect2(Vector2(bar.end.x - 64, bar.position.y), Vector2(64, 44)))
+
+
+const PLAQUE_H := 30.0     # Stage 12g: the round's plaque
+const PLAQUE_PAD := 12.0
+var round_plaque: Control   # Stage 12g: the plaque behind the round line (hidden with it in the final round)
 
 
 ## A seat (v2): a column of fixed frames, the arched window, the plate, the rival dice, the strip. Nothing on the art.
@@ -6620,7 +6662,7 @@ func _table_v2(i: int) -> Control:
 	var d: int = px(dpt)
 	var flow := HBoxContainer.new()
 	flow.add_theme_constant_override("separation", px(gpt))
-	flow.alignment = BoxContainer.ALIGNMENT_BEGIN
+	flow.alignment = BoxContainer.ALIGNMENT_CENTER   # Stage 12g: centered across the felt (Ben's card after the board mockup)
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flow.set_meta("dice_row", true)
 	# a row of smaller dice (six or more) keeps the row's foot, so its dice stay on the figure from the felt's bottom
@@ -9620,6 +9662,11 @@ func _fill_ledger_card() -> void:
 	holder.add_theme_constant_override("separation", 0)
 	var reach := Rect2(lay.table.position.x, LEDGER_TOP_PT, lay.table.size.x, lay.table.end.y - LEDGER_TOP_PT)
 	_put(ledger_card, holder, reach)
+	# a BoxContainer lays its children out in whole pixels: with a whole-pixel height its last child (the card) ends on
+	# the holder's foot, the table's foot, and not up to two pixels short of it (seen after Stage 12g's 6 pt shorter
+	# table). The top stays where it is (the Notice rise starts from it).
+	holder.size.y = roundf(holder.size.y)
+	holder.custom_minimum_size.y = holder.size.y
 	_pb_spacer(holder)
 	var pc := PanelContainer.new()
 	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)

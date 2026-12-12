@@ -10,6 +10,7 @@ assets/art/ui/kit/ (ui/kit.gd draws them):
   rim_tint.png       the pill's rim alone, in a neutral light gray, to be tinted (a target's teal, a seat's color, the
                      leader's silver) and drawn over inset_wood.png
   panel_pewter.png   the rules panel with its gold turned to pewter: every card
+  panel_pewter_rim.png  its metal alone, the wood transparent: the felt's frame, over the felt (Stage 12g)
 Every output's sha12 goes to assets/art/ui/kit/sha12.txt. After a first run Godot must import the files with mipmaps
 (mipmaps/generate=true in each .import; they are drawn far under their size). Run from the repo root:
 python tools/kit_pieces.py
@@ -149,6 +150,14 @@ def panel_metal(panel):
     return np.maximum(outside, np.clip(near * 1.6, 0, 1) * corner)
 
 
+def metal_only(img, metal):
+    """A piece's metal alone, its wood transparent (Stage 12g): the felt's frame, drawn over the felt so its corner
+    ornaments, which reach over the wood's corners, are whole."""
+    a = np.asarray(img).astype(np.float32) / 255.0
+    a[..., 3] = a[..., 3] * metal
+    return Image.fromarray((a * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     frame = Image.open(os.path.join(SRC, "take_frame.png")).convert("RGBA")
@@ -166,6 +175,7 @@ def main():
         "inset_danger.png": inset(stain(to_pewter(pg, 1 - p_wood), p_wood)),
         "rim_tint.png": rim_only(pg, p_wood),
         "panel_pewter.png": to_pewter(panel, panel_metal(panel)),
+        "panel_pewter_rim.png": metal_only(to_pewter(panel, panel_metal(panel)), panel_metal(panel)),
     }
     lines = []
     for src in ("take_frame.png", "rules_panel.png"):

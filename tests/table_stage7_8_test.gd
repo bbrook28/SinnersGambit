@@ -661,12 +661,16 @@ func test_stage8e() -> void:
 		var x_mid: float = dice.call()[1].global_position.x
 		await create_timer(maxf(h.POT_GAP_CLOSE, h.BURN_S) + 0.3).timeout
 		var x_end: float = dice.call()[1].global_position.x
-		var closed: bool = absf(x_end - (x_before - slot)) < 1.0
+		# Stage 12g: the row is centered on the felt (Ben's card after the board mockup), so as it closes the dice after the
+		# open place move back half a place and the dice before it forward half a place (until then the row started at
+		# the felt's left and the 2 moved back a whole place)
+		var want_end: float = x_before - slot / 2.0
+		var closed: bool = absf(x_end - want_end) < 1.0
 		if reduce:
-			check("8e Feast, Reduce Motion: the 2 holds its place while the die fades out (%.0f, %.0f, %.0f), then the row is closed in one step, no slide (%.0f, want %.0f)" % [x0, x_held, x_mid, x_end, x_before - slot],
-				absf(x0 - x_before) < 1.0 and x_held == x0 and (x_mid == x0 or absf(x_mid - (x_before - slot)) < 1.0) and closed)
+			check("8e Feast, Reduce Motion: the 2 holds its place while the die fades out (%.0f, %.0f, %.0f), then the row is closed in one step, no slide (%.0f, want %.0f)" % [x0, x_held, x_mid, x_end, want_end],
+				absf(x0 - x_before) < 1.0 and x_held == x0 and (x_mid == x0 or absf(x_mid - want_end) < 1.0) and closed)
 		else:
-			check("8e Feast, motion on: the 2 holds its place while the die starts to burn (%.0f, %.0f), slides once it is half burned (%.0f), and ends where the closed row puts it (%.0f, want %.0f)" % [x0, x_held, x_mid, x_end, x_before - slot],
+			check("8e Feast, motion on: the 2 holds its place while the die starts to burn (%.0f, %.0f), slides once it is half burned (%.0f), and ends where the closed row puts it (%.0f, want %.0f)" % [x0, x_held, x_mid, x_end, want_end],
 				absf(x0 - x_before) < 1.0 and absf(x_held - x0) < 1.0 and x_mid < x0 - 1.0 and x_mid > x_end + 1.0 and closed)
 	h.animate = false
 	h.reduce_motion = false
