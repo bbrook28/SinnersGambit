@@ -96,6 +96,16 @@
 ##   than Wrath; diagnostics w2_nospark, w2_nostrike (no Spark, no Strike at 2 players). Stage 11d1d, the rules' numbers
 ##   in the row's config: at 2 players only, w2_strike1, a die lent to Vengeful Strike for 1 turn (2 as built); at every
 ##   table size, Greed: deal_c40, Cut a Deal costs 40 (30 as built).
+## - lineups=1 (Stage 12a): no random deal. Every set of n Sins (21 pairs at 2 players, 35 trios at 3, 35 at 4) plays
+##   matches= matches each, the seats rotated so each Sin sits in each seat matches/n times (matches must divide by n).
+##   Under the row, a LINEUP line per set: each Sin's wins, draws, wins by seat, each ability's uses and points to the user,
+##   and three exact counterfactuals: charm_die, what Charm's borrowed die added to Lust's scored roll (the roll's score
+##   less its average with one die taken out, the 70% fall counted); charm_owner, what the lender's roll lost while the die
+##   was out (the roll's average with one more die, each face 1 to 6, less its score); glance_net, what Glance's copied
+##   face added over the die it replaced (the roll's score less its average with that die rolled instead). Rolls out of
+##   Purgatory only; an escape roll is not counted.
+## - hero=full|lean (Stage 12a): one seat a match (seat m mod n, so each seat as often) plays this bot and the others pass=;
+##   a "hero" line gives that seat's win rate against fair. A proxy for one player who plays unlike the rest.
 ## Removed in Stage 11d1 (the rules now do them, or what they changed is gone): o11's p60/p70 and the tithe rows,
 ## trib_*, bite_lead/bite_cap*/bite_free40/bite_steal40, feast_gone*, glance_m1, w2_own, whisper_fall50, allure_*;
 ## allure=, vig=, purg=, whisper_rest= (Whisper rests in the rules since 0.26.0). Removed in Stage 11d1c (the rules do
@@ -153,6 +163,10 @@ var locked := {}          # lock: this match's locked seats
 var cap_all := false      # capall=1: the lean bots' 5-dice cap counts borrowed dice too (the habit before Stage 11d1b)
 var diag := false         # diag=1: a line per Sin on where its points came from (see _diag_lines)
 var sinstat := {}         # diag: Sin -> {seats, end, dice, own, taken, hits, trib, buys, falls, held, wins}
+var lineups := false      # lineups=1: every set of n Sins, seats rotated (Stage 12a; see the top of the file)
+var lx := {}              # lineups: this set's counterfactuals, name -> [count, points]
+var hero := ""            # hero=: the bot one seat a match plays (Stage 12a; see the top of the file)
+var hero_seat := -1       # this match's hero seat (-1: none)
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]   # the abilities aimed at another player
 const O11_ITEMS := ["base", "trib_cap10", "feast_supply", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike",
 	"drip_g50", "drip_g60", "aura_c20", "aura_g20", "aura_g30",
@@ -211,6 +225,8 @@ func _initialize() -> void:
 			"o11": o11_list = Array(kv[1].split(","))
 			"diag": diag = kv[1] == "1"
 			"capall": cap_all = kv[1] == "1"
+			"lineups": lineups = kv[1] == "1"
+			"hero": hero = kv[1]
 			"allure", "vig", "purg", "whisper_rest":
 				push_error("table_sim: option %s was removed in Stage 11d1 (see the top of the file)" % kv[0])
 				quit(1)
@@ -344,8 +360,35 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var lead4 := 0
 	var margins := 0
 	var timeouts := 0
+	var hero_wins := 0
+	var sets: Array = _sets(Config.SINS, n) if lineups else [[]]
+	if lineups and matches % n != 0:
+		push_error("table_sim: lineups=1 needs matches divisible by the seats")
+	var per_set := matches
+	if lineups:
+		matches = per_set * sets.size()
+	var lrows := PackedStringArray()   # lineups: a LINEUP line per set
+	var lw := {}                       # lineups: this set's wins by Sin
+	var lseat := []                    # ... by seat
+	var ldraws := 0
+	var lgains := {}                   # gains when this set began
 	for m in matches:
-		var s = Rules.new_match(cfg, rng)
+		var set_i: int = m / per_set
+		var sins_now: Array = []
+		if lineups:
+			if m % per_set == 0:
+				lw = {}
+				lseat = []
+				lseat.resize(n)
+				lseat.fill(0)
+				ldraws = 0
+				lx = {}
+				lgains = gains.duplicate(true)
+			var rot: int = (m % per_set) % n
+			for i in n:
+				sins_now.append(sets[set_i][(i + rot) % n])
+		var s = Rules.new_match(cfg, rng, sins_now)
+		hero_seat = m % n if hero != "" else -1
 		s.cfg = cfg.duplicate()   # deal_opt and late_opt set this match's numbers on it (_deal_cfg, _strike_cfg)
 		for p in s.seats:
 			seen[p.sin] = seen.get(p.sin, 0) + 1
@@ -393,6 +436,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				plus_die = false
 			_hubris_opt(s, r)
 			_credit_roll(s, r)
+			if lineups:
+				_counterfactuals(s, r, was_in)
 			rolls += 1
 			if p.purgatory:
 				purg += 1
@@ -430,7 +475,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 					if pact.has(s.turn):
 						was_bound[s.turn] = true
 				_gambit(s)
-			var cap := 5 if ps == "lean" else 99
+			var cap := 5 if _pol(s.turn) == "lean" else 99
 			if diag and s.supply > 0 and _dice_own(p) < cap and p.bought == 0 and not p.purgatory:
 				var why := "poor" if p.points < int(s.cfg.die_cost) else ("unworth" if not _buy_worth(s) else "buys")
 				_ss(p.sin)["b_" + why] = _ss(p.sin).get("b_" + why, 0) + 1
@@ -499,6 +544,14 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				use_last[1] += by_round[rd][1]
 		if not s.draw.is_empty():
 			rounds.append(s.round_number)
+		if lineups:
+			if s.winner >= 0:
+				lw[s.seats[s.winner].sin] = lw.get(s.seats[s.winner].sin, 0) + 1
+				lseat[s.winner] += 1
+			elif not s.draw.is_empty():
+				ldraws += 1
+			if m % per_set == per_set - 1:
+				lrows.append(_lineup_line(sets[set_i], per_set, lw, lseat, ldraws, lgains))
 		if s.winner < 0:
 			continue
 		var w: String = s.seats[s.winner].sin
@@ -518,6 +571,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 					bound_honest_seen += 1
 					bound_honest_wins += 1 if i == s.winner else 0
 		seat_wins[s.winner] += 1
+		if s.winner == hero_seat:
+			hero_wins += 1
 		rounds.append(s.round_number)
 		if out_at > 0:
 			supply_out += 1
@@ -560,6 +615,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	for i in n:
 		by_seat.append("%d: %.1f%%" % [i + 1, 100.0 * seat_wins[i] / matches])
 	lines.append("   wins by seat (fair %.1f%%): %s" % [fair, ", ".join(by_seat)])
+	if hero != "":
+		lines.append("   hero: one seat a match plays %s against %s: it won %.2f%% (fair %.1f%%)" % [hero, ps, 100.0 * hero_wins / matches, fair])
 	if deals != "none":
 		lines.append("   deals a match: sealed %.2f, with a trade %.2f, kept %.2f, broken %.2f (caught %.2f); share broken %.0f%%; Pacts with the leader %.0f%%, of them broken %.0f%%" % [
 			float(dstat.sealed) / matches, float(dstat.trades) / matches, float(dstat.kept) / matches, float(dstat.broken) / matches,
@@ -587,7 +644,85 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		lines.append("   ability uses: " + "; ".join(g))
 		if diag:
 			lines.append_array(_diag_lines(sins))
+	lines.append_array(lrows)
 	return lines
+
+
+## lineups: every set of k Sins out of list, in list order.
+func _sets(list: Array, k: int) -> Array:
+	if k == 0:
+		return [[]]
+	var out := []
+	for i in list.size() - k + 1:
+		for rest in _sets(list.slice(i + 1), k - 1):
+			out.append([list[i]] + rest)
+	return out
+
+
+## lineups: one set's line. Each ability's uses and points to the user are this set's (gains less what they were when it began).
+func _lineup_line(set: Array, per: int, lw: Dictionary, lseat: Array, ldraws: int, g0: Dictionary) -> String:
+	var parts := []
+	for sn in set:
+		parts.append("%s %d" % [sn, lw.get(sn, 0)])
+	var seats := []
+	for c in lseat:
+		seats.append(str(c))
+	var ab := []
+	for k in gains:
+		var was: Array = g0.get(k, [0, 0, 0])
+		var u: int = gains[k][0] - was[0]
+		if u > 0:
+			ab.append("%s %d %d %d" % [k, u, gains[k][1] - was[1], gains[k][2] - was[2]])
+	var cf := []
+	for k in lx:
+		cf.append("%s %d %.1f" % [k, lx[k][0], lx[k][1]])
+	return "LINEUP %s | matches %d | wins %s | draws %d | seats %s | abilities %s | cf %s" % ["+".join(set), per, ", ".join(parts), ldraws, " ".join(seats), ", ".join(ab), ", ".join(cf)]
+
+
+## What a roll scores, by the rules (0 if it falls), on the faces given.
+func _sc(cfg: Dictionary, faces: Array) -> int:
+	return 0 if Rules.falls(cfg, faces) else Rules.score(cfg, faces)
+
+
+func _lx(k: String, v: float) -> void:
+	if not lx.has(k):
+		lx[k] = [0, 0.0]
+	lx[k][0] += 1
+	lx[k][1] += v
+
+
+## lineups: the counterfactuals of a settled roll (see the top of the file). Out of Purgatory only.
+func _counterfactuals(s, r: Dictionary, was_in: bool) -> void:
+	if r.is_empty() or was_in:
+		return
+	var cfg: Dictionary = s.cfg
+	var me: int = s.turn
+	var faces: Array = r.faces
+	var now := _sc(cfg, faces)
+	var n := faces.size()
+	for l in s.loans:
+		if not l.get("charm", false):
+			continue
+		if l.taker == me and l.rolled and n > 1:
+			var t := 0.0
+			for i in n:
+				var f2: Array = faces.duplicate()
+				f2.remove_at(i)
+				t += _sc(cfg, f2)
+			_lx("charm_die", now - t / n)
+		elif l.owner == me:
+			var t := 0.0
+			for f in range(1, 7):
+				t += _sc(cfg, faces + [f])
+			_lx("charm_owner", t / 6.0 - now)
+	if int(r.get("glance", 0)) > 0:
+		var j: int = n - 1   # the copy is added last (Rules.roll)
+		var t := 0.0
+		for f in range(1, 7):
+			var f2: Array = faces.duplicate()
+			f2[j] = f
+			t += _sc(cfg, f2)
+		_lx("glance_net", now - t / 6.0)
 
 
 ## The dice a player counts against the lean bots' cap of 5: their own (Stage 11d1b; a borrowed die goes back, and
@@ -758,6 +893,8 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		_count("glance_cost20", -20, 0)
 	if key == "spark":
 		spark_last[by] = s.round_number
+	if key == "charm":
+		s.loans[-1]["charm"] = true   # lineups: Charm's loan, for the counterfactuals
 	if by == s.turn:
 		one_used = true
 	if not by_round.has(s.round_number):
@@ -942,7 +1079,12 @@ func _choice(s, t: int, key: String) -> String:
 
 func _can_spend(s, key: String) -> bool:
 	var cost: int = 0 if (Sins.tier(key) == 2 and _free(s, s.turn, key)) else Sins.cost(s.cfg, key)
-	return policy != "lean" or s.seats[s.turn].points - cost >= 100
+	return _pol(s.turn) != "lean" or s.seats[s.turn].points - cost >= 100
+
+
+## The bot this seat plays: hero= for this match's hero seat, else pass=.
+func _pol(seat: int) -> String:
+	return hero if seat == hero_seat else policy
 
 
 ## The attack is free: as built (Rules.free_attack); D: every attack in the final round or for a player within 150 of
