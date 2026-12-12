@@ -40,7 +40,6 @@ static var practice_path := "user://practice_save.json"   # the tests point it e
 const DIM := 0.6               # a step with a lit control
 const DIM_READ := 0.55         # a card with nothing lit (the first card)
 const DIM_JUMP := 0.85         # "Some rounds later"
-const DIM_COL := Color(8.0 / 255.0, 4.0 / 255.0, 6.0 / 255.0)
 const RING := Color(1.0, 214.0 / 255.0, 120.0 / 255.0, 0.95)
 const GLOW := Color(1.0, 190.0 / 255.0, 90.0 / 255.0, 0.55)
 const LIT_PAD_PT := 5.0        # a lit control's ring stands this far out from it
@@ -67,7 +66,6 @@ var t                          # the table screen
 var steps: Array = []          # the script (_script)
 var at := -1                   # the step now
 var card: Control              # the coach card up now, or null
-var card_for := -1             # the step it is for
 var dimmer: ColorRect
 var rings: Control
 var pulse := 0.0               # the ring's pulse (0 to 1)
@@ -799,7 +797,6 @@ func _card_off() -> void:
 	if card != null and is_instance_valid(card):
 		card.queue_free()
 	card = null
-	card_for = -1
 	t.btn.erase("practice_skip")
 
 
@@ -867,7 +864,6 @@ func _card_on() -> void:
 	pc.set_meta("coach", st.id)
 	add_child(pc)
 	card = pc
-	card_for = at
 	t.btn["practice_skip"] = sk
 	_place_card()
 	if t.animate:

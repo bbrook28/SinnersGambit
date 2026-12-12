@@ -400,8 +400,6 @@ var confirm_text: Label
 var confirm_then: Callable      # what the confirm card's go-on button does
 var confirm_yes_btn: Button
 var confirm_no_btn: Button
-var menu_btn: Button            # on the table: Menu
-var menu_log_btn: Button        # "LAST MATCH" on the main menu
 var sins_menu_btn: Button       # "Main menu" on Sin selection
 var sins_log_btn: Button        # "Last match" on Sin selection
 var side_row: HBoxContainer     # Sin selection: Main menu and Last match
@@ -1057,11 +1055,6 @@ func _on_seats(n: int) -> void:
 	new_match()
 
 
-## The one other player at a two-player table; -1 at a bigger one.
-func only_other(seat: int) -> int:
-	return 1 - seat if s.seats.size() == 2 else -1
-
-
 func _on_help(from := "setup") -> void:
 	rules_from = from
 	rules_i = 0
@@ -1224,7 +1217,7 @@ func perf_where() -> String:
 			return pair[1]
 	if howto != null and howto.visible:
 		return "setup"
-	return {"handover": "pass", "turn": "turn", "ability": "ability"}.get(view, view)
+	return {"handover": "pass", "turn": "turn"}.get(view, view)
 
 
 func _on_menu_close() -> void:
@@ -2996,7 +2989,7 @@ class _InfoMark extends Control:
 ## Die: scoring (bone fill, dark number), non-scoring (outline, muted number), unrolled (face 0: an empty outline),
 ## bought (face -1: dashed outline, "New next turn", or "New" when small). A face below -1 is a non-scoring look for the
 ## face -2 - face (a die that cannot make a pair).
-func _die(face: int, d: int, lit := -1, label := "NEW") -> Control:
+func _die(face: int, d: int, label := "NEW") -> Control:
 	if pt_on:
 		return _die_v2(face, d, label)
 	var pc := Panel.new()
@@ -3005,8 +2998,6 @@ func _die(face: int, d: int, lit := -1, label := "NEW") -> Control:
 	var shown: int = face if face > -2 else -2 - face
 	var dulled: bool = face < -1
 	var high: bool = shown > int(s.cfg.low_max) and not dulled
-	if lit >= 0 and face > 0:
-		high = lit == 1   # drawn bright or not by the caller (Allure: the values players share), not by its score
 	var radius: int = maxi(2, int(d * 0.12))
 	if face == -1:
 		pc.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -3473,30 +3464,6 @@ func _build() -> void:
 	ledger_card = _overlay(Color(0, 0, 0, 0.62))
 	add_child(ledger_card)
 	ledger_card.visible = false
-
-
-## A card's label, in pixels of the 1080-wide screen: Garamond, or Cinzel for a heading.
-func _card_label(t: String, size_px: int, color: Color, heading := false) -> Label:
-	var l := Label.new()
-	l.text = t
-	l.add_theme_font_override("font", cinzel if heading else garamond)
-	l.add_theme_font_size_override("font_size", size_px)
-	l.add_theme_color_override("font_color", color)
-	return l
-
-
-## A card's label (kept name).
-func _label(t: String, size_px: int, color: Color) -> Label:
-	return _card_label(t, size_px, color)
-
-
-func _row(items: Array) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	for c in items:
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(c)
-	return h
 
 
 # ---- 0.30.0: everything happens on the turn screen (docs/layout-mock, docs/layout-audit.md)
@@ -4587,7 +4554,7 @@ var board_glow: Control           # the light node on screen now (the tests read
 
 ## The board's background layer: the candlelight, covering the whole screen (the safe areas too). Under the board, so
 ## under the effects layer and the controls. The pool is placed on the table's frame, so it follows every layout.
-## Stage 7b (Ben, 2026-12-06: "Yes (Rec.)"): the same light behind pass the phone, the secret pick, the win screen, How
+## Stage 7b (Ben, 2026-12-06: "Yes (Rec.)"): the same light behind pass the phone, the win screen, How
 ## to play, the log and Test notes. There spot is the page's subject (the window, the dice to pick from, the card), in
 ## layout points: the pool sits on it. A page or card filled again gets a new light in place of its old one.
 var page_glow: Control            # the light behind the page or card filled last with a spot (the tests read it)
@@ -5396,7 +5363,6 @@ func _top_bar(ui: Control) -> void:
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
 	help_btn.add_theme_font_override("font", cinzel_bold)
 	Kit.button(help_btn, "pill_pewter", 44.0 * pt_k)
-	menu_btn = help_btn
 	_put(ui, help_btn, Rect2(Vector2(bar.end.x - 64, bar.position.y), Vector2(64, 44)))
 
 
@@ -5487,7 +5453,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 		bd.set_meta("fi", j)
 		roll.add_child(bd)
 	for k in special_shown - borrowed_shown:
-		var wd := _die(-1, px(RIVAL_D), -1, "")
+		var wd := _die(-1, px(RIVAL_D), "")
 		wd.set_meta("waiting", true)
 		roll.add_child(wd)
 	if shown < n_all:
@@ -6542,7 +6508,7 @@ func _table_v2(i: int) -> Control:
 		bd.set_meta("bought", true)   # a bought die's slot: the first open one after the dice (where the buy flies to)
 		flow.add_child(bd)
 	for o in incoming:
-		var dd := _die(-1, d, -1, "FROM\n%s" % seat_tag(o))
+		var dd := _die(-1, d, "FROM\n%s" % seat_tag(o))
 		dd.set_meta("arriving", o)
 		flow.add_child(dd)
 	for dd in flow.get_children():
@@ -7551,7 +7517,7 @@ func shape_counts(root: Node) -> Dictionary:
 
 
 # ---- layout v2, Phase B: every other page (docs/layout-v2.md): the pass page, the win screen, the Sin card, setup,
-# the Sin pick, the log, the confirm, the Menu, Test notes, the title and the secret pick. Each is built again at
+# the Sin pick, the log, the confirm, the Menu, Test notes and the title. Each is built again at
 # every redraw, in layout points, in one column at most 430 wide; buttons 52 tall (44 for small ones).
 
 var news: Array = []            # a seat: what happened to them since their last turn (the pass page shows the last 3)
@@ -7812,7 +7778,6 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	page = root
 	help_btn = _pb_button("menu", "Menu", _on_menu, "outline", 44)
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
-	menu_btn = help_btn
 	_put(root, help_btn, Rect2(lay.w - 16.0 - 72.0, 6, 72, 44))
 	var v := _pb_col(root, 58.0)
 	title = _pb_text("Pass the phone to", MUTED)
@@ -8287,7 +8252,6 @@ func _fill_main() -> void:
 		_put(menu_col, b, at.call(Room.LINKS[i]))
 		_press_wire(b, Room.LINKS[i])
 		room.set_link(Room.LABELS[i], it[3])
-	menu_log_btn = btn["last_log"]
 	menu_version = _garamond_label("Version %s%s" % [Version.VERSION, (" (%s)" % Version.BUILD) if Version.BUILD != "" else ""], VERSION_PT, VERSION_INK)
 	menu_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_version.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -9273,7 +9237,7 @@ func _fill_seat_card() -> void:
 		for j in faces.size():
 			flow.add_child(_rival_die(i, faces, j, rolled_in, RIVAL_D))
 		for k in waiting:
-			var wd := _die(-1, px(RIVAL_D), -1, "")
+			var wd := _die(-1, px(RIVAL_D), "")
 			wd.set_meta("waiting", true)
 			flow.add_child(wd)
 		blk.add_child(flow)
@@ -11292,15 +11256,11 @@ func _carve(d: Control, carved: float) -> void:
 		d.set_meta("carved", true)
 
 
-## The Master's carved bone-and-gold dice, the home menu's (assets/art/runtime/dice/1.png to 6.png, the room's; no
-## skull face, no new art). Their import has no mipmaps (the room draws them large), so a copy with mipmaps is made
-## once here for the rival rows' 24 pt; the room's own import is not changed.
-static func carved_tex(face: int) -> Texture2D:
-	return _Carved.tex(face)
-
-
 ## His carved face over a player's face (_Face.carved), drawn in the face's own place and pose, at full light: the
-## face's dimming (a 1, 2 or 3 scores nothing) is the face's material and is not his.
+## face's dimming (a 1, 2 or 3 scores nothing) is the face's material and is not his. His faces are the Master's carved
+## bone-and-gold dice, the home menu's (assets/art/runtime/dice/1.png to 6.png, the room's; no skull face, no new art).
+## Their import has no mipmaps (the room draws them large), so tex() makes a copy with mipmaps once, for the rival rows'
+## 24 pt; the room's own import is not changed.
 class _Carved extends Control:
 	static var _carved_tex: Array = []
 	static func tex(face: int) -> Texture2D:

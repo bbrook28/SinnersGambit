@@ -51,7 +51,7 @@ const BORROWED := Color("ff9f43")    # a borrowed or arriving die
 const SEATS := [Color("f08ba4"), Color("7fb5db"), Color("34c771"), Color("bb94ff")]   # rose, sapphire, emerald, amethyst: told apart with deuteranopia and protanopia simulated (tools/seat_colors.py)
 const INK := {
 	"title": GOLD,      # a page's or a card's title, FINAL ROUND, the win title: drawn in gold leaf (gilt)
-	"label": GOLD,      # the round line, a section label (PLAYERS, ENTANGLING ALLURE, the Test notes labels and leads)
+	"label": GOLD,      # the round line, a section label (PLAYERS, the Test notes labels and leads)
 	"ability": GOLD,    # an ability's name on a card (a Sin's card, a choice card, the Sin pick)
 	"frame": GOLD,      # the gold frame's own words, the armed token's
 	"button": BONE,     # words on a pewter or red button and on a token
