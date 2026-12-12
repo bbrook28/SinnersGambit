@@ -10,8 +10,27 @@ const Sins12 = preload("res://game/sins.gd")
 
 static var hint_opt := "B"
 static var total_opt := "right"
-static var report := {}
-static var off := false          # today: no mock, only today's numbers recorded          # numbers for the handoff, per redraw (the driver writes them out)
+static var ribbon_opt := "fit"   # fit: today's "Your turn" in Garamond 16 (fits a 4-player column); caps2: YOUR / TURN on two lines; caps: one line of capitals (wider than the column at 4 players)
+static var card_opt := "fit"     # fit: the felt cards in the band between the score bar and the dice (the dice in view); cover: the big cards over the dice and the hint
+static var frame_opt := "thin"   # thin: the metal frame at 0.75 of the cards' scale (9 pt, today's rim: the dice keep today's size and their 32); full: at the cards' scale (12 pt), the dice's side margin gives the 3
+static var report := {}          # numbers for the handoff, per redraw (the driver writes them out)
+static var off := false          # today: no mock, only today's numbers recorded
+
+var band_rect := Rect2()         # the room between the score bar and the dice, page points
+var hint_extra := 0.0            # what the line under the felt needs past its 44 (taken from the table's foot)
+var hint_past := ""
+var hint_now := ""
+var hint_lines := [0, 0]         # lines of the past line and of today's hint in the framed strip
+var hint_box: Panel = null
+
+
+static func opt(name: String, v: String) -> void:
+	match name:
+		"hint_opt": hint_opt = v
+		"total_opt": total_opt = v
+		"ribbon_opt": ribbon_opt = v
+		"card_opt": card_opt = v
+		"frame_opt": frame_opt = v
 
 const FRAME_PX := 41.0           # panel_pewter's metal rim, pixels of its picture (measured: wood from about x 40, y 42)
 const BAR_PAD := 12.0            # the score bar from the felt's inner edge
@@ -30,6 +49,8 @@ func _page_turn() -> void:
 	if off:
 		pt_on = false
 		return
+	hint_box = null
+	_plan_hint()
 	_mock_seats()
 	_mock_table()
 	_mock_plaque()
@@ -48,6 +69,11 @@ func _record_today() -> void:
 	report["tokens_y"] = lay.tokens.position.y
 	report["cols_w"] = lay.cols[0].column.size.x if not lay.cols.is_empty() else 0.0
 	report["window"] = lay.cols[0].window.size if not lay.cols.is_empty() else Vector2.ZERO
+	report["seats"] = s.seats.size()
+	report["today_hint_lines"] = 0
+	if title != null and is_instance_valid(title) and title.visible and title.text != "":
+		report["today_hint_lines"] = _lines(title.text, title.size.x / pt_k)
+		report["today_hint"] = title.text
 	var t := _table_node()
 	if t != null:
 		for ch in t.get_children():
@@ -56,9 +82,21 @@ func _record_today() -> void:
 					if d is Control and d.has_meta("face"):
 						report["today_die_drawn"] = d.size.x / pt_k
 						break
+				report["today_dice_foot_gap"] = lay.table.size.y - (RIM_PT if lay.roomy else RIM_TIGHT_PT) - (ch.position.y + ch.size.y) / pt_k
 
 
 # ---------------------------------------------------------------- helpers
+
+func _line_h() -> float:
+	return garamond.get_height(fpx(16)) / pt_k
+
+
+## How many lines of Garamond 16 a text takes in w points.
+func _lines(text: String, w: float) -> int:
+	if text == "":
+		return 0
+	return maxi(1, roundi(garamond.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w * pt_k, fpx(16)).y / pt_k / _line_h()))
+
 
 func _P(r: Rect2) -> Rect2:
 	return Rect2(r.position * pt_k, r.size * pt_k)
@@ -165,12 +203,35 @@ func _mock_seats() -> void:
 			strip.visible = false
 			var words := "YOUR TURN"
 			var ww: float = _text_w(words, 13) + 16.0
-			var rr := Rect2(pr.get_center().x - ww / 2.0, pr.end.y - 5.0, ww, RIBBON_H)
+			var rh := RIBBON_H
+			var size_pt := 13.0
+			var caps := true
+			report["ribbon_caps_w"] = ww
+			report["ribbon_caps_text_w"] = _text_w(words, 13)
+			report["ribbon_caps600_text_w"] = cinzel.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x / pt_k
+			if ribbon_opt == "caps2":
+				words = "YOUR\nTURN"
+				ww = maxf(_text_w("YOUR", 13), _text_w("TURN", 13)) + 16.0
+				rh = 36.0
+			elif ribbon_opt == "fit":
+				words = str(tag.text).strip_edges()   # today's own words in today's own face: a sentence, Garamond 16
+				ww = _text_w(words, 16, false) + 16.0
+				rh = 26.0
+				size_pt = 16.0
+				caps = false
+			var rr := Rect2(pr.get_center().x - ww / 2.0, pr.end.y - 5.0, ww, rh)
 			var rb := _panel_at(col, rr, "inset_wood", SEAT_COLORS[i])
-			_lbl(rb, words, 13, SEAT_COLORS[i], Rect2(Vector2.ZERO, rr.size))
+			var rl := _lbl(rb, words, size_pt, SEAT_COLORS[i], Rect2(Vector2.ZERO, rr.size), caps)
+			if ribbon_opt == "caps2":
+				rl.add_theme_constant_override("line_spacing", 0)
+			report["ribbon_opt"] = ribbon_opt
 			report["ribbon_w"] = ww
+			report["ribbon_h"] = rh
+			report["ribbon_pt"] = size_pt
 			report["column_w"] = c.column.size.x
 			report["ribbon_past_column"] = maxf(0.0, (ww - c.column.size.x) / 2.0)
+			report["ribbon_room_each_side"] = (c.column.size.x - ww) / 2.0
+			report["ribbon_foot_to_table"] = (lay.table.position.y + SEAT_MORE) - (o.y + rr.end.y)
 		report["seat_panel_h"] = pr.size.y
 	report["seat_more"] = SEAT_MORE
 
@@ -189,12 +250,14 @@ func _mock_table() -> void:
 	if t == null:
 		return
 	# the seat panels took SEAT_MORE from the table's top
+	# ... and a line under the felt that needs more than its 44 takes the rest from the table's foot
 	t.position = (lay.table.position + Vector2(0, SEAT_MORE)) * pt_k
-	t.custom_minimum_size = (lay.table.size - Vector2(0, SEAT_MORE)) * pt_k
+	t.custom_minimum_size = (lay.table.size - Vector2(0, SEAT_MORE + hint_extra)) * pt_k
 	t.size = t.custom_minimum_size
-	var tr := Rect2(lay.table.position + Vector2(0, SEAT_MORE), lay.table.size - Vector2(0, SEAT_MORE))
+	var tr := Rect2(lay.table.position + Vector2(0, SEAT_MORE), lay.table.size - Vector2(0, SEAT_MORE + hint_extra))
 	var sz: Vector2 = tr.size * pt_k
-	var kk: float = Kit._panel_k(sz, pt_k)
+	var fk: float = 0.75 if frame_opt == "thin" else 1.0
+	var kk: float = Kit._panel_k(sz, pt_k) * fk
 	var rim_pt: float = FRAME_PX * kk / pt_k
 	var inner := Rect2(Vector2(rim_pt, rim_pt), tr.size - Vector2(2 * rim_pt, 2 * rim_pt))   # in the table's own points
 	# the metal frame (the cards' pewter panel), the felt inside it with no wood rim of its own
@@ -203,6 +266,7 @@ func _mock_table() -> void:
 		if ch.has_meta("surface_art"):
 			art = ch
 	var frame := _panel_at(t, Rect2(Vector2.ZERO, tr.size), "panel_pewter", null, false)
+	(frame.get_theme_stylebox("panel") as Kit.Piece).panel_k *= fk
 	t.move_child(frame, 0)
 	if art != null:
 		var mat: ShaderMaterial = (art.material as ShaderMaterial).duplicate()
@@ -217,6 +281,7 @@ func _mock_table() -> void:
 	report["table_h"] = tr.size.y
 	report["felt_inner"] = inner.size
 	report["frame_rim_pt"] = rim_pt
+	report["frame_opt"] = frame_opt
 	# today's number, pill and pot are folded into the bar
 	var p = s.seats[s.turn]
 	var big := ""
@@ -299,31 +364,40 @@ func _mock_table() -> void:
 		if b[0] == "ledger":
 			b[1].position = bar.position * pt_k
 			b[1].size = bar.size * pt_k
-	# the dice: centered on the felt under the bar; five across inside 32 from the felt's inner edge
+	# the dice: today's size and today's row (five across, 8 apart; six or more 6 apart), centered across the felt.
+	# Down the felt: 32 (and antialiasing's two pixels) from the felt's foot, as today; a band of 52 (a 44 card, 4 clear
+	# each side) under the bar; what is left over is shared, two thirds to the band and one third under the dice.
 	var below_top: float = bar.end.y
 	var foot: float = inner.end.y
+	var aa: float = 2.0 / pt_k
 	var die_now: float = float(lay.die)
-	var die_fit: float = floorf((inner.size.x - 64.0 - 4.0 * 8.0) / 5.0)
-	var die_new: float = minf(die_now, die_fit)
 	report["die_today"] = die_now
-	report["die_new"] = die_new
+	report["die_new"] = die_now
+	report["dice5_side_margin"] = (inner.size.x - (5.0 * die_now + 4.0 * 8.0)) / 2.0
+	band_rect = Rect2(tr.position + Vector2(inner.position.x + BAR_PAD, below_top + 4.0), Vector2(bar.size.x, maxf(0.0, foot - below_top - 8.0)))
 	if dice_row != null:
-		var k: float = die_new / die_now
 		var rh: float = dice_row.size.y / pt_k
-		var y: float = below_top + (foot - below_top - rh * k) / 2.0
+		var spare: float = maxf(0.0, foot - below_top - rh - (ROOM_PT + aa) - 52.0)
+		var y: float = foot - (ROOM_PT + aa) - spare / 3.0 - rh
 		(dice_row as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 		for g in dice_row.get_children():
-			if g is Control:
-				g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if not g.has_meta("row_gap") else g.size_flags_horizontal
-		dice_row.scale = Vector2(k, k)
+			if g is Control and not g.has_meta("row_gap"):
+				g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		dice_row.position = Vector2(inner.position.x, y) * pt_k
-		dice_row.size.x = inner.size.x / k * pt_k
+		dice_row.size.x = inner.size.x * pt_k
+		var faces_n := 0
 		for dch in dice_row.get_children():
-			if dch is Control and dch.has_meta("face"):
-				report["die_drawn"] = dch.size.x / pt_k * k
-				break
-		report["dice_n"] = dice_row.get_child_count()
+			if dch is Control and not dch.has_meta("row_gap"):
+				faces_n += 1
+				report["die_drawn"] = dch.size.x / pt_k
+		report["dice_n"] = faces_n
+		report["dice_row_h"] = rh
 		report["dice_gap_above"] = y - below_top
+		report["dice_foot_gap"] = foot - y - rh
+		report["band_spare"] = spare
+		band_rect.size.y = y - below_top - 8.0
+		if y - below_top < 52.0:
+			report["band_short_by"] = 52.0 - (y - below_top)
 	# PURGATORY or a choice card: between the bar and the dice
 	for b in band:
 		if b[0] != "band":
@@ -364,39 +438,56 @@ func _newest_log() -> String:
 	return "%s: %s" % [e.who, e.text]
 
 
-func _mock_hint() -> void:
+## What the line under the felt will say and how tall it must be: two lines of 16 fit its 44 as today; each line past
+## two costs one line's height, taken from the table's foot (hint_extra).
+func _plan_hint() -> void:
+	hint_extra = 0.0
+	hint_past = ""
+	hint_now = ""
+	hint_lines = [0, 0]
 	if title == null or not is_instance_valid(title) or not title.visible or title.text == "":
 		return
-	var r := Rect2(title.position / pt_k, title.size / pt_k)
-	var now_txt: String = title.text
-	var past := _newest_log()
-	var words := now_txt
-	if hint_opt == "A" and past != "":
-		words = past
-	elif hint_opt == "C" and past != "":
-		words = past + "\n" + now_txt
-	title.text = words
-	var lines: int = title.get_line_count()
-	var need: float = lines * garamond.get_height(fpx(16)) / pt_k + 8.0
-	var h: float = maxf(r.size.y, need)
-	var box := Rect2(r.position.x, r.position.y + (r.size.y - h) / 2.0, r.size.x, h)
+	hint_now = title.text
+	if hint_opt != "B":
+		hint_past = _newest_log()
+	var w: float = title.size.x / pt_k - 20.0
+	var lp: int = _lines(hint_past, w) if hint_past != "" else 0
+	var ln: int = _lines(hint_now, w)
+	if hint_opt == "A" and hint_past != "":
+		ln = 0
+	hint_lines = [lp, ln]
+	hint_extra = maxf(0.0, float(lp + ln - 2)) * _line_h()
+	report["hint_opt"] = hint_opt
+	report["hint_lines_past"] = lp
+	report["hint_lines_now"] = ln
+	report["hint_line_h"] = _line_h()
+	report["hint_extra"] = hint_extra
+	report["hint_h"] = title.size.y / pt_k + hint_extra
+
+
+func _mock_hint() -> void:
+	if hint_now == "":
+		return
+	var r := Rect2(title.position / pt_k - Vector2(0, hint_extra), title.size / pt_k + Vector2(0, hint_extra))
 	var p := Panel.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.panel(p, "inset_wood", Vector2.ZERO, Color(Kit.MUTED, 0.6), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
-	p.position = box.position * pt_k
-	p.size = box.size * pt_k
+	p.position = r.position * pt_k
+	p.size = r.size * pt_k
 	title.get_parent().add_child(p)
 	title.get_parent().move_child(p, title.get_index())
-	title.position.x += 10.0 * pt_k
-	title.size.x -= 20.0 * pt_k
-	if hint_opt == "C" and past != "":
+	hint_box = p
+	title.position = Vector2(title.position.x + 10.0 * pt_k, r.position.y * pt_k)
+	title.size = Vector2(title.size.x - 20.0 * pt_k, r.size.y * pt_k)
+	if hint_opt == "A" and hint_past != "":
+		title.text = hint_past
+	elif hint_opt == "C" and hint_past != "":
 		title.add_theme_color_override("font_color", Color(0, 0, 0, 0))
-		var halfh: float = h / 2.0
-		_lbl(p, past, 16, Kit.MUTED, Rect2(10, 2, box.size.x - 20, halfh - 2), false)
-		_lbl(p, now_txt, 16, Kit.ink("body"), Rect2(10, halfh, box.size.x - 20, halfh - 2), false)
-	report["hint_lines"] = lines
-	report["hint_need"] = need
-	report["hint_h"] = r.size.y
+		var lh := _line_h()
+		var all: float = float(hint_lines[0] + hint_lines[1]) * lh
+		var y0: float = (r.size.y - all) / 2.0
+		_para(p, hint_past, 16, Kit.MUTED, Rect2(10, y0, r.size.x - 20.0, hint_lines[0] * lh), false, HORIZONTAL_ALIGNMENT_CENTER)
+		_para(p, hint_now, 16, Kit.ink("body"), Rect2(10, y0 + hint_lines[0] * lh, r.size.x - 20.0, hint_lines[1] * lh), false, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # ---------------------------------------------------------------- the cards on the felt (Hubris, the target card)
@@ -912,15 +1003,206 @@ func _mock_felt_cards() -> void:
 		var first: String = said[0][0]
 		if not pewter and not (_find_text(said, "Lose") != "" or _find_text(said, "Pay") != ""):
 			continue
+		var cover: bool = card_opt == "cover"
+		report["card_opt"] = card_opt
+		report["band_room"] = band_rect.size.y + 8.0
 		if first.to_upper() == "HUBRIS":
 			c.visible = false
-			_mock_hubris(ui, area, said)
+			if cover:
+				_mock_hubris(ui, area, said)
+			else:
+				_fit_hubris(ui, said)
 		elif first.contains("·"):
 			c.visible = false
-			_mock_targets(ui, area, said)
+			if cover:
+				_mock_targets(ui, area, said)
+			else:
+				_fit_targets(ui, said)
 		elif _find_text(said, "Lose") != "" or _find_text(said, "Pay") != "":
 			c.visible = false
-			_mock_choice(ui, area, said)
+			if cover:
+				_mock_choice(ui, area, said)
+			else:
+				_fit_choice(ui, said)
+
+
+## The framed strip under the felt saying these lines (Garamond 16, at most two in its 44), each [words, color]:
+## the hint's own strip if it is up, else one at the hint's place.
+func _strip_say(ui: Control, lines: Array) -> void:
+	var r: Rect2 = lay.hint
+	if hint_box == null or not is_instance_valid(hint_box):
+		hint_box = _panel_at(ui, r, "inset_wood", Color(Kit.MUTED, 0.6))
+	else:
+		r = Rect2(hint_box.position / pt_k, hint_box.size / pt_k)
+	if title != null and is_instance_valid(title):
+		title.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+	var lh := _line_h()
+	var y0: float = (r.size.y - lines.size() * lh) / 2.0
+	if lines.size() == 1 and _lines(str(lines[0][0]), r.size.x - 20.0) > 1:
+		# one sentence that wraps: its lines centered in the strip (two fit its 44)
+		var n: int = _lines(str(lines[0][0]), r.size.x - 20.0)
+		_para(hint_box, str(lines[0][0]), 16, lines[0][1], Rect2(10, (r.size.y - n * lh) / 2.0, r.size.x - 20.0, n * lh), false, HORIZONTAL_ALIGNMENT_CENTER)
+		report["strip_wrapped_lines"] = n
+		report["strip_w"] = r.size.x - 20.0
+		return
+	for k in lines.size():
+		_lbl(hint_box, str(lines[k][0]), 16, lines[k][1], Rect2(10, y0 + k * lh, r.size.x - 20.0, lh), false)
+		report["strip_line_%d_w" % k] = _text_w(str(lines[k][0]), 16, false)
+	report["strip_w"] = r.size.x - 20.0
+
+
+func _hubris_words(said: Array) -> Dictionary:
+	var beat: String = said[1][0] if said.size() > 1 else ""
+	var win: String = _find_text(said, "About") if said.size() > 2 else ""
+	var lose := ""
+	for t in said:
+		if str(t[0]).begins_with("About") and t[0] != win:
+			lose = t[0]
+	for t in said:
+		if str(t[0]).begins_with("Under") or str(t[0]).begins_with("Over"):
+			if win == "":
+				win = t[0]
+			elif lose == "":
+				lose = t[0]
+	var n := 0
+	var m := RegEx.new()
+	m.compile("(\\d+) in 10")
+	var mm := m.search(win)
+	if mm != null:
+		n = int(mm.get_string(1))
+	var cut: int = beat.find(" (")
+	return {"big": beat.substr(0, cut).to_upper() if cut > 0 else beat, "rest": beat.substr(cut + 1) if cut > 0 else "", "win": win, "lose": lose, "n": n}
+
+
+## Hubris with the dice in view: BEAT n, the rest of its sentence and the ten-step meter in the band between the score
+## bar and the dice; the two odds lines in the strip under the felt.
+func _fit_hubris(ui: Control, said: Array) -> void:
+	var hw := _hubris_words(said)
+	var w: float = band_rect.size.x
+	var need := 60.0
+	var hh: float = minf(need, band_rect.size.y)
+	var r := Rect2(band_rect.position.x, band_rect.position.y + (band_rect.size.y - hh) / 2.0, w, hh)
+	var pc := _panel_at(ui, r, "inset_wood", Color(Kit.MUTED, 0.7))
+	_lbl(pc, hw.big, 20, Kit.ink("score"), Rect2(0, 3, w, 24))
+	_lbl(pc, hw.rest, 16, Kit.ink("body"), Rect2(8, 26, w - 16.0, 20), false)
+	var mx := 24.0
+	var mw: float = w - 2.0 * mx
+	var track := ColorRect.new()
+	track.color = Color(0, 0, 0, 0.5)
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.position = Vector2(mx, 47) * pt_k
+	track.size = Vector2(mw, 9) * pt_k
+	pc.add_child(track)
+	var fill := ColorRect.new()
+	fill.color = Kit.GOLD
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.size = Vector2(mw * hw.n / 10.0, 9) * pt_k
+	track.add_child(fill)
+	for k in range(1, 10):
+		_vrule(track, mw * k / 10.0, 0, 9, Color(0, 0, 0, 0.6))
+	_strip_say(ui, [[hw.win, Kit.GOLD], [hw.lose, Kit.ink("body")]])
+	_note_size("hubris_fit_need", need)
+	_note_size("hubris_fit_h", hh)
+	_note_size("hubris_rest_w", _text_w(hw.rest, 16, false))
+	_note_size("hubris_fit_w", w - 16.0)
+
+
+func _target_rows(said: Array) -> Dictionary:
+	var sentence := ""
+	var rows := []
+	var rx := RegEx.new()
+	rx.compile("^(P\\d|[^·]+) · (\\d+)$")
+	var k := 1
+	while k < said.size():
+		var tx: String = said[k][0]
+		if rx.search(tx) != null:
+			var words: String = said[k + 1][0] if k + 1 < said.size() and rx.search(str(said[k + 1][0])) == null else ""
+			rows.append([tx, words])
+			k += 2 if words != "" else 1
+			continue
+		if sentence == "" and rows.is_empty():
+			sentence = tx
+		k += 1
+	return {"head": said[0][0], "sentence": sentence, "rows": rows}
+
+
+## The target card with the dice in view: the card's title as a label and one tile a target side by side in the band
+## (name and points over what picking does; the whole tile is the button, so the word PICK goes).
+func _fit_targets(ui: Control, said: Array) -> void:
+	var tw0 := _target_rows(said)
+	var rows: Array = tw0.rows
+	var w: float = band_rect.size.x
+	var head_h: float = 20.0 if band_rect.size.y >= 64.0 else 0.0
+	var th := 44.0
+	var all: float = head_h + th
+	var y: float = band_rect.position.y + maxf(0.0, (band_rect.size.y - all) / 2.0)
+	if head_h > 0.0:
+		_lbl(ui, str(tw0.head).to_upper(), 13, Kit.ink("label"), Rect2(band_rect.position.x, y, w, 16))
+	y += head_h
+	var n: int = maxi(1, rows.size())
+	var gap := 6.0
+	var tw: float = minf(150.0, (w - (n - 1) * gap) / n)
+	var x: float = band_rect.position.x + (w - (n * tw + (n - 1) * gap)) / 2.0
+	var widest := 0.0
+	for r in rows:
+		var m := RegEx.new()
+		m.compile("^P(\\d)")
+		var mm := m.search(r[0])
+		var si: int = int(mm.get_string(1)) - 1 if mm != null else 0
+		var tp := _panel_at(ui, Rect2(x, y, tw, th), "inset_wood", SEAT_COLORS[si])
+		_lbl(tp, r[0], 16, SEAT_COLORS[si], Rect2(4, 3, tw - 8.0, 20))
+		_lbl(tp, r[1], 16, Kit.ink("body"), Rect2(4, 22, tw - 8.0, 20), false)
+		widest = maxf(widest, maxf(_text_w(r[0], 16), _text_w(r[1], 16, false)))
+		x += tw + gap
+	if str(tw0.sentence) != "":
+		_strip_say(ui, [[tw0.sentence, Kit.ink("body")]])
+	_note_size("target_rows", rows.size())
+	_note_size("target_tile", Vector2(tw, th))
+	_note_size("target_tile_widest_text", widest)
+	_note_size("target_head_shown", head_h > 0.0)
+	_note_size("target_fit_need", all)
+
+
+## Strike's and Cut a Deal's choice with the dice in view: the chooser and the two choices as 44 pt tiles in the band,
+## the sentence staying in the strip under the felt (today's placement, in the kit's frames).
+func _fit_choice(ui: Control, said: Array) -> void:
+	var who: String = said[0][0]
+	var opts := []
+	for k in range(1, said.size()):
+		var tx: String = said[k][0]
+		if tx.to_lower().begins_with("for ") and not opts.is_empty():
+			opts[opts.size() - 1][1] = tx
+		else:
+			opts.append([tx, ""])
+	var si := 0
+	for k in s.seats.size():
+		if who.to_upper() == ("P%d" % (k + 1)) or who.to_lower() == str(seat_name(k)).to_lower():
+			si = k
+	var th := 44.0
+	var y: float = band_rect.position.y + maxf(0.0, (band_rect.size.y - th) / 2.0)
+	var who_w: float = _text_w(who, 16) + 12.0
+	var ws := []
+	var sum := who_w
+	for k in mini(2, opts.size()):
+		var ww: float = maxf(80.0, maxf(_text_w(str(opts[k][0]).to_upper(), 16), _text_w(opts[k][1], 16, false)) + 24.0)
+		ws.append(ww)
+		sum += ww + 8.0
+	var x: float = band_rect.position.x + (band_rect.size.x - sum) / 2.0
+	_lbl(ui, who, 16, SEAT_COLORS[si], Rect2(x, y, who_w, th))
+	x += who_w + 8.0
+	for k in ws.size():
+		var tp := _panel_at(ui, Rect2(x, y, ws[k], th), "inset_wood", SEAT_COLORS[si])
+		var main: String = str(opts[k][0]).to_upper()
+		if opts[k][1] == "":
+			_lbl(tp, main, 16, Kit.ink("ability"), Rect2(4, 0, ws[k] - 8.0, th))
+		else:
+			_lbl(tp, main, 16, Kit.ink("ability"), Rect2(4, 3, ws[k] - 8.0, 20))
+			_lbl(tp, opts[k][1], 16, Kit.ink("body"), Rect2(4, 22, ws[k] - 8.0, 20), false)
+		x += ws[k] + 8.0
+	_note_size("choice_tiles", ws)
+	_note_size("choice_tile_h", th)
+	_note_size("choice_row_w", sum)
+	_note_size("choice_room_w", band_rect.size.x)
 
 
 func _mock_hubris(ui: Control, area: Rect2, said: Array) -> void:

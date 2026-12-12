@@ -6,8 +6,22 @@ extends "res://tools/audit_shots.gd"
 
 const KEEP := ["a02_test_notes_top", "a21_pick_rules_sheet", "b01_before_roll", "b02_after_roll", "b03b_ledger_card", "b04a_seat_card",
 	"b04_sin_card", "b06_log", "b09_pass_next", "b11_final_after_roll", "b20_fall_into_purgatory", "b30_nine_dice",
-	"c01_gluttony_turn", "c02_bite_armed", "c12_strike_choice", "c31_hubris_armed"]
+	"c01_gluttony_turn", "c02_bite_armed", "c12_strike_choice", "c22_deal_choice", "c31_hubris_armed",
+	"d22_after_roll", "d23_bite_armed", "d32_after_roll", "d33_bite_armed"]
+## The options drawn beside a state's mockup: [mock.gd's option, its value, the file's suffix].
+const OPTS := {
+	"b02_after_roll": [["hint_opt", "A", "__hintA"], ["hint_opt", "C", "__hintC"], ["total_opt", "under", "__under"],
+		["ribbon_opt", "caps2", "__ribbon2"], ["ribbon_opt", "caps", "__ribboncaps"], ["frame_opt", "full", "__frame12"]],
+	"c01_gluttony_turn": [["frame_opt", "full", "__frame12"]],
+	"b30_nine_dice": [["frame_opt", "full", "__frame12"]],
+	"c02_bite_armed": [["card_opt", "cover", "__cover"]],
+	"c12_strike_choice": [["card_opt", "cover", "__cover"]],
+	"c31_hubris_armed": [["card_opt", "cover", "__cover"]],
+}
+const DEFAULTS := {"hint_opt": "B", "total_opt": "right", "ribbon_opt": "fit", "card_opt": "fit", "frame_opt": "thin"}
 const Mock = preload("res://scratch/stage12e/mock.gd")
+
+var two_line := ""   # the first turn state whose hint takes two lines today: saved as x_two_line_hint (and with option C)
 
 
 func _initialize() -> void:
@@ -22,17 +36,24 @@ func _all() -> void:
 
 
 func _shot(name: String) -> void:
+	if two_line == "" and h.view == "turn" and h.title != null and is_instance_valid(h.title) and h.title.is_visible_in_tree() and int(Mock.report.get("today_hint_lines", 0)) >= 2:
+		two_line = name
+		await _one("x_two_line_hint")
+		if not Mock.off:
+			Mock.opt("hint_opt", "C")
+			h._refresh()
+			await _one("x_two_line_hint__hintC")
+			Mock.opt("hint_opt", "B")
+			h._refresh()
 	if not KEEP.has(name):
 		return
 	await _one(name)
-	if name == "b02_after_roll" and not Mock.off:
-		for o in [["A", "right", "__hintA"], ["C", "right", "__hintC"], ["B", "under", "__under"]]:
-			Mock.hint_opt = o[0]
-			Mock.total_opt = o[1]
+	if OPTS.has(name) and not Mock.off:
+		for o in OPTS[name]:
+			Mock.opt(o[0], o[1])
 			h._refresh()
 			await _one(name + o[2])
-		Mock.hint_opt = "B"
-		Mock.total_opt = "right"
+			Mock.opt(o[0], DEFAULTS[o[0]])
 		h._refresh()
 
 
@@ -45,7 +66,7 @@ func _one(name: String) -> void:
 		await process_frame
 	var img := vp.get_texture().get_image()
 	img.save_png(ProjectSettings.globalize_path("res://build/%s/%s.png" % [dir, name]))
-	_measure()
+	_measure(name)
 	var f := FileAccess.open(ProjectSettings.globalize_path("res://build/%s/%s.report.json" % [dir, name]), FileAccess.WRITE)
 	f.store_string(JSON.stringify(Mock.report, " "))
 	f.close()
@@ -54,7 +75,7 @@ func _one(name: String) -> void:
 
 ## Every visible text's size in points (the smallest Garamond and the smallest of any font, and every size on screen),
 ## every visible button smaller than 44 pt either way, and the screen's own box count (shape_counts).
-func _measure() -> void:
+func _measure(name := "") -> void:
 	var k: float = h.pt_k
 	var sizes := {}
 	var min_any := 999.0
@@ -82,5 +103,7 @@ func _measure() -> void:
 	Mock.report["min_text"] = min_any
 	Mock.report["min_garamond"] = min_gar
 	Mock.report["small_buttons"] = small_btn
+	Mock.report["state"] = name
+	Mock.report["two_line_source"] = two_line
 	if h.view_root != null:
 		Mock.report["boxes"] = h.shape_counts(h.view_root)
