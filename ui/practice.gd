@@ -538,8 +538,10 @@ func _rival_next(phase: String, sec: float) -> void:
 
 
 ## On a rival's turn the awakening's card is tapped away for them (theirs is not a lesson), and a moment plays out first.
+## Stage 12b: while a card is up (the Menu, or a card opened from it) the rival waits, so it does not play on under the
+## card and the card is not still up on the learner's next turn.
 func _quiet_for_rival() -> bool:
-	if t.view != "turn":
+	if t.view != "turn" or t.cards_up():
 		return false
 	if t._awaken_on():
 		if t.awaken_state == "card" or t.awaken_state == "play":

@@ -2,6 +2,8 @@
 ## godot --headless --path . --script res://tests/table_stage12_test.gd [-- only=test_name]
 extends "res://tests/table_base.gd"
 
+const MatchSave = preload("res://ui/match_save.gd")
+
 
 func _initialize() -> void:
 	await run("table_stage12_test", [
@@ -9,6 +11,8 @@ func _initialize() -> void:
 		test_stage12b_reveal_skip,
 		test_stage12b_reveal_reduce,
 		test_stage12b_reveal_length,
+		test_stage12b_turn_cards,
+		test_stage12b_cards_resume,
 	])
 
 
@@ -115,3 +119,115 @@ func test_stage12b_reveal_length() -> void:
 		out[n] = h.reveal_at + h.reveal_after()
 	check("12b lengths: three scoring dice %.2f s (about 1.2), nine %.2f s (no more than about 2)" % [out[3], out[9]],
 		out[3] <= 1.35 and out[9] <= 2.05)
+
+
+## Stage 12b, item 1 (Ben after 0.36.0: "Certain cards are persisting between turns and only go away once dismissed"):
+## every card that belongs to a turn is gone when the turn ends. The overlays block End turn by taps, so the turn change
+## is driven by its own call (_on_pass, what End turn and the practice's rivals call), with the card up.
+func test_stage12b_turn_cards() -> void:
+	var gone := func(what: String) -> void:
+		check("12b stuck cards: %s, then the turn ends: gone on the next player's pass page and turn (seat %d, view %s; seat card %s, Sin card %s, ledger %s, felt card %s, choice card %s, seat_show %d, sin_show %s)" % [what, h.s.turn, h.view, str(h.seat_card.visible), str(h.sin_card.visible), str(h.ledger_card.visible), str(h.felt_card != null and is_instance_valid(h.felt_card)), str(_choice_up()), h.seat_show, str(h.sin_show)],
+			h.s.turn == 1 and not h.seat_card.visible and not h.sin_card.visible and not h.ledger_card.visible and not (h.felt_card != null and is_instance_valid(h.felt_card) and h.felt_card.is_inside_tree()) and not _choice_up() and h.seat_show == -1 and h.sin_show.is_empty())
+	# a seat's card (a portrait's tap)
+	await screen([6, 5, 4,  4, 4, 4], 1, false, ["wrath", "gluttony", "pride", "envy"])
+	tap("ready")
+	tap("roll")
+	tap("sin1")
+	check("12b: a portrait's tap opens the seat card", h.seat_card.visible and h.seat_show == 1)
+	h._on_pass()
+	gone.call("a seat's card up")
+	tap("ready")
+	gone.call("a seat's card up (after I'm the next player)")
+	# a Sin's card (the seat card's Sin card button)
+	await screen([6, 5, 4,  4, 4, 4], 1, false, ["wrath", "gluttony", "pride", "envy"])
+	tap("ready")
+	tap("roll")
+	tap("sin1")
+	tap("seat_sin")
+	check("12b: the seat card's Sin card button opens the Sin's card", h.sin_card.visible and not h.sin_show.is_empty())
+	h._on_pass()
+	tap("ready")
+	gone.call("a Sin's card up")
+	# the ledger card (the total's pill)
+	await screen([6, 5, 4,  4, 4, 4], 1, false, ["wrath", "gluttony", "pride", "envy"])
+	tap("ready")
+	tap("roll")
+	tap("ledger_open")
+	check("12b: the pill opens the ledger card", h.ledger_card.visible)
+	h._on_pass()
+	tap("ready")
+	gone.call("the ledger card up")
+	# the target card (Strike armed) and the choice card (Strike on a player: their choice)
+	await screen([6, 5, 4,  4, 4, 4], 1, false, ["wrath", "gluttony", "pride", "envy"])
+	give(0, 400)
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	check("12b: Strike armed puts the target card on the felt", h.felt_card != null and is_instance_valid(h.felt_card))
+	h._on_pass()
+	tap("ready")
+	gone.call("the target card up")
+	await screen([6, 5, 4,  4, 4, 4], 1, false, ["wrath", "gluttony", "pride", "envy"])
+	give(0, 400)
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	tap("target1")
+	check("12b: Strike on Player 2 puts their choice card up (%s)" % str(_choice_up()), _choice_up())
+	h._on_pass()
+	tap("ready")
+	gone.call("the choice card up")
+	# the awakening's card (each seat's first turn of round 2): it holds the roll, so its turn cannot end under it; it is
+	# keyed to the turn, so the next seat's turn shows that seat's own awakening, never the one before
+	TableScreen.rules_over = {}
+	await screen([6, 6, 5,  4, 4, 4], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.s.round_number = 2
+	h.s.turn_count = 4
+	h._refresh()
+	tap("ready")
+	var first: String = str(h.awaken_card.get_meta("words", "")) if h.awaken_card != null and is_instance_valid(h.awaken_card) else ""
+	var blocked: bool = not can_tap("pass")
+	for n in 4:
+		if can_tap("awaken_ok"):
+			tap("awaken_ok")
+	tap("roll")
+	tap("pass")
+	tap("ready")
+	var next: String = str(h.awaken_card.get_meta("words", "")) if h.awaken_card != null and is_instance_valid(h.awaken_card) and h.awaken_card.is_inside_tree() else ""
+	check("12b stuck cards: Wrath's awakening (%s) holds the turn (End turn off: %s); on Pride's turn the awakening up is Pride's own (%s)" % [first.get_slice("\n", 0), str(blocked), next.get_slice("\n", 0)],
+		first.begins_with("WRATH AWAKENS") and blocked and not next.contains("WRATH") and (next == "" or next.begins_with("PRIDE AWAKENS")))
+	TableScreen.rules_over = {"abilities_round": 1}
+
+
+## A resume from a save with a turn's card up: the card is not up on the turn that comes back.
+func test_stage12b_cards_resume() -> void:
+	MatchSave.path = "user://table_stage12_match.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MatchSave.path))
+	await screen([6, 5, 4,  4, 4, 4], 1, false, ["wrath", "gluttony", "pride", "envy"])
+	h.saves = true
+	tap("ready")
+	tap("roll")
+	tap("sin1")
+	h.save_now()
+	var up: bool = h.seat_card.visible
+	var old: Control = h
+	h = TableScreen.new()
+	h.menu_first = true
+	h.saves = true
+	h.rng = RandomNumberGenerator.new()
+	h.size = old.size
+	old.get_parent().add_child(h)
+	old.get_parent().remove_child(old)
+	old.free()
+	await process_frame
+	await process_frame
+	var ok: bool = h.continue_match()
+	await process_frame
+	check("12b stuck cards: saved with the seat card up (%s), Continue opens the turn with no card up (continued %s; seat %s, Sin %s, ledger %s, Menu %s)" % [str(up), str(ok), str(h.seat_card.visible), str(h.sin_card.visible), str(h.ledger_card.visible), str(h.game_menu.visible)],
+		up and ok and not h.seat_card.visible and not h.sin_card.visible and not h.ledger_card.visible and not h.game_menu.visible and not h.cards_up())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MatchSave.path))
+
+
+## A choice card (Strike's or Cut a Deal's) is on the table.
+func _choice_up() -> bool:
+	return h.find_children("*", "", true, false).any(func(c): return c.has_meta("table_card") and c.is_visible_in_tree() and not c.is_queued_for_deletion())

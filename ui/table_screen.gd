@@ -1788,7 +1788,30 @@ func _on_buy() -> void:
 	_refresh()
 
 
+## Stage 12b: a card is up over the table (the Menu, its confirm, the log, How to play, a Sin's, a seat's or the ledger
+## card, Test notes). The practice's rival waits while one is (practice.gd, _quiet_for_rival), so none outlives a turn.
+func cards_up() -> bool:
+	for c in [game_menu, confirm_card, rules_page, log_card, sin_card, seat_card, ledger_card, notes_card]:
+		if c != null and c.visible:
+			return true
+	return false
+
+
+## Stage 12b (Ben after 0.36.0: "Certain cards are persisting between turns and only go away once dismissed"): the cards
+## that belong to a turn close when it ends: a seat's card, a Sin's card and the ledger card, and what they would be
+## filled from. (The target, Hubris and choice cards are built from act, the awakening's from awaken_state, and go
+## with the turn; the Menu and the cards opened from it are not a turn's.)
+func _close_turn_cards() -> void:
+	for c in [seat_card, sin_card, ledger_card]:
+		if c != null:
+			c.visible = false
+			c.modulate.a = 1.0
+	seat_show = -1
+	sin_show = []
+
+
 func _on_pass() -> void:
+	_close_turn_cards()
 	_clear_flash()
 	act = {}
 	arrivals = []

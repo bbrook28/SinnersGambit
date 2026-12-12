@@ -29,7 +29,7 @@ func _initialize() -> void:
 			only = a.substr(5)
 	_wipe()
 	for t in ["test_order_and_win", "test_off_target", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
-			"test_resume", "test_leave", "test_rival_pace", "test_tip_fit"]:
+			"test_resume", "test_leave", "test_rival_pace", "test_tip_fit", "test_rival_waits_for_cards"]:
 		if only == "" or only == t:
 			print("-- " + t)
 			await call(t)
@@ -418,3 +418,34 @@ func test_rival_pace() -> void:
 		await process_frame
 		frames += 1
 	check("a tap ends a rival's turn at once (%d frames, no game time)" % frames, pr.step_id() != "r2w")
+
+
+## Stage 12b, item 1 (Ben after 0.36.0: "Certain cards are persisting between turns and only go away once dismissed"):
+## a rival does not play on under the Menu (or a card opened from it), so the card is never still up on the learner's
+## next turn; once it closes the rival goes on.
+func test_rival_waits_for_cards() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	await play("points", false, "r1s")
+	var pr = h.practice
+	var seat: int = h.s.turn
+	tap("menu")
+	check("12b: the Menu opens on a rival's turn (%s)" % pr.step_id(), h.game_menu.visible and pr.step_id() == "r1s")
+	pr.tapped()   # a tap to speed the rival up does not get past the Menu either
+	await _game_wait(3.0)
+	await process_frame
+	check("12b: with the Menu up the rival waits: still their turn (seat %d, step %s), not rolled (%s)" % [h.s.turn, pr.step_id(), str(h.s.seats[seat].last_roll)],
+		h.s.turn == seat and pr.step_id() == "r1s" and h.game_menu.visible)
+	tap("menu_rules")
+	await _game_wait(2.0)
+	check("12b: How to play from the Menu: the rival still waits (seat %d)" % h.s.turn, h.s.turn == seat and h.rules_page.visible)
+	tap("rules_done")
+	tap("menu_close")
+	var frames := 0
+	while h.s.turn == seat and frames < 600:
+		await _game_wait(0.1)
+		frames += 1
+	check("12b: once the Menu closes the rival plays on and passes (seat %d, step %s), and no card is up on the next turn" % [h.s.turn, pr.step_id()],
+		h.s.turn != seat and not h.cards_up())
