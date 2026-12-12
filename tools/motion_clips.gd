@@ -49,6 +49,9 @@ class Faces:
 		return 4 if queue.is_empty() else queue.pop_front()
 
 
+## Stage 12f: clip=hubris (Pride arms Hubris before the roll: the big card with its own Cancel and Roll with Hubris, then
+## the roll from the card) and clip=choice (Wrath's Strike: the target card, PICK on Player 2's row, the band card's
+## Lose 50 / Lend a die / Cancel, Lend a die).
 ## Stage 8f's Embers values (the table screen's defaults until Stage 8h made them stronger).
 const EMBERS_8F := {"EMBER_COUNT": 9, "SMOKE_PUFFS": 4, "SMOKE_RISE": 0.55, "FLARE_SIZE": 1.3, "EMBER_SPREAD": 0.45, "EMBER_SIZE": 0.04, "FLARE_GLOW": 0.5}
 
@@ -94,7 +97,7 @@ func _initialize() -> void:
 			sets[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
 	var reduce := OS.get_cmdline_user_args().has("reduce=1")
 	var faces: Array = {"roll": [6, 4, 2, 5, 1], "pot": [6, 4, 5], "strike": [6, 5, 4], "bust": [1, 2, 3], "fall": [1, 2, 3],
-		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "target": [6, 5, 4], "turn": [6, 5, 4], "quiet": [6, 5, 4], "win": [2, 2, 6], "draw": [1, 2, 4], "draw3": [1, 2, 4]}.get(clip, [])
+		"escape_fail": [4, 6, 5], "escape_free": [5, 2, 6], "pass": [6, 4, 5], "target": [6, 5, 4], "turn": [6, 5, 4], "quiet": [6, 5, 4], "win": [2, 2, 6], "draw": [1, 2, 4], "draw3": [1, 2, 4], "hubris": [6, 5, 5], "choice": [6, 5, 4]}.get(clip, [])
 	if clip == "roll" and roll_n > 0:
 		faces = ROLL_FACES.slice(0, roll_n)
 	if faces.is_empty():
@@ -125,7 +128,7 @@ func _initialize() -> void:
 		for k in EMBERS_8F:
 			h.set(k, EMBERS_8F[k])
 	# the strike clip: Wrath (seat 1) on the leader's 830 is to play, and Gluttony (seat 2) lends a die
-	h.sins = ["wrath", "gluttony", "lust", "pride"] if clip == "strike" or clip == "target" or clip == "turn" else ["gluttony", "lust", "wrath", "pride"]
+	h.sins = ["wrath", "gluttony", "lust", "pride"] if ["strike", "target", "turn", "choice"].has(clip) else ["gluttony", "lust", "wrath", "pride"]
 	if clip == "pass":   # Stage 9: a frames Sin, Wrath's puppet, Lust (the most frames) and Greed (idle only)
 		h.sins = ["pride", "wrath", "lust", "greed"]
 	# the frame each die meets the felt, from the screen's own ask for its haptic (asked for with sound off too)
@@ -142,7 +145,7 @@ func _initialize() -> void:
 		h.new_match(h.sins.duplicate(), false)
 		h.view = "handover"
 	# round 4 of a match, as the tests' table (table_at): every seat has points and a last roll
-	var pts := [830, 630, 610, 640] if clip == "strike" or clip == "target" or clip == "turn" else [630, 830, 610, 640]
+	var pts := [830, 630, 610, 640] if ["strike", "target", "turn", "choice"].has(clip) else [630, 830, 610, 640]
 	var rolls := [[6, 5, 4, 2, 1], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
 	for i in seats:
 		Rules.add_points(h.s, i, pts[i])
@@ -162,6 +165,17 @@ func _initialize() -> void:
 		h.s.seats[0].dice = 3
 		h.s.turn = 3
 		h.s.turn_count = 15
+	if clip == "hubris":   # Stage 12f: Hubris's card, on Pride's turn, to beat Player 4's last 50
+		h.sins = ["pride", "lust", "wrath", "gluttony"]
+		h.new_match(h.sins.duplicate(), false)
+		h.view = "handover"
+		for i in seats:
+			Rules.add_points(h.s, i, pts[i])
+			h.s.seats[i].last_roll = rolls[i]
+			h.s.seats[i].dice = 3
+		h.s.round_number = 4
+		h.s.turn_count = 12
+		h.s.seats[3].last_score = 50
 	if clip.begins_with("escape"):
 		h.s.seats[0].purgatory = true
 		h.s.seats[0].last_roll = [1, 2, 3]
@@ -172,6 +186,9 @@ func _initialize() -> void:
 		h.safe_bars.visible = false
 	tap("ready")
 	await hold(0.9)
+	if clip == "hubris":   # Stage 12f: armed, its card up with its own buttons; Roll with Hubris on the card rolls
+		tap("hubris")
+		await hold(2.4)
 	roll_frame = Engine.get_process_frames()
 	tap("roll")
 	var wait: float = h.reveal_at
@@ -196,12 +213,19 @@ func _initialize() -> void:
 	if clip == "target":
 		tap("strike")
 		await hold(1.4)
-		tap("strike")   # armed again: Cancel
+		tap("back")   # Cancel, on the card (Stage 12f)
 		await hold(0.8)
 		tap("strike")
 		await hold(1.4)
 		tap("pick1")
 		await hold(0.8)
+		tap("choose_die")
+		await hold(1.8)
+	if clip == "choice":   # Stage 12f: Strike, PICK on Player 2's row, the band card's choice, Lend a die
+		tap("strike")
+		await hold(1.4)
+		tap("pick1")
+		await hold(2.4)
 		tap("choose_die")
 		await hold(1.8)
 	if clip == "turn":
