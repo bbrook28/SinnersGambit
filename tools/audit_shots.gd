@@ -312,8 +312,7 @@ func _all() -> void:
 	flow = "hubris"
 	await _mock(GLW, 3, [6, 6, 5, 2, 1], func():
 		h.s.seats[2].last_roll = [6, 6, 5]
-		h.s.seats[2].last_score = 170
-		h.s.seats[3].armed = true)
+		h.s.seats[2].last_score = 170)   # Pride not armed: her Superiority ends when her turn starts (Rules.pass_turn)
 	tap("ready")
 	await _shot("c30_pride_before_roll")
 	tap("hubris")
