@@ -13,6 +13,7 @@ func _initialize() -> void:
 		test_stage12b_reveal_length,
 		test_stage12b_turn_cards,
 		test_stage12b_cards_resume,
+		test_stage12b_centered,
 	])
 
 
@@ -231,3 +232,178 @@ func test_stage12b_cards_resume() -> void:
 ## A choice card (Strike's or Cut a Deal's) is on the table.
 func _choice_up() -> bool:
 	return h.find_children("*", "", true, false).any(func(c): return c.has_meta("table_card") and c.is_visible_in_tree() and not c.is_queued_for_deletion())
+
+
+## Stage 12b, item 2 (Ben after 0.36.0: "Mostly text on cards. Some were left oriented"): on the iPhone and the iPhone
+## Max, every card's titles, sentences, single lines and buttons, measured: the center of the text's ink (a label's
+## widest line placed by its alignment in its own rect; a button's rect; each row of the seat card's dice) against the
+## center of the card's inner edge (the column the card's panel holds, or the card's own column with no panel). The
+## pieces Stage 12b centers must be within 1 pt; every piece's offset is printed ("CENTER dev card piece offset"), the
+## numbers of the handoff's before and after. Pieces set beside a picture, pair rows and lists are printed, not checked.
+func test_stage12b_centered() -> void:
+	var report := []
+	var off := []
+	for dev in ["iphone", "iphone_max"]:
+		var sweep := func(card_name: String, root: Control, want: Array, skip: Array = []) -> void:
+			for c in root.find_children("*", "Control", true, false):
+				if not c.is_visible_in_tree() or c.has_meta("gilt_shadow"):
+					continue
+				var txt := ""
+				if c is Label:
+					txt = c.text
+				elif c is Button:
+					txt = c.text
+					var row: Node = c.get_parent()
+					var mates: Array = row.get_children().filter(func(m): return m is Control and m.visible) if row is HBoxContainer else []
+					if mates.size() > 1:
+						if not mates.all(func(m): return m is Button):
+							txt = "(in a row) " + txt   # a button beside a name or a picture: a pair row, printed only
+						elif mates[0] != c:
+							continue   # a row of buttons is measured once, as a row, at its first button
+						else:
+							txt = " + ".join(mates.map(func(m): return m.text))
+							c = row
+				elif c is HFlowContainer:
+					txt = "(dice row)"
+				if txt.strip_edges() == "":
+					continue
+				var o: Array = _ink_off(c)
+				for k in o.size():
+					var piece: String = txt.left(28).replace("\n", " ") + ("" if o.size() == 1 else " row %d" % k)
+					# skip: a piece that begins with it ("=X": that exact text); a button in a pair row is never checked
+					var checked: bool = want.any(func(w): return txt.begins_with(w)) and not txt.begins_with("(in a row)") \
+						and not skip.any(func(w): return txt == w.substr(1) if w.begins_with("=") else txt.begins_with(w))
+					report.append("CENTER %s | %s | %s | %+.1f pt%s" % [dev, card_name, piece, o[k], "" if checked else " (not checked)"])
+					if checked and absf(o[k]) > 1.0:
+						off.append("%s %s %s %+.1f" % [dev, card_name, piece, o[k]])
+		# the confirm card (Restart match from the Menu) and the Menu
+		await table_at(dev, 0, [6, 5, 4])
+		tap("menu")
+		await _settle()
+		sweep.call("Menu", h.game_menu, ["Menu", "Match log", "Restart", "Back to", "Main menu", "How to play", "Reduce", "Show tips", "Close"])
+		tap("menu_restart")
+		await _settle()
+		sweep.call("Confirm", h.confirm_card, [""])
+		tap("confirm_no")
+		tap("menu_log")
+		await _settle()
+		sweep.call("Log", h.log_card, ["Match log", "Every move", "Copy log + Close"], ["R"])
+		tap("close_log")
+		if can_tap("menu_close"):
+			tap("menu_close")
+		# the seat card with LAST ROLL, NOW (in Purgatory) and SINCE THEIR LAST TURN
+		await table_at(dev, 0, [6, 5, 4], ["gluttony", "lust", "wrath", "pride"], func():
+			h.s.seats[1].purgatory = true
+			h._news(1, {"by": 0, "you": "Your die came back from Player 1", "they": "Their die came back from Player 1", "tag_you": "Your die came back from P1", "change": ""}))
+		tap("roll")
+		tap("sin1")
+		await _settle()
+		sweep.call("Seat card", h.seat_card, ["LAST ROLL", "(dice row)", "NOW", "SINCE THEIR", "In Purgatory", "Their die", "Sin card + Close"])
+		tap("seat_sin")
+		await _settle()
+		sweep.call("Sin card", h.sin_card, ["Close"])
+		tap("close")
+		tap("ledger_open")
+		await _settle()
+		sweep.call("Ledger card", h.ledger_card, ["THIS TURN", "Close"])
+		tap("ledger_close")
+		# the target card (Strike armed), on Wrath's turn
+		await table_at(dev, 0, [6, 5, 4], ["wrath", "gluttony", "lust", "pride"])
+		tap("roll")
+		tap("strike")
+		if h.felt_card != null and is_instance_valid(h.felt_card):
+			await _settle()
+			sweep.call("Target card", h.felt_card, ["VENGEFUL", "Cancel"])
+		# the awakening's card (round 2, Wrath's first turn)
+		TableScreen.rules_over = {}
+		await table_at(dev, 0, [6, 5, 4], ["wrath", "gluttony", "lust", "pride"], func():
+			h.s.round_number = 2
+			h.s.turn_count = 4)
+		if h.awaken_card != null and is_instance_valid(h.awaken_card):
+			await _settle()
+			sweep.call("Awakening card", h.awaken_card, [""])
+		TableScreen.rules_over = {"abilities_round": 1}
+		# Test notes (from the main menu)
+		h.main_menu.visible = true
+		h._refresh()
+		if can_tap("notes"):
+			tap("notes")
+			await _settle()
+			sweep.call("Test notes", h.notes_card, ["Test notes", "Close"], ["-"])
+			tap("notes_close")
+		# the practice's coach card
+		await table_at(dev, 0, [6, 5, 4])
+		h.start_practice()
+		await process_frame
+		await process_frame
+		var pr = h.practice
+		if pr != null and pr.card != null and is_instance_valid(pr.card):
+			await _settle()
+			sweep.call("Coach card", pr.card, [""], ["LESSON", "=PRACTICE"])
+	TableScreen.fake_device = ""
+	for line in report:
+		print(line)
+	check("12b centered: every title, sentence, single line and button Stage 12b centers is within 1 pt of its card's middle on the iPhone and the iPhone Max (%d pieces measured; off: %s)" % [report.size(), ", ".join(off)],
+		off.is_empty() and report.size() > 40)
+
+
+## The offsets (points, + is right) of a piece's ink center from the center of its card's inner edge: one for a label
+## or a button, one for each row of a dice row.
+func _ink_off(c: Control) -> Array:
+	var inner: Rect2 = _inner_of(c)
+	var mid: float = inner.get_center().x
+	var k: float = h.pt_k
+	if c is HFlowContainer:
+		var rows := {}
+		for d in c.get_children():
+			if d is Control and d.visible:
+				var r: Rect2 = d.get_global_rect()
+				var y: int = int(round(r.position.y))
+				if not rows.has(y):
+					rows[y] = [r.position.x, r.end.x]
+				rows[y] = [minf(rows[y][0], r.position.x), maxf(rows[y][1], r.end.x)]
+		var out := []
+		for y in rows.keys():
+			out.append(((rows[y][0] + rows[y][1]) / 2.0 - mid) / k)
+		return out
+	var r: Rect2 = c.get_global_rect()
+	if c is Button or c is HBoxContainer:
+		return [(r.get_center().x - mid) / k]
+	# each line as the label breaks it (TextParagraph at the label's width), placed by its alignment; the worst line
+	var l: Label = c
+	var para := TextParagraph.new()
+	para.add_string(l.text, l.get_theme_font("font"), l.get_theme_font_size("font_size"))
+	if l.autowrap_mode != TextServer.AUTOWRAP_OFF:
+		para.width = r.size.x
+		para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	var worst := 0.0
+	for li in para.get_line_count():
+		var w: float = minf(para.get_line_width(li), r.size.x)
+		var x: float = r.get_center().x
+		if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT:
+			x = r.position.x + w / 2.0
+		elif l.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+			x = r.end.x - w / 2.0
+		if absf(x - mid) > absf(worst):
+			worst = x - mid
+	return [worst / k]
+
+
+## A piece's card's inner edge: the column its panel holds (the panel's child on the way up), else the outermost column
+## it is in.
+func _inner_of(c: Control) -> Rect2:
+	var n: Node = c
+	var col: Control = null
+	while n != null and n is Control:
+		var p: Node = n.get_parent()
+		if p is PanelContainer:
+			return (n as Control).get_global_rect()
+		if n is VBoxContainer:
+			col = n
+		n = p
+	return col.get_global_rect() if col != null else c.get_global_rect()
+
+
+func _settle() -> void:
+	await process_frame
+	await process_frame

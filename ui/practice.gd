@@ -822,11 +822,13 @@ func _card_on() -> void:
 	var inner: float = (w_pt - 2.0 * Kit.PANEL_PAD.x) * k
 	var title_w: String = str(st.title.call() if st.title is Callable else st.title)
 	var head: Label = t._cinzel_label(title_w, 16, Kit.ink("title"), true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Stage 12b: a card's title and sentences centered
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.gilt(head)
 	v.add_child(head)
 	var body_w: String = str(st.body.call())
 	var body: Label = t._garamond_label(body_w, 16, Kit.BONE)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size.x = inner
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -834,6 +836,7 @@ func _card_on() -> void:
 	var words := [title_w, body_w]
 	if st.get("read", false):
 		var go: Label = t._garamond_label("Tap to go on.", 16, Kit.MUTED)
+		go.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		go.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(go)
 		words.append(go.text)

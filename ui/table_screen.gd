@@ -7710,6 +7710,13 @@ func _pb_title(words: String, col := BONE, pt := 20.0) -> Label:
 	return l
 
 
+## Stage 12b (Ben after 0.36.0: "Mostly text on cards. Some were left oriented"): a card's title, heading, sentence or
+## single line is centered inside the card's inner edge (the label spans the column, so its ink is centered with it).
+func _centered(l: Label) -> Label:
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+
 func _pb_text(words: String, col := BONE) -> Label:
 	var l := _garamond_label(words, 16, col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -9256,8 +9263,9 @@ func _fill_seat_card() -> void:
 	if faces.size() + waiting > 0:
 		var blk := VBoxContainer.new()
 		blk.add_theme_constant_override("separation", px(4))
-		blk.add_child(_wpt(_pb_title("LAST ROLL", Kit.ink("label"), 13.0), inner))
+		blk.add_child(_centered(_wpt(_pb_title("LAST ROLL", Kit.ink("label"), 13.0), inner)))
 		var flow := HFlowContainer.new()
+		flow.alignment = FlowContainer.ALIGNMENT_CENTER   # Stage 12b: each row of dice centered under its heading
 		flow.add_theme_constant_override("h_separation", px(RIVAL_GAP))
 		flow.add_theme_constant_override("v_separation", px(RIVAL_GAP))
 		flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -9276,11 +9284,11 @@ func _fill_seat_card() -> void:
 			continue
 		var blk := VBoxContainer.new()
 		blk.add_theme_constant_override("separation", px(2))
-		blk.add_child(_wpt(_pb_title(sec[0], Kit.ink("label"), 13.0), inner))
+		blk.add_child(_centered(_wpt(_pb_title(sec[0], Kit.ink("label"), 13.0), inner)))
 		all.append(sec[0])
 		for line in sec[1]:
 			var said: String = news_line(line, "they") if sec[0] != "NOW" else str(line)
-			blk.add_child(_wpt(_pb_text(said), inner))
+			blk.add_child(_centered(_wpt(_pb_text(said), inner)))
 			all.append(said)
 		v.add_child(blk)
 	var sb := _pb_button("seat_sin", "Sin card", _on_seat_sin, "outline")
@@ -9926,8 +9934,8 @@ class _SparkGlow extends Control:
 ## The match log card: every move, newest first, scrolling; Copy log and Close.
 func _fill_log_card() -> void:
 	var v := _pb_col(log_card)
-	v.add_child(_pb_title("Match log"))
-	v.add_child(_pb_text("Every move, newest first. R is the round; in brackets, the change to that player's points and their total.", MUTED))
+	v.add_child(_centered(_pb_title("Match log")))
+	v.add_child(_centered(_pb_text("Every move, newest first. R is the round; in brackets, the change to that player's points and their total.", MUTED)))
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -9963,8 +9971,10 @@ func _fill_log() -> void:
 func _fill_confirm() -> void:
 	var v := _pb_compact(confirm_card)
 	confirm_title = _pb_title(str(confirm_words[0]))
+	confirm_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Stage 12b: a card's title and sentences centered
 	v.add_child(confirm_title)
 	confirm_text = _pb_text(str(confirm_words[1]))
+	confirm_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(confirm_text)
 	confirm_yes_btn = _pb_button("confirm_yes", str(confirm_words[2]), _on_confirm_yes, str(confirm_words[4]))
 	v.add_child(confirm_yes_btn)
@@ -10013,7 +10023,7 @@ static func no_widow(text: String) -> String:
 
 func _fill_notes() -> void:
 	var v := _pb_compact(notes_card)
-	v.add_child(_pb_title("Test notes"))
+	v.add_child(_centered(_pb_title("Test notes")))
 	notes_scroll = ScrollContainer.new()
 	notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	notes_list = VBoxContainer.new()
@@ -10592,9 +10602,11 @@ func _awaken_card(fade: bool) -> void:
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(gap)
 		var nl := _cinzel_label("%s · %s" % [Sins.ability_name(key).to_upper(), price], 13, Kit.ink("ability"), true)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Stage 12b: as the card's head and tail
 		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(nl)
 		var sl := _garamond_label(pick_short(key, s.cfg), 16, BONE)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(sl)
