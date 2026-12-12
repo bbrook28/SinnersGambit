@@ -2151,7 +2151,8 @@ func result_line(r: Dictionary, k: String) -> String:
 		"bite":
 			out = "Stole %d from %s." % [r.stolen, t]
 		"aura":
-			out = "%s's next roll: one die rolled twice, the lower kept." % t
+			# Stage 11h part 3 (Ben's card "Name it (Rec.)"): its own gain named, as the card says ("You gain 10")
+			out = "%s's next roll: one die rolled twice, the lower kept. You gain %d." % [t, int(r.gross)]
 		"drip":
 			out = "%d more." % r.gain
 	for q in r.get("superiority", []):
