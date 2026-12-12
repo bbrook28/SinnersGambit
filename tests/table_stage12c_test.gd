@@ -1,5 +1,5 @@
-## Table screen tests, Stage 12c: the other moments' pacing, a tap skipping every moment, and the Whisper's −50 step in the
-## roll's reveal (the helpers are in tests/table_base.gd and table_stage12_test.gd).
+## Table screen tests, Stage 12c: the other moments' pacing, a tap skipping every moment, the Whisper's −50 step in the
+## roll's reveal, and the two single lines centered (the helpers are in tests/table_base.gd and table_stage12_test.gd).
 ## godot --headless --path . --script res://tests/table_stage12c_test.gd [-- only=test_name]
 extends "res://tests/table_stage12_test.gd"
 
@@ -9,6 +9,7 @@ func _initialize() -> void:
 		test_stage12c_skip,
 		test_stage12c_lengths,
 		test_stage12c_whisper,
+		test_stage12c_centered,
 	])
 
 
@@ -320,3 +321,50 @@ func test_stage12c_whisper() -> void:
 	_game_release()
 	check("12c Whisper: then the punch, and +10 at rest in its own ink (%s, %s), End turn taps" % [_score_text(), str(h.score_label.modulate)],
 		_score_text() == "+10" and h.score_label.modulate == Color.WHITE and h.score_label.scale == Vector2.ONE and can_tap("pass") and h.panels[1].points.text == "110")
+
+
+## Stage 12c, item 4: the log's "Nothing has happened yet." in the middle of its card, the choice card's name in the
+## middle of its own box (it sits beside the two choices), on the iPhone and the iPhone Max; measured as 12b's.
+func test_stage12c_centered() -> void:
+	var report := []
+	var ok := true
+	for dev in ["iphone", "iphone_max"]:
+		await table_at(dev, 0, [6, 5, 4])
+		tap("menu")
+		tap("menu_log")
+		await _settle()
+		var empty: Array = h.log_card.find_children("*", "Label", true, false).filter(func(l): return l.text == "Nothing has happened yet." and l.is_visible_in_tree())
+		var o_log: float = _ink_off(empty[0])[0] if not empty.is_empty() else 999.0
+		report.append("CENTER12c %s | Log | Nothing has happened yet. | %+.1f pt" % [dev, o_log])
+		ok = ok and absf(o_log) <= 1.0
+		tap("close_log")
+		if can_tap("menu_close"):
+			tap("menu_close")
+		# the choice card: Wrath's Strike on Player 3, whose choice is up
+		await table_at(dev, 0, [6, 5, 4], ["wrath", "gluttony", "lust", "pride"], func():
+			for i in 4:
+				h.s.seats[i].points = 400)
+		tap("roll")
+		tap("strike")
+		tap("pick2")
+		await _settle()
+		var o_name := 999.0
+		var name_txt := "-"
+		if h.btn.has("choose_points"):
+			var row: Node = h.btn.choose_points.get_parent()
+			var hl: Array = row.get_children().filter(func(c): return c is Label)
+			if not hl.is_empty():
+				var l: Label = hl[0]
+				name_txt = l.text
+				var r: Rect2 = l.get_global_rect()
+				var w: float = minf(l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x, r.size.x)
+				var x: float = r.get_center().x
+				if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT:
+					x = r.position.x + w / 2.0
+				o_name = (x - r.get_center().x) / h.pt_k
+		report.append("CENTER12c %s | Choice card | %s (in its own box) | %+.1f pt" % [dev, name_txt, o_name])
+		ok = ok and absf(o_name) <= 1.0
+	TableScreen.fake_device = ""
+	for line in report:
+		print(line)
+	check("12c centered: the log's empty line and the choice card's name within 1 pt of their middles on the iPhone and the iPhone Max (%s)" % "; ".join(report), ok and report.size() == 4)

@@ -7451,6 +7451,7 @@ func _table_card() -> Control:
 	card.add_child(row)
 	var hl := _cinzel_label(head, 13, col, true)
 	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Stage 12c: the name in the middle of its own box
 	hl.clip_text = true
 	row.add_child(hl)
 	# the head has one fixed width (head_px), so a name never changes the card
@@ -10004,7 +10005,9 @@ func _fill_log() -> void:
 	for i in range(lg.entries.size() - 1, -1, -1):
 		log_list.add_child(_pb_text(MatchLog.line(lg.entries[i])))
 	if lg.entries.is_empty():
-		log_list.add_child(_pb_text("Nothing has happened yet.", MUTED))
+		var none := _pb_text("Nothing has happened yet.", MUTED)
+		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Stage 12c: a single line, centered (lists stay left)
+		log_list.add_child(none)
 
 
 func _fill_confirm() -> void:
