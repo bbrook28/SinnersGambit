@@ -313,7 +313,9 @@ func test_stage12b_centered() -> void:
 		tap("strike")
 		if h.felt_card != null and is_instance_valid(h.felt_card):
 			await _settle()
-			sweep.call("Target card", h.felt_card, ["VENGEFUL", "Cancel"])
+			# Stage 12f (Ben's card "In the header (Rec.)"): the title shares its row with Cancel, centered in what is left
+			# of the row, so it is printed, not checked against the card's middle
+			sweep.call("Target card", h.felt_card, ["VENGEFUL", "Cancel"], ["VENGEFUL"])
 		# the awakening's card (round 2, Wrath's first turn)
 		TableScreen.rules_over = {}
 		await table_at(dev, 0, [6, 5, 4], ["wrath", "gluttony", "lust", "pride"], func():

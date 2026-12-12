@@ -491,11 +491,14 @@ func test_armed_tap_backs_out() -> void:
 			continue
 		tap(key)
 		var armed: bool = not h.act.is_empty() and h.act.key == key
-		check("%s: armed, its token says Armed and can be tapped (%s)" % [key, words(key)], armed and can_tap(key) and str(h.btn[key].get_meta("token", "")) == "armed")
+		# Stage 12f: with a card up the armed token is under it, off, and Cancel is on the card; with none it backs out
+		var up: bool = h.card_up
+		check("%s: armed, its token says Armed%s (%s)" % [key, " and is off under the card, Cancel on the card" if up else " and can be tapped", words(key)], armed and str(h.btn[key].get_meta("token", "")) == "armed"
+			and (not can_tap(key) and _on_card(h.btn.back) and can_tap("back") if up else can_tap(key)))
 		if key == "feast" or key == "superiority" or key == "grasp":
-			check("%s: the bottom button confirms it (%s)" % [key, words("confirm")], can_tap("confirm") and h.buttons.is_ancestor_of(h.btn.confirm))
-		tap(key)
-		check("%s: the second tap backs out, nothing used (act %s, used %s)" % [key, str(h.act), str(h.s.seats[0].used)], h.act.is_empty() and h.s.seats[0].used.is_empty() and can_tap(key))
+			check("%s: its confirm is %s (%s)" % [key, "on the card" if up else "the bottom button", words("confirm")], can_tap("confirm") and (_on_card(h.btn.confirm) if up else h.buttons.is_ancestor_of(h.btn.confirm)))
+		tap("back" if up else key)
+		check("%s: %s backs out, nothing used (act %s, used %s)" % [key, "Cancel" if up else "the second tap", str(h.act), str(h.s.seats[0].used)], h.act.is_empty() and h.s.seats[0].used.is_empty() and can_tap(key))
 
 
 func test_names() -> void:
@@ -597,12 +600,13 @@ func test_cues() -> void:
 		tok = tok and n is Control and n.get_parent().has_meta("token")
 	check("a: the pulse is on the tokens (%d)" % h.cue_nodes.size(), tok and h.cue_nodes.size() >= 2)
 	# c: Bite armed, the windows that can be hit
-	await _cue_case("c (the target windows)", func(): tap("bite"), "c:")
+	# Stage 12f: the windows are under the card's blocker; the pulse is on the card's PICKs
+	await _cue_case("c (the card's picks)", func(): tap("bite"), "c:")
 	var wins := true
 	for n in h.cue_nodes:
-		wins = wins and n.get_parent().has_meta("edge")
-	check("c: the pulse is on the windows' edges (%d)" % h.cue_nodes.size(), wins and h.cue_nodes.size() == 3)
-	tap("bite")   # backs out
+		wins = wins and _on_card(n.get_parent()) and str(n.get_parent().get_meta("key", "")).begins_with("pick")
+	check("c: the pulse is on the card's PICKs (%d)" % h.cue_nodes.size(), wins and h.cue_nodes.size() == 3)
+	tap("back")   # backs out, on the card
 	# b: Feast armed, the bottom button confirms
 	await _cue_case("b (Confirm on the bottom button)", func(): tap("feast"), "b:confirm")
 	check("b: the pulse is on the bottom button", h.cue_nodes.size() == 1 and h.cue_nodes[0].get_parent() == h.btn.confirm)
@@ -636,8 +640,8 @@ func test_cues() -> void:
 	rest = h.cue_key.begins_with("c:") and h.cue_nodes.size() == 3
 	for n in h.cue_nodes:
 		rest = rest and float(n.rest) == 1.0 and float(n.pulse) == 0.0
-	check("Reduce Motion, c: the target windows have the thicker edge and nothing pulses", rest and h.cue_runs == 0)
-	tap("bite")
+	check("Reduce Motion, c: the card's PICKs have their still ring and nothing pulses", rest and h.cue_runs == 0)
+	tap("back")   # Stage 12f: Cancel on the card
 	tap("feast")
 	await frames()
 	check("Reduce Motion, b: Confirm has its still outline and nothing pulses", h.cue_key.begins_with("b:confirm") and h.cue_nodes.size() == 1 and float(h.cue_nodes[0].rest) == 1.0 and float(h.cue_nodes[0].pulse) == 0.0 and h.cue_runs == 0)

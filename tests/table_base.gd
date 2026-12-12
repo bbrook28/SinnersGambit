@@ -89,6 +89,11 @@ func spark_pick(i: int) -> void:
 		tap("target%d" % i)
 
 
+## Stage 12f: is this button on a card that is up (the cards layer of the turn page)?
+func _on_card(b: Control) -> bool:
+	return b != null and is_instance_valid(b) and h.card_layer != null and is_instance_valid(h.card_layer) and h.card_layer.is_ancestor_of(b)
+
+
 ## Stage 10d: what the target card's row for seat i says ("" with no card or no row).
 func row_words(i: int) -> String:
 	for r in h.target_rows:

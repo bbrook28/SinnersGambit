@@ -273,8 +273,9 @@ func test_fixes_030() -> void:
 	tap("ready")
 	tap("roll")
 	tap("bite")
-	check("with Bite armed the other token is dimmed and says so; Cancel takes Buy a die's place (%s / %s)" % [words("feast"), words("back")], words("feast") == "Feast · Bite is armed" and not can_tap("feast")
-		and h.btn.feast.modulate.a < 0.5 and words("back") == "Cancel" and not h.btn.has("buy") and h.token_row.get_child(2) == h.btn.back)
+	# Stage 12f: Cancel is on the card; the bottom row is dimmed and off under it, Buy a die in its own place
+	check("with Bite armed the other token is dimmed and says so; Cancel is on the card (%s / %s)" % [words("feast"), words("back")], words("feast") == "Feast · Bite is armed" and not can_tap("feast")
+		and h.btn.feast.modulate.a < 0.5 and words("back") == "Cancel" and h.card_up and _on_card(h.btn.back) and h.token_row.get_child(2) == h.btn.buy and not can_tap("buy"))
 	# a lent die: the tag inside the panel; when it goes back, the pass page says so and the lender's mark clears
 	await screen([6, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6, 6, 6, 6], 1, false, ["wrath", "gluttony", "sloth", "pride"])
 	give(0, 400)
@@ -519,8 +520,9 @@ func test_abilities() -> void:
 	tap("ready")
 	check("Pride's Hubris row shows the bar and the odds before the roll (%s)" % words("hubris"), can_tap("hubris") and words("hubris") == "Hubris · Beat 50: about 63%, +80 or 0" and h.title.text == "Roll your dice.")
 	tap("hubris")
-	check("armed: the bottom button rolls with it and shows the odds; the row says Cancel, and the armed token backs out (%s)" % words("roll"), words("roll") == "Roll with Hubris · Beat 50: about 63%. Win: +80. Lose: 0."
-		and words("hubris") == "Hubris · Armed" and words("back") == "Cancel" and can_tap("hubris") and can_tap("roll") and h.s.seats[0].hubris == false
+	# Stage 12f: Roll with Hubris and Cancel are on the Hubris card; the armed token is under it, off
+	check("armed: the card's button rolls with it and shows the odds; Cancel on the card, the armed token under it (%s)" % words("roll"), words("roll") == "Roll with Hubris · Beat 50: about 63%. Win: +80. Lose: 0."
+		and words("hubris") == "Hubris · Armed" and words("back") == "Cancel" and not can_tap("hubris") and can_tap("roll") and _on_card(h.btn.roll) and _on_card(h.btn.back) and h.s.seats[0].hubris == false
 		and h.title.text == "Beat 50 and the roll scores 80 more; fail and it scores 0.")
 	tap("back")
 	check("Cancel: nothing declared, the plain Roll is back", h.act.is_empty() and h.btn.roll.text == "Roll 3 dice" and h.log.entries.is_empty())
@@ -1388,9 +1390,14 @@ func test_armed_rows() -> void:
 			done.append(key)
 			var row: Button = h.btn.get(key)
 			var back: Button = h.btn.get("back")
-			var ok: bool = row != null and back != null and row != back and back.get_parent() == row.get_parent() and back.get_index() > row.get_index()
+			# Stage 12f: with a card up its Cancel is on the card (pewter, with its word); else the token after the row
+			var ok: bool = row != null and back != null and row != back
+			if h.card_up:
+				ok = ok and _on_card(back) and back.text == "Cancel"
+			else:
+				ok = ok and back.get_parent() == row.get_parent() and back.get_index() > row.get_index() and back.text == ""
 			ok = ok and not words(key).contains("Cancel") and words(key).begins_with(h.Sins.ability_name(key))
-			ok = ok and back.text == "" and words("back") == "Cancel" and back.get_meta("piece", "") == "pill_pewter"
+			ok = ok and words("back") == "Cancel" and back.get_meta("piece", "") == "pill_pewter"
 			for b in _buttons_of(h):
 				var sb = b.get_theme_stylebox("disabled" if b.disabled else "normal")
 				var golden: bool = (sb is StyleBoxFlat and sb.bg_color.a > 0.05 and sb.bg_color.r > 0.3 and sb.bg_color.g > 0.25) or ["frame_gold", "pill_gold"].has(str(b.get_meta("piece", "")))

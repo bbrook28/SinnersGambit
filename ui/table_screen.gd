@@ -5134,6 +5134,10 @@ func _page_turn() -> void:
 	_board_bg(root)   # the background layer, first: under the board, the effects and the controls
 	fx_layer = _layer(root, "effects")
 	var ui := _layer(root, "controls")
+	# Stage 12f: a card up (the target card, Hubris's, a band card) sits on its own layer over a blocker, so everything
+	# under it takes no tap but the Menu (_CardBlock)
+	card_layer = _layer(root, "cards")
+	card_up = false
 	moment_layer = _layer(root, "moments")   # Stage 11d3: the moments, over everything on the page
 	escape_end = -1.0
 	free_head = false
@@ -5185,7 +5189,10 @@ func _page_turn() -> void:
 	title.set_meta("hint", true)
 	_put(ui, title, lay.hint)
 	# Stage 10d: the target card or the Hubris card on the felt, down over the hint's place (its sentence says it)
-	_felt_cards(ui, target_in)
+	_felt_cards(card_layer, target_in)
+	card_up = felt_card != null
+	if card_up:
+		_card_block()
 	# the tokens and the bottom button
 	buttons = Control.new()
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5196,7 +5203,17 @@ func _page_turn() -> void:
 	token_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(buttons, token_row, Rect2(lay.tokens.position - ctl.position, lay.tokens.size))
 	var any := _tokens()
-	var bottom := _bottom_v2()
+	# Stage 12f: with a card up its own buttons are the ones to press: the bottom button's place stays empty and the
+	# tokens are drawn dimmed and switched off
+	var bottom: Control = null if card_up else _bottom_v2()
+	if card_up:
+		for b in token_row.get_children():
+			if b is Control:
+				if b is BaseButton:
+					b.disabled = true
+				if b.modulate.a > 0.5:
+					b.modulate.a = CARD_UNDER_DIM
+				b.set_meta("under_card", true)
 	if bottom != null:
 		_put(buttons, bottom, Rect2(lay.bottom.position - ctl.position, lay.bottom.size))
 	title.text = _hint_now(any)
@@ -5868,8 +5885,9 @@ func _cue_targets() -> Array:
 			return ["", []]
 		var wins := []
 		for i in s.seats.size():
-			var key := "target%d" % i
-			if btn.has(key) and is_instance_valid(btn[key]) and not btn[key].disabled:
+			# Stage 12f: with a card up its PICKs are what to tap (the windows are under the card's blocker)
+			var key := ("pick%d" if card_up else "target%d") % i
+			if btn.has(key) and is_instance_valid(btn[key]) and not btn[key].disabled and btn[key].is_inside_tree():
 				wins.append(btn[key])
 		if not wins.is_empty():
 			return ["c:%s:%d" % [act.key, s.turn_count], wins]
@@ -6172,7 +6190,11 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			b.set_meta("key", "spark_out")
 			b.set_meta("words", said)
 			btn["spark_out"] = b
-			if armed_here:
+			if armed_here and felt_target:
+				# Stage 12f: Cancel is on the target card; the strip's button is drawn off under it
+				b.disabled = true
+				b.modulate = Color(1, 1, 1, CARD_UNDER_DIM)
+			elif armed_here:
 				btn["back"] = b
 			box.add_child(b)
 			return box
@@ -7080,7 +7102,7 @@ func _tokens() -> bool:
 			slots.append(tok)
 			_cost_change(key, tok)
 			any = any or why == ""
-	if mine:
+	if mine and not card_up:
 		slots.append(_token("back", "Cancel", "", "cancel", _on_back, "Cancel", "Cancel: nothing is used."))
 	else:
 		var off := Rules.max_buy(s) == 0 or not act.is_empty()
@@ -7608,6 +7630,32 @@ var seat_words := ""            # its words as shown, joined (the tests read it)
 var ledger_card: Control        # TOTAL tapped: the turn explained line by line
 var ledger_words := ""          # its rows as shown, " | " between (the tests read it)
 var ledger_scroll: ScrollContainer   # its rows, scrolling inside the felt when they are longer than it
+var card_up := false           # Stage 12f: a card is up on the turn page (its buttons only, and the Menu, take taps)
+var card_layer: Control         # Stage 12f: the layer the cards and their blocker sit on, over the controls
+const CARD_UNDER_DIM := 0.45    # Stage 12f: what is under a card up is drawn at this opacity (an off token's own)
+
+
+## Stage 12f (Ben's decision for 12f: every card holds its own buttons; while a card is up everything under it dims and
+## takes no tap, the Menu stays live, and a tap outside the card does nothing): the blocker, under the card on its layer.
+func _card_block() -> void:
+	var bl := _CardBlock.new()
+	bl.name = "card_block"
+	bl.set_meta("card_block", true)
+	bl.mouse_filter = Control.MOUSE_FILTER_STOP
+	bl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if help_btn != null and is_instance_valid(help_btn):
+		bl.hole = Rect2(help_btn.position, help_btn.size)   # the Menu: on the controls layer, which has the same origin
+	card_layer.add_child(bl)
+	card_layer.move_child(bl, 0)
+
+
+## Takes every tap on the page but over the hole (the Menu): the engine asks _has_point before it gives a Control a tap.
+class _CardBlock extends Control:
+	var hole := Rect2()
+	func _has_point(p: Vector2) -> bool:
+		return not hole.has_point(p)
+
+
 var felt_card: Control          # the card on the felt now: the target card or the Hubris card (null for none)
 var felt_seen := ""             # the moment the felt card shown last was for ("" for none): the same moment does not move again
 var felt_words: Array = []      # its title, sentence and lines (the tests read them)
@@ -9670,7 +9718,7 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	var plan := func(pad: Vector2) -> Dictionary:
 		var iw: float = r.size.x - 2.0 * pad.x
 		var ih: float = r.size.y - 2.0 * pad.y
-		var th: float = _text_h(_pb_title(title_w), iw)
+		var th: float = maxf(_text_h(_pb_title(title_w), iw - CARD_CANCEL_W - 10.0), 44.0)   # Stage 12f: beside Cancel
 		var sh: float = _text_h(_pb_text(sentence), iw) if sentence != "" else 0.0
 		var need := func(with_s: bool, rh: float, g: float) -> float:
 			return th + (g + sh if with_s else 0.0) + n * (g + rh)
@@ -9704,9 +9752,22 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", px(gap))
 	pc.add_child(v)
-	var t := _wpt(_pb_title(title_w), inner_w)
+	# Stage 12f: Cancel in the header, beside the title (a Cancel row at the foot did not fit the iPhone at 4 players)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", px(10))
+	head.set_meta("target_head", true)
+	var t := _wpt(_pb_title(title_w), inner_w - CARD_CANCEL_W - 10.0)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	var cancel := _pb_button("back", "Cancel", _on_back, "outline", 44.0)
+	cancel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	cancel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cancel.custom_minimum_size.x = CARD_CANCEL_W * pt_k
+	cancel.set_meta("words", "Cancel")
+	head.add_child(cancel)
+	v.add_child(head)
 	if pl.need > pl.ih:
 		push_error("the target card: %d rows do not fit the felt even in the slim edge (%.0f of %.0f pt)" % [n, pl.need, pl.ih])
 	felt_words = [title_w, sentence if with_sentence else ""]
@@ -9783,23 +9844,30 @@ func _hubris_card(r: Rect2) -> Control:
 	var prev: int = (s.turn + n_seats - 1) % n_seats
 	var pct := hubris_odds(p.dice, bar, p.lethargic)
 	var ow := odds_words(pct)
-	var sentence := "Beat %d with your %s." % [bar, dice_text(p.dice)]
+	# Stage 12f: the big card holds its own buttons, with HUBRIS_PAD_Y top and bottom (the kit's 30 left no gaps)
+	var pad := Vector2(Kit.PANEL_PAD.x, HUBRIS_PAD_Y)
+	var inner_w: float = r.size.x - 2.0 * pad.x
+	var sentence := "With your %s." % dice_text(p.dice)
 	if not s.seats[prev].last_roll.is_empty() and bar == int(s.seats[prev].last_score):
-		sentence = "Beat %d (%s's last roll) with your %s." % [bar, seat_name(prev), dice_text(p.dice)]
+		sentence = "(%s's last roll) with your %s." % [seat_name(prev), dice_text(p.dice)]
+		if _text_h(_pb_text(sentence), inner_w) > PB_LINE:
+			sentence = "(%s's last roll) with your %s." % [seat_tag(prev), dice_text(p.dice)]   # a long name: its tag, on one line
 	var pc := PanelContainer.new()
-	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	Kit.panel(pc, "panel_pewter", pad * pt_k, null, pt_k)
 	pc.set_meta("felt_card", "hubris")
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", px(8))
+	v.add_theme_constant_override("separation", px(HUBRIS_GAP))
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	pc.add_child(v)
-	var inner_w: float = r.size.x - 2.0 * Kit.PANEL_PAD.x
 	var t := _wpt(_pb_title("HUBRIS"), inner_w)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	# the emphasis as mocked: the number to beat and the 80 in bold, the chance to win in bold gold (the marks' gold), the 0 red
-	var bar_bb := sentence.replace("Beat %d" % bar, "Beat [b]%d[/b]" % bar)
-	var sl := _rich_text(bar_bb, 16, BONE, inner_w)
-	sl.set_meta("rich", true)
+	var beat := _cinzel_label("BEAT %d" % bar, 40, Kit.ink("score"), true)
+	beat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	beat.set_meta("hubris_beat", true)
+	v.add_child(beat)
+	var sl := _wpt(_pb_text(sentence), inner_w)
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sl)
 	var marks := _Marks.new()
 	marks.count = 10
@@ -9807,13 +9875,14 @@ func _hubris_card(r: Rect2) -> Control:
 	marks.on = GOLD
 	marks.off = MUTED
 	marks.k = pt_k
-	marks.custom_minimum_size = Vector2(0, 24.0 * pt_k)
+	marks.custom_minimum_size = Vector2(0, HUBRIS_METER * pt_k)
 	marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(marks)
 	felt_marks = marks
 	var win := "%s: the roll scores %d more." % [ow[0], int(s.cfg.hubris_win_add)]
 	var lose := "%s: it scores 0." % ow[1]
 	var chance: String = ow[0].trim_prefix("About ")
+	# the emphasis as mocked (Stage 10d2): the chance to win in bold gold, the 80 in bold, the 0 red
 	var win_bb := "%s[b][color=#%s]%s[/color][/b]: the roll scores [b]%d more[/b]." % [ow[0].trim_suffix(chance), GOLD.to_html(false), chance, int(s.cfg.hubris_win_add)]
 	var lose_bb := "%s: it scores [color=#%s]0[/color]." % [ow[1], DANGER.to_html(false)]
 	felt_rich = []
@@ -9822,12 +9891,46 @@ func _hubris_card(r: Rect2) -> Control:
 		l.set_meta("rich", true)
 		v.add_child(l)
 		felt_rich.append(l)
-	felt_rich.push_front(sl)
-	felt_words = ["HUBRIS", sentence, win, lose]
-	var need: float = _text_h(_pb_title("HUBRIS"), r.size.x - 2.0 * Kit.PANEL_PAD.x) + 4.0 * 8.0 + 24.0 + _text_h(_pb_text(sentence), r.size.x - 2.0 * Kit.PANEL_PAD.x) + 2.0 * PB_LINE
-	if need > r.size.y - 2.0 * Kit.PANEL_PAD.y:
-		push_error("the Hubris card does not fit the felt (%.0f of %.0f pt)" % [need, r.size.y - 2.0 * Kit.PANEL_PAD.y])
+	felt_words = ["HUBRIS", "BEAT %d" % bar, sentence, win, lose]
+	# Cancel (pewter) and Roll with Hubris (the gold frame: the one thing to press), 44 tall, clear of the panel's corners
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", px(8))
+	var edge := MarginContainer.new()
+	for side in ["margin_left", "margin_right"]:
+		edge.add_theme_constant_override(side, px(HUBRIS_BTN_IN - pad.x))
+	edge.add_child(row)
+	var cancel := _pb_button("back", "Cancel", _on_back, "outline", 44.0)
+	cancel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cancel.custom_minimum_size.x = CARD_CANCEL_W * pt_k
+	cancel.set_meta("words", "Cancel")
+	row.add_child(cancel)
+	var roll := Button.new()
+	roll.focus_mode = Control.FOCUS_NONE
+	roll.text = "Roll with Hubris"
+	roll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roll.custom_minimum_size.y = 44.0 * pt_k
+	_kit_primary(roll, 44.0 * pt_k)
+	var roll_w: float = inner_w - 2.0 * (HUBRIS_BTN_IN - pad.x) - CARD_CANCEL_W - 8.0
+	_fit_name(roll, 16, px(roll_w) - 2.0 * Kit.wood("frame_gold", 44.0 * pt_k))
+	roll.pressed.connect(_on_roll)
+	roll.set_meta("key", "roll")
+	roll.set_meta("words", "Roll with Hubris · Beat %d: about %d%%. Win: +%d. Lose: 0." % [bar, pct, int(s.cfg.hubris_win_add)])
+	btn["roll"] = roll
+	row.add_child(roll)
+	v.add_child(edge)
+	var need: float = _text_h(_pb_title("HUBRIS"), inner_w) + HUBRIS_BEAT_H + _text_h(_pb_text(sentence), inner_w) + HUBRIS_METER + _text_h(_pb_text(win), inner_w) + _text_h(_pb_text(lose), inner_w) + 44.0 + 6.0 * HUBRIS_GAP
+	pc.set_meta("need_pt", need)
+	if need > r.size.y - 2.0 * pad.y:
+		push_error("the Hubris card does not fit the felt (%.0f of %.0f pt)" % [need, r.size.y - 2.0 * pad.y])
 	return pc
+
+
+const HUBRIS_PAD_Y := 18.0    # Stage 12f: the Hubris card's padding top and bottom, points (the kit's panel has 30)
+const HUBRIS_GAP := 4.0       # between its lines
+const HUBRIS_METER := 16.0    # the ten marks' height
+const HUBRIS_BEAT_H := 36.0   # BEAT n's line (Cinzel Bold 40)
+const HUBRIS_BTN_IN := 30.0   # its buttons this far in from the panel's sides, clear of the corner ornaments
+const CARD_CANCEL_W := 84.0   # Cancel on a card (a PICK's width)
 
 
 ## Ten marks in a row: the first `filled` gold, the rest outlined (drawn: not one more box on the table).
@@ -9879,7 +9982,7 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 		_put(ui, felt_card, r)
 		key = "target:%s:%d:%d" % [act.key, int(act.by), s.turn_count]
 	elif s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and act_key() == "hubris":
-		var top2: float = tbl.position.y + lay.t_from.position.y
+		var top2: float = tbl.position.y + lay.t_band.position.y   # Stage 12f: from the band's top, as the target card
 		var r2 := Rect2(tbl.position.x, top2, tbl.size.x, foot - top2)
 		felt_card = _hubris_card(r2)
 		_put(ui, felt_card, r2)
