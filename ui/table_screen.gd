@@ -5804,6 +5804,10 @@ const PLATE_GAP := 8.0   # Stage 11d2: a plate's name and score, centered under 
 ## what firing would do, framed in the targetable colour; why it cannot be picked; Choosing; what the last
 ## ability did to this seat; else the seat's status.
 const STRIP_RIM := 4.0   # a framed strip: its words start this far in, points (on the wood, inside the thin rim)
+const CHOOSE_TIGHT_PT := 6.0   # "P2 is / choosing" on two lines in its plain-wood pill: the lines this much closer (points),
+# so the g at the end of "choosing" clears the pill's round foot (the 11h sweep: it sat on it). Measured: the least at
+# which tests/stage11h_test.gd's test_choosing_fits finds every line's ink 2 pt inside the wood on the iPhone, iPhone 17
+# and Max (5 does not; at 8 "is" touches the h). A new font, size or strip height means measuring again.
 
 
 func _strip(i: int, info: Dictionary, focus: int) -> Control:
@@ -5888,12 +5892,14 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	# the kit: what firing would do on wood in a rim of the targetable color; "P2 is choosing" on plain
 	# wood; every other strip is words only
 	var room_pt: float = sz.x - 8.0
+	var chooses := false
 	if frame.a > 0:
 		Kit.panel(box, "inset_wood", Vector2(px(STRIP_RIM), 0), frame, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 		room_pt = sz.x - 2.0 * STRIP_RIM
 	elif info.get("choose", false) and words.ends_with(" is choosing"):
 		box.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(3), 0)))
 		box.set_meta("piece", "inset_wood")
+		chooses = true
 	else:
 		# words only: the whole strip's width, no margin (Stage 7e, audit 3.5: "In Purgatory" broke into two lines)
 		box.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 10, Vector2.ZERO))
@@ -5901,6 +5907,8 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	if words != "":
 		words = words.left(1).to_upper() + words.substr(1)
 		var l := _fit_label(words, room_pt, col, frame.a > 0)
+		if chooses and l.text.contains("\n"):
+			l.add_theme_constant_override("line_spacing", -px(CHOOSE_TIGHT_PT))
 		l.set_meta("badge_text", true)
 		box.add_child(l)
 		box.set_meta("label", l)
