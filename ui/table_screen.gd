@@ -302,7 +302,7 @@ const HOWTO := [
 ## Purgatory, from the last low die's carve (the times before 12c: PURGATORY 0.4 after it, the laugh 0.3 after that, 1.43
 ## long, held 0.455, sunk over 0.65: the 2.1 s of nothing new the 12b table marked)
 @export var PURG_WORD_AT := 0.25      # PURGATORY comes in with its punch and the table's shake (was 0.4)
-@export var PURG_LAUGH_AT := 0.0      # the Master laughs this long after it (was 0.3); MASTER_LAUGH_S, MASTER_HOLD_S and MASTER_SINK_S follow
+@export var PURG_LAUGH_AT := 0.0      # the Master laughs this long after it, once he is fully up (was 0.3); MASTER_LAUGH_S, MASTER_HOLD_S and MASTER_SINK_S follow
 ## Stage 8e (Ben's card, "Sounds: Off for now"; 2026-12-07: "The TestFlight build is silent and keeps its haptics"),
 ## narrowed in Stage 8f (card "Sound: Keep home sounds"): the switch for the dice sounds added in Stage 8 (the roll, a
 ## landing, the score's ticks, Purgatory's hit: _dice_fx), off. The home screen and the room keep the sounds 0.33.0 had
@@ -4461,7 +4461,8 @@ func _purgatory_sequence(after := 0.0) -> void:
 			master_falls += 1
 			# he rises as the window takes his look, PURGATORY comes in over him, then he laughs and sinks back
 			_master_rise(master_rise, rise_at)
-			_master_laugh(master_rise, t + PURG_LAUGH_AT)
+			# Stage 12c: never before he is fully up (Stage 8b: he rises, PURGATORY comes in over him, then he laughs)
+			_master_laugh(master_rise, maxf(t + PURG_LAUGH_AT, rise_at + MASTER_RISE_S))
 		elif kind == "fail":
 			# he was watching: he laughs as the last die lands (PURGATORY comes in over him as before)
 			seen_escape = s.turn_count
