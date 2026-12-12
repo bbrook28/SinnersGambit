@@ -2551,7 +2551,7 @@ func _show_points(i: int, to: int) -> void:
 		# Stage 11d3, the hit: the plate counts down over HIT_COUNT_S in red, then bone
 		lbl.modulate = Color(1.0, 0.36, 0.34)
 		lbl.text = str(from)
-		var th := lbl.create_tween()
+		var th := _skippable(lbl.create_tween())
 		th.tween_interval(HIT_COUNT_AT)   # Stage 12c: a beat after the glow and the change (was at once)
 		th.tween_method(func(v: float): lbl.text = str(int(round(v))), float(from), float(to), HIT_COUNT_S)
 		th.tween_property(lbl, "modulate", Color.WHITE, 0.1)
@@ -4275,6 +4275,8 @@ func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control 
 	var tw := e.create_tween()
 	tw.tween_property(e, "t", 1.0, BURN_S if mode == "burn" else ANIM_DIE)
 	tw.tween_callback(e.queue_free)
+	if skipping:
+		tw.custom_step(100.0)   # Stage 12c: started by a moment a tap is skipping: it is over at once
 	return e
 
 
@@ -4392,7 +4394,7 @@ func _purgatory_sequence(after := 0.0) -> void:
 		var art = lows_d[k].get_meta("pips") if lows_d[k].has_meta("pips") else null
 		if art is _Face:
 			art.carved = 0.0
-			var twc: Tween = art.create_tween()
+			var twc: Tween = _skippable(art.create_tween())
 			twc.tween_interval(t + k * ANIM_PURG_STEP)
 			if not reduce_motion:
 				twc.tween_callback(_flare_at.bind(weakref(lows_d[k]), page_gen))
@@ -4408,13 +4410,13 @@ func _purgatory_sequence(after := 0.0) -> void:
 			r.border_color = d.get_meta("ring_from") if d != null else to
 			var shade: Color = r.shadow_color
 			r.shadow_color = Color(shade, 0.0)
-			var tw0: Tween = tray.create_tween()
+			var tw0: Tween = _skippable(tray.create_tween())
 			tw0.tween_interval(t)
 			tw0.tween_property(r, "border_color", to, 0.12)
 			tw0.parallel().tween_property(r, "shadow_color", shade, 0.12)
 		else:
 			r.modulate.a = 0.0
-			var tw: Tween = r.create_tween()
+			var tw: Tween = _skippable(r.create_tween())
 			tw.tween_interval(t)
 			tw.tween_property(r, "modulate:a", 1.0, 0.12)
 		t += ANIM_PURG_STEP
@@ -4424,12 +4426,12 @@ func _purgatory_sequence(after := 0.0) -> void:
 		var art: Control = own_win.get_child(0)   # the window's art darkens; what is drawn on it does not
 		var end: Color = art.modulate
 		art.modulate = Color.WHITE
-		var tw2 := art.create_tween()
+		var tw2 := _skippable(art.create_tween())
 		tw2.tween_interval(t)
 		tw2.tween_property(art, "modulate", end, 0.4)
 	if fell:
 		# Stage 8b: the window takes his look as it darkens (card "A: Master in glass (Rec.)")
-		var twh := held.create_tween()
+		var twh := _skippable(held.create_tween())
 		twh.tween_interval(t)
 		twh.tween_property(held, "modulate:a", 1.0, HELD_FADE_S)
 	var rise_at := t
@@ -4448,7 +4450,7 @@ func _purgatory_sequence(after := 0.0) -> void:
 	if banner != null:
 		banner.modulate.a = 0.0
 		var bn: Label = banner
-		var tw3 := bn.create_tween()
+		var tw3 := _skippable(bn.create_tween())
 		tw3.tween_interval(t)
 		tw3.tween_property(bn, "modulate:a", 1.0, 0.15)   # Stage 12c: it lands with the shake and the punch (was a 0.3 fade)
 		if not reduce_motion:
@@ -4458,20 +4460,20 @@ func _purgatory_sequence(after := 0.0) -> void:
 					bn.scale = Vector2.ONE * (1.0 + (MOMENT_PUNCH_SCALE - 1.0) * sin(PI * u)), 0.0, 1.0, MOMENT_PUNCH_S)
 	var gen := page_gen
 	var tbl: WeakRef = weakref(table_node)   # weak: a redraw may free the table first
-	_after(t, func():
+	_skippable(_after(t, func():
 		if gen != page_gen:
 			return
 		_dice_fx("bust", BUST_BUZZ_MS, 0.03, BUST_DB)
 		if not reduce_motion and tbl.get_ref() != null:
-			_shake(tbl.get_ref()))
+			_shake(tbl.get_ref())))
 
 
 ## The table shakes (Purgatory's hit): SHAKE_PT points at first, dying away over SHAKE_S, SHAKE_HZ times a second, then
 ## back exactly where it was. Only the table node moves (the score, the dice and the pot on it with it); its frame is not
 ## changed.
 func _shake(n: Control) -> void:
-	if not is_instance_valid(n):
-		return
+	if not is_instance_valid(n) or skipping:
+		return   # Stage 12c: a skip ends at the moment's end state, the table where it was
 	var home: Vector2 = n.get_meta("shake_home", n.position)
 	n.set_meta("shake_home", home)
 	var amp: float = SHAKE_PT * pt_k
@@ -5972,7 +5974,15 @@ func _input(ev: InputEvent) -> void:
 		_tip_close()   # Stage 10e: the next tap anywhere closes a tip; the tap itself goes on to what it was on
 	if not cue_tweens.is_empty():
 		_cue_stop()
-	master_skip()   # Stage 10b4: after his first fall in a match, a tap sends the Master back early
+	if master_skip():   # Stage 10b4: after his first fall in a match, a tap sends the Master back early
+		return          # ... and the touch still does what it touched (his own skip, as before Stage 12c)
+	# Stage 12c: a tap skips every moment playing on the turn page; that tap does nothing else (as the reveal's skip)
+	if view == "turn" and not cards_up() and (main_menu == null or not main_menu.visible) and skip_moments():
+		skips += 1
+		skip_tap = true
+		skip_downs = 1
+		get_viewport().set_input_as_handled()
+		return
 	if room != null and main_menu != null and main_menu.visible:
 		var skipping: bool = room.entering()
 		room.touched()
@@ -10097,6 +10107,7 @@ func _fill_notes() -> void:
 func _drive(host: Node, secs: float, f: Callable, delay := 0.0) -> Tween:
 	var tw := host.create_tween()
 	moment_tweens.append(tw)   # Stage 10e: moment_busy
+	skip_tweens.append(tw)     # Stage 12c: a tap skips it
 	if delay > 0.0:
 		tw.tween_interval(delay)
 	tw.tween_method(f, 0.0, secs, secs)
@@ -10104,6 +10115,62 @@ func _drive(host: Node, secs: float, f: Callable, delay := 0.0) -> Tween:
 
 
 var moment_tweens: Array = []   # Stage 10e: the tweens of the moments and the Master now playing (moment_busy)
+var skip_tweens: Array = []     # Stage 12c: every tween a tap skips (skip_moments): the moments', the Master's, Purgatory's
+var skipping := false           # Stage 12c: skip_moments is ending them: a shake or an ember started now ends at once
+var skips := 0                  # Stage 12c: taps that skipped a moment (the tests read it)
+
+
+## Stage 12c: a tween a tap skips (skip_moments). Returns it.
+func _skippable(tw: Tween) -> Tween:
+	skip_tweens.append(tw)
+	return tw
+
+
+## Stage 12c: is a moment playing on the turn page that a tap skips: the roll's reveal, the awakening's sequence, or any
+## skippable tween (Purgatory, the hit, crossing 1000, the final-round opener, a token going free, the escape, the Master)?
+func moment_playing() -> bool:
+	if view != "turn":
+		return false
+	if holding or not rev.is_empty() or awaken_state == "play":
+		return true
+	var live: Array = []
+	for tw in skip_tweens:
+		if tw != null and tw.is_valid():
+			live.append(tw)
+	skip_tweens = live
+	return not live.is_empty()
+
+
+## Stage 12c (Ben's decision for 12c: a tap skips every moment, not only the roll's reveal): every moment playing jumps to
+## its end state: the reveal ends (skip_reveal), then each skippable tween runs to its end at once (custom_step), the
+## tweens those start included (a moment's callback may start the next: the card after the awakening, the final box after
+## crossing 1000). Returns false if nothing was playing. A tween still live after SKIP_ROUNDS is logged: a moment
+## that starts itself again forever would otherwise hang the tap.
+const SKIP_ROUNDS := 8
+func skip_moments() -> bool:
+	if not moment_playing():
+		return false
+	skipping = true
+	if holding or not rev.is_empty():
+		skip_reveal()
+	for _r in SKIP_ROUNDS:
+		var live: Array = []
+		for tw in skip_tweens:
+			if tw != null and tw.is_valid():
+				live.append(tw)
+		skip_tweens = []
+		if live.is_empty():
+			break
+		for tw in live:
+			if tw.is_valid():
+				tw.custom_step(100.0)
+	for tw in skip_tweens:
+		if tw != null and tw.is_valid():
+			push_error("Stage 12c: a moment's tween still runs after a skip")
+	if awaken_state == "play":
+		_on_awaken_tap()   # its sequence ended before its own callback could bring the card (a redraw): the card now
+	skipping = false
+	return true
 
 
 ## Stage 10e: is a moment still playing on the turn page: a roll still landing, the awakening's sequence or its card
@@ -10825,6 +10892,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	_master_rise(m, at + CROSS_MASTER_AT, false)
 	var tws := m.create_tween()
 	moment_tweens.append(tws)   # Stage 10e: the practice waits for the Master (moment_busy)
+	skip_tweens.append(tws)
 	tws.tween_interval(at + CROSS_OUT_AT)
 	_master_sink_on(tws, m, false)
 	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
@@ -10873,7 +10941,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 		if final_box != null and is_instance_valid(final_box):
 			_final_banner()
 			final_box.modulate.a = 0.0
-			final_box.create_tween().tween_property(final_box, "modulate:a", 1.0, 0.25)
+			_skippable(final_box.create_tween()).tween_property(final_box, "modulate:a", 1.0, 0.25)
 		var h := cross_hint(pts, hint_fits)
 		if h != "" and title != null and is_instance_valid(title) and act.is_empty():
 			# the hint says who still plays; a FREE ATTACKS head from this draw goes (its why is replaced)
@@ -11170,6 +11238,7 @@ func _master_rise(m: Control, at: float, smoke := true) -> void:
 	m.back = 0.0 if reduce_motion else 1.0 - MASTER_ENTER_SCALE
 	var tw := m.create_tween()
 	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
+	skip_tweens.append(tw)
 	tw.tween_interval(at)
 	tw.tween_property(m, "rise", 1.0, MASTER_RISE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if not reduce_motion:
@@ -11183,9 +11252,10 @@ func _master_rise(m: Control, at: float, smoke := true) -> void:
 ## same curve (light, not movement), the sound at its moment, then he fades out.
 func _master_laugh(m: Control, at: float) -> void:
 	var gen := page_gen
-	_after(at, func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB))
+	_skippable(_after(at, func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB)))
 	var tw := m.create_tween()
 	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
+	skip_tweens.append(tw)
 	tw.tween_interval(at)
 	var moves: bool = not reduce_motion
 	tw.tween_method(func(v: float):
@@ -11255,7 +11325,7 @@ func _master_smoke_at(m: Control, at: float, embers: bool, puffs := true) -> voi
 	if at <= 0.0:
 		go.call()
 	else:
-		_after(at, go)
+		_skippable(_after(at, go))
 
 
 ## The release: at the landing of the first die that freed the player (a 1, 2 or 3, the rules as built) he starts, with
@@ -11271,12 +11341,13 @@ func _master_free(m: Control) -> void:
 			break
 	var land: float = j * _die_step(faces.size()) + ANIM_DIE * DIE_FORM_PART
 	var gen := page_gen
-	_after(land, func():
+	_skippable(_after(land, func():
 		if gen == page_gen:
 			_dice_fx("skull", 0, 0.05, START_DB)
-			_dice_fx("snuff", 0, 0.05, START_DB - 6.0))
+			_dice_fx("snuff", 0, 0.05, START_DB - 6.0)))
 	var tw := m.create_tween()
 	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
+	skip_tweens.append(tw)
 	tw.tween_interval(land)
 	tw.tween_property(m, "flash", 1.0, 0.06)
 	if not reduce_motion:
@@ -11293,15 +11364,17 @@ func _master_free(m: Control) -> void:
 	m.hold = 1.0
 	var twn := m.create_tween()
 	moment_tweens.append(twn)   # the practice waits for it too (moment_busy)
+	skip_tweens.append(twn)
 	twn.tween_interval(release + ESCAPE_S)
 	twn.tween_property(m, "hold", 0.0, NOTICE_IN)
 	var tw2 := m.create_tween()
 	moment_tweens.append(tw2)   # Stage 10e: the practice waits for the Master (moment_busy)
+	skip_tweens.append(tw2)
 	tw2.tween_interval(release)
 	_master_sink_on(tw2, m, false)   # Stage 11d3c: no wisp over the escape's FREE and the number
 	var held: Control = own_win.get_meta("held") if own_win != null and own_win.has_meta("held") else null
 	if held != null:
-		var twh := held.create_tween()
+		var twh := _skippable(held.create_tween())
 		twh.tween_interval(release)
 		twh.tween_property(held, "modulate:a", 0.0, HELD_FADE_S)
 	if tray == null:
@@ -11310,7 +11383,7 @@ func _master_free(m: Control) -> void:
 	for d in tray.get_children():
 		var art = d.get_meta("pips") if d.has_meta("pips") else null
 		if art is _Face and art.carved > 0.0:
-			var twc: Tween = art.create_tween()
+			var twc: Tween = _skippable(art.create_tween())
 			twc.tween_interval(release + k * ANIM_PURG_STEP)
 			if not reduce_motion:
 				twc.tween_callback(_flare_at.bind(weakref(d), page_gen))
