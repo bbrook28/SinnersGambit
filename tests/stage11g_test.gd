@@ -22,7 +22,10 @@ const WIN_BEFORE := {"iphone": [108.7, 108.7, 108.0], "iphone17": [110.4, 110.4,
 
 ## Step 1 (Ben's card "A (Rec.)"): "rival dice in one row, no reserved second row; the table takes the 27 pt. The strip,
 ## the art and Spark's 44 pt tap stay". On the supported phones at 2, 3 and 4 players: under each window the plate (22),
-## one row of rival dice (24) and the strip (44), 4 apart; the windows as before; the table 27 taller than before.
+## one row of rival dice (24) and the strip (44); the windows as before; the table 27 taller than before.
+## Since Stage 12g (Ben's card after 12e, "Rival trays, raise limit (Rec.)") the plate and the dice sit in a framed panel
+## (TableScreen.SEAT_PANEL, 57 tall, 2 under the window; the plate 4 in from its top, the dice 2 under the plate, the
+## strip 5 under the panel), which takes 6 of the 27 back from the table: 21 taller than before 11g.
 func test_seat_row() -> void:
 	for dev in TableScreen.SUPPORTED:
 		for n in [2, 3, 4]:
@@ -31,18 +34,21 @@ func test_seat_row() -> void:
 			var rows_ok := true
 			for c in f.cols:
 				var w: Rect2 = c.window
+				var pn: Rect2 = c.panel
 				var pl: Rect2 = c.plate
 				var di: Rect2 = c.dice
 				var st: Rect2 = c.strip
 				if not (is_equal_approx(pl.size.y, 22.0) and is_equal_approx(di.size.y, 24.0) and is_equal_approx(st.size.y, 44.0)
-						and is_equal_approx(pl.position.y, w.end.y + 4.0) and is_equal_approx(di.position.y, pl.end.y + 4.0)
-						and is_equal_approx(st.position.y, di.end.y + 4.0) and is_equal_approx(st.end.y, c.column.end.y)):
+						and is_equal_approx(pn.size.y, 57.0) and is_equal_approx(pn.position.y, w.end.y + 2.0)
+						and is_equal_approx(pl.position.y, pn.position.y + 4.0) and is_equal_approx(di.position.y, pl.end.y + 2.0)
+						and pn.encloses(pl) and pn.encloses(di)
+						and is_equal_approx(st.position.y, pn.end.y + 5.0) and is_equal_approx(st.end.y, c.column.end.y)):
 					rows_ok = false
-			check("11g %s %dp: plate 22, one dice row 24, strip 44, 4 apart, under every window" % [dev, n], rows_ok)
+			check("11g %s %dp: the panel 57 (plate 22, one dice row 24) 2 under every window, strip 44 5 under it" % [dev, n], rows_ok)
 			var tb: float = TABLE_BEFORE[dev][n - 2]
 			var wb: float = WIN_BEFORE[dev][n - 2]
-			check("11g %s %dp: the windows as before (%.1f, before %.1f) and the table 27 taller (%.1f, before %.1f)" % [dev, n, f.win, wb, f.table.size.y, tb],
-				absf(f.win - wb) < 0.06 and absf(f.table.size.y - (tb + 27.0)) < 0.06)
+			check("11g %s %dp: the windows as before (%.1f, before %.1f) and the table 21 taller (%.1f, before %.1f)" % [dev, n, f.win, wb, f.table.size.y, tb],
+				absf(f.win - wb) < 0.06 and absf(f.table.size.y - (tb + 21.0)) < 0.06)
 			# Spark's button keeps its 44 pt (Wrath out of turn: P3 is Wrath at 3 and 4 players; at 2 there is none)
 			if n >= 3:
 				await process_frame

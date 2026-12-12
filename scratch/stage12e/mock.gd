@@ -34,9 +34,9 @@ static func opt(name: String, v: String) -> void:
 
 const FRAME_PX := 41.0           # panel_pewter's metal rim, pixels of its picture (measured: wood from about x 40, y 42)
 const BAR_PAD := 12.0            # the score bar from the felt's inner edge
-const SEAT_PAD := 4.0            # inside a seat panel, above the plate and below the dice
-const SEAT_MORE := 6.0           # what a seat panel adds to the seat row (taken from the table)
-const RIBBON_H := 22.0
+const MK_SEAT_PAD := 4.0            # inside a seat panel, above the plate and below the dice
+const MK_SEAT_MORE := 6.0           # what a seat panel adds to the seat row (taken from the table)
+const MK_RIBBON_H := 22.0
 
 
 func _page_turn() -> void:
@@ -176,7 +176,7 @@ func _mock_seats() -> void:
 		var o: Vector2 = c.column.position
 		var col: Control = d.tile
 		var wend: float = c.window.end.y - o.y
-		var pr := Rect2(c.plate.position.x - o.x, wend + 2.0, c.plate.size.x, SEAT_PAD + 22.0 + 2.0 + 24.0 + SEAT_PAD + 1.0)
+		var pr := Rect2(c.plate.position.x - o.x, wend + 2.0, c.plate.size.x, MK_SEAT_PAD + 22.0 + 2.0 + 24.0 + MK_SEAT_PAD + 1.0)
 		var active: bool = i == s.turn
 		var rim: Color = SEAT_COLORS[i] if active else Color(Kit.MUTED, 0.75)
 		if active:
@@ -191,19 +191,19 @@ func _mock_seats() -> void:
 		var box := _panel_at(col, pr, "inset_wood", rim, true, Color(Kit.LIT, Kit.LIT, Kit.LIT) if active else Color.WHITE)
 		col.move_child(box, 1 if active else 0)
 		# the plate and the tray inside it
-		d.plate.position.y = (pr.position.y + SEAT_PAD) * pt_k
+		d.plate.position.y = (pr.position.y + MK_SEAT_PAD) * pt_k
 		var hold: Control = d.roll.get_parent()
-		hold.position.y = (pr.position.y + SEAT_PAD + 22.0 + 2.0) * pt_k
-		_rule(col, Rect2(pr.position.x + 8.0, pr.position.y + SEAT_PAD + 22.0 + 0.5, pr.size.x - 16.0, 0.5), Color(rim, 0.35))
+		hold.position.y = (pr.position.y + MK_SEAT_PAD + 22.0 + 2.0) * pt_k
+		_rule(col, Rect2(pr.position.x + 8.0, pr.position.y + MK_SEAT_PAD + 22.0 + 0.5, pr.size.x - 16.0, 0.5), Color(rim, 0.35))
 		# the strip moves down by what the panel added; "Your turn" becomes the ribbon
 		var strip: Control = d.strip
-		strip.position.y += SEAT_MORE * pt_k
+		strip.position.y += MK_SEAT_MORE * pt_k
 		var tag = strip.get_meta("label") if strip.has_meta("label") else null
 		if active and tag != null and is_instance_valid(tag) and str(tag.text).strip_edges().to_lower() == "your turn":
 			strip.visible = false
 			var words := "YOUR TURN"
 			var ww: float = _text_w(words, 13) + 16.0
-			var rh := RIBBON_H
+			var rh := MK_RIBBON_H
 			var size_pt := 13.0
 			var caps := true
 			report["ribbon_caps_w"] = ww
@@ -231,9 +231,9 @@ func _mock_seats() -> void:
 			report["column_w"] = c.column.size.x
 			report["ribbon_past_column"] = maxf(0.0, (ww - c.column.size.x) / 2.0)
 			report["ribbon_room_each_side"] = (c.column.size.x - ww) / 2.0
-			report["ribbon_foot_to_table"] = (lay.table.position.y + SEAT_MORE) - (o.y + rr.end.y)
+			report["ribbon_foot_to_table"] = (lay.table.position.y + MK_SEAT_MORE) - (o.y + rr.end.y)
 		report["seat_panel_h"] = pr.size.y
-	report["seat_more"] = SEAT_MORE
+	report["seat_more"] = MK_SEAT_MORE
 
 
 # ---------------------------------------------------------------- the table: metal frame, score bar, centered dice
@@ -249,12 +249,12 @@ func _mock_table() -> void:
 	var t := _table_node()
 	if t == null:
 		return
-	# the seat panels took SEAT_MORE from the table's top
+	# the seat panels took MK_SEAT_MORE from the table's top
 	# ... and a line under the felt that needs more than its 44 takes the rest from the table's foot
-	t.position = (lay.table.position + Vector2(0, SEAT_MORE)) * pt_k
-	t.custom_minimum_size = (lay.table.size - Vector2(0, SEAT_MORE + hint_extra)) * pt_k
+	t.position = (lay.table.position + Vector2(0, MK_SEAT_MORE)) * pt_k
+	t.custom_minimum_size = (lay.table.size - Vector2(0, MK_SEAT_MORE + hint_extra)) * pt_k
 	t.size = t.custom_minimum_size
-	var tr := Rect2(lay.table.position + Vector2(0, SEAT_MORE), lay.table.size - Vector2(0, SEAT_MORE + hint_extra))
+	var tr := Rect2(lay.table.position + Vector2(0, MK_SEAT_MORE), lay.table.size - Vector2(0, MK_SEAT_MORE + hint_extra))
 	var sz: Vector2 = tr.size * pt_k
 	var fk: float = 0.75 if frame_opt == "thin" else 1.0
 	var kk: float = Kit._panel_k(sz, pt_k) * fk
@@ -988,7 +988,7 @@ func _mock_notes(host: Control, W: float, H: float) -> void:
 func _mock_felt_cards() -> void:
 	var ui: Control = page.get_node("controls")
 	var t := _table_node()
-	var bar_end: float = lay.table.position.y + SEAT_MORE + report.get("frame_rim_pt", 12.0) + BAR_PAD + report.get("bar_h", 90.0)
+	var bar_end: float = lay.table.position.y + MK_SEAT_MORE + report.get("frame_rim_pt", 12.0) + BAR_PAD + report.get("bar_h", 90.0)
 	var area := Rect2(lay.table.position.x, bar_end + 6.0, lay.table.size.x, lay.hint.end.y - bar_end - 6.0)
 	for c in ui.get_children():
 		if not (c is Control) or not c.visible:

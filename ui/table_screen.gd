@@ -4546,7 +4546,18 @@ const DIE_MAX := 72.0        # the table's dice are never bigger than this (layo
 ## (RIVAL_D), the strip 44, 4 between them. Until 11g the dice held two rows (51), 129 in all.
 const RIVAL_D := 24.0        # a rival die, and the one row they sit in
 const RIVAL_GAP := 3.0       # between two rival dice
-const SEAT_UNDER := 4.0 + 22.0 + 4.0 + RIVAL_D + 4.0 + 44.0   # 102
+## Stage 12g (Ben's card after 12e, "Rival trays, raise limit (Rec.)"): a rival's plate and dice sit in one framed panel,
+## SEAT_PANEL tall, from SEAT_PANEL_TOP under the window: the plate SEAT_PAD in, PANEL_GAP, the tray, SEAT_PAD and 1 to the
+## panel's foot; the strip is STRIP_GAP under it. The panels cost the table SEAT_MORE (6) of height. The active seat's
+## panel is the plate alone (its dice are on the felt), with the "Your turn" ribbon under it.
+const SEAT_PANEL_TOP := 2.0
+const SEAT_PAD := 4.0
+const PANEL_GAP := 2.0
+const SEAT_PANEL := SEAT_PAD + 22.0 + PANEL_GAP + RIVAL_D + SEAT_PAD + 1.0   # 57
+const SEAT_PANEL_IN := 3.0    # the plate and the tray from the panel's sides (the thin rim is 2.5)
+const STRIP_GAP := 5.0
+const SEAT_UNDER := SEAT_PANEL_TOP + SEAT_PANEL + STRIP_GAP + 44.0   # 108: 102 until Stage 12g
+const SEAT_MORE := SEAT_UNDER - (4.0 + 22.0 + 4.0 + RIVAL_D + 4.0 + 44.0)   # 6: what the panels take from the table
 ## The windows are sized as they were with the two rows held (the sums below run with SEAT_UNDER_WIN), so they do not
 ## grow at 2 and 3 players; the 27 the one row frees goes to the table (Ben's card: "the table takes the 27 pt").
 const SEAT_UNDER_WIN := 129.0
@@ -4917,9 +4928,13 @@ func _frames() -> Dictionary:
 	for i in n:
 		var c: float = bx + i * (colw + 8.0)
 		var sx: float = c + (colw - sw) / 2.0
+		var py: float = sy + win + SEAT_PANEL_TOP
 		f.cols.append({"column": Rect2(c, sy, colw, seats_h), "window": Rect2(c + (colw - ww) / 2.0, sy + win - wh, ww, wh),
-			"plate": Rect2(sx, sy + win + 4.0, sw, 22), "dice": Rect2(sx, sy + win + 30.0, sw, RIVAL_D),
-			"strip": Rect2(sx, sy + win + 34.0 + RIVAL_D, sw, 44)})
+			"panel": Rect2(sx, py, sw, SEAT_PANEL),
+			"panel_active": Rect2(sx, py, sw, SEAT_PAD + 22.0 + SEAT_PAD),
+			"plate": Rect2(sx + SEAT_PANEL_IN, py + SEAT_PAD, sw - 2.0 * SEAT_PANEL_IN, 22),
+			"dice": Rect2(sx + SEAT_PANEL_IN, py + SEAT_PAD + 22.0 + PANEL_GAP, sw - 2.0 * SEAT_PANEL_IN, RIVAL_D),
+			"strip": Rect2(sx, py + SEAT_PANEL + STRIP_GAP, sw, 44)})
 	# the table's parts, from the table's own top-left
 	var tw: float = f.table.size.x
 	var th: float = f.table.size.y
@@ -5488,6 +5503,28 @@ func _seat_v2(i: int, focus: int) -> Control:
 		btn["target%d" % i] = win
 		var bw := str(info.get("badge", ""))
 		win.set_meta("words", bw.left(1).to_upper() + bw.substr(1))
+	# Stage 12g: the seat's framed panel: a rival's holds its plate over its dice tray (rim muted); the active seat's is the
+	# plate alone, its rim in the seat's color, lit, with a glow round it, and the "Your turn" ribbon under it
+	var active: bool = i == focus and s.winner < 0
+	var pr: Rect2 = c.panel_active if active else c.panel
+	if active:
+		var g := _SeatGlow.new()
+		g.col = SEAT_COLORS[i]
+		g.k = pt_k
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.set_meta("seat_glow", true)
+		_put(col, g, Rect2(pr.position - o, pr.size))
+	var sp := Panel.new()
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(sp, "inset_wood", Vector2.ZERO, SEAT_COLORS[i] if active else Color(Kit.MUTED, 0.75), pt_k,
+		Color(Kit.LIT, Kit.LIT, Kit.LIT) if active else Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	sp.set_meta("seat_panel", i)
+	_put(col, sp, Rect2(pr.position - o, pr.size))
+	if not active:
+		var rule := _SeatRule.new()
+		rule.col = Color(Kit.MUTED, 0.75 * 0.35)
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_put(col, rule, Rect2(Vector2(pr.position.x + 8.0, c.plate.end.y + PANEL_GAP / 2.0 - 0.25) - o, Vector2(pr.size.x - 16.0, 0.5)))
 	var plate := _plate_v2(i)
 	_put(col, plate, Rect2(c.plate.position - o, c.plate.size))
 	# the rival dice, in one row (Stage 11g). The active seat's are on the table.
@@ -5546,6 +5583,10 @@ func _seat_v2(i: int, focus: int) -> Control:
 	# the strip: Spark, a preview, a reason, a result or the seat's status; never on the art
 	var strip := _strip(i, info, focus)
 	_put(col, strip, Rect2(c.strip.position - o, c.strip.size))
+	if strip.has_meta("ribbon"):
+		var rw: String = str(strip.get_meta("ribbon"))
+		var rr := _ribbon_rect(i, rw)
+		_put(col, _ribbon(i, rw), Rect2(rr.position - o, rr.size))
 	var pts: Label = plate.get_meta("points")
 	var dict := {"tile": col, "node": col, "sin": win, "points": pts, "roll": roll, "tag": strip.get_meta("label") if strip.has_meta("label") else null,
 		"spark": btn.get("spark_out") if btn.has("spark_out") and strip.is_ancestor_of(btn.spark_out) else null, "window": win, "plate": plate, "strip": strip}
@@ -5557,6 +5598,55 @@ func _seat_v2(i: int, focus: int) -> Control:
 	if i != focus:
 		later.append(_pop_dice.bind(i, faces, roll))
 	return col
+
+
+## Stage 12g: the active seat's ribbon, "Your turn" in Garamond 16 in its seat color on the kit's wood in a thin rim of
+## that color, one line, centered RIBBON_GAP under the seat's panel (Ben's card after 12e: 76 pt wide in the 84 pt column
+## at 4 players). Page points.
+const RIBBON_H := 26.0
+const RIBBON_PAD := 8.0
+const RIBBON_GAP := 4.0
+func _ribbon_rect(i: int, words: String) -> Rect2:
+	var c: Dictionary = lay.cols[i]
+	var w: float = garamond.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x / pt_k + 2.0 * RIBBON_PAD
+	if w > c.column.size.x:
+		push_error("seat %d: the ribbon \"%s\" is %.1f wide in a %.1f column" % [i, words, w, c.column.size.x])
+	return Rect2(c.panel_active.get_center().x - w / 2.0, c.panel_active.end.y + RIBBON_GAP, w, RIBBON_H)
+
+
+func _ribbon(i: int, words: String) -> Control:
+	var rb := PanelContainer.new()
+	rb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(rb, "inset_wood", Vector2.ZERO, SEAT_COLORS[i], pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	var l := _garamond_label(words, 16, SEAT_COLORS[i])
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rb.add_child(l)
+	rb.set_meta("ribbon", words)
+	rb.set_meta("label", l)
+	return rb
+
+
+## The active seat's glow round its panel (Stage 12g; the 12e mockup's): a soft shadow in the seat's color, no fill.
+class _SeatGlow extends Control:
+	var col := Color.WHITE
+	var k := 3.0
+	func _draw() -> void:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.shadow_color = Color(col, 0.55)
+		sb.shadow_size = int(9 * k)
+		sb.set_corner_radius_all(int(8 * k))
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+
+
+## A hairline between a rival panel's plate and its tray (Stage 12g).
+class _SeatRule extends Control:
+	var col := Color.WHITE
+	func _draw() -> void:
+		draw_line(Vector2(0, size.y / 2.0), Vector2(size.x, size.y / 2.0), col, maxf(1.0, size.y))
 
 
 ## How many of a seat's n rival dice its one row of w points shows (Stage 11g; Ben's card after 11f, "2 dice + '+N'
@@ -6219,6 +6309,11 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			if practice != null and words == "Your turn":
 				words = practice.turn_words(i)   # Stage 10e: a rival's turn says "Sloth is playing"
 			col = SEAT_COLORS[i]
+			if words == "Your turn":
+				# Stage 12g (Ben's card after 12e, "'Your turn', Garamond 16 (Rec.)"): the words are the ribbon under the
+				# seat's panel (_ribbon); the strip under it stays empty
+				box.set_meta("ribbon", words)
+				words = ""
 		elif p.purgatory:
 			words = "In Purgatory" if words == "" else "In Purgatory · " + words
 			col = DANGER
