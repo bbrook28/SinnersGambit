@@ -199,8 +199,9 @@ func test_stage7e_c() -> void:
 	# C3: the chosen player count is the lit pewter pill in bone; the others are plain outlines
 	await screen([], 1, true)
 	await frames()
-	var chosen: Button = h.btn.get("seats%d" % h.seats)
-	var other: Button = h.btn.get("seats%d" % (2 if h.seats != 2 else 3))
+	# Stage 13d2: setup counts people (people1..4), not seats
+	var chosen: Button = h.btn.get("people%d" % h.setup_people())
+	var other: Button = h.btn.get("people%d" % (2 if h.setup_people() != 2 else 3))
 	var sb = chosen.get_theme_stylebox("normal") if chosen != null else null
 	check("7e C3: the chosen player count is the lit pewter pill with a bone rim; the others are not lit (%s)" % str(sb),
 		sb != null and chosen.get_meta("lit", false) and sb.rim_tone != null and Color(sb.rim_tone).is_equal_approx(h.BONE) and not other.get_meta("lit", false))
