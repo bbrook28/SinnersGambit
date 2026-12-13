@@ -308,8 +308,7 @@ func _initialize() -> void:
 			await hold(1.5)
 		"spark_cpu":
 			await until(func(): return h.cpu_play.cpu_sparks > 0, 15.0)
-			await until(func(): return not h.moment_busy(), 10.0)
-			await hold(0.1)
+			await hold(0.4)   # its line is up until the CPU's next step (about 0.7 s): shot while it shows
 			await _pic("13c_cpu_spark_on_cpu")
 			await until(func(): return h.s.turn != 0, 15.0)
 			await hold(1.0)
