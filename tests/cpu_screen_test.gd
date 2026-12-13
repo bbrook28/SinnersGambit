@@ -958,11 +958,12 @@ func test_person_hit_full() -> void:
 	await _until(func(): return h.spark_beat, 6.0)
 	await finger(centre("spark_out"))
 	var speeds := {}
-	await _until(func():
+	var took: float = await _until(func():
 		for tw in h.skip_tweens:
 			if tw != null and tw.is_valid():
 				speeds[float(tw.get_meta("speed", 1.0))] = true
-		return not h.moment_busy() and not h.moment_playing(), 10.0)
+		return not h.moment_busy() and not h.moment_playing(), 10.0, 1.0 / 60.0)
+	print("cpu_screen_test: the person's Spark on a CPU, %.2f s from the tap to quiet (game time), hit_by %d" % [took, h.hit_by])
 	check("Person's hit on a CPU: their Spark fired (%s) and its moment ran at full length (speeds %s)" % [str(_log_lines().filter(func(l): return l.contains("Spark of Rage"))), str(speeds.keys())],
 		_log_lines().any(func(l): return l.contains("Spark of Rage")) and speeds.keys() == [1.0])
 	TableScreen.fake_device = ""
