@@ -1202,11 +1202,16 @@ func test_safe() -> void:
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], 2340)
 	h.main_menu.visible = true
 	h._refresh()
-	tap("notes")
+	tap("settings")
+	await frames()
+	var ps := layout_problems()
+	check("fake safe area: the Settings sheet over the main menu, inside it (Stage 12i; %s)" % "; ".join(ps.slice(0, 3)), h.settings_card.visible and ps.is_empty())
+	tap("set_notes")
 	await frames()
 	var p := layout_problems()
 	check("fake safe area: the Test notes card over the main menu, inside it (%s)" % "; ".join(p.slice(0, 3)), h.notes_card.visible and p.is_empty())
 	tap("notes_close")
+	tap("settings_done")
 	TableScreen.fake_safe = false
 
 
@@ -1491,19 +1496,20 @@ func test_menus() -> void:
 	# Restart match
 	var line: String = await _one_move()
 	tap("menu")
-	# Stage 12h: How to play, Restart match, Return to main menu, Close in that order, each 44 tall; under a divider Show
-	# tips again and Reduce motion (no other home until Settings); no Match log, no Back to Sin selection
+	# Stage 12h: How to play, Restart match, Return to main menu, Close in that order, each 44 tall; no Match log, no Back
+	# to Sin selection. Stage 12i: Show tips again, Reduce motion and the divider over them moved to the main menu's
+	# Settings sheet, so Close is last and there are four
 	await frames(2)
-	var order: Array = ["menu_rules", "menu_restart", "menu_main", "menu_close", "menu_tips", "menu_motion"]
+	var order: Array = ["menu_rules", "menu_restart", "menu_main", "menu_close"]
 	var ys: Array = order.map(func(k): return h.btn[k].get_global_rect().position.y if h.btn.has(k) else -1.0)
 	var sorted_ys: Array = ys.duplicate()
 	sorted_ys.sort()
 	var div: Array = h.game_menu.find_children("*", "TextureRect", true, false).filter(func(c): return c.has_meta("menu_divider"))
-	check("Menu in a match (Stage 12h): %s, in that order, 44 tall, a divider between Close and Show tips again, nothing else (%d buttons)" % [", ".join(order.map(func(k): return h.btn[k].text if h.btn.has(k) else "-")), acts()],
-		order.all(func(k): return can_tap(k)) and ys == sorted_ys and acts() == 6 and not can_tap("menu_log") and not can_tap("menu_sins")
+	check("Menu in a match (Stage 12i): %s, in that order, 44 tall, Close last, no divider, no Show tips again or Reduce motion, nothing else (%d buttons)" % [", ".join(order.map(func(k): return h.btn[k].text if h.btn.has(k) else "-")), acts()],
+		order.all(func(k): return can_tap(k)) and ys == sorted_ys and acts() == 4 and not can_tap("menu_log") and not can_tap("menu_sins")
+		and not h.btn.has("menu_tips") and not h.btn.has("menu_motion") and div.is_empty()
 		and h.btn.menu_rules.text == "How to play" and h.btn.menu_restart.text == "Restart match" and h.btn.menu_main.text == "Return to main menu" and h.btn.menu_close.text == "Close"
-		and order.all(func(k): return absf(h.btn[k].size.y - 44.0 * h.pt_k) < 1.0) and div.size() == 1
-		and div[0].get_global_rect().position.y > h.btn.menu_close.get_global_rect().end.y and div[0].get_global_rect().end.y < h.btn.menu_tips.get_global_rect().position.y)
+		and order.all(func(k): return absf(h.btn[k].size.y - 44.0 * h.pt_k) < 1.0))
 	# a tap outside the Menu does nothing; Close closes it
 	touch(Vector2(h.size.x * 0.5, 6.0 * h.pt_k), true)
 	await process_frame
@@ -1558,8 +1564,8 @@ func test_menus() -> void:
 ## is build/table_blockout/slot_sheet.md). The slot table gives the sheet's numbers at the three sizes; the menu's first
 ## child is the room; every room slot is built as a node of its name at its rect with its depth and blend, and no picture
 ## is missing; the tap areas sit at the ui_* rects, 44 points or more each way, below the screen's middle, in the safe
-## area, and at the same rect with or without a last match; a build without Test notes (the switch is set once per build)
-## has HOW TO PLAY and LAST MATCH centered as a pair and everything else where it was; the lettering (the title, PLAY,
+## area, and at the same rect with or without a last match and in a test or a release build (Stage 12i: the same three
+## links, HOW TO PLAY, LAST MATCH and SETTINGS, in both); the lettering (the title, PLAY,
 ## the three links over their rule and ornament) is painted pieces in room slots, each file with its mask and of its
 ## slot's shape with the bleed, and the version is live text at its place; the camera drifts a slot by its depth, pushes in by 1 minus its depth and shakes every depth alike; the Master's
 ## motion stays inside his motion box and his foot under the table's far edge; the clock stays at zero and no particle
@@ -1577,13 +1583,13 @@ func test_room() -> void:
 		"window_lust_front": [360.5, 96, 62, 212.252, 1, "add"], "chandelier": [136.5, 109, 120, 36, 0.8, "mix"], "fx_back": [0, 0, 393, 852, 0.7, "per effect"],
 		"ui_title": [16, 91, 361, 104.72, 1, "mix"],
 		"master": [-89, 170, 546, 546, 0.4, "mix"], "table_top": [0, 572, 393, 280, 0, "mix"], "table_light": [0, 572, 393, 280, 0, "add"],
-		"ui_play_label": [86.5, 708, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 756, 104, 20, 0, "mix"], "ui_last_match_label": [144.5, 756, 104, 20, 0, "mix"], "ui_test_notes_label": [283.225, 756, 104, 20, 0, "mix"],
+		"ui_play_label": [86.5, 708, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 756, 104, 20, 0, "mix"], "ui_last_match_label": [144.5, 756, 104, 20, 0, "mix"], "ui_settings_label": [283.225, 756, 104, 20, 0, "mix"],
 		"candle_left_body": [18.651, 412, 66.699, 190, 0, "mix"], "candle_left_flame": [36.702, 363.353, 30.29, 51.401, 0, "add"], "candle_left_glow": [7.33, 357.233, 91.787, 91.787, 0, "add"],
 		"candle_right_body": [330.549, 473, 50.902, 145, 0, "mix"], "candle_right_flame": [342.457, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.042, 431.205, 70.048, 70.048, 0, "add"],
 		"dice_five": [110, 612, 72, 72, 0, "mix"], "dice_two": [226, 630, 72, 72, 0, "mix"], "dice_skull": [172, 586, 72, 72, 0, "mix"],
 		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
 		"ui_play": [106.5, 704, 180, 48, 0, "mix"],   # Stage 11b: PLAY's gold frame alone (Room.PLAY_FRAME); until then the dice and the word
-		"ui_how_to_play": [16, 752, 116.67, 44, 0, "mix"], "ui_last_match_log": [132.67, 752, 133.83, 44, 0, "mix"], "ui_test_notes": [266.5, 752, 110.5, 44, 0, "mix"],   # Stage 12h: LAST MATCH centered
+		"ui_how_to_play": [16, 752, 116.67, 44, 0, "mix"], "ui_last_match_log": [132.67, 752, 133.83, 44, 0, "mix"], "ui_settings": [266.5, 752, 110.5, 44, 0, "mix"],   # Stage 12h: LAST MATCH centered; Stage 12i: SETTINGS in TEST NOTES' place
 		"ui_version": [96.5, 796, 200, 22, 0, "mix"]}
 	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 774), "link 1": Vector2(196.5, 774), "link 2": Vector2(335.225, 774), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
 	var t0: Dictionary = Room.layout(59.0, 34.0, 852.0)
@@ -1602,36 +1608,7 @@ func test_room() -> void:
 	check("room: the slot table gives the sheet's rects, depths and blends at 393 x 852 (49 slots, 21 anchors; %s)" % "; ".join(off.slice(0, 5)), off.is_empty() and t0.slots.size() == 49 and sheet.size() == 49
 		and t0.anchors.size() == 21 and anchors.size() == 21 and t0.motion.grow(0.01).encloses(mo) and t0.motion.size.x - mo.size.x < 1.0 and t0.motion.size.y - mo.size.y < 6.0
 		and t0.table_y == 572.0 and t0.mid == 426.0 and Room.slot_of(t0, "table_top").src == Room.ART + "table_top.png" and Room.slot_of(t0, "dice_five").turn == -14.0)
-	# a build without Test notes (Ben, 2026-11-30): the two links centered as a pair, the same gap between the words; no
-	# third link or anchor; every other slot as it was (the sheet's own line, from blockout_table.py)
-	var p0: Dictionary = Room.layout(59.0, 34.0, 852.0, false)
-	var pair_off := []
-	for name in sheet:
-		var sl: Dictionary = Room.slot_of(p0, name)
-		var w: Array = sheet[name]
-		if name == "ui_test_notes" or name == "ui_test_notes_label":
-			if not sl.is_empty():
-				pair_off.append("%s is there" % name)
-			continue
-		if name == "ui_how_to_play":
-			w = [57.775, 752, 142.875, 44]
-		elif name == "ui_last_match_log":
-			w = [200.65, 752, 134.575, 44]
-		elif name == "ui_how_to_play_label":
-			w = [77.213, 756, 104, 20]
-		elif name == "ui_last_match_label":
-			w = [215.938, 756, 104, 20]
-		if sl.is_empty() or absf(sl.rect.position.x - w[0]) > 0.01 or absf(sl.rect.position.y - w[1]) > 0.01 or absf(sl.rect.size.x - w[2]) > 0.01 or absf(sl.rect.size.y - w[3]) > 0.01:
-			pair_off.append("%s %s" % [name, str(sl.get("rect", "missing"))])
-	var pl0: Rect2 = Room.slot_of(p0, "ui_how_to_play").rect
-	var pl1: Rect2 = Room.slot_of(p0, "ui_last_match_log").rect
-	# centered: the pair's tap areas are as far from the left edge as from the right and meet between the words, the
-	# words 138.725 apart (the three-link row's spacing until Stage 12h centered LAST MATCH there; the pair is unchanged)
-	check("room, a build without Test notes: HOW TO PLAY and LAST MATCH centered as a pair, the words 138.725 apart, no third link, every other slot as it was (47 slots, 20 anchors; %s)" % "; ".join(pair_off.slice(0, 4)),
-		pair_off.is_empty() and p0.slots.size() == 47 and p0.anchors.size() == 20 and not p0.anchors.has("link 2")
-		and absf((pl0.position.x + pl1.end.x) / 2.0 - 196.5) < 0.001 and absf(pl0.end.x - pl1.position.x) < 0.001
-		and (p0.anchors["link 0"] - Vector2(129.213, 774)).length() < 0.01 and (p0.anchors["link 1"] - Vector2(267.938, 774)).length() < 0.01
-		and absf((p0.anchors["link 1"].x - p0.anchors["link 0"].x) - 138.725) < 0.01)
+	# Stage 12i: every build has the same three links (the release build's pair is gone): layout() has no switch for it
 	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top: grown
 	# past the sheet's to take in the dice at rest, turned, since 2026-12-03), the
 	# three links (w, w, w, h, top), the wicks (left, right), the crown, the title's bottom
@@ -1644,7 +1621,7 @@ func test_room() -> void:
 		var play: Rect2 = Room.slot_of(tb, "ui_play").rect
 		var l0: Rect2 = Room.slot_of(tb, "ui_how_to_play").rect
 		var l1: Rect2 = Room.slot_of(tb, "ui_last_match_log").rect
-		var l2: Rect2 = Room.slot_of(tb, "ui_test_notes").rect
+		var l2: Rect2 = Room.slot_of(tb, "ui_settings").rect
 		var got := [tb.table_y * u, play.size.x * u, play.size.y * u, play.position.y * u, l0.size.x * u, l1.size.x * u, l2.size.x * u, l0.size.y * u, l0.position.y * u,
 			tb.anchors["wick left"].y * u, tb.anchors["wick right"].y * u, tb.anchors["crown"].y * u, Room.slot_of(tb, "ui_title").rect.end.y * u]
 		var diff := []
@@ -1655,7 +1632,7 @@ func test_room() -> void:
 		# screen's middle and above the safe bottom; the left flame is above the middle (the right one may be below: Ben,
 		# 2026-11-30); the title ends above the Master's eyes; the links meet without a gap or an overlap
 		var rules := []
-		for nm in ["ui_play", "ui_how_to_play", "ui_last_match_log", "ui_test_notes"]:
+		for nm in ["ui_play", "ui_how_to_play", "ui_last_match_log", "ui_settings"]:
 			var r: Rect2 = Room.slot_of(tb, nm).rect
 			if r.size.x * u < 44.0 or r.size.y * u < 44.0 or r.position.y < tb.mid or r.end.y > d.h / u - d.b / u + 0.001 or r.position.x < 0.0 or r.end.x > 393.0:
 				rules.append("%s %s" % [nm, str(r)])
@@ -1669,14 +1646,6 @@ func test_room() -> void:
 			rules.append("the links do not meet")
 		if Room.slot_of(tb, "ui_title").rect.position.y < d.t / u or Room.slot_of(tb, "ui_version").rect.end.y > d.h / u - d.b / u + 0.001:
 			rules.append("the title or the version outside the safe area")
-		# the same rules for the two links of a build without Test notes
-		var tp: Dictionary = Room.layout(d.t / u, d.b / u, d.h / u, false)
-		for nm in ["ui_how_to_play", "ui_last_match_log"]:
-			var r: Rect2 = Room.slot_of(tp, nm).rect
-			if r.size.x * u < 44.0 or r.size.y * u < 44.0 or r.position.y < tp.mid or r.end.y > d.h / u - d.b / u + 0.001 or r.position.x < 0.0 or r.end.x > 393.0:
-				rules.append("without Test notes: %s %s" % [nm, str(r)])
-		if absf(Room.slot_of(tp, "ui_how_to_play").rect.end.x - Room.slot_of(tp, "ui_last_match_log").rect.position.x) > 0.001:
-			rules.append("without Test notes: the links do not meet")
 		check("room at %s: the sheet's numbers for this size (%s), every tap area 44 points or more, below the middle, in the safe area, every die inside Play's (%s)" % [device, "; ".join(diff), "; ".join(rules)], diff.is_empty() and rules.is_empty())
 	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
@@ -1723,7 +1692,7 @@ func test_room() -> void:
 			and room.rigs.ui_title.get_index() < room.rigs.master.get_index() and room.rigs.ui_play_label.get_index() > room.rigs.table_top.get_index()
 			and room.rigs.ui_play_label.get_index() < room.rigs.table_light.get_index() and room.rigs.table_light.get_index() < room.rigs.dice_five.get_index()
 			and room.rigs.ui_how_to_play_label.get_index() == room.rigs.fx_room_top.get_index() + 1 and room.rigs.ui_last_match_label.get_index() == room.rigs.fx_room_top.get_index() + 2
-			and room.rigs.ui_test_notes_label.get_index() == room.rigs.fx_room_top.get_index() + 3 and room.rigs.ui_test_notes_label.get_index() == room.stage.get_child_count() - 1)
+			and room.rigs.ui_settings_label.get_index() == room.rigs.fx_room_top.get_index() + 3 and room.rigs.ui_settings_label.get_index() == room.stage.get_child_count() - 1)
 		var out := []
 		var ms: Control = room.nodes.master
 		var edge: float = room.table.table_y
@@ -1741,7 +1710,7 @@ func test_room() -> void:
 		check("room at %s: the Master's sway, breath and rise stay inside his motion box %s, his foot 100 points or more under the table's far edge (%s)" % [device, str(room.table.motion), "; ".join(out)], out.is_empty())
 		var ui_bad := []
 		var o: Vector2 = h.global_position
-		for pair in [["play", "ui_play"], ["main_rules", "ui_how_to_play"], ["last_log", "ui_last_match_log"], ["notes", "ui_test_notes"]]:
+		for pair in [["play", "ui_play"], ["main_rules", "ui_how_to_play"], ["last_log", "ui_last_match_log"], ["settings", "ui_settings"]]:
 			var r: Rect2 = Room.slot_of(want, pair[1]).rect
 			if not h.btn.has(pair[0]):
 				ui_bad.append("no %s" % pair[0])
@@ -1753,12 +1722,12 @@ func test_room() -> void:
 				ui_bad.append("%s under 44 points, outside the safe area or above the middle" % pair[0])
 			if not (h.btn[pair[0]].get_theme_stylebox("normal") is StyleBoxEmpty):
 				ui_bad.append("%s has a box" % pair[0])
-		check("room at %s: Play's tap area, How to play, Last match and Test notes at their rects, 44 points or more, in the safe area, below the middle, no boxes; Last match off with no last match; no tap area has words of its own (%s)" % [device, "; ".join(ui_bad)],
-			ui_bad.is_empty() and h.btn.last_log.disabled and h.btn.play.text == "" and h.btn.main_rules.text == "" and h.btn.last_log.text == "" and h.btn.notes.text == "")
+		check("room at %s: Play's tap area, How to play, Last match and Settings at their rects, 44 points or more, in the safe area, below the middle, no boxes; Last match off with no last match; no tap area has words of its own (%s)" % [device, "; ".join(ui_bad)],
+			ui_bad.is_empty() and h.btn.last_log.disabled and h.btn.play.text == "" and h.btn.main_rules.text == "" and h.btn.last_log.text == "" and h.btn.settings.text == "")
 		# the lettering (Ben, 2026-11-30: "A, gilded"): painted pieces in the room's slots. Each piece's picture is its
 		# slot's rect with the bleed, its file has that shape, and its mask is a file of the same size beside it
 		var letter_bad := []
-		var link_keys := ["main_rules", "last_log", "notes"]
+		var link_keys := ["main_rules", "last_log", "settings"]
 		for nm in ["ui_title", "ui_play_label"] + Room.LABELS:
 			var sl: Dictionary = Room.slot_of(room.table, nm)
 			if not room.letters.has(nm) or sl.is_empty():
@@ -1835,21 +1804,19 @@ func test_room() -> void:
 		check("room at %s: the title, PLAY and the three links are painted pieces in their slots, each picture its slot's rect with the bleed, its file that shape, its mask beside it, lit by the lettering's shader; the links centered on their anchors over the rule and ornament (the off link dimmed, with none); the version live text at its place (%s)" % [device, "; ".join(letter_bad.slice(0, 4))],
 			letter_bad.is_empty() and room.letters.size() == 5 and Room.LINK_OFF_DIM < 1.0 and Room.LINK_OFF_DIM > 0.0 and Room.LETTER_BLEED > 0.0)
 		# nothing moves between states (requirement 46): every tap area and every piece of lettering has the same rect with
-		# or without a last match. Test notes is a switch of the build (set here as a build sets it, before the menu is
-		# drawn): on, three links; off, the two centered as a pair, and Play, the title and the version where they were
+		# or without a last match, and (Stage 12i) in a test build and a release build alike: the same three links in both
 		var moved := []
 		var first := {}
-		var first_pair := {}
 		for st in [[false, true], [true, true], [false, false], [true, false]]:
 			TableScreen.test_notes = st[1]
 			h.last_log = h.log if st[0] else null
 			h._refresh()
 			await frames()
-			var want_b: Dictionary = Room.layout(d.t / u, d.b / u, tall_of(device) / kp, st[1])
+			var want_b: Dictionary = Room.layout(d.t / u, d.b / u, tall_of(device) / kp)
 			# a painted piece's rect is where its picture is drawn, in the room's own pixels
 			var now := {"title": h.room.letters.ui_title.pic.get_global_rect(), "PLAY": h.room.letters.ui_play_label.pic.get_global_rect(), "version": h.menu_version.get_global_rect()}
 			var key_i := 0
-			for key in ["play", "main_rules", "last_log", "notes"]:
+			for key in ["play", "main_rules", "last_log", "settings"]:
 				if h.btn.has(key):
 					now["tap " + key] = h.btn[key].get_global_rect()
 				if key != "play":
@@ -1858,37 +1825,26 @@ func test_room() -> void:
 					key_i += 1
 			if first.is_empty():
 				first = now
-			if not st[1] and first_pair.is_empty():
-				first_pair = now
-			# against the same build's first state: everything; against the other build: all but the links
-			var base: Dictionary = first if st[1] else first_pair
-			for key in ["tap play", "tap main_rules", "tap last_log", "word main_rules", "word last_log", "title", "PLAY", "version"] + (["tap notes", "word notes"] if st[1] else []):
-				if not now.has(key) or (now[key].position - base[key].position).length() > 0.01 or (now[key].size - base[key].size).length() > 0.01:
-					moved.append("%s: %s is %s, was %s" % [str(st), key, str(now.get(key, "missing")), str(base[key])])
-			for key in ["tap play", "title", "PLAY", "version"]:
-				if (now[key].position - first[key].position).length() > 0.01 or (now[key].size - first[key].size).length() > 0.01:
-					moved.append("%s: %s differs between the two builds" % [str(st), key])
-			if now.has("tap notes") != st[1] or h.room.letters.has("ui_test_notes_label") != st[1] or h.btn.last_log.disabled == st[0] or h.room.letters.ui_last_match_label.rule.visible != st[0] or h.room.links_off.has("ui_last_match_label") == st[0] or can_tap("last_log") != st[0]:
+			for key in ["tap play", "tap main_rules", "tap last_log", "tap settings", "word main_rules", "word last_log", "word settings", "title", "PLAY", "version"]:
+				if not now.has(key) or (now[key].position - first[key].position).length() > 0.01 or (now[key].size - first[key].size).length() > 0.01:
+					moved.append("%s: %s is %s, was %s" % [str(st), key, str(now.get(key, "missing")), str(first[key])])
+			if h.room.letters.has("ui_test_notes_label") or h.btn.has("notes") or h.btn.last_log.disabled == st[0] or h.room.letters.ui_last_match_label.rule.visible != st[0] or h.room.links_off.has("ui_last_match_label") == st[0] or can_tap("last_log") != st[0] or not can_tap("settings"):
 				moved.append("%s: the wrong links are on" % str(st))
-			# each link's tap area at this build's rect, its word centered on this build's anchor, the room laid out the same
-			var link_keys_b := ["main_rules", "last_log", "notes"]
-			for i in (3 if st[1] else 2):
+			# each link's tap area at its rect, its word centered on its anchor
+			var link_keys_b := ["main_rules", "last_log", "settings"]
+			for i in 3:
 				var lr: Rect2 = Room.slot_of(want_b, Room.LINKS[i]).rect
 				var lg: Rect2 = now["tap " + link_keys_b[i]]
 				if (lg.position - lr.position * kp).length() > 1.0 or (lg.size - lr.size * kp).length() > 1.0 or absf(now["word " + link_keys_b[i]].get_center().x / h.room.stage.scale.x - want_b.anchors["link %d" % i].x) > 0.01:
 					moved.append("%s: link %d at %s, not %s" % [str(st), i, str(lg), str(Rect2(lr.position * kp, lr.size * kp))])
 				if lg.size.x < 44.0 * kp - 0.5 or lg.size.y < 44.0 * kp - 0.5 or not Rect2(o, h.size).grow(0.5).encloses(lg):
 					moved.append("%s: link %d under 44 points or outside the safe area" % [str(st), i])
-			if h.room.notes != st[1] or Room.slot_of(h.room.table, "ui_test_notes").is_empty() == st[1]:
-				moved.append("%s: the room's own table is the other build's" % str(st))
-			if not st[1]:
-				var pair_mid: float = (now["tap main_rules"].position.x + now["tap last_log"].end.x) / 2.0
-				if absf(pair_mid - 1080.0 / 2.0) > 1.0:
-					moved.append("%s: the pair is centered on %.1f, not the screen's middle" % [str(st), pair_mid])
+			if Room.slot_of(h.room.table, "ui_settings").is_empty() or not Room.slot_of(h.room.table, "ui_test_notes").is_empty():
+				moved.append("%s: the room's table has no SETTINGS link, or has TEST NOTES" % str(st))
 		TableScreen.test_notes = true
 		h.last_log = null
 		h._refresh()
-		check("room at %s: with or without a last match nothing moves, in a build with Test notes (three links) and in one without (HOW TO PLAY and LAST MATCH centered as a pair on the screen's middle, the same two pieces; Play, the title and the version where they were); Last match is on only with a last match, Test notes there only when on (%s)" % [device, "; ".join(moved.slice(0, 3))], moved.is_empty())
+		check("room at %s: with or without a last match, in a test build and a release build, nothing moves: the same three links, HOW TO PLAY, LAST MATCH and SETTINGS (Stage 12i), Play, the title and the version where they were; Last match is on only with a last match; no Test notes link (%s)" % [device, "; ".join(moved.slice(0, 3))], moved.is_empty())
 		var marks_bad := []
 		for name in room.marks:
 			if (room.anchor_at(name) - room.table.anchors[name] * room.k).length() > 0.5:
@@ -1951,7 +1907,7 @@ func test_room() -> void:
 	# the camera's rule: the drift by depth (the table and what stands on it do not drift, the arcade most)
 	var c_mid := Vector2(Room.W / 2.0, room.size.y / room.k / 2.0)
 	var still_rigs := true
-	for nm in ["table_top", "table_light", "ui_play_label", "ui_how_to_play_label", "ui_last_match_label", "ui_test_notes_label", "candle_left_body", "candle_right_flame", "dice_five", "dice_two", "dice_skull", "fx_front", "fx_room_top"]:
+	for nm in ["table_top", "table_light", "ui_play_label", "ui_how_to_play_label", "ui_last_match_label", "ui_settings_label", "candle_left_body", "candle_right_flame", "dice_five", "dice_two", "dice_skull", "fx_front", "fx_room_top"]:
 		still_rigs = still_rigs and room.rigs[nm].position == Vector2.ZERO and room.rigs[nm].scale == Vector2.ONE
 	check("room, the drift: a depth 0 slot does not move (the table, and PLAY and the links on it), a depth 1 slot moves by the whole drift %s (the arcade, and the title with it), the Master by 0.4 of it" % str(room.cam),
 		still_rigs and room.cam.length() > 1.0 and (room.rigs.back.position - room.cam).length() < 0.0001 and (room.rigs.window_pride_glass.position - room.cam).length() < 0.0001
@@ -2084,7 +2040,7 @@ func test_press() -> void:
 	h._refresh()
 	await frames(4)
 	var room = h.room
-	var things := [["play", "ui_play"], ["main_rules", "ui_how_to_play"], ["last_log", "ui_last_match_log"], ["notes", "ui_test_notes"]]
+	var things := [["play", "ui_play"], ["main_rules", "ui_how_to_play"], ["last_log", "ui_last_match_log"], ["settings", "ui_settings"]]
 	var rest := [1.0, 1.0, 0.0]
 	var same := func(a: Array, b: Array) -> bool: return absf(a[0] - b[0]) < 0.0001 and absf(a[1] - b[1]) < 0.0001 and absf(a[2] - b[2]) < 0.0001
 	var away: Vector2 = h.global_position + Vector2(8, 8)   # off every tap area
@@ -2248,7 +2204,7 @@ func test_motion() -> void:
 	var lettering := func() -> Array:
 		# what is drawn: each painted piece's own alpha (its material's), a link's rule, the version line; "PLAY" last
 		return [room.letters.ui_title.mat.get_shader_parameter("alpha"), room.letters.ui_how_to_play_label.mat.get_shader_parameter("alpha"), room.letters.ui_last_match_label.mat.get_shader_parameter("alpha"),
-			room.letters.ui_test_notes_label.mat.get_shader_parameter("alpha"), room.letters.ui_how_to_play_label.rule.modulate.a, h.menu_version.modulate.a, room.letters.ui_play_label.mat.get_shader_parameter("alpha")]
+			room.letters.ui_settings_label.mat.get_shader_parameter("alpha"), room.letters.ui_how_to_play_label.rule.modulate.a, h.menu_version.modulate.a, room.letters.ui_play_label.mat.get_shader_parameter("alpha")]
 	var lights := func() -> Array:
 		return [room.glow_mats[0].get_shader_parameter("level"), room.glow_mats[1].get_shader_parameter("level"), room.table_mat.get_shader_parameter("level0"), room.table_mat.get_shader_parameter("level1"),
 			room.master_mat.get_shader_parameter("level0"), room.master_mat.get_shader_parameter("level1"), room.master_mat.get_shader_parameter("own"), room.table_mat.get_shader_parameter("dice_on"),
@@ -2690,7 +2646,8 @@ func test_bought_die() -> void:
 	check("on the buyer's next turn it is a die like the others: no mark, and 4 dice to roll", ghosts.is_empty() and h.btn.roll.text == "Roll 4 dice")
 
 
-## Test notes (0.28.1): on the main menu and the pass page; the card shows docs/what-to-test.md, Close only; nothing changes.
+## Test notes (0.28.1): the card shows docs/what-to-test.md, Close only; nothing changes. Since Stage 12i it is a row of the
+## main menu's Settings sheet in a test build (Open), and Close comes back to the sheet; a release build has no such row.
 ## Since Stage 7c the card draws the file's lines by their shape (TableScreen.notes_items): the first line a heading, a
 ## line ending ":" a label, a "- " line a bullet with its lead phrase apart. Every word of the file is on the card.
 func test_notes() -> void:
@@ -2698,8 +2655,10 @@ func test_notes() -> void:
 	h.main_menu.visible = true
 	h._refresh()
 	var file := FileAccess.get_file_as_string("res://docs/what-to-test.md").strip_edges()
-	check("the main menu has Test notes", can_tap("notes"))
-	tap("notes")
+	check("Stage 12i: the main menu has SETTINGS and no Test notes link", can_tap("settings") and not h.btn.has("notes"))
+	tap("settings")
+	check("Stage 12i: Settings (a test build) has the Test notes row, Open", can_tap("set_notes") and h.btn.set_notes.text == "Open")
+	tap("set_notes")
 	var items: Array = TableScreen.notes_items(file)
 	var drawn: Array = h.notes_list.get_children().filter(func(c): return c.has_meta("note"))
 	var seen := " ".join(_seen(h.notes_list)).replace(" ", " ")   # Stage 11a: each note's last two words are joined (no_widow)
@@ -2729,16 +2688,20 @@ A sentence.
 		parsed.map(func(it): return it.kind) == ["head", "label", "line", "item", "item", "item"] and parsed[3].lead == "Check" and parsed[3].words == "the words"
 		and str(parsed[4].get("lead", "")) == "" and str(parsed[5].get("lead", "")) == "" and parsed[1].words == "Setup")
 	tap("notes_close")
-	check("Close goes back to the main menu", not h.notes_card.visible and can_tap("play"))
+	check("Close goes back to the Settings sheet (Stage 12i), and Done to the main menu", not h.notes_card.visible and h.settings_card.visible and can_tap("settings_done"))
+	tap("settings_done")
+	check("Done: the main menu", not h.settings_card.visible and can_tap("play"))
 	await screen([4, 5, 1])
 	tap("ready")
 	tap("roll")
 	tap("pass")
-	check("Phase B: the pass page has no Test notes (the main menu has them)", not can_tap("notes") and can_tap("ready"))
+	check("Phase B: the pass page has no Test notes (the main menu's Settings has them)", not can_tap("notes") and not can_tap("set_notes") and can_tap("ready"))
 	h.test_notes = false
 	h.main_menu.visible = true
 	h._refresh()
-	check("the switch off: no Test notes on the main menu", not can_tap("notes") and can_tap("play"))
+	tap("settings")
+	check("the switch off (a release build): SETTINGS on the main menu, and no Test notes row in Settings", h.settings_card.visible and not can_tap("set_notes") and can_tap("set_motion") and can_tap("set_tips") and can_tap("settings_done"))
+	tap("settings_done")
 	h.test_notes = true
 
 

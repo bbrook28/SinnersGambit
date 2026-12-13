@@ -326,14 +326,18 @@ func test_stage12b_centered() -> void:
 			await _settle()
 			sweep.call("Awakening card", h.awaken_card, [""])
 		TableScreen.rules_over = {"abilities_round": 1}
-		# Test notes (from the main menu)
+		# Test notes (from the main menu's Settings sheet since Stage 12i)
 		h.main_menu.visible = true
 		h._refresh()
-		if can_tap("notes"):
-			tap("notes")
+		if can_tap("settings"):
+			tap("settings")
+			await _settle()
+			sweep.call("Settings", h.settings_card, ["Settings", "Done"])
+			tap("set_notes")
 			await _settle()
 			sweep.call("Test notes", h.notes_card, ["Test notes", "Close"], ["-"])
 			tap("notes_close")
+			tap("settings_done")
 		# the practice's coach card
 		await table_at(dev, 0, [6, 5, 4])
 		h.start_practice()

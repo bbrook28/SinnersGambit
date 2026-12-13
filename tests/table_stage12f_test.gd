@@ -15,6 +15,7 @@ func _initialize() -> void:
 		test_stage12h_reduce,
 		test_stage12h_save,
 		test_stage12i_return,
+		test_stage12i_settings,
 	])
 
 
@@ -654,4 +655,120 @@ func test_stage12i_return() -> void:
 	TableScreen.rules_over = {"abilities_round": 1}
 	MatchSave.clear()
 	MatchSave.path = path_was
+	TableScreen.fake_device = ""
+
+
+## Stage 12i: SETTINGS, the main menu's third link (in every build), opens the Settings sheet (mockup C). Real taps on the
+## iPhone: the sheet's rows (Reduce motion, Show tips again, Test notes in a test build, the LATER rows with no control),
+## Done in the gold frame; a tap outside does nothing; Reduce motion saved and shown both ways; Test notes opens over the
+## sheet and its Close comes back to it; Show tips again clears [prompts] and closes the sheet. Its place on each phone
+## (from 8 pt in, standing on the safe bottom, reaching the screen's foot, under the title and the Master's eyes; on the
+## SE it is only laid out, with its controls 44 pt and inside the screen). With motion on it rises and goes back down.
+func test_stage12i_settings() -> void:
+	TableScreen.fake_device = "iphone"
+	await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
+	h.main_menu.visible = true
+	h._refresh()
+	await process_frame
+	check("12i the main menu's links: How to play, Last match, Settings; no Test notes link (a test build)",
+		can_tap("main_rules") and h.btn.has("last_log") and can_tap("settings") and not h.btn.has("notes") and h.btn.settings.get_meta("words") == "SETTINGS")
+	await _tap_at(_mid(h.btn.settings))
+	await process_frame
+	check("12i a tap on SETTINGS opens the sheet over the main menu", h.settings_card.visible and h.main_menu.visible and can_tap("set_motion") and can_tap("set_tips") and can_tap("set_notes") and can_tap("settings_done"))
+	var k: float = h.pt_k
+	var sizes := {"set_motion": Vector2(72, 44), "set_tips": Vector2(88, 44), "set_notes": Vector2(88, 44)}
+	var bad := []
+	for key in sizes:
+		if (h.btn[key].get_global_rect().size / k - sizes[key]).length() > 0.6:
+			bad.append("%s %s" % [key, str(h.btn[key].get_global_rect().size / k)])
+	var later: Array = h.settings_card.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("later")).map(func(l): return l.text)
+	check("12i the rows: the switch 72 x 44 saying Off, Show and Open 88 x 44, Done in the gold frame, Sound, Music and Restore purchases with no control; 4 controls to tap (%s; later %s; tappable %s)" % ["; ".join(bad), str(later), str(h.btn.keys().filter(func(b): return can_tap(b)))],
+		bad.is_empty() and h.btn.set_motion.text == "Off" and h.btn.set_tips.text == "Show" and h.btn.set_notes.text == "Open" and h.btn.settings_done.get_meta("kind") == "main"
+		and later == ["Sound", "Music", "Restore purchases"] and h.btn.keys().filter(func(b): return can_tap(b)).size() == 4)
+	# a tap on the dim above the sheet does nothing
+	var dim_at := Vector2(h.size.x * 0.5, h.global_position.y + 40.0 * k)
+	await _tap_at(dim_at)
+	await process_frame
+	check("12i a tap outside the sheet leaves it up and the main menu under it", h.settings_card.visible and h.main_menu.visible and not h.confirm_card.visible)
+	# Reduce motion both ways, saved
+	await _tap_at(_mid(h.btn.set_motion))
+	await process_frame
+	var c := ConfigFile.new()
+	var saved_on: bool = c.load(TableScreen.settings_path) == OK and bool(c.get_value("motion", "reduce", false))
+	check("12i Reduce motion On: saved (%s), held (%s), the pill says On, lit" % [str(saved_on), str(h.reduce_motion)], saved_on and h.reduce_motion and h.btn.set_motion.text == "On" and h.btn.set_motion.get_meta("kind") == "chosen" and h.settings_card.visible)
+	await _tap_at(_mid(h.btn.set_motion))
+	await process_frame
+	c = ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	check("12i ... and Off again: saved, the pill says Off", not bool(c.get_value("motion", "reduce", true)) and not h.reduce_motion and h.btn.set_motion.text == "Off")
+	# Test notes over the sheet; its Close comes back to the sheet
+	await _tap_at(_mid(h.btn.set_notes))
+	await process_frame
+	check("12i Test notes opens over the sheet", h.notes_card.visible and h.settings_card.visible and h.notes_card.get_index() > h.settings_card.get_index())
+	await _tap_at(_mid(h.btn.notes_close))
+	await process_frame
+	check("12i its Close comes back to the sheet", not h.notes_card.visible and h.settings_card.visible and can_tap("set_notes"))
+	# Show tips again: [prompts] cleared and the sheet closed
+	c = ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	c.set_value("prompts", "roll", true)
+	c.save(TableScreen.settings_path)
+	h.tips_seen = {"roll": true}
+	await _tap_at(_mid(h.btn.set_tips))
+	await process_frame
+	c = ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	check("12i Show tips again: [prompts] cleared, the sheet closed, the main menu up", not c.has_section("prompts") and h.tips_seen.is_empty() and not h.settings_card.visible and h.main_menu.visible and can_tap("play"))
+	await _tap_at(_mid(h.btn.settings))
+	await process_frame
+	await _tap_at(_mid(h.btn.settings_done))
+	await process_frame
+	check("12i Done closes the sheet", not h.settings_card.visible and can_tap("play"))
+	# its place on each phone, in a test build (with Test notes, 510 pt) and a release build (444 pt)
+	for dev in ["iphone", "iphone_max", "se"]:
+		for notes in [true, false]:
+			TableScreen.fake_device = dev
+			TableScreen.test_notes = notes
+			await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(dev))
+			h.main_menu.visible = true
+			h._refresh()
+			tap("settings")
+			await frames(2)
+			var d: Dictionary = TableScreen.DEVICES[dev]
+			var kk: float = h.pt_k
+			var panel: Control = h.settings_sheet.get_child(0)
+			var pr: Rect2 = panel.get_global_rect()
+			var foot: float = h.global_position.y + h.size.y + h.safe_b
+			var want_h: float = 510.0 if notes else 444.0
+			var top_pt: float = (pr.position.y - (h.global_position.y - h.safe_t)) / kk   # from the screen's top, points
+			var room = h.room
+			var title_end: float = (preload("res://ui/room.gd").slot_of(room.table, "ui_title").rect.end.y * room.k + room.get_global_rect().position.y - (h.global_position.y - h.safe_t)) / kk
+			var eyes: float = (room.table.anchors["eye socket L"].y * room.k + room.get_global_rect().position.y - (h.global_position.y - h.safe_t)) / kk
+			var out: Array = []
+			_walk(h.settings_card, Rect2(h.global_position, h.size), h.pt(44) - 1.0, out)
+			var lw: float = (h.size.x + h.safe_l + h.safe_r) / kk   # the screen's width in layout points (the larger phones' cards are zoomed, _frames)
+			var at_size: bool = absf(pr.position.x / kk - 8.0) < 0.6 and absf(pr.size.x / kk - (lw - 16.0)) < 0.6 and absf((h.global_position.y + h.size.y - pr.position.y) / kk - want_h) < 0.6 and absf(pr.end.y - foot) < 1.0
+			var under: bool = dev == "se" or (top_pt > title_end and top_pt > eyes)
+			var dk: float = d.w / lw   # device points a layout point
+			print("12i SHEET %s %s: height %.1f layout pt (%.1f device pt), its top %.1f device pt from the screen's top; the title ends at %.1f, the Master's eyes at %.1f; screen %.0f device pt" % [dev, "test build" if notes else "release build", want_h, want_h * dk, top_pt * dk, title_end * dk, eyes * dk, d.h])
+			check("12i %s, %s: the sheet from 8 pt in, %d pt over the safe bottom, to the screen's foot%s; every control 44 pt and inside the screen, nothing cut (%s)" % [dev, "test build" if notes else "release build", int(want_h), "" if dev == "se" else ", its top under the title and the Master's eyes", ", ".join(out)],
+				at_size and under and out.is_empty() and h.btn.has("set_notes") == notes)
+	TableScreen.test_notes = true
+	# with motion on: it rises from the foot, then goes back down on Done
+	TableScreen.fake_device = "iphone"
+	await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
+	h.animate = true
+	h.main_menu.visible = true
+	h._refresh()
+	tap("settings")
+	await process_frame
+	var y0: float = h.settings_sheet.position.y
+	var home: float = y0
+	await _game_wait(h.SHEET_IN_S + 0.1)
+	home = h.settings_sheet.position.y
+	check("12i with motion on the sheet rises from the screen's foot (from %.0f to %.0f px)" % [y0, home], y0 > home + 100.0)
+	tap("settings_done")
+	check("12i Done: it goes down first (still up while it goes)", h.settings_card.visible and h.settings_closing)
+	await _game_wait(h.SHEET_OUT_S + 0.1)
+	check("12i ... then it is gone", not h.settings_card.visible and not h.settings_closing)
 	TableScreen.fake_device = ""

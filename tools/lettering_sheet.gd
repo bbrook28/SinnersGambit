@@ -23,7 +23,7 @@ const GROUND := Color("14100c")   # the flat ground of the reference pictures
 const INK := Color("efe6d2")
 const TITLE := ["SINNERS'", "GAMBIT"]
 const CAP_EM := 0.70              # the height of Cinzel's capitals, in ems (measured from assets/fonts/Cinzel.ttf)
-const LINK_WORDS := {"how_to_play": "HOW TO PLAY", "last_match": "LAST MATCH", "test_notes": "TEST NOTES"}
+const LINK_WORDS := {"how_to_play": "HOW TO PLAY", "last_match": "LAST MATCH", "settings": "SETTINGS"}   # Stage 12i: SETTINGS in TEST NOTES' place
 
 var vp: SubViewport
 var h
@@ -107,7 +107,7 @@ func _refs() -> void:
 	h.pt_on = true
 	h.pt_k = (h.size.x + h.safe_l + h.safe_r) / Room.W
 	var k: float = h.pt_k
-	var tbl: Dictionary = Room.layout(h.safe_t / k, h.safe_b / k, (h.size.y + h.safe_t + h.safe_b) / k, true)
+	var tbl: Dictionary = Room.layout(h.safe_t / k, h.safe_b / k, (h.size.y + h.safe_t + h.safe_b) / k)
 	var o: Vector2 = Vector2(h.safe_l, h.safe_t) / k
 	var at := func(name: String) -> Rect2:
 		var r: Rect2 = Room.slot_of(tbl, name).rect

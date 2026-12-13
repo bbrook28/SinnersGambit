@@ -93,12 +93,31 @@ func _all() -> void:
 	flow = "main"
 	await _screen([], dev, true)
 	await _shot("a01_main_menu")
-	tap("notes")
+	# Stage 12i: SETTINGS opens the Settings sheet; Test notes is its row in a test build (Close comes back to the sheet)
+	tap("settings")
+	await _shot("a01s_settings")
+	tap("set_motion")
+	await _shot("a01t_settings_reduce_on")
+	tap("set_motion")
+	tap("set_notes")
 	await _shot("a02_test_notes_top")
 	if h.notes_scroll != null:
 		h.notes_scroll.scroll_vertical = 100000
 	await _shot("a03_test_notes_end")
 	tap("notes_close")
+	tap("settings_done")
+	# the release build: the same three links on the main menu, and Settings without the Test notes row
+	TableScreen.test_notes = false
+	h._refresh()
+	await _shot("a01r_main_menu_release")
+	tap("settings")
+	await _shot("a01u_settings_release")
+	tap("set_motion")
+	await _shot("a01v_settings_release_reduce_on")
+	tap("set_motion")
+	tap("settings_done")
+	TableScreen.test_notes = true
+	h._refresh()
 	tap("main_rules")
 	await _shot("a04_how_to_play_1")
 	for i in 12:
@@ -594,7 +613,7 @@ func _shot(name: String) -> void:
 	_walk(h, 1.0, false, "", items)
 	var d: Dictionary = TableScreen.DEVICES[dev]
 	var cover := -1   # the topmost full-screen card or page that is up: layers under it are covered
-	for ov in [h.howto, h.sin_card, h.seat_card, h.ledger_card, h.log_card, h.pick_card, h.main_menu, h.game_menu, h.confirm_card, h.notes_card, h.rules_page]:
+	for ov in [h.howto, h.sin_card, h.seat_card, h.ledger_card, h.log_card, h.pick_card, h.main_menu, h.game_menu, h.settings_card, h.confirm_card, h.notes_card, h.rules_page]:
 		if ov != null and ov.visible and ov.get_parent() == h:
 			cover = maxi(cover, ov.get_index())
 	var info := {"shot": name, "flow": flow, "device": dev, "cover": cover, "size": [img.get_width(), img.get_height()], "pt": [d.w, d.h], "safe": [d.t, d.b, d.l, d.r],

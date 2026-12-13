@@ -249,8 +249,14 @@ func test_tips() -> void:
 	tap("ready")
 	await process_frame
 	check("a tip shows once a phone", h.tip_key != "roll")
-	tap("menu")
-	tap("menu_tips")
+	# Stage 12i: Show tips again is in the main menu's Settings sheet; it closes the sheet
+	h.main_menu.visible = true
+	h._refresh()
+	tap("settings")
+	tap("set_tips")
+	check("Show tips again closes the Settings sheet", not h.settings_card.visible)
+	h.main_menu.visible = false
+	h._refresh()
 	await process_frame
 	await process_frame
 	await process_frame

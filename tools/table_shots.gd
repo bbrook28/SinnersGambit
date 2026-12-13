@@ -277,9 +277,11 @@ func _confirm() -> void:
 ## the pass page has none), then the main menu itself, as the app opens on it.
 func _notes() -> void:
 	await _screen([], "", true)
-	tap("notes")
+	tap("settings")   # Stage 12i: Test notes is a row of the Settings sheet
+	tap("set_notes")
 	await _shot("12_test_notes")
 	tap("notes_close")
+	tap("settings_done")
 	await _shot("13_main_menu")
 
 

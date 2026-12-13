@@ -107,6 +107,8 @@ const HOWTO := [
 @export var ANIM_FLASH := 0.5    # and flash gold (gained) or red (lost) back to plain
 @export var ANIM_PURG_STEP := 0.15  # Purgatory: each low die lit red, one after another
 @export var ANIM_CARD := 0.18    # a card (How to play, a Sin, the match log, the picker) fades in and rises
+@export var SHEET_IN_S := 0.30   # Stage 12i: the Settings sheet rises from the screen's foot (its dim fades in), easing out
+@export var SHEET_OUT_S := 0.22  # ... and on Done goes back down (its dim fades out), easing in; Reduce Motion: fades only
 ## Stage 10d (Ben's card "As proposed (Rec.)", after 10c): the Notice motion, for layout A's cards (the target card, the
 ## Hubris card, the seat card, the ledger card): a 0.22 s fade with a 24 pt rise, easing out, and a 0.14 s fade out;
 ## Reduce Motion keeps the fades and drops the rise; still or headless, nothing moves.
@@ -427,7 +429,7 @@ var menu_version: Label         # the version, beneath the links
 var menu_block: Control         # lies over the menu while the camera pushes in on Play: no second tap
 var skip_tap := false           # a touch skipped the room's entrance: the rest of that touch, to its release, reaches nothing
 var skip_downs := 0             # ... the pointer presses of that touch not yet released (a phone's touch and its emulated mouse press)
-var game_menu: Control          # How to play, Restart match, Return to main menu, Close (Stage 12h); then Show tips again, Reduce motion
+var game_menu: Control          # How to play, Restart match, Return to main menu, Close (Stage 12h; Show tips again and Reduce motion moved to the Settings sheet in Stage 12i)
 var confirm_card: Control       # "Restart match?" and the like: the destructive button, or Keep playing
 var confirm_title: Label
 var confirm_text: Label
@@ -458,6 +460,9 @@ var tip_strip: Control = null   # the tip up now, or null
 var tip_key := ""               # ... which
 var tip_hit: Array = []         # the last hit for the hit tip: [by, ability key, seat hit, change]
 var notes_card: Control         # Test notes: docs/what-to-test.md on a centred card, scrollable, Close
+var settings_card: Control      # Stage 12i: the Settings sheet over the main menu (mockup C): Reduce motion, Show tips again, Test notes (test builds), Done
+var settings_sheet: Control     # ... the sheet itself (the panel and its rows), moved as one by its rise and its close
+var settings_closing := false   # ... Done was tapped and the sheet is going down: taps on it are ignored
 var notes_scroll: ScrollContainer
 var notes_list: VBoxContainer   # the notes as drawn: one child a heading, a label, a line or an item (meta "note")
 var notes_shown: Array = []     # the items drawn, as notes_items gives them (the tests join them back into the file)
@@ -1192,10 +1197,11 @@ static func notes_items(text: String) -> Array:
 	return out
 
 
-## The Menu's Reduce motion switch: flips the game's own setting, saves it, and holds or frees the motion at once.
+## Settings' Reduce motion switch (the in-match Menu's until Stage 12i): flips the game's own setting, saves it, and holds
+## or frees the motion at once.
 func _on_menu_motion() -> void:
 	set_reduce_setting(not reduce_setting)
-	_refresh()   # the Menu is filled again with the switch's new state, and what is under it takes the holds
+	_refresh()   # the sheet is filled again with the switch's new state, and what is under it takes the holds
 
 
 func set_reduce_setting(on: bool) -> void:
@@ -1241,7 +1247,7 @@ func _on_notes_perf() -> void:
 
 ## The screen the player is on, in a word, for the readout's worst frame.
 func perf_where() -> String:
-	for pair in [[notes_card, "notes"], [pick_card, "Sin pick"], [main_menu, "main menu"], [game_menu, "Menu"], [log_card, "log"], [rules_page, "rules"], [sin_card, "Sin card"], [seat_card, "seat card"], [ledger_card, "ledger card"]]:
+	for pair in [[notes_card, "notes"], [pick_card, "Sin pick"], [settings_card, "Settings"], [main_menu, "main menu"], [game_menu, "Menu"], [log_card, "log"], [rules_page, "rules"], [sin_card, "Sin card"], [seat_card, "seat card"], [ledger_card, "ledger card"]]:
 		if pair[0] != null and pair[0].visible:
 			return pair[1]
 	if howto != null and howto.visible:
@@ -1252,6 +1258,67 @@ func perf_where() -> String:
 func _on_menu_close() -> void:
 	game_menu.visible = false
 	_refresh()
+
+
+## Stage 12i: SETTINGS on the main menu opens the Settings sheet.
+func _on_settings() -> void:
+	settings_closing = false
+	# a close cut short (the main menu left while the sheet went down) leaves its fades part way: the sheet starts whole
+	settings_card.modulate.a = 1.0
+	for c in settings_card.get_children():
+		if c.has_meta("bleed"):
+			c.modulate.a = 1.0
+	settings_card.visible = true
+	_raise(settings_card)
+	_refresh()
+
+
+## Done: the sheet goes back down (its dim fades out), then it is gone; with Reduce Motion it fades; still or headless it
+## is gone at once. Taps on it are ignored while it goes.
+func _on_settings_done() -> void:
+	if not settings_card.visible or settings_closing:
+		return
+	if not animate or settings_sheet == null or not is_instance_valid(settings_sheet):
+		settings_card.visible = false
+		_refresh()
+		return
+	settings_closing = true
+	var t := settings_card.create_tween().set_parallel(true)
+	if reduce_motion:
+		t.tween_property(settings_card, "modulate:a", 0.0, SHEET_OUT_S)
+	else:
+		for c in settings_card.get_children():
+			if c.has_meta("bleed"):
+				t.tween_property(c, "modulate:a", 0.0, SHEET_OUT_S)
+		t.tween_property(settings_sheet, "position:y", settings_sheet.position.y + settings_sheet.size.y, SHEET_OUT_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.chain().tween_callback(func():
+		if not settings_closing:
+			return   # opened again while it went (the card is shown afresh by _on_settings)
+		settings_closing = false
+		settings_card.visible = false
+		settings_card.modulate.a = 1.0
+		for c in settings_card.get_children():
+			if c.has_meta("bleed"):
+				c.modulate.a = 1.0
+		_refresh())
+
+
+## The sheet comes in: its dim fades in and the sheet rises from the screen's foot by its own height; with Reduce Motion
+## the whole card fades in place.
+func _sheet_in() -> void:
+	settings_card.modulate.a = 1.0
+	if reduce_motion or settings_sheet == null or not is_instance_valid(settings_sheet):
+		settings_card.modulate.a = 0.0
+		settings_card.create_tween().tween_property(settings_card, "modulate:a", 1.0, ANIM_CARD)
+		return
+	var t := settings_card.create_tween().set_parallel(true)
+	for c in settings_card.get_children():
+		if c.has_meta("bleed"):
+			c.modulate.a = 0.0
+			t.tween_property(c, "modulate:a", 1.0, SHEET_IN_S)
+	var home_y: float = settings_sheet.position.y
+	settings_sheet.position.y = home_y + settings_sheet.size.y
+	t.tween_property(settings_sheet, "position:y", home_y, SHEET_IN_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 ## How to play from the Menu: as the How to play button was.
@@ -1446,7 +1513,7 @@ func _menu_look() -> void:
 ## A sound the room says is due (the dice thrown on Play: since Stage 11a the menu's dice make no sound before Play):
 ## played only while the main menu is what is on top (a card over it is read in quiet).
 func _on_room_cue(sound: String, db: float) -> void:
-	if main_menu.visible and not (notes_card.visible or rules_page.visible or confirm_card.visible or log_card.visible or game_menu.visible):
+	if main_menu.visible and not (notes_card.visible or rules_page.visible or confirm_card.visible or log_card.visible or game_menu.visible or settings_card.visible):
 		_feedback(sound, 0, 0.05, db)
 
 
@@ -1577,7 +1644,6 @@ func _room_sync() -> void:
 		_table_live_sync()
 		return
 	room.set_safe(safe_t, safe_b)
-	room.set_notes(test_notes)
 	room.set_hold(not animate or reduce_motion)
 	# off while the Sin pick covers it (its own room fills the screen): nothing of it would show, so it is not drawn or
 	# moved, and its bow keeps its place for when it is shown again (Room.bow_pos)
@@ -1588,7 +1654,6 @@ func _room_sync() -> void:
 	# he was when the menu was left; the candles, glass and haze go on.
 	if pick_room != null:
 		pick_room.set_safe(safe_t, safe_b)
-		pick_room.set_notes(test_notes)
 		pick_room.set_hold(not animate or reduce_motion)
 		var was: bool = pick_room.active
 		pick_room.set_active(picking and pick_card.visible)
@@ -3260,6 +3325,9 @@ func _garamond_label(t: String, pts: float, color: Color) -> Label:
 ## again at each redraw, in layout points (_fill_*), and only its buttons are in btn.
 func _cards() -> void:
 	pick_card.visible = picking
+	if not main_menu.visible:
+		settings_card.visible = false   # the Settings sheet belongs to the main menu: it goes with it
+		settings_closing = false
 	# the hint line goes while the Menu or a confirm card is over the turn screen: the card's edge cut it in half
 	# (Stage 7e, audit 3.9); it is back when the card closes
 	if title != null and is_instance_valid(title) and title.has_meta("hint"):
@@ -3275,6 +3343,8 @@ func _cards() -> void:
 		top = log_card
 	elif game_menu.visible:
 		top = game_menu
+	elif settings_card.visible:
+		top = settings_card
 	elif main_menu.visible:
 		top = main_menu
 	elif picking:
@@ -3312,6 +3382,7 @@ func _cards() -> void:
 		confirm_card: _fill_confirm()
 		log_card: _fill_log_card()
 		game_menu: _fill_game_menu()
+		settings_card: _fill_settings()
 		main_menu: _fill_main()
 		pick_card: _fill_pick()
 		howto: _fill_howto()
@@ -3327,7 +3398,7 @@ func _cards() -> void:
 
 ## What changed since the last redraw is shown moving: a new view fades in, a card put up rises.
 func _transitions() -> void:
-	var cards := [rules_page.visible, sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible, notes_card.visible, seat_card.visible, ledger_card.visible]
+	var cards := [rules_page.visible, sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible, notes_card.visible, seat_card.visible, ledger_card.visible, settings_card.visible]
 	if animate and main_menu.visible and not seen_menu:
 		_menu_in()
 	seen_menu = main_menu.visible
@@ -3349,10 +3420,12 @@ func _transitions() -> void:
 	seen_view = vkey
 	if animate:
 		# the same order as cards (the first was howto, the setup page, while cards[0] is the rules page: Stage 7e)
-		var nodes := [rules_page, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card, notes_card, seat_card, ledger_card]
+		var nodes := [rules_page, sin_card, log_card, pick_card, main_menu, game_menu, confirm_card, notes_card, seat_card, ledger_card, settings_card]
 		for i in nodes.size():
 			if cards[i] and not (seen_cards.size() > i and seen_cards[i]):
-				if nodes[i] == seat_card or nodes[i] == ledger_card:
+				if nodes[i] == settings_card:
+					_sheet_in()   # Stage 12i: the sheet rises from the screen's foot
+				elif nodes[i] == seat_card or nodes[i] == ledger_card:
 					_notice_in(nodes[i])   # Stage 10d: layout A's cards take the Notice motion
 				else:
 					_card_in(nodes[i])
@@ -3509,6 +3582,10 @@ func _build() -> void:
 	game_menu = _overlay(Color(0, 0, 0, 0.62))
 	add_child(game_menu)
 	game_menu.visible = false
+	# Stage 12i: the Settings sheet, over the main menu dimmed at SETTINGS_DIM (its dim takes every tap outside the sheet)
+	settings_card = _overlay(Color(0, 0, 0, SETTINGS_DIM))
+	add_child(settings_card)
+	settings_card.visible = false
 	confirm_card = _overlay(Color(0.03, 0.02, 0.04, 0.9))
 	add_child(confirm_card)
 	confirm_card.visible = false
@@ -6026,7 +6103,7 @@ static func reduce_from(answer: int) -> bool:
 func _cue_targets() -> Array:
 	if s == null or view != "turn" or not v2_on or s.phase == Rules.OVER:
 		return ["", []]
-	if holding or sin_card.visible or seat_card.visible or ledger_card.visible or game_menu.visible or log_card.visible or rules_page.visible or confirm_card.visible or notes_card.visible or main_menu.visible:
+	if holding or sin_card.visible or seat_card.visible or ledger_card.visible or game_menu.visible or log_card.visible or rules_page.visible or confirm_card.visible or notes_card.visible or settings_card.visible or main_menu.visible:
 		return ["hold", []]
 	if not act.is_empty():
 		if act.by != s.turn:
@@ -8672,7 +8749,7 @@ func _fill_main() -> void:
 	room.press_clear()
 	var was_k := pt_k
 	pt_k = (size.x + safe_l + safe_r) / Room.W   # this fill is in the room's points
-	var tbl: Dictionary = Room.layout(safe_t / pt_k, safe_b / pt_k, (size.y + safe_t + safe_b) / pt_k, test_notes)
+	var tbl: Dictionary = Room.layout(safe_t / pt_k, safe_b / pt_k, (size.y + safe_t + safe_b) / pt_k)
 	var o: Vector2 = Vector2(safe_l, safe_t) / pt_k   # this screen sits inside the safe area
 	var at := func(name: String) -> Rect2:
 		var r: Rect2 = Room.slot_of(tbl, name).rect
@@ -8686,13 +8763,12 @@ func _fill_main() -> void:
 	play.set_meta("words", "PLAY")
 	_put(menu_col, play, at.call("ui_play"))
 	_press_wire(play, "ui_play")
-	# the links, in the table's order
+	# the links, in the table's order: the same three in every build (Stage 12i; Test notes is a row of the Settings
+	# sheet in a test build)
 	var links: Array = [["main_rules", "HOW TO PLAY", _on_main_rules, true], ["last_log", "LAST MATCH", _on_last_log, last_log != null],
-		["notes", "TEST NOTES", _on_notes, true]]
+		["settings", "SETTINGS", _on_settings, true]]
 	for i in links.size():
 		var it: Array = links[i]
-		if it[0] == "notes" and not test_notes:
-			continue
 		var b := _pb_button(it[0], "", it[2])
 		_flat(b)
 		b.disabled = not it[3]
@@ -10502,7 +10578,8 @@ func _fill_game_menu() -> void:
 	var t := _pb_title("Menu")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	# Stage 12h (the brief for 12h): How to play, Restart match, Return to main menu, Close, each 44 tall. Match log and
+	# Stage 12h (the brief for 12h): How to play, Restart match, Return to main menu, Close, each 44 tall; Close is last
+	# (Stage 12i: what was under it moved to Settings). Match log and
 	# Back to Sin selection are gone from here (the log: the win screen's Match log and the main menu's Last match).
 	# Return to main menu saves the match and goes at once (Stage 12i, return_to_main); Restart still asks first.
 	var items: Array = [["menu_rules", "How to play", _on_menu_rules], ["menu_restart", "Restart match", _ask_restart],
@@ -10512,30 +10589,119 @@ func _fill_game_menu() -> void:
 		items = [["menu_rules", "How to play", _on_menu_rules], ["menu_leave", "Leave practice", practice.ask_leave], ["menu_close", "Close", _on_menu_close]]
 	for it in items:
 		v.add_child(_pb_button(it[0], it[1], it[2], "outline", MENU_BTN_H))
-	# Reduce motion and Show tips again stay here, under a divider, until the main menu's Settings is built (Stage 12h:
-	# this Menu is their only home today)
-	var fl := TextureRect.new()
-	fl.texture = PerfReadout.load_timed("res://assets/art/ui/divider_fleur.png")
-	fl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	fl.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	fl.modulate = Color(0.75, 0.75, 0.75)
-	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fl.custom_minimum_size = Vector2(0, 72.0 * 109.0 / 464.0 * pt_k)
-	fl.set_meta("menu_divider", true)
-	v.add_child(fl)
-	# Stage 10e (Ben's card "On the table's Menu (Rec.)"): every tip shows once more
-	v.add_child(_pb_button("menu_tips", "Show tips again", _on_tips_again, "outline", MENU_BTN_H))
-	# Stage 8b (Ben's card "Add, in Stage 8b (Rec.)"): Reduce motion, the game's own switch, remembered between launches
-	# (settings_path); it feeds the same holds as the phone's setting, which Godot cannot read on an iPhone. Pewter: lit
-	# with a bone rim while on. While the phone itself says on, it shows on and cannot be turned off here.
-	var sys: bool = reduce_from(DisplayServer.accessibility_should_reduce_animation())
-	var on: bool = reduce_setting or sys
-	var mb := _pb_button("menu_motion", "Reduce motion: %s" % ("On" if on else "Off"), _on_menu_motion, "chosen" if on else "outline", MENU_BTN_H)
-	mb.disabled = sys
-	v.add_child(mb)
+	# Stage 12i: Show tips again and Reduce motion moved to the main menu's Settings sheet (_fill_settings), and the divider
+	# over them went with them
 
 
 const MENU_BTN_H := 44.0   # Stage 12h: the in-match Menu's buttons
+
+
+## Stage 12i: the Settings sheet (Ben's card "C, bottom sheet (Rec.)"; mockup C, scratch/stage12h/settings_mock.gd
+## _mock_c): from SETTINGS on the main menu, over the room dimmed at SETTINGS_DIM. The pewter panel from 8 pt in from
+## each side, standing on the safe bottom and reaching the screen's foot; inside, the title, then a row each: Reduce
+## motion (an On/Off pill), Show tips again (Show), in a test build Test notes (Open), then LATER and the rows still to
+## come, dimmed (Sound, Music, Restore purchases), then Done in the gold frame. A row with a line under its label is
+## SETTINGS_ROW_SUB tall, a later row SETTINGS_ROW_LATER. A tap outside the sheet does nothing (the dim takes it); Done
+## closes it (_on_settings_done). Its height is settings_height().
+const SETTINGS_DIM := 0.45
+const SETTINGS_PAD_Y := 22.0
+const SETTINGS_TITLE_H := 30.0
+const SETTINGS_TITLE_GAP := 6.0
+const SETTINGS_ROW_SUB := 66.0
+const SETTINGS_ROW_LATER := 52.0
+const SETTINGS_LATER_LABEL := 20.0
+const SETTINGS_DONE_GAP := 12.0
+const SETTINGS_CTRL_H := 44.0
+const SETTINGS_SWITCH_W := 72.0
+const SETTINGS_ACTION_W := 88.0
+const SETTINGS_LATER := ["Sound", "Music", "Restore purchases"]
+
+
+## The sheet's height above the safe bottom, layout points: 444 without the Test notes row, 510 with it.
+static func settings_height(notes_row: bool) -> float:
+	var live: int = 3 if notes_row else 2
+	return SETTINGS_PAD_Y + SETTINGS_TITLE_H + SETTINGS_TITLE_GAP + live * SETTINGS_ROW_SUB + SETTINGS_LATER_LABEL \
+			+ SETTINGS_LATER.size() * SETTINGS_ROW_LATER + SETTINGS_DONE_GAP + SETTINGS_CTRL_H + SETTINGS_PAD_Y
+
+
+func _fill_settings() -> void:
+	var hh: float = settings_height(test_notes)
+	var foot: float = safe_b / pt_k   # the screen's foot, under the safe bottom, layout points
+	var w: float = lay.w - 16.0
+	var x := 8.0
+	var y: float = lay.h - hh
+	var sheet := Control.new()
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.name = "SettingsSheet"
+	sheet.set_meta("to_foot", true)   # it reaches the screen's foot under the safe bottom on purpose (as a bottom sheet does)
+	_put(settings_card, sheet, Rect2(0, y, lay.w, hh + foot))
+	settings_sheet = sheet
+	var panel := Panel.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", Kit.style("panel_pewter", Color.WHITE, Vector2.ZERO, null, pt_k))
+	panel.set_meta("to_foot", true)
+	_put(sheet, panel, Rect2(x, 0, w, hh + foot))
+	var px0: float = x + Kit.PANEL_PAD.x
+	var inner: float = w - 2.0 * Kit.PANEL_PAD.x
+	var cy: float = SETTINGS_PAD_Y
+	var title := _pb_title("Settings", BONE, 22.0)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_put(sheet, title, Rect2(px0, cy, inner, SETTINGS_TITLE_H))
+	cy += SETTINGS_TITLE_H + SETTINGS_TITLE_GAP
+	# Reduce motion: the game's own switch (Stage 8b), saved between launches. While the phone itself says on, it shows
+	# on and cannot be turned off here.
+	var sys: bool = reduce_from(DisplayServer.accessibility_should_reduce_animation())
+	var on: bool = reduce_setting or sys
+	var rows: Array = [["set_motion", "Reduce motion", "Fewer moving pictures. Fades stay.", "On" if on else "Off", _on_menu_motion, SETTINGS_SWITCH_W, "chosen" if on else "outline", sys],
+		["set_tips", "Show tips again", "Every tip shows once more.", "Show", _on_tips_again, SETTINGS_ACTION_W, "outline", false]]
+	if test_notes:
+		rows.append(["set_notes", "Test notes", "What to check in this build.", "Open", _on_notes, SETTINGS_ACTION_W, "outline", false])
+	for i in rows.size():
+		var r: Array = rows[i]
+		if i > 0:
+			_settings_hair(sheet, px0, cy, inner)
+		var name := _garamond_label(r[1], 17, BONE)
+		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_put(sheet, name, Rect2(px0, cy + 6.0, inner - 100.0, 26.0))
+		var sub := _garamond_label(r[2], 16, MUTED)
+		sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_put(sheet, sub, Rect2(px0, cy + 34.0, inner - 100.0, 24.0))
+		var b := _pb_button(r[0], r[3], r[4], r[6], SETTINGS_CTRL_H)
+		b.disabled = r[7]
+		b.set_meta("row", r[1])
+		_put(sheet, b, Rect2(px0 + inner - r[5], cy + (SETTINGS_ROW_SUB - SETTINGS_CTRL_H) / 2.0, r[5], SETTINGS_CTRL_H))
+		cy += SETTINGS_ROW_SUB
+	var later := _cinzel_label("LATER", 13, GOLD, true)
+	later.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_put(sheet, later, Rect2(px0, cy, inner, SETTINGS_LATER_LABEL))
+	cy += SETTINGS_LATER_LABEL
+	for i in SETTINGS_LATER.size():
+		if i > 0:
+			_settings_hair(sheet, px0, cy, inner)
+		var l := _garamond_label(SETTINGS_LATER[i], 17, MUTED)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.set_meta("later", true)
+		_put(sheet, l, Rect2(px0, cy, inner - 100.0, SETTINGS_ROW_LATER))
+		var soon := _cinzel_label("Later", 13, MUTED, true)
+		soon.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		soon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_put(sheet, soon, Rect2(px0 + inner - SETTINGS_ACTION_W, cy, SETTINGS_ACTION_W, SETTINGS_ROW_LATER))
+		cy += SETTINGS_ROW_LATER
+	cy += SETTINGS_DONE_GAP
+	var done := _pb_button("settings_done", "Done", _on_settings_done, "main", SETTINGS_CTRL_H)
+	_put(sheet, done, Rect2(px0 + 30.0, cy, inner - 60.0, SETTINGS_CTRL_H))
+	if absf(cy + SETTINGS_CTRL_H + SETTINGS_PAD_Y - hh) > 0.01:
+		push_error("_fill_settings: the rows add up to %.2f, settings_height says %.2f" % [cy + SETTINGS_CTRL_H + SETTINGS_PAD_Y, hh])
+
+
+## A hairline between two of the sheet's rows (the mock's: muted at 0.35, half a point, at least a pixel).
+func _settings_hair(parent: Control, x: float, y: float, w: float) -> void:
+	var c := ColorRect.new()
+	c.color = Color(MUTED, 0.35)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(parent, c, Rect2(x, y, w, maxf(0.5, 1.0 / pt_k)))
 
 
 ## Test notes: the file on a card, in its shape (notes_items): the heading in gold Cinzel, a section's label in bone
@@ -10785,7 +10951,8 @@ func tips_all_seen() -> void:
 		push_error("settings: could not save %s (%d)" % [settings_path, err])
 
 
-## The Menu's Show tips again: [prompts] is cleared, so each tip shows once more.
+## Settings' Show tips again (the in-match Menu's until Stage 12i): [prompts] is cleared, so each tip shows once more;
+## the sheet closes, as Done closes it.
 func _on_tips_again() -> void:
 	var c := ConfigFile.new()
 	c.load(settings_path)
@@ -10795,8 +10962,7 @@ func _on_tips_again() -> void:
 	if err != OK:
 		push_error("settings: could not save %s (%d)" % [settings_path, err])
 	tips_seen = {}
-	game_menu.visible = false
-	_refresh()
+	_on_settings_done()
 
 
 func _process(_delta: float) -> void:
@@ -10811,7 +10977,7 @@ func _tip_check() -> void:
 		return
 	if view != "turn" or s.phase == Rules.OVER or main_menu == null or main_menu.visible:
 		return
-	for c in [game_menu, confirm_card, rules_page, log_card, howto, sin_card, seat_card, ledger_card, notes_card]:
+	for c in [game_menu, confirm_card, rules_page, log_card, howto, sin_card, seat_card, ledger_card, notes_card, settings_card]:
 		if c != null and c.visible:
 			return
 	if moment_busy() or (_awaken_on() and awaken_state != "done"):

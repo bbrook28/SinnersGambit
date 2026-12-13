@@ -544,7 +544,8 @@ func test_looks() -> void:
 	h.main_menu.visible = true
 	h._refresh()
 	await frames()
-	await tap("notes")
+	await tap("settings")   # Stage 12i: Test notes is a row of the Settings sheet
+	await tap("set_notes")
 	var g = h.page_glow
 	var mid: Vector2 = h.global_position + (g.get_meta("spot") as Rect2).get_center() * h.pt_k if g != null and is_instance_valid(g) else Vector2(-1, -1)
 	check("Test notes: the candlelight is behind the card, held, its middle on the card (%s in %s)" % [str(mid), str(h.notes_card.get_global_rect())],

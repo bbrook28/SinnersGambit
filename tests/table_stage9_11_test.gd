@@ -170,7 +170,8 @@ func test_stage10a() -> void:
 	if can_tap("confirm_yes"):
 		tap("confirm_yes")
 	await frames(2)
-	tap("notes")
+	tap("settings")   # Stage 12i: Test notes is a row of the Settings sheet
+	tap("set_notes")
 	await frames(2)
 	var says_off: bool = h.btn.has("notes_perf") and h.btn.notes_perf.text == "Performance readout: Off"
 	tap("notes_perf")
@@ -953,10 +954,13 @@ func test_stage10d2_motion() -> void:
 	tap("menu_close")
 	await _game_wait(0.5)
 	h.reduce_motion = false
-	# a card's words: the Menu's Reduce motion switch fills the Menu again, its old words fading out over the new
-	tap("menu")
+	# a card's words: Settings' Reduce motion switch fills the sheet again, its old words fading out over the new (Stage
+	# 12i: the switch moved from the Menu to the main menu's Settings sheet)
+	h.main_menu.visible = true
+	h._refresh()
+	tap("settings")
 	await _game_wait(0.5)
-	var rm_key: String = "menu_motion" if h.btn.has("menu_motion") else ""
+	var rm_key: String = "set_motion" if h.btn.has("set_motion") else ""
 	if rm_key != "":
 		tap(rm_key)
 	var cg: CanvasGroup = h.card_ghost
@@ -967,8 +971,10 @@ func test_stage10d2_motion() -> void:
 	if rm_key != "":
 		tap(rm_key)
 	await _game_wait(h.QUIET_S + 0.05)
-	tap("menu_close")
+	tap("settings_done")
 	await _game_wait(0.5)
+	h.main_menu.visible = false
+	h._refresh()
 	# the winner's ember burst: once, as the window lights; none under Reduce Motion
 	await screen([6, 1, 1,  4, 4, 4], 1, false, ["wrath", "lust", "gluttony", "pride"])
 	h.s.seats[0].points = 940
@@ -1111,7 +1117,8 @@ func test_stage11a_notes() -> void:
 		await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], int(d.h * 2), int(d.w * 2))
 		h.main_menu.visible = true
 		h._refresh()
-		tap("notes")
+		tap("settings")   # Stage 12i: Test notes is a row of the Settings sheet
+		tap("set_notes")
 		await frames(2)
 		for c in h.notes_list.find_children("*", "Label", true, false):
 			var lb: Label = c
@@ -1413,12 +1420,12 @@ func test_stage11e_menu_se() -> void:
 		var out: Array = []
 		var scr := Rect2(h.global_position, h.size)
 		_walk(h.game_menu, scr, h.pt(44) - 1.0, out)
-		var keys: Array = ["menu_rules", "menu_restart", "menu_main", "menu_close", "menu_tips", "menu_motion"]   # Stage 12h
+		var keys: Array = ["menu_rules", "menu_restart", "menu_main", "menu_close"]   # Stage 12i: Show tips again and Reduce motion moved to Settings
 		var rects: Array = keys.map(func(k): return h.btn[k].get_global_rect() if h.btn.has(k) else Rect2())
 		var top: float = rects.map(func(r): return r.position.y).min()
 		var bottom: float = rects.map(func(r): return r.end.y).max()
 		var smallest: float = rects.map(func(r): return r.size.y).min() / h.pt_k
-		check("11e %s: the Menu's six buttons are on the screen and 44 pt or more (smallest %.1f pt; %.0f to %.0f of %.0f px), nothing cut (%s)" % [dev, smallest, top, bottom, scr.size.y, ", ".join(out)],
+		check("11e %s: the Menu's four buttons are on the screen and 44 pt or more (smallest %.1f pt; %.0f to %.0f of %.0f px), nothing cut (%s)" % [dev, smallest, top, bottom, scr.size.y, ", ".join(out)],
 			out.is_empty() and keys.all(func(k): return can_tap(k)) and smallest >= 44.0 - 0.5 and top >= scr.position.y and bottom <= scr.end.y)
 		tap("menu_close")
 	TableScreen.fake_device = ""

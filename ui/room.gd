@@ -116,15 +116,13 @@ const LINK_RULE := Rect2(-36, 25, 72, 72.0 * 109.0 / 464.0)   # ... and its rule
 ## MATCH is centered on the screen (W / 2; with equal gaps its ink sat 6.3 pt right of it, HOW TO PLAY being the wider
 ## word); the outer two stay, so the gaps between the words' ink are about 42 and 55 pt. The inner edges are about those
 ## gaps' middles (ink measured on the iPhone's main menu: HOW TO PLAY ends at 111.3, LAST MATCH is 85.0 wide, TEST NOTES
-## starts at 294.0); test_room in tests/table_core_test.gd holds these numbers.
+## started at 294.0); test_room in tests/table_core_test.gd holds these numbers. Stage 12i (Ben's card "A: in the link
+## row (Rec.)"): SETTINGS is the third link, in TEST NOTES' place, in every build (TEST NOTES moved into the Settings
+## sheet, test builds only); its piece is centered on the third anchor like the others.
 const LINK_EDGES := [16.0, 132.67, 266.5, 377.0]
 const LINK_MID := [64.45, W / 2.0, 335.225]
-## A build without Test notes (TableScreen.test_notes off: the released game; Ben, 2026-11-30): HOW TO PLAY and LAST
-## MATCH sit centered as a pair, the same gap between the words, each tap area half a gap past its word on the outside.
-## Which of the two a build has is decided once, by that switch: it is never changed while the app runs.
-const PAIR_EDGES := [57.775, 200.65, 335.225]
-const PAIR_MID := [129.213, 267.938]
-const LINKS := ["ui_how_to_play", "ui_last_match_log", "ui_test_notes"]
+## Every build has the same three links (Stage 12i): the release build's two-link pair is gone.
+const LINKS := ["ui_how_to_play", "ui_last_match_log", "ui_settings"]
 ## The painted lettering (Ben, 2026-11-30: "A, gilded"; build/table_blockout/lettering_paper.md, section 2). Each piece
 ## is a room slot whose file is assets/art/room/<slot>.png, with its letter faces in <slot>_mask.png (white on black, the
 ## same canvas). The picture reaches LETTER_BLEED past the slot's rect on every side, and the file has that shape, so a
@@ -132,10 +130,10 @@ const LINKS := ["ui_how_to_play", "ui_last_match_log", "ui_test_notes"]
 ## these from the options sheet's pieces: the painted letters as wide as the Cinzel Bold letters they replaced, the same
 ## center).
 const LETTER_BLEED := 8.0
-const LABELS := ["ui_how_to_play_label", "ui_last_match_label", "ui_test_notes_label"]   # the links' pieces, in LINKS' order
+const LABELS := ["ui_how_to_play_label", "ui_last_match_label", "ui_settings_label"]   # the links' pieces, in LINKS' order
 const LINK_LABEL_W := 104.0   # a link's piece: this wide, centered on the link's anchor, LINK_WORD's rows of its tap area
 ## What a press on a tap area moves: the piece under it (the title is not tapped).
-const LETTER_TAP := {"ui_play_label": "ui_play", "ui_how_to_play_label": "ui_how_to_play", "ui_last_match_label": "ui_last_match_log", "ui_test_notes_label": "ui_test_notes"}
+const LETTER_TAP := {"ui_play_label": "ui_play", "ui_how_to_play_label": "ui_how_to_play", "ui_last_match_label": "ui_last_match_log", "ui_settings_label": "ui_settings"}
 ## The title's depth: with the arcade it hangs in front of, so it does not slide against the windows and the push-in on
 ## Play (which grows what is near) leaves it be, as it left the live title. It is drawn behind the Master.
 const TITLE_DEPTH := 1.0
@@ -146,7 +144,7 @@ const RULE_TINT := 0.75      # ... at this much of the picture's own light
 ## under it, the three within 5% of each other in face brightness, no link's gain above LINK_GAIN_MOST, and each link's
 ## faces 12% or more brighter when held (more gain leaves a link less room for the press). The numbers are drawn ones:
 ## tools/room_shots.gd with build/room_tools/menu_contrast.py (contrast.txt) and pressed_letters.py, at the three
-## supported sizes and 430 x 932, in a build with Test notes and in one without. A new link piece or a new table
+## supported sizes and 430 x 932. A new link piece or a new table
 ## picture needs them measured again; menu_contrast.py says NOT MET when a mark is missed.
 ## - The links are drawn after the vignette (layout), so it does not darken the outer two (Ben, 2026-12-01: "Lift edge
 ##   darkening"; before, they were under it and their gains ran to 2.5).
@@ -158,7 +156,7 @@ const RULE_TINT := 0.75      # ... at this much of the picture's own light
 ##   size to the next (it still does by a few percent, which the 5% has to hold). "PLAY" (about 10 pixels a point) and
 ##   the title (about 6) have them too, by Ben's word after round 5: all eight files (each piece and its mask) are
 ##   imported with mipmaps, and the table tests (tests/table_*_test.gd) fail if one is not.
-const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "ui_test_notes_label": 1.07}
+const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "ui_settings_label": 1.07}
 const LINK_GAIN_MOST := 1.3
 ## The title's own gain, by the same rule (Ben, 2026-12-01: "a brightness gain for the title only in the lettering shader
 ## to reach 4.5 : 1"). The title is worn gold leaf (t3 of the art pass), darker than the first title: at its file's own
@@ -501,7 +499,6 @@ var running := false         # the clock is running
 var glow := false            # switch (off by default): HDR 2D and glow on the room's viewport
 var safe_top := 0.0          # the screen's unsafe zones, in this node's units (the owner sets them)
 var safe_bottom := 0.0
-var notes := true            # the build has the Test notes link (the owner sets it from TableScreen.test_notes)
 var k := 1.0                 # this node's units a point
 var table := {}              # layout() for this screen
 var nodes := {}              # slot name -> its node
@@ -551,8 +548,8 @@ var fade_due := false            # ... asked for while the room was not running 
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
 ## and bottom; H: the screen's height; all in points of a 393-wide screen. Returns {slots, anchors, motion, table_y, mid}.
 ## A slot: name, rect, pivot, depth, blend, kind, src, room (false: UI), full (it fills the screen and carries overscan),
-## turn (degrees at rest). notes: the build has the Test notes link (three links); without it, two, centered as a pair.
-static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionary:
+## turn (degrees at rest).
+static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
 	var s: Array = []
 	var a := {}
 	var add := func(name: String, rect: Rect2, pivot: String, depth: float, blend: String, kind: String, src := "", room := true, full := false, turn := 0.0) -> void:
@@ -580,8 +577,8 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, notes := true) -> Dictionar
 	add.call("table_top", Rect2(0, ty, W, H - ty), "top center", 0.0, "mix", "table", ART + "table_top.png", true, true)
 	# "PLAY" on the table: gilding on the wood, under the pools, the candles and the dice
 	add.call("ui_play_label", Rect2(86.5, bot - 110.0, 220, 40), "center", 0.0, "mix", "lettering", ART + "ui_play_label.png")
-	var edges: Array = LINK_EDGES if notes else PAIR_EDGES
-	var mids: Array = LINK_MID if notes else PAIR_MID
+	var edges: Array = LINK_EDGES
+	var mids: Array = LINK_MID
 	add.call("table_light", Rect2(0, ty, W, H - ty), "top center", 0.0, "add", "table_light", "", true, true)
 	for side in CANDLES:
 		var c: Array = CANDLES[side]
@@ -674,12 +671,6 @@ func set_safe(top: float, bottom: float) -> void:
 		fit()
 
 
-func set_notes(v: bool) -> void:
-	if v != notes:
-		notes = v
-		fit()
-
-
 func set_hold(v: bool) -> void:
 	if v != hold:
 		hold = v
@@ -728,13 +719,13 @@ func fit() -> void:
 	k = size.x / W
 	# the room's own pixels: this node's size on the screen (the window's stretch), so the art is not drawn soft
 	var px: Vector2 = size * get_viewport().get_stretch_transform().get_scale()
-	var key := "%s %s %.3f %.3f %s" % [str(size), str(px), safe_top, safe_bottom, str(notes)]
+	var key := "%s %s %.3f %.3f" % [str(size), str(px), safe_top, safe_bottom]
 	if key == built:
 		return
 	built = key
 	vp.size = Vector2i(maxi(1, int(round(px.x))), maxi(1, int(round(px.y))))
 	stage.scale = Vector2.ONE * (px.x / W)
-	table = layout(safe_top / k, safe_bottom / k, size.y / k, notes)
+	table = layout(safe_top / k, safe_bottom / k, size.y / k)
 	_build()
 	_sync()
 

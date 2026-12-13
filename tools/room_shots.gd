@@ -325,7 +325,7 @@ func _letters() -> void:
 	room.set_process(false)   # the clock is set by hand from here: each frame is the moment asked for
 	room.clock = room.shine0 - 1.0
 	room._apply()
-	for th in [["play", "play_held", "ui_play"], ["main_rules", "how_to_play_held", "ui_how_to_play"], ["last_log", "last_match_held", "ui_last_match_log"], ["notes", "test_notes_held", "ui_test_notes"]]:
+	for th in [["play", "play_held", "ui_play"], ["main_rules", "how_to_play_held", "ui_how_to_play"], ["last_log", "last_match_held", "ui_last_match_log"], ["settings", "settings_held", "ui_settings"]]:
 		_touch(h.btn[th[0]].get_global_rect().get_center(), true)
 		finger.visible = false
 		for i in 4:
@@ -586,7 +586,7 @@ func _clip(kind: String) -> void:
 		plan.append([skip_at + 0.15, "tap_up", "play"])
 		t = skip_at + 3.0
 	else:
-		for key in ["play", "main_rules", "last_log", "notes"]:
+		for key in ["play", "main_rules", "last_log", "settings"]:
 			plan.append([t, "down", key])
 			plan.append([t + 1.0, "slide", key])   # held for a second, then the finger slides off: nothing opens
 			plan.append([t + 1.25, "up", key])
@@ -626,7 +626,7 @@ func _clip(kind: String) -> void:
 
 ## pressed=1: see the top of the file.
 func _pressed() -> void:
-	var things := [["play", "play"], ["main_rules", "how_to_play"], ["last_log", "last_match"], ["notes", "test_notes"]]
+	var things := [["play", "play"], ["main_rules", "how_to_play"], ["last_log", "last_match"], ["settings", "settings"]]
 	var device := "iphone15_max"
 	var out: PackedStringArray = []
 	for still in [true, false]:
@@ -642,7 +642,7 @@ func _pressed() -> void:
 		var u: float = float(vp.size.x) / Room.W
 		var tb: Dictionary = h.room.table
 		var box: Rect2 = Room.slot_of(tb, "dice_five").rect.merge(Room.slot_of(tb, "dice_two").rect).merge(Room.slot_of(tb, "dice_skull").rect)
-		var areas := {"play": box, "main_rules": Room.slot_of(tb, "ui_how_to_play").rect, "last_log": Room.slot_of(tb, "ui_last_match_log").rect, "notes": Room.slot_of(tb, "ui_test_notes").rect}
+		var areas := {"play": box, "main_rules": Room.slot_of(tb, "ui_how_to_play").rect, "last_log": Room.slot_of(tb, "ui_last_match_log").rect, "settings": Room.slot_of(tb, "ui_settings").rect}
 		var rest_img: Image = vp.get_texture().get_image()
 		if still:
 			rest_img.save_png(ProjectSettings.globalize_path("%s/pressed_none_%dx%d_still.png" % [DIR, vp.size.x, vp.size.y]))

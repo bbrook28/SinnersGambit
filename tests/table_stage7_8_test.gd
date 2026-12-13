@@ -1101,17 +1101,22 @@ func test_stage8b() -> void:
 		m != null and m.get_meta("kind", "") == "free" and landed_carved and freeing[0].get_meta("pips").carved == 0.0 and smp.map(func(q): return q.flinch).max() > 0.5
 		and smp[-1].rise == 0.0 and held_from == 1.0 and held.modulate.a == 0.0 and smp.map(func(q): return q.laugh).max() == 0.0)
 
-	# --- Reduce motion, from the Menu's switch: saved, read back, and every move held (he only fades; the words stay)
+	# --- Reduce motion, from Settings' switch (the Menu's until Stage 12i): saved, read back, and every move held (he only
+	# fades; the words stay)
 	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	h.animate = true
+	h.main_menu.visible = true
 	h._refresh()
-	tap("menu")
-	tap("menu_motion")
+	tap("settings")
+	tap("set_motion")
 	var cf := ConfigFile.new()
 	var saved: bool = cf.load(TableScreen.settings_path) == OK and bool(cf.get_value("motion", "reduce", false))
-	check("8b the Menu's Reduce motion switch: on, saved (%s), the motion held (%s), the button says so (%s)" % [str(saved), str(h.reduce_motion), h.btn.menu_motion.text if h.btn.has("menu_motion") else "-"],
-		saved and h.reduce_motion and h.btn.has("menu_motion") and h.btn.menu_motion.text.ends_with("On"))
-	tap("menu_close")
+	check("8b Settings' Reduce motion switch: on, saved (%s), the motion held (%s), the button says so (%s)" % [str(saved), str(h.reduce_motion), h.btn.set_motion.text if h.btn.has("set_motion") else "-"],
+		saved and h.reduce_motion and h.btn.has("set_motion") and h.btn.set_motion.text == "On")
+	tap("settings_done")
+	await _game_wait(h.SHEET_OUT_S + 0.1)
+	h.main_menu.visible = false
+	h._refresh()
 	tap("ready")
 	tap("roll")
 	m = h.master_rise

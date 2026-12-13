@@ -105,7 +105,7 @@ func row_words(i: int) -> String:
 func acts() -> int:
 	var n := 0
 	for k in h.btn:
-		if k != "menu" and k != "log" and k != "notes" and k != "ledger_open" and not k.begins_with("sin") and not k.begins_with("spark_out") and can_tap(k):
+		if k != "menu" and k != "log" and k != "notes" and k != "settings" and k != "ledger_open" and not k.begins_with("sin") and not k.begins_with("spark_out") and can_tap(k):
 			n += 1
 	return n
 
@@ -220,7 +220,10 @@ func _walk(n: Node, scr: Rect2, min_btn: float, out: Array) -> void:
 			continue
 		if c.get_parent() is Control and c.get_parent().clip_contents and r.size.y > 0 and not c.get_parent().get_global_rect().grow(1.0).encloses(r):
 			out.append("%s clipped by its fixed box (%s in %s)" % [_name(c), str(r), str(c.get_parent().get_global_rect())])
-		if r.size.x > 0 and r.size.y > 0 and not scr.grow(1.0).encloses(r):
+		# Stage 12i: a sheet that stands on the safe bottom and reaches the screen's foot on purpose (meta to_foot): only its
+		# top and sides must be on screen
+		var on_screen: bool = scr.grow(1.0).encloses(r) or (c.has_meta("to_foot") and scr.grow(1.0).encloses(Rect2(r.position, Vector2(r.size.x, minf(r.size.y, scr.end.y - r.position.y)))))
+		if r.size.x > 0 and r.size.y > 0 and not on_screen:
 			out.append("%s off screen %s" % [_name(c), str(r)])
 		if c.has_meta("badge_box") and not c.get_parent().get_global_rect().grow(0.5).encloses(r):
 			out.append("badge '%s' wider than its window (%s in %s)" % [c.get_meta("badge"), str(r), str(c.get_parent().get_global_rect())])
@@ -303,7 +306,7 @@ func slide(at: Vector2) -> void:
 ## (they share what is moved) and be as much brighter.
 func press_seen(key: String) -> Array:
 	var room = h.room
-	var lt: Dictionary = room.letters[{"play": "ui_play_label", "main_rules": "ui_how_to_play_label", "last_log": "ui_last_match_label", "notes": "ui_test_notes_label"}[key]]
+	var lt: Dictionary = room.letters[{"play": "ui_play_label", "main_rules": "ui_how_to_play_label", "last_log": "ui_last_match_label", "settings": "ui_settings_label"}[key]]
 	var out := [float(lt.mat.get_shader_parameter("light")), lt.look.scale.x, lt.look.position.y]
 	if lt.pic.modulate != Color.WHITE or absf(lt.look.scale.y - out[1]) > 0.0001:
 		return [-1.0, -1.0, -1.0]
@@ -742,7 +745,7 @@ var pb_counts := {}
 
 ## The card or page on top now.
 func top_root() -> Control:
-	for c in [h.notes_card, h.confirm_card, h.log_card, h.game_menu, h.main_menu, h.pick_card, h.howto, h.sin_card]:
+	for c in [h.notes_card, h.confirm_card, h.log_card, h.game_menu, h.settings_card, h.main_menu, h.pick_card, h.howto, h.sin_card]:
 		if c.is_visible_in_tree() and c.get_index() == _top_index():
 			return c
 	return h.view_root
@@ -750,7 +753,7 @@ func top_root() -> Control:
 
 func _top_index() -> int:
 	var best := -1
-	for c in [h.notes_card, h.confirm_card, h.log_card, h.game_menu, h.main_menu, h.pick_card, h.howto, h.sin_card]:
+	for c in [h.notes_card, h.confirm_card, h.log_card, h.game_menu, h.settings_card, h.main_menu, h.pick_card, h.howto, h.sin_card]:
 		if c.is_visible_in_tree():
 			best = maxi(best, c.get_index())
 	return best
@@ -824,9 +827,12 @@ func pb_pages(device: String) -> void:
 	h.main_menu.visible = true
 	h._refresh()
 	await pb_at("title")
-	tap("notes")
+	tap("settings")   # Stage 12i: Test notes is a row of the Settings sheet
+	await pb_at("Settings")
+	tap("set_notes")
 	await pb_at("Test notes")
 	tap("notes_close")
+	tap("settings_done")
 	tap("main_rules")
 	await pb_at("How to play from the title")
 	tap("rules_done")
