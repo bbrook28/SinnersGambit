@@ -23,7 +23,8 @@
 ## Randomness: only choice() draws, one s.rng.randf() when a Deal's target could pay or lend (as Ben's players chose: pay
 ## 3 times in 5). The rules' own dice draw from s.rng as always.
 ##
-## The bot fixes on, as in every sim since Stage 10b3 (fixsets=all) and Stage 11d1b: whisper (name whose die; the rules
+## The bot fixes on, as in every sim since Stage 10b3 and Stage 11d1b (the sim's switches for them, fixsets= and r27=,
+## were removed in Stage 13f): whisper (name whose die; the rules
 ## take the best swap), grasp (copy what is worth most, if worth more than its cost), glance (in Purgatory through the
 ## rules), hubris (declare when worth more on average), feast (Feast when worth more than the die it costs and at least a
 ## Bite), deal (targets choose as in Ben's logs), buy (a die only if likely rolled twice or more); the 0.27.0 habits (r27:
@@ -33,11 +34,8 @@
 ## b, the bot: a Dictionary from bot(); its entries are how the caller lets the bot act and see. The game uses the
 ## defaults; the sim (sim/table_sim.gd) puts in its counting and its option rows, so the sim and the CPU are one bot.
 ## - pol(seat) -> "full" or "lean" (lean: a Tier 2 only with 100 points left after paying; no buying past 5 own dice)
-## - use(s, key, a) -> Dictionary: make the move (Rules.use's result, {} if refused)
-## - attack(s, me, key, a) -> bool: use, for an attack (optional: use by default)
-## - skip(me, t) -> bool: t is never aimed at by me (the sim: a pact partner, a locked seat)
-## - free(s, me, key) -> bool: the ability costs me nothing now (Rules.free_attack)
-## - allows(s, key, by, t) -> bool: may this use be weighed at all (the sim's two-player Wrath options)
+## - use(s, key, a) -> Dictionary: make the move (Rules.use's result, {} if refused); every move, attacks included
+## - skip(me, t) -> bool: t is never aimed at by me (the sim: a seat locked by its lock=1)
 ## - prep(s, key, me, t): before a Strike or a Deal on t is weighed or answered (the sim sets its numbers on s.cfg)
 ## - spark_dmg(s, t, dmg) -> float: Spark of Rage's damage as weighed
 ## - hubris_bar(s) -> int, hubris_half(n) -> bool: Hubris's number to beat, and whether a lost Hubris scores half
@@ -66,8 +64,6 @@ static func bot(over := {}) -> Dictionary:
 	b["pol"] = func(_seat: int) -> String: return policy
 	b["use"] = func(s, key: String, a: Dictionary) -> Dictionary: return Rules.use(s, key, a)
 	b["skip"] = func(_me: int, _t: int) -> bool: return false
-	b["free"] = func(s, me: int, key: String) -> bool: return key != "" and Rules.free_attack(s, me, key)
-	b["allows"] = func(_s, _key: String, _by: int, _t: int) -> bool: return true
 	b["prep"] = func(_s, _key: String, _me: int, _t: int) -> void: pass
 	b["spark_dmg"] = func(_s, _t: int, dmg: float) -> float: return dmg
 	b["hubris_bar"] = func(s) -> int: return Rules.hubris_target(s)
@@ -311,22 +307,22 @@ static func weigh_turn(s, me: int, b: Dictionary) -> void:
 					ch = _choose(s, t, key, b)
 					a["choice"] = ch
 				var v := value(s, me, t, key, b, ch)
-				if v > bv and Rules.block(s, key, a) == "" and b.allows.call(s, key, me, t):
+				if v > bv and Rules.block(s, key, a) == "":
 					bk = key
 					bv = v
 					ba = a
 		if bk != "":
-			_attack(s, me, bk, ba, b)
+			b.use.call(s, bk, ba)
 		return
 	if p.sin == "lust":
 		charm(s, me, b)
 	for key in KEYS.get(p.sin, []):
 		weigh_key(s, me, key, b)
 	if p.sin == "pride" and can_spend(s, "superiority", b) and not p.armed:
-		var cost: int = 0 if b.free.call(s, me, "superiority") else Sins.cost(s.cfg, "superiority")
+		var cost: int = 0 if Rules.free_attack(s, me, "superiority") else Sins.cost(s.cfg, "superiority")
 		var chance := 0.6 if leader(s, -1) == me else 0.3
 		if int(s.cfg.superiority_loss) * chance - cost > 0.0:
-			_attack(s, me, "superiority", {}, b)
+			b.use.call(s, "superiority", {})
 
 
 ## One attack, on the target where it is worth most, if worth more than 0.
@@ -353,14 +349,14 @@ static func weigh_key(s, me: int, key: String, b: Dictionary) -> void:
 		var v := value(s, me, t, key, b, ch)
 		if key == "deal" and b.tchoice == "logs":
 			v = deal_mix(s, me, t, b)
-		if v > best_v and Rules.block(s, key, a) == "" and b.allows.call(s, key, me, t):
+		if v > best_v and Rules.block(s, key, a) == "":
 			best = t
 			best_v = v
 			best_a = a
 	if best >= 0:
 		if key == "deal" and not best_a.has("choice"):
 			best_a["choice"] = _choose(s, best, "deal", b)
-		_attack(s, me, key, best_a, b)
+		b.use.call(s, key, best_a)
 
 
 ## What an attack by me on t is worth: the damage (WEIGHT_LEADER on my strongest rival, WEIGHT_OTHER on others), plus
@@ -397,7 +393,7 @@ static func value(s, me: int, t: int, key: String, b: Dictionary, ch := "") -> f
 		"aura":
 			dmg = 14.0   # one die rolled twice, the lower kept: about 14 points off the next roll
 			gain = int(cfg.aura_gain)
-	var cost: int = 0 if (Sins.tier(key) == 1 or b.free.call(s, me, key)) else Sins.cost(cfg, key)
+	var cost: int = 0 if (Sins.tier(key) == 1 or Rules.free_attack(s, me, key)) else Sins.cost(cfg, key)
 	var v := w * dmg + gain - cost
 	if not tp.purgatory and tp.points >= int(cfg.win) and tp.points - dmg < int(cfg.win):
 		v += 100.0
@@ -425,7 +421,7 @@ static func charm(s, me: int, b: Dictionary) -> void:
 		return
 	for t in targets(s, me, b):
 		if Rules.block(s, "charm", {"target": t}) == "":
-			_attack(s, me, "charm", {"target": t}, b)
+			b.use.call(s, "charm", {"target": t})
 			return
 
 
@@ -511,14 +507,6 @@ static func own_dice(p) -> int:
 
 # ---- helpers
 
-## An attack, through b.attack if the caller gave one, else b.use. (Not a default entry in bot(): a lambda there that
-## called b would hold b, and b it, so neither would ever be freed.)
-static func _attack(s, me: int, key: String, a: Dictionary, b: Dictionary) -> bool:
-	if b.has("attack"):
-		return b.attack.call(s, me, key, a)
-	return not b.use.call(s, key, a).is_empty()
-
-
 ## A target's answer, through b.choice if the caller gave one, else choice().
 static func _choose(s, t: int, key: String, b: Dictionary) -> String:
 	if b.has("choice"):
@@ -528,7 +516,7 @@ static func _choose(s, t: int, key: String, b: Dictionary) -> String:
 
 ## Can the turn player pay for this ability (the lean bot: and keep LEAN_KEEP)?
 static func can_spend(s, key: String, b: Dictionary) -> bool:
-	var cost: int = 0 if (Sins.tier(key) == 2 and b.free.call(s, s.turn, key)) else Sins.cost(s.cfg, key)
+	var cost: int = 0 if (Sins.tier(key) == 2 and Rules.free_attack(s, s.turn, key)) else Sins.cost(s.cfg, key)
 	return b.pol.call(s.turn) != "lean" or s.seats[s.turn].points - cost >= LEAN_KEEP
 
 

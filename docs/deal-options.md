@@ -2,6 +2,8 @@
 
 Status: paper design for Ben, 2026-11-28. Nothing built. It merges the trade proposed after the 0.24.0 sim with the Pact (`docs/pact-options.md`, Ben's rulings of 2026-11-26 and 27) into one mechanic. Rules it sits on: `docs/step1-rules.md`. Why: `docs/fun-brief.md`, moment 2 (promises made and broken). The gifts were cut because no playtest used them; they were one-way. This is two-sided, and the game carries it out.
 
+Sim note (Stage 13f, 2026-12-13): the `deals=` and `pacts=` rows this page cites were removed from `sim/table_sim.gd`; they are in git up to `017e131`.
+
 ## The mechanic: Seal a Pact
 In your Gambit Phase you can offer one Pact a turn to one other player. The offer is one screen with two parts:
 1. **The promise (always).** "Neither of us uses an ability on the other until my next turn."

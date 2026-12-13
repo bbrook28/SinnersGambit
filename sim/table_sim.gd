@@ -15,8 +15,9 @@
 ##
 ## The bots, the same for every Sin. Since Stage 13a the full and lean bots' decisions are game/cpu.gd's (the CPU
 ## players'): this sim calls it for every decision (_make_bot gives it the sim's counting, _try, and the option rows'
-## hooks), and keeps here only the option rows' other habits (fixsets without a fix, attack=all, r27=0, style=, deals).
-## - full: use every ability whenever allowed and worth it (see attack=), buy a die when it is worth it (the buy fix).
+## hooks), and keeps here only the option rows' other habits (style=, envy=, tchoice=cheap, hubris=, late=, deal=,
+## capall=, modes=C, lock=1).
+## - full: use every ability whenever allowed and worth it (see Attacks below), buy a die when it is worth it (the buy fix).
 ## - lean: as full, but a Tier 2 only with 100 points left after paying, and no buying past 5 dice of its own (a die
 ##   borrowed through Vengeful Strike, Cut a Deal or Charm does not count: Stage 11d1b; counting it stopped Wrath buying
 ##   while it held a struck die, Wrath 13% at 4 players; capall=1 brings the old count back).
@@ -28,9 +29,9 @@
 ## not weighed (as 11b's allure_charm bot).
 ## Greed: Tribute is the rules' own; Cut a Deal is weighed as below with the targets choosing as in Ben's logs.
 ## A target of Vengeful Strike or Cut a Deal: see tchoice= (default logs).
-## There is no talk and no deal-making unless deals= is given: the sim is the game with every player for themselves.
+## There is no talk and no deal-making: the sim is the game with every player for themselves.
 ##
-## Defaults: attack=weigh r27=1 lock=0 (how every Stage 11b row ran).
+## Default: lock=0 (how every Stage 11b row ran).
 ##
 ## Seat modes (modes=A,S,C; the sim only):
 ## - A: as built. The match ends at the end of a round in which a player out of Purgatory is on 1000 or more; the highest
@@ -39,65 +40,31 @@
 ## - C: as A, but no one buys on their own turn in round 1; at its end the spare dice are sold last seat first (4, 3, 2,
 ##   1, then round again while any are left), one die a seat a pass, to each bot that would buy.
 ##
-## Deals (deals=honest,opportunist,mixed; 4 players only): the smallest version in docs/deal-options.md, played by the
-## sim around the unchanged rules. In their Gambit Phase an unbound bot that is not the leader offers a Pact to the
-## non-leader with the most points who is free; any non-leader accepts. The promise: neither uses an ability on the other
-## until the offerer's next turn. Perk 10 once each, none on 700 or more. Inside it, a trade when the supply is empty
-## (a die for 1 round for 40). Betrayal: one die, caught on 1 or 2; caught, the ability does nothing and the betrayer pays
-## the partner 50 plus the perks; else it lands twice. Whisper of Desire, Charm and Jealous Grasp never betray: a bound
-## bot leaves its partner out. pacts=small,E<stake>,F<stake>: E, the leader may offer too and pays the stake; a betrayal
-## lands once; F, as E with the Master's due 20. Habits: honest keeps every promise; opportunist breaks one when its
-## partner is on 850 or more and level with or ahead of it.
-##
-## Attack bots (attack=all,weigh): all, every attack whenever allowed, aimed at the leader; weigh (default), an attack
-## only when what it changes is worth more than it costs (_value): the damage counted in full on the strongest rival and
+## Attacks: an attack only when what it changes is worth more than it costs (Cpu.value): the damage counted in full on the strongest rival and
 ## at 0.4 on anyone else, plus what it gives the user, less its cost, plus 100 if it takes a player on 1000 or more, out
 ## of Purgatory, under 1000. Lean bots also keep 100 after paying. Spark of Rage on another player's turn is weighed the
 ## same way. Self abilities (Whisper, Glance, Hubris, Feast, Jealous Grasp's copies) and Charm are used as described.
-## Attack rows (arows=A,B,C,D,D2):
-## - A: as built. B: costs cut: Vengeful Strike 25, Lethargic Aura 10, Superiority 20, Voracious Bite 10, Cut a Deal 35.
-## - C: damage up by half: Strike and Cut a Deal 75, Bite's base steal 30, Superiority 30, Spark of Rage's loss 15.
-## - D: every attack free in the final round and for a player within 150 of the leader (not the leader itself): the sim
-##   pays the cost back. D2: the same for Strike, Aura, Superiority and Bite only (the rule as built since 0.26.0, so D2
-##   plays as A).
-##
-## r27=1 (default): the bots play the 0.27.0 rules (one ability a turn, Glance through the rules in Purgatory, Wrath's
-## one ability its best of Spark and Strike, Gluttony's Feast weighed against a Bite). The rules enforce one ability a turn
-## anyway; r27=0 leaves the old bot habits. lock=1 adds the 0.27.0 candidate lock at 1000 (never built): a player on 1000+
+## The bots play the 0.27.0 rules (one ability a turn, Glance through the rules in Purgatory, Wrath's one ability its
+## best of Spark and Strike, Gluttony's Feast weighed against a Bite); the rules enforce one ability a turn anyway. lock=1 adds the 0.27.0 candidate lock at 1000 (never built): a player on 1000+
 ## at the end of their own turn, out of Purgatory, takes no more turns and no ability targets or changes them.
 ##
 ## Other options (the sim only; the game is unchanged), each a row against base:
 ## - deal=base,grow10,share10,share10_50,lend2late: Cut a Deal's payment 50 + 10 a round after the first; 10% of the
 ##   target's points, rounded to 10, at least 10; the larger of 50 and that 10%; the die lent for 2 turns from round 5 on.
 ## - tchoice=bot,cheap,logs: what a Cut a Deal target chooses. bot: points with 150 or more, else a die. cheap: the one
-##   that costs it less, counting a die lent as 25 a turn. logs (default with the deal fix): pays 3 times in 5 when it can
+##   that costs it less, counting a die lent as 25 a turn. logs (default): pays 3 times in 5 when it can
 ##   do both (Ben's match logs).
 ## - hubris=base,half,half_few,scale: a failed Hubris scores half the roll (rounded down to 10) instead of 0 (half); the
 ##   same only while Pride rolls 3 dice or fewer (half_few); or the number to beat scaled by Pride's dice over the dice of
 ##   the roll it beats, rounded to 10 (scale).
 ## - late=base,strike_round,strike_lead,spark2: Vengeful Strike's loss 50 plus 10 a round after the first; 50 plus a
 ##   fifth of the target's lead over Wrath; Spark of Rage rerolls two of the target's dice showing 5 or 6 in the final round.
-## - fixsets=none,whisper,grasp,glance,hubris,feast,deal,buy,all ("a+b" for two; default all): the Stage 10b3 bot fixes
-##   (whisper: name whose die, the rules take the best swap; grasp: copy what is worth most, if worth more than its cost;
-##   glance: in Purgatory through the rules; hubris: declare when worth more on average (the exact score odds of its dice
-##   with the 70% fall); feast: Feast when worth more than the die it costs; deal: targets choose as in Ben's logs; buy:
-##   buy a die only if it is likely to be rolled twice or more). Without a fix the older habit plays.
 ## - style=base,spark_own,hubris_always,logs: Wrath's Spark of Rage only on Wrath's own turn (at 2 players the rules say
 ##   so anyway); Pride declares Hubris on every turn it may; logs, both.
 ## - envy=base,glance_rest,glance_plus,grasp0: Glance not on two of Envy's turns running (cfg.glance_rest); the copied
 ##   die is an extra die (the sim adds a die for the roll); Jealous Grasp costs 0.
 ## - diag=1: under each row, a line per Sin: its points at the end and where they came from (rolls, its own abilities,
 ##   other players' abilities, Tribute, dice bought), falls, turns held, and its turns with a die to buy (Stage 11d1b).
-## - o11=<items joined with "+">: trib_cap10, Tribute at most 10 a payment (one a turn); feast_supply, a Feast also
-##   takes a die out of the supply if one is left (Stage 11d1b); whisper_nofall, no
-##   Whisper on a roll that would fall; glance_rest, as envy=glance_rest; glance_cost20, Glance costs 20 (in Purgatory
-##   too). Sloth (Stage 11d1c, the rules' numbers in the row's config): drip_g50 and drip_g60, Slow Drip gains 50 or 60
-##   (40); aura_c20, Lethargic Aura costs 20
-##   (30); aura_g20 and aura_g30, it gains 20 or 30 (10). Two players
-##   only: w2_rest, Spark of Rage not in two rounds running; w2_behind, Spark of Rage only on a player with more points
-##   than Wrath; diagnostics w2_nospark, w2_nostrike (no Spark, no Strike at 2 players). Stage 11d1d, the rules' numbers
-##   in the row's config: at 2 players only, w2_strike1, a die lent to Vengeful Strike for 1 turn (2 as built); at every
-##   table size, Greed: deal_c40, Cut a Deal costs 40 (30 as built).
 ## - lineups=1 (Stage 12a): no random deal. Every set of n Sins (21 pairs at 2 players, 35 trios at 3, 35 at 4) plays
 ##   matches= matches each, in every seating order alike (n! orders: 2, 6 or 24; matches must divide by n!). Every
 ##   order, not only rotations: rotating keeps each Sin's neighbors, and the seat before Pride sets what her Hubris must
@@ -133,7 +100,9 @@
 ## them): o11's trib_down and feast_nobuy. Removed in Stage 11d1d: drip_u140 and drip_u150 (Slow Drip is under 150 in the
 ## rules now, Ben's card "Slow Drip under 150 (Rec.)"). Removed in Stage 11d2 (Ben's card "Build the recommended row
 ## (Rec.)"): w2_loss0 and trib_part6 (at 2 players a Spark reroll on 1 to 3 costs nothing, Rules.spark_loss, and Tribute is
-## a sixth, in the rules now).
+## a sixth, in the rules now). Removed in Stage 13f (the CPU stages done; the bot is game/cpu.gd as the game plays it):
+## fixsets= (every Stage 10b3 bot fix is on), r27= (the 0.27.0 habits), attack= (weigh), deals= and pacts=, arows=,
+## o11= and its items; the last commit that has them is 017e131.
 extends SceneTree
 
 const Rules = preload("res://game/rules.gd")
@@ -145,40 +114,22 @@ var rng := RandomNumberGenerator.new()
 var policy := "full"
 var gains := {}     # ability -> [uses, points to the user, points taken from others]
 var last_use := {}  # what the last _try returned
-var deals := "none"  # none, honest, opportunist, mixed
-var habit := []      # a seat: "honest" or "opportunist" (this match)
-var pact := {}       # a seat -> {partner, offerer, perks: {seat: points paid}}: both seats point to the same Dictionary
-var dstat := {}      # deal counts for the row
-var betrayed := {}   # seats that broke a promise this match
-var pact_kind := "small"  # small, E or F
-var stake := 0            # E, F: what the leader pays up front for the promise
-var due_base := 50        # the Master's due before the perks
-var tempted := {}    # honest seats that were where an opportunist breaks its promise (partner on 850+, level or ahead), this match
-var attack_mode := "weigh"  # all: every attack whenever allowed; weigh: only when worth it (_value)
-var arow := "A"           # attack rows: A as built, B cheaper, C harder, D free late (see the top of the file)
 var by_round := {}        # this match: round -> [attacks used, abilities used]
-var r27 := true           # the 0.27.0 bot habits (see the top of the file)
 var deal_opt := "base"    # base, grow10, share10, share10_50, lend2late
-var tchoice := ""         # bot, cheap, logs; "": logs with the deal fix, else bot
-var fix := {}             # the bot fixes on in this row (see the top of the file)
-const FIXES := ["whisper", "grasp", "glance", "hubris", "feast", "deal", "buy"]
+var tchoice := ""         # bot, cheap, logs; "": logs
 var spark_mode := "out"   # out, own (style=)
 var hubris_bot := "ev"    # ev, always (style=)
 var style := "base"       # base, spark_own, hubris_always, logs
-var fix_name := "all"     # this row's fixsets item
 var deal_pay0 := 50       # this row's Cut a Deal payment and lend before deal_opt
 var deal_rounds0 := 1
 var hubris_opt := "base"  # base, half, half_few, scale
 var late_opt := "base"    # base, strike_round, strike_lead, spark2
 var envy_opt := "base"    # base (no rest), glance_rest, glance_plus, grasp0
 var plus_die := false     # glance_plus: a die was added for this roll
-var o11 := "base"         # this row's o11 items (see the top of the file), joined with "+"
-var o11s: Array = ["base"] # o11 split at "+"
-var spark_last := {}      # w2_rest, this match: Wrath's seat -> the round of its last Spark of Rage
 var strike_loss0 := 50    # this row's Vengeful Strike loss before late_opt
 var late_uses := {}       # this match: round -> {ability key -> uses} for Spark of Rage and Vengeful Strike
 var lock := false         # lock=1: the 0.27.0 candidate lock at 1000 (never built)
-var one_used := false     # r27: the turn player has used their one ability this turn
+var one_used := false     # the turn player has used their one ability this turn
 var locked := {}          # lock: this match's locked seats
 var cap_all := false      # capall=1: the lean bots' 5-dice cap counts borrowed dice too (the habit before Stage 11d1b)
 var diag := false         # diag=1: a line per Sin on where its points came from (see _diag_lines)
@@ -199,15 +150,6 @@ var pile_hits := []       # piles: for each seat, [hits, hits that took points o
 var pile_tab := {}        # piles: this row's counts, "all"/"lead"/"all_pd"/"lead_pd" -> [0 hits, 1, 2, 3+]
 var bot := {}             # the bot as game/cpu.gd plays it, with this sim's counting and option rows (_make_bot, each row)
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]   # the abilities aimed at another player
-const O11_ITEMS := ["base", "trib_cap10", "feast_supply", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike",
-	"drip_g50", "drip_g60", "aura_c20", "aura_g20", "aura_g30",
-	"w2_strike1", "deal_c40"]
-## The Sloth o11 items (Stage 11d1c): each sets one of the rules' numbers for the row.
-const SLOTH_ITEMS := {"drip_g50": ["drip_gain", 50], "drip_g60": ["drip_gain", 60],
-	"aura_c20": ["aura_cost", 20], "aura_g20": ["aura_gain", 20], "aura_g30": ["aura_gain", 30],
-	"deal_c40": ["deal_cost", 40]}   # Greed (Stage 11d1d), at every table size too
-## The two-player Wrath o11 items (Stage 11d1d): each sets one of the rules' numbers for the row at 2 players only.
-const W2_ITEMS := {"w2_strike1": ["strike_rounds", 1]}
 
 
 func _initialize() -> void:
@@ -217,17 +159,12 @@ func _initialize() -> void:
 	var passes := ["full", "lean", "plain"]
 	var modes := ["A"]
 	var name := "table"   # out=<name>: the report goes to build/sim_step1/<name>_<seed>.txt
-	var deal_list := ["none"]
-	var pact_list := ["small"]
 	var deal_list2 := ["base"]
 	var tchoice_list := [""]
-	var fix_list := ["all"]
 	var spark_list := ["base"]
 	var hubris_list := ["base"]
 	var late_list := ["base"]
 	var envy_list := ["base"]
-	var o11_list := ["base"]
-	var arow_list := ["A"]
 	var over := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
@@ -240,20 +177,13 @@ func _initialize() -> void:
 			"pass": passes = Array(kv[1].split(","))
 			"modes": modes = Array(kv[1].split(","))
 			"out": name = kv[1]
-			"deals": deal_list = Array(kv[1].split(","))
-			"pacts": pact_list = Array(kv[1].split(","))
-			"attack": attack_mode = kv[1]
-			"arows": arow_list = Array(kv[1].split(","))
-			"r27": r27 = kv[1] == "1"
 			"lock": lock = kv[1] == "1"
 			"deal": deal_list2 = Array(kv[1].split(","))
 			"tchoice": tchoice_list = Array(kv[1].split(","))
-			"fixsets": fix_list = Array(kv[1].split(","))
 			"style": spark_list = Array(kv[1].split(","))
 			"hubris": hubris_list = Array(kv[1].split(","))
 			"late": late_list = Array(kv[1].split(","))
 			"envy": envy_list = Array(kv[1].split(","))
-			"o11": o11_list = Array(kv[1].split(","))
 			"diag": diag = kv[1] == "1"
 			"capall": cap_all = kv[1] == "1"
 			"lineups": lineups = kv[1] == "1"
@@ -269,6 +199,10 @@ func _initialize() -> void:
 				push_error("table_sim: option %s was removed in Stage 11d1 (see the top of the file)" % kv[0])
 				quit(1)
 				return
+			"fixsets", "r27", "attack", "deals", "pacts", "arows", "o11":
+				push_error("table_sim: option %s was removed in Stage 13f (see the top of the file; the last commit with it is 017e131)" % kv[0])
+				quit(1)
+				return
 			_:
 				if Config.DEFAULTS.has(kv[0]):
 					over[kv[0]] = int(kv[1])
@@ -276,69 +210,31 @@ func _initialize() -> void:
 					push_error("table_sim: unknown option " + kv[0])
 					quit(1)
 					return
-	for ov in o11_list:
-		for item in ov.split("+"):
-			if not O11_ITEMS.has(item):
-				push_error("table_sim: unknown or removed o11 item " + item)
-				quit(1)
-				return
 	var out := PackedStringArray()
 	out.append("Step 1 sim (rules of Stage 11d1d), %d matches a row, seed %d%s" % [matches, seed_value, ("" if over.is_empty() else ", " + str(over))])
 	for n in tables:
 		for ps in passes:
 			for md in modes:
-				for dl in deal_list:
-					for pk in (pact_list if dl != "none" else ["small"]):
-						deals = dl if n == 4 else "none"
-						if dl != "none" and n != 4:
-							continue
-						pact_kind = pk.substr(0, 1) if pk != "small" else "small"
-						stake = int(pk.substr(1)) if pk != "small" else 0
-						due_base = 20 if pact_kind == "F" else 50
-						for ar in arow_list:
-							arow = ar
-							var o: Dictionary = over.duplicate()
-							if ar == "B":
-								o.merge({"strike_cost": 25, "aura_cost": 10, "superiority_cost": 20, "bite_cost": 10, "deal_cost": 35}, true)
-							elif ar == "C":
-								o.merge({"strike_loss": 75, "deal_pay": 75, "bite_steal": 30, "superiority_loss": 30, "spark_loss": 15}, true)
-							for dlo in deal_list2:
-								for tc in tchoice_list:
-									for ho in hubris_list:
-										for lo in late_list:
-											deal_opt = dlo
-											tchoice = tc
-											hubris_opt = ho
-											late_opt = lo
-											for fx in fix_list:
-												for sm in spark_list:
-													for eo in envy_list:
-														envy_opt = eo
-														var o3: Dictionary = o.duplicate()
-														if eo == "grasp0":
-															o3["grasp_cost"] = 0
-														elif eo == "glance_rest":
-															o3["glance_rest"] = true
-														fix_name = fx
-														fix = {}
-														for k in FIXES:
-															fix[k] = fx == "all" or Array(fx.split("+")).has(k)
-														style = sm
-														spark_mode = "own" if sm == "spark_own" or sm == "logs" else "out"
-														hubris_bot = "always" if sm == "hubris_always" or sm == "logs" else "ev"
-														for ov in o11_list:
-															o11 = ov
-															o11s = Array(ov.split("+"))
-															var o4: Dictionary = o3.duplicate()
-															if _o("glance_rest"):
-																o4["glance_rest"] = true
-															for item in SLOTH_ITEMS:
-																if _o(item):
-																	o4[SLOTH_ITEMS[item][0]] = SLOTH_ITEMS[item][1]
-															for item in W2_ITEMS:
-																if n == 2 and _o(item):
-																	o4[W2_ITEMS[item][0]] = W2_ITEMS[item][1]
-															out.append_array(_row(n, ps, matches, seed_value, o4, md))
+				for dlo in deal_list2:
+					for tc in tchoice_list:
+						for ho in hubris_list:
+							for lo in late_list:
+								deal_opt = dlo
+								tchoice = tc
+								hubris_opt = ho
+								late_opt = lo
+								for sm in spark_list:
+									for eo in envy_list:
+										envy_opt = eo
+										var o3: Dictionary = over.duplicate()
+										if eo == "grasp0":
+											o3["grasp_cost"] = 0
+										elif eo == "glance_rest":
+											o3["glance_rest"] = true
+										style = sm
+										spark_mode = "own" if sm == "spark_own" or sm == "logs" else "out"
+										hubris_bot = "always" if sm == "hubris_always" or sm == "logs" else "ev"
+										out.append_array(_row(n, ps, matches, seed_value, o3, md))
 	var text := "\n".join(out)
 	print(text)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/sim_step1"))
@@ -351,18 +247,9 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var spot: bool = mode == "S"
 	var reverse: bool = mode == "C"
 	var ties := 0
-	dstat = {"sealed": 0, "trades": 0, "broken": 0, "caught": 0, "kept": 0, "leader": 0, "leader_broken": 0}
 	pile_tab = {"all": [0, 0, 0, 0], "lead": [0, 0, 0, 0], "all_pd": [0, 0, 0, 0], "lead_pd": [0, 0, 0, 0]}
 	htab = {"wins": 0, "matches": 0, "sin_w": {}, "sin_n": {}, "cpu_w": {}, "cpu_n": {}, "hum": [0, 0, 0, 0], "cpu": [0, 0, 0, 0], "lead4": 0, "lead4_wins": 0}
 	hrng.seed = seed_value * 7919 + n
-	var habit_wins := {"honest": 0, "opportunist": 0}
-	var habit_seen := {"honest": 0, "opportunist": 0}
-	var betrayer_wins := 0
-	var betrayer_seen := 0
-	var bound_honest_wins := 0
-	var bound_honest_seen := 0
-	var tempted_wins := 0
-	var tempted_seen := 0
 	var use_first := [0, 0]   # attacks, all abilities used in the first third of each match's rounds
 	var use_last := [0, 0]    # ... in the last third
 	var third_turns := 0      # player-rounds in one third, summed over matches
@@ -443,22 +330,10 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		s.cfg = cfg.duplicate()   # deal_opt and late_opt set this match's numbers on it (_deal_cfg, _strike_cfg)
 		for p in s.seats:
 			seen[p.sin] = seen.get(p.sin, 0) + 1
-		pact = {}
-		betrayed = {}
-		tempted = {}
-		habit = []
-		var was_bound := {}
-		for i in n:
-			match deals:
-				"none": pass   # no draw: the dice stay the same stream as a sim without deals
-				"honest": habit.append("honest")
-				"opportunist": habit.append("opportunist")
-				_: habit.append("honest" if rng.randi_range(0, 1) == 0 else "opportunist")
 		var leader_r4 := -1
 		var out_at := 0
 		var turns := 0
 		by_round = {}
-		spark_last = {}
 		locked = {}
 		late_uses = {}
 		pile_round = -1
@@ -470,10 +345,6 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		while s.phase != Rules.OVER and turns < 4000:
 			turns += 1
 			var p = s.seats[s.turn]
-			if deals != "none":
-				_pact_turn_start(s)
-				if pact.has(s.turn):
-					was_bound[s.turn] = true
 			one_used = false
 			if (piles or human_seat >= 0) and s.round_number != pile_round:
 				_pile_round(s)
@@ -482,7 +353,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			var was_in: bool = p.purgatory
 			var r: Dictionary = Rules.roll(s)
 			if s.phase == Rules.SWAP:
-				r = _whisper(s)
+				r = Cpu.whisper(s, bot)
 				if r.is_empty():
 					r = Rules.settle(s)
 			if plus_die:
@@ -524,19 +395,15 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			fknocked = f0[1]
 			if ps != "plain":
 				_spark_out_of_turn(s)
-				if deals != "none":
-					_offer(s)
-					if pact.has(s.turn):
-						was_bound[s.turn] = true
-				_gambit(s)
+				Cpu.gambit(s, bot)
 			var cap := 5 if _pol(s.turn) == "lean" else 99
 			if diag and s.supply > 0 and _dice_own(p) < cap and p.bought == 0 and not p.purgatory:
-				var why := "poor" if p.points < int(s.cfg.die_cost) else ("unworth" if not _buy_worth(s) else "buys")
+				var why := "poor" if p.points < int(s.cfg.die_cost) else ("unworth" if not Cpu.buy_worth(s) else "buys")
 				_ss(p.sin)["b_" + why] = _ss(p.sin).get("b_" + why, 0) + 1
 				_ss(p.sin)["pts_at_buy"] = _ss(p.sin).get("pts_at_buy", 0) + p.points
 			# Cpu.wants_buy: Rules.max_buy (no buy on a Feast turn: Stage 11d1c), the lean cap and buy_worth; the sim's own cap
-			# check stays for capall=1, and without the buy fix the bot buys whenever it may
-			if _dice_own(p) < cap and not (reverse and s.round_number == 1) and (Cpu.wants_buy(s, bot) if fix.get("buy", false) else Rules.max_buy(s) > 0):
+			# check stays for capall=1
+			if _dice_own(p) < cap and not (reverse and s.round_number == 1) and Cpu.wants_buy(s, bot):
 				Rules.buy(s, 1)   # a die bought pays no Tribute
 				bought += 1
 				if diag:
@@ -616,20 +483,6 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			continue
 		var w: String = s.seats[s.winner].sin
 		wins[w] = wins.get(w, 0) + 1
-		if deals != "none":
-			for i in n:
-				habit_seen[habit[i]] += 1
-				if i == s.winner:
-					habit_wins[habit[i]] += 1
-				if betrayed.has(i):
-					betrayer_seen += 1
-					betrayer_wins += 1 if i == s.winner else 0
-				if tempted.has(i):
-					tempted_seen += 1
-					tempted_wins += 1 if i == s.winner else 0
-				if not betrayed.has(i) and was_bound.has(i) and habit[i] == "honest":
-					bound_honest_seen += 1
-					bound_honest_wins += 1 if i == s.winner else 0
 		seat_wins[s.winner] += 1
 		if s.winner == hero_seat:
 			hero_wins += 1
@@ -656,9 +509,11 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var fair := 100.0 / n
 	var lines := PackedStringArray()
 	lines.append("")
-	lines.append("-- deal %s, target choice %s, hubris %s, late %s, fixes %s, style %s, envy %s, o11 %s, r27 %s, lock %s" % [deal_opt, _tchoice(), hubris_opt, late_opt, fix_name, style, envy_opt, o11, r27, lock])
-	lines.append("== %d players, %s, attack %s, row %s, mode %s, deals %s, pacts %s: draws %d (%.2f%%); rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
-		n, ps, attack_mode, arow, mode, deals, ("small" if pact_kind == "small" else "%s%d" % [pact_kind, stake]), ties, 100.0 * ties / matches, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
+	# "fixes all", "o11 base", "r27 true", "attack weigh", "row A", "deals none" and "pacts small" are the options removed in
+	# Stage 13f, at the only values they have now: kept so every report still compares byte for byte with the older ones
+	lines.append("-- deal %s, target choice %s, hubris %s, late %s, fixes all, style %s, envy %s, o11 base, r27 true, lock %s" % [deal_opt, _tchoice(), hubris_opt, late_opt, style, envy_opt, lock])
+	lines.append("== %d players, %s, attack weigh, row A, mode %s, deals none, pacts small: draws %d (%.2f%%); rounds avg %.1f (10%% %d, 90%% %d); Purgatory %.1f%% of rolls; dice bought %.1f a match; supply empty in %.0f%% of matches (round %.1f); leader after round 4 wins %.0f%%; winner ahead of second by %.0f" % [
+		n, ps, mode, ties, 100.0 * ties / matches, _avg(rounds), rounds[int(rounds.size() * 0.1)], rounds[int(rounds.size() * 0.9)], 100.0 * purg / rolls, float(bought) / matches,
 		100.0 * supply_out / matches, float(supply_out_round) / maxi(1, supply_out), 100.0 * lead4_wins / maxi(1, lead4), float(margins) / matches])
 	lines.append("   per player per round: attacks %.2f in the first third of a match, %.2f in the last third; all abilities %.2f and %.2f; final rounds begun %.2f a match, the leader knocked under 1000 in %.0f%% of them" % [
 		float(use_first[0]) / maxi(1, third_turns), float(use_last[0]) / maxi(1, third_turns), float(use_first[1]) / maxi(1, third_turns), float(use_last[1]) / maxi(1, third_turns),
@@ -679,18 +534,6 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	lines.append("   wins by seat (fair %.1f%%): %s" % [fair, ", ".join(by_seat)])
 	if hero != "":
 		lines.append("   hero: one seat a match plays %s against %s: it won %.2f%% (fair %.1f%%)" % [hero, ps, 100.0 * hero_wins / matches, fair])
-	if deals != "none":
-		lines.append("   deals a match: sealed %.2f, with a trade %.2f, kept %.2f, broken %.2f (caught %.2f); share broken %.0f%%; Pacts with the leader %.0f%%, of them broken %.0f%%" % [
-			float(dstat.sealed) / matches, float(dstat.trades) / matches, float(dstat.kept) / matches, float(dstat.broken) / matches,
-			float(dstat.caught) / matches, 100.0 * dstat.broken / maxi(1, dstat.sealed), 100.0 * dstat.leader / maxi(1, dstat.sealed),
-			100.0 * dstat.leader_broken / maxi(1, dstat.leader)])
-		var hw := []
-		for hb in ["honest", "opportunist"]:
-			if habit_seen[hb] > 0:
-				hw.append("%s %.1f%% of %d seats" % [hb, 100.0 * habit_wins[hb] / habit_seen[hb], habit_seen[hb]])
-		lines.append("   win rate by habit: %s; a seat that broke a promise won %.1f%% of %d; an honest seat that was bound won %.1f%% of %d; an honest seat in the spot where an opportunist breaks (partner on 850+, level or ahead) won %.1f%% of %d" % [
-			", ".join(hw), 100.0 * betrayer_wins / maxi(1, betrayer_seen), betrayer_seen, 100.0 * bound_honest_wins / maxi(1, bound_honest_seen), bound_honest_seen,
-			100.0 * tempted_wins / maxi(1, tempted_seen), tempted_seen])
 	if ps != "plain":
 		var sins := Config.SINS.duplicate()
 		sins.sort_custom(func(a, b): return float(wins.get(a, 0)) / maxi(1, seen.get(a, 0)) > float(wins.get(b, 0)) / maxi(1, seen.get(b, 0)))
@@ -950,17 +793,9 @@ func _count(k: String, to_user: int, from_others: int) -> void:
 
 
 ## Tribute the rules paid Greed ({seat, gain} or {}), counted under "tribute"; gained is the gross gain it was paid on.
-## The o11 Tribute option takes back what the rule tried would not have paid (t.gain is set to what Greed keeps):
-## trib_cap10, at most 10 a payment (a turn). (trib_down is the rule since Stage 11d1c.)
-func _count_tribute(s, t, _gained: int) -> void:
+func _count_tribute(_s, t, _gained: int) -> void:
 	if t is Dictionary and not t.is_empty():
-		var keep: int = int(t.gain)
-		if _o("trib_cap10"):
-			keep = mini(keep, 10)
-		if keep != int(t.gain):
-			Rules.add_points(s, int(t.seat), keep - int(t.gain))
-			t["gain"] = keep
-		if keep == 0:
+		if int(t.gain) == 0:
 			return   # nothing paid: not a payment
 		_count("tribute", int(t.gain), 0)
 		_ss("greed").trib += int(t.gain)
@@ -997,10 +832,7 @@ func _make_bot() -> Dictionary:
 	return Cpu.bot({
 		"pol": _pol,
 		"use": _use,
-		"attack": _attack,
-		"skip": func(me: int, t: int) -> bool: return (pact.has(me) and pact[me].partner == t) or locked.has(t),
-		"free": _free,
-		"allows": _o11_allows,
+		"skip": func(_me: int, t: int) -> bool: return locked.has(t),
 		"prep": _prep,
 		"spark_dmg": func(s, t: int, dmg: float) -> float:
 			if late_opt == "spark2" and Rules.final_leader(s) >= 0 and s.seats[t].last_roll.count(5) + s.seats[t].last_roll.count(6) >= 2:
@@ -1029,13 +861,9 @@ func _prep(s, key: String, me: int, t: int) -> void:
 ## Use an ability and count what it did to the user's and the others' points (Tribute counted on its own).
 func _try(s, key: String, a: Dictionary) -> bool:
 	var by: int = a.get("by", s.turn)
-	if r27 and by == s.turn and one_used:
+	if by == s.turn and one_used:
 		return false
 	if locked.has(int(a.get("target", -1))):
-		return false
-	if not _o11_allows(s, key, by, int(a.get("target", -1))):
-		return false
-	if key == "glance" and _o("glance_cost20") and s.seats[by].points < 20:
 		return false
 	if key == "deal" and a.has("target"):
 		_deal_cfg(s, int(a.target))
@@ -1072,11 +900,6 @@ func _try(s, key: String, a: Dictionary) -> bool:
 			Rules._change_die(s, t2, j2, face)
 			if face <= int(s.cfg.low_max):
 				Rules.add_points(s, t2, -Rules.spark_loss(s.cfg))
-	if key == "glance" and _o("glance_cost20"):
-		Rules.add_points(s, by, -20)
-		_count("glance_cost20", -20, 0)
-	if key == "spark":
-		spark_last[by] = s.round_number
 	if key == "charm":
 		s.loans[-1]["charm"] = true   # lineups: Charm's loan, for the counterfactuals
 	if by == s.turn:
@@ -1090,9 +913,6 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		return true   # counted when the roll is scored (_credit_roll)
 	var trib: Dictionary = r.get("tribute", {})
 	_count_tribute(s, trib, int(r.get("gross", 0)))
-	if key == "feast" and _o("feast_supply") and s.supply > 0:
-		s.supply -= 1   # feast_supply: a Feast also takes a die out of the supply, if any is left
-		s.gone += 1
 	var mine := 0
 	var theirs := 0
 	for i in s.seats.size():
@@ -1136,71 +956,23 @@ func _try(s, key: String, a: Dictionary) -> bool:
 	return true
 
 
+## Before the roll: Cpu.before_roll, but for style=hubris_always (Pride declares on every turn it may) and envy=glance_plus.
 func _before_roll(s) -> void:
-	var me: int = s.turn
-	var p = s.seats[me]
-	if p.sin == "pride" and fix.get("hubris", false) and hubris_bot != "always":
-		Cpu.before_roll(s, bot)
-	elif p.sin == "pride" and fix.get("hubris", false):
+	var p = s.seats[s.turn]
+	if p.sin == "pride" and hubris_bot == "always":
 		if not p.purgatory:
 			_try(s, "hubris", {})   # style=hubris_always
-	elif p.sin == "pride" and (hubris_bot == "always" or _hubris_bar(s) < 20 * (p.dice)):
-		_try(s, "hubris", {})   # without the hubris fix
-	elif p.sin == "envy" and r27 and p.purgatory and fix.get("glance", false):
+	else:
 		Cpu.before_roll(s, bot)
-	elif p.sin == "envy" and r27 and p.purgatory:
-		# without the glance fix: the sim sets the copy itself in Purgatory (the habit before Stage 10b3)
-		if Rules.awake(s) and (not s.cfg.get("glance_rest", false) or s.turn_count - int(p.last_used.get("glance", -99)) > s.seats.size()):
-			for i in Cpu.others(s, me, bot):
-				for f in s.seats[i].last_roll:
-					if f <= int(s.cfg.low_max) and p.glance == 0:
-						p.glance = f
-						p.last_used["glance"] = s.turn_count
-						one_used = true
-	elif p.sin == "envy":
-		Cpu.glance_high(s, bot)
 	if p.sin == "envy" and envy_opt == "glance_plus" and p.glance > 0:
 		p.dice += 1   # the copy is an extra die (Rules.roll rolls dice - 1 and adds the copy)
 		plus_die = true
 
 
-## Lust's swap before scoring. The settled roll (the Whisper's Rules.use result), or {} if she makes none.
-func _whisper(s) -> Dictionary:
-	var me: int = s.turn
-	var mine: Array = s.seats[me].last_roll
-	var falls: bool = Rules.falls(s.cfg, mine)
-	if falls and _o("whisper_nofall"):
-		return {}
-	if fix.get("whisper", false):
-		return Cpu.whisper(s, bot)
-	# without the whisper fix (the habit before Stage 10b3): any pair, by the faces' difference
-	var pairs: Array = Rules.whisper_pairs(s, me).filter(func(pr): return not (pact.has(me) and pact[me].partner == pr[1]) and not locked.has(pr[1]))
-	pairs.sort_custom(func(x, y): return s.seats[x[1]].last_roll[x[2]] - mine[x[0]] > s.seats[y[1]].last_roll[y[2]] - mine[y[0]])
-	for pr in pairs:
-		if _try(s, "whisper", {"mine": pr[0], "target": pr[1], "theirs": pr[2]}):
-			return last_use
-	return {}
-
-
-## Wrath, out of turn: Spark of Rage on the player who just rolled, if they lead or rolled a 6 (the rules refuse it at
-## 2 players and in round 1).
+## Wrath, out of turn: Cpu.spark_out_of_turn, but not with style=spark_own (Spark of Rage only on Wrath's own turn).
 func _spark_out_of_turn(s) -> void:
-	if spark_mode == "own":
-		return
-	var sp: Array = Cpu.spark_spot(s)
-	var w: int = sp[0]
-	var j: int = sp[1]
-	if w < 0 or j < 0:
-		return
-	var t: int = s.turn
-	if pact.has(w) and pact[w].partner == t:
-		if _wants_betray(s, w, t, "spark"):
-			_betray(s, w, t, "spark", {"by": w, "target": t, "index": j})
-		return
-	if attack_mode == "weigh":
+	if spark_mode != "own":
 		Cpu.spark_out_of_turn(s, bot)
-		return
-	_try(s, "spark", {"by": w, "target": t, "index": j})
 
 
 ## What a target of Vengeful Strike or Cut a Deal chooses.
@@ -1220,117 +992,6 @@ func _choice(s, t: int, key: String) -> String:
 ## The bot this seat plays: hero= for this match's hero seat, else pass=.
 func _pol(seat: int) -> String:
 	return hero if seat == hero_seat else policy
-
-
-## The attack is free: as built (Rules.free_attack); D: every attack in the final round or for a player within 150 of
-## the leader (not the leader); D2: the same for Strike, Aura, Superiority and Bite only.
-func _free(s, me: int, key := "") -> bool:
-	if arow != "D" and arow != "D2":
-		return key != "" and Rules.free_attack(s, me, key)   # the built rule (0.26.0): no pay-back, the rules charge 0
-	if arow == "D2" and not ["strike", "aura", "superiority", "bite"].has(key):
-		return false
-	if Rules.final_leader(s) >= 0:
-		return true
-	var top := Cpu.leader(s, -1)
-	return top != me and s.seats[top].points - s.seats[me].points <= 150
-
-
-## Use an ability; in D a free one has its cost paid back (put in before, so the rules let it through).
-func _attack(s, me: int, key: String, a: Dictionary) -> bool:
-	var cost: int = Sins.cost(s.cfg, key) if Sins.tier(key) == 2 else 0
-	var free: bool = cost > 0 and (arow == "D" or arow == "D2") and _free(s, me, key) and not Rules.free_attack(s, me, key)
-	if free:
-		s.seats[me].points += cost
-	var ok := _try(s, key, a)
-	if free and not ok:
-		s.seats[me].points -= cost
-	return ok
-
-
-## Weighing bots: each attack the turn player has, on the target where it is worth most, if it is worth more than 0.
-func _weigh_turn(s, me: int) -> void:
-	if not r27 and s.seats[me].sin == "wrath":
-		# r27=0: Spark of Rage and Vengeful Strike each weighed, both may be used
-		for key in ["spark", "strike"]:
-			Cpu.weigh_key(s, me, key, bot)
-		return
-	Cpu.weigh_turn(s, me, bot)
-
-
-func _gambit(s) -> void:
-	var me: int = s.turn
-	var p = s.seats[me]
-	if pact.has(me):
-		var t: int = pact[me].partner
-		var key := ""
-		match p.sin:
-			"wrath":
-				key = "strike" if p.points >= Sins.cost(s.cfg, "strike") else "spark"
-			"greed":
-				key = "deal"
-			"gluttony":
-				key = "bite"
-			"sloth":
-				key = "aura"
-		if key != "" and _wants_betray(s, me, t, key):
-			var a := {"target": t}
-			if key == "spark":
-				a["index"] = s.seats[t].last_roll.find(6) if s.seats[t].last_roll.has(6) else s.seats[t].last_roll.find(5)
-			elif key == "strike" or key == "deal":
-				a["choice"] = _choice(s, t, key)
-			if key != "spark" or a.index >= 0:
-				_betray(s, me, t, key, a)
-	if attack_mode == "weigh" and r27 and fix.get("feast", false) and fix.get("grasp", false):
-		Cpu.gambit(s, bot)   # the bot as the CPU players play it
-		return
-	# the option rows: attack=all, r27=0, fixsets without feast or grasp
-	var lead := Cpu.others(s, me, bot)
-	var every: bool = attack_mode == "all"
-	if r27 and p.sin == "gluttony":
-		if fix.get("feast", false):
-			Cpu.feast(s, me, bot)
-		elif Cpu.feast_die(p) >= 0:
-			_try(s, "feast", {"index": Cpu.feast_die(p)})
-	if not every:
-		_weigh_turn(s, me)
-	match p.sin:
-		"wrath" when every:
-			for t in lead:
-				var j: int = s.seats[t].last_roll.find(6)
-				if j < 0:
-					j = s.seats[t].last_roll.find(5)
-				if j >= 0 and _try(s, "spark", {"target": t, "index": j}):
-					break
-			if Cpu.can_spend(s, "strike", bot):
-				for t in lead:
-					if _try(s, "strike", {"target": t, "choice": _choice(s, t, "strike")}):
-						break
-		"greed" when every:
-			if Cpu.can_spend(s, "deal", bot):
-				for t in lead:
-					if _try(s, "deal", {"target": t, "choice": _choice(s, t, "deal")}):
-						break
-		"lust" when every:
-			Cpu.charm(s, me, bot)
-		"envy":
-			if Cpu.can_spend(s, "grasp", bot):
-				_grasp(s, me, lead)
-		"pride" when every:
-			if p.points >= 300 and Cpu.can_spend(s, "superiority", bot):
-				_try(s, "superiority", {})
-		"gluttony":
-			var best := Cpu.feast_die(p)
-			if best >= 0 and not (r27 and fix.get("feast", false)):   # with the feast fix it was weighed above
-				_try(s, "feast", {"index": best})
-			if every and Cpu.can_spend(s, "bite", bot):
-				for t in lead:
-					if _try(s, "bite", {"target": t}):
-						break
-		"sloth" when every:
-			if Cpu.can_spend(s, "aura", bot):
-				for t in lead:
-					if _try(s, "aura", {"target": t}):
-						break
 
 
 ## The final round: [its leader when it began (-1: none), knocked (that leader is now under 1000), begun just now].
@@ -1354,188 +1015,6 @@ func _close_ep(eps: Dictionary, e: Array) -> bool:
 	eps[d][1] += e[1]
 	eps[d][2] += e[1] - 1
 	return e[1] >= 3
-
-
-# ---- deals (docs/deal-options.md, the smallest version), played around the unchanged rules
-
-func _pact_turn_start(s) -> void:
-	var me: int = s.turn
-	if not pact.has(me):
-		return
-	var pc: Dictionary = pact[me]
-	if pc.offerer == me:
-		# the promise ends kept: the offerer's perk, then both are free
-		_perk(s, me, pc)
-		dstat.kept += 1
-		pact.erase(me)
-		pact.erase(pc.partner)
-	else:
-		_perk(s, me, pc)
-
-
-func _perk(s, seat: int, pc: Dictionary) -> void:
-	var q = s.seats[seat]
-	if q.points < 700 and not q.purgatory:
-		Rules.add_points(s, seat, 10)
-		pc.perks[seat] = int(pc.perks.get(seat, 0)) + 10
-
-
-## An unbound bot that is not the leader offers a Pact to the free non-leader with the most points; any non-leader accepts.
-func _offer(s) -> void:
-	var me: int = s.turn
-	var n: int = s.seats.size()
-	var top := Cpu.leader(s, -1)
-	var leads: bool = me == top
-	if pact.has(me) or s.seats[me].purgatory or (leads and pact_kind == "small"):
-		return
-	if leads and s.seats[me].points < stake:
-		return
-	var best := -1
-	for i in n:
-		if i == me or i == top or pact.has(i) or s.seats[i].purgatory:
-			continue
-		if best < 0 or s.seats[i].points > s.seats[best].points:
-			best = i
-	if best < 0:
-		return
-	var pc := {"partner": best, "offerer": me, "perks": {}, "leader": leads}
-	var mirror := {"partner": me, "offerer": me, "perks": pc.perks, "leader": leads}
-	pact[me] = pc
-	pact[best] = mirror
-	dstat.sealed += 1
-	if leads:
-		dstat.leader += 1
-		Rules.add_points(s, best, -Rules.add_points(s, me, -stake))   # E, F: the leader's stake, to the partner, for good
-	# the trade inside it, when the supply is empty
-	if s.supply == 0:
-		var price := 40
-		var win := int(s.cfg.win)
-		var mp = s.seats[me]
-		var bp = s.seats[best]
-		if mp.points >= price + 20 and Rules.spare(s, best) and bp.points + price < win:
-			Rules.add_points(s, me, -price)
-			Rules.add_points(s, best, price)
-			Rules._take_die(s, best, me, 1)
-			dstat.trades += 1
-		elif bp.points >= price + 20 and Rules.spare(s, me) and mp.points + price < win and mp.dice >= 4:
-			Rules.add_points(s, best, -price)
-			Rules.add_points(s, me, price)
-			Rules._take_die(s, me, best, 1)
-			s.loans[-1].fresh = false   # taken on another player's turn: it counts from the taker's next turn
-			dstat.trades += 1
-
-
-func _wants_betray(s, me: int, t: int, key: String) -> bool:
-	var tp = s.seats[t]
-	var stop: bool = tp.points >= 850 and tp.points >= s.seats[me].points
-	if habit[me] != "opportunist":
-		if stop:
-			tempted[me] = true
-		return false
-	if stop:
-		return true
-	# worth more than it costs on average, against using the ability on another player: (1 - c) x k x V - c x P - V,
-	# c = 1/3, k = how many times it lands (2 in small, 1 in E and F, where this is never above 0)
-	var v := {"strike": 50, "deal": 50, "bite": 20, "spark": 37, "aura": 20}
-	var penalty: int = due_base + int(pact[me].perks.get(me, 0))
-	var k := 2.0 if pact_kind == "small" else 1.0
-	return (2.0 / 3.0) * k * v.get(key, 0) - penalty / 3.0 - v.get(key, 0) > 0.0
-
-
-## Break the seal: one die; caught on 1 or 2. Either way the Pact ends.
-func _betray(s, me: int, t: int, key: String, a: Dictionary) -> void:
-	if Rules.block(s, key, a) != "":
-		return
-	var pc: Dictionary = pact[me]
-	pact.erase(me)
-	pact.erase(t)
-	betrayed[me] = true
-	dstat.broken += 1
-	if pc.get("leader", false):
-		dstat.leader_broken += 1
-	var p = s.seats[me]
-	if rng.randi_range(1, 6) <= 2:
-		dstat.caught += 1
-		# the ability does nothing: its cost is paid and it counts as used; an armed Superiority still costs 20
-		if Sins.tier(key) == 2:
-			Rules.add_points(s, me, -Sins.cost(s.cfg, key))
-			p.used_t2 = true
-		elif me == s.turn:
-			p.used_t1 = true
-		if key == "spark":
-			p.spark_used = true
-		if me == s.turn:
-			p.used[key] = true
-		p.last_target[key] = t
-		Rules._targeted(s, me, t, {"superiority": []})
-		var due: int = -Rules.add_points(s, me, -(due_base + int(pc.perks.get(me, 0))))
-		Rules.add_points(s, t, due)
-		return
-	if not _try(s, key, a):
-		return
-	if pact_kind != "small":
-		return   # E, F: the ability lands once
-	var tp = s.seats[t]
-	match key:
-		"bite":
-			Rules.add_points(s, me, -Rules.add_points(s, t, -int(last_use.get("stolen", 0))))
-		"strike", "deal":
-			if a.choice == "die":
-				s.loans[-1].left += int(s.cfg[key + "_rounds"])
-			elif key == "strike":
-				Rules.add_points(s, t, -int(s.cfg.strike_loss))
-			else:
-				Rules.add_points(s, me, -Rules.add_points(s, t, -int(s.cfg.deal_pay)))
-		"spark":
-			for j in tp.last_roll.size():
-				if j != a.index and tp.last_roll[j] >= int(s.cfg.spark_min):
-					var f: int = rng.randi_range(1, 6)
-					Rules._change_die(s, t, j, f)
-					if f <= int(s.cfg.low_max):
-						Rules.add_points(s, t, -Rules.spark_loss(s.cfg))
-					break
-
-
-## Envy's Jealous Grasp: the first copy that works, Feast first (with the grasp fix: the copy worth the most, if it is
-## worth more than Grasp's cost).
-func _grasp(s, me: int, lead: Array) -> void:
-	var p = s.seats[me]
-	if fix.get("grasp", false):
-		Cpu.grasp(s, me, lead, bot)
-		return
-	# without the grasp fix (the habit before Stage 10b3): the first copy the rules let through
-	for k in ["feast", "spark", "drip", "whisper"]:
-		var a := {"key": k}
-		match k:
-			"feast":
-				var j := -1
-				for i in p.last_roll.size():
-					if p.last_roll[i] >= 4 and (j < 0 or p.last_roll[i] < p.last_roll[j]):
-						j = i
-				if j < 0:
-					continue
-				a["index"] = j
-			"spark":
-				var t := -1
-				var j := -1
-				for i in lead:
-					j = s.seats[i].last_roll.find(6)
-					if j >= 0:
-						t = i
-						break
-				if t < 0:
-					continue
-				a["target"] = t
-				a["index"] = j
-			"whisper":
-				var pairs: Array = Rules.whisper_pairs(s, me).filter(func(pr): return not (pact.has(me) and pact[me].partner == pr[1]))
-				if pairs.is_empty():
-					continue
-				a["mine"] = pairs[0][0]
-				a["target"] = pairs[0][1]
-				a["theirs"] = pairs[0][2]
-		if _try(s, "grasp", a):
-			return
 
 
 ## This match's Cut a Deal payment and lend for a Deal on seat t now (deal_opt), set on s.cfg.
@@ -1609,39 +1088,7 @@ func _hubris_opt(s, r: Dictionary) -> void:
 	r["beat"] = bar
 
 
-# ---- the bot fixes' helpers
-
-## The Cut a Deal target choice in use: tchoice=, or logs with the deal fix, else the old bot.
+## The Cut a Deal target choice in use: tchoice=, else logs (Stage 10b3's deal fix).
 func _tchoice() -> String:
-	if tchoice != "":
-		return tchoice
-	return "logs" if fix.get("deal", false) else "bot"
+	return tchoice if tchoice != "" else "logs"
 
-
-## The buy fix: a die bought now is rolled from the next turn; it is worth its price (50) if it is likely to be rolled
-## twice or more (about 25 a roll). Without the fix, a bot buys whenever it may.
-func _buy_worth(s) -> bool:
-	return not fix.get("buy", false) or Cpu.buy_worth(s)
-
-
-# ---- o11 options (see the top of the file)
-
-## Is this o11 item on in this row (o11 may join several with "+")?
-func _o(item: String) -> bool:
-	return o11s.has(item)
-
-
-## The two-player Wrath options and diagnostics (w2_*; see the top of the file): may this use of Spark of Rage or
-## Vengeful Strike by seat by on seat t (-1: none yet) go ahead? Always true at 3 and 4 players and for other abilities.
-func _o11_allows(s, key: String, by: int, t: int) -> bool:
-	if s.seats.size() != 2 or (key != "spark" and key != "strike"):
-		return true
-	if key == "strike":
-		return not _o("w2_nostrike")
-	if _o("w2_nospark"):
-		return false
-	if _o("w2_rest") and s.round_number - int(spark_last.get(by, -99)) < 2:
-		return false
-	if _o("w2_behind") and t >= 0 and s.seats[t].points <= s.seats[by].points:
-		return false
-	return true

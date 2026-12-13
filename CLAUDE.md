@@ -39,7 +39,7 @@ The work now. Why: `docs/fun-brief.md`. Rules, approved: `docs/step1-rules.md` (
 
 ## Commands (godot = the Godot 4.7.2 console exe; `tests/run_all.sh` has the path)
 - Tests: `bash tests/run_all.sh`.
-- Step 1 sim: `godot --headless --path . --script res://sim/table_sim.gd -- [matches=4000] [seed=1] [seats=2,3,4] [pass=full,lean,plain] [modes=A,S,C] [deals=none,honest,opportunist,mixed] [pacts=small,E30,...] [attack=all,weigh] [arows=A,B,C,D,D2] [whisper_rest=1] [r27=1] [lock=0] [out=name]` -> `build/sim_step1/<out>_<seed>.txt` (modes and bots: the top of the file).
+- Step 1 sim: `godot --headless --path . --script res://sim/table_sim.gd -- [matches=4000] [seed=1] [seats=2,3,4] [pass=full,lean,plain] [modes=A,S,C] [lock=0] [cap=0,1,2] [human=<seat>|rand] [cpucap=1] [piles=1] [lineups=1] [hero=full|lean] [diag=1] [<config key>=<n>] [out=name]` -> `build/sim_step1/<out>_<seed>.txt` (every option, the modes and the bots: the top of the file; the deals, pacts, attack, arows, r27, fixsets and o11 rows were removed in Stage 13f and are in git up to `017e131`).
 - Sim: `godot --headless --path . --script res://sim/dice_sim.gd -- [hands=20000] [seed=4] [key=value ...]` (any `dice/config.gd` key). Report: stdout and `build/sim/dice_<seed>.txt`, with PASS/MISS against the plan's pass marks.
 
 ## Working
