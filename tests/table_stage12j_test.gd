@@ -18,6 +18,7 @@ func _initialize() -> void:
 		test_stage13a_strike_totals,
 		test_stage13a_deal_totals,
 		test_stage12j_notes,
+		test_stage13e_settings_glow,
 		test_stage12j_pass_page,
 	])
 
@@ -547,11 +548,47 @@ func test_stage12j_notes() -> void:
 		await _tap_at(_mid(h.btn.notes_perf))
 		await process_frame
 		check("12j Test notes %s: the readout's switch says On and turns it on (%s)" % [dev, h.btn.notes_perf.text], h.perf_setting != was and h.btn.notes_perf.text == "Performance readout: On" and h.notes_card.visible)
+		check("13e Test notes %s: the readout's On glows as the chosen people count does, under the 8 pt to Close" % dev,
+			_glows(h.btn.notes_perf) and _glow_of(h.btn.notes_perf).reach < 8.0)
 		await _tap_at(_mid(h.btn.notes_perf))
 		await process_frame
-		check("12j Test notes %s: and Off again" % dev, h.perf_setting == was and h.btn.notes_perf.text == "Performance readout: Off")
+		check("12j Test notes %s: and Off again" % dev, h.perf_setting == was and h.btn.notes_perf.text == "Performance readout: Off" and not _glows(h.btn.notes_perf))
 		tap("notes_close")
 		check("12j Test notes %s: Close goes back to the Settings sheet" % dev, not h.notes_card.visible and h.settings_card.visible)
+	TableScreen.fake_device = ""
+
+
+## Stage 13e session 2: a chosen control's glow (_chosen_glow): behind the button, ignoring taps, its size.
+func _glow_of(b: Button) -> Control:
+	for c in b.get_children():
+		if c.has_meta("chosen_glow"):
+			return c
+	return null
+
+
+func _glows(b: Button) -> bool:
+	var g: Control = _glow_of(b)
+	return g != null and g.show_behind_parent and g.mouse_filter == Control.MOUSE_FILTER_IGNORE and g.size.is_equal_approx(b.size)
+
+
+## Stage 13e session 2: the Settings sheet's Reduce motion On glows as the chosen people count does (one chosen look),
+## Off has none, and the glow stays inside the row (the switch's margin to the hairlines), on both phones.
+func test_stage13e_settings_glow() -> void:
+	for dev in ["iphone", "iphone_max"]:
+		TableScreen.fake_device = dev
+		await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], _dev_h(dev), _dev_w(dev))
+		h.main_menu.visible = true
+		h._refresh()
+		tap("settings")
+		var off_ok: bool = h.btn.set_motion.text == "Off" and not _glows(h.btn.set_motion)
+		tap("set_motion")
+		await process_frame
+		var margin: float = (h.SETTINGS_ROW_SUB - h.SETTINGS_CTRL_H) / 2.0
+		check("13e Settings %s: Off has no glow, On glows behind the switch, inside the row (reach %.1f < margin %.1f)" % [dev, _glow_of(h.btn.set_motion).reach if _glow_of(h.btn.set_motion) else -1.0, margin],
+			off_ok and h.btn.set_motion.text == "On" and _glows(h.btn.set_motion) and _glow_of(h.btn.set_motion).reach < margin)
+		tap("set_motion")
+		await process_frame
+		check("13e Settings %s: Off again, no glow" % dev, h.btn.set_motion.text == "Off" and not _glows(h.btn.set_motion))
 	TableScreen.fake_device = ""
 
 

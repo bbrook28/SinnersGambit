@@ -6093,12 +6093,16 @@ class _SeatGlow extends Control:
 	func _draw() -> void:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0, 0, 0, 0)
-		sb.shadow_color = Color(col, alpha)
+		# a chosen control that is off (Reduce motion while the phone says on) dims its glow as its piece is dimmed
+		var a: float = alpha * (Kit.OFF if get_parent() is BaseButton and get_parent().disabled else 1.0)
+		sb.shadow_color = Color(col, a)
 		sb.shadow_size = int(reach * k)
 		sb.set_corner_radius_all(int(radius * k))
 		draw_style_box(sb, Rect2(Vector2.ZERO, size))
 
 
+## Stage 13e session 2: every "chosen" button wears it (_pb_button: the people count, the Settings sheet's Reduce motion
+## On, Test notes' Performance readout On), so chosen looks alike everywhere.
 ## Stage 13e (Ben's card after 13d2, "Make it clearer (Recommended)"): the chosen people count is lit as the active
 ## seat's plate is: its face lit (the "chosen" kind, Kit.LIT) and a glow round it, here in bone (a count has no seat
 ## color), drawn behind the button (show_behind_parent) so the words and the rim stay on top. Its reach is held under
@@ -8596,6 +8600,7 @@ func _pb_button(key: String, label: String, then: Callable, kind := "outline", h
 			# card C3: the chosen player count was only a little lighter than the other two)
 			Kit.button(b, "pill_pewter", h * pt_k, BONE, true)
 			_kit_ink(b, BONE)
+			_chosen_glow(b)   # Stage 13e session 2: every chosen control glows as the active seat's plate does
 		"danger":
 			Kit.button(b, "pill_danger", h * pt_k)
 			_kit_ink(b, BONE)
@@ -9250,8 +9255,6 @@ func _fill_howto() -> void:
 		var cb := _pb_button("people%d" % n, str(n), _on_people.bind(n), "chosen" if n == setup_people() else "outline")
 		cb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cb.custom_minimum_size.x = px(SETUP_COUNT_W)
-		if n == setup_people():
-			_chosen_glow(cb)
 		cell.add_child(cb)
 		count_row.add_child(cell)
 	block.add_child(count_row)
