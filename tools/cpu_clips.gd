@@ -33,6 +33,12 @@
 ## pics=1 with any of these: stills at the device's pixels (3 a point) at their moments in <frames dir>, no movie frames.
 ## clip=match: a whole match, the person played by game/cpu.gd through the screen (no movie needed): the game time of each
 ##   CPU turn, by kind, goes to <frames dir or build/main_screen/stage13b>/turn_times.txt.
+## clip=match_b (Stage 13e): the same with a CPU Wrath (Player 2) and the person as Envy (Player 1), so the CPU's Spark
+##   of Rage on the person's roll is measured too (clip=match's person holds Wrath: the beat).
+## Stage 13e: with clip=match or match_b, timeline.txt (beside turn_times.txt) has one row a frame: frame, turn_count,
+##   seat, cpu_turn, cpu_play's step, moment_busy, a CPU-turn moment at full length (a hit on the person), the Spark
+##   beat, the step's wait running (cpu_play.due false), the awakening's state, cpu_sparks, the hint; summed by
+##   scratch/stage13e/turn_times2.py.
 ## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt,
 ## and each span of frames with a moment playing (moment_busy) in <dir>/moments.txt (frame from, frames, seconds, turn,
 ## CPU's turn or not).
@@ -105,6 +111,7 @@ func _initialize() -> void:
 		"stills": [["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], [4, 4, 1], 3, 3],
 		"three": [["envy", "wrath", "gluttony", "sloth"], [300, 320, 280, 260], [5, 4, 1, 6, 5, 2, 4, 4, 1, 6, 6, 3], 0, 3],
 		"match": [["wrath", "lust", "gluttony", "envy"], [0, 0, 0, 0], [], 0, 1],
+		"match_b": [["envy", "wrath", "gluttony", "lust"], [0, 0, 0, 0], [], 0, 1],
 		"awaken": [["wrath", "pride", "gluttony", "envy"], [120, 100, 90, 80], [5, 4, 1], 3, 2],
 		"awaken_p": [["wrath", "pride", "gluttony", "envy"], [120, 100, 90, 80], [5, 4, 1], 0, 2],
 		"purgatory": [["gluttony", "pride", "sloth", "envy"], [300, 280, 260, 240], [1, 2, 3], 3, 3],
@@ -274,7 +281,7 @@ func _initialize() -> void:
 			h._refresh()
 			await hold(1.5)
 			await _still("9_win_you_win")
-		"match":
+		"match", "match_b":
 			await _match()
 		"beat_out", "go_on", "beat_spark", "beat_arm", "beat_glut":
 			await until(func(): return h.spark_beat, 15.0)
@@ -384,6 +391,8 @@ func _match() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var f := FileAccess.open(dir + "/turn_times.txt", FileAccess.WRITE)
 	f.store_string("# turn_count seat kind seconds (game time at 30 frames a second; winner Player %d)\n" % (h.s.winner + 1) + "\n".join(rows) + "\n")
+	var tl := FileAccess.open(dir + "/timeline.txt", FileAccess.WRITE)
+	tl.store_string("# frame turn_count seat cpu_turn step busy full beat waiting awaken sparks | hint (30 frames a second; Stage 13e)\n" + "\n".join(timeline) + "\n")
 
 
 func _person_turn() -> void:
@@ -427,6 +436,7 @@ func _person_turn() -> void:
 
 
 var shot_clock := 0   # frames since the start (30 a second)
+var timeline: Array = []   # Stage 13e: clip=match's frame rows (timeline.txt)
 
 
 var busy_from := -1
@@ -437,7 +447,17 @@ func _process(_delta: float) -> bool:
 	shot_clock += 1
 	if h != null and is_instance_valid(h) and h.safe_bars != null:
 		h.safe_bars.visible = false   # the fake device's red unsafe zones are a debug view (the other evidence tools hide them too)
-	if frames_dir == "" or h == null or not is_instance_valid(h) or clip == "match" or pics:
+	if clip.begins_with("match") and h != null and is_instance_valid(h) and h.s != null and h.cpu_play != null:
+		# Stage 13e: one row a frame for the turn-times table (scratch/stage13e/turn_times2.py)
+		var full := false
+		if h.cpu_turn() and h.moment_busy():
+			for tw in h.skip_tweens:
+				if tw != null and tw.is_valid() and float(tw.get_meta("speed", 1.0)) == 1.0:
+					full = true
+		var hint: String = h.title.text if h.title != null and is_instance_valid(h.title) and h.title.is_visible_in_tree() else ""
+		timeline.append("%d %d %d %d %s %d %d %d %d %s %d | %s" % [shot_clock, h.s.turn_count, h.s.turn, int(h.cpu_turn()), h.cpu_play.phase if h.cpu_play.phase != "" else "-",
+			int(h.moment_busy()), int(full), int(h.spark_beat), int(h.cpu_turn() and not h.cpu_play.due), h.awaken_state if h.awaken_state != "" else "-", h.cpu_play.cpu_sparks, hint.replace("\n", " ")])
+	if frames_dir == "" or h == null or not is_instance_valid(h) or clip.begins_with("match") or pics:
 		return false
 	if h.s != null:
 		var busy: bool = h.moment_busy()
@@ -454,7 +474,7 @@ func _process(_delta: float) -> bool:
 
 
 func _finish() -> void:
-	if frames_dir != "" and clip != "match" and not pics:
+	if frames_dir != "" and not clip.begins_with("match") and not pics:
 		var f := FileAccess.open(frames_dir + "/hints.txt", FileAccess.WRITE)
 		f.store_string("\n".join(hints) + "\n")
 		var m := FileAccess.open(frames_dir + "/moments.txt", FileAccess.WRITE)
