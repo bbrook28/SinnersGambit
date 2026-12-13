@@ -23,6 +23,7 @@ func _initialize() -> void:
 		test_person_spark_armed,
 		test_cpu_moments,
 		test_cpu_dim_after_reveal,
+		test_stale_reveal,
 		test_cpu_unsaved,
 		test_whole_match,
 	])
@@ -396,6 +397,27 @@ func test_cpu_dim_after_reveal() -> void:
 	check("CPU dim: no shine crosses the CPU-locked End turn's gold frame (%d shown)" % shines.size(), shown_b and shines.is_empty())
 	check("CPU dim: End turn on the CPU's turn after its roll's reveal, motion on, is at %.2f of full light (the dim is %.2f; on screen: %s, the reveal ran: %s)" % [a, h.CARD_UNDER_DIM, str(shown_b), str(seen.rev)],
 		shown_b and seen.rev and absf(a - h.CARD_UNDER_DIM) < 0.02)
+	TableScreen.rules_over = {"abilities_round": 1}
+
+
+## Stage 13b, fourth session (found by clip=match): the person taps End turn in the 0.15 s after their roll's reveal let
+## the table go (rev still set, its tween freed with the page); the next CPU's roll has no scoring dice (3, 2, 3: it
+## falls), so no pop ends its reveal. Before the fix holding stayed on and the CPU's turn waited for ever.
+func test_stale_reveal() -> void:
+	TableScreen.rules_over = {}   # round 1 as built: roll and buy only
+	await screen([5, 4, 1, 3, 2, 3], 1, false, ["wrath", "lust", "gluttony", "envy"])
+	h.start_cpu_match([0])
+	h.animate = true
+	h._refresh()
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	var let_go: float = await _until(func(): return not h.holding and not h.rev.is_empty(), 5.0, 1.0 / 60.0)
+	var stale: bool = not h.rev.is_empty()
+	tap("pass")
+	var moved: float = await _until(func(): return h.s.turn == 2 or (h.s.turn == 1 and h.s.phase == Rules.OVER), 20.0)
+	check("Stale reveal: End turn tapped while the person's reveal was ending (let go at %.2f s, rev still set: %s); the CPU's falling roll with no scoring dice still ends its turn (%.2f s; holding %s)" % [let_go, str(stale), moved, str(h.holding)],
+		let_go >= 0.0 and stale and moved > 0.0)
 	TableScreen.rules_over = {"abilities_round": 1}
 
 

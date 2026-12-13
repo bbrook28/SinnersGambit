@@ -5488,6 +5488,12 @@ func _page_turn() -> void:
 	free_head = false
 	var focus: int = s.turn
 	page_gen += 1
+	# Stage 13b, fourth session: a reveal from an earlier page that has already let the table go (_reveal_now ran, only
+	# _reveal_end was left) died with that page's score label, which owned its tween, if the page was rebuilt within
+	# AFTER_FADE (End turn tapped at once). Left set, it made the next roll without pops skip scheduling _reveal_now
+	# below (rev.is_empty()), so holding stayed on and a CPU's turn waited for ever. Mid-reveal (holding) it is kept.
+	if not rev.is_empty() and int(rev.gen) != page_gen and not holding:
+		rev = {}
 	# a new roll: until its last die has landed the roller's plate keeps the total it had, the crown and FINAL ROUND
 	# stay as they were, and the score, its line, the tokens and the bottom button are hidden and take no taps
 	reveal_at = _reveal_time(focus)
