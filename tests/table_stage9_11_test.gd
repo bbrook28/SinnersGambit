@@ -373,8 +373,10 @@ func test_stage10d1() -> void:
 	var felt_hint: Rect2 = tr.merge(h.title.get_global_rect())   # the felt and the hint's place under it, which it covers
 	check("10d target: the card is on the felt and the hint's place (%s in %s), every row inside it (%s), the hint hidden under it (%s)" % [str(fc.get_global_rect()), str(felt_hint), str(rows_in), str(h.title.visible)],
 		felt_hint.grow(0.5).encloses(fc.get_global_rect()) and fc.get_global_rect().position.y >= tr.position.y and rows_in and not h.title.visible)
-	var sc: Dictionary = h.shape_counts(h)
-	check("10d target: at 4 players the screen keeps the %d-box limit (%d)" % [TableScreen.BOX_LIMIT, sc.rounded_rects], sc.rounded_rects <= TableScreen.BOX_LIMIT)
+	# Stage 13a: the page under the card keeps BOX_LIMIT, the card counted alone keeps CARD_BOX_LIMIT
+	var cc: int = h.shape_counts(h.card_layer).rounded_rects
+	var page_c: int = h.shape_counts(h.view_root).rounded_rects - cc
+	check("10d target: at 4 players the page keeps the %d-box limit (%d) and the card its %d (%d)" % [TableScreen.BOX_LIMIT, page_c, TableScreen.CARD_BOX_LIMIT, cc], page_c <= TableScreen.BOX_LIMIT and cc <= TableScreen.CARD_BOX_LIMIT and cc > 0)
 	tap("pick2")
 	check("10d target: PICK picks: the card goes and Player 3's choice is up", h.felt_card == null and can_tap("choose_points") and can_tap("choose_die"))
 	tap("choose_points")

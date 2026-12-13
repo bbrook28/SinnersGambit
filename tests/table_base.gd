@@ -695,12 +695,25 @@ func count_rects() -> int:
 	return int(h.shape_counts(h.view_root).rounded_rects)
 
 
-var box_counts := {}
+var box_counts := {}    # a state: the turn page's own shapes (an action card up is not counted here: card_counts)
+var card_counts := {}   # a state with a card up: that card's own shapes (Stage 13a, Ben's card "Count the card alone (Rec.)")
 
 
+## The page under a card is held to BOX_LIMIT as before; a card over the dim is counted by itself (CARD_BOX_LIMIT).
+## An action card (Strike's or Deal's choice, the target card, Hubris's) sits on the turn page's cards layer; a reading
+## card (seat, Sin, ledger, log) is its own overlay over the page.
 func _count_at(name: String) -> void:
 	await frames(1)
-	box_counts[name] = h.shape_counts(h.view_root)
+	var page: Dictionary = h.shape_counts(h.view_root)
+	if h.card_up and h.card_layer != null and is_instance_valid(h.card_layer):
+		var card: Dictionary = h.shape_counts(h.card_layer)
+		for k in page:
+			page[k] -= card[k]
+		card_counts[name] = card
+	for c in [h.seat_card, h.sin_card, h.ledger_card, h.log_card]:
+		if c != null and is_instance_valid(c) and c.is_visible_in_tree():
+			card_counts[name] = h.shape_counts(c)
+	box_counts[name] = page
 
 
 func _rect_of(cell: String) -> Array:

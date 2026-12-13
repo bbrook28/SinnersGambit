@@ -32,10 +32,29 @@ func _initialize() -> void:
 
 ## No turn-screen state draws more than TableScreen.BOX_LIMIT rounded rectangles at 4 players (393 x 852): 26 until Stage
 ## 11d2b (Ben's card "Raise to 27 (Rec.)", after the total's pill took the nine-dice turn to 27); 33 for the framed board
-## (Stage 12g).
+## (Stage 12g). Since Stage 13a (Ben's card "Count the card alone (Rec.)") the limit is for the turn page: a card up over
+## the dim (an action card on the page, or a reading card: seat, Sin, ledger, log) is counted by itself against
+## TableScreen.CARD_BOX_LIMIT, and the page under it against BOX_LIMIT as before.
 func test_box_budget() -> void:
 	box_counts = {}
+	card_counts = {}
 	await v2_states("iphone", _count_at)
+	# the reading cards, each over the turn page (Stage 12j's probe, scratch/stage12j/boxes_probe.gd)
+	TableScreen.fake_device = "iphone"
+	await table_at("iphone", 0, [4, 5, 1, 6, 2])
+	tap("roll")
+	tap("buy")
+	tap("sin1")
+	await _count_at("seat card")
+	tap("seat_sin")
+	await _count_at("Sin card")
+	tap("close")
+	tap("ledger_open")
+	await _count_at("ledger card")
+	tap("ledger_log")
+	await _count_at("log over the ledger")
+	tap("close_log")
+	tap("ledger_close")
 	var over := []
 	var all := []
 	for k in box_counts:
@@ -43,8 +62,19 @@ func test_box_budget() -> void:
 		all.append("%s %d (die %d, plate %d, box %d, dashed %d, circle %d, arch %d)" % [k, c.rounded_rects, c.die, c.plate, c.box, c.dashed, c.circle, c.arch])
 		if c.rounded_rects > TableScreen.BOX_LIMIT and not (k == "2 players" or k == "3 players"):
 			over.append("%s %d" % [k, c.rounded_rects])
-	print("rounded rectangles at 393: ", ", ".join(all))
-	check("at most %d rounded rectangles in every 4-player state at 393 (%s)" % [TableScreen.BOX_LIMIT, ", ".join(over)], over.is_empty() and box_counts.size() >= 20)
+	print("rounded rectangles at 393 (the page): ", ", ".join(all))
+	check("at most %d rounded rectangles on the page in every 4-player state at 393 (%s)" % [TableScreen.BOX_LIMIT, ", ".join(over)], over.is_empty() and box_counts.size() >= 24)
+	var cover := []
+	var call := []
+	for k in card_counts:
+		var c: Dictionary = card_counts[k]
+		call.append("%s %d" % [k, c.rounded_rects])
+		if c.rounded_rects > TableScreen.CARD_BOX_LIMIT:
+			cover.append("%s %d" % [k, c.rounded_rects])
+	print("CARD BOXES (a card's own): ", ", ".join(call))
+	check("a card up draws at most %d rounded rectangles of its own (%s)" % [TableScreen.CARD_BOX_LIMIT, ", ".join(cover)], cover.is_empty())
+	for k in ["seat card", "Sin card", "ledger card", "log over the ledger", "Strike: the target chooses"]:
+		check("the box count has a card up in '%s'" % k, card_counts.has(k))
 	TableScreen.fake_device = ""
 
 

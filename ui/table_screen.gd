@@ -4829,6 +4829,9 @@ const HINT_PAD := 10.0           # Stage 12g: the hint's words this far in from 
 ## The most rounded rectangles or painted pieces a 4-player turn screen may draw (docs/layout-v2.md, "Boxes"): 27 since
 ## Stage 11d2b; about 33 for the framed board (Ben, Stage 12g). tests/table_review_test.gd and table_stage9_11_test.gd hold to it.
 const BOX_LIMIT := 36
+## Stage 13a (Ben's card "Count the card alone (Rec.)"): a card up over the dim (an action card or a reading card) is
+## counted by itself, and may draw at most this many of its own; the page under it keeps BOX_LIMIT.
+const CARD_BOX_LIMIT := 9   # the highest own count measured in Stage 13a: the seat card, 9 (iPhone, 4 players)
 const HINT_HEAD_IN := 4.0        # ... and, under FREE ATTACKS, the head this far down and the line this far up (clear of the rim)
 ## The tight table (the SE's; not a supported size): the same bar, shorter (its number is SCORE_TIGHT, 40)
 const BAR_VALUE_TIGHT := 44.0
