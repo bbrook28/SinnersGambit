@@ -114,6 +114,10 @@ func _quiet() -> bool:
 		# held AWAKEN_HOLD_S (_awaken_hold), at once if the person tapped to speed the turn up or with the motion off
 		# (still, headless: the card shows at once and nobody watches)
 		if t.awaken_state == "play" or (t.awaken_state == "card" and (fast or not t.animate or (awaken_turn == t.s.turn_count and awaken_held))):
+			# Stage 13e trim 1: the step is due, so its beat (the open step's BEFORE_S) has run, under the card. The card
+			# leaving is a moment (moment_busy), which would make _tick start that beat again once it has gone: 0.35 s more
+			# of nothing before the roll. The beat is spent, so the step is taken as soon as the table is quiet.
+			step_sec = 0.0
 			t._on_awaken_tap()
 		return false
 	if not t.act.is_empty() and int(t.act.by) != t.s.turn:

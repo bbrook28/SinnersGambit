@@ -433,6 +433,11 @@ func test_cpu_awaken_hold() -> void:
 	var held: float = await _until(func(): return h.awaken_state != "card", 10.0, dt)
 	var hold: float = h.cpu_play.AWAKEN_HOLD_S
 	var tc: int = h.s.turn_count
+	# Stage 13e trim 1: the open step's BEFORE_S ran under the card, so it does not run again once the card has left
+	var left: float = await _until(func(): return h.awaken_state == "done", 5.0, dt)
+	var next_step: float = await _until(func(): return h.cpu_play.phase != "open", 5.0, dt)
+	check("13e trim 1: the card gone (%.2f s), the CPU's next step comes %.3f s after (no second pre-roll pause of %.2f s; at most 3 frames)" % [left, next_step, h.cpu_play.BEFORE_S],
+		left >= 0.0 and next_step >= 0.0 and next_step <= 3.0 * dt)
 	var on: float = await _until(func(): return h.s.turn_count != tc, 20.0)
 	print("cpu_screen_test: CPU awakening: sequence and fade %.2f s, card fully in %.2f s (hold %.2f s), then the turn %.2f s" % [to_in, held, hold, on])
 	check("13e CPU awakening: it played (%s), the card fully in after %.2f s, then held %.2f s (>= %.2f, under %.2f)" % [str(started), to_in, held, hold, hold + 0.5],
