@@ -301,17 +301,23 @@ func test_cap_two() -> void:
 	Cpu.cap_hits = 1
 
 
-## A save made before Stage 13b has no cpu or cpu_hits: it loads with every seat a person and no hits.
+## Stage 13d (save version 4, which holds cpu and cpu_hits; State.ADDED is empty): a match without them is refused,
+## as any missing field is (match_save.gd logs it and ignores the file). Before 13d such a save loaded with every seat a
+## person and no hits. A save with them loads them back.
 func test_cap_old_save() -> void:
 	var s = table(["sloth", "pride", "gluttony", "envy"], [300, 400, 350, 100], Rules.GAMBIT)
+	s.seats[2].cpu = true
+	s.cpu_hits = [1]
 	var d: Dictionary = s.to_plain()
+	var st = load("res://game/state.gd").new()
+	var why: String = st.from_plain(d.duplicate(true))
+	check("Cap: a save with cpu and cpu_hits loads them (%s)" % ("ok" if why == "" else why),
+		why == "" and st.seats[2].cpu and not st.seats[0].cpu and st.cpu_hits == [1])
 	d.erase("cpu_hits")
 	for sd in d.seats:
 		sd.erase("cpu")
-	var st = load("res://game/state.gd").new()
-	var why: String = st.from_plain(d)
-	check("Cap: a save without cpu and cpu_hits loads (%s), every seat a person, no hits" % ("ok" if why == "" else why),
-		why == "" and st.cpu_hits.is_empty() and st.seats.all(func(p): return not p.cpu))
+	why = load("res://game/state.gd").new().from_plain(d.duplicate(true))
+	check("Cap: a save without cpu and cpu_hits is refused (%s)" % why, why != "")
 	d.seats[0].erase("points")
 	check("Cap: a save missing another field is still refused", st.from_plain(d) != "")
 
