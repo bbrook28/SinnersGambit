@@ -16,7 +16,8 @@
 ##   the length of the same moment at full speed.
 ## clip=stills: PNGs at the device's pixels (3 a point) in <frames dir>: a CPU mid-move (its hint, the seat strip, the
 ##   person's buttons dimmed), the Menu open and a seat card opened from a window during the CPU's turn, the choice card
-##   over the CPU's Strike, the CPU's own target card (3a), the first frame of the person's turn returning, the "Return to the main menu?" confirm.
+##   over the CPU's Strike ("You are choosing"), the hint's result line naming you after Lose 50 (4b), the CPU's own
+##   target card (3a), the first frame of the person's turn returning, the "Return to the main menu?" confirm.
 ## clip=match: a whole match, the person played by game/cpu.gd through the screen (no movie needed): the game time of each
 ##   CPU turn, by kind, goes to <frames dir or build/main_screen/stage13b>/turn_times.txt.
 ## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt,
@@ -165,7 +166,7 @@ func _initialize() -> void:
 		"stills":
 			await until(func(): return h.cpu_play.phase == "landed" and not h.moment_busy(), 15.0)
 			await hold(0.2)
-			await _still("1_cpu_mid_move")
+			await _still("1_cpu_mid_move_hint_empty")
 			h.btn["menu"].pressed.emit()
 			await hold(0.6)
 			await _still("2_menu_on_cpu_turn")
@@ -180,8 +181,11 @@ func _initialize() -> void:
 			h._refresh()
 			await until(func(): return h.person_choosing(), 15.0)
 			await hold(0.8)
-			await _still("4_choice_card_cpu_strike")
+			await _still("4_choice_card_you_are_choosing")
 			h.btn["choose_points"].pressed.emit()
+			await until(func(): return h.flash_line != "", 5.0)
+			await hold(0.3)
+			await _still("4b_hint_result_names_you")
 			await until(func(): return h.s.turn == 3, 30.0)
 			await _still("5_person_turn_first_frame")
 			await hold(0.8)

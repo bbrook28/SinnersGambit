@@ -20,6 +20,7 @@ func _initialize() -> void:
 		test_person_spark_named,
 		test_person_spark_armed,
 		test_cpu_moments,
+		test_cpu_dim_after_reveal,
 		test_cpu_unsaved,
 		test_whole_match,
 	])
@@ -328,6 +329,31 @@ func test_cpu_moments() -> void:
 	print("cpu_screen_test: hit on a CPU %.2f s, on the person %.2f s (game time, from the Bite to quiet)" % [got[0][2], got[1][2]])
 	check("CPU moments: a CPU's hit on a CPU runs at speed %s for %.2f s, on the person at %s for %.2f s (about half: %.2f)" % [str(got[0][1]), got[0][2], str(got[1][1]), got[1][2], got[0][2] / maxf(0.01, got[1][2])],
 		got[0][1] == [2.0] and got[1][1] == [1.0] and got[0][2] > 0.0 and absf(got[0][2] / got[1][2] - 0.5) < 0.1)
+
+
+## The person's End turn stays dimmed on a CPU's turn after the roll's reveal, with motion on (the reveal faded the bottom
+## button back to full light, undoing the CPU's dimming: seen in Stage 13b's still 1). The opacity is the product up
+## the tree from the button to the screen.
+func test_cpu_dim_after_reveal() -> void:
+	TableScreen.rules_over = {}   # round 1 as built: roll and buy only, so the CPU's turn has no card
+	await screen([5, 4, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.start_cpu_match([3])
+	h.animate = true
+	h._refresh()
+	var seen := {"rev": false}   # the roll's reveal ran (a lambda keeps its own copy of a local)
+	await _until(func():
+		seen.rev = seen.rev or not h.rev.is_empty()
+		return seen.rev and h.rev.is_empty() and h.btn.has("pass") and h.cpu_turn(), 10.0, 1.0 / 60.0)
+	var a := 1.0
+	var n: Node = h.btn.get("pass", null)
+	var shown_b: bool = n != null and is_instance_valid(n) and h.cpu_turn()
+	while n != null and n != h:
+		if n is CanvasItem:
+			a *= (n as CanvasItem).modulate.a
+		n = n.get_parent()
+	check("CPU dim: End turn on the CPU's turn after its roll's reveal, motion on, is at %.2f of full light (the dim is %.2f; on screen: %s, the reveal ran: %s)" % [a, h.CARD_UNDER_DIM, str(shown_b), str(seen.rev)],
+		shown_b and seen.rev and absf(a - h.CARD_UNDER_DIM) < 0.02)
+	TableScreen.rules_over = {"abilities_round": 1}
 
 
 ## A match with CPU seats is not saved (until Stage 13d): after a turn and on the background save no file is written;

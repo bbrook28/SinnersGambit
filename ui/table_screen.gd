@@ -3159,7 +3159,7 @@ func _reveal_pose(t: float) -> void:
 	var lit: float = clampf((t - span) / AFTER_FADE, 0.0, 1.0)
 	for n in [token_row, rev.bottom, title]:   # the page's bottom button, as the page build hid it
 		if n != null and is_instance_valid(n):
-			n.modulate.a = lit
+			n.modulate.a = lit * _rest_a(n)
 
 
 ## The reveal has ended (or was skipped): every piece at rest, the dim dice on the shared dim again.
@@ -5620,7 +5620,7 @@ func _page_turn() -> void:
 					continue   # _count_score or _score_reveal shows them
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
-				tw.tween_property(n, "modulate:a", 1.0, 0.15)
+				tw.tween_property(n, "modulate:a", _rest_a(n), 0.15)
 		if not pops.is_empty():
 			_score_reveal(focus, big_n, pops, bottom)
 		elif counts:
@@ -5682,10 +5682,11 @@ func _turn_start(ui: Control) -> void:
 	var fade_in := func(n: Control, at: float, dur: float) -> void:
 		if n == null or not is_instance_valid(n):
 			return
+		var rest: float = _rest_a(n)
 		n.modulate.a = 0.0
 		var tw := n.create_tween()
 		tw.tween_interval(at * k)
-		tw.tween_property(n, "modulate:a", 1.0, dur * k)
+		tw.tween_property(n, "modulate:a", rest, dur * k)
 	if own_win != null and is_instance_valid(own_win):
 		var w: Control = own_win
 		var lit: Color = w.modulate   # the window's own look (it is lit in place; nothing else is changed)
@@ -11498,6 +11499,13 @@ func _cpu_dim(n: Node, opaque := false) -> void:
 		n.modulate = Color(CARD_UNDER_DIM, CARD_UNDER_DIM, CARD_UNDER_DIM, 1.0)
 	elif n is Control and n.modulate.a > 0.5:
 		n.modulate.a = CARD_UNDER_DIM
+		n.set_meta("rest_a", CARD_UNDER_DIM)   # the roll's reveal and the turn's start fade it back to this, not to 1
+
+
+## The opacity a node rests at once a fade-in ends: 1, or what _cpu_dim set (a fade to 1 undid the CPU's dimming of the
+## person's bottom button when the roll's reveal brought it back: seen in Stage 13b's still 1, End turn at full light).
+func _rest_a(n: Node) -> float:
+	return float(n.get_meta("rest_a", 1.0))
 
 
 ## Stage 13b: a match with CPU seats is not saved until Stage 13d (saving a seat's kind, resuming on a CPU's turn): the
