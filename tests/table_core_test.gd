@@ -494,7 +494,7 @@ func test_abilities() -> void:
 	tap("spark_out")
 	check("one line says who did what to whom", h.event.contains("Player 1 (Wrath) used Spark of Rage on Player 2") and h.event.contains("came up 2") and h.event.contains("Player 2 lost 70"))
 	check("the points and the roll changed, the change on Player 2's window, and Player 2 plays on (%s)" % str(h.flash), h.panels[1].points.text == "40" and can_tap("pass")
-		and h.flash.get(1, "").begins_with("−70") and h.last_result.begins_with("Player 1: Player 2's 6 was rerolled"))
+		and h.flash.get(1, "").begins_with("−70") and h.last_result.begins_with("Player 1 rerolled Player 2's 6: it came up "))
 	check("once a round: the button is gone", not h.btn.has("spark_out"))
 	tap("menu")
 	tap("menu_rules")
@@ -2628,7 +2628,7 @@ func test_result_card() -> void:
 	tap("spark_out")
 	spark_pick(1)
 	check("Spark of Rage out of turn: the die that changed and the points on the window, and the line names Wrath (%s / %s)" % [str(h.flash), h.flash_line],
-		str(h.flash.get(1, "")).begins_with("−70") and str(h.flash.get(1, "")).contains("6 → 2") and h.flash_line == "Player 1: Player 2's 6 was rerolled: it came up 2.")
+		str(h.flash.get(1, "")).begins_with("−70") and str(h.flash.get(1, "")).contains("6 → 2") and h.flash_line == "Player 1 rerolled Player 2's 6: it came up 2.")
 
 
 ## 0.27.0: a die bought shows at once, dashed and marked New next turn, until that turn.

@@ -2440,10 +2440,11 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
 	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
 		line += " It cost %d." % Sins.cost(s.cfg, key)
-	if by != s.turn and k == "spark" and s.seats[by].cpu and not r.is_empty():
-		# Stage 13d (Ben's card after 13c, "Reword (Recommended)"): a CPU's Spark out of turn names who rerolled what,
-		# "Player 2 rerolled your 6: it came up 4." (between CPUs "... Player 1's 6 ..."). A person's keeps the prefix.
-		line = "%s rerolled %s %d: it came up %d." % [seat_name(by), poss_to(int(r.target)), int(r.was), int(r.face)]
+	if by != s.turn and k == "spark" and not r.is_empty():
+		# Stage 13d (Ben's card after 13c, "Reword (Recommended)"): a Spark out of turn names who rerolled what, "Player 2
+		# rerolled your 6: it came up 4." (between CPUs "... Player 1's 6 ..."); a person's own the same way (chat's call,
+		# 13d): "You rerolled Player 1's 6: ..." alone at a CPU table, else "Player 3 rerolled Player 1's 6: ...".
+		line = "%s rerolled %s %d: it came up %d." % [name_to(by, true), poss_to(int(r.target)), int(r.was), int(r.face)]
 	elif by != s.turn:
 		line = "%s: %s" % [name_to(by, true), line]
 	flash_line = line
@@ -6654,6 +6655,9 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			var said := "Cancel" if armed_here else "Spark"
 			var shown := said
 			if named >= 0:
+				# Stage 13d: Ben's card (2026-12-13) asked for the turn player's Sin here, as the beat's hint says it; at the
+				# 13 pt floor "Gluttony's 6" runs past the pill's rim on both phones (crops in build/main_screen/stage13d/
+				# stills_1b/crops), so the button keeps the seat tag, as the brief said to where the Sin does not fit
 				said = "Spark %s's %d" % [seat_tag(named), s.seats[named].last_roll[_spark_die(named)]]
 				shown = said if _cinzel_w(said, 13) <= px(sz.x - 16.0) else said.replace("Spark ", "Spark\n")
 			var bl := _cinzel_label(shown, 13, BONE, true)

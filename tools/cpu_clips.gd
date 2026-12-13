@@ -287,6 +287,9 @@ func _initialize() -> void:
 				await until(func(): return h.flash_line != "", 5.0)
 				await hold(0.3)
 				await _pic("13c_beat_spark_fired")
+				# Stage 13d: the person's own Spark line ("You rerolled Player 1's 6: ...") once it is on the hint strip
+				await until(func(): return h.title.text.contains("rerolled") and not h.moment_busy() and h.title.is_visible_in_tree(), 5.0)
+				await _pic("13d_person_spark_line")
 			elif clip == "beat_arm":
 				h.btn["spark_out"].pressed.emit()
 				await hold(1.0)

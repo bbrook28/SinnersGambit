@@ -53,6 +53,9 @@ func _initialize() -> void:
 		test_person_hit_full,
 		test_beat_hint_five_six,
 		test_beat_hint_one_line,
+		test_spark_button_fits,
+		test_two_people_spark_line,
+		test_spark_line_shows,
 	])
 
 
@@ -327,6 +330,8 @@ func test_person_spark_named() -> void:
 	var new_lines: Array = _log_lines().slice(log_before)
 	check("Person's Spark, named: a real tap fired it at once (%s), nothing left armed (%s)" % [str(new_lines), str(h.act)],
 		new_lines.any(func(l): return l.contains("Spark of Rage")) and h.act.is_empty())
+	check("13d Person's Spark, named: the line reads 'You rerolled Player 1's 6: it came up N.' (%s)" % h.flash_line,
+		h.flash_line.begins_with("You rerolled Player 1's 6: it came up ") and h.flash_line.ends_with("."))
 	check("Person's Spark, named: not noted by the cap (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
 	check("Person's Spark, named: the CPU's turn went on to its end (%.2f s)" % took, took >= 0.0)
@@ -1154,4 +1159,73 @@ func test_beat_hint_one_line() -> void:
 		check("13d beat hint %s: '%s' on %d line(s), %.1f pt in a %.1f pt bar" % [dev, l.text, l.get_line_count(), w, h.lay.hint.size.x],
 			l.text == "Spark Gluttony's 6, or Go on." and l.get_line_count() == 1)
 		await _until(func(): return h.s.turn == 1, 10.0)
+	TableScreen.fake_device = ""
+
+
+## Stage 13d: Ben's card (2026-12-13) asked the out-of-turn Spark button to name the turn player's Sin; "Spark
+## Gluttony's 6" does not fit the button at 13 pt on either phone, so it keeps the seat tag (_strip). With Gluttony (the
+## longest name) as the turn player, on both phones at their pixels: the words are the tag's and sit inside the button
+## (one line, or two where one does not fit: _strip breaks after "Spark"), at the 13 pt the button always uses.
+func test_spark_button_fits() -> void:
+	for dev in PHONES:
+		await _phone_table(dev, [3], ["gluttony", "pride", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1])
+		await _until(func(): return h.spark_beat, 6.0)
+		await process_frame
+		var b: Button = h.btn.get("spark_out")
+		var l: Label = null
+		if b != null:
+			for c in b.get_children():
+				if c is Label:
+					l = c
+		var said: String = str(b.get_meta("words", "")) if b != null else ""
+		var w: float = 0.0
+		if l != null:
+			for ln in l.text.split("\n"):
+				w = maxf(w, l.get_theme_font("font").get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+		var lh: float = l.get_theme_font("font").get_height(l.get_theme_font_size("font_size")) * l.text.split("\n").size() if l != null else 0.0
+		check("13d Spark button %s: '%s' (%d line(s)), %.1f x %.1f px of words in a %.1f x %.1f px button" % [dev, said, l.text.split("\n").size() if l != null else 0, w, lh, b.size.x if b else 0.0, b.size.y if b else 0.0],
+			said == "Spark P1's 6" and l != null and w <= b.size.x - h.px(8.0) and lh <= b.size.y)
+		await _until(func(): return h.s.turn == 1, 10.0)
+	TableScreen.fake_device = ""
+
+
+## Stage 13d (chat's call): a person's Spark out of turn with two people at the table names the seat, "Player 3 rerolled
+## Player 1's 6: it came up N." (the person in seat 3 is Wrath; Pride, a CPU, rolls the 6).
+func test_two_people_spark_line() -> void:
+	TableScreen.fake_device = ""
+	await screen([6, 4, 1], 1, false, ["pride", "gluttony", "wrath", "envy"])
+	h.start_cpu_match([2, 3])
+	for i in 4:
+		h.s.seats[i].points = 200
+		h.s.seats[i].last_roll = [4, 2, 1]
+	h.s.round_number = 3
+	h.s.turn_count = 8
+	h._refresh()
+	views = []
+	var up: float = await _until(func(): return can_tap("spark_out") and h.spark_named(2) == 0, 6.0)
+	var said: String = str(h.btn["spark_out"].get_meta("words", "")) if h.btn.has("spark_out") else ""
+	check("13d two people: the Spark button names Player 1's die (%.2f s, '%s')" % [up, said], up >= 0.0 and said == "Spark P1's 6")
+	if up < 0.0:
+		return
+	await finger(centre("spark_out"))
+	check("13d two people: the line reads 'Player 3 rerolled Player 1's 6: it came up N.' (%s)" % h.flash_line,
+		h.flash_line.begins_with("Player 3 rerolled Player 1's 6: it came up ") and h.flash_line.ends_with("."))
+	await _until(func(): return h.s.turn == 1, 10.0)
+
+
+## Stage 13d: the person's Spark in the beat, with the moments on (h.animate): the moment hides the hint strip, and the
+## CPU's next step waits AFTER_S from the moment's end (CpuPlay._next), so the line is on the strip 0.2 s after it, the
+## CPU still waiting. Before the fix the step's wait ran out inside the moment and the line was gone on the first frame.
+func test_spark_line_shows() -> void:
+	await _beat_table([6, 4, 1])
+	h.animate = true
+	h._refresh()
+	await _until(func(): return h.spark_beat, 6.0)
+	await finger(centre("spark_out"))
+	var took: float = await _until(func(): return not h.moment_busy() and not h.moment_playing(), 10.0, 1.0 / 60.0)
+	await _game_wait(0.2)
+	check("13d Person's Spark: the moment ran (%.2f s) and its line is on the strip 0.2 s after it, the CPU waiting ('%s', CPU step %s)" % [took, h.title.text, h.cpu_play.phase],
+		took > 0.3 and h.title.text.begins_with("You rerolled Player 1's 6") and h.title.is_visible_in_tree() and not h.cpu_play.due and h.s.turn == 0)
+	await _until(func(): return h.s.turn == 1, 10.0)
+	check("13d Person's Spark: the CPU's turn then went on to its end", h.s.turn == 1)
 	TableScreen.fake_device = ""

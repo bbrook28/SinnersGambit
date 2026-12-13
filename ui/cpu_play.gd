@@ -33,6 +33,9 @@ var bot: Dictionary      # the CPU, game/cpu.gd's defaults
 var turn_id := -1        # s.turn_count of the turn being played
 var phase := ""          # the next step: open, roll, landed, swap, swap_target, spark, beat, ability, grasp_key, aim, wait_choice, buy, pass
 var due := false       # the step's beat has passed
+var wait := 0.0          # the step's beat, not started yet: it starts once the table is still (_next, _still)
+var step_sec := 0.0      # the beat of the step waited for (0: none, or the step was reached at once)
+var wait_id := 0         # the beat now running (an interrupted one is dropped)
 var fast := false        # tapped: no beats for the rest of the turn
 var plan := []           # the move about to be made: [key, args]
 var steps := 0           # moves made (the tests read it)
@@ -72,7 +75,7 @@ func _process(_delta: float) -> void:
 		_next("open", BEFORE_S)
 	if t.spark_beat and (t.person_acting() or Rules.block(t.s, "spark", {"by": Cpu.spark_spot(t.s)[0]}) != ""):
 		_end_beat()   # the person armed their Spark (the CPU waits for it: _quiet) or fired it named: the beat ends now
-		_next("ability", AFTER_S)
+		_next("ability", AFTER_S)   # counted once the Spark is aimed or dropped and its moment is over (_next)
 	_tick()
 
 
@@ -91,8 +94,23 @@ func _quiet() -> bool:
 
 
 func _tick() -> void:
+	if step_sec > 0.0 and not _still():
+		if wait <= 0.0:
+			wait = step_sec   # interrupted (a moment, a card, a person's Spark armed): the beat starts again once still
+			due = false
+			wait_id += 1
+		return
+	if wait > 0.0:
+		var me := self
+		var id := wait_id
+		t._after(wait, func():
+			if is_instance_valid(me) and me.wait_id == id:
+				me.due = true)
+		wait = 0.0
+		return
 	if not due or not _quiet():
 		return
+	step_sec = 0.0   # the step is taken now: a step it reaches at once has no beat to wait again
 	var s = t.s
 	var seat: int = s.turn
 	match phase:
@@ -257,6 +275,8 @@ func resume() -> void:
 	if t.person_choosing():
 		phase = "wait_choice"
 		due = true
+		step_sec = 0.0
+		wait = 0.0
 		return
 	if not t.act.is_empty():
 		t.act = {}
@@ -299,18 +319,27 @@ func _person_turn() -> void:
 	_cpu_spark()
 
 
-## The next step after sec on the game's clock; at once when tapped to speed up.
+## The next step after sec on the game's clock; at once when tapped to speed up. Stage 13d: the sec starts once the
+## table is still (_still: no moment playing, no card up, no person's Spark armed), so AFTER_S is "after an ability's
+## moment" as the header says, and a moment, a card or a person's armed Spark that comes up while it runs starts it
+## again once the table is still (_tick). Started at once and never restarted, it ran out inside a full-length moment
+## (which hides the hint strip), and the next step cleared the move's line on the first frame the strip was back: a
+## person's Spark out of turn, "You rerolled Player 1's 6: ...", was never on screen (build/main_screen/stage13d/
+## bs_frames, hints.txt).
 func _next(p: String, sec: float) -> void:
 	phase = p
-	if fast or sec <= 0.0:
-		due = true
-		return
-	due = false
-	var me := self
-	var id := turn_id
-	t._after(sec, func():
-		if is_instance_valid(me) and me.turn_id == id and me.phase == p:
-			me.due = true)
+	wait_id += 1
+	step_sec = 0.0 if fast else maxf(sec, 0.0)
+	wait = step_sec
+	due = step_sec <= 0.0
+
+
+## The table is still: what _quiet waits for, without its side effect (the awakening's card is not waited on here: the
+## step's beat runs under it, as before, and _quiet taps it away when the step is due).
+func _still() -> bool:
+	if t.view != "turn" or t.cards_up() or t.moment_busy():
+		return false
+	return t.act.is_empty() or int(t.act.by) == t.s.turn
 
 
 ## What game/cpu.gd would do now, without doing it: f runs a Cpu decision with a bot whose use notes the first move the
@@ -369,3 +398,6 @@ func tapped() -> void:
 		t.skip_moments()
 	fast = true
 	due = true
+	wait = 0.0
+	step_sec = 0.0
+	wait_id += 1
