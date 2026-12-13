@@ -1,0 +1,225 @@
+## Stage 13b's evidence: a CPU's turn on screen, at real speed, on the 393 x 852 iPhone (device=iphone_max for the Max),
+## in an iPhone-shaped view as tools/motion_clips.gd draws it (884 x 1920 of the 1080 x 1920 viewport; crop the movie
+## with ffmpeg crop=442:960:49:0). A 1-person, 3-CPU match started with TableScreen.start_cpu_match (the only way until
+## setup, Stage 13d). The person is Player 4 unless said.
+##   godot --path . --fixed-fps 30 --write-movie <out>.avi --script res://tools/cpu_clips.gd -- clip=NAME [device=iphone_max] [frames=<dir>]
+## clip=plain: Wrath (a CPU) rolls, buys a die and ends its turn (round 1 as built: no abilities).
+## clip=ability: Gluttony (a CPU) Bites Pride (a CPU, the leader), a CPU's hit at half length.
+## clip=attack: Gluttony (a CPU) Bites the person (Envy, the leader), the hit at full length.
+## clip=strike: Wrath (a CPU) Strikes the person; the choice card comes up and waits; the person taps Lose 50 after 1.5 s.
+## clip=three: the person (Player 1) ends their turn; three CPU turns in a row; the person's turn comes back.
+## clip=match: a whole match, the person played by game/cpu.gd through the screen (no movie needed): the game time of each
+##   CPU turn, by kind, goes to <frames dir or build/main_screen/stage13b>/turn_times.txt.
+## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt.
+extends SceneTree
+
+const TableScreen = preload("res://ui/table_screen.gd")
+const Rules = preload("res://game/rules.gd")
+const Cpu = preload("res://game/cpu.gd")
+
+
+## Scripted dice, then a seeded random stream.
+class Faces:
+	var queue: Array = []
+	var rng := RandomNumberGenerator.new()
+	func _init(f: Array, sd := 13) -> void:
+		queue = f.duplicate()
+		rng.seed = sd
+	func randi_range(a: int, b: int) -> int:
+		return rng.randi_range(a, b) if queue.is_empty() else queue.pop_front()
+	func randf() -> float:
+		return rng.randf()
+
+
+var h
+var vp: SubViewport
+var frames_dir := ""
+var shot := 0
+var hints: Array = []
+var clip := "plain"
+var device := "iphone"
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("clip="):
+			clip = a.substr(5)
+		if a.begins_with("device="):
+			device = a.substr(7)
+		if a.begins_with("frames="):
+			frames_dir = ProjectSettings.globalize_path("res://" + a.substr(7).trim_prefix("res://"))
+			DirAccess.make_dir_recursive_absolute(frames_dir)
+	TableScreen.fake_device = device
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.position = Vector2((1080.0 - 884.0) / 2.0, 0.0)
+	box.size = Vector2(884.0, 1920.0)
+	root.add_child(box)
+	vp = SubViewport.new()
+	vp.size = Vector2i(884, 1920)
+	box.add_child(vp)
+	TableScreen.settings_path = "user://cpu_clips_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
+	var c := ConfigFile.new()
+	c.set_value("practice", "offered", true)
+	c.save(TableScreen.settings_path)
+	h = TableScreen.new()
+	h.size = Vector2(884, 1920)
+	var setup: Array = {
+		"plain": [["wrath", "pride", "gluttony", "envy"], [0, 0, 0, 0], [5, 4, 1], 3, 1],
+		"ability": [["gluttony", "pride", "sloth", "envy"], [200, 400, 250, 250], [5, 4, 1], 3, 3],
+		"attack": [["gluttony", "pride", "sloth", "envy"], [200, 250, 250, 400], [5, 4, 1], 3, 3],
+		"strike": [["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], [4, 4, 1], 3, 3],
+		"three": [["envy", "wrath", "gluttony", "sloth"], [300, 320, 280, 260], [5, 4, 1, 6, 5, 2, 4, 4, 1, 6, 6, 3], 0, 3],
+		"match": [["wrath", "lust", "gluttony", "envy"], [0, 0, 0, 0], [], 0, 1],
+	}.get(clip, [])
+	if setup.is_empty():
+		push_error("cpu_clips: clip=plain, ability, attack, strike, three or match")
+		quit(1)
+		return
+	h.rng = Faces.new(setup[2])
+	h.sins = setup[0]
+	vp.add_child(h)
+	await process_frame
+	await process_frame
+	h.start_cpu_match([int(setup[3])])
+	if int(setup[4]) > 1:
+		h.s.round_number = int(setup[4])
+		h.s.turn_count = 4 * (int(setup[4]) - 1)
+	for i in 4:
+		h.s.seats[i].points = setup[1][i]
+	if clip == "strike":
+		for i in [1, 2, 3]:
+			h.s.seats[i].last_roll = [4, 2, 1]
+	h._refresh()
+	await hold(0.6)
+	match clip:
+		"plain", "ability", "attack":
+			await until(func(): return h.s.turn != 0, 15.0)
+			await hold(1.0)
+		"strike":
+			await until(func(): return h.person_choosing(), 15.0)
+			await hold(1.5)
+			h.btn["choose_points"].pressed.emit()
+			await until(func(): return h.s.turn != 0, 15.0)
+			await hold(1.0)
+		"three":
+			await hold(0.6)
+			tap("roll")
+			await hold(1.4)
+			if h.btn.has("settle") and not h.btn.settle.disabled:
+				tap("settle")
+			tap("pass")
+			await until(func(): return h.s.turn == 0, 40.0)
+			await hold(1.5)
+		"match":
+			await _match()
+	_finish()
+
+
+## The whole match (clip=match): the CPUs play themselves; the person's turns are game/cpu.gd's moves made through the
+## screen. Each CPU turn's time (frames at 30 a second) and kind: attack_person (a CPU attack that hit Player 1),
+## ability (any other ability), plain.
+func _match() -> void:
+	var rows: Array = []
+	var guard := 0
+	while h.s.phase != Rules.OVER and guard < 400:
+		guard += 1
+		if h.cpu_turn():
+			var tc: int = h.s.turn_count
+			var seat: int = h.s.turn
+			var log_from: int = h.log.entries.size()
+			var f0 := shot_clock
+			await until(func(): return h.s.turn_count != tc or h.s.phase == Rules.OVER or h.person_choosing(), 60.0)
+			if h.person_choosing():
+				await hold(1.0)
+				var t: int = int(h.act.args.target)
+				h.btn["choose_points" if Cpu.choice(h.s, t, h.act.key, Cpu.bot()) == "points" else "choose_die"].pressed.emit()
+				await until(func(): return h.s.turn_count != tc or h.s.phase == Rules.OVER, 60.0)
+			var kind := "plain"
+			for e in h.log.entries.slice(log_from):
+				var tx: String = str(e.text)
+				if tx.begins_with("used ") or tx.contains(" used "):
+					kind = "attack_person" if tx.contains("Player 1") or str(e.get("others", [])).contains("Player 1") else ("ability" if kind == "plain" else kind)
+			rows.append("%d %d %s %.2f" % [tc, seat, kind, (shot_clock - f0) / 30.0])
+		else:
+			await _person_turn()
+	var dir: String = frames_dir if frames_dir != "" else ProjectSettings.globalize_path("res://build/main_screen/stage13b")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var f := FileAccess.open(dir + "/turn_times.txt", FileAccess.WRITE)
+	f.store_string("# turn_count seat kind seconds (game time at 30 frames a second; winner Player %d)\n" % (h.s.winner + 1) + "\n".join(rows) + "\n")
+
+
+func _person_turn() -> void:
+	var s = h.s
+	var me: int = s.turn
+	await hold(0.5)
+	var pre: Array = h.cpu_play._plan(func(b): Cpu.before_roll(s, b))
+	if not pre.is_empty():
+		h._on_ability(pre[0], me)
+	tap("roll")
+	await until(func(): return not h.moment_busy(), 10.0)
+	if s.phase == Rules.SWAP:
+		var w: Array = h.cpu_play._plan(func(b): Cpu.whisper(s, b))
+		if w.is_empty():
+			tap("settle")
+		else:
+			h._on_ability("whisper", me)
+			h._on_target(int(w[1].target))
+	if s.phase == Rules.OVER:
+		return
+	var g: Array = h.cpu_play._plan(func(b): Cpu.gambit(s, b))
+	if not g.is_empty():
+		h._on_ability(g[0], me)
+		if g[0] == "grasp" and not h.act.get("args", {}).has("key"):
+			h._on_grasp_key(str(g[1].key))
+		if not h.act.is_empty():
+			if g[1].has("target"):
+				h._on_target(int(g[1].target))
+			else:
+				h._on_confirm()
+		await until(func(): return not h.moment_busy(), 10.0)
+	if Cpu.wants_buy(s, Cpu.bot()):
+		h._on_buy()
+	tap("pass")
+
+
+var shot_clock := 0   # frames since the start (30 a second)
+
+
+func _process(_delta: float) -> bool:
+	shot_clock += 1
+	if frames_dir == "" or h == null or not is_instance_valid(h) or clip == "match":
+		return false
+	vp.get_texture().get_image().save_png("%s/%03d.png" % [frames_dir, shot])
+	var hint: String = h.title.text if h.title != null and is_instance_valid(h.title) else ""
+	hints.append("%d turn=%d cpu=%s phase=%s hint=%s" % [shot, h.s.turn if h.s != null else -1, str(h.cpu_turn()), str(h.cpu_play.phase) if h.cpu_play != null else "", hint.replace("\n", " ")])
+	shot += 1
+	return false
+
+
+func _finish() -> void:
+	if frames_dir != "" and clip != "match":
+		var f := FileAccess.open(frames_dir + "/hints.txt", FileAccess.WRITE)
+		f.store_string("\n".join(hints) + "\n")
+	quit(0)
+
+
+func tap(key: String) -> void:
+	if h.btn.has(key) and is_instance_valid(h.btn[key]) and not h.btn[key].disabled:
+		h.btn[key].pressed.emit()
+	else:
+		push_error("cpu_clips: no button " + key)
+
+
+func hold(seconds: float) -> void:
+	for i in int(round(seconds * 30.0)):
+		await process_frame
+
+
+func until(done: Callable, secs: float) -> void:
+	for i in int(round(secs * 30.0)):
+		if done.call():
+			return
+		await process_frame
+	push_error("cpu_clips: waited %.0f s" % secs)

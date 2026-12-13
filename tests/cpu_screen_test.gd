@@ -254,7 +254,8 @@ func test_whole_match() -> void:
 	var avg: float = times.reduce(func(a, b): return a + b, 0.0) / maxf(1.0, times.size())
 	print("cpu_screen_test: CPU turns %d, average %.2f s of game time, longest %.2f s" % [times.size(), avg, times.max() if not times.is_empty() else 0.0])
 	check("Whole match: every CPU turn ended (%d turns, average %.2f s)" % [times.size(), avg], times.size() > 10 and not times.has(-1.0))
-	var rolls: int = _log_lines().filter(func(l): return l.contains(" rolled ")).size()
+	# a roll's own entry starts with "rolled" (an Aura's line says "rolled twice" in the middle)
+	var rolls: int = h.log.entries.filter(func(e): return str(e.text).begins_with("rolled ")).size()
 	check("Whole match: every turn's roll is in the log (%d rolls, %d turns)" % [rolls, h.s.turn_count + 1], rolls == h.s.turn_count + 1)
 	TableScreen.rules_over = {"abilities_round": 1}
 
