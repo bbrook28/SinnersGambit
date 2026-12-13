@@ -2118,8 +2118,9 @@ func _grasp_options() -> Array:
 ## A window tapped: a target while an ability is armed; with nothing armed on the turn screen, the seat card (Stage 10d,
 ## Ben's card "Seat card on a portrait (Rec.)"); else the Sin's card.
 func _on_window(i: int) -> void:
-	if cpu_turn():
-		# Stage 13b: while a CPU plays, a window only opens that seat's card (the CPU waits while it is up)
+	if cpu_turn() and not person_acting():
+		# Stage 13b: while a CPU plays, a window only opens that seat's card (the CPU waits while it is up); a person's
+		# Spark armed out of turn aims by the window as on any turn
 		if view == "turn" and s.phase != Rules.OVER and Sins.INFO.has(str(s.seats[i].sin)):
 			seat_show = i
 			seat_card.visible = true
@@ -5497,7 +5498,7 @@ func _page_turn() -> void:
 	card_up = felt_card != null or card != null
 	if card_up:
 		_card_block()
-	if cpu_turn() and not person_choosing():
+	if cpu_turn() and not person_acting():
 		_cpu_dim(card_layer)   # Stage 13b: a CPU's target card, Hubris card or Confirm is its own: dimmed, off
 	# the tokens and the bottom button
 	buttons = Control.new()
@@ -8226,7 +8227,7 @@ func _card_block() -> void:
 	bl.set_meta("card_block", true)
 	# Stage 13b: under a CPU's own card the seat windows stay live for the seat card; ui/cpu_play.gd takes every other
 	# tap there (and the card's own buttons are off, _cpu_dim)
-	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE if cpu_turn() and not person_choosing() else Control.MOUSE_FILTER_STOP
+	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE if cpu_turn() and not person_acting() else Control.MOUSE_FILTER_STOP
 	bl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	if help_btn != null and is_instance_valid(help_btn):
 		bl.hole = Rect2(help_btn.position, help_btn.size)   # the Menu: on the controls layer, which has the same origin
@@ -11427,6 +11428,12 @@ func person_choosing() -> bool:
 	if act.is_empty() or not (act.key == "strike" or act.key == "deal") or not act.args.has("target"):
 		return false
 	return not s.seats[int(act.args.target)].cpu and not act.args.has("choice")
+
+
+## A person acts on a CPU's turn: they choose their answer to its Strike or Cut a Deal, or their Wrath's Spark of Rage
+## is armed out of turn (the only move armed by a seat not the turn's). Their card and taps are theirs, not the CPU's.
+func person_acting() -> bool:
+	return person_choosing() or (not act.is_empty() and s != null and int(act.by) != s.turn)
 
 
 ## Stage 13b: while a CPU plays, the person's buttons under n are drawn dimmed (as under a card, CARD_UNDER_DIM) and

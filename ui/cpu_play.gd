@@ -195,10 +195,11 @@ func _plan(f: Callable) -> Array:
 # ---- taps
 
 ## Where this node takes taps while a CPU plays: everywhere but the Menu, the seat windows and a person's Spark
-## button; nowhere while a person must answer the CPU's Strike or Cut a Deal, or when no CPU is playing.
+## button; nowhere while a person must answer the CPU's Strike or Cut a Deal or has their Spark armed, or when no CPU
+## is playing.
 func _has_point(p: Vector2) -> bool:
-	if not active() or phase == "wait_choice":
-		return false
+	if not active() or phase == "wait_choice" or t.person_acting():
+		return false   # a person answering the CPU or aiming their Spark: their taps go to the table
 	var b: Dictionary = t.btn
 	var keys := ["menu", "spark_out"]
 	for i in t.s.seats.size():

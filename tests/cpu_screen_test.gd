@@ -15,6 +15,8 @@ func _initialize() -> void:
 		test_three_cpu_turns,
 		test_person_locked,
 		test_person_strikes_cpu,
+		test_person_spark_named,
+		test_person_spark_armed,
 		test_cpu_moments,
 		test_cpu_unsaved,
 		test_whole_match,
@@ -175,6 +177,76 @@ func test_person_strikes_cpu() -> void:
 	h._on_target(1)
 	check("Person's Strike on a CPU: answered at once (%s, as game/cpu.gd chooses: %s), no choice card (%s)" % [str(h.log.entries[-1].get("text", "")), want, str(h.person_choosing())],
 		h.act.is_empty() and not h.person_choosing() and str(h.log.entries[-1].get("text", "")).contains("lose" if want == "points" else "lent"))
+
+
+## A person's Wrath (Player 4) on a CPU's turn: the CPU (Pride, Player 1) rolls a 6, the only 5 or 6 open to Wrath, so
+## the strip's button names it; a real tap Sparks it at once, it is in the log, and the cap does not note it (a person's
+## attack is never noted). The CPU's turn goes on to its end.
+func test_person_spark_named() -> void:
+	await _cpu_table(["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], 3, [6, 4, 1])
+	for i in [1, 2]:
+		h.s.seats[i].last_roll = [4, 2, 1]
+	h._refresh()
+	var up: float = await _until(func(): return can_tap("spark_out") and h.spark_named(3) == 0, 6.0)
+	var said: String = str(h.btn["spark_out"].get_meta("words", "")) if h.btn.has("spark_out") else ""
+	check("Person's Spark, named: the button came up on the CPU's roll after %.2f s and names its die ('%s')" % [up, said],
+		up >= 0.0 and said.begins_with("Spark P1's"))
+	if up < 0.0:
+		return
+	var log_before: int = h.log.entries.size()
+	await finger(centre("spark_out"))
+	var new_lines: Array = _log_lines().slice(log_before)
+	check("Person's Spark, named: a real tap fired it at once (%s), nothing left armed (%s)" % [str(new_lines), str(h.act)],
+		new_lines.any(func(l): return l.contains("Spark of Rage")) and h.act.is_empty())
+	check("Person's Spark, named: not noted by the cap (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
+	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+	check("Person's Spark, named: the CPU's turn went on to its end (%.2f s)" % took, took >= 0.0)
+
+
+## A person's plain Spark on a CPU's turn: a second roll is open to Wrath (Player 2's older 6), so the button only arms.
+## While it is armed the CPU waits; a real tap on the button again drops it and the CPU goes on; armed again, a real tap
+## on the CPU's window aims it (the Spark is in the log, not noted by the cap) and the CPU goes on to its end.
+func test_person_spark_armed() -> void:
+	await _cpu_table(["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], 3, [5, 4, 1])
+	h.s.seats[1].last_roll = [6, 2, 1]
+	h.s.seats[2].last_roll = [4, 2, 1]
+	h._refresh()
+	var up: float = await _until(func(): return can_tap("spark_out") and h.s.seats[0].last_roll.has(5) and h.cpu_play.phase != "open", 6.0)
+	check("Person's Spark, armed: the plain button is up on the CPU's turn (%.2f s, '%s', named %d)" % [up, str(h.btn["spark_out"].get_meta("words", "")) if h.btn.has("spark_out") else "", h.spark_named(3)],
+		up >= 0.0 and h.spark_named(3) == -1)
+	if up < 0.0:
+		return
+	await finger(centre("spark_out"))
+	var armed: bool = not h.act.is_empty() and int(h.act.by) == 3
+	var steps_then: int = h.cpu_play.steps
+	await _until(func(): return false, 3.0)
+	check("Person's Spark, armed: a real tap armed it (%s) and the CPU waited 3 s (steps %d to %d, turn %d)" % [str(armed), steps_then, h.cpu_play.steps, h.s.turn],
+		armed and h.cpu_play.steps == steps_then and h.s.turn == 0)
+	# dropped: a real tap on its Cancel (the strip's button, or the target card's)
+	var cancel := "spark_out" if can_tap("spark_out") else "back"
+	var cancel_ok: bool = can_tap(cancel)
+	if cancel_ok:
+		await finger(centre(cancel))
+	var dropped: bool = h.act.is_empty()
+	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, 3.0)
+	check("Person's Spark, armed: a real tap on %s dropped it (%s) and the CPU went on (%.2f s)" % [cancel, str(dropped), moved],
+		cancel_ok and dropped and moved >= 0.0)
+	# armed again (if the CPU's turn is still on and the button up), then aimed with a real tap on the CPU's window
+	if h.s.turn != 0 or not can_tap("spark_out"):
+		check("Person's Spark, armed: the button was still up to arm again (turn %d)" % h.s.turn, false)
+		return
+	await finger(centre("spark_out"))
+	var log_before: int = h.log.entries.size()
+	var aim := "pick0" if can_tap("pick0") else "target0"
+	var aim_ok: bool = can_tap(aim)
+	if aim_ok:
+		await finger(centre(aim))
+	var new_lines: Array = _log_lines().slice(log_before)
+	check("Person's Spark, armed: a real tap on %s aimed it at the CPU (%s), nothing armed (%s), no seat card (%s)" % [aim, str(new_lines), str(h.act), str(h.seat_card.visible)],
+		aim_ok and new_lines.any(func(l): return l.contains("Spark of Rage")) and h.act.is_empty() and not h.seat_card.visible)
+	check("Person's Spark, armed: not noted by the cap (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
+	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+	check("Person's Spark, armed: the CPU's turn went on to its end (%.2f s)" % took, took >= 0.0)
 
 
 ## A CPU's moments at half length, a hit on the person at full: Gluttony (a CPU) Bites the leader, a CPU (Player 2),
