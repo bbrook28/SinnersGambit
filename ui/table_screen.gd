@@ -964,6 +964,39 @@ func sin_name(i: int) -> String:
 	return str(s.seats[i].sin).capitalize()
 
 
+## Stage 13b (Ben, 2026-12-13: "With exactly one human at the table, the screen says 'you' for them"): the one seat not
+## played by a CPU, or -1 (no CPU, or two or more people: then the screen keeps seat names). The log keeps them always.
+func lone_human() -> int:
+	if s == null:
+		return -1
+	var h := -1
+	for i in s.seats.size():
+		if not s.seats[i].cpu:
+			if h >= 0:
+				return -1
+			h = i
+	return h
+
+
+## A seat named on screen: "you" (cap: "You") for the one human at a CPU table (lone_human), else its name.
+func name_to(i: int, cap := false) -> String:
+	if i >= 0 and i == lone_human():
+		return "You" if cap else "you"
+	return seat_name(i)
+
+
+## A seat's possessive on screen: "your" (cap: "Your") for the one human at a CPU table, else "Player 4's".
+func poss_to(i: int, cap := false) -> String:
+	if i >= 0 and i == lone_human():
+		return "Your" if cap else "your"
+	return seat_name(i) + "'s"
+
+
+## A seat's short tag on screen: "you" for the one human at a CPU table, else seat_tag ("P4").
+func tag_to(i: int) -> String:
+	return "you" if i >= 0 and i == lone_human() else seat_tag(i)
+
+
 ## "Player 1 (Wrath)".
 func who(i: int) -> String:
 	if s.seats[i].sin == "":
@@ -2053,7 +2086,7 @@ func _on_pass() -> void:
 		returned = ""
 		for l in loans_before:
 			if not s.loans.has(l):
-				returned += ("" if returned == "" else " ") + "%s's die went back to them." % seat_name(l.owner)
+				returned += ("" if returned == "" else " ") + ("Your die came back." if l.owner == lone_human() else "%s's die went back to them." % seat_name(l.owner))
 				_news(l.owner, {"by": l.taker, "you": "Your die came back from %s" % seat_name(l.taker), "they": "Their die came back from %s" % seat_name(l.taker), "tag_you": "Your die came back from %s" % seat_tag(l.taker), "change": ""})
 		view = "handover"
 		note = ""
@@ -2321,7 +2354,7 @@ func _step() -> void:
 		else:
 			# any later change to the turn player's points, whoever used the ability (Spark out of turn included)
 			var kk: String = r.get("copied", act.key) if act.key == "grasp" else act.key
-			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), s.seats[s.turn].points - pts[s.turn], ("%s: " % seat_name(by) if by != s.turn else "") + result_line(r, kk))
+			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), s.seats[s.turn].points - pts[s.turn], ("%s: " % name_to(by, true) if by != s.turn else "") + result_line(r, kk))
 			event += _log_refused(by, copy_refused, pts[by])
 			var tri: Dictionary = r.get("tribute", {})
 			var snap: Array = pts.duplicate()
@@ -2376,7 +2409,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 			if tip_hit.is_empty() or tip_hit[2] != i or tip_hit[3] != d:
 				tip_hit = [by, k, i, d]   # Stage 10e: the hit tip names it
 		if s.seats[i].dice < dice_before[i]:
-			bits.append("Lent a die to %s" % seat_tag(by) if k == "strike" or k == "deal" else "Die taken")
+			bits.append("Lent a die to %s" % tag_to(by) if k == "strike" or k == "deal" else "Die taken")
 		if r.get("target", -1) == i:
 			if k == "aura":
 				bits.append("slowed")
@@ -2398,7 +2431,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
 		line += " It cost %d." % Sins.cost(s.cfg, key)
 	if by != s.turn:
-		line = "%s: %s" % [seat_name(by), line]
+		line = "%s: %s" % [name_to(by, true), line]
 	flash_line = line
 	last_result = line
 	result_seq += 1
@@ -2415,7 +2448,11 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 
 ## The result card's one short line.
 func result_line(r: Dictionary, k: String) -> String:
-	var t: String = seat_name(r.target) if r.has("target") else ""
+	var t: String = name_to(int(r.target)) if r.has("target") else ""
+	# Stage 13b (Ben, 2026-12-13): the one human at a CPU table is "you" here: tc starts a sentence, tp is possessive
+	var tc: String = name_to(int(r.target), true) if r.has("target") else ""
+	var tp: String = poss_to(int(r.target), true) if r.has("target") else ""
+	var tyou: bool = r.has("target") and int(r.target) == lone_human()
 	var out := ""
 	# Stage 13b: a CPU's line names its seat where a person's says "you" (the person reading the table is not the CPU)
 	var by: int = int(r.get("by", s.turn))
@@ -2425,18 +2462,18 @@ func result_line(r: Dictionary, k: String) -> String:
 	var mine: String = your if r.get("by", s.turn) == s.turn else "their"
 	match k:
 		"spark":
-			out = "%s's %d was rerolled: it came up %d." % [t, r.was, r.face]
+			out = "%s %d was rerolled: it came up %d." % [tp, r.was, r.face]
 		"strike", "deal":
 			if r.choice == "die":
-				out = "%s lent a die %s." % [t, loan_words(int(s.cfg[k + "_rounds"]), mine)]
+				out = "%s lent a die %s." % [tc, loan_words(int(s.cfg[k + "_rounds"]), mine)]
 			else:
-				out = "%s chose to %s %d." % [t, "lose" if k == "strike" else "pay", r.paid]
+				out = "%s chose to %s %d." % [tc, "lose" if k == "strike" else "pay", r.paid]
 		"whisper":
-			out = "%s %d for %s's %d." % [your.capitalize() if not cpu else your, r.gave, t, r.got]
+			out = "%s %d for %s %d." % [your.capitalize() if not cpu else your, r.gave, tp if not tyou else "your", r.got]
 			if int(r.get("paid", 0)) > 0:
 				out += " It cost %d." % int(r.paid)
 		"charm":
-			out = "%s lends %s a die %s." % [t, you, loan_words(int(s.cfg.charm_rounds), mine)]
+			out = "%s %s %s a die %s." % [tc, "lend" if tyou else "lends", you, loan_words(int(s.cfg.charm_rounds), mine)]
 		"glance":
 			out = "%s next roll: one die shows %d, copied from %s." % [your.capitalize() if not cpu else your, r.face, t]
 		"hubris":
@@ -2449,11 +2486,11 @@ func result_line(r: Dictionary, k: String) -> String:
 			out = ("%s stole %d from %s." % [you, r.stolen, t]) if cpu else ("Stole %d from %s." % [r.stolen, t])
 		"aura":
 			# Stage 11h part 3 (Ben's card "Name it (Rec.)"): its own gain named, as the card says ("You gain 10")
-			out = "%s's next roll: one die rolled twice, the lower kept. %s %d." % [t, (you + " gains") if cpu else "You gain", int(r.gross)]
+			out = "%s next roll: one die rolled twice, the lower kept. %s %d." % [tp, (you + " gains") if cpu else "You gain", int(r.gross)]
 		"drip":
 			out = "%d more." % r.gain
 	for q in r.get("superiority", []):
-		out += " Superiority: %d lost for targeting %s." % [int(s.cfg.superiority_loss), seat_name(q)]
+		out += " Superiority: %d lost for targeting %s." % [int(s.cfg.superiority_loss), name_to(q)]
 	return out
 
 
@@ -4028,7 +4065,7 @@ func _hint_now(any_ability: bool) -> String:
 	var p = s.seats[s.turn]
 	var fl := Rules.final_leader(s)
 	if not act.is_empty() and act.by != s.turn:
-		return "%s: tap a window with a 5 or 6." % seat_name(act.by)
+		return "Tap a window with a 5 or 6." if act.by == lone_human() else "%s: tap a window with a 5 or 6." % seat_name(act.by)
 	if p.purgatory and s.phase != Rules.FATE and s.phase != Rules.OVER and not p.last_roll.is_empty():
 		var low: int = Rules.lows(s.cfg, p.last_roll)
 		# Stage 10b4, quick win 6: short enough that no word is left alone on the second line; Stage 11d1: the 70% fall
@@ -5549,8 +5586,11 @@ func _page_turn() -> void:
 		hint_override = ""
 	if practice != null and practice.hint() != "":
 		title.text = practice.hint()   # Stage 10e: "Tap to speed up." while a rival plays
-	if cpu_turn() and flash_line == "" and card_hint == "":
-		title.text = cpu_words(s.turn) + "."   # Stage 13b: "Wrath is playing." (what an ability did shows as for anyone)
+	if cpu_turn() and flash_line == "" and not person_acting():
+		# Stage 13b (Ben, 2026-12-13: "The hint bar on a CPU's turn shows only what just happened and is empty
+		# otherwise"; "<Sin> is playing" stays under the portrait only). The bar keeps its frame, empty, so nothing moves.
+		# A person acting on the CPU's turn (their choice card, their Spark armed) keeps their own line.
+		title.text = ""
 	_hint_two_lines()
 	pt_on = false
 	for f in later:
@@ -6620,7 +6660,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		words = str(info.why)
 		col = MUTED
 	elif info.get("choose", false):
-		words = "%s is choosing" % seat_tag(i)
+		words = "You are choosing" if i == lone_human() else "%s is choosing" % seat_tag(i)   # Stage 13b: the one human is "you"
 		col = SEAT_COLORS[i]
 	elif flash.has(i) and i != focus:
 		words = str(flash[i])
@@ -6653,7 +6693,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	if frame.a > 0:
 		Kit.panel(box, "inset_wood", Vector2(px(STRIP_RIM), 0), frame, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 		room_pt = sz.x - 2.0 * STRIP_RIM
-	elif info.get("choose", false) and words.ends_with(" is choosing"):
+	elif info.get("choose", false) and (words.ends_with(" is choosing") or words == "You are choosing"):
 		box.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(3), 0)))
 		box.set_meta("piece", "inset_wood")
 		chooses = true
@@ -7848,7 +7888,7 @@ func _bottom_v2() -> Control:
 			return b
 		if k == "glance":
 			var gp := Rules.glance_pick(s, s.turn)
-			var g: String = "One die shows %d, from %s's %d." % [Rules.glance_face(s, s.turn, s.seats[gp[0]].last_roll[gp[1]]), seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]]] if not gp.is_empty() else ""
+			var g: String = "One die shows %d, from %s %d." % [Rules.glance_face(s, s.turn, s.seats[gp[0]].last_roll[gp[1]]), poss_to(gp[0]), s.seats[gp[0]].last_roll[gp[1]]] if not gp.is_empty() else ""
 			var b2 := _primary_v2("roll", "Roll with Glance", _on_roll)
 			b2.set_meta("words", "Roll with Glance · " + g)
 			return b2
@@ -7966,7 +8006,7 @@ func _table_card() -> Control:
 		head_px = pick[1]
 		items.append(["choose_points", pn, ps, no_points != "", _on_choice.bind("points"), pn + (" · " + ps if ps != "" else "")])
 		items.append(["choose_die", "Lend a die", ds[0], no_die != "", _on_choice.bind("die"), "Lend a die · " + ds[0], ds[1]])
-		card_hint = "%s used %s on %s." % [seat_name(act.by), Sins.ability_name(act.key), seat_name(who_i)]
+		card_hint = "%s used %s on %s." % [name_to(act.by, true), Sins.ability_name(act.key), name_to(who_i)]
 	elif k == "bite" and act.by == s.turn and not a.has("target"):
 		# Stage 12f (Ben's card "Big card for these (Rec.)": only Bite uses band tiles): one tile a player it can take
 		# from, the whole tile the Pick (tag and points over "Take n"); a player it cannot reach has no tile
@@ -7993,7 +8033,7 @@ func _table_card() -> Control:
 	card.add_theme_constant_override("separation", px(BAND_GAP))
 	card.alignment = BoxContainer.ALIGNMENT_BEGIN
 	# the label line: who chooses, in their seat color, or the ability's name in gold label ink (Cinzel Bold 13)
-	var label: String = ("%s is choosing" % head) if who_i >= 0 else head
+	var label: String = ("You are choosing" if who_i == lone_human() else "%s is choosing" % head) if who_i >= 0 else head   # Stage 13b: the one human is "you"
 	var hl := _cinzel_label(label, 13, col, true)
 	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -10002,15 +10042,15 @@ func _seat_now(i: int) -> Array:
 		var by := ""
 		for j in s.seats.size():
 			if j != i and s.seats[j].sin == "sloth":
-				by = " (%s's Lethargic Aura)" % seat_name(j)
+				by = " (%s Lethargic Aura)" % poss_to(j)
 		out.append("Slowed: on their next turn one die is rolled twice and the lower kept%s." % by)
 	if p.sin == "pride" and p.armed and not p.purgatory:
 		out.append("Armed: the first player to use an ability on them loses %d (Superiority)." % int(s.cfg.superiority_loss))
 	for l in s.loans:
 		if l.owner == i:
-			out.append("Lent a die to %s." % seat_name(l.taker))
+			out.append("Lent a die to %s." % name_to(l.taker))
 		elif l.taker == i:
-			out.append("Holding a die from %s." % seat_name(l.owner))
+			out.append("Holding a die from %s." % name_to(l.owner))
 	if p.sin == "wrath" and p.spark_used:
 		out.append("Spark of Rage is used this round.")
 	return out
@@ -11635,11 +11675,11 @@ func _tip_check() -> void:
 					words = "Purgatory: %d%% or more of the dice showed 1, 2 or 3. Next turn, one 1, 2 or 3 gets you out." % int(s.cfg.fall_pct)
 			"hit":
 				if not tip_hit.is_empty():
-					words = "%s's %s took %d from %s. A hit flashes the window and the score." % [sin_name(tip_hit[0]), SHORT.get(tip_hit[1], Sins.ability_name(tip_hit[1])), -int(tip_hit[3]), seat_name(tip_hit[2])]
+					words = "%s's %s took %d from %s. A hit flashes the window and the score." % [sin_name(tip_hit[0]), SHORT.get(tip_hit[1], Sins.ability_name(tip_hit[1])), -int(tip_hit[3]), name_to(tip_hit[2])]
 			"final":
 				var fl: int = Rules.final_leader(s)
 				if fl >= 0:
-					words = "Final round: everyone after %s gets one last turn. Beat %d to win." % [seat_name(fl), s.seats[fl].points]
+					words = "Final round: everyone after %s gets one last turn. Beat %d to win." % [name_to(fl), s.seats[fl].points]
 		if words != "":
 			_tip_show(k, words)
 			return

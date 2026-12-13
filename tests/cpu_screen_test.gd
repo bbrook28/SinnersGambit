@@ -12,6 +12,8 @@ func _initialize() -> void:
 		test_cpu_plain_turn,
 		test_cpu_attack_on_person,
 		test_cpu_strike_waits,
+		test_you_one_human,
+		test_you_two_humans,
 		test_three_cpu_turns,
 		test_person_locked,
 		test_person_strikes_cpu,
@@ -59,17 +61,24 @@ func _log_lines() -> Array:
 
 
 ## A CPU's plain turn (round 1: roll and buy only): it rolls, ends its turn, and the next seat's turn opens with no pass
-## page; the hint and the strip say who is playing; no Your turn ribbon.
+## page; the strip under the portrait says who is playing, the hint bar is empty and keeps its frame (Ben, 2026-12-13:
+## "<Sin> is playing" stays under the portrait only); no Your turn ribbon.
 func test_cpu_plain_turn() -> void:
 	TableScreen.rules_over = {}   # round 1 as built: no abilities
 	await screen([5, 4, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.start_cpu_match([3])
 	views = []
 	var hint_seen: String = h.title.text
+	var strip: String = shown().replace("\n", " ")
+	var hint_box: Vector2 = h.title.size
+	await _until(func(): return false, 0.6)   # mid-turn: rolled, not yet passed
+	var mid := {"hint": h.title.text, "box": h.title.size, "shown": h.title.is_visible_in_tree(), "turn": h.s.turn}
 	var cpu_on: bool = h.cpu_turn()
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-	check("CPU plain turn: Player 1 (a CPU) played its turn on its own in %.2f s of game time; the hint said '%s'" % [took, hint_seen],
-		cpu_on and took > 0.5 and took < 4.0 and hint_seen == "Wrath is playing.")
+	check("CPU plain turn: Player 1 (a CPU) played its turn on its own in %.2f s of game time; the strip under the portrait said Wrath is playing (%s)" % [took, str(strip.contains("Wrath is playing"))],
+		cpu_on and took > 0.0 and took < 4.0 and strip.contains("Wrath is playing"))
+	check("CPU plain turn: the hint bar is empty at the start ('%s') and mid-turn ('%s', turn %d), shown and the same size (%s, %s)" % [hint_seen, mid.hint, mid.turn, str(hint_box), str(mid.box)],
+		hint_seen == "" and mid.hint == "" and mid.turn == 0 and mid.shown and mid.box == hint_box and hint_box.y > 0.0)
 	check("CPU plain turn: no pass page into or out of it (views %s), its roll in the log (%s)" % [str(views), str(_log_lines())],
 		not views.has("handover") and _log_lines().any(func(l): return l.contains("rolled")))
 	check("CPU plain turn: no Your turn ribbon on a CPU's seat (%s)" % str(_ribbons()), _ribbons().is_empty())
@@ -98,8 +107,8 @@ func test_cpu_attack_on_person() -> void:
 	var hint_after: String = seen.hint
 	check("CPU attack: Sloth's turn ended in %.2f s with Lethargic Aura on the person (slowed: %s); the hint showed '%s'" % [took, str(h.s.seats[3].lethargic), hint_after],
 		took > 0.0 and h.s.seats[3].lethargic and hint_after.contains("next roll"))
-	var rx := RegEx.create_from_string("(?i)\\byou(r)?\\b")
-	check("CPU attack: the CPU's line names its seat, not 'you' (%s)" % hint_after, rx.search(hint_after) == null and hint_after.contains("Player 1 gains"))
+	check("CPU attack: the CPU's line names its seat, and the one human is 'you' (%s)" % hint_after,
+		hint_after.begins_with("Your next roll") and hint_after.contains("Player 1 gains") and not hint_after.contains("Player 4"))
 	check("CPU attack: the log has it (%s); the cap noted the person as hit this round (%s)" % [str(_log_lines()), str(h.s.cpu_hits)],
 		_log_lines().any(func(l): return l.contains("Lethargic Aura")) and h.s.cpu_hits == [3])
 
@@ -124,6 +133,48 @@ func test_cpu_strike_waits() -> void:
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
 	check("CPU Strike: the person's real tap on Lose 50 answered it (points %d) and the CPU's turn went on to its end (%.2f s)" % [h.s.seats[3].points, took],
 		took >= 0.0 and h.s.seats[3].points == 350)
+
+
+## Wrath (Player 1, a CPU) Strikes Player 4, as in test_cpu_strike_waits; humans: the seats people play. Returns what the
+## screen said while Player 4 chose and after their real tap on Lose 50.
+func _strike_on_four(humans: Array) -> Dictionary:
+	await screen([4, 4, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.start_cpu_match(humans)
+	for i in 4:
+		h.s.seats[i].points = [300, 200, 200, 400][i]
+	h.s.round_number = 3
+	h.s.turn_count = 8
+	for i in [1, 2, 3]:
+		h.s.seats[i].last_roll = [4, 2, 1]
+	h._refresh()
+	await _until(func(): return h.person_choosing(), 10.0)
+	var out := {"card": " ".join(_seen(h.card_layer)), "chip": seat_text(3).replace("\n", " "), "hint": h.title.text}
+	await finger(centre("choose_points"))
+	await _until(func(): return h.flash_line != "", 3.0)
+	out["after"] = h.title.text
+	await _until(func(): return h.s.turn == 1, 10.0)
+	out["log"] = " | ".join(_log_lines())
+	return out
+
+
+## Ben, 2026-12-13: "With exactly one human at the table, the screen says 'you' for them." The choice card's head, the
+## chip under their portrait, the hint while they choose and the result line say you; the log keeps seat names.
+func test_you_one_human() -> void:
+	var w: Dictionary = await _strike_on_four([3])
+	check("You, one human: the choice card says 'You are choosing' (%s)" % w.card, w.card.contains("You are choosing") and not w.card.contains("Player 4"))
+	check("You, one human: the chip says 'You are choosing' (%s)" % w.chip, w.chip.contains("You are choosing") and not w.chip.contains("P4 is"))
+	check("You, one human: the hint says 'Player 1 used Vengeful Strike on you.' (%s)" % w.hint, w.hint == "Player 1 used Vengeful Strike on you.")
+	check("You, one human: the result line says 'You chose to lose 50.' (%s)" % w.after, w.after == "You chose to lose 50.")
+	check("You, one human: the log keeps seat names (%s)" % w.log, w.log.contains("Player 4") and not w.log.contains("You chose"))
+
+
+## The same with two people at the table (Players 3 and 4): seat names, as before.
+func test_you_two_humans() -> void:
+	var w: Dictionary = await _strike_on_four([2, 3])
+	check("You, two humans: the choice card names the seat (%s)" % w.card, w.card.contains("Player 4 is choosing") and not w.card.contains("You are"))
+	check("You, two humans: the chip names the seat (%s)" % w.chip, w.chip.contains("P4 is choosing"))
+	check("You, two humans: the hint names the seat (%s)" % w.hint, w.hint == "Player 1 used Vengeful Strike on Player 4.")
+	check("You, two humans: the result line names the seat (%s)" % w.after, w.after == "Player 4 chose to lose 50.")
 
 
 ## Three CPU turns in a row end on the person's turn, with no pass page; the person's buttons are live again.
