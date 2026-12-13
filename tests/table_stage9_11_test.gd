@@ -429,9 +429,23 @@ func test_stage10d1() -> void:
 	tap("buy")
 	check("10d ledger: TOTAL opens a card (%s)" % str(can_tap("ledger_open")), can_tap("ledger_open"))
 	tap("ledger_open")
-	check("10d ledger: the card is up with Close only (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), h.ledger_card.visible and can_tap("ledger_close") and acts() == 1)
+	check("10d ledger: the card is up with Close and (Stage 12i) Match log only (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), h.ledger_card.visible and can_tap("ledger_close") and can_tap("ledger_log") and acts() == 2)
 	check("10d ledger: from, the roll and each die, the buy and why, TOTAL (%s)" % h.ledger_words,
 		h.ledger_words == "THIS TURN | From 400 | Roll: 4, 5, 1 +90 | The 4 scores 40, the 5 scores 50; the 1 scores nothing. | Buy a die −50 | You roll it from your next turn. | TOTAL 440")
+	# Stage 12i: Match log at the card's foot opens the match's log (as the win screen's Match log), over the card;
+	# its Close comes back to the card
+	await frames(2)
+	var lb: Rect2 = h.btn.ledger_log.get_global_rect()
+	var cb: Rect2 = h.btn.ledger_close.get_global_rect()
+	check("12i ledger: Match log is pewter, 44 tall, over Close (%.1f pt, %s over %s)" % [lb.size.y / h.pt_k, str(lb), str(cb)],
+		h.btn.ledger_log.get_meta("kind") == "outline" and absf(lb.size.y / h.pt_k - 44.0) < 0.6 and lb.end.y <= cb.position.y and h.btn.ledger_log.text == "Match log")
+	tap("ledger_log")
+	await process_frame
+	check("12i ledger: Match log opens this match's log over the card (%s)" % str(log_shown().slice(0, 2)),
+		h.log_card.visible and h.shown_log == h.log and h.ledger_card.visible and can_tap("close_log") and not can_tap("ledger_close") and log_shown().size() >= 1)
+	tap("close_log")
+	await process_frame
+	check("12i ledger: the log's Close comes back to the ledger card", not h.log_card.visible and h.ledger_card.visible and can_tap("ledger_close") and can_tap("ledger_log"))
 	tap("ledger_close")
 	check("10d ledger: Close shows the table again", not h.ledger_card.visible and can_tap("pass"))
 	check("10d dice words: doubles and lows grouped (%s / %s)" % [h.roll_words([5, 5, 2, 2, 6]), h.roll_words([6, 3])],

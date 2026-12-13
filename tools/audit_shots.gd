@@ -152,10 +152,7 @@ func _all() -> void:
 	tap("close")
 	tap("menu")
 	await _shot("b05_menu")
-	# Stage 12h: the Menu has no Match log (the log mid-match comes back in 12i); b06 is Return to main menu's confirm
-	tap("menu_main")
-	await _shot("b06_confirm_main")
-	tap("confirm_no")
+	# Stage 12i: Return to main menu has no confirm (it saves the match), so there is no b06
 	tap("menu_rules")
 	await _shot("b07_how_to_play_in_match")
 	tap("rules_done")

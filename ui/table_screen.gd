@@ -1657,8 +1657,19 @@ func _ask_restart() -> void:
 	_ask("Restart the match?", "Same players, same Sins, everyone back to the start. " + LEAVE, "Restart", restart_match)
 
 
-func _ask_main() -> void:
-	_ask("Return to the main menu?", LEAVE, "Main menu", to_main_menu)
+## The Menu's Return to main menu (Stage 12i; Ben's card after 12h, "Save it, Continue (Rec.)"): no confirm. A match
+## under way on a screen that saves is saved (the save a relaunch resumes, ui/match_save.gd) and left as it is: the main
+## menu's Play then offers Continue match or New match (_ask_saved), as after a relaunch. Its log is not the last
+## match's (the match is not over), so Last match keeps what it had. Anything else (a finished match, the practice's
+## own Menu has Leave practice instead, a screen that does not save) ends the match as before (to_main_menu). A save
+## that cannot be written is logged by MatchSave.write and the match is ended as before, never left half saved.
+func return_to_main() -> void:
+	if saves and practice == null and match_under_way() and MatchSave.write(self):
+		new_match()
+		main_menu.visible = true
+		_refresh()
+		return
+	to_main_menu()
 
 
 ## Restart: the same seats and Sins, from the start. The log is kept as the last match's.
@@ -9816,13 +9827,17 @@ func _fill_ledger_card() -> void:
 	tr.set_meta("ledger_total", true)
 	v.add_child(tr)
 	parts.append("TOTAL %d" % int(lg.total))
+	# Stage 12i: the match log mid-match (it left the Menu in 12h): the same log card the win screen's Match log opens,
+	# over this card; its Close comes back here. Pewter, 44 tall, over Close (the gold one, the thing to press).
+	outer.add_child(_pb_button("ledger_log", "Match log", _on_log, "outline", LEDGER_LOG_H))
 	outer.add_child(_pb_button("ledger_close", "Close", _on_ledger_close, "main"))
 	ledger_words = " | ".join(parts)
 	# the rows' height: all of them where they fit, else what is left of the reach (they scroll)
-	var room: float = reach.size.y - 2.0 * Kit.PANEL_PAD.y - 10.0 - 52.0
+	var room: float = reach.size.y - 2.0 * Kit.PANEL_PAD.y - 10.0 - LEDGER_LOG_H - 10.0 - 52.0
 	var rows_h: float = v.get_combined_minimum_size().y / pt_k
 	sc.custom_minimum_size.y = px(minf(rows_h, room))
 	ledger_card.set_meta("scrolls", rows_h > room)
+	ledger_card.set_meta("rows_room", [rows_h, room])   # points: the rows' height and the room they have (tests, the handoff)
 	if rows_h <= room:
 		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		return
@@ -9862,6 +9877,7 @@ func _fill_ledger_card() -> void:
 	_ledger_edges()
 
 
+const LEDGER_LOG_H := 44.0        # Stage 12i: the ledger card's Match log button
 const LEDGER_TOP_PT := 6.0        # the ledger card's top at its tallest: the page's own top margin under the safe area (_frames' y0)
 var ledger_fade: ShaderMaterial   # the ledger card's fade on its scrolling rows (null when they do not scroll)
 var ledger_bar: Panel             # the thin bar beside them, shown while they are dragged
@@ -10488,9 +10504,9 @@ func _fill_game_menu() -> void:
 	v.add_child(t)
 	# Stage 12h (the brief for 12h): How to play, Restart match, Return to main menu, Close, each 44 tall. Match log and
 	# Back to Sin selection are gone from here (the log: the win screen's Match log and the main menu's Last match).
-	# Return to main menu ends the match (save_clear: it cannot be continued), so it asks first, as Restart does.
+	# Return to main menu saves the match and goes at once (Stage 12i, return_to_main); Restart still asks first.
 	var items: Array = [["menu_rules", "How to play", _on_menu_rules], ["menu_restart", "Restart match", _ask_restart],
-			["menu_main", "Return to main menu", _ask_main], ["menu_close", "Close", _on_menu_close]]
+			["menu_main", "Return to main menu", return_to_main], ["menu_close", "Close", _on_menu_close]]
 	if practice != null:
 		# Stage 10e: in the practice, Leave practice ("Leave the practice?", as Skip) stands for the ways out
 		items = [["menu_rules", "How to play", _on_menu_rules], ["menu_leave", "Leave practice", practice.ask_leave], ["menu_close", "Close", _on_menu_close]]

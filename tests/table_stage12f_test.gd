@@ -14,6 +14,7 @@ func _initialize() -> void:
 		test_stage12h_cards,
 		test_stage12h_reduce,
 		test_stage12h_save,
+		test_stage12i_return,
 	])
 
 
@@ -469,3 +470,188 @@ func test_stage12h_save() -> void:
 	TableScreen.rules_over = {"abilities_round": 1}
 	MatchSave.clear()
 	MatchSave.path = path_was
+
+
+## Everything a resumed match must show the same: whose turn, every seat's points, dice and last roll, the pot, the round,
+## the phase and the ability under way.
+func _match_sig() -> String:
+	return JSON.stringify([h.s.turn, h.s.round_number, h.s.phase, h.s.supply, h.s.seats.map(func(q): return [q.points, q.dice, q.last_roll, q.purgatory]), h.act])
+
+
+## Real taps on the main menu: Play, then the choice card's button (yes: Continue match; no: New match).
+func _play_then(yes: bool) -> void:
+	await _tap_at(_mid(h.btn.play))
+	await process_frame
+	if h.confirm_card.visible:
+		await _tap_at(_mid(h.btn.confirm_yes if yes else h.btn.confirm_no))
+		await process_frame
+
+
+## Stage 12i: Return to main menu saves the match (no confirm) and the main menu's Play offers Continue match, as after a
+## relaunch; New match asks before the save goes. Real taps. Also the edge cases: Return with the Master's fall just
+## played, with the awakening's Continue up, and from a pass page.
+func test_stage12i_return() -> void:
+	var path_was: String = MatchSave.path
+	MatchSave.path = "user://table_stage12i_match.json"
+	MatchSave.clear()
+	var c := ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	c.set_value("practice", "offered", true)   # Play goes as on a phone that has answered "New here?"
+	c.save(TableScreen.settings_path)
+	TableScreen.fake_device = "iphone"   # 786 x 1704: the whole screen inside the test window, so a pushed touch reaches Play (as test_press)
+	# mid-turn, Strike's choice up: Menu, Return to main menu, Play, Continue match
+	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
+	h.saves = true
+	for i in 4:
+		Rules.add_points(h.s, i, 200)
+	h.s.seats[1].last_roll = [5, 4]
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	tap("pick1")
+	await process_frame
+	var was := _match_sig()
+	await _tap_at(_mid(h.btn.menu))
+	await process_frame
+	check("12i the Menu opens over Strike's choice (a real tap)", h.game_menu.visible and h.btn.has("menu_main"))
+	await _tap_at(_mid(h.btn.menu_main))
+	await process_frame
+	check("12i Return to main menu: no confirm, the main menu is up and the match is saved", h.main_menu.visible and not h.confirm_card.visible and not h.game_menu.visible and MatchSave.exists() and h.can_continue())
+	await _tap_at(_mid(h.btn.play))
+	await process_frame
+	check("12i Play with the match saved: the choice card, Continue match (gold) and New match", h.confirm_card.visible and h.confirm_yes_btn.text == "Continue match" and h.confirm_yes_btn.get_meta("kind") == "main" and h.confirm_no_btn.text == "New match")
+	await _tap_at(_mid(h.btn.confirm_yes))
+	await process_frame
+	check("12i Continue match: Player 1's pass page (the turn it was)", not h.main_menu.visible and h.view == "handover" and pass_to(1))
+	await _tap_at(_mid(h.btn.ready))
+	await process_frame
+	var lab: Array = h.card_layer.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("band_label"))
+	check("12i ... then the same seat, points, dice, pot, round and Strike's choice card, live (%s)" % _match_sig(),
+		_match_sig() == was and h.card_up and not lab.is_empty() and lab[0].text == "Player 2 is choosing" and h.btn.has("choose_points") and _on_card(h.btn.choose_points))
+	# a relaunch with that save gives the same
+	await _tap_at(_mid(h.btn.menu))
+	await process_frame
+	await _tap_at(_mid(h.btn.menu_main))
+	await process_frame
+	var dice = h.rng
+	h.get_parent().remove_child(h)
+	h.free()
+	h = TableScreen.new()
+	h.menu_first = true
+	h.saves = true
+	h.rng = dice
+	h.size = Vector2(786, 1704)
+	root.add_child(h)
+	await process_frame
+	await process_frame
+	await _play_then(true)
+	await _tap_at(_mid(h.btn.ready))
+	await process_frame
+	check("12i a relaunch with the save: Play, Continue match, the same turn and card (%s)" % _match_sig(), _match_sig() == was and h.card_up and h.btn.has("choose_points"))
+	# New match with a save: Back keeps it; New match, confirmed, a fresh match
+	await _tap_at(_mid(h.btn.menu))
+	await process_frame
+	await _tap_at(_mid(h.btn.menu_main))
+	await process_frame
+	await _play_then(false)
+	check("12i New match asks first: Start a new match? The saved one ends.", h.confirm_card.visible and h.confirm_title.text == "Start a new match?" and h.confirm_text.text == "The saved one ends." and h.confirm_yes_btn.text == "New match" and h.confirm_no_btn.text == "Back")
+	await _tap_at(_mid(h.btn.confirm_no))
+	await process_frame
+	check("12i Back: the save stays, the choice card is back", MatchSave.exists() and h.confirm_card.visible and h.confirm_yes_btn.text == "Continue match")
+	await _tap_at(_mid(h.btn.confirm_no))
+	await process_frame
+	await _tap_at(_mid(h.btn.confirm_yes))
+	await process_frame
+	check("12i New match, confirmed: the save is gone, a fresh match's setup is up", not MatchSave.exists() and not h.confirm_card.visible and not h.main_menu.visible and h.fresh and h.howto.visible)
+
+	# edge: Return just after the fall into Purgatory (the Master's moment is not played again on Continue)
+	await screen([1, 2, 3], 1, false, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
+	h.saves = true
+	tap("ready")
+	tap("roll")
+	check("12i edge: Player 1 has fallen", h.s.seats[0].purgatory)
+	was = _match_sig()
+	await _tap_at(_mid(h.btn.menu))
+	await process_frame
+	await _tap_at(_mid(h.btn.menu_main))
+	await process_frame
+	await _play_then(true)
+	await _tap_at(_mid(h.btn.ready))
+	await process_frame
+	check("12i edge, Return after the fall: Continue gives PURGATORY, only End turn, the fall not played again (%s)" % _match_sig(),
+		_match_sig() == was and h.banner != null and h.banner.text == "PURGATORY" and can_tap("pass") and not can_tap("roll") and h.seen_purg == h.s.turn_count)
+	# the same with motion on: Return while the Master is up in the fall (0.6 s into it), then Continue
+	MatchSave.clear()
+	await screen([1, 2, 3], 1, false, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
+	h.saves = true
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	await _game_wait(0.6)
+	tap("roll")
+	await _game_wait(2.0)
+	var up_then: bool = h.master_rise != null and is_instance_valid(h.master_rise)
+	var fall_sig := _match_sig()
+	await _tap_at(_mid(h.btn.menu))
+	await process_frame
+	var menu_then: bool = h.game_menu.visible
+	if not menu_then:
+		await _tap_at(_mid(h.btn.menu))   # the first tap may only send the Master back (master_skip); the next opens the Menu
+		await process_frame
+	await _tap_at(_mid(h.btn.menu_main))
+	await _game_wait(1.0)
+	h.animate = false   # the main menu's throw runs on the room's own clock, which these steps do not drive
+	h._refresh()
+	await _play_then(true)
+	h.animate = true
+	h._refresh()
+	await _tap_at(_mid(h.btn.ready))
+	await _game_wait(3.0)
+	check("12i edge, motion on, Return while the Master is up in the fall (up: %s, Menu at the first tap: %s): Continue gives PURGATORY, End turn, the fall not played again (Master %s) (%s)" % [str(up_then), str(menu_then), str(h.master_rise != null and is_instance_valid(h.master_rise)), _match_sig()],
+		up_then and _match_sig() == fall_sig and h.banner != null and h.banner.text == "PURGATORY" and can_tap("pass") and h.seen_purg == h.s.turn_count
+		and not (h.master_rise != null and is_instance_valid(h.master_rise)))
+	h.animate = false
+	h._refresh()
+	# edge: Return from a pass page
+	tap("pass")
+	await process_frame
+	was = _match_sig()
+	await _tap_at(_mid(h.btn.menu))
+	await process_frame
+	var on_pass: bool = h.game_menu.visible
+	await _tap_at(_mid(h.btn.menu_main))
+	await process_frame
+	await _play_then(true)
+	check("12i edge, Return from Player 2's pass page (Menu there: %s): Continue gives the same pass page" % str(on_pass), on_pass and _match_sig() == was and pass_to(2))
+	MatchSave.clear()
+
+	# edge: Return with the awakening's Continue up (round 2): it comes up again on that turn
+	TableScreen.rules_over = {}
+	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
+	h.saves = true
+	for i in 4:
+		Rules.add_points(h.s, i, [600, 640, 610, 630][i])
+	h.s.round_number = 2
+	h.s.turn_count = 4
+	h._refresh()
+	tap("ready")
+	await process_frame
+	var card_before: bool = h.awaken_state == "card"
+	was = _match_sig()
+	await _tap_at(_mid(h.btn.menu))
+	await process_frame
+	var menu_over: bool = h.game_menu.visible
+	await _tap_at(_mid(h.btn.menu_main))
+	await process_frame
+	await _play_then(true)
+	await _tap_at(_mid(h.btn.ready))
+	await process_frame
+	check("12i edge, Return with the awakening's card up (Menu over it: %s): Continue brings its card back, the match the same" % str(menu_over),
+		card_before and menu_over and _match_sig() == was and h.awaken_state == "card" and h.btn.has("awaken_ok"))
+	tap("awaken_ok")
+	await process_frame
+	check("12i ... and its Continue lets the turn go on", can_tap("roll"))
+	TableScreen.rules_over = {"abilities_round": 1}
+	MatchSave.clear()
+	MatchSave.path = path_was
+	TableScreen.fake_device = ""

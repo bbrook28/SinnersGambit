@@ -1540,10 +1540,8 @@ func test_menus() -> void:
 	line = await _one_move()
 	tap("menu")
 	tap("menu_main")
-	var main_words: String = h.confirm_text.text
-	tap("confirm_yes")
-	check("Main menu keeps the log, and the main menu shows Last match; its confirm card said Last match too", h.main_menu.visible and can_tap("last_log") and can_tap("play") and h.last_log.lines() == [line]
-		and h.btn.last_log.get_meta("words") == "LAST MATCH" and h.room.letters.has("ui_last_match_label") and main_words == h.LEAVE and not main_words.contains("Last match log"))
+	check("Return to main menu (a screen that does not save: the match ends) asks nothing, keeps the log, and the main menu shows Last match", h.main_menu.visible and not h.confirm_card.visible and can_tap("last_log") and can_tap("play") and h.last_log.lines() == [line]
+		and h.btn.last_log.get_meta("words") == "LAST MATCH" and h.room.letters.has("ui_last_match_label"))
 	tap("last_log")
 	tap("copy_log")
 	check("Copy log there copies the last match", h.copied.contains(line) and h.copied.begins_with("Sinners' Gambit"))

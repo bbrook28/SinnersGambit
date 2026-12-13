@@ -545,8 +545,7 @@ func test_names() -> void:
 	tap("ready")
 	# Stage 12h: Back to Sin selection left the Menu; Return to main menu, then Play, opens Sin selection
 	tap("menu")
-	tap("menu_main")
-	tap("confirm_yes")
+	tap("menu_main")   # Stage 12i: no confirm
 	tap("play")
 	check("Return to main menu, then Play: Sin selection keeps the names, in their fields", h.seat_name(0) == "Benjamin" and h.name_fields[0].text == "Benjamin" and h.name_fields[1].text == "Alexandr")
 	tap("deal")

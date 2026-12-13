@@ -209,8 +209,8 @@ func test_ledger_fits() -> void:
 				rows_in = rows_in and pr.grow(0.5).encloses(c.get_global_rect()) and safe.encloses(c.get_global_rect())
 			var words: String = h.ledger_words
 			var step_ok: bool = (what == "roll") or (what == "buy" and words.contains("Buy a die")) or (what == "feast" and words.contains("Feast"))
-			check("11g ledger %s %s: no scroll, TOTAL (%s) and Close inside the safe area (%s), the panel on the table's foot, every row in it (%s)" % [dev, what, str(tr), str(safe), words],
-				tr.has_area() and not h.ledger_card.get_meta("scrolls", true) and safe.encloses(tr) and safe.encloses(h.btn.ledger_close.get_global_rect())
+			check("11g ledger %s %s: no scroll (rows %s pt of room), TOTAL (%s), Match log and Close inside the safe area (%s), the panel on the table's foot, every row in it (%s)" % [dev, what, str(h.ledger_card.get_meta("rows_room", [])), str(tr), str(safe), words],
+				tr.has_area() and not h.ledger_card.get_meta("scrolls", true) and safe.encloses(tr) and safe.encloses(h.btn.ledger_close.get_global_rect()) and safe.encloses(h.btn.ledger_log.get_global_rect())
 				and absf(pr.end.y - tb.end.y) < 1.0 and rows_in and step_ok and can_tap("ledger_close"))
 			tap("ledger_close")
 	TableScreen.fake_device = ""
