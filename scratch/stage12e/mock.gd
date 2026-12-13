@@ -33,7 +33,7 @@ static func opt(name: String, v: String) -> void:
 		"frame_opt": frame_opt = v
 
 const FRAME_PX := 41.0           # panel_pewter's metal rim, pixels of its picture (measured: wood from about x 40, y 42)
-const BAR_PAD := 12.0            # the score bar from the felt's inner edge
+const MK_BAR_PAD := 12.0            # the score bar from the felt's inner edge
 const MK_SEAT_PAD := 4.0            # inside a seat panel, above the plate and below the dice
 const MK_SEAT_MORE := 6.0           # what a seat panel adds to the seat row (taken from the table)
 const MK_RIBBON_H := 22.0
@@ -325,7 +325,7 @@ func _mock_table() -> void:
 	# the bar: POT | THIS TURN | TOTAL (or the total under the number)
 	var under: bool = total_opt == "under"
 	var bar_h: float = 8.0 + 16.0 + 60.0 + (30.0 if under else 0.0) + 6.0
-	var bar := Rect2(inner.position + Vector2(BAR_PAD, BAR_PAD), Vector2(inner.size.x - 2 * BAR_PAD, bar_h))
+	var bar := Rect2(inner.position + Vector2(MK_BAR_PAD, MK_BAR_PAD), Vector2(inner.size.x - 2 * MK_BAR_PAD, bar_h))
 	var bp := _panel_at(t, bar, "inset_wood", Color(Kit.MUTED, 0.8))
 	var pot_w := 64.0
 	var tot_w: float = 0.0 if under else 98.0
@@ -374,7 +374,7 @@ func _mock_table() -> void:
 	report["die_today"] = die_now
 	report["die_new"] = die_now
 	report["dice5_side_margin"] = (inner.size.x - (5.0 * die_now + 4.0 * 8.0)) / 2.0
-	band_rect = Rect2(tr.position + Vector2(inner.position.x + BAR_PAD, below_top + 4.0), Vector2(bar.size.x, maxf(0.0, foot - below_top - 8.0)))
+	band_rect = Rect2(tr.position + Vector2(inner.position.x + MK_BAR_PAD, below_top + 4.0), Vector2(bar.size.x, maxf(0.0, foot - below_top - 8.0)))
 	if dice_row != null:
 		var rh: float = dice_row.size.y / pt_k
 		var spare: float = maxf(0.0, foot - below_top - rh - (ROOM_PT + aa) - 52.0)
@@ -988,7 +988,7 @@ func _mock_notes(host: Control, W: float, H: float) -> void:
 func _mock_felt_cards() -> void:
 	var ui: Control = page.get_node("controls")
 	var t := _table_node()
-	var bar_end: float = lay.table.position.y + MK_SEAT_MORE + report.get("frame_rim_pt", 12.0) + BAR_PAD + report.get("bar_h", 90.0)
+	var bar_end: float = lay.table.position.y + MK_SEAT_MORE + report.get("frame_rim_pt", 12.0) + MK_BAR_PAD + report.get("bar_h", 90.0)
 	var area := Rect2(lay.table.position.x, bar_end + 6.0, lay.table.size.x, lay.hint.end.y - bar_end - 6.0)
 	for c in ui.get_children():
 		if not (c is Control) or not c.visible:

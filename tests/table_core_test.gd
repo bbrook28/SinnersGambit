@@ -2837,9 +2837,9 @@ func test_frames_doc() -> void:
 			for k in names:
 				got[k] = f[names[k]]
 			var tp: Vector2 = f.table.position
-			for k in ["score", "pot"]:
-				got["table: " + k] = Rect2(tp + f["t_" + k].position, f["t_" + k].size)
-			got["table: total (pill row)"] = Rect2(tp + f.t_from.position, f.t_from.size)   # Stage 11d2: the new total on its pill (no name line, no ledger column)
+			# Stage 12g: the score bar and its three sections (the number, POT and the total; the pill row is gone)
+			for k in [["score bar", "t_bar"], ["bar, POT", "t_pot"], ["bar, THIS TURN (number)", "t_score"], ["bar, TOTAL", "t_total"]]:
+				got["table: " + k[0]] = Rect2(tp + f[k[1]].position, f[k[1]].size)
 			got["table: band (card, PURGATORY)"] = f.card
 			got["table: dice (die %d)" % int(f.die)] = Rect2(tp + f.t_dice.position, f.t_dice.size)
 			for i in seats_n:
@@ -2859,7 +2859,7 @@ func test_frames_doc() -> void:
 						bad.append("%s %dp %s: %s, doc %s" % [device, seats_n, k, str(vals.map(func(v): return snappedf(v, 0.1))), str(w)])
 						break
 	TableScreen.fake_device = ""
-	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 207)   # 207 since Stage 11d2 (no name or ledger rows)   # the 3 supported sizes (Ben, 2026-11-29), zones at 2, 3 and 4 players (Stage 4)
+	check("docs/layout-v2.md's frames are the code's (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 216)   # 216 since Stage 12g (the bar and its three sections for the score, pot and pill rows); 207 since Stage 11d2   # the 3 supported sizes (Ben, 2026-11-29), zones at 2, 3 and 4 players (Stage 4)
 
 
 ## Layout B (Stage 4; Ben, 2026-12-05: "B, Score up"): the window zone is as tall as this player count's windows; a roomy

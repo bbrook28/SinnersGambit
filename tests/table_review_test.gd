@@ -30,8 +30,9 @@ func _initialize() -> void:
 	])
 
 
-## No turn-screen state draws more than 27 rounded rectangles at 4 players (393 x 852): 26 until Stage 11d2b (Ben's card
-## "Raise to 27 (Rec.)", after the total's pill took the nine-dice turn to 27).
+## No turn-screen state draws more than TableScreen.BOX_LIMIT rounded rectangles at 4 players (393 x 852): 26 until Stage
+## 11d2b (Ben's card "Raise to 27 (Rec.)", after the total's pill took the nine-dice turn to 27); 33 for the framed board
+## (Stage 12g).
 func test_box_budget() -> void:
 	box_counts = {}
 	await v2_states("iphone", _count_at)
@@ -40,10 +41,10 @@ func test_box_budget() -> void:
 	for k in box_counts:
 		var c: Dictionary = box_counts[k]
 		all.append("%s %d (die %d, plate %d, box %d, dashed %d, circle %d, arch %d)" % [k, c.rounded_rects, c.die, c.plate, c.box, c.dashed, c.circle, c.arch])
-		if c.rounded_rects > 27 and not (k == "2 players" or k == "3 players"):
+		if c.rounded_rects > TableScreen.BOX_LIMIT and not (k == "2 players" or k == "3 players"):
 			over.append("%s %d" % [k, c.rounded_rects])
 	print("rounded rectangles at 393: ", ", ".join(all))
-	check("at most 27 rounded rectangles in every 4-player state at 393 (%s)" % ", ".join(over), over.is_empty() and box_counts.size() >= 20)
+	check("at most %d rounded rectangles in every 4-player state at 393 (%s)" % [TableScreen.BOX_LIMIT, ", ".join(over)], over.is_empty() and box_counts.size() >= 20)
 	TableScreen.fake_device = ""
 
 

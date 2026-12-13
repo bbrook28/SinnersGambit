@@ -4205,16 +4205,16 @@ func _move(f: Dictionary) -> void:
 					shut.tween_property(c, "custom_minimum_size:x", 0.0, POT_GAP_CLOSE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 
-## A die's square in a place a die moves from or to (_move): in the pot's dish, POT_DIE of the dish's width (Stage 8h,
-## Ben's card "Smaller, number on top (Rec.)": inside its round rim, under "POT n"); anywhere else, _die_rect.
+## A die's square in a place a die moves from or to (_move): at the pot, POT_DIE of the smaller side of the score bar's
+## POT section, at its middle (Stage 12g; until then in the pot's dish, Stage 8h); anywhere else, _die_rect.
 func _pot_or_die(where: String, r: Rect2, most: float) -> Rect2:
 	if where == "pot":
 		return _die_rect(r, minf(r.size.x, r.size.y) * POT_DIE)
 	return _die_rect(r, most)
 
 
-## Where a move's effect at this place is put (_ember): the pot's dish for the pot, under its number (drawn after the
-## dish and before "POT n", its first child), else the effects layer (null).
+## Where a move's effect at this place is put (_ember): the bar's POT section for the pot (Stage 12g; the pot's dish
+## until then), else the effects layer (null).
 func _pot_parent(where: String) -> Control:
 	if where == "pot" and pot_chip != null and is_instance_valid(pot_chip):
 		return pot_chip
@@ -4609,6 +4609,11 @@ const BAR_TOTAL_W := 98.0
 const BAR_LABEL_PT := 13.0        # the labels, Cinzel Bold in label ink
 const BAR_SIDE_PT := 20.0         # POT's and TOTAL's values, Cinzel Bold
 const BAR_ARROW_GAP := 4.0        # the › at least this far from the total's ink and from the section's right edge
+const HINT_PAD := 10.0           # Stage 12g: the hint's words this far in from its strip's sides (12e option B)
+## The most rounded rectangles or painted pieces a 4-player turn screen may draw (docs/layout-v2.md, "Boxes"): 27 since
+## Stage 11d2b; about 33 for the framed board (Ben, Stage 12g). tests/table_review_test.gd and table_stage9_11_test.gd hold to it.
+const BOX_LIMIT := 33
+const HINT_HEAD_IN := 4.0        # ... and, under FREE ATTACKS, the head this far down and the line this far up (clear of the rim)
 ## The tight table (the SE's; not a supported size): the same bar, shorter (its number is SCORE_TIGHT, 40)
 const BAR_VALUE_TIGHT := 44.0
 const BAR_FOOT_TIGHT := 2.0
@@ -5226,6 +5231,11 @@ func _page_turn() -> void:
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.set_meta("hint", true)
+	# Stage 12g (12e option B, "the hint alone"): the line sits in a framed strip, the kit's wood in a muted thin rim,
+	# its words 10 in from each side. The strip is the label's own stylebox, so it goes and comes with the line.
+	title.add_theme_stylebox_override("normal", Kit.style("inset_wood", Color.WHITE, Vector2(HINT_PAD * pt_k, 0),
+		Color(MUTED, 0.6), pt_k, Kit.SLIM_STRIP * pt_k))
+	title.set_meta("piece", "inset_wood")
 	_put(ui, title, lay.hint)
 	# Stage 10d: the target card or the Hubris card on the felt, down over the hint's place (its sentence says it)
 	_felt_cards(card_layer, target_in)
@@ -5272,6 +5282,7 @@ func _page_turn() -> void:
 		hint_override = ""
 	if practice != null and practice.hint() != "":
 		title.text = practice.hint()   # Stage 10e: "Tap to speed up." while a rival plays
+	_hint_two_lines()
 	pt_on = false
 	for f in later:
 		f.call()
@@ -7546,6 +7557,7 @@ func token_tell(key: String) -> void:
 		return
 	title.text = str(btn[key].get_meta("detail", ""))
 	title.add_theme_color_override("font_color", BONE)
+	_hint_two_lines()
 
 
 ## The bottom button (v2): the turn's action; none while an armed ability waits for a window, a choice or a confirm.
@@ -7898,6 +7910,8 @@ func shape_counts(root: Node) -> Dictionary:
 			sb = c.get_theme_stylebox("disabled" if c.disabled else "normal")
 		elif c is Panel or c is PanelContainer:
 			sb = c.get_theme_stylebox("panel")
+		elif c is Label:
+			sb = c.get_theme_stylebox("normal")   # Stage 12g: the hint's strip is its label's own stylebox
 		if sb is Kit.Piece:
 			# a painted piece is the one box it takes the place of (docs/layout-v2.md)
 			if c.has_meta("leader"):
@@ -11326,13 +11340,22 @@ func cross_hint(pts: int, fits := Callable()) -> String:
 	return forms[0] if not fits.is_valid() else forms[-1]
 
 
+## Stage 12g: the hint's strip holds two lines of its words (44 tall); a third would cross its rim. Loud, not hidden.
+func _hint_two_lines() -> void:
+	if title != null and is_instance_valid(title) and title.text != "" and title.get_line_count() > 2:
+		push_error("the hint: '%s' takes %d lines in its strip" % [title.text, title.get_line_count()])
+
+
 ## Whether words fit the hint's one line (its own font, size and width).
 func hint_fits(words: String) -> bool:
 	if title == null or not is_instance_valid(title):
 		return true
 	var f: Font = title.get_theme_font("font")
 	var fs: int = title.get_theme_font_size("font_size")
-	return f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= title.size.x
+	# the room inside its strip (Stage 12g: the words sit HINT_PAD in from each side)
+	var sb := title.get_theme_stylebox("normal")
+	var room: float = title.size.x - (sb.get_minimum_size().x if sb != null else 0.0)
+	return f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room
 
 
 ## When the count has landed (or, on an escape roll, when the escape has played: Ben's card "FREE, then FINAL (Rec.)"):
@@ -11543,8 +11566,12 @@ func _free_head() -> void:
 	hd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hd.set_meta("free_head", true)
 	# the hint keeps its rect (no board piece moves); its line sits at the rect's foot and the head over it
-	_put(title.get_parent(), hd, Rect2(r.position.x, r.position.y + 2.0, r.size.x, 18.0))
+	_put(title.get_parent(), hd, Rect2(r.position.x, r.position.y + HINT_HEAD_IN, r.size.x, 18.0))
 	title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	# Stage 12g: the line at the foot of its framed strip keeps its descenders off the strip's lower rim
+	var sb := title.get_theme_stylebox("normal")
+	if sb != null:
+		sb.set_content_margin(SIDE_BOTTOM, HINT_HEAD_IN * pt_k)
 	if title.get_line_count() > 1:
 		var key := str(title.get_meta("free_key", ""))
 		title.text = free_line(key, true)   # one line under the head: the shorter words
