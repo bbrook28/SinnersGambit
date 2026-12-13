@@ -4225,7 +4225,7 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 	var tag_pt := 13.0 if pt_on else 11.0
 	var fs: int = px(tag_pt)
 	var room: float = d.custom_minimum_size.x - px(4) - 2 * px(3)
-	var tg := seat_tag(l.owner)
+	var tg := tag_to(l.owner).to_upper()   # YOU · LAST: the person's die on a CPU's row (Stage 13b)
 	var words: String = tg
 	for w in ["%s · %s" % [tg, "LAST" if after <= 0 else "%d MORE" % after], "%s · %s" % [tg, "LAST" if after <= 0 else str(after)]]:
 		if cinzel_bold.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room:
@@ -7016,7 +7016,7 @@ func _table_v2(i: int) -> Control:
 		bd.set_meta("bought", true)   # a bought die's slot: the first open one after the dice (where the buy flies to)
 		flow.add_child(bd)
 	for o in incoming:
-		var dd := _die(-1, d, "FROM\n%s" % seat_tag(o))
+		var dd := _die(-1, d, "FROM\n%s" % tag_to(o).to_upper())   # FROM YOU: the person's die on a CPU's row (Stage 13b)
 		dd.set_meta("arriving", o)
 		flow.add_child(dd)
 	for dd in flow.get_children():
@@ -8736,7 +8736,8 @@ func _page_win() -> void:
 			if not reduce_motion:
 				_win_burst(arch, root)
 		win_seen = wkey
-	title = _cinzel_label("Draw" if drawn else "%s wins" % seat_name(w), 40, Kit.ink("title"), true)
+	# "You win" for the one person at a CPU table (Stage 13b, fourth session); a CPU's win keeps its seat name
+	title = _cinzel_label("Draw" if drawn else ("You win" if w == lone_human() else "%s wins" % seat_name(w)), 40, Kit.ink("title"), true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.gilt(title)   # the win title: gold leaf (Ben, 2026-12-06); the winner's window and the standings carry the seat color
 	_fit_name(title, 40, pw * pt_k)

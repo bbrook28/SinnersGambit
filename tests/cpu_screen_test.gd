@@ -14,6 +14,8 @@ func _initialize() -> void:
 		test_cpu_strike_waits,
 		test_you_one_human,
 		test_you_two_humans,
+		test_you_win,
+		test_you_from,
 		test_three_cpu_turns,
 		test_person_locked,
 		test_person_strikes_cpu,
@@ -167,6 +169,7 @@ func test_you_one_human() -> void:
 	check("You, one human: the hint says 'Player 1 used Vengeful Strike on you.' (%s)" % w.hint, w.hint == "Player 1 used Vengeful Strike on you.")
 	check("You, one human: the result line says 'You chose to lose 50.' (%s)" % w.after, w.after == "You chose to lose 50.")
 	check("You, one human: the log keeps seat names (%s)" % w.log, w.log.contains("Player 4") and not w.log.contains("You chose"))
+	check("You, one human: the lend button keeps the CPU's seat name, for P1's next 2 turns (%s)" % w.card, w.card.contains("for P1's next 2 turns"))
 
 
 ## The same with two people at the table (Players 3 and 4): seat names, as before.
@@ -176,6 +179,44 @@ func test_you_two_humans() -> void:
 	check("You, two humans: the chip names the seat (%s)" % w.chip, w.chip.contains("P4 is choosing"))
 	check("You, two humans: the hint names the seat (%s)" % w.hint, w.hint == "Player 1 used Vengeful Strike on Player 4.")
 	check("You, two humans: the result line names the seat (%s)" % w.after, w.after == "Player 4 chose to lose 50.")
+
+
+## Stage 13b, fourth session: the win screen says "You win" when the one person at a CPU table wins; a CPU's win and a
+## win at a table of two people keep the seat name.
+func test_you_win() -> void:
+	for case in [[[3], 3, "You win"], [[3], 1, "Player 2 wins"], [[2, 3], 3, "Player 4 wins"]]:
+		await _cpu_table(["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], 0)
+		h.start_cpu_match(case[0])
+		h.s.seats[case[1]].points = 1100
+		h.s.winner = case[1]
+		h.s.phase = Rules.OVER
+		h._refresh()
+		check("You win: people %s, Player %d wins: the title says '%s' (%s)" % [str(case[0]), case[1] + 1, case[2], h.title.text], h.title.text == case[2])
+
+
+## Stage 13b, fourth session: a die a CPU holds from the one person is tagged FROM YOU while it waits, and YOU on its ring
+## once rolled with; at a table of two people the seat's tag (FROM P4, P4) stays.
+func test_you_from() -> void:
+	for people in [[3], [2, 3]]:
+		await _cpu_table(["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], 3)
+		h.start_cpu_match(people)
+		h.s.phase = Rules.FATE
+		Rules._take_die(h.s, 3, 0, 2, "charm")
+		h._refresh()
+		var waiting := " | ".join(_seen(h).filter(func(t): return t.begins_with("FROM")))
+		h.s.loans[0].rolled = true
+		h.s.loans[0].fresh = false
+		h.s.seats[0].last_roll = [4, 2, 1, 5]
+		h.s.phase = Rules.GAMBIT
+		h._refresh()
+		# the ring's tag: "YOU" or "YOU · 1" (as fits across the die), "P4 · 1"; the round line also has a " · "
+		var ring := " | ".join(_seen(h).filter(func(t): return t == "YOU" or t.begins_with("YOU ·") or t.begins_with("P4 ·")))
+		if people.size() == 1:
+			check("From you, one person: the CPU's waiting die says FROM YOU (%s), its rolled die's ring YOU (%s)" % [waiting.replace("\n", " "), ring],
+				waiting == "FROM\nYOU" and ring.begins_with("YOU"))
+		else:
+			check("From you, two people: the CPU's waiting die says FROM P4 (%s), its rolled die's ring P4 (%s)" % [waiting.replace("\n", " "), ring],
+				waiting == "FROM\nP4" and ring.begins_with("P4"))
 
 
 ## Three CPU turns in a row end on the person's turn, with no pass page; the person's buttons are live again.
