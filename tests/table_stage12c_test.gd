@@ -330,8 +330,7 @@ func test_stage12c_centered() -> void:
 	var ok := true
 	for dev in ["iphone", "iphone_max"]:
 		await table_at(dev, 0, [6, 5, 4])
-		tap("menu")
-		tap("menu_log")
+		h._on_log()   # Stage 12h: no Match log in the Menu (tests/table_base.gd open_log)
 		await _settle()
 		var empty: Array = h.log_card.find_children("*", "Label", true, false).filter(func(l): return l.text == "Nothing has happened yet." and l.is_visible_in_tree())
 		var o_log: float = _ink_off(empty[0])[0] if not empty.is_empty() else 999.0

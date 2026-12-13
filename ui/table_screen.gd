@@ -427,7 +427,7 @@ var menu_version: Label         # the version, beneath the links
 var menu_block: Control         # lies over the menu while the camera pushes in on Play: no second tap
 var skip_tap := false           # a touch skipped the room's entrance: the rest of that touch, to its release, reaches nothing
 var skip_downs := 0             # ... the pointer presses of that touch not yet released (a phone's touch and its emulated mouse press)
-var game_menu: Control          # Restart match, Back to Sin selection, Main menu, How to play, Close
+var game_menu: Control          # How to play, Restart match, Return to main menu, Close (Stage 12h); then Show tips again, Reduce motion
 var confirm_card: Control       # "Restart match?" and the like: the destructive button, or Keep playing
 var confirm_title: Label
 var confirm_text: Label
@@ -1192,11 +1192,6 @@ static func notes_items(text: String) -> Array:
 	return out
 
 
-func _on_menu_log() -> void:
-	game_menu.visible = false
-	_on_log()
-
-
 ## The Menu's Reduce motion switch: flips the game's own setting, saves it, and holds or frees the motion at once.
 func _on_menu_motion() -> void:
 	set_reduce_setting(not reduce_setting)
@@ -1662,12 +1657,8 @@ func _ask_restart() -> void:
 	_ask("Restart the match?", "Same players, same Sins, everyone back to the start. " + LEAVE, "Restart", restart_match)
 
 
-func _ask_sins() -> void:
-	_ask("Back to Sin selection?", "Choose the players and the Sins again. " + LEAVE, "Sin selection", to_sin_selection)
-
-
 func _ask_main() -> void:
-	_ask("Back to the main menu?", LEAVE, "Main menu", to_main_menu)
+	_ask("Return to the main menu?", LEAVE, "Main menu", to_main_menu)
 
 
 ## Restart: the same seats and Sins, from the start. The log is kept as the last match's.
@@ -10495,24 +10486,40 @@ func _fill_game_menu() -> void:
 	var t := _pb_title("Menu")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var items: Array = [["menu_log", "Match log", _on_menu_log], ["menu_restart", "Restart match", _ask_restart], ["menu_sins", "Back to Sin selection", _ask_sins],
-			["menu_main", "Main menu", _ask_main], ["menu_rules", "How to play", _on_menu_rules]]
+	# Stage 12h (the brief for 12h): How to play, Restart match, Return to main menu, Close, each 44 tall. Match log and
+	# Back to Sin selection are gone from here (the log: the win screen's Match log and the main menu's Last match).
+	# Return to main menu ends the match (save_clear: it cannot be continued), so it asks first, as Restart does.
+	var items: Array = [["menu_rules", "How to play", _on_menu_rules], ["menu_restart", "Restart match", _ask_restart],
+			["menu_main", "Return to main menu", _ask_main], ["menu_close", "Close", _on_menu_close]]
 	if practice != null:
-		# Stage 10e: in the practice, Leave practice ("Leave the practice?", as Skip) stands for the three ways out
-		items = [["menu_log", "Match log", _on_menu_log], ["menu_leave", "Leave practice", practice.ask_leave], ["menu_rules", "How to play", _on_menu_rules]]
+		# Stage 10e: in the practice, Leave practice ("Leave the practice?", as Skip) stands for the ways out
+		items = [["menu_rules", "How to play", _on_menu_rules], ["menu_leave", "Leave practice", practice.ask_leave], ["menu_close", "Close", _on_menu_close]]
 	for it in items:
-		v.add_child(_pb_button(it[0], it[1], it[2]))
+		v.add_child(_pb_button(it[0], it[1], it[2], "outline", MENU_BTN_H))
+	# Reduce motion and Show tips again stay here, under a divider, until the main menu's Settings is built (Stage 12h:
+	# this Menu is their only home today)
+	var fl := TextureRect.new()
+	fl.texture = PerfReadout.load_timed("res://assets/art/ui/divider_fleur.png")
+	fl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fl.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	fl.modulate = Color(0.75, 0.75, 0.75)
+	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fl.custom_minimum_size = Vector2(0, 72.0 * 109.0 / 464.0 * pt_k)
+	fl.set_meta("menu_divider", true)
+	v.add_child(fl)
 	# Stage 10e (Ben's card "On the table's Menu (Rec.)"): every tip shows once more
-	v.add_child(_pb_button("menu_tips", "Show tips again", _on_tips_again))
+	v.add_child(_pb_button("menu_tips", "Show tips again", _on_tips_again, "outline", MENU_BTN_H))
 	# Stage 8b (Ben's card "Add, in Stage 8b (Rec.)"): Reduce motion, the game's own switch, remembered between launches
 	# (settings_path); it feeds the same holds as the phone's setting, which Godot cannot read on an iPhone. Pewter: lit
 	# with a bone rim while on. While the phone itself says on, it shows on and cannot be turned off here.
 	var sys: bool = reduce_from(DisplayServer.accessibility_should_reduce_animation())
 	var on: bool = reduce_setting or sys
-	var mb := _pb_button("menu_motion", "Reduce motion: %s" % ("On" if on else "Off"), _on_menu_motion, "chosen" if on else "outline")
+	var mb := _pb_button("menu_motion", "Reduce motion: %s" % ("On" if on else "Off"), _on_menu_motion, "chosen" if on else "outline", MENU_BTN_H)
 	mb.disabled = sys
 	v.add_child(mb)
-	v.add_child(_pb_button("menu_close", "Close", _on_menu_close))
+
+
+const MENU_BTN_H := 44.0   # Stage 12h: the in-match Menu's buttons
 
 
 ## Test notes: the file on a card, in its shape (notes_items): the heading in gold Cinzel, a section's label in bone

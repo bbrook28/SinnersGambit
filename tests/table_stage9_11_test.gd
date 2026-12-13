@@ -1399,12 +1399,12 @@ func test_stage11e_menu_se() -> void:
 		var out: Array = []
 		var scr := Rect2(h.global_position, h.size)
 		_walk(h.game_menu, scr, h.pt(44) - 1.0, out)
-		var keys: Array = ["menu_log", "menu_restart", "menu_sins", "menu_main", "menu_rules", "menu_tips", "menu_motion", "menu_close"]
+		var keys: Array = ["menu_rules", "menu_restart", "menu_main", "menu_close", "menu_tips", "menu_motion"]   # Stage 12h
 		var rects: Array = keys.map(func(k): return h.btn[k].get_global_rect() if h.btn.has(k) else Rect2())
 		var top: float = rects.map(func(r): return r.position.y).min()
 		var bottom: float = rects.map(func(r): return r.end.y).max()
 		var smallest: float = rects.map(func(r): return r.size.y).min() / h.pt_k
-		check("11e %s: the Menu's eight buttons are on the screen and 44 pt or more (smallest %.1f pt; %.0f to %.0f of %.0f px), nothing cut (%s)" % [dev, smallest, top, bottom, scr.size.y, ", ".join(out)],
+		check("11e %s: the Menu's six buttons are on the screen and 44 pt or more (smallest %.1f pt; %.0f to %.0f of %.0f px), nothing cut (%s)" % [dev, smallest, top, bottom, scr.size.y, ", ".join(out)],
 			out.is_empty() and keys.all(func(k): return can_tap(k)) and smallest >= 44.0 - 0.5 and top >= scr.position.y and bottom <= scr.end.y)
 		tap("menu_close")
 	TableScreen.fake_device = ""

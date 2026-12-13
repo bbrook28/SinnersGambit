@@ -331,7 +331,7 @@ func test_pages(device: String) -> void:
 		bad.append("turn: the candlelight's middle %s is not on the table %s" % [str(glow_mid), str(h.table_node.get_global_rect() if h.table_node != null else Rect2())])
 	# the Menu, the confirm
 	await tap("menu")
-	var card: Control = h.btn.menu_log.get_parent().get_parent()
+	var card: Control = h.btn.menu_rules.get_parent().get_parent()
 	if not (card.get_theme_stylebox("panel") is Kit.Piece) or card.get_meta("piece", "") != "panel_pewter" or piece("menu_restart") != "pill_pewter" or not golds(h.game_menu).is_empty():
 		bad.append("menu: the card %s, Restart match %s, %d gold frames" % [str(card.get_meta("piece", "")), piece("menu_restart"), golds(h.game_menu).size()])
 	bad.append_array(off_wood(h.game_menu))
@@ -347,9 +347,9 @@ func test_pages(device: String) -> void:
 	if why != "" or piece("rules_done") != "frame_gold" or piece("rules_next") != "pill_pewter" or golds(h.rules_page).size() != 1:
 		bad.append("how to play: light: %s, Done %s, Next %s" % [why, piece("rules_done"), piece("rules_next")])
 	await tap("rules_done")
-	if not can_tap("menu_log"):
-		await tap("menu")
-	await tap("menu_log")
+	h.game_menu.visible = false
+	h._on_log()   # Stage 12h: no Match log in the in-match Menu (tests/table_base.gd open_log)
+	await process_frame
 	why = light_on_subject(h.log_card)
 	if why != "" or piece("close_log") != "frame_gold" or piece("copy_log") != "pill_pewter":
 		bad.append("log: light: %s, Close %s, Copy log %s" % [why, piece("close_log"), piece("copy_log")])

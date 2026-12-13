@@ -403,10 +403,13 @@ func entry(sin: String) -> String:
 	return w
 
 
-## The match log, from the Menu (0.30.0: Log left the top bar).
+## The match log. Stage 12h: no longer in the in-match Menu, and no tap reaches it mid-match until 12i, so the tests
+## open it as the Menu's Match log did (_on_log); on the win screen, its own Match log button.
 func open_log() -> void:
-	tap("menu")
-	tap("menu_log")
+	if can_tap("log_win"):
+		tap("log_win")
+		return
+	h._on_log()
 
 
 ## On the pick screen: show the Sin (the arrows and a swipe are tested in tests/picker_test.gd), then Take.
@@ -814,7 +817,8 @@ func pb_pages(device: String) -> void:
 	tap("menu_restart")
 	await pb_at("confirm")
 	tap("confirm_no")
-	tap("menu_log")
+	h.game_menu.visible = false
+	h._on_log()   # Stage 12h: no Match log in the Menu (see open_log)
 	await pb_at("match log")
 	tap("close_log")
 	h.main_menu.visible = true

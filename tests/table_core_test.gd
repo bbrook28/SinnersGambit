@@ -875,8 +875,10 @@ func test_log() -> void:
 	await screen([4, 5, 1,  6, 6, 6])
 	tap("ready")
 	tap("menu")
-	check("Match log is in the Menu (0.30.0)", can_tap("menu_log") and not h.btn.has("log"))
-	tap("menu_log")
+	# Stage 12h: Match log left the Menu (the log mid-match comes back in 12i); the test opens it as the Menu's button did
+	check("Match log is not in the Menu (Stage 12h), nor in the top bar", not can_tap("menu_log") and not h.btn.has("log"))
+	tap("menu_close")
+	h._on_log()
 	check("it opens the log: empty before the first move, with Copy log and Close", h.log_card.is_visible_in_tree() and can_tap("copy_log") and can_tap("close_log") and acts() == 2
 		and h.log.entries.is_empty() and log_shown() == [h.log.header, "Nothing has happened yet."])
 	check("the log's first line names the version, the players and how the Sins were given out (%s)" % h.log.header,
@@ -1489,7 +1491,25 @@ func test_menus() -> void:
 	# Restart match
 	var line: String = await _one_move()
 	tap("menu")
-	check("Menu in a match: Restart match, Back to Sin selection, Main menu, How to play, Reduce motion (Stage 8b), Show tips again (Stage 10e) and Close", can_tap("menu_restart") and can_tap("menu_sins") and can_tap("menu_main") and can_tap("menu_rules") and can_tap("menu_motion") and can_tap("menu_tips") and can_tap("menu_close") and can_tap("menu_log") and acts() == 8)
+	# Stage 12h: How to play, Restart match, Return to main menu, Close in that order, each 44 tall; under a divider Show
+	# tips again and Reduce motion (no other home until Settings); no Match log, no Back to Sin selection
+	await frames(2)
+	var order: Array = ["menu_rules", "menu_restart", "menu_main", "menu_close", "menu_tips", "menu_motion"]
+	var ys: Array = order.map(func(k): return h.btn[k].get_global_rect().position.y if h.btn.has(k) else -1.0)
+	var sorted_ys: Array = ys.duplicate()
+	sorted_ys.sort()
+	var div: Array = h.game_menu.find_children("*", "TextureRect", true, false).filter(func(c): return c.has_meta("menu_divider"))
+	check("Menu in a match (Stage 12h): %s, in that order, 44 tall, a divider between Close and Show tips again, nothing else (%d buttons)" % [", ".join(order.map(func(k): return h.btn[k].text if h.btn.has(k) else "-")), acts()],
+		order.all(func(k): return can_tap(k)) and ys == sorted_ys and acts() == 6 and not can_tap("menu_log") and not can_tap("menu_sins")
+		and h.btn.menu_rules.text == "How to play" and h.btn.menu_restart.text == "Restart match" and h.btn.menu_main.text == "Return to main menu" and h.btn.menu_close.text == "Close"
+		and order.all(func(k): return absf(h.btn[k].size.y - 44.0 * h.pt_k) < 1.0) and div.size() == 1
+		and div[0].get_global_rect().position.y > h.btn.menu_close.get_global_rect().end.y and div[0].get_global_rect().end.y < h.btn.menu_tips.get_global_rect().position.y)
+	# a tap outside the Menu does nothing; Close closes it
+	touch(Vector2(h.size.x * 0.5, 6.0 * h.pt_k), true)
+	await process_frame
+	touch(Vector2(h.size.x * 0.5, 6.0 * h.pt_k), false)
+	await process_frame
+	check("a tap outside the Menu leaves it up", h.game_menu.visible)
 	tap("menu_restart")
 	check("Restart asks first, and says where the log stays in the menu's own words, Last match (%s)" % h.confirm_text.text, h.confirm_card.is_visible_in_tree() and can_tap("confirm_yes") and can_tap("confirm_no") and h.confirm_title.text == "Restart the match?"
 		and h.confirm_text.text.ends_with("Its log stays under Last match until the next match's first roll.") and not h.confirm_text.text.contains("Last match log"))
@@ -1503,14 +1523,11 @@ func test_menus() -> void:
 	tap("roll")
 	check("the new match's first roll lets the last match's log go", h.last_log == null and h.log.lines().size() == 1)
 
-	# Back to Sin selection
+	# Back to Sin selection: since Stage 12h not in the Menu; the win screen's Sins (end_sins) calls it
 	line = await _one_move()
-	tap("menu")
-	tap("menu_sins")
-	var sins_words: String = h.confirm_text.text
-	tap("confirm_yes")
-	check("Back to Sin selection keeps the log, and Sin selection shows Last match, in those words; its confirm card said Last match too (%s)" % h.btn.last_log.text, h.howto.visible and can_tap("deal") and can_tap("last_log") and h.last_log.lines() == [line]
-		and h.btn.last_log.text == "Last match" and sins_words.contains("Its log stays under Last match until") and not sins_words.contains("Last match log"))
+	h.to_sin_selection()
+	check("Back to Sin selection keeps the log, and Sin selection shows Last match, in those words (%s)" % h.btn.last_log.text, h.howto.visible and can_tap("deal") and can_tap("last_log") and h.last_log.lines() == [line]
+		and h.btn.last_log.text == "Last match")
 	tap("last_log")
 	check("Last match shows that match", h.log_card.is_visible_in_tree() and log_shown().has(line))
 	tap("close_log")

@@ -137,7 +137,8 @@ func _initialize() -> void:
 	tap("confirm")
 	tap("menu")
 	await _shot("23_menu_open")
-	tap("menu_log")
+	h.game_menu.visible = false
+	h._on_log()   # Stage 12h: no Match log in the in-match Menu
 	await _shot("24_log")
 	tap("close_log")
 	tap("menu")

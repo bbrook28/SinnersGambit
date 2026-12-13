@@ -543,10 +543,12 @@ func test_names() -> void:
 	tap("confirm_yes")
 	check("Restart match keeps the names", h.seat_name(0) == "Benjamin" and h.seat_name(1) == "Alexandr" and h.seat_name(3) == "Zoe")
 	tap("ready")
+	# Stage 12h: Back to Sin selection left the Menu; Return to main menu, then Play, opens Sin selection
 	tap("menu")
-	tap("menu_sins")
+	tap("menu_main")
 	tap("confirm_yes")
-	check("Back to Sin selection keeps the names, in their fields", h.seat_name(0) == "Benjamin" and h.name_fields[0].text == "Benjamin" and h.name_fields[1].text == "Alexandr")
+	tap("play")
+	check("Return to main menu, then Play: Sin selection keeps the names, in their fields", h.seat_name(0) == "Benjamin" and h.name_fields[0].text == "Benjamin" and h.name_fields[1].text == "Alexandr")
 	tap("deal")
 	h.s.seats[0].points = 940
 	h._refresh()
