@@ -107,6 +107,9 @@ const HOWTO := [
 @export var ANIM_FLASH := 0.5    # and flash gold (gained) or red (lost) back to plain
 @export var ANIM_PURG_STEP := 0.15  # Purgatory: each low die lit red, one after another
 @export var ANIM_CARD := 0.18    # a card (How to play, a Sin, the match log, the picker) fades in and rises
+## Stage 12j (Ben's card after 12i, "Quick fade (Rec.)"): the main menu shown again from a match comes up out of black
+## over this many seconds, with motion on or off; the room's full entrance is the app's launch only (Room.no_entrance).
+@export var MENU_BACK_S := 0.3
 @export var SHEET_IN_S := 0.30   # Stage 12i: the Settings sheet rises from the screen's foot (its dim fades in), easing out
 @export var SHEET_OUT_S := 0.22  # ... and on Done goes back down (its dim fades out), easing in; Reduce Motion: fades only
 ## Stage 10d (Ben's card "As proposed (Rec.)", after 10c): the Notice motion, for layout A's cards (the target card, the
@@ -358,8 +361,10 @@ var animate := true          # transitions on; off while still or headless (_ini
 var seen_view := ""          # the view at the last redraw: a new one fades in
 var seen_cards := []         # which cards were up at the last redraw
 var seen_menu := false       # the main menu was up at the last redraw
+var menu_back := false       # Stage 12j: the main menu is being shown again from a match (the quick fade, no entrance)
+var menu_cover: ColorRect    # ... its black, over the main menu, fading out over MENU_BACK_S (takes no taps)
 var seen_points := []        # a seat: the points shown at the last redraw
-var seen_rolls := []         # a seat: the last roll shown at the last redraw
+var seen_rolls := []         # a seat: the last roll shown at the last redraw (null: that seat's dice not drawn yet)
 var counting := {}           # a seat: its points still counting to the new total (a Tween)
 var seats := 4               # players in the next match: chosen on the How to play card before the first turn
 var player_names: Array = ["", "", "", ""]   # typed on setup, up to NAME_MAX; "" is "Player n". Kept across matches
@@ -683,6 +688,9 @@ func continue_match() -> bool:
 	seen_purg = s.turn_count
 	seen_watch = s.turn_count
 	seen_escape = s.turn_count
+	# Stage 12j (Ben's card after 12i, "Show it as it was (Rec.)"): a turn already rolled is shown as it was after the pass
+	# page, with no turn start and no fade in (_on_ready, _turn_start); a turn not yet rolled starts as any turn does
+	resume_as_was = s.turn_count if s.phase != Rules.FATE else -1
 	flies = []
 	view = "handover"
 	main_menu.visible = false
@@ -1079,6 +1087,12 @@ func act_args(more := {}) -> Dictionary:
 func _on_ready() -> void:
 	returned = ""
 	turn_start_due = true   # the turn start plays on the page this builds (_turn_start)
+	if resume_as_was == s.turn_count:
+		# Stage 12j: Continue on a turn already rolled: the page comes up as it was, in its first frame (no turn start,
+		# no fade in; the roll is not cast or revealed again, as seen_rolls has no earlier roll to land from: _pop_dice)
+		turn_start_due = false
+		view_as_was = true
+	resume_as_was = -1
 	if news.size() > s.turn:
 		news[s.turn] = []   # seen: the list starts again from this turn
 	view = "turn"
@@ -1447,6 +1461,29 @@ func _menu_in() -> void:
 	room.letters_in()
 
 
+## Stage 12j: the main menu shown again from a match (menu_back: Return to main menu, the Menu's and the win screen's
+## ways back, leaving practice). The room shows no entrance (Room.no_entrance, the launch keeps it) and the lettering is
+## there at once; with motion on or off the menu comes up out of black over MENU_BACK_S. The black takes no taps, so Play
+## takes a tap from the first frame. Still or headless there is no fade.
+func _menu_back() -> void:
+	if room != null:
+		room.no_entrance()
+	if menu_cover == null:
+		menu_cover = ColorRect.new()
+		menu_cover.name = "menu_cover"
+		menu_cover.color = Color(0, 0, 0)
+		menu_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_bleed(menu_cover))
+		move_child(menu_cover, main_menu.get_index() + 1)   # over the main menu, under every card
+	menu_cover.visible = animate
+	if not animate:
+		return
+	menu_cover.modulate.a = 1.0
+	var t := menu_cover.create_tween()
+	t.tween_property(menu_cover, "modulate:a", 0.0, MENU_BACK_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_callback(func(): menu_cover.visible = false)
+
+
 ## Press feedback, the one helper for the main menu's four tappable things (Play, the three links). The look is the
 ## room's (Room.press: the dice and the lettering are drawn there), changed in this call, so
 ## in the same frame as the touch. touch: this is the touch down itself, which also asks for the press sound and haptic.
@@ -1731,6 +1768,7 @@ func _ask_restart() -> void:
 func return_to_main() -> void:
 	if saves and practice == null and match_under_way() and MatchSave.write(self):
 		new_match()
+		menu_back = true
 		main_menu.visible = true
 		_refresh()
 		return
@@ -1757,6 +1795,7 @@ func to_main_menu() -> void:
 	save_clear()
 	_keep_log()
 	new_match()
+	menu_back = true
 	main_menu.visible = true
 	_refresh()
 
@@ -2640,9 +2679,14 @@ func _show_points(i: int, to: int) -> void:
 ## and haptics at the same moments. Still or headless: nothing. The last die's settle ends at _reveal_time, when the
 ## score, tokens and button come back.
 func _pop_dice(i: int, roll: Array, holder: Control) -> void:
-	var was: Array = seen_rolls[i] if seen_rolls.size() > i else roll
+	# Stage 12j: a seat whose dice were not drawn since the match came up (null) takes its roll as shown. Until 12j every
+	# missing seat below i was filled with seat i's roll, so after Continue a rival drawn first gave the turn player an
+	# empty "last shown" roll and their roll, already made, was cast again on the resumed turn.
 	while seen_rolls.size() <= i:
-		seen_rolls.append(roll.duplicate())
+		seen_rolls.append(null)
+	if seen_rolls[i] == null:
+		seen_rolls[i] = roll.duplicate()
+	var was: Array = seen_rolls[i]
 	if not animate or was == roll or not holder.is_inside_tree():
 		return
 	seen_rolls[i] = roll.duplicate()
@@ -3399,8 +3443,12 @@ func _cards() -> void:
 ## What changed since the last redraw is shown moving: a new view fades in, a card put up rises.
 func _transitions() -> void:
 	var cards := [rules_page.visible, sin_card.visible, log_card.visible, pick_card.visible, false, game_menu.visible, confirm_card.visible, notes_card.visible, seat_card.visible, ledger_card.visible, settings_card.visible]
-	if animate and main_menu.visible and not seen_menu:
-		_menu_in()
+	if main_menu.visible and not seen_menu:
+		if menu_back:
+			_menu_back()
+		elif animate:
+			_menu_in()
+	menu_back = false
 	seen_menu = main_menu.visible
 	var vkey := "%s:%s:%d" % [view, s.phase, s.turn]
 	if v2_on:
@@ -3413,6 +3461,9 @@ func _transitions() -> void:
 		seen_table_card = not tc.is_empty()
 	else:
 		seen_table_card = false
+	if view_as_was:
+		view_as_was = false
+		seen_view = vkey   # Stage 12j: the resumed rolled turn is there at once (_on_ready)
 	if animate and vkey != seen_view and page != null:
 		page.modulate.a = 0.0
 		var t := page.create_tween()
@@ -5437,6 +5488,8 @@ func _page_turn() -> void:
 
 
 var turn_start_due := false   # "I'm Player n" was tapped: the next turn page plays the turn start
+var resume_as_was := -1       # Stage 12j: the turn (turn_count) Continue opened on, already rolled: shown as it was
+var view_as_was := false      # ... the next redraw is that turn's page: no fade in (_transitions)
 
 
 ## The turn start (Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c; the storyboard is
@@ -5500,7 +5553,7 @@ func _final_banner() -> void:
 
 ## Seconds until the last die of a new roll of this seat has landed (0 when nothing is landing).
 func _reveal_time(i: int) -> float:
-	if not animate or s.phase == Rules.FATE or seen_rolls.size() <= i:
+	if not animate or s.phase == Rules.FATE or seen_rolls.size() <= i or seen_rolls[i] == null:
 		return 0.0
 	var faces: Array = s.seats[i].last_roll
 	var was_r: Array = seen_rolls[i]
@@ -9052,9 +9105,6 @@ const PICK_VEIL := 0.30     # the room behind, darkened by this much
 const PICK_SCRIM := 0.80    # ... and under the words, to this
 const PICK_SLIDE_S := 0.30  # a swipe or an arrow: the slide to the next Sin
 const PICK_SWIPE := 0.15    # a drag past this share of a page goes on to the next Sin
-const PANEL_FILE := "res://assets/art/ui/picker/rules_panel.png"  # the rules sheet: dark wood, gold rim and corners
-const PANEL_MARGIN := 112   # the panel picture's corners and rim, pixels: kept at their size, the rest stretches
-const ART_PT := 64.0 / 219.0   # points per pixel of the frame and the panel: the Take frame's scale (64 pt tall)
 var pick_room: Control
 var table_live := ""          # Stage 9: the Sin of the turn screen's moving window ("" for none)
 var table_live_win: WeakRef   # ... and that window (_Arch)
@@ -9349,69 +9399,35 @@ func _fill_pick() -> void:
 func _fill_pick_rules(sin: String) -> void:
 	var W: float = lay.w
 	var H: float = lay.h
+	# the Sin pick's own words go while the sheet is up (under its shade they were a ghost behind the sheet's own words);
+	# the room and the windows stay, shaded
+	for l in pick_card.find_children("*", "Label", true, false):
+		l.visible = false
+	for b in _buttons_in(pick_card):
+		b.self_modulate.a = 0.0   # their words and pieces; still there for the next page, under the close catcher
+		for c in b.get_children():
+			if c is CanvasItem:
+				c.visible = false
 	var full := Rect2(0, -safe_t / pt_k, W, H + (safe_t + safe_b) / pt_k)
-	var dim := _pb_button("pick_rules_close_bg", "", _on_pick_rules_close)
+	var dim := _pb_button("pick_rules_close_bg", "", _on_pick_rules_close)   # a tap outside the sheet closes it, as before 12j
 	_flat(dim)
 	_pick_bleed(dim, full)
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.55)
+	shade.color = Color(0, 0, 0, PICK_RULES_SHADE)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pick_bleed(shade, full)
-	var pad := Vector2(26.0, 30.0)   # inside the panel's rim and corners
-	var cw: float = W - 32.0
-	var inner: float = cw - 2.0 * pad.x
-	var hh: float = pad.y + _text_h(_pb_title(sin.capitalize(), BONE, 22.0), inner)
-	var words: Array = sin_card_words(sin, seats)
-	for ab in words:
-		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
-		hh += 4.0 + px(10) / pt_k + 4.0 + _text_h(_pb_title(ab[0], Kit.ink("ability"), 16.0), inner) + 4.0 + _text_h(_pb_text(line), inner)
-	hh += 4.0 + 16.0 + 44.0 + pad.y
-	_panel9(pick_card, Rect2(16, H - 8.0 - hh, cw, hh))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", px(4))
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(pick_card, v, Rect2(16 + pad.x, H - 8.0 - hh + pad.y, inner, hh - 2.0 * pad.y))
-	var t := _pb_title(sin.capitalize(), BONE, 22.0)
-	v.add_child(t)
-	pick_texts["rules: Sin name (Cinzel Bold 22)"] = t
-	var all: Array = [sin.capitalize()]
-	var n := 0
-	for ab in words:
-		n += 1
-		var sp := Control.new()
-		sp.custom_minimum_size = Vector2(0, px(10))
-		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(sp)
-		var an := _pb_title(ab[0], Kit.ink("ability"), 16.0)
-		v.add_child(an)
-		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
-		var al := _pb_text(line)
-		v.add_child(al)
-		pick_texts["rules: power name %d (Cinzel Bold 16)" % n] = an
-		pick_texts["rules: card words %d (Garamond 16)" % n] = al
-		all.append(ab[0])
-		all.append(line)
-	sin_words = " ".join(all)
-	var close := _frame_button(pick_card, "pick_rules_close", "CLOSE", _on_pick_rules_close, Rect2(16 + pad.x, H - 8.0 - pad.y - 44.0, inner, 44), true, "pill_pewter")
-	pick_texts["rules: Close (Cinzel Bold 18)"] = close.get_meta("label")
-
-
-## The rules panel at r (points): the painted panel nine-sliced, its corners and rim kept at the Take frame's scale
-## (NinePatchRect draws its margins at the picture's pixels, so it is laid out at that scale and scaled to points).
-func _panel9(parent: Control, r: Rect2) -> NinePatchRect:
-	var np := NinePatchRect.new()
-	np.texture = PerfReadout.load_timed(PANEL_FILE)
-	np.patch_margin_left = PANEL_MARGIN
-	np.patch_margin_top = PANEL_MARGIN
-	np.patch_margin_right = PANEL_MARGIN
-	np.patch_margin_bottom = PANEL_MARGIN
-	np.mouse_filter = Control.MOUSE_FILTER_STOP   # a tap on the panel does not close it
-	var sc: float = ART_PT * pt_k
-	parent.add_child(np)
-	np.position = r.position * pt_k
-	np.size = r.size * pt_k / sc
-	np.scale = Vector2(sc, sc)
-	return np
+	var cw: float = _pb_width()
+	var r := Rect2((W - cw) / 2.0, 6.0, cw, H - 6.0 - 8.0)
+	var hold := Control.new()   # a tap on the sheet itself (its title, portrait, panels, the gaps between) does not close it
+	hold.mouse_filter = Control.MOUSE_FILTER_STOP
+	hold.set_meta("rules_sheet", true)
+	_put(pick_card, hold, r)
+	var got := _sin_sheet(pick_card, r, sin, sin.capitalize(), seats, "pick_rules_close", _on_pick_rules_close)
+	pick_texts["rules: Sin name (Cinzel Bold 20)"] = got.title
+	for n in got.names.size():
+		pick_texts["rules: power name %d (Cinzel Bold 16)" % (n + 1)] = got.names[n]
+		pick_texts["rules: card words %d (Garamond 16)" % (n + 1)] = got.texts[n]
+	pick_texts["rules: Close (Cinzel Bold 18)"] = got.close.get_meta("label")
 
 
 func _on_pick_rules() -> void:
@@ -9553,57 +9569,139 @@ func sin_card_words(sin: String, n: int) -> Array:
 
 
 var sin_words := ""   # the Sin card's words as shown, joined (the tests read it)
+var seat_fit := {}         # Stage 12j: the seat card's numbers, points: {"need", "room", "scrolls"}
+var sin_sheet_fit := {}   # Stage 12j: the last Sin sheet's numbers, points: {"need", "room", "scrolls", "art_w", "art_h"}
 
 
-## The Sin card, one for the Sin pick and a tapped window: the window art, the name, the two abilities (each name in
-## Cinzel Bold, its cost and its card text in Garamond).
-func _sin_view(sin: String, head: String, n: int) -> Control:
-	var pc := PanelContainer.new()
-	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", px(12))
-	pc.add_child(h)
-	var art := _pb_art(sin, 80.0)
-	art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	h.add_child(art)
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", px(8))
-	h.add_child(col)
-	sin_title = _pb_title(head)
-	col.add_child(sin_title)
-	var all: Array = [head]
-	for ab in sin_card_words(sin, n):
-		var blk := VBoxContainer.new()
-		blk.add_theme_constant_override("separation", px(2))
-		var nm := _pb_title(ab[0], Kit.ink("ability"), 16.0)
-		blk.add_child(nm)
-		var line: String = (str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2])
-		sin_text = _pb_text(line)
-		blk.add_child(sin_text)
-		col.add_child(blk)
-		all.append(ab[0])
-		all.append(line)
-	sin_words = " ".join(all)
-	return pc
+## Stage 12j: an ability's cost badge on a Sin sheet, in the action buttons' cost words: FREE, "50 POINTS", or ALWAYS ON
+## for a power that is never used (Tribute, Slow Drip). The base price: a free attack late in the match is the card's
+## own words ("Free in the final round, ...").
+func sin_badge(key: String) -> String:
+	if Sins.PASSIVE.has(key):
+		return "ALWAYS ON"
+	var c: int = Sins.cost(s.cfg, key) if Sins.tier(key) == 2 else 0
+	return "FREE" if c == 0 else "%d POINTS" % c
 
 
-## A window tapped in a match: its Sin card, Close.
-func _fill_sin_card() -> void:
-	var v := _pb_col(sin_card)
+const PICK_RULES_SHADE := 0.94   # Stage 12j: the Sin pick under its rules sheet (the sheet has no panel of its own now)
+const SEAT_CARD_ART := 100.0   # Stage 12j: the seat card's portrait, points wide (the 12e mockup's)
+const SIN_ART_K := 0.62     # Stage 12j: the Sin sheet's portrait, its width as a share of the column (the 12e mockup's)
+const SIN_SHEET_CLOSE := 52.0   # ... its Close, the gold frame
+
+
+## Stage 12j (Ben's cards after 12e: set A, "a big portrait on top with each ability in its own framed panel and a cost
+## badge"; the mockup is scratch/stage12e/mock.gd _mock_sin_card): the Sin card and the Sin pick's rules sheet, one
+## build. In r (points): the title in gold leaf, fixed at the top; the arched portrait with a gold edge; each ability in a
+## framed wood panel (its name in Cinzel gold, the cost badge at the right in Cinzel Bold 13 gold, the card's words in
+## Garamond 16); Close on the gold frame, fixed at the foot. Where the portrait and the panels do not fit between the two
+## they scroll (the portrait and the type are never made smaller); sin_sheet_fit says which. Returns the column (the
+## ScrollContainer's content) and the Close button.
+func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, close_key: String, close_then: Callable) -> Dictionary:
+	var cw: float = r.size.x
+	var title := _centered(_pb_title(head.to_upper()))
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line: wrapped before it has a width, it took a word a line and its centered words fell behind the portrait
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(parent, title, Rect2(r.position.x, r.position.y, cw, 30.0))
+	var close_r := Rect2(r.position.x, r.end.y - SIN_SHEET_CLOSE, cw, SIN_SHEET_CLOSE)
+	var top: float = r.position.y + 30.0 + 6.0
+	var room: float = close_r.position.y - 12.0 - top
 	var sc := ScrollContainer.new()
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var card := _sin_view(str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", s.seats.size())
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.add_child(card)
-	v.add_child(sc)
-	close_btn = _pb_button("close", "Close", _on_close, "main")
-	v.add_child(close_btn)
-	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)"), on the card's head: its window and its padding are 163
-	# points at least, so a pool 240 tall from the card's top has its middle on the card whatever its words
-	card.set_meta("subject", true)
-	_page_bg(sin_card, Rect2((lay.w - _pb_width()) / 2.0, 6.0, _pb_width(), 240.0))
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER   # it scrolls by drag; no bar on a phone
+	sc.set_meta("sin_scroll", true)
+	_put(parent, sc, Rect2(r.position.x, top, cw, room))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(8))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.custom_minimum_size = Vector2(cw * pt_k, 0)
+	sc.add_child(v)
+	var aw: float = cw * SIN_ART_K
+	var ah: float = aw / WINDOW_RATIO
+	var art_row := Control.new()
+	art_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_row.custom_minimum_size = Vector2(cw, ah + 4.0) * pt_k
+	v.add_child(art_row)
+	var art := _Arch.new()
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if real_art and sin != "":
+		art.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sin)
+	else:
+		art.fill = Color("2b2230")
+	art.position = Vector2((cw - aw) / 2.0, 0.0) * pt_k
+	art.size = Vector2(aw, ah) * pt_k
+	art_row.add_child(art)
+	var edge := _Arch.new()
+	edge.outline_only = true
+	edge.edge = GOLD.darkened(0.2)
+	edge.width = px(2)
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.position = art.position
+	edge.size = art.size
+	art_row.add_child(edge)
+	var need: float = ah + 4.0
+	var all: Array = [head]
+	var t1: Dictionary = Sins.INFO[sin].t1 if Sins.INFO.has(sin) else {}
+	var t2: Dictionary = Sins.INFO[sin].t2 if Sins.INFO.has(sin) else {}
+	var keys: Array = [t1.get("key", ""), t2.get("key", "")]
+	var k := 0
+	var names: Array = []
+	var texts: Array = []
+	for ab in sin_card_words(sin, n):
+		var pc := PanelContainer.new()
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Kit.panel(pc, "inset_wood", Vector2(12.0, 10.0) * pt_k, Color(Kit.MUTED, 0.7), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+		pc.set_meta("ability_panel", str(ab[0]))
+		v.add_child(pc)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", px(6))
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pc.add_child(col)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", px(8))
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(row)
+		var nm := _cinzel_label(str(ab[0]).to_upper(), 16.0, Kit.ink("ability"), true)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(nm)
+		var badge: String = sin_badge(str(keys[k]))
+		var bl := _cinzel_label(badge, 13.0, GOLD, true)
+		bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bl.set_meta("cost_badge", true)
+		row.add_child(bl)
+		var tl := _wpt(_pb_text(str(ab[2])), cw - 24.0)
+		tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(tl)
+		names.append(nm)
+		texts.append(tl)
+		var name_h: float = _text_h(_cinzel_label(str(ab[0]).to_upper(), 16.0, GOLD, true), cw - 24.0 - _cinzel_w(badge, 13) / pt_k - 8.0)
+		need += 8.0 + 10.0 + maxf(name_h, 18.0) + 6.0 + _text_h(_pb_text(str(ab[2])), cw - 24.0) + 10.0
+		all.append(ab[0])
+		all.append(badge)
+		all.append(ab[2])
+		k += 1
+	sin_words = " ".join(all)
+	var close := _frame_button(parent, close_key, "CLOSE", close_then, close_r)
+	sin_sheet_fit = {"need": need, "room": room, "scrolls": need > room + 0.5, "art_w": aw, "art_h": ah}
+	return {"title": title, "col": v, "scroll": sc, "close": close, "names": names, "texts": texts}
+
+
+
+## Stage 12j: the Sin sheet (_sin_sheet) over the candlelight, from the column's top to 8 above the safe bottom.
+func _fill_sin_card() -> void:
+	var cw: float = _pb_width()
+	var r := Rect2((lay.w - cw) / 2.0, 6.0, cw, lay.h - 6.0 - 8.0)
+	var got := _sin_sheet(sin_card, r, str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", s.seats.size(), "close", _on_close)
+	close_btn = got.close
+	sin_title = got.title
+	sin_text = got.texts[-1] if not got.texts.is_empty() else null
+	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)") on the portrait
+	got.scroll.set_meta("subject", true)
+	_page_bg(sin_card, Rect2(r.position.x, r.position.y + 36.0, cw, float(sin_sheet_fit.art_h)))
 
 
 # ---- Stage 10d, first half: layout A's cards (MAIN_SCREEN_STAGES.md, Ben's cards "After 10c"; the designs are
@@ -9717,28 +9815,52 @@ func _fill_seat_card() -> void:
 	if i < 0 or i >= s.seats.size():
 		return
 	var p = s.seats[i]
-	var v := _pb_low(seat_card)
+	var col := _pb_low(seat_card)
 	var inner: float = lay.table.size.x - 2.0 * Kit.PANEL_PAD.x
 	var all: Array = []
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", px(12))
-	var art := _pb_art(str(p.sin), 64.0)
-	art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	head.add_child(art)
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", px(4))
-	head.add_child(col)
-	var nm := _wpt(_pb_title(seat_name(i).to_upper(), SEAT_COLORS[i], 24.0), inner - 76.0)   # engraved in the seat's color, as on the pass page
-	col.add_child(nm)
-	var sub := "%s · %d points · %s" % [sin_name(i), p.points, dice_text(p.dice)]
-	col.add_child(_wpt(_pb_text(sub, MUTED), inner - 76.0))
-	all.append_array([nm.text, sub])
-	v.add_child(head)
+	# everything but the buttons scrolls where it is taller than the room under the Menu (the SE with NOW and news lines);
+	# its type and portrait keep their size
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	sc.set_meta("seat_scroll", true)
+	col.add_child(sc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(10))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.custom_minimum_size.x = px(inner)
+	sc.add_child(v)
+	# Stage 12j (Ben's cards after 12e, set A; the mockup is scratch/stage12e/mock.gd _mock_seat): the small arched
+	# portrait, the name engraved in the seat's color, the Sin, two framed tiles (points, dice), LAST ROLL in a framed
+	# tray, then what holds now and what happened since their last turn in framed rows, Sin card and Close
+	v.add_child(_pb_art(str(p.sin), SEAT_CARD_ART))
+	var nm := _centered(_pb_title(seat_name(i).to_upper(), SEAT_COLORS[i], 24.0))   # engraved in the seat's color, as on the pass page
+	nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.add_child(nm)
+	var sl := _centered(_wpt(_pb_text(sin_name(i), MUTED), inner))
+	v.add_child(sl)
+	all.append_array([nm.text, sl.text])
+	var tiles := HBoxContainer.new()
+	tiles.add_theme_constant_override("separation", px(10))
+	tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for t in [[str(p.points), "POINTS"], [str(p.dice), "DIE" if p.dice == 1 else "DICE"]]:
+		var pc := PanelContainer.new()
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Kit.panel(pc, "inset_wood", Vector2(8.0, 8.0) * pt_k, Color(Kit.MUTED, 0.7), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+		pc.set_meta("seat_tile", t[1])
+		var tv := VBoxContainer.new()
+		tv.add_theme_constant_override("separation", px(4))
+		tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tv.add_child(_centered(_cinzel_label(t[0], 24.0, Kit.ink("plate"), true)))
+		tv.add_child(_centered(_cinzel_label(t[1], 13.0, Kit.ink("label"), true)))
+		pc.add_child(tv)
+		tiles.add_child(pc)
+		all.append_array(t)
+	v.add_child(tiles)
 	# Stage 11g: every die of their last roll (and a lent die waiting for them), as their row shows it, wrapping; the row
 	# itself shows at most what fits, then "+N" (Ben's card after 11f, "2 dice + '+N' (Rec.)": "the full set is on the
-	# seat's card"). The seat card had no dice before.
+	# seat's card"). LAST ROLL centered (Ben's card after 0.37.0, "Keep for now (Rec.)", kept in this redesign).
 	var faces: Array = p.last_roll
 	var rolled_in := 0
 	var waiting := 0
@@ -9750,39 +9872,59 @@ func _fill_seat_card() -> void:
 				waiting += 1
 	if faces.size() + waiting > 0:
 		var blk := VBoxContainer.new()
-		blk.add_theme_constant_override("separation", px(4))
+		blk.add_theme_constant_override("separation", px(6))
 		blk.add_child(_centered(_wpt(_pb_title("LAST ROLL", Kit.ink("label"), 13.0), inner)))
+		var tray := PanelContainer.new()
+		tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tray.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		Kit.panel(tray, "inset_wood", Vector2(12.0, 8.0) * pt_k, Color(Kit.MUTED, 0.7), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+		tray.set_meta("seat_tray", true)
 		var flow := HFlowContainer.new()
 		flow.alignment = FlowContainer.ALIGNMENT_CENTER   # Stage 12b: each row of dice centered under its heading
 		flow.add_theme_constant_override("h_separation", px(RIVAL_GAP))
 		flow.add_theme_constant_override("v_separation", px(RIVAL_GAP))
 		flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		flow.set_meta("seat_card_dice", true)
+		var n_dice: int = faces.size() + waiting
+		var per_row: int = maxi(1, int((inner - 24.0 + RIVAL_GAP) / (RIVAL_D + RIVAL_GAP)))
+		flow.custom_minimum_size.x = px(mini(n_dice, per_row) * (RIVAL_D + RIVAL_GAP) - RIVAL_GAP)
 		for j in faces.size():
 			flow.add_child(_rival_die(i, faces, j, rolled_in, RIVAL_D))
 		for k in waiting:
 			var wd := _die(-1, px(RIVAL_D), "")
 			wd.set_meta("waiting", true)
 			flow.add_child(wd)
-		blk.add_child(flow)
+		tray.add_child(flow)
+		blk.add_child(tray)
 		v.add_child(blk)
 		all.append("LAST ROLL " + " ".join(faces.map(func(f): return str(f))))
 	for sec in [["NOW", _seat_now(i)], ["SINCE THEIR LAST TURN", news[i] if i < news.size() else []]]:
 		if sec[1].is_empty():
 			continue
+		var pc := PanelContainer.new()
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Kit.panel(pc, "inset_wood", Vector2(12.0, 8.0) * pt_k, Color(Kit.MUTED, 0.7), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+		pc.set_meta("seat_lines", sec[0])
 		var blk := VBoxContainer.new()
 		blk.add_theme_constant_override("separation", px(2))
-		blk.add_child(_centered(_wpt(_pb_title(sec[0], Kit.ink("label"), 13.0), inner)))
+		blk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		blk.add_child(_centered(_wpt(_pb_title(sec[0], Kit.ink("label"), 13.0), inner - 24.0)))
 		all.append(sec[0])
 		for line in sec[1]:
 			var said: String = news_line(line, "they") if sec[0] != "NOW" else str(line)
-			blk.add_child(_centered(_wpt(_pb_text(said), inner)))
+			blk.add_child(_centered(_wpt(_pb_text(said), inner - 24.0)))
 			all.append(said)
-		v.add_child(blk)
+		pc.add_child(blk)
+		v.add_child(pc)
 	var sb := _pb_button("seat_sin", "Sin card", _on_seat_sin, "outline")
 	var cb := _pb_button("seat_close", "Close", _on_seat_close, "main")
-	v.add_child(_pb_row([sb, cb]))
+	col.add_child(_pb_row([sb, cb]))
 	seat_words = " ".join(all)
+	# the room: from 8 under the Menu's foot to the table's foot, less the panel's pads, the buttons and the gap
+	var room: float = lay.table.end.y - (6.0 + 44.0 + 8.0) - 2.0 * Kit.PANEL_PAD.y - 52.0 - 10.0
+	var need: float = v.get_combined_minimum_size().y / pt_k
+	sc.custom_minimum_size.y = px(minf(need, room))
+	seat_fit = {"need": need, "room": room, "scrolls": need > room + 0.5}
 
 
 ## How each die of a roll scored, in a sentence: "The 4 scores 40, the 5 scores 50; the 1 scores nothing.", the same faces
@@ -10924,6 +11066,7 @@ func end_practice(to := "main") -> void:
 	pr.queue_free()
 	new_match()
 	if to == "main":
+		menu_back = true
 		main_menu.visible = true
 	elif to == "setup":
 		main_menu.visible = false

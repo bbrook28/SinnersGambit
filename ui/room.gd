@@ -1211,6 +1211,16 @@ func hold_bow_at(pos: float) -> void:
 	_redraw()
 
 
+## Stage 12j: the room is shown again from a match (Return to main menu and the other ways back): no entrance. Not yet
+## shown, the entrance is used up before it starts (enter_at -1, so the first showing is the idle, _sync); playing, it is
+## at its end at once. The app's first showing never calls this, so the launch keeps the entrance.
+func no_entrance() -> void:
+	if enter_at == -2.0:
+		enter_at = -1.0
+	else:
+		end_entrance()
+
+
 ## The entrance is at its end at once (Play does this before the throw: the dice never fly from where they have not
 ## rolled to).
 func end_entrance() -> void:

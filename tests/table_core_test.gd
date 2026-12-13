@@ -92,7 +92,7 @@ func test_picker() -> void:
 	var art = h.pick_pages[0].get_child(0)
 	check("the Sin's window is its art", art.get("tex") != null and art.tex.resource_path.ends_with("wrath_window.png"))
 	check("Rules shows its Sin card, the two abilities in the cards' words, and Take names it (%s)" % entry("wrath"), entry("wrath") ==
-		"Wrath Spark of Rage Free. %s Vengeful Strike Costs 50. %s" % [h.Sins.card("spark").text, h.Sins.card("strike").text] and h.take_btn.get_meta("label").text == "TAKE WRATH" and can_tap("take"))
+		"Wrath Spark of Rage FREE %s Vengeful Strike 50 POINTS %s" % [h.Sins.card("spark").text, h.Sins.card("strike").text] and h.take_btn.get_meta("label").text == "TAKE WRATH" and can_tap("take"))
 	await frames()
 	var lp := layout_problems_in(h.pick_card)
 	check("the picker fits the screen (Take ends at %d of %d; %s)" % [int(h.take_btn.get_global_rect().end.y), int(h.get_global_rect().end.y), "; ".join(lp.slice(0, 3))],
@@ -464,12 +464,12 @@ func test_sin_card() -> void:
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
 	var card: String = h.sin_words
 	check("tapping it shows the Sin's two abilities and the cost (%s)" % card, h.sin_card.is_visible_in_tree() and card.contains("Wrath") and card.contains("Spark of Rage") and card.contains("Once a round, on any turn: a player rerolls their 6, or their 5.")
-		and card.contains("Vengeful Strike") and card.contains("Costs 50.") and not card.contains("350") and not card.contains("Opens when") and card.contains("Free in the final round, or within 150 of the leader."))
+		and card.contains("Vengeful Strike") and card.contains("50 POINTS") and not card.contains("350") and not card.contains("Opens when") and card.contains("Free in the final round, or within 150 of the leader."))
 	check("with one button, Close", can_tap("close") and acts() == 1)
 	tap("close")
 	tap("sin3")
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
-	check("another player's Sin can be read too", h.sin_words.contains("Envy") and h.sin_words.contains("Jealous Grasp") and h.sin_words.contains("Costs 20"))
+	check("another player's Sin can be read too", h.sin_words.contains("Envy") and h.sin_words.contains("Jealous Grasp") and h.sin_words.contains("20 POINTS"))
 	tap("close")
 	check("Close shows the table again", not h.sin_card.visible and can_tap("roll"))
 	var texts_ok := true

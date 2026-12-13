@@ -170,7 +170,7 @@ func test_review_b() -> void:
 		var pick_words: String = h.sin_words.trim_prefix("Wrath ")
 		var bold_names := true
 		for l in h.pick_card.find_children("*", "Label", true, false):
-			if l.text == "Spark of Rage" or l.text == "Vengeful Strike":
+			if l.text == "SPARK OF RAGE" or l.text == "VENGEFUL STRIKE":   # Stage 12j: the panels' names in capitals
 				var f: Font = l.get_theme_font("font")
 				bold_names = bold_names and f is FontVariation and f.variation_opentype == h.cinzel_bold.variation_opentype and f.base_font == h.cinzel_bold.base_font
 		tap("pick_rules_close")
@@ -221,10 +221,12 @@ func test_review_c() -> void:
 				shifted.append("%s %s" % [device, sin])
 			tap("pick_rules")
 			await frames()
-			var col: Control = h.pick_texts["rules: Sin name (Cinzel Bold 22)"].get_parent()
-			var end_y: float = col.get_child(col.get_child_count() - 1).get_global_rect().end.y
+			# Stage 12j: the Sin sheet's panels end above Close, or the sheet scrolls (sin_sheet_fit)
+			var sc: ScrollContainer = h.pick_card.find_children("*", "ScrollContainer", true, false).filter(func(c): return c.has_meta("sin_scroll"))[0]
+			var panels: Array = sc.find_children("*", "PanelContainer", true, false).filter(func(c): return c.has_meta("ability_panel"))
+			var end_y: float = panels[-1].get_global_rect().end.y
 			var close_y: float = h.btn.pick_rules_close.get_global_rect().position.y
-			if end_y > close_y + 0.5 or col.get_global_rect().position.y < h.get_global_rect().position.y:
+			if (end_y > close_y + 0.5 and not h.sin_sheet_fit.scrolls) or h.pick_texts["rules: Sin name (Cinzel Bold 20)"].get_global_rect().position.y < h.get_global_rect().position.y:
 				cut.append("%s %s: the words end at %.0f, Close at %.0f" % [device, sin, end_y / h.pt_k, close_y / h.pt_k])
 			tap("pick_rules_close")
 	check("setup: no ScrollContainer at the three sizes (%s)" % ", ".join(scrolls), scrolls.is_empty())

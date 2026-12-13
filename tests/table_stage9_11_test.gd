@@ -408,7 +408,7 @@ func test_stage10d1() -> void:
 	tap("roll")
 	tap("sin2")
 	check("10d seat card: a portrait opens the seat card, not the Sin card (%s)" % h.seat_words, h.seat_card.visible and not h.sin_card.visible)
-	check("10d seat card: the name, their Sin, points and dice (%s)" % h.seat_words, h.seat_words.contains("PLAYER 3") and h.seat_words.contains("Gluttony · 610 points · 3 dice"))
+	check("10d seat card: the name, their Sin, points and dice (%s)" % h.seat_words, h.seat_words.contains("PLAYER 3") and h.seat_words.contains("Gluttony 610 POINTS 3 DICE"))   # Stage 12j: the Sin, then the points and dice tiles
 	check("10d seat card: now, Slowed with its source (%s)" % h.seat_words, h.seat_words.contains("NOW") and h.seat_words.contains("Slowed: on their next turn one die is rolled twice and the lower kept (Player 4's Lethargic Aura)."))
 	check("10d seat card: since their last turn (%s)" % h.seat_words, h.seat_words.contains("SINCE THEIR LAST TURN") and h.seat_words.contains("Player 4's Aura: slowed."))
 	check("10d seat card: Sin card and Close are its only buttons (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), can_tap("seat_sin") and can_tap("seat_close") and acts() == 2)

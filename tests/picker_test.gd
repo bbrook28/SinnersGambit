@@ -232,20 +232,23 @@ func test_rules_sheet() -> void:
 			tap("pick_rules")
 			await frames(1)
 			var want := [sin.capitalize()]
+			var keys: Array = [Sins.INFO[sin].t1.key, Sins.INFO[sin].t2.key]
+			var k := 0
 			for ab in h.sin_card_words(sin, h.seats):
 				want.append(ab[0])
-				want.append((str(ab[1]) + " " if str(ab[1]) != "" else "") + str(ab[2]))
-			var panel: NinePatchRect = null
-			for c in h.pick_card.get_children():
-				if c is NinePatchRect:
-					panel = c
-			var col: Control = h.pick_texts["rules: Sin name (Cinzel Bold 22)"].get_parent()
+				want.append(h.sin_badge(keys[k]))
+				want.append(ab[2])
+				k += 1
+			# Stage 12j: the Sin sheet (no painted panel): the title, then the portrait and a framed panel an ability in a
+			# scroll between the title and Close; all of it shows above Close where it fits, else it scrolls
+			var sc: ScrollContainer = h.pick_card.find_children("*", "ScrollContainer", true, false).filter(func(c): return c.has_meta("sin_scroll"))[0]
 			var close_r: Rect2 = h.btn.pick_rules_close.get_global_rect()
-			var col_r: Rect2 = col.get_global_rect()
-			var need: float = col.get_child(col.get_child_count() - 1).get_global_rect().end.y - col_r.position.y   # the column is laid out from its top: its last line's end
-			var pr := Rect2(panel.global_position, panel.size * panel.scale) if panel != null else Rect2()
-			var fits: bool = panel != null and Rect2(h.global_position, h.size).grow(1.0).encloses(pr) and pr.encloses(close_r) and col_r.position.y + need <= close_r.position.y + 0.5
-			check("%s %s: the rules sheet has the card's words (%s), on the painted panel, all on screen above Close (needs %.0f, has %.0f)" % [device, sin, "same" if h.sin_words == " ".join(want) else h.sin_words.left(50), need / h.pt_k, (close_r.position.y - col_r.position.y) / h.pt_k],
+			var sc_r: Rect2 = sc.get_global_rect()
+			var t_r: Rect2 = h.pick_texts["rules: Sin name (Cinzel Bold 20)"].get_global_rect()
+			var panels: Array = sc.find_children("*", "PanelContainer", true, false).filter(func(c): return c.has_meta("ability_panel"))
+			var last_end: float = panels[-1].get_global_rect().end.y
+			var fits: bool = t_r.end.y <= sc_r.position.y + 0.5 and sc_r.end.y <= close_r.position.y + 0.5 and panels.size() == 2 and (last_end <= sc_r.end.y + 0.5 or h.sin_sheet_fit.scrolls)
+			check("%s %s: the rules sheet has the card's words (%s), the portrait and two framed panels between the title and Close (the panels end %.0f, Close at %.0f, scrolls %s)" % [device, sin, "same" if h.sin_words == " ".join(want) else h.sin_words.left(50), last_end / h.pt_k, close_r.position.y / h.pt_k, str(h.sin_sheet_fit.scrolls)],
 				h.pick_rules and h.sin_words == " ".join(want) and fits and off_screen().is_empty())
 			tap("pick_rules_close")
 	await screen()
