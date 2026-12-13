@@ -6083,16 +6083,40 @@ func _ribbon(i: int, words: String) -> Control:
 
 
 ## The active seat's glow round its panel (Stage 12g; the 12e mockup's): a soft shadow in the seat's color, no fill.
+## Stage 13e: the chosen people count on setup wears it too (_chosen_glow), with its pill's round ends (radius, points).
 class _SeatGlow extends Control:
 	var col := Color.WHITE
 	var k := 3.0
+	var alpha := 0.55
+	var reach := 9.0    # the shadow's reach, points
+	var radius := 8.0   # its corners, points
 	func _draw() -> void:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0, 0, 0, 0)
-		sb.shadow_color = Color(col, 0.55)
-		sb.shadow_size = int(9 * k)
-		sb.set_corner_radius_all(int(8 * k))
+		sb.shadow_color = Color(col, alpha)
+		sb.shadow_size = int(reach * k)
+		sb.set_corner_radius_all(int(radius * k))
 		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+
+
+## Stage 13e (Ben's card after 13d2, "Make it clearer (Recommended)"): the chosen people count is lit as the active
+## seat's plate is: its face lit (the "chosen" kind, Kit.LIT) and a glow round it, here in bone (a count has no seat
+## color), drawn behind the button (show_behind_parent) so the words and the rim stay on top. Its reach is held under
+## half the counts' gap (SETUP_COUNT_GAP 12), so it never reaches the next count's rim.
+const CHOSEN_GLOW_REACH := 5.0
+const CHOSEN_GLOW_ALPHA := 0.5
+func _chosen_glow(b: Button) -> void:
+	var g := _SeatGlow.new()
+	g.col = BONE
+	g.k = pt_k
+	g.alpha = CHOSEN_GLOW_ALPHA
+	g.reach = CHOSEN_GLOW_REACH
+	g.radius = b.custom_minimum_size.y / pt_k / 2.0
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.show_behind_parent = true
+	g.set_anchors_preset(Control.PRESET_FULL_RECT)
+	g.set_meta("chosen_glow", true)
+	b.add_child(g)
 
 
 ## A hairline between a rival panel's plate and its tray (Stage 12g).
@@ -9226,6 +9250,8 @@ func _fill_howto() -> void:
 		var cb := _pb_button("people%d" % n, str(n), _on_people.bind(n), "chosen" if n == setup_people() else "outline")
 		cb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cb.custom_minimum_size.x = px(SETUP_COUNT_W)
+		if n == setup_people():
+			_chosen_glow(cb)
 		cell.add_child(cb)
 		count_row.add_child(cell)
 	block.add_child(count_row)

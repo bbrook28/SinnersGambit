@@ -55,6 +55,15 @@ func test_counts() -> void:
 		var lit: Array = [1, 2, 3, 4].filter(func(k): return h.btn["people%d" % k].has_meta("lit"))
 		check("13d2 setup at %d: %d name fields, CPU rows %s, count lit %s" % [n, h.name_fields.size(), _cpu_rows(), lit],
 			h.name_fields.size() == n and _cpu_rows() == want_rows and lit == [n] and h.seats == 4)
+		# Stage 13e: the chosen count alone has the glow, drawn behind it, wholly inside the gap to the next count
+		var glows: Array = [1, 2, 3, 4].filter(func(k): return h.btn["people%d" % k].get_children().any(func(c): return c.has_meta("chosen_glow")))
+		var g: Control = null
+		for c in h.btn["people%d" % n].get_children():
+			if c.has_meta("chosen_glow"):
+				g = c
+		var ok_g: bool = g != null and g.show_behind_parent and g.mouse_filter == Control.MOUSE_FILTER_IGNORE and g.size.is_equal_approx(h.btn["people%d" % n].size) \
+			and g.reach * 2.0 < h.SETUP_COUNT_GAP
+		check("13e setup at %d: the glow on count %s only, behind it, under half the gap" % [n, glows], glows == [n] and ok_g)
 		tap("deal")
 		var want: Array = range(4).map(func(i): return i >= n)
 		var opened: bool = (h.view == "turn" and can_tap("roll")) if n == 1 else pass_to(1)
