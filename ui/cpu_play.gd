@@ -27,6 +27,10 @@ const Cpu = preload("res://game/cpu.gd")
 const BEFORE_S := 0.35   # as the practice's RIVAL_BEFORE_S
 const AFTER_S := 0.45    # as the practice's RIVAL_AFTER_S
 const BEAT_S := 2.0      # the Spark beat (decided before 13a: "the fixed 2 s Spark beat")
+## Stage 13e: a CPU's awakening card stays up this long once fully in (faded in), before the CPU taps its Continue. Above
+## the brief's floor, the person's sequence over the CPU's moment speed (1.47 / 2 = 0.735 s, stage13b/frames/awaken*),
+## and long enough to read "<SIN> AWAKENS" and the two ability names. A tap (fast) still takes it away at once.
+const AWAKEN_HOLD_S := 1.2
 
 var t                    # the table screen
 var bot: Dictionary      # the CPU, game/cpu.gd's defaults
@@ -46,6 +50,8 @@ var beat_done := false   # the beat's BEAT_S has passed, or Go on was tapped
 var beats := 0           # beats held (the tests read it)
 var sparked_turn := -1   # s.turn_count of the person's turn a CPU Wrath has decided its Spark on (_person_turn)
 var cpu_sparks := 0      # Sparks of Rage fired by a CPU Wrath out of turn (the tests read it)
+var awaken_turn := -1    # s.turn_count of the CPU turn whose awakening card's hold has started (_awaken_hold)
+var awaken_held := false # that hold has run: the CPU may tap the card's Continue (_quiet)
 
 
 func _init(table) -> void:
@@ -76,7 +82,26 @@ func _process(_delta: float) -> void:
 	if t.spark_beat and (t.person_acting() or Rules.block(t.s, "spark", {"by": Cpu.spark_spot(t.s)[0]}) != ""):
 		_end_beat()   # the person armed their Spark (the CPU waits for it: _quiet) or fired it named: the beat ends now
 		_next("ability", AFTER_S)   # counted once the Spark is aimed or dropped and its moment is over (_next)
+	_awaken_hold()
 	_tick()
+
+
+## Stage 13e: the CPU's awakening card is held AWAKEN_HOLD_S from the first frame it is fully in (its fade-in done), once
+## a turn, on the game's own clock; _quiet taps it only after. Watched every frame here (not in _quiet, which runs only
+## once a step is due), so the hold starts when the card comes up.
+func _awaken_hold() -> void:
+	if t.awaken_state != "card" or awaken_turn == t.s.turn_count:
+		return
+	var c = t.awaken_card
+	if c == null or not is_instance_valid(c) or c.modulate.a < 0.999:
+		return
+	awaken_turn = t.s.turn_count
+	awaken_held = false
+	var me := self
+	var id: int = awaken_turn
+	t._after(AWAKEN_HOLD_S, func():
+		if is_instance_valid(me) and me.awaken_turn == id:
+			me.awaken_held = true)
 
 
 ## The table is quiet enough for the CPU's next step. On a CPU's turn the awakening's card is tapped away for it (as
@@ -85,7 +110,10 @@ func _quiet() -> bool:
 	if t.view != "turn" or t.cards_up():
 		return false
 	if t._awaken_on():
-		if t.awaken_state == "card" or t.awaken_state == "play":
+		# Stage 13e: the sequence plays out (a step is never due while it plays: moment_busy); the card is tapped away once
+		# held AWAKEN_HOLD_S (_awaken_hold), at once if the person tapped to speed the turn up or with the motion off
+		# (still, headless: the card shows at once and nobody watches)
+		if t.awaken_state == "play" or (t.awaken_state == "card" and (fast or not t.animate or (awaken_turn == t.s.turn_count and awaken_held))):
 			t._on_awaken_tap()
 		return false
 	if not t.act.is_empty() and int(t.act.by) != t.s.turn:

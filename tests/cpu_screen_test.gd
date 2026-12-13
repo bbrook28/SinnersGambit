@@ -56,6 +56,7 @@ func _initialize() -> void:
 		test_spark_button_fits,
 		test_two_people_spark_line,
 		test_spark_line_shows,
+		test_cpu_awaken_hold,
 	])
 
 
@@ -404,6 +405,52 @@ func test_cpu_moments() -> void:
 	print("cpu_screen_test: hit on a CPU %.2f s, on the person %.2f s (game time, from the Bite to quiet)" % [got[0][2], got[1][2]])
 	check("CPU moments: a CPU's hit on a CPU runs at speed %s for %.2f s, on the person at %s for %.2f s (about half: %.2f)" % [str(got[0][1]), got[0][2], str(got[1][1]), got[1][2], got[0][2] / maxf(0.01, got[1][2])],
 		got[0][1] == [2.0] and got[1][1] == [1.0] and got[0][2] > 0.0 and absf(got[0][2] / got[1][2] - 0.5) < 0.1)
+
+
+## Stage 13e: a CPU's awakening (its first turn of round 2, motion on): the sequence plays at the CPU's speed, then its
+## card stays up at least AWAKEN_HOLD_S once fully in before the CPU taps Continue, and the CPU's turn goes on after; a
+## tap (speed-up) takes the card away at once; the person's own awakening card is never tapped by the CPU.
+func _awaken_table(seat: int) -> void:
+	TableScreen.fake_device = ""
+	TableScreen.rules_over = {}   # abilities open in round 2, as built
+	await screen([5, 4, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.start_cpu_match([3])
+	h.s.round_number = 2
+	h.s.turn = seat
+	h.s.turn_count = 4 + seat
+	h.awaken_seen = -1
+	h.awaken_state = ""
+	h.animate = true
+	h._refresh()
+	views = []
+
+
+func test_cpu_awaken_hold() -> void:
+	await _awaken_table(0)
+	var started: bool = h.awaken_state == "play" and h.cpu_turn()
+	var dt := 1.0 / 60.0
+	var to_in: float = await _until(func(): return h.awaken_state == "card" and h.awaken_card != null and is_instance_valid(h.awaken_card) and h.awaken_card.modulate.a >= 0.999, 10.0, dt)
+	var held: float = await _until(func(): return h.awaken_state != "card", 10.0, dt)
+	var hold: float = h.cpu_play.AWAKEN_HOLD_S
+	var tc: int = h.s.turn_count
+	var on: float = await _until(func(): return h.s.turn_count != tc, 20.0)
+	print("cpu_screen_test: CPU awakening: sequence and fade %.2f s, card fully in %.2f s (hold %.2f s), then the turn %.2f s" % [to_in, held, hold, on])
+	check("13e CPU awakening: it played (%s), the card fully in after %.2f s, then held %.2f s (>= %.2f, under %.2f)" % [str(started), to_in, held, hold, hold + 0.5],
+		started and to_in > 0.0 and held >= hold - 0.001 and held < hold + 0.5)
+	check("13e CPU awakening: the CPU's turn goes on after the card and ends (%.2f s), no pass page (%s)" % [on, str(views)], on > 0.0 and not views.has("handover"))
+	# a tap (the person speeding the CPU up) takes the card away at once
+	await _awaken_table(0)
+	await _until(func(): return h.awaken_state == "card", 10.0, dt)
+	h.cpu_play.tapped()
+	var gone: float = await _until(func(): return h.awaken_state != "card", 1.0, dt)
+	check("13e CPU awakening: a tap on the card takes it away at once (%.3f s, now %s)" % [gone, h.awaken_state], gone >= 0.0 and gone <= 2.0 * dt)
+	# the person's own awakening: the CPU never taps it
+	await _awaken_table(3)
+	var own: float = await _until(func(): return h.awaken_state == "card", 10.0, dt)
+	await _until(func(): return false, 4.0, dt)
+	check("13e person's awakening: the card waits for the person (%s after %.2f s and 4 s more; the CPU's taps %d)" % [h.awaken_state, own, h.cpu_play.taps],
+		own > 0.0 and h.awaken_state == "card" and not h.cpu_turn())
+	TableScreen.rules_over = {"abilities_round": 1}
 
 
 ## The person's End turn stays dimmed on a CPU's turn after the roll's reveal, with motion on (the reveal faded the bottom

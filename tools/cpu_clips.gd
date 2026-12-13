@@ -39,7 +39,8 @@
 ##   seat, cpu_turn, cpu_play's step, moment_busy, a CPU-turn moment at full length (a hit on the person), the Spark
 ##   beat, the step's wait running (cpu_play.due false), the awakening's state, cpu_sparks, the hint; summed by
 ##   scratch/stage13e/turn_times2.py.
-## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt,
+## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt
+## (Stage 13e: with the awakening's state and its card's opacity, for the CPU's card hold),
 ## and each span of frames with a moment playing (moment_busy) in <dir>/moments.txt (frame from, frames, seconds, turn,
 ## CPU's turn or not).
 extends SceneTree
@@ -468,7 +469,8 @@ func _process(_delta: float) -> bool:
 			busy_from = -1
 	vp.get_texture().get_image().save_png("%s/%03d.png" % [frames_dir, shot])
 	var hint: String = h.title.text if h.title != null and is_instance_valid(h.title) else ""
-	hints.append("%d turn=%d cpu=%s phase=%s hint=%s" % [shot, h.s.turn if h.s != null else -1, str(h.cpu_turn()), str(h.cpu_play.phase) if h.cpu_play != null else "", hint.replace("\n", " ")])
+	var card_a: float = h.awaken_card.modulate.a if h.awaken_card != null and is_instance_valid(h.awaken_card) else -1.0
+	hints.append("%d turn=%d cpu=%s phase=%s awaken=%s card_a=%.2f hint=%s" % [shot, h.s.turn if h.s != null else -1, str(h.cpu_turn()), str(h.cpu_play.phase) if h.cpu_play != null else "", h.awaken_state if h.awaken_state != "" else "-", card_a, hint.replace("\n", " ")])
 	shot += 1
 	return false
 
