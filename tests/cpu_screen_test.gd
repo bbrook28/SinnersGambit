@@ -322,7 +322,7 @@ func test_person_spark_named() -> void:
 	var up: float = await _until(func(): return can_tap("spark_out") and h.spark_named(3) == 0, 6.0)
 	var said: String = str(h.btn["spark_out"].get_meta("words", "")) if h.btn.has("spark_out") else ""
 	check("Person's Spark, named: the button came up on the CPU's roll after %.2f s and names its die ('%s')" % [up, said],
-		up >= 0.0 and said.begins_with("Spark P1's"))
+		up >= 0.0 and said.begins_with("Spark the "))
 	if up < 0.0:
 		return
 	var log_before: int = h.log.entries.size()
@@ -944,7 +944,7 @@ func test_beat_times_out() -> void:
 	var up: float = await _until(func(): return h.spark_beat, 6.0, 1.0 / 60.0)
 	var go: bool = can_tap("go_on")
 	var steps_then: int = h.cpu_play.steps
-	var spark_lit: bool = can_tap("spark_out") and str(h.btn["spark_out"].get_meta("words", "")).begins_with("Spark P1's")
+	var spark_lit: bool = can_tap("spark_out") and str(h.btn["spark_out"].get_meta("words", "")).begins_with("Spark the ")
 	var end_dim: bool = not can_tap("pass")
 	var during: String = h.title.text
 	var held: float = await _until(func(): return not h.spark_beat, 5.0, 1.0 / 60.0)
@@ -1162,10 +1162,10 @@ func test_beat_hint_one_line() -> void:
 	TableScreen.fake_device = ""
 
 
-## Stage 13d: Ben's card (2026-12-13) asked the out-of-turn Spark button to name the turn player's Sin; "Spark
-## Gluttony's 6" does not fit the button at 13 pt on either phone, so it keeps the seat tag (_strip). With Gluttony (the
-## longest name) as the turn player, on both phones at their pixels: the words are the tag's and sit inside the button
-## (one line, or two where one does not fit: _strip breaks after "Spark"), at the 13 pt the button always uses.
+## Stage 13d2 (Ben's card after 13d, "Spark the 6 (Recommended)"): the out-of-turn Spark button says "Spark the 6"; the
+## beat's hint names the Sin. With Gluttony (the longest name) as the turn player, on both phones at their pixels: the
+## words sit inside the button (on two lines, "Spark" over "the 6", where one does not fit: _strip breaks after "Spark", as
+## it did for "Spark P1's 6"), at the 13 pt the button always uses.
 func test_spark_button_fits() -> void:
 	for dev in PHONES:
 		await _phone_table(dev, [3], ["gluttony", "pride", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1])
@@ -1184,7 +1184,7 @@ func test_spark_button_fits() -> void:
 				w = maxf(w, l.get_theme_font("font").get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
 		var lh: float = l.get_theme_font("font").get_height(l.get_theme_font_size("font_size")) * l.text.split("\n").size() if l != null else 0.0
 		check("13d Spark button %s: '%s' (%d line(s)), %.1f x %.1f px of words in a %.1f x %.1f px button" % [dev, said, l.text.split("\n").size() if l != null else 0, w, lh, b.size.x if b else 0.0, b.size.y if b else 0.0],
-			said == "Spark P1's 6" and l != null and w <= b.size.x - h.px(8.0) and lh <= b.size.y)
+			said == "Spark the 6" and l != null and w <= b.size.x - h.px(8.0) and lh <= b.size.y)
 		await _until(func(): return h.s.turn == 1, 10.0)
 	TableScreen.fake_device = ""
 
@@ -1204,7 +1204,7 @@ func test_two_people_spark_line() -> void:
 	views = []
 	var up: float = await _until(func(): return can_tap("spark_out") and h.spark_named(2) == 0, 6.0)
 	var said: String = str(h.btn["spark_out"].get_meta("words", "")) if h.btn.has("spark_out") else ""
-	check("13d two people: the Spark button names Player 1's die (%.2f s, '%s')" % [up, said], up >= 0.0 and said == "Spark P1's 6")
+	check("13d two people: the Spark button names the die (%.2f s, '%s')" % [up, said], up >= 0.0 and said == "Spark the 6")
 	if up < 0.0:
 		return
 	await finger(centre("spark_out"))

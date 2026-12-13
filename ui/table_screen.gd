@@ -6655,10 +6655,10 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			var said := "Cancel" if armed_here else "Spark"
 			var shown := said
 			if named >= 0:
-				# Stage 13d: Ben's card (2026-12-13) asked for the turn player's Sin here, as the beat's hint says it; at the
-				# 13 pt floor "Gluttony's 6" runs past the pill's rim on both phones (crops in build/main_screen/stage13d/
-				# stills_1b/crops), so the button keeps the seat tag, as the brief said to where the Sin does not fit
-				said = "Spark %s's %d" % [seat_tag(named), s.seats[named].last_roll[_spark_die(named)]]
+				# Stage 13d2 (Ben's card after 13d, "Spark the 6 (Recommended)"): "Spark the 6" (or the 5); the Sin's name did
+				# not fit at the 13 pt floor ("Gluttony's 6" ran past the pill's rim on both phones). On a CPU's turn the
+				# beat's hint names the Sin (beat_hint); the die is the one ringed on the table (spark_ring)
+				said = "Spark the %d" % s.seats[named].last_roll[_spark_die(named)]
 				shown = said if _cinzel_w(said, 13) <= px(sz.x - 16.0) else said.replace("Spark ", "Spark\n")
 			var bl := _cinzel_label(shown, 13, BONE, true)
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

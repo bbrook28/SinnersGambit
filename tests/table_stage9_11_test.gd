@@ -462,7 +462,7 @@ func test_stage10d1() -> void:
 		tap("settle")
 	var ringed := _meta_count(h.tray, "spark_ring")
 	check("10d spark: Wrath's strip names the die (%s), it is ringed (%d), his window glows (%d), the hint says it (%s)" % [words("spark_out"), ringed, _meta_count(h.btn.sin1, "spark_glow"), h.title.text],
-		words("spark_out") == "Spark P1's 6" and ringed == 1 and h.tray.get_child(0).has_meta("spark_ring") and _meta_count(h.btn.sin1, "spark_glow") == 1 and h.title.text == "Wrath may Spark your 6 before you end your turn.")
+		words("spark_out") == "Spark the 6" and ringed == 1 and h.tray.get_child(0).has_meta("spark_ring") and _meta_count(h.btn.sin1, "spark_glow") == 1 and h.title.text == "Wrath may Spark your 6 before you end your turn.")
 	var had: int = h.s.seats[0].points
 	tap("spark_out")
 	check("10d spark: a tap sparks that die at once (%s, %d to %d, Spark used %s)" % [str(h.s.seats[0].last_roll), had, h.s.seats[0].points, str(h.s.seats[1].spark_used)],

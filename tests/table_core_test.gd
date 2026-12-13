@@ -490,7 +490,7 @@ func test_abilities() -> void:
 	check("before Player 2 rolls, with no 5 or 6 shown, Wrath's Spark is not on the window", not h.btn.has("spark_out"))
 	tap("roll")
 	# Stage 10d: Player 2 is Wrath's one target, so the button names the die and Sparks it at once
-	check("a roll with a 5 or 6: Wrath's Spark is on Wrath's window, naming the die (%s)" % words("spark_out"), can_tap("spark_out") and words("spark_out") == "Spark P2's 6")
+	check("a roll with a 5 or 6: Wrath's Spark is on Wrath's window, naming the die (%s)" % words("spark_out"), can_tap("spark_out") and words("spark_out") == "Spark the 6")
 	tap("spark_out")
 	check("one line says who did what to whom", h.event.contains("Player 1 (Wrath) used Spark of Rage on Player 2") and h.event.contains("came up 2") and h.event.contains("Player 2 lost 70"))
 	check("the points and the roll changed, the change on Player 2's window, and Player 2 plays on (%s)" % str(h.flash), h.panels[1].points.text == "40" and can_tap("pass")
