@@ -11495,6 +11495,11 @@ func _cpu_dim(n: Node, opaque := false) -> void:
 	for b in all:
 		b.disabled = true
 		b.set_meta("cpu_lock", true)
+	# no shine on a CPU-locked gold frame: the shine marks the one control to press now (ui/kit.gd), and its band, an
+	# add of pale gold's difference from the frame, showed blue over the dimmed End turn (Stage 13b). The frame stays.
+	for sh in n.find_children("*", "Control", true, false) + [n]:
+		if sh.has_meta("kit_shine"):
+			sh.visible = false
 	if n is Control and opaque:
 		n.modulate = Color(CARD_UNDER_DIM, CARD_UNDER_DIM, CARD_UNDER_DIM, 1.0)
 	elif n is Control and n.modulate.a > 0.5:

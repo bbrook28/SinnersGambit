@@ -351,6 +351,8 @@ func test_cpu_dim_after_reveal() -> void:
 		if n is CanvasItem:
 			a *= (n as CanvasItem).modulate.a
 		n = n.get_parent()
+	var shines: Array = h.btn.get("pass").find_children("*", "Control", true, false).filter(func(c): return c.has_meta("kit_shine") and c.is_visible_in_tree()) if shown_b else []
+	check("CPU dim: no shine crosses the CPU-locked End turn's gold frame (%d shown)" % shines.size(), shown_b and shines.is_empty())
 	check("CPU dim: End turn on the CPU's turn after its roll's reveal, motion on, is at %.2f of full light (the dim is %.2f; on screen: %s, the reveal ran: %s)" % [a, h.CARD_UNDER_DIM, str(shown_b), str(seen.rev)],
 		shown_b and seen.rev and absf(a - h.CARD_UNDER_DIM) < 0.02)
 	TableScreen.rules_over = {"abilities_round": 1}

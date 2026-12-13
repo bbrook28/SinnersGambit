@@ -15,5 +15,14 @@ for k, n in enumerate(names[::15]):
     im.save(os.path.join(dst, '%03d.png' % k))
 PY
 	python tools/contact_sheet.py "$T" "$D/sheets/$c.png"
+	# under 2 MB: a larger sheet is saved as JPEG (quality 85) instead
+	python - "$D/sheets/$c.png" <<'PY'
+import sys, os
+from PIL import Image
+p = sys.argv[1]
+if os.path.getsize(p) > 2_000_000:
+    Image.open(p).convert('RGB').save(p[:-4] + '.jpg', quality=85)
+    os.remove(p)
+PY
 	rm -rf "$T"
 done
