@@ -491,6 +491,7 @@ static func pass_turn(s) -> bool:
 	s.turn_count += 1
 	if s.turn == 0:
 		s.round_number += 1
+		s.cpu_hits = []   # the CPUs' attack cap is per round (Stage 13b)
 	s.phase = FATE
 	# A new round begins for this player.
 	var p = s.seats[s.turn]
@@ -906,6 +907,8 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 	var r := {"ok": true, "key": key, "by": seat, "superiority": []}
 	var t: int = a.get("target", -1)
 	var bite_take: int = bite_steal_for(s, seat, t) if key == "bite" else 0   # the lead before the Bite is paid for
+	var t_before: int = s.seats[t].points if t >= 0 and t < s.seats.size() else 0   # for _note_cpu_hit
+	var loans_before: int = s.loans.size()
 	if seat == s.turn:
 		p.used[key] = true
 	# pay, and mark the use
@@ -1028,7 +1031,28 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 	r["gross"] = maxi(0, gained)
 	if not copy:
 		r["tribute"] = {} if key == "hubris" or key == "glance" else _tribute(s, seat, gained)
+		if p.cpu:
+			_note_cpu_hit(s, str(r.get("copied", key)), t, t_before, loans_before)
 	return r
+
+
+## The abilities aimed at another player whose hits a CPU counts toward its attack cap (Stage 13b; the same list as the
+## sim's pile-on count, sim/table_sim.gd ATTACKS). Jealous Grasp's copy of one counts as that one.
+const CPU_ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]
+
+
+## A CPU's use was made (Stage 13b, Ben's card after 13a: the CPUs together attack the same player at most once a round).
+## A hit, as the sim's pile-on count has it: an attack that took points from its target, took one of its dice (a loan
+## made by this use) or slowed it (Aura); a Spark reroll that cost nothing is not one. The target goes in s.cpu_hits
+## until the round turns (pass_turn). game/cpu.gd reads it; a human's use is never noted.
+static func _note_cpu_hit(s, key: String, t: int, t_before: int, loans_before: int) -> void:
+	if not CPU_ATTACKS.has(key) or t < 0 or t >= s.seats.size():
+		return
+	var took: bool = s.seats[t].points < t_before or key == "aura"
+	for l in s.loans.slice(loans_before):
+		took = took or int(l.owner) == t
+	if took and not s.cpu_hits.has(t):
+		s.cpu_hits.append(t)
 
 
 ## Does "twice running" still hold for this ability's last use? With other players to choose from it holds until

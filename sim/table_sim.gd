@@ -117,6 +117,9 @@
 ##   took. "Leader": the seat had the most points at the round's start, ties included. A "piles" line gives the share of
 ##   seat-rounds with 0, 1, 2 and 3+ hits and with 2+, for every seat and for leaders, and the same with Aura's slow not
 ##   counted.
+## - cap=0 (Stage 13b): the seats are not marked as CPUs (State.Seat.cpu), so no hit is noted (Rules._note_cpu_hit) and
+##   the CPUs' attack cap (game/cpu.gd capped: the CPUs together attack the same player at most once a round) is off;
+##   the sim then plays as before 13b, byte for byte. On by default: the sim and the CPU players are one bot.
 ## Removed in Stage 11d1 (the rules now do them, or what they changed is gone): o11's p60/p70 and the tithe rows,
 ## trib_*, bite_lead/bite_cap*/bite_free40/bite_steal40, feast_gone*, glance_m1, w2_own, whisper_fall50, allure_*;
 ## allure=, vig=, purg=, whisper_rest= (Whisper rests in the rules since 0.26.0). Removed in Stage 11d1c (the rules do
@@ -178,6 +181,7 @@ var lx := {}              # lineups: this set's counterfactuals, name -> [count,
 var hero := ""            # hero=: the bot one seat a match plays (Stage 12a; see the top of the file)
 var hero_seat := -1       # this match's hero seat (-1: none)
 var piles := false        # piles=1: count the pile-on (Stage 13a; see the top of the file)
+var cap := true           # cap=0: every seat a person to the rules, so the CPUs' attack cap is off (Stage 13b; see the top of the file)
 var pile_round := -1      # piles: the round being counted in this match (-1: none yet)
 var pile_lead := []       # piles: for each seat, whether it led at that round's start
 var pile_hits := []       # piles: for each seat, [hits, hits that took points or a die] this round
@@ -244,6 +248,7 @@ func _initialize() -> void:
 			"lineups": lineups = kv[1] == "1"
 			"hero": hero = kv[1]
 			"piles": piles = kv[1] == "1"
+			"cap": cap = kv[1] == "1"
 			"allure", "vig", "purg", "whisper_rest":
 				push_error("table_sim: option %s was removed in Stage 11d1 (see the top of the file)" % kv[0])
 				quit(1)
@@ -408,6 +413,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			for i in n:
 				sins_now.append(sets[set_i][order[i]])
 		var s = Rules.new_match(cfg, rng, sins_now)
+		for p in s.seats:
+			p.cpu = cap   # every seat is a bot: the CPUs' attack cap (game/cpu.gd capped) holds between all of them
 		hero_seat = m % n if hero != "" else -1
 		s.cfg = cfg.duplicate()   # deal_opt and late_opt set this match's numbers on it (_deal_cfg, _strike_cfg)
 		for p in s.seats:

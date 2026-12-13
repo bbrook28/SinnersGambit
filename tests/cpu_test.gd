@@ -52,6 +52,8 @@ func _init() -> void:
 	test_buy()
 	test_spark_out_of_turn()
 	test_answers()
+	test_cap()
+	test_cap_old_save()
 	test_whole_matches()
 	test_same_seed()
 	print("cpu_test: %d failure(s)" % _fails)
@@ -179,6 +181,83 @@ func test_aim() -> void:
 				hit = i
 		check("Aim%s: Aura worth %.1f on the leader and %.1f on the next (1.0 and 0.4 of 14, plus %d), aimed at Player %d" % [" (leader's Superiority armed)" if armed else "", v_lead, v_other, int(s.cfg.aura_gain), hit + 1],
 			is_equal_approx(v_lead, want_lead) and is_equal_approx(v_other, want_other) and hit == (2 if armed else 1))
+
+
+## The attack cap (Stage 13b, Ben's card after 13a: the CPUs together attack the same player at most once a round). In
+## test_aim's table Sloth aims Aura at the leader (Player 2). Here Gluttony (Player 3) has Bitten the leader first this
+## round: a CPU's Bite caps the leader, so Sloth's Aura goes elsewhere; the round turning clears the cap; a person's Bite
+## neither counts nor is limited.
+func test_cap() -> void:
+	var aura_at := func(s) -> int:
+		for i in 4:
+			if s.seats[i].lethargic:
+				return i
+		return -1
+	for gl_cpu in [true, false]:
+		# Player 2 leads by enough to stay ahead after the Bite (20 plus a fifth of the lead, at most 50), and Sloth stays
+		# within 150 of the leader, so its attacks stay free (Rules.free_attack) and worth making, as in test_aim
+		var s = table(["sloth", "pride", "gluttony", "envy"], [450, 600, 350, 100], Rules.GAMBIT)
+		for i in 4:
+			s.seats[i].cpu = true
+		s.seats[2].cpu = gl_cpu
+		s.turn = 2
+		var r: Dictionary = Rules.use(s, "bite", {"target": 1})
+		var noted: Array = s.cpu_hits.duplicate()
+		s.turn = 0
+		Cpu.gambit(s, Cpu.bot())
+		var hit: int = aura_at.call(s)
+		if gl_cpu:
+			check("Cap: a CPU's Bite on Player 2 is noted (%s; Player 2 still leads, %d), and Sloth's Aura then goes to Player %d, not Player 2" % [str(noted), s.seats[1].points, hit + 1],
+				not r.is_empty() and noted == [1] and Cpu.leader(s, 0) == 1 and hit >= 0 and hit != 1)
+		else:
+			check("Cap: a person's Bite on Player 2 is not noted (%s), and Sloth's Aura still goes to Player %d (Player 2)" % [str(noted), hit + 1],
+				not r.is_empty() and noted.is_empty() and hit == 1)
+	# the round turns: the cap is cleared and the leader is aimed at again
+	var s2 = table(["sloth", "pride", "gluttony", "envy"], [300, 400, 350, 100], Rules.GAMBIT)
+	for i in 4:
+		s2.seats[i].cpu = true
+	s2.cpu_hits = [1]
+	s2.turn = 3
+	var passed: bool = Rules.pass_turn(s2)
+	var cleared: bool = s2.cpu_hits.is_empty()
+	s2.phase = Rules.GAMBIT
+	Cpu.gambit(s2, Cpu.bot())
+	check("Cap: the round turning (round %d) clears it, and Sloth's Aura goes to Player %d (Player 2) again" % [s2.round_number, aura_at.call(s2) + 1],
+		passed and s2.turn == 0 and s2.round_number == 4 and cleared and aura_at.call(s2) == 1)
+	# every target capped: no attack at all, and a person is never limited
+	var s3 = table(["sloth", "pride", "gluttony", "envy"], [300, 400, 350, 100], Rules.GAMBIT)
+	for i in 4:
+		s3.seats[i].cpu = true
+	s3.cpu_hits = [1, 2, 3]
+	Cpu.gambit(s3, Cpu.bot())
+	s3.seats[0].cpu = false
+	check("Cap: with every other player capped Sloth makes no attack (Aura at %d, points %d); a person is not capped (%s)" % [aura_at.call(s3), s3.seats[0].points, str(Cpu.capped(s3, 0, 1))],
+		aura_at.call(s3) == -1 and s3.seats[0].points == 300 and not Cpu.capped(s3, 0, 1))
+	# Wrath out of turn: no Spark on a turn player a CPU already hit this round
+	for capped in [false, true]:
+		var s4 = table(["lust", "wrath", "greed", "envy"], [500, 200, 200, 200], Rules.GAMBIT, [1])
+		for i in 4:
+			s4.seats[i].cpu = true
+		s4.seats[0].last_roll = [6, 4, 2]
+		s4.cpu_hits = [0] if capped else []
+		Cpu.spark_out_of_turn(s4, Cpu.bot())
+		check("Cap: Wrath's Spark out of turn on the leader's 6 %s (Wrath's Spark used: %s)" % ["refused when a CPU hit the leader this round" if capped else "made when not capped", str(s4.seats[1].spark_used)],
+			s4.seats[1].spark_used == (not capped))
+
+
+## A save made before Stage 13b has no cpu or cpu_hits: it loads with every seat a person and no hits.
+func test_cap_old_save() -> void:
+	var s = table(["sloth", "pride", "gluttony", "envy"], [300, 400, 350, 100], Rules.GAMBIT)
+	var d: Dictionary = s.to_plain()
+	d.erase("cpu_hits")
+	for sd in d.seats:
+		sd.erase("cpu")
+	var st = load("res://game/state.gd").new()
+	var why: String = st.from_plain(d)
+	check("Cap: a save without cpu and cpu_hits loads (%s), every seat a person, no hits" % ("ok" if why == "" else why),
+		why == "" and st.cpu_hits.is_empty() and st.seats.all(func(p): return not p.cpu))
+	d.seats[0].erase("points")
+	check("Cap: a save missing another field is still refused", st.from_plain(d) != "")
 
 
 ## Jealous Grasp: the copy worth most if worth more than its cost (20): Slow Drip (40) over a Spark on a 5 shown by a

@@ -18,6 +18,8 @@
 ##   attacker beats its cost; Envy's Jealous Grasp on the copy worth most, if worth more than its cost (grasp).
 ## - wants_buy(s, b): a die when one may be bought and it is likely to be rolled twice or more (buy_worth).
 ## - A target of Vengeful Strike or Cut a Deal answers with choice(s, t, key, b).
+## - The attack cap (Stage 13b): a CPU aims no attack at a player a CPU's attack already hit this round (capped, targets;
+##   the hits are s.cpu_hits, noted by Rules.use for seats with Seat.cpu set).
 ## Randomness: only choice() draws, one s.rng.randf() when a Deal's target could pay or lend (as Ben's players chose: pay
 ## 3 times in 5). The rules' own dice draw from s.rng as always.
 ##
@@ -224,7 +226,7 @@ static func spark_out_of_turn(s, b: Dictionary) -> void:
 	if w < 0 or sp[1] < 0:
 		return
 	var t: int = s.turn
-	if b.skip.call(w, t):
+	if b.skip.call(w, t) or capped(s, w, t):
 		return
 	var roll: Array = s.seats[t].last_roll
 	var j: int = roll.find(6) if roll.has(6) else roll.find(5)
@@ -296,7 +298,7 @@ static func weigh_turn(s, me: int, b: Dictionary) -> void:
 		for key in ["spark", "strike"]:
 			if key == "strike" and not can_spend(s, key, b):
 				continue
-			for t in others(s, me, b):
+			for t in targets(s, me, b):
 				var a := {"target": t}
 				var ch := ""
 				if key == "spark":
@@ -334,7 +336,7 @@ static func weigh_key(s, me: int, key: String, b: Dictionary) -> void:
 	var best := -1
 	var best_v := 0.0
 	var best_a := {}
-	for t in others(s, me, b):
+	for t in targets(s, me, b):
 		var a := {"target": t}
 		var ch := ""
 		if key == "spark":
@@ -421,7 +423,7 @@ static func deal_mix(s, me: int, t: int, b: Dictionary) -> float:
 static func charm(s, me: int, b: Dictionary) -> void:
 	if not can_spend(s, "charm", b):
 		return
-	for t in others(s, me, b):
+	for t in targets(s, me, b):
 		if Rules.block(s, "charm", {"target": t}) == "":
 			_attack(s, me, "charm", {"target": t}, b)
 			return
@@ -449,7 +451,7 @@ static func grasp(s, me: int, lead: Array, b: Dictionary) -> void:
 				var bt := -1
 				for i in lead:
 					var roll: Array = s.seats[i].last_roll
-					if not (roll.has(6) or roll.has(5)):
+					if capped(s, me, i) or not (roll.has(6) or roll.has(5)):
 						continue
 					var vi := value(s, me, i, "spark", b)
 					if bt < 0 or vi > v:
@@ -539,6 +541,20 @@ static func leader(s, skip: int) -> int:
 	return best
 
 
+## The attack cap (Stage 13b, Ben's card after 13a): the CPUs together attack the same player at most once a round. True
+## when me is a CPU and t has been hit by a CPU's attack this round (s.cpu_hits, noted by Rules.use). A person's attacks
+## neither count (Rules._note_cpu_hit) nor are limited here.
+static func capped(s, me: int, t: int) -> bool:
+	return s.seats[me].cpu and s.cpu_hits.has(t)
+
+
+## The others an attack by me may be aimed at: others() less the capped ones. Every attack the bot weighs (Spark,
+## Strike, Cut a Deal, Bite, Aura, Charm, and Grasp's copy of Spark) picks from these; with none left the bot weighs
+## its other options (no ability, Feast, the buy) as it always did.
+static func targets(s, me: int, b: Dictionary) -> Array:
+	return others(s, me, b).filter(func(t): return not capped(s, me, t))
+
+
 ## The others, the one with the most points first; b.skip's seats left out.
 static func others(s, me: int, b: Dictionary) -> Array:
 	var o := []
@@ -573,7 +589,7 @@ static func best_bite(s, me: int, b: Dictionary) -> float:
 	if s.seats[me].sin != "gluttony" or not can_spend(s, "bite", b):
 		return 0.0
 	var best := 0.0
-	for t in others(s, me, b):
+	for t in targets(s, me, b):
 		if Rules.block(s, "bite", {"target": t}) == "":
 			best = maxf(best, value(s, me, t, "bite", b))
 	return best

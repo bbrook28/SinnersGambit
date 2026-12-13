@@ -4,6 +4,7 @@ extends RefCounted
 
 class Seat:
 	var sin := ""              # a name from Config.SINS ("" in tests: no abilities)
+	var cpu := false           # a CPU plays this seat (game/cpu.gd; Stage 13b); else a person
 	var points := 0            # never below 0
 	var dice := 0              # dice this player rolls each turn: their own and any they hold from another player
 	var held := 0              # of those, dice taken from another player for a time (Vengeful Strike, Cut a Deal, Charm)
@@ -39,6 +40,7 @@ var winner := -1           # the winning seat, or -1 (also on a draw)
 var draw: Array = []       # a drawn match: the seats tied on the highest score, in seat order (Stage 10b); else []
 var loans: Array = []      # dice taken for a time: {owner, taker, left (the taker's turns still to end), fresh (taken this turn), rolled (in a roll the taker made; shown only)}
 var t1_log: Array = []     # Tier 1 abilities used: {turn (turn_count then), key}; Jealous Grasp reads the last round of it
+var cpu_hits: Array = []   # the seats a CPU's attack hit this round (Rules._note_cpu_hit; emptied when the round turns): game/cpu.gd aims no attack at them (Stage 13b)
 
 
 # ---- the match as plain data, for the save file (Stage 10b part 2; ui/match_save.gd writes and checks it)
@@ -47,6 +49,9 @@ var t1_log: Array = []     # Tier 1 abilities used: {turn (turn_count then), key
 # refused by from_plain (the caller logs it and ignores the file).
 
 const NOT_SAVED := ["cfg", "rng"]
+## Fields added after save version 3 without a new save version (Stage 13b): a file that lacks one keeps the field's
+## default, so a save made before them still loads. Any other missing field is refused, as before.
+const ADDED := ["cpu", "cpu_hits"]
 
 
 ## The names of an object's own script variables, in declaration order.
@@ -102,6 +107,8 @@ func from_plain(d: Dictionary) -> String:
 static func _fill(o: Object, d: Dictionary, what: String) -> String:
 	for k in fields(o):
 		if not d.has(k):
+			if ADDED.has(k):
+				continue
 			return "%s has no %s" % [what, k]
 		var want: int = typeof(o.get(k))
 		if typeof(d[k]) != want:
