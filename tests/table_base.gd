@@ -65,6 +65,13 @@ func can_tap(key: String) -> bool:
 	return h.btn.has(key) and is_instance_valid(h.btn[key]) and h.btn[key].is_visible_in_tree() and not h.btn[key].disabled
 
 
+## Stage 13d2: a table of n seats, every one a person, before the first turn (setup's counts are of people since 13d2,
+## always 4 seats; the 2- and 3-seat tables the rules still play are set here, as the tools set them).
+func set_seats(n: int) -> void:
+	h.seats = n
+	h.new_match()
+
+
 ## Taps a button; a tap on one that is missing or switched off fails the test.
 ## 0.30.0: each ability's result line is kept in results (there is no result card to tap away).
 func tap(key: String) -> void:

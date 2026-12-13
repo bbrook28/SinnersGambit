@@ -231,7 +231,7 @@ func test_review_c() -> void:
 		if not h.howto.find_children("*", "ScrollContainer", true, false).is_empty():
 			scrolls.append(device)
 		var before := {}
-		for k in ["seats2", "seats3", "seats4", "deal", "pick", "setup_rules", "sins_menu"]:
+		for k in ["people1", "people2", "people3", "people4", "deal", "pick", "setup_rules", "sins_menu"]:
 			before[k] = h.btn[k].get_global_rect().position
 		tap("setup_rules")
 		tap("rules_done")
@@ -544,9 +544,11 @@ func test_names() -> void:
 		fields.append(h.name_fields.has(i) and is_instance_valid(h.name_fields[i]) and h.name_fields[i].is_visible_in_tree())
 	check("setup: a name field for each of the 4 seats, empty, \"Player n\" greyed in it, Cinzel Bold", fields == [true, true, true, true]
 		and h.name_fields[0].text == "" and h.name_fields[2].placeholder_text == "Player 3" and h.name_fields[0].get_theme_font("font") == h.cinzel_bold)
-	tap("seats2")
-	check("setup at 2 players: 2 name fields", h.name_fields[1].is_visible_in_tree() and not (h.name_fields.has(2) and is_instance_valid(h.name_fields[2]) and h.name_fields[2].is_visible_in_tree()))
-	tap("seats4")
+	tap("people2")
+	var cpu_rows: Array = h.howto.find_children("*", "Button", true, false).filter(func(l): return l.has_meta("cpu_row") and l.is_visible_in_tree()).map(func(l): return l.text)
+	check("setup at 2 people: 2 name fields, then the CPUs' seats as words (%s)" % ", ".join(cpu_rows), h.name_fields[1].is_visible_in_tree() and not (h.name_fields.has(2) and is_instance_valid(h.name_fields[2]) and h.name_fields[2].is_visible_in_tree())
+		and cpu_rows == ["Player 3 · CPU", "Player 4 · CPU"] and h.seats == 4)
+	tap("people4")
 	type_name(0, "Benjamin")
 	type_name(1, "Alexandrina")
 	type_name(3, "Zoe")
@@ -729,7 +731,7 @@ func test_dead_ends() -> void:
 	check("Grasp dimmed or live: nothing on the turn screen moves (%s)" % moved, moved == "")
 	# 2 players: Strike and Bite, each the turn after its use
 	await screen([], 1, true, ["wrath", "gluttony"], 2340)
-	tap("seats2")
+	set_seats(2)
 	tap("deal")
 	give(0, 400)
 	give(1, 400)
@@ -767,7 +769,7 @@ func test_dead_ends() -> void:
 	check("2 players, the turn after that: Strike is live again", can_tap("strike"))
 	# 2 players: Cut a Deal
 	await screen([], 1, true, ["greed", "gluttony"], 2340)
-	tap("seats2")
+	set_seats(2)
 	tap("deal")
 	give(0, 400)
 	give(1, 400)

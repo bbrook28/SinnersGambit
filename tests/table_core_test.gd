@@ -48,8 +48,8 @@ func _initialize() -> void:
 
 func test_howto() -> void:
 	await screen([4, 5, 1], 1, true)
-	check("a match opens on setup: 2, 3 or 4 players with 4 chosen, Deal them out and Pick Sins first, How to play on demand, Main menu, no Got it yet", h.howto.is_visible_in_tree() and can_tap("deal") and can_tap("pick")
-		and can_tap("seats2") and can_tap("seats3") and can_tap("seats4") and can_tap("setup_rules") and can_tap("sins_menu") and acts() == 6 and h.seats == 4 and not h.btn.has("got_it"))
+	check("a match opens on setup: 1, 2, 3 or 4 people with 4 chosen (a test's screen: every seat a person), Deal them out and Pick Sins first, How to play on demand, Main menu, no Got it yet (%d taps: %s)" % [acts(), ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], h.howto.is_visible_in_tree() and can_tap("deal") and can_tap("pick")
+		and can_tap("people1") and can_tap("people2") and can_tap("people3") and can_tap("people4") and h.btn.people4.has_meta("lit") and can_tap("setup_rules") and can_tap("sins_menu") and acts() == 7 and h.seats == 4 and not h.btn.has("got_it"))
 	tap("setup_rules")
 	check("How to play opens its own page from setup: the first rule, Next and Done (%s)" % h.rules_words.text, h.rules_page.visible and h.rules_words.text == h.HOWTO[0] and can_tap("rules_next") and can_tap("rules_done") and not can_tap("deal"))
 	tap("rules_done")
@@ -70,7 +70,7 @@ func test_howto() -> void:
 	tap("ready")
 	tap("menu")
 	tap("menu_rules")
-	check("How to play from the Menu: the rules page, the players and the Sins are fixed", h.rules_page.visible and can_tap("rules_done") and not can_tap("seats2") and not can_tap("deal"))
+	check("How to play from the Menu: the rules page, the players and the Sins are fixed", h.rules_page.visible and can_tap("rules_done") and not can_tap("people2") and not can_tap("deal"))
 	await frames()
 	check("the rules page fits the screen (Done ends at %d of %d)" % [int(h.btn.rules_done.get_global_rect().end.y), int(h.get_global_rect().end.y)], h.btn.rules_done.get_global_rect().end.y <= h.get_global_rect().end.y + 0.5)
 	tap("rules_done")
@@ -124,7 +124,7 @@ func test_picker() -> void:
 	check("and the match plays on with the picked Sins", can_tap("roll") and sin_of(0) == "Gluttony")
 	# two players: two picks, and the cards in their two-player words
 	await screen([], 1, true, [])
-	tap("seats2")
+	set_seats(2)
 	tap("pick")
 	check("2 players: the picker shows the two-player cards", entry("lust").contains("The other player lends you one of their dice") and entry("gluttony").contains("Steal 20 from the other player"))
 	pick("pride")
@@ -418,7 +418,7 @@ func test_win() -> void:
 		and not shown().contains("FINAL") and not shown().contains("POT") and not shown().contains("ROUND") and _seen(h.view_root).filter(func(w): return w == "1000").size() == 1)
 	check("the winner screen offers Match log, Sins, Menu and Rematch (Restart match is in the Menu since Stage 10b4)", can_tap("log_win") and can_tap("end_rematch") and can_tap("end_sins") and can_tap("end_menu") and acts() == 4)
 	tap("end_sins")
-	check("a new match opens on the How to play card again, with the number of players, the Sins to choose, Main menu and the finished match's log", can_tap("deal") and can_tap("pick") and can_tap("seats2") and can_tap("sins_menu") and can_tap("last_log"))
+	check("a new match opens on the How to play card again, with the number of players, the Sins to choose, Main menu and the finished match's log", can_tap("deal") and can_tap("pick") and can_tap("people2") and can_tap("sins_menu") and can_tap("last_log"))
 	tap("deal")
 	var fresh := true
 	for i in 4:
@@ -810,12 +810,13 @@ func test_abilities() -> void:
 	check("on Lust's next turn she rolls 4 dice, the borrowed one ringed and tagged P3 (%d tagged)" % charm_tags.size(), h.s.seats[0].last_roll.size() == 4 and charm_tags.size() == 1 and charm_tags[0].get_meta("loan") == "P3")
 
 
-## Two players (Ben, 2026-11-26): chosen on the How to play card. Every die shows 4, so no roll offers Lust a swap.
+## Two players (Ben, 2026-11-26): chosen on the How to play card until Stage 13d2 (setup's counts are of people since,
+## always 4 seats; a 2-seat table is set in code). Every die shows 4, so no roll offers Lust a swap.
 func test_two_players() -> void:
 	await screen([], 1, true, ["lust", "gluttony"])
-	tap("seats3")
+	set_seats(3)
 	check("3 players: three players in the match", h.s.seats.size() == 3 and h.howto.visible)
-	tap("seats2")
+	set_seats(2)
 	check("2 players: choosing 2 starts a two-player match, still on the card", h.s.seats.size() == 2 and h.howto.visible and h.seats == 2 and Rules.total_dice(h.s) == 12)
 	tap("deal")
 	check("2 players: pass the phone to Player 1", pass_to(1))
@@ -1491,7 +1492,7 @@ func test_menus() -> void:
 	tap("rules_done")
 	check("Done goes back to the main menu", can_tap("play") and h.main_menu.visible)
 	tap("play")
-	check("Play opens Sin selection: the players, Deal them out, Pick Sins and Main menu", can_tap("deal") and can_tap("pick") and can_tap("seats3") and can_tap("sins_menu") and not h.main_menu.visible)
+	check("Play opens Sin selection: the players, Deal them out, Pick Sins and Main menu", can_tap("deal") and can_tap("pick") and can_tap("people3") and can_tap("sins_menu") and not h.main_menu.visible)
 
 	# Restart match
 	var line: String = await _one_move()
@@ -2742,7 +2743,7 @@ func test_whole_match() -> void:
 		var seed_value: int = c[0]
 		await screen(null, seed_value, true, [])
 		if c[1] != 4:
-			tap("seats%d" % c[1])
+			set_seats(c[1])   # Stage 13d2: setup offers people 1 to 4 on 4 seats; the 2- and 3-seat tables are set in code
 		tap("deal")
 		var pick := RandomNumberGenerator.new()
 		pick.seed = seed_value

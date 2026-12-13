@@ -292,8 +292,8 @@ func test_pages(device: String) -> void:
 	await screen(device)
 	var bad := []
 	# setup
-	if piece("pick") != "frame_gold" or piece("deal") != "pill_pewter" or piece("seats%d" % h.seats) != "pill_pewter" or not h.btn["seats%d" % h.seats].has_meta("lit") or h.btn["seats2" if h.seats != 2 else "seats3"].has_meta("lit"):
-		bad.append("setup: Pick Sins %s, Deal %s, the chosen count %s" % [piece("pick"), piece("deal"), piece("seats%d" % h.seats)])
+	if piece("pick") != "frame_gold" or piece("deal") != "pill_pewter" or piece("people%d" % h.setup_people()) != "pill_pewter" or not h.btn["people%d" % h.setup_people()].has_meta("lit") or h.btn["people2" if h.setup_people() != 2 else "people3"].has_meta("lit"):
+		bad.append("setup: Pick Sins %s, Deal %s, the chosen count %s" % [piece("pick"), piece("deal"), piece("people%d" % h.setup_people())])
 	if golds(h.howto).size() != 1:
 		bad.append("setup: %d gold frames" % golds(h.howto).size())
 	bad.append_array(off_wood(h.howto))
@@ -413,11 +413,11 @@ func test_type(device: String) -> void:
 	if Kit.ink("label") != Kit.GOLD or Kit.ink("button") != Kit.BONE or Kit.ink("plate") != Kit.BONE or Kit.ink("score") != Kit.WARM_BONE or Kit.ink("muted") != Kit.MUTED or Kit.ink("ability") != Kit.GOLD:
 		bad.append("an ink is not its job's")
 	await screen(device, 786, ["wrath", "lust", "gluttony", "pride"])
-	# setup: the title in gold leaf, PLAYERS a gold label
+	# setup: the title in gold leaf, PEOPLE a gold label (PLAYERS until Stage 13d2)
 	var why := leaf(label(h.howto, "New match"), "gold")
-	var players: Label = label(h.howto, "PLAYERS")
+	var players: Label = label(h.howto, "PEOPLE")
 	if why != "" or players == null or ink(players) != Kit.GOLD or players.has_meta("gilt"):
-		bad.append("setup: %s; PLAYERS %s" % [why, ink(players).to_html(false)])
+		bad.append("setup: %s; PEOPLE %s" % [why, ink(players).to_html(false)])
 	# pass the phone: the player's name engraved in their seat color
 	await tap("deal")
 	why = leaf(h.pass_name, "own")

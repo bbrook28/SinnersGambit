@@ -321,7 +321,7 @@ const HOWTO := [
 @export var SOUND_ON := false
 @export_group("")
 
-const SEAT_CHOICES := [2, 3, 4]   # the table sizes the How to play card offers
+const PEOPLE_CHOICES := [1, 2, 3, 4]   # Stage 13d2 (setup option A): how many people play; CPUs take the other seats
 ## The abilities that change what a roll scores, as the short name shown beside the score: "Glance +60".
 const SHARE_NAMES := {"glance": "Glance", "hubris": "Hubris", "whisper": "Whisper", "drip": "Slow Drip"}
 ## Short names on buttons; full names on cards (Ben, 2026-11-29).
@@ -463,6 +463,12 @@ var play_then := ""             # Play's throw ends in: "" the setup page, "cont
 var practice = null             # Stage 10e: the practice match over this screen (ui/practice.gd), or null
 var cpu_seats: Array = []       # Stage 13b: the seats CPUs play in the match here (kept by Restart; start_cpu_match sets it, to_main_menu empties it)
 var cpu_play = null             # Stage 13b: the node that plays a CPU's turn (ui/cpu_play.gd), made by start_cpu_match
+## Stage 13d2 (setup option A; Ben's card after 13d, "A: People 1-4 (Recommended)"): how many people play, in the first
+## seats; CPUs take the rest. Setup's counts set it (always a 4-seat table); setup opens at people_default (_play_now).
+## ui/main.gd sets both to 1 (solo is the main mode); every other screen (the tests and tools) keeps 4, every seat a
+## person, so their matches are pass and play as before, at any table size they set with seats.
+var people := 4
+var people_default := 4
 ## Stage 10e: the tips in real matches (the storyboard's section 5): each shows once a phone, the first time its moment
 ## happens, as a strip over the hint line; saved under [prompts] in settings_path, one key a tip.
 const TIPS := ["roll", "buy", "awaken", "ability", "fall", "hit", "final"]
@@ -1190,12 +1196,48 @@ func _on_ready() -> void:
 	_refresh()
 
 
-## The number of players, chosen on the How to play card before the first turn: a new match at that table size.
-func _on_seats(n: int) -> void:
-	if not fresh or not SEAT_CHOICES.has(n):
+## Stage 13d2: how many people play, chosen on setup before the first turn: a new 4-seat table, the people in the first
+## seats (their name fields), CPUs in the rest ("Player N · CPU").
+func _on_people(n: int) -> void:
+	if not fresh or not PEOPLE_CHOICES.has(n):
 		return
-	seats = n
+	seats = 4
+	people = n
 	new_match()
+
+
+## The people on setup: the first this many seats (people, at most the table's seats; at least 1).
+func setup_people() -> int:
+	return clampi(people, 1, seats)
+
+
+## Stage 13d2: the seats setup gives the CPUs (every seat after the people's), set as the match starts (Deal them out,
+## the last person's pick). A CPU's seat takes no typed name (a name left there from a bigger count of people goes).
+func _seat_cpus() -> void:
+	cpu_seats = []
+	for i in range(setup_people(), seats):
+		cpu_seats.append(i)
+		if i < player_names.size():
+			player_names[i] = ""
+
+
+## The people at the table now (its seats not played by a CPU).
+func people_now() -> int:
+	return s.seats.filter(func(q): return not q.cpu).size() if s != null else 0
+
+
+## Stage 13d2: a match with CPU seats, just dealt (setup, Restart, start_cpu_match): it counts as dealt (it saves), the
+## CPU player is made, and with one person (or open_now) the first turn opens at once: the pass page is only between
+## two people (as _on_pass_turn and continue_match).
+func _open_cpu_match(open_now := false) -> void:
+	if cpu_seats.is_empty():
+		return
+	dealt = true
+	picking = false
+	_ensure_cpu_play()
+	cpu_play.sparked_turn = -1   # the node outlives a match: a turn number from an earlier one must not stand here
+	if open_now or people_now() < 2:
+		_on_ready()
 
 
 func _on_help(from := "setup") -> void:
@@ -1807,6 +1849,12 @@ func _play_now() -> void:
 		start_practice(Practice.saved(self))   # at its saved step (Continue practice), else from the start (New here?)
 		room.end_push()
 		return
+	if fresh and (people != people_default or (people_default < 4 and seats != 4)):
+		# Stage 13d2: setup opens at the default count of people (1 in the game: ui/main.gd), on a 4-seat table
+		people = people_default
+		if people_default < 4:
+			seats = 4
+		new_match()
 	main_menu.visible = false
 	_refresh()
 	room.end_push()
@@ -1921,12 +1969,16 @@ func restart_match() -> void:
 	_keep_log()
 	var sins_now: Array = s.seats.map(func(q): return q.sin)
 	new_match(sins_now, false, picked)
+	_open_cpu_match()   # Stage 13d2: the same people and CPUs (cpu_seats kept); with one person no pass page
 
 
 ## Back to Sin selection: the How to play card with the players and the Sins to choose.
 func to_sin_selection() -> void:
 	save_clear()
 	_keep_log()
+	if s != null:
+		people = people_now()   # Stage 13d2: setup shows the match's people again; its CPUs are set at the next start
+	cpu_seats = []
 	new_match()
 
 
@@ -1949,7 +2001,9 @@ func _ask_main_from_sins() -> void:
 ## Before the first turn: deal the Sins at random, one each (a test's fixed Sins stay as they are), and show the table.
 func _on_deal() -> void:
 	if fresh:
+		_seat_cpus()   # Stage 13d2: CPUs in the seats after the people's
 		new_match([], false)
+		_open_cpu_match()
 
 
 ## Before the first turn: the players pick their Sins instead, the phone passed in seat order.
@@ -1978,8 +2032,13 @@ func _on_take_sin() -> void:
 	picks.append(pick_sel)
 	pick_sel = ""
 	pick_rules = false
-	if picks.size() == seats:
-		new_match(picks.duplicate())
+	if picks.size() == setup_people():
+		# Stage 13d2: every person has picked; the CPUs' Sins are dealt at random from the ones left
+		var left: Array = Config.SINS.filter(func(q): return not picks.has(q))
+		var all: Array = picks + Rules.deal_from(rng, left, seats - picks.size())
+		_seat_cpus()
+		new_match(all, true, true)
+		_open_cpu_match()
 	else:
 		_refresh()
 
@@ -9156,15 +9215,15 @@ func _fill_howto() -> void:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		return l
 	block.add_child(_pb_gap(SETUP_TOP_GAP))
-	block.add_child(label.call("PLAYERS"))
+	block.add_child(label.call("PEOPLE"))
 	count_row = HBoxContainer.new()
 	count_row.add_theme_constant_override("separation", px(SETUP_COUNT_GAP))
-	for n in SEAT_CHOICES:
-		# each count SETUP_COUNT_W wide, centered in its third of the column (the mock's counts())
+	for n in PEOPLE_CHOICES:
+		# Stage 13d2 (option A, the 13d mock): each count SETUP_COUNT_W wide, centered in its quarter of the column
 		var cell := CenterContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var cb := _pb_button("seats%d" % n, str(n), _on_seats.bind(n), "chosen" if n == seats else "outline")
+		var cb := _pb_button("people%d" % n, str(n), _on_people.bind(n), "chosen" if n == setup_people() else "outline")
 		cb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cb.custom_minimum_size.x = px(SETUP_COUNT_W)
 		cell.add_child(cb)
@@ -9204,16 +9263,17 @@ func _fill_howto() -> void:
 			_move_light(howto, Rect2((block.global_position - howto.global_position) / pt_k, block.size / pt_k)))
 
 
-## Setup option B's spacing, points (the 11c mock, src/mock.html "setup_B"): 28 from the sentence to PLAYERS, each
-## label's row 25 (13 pt capitals, the gap under them included), the counts 88 wide in thirds 12 apart, 32 from the counts to NAMES, the
-## sentence on starting 28 over Deal them out; the column's 12 between rows is part of each.
+## Setup option B's spacing, points (the 11c mock, src/mock.html "setup_B"): 28 from the sentence to PEOPLE, each
+## label's row 25 (13 pt capitals, the gap under them included), the counts 78 wide in quarters 12 apart (Stage 13d2's
+## four counts, the 13d mock; 88 in thirds before), 32 from the counts to NAMES, the sentence on starting 28 over Deal
+## them out; the column's 12 between rows is part of each.
 const SETUP_TOP_GAP := 28.0 - 12.0
 const SETUP_LABEL_ROW := 25.0
 const SETUP_COUNT_GAP := 12.0
-const SETUP_COUNT_W := 88.0
+const SETUP_COUNT_W := 78.0
 const SETUP_SECTION_GAP := 32.0
 const SETUP_START_GAP := 28.0
-const START_LINE := "Deal at random, or let each player pick one."
+const START_LINE := "Deal at random, or let each person pick. CPUs are dealt."   # Stage 13d2
 
 
 ## An empty row of the given height (points) in a page's column.
@@ -9224,7 +9284,7 @@ func _pb_gap(h: float) -> Control:
 	return c
 
 
-const SETUP_LINE := "Choose how many play, then deal the Sins out or let each player pick one."
+const SETUP_LINE := "Choose how many people play. CPUs take the other seats."   # Stage 13d2
 const RULES_DICE := {1: [4, 5, 6], 2: [1, 2, 3], 3: [4, -1]}   # the rules about dice, and the dice drawn beside them
 
 
@@ -9344,6 +9404,9 @@ func _name_fields() -> GridContainer:
 	g.add_theme_constant_override("h_separation", px(8.0))
 	g.add_theme_constant_override("v_separation", px(NAME_GAP if names_cols == 1 else 8.0))
 	for i in seats:
+		if i >= setup_people():
+			g.add_child(_cpu_row(i))   # Stage 13d2: a CPU's seat
+			continue
 		var e := LineEdit.new()
 		e.max_length = NAME_MAX
 		e.text = str(player_names[i])
@@ -9369,6 +9432,29 @@ func _name_fields() -> GridContainer:
 		name_fields[i] = e   # not in btn: btn holds buttons only
 		g.add_child(e)
 	return g
+
+
+## Stage 13d2 (option A; the 13d mock): a CPU's seat in setup's names list, "Player 2 · CPU" in warm muted, Cinzel Bold
+## 16 as a name field's words, no pill (a pill read as a field at 1:1 in the mock), not tapped; a field's height, so the
+## list does not move when the count changes.
+## Drawn as a button with no box (the mock's way): a Label of the same size sat 2 px high in the names grid (11.3 pt
+## under a field, not 12: tests/table_stage9_11_test.gd's test_stage11d2_setup); a box-less button lays out as the
+## fields do. Not in btn and ignoring the mouse: nothing to tap.
+func _cpu_row(i: int) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = "Player %d · CPU" % (i + 1)
+	b.custom_minimum_size = Vector2(0, NAME_H * pt_k)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_override("font", cinzel_bold)
+	b.add_theme_font_size_override("font_size", fpx(16))
+	_flat(b)
+	for st in ["font_color", "font_disabled_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(st, MUTED)
+	b.disabled = true
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.set_meta("cpu_row", i)
+	return b
 
 
 func _on_name(t: String, i: int) -> void:
@@ -11602,13 +11688,11 @@ func start_cpu_match(humans: Array = [0]) -> void:
 	for i in seats:
 		if not humans.has(i):
 			cpu_seats.append(i)
+	people = seats - cpu_seats.size()
 	new_match([], false)
 	for c in [main_menu, rules_page, howto, game_menu, confirm_card, log_card]:
 		c.visible = false
-	dealt = true   # Stage 13d: the Sins are dealt (new_match read it from How to play's card, up or not): the match saves
-	picking = false
-	_ensure_cpu_play()
-	_on_ready()
+	_open_cpu_match(true)   # Stage 13d2: the same start as setup's (dealt, so it saves); the first turn at once, as before
 
 
 ## The node that plays the CPUs' turns, made once (start_cpu_match, continue_match).

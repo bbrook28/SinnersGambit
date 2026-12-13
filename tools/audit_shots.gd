@@ -127,12 +127,14 @@ func _all() -> void:
 		await _shot("a04_how_to_play_%d" % (i + 2))
 	flow = "setup"
 	await _screen([], dev)
-	await _shot("a10_setup_4")
-	tap("seats2")
-	await _shot("a11_setup_2")
-	tap("seats3")
+	await _shot("a10_setup_4")   # Stage 13d2: setup's counts are of people (a tool's screen opens at 4, every seat a person)
+	tap("people2")
+	await _shot("a11_setup_2")   # 2 people, CPUs in seats 3 and 4
+	tap("people3")
 	await _shot("a12_setup_3")
-	tap("seats4")
+	tap("people1")
+	await _shot("a13_setup_1")   # Stage 13d2: one person, the game's default
+	tap("people4")
 	flow = "pick"
 	tap("pick")
 	for sn in ["wrath", "greed", "lust", "envy", "pride", "gluttony", "sloth"]:

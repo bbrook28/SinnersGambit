@@ -162,7 +162,12 @@ static func new_match(cfg: Dictionary, rng, sins: Array = []):
 
 ## n different Sins in a random order.
 static func _deal(rng, n: int) -> Array:
-	var deck: Array = Config.SINS.duplicate()
+	return deal_from(rng, Config.SINS, n)
+
+
+## n of these Sins, different, in a random order (Stage 13d2: setup deals the CPUs from the Sins the people left).
+static func deal_from(rng, sins: Array, n: int) -> Array:
+	var deck: Array = sins.duplicate()
 	for i in n:
 		var j: int = rng.randi_range(i, deck.size() - 1)
 		var t = deck[i]
