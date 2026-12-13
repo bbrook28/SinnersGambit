@@ -11,6 +11,9 @@ func _initialize() -> void:
 		test_stage12f_hubris,
 		test_stage12f_band,
 		test_stage12f_awaken,
+		test_stage12h_cards,
+		test_stage12h_reduce,
+		test_stage12h_save,
 	])
 
 
@@ -231,3 +234,233 @@ func test_stage12f_awaken() -> void:
 	await _game_wait(h.NOTICE_OUT + h.NOTICE_IN + 0.1)
 	check("once it has gone the turn goes on (%s, roll %s)" % [h.awaken_state, str(can_tap("roll"))], h.awaken_state == "done" and can_tap("roll") and not h.btn.has("awaken_ok"))
 	_game_release()
+
+
+## The first node under n with this meta.
+func _with_meta(n: Node, m: String) -> Node:
+	for c in n.find_children("*", "", true, false):
+		if c.has_meta(m):
+			return c
+	return null
+
+
+## Spark out of turn armed: Lust's turn (seat 1), Wrath (seat 2) arms Spark from his strip (the audit's c41).
+func _spark_out_armed() -> void:
+	await screen([6, 4, 2], 1, false, ["gluttony", "lust", "wrath", "pride"])
+	var rolls := [[6, 5, 4, 2, 1], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
+	for i in 4:
+		Rules.add_points(h.s, i, [630, 830, 610, 640][i])
+		h.s.seats[i].last_roll = rolls[i].slice(0, [5, 3, 3, 5][i])
+		h.s.seats[i].dice = [5, 3, 3, 5][i]
+	h.s.round_number = 4
+	h.s.turn = 1
+	h.s.turn_count = 13
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	if h.btn.has("settle") and not h.btn.settle.disabled:
+		tap("settle")
+	tap("spark_out")
+	await process_frame
+
+
+## Stage 12h, the card fixes left from 12f-1: the target card's name on one line with its cost as a badge, the kit's
+## pewter panel on every target card, Wrath's strip Cancel hidden while the target card holds Cancel, Roll with
+## Hubris's right fleur clear of the corner ornament.
+func test_stage12h_cards() -> void:
+	for dev_n in [["iphone", 2], ["iphone", 3], ["iphone", 4], ["iphone_max", 4]]:
+		var n: int = dev_n[1]
+		TableScreen.fake_device = dev_n[0]
+		var sins: Array = ["wrath", "pride", "gluttony", "envy"]
+		await screen([4, 5, 1], 1, false, sins, tall_of(dev_n[0]))
+		if n != 4:
+			h.seats = n
+			h.sins = sins.slice(0, n)
+			h.new_match(sins.slice(0, n), false)
+			h.view = "handover"
+		for i in n:
+			give(i, 400)
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		tap("strike")
+		await process_frame
+		var fc: Control = h.felt_card
+		var t: Label = _with_meta(fc, "target_title") if fc != null else null
+		var b: Label = _with_meta(fc, "target_badge") if fc != null else null
+		check("12h target card on %s at %d players: the name on one line (%s, %d lines), the cost a badge (%s), the pewter panel (%s)" % [dev_n[0], n, t.text if t else "-", t.get_line_count() if t else -1, b.text if b else "-", str(fc.get_meta("piece", "")) if fc else "-"],
+			fc != null and t != null and t.text == "VENGEFUL STRIKE" and t.get_line_count() == 1 and b != null and b.text == "50 POINTS" and str(fc.get_meta("piece", "")) == "panel_pewter"
+			and fc.get_global_rect().encloses(t.get_global_rect()) and fc.get_global_rect().encloses(b.get_global_rect()) and not t.get_global_rect().intersects(h.btn.back.get_global_rect()))
+	TableScreen.fake_device = ""
+	# Charm's name and badge side by side
+	await screen([4, 5, 1], 1, false, ["lust", "pride", "gluttony", "envy"])
+	for i in 4:
+		give(i, 400)
+	tap("ready")
+	tap("roll")
+	tap("charm")
+	await process_frame
+	var tc: Label = _with_meta(h.felt_card, "target_title") if h.felt_card else null
+	var bc: Label = _with_meta(h.felt_card, "target_badge") if h.felt_card else null
+	check("12h Charm's card: CHARM and 30 POINTS side by side on one line (%s, %s)" % [tc.text if tc else "-", bc.text if bc else "-"],
+		tc != null and bc != null and tc.text == "CHARM" and bc.text == "30 POINTS" and bc.get_global_rect().position.x > tc.get_global_rect().end.x and absf(bc.get_global_rect().get_center().y - tc.get_global_rect().get_center().y) < 2.0 * h.pt_k)
+
+	# Spark out of turn armed: one Cancel, the card's; the strip's is back once the card closes
+	await _spark_out_armed()
+	var strip_b: Button = null
+	for c in h.find_children("*", "Button", true, false):
+		if c.get_meta("key", "") == "spark_out":
+			strip_b = c
+	var cancels: Array = h.find_children("*", "Button", true, false).filter(func(c): return c.is_visible_in_tree() and str(c.get_meta("words", "")) == "Cancel")
+	check("12h Spark out of turn armed: the target card is up and holds the one Cancel shown (%d shown; the strip's hidden: %s)" % [cancels.size(), str(strip_b != null and not strip_b.visible)],
+		h.felt_card != null and cancels.size() == 1 and h.felt_card.is_ancestor_of(cancels[0]) and strip_b != null and not strip_b.is_visible_in_tree())
+	await _tap_at(_mid(h.btn.back))
+	await process_frame
+	var spark_now: Button = h.btn.get("spark_out", null)
+	check("12h after the card's Cancel: no card, the strip's Spark button is shown again (%s)" % (spark_now.get_meta("words", "") if spark_now else "-"),
+		h.felt_card == null and h.act.is_empty() and spark_now != null and spark_now.is_visible_in_tree() and not spark_now.disabled)
+
+	# Roll with Hubris: its right fleur at least HUBRIS_FLEUR_CLEAR from the corner ornament's metal, 44 tall
+	for dev in ["iphone", "iphone_max"]:
+		TableScreen.fake_device = dev
+		await _hubris_up()
+		var card: Rect2 = h.felt_card.get_global_rect()
+		var rb: Rect2 = h.btn.roll.get_global_rect()
+		var reach: float = h.Kit.panel_reach(h.felt_card.size, h.pt_k)
+		var clear: float = (card.end.x - reach - rb.end.x) / h.pt_k
+		check("12h Hubris on %s: Roll with Hubris ends %.1f pt from the corner ornament's metal (at least %.0f), 44 tall (%.1f), Cancel 44 (%.1f)" % [dev, clear, h.HUBRIS_FLEUR_CLEAR, rb.size.y / h.pt_k, h.btn.back.size.y / h.pt_k],
+			clear >= h.HUBRIS_FLEUR_CLEAR - 0.01 and absf(rb.size.y - 44.0 * h.pt_k) < 1.0 and absf(h.btn.back.size.y - 44.0 * h.pt_k) < 1.0)
+	TableScreen.fake_device = ""
+
+
+## Stage 12h: Reduce Motion (the Menu's switch) with a band card up and with the awakening's Continue up: nothing moves,
+## the card's buttons work, the Menu stays live.
+func test_stage12h_reduce() -> void:
+	# Strike's choice (a band card), motion on in the screen but Reduce Motion set
+	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.set_reduce_setting(true)
+	h.animate = true
+	for i in 4:
+		Rules.add_points(h.s, i, 200)
+	h.s.seats[1].last_roll = [5, 4]
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	await _game_wait(3.0)
+	tap("strike")
+	tap("pick1")
+	await process_frame
+	var cards: Array = h.card_layer.get_children().filter(func(c): return c.has_meta("band_card"))
+	var at0: Vector2 = cards[0].get_global_rect().position if not cards.is_empty() else Vector2.ZERO
+	var sc0: Vector2 = cards[0].scale if not cards.is_empty() else Vector2.ZERO
+	await _game_step(0.5)
+	var moved: bool = cards.is_empty() or cards[0].get_global_rect().position != at0 or cards[0].scale != sc0
+	check("12h Reduce Motion, Strike's choice up: the card does not move or grow while it comes in (%s, at %s)" % [str(h.reduce_motion), str(at0)], h.reduce_motion and not cards.is_empty() and not moved)
+	await _tap_at(_mid(h.help_btn))
+	check("12h Reduce Motion, band card up: the Menu opens", h.game_menu.visible)
+	tap("menu_close")
+	await process_frame
+	var pts: int = h.s.seats[1].points
+	if h.btn.has("choose_points"):
+		await _tap_at(_mid(h.btn.choose_points))
+		await process_frame
+	check("12h Reduce Motion: a real tap on Lose 50 makes the choice (%d to %d)" % [pts, h.s.seats[1].points], h.act.is_empty() and h.s.seats[1].points == pts - 50 and not h.card_up)
+	h.set_reduce_setting(false)
+	_game_release()
+
+	# the awakening under Reduce Motion: its card at once, still; Continue ends it; the Menu opens over it
+	TableScreen.rules_over = {}
+	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.set_reduce_setting(true)
+	for i in 4:
+		Rules.add_points(h.s, i, [600, 640, 610, 630][i])
+	h.s.round_number = 2
+	h.s.turn_count = 4
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	TableScreen.rules_over = {"abilities_round": 1}
+	await _game_step(0.4)
+	await _tap_felt()
+	await _game_step(h.NOTICE_IN + 0.05)
+	var ac: Control = h.awaken_card
+	var a0: Vector2 = ac.get_global_rect().position if ac != null else Vector2.ZERO
+	await _game_step(0.5)
+	check("12h Reduce Motion, the awakening: its card up (%s) and still (%s)" % [h.awaken_state, str(a0)], h.awaken_state == "card" and ac != null and is_instance_valid(ac) and ac.get_global_rect().position == a0 and ac.scale == Vector2.ONE)
+	await _tap_at(_mid(h.help_btn))
+	check("12h Reduce Motion, the awakening: the Menu opens", h.game_menu.visible)
+	tap("menu_close")
+	await process_frame
+	await _tap_at(_mid(h.btn.awaken_ok))
+	await _game_wait(h.NOTICE_OUT + h.NOTICE_IN + 0.1)
+	check("12h Reduce Motion, the awakening: a real tap on Continue ends it and the turn goes on (%s)" % h.awaken_state, h.awaken_state == "done" and can_tap("roll"))
+	h.set_reduce_setting(false)
+	_game_release()
+
+
+## A relaunch from a save written now (as when the app goes to the background), then Continue and the pass page's Ready.
+func _resume_from_save() -> void:
+	MatchSave.write(h)
+	var dice = h.rng
+	h.get_parent().remove_child(h)
+	h.free()
+	h = TableScreen.new()
+	h.menu_first = true
+	h.rng = dice
+	h.size = Vector2(1080, TALL)
+	root.add_child(h)
+	await process_frame
+	await process_frame
+	check("12h resume: continue_match reads the save", h.continue_match())
+	await process_frame
+	tap("ready")
+	await process_frame
+
+
+## Stage 12h: save and resume with a band card up and with the awakening's Continue up. What the code does: the save
+## keeps the ability under way (act), so after a resume the same card is up again with its buttons; the awakening is
+## not saved as seen (awaken_seen is not in the file), so its card comes up again on that turn.
+func test_stage12h_save() -> void:
+	var path_was: String = MatchSave.path
+	MatchSave.path = "user://table_stage12f_match.json"
+	MatchSave.clear()
+	# Strike's choice up, Player 2 choosing
+	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	for i in 4:
+		Rules.add_points(h.s, i, 200)
+	h.s.seats[1].last_roll = [5, 4]
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	tap("pick1")
+	await process_frame
+	var act_was: Dictionary = h.act.duplicate(true)
+	await _resume_from_save()
+	var lab: Array = h.card_layer.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("band_label"))
+	check("12h resume with Strike's choice up: the same choice card is up (%s), its buttons live (%s)" % [lab[0].text if not lab.is_empty() else "none", str(h.btn.has("choose_points"))],
+		h.act == act_was and h.card_up and not lab.is_empty() and lab[0].text == "Player 2 is choosing" and h.btn.has("choose_points") and _on_card(h.btn.choose_points) and _on_card(h.btn.back))
+	var pts: int = h.s.seats[1].points
+	await _tap_at(_mid(h.btn.choose_points))
+	await process_frame
+	check("12h after the resume the choice works: Player 2 loses 50 (%d to %d)" % [pts, h.s.seats[1].points], h.act.is_empty() and h.s.seats[1].points == pts - 50)
+	MatchSave.clear()
+
+	# the awakening's card up (round 2, the Sin's first turn with abilities)
+	TableScreen.rules_over = {}
+	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	for i in 4:
+		Rules.add_points(h.s, i, [600, 640, 610, 630][i])
+	h.s.round_number = 2
+	h.s.turn_count = 4
+	h._refresh()
+	tap("ready")
+	await process_frame
+	check("12h the awakening's card is up before the save (%s)" % h.awaken_state, h.awaken_state == "card" and h.btn.has("awaken_ok"))
+	await _resume_from_save()
+	check("12h resume with the awakening's card up: its card is up again, Continue on it (%s)" % h.awaken_state, h.awaken_state == "card" and h.btn.has("awaken_ok") and h.awaken_card != null and h.awaken_card.is_ancestor_of(h.btn.awaken_ok))
+	tap("awaken_ok")
+	await process_frame
+	check("12h after it, Continue ends it and the turn goes on (%s)" % h.awaken_state, (h.awaken_state == "done" or h.awaken_state == "leaving") and can_tap("roll"))
+	TableScreen.rules_over = {"abilities_round": 1}
+	MatchSave.clear()
+	MatchSave.path = path_was

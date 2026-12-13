@@ -6337,9 +6337,11 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			b.set_meta("words", said)
 			btn["spark_out"] = b
 			if armed_here and felt_target:
-				# Stage 12f: Cancel is on the target card; the strip's button is drawn off under it
+				# Stage 12f: Cancel is on the target card. Stage 12h (chat's call after 12f-1): the strip's Cancel is hidden
+				# while that card is up (12f drew it dimmed under the card: two Cancels); the strip is built again when the
+				# card closes, and the button is back
 				b.disabled = true
-				b.modulate = Color(1, 1, 1, CARD_UNDER_DIM)
+				b.visible = false
 			elif armed_here:
 				btn["back"] = b
 			box.add_child(b)
@@ -10030,21 +10032,29 @@ func _target_row_words(k: String, i: int, info: Dictionary) -> String:
 func _target_card(seats_in: Array, r: Rect2) -> Control:
 	var k := act_key()
 	var cost: int = 0 if act.key == "grasp" else Rules.cost_now(s, act.by, act.key)
-	var title_w: String = Sins.ability_name(k).to_upper()
+	# Stage 12h (chat's call after 12f-1): the ability's name on one line, its cost or FREE a badge beside it in the
+	# tokens' cost line (Cinzel Bold 13, gold as on the armed token); title_w keeps the old words for the tests and the log
+	var name_w: String = Sins.ability_name(k).to_upper()
+	var badge_w := ""
 	if cost > 0:
-		title_w += " · %d" % cost
+		badge_w = "%d POINTS" % cost
 	elif Rules.free_attack(s, act.by, act.key):
-		title_w += " · FREE"
+		badge_w = "FREE"
+	var title_w: String = name_w + (" · %d" % cost if cost > 0 else (" · FREE" if badge_w != "" else ""))
 	var sentence := _target_sentence(k)
 	var n: int = seats_in.size()
-	# its height: the title, the sentence, the rows; where the card is short the rows are 44 (a PICK's height), then
-	# the sentence goes, then the gaps close to 4. Inside the kit's heavy pewter frame where that fits; else (4 players
-	# on the iPhone: 199 pt from the band's top to the hint's foot) inside the slim strip edge (Ben's card "Slim rim at
-	# 4 players (Rec.)", after 10d's first half), so the name, the big number and TOTAL stay in view above it.
+	# its height: the header (the title and Cancel, 44), the sentence, the rows; where the card is short the rows are 44
+	# (a PICK's height), then the sentence goes, then the gaps close to 4. Stage 12h: always the kit's pewter panel, as
+	# every other card (the slim strip edge of 10d2 lost its corner frame); where the kit's 30 top and bottom do not fit,
+	# Hubris's 18 (HUBRIS_PAD_Y).
+	var head_w := func(iw: float) -> float:   # the room left of Cancel
+		return iw - CARD_CANCEL_W - 10.0
+	var title_one := func(iw: float) -> bool:
+		return _cinzel_w(name_w, 20) + (px(TARGET_BADGE_GAP) + _cinzel_w(badge_w, 13) if badge_w != "" else 0.0) <= px(head_w.call(iw))
 	var plan := func(pad: Vector2) -> Dictionary:
 		var iw: float = r.size.x - 2.0 * pad.x
 		var ih: float = r.size.y - 2.0 * pad.y
-		var th: float = maxf(_text_h(_pb_title(title_w), iw - CARD_CANCEL_W - 10.0), 44.0)   # Stage 12f: beside Cancel
+		var th: float = 44.0 if _cinzel_w(name_w, 20) <= px(head_w.call(iw)) else maxf(_text_h(_pb_title(title_w), head_w.call(iw)), 44.0)
 		var sh: float = _text_h(_pb_text(sentence), iw) if sentence != "" else 0.0
 		var need := func(with_s: bool, rh: float, g: float) -> float:
 			return th + (g + sh if with_s else 0.0) + n * (g + rh)
@@ -10061,16 +10071,13 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 			g = 4.0
 		return {"pad": pad, "iw": iw, "ih": ih, "row_h": rh, "gap": g, "with_s": ws, "need": need.call(ws, rh, g)}
 	var pl: Dictionary = plan.call(Kit.PANEL_PAD)
-	var slim: bool = pl.need > pl.ih
-	if slim:
-		pl = plan.call(TARGET_SLIM_PAD)
+	var short: bool = pl.need > pl.ih
+	if short:
+		pl = plan.call(Vector2(Kit.PANEL_PAD.x, HUBRIS_PAD_Y))
 	var pc := PanelContainer.new()
-	if slim:
-		Kit.panel(pc, "inset_wood", TARGET_SLIM_PAD * pt_k, MUTED, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
-	else:
-		Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	Kit.panel(pc, "panel_pewter", (pl.pad as Vector2) * pt_k, null, pt_k)
 	pc.set_meta("felt_card", "target")
-	pc.set_meta("slim", slim)
+	pc.set_meta("short_pad", short)
 	var inner_w: float = pl.iw
 	var row_h: float = pl.row_h
 	var gap: float = pl.gap
@@ -10081,12 +10088,42 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	# Stage 12f: Cancel in the header, beside the title (a Cancel row at the foot did not fit the iPhone at 4 players)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", px(10))
+	head.custom_minimum_size = Vector2(0, 44.0 * pt_k)
 	head.set_meta("target_head", true)
-	var t := _wpt(_pb_title(title_w), inner_w - CARD_CANCEL_W - 10.0)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(t)
+	# the name and its badge side by side where both fit beside Cancel (Charm); else the badge under the name, both in the
+	# header's 44 (Strike, Aura: 273 and 267 of 215 pt on the iPhone; the type is not shrunk: the brief's rule)
+	var name_one: bool = _cinzel_w(name_w, 20) <= px(head_w.call(inner_w))
+	if name_one:
+		var beside: bool = title_one.call(inner_w)
+		var tb: BoxContainer = HBoxContainer.new() if beside else VBoxContainer.new()
+		tb.alignment = BoxContainer.ALIGNMENT_CENTER
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.add_theme_constant_override("separation", px(TARGET_BADGE_GAP) if beside else 0)
+		tb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tb.set_meta("badge_beside", beside)
+		var t := _pb_title(name_w)
+		t.autowrap_mode = TextServer.AUTOWRAP_OFF
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		t.set_meta("target_title", true)
+		tb.add_child(t)
+		if badge_w != "":
+			var bl := _cinzel_label(badge_w, 13, GOLD, true)
+			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			bl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			bl.set_meta("target_badge", true)
+			tb.add_child(bl)
+		head.add_child(tb)
+	else:
+		# a name wider than the room on its own (none today)
+		push_error("the target card: '%s' does not fit one line beside Cancel (%.0f of %.0f pt)" % [name_w, _cinzel_w(name_w, 20) / pt_k, head_w.call(inner_w)])
+		var t2 := _wpt(_pb_title(title_w), head_w.call(inner_w))
+		t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t2.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(t2)
 	var cancel := _pb_button("back", "Cancel", _on_back, "outline", 44.0)
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	cancel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -10095,7 +10132,7 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	head.add_child(cancel)
 	v.add_child(head)
 	if pl.need > pl.ih:
-		push_error("the target card: %d rows do not fit the felt even in the slim edge (%.0f of %.0f pt)" % [n, pl.need, pl.ih])
+		push_error("the target card: %d rows do not fit the felt even with 18 pt top and bottom (%.0f of %.0f pt)" % [n, pl.need, pl.ih])
 	felt_words = [title_w, sentence if with_sentence else ""]
 	if with_sentence:
 		var sl := _wpt(_pb_text(sentence, MUTED), inner_w)
@@ -10144,9 +10181,7 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	return pc
 
 
-## The target card's slim strip edge (Ben's card "Slim rim at 4 players (Rec.)"): its words this far inside, points. The slim
-## piece's rim is 2.5 pt and its corners 10 (Kit.SLIM_STRIP), so the rows clear the corners with 12 at the sides.
-const TARGET_SLIM_PAD := Vector2(12.0, 10.0)
+const TARGET_BADGE_GAP := 8.0   # Stage 12h: between the target card's name and its cost badge, points
 
 
 ## Hubris's odds as words for the ten marks: n in 10 to win and the rest to lose, "Under 1 in 10" and "Over 9 in 10" at
@@ -10222,8 +10257,12 @@ func _hubris_card(r: Rect2) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", px(8))
 	var edge := MarginContainer.new()
-	for side in ["margin_left", "margin_right"]:
-		edge.add_theme_constant_override(side, px(HUBRIS_BTN_IN - pad.x))
+	# Stage 12h (chat's call after 12f-1): Roll with Hubris's right fleur ends HUBRIS_FLEUR_CLEAR clear of the corner
+	# ornament's metal (Kit.panel_reach: how far in it reaches at its widest); at HUBRIS_BTN_IN it was about 2 pt clear
+	var right_in: float = maxf(HUBRIS_BTN_IN, Kit.panel_reach(r.size * pt_k, pt_k) / pt_k + HUBRIS_FLEUR_CLEAR)
+	edge.add_theme_constant_override("margin_left", px(HUBRIS_BTN_IN - pad.x))
+	edge.add_theme_constant_override("margin_right", px(right_in - pad.x))
+	edge.set_meta("hubris_right_in", right_in)
 	edge.add_child(row)
 	var cancel := _pb_button("back", "Cancel", _on_back, "outline", 44.0)
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -10236,7 +10275,7 @@ func _hubris_card(r: Rect2) -> Control:
 	roll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roll.custom_minimum_size.y = 44.0 * pt_k
 	_kit_primary(roll, 44.0 * pt_k)
-	var roll_w: float = inner_w - 2.0 * (HUBRIS_BTN_IN - pad.x) - CARD_CANCEL_W - 8.0
+	var roll_w: float = inner_w - (HUBRIS_BTN_IN - pad.x) - (right_in - pad.x) - CARD_CANCEL_W - 8.0
 	_fit_name(roll, 16, px(roll_w) - 2.0 * Kit.wood("frame_gold", 44.0 * pt_k))
 	roll.pressed.connect(_on_roll)
 	roll.set_meta("key", "roll")
@@ -10256,6 +10295,7 @@ const HUBRIS_GAP := 4.0       # between its lines
 const HUBRIS_METER := 16.0    # the ten marks' height
 const HUBRIS_BEAT_H := 36.0   # BEAT n's line (Cinzel Bold 40)
 const HUBRIS_BTN_IN := 30.0   # its buttons this far in from the panel's sides, clear of the corner ornaments
+const HUBRIS_FLEUR_CLEAR := 6.0   # Stage 12h: Roll with Hubris's right fleur at least this far from the corner ornament's metal
 const CARD_CANCEL_W := 84.0   # Cancel on a card (a PICK's width)
 
 
