@@ -110,6 +110,13 @@
 ##   Purgatory only; an escape roll is not counted.
 ## - hero=full|lean (Stage 12a): one seat a match (seat m mod n, so each seat as often) plays this bot and the others pass=;
 ##   a "hero" line gives that seat's win rate against fair. A proxy for one player who plays unlike the rest.
+## - piles=1 (Stage 13a): count the pile-on, changing no play. A hit is an attack (ATTACKS, or Jealous Grasp's copy of
+##   one) that took points from its
+##   target, took one of its dice (a Strike, Deal or Charm loan) or slowed it (Aura); a Spark reroll that cost nothing is
+##   not a hit. Per seat per round, from round 2 (round 1 has no abilities) to the match's last round: how many hits it
+##   took. "Leader": the seat had the most points at the round's start, ties included. A "piles" line gives the share of
+##   seat-rounds with 0, 1, 2 and 3+ hits and with 2+, for every seat and for leaders, and the same with Aura's slow not
+##   counted.
 ## Removed in Stage 11d1 (the rules now do them, or what they changed is gone): o11's p60/p70 and the tithe rows,
 ## trib_*, bite_lead/bite_cap*/bite_free40/bite_steal40, feast_gone*, glance_m1, w2_own, whisper_fall50, allure_*;
 ## allure=, vig=, purg=, whisper_rest= (Whisper rests in the rules since 0.26.0). Removed in Stage 11d1c (the rules do
@@ -170,6 +177,11 @@ var lineups := false      # lineups=1: every set of n Sins, seats rotated (Stage
 var lx := {}              # lineups: this set's counterfactuals, name -> [count, points]
 var hero := ""            # hero=: the bot one seat a match plays (Stage 12a; see the top of the file)
 var hero_seat := -1       # this match's hero seat (-1: none)
+var piles := false        # piles=1: count the pile-on (Stage 13a; see the top of the file)
+var pile_round := -1      # piles: the round being counted in this match (-1: none yet)
+var pile_lead := []       # piles: for each seat, whether it led at that round's start
+var pile_hits := []       # piles: for each seat, [hits, hits that took points or a die] this round
+var pile_tab := {}        # piles: this row's counts, "all"/"lead"/"all_pd"/"lead_pd" -> [0 hits, 1, 2, 3+]
 var bot := {}             # the bot as game/cpu.gd plays it, with this sim's counting and option rows (_make_bot, each row)
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]   # the abilities aimed at another player
 const O11_ITEMS := ["base", "trib_cap10", "feast_supply", "whisper_nofall", "glance_rest", "glance_cost20", "w2_rest", "w2_behind", "w2_nospark", "w2_nostrike",
@@ -231,6 +243,7 @@ func _initialize() -> void:
 			"capall": cap_all = kv[1] == "1"
 			"lineups": lineups = kv[1] == "1"
 			"hero": hero = kv[1]
+			"piles": piles = kv[1] == "1"
 			"allure", "vig", "purg", "whisper_rest":
 				push_error("table_sim: option %s was removed in Stage 11d1 (see the top of the file)" % kv[0])
 				quit(1)
@@ -318,6 +331,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var reverse: bool = mode == "C"
 	var ties := 0
 	dstat = {"sealed": 0, "trades": 0, "broken": 0, "caught": 0, "kept": 0, "leader": 0, "leader_broken": 0}
+	pile_tab = {"all": [0, 0, 0, 0], "lead": [0, 0, 0, 0], "all_pd": [0, 0, 0, 0], "lead_pd": [0, 0, 0, 0]}
 	var habit_wins := {"honest": 0, "opportunist": 0}
 	var habit_seen := {"honest": 0, "opportunist": 0}
 	var betrayer_wins := 0
@@ -416,6 +430,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		spark_last = {}
 		locked = {}
 		late_uses = {}
+		pile_round = -1
 		var fseat := -1         # the final round's leader when it began, this round
 		var fknocked := false
 		var ep := {}            # seat -> [dice at entry, turns missed] while in Purgatory
@@ -429,6 +444,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				if pact.has(s.turn):
 					was_bound[s.turn] = true
 			one_used = false
+			if piles and s.round_number != pile_round:
+				_pile_round(s)
 			if ps != "plain":
 				_before_roll(s)
 			var was_in: bool = p.purgatory
@@ -518,6 +535,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				leader_r4 = Cpu.leader(s, -1)
 		if s.phase != Rules.OVER:
 			timeouts += 1
+		if piles:
+			_pile_close()
 		for k in ep:
 			long_here = _close_ep(purg_eps, ep[k]) or long_here
 		no_purg += 1 if visits_here == 0 else 0
@@ -652,8 +671,49 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 		lines.append("   ability uses: " + "; ".join(g))
 		if diag:
 			lines.append_array(_diag_lines(sins))
+	if piles:
+		lines.append(_pile_line())
 	lines.append_array(lrows)
 	return lines
+
+
+## piles: close the round being counted and open s.round_number's (counted from round 2), with who leads at its start.
+func _pile_round(s) -> void:
+	_pile_close()
+	pile_round = s.round_number
+	var top := 0
+	for q in s.seats:
+		top = maxi(top, q.points)
+	pile_lead = []
+	pile_hits = []
+	for q in s.seats:
+		pile_lead.append(q.points == top)
+		pile_hits.append([0, 0])
+
+
+## piles: add the round being counted to the row's tally.
+func _pile_close() -> void:
+	if pile_round >= 2:
+		for i in pile_hits.size():
+			for j in 2:
+				var c: int = mini(3, int(pile_hits[i][j]))
+				var sfx: String = "" if j == 0 else "_pd"
+				pile_tab["all" + sfx][c] += 1
+				if pile_lead[i]:
+					pile_tab["lead" + sfx][c] += 1
+	pile_round = -1
+
+
+## piles: the row's line.
+func _pile_line() -> String:
+	var part := func(k: String) -> String:
+		var c: Array = pile_tab[k]
+		var n: int = maxi(1, c[0] + c[1] + c[2] + c[3])
+		return "%d seat-rounds: 0 hits %.1f%%, 1 %.1f%%, 2 %.1f%%, 3+ %.1f%%; 2+ %.1f%%, of the hit ones %.1f%%" % [
+			c[0] + c[1] + c[2] + c[3], 100.0 * c[0] / n, 100.0 * c[1] / n, 100.0 * c[2] / n, 100.0 * c[3] / n,
+			100.0 * (c[2] + c[3]) / n, 100.0 * (c[2] + c[3]) / maxi(1, c[1] + c[2] + c[3])]
+	return "   piles (from round 2): every seat %s | leaders %s\n   piles without Aura's slow: every seat %s | leaders %s" % [
+		part.call("all"), part.call("lead"), part.call("all_pd"), part.call("lead_pd")]
 
 
 ## lineups: every set of k Sins out of list, in list order.
@@ -907,10 +967,19 @@ func _try(s, key: String, a: Dictionary) -> bool:
 	var before := []
 	for q in s.seats:
 		before.append(q.points)
+	var loans_before: int = s.loans.size()
 	var r: Dictionary = Rules.use(s, key, a)
 	last_use = r
 	if r.is_empty():
 		return false
+	if piles and ATTACKS.has(str(r.get("copied", key))) and r.has("target") and pile_round >= 2:   # a Grasp copy counts as its attack
+		var pt: int = r.target
+		var took: bool = s.seats[pt].points < before[pt]
+		for l in s.loans.slice(loans_before):
+			took = took or int(l.owner) == pt
+		if took or str(r.get("copied", key)) == "aura":
+			pile_hits[pt][0] += 1
+			pile_hits[pt][1] += 1 if took else 0
 	if key == "spark" and late_opt == "spark2" and Rules.final_leader(s) >= 0:
 		# late=spark2: in the final round a second die of the target's showing 5 or 6 is rerolled too
 		var t2: int = r.target
