@@ -2395,6 +2395,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 			keep_flash[g] = flash[g]
 	flash = {}
 	hit_due = {}
+	hit_by = by
 	for i in s.seats.size():
 		if i == by and by == s.turn:
 			continue
@@ -11398,6 +11399,7 @@ func _drive(host: Node, secs: float, f: Callable, delay := 0.0) -> Tween:
 	return tw
 
 
+var hit_by := -1                # Stage 13c: who made the hits now due (_show_result), for their length (_hit_start)
 var spark_beat := false         # Stage 13c: the Spark beat is on (ui/cpu_play.gd sets it): Go on in the bottom button's place
 
 
@@ -12232,7 +12234,9 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 		glow.a = 0.0
 	else:
 		update.call(0.0)
-	moment_full = not s.seats[i].cpu   # Stage 13b: a hit on a person runs at full length, a CPU's turn or not
+	# Stage 13b: a hit on a person runs at full length, a CPU's turn or not; Stage 13c: so does a person's own hit on a CPU
+	# (their Spark of Rage on a CPU's roll ran at the CPU's half length: "a person's moments at full length")
+	moment_full = not s.seats[i].cpu or (hit_by >= 0 and hit_by < s.seats.size() and not s.seats[hit_by].cpu)
 	var hit_tw := _drive(moment_layer, hit_length(), update, delay)
 	moment_full = false
 	hit_tw.tween_callback(func():

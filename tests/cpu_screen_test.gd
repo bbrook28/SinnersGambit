@@ -44,6 +44,7 @@ func _initialize() -> void:
 		test_person_deals_cpu,
 		test_two_people_card,
 		test_never_wait,
+		test_person_hit_full,
 	])
 
 
@@ -945,3 +946,23 @@ func test_never_wait() -> void:
 	var o: Dictionary = await _spark_on_person([])
 	check("Never waits, spark: a CPU's Spark on the person asks nothing (choosing %s, sparks %d)" % [str(h.person_choosing()), o.sparks],
 		not h.person_choosing() and o.sparks == 1)
+
+
+## The person's own Spark on a CPU's roll (in the beat, named, a real tap): its hit runs at full length (speed 1), as
+## "a person's moments at full length" says; it ran at the CPU's half length before Stage 13c (0.70 s in the beat_spark
+## clip, as a CPU's Spark on a CPU).
+func test_person_hit_full() -> void:
+	await _beat_table([6, 4, 1])
+	h.animate = true
+	h._refresh()
+	await _until(func(): return h.spark_beat, 6.0)
+	await finger(centre("spark_out"))
+	var speeds := {}
+	await _until(func():
+		for tw in h.skip_tweens:
+			if tw != null and tw.is_valid():
+				speeds[float(tw.get_meta("speed", 1.0))] = true
+		return not h.moment_busy() and not h.moment_playing(), 10.0)
+	check("Person's hit on a CPU: their Spark fired (%s) and its moment ran at full length (speeds %s)" % [str(_log_lines().filter(func(l): return l.contains("Spark of Rage"))), str(speeds.keys())],
+		_log_lines().any(func(l): return l.contains("Spark of Rage")) and speeds.keys() == [1.0])
+	TableScreen.fake_device = ""
