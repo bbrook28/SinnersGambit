@@ -111,10 +111,14 @@ const LINK_PT := 13.0      # the three links' words
 const LINK_WORD := Rect2(0, 4, 0, 20)     # a link's word in its tap area: from its top, and its height (centered on the anchor's x)
 const LINK_RULE := Rect2(-36, 25, 72, 72.0 * 109.0 / 464.0)   # ... and its rule and ornament (divider_fleur.png, 464 x 109), from the anchor's x and the tap area's top
 ## The three links' tap areas: their left edges and the right end, and each word's center. A tap area runs from the
-## middle of one gap between the words to the middle of the next (the words in Cinzel Bold 13 pt with the same gap
-## between them; measured by build/room_tools/blockout_table.py, which made the sheet).
-const LINK_EDGES := [16.0, 135.887, 270.462, 377.0]
-const LINK_MID := [64.45, 203.175, 335.225]
+## middle of one gap between the words to the middle of the next (the words in Cinzel Bold 13 pt; measured by
+## build/room_tools/blockout_table.py, which made the sheet). Stage 12h (Ben's card "Yes, center it now (Rec.)"): LAST
+## MATCH is centered on the screen (W / 2; with equal gaps its ink sat 6.3 pt right of it, HOW TO PLAY being the wider
+## word); the outer two stay, so the gaps between the words' ink are about 42 and 55 pt. The inner edges are about those
+## gaps' middles (ink measured on the iPhone's main menu: HOW TO PLAY ends at 111.3, LAST MATCH is 85.0 wide, TEST NOTES
+## starts at 294.0); test_room in tests/table_core_test.gd holds these numbers.
+const LINK_EDGES := [16.0, 132.67, 266.5, 377.0]
+const LINK_MID := [64.45, W / 2.0, 335.225]
 ## A build without Test notes (TableScreen.test_notes off: the released game; Ben, 2026-11-30): HOW TO PLAY and LAST
 ## MATCH sit centered as a pair, the same gap between the words, each tap area half a gap past its word on the outside.
 ## Which of the two a build has is decided once, by that switch: it is never changed while the app runs.
