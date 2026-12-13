@@ -67,6 +67,8 @@ func test_pick_one() -> void:
 	await screen([4, 4, 1], 1, true, [])
 	tap("people1")
 	tap("pick")
+	var title: String = h.pick_title.text if h.pick_title != null else ""
+	check("13d2 Pick with 1 person: the Sin pick's title says YOU (%s)" % title, h.picking and title == "YOU")
 	pick("pride")
 	var sins: Array = h.s.seats.map(func(q): return q.sin)
 	var distinct := {}

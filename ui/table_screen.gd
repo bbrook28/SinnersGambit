@@ -9735,7 +9735,9 @@ func _fill_pick() -> void:
 	_put(pick_card, pips, Rect2(0, pips_y, W, 10))
 	# top: whose pick, Back on the frame (its ends kept, so the title has the width left of it)
 	var back_w := 124.0
-	pick_title = _cinzel_label(seat_name(picks.size()).to_upper(), 16, BONE, true)
+	# Stage 13d2 (chat's call): one person at setup is "YOU" here (the setup table has no CPUs yet, so lone_human
+	# does not apply); two or more people keep the seat names
+	pick_title = _cinzel_label("YOU" if people == 1 else seat_name(picks.size()).to_upper(), 16, BONE, true)
 	pick_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pick_title.clip_text = true
 	_fit_name(pick_title, 16, (W - 16.0 - back_w - 8.0 - 16.0) * pt_k)
