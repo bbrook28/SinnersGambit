@@ -812,11 +812,12 @@ func test_win_you() -> void:
 				rows.any(func(r): return r.begins_with("P4 · ENVY")) and foot == "Most taken from others: Player 4. Most falls: Player 1 and Player 4.")
 
 
-## Chat's call after 13b: "Last match" never breaks across two lines in the return confirm (a non-breaking space).
+## Chat's call after 13b: "Last match" never breaks across two lines in the confirm (a non-breaking space in LEAVE).
+## Stage 13d: Return to main menu on a CPU match saves with no confirm now, so the Restart confirm (the same LEAVE) is read.
 func test_last_match_nbsp() -> void:
 	for dev in PHONES:
 		await _phone_table(dev, [0], ["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400])
-		h.return_to_main()
+		h._ask_restart()
 		await process_frame
 		var tl: Label = h.confirm_text
 		var txt: String = tl.text
