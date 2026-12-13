@@ -9,7 +9,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
         head = line.strip(); continue
     f = line.split()
     if len(f) < 6: continue
-    rows.append(dict(tc=int(f[0]), seat=int(f[1]), kind=f[2], s=float(f[3]), buy=f[4] == "buy=True", purg=f[5] == "purgatory=True"))
+    rows.append(dict(tc=int(f[0]), seat=int(f[1]), kind=f[2], s=float(f[3]), buy=f[4].lower() == "buy=true", purg=f[5].lower() == "purgatory=true"))
 print(head)
 def line(name, sel):
     xs = [r["s"] for r in sel]
