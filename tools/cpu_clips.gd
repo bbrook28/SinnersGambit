@@ -19,6 +19,17 @@
 ##   over the CPU's Strike ("You are choosing"), the hint's result line naming you after Lose 50 (4b), the CPU's own
 ##   target card (3a), the first frame of the person's turn returning, the "Return to the main menu?" confirm, a CPU's
 ##   row holding the person's die (FROM YOU, 8; rolled with, YOU on its ring, 8b) and the person's win (You win, 9).
+## Stage 13c (Spark out of turn, the Spark beat, choice cards on a CPU):
+## clip=beat_out: the person's Wrath (Player 4) on Pride's (a CPU) turn; Pride rolls a 6: the 2 s beat with Go on, timed out.
+## clip=go_on: the same, the person taps Go on 0.8 s into the beat.
+## clip=beat_spark: the same, the person taps their named Spark 0.8 s into the beat (fired at once).
+## clip=beat_arm: the same with a second 6 open to the Spark (Player 2's), so the button arms; aimed at Pride 1 s later.
+## clip=spark_you: the person (Envy, Player 1, the leader) rolls a 6; Wrath (a CPU) Sparks it on the person's turn.
+## clip=spark_cpu: Wrath (a CPU, Player 2) Sparks Pride's (a CPU, Player 1, the leader) 6.
+## clip=strike_cpu: the person (Wrath, Player 1) Strikes Pride (a CPU); it answers at once.
+## clip=deal_cpu: the person (Greed, Player 1) Cuts a Deal with Pride (a CPU); it answers at once.
+## clip=two_people: people in seats 1 and 3; Wrath (a CPU, Player 2) Strikes a person: the card names the seat.
+## pics=1 with any of these: stills at the device's pixels (3 a point) at their moments in <frames dir>, no movie frames.
 ## clip=match: a whole match, the person played by game/cpu.gd through the screen (no movie needed): the game time of each
 ##   CPU turn, by kind, goes to <frames dir or build/main_screen/stage13b>/turn_times.txt.
 ## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt,
@@ -51,6 +62,7 @@ var shot := 0
 var hints: Array = []
 var clip := "plain"
 var device := "iphone"
+var pics := false   # stills at the device's pixels (clip=stills, or pics=1 with a Stage 13c clip)
 
 
 func _initialize() -> void:
@@ -59,16 +71,19 @@ func _initialize() -> void:
 			clip = a.substr(5)
 		if a.begins_with("device="):
 			device = a.substr(7)
+		if a == "pics=1":
+			pics = true
 		if a.begins_with("frames="):
 			frames_dir = ProjectSettings.globalize_path("res://" + a.substr(7).trim_prefix("res://"))
 			DirAccess.make_dir_recursive_absolute(frames_dir)
 	TableScreen.fake_device = device
 	var full := Vector2(884, 1920)
-	if clip == "stills":
+	pics = pics or clip == "stills"
+	if pics:
 		full = Vector2(TableScreen.DEVICES[device].w * 3.0, TableScreen.DEVICES[device].h * 3.0)
 	var box := SubViewportContainer.new()
 	box.stretch = true
-	box.position = Vector2((1080.0 - 884.0) / 2.0, 0.0) if clip != "stills" else Vector2.ZERO
+	box.position = Vector2((1080.0 - 884.0) / 2.0, 0.0) if not pics else Vector2.ZERO
 	box.size = full
 	root.add_child(box)
 	vp = SubViewport.new()
@@ -95,6 +110,15 @@ func _initialize() -> void:
 		"purgatory_p": [["gluttony", "pride", "sloth", "envy"], [300, 280, 260, 240], [1, 2, 3], 0, 3],
 		"cross": [["wrath", "pride", "gluttony", "envy"], [960, 500, 400, 300], [6, 6, 5], 3, 3],
 		"cross_p": [["wrath", "pride", "gluttony", "envy"], [960, 500, 400, 300], [6, 6, 5], 0, 3],
+		"beat_out": [["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1], 3, 3],
+		"go_on": [["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1], 3, 3],
+		"beat_spark": [["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1], 3, 3],
+		"beat_arm": [["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1], 3, 3],
+		"spark_you": [["envy", "wrath", "gluttony", "pride"], [400, 200, 200, 200], [6, 4, 1], 0, 3],
+		"spark_cpu": [["pride", "wrath", "gluttony", "envy"], [400, 200, 200, 200], [6, 4, 1], 3, 3],
+		"strike_cpu": [["wrath", "pride", "gluttony", "envy"], [300, 400, 200, 100], [4, 4, 1], 0, 3],
+		"deal_cpu": [["greed", "pride", "gluttony", "envy"], [300, 400, 200, 100], [4, 4, 1], 0, 3],
+		"two_people": [["pride", "wrath", "envy", "gluttony"], [100, 300, 400, 200], [4, 4, 1], 0, 3],
 	}.get(clip, [])
 	if setup.is_empty():
 		push_error("cpu_clips: clip=plain, ability, attack, strike, three or match")
@@ -105,7 +129,7 @@ func _initialize() -> void:
 	vp.add_child(h)
 	await process_frame
 	await process_frame
-	h.start_cpu_match([int(setup[3])])
+	h.start_cpu_match([0, 2] if clip == "two_people" else [int(setup[3])])
 	if int(setup[4]) > 1:
 		h.s.round_number = int(setup[4])
 		h.s.turn_count = 4 * (int(setup[4]) - 1)
@@ -117,6 +141,16 @@ func _initialize() -> void:
 		h.s.seats[i].points = setup[1][i]
 	if clip == "strike" or clip == "stills":
 		for i in [1, 2, 3]:
+			h.s.seats[i].last_roll = [4, 2, 1]
+	if ["beat_out", "go_on", "beat_spark", "beat_arm", "spark_you", "spark_cpu", "strike_cpu", "deal_cpu"].has(clip):
+		for i in 4:
+			h.s.seats[i].last_roll = [4, 2, 1]   # no older 5 or 6 open to a Spark
+		if clip == "beat_arm":
+			h.s.seats[1].last_roll = [6, 2, 1]   # a second roll open to it: the person's Spark arms
+	if clip == "two_people":
+		h.s.turn = 1   # Wrath (a CPU) plays first
+		h.s.turn_count += 1
+		for i in [0, 2, 3]:
 			h.s.seats[i].last_roll = [4, 2, 1]
 	h._refresh()
 	await hold(0.6)
@@ -240,7 +274,75 @@ func _initialize() -> void:
 			await _still("9_win_you_win")
 		"match":
 			await _match()
+		"beat_out", "go_on", "beat_spark", "beat_arm":
+			await until(func(): return h.spark_beat, 15.0)
+			await hold(0.8)
+			await _pic("13c_beat_go_on")
+			if clip == "go_on":
+				h.btn["go_on"].pressed.emit()
+			elif clip == "beat_spark":
+				h.btn["spark_out"].pressed.emit()
+				await until(func(): return h.flash_line != "", 5.0)
+				await hold(0.3)
+				await _pic("13c_beat_spark_fired")
+			elif clip == "beat_arm":
+				h.btn["spark_out"].pressed.emit()
+				await hold(1.0)
+				await _pic("13c_beat_spark_armed")
+				h._on_window(0)
+				await until(func(): return h.flash_line != "", 5.0)
+				await hold(0.3)
+				await _pic("13c_beat_arm_aimed")
+			await until(func(): return h.s.turn != 0, 15.0)
+			await hold(1.0)
+		"spark_you":
+			await hold(0.4)
+			tap("roll")
+			await until(func(): return h.s.phase != Rules.FATE and not h.moment_busy(), 10.0)
+			if h.btn.has("settle") and not h.btn.settle.disabled:
+				tap("settle")
+			await until(func(): return h.cpu_play.cpu_sparks > 0, 10.0)
+			await until(func(): return not h.moment_busy(), 10.0)
+			await hold(0.3)
+			await _pic("13c_cpu_spark_on_you")
+			await hold(1.5)
+		"spark_cpu":
+			await until(func(): return h.cpu_play.cpu_sparks > 0, 15.0)
+			await until(func(): return not h.moment_busy(), 10.0)
+			await hold(0.1)
+			await _pic("13c_cpu_spark_on_cpu")
+			await until(func(): return h.s.turn != 0, 15.0)
+			await hold(1.0)
+		"strike_cpu", "deal_cpu":
+			var key := "strike" if clip == "strike_cpu" else "deal"
+			await hold(0.4)
+			tap("roll")
+			await until(func(): return h.s.phase != Rules.FATE and not h.moment_busy(), 10.0)
+			if h.btn.has("settle") and not h.btn.settle.disabled:
+				tap("settle")
+			await hold(0.6)
+			h._on_ability(key, 0)
+			await hold(0.8)
+			h._on_target(1)
+			await until(func(): return not h.moment_busy(), 10.0)
+			await hold(0.3)
+			await _pic("13c_%s_on_cpu_answer" % key)
+			await hold(1.5)
+		"two_people":
+			await until(func(): return h.person_choosing(), 15.0)
+			await hold(0.8)
+			await _pic("13c_two_people_card")
+			await hold(0.7)
+			h.btn["choose_points"].pressed.emit()
+			await until(func(): return h.s.turn != 1, 15.0)
+			await hold(1.0)
 	_finish()
+
+
+## Stage 13c: a still at a clip's moment when pics=1 (else nothing: the movie has it).
+func _pic(name: String) -> void:
+	if pics:
+		await _still(name)
 
 
 ## The whole match (clip=match): the CPUs play themselves; the person's turns are game/cpu.gd's moves made through the
@@ -331,7 +433,7 @@ func _process(_delta: float) -> bool:
 	shot_clock += 1
 	if h != null and is_instance_valid(h) and h.safe_bars != null:
 		h.safe_bars.visible = false   # the fake device's red unsafe zones are a debug view (the other evidence tools hide them too)
-	if frames_dir == "" or h == null or not is_instance_valid(h) or clip == "match" or clip == "stills":
+	if frames_dir == "" or h == null or not is_instance_valid(h) or clip == "match" or pics:
 		return false
 	if h.s != null:
 		var busy: bool = h.moment_busy()
@@ -348,7 +450,7 @@ func _process(_delta: float) -> bool:
 
 
 func _finish() -> void:
-	if frames_dir != "" and clip != "match":
+	if frames_dir != "" and clip != "match" and not pics:
 		var f := FileAccess.open(frames_dir + "/hints.txt", FileAccess.WRITE)
 		f.store_string("\n".join(hints) + "\n")
 		var m := FileAccess.open(frames_dir + "/moments.txt", FileAccess.WRITE)
