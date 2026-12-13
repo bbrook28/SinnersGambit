@@ -194,10 +194,9 @@ const HOWTO := [
 @export var EMBER_SIZE := 0.05      # an ember's radius, in die widths
 @export var FLARE_GLOW := 0.75      # the flare's light at its middle, at its brightest
 @export_subgroup("Pot")
-@export var POT_SQUASH := Vector2(1.14, 0.86)   # the dish as a die forms in it
+@export var POT_SQUASH := Vector2(1.14, 0.86)   # POT's number as a die forms in the pot (the dish's until Stage 12g)
 @export var POT_DIP := Vector2(0.94, 1.05)      # ... and as a die burns away from it
-@export var POT_REACT := 0.28       # the dish's squash and settle (seconds)
-@export var POT_RIM_FLASH := 0.6    # its rim lightens this much as a die forms in it, then fades back
+@export var POT_REACT := 0.28       # the squash and settle (seconds)
 ## Stage 8h (Ben's card "The pot's number: Smaller, number on top (Rec.)"): a die forming in or burning away from the dish
 ## is this share of the dish's width, inside its round rim, and drawn under "POT n". Stage 8i (Ben's card "Dim the die
 ## under it (Rec.)": small, about half the dish, and dim, so "POT n" stays clear on its own): half the dish, at
@@ -503,7 +502,7 @@ var free_head := false          # Stage 11d3: an attack went free on this draw: 
 var free_key := ""              # ... which
 var title: Label             # the page's heading: the hint line on the turn screen, the title of a page
 var text: Label              # under the score: the total on its pill or the Purgatory line (the turn screen); the instruction on a page
-var total_box: Control       # the turn screen's total row as drawn: the pill (with text in it) or the Purgatory line, or null
+var total_box: Control       # the turn screen's total as drawn: since Stage 12g the score bar's total with its › (_score_bar)
 var buttons: Control         # the page's buttons at the bottom
 var safe_l := 0.0              # the safe area's insets, in viewport units (_apply_safe): this whole screen sits inside them,
 var safe_t := 0.0              # ... and only the backgrounds and dimmers (bleeds) reach out under the status bar and home bar
@@ -3985,13 +3984,13 @@ func _effects() -> void:
 	for f in pending:
 		if f.to == "pot" and supply_changed and pot_label != null:
 			# the pot's number changes when the die has formed in it
-			pot_label.text = "POT %d" % supply_was
+			pot_label.text = str(supply_was)
 			var lbl: WeakRef = weakref(pot_label)   # a weak reference: a redraw may free the label before the die forms
 			var now: int = s.supply
-			_after(move_lands_at(), func(): if lbl.get_ref() != null: lbl.get_ref().text = "POT %d" % now)
+			_after(move_lands_at(), func(): if lbl.get_ref() != null: lbl.get_ref().text = str(now))
 	if supply_changed and pending.is_empty() and pot_chip != null and not reduce_motion:
 		_moment()
-		_bump(pot_chip)
+		_bump(pot_label)   # Stage 12g: the bar's POT number
 	var p = s.seats[s.turn]
 	if p.purgatory and s.phase == Rules.END and seen_purg != s.turn_count:
 		seen_purg = s.turn_count
@@ -4166,10 +4165,11 @@ func _move(f: Dictionary) -> void:
 			_ember(into, "form", face, blank, pw.get_ref() if pw != null else null))
 	var land_at := move_lands_at()
 	last_move_to = to
-	if str(f.from) == "pot" and pot_chip != null and not reduce_motion:
-		_pot_react(pot_chip, POT_DIP, 0.0)
-	if f.to == "pot" and pot_chip != null and not reduce_motion:
-		_pot_react(pot_chip, POT_SQUASH, POT_RIM_FLASH, land_at)
+	# Stage 12g: the dish is gone; POT's number in the bar takes the dish's squash and dip
+	if str(f.from) == "pot" and pot_label != null and not reduce_motion:
+		_pot_react(pot_label, POT_DIP)
+	if f.to == "pot" and pot_label != null and not reduce_motion:
+		_pot_react(pot_label, POT_SQUASH, land_at)
 	if not none:
 		_after(land_at, func(): if gen == page_gen: _land_fx())
 	var target_node: Control = null
@@ -4335,10 +4335,10 @@ func _keep_clear() -> Array:
 	return out
 
 
-## The pot's dish reacts to a die: squashed to shape and back with a small overshoot (POT_REACT seconds), its rim lit by
-## flash and fading back, after delay. A die landing in it squashes it (POT_SQUASH, rim lit); one leaving dips it
-## (POT_DIP). Only the look moves.
-func _pot_react(pot: Control, shape: Vector2, flash: float, delay := 0.0) -> void:
+## POT's number in the score bar reacts to a die (Stage 12g; the pot's dish did until then): squashed to shape and back
+## with a small overshoot (POT_REACT seconds), after delay. A die landing in the pot squashes it (POT_SQUASH); one
+## leaving dips it (POT_DIP). Only the look moves.
+func _pot_react(pot: Control, shape: Vector2, delay := 0.0) -> void:
 	if not is_instance_valid(pot):
 		return
 	pot.pivot_offset = pot.size / 2.0
@@ -4349,19 +4349,10 @@ func _pot_react(pot: Control, shape: Vector2, flash: float, delay := 0.0) -> voi
 		if not is_instance_valid(pot):
 			return
 		var damp: float = (1.0 - v) * cos(v * PI * 1.5)   # the shape at once, past rest, then rest
-		var sh: Vector2 = Vector2.ONE + (shape - Vector2.ONE) * damp
-		if pot is _Bowl:
-			pot.squash = sh   # drawn: its number and the die in it do not squash (Stage 8h)
-			if flash > 0.0:
-				pot.lit = flash * (1.0 - v)
-		else:
-			pot.scale = sh
+		pot.scale = Vector2.ONE + (shape - Vector2.ONE) * damp
 	var done := func() -> void:
 		if is_instance_valid(pot):
 			pot.scale = Vector2.ONE
-			if pot is _Bowl:
-				pot.squash = Vector2.ONE
-				pot.lit = 0.0
 	tw.tween_method(step, 0.0, 1.0, POT_REACT)
 	tw.tween_callback(done)
 	pot.set_meta("reacting", true)
@@ -4601,7 +4592,27 @@ const ROOM_PT := 32.0             # the felt's inner edge to the number's ink (l
 const ROOM_PILL_GAP := 16.0       # the foot of the number's ink to the top of the total's pill (in Purgatory, its line's row)
 const PURG_GAP_PT := 8.0          # PURGATORY's capitals clear of the Purgatory line's ink and of the dice, at least (not Ben's figure: handoff question)
 const DIE_FLOOR := 40.0           # dice under this on a roomy table: the number drops to 40 first (Ben's order: dice, then the number)
-const CARD_H := 44.0              # a choice card's height (it takes the pill's place)
+const CARD_H := 44.0              # a choice card's height (the band's row)
+## Stage 12g (Ben, after 12f-1, of the 12e score bar: "look at the picture. we already had it, just needed centered
+## text"): the score bar at the top of the felt, POT · THIS TURN · TOTAL ›, built as the 12e mockup drew it
+## (scratch/stage12e/mock.gd _mock_table), in place of the big number, the total's pill and POT's ring. In each section
+## its label and its value are centered across the section; the total is centered and the › sits to its right in the
+## room left over, so it does not push the total off center.
+const BAR_PAD := 12.0             # the bar from the felt's inner edge (left, top, right)
+const BAR_LABEL_TOP := 8.0        # the labels' row: from the bar's top, 16 tall
+const BAR_LABEL_H := 16.0
+const BAR_VALUE_H := 60.0         # the values' row under it (the number at 56 in it)
+const BAR_FOOT := 6.0             # under the values' row
+const BAR_H := BAR_LABEL_TOP + BAR_LABEL_H + BAR_VALUE_H + BAR_FOOT   # 90
+const BAR_POT_W := 64.0           # POT's section; TOTAL's is BAR_TOTAL_W; THIS TURN has the rest
+const BAR_TOTAL_W := 98.0
+const BAR_LABEL_PT := 13.0        # the labels, Cinzel Bold in label ink
+const BAR_SIDE_PT := 20.0         # POT's and TOTAL's values, Cinzel Bold
+const BAR_ARROW_GAP := 4.0        # the › at least this far from the total's ink and from the section's right edge
+## The tight table (the SE's; not a supported size): the same bar, shorter (its number is SCORE_TIGHT, 40)
+const BAR_VALUE_TIGHT := 44.0
+const BAR_FOOT_TIGHT := 2.0
+const BAR_LABEL_TOP_TIGHT := 4.0
 const CARD_INSET_PT := 16.0       # a choice card's band from the felt's sides (11d2's inset: the card needs the width)
 ## Where a text's ink sits in its row, layout points, so the felt's gaps are set between the letters and not between
 ## their line boxes. Measured on screen (tools/header_shots.gd, header_boxes.py): Cinzel Bold's and EB Garamond's own
@@ -4976,86 +4987,80 @@ func _frames() -> Dictionary:
 	return f
 
 
-## The roomy table (Stage 11d2b; Ben, after 11d2: "do you not feel that this is far too cramped?", and the figures in
-## build/main_screen/MAIN_SCREEN_STAGES.md, "After 11d2"). Fixed figures, minimums, measured on the drawn ink by
-## tests/stage11d2b_room_test.gd: 32 from the felt's inner edge (the rim's inner edge) to the big number's ink (left and
-## top), 16 from its ink to the total's pill, POT's ring 32 in from the top and right with its middle level with the
-## number's, the dice 32 from the left and the bottom. The pot keeps its 56, so its middle sets the number's: the number's
-## ink starts ROOM_PT + (pot - ink) / 2 down (38.7 for the 56 number), more than 32, never less.
-## What gives way where a table is short (Ben's order: "shrink the dice first (keep five dice on one row), then the big
-## number's size"): the die is the largest that keeps five across, PURGATORY clear of the Purgatory line and the dice by
-## PURG_GAP_PT, and a choice card (in the pill's place) clear of the dice; under DIE_FLOOR the number drops to 40 and the
-## dice are worked out again. At 2 and 3 players the iPhone's table is 245.5 tall: there the number is 40 and the dice
-## are under the floor (build/main_screen/handoff_stage_11d2b.md says by how much).
+## The roomy table. Stage 11d2b's figures (Ben, after 11d2: "do you not feel that this is far too cramped?"; the
+## figures in build/main_screen/MAIN_SCREEN_STAGES.md, "After 11d2"), minimums measured on the drawn ink by
+## tests/stage11d2b_room_test.gd: the dice 32 from the felt's inner edge (left and right: the row is centered, Stage 12g)
+## and from its bottom. Since Stage 12g the number, its total and POT are in the score bar (BAR_*), BAR_PAD in from the
+## felt's inner edge at its top; under it the band (a choice card, PURGATORY, FINAL ROUND, the Master) down to the dice.
+## The height past what the bar, the band's least (_room_mid_need) and the dice need (_room_need) is shared as the 12e
+## mockup shared it: two thirds to the band, one third under the dice.
+## What gives way where a table is short: the die (the largest that keeps five across, at most DIE_MAX, and the band's
+## least above it). The bar keeps its size.
 func _room_frames(f: Dictionary, tw: float, th: float) -> void:
-	# antialiasing lights a pixel past an outline (the ring's, a glyph's, a die face's filtered edge), and where a frame
-	# falls between pixels (the Max: 3.36 pixels a point) that pixel is one further out: every figure is kept two pixels
-	# clear, so the drawn ink meets the figure on every screen scale (tests/stage11d2b_room_test.gd measures it)
+	# antialiasing lights a pixel past an outline (a glyph's, a die face's filtered edge), and where a frame falls between
+	# pixels (the Max: 3.36 pixels a point) that pixel is one further out: every figure is kept two pixels clear, so the
+	# drawn ink meets the figure on every screen scale (tests/stage11d2b_room_test.gd measures it)
 	var aa: float = 2.0 / pt_k
 	var e: float = RIM_PT + ROOM_PT + aa   # the figure's 32 from the felt's inner edge, from the table's own edge
-	var pot := 56.0
-	# Stage 11g (Ben's card after 11f, "Even spacing (Rec.)"): the height past what the pieces at full size and the 11d2b
-	# figures need (_room_need) is shared in thirds: above the number and POT, between the pill's row and the dice, below
-	# the dice. The sizes stay (number 56, dice as five across allow, POT 56); the middle third is what is left once the
-	# other two are placed, as the dice keep their size. A table with no spare is as in 11d2b.
-	var third: float = maxf(0.0, th - _room_need(tw)) / 3.0
-	f.room_third = third
-	var bottom: float = th - e - third   # the dice's foot
-	var row_w: float = tw - 2.0 * e
-	var across: float = floorf((row_w - 4.0 * 8.0) / 5.0)
-	var cap_ink: Array = _purg_cap_ink()
-	var line_ink: Array = _purg_line_ink()
-	for sp in [SCORE_ROOMY, SCORE_TIGHT]:
-		var ink: Array = _number_ink(sp)
-		var ink_top: float = e + third + maxf(0.0, (pot - float(ink[1])) / 2.0)
-		var mid: float = ink_top + float(ink[1]) / 2.0
-		var pill_top: float = ink_top + float(ink[1]) + ROOM_PILL_GAP + aa
-		var line_foot: float = pill_top + float(line_ink[0]) + float(line_ink[1])
-		var by_purg: float = bottom - line_foot - 2.0 * (PURG_GAP_PT + aa) - float(cap_ink[1])
-		var by_card: float = bottom - pill_top - CARD_H - BAND_DICE_GAP
-		var die: float = floorf(minf(minf(across, DIE_MAX), minf(by_purg, by_card)))
-		var bw: float = tw - e - pot - BLOCK_POT_GAP - e
-		f.score_pt = sp
-		f.die = die
-		f.t_score = Rect2(e, ink_top - float(ink[0]), bw, sp + 4.0)   # x: where the ink starts (_table_v2 takes off the first glyph's bearing)
-		f.t_from = Rect2(e, pill_top, bw, TOTAL_ROW)
-		f.t_pot = Rect2(tw - e - pot, mid - pot / 2.0, pot, pot)
-		f.t_dice = Rect2(e, bottom - die, row_w, die)
-		# a choice card takes the pill's place (the pill is off and hidden meanwhile); it is not one of the figures and
-		# needs the felt's width (Strike's is 294 wide, the 32 figures leave 278), so its band keeps 11d2's 16 inset
-		f.t_band = Rect2(RIM_PT + CARD_INSET_PT, pill_top, tw - 2.0 * (RIM_PT + CARD_INSET_PT), CARD_H)
-		if die >= DIE_FLOOR:
-			break
+	var spare: float = maxf(0.0, th - _room_need(tw))
+	f.room_third = spare / 3.0
+	var bar := Rect2(RIM_PT + BAR_PAD, RIM_PT + BAR_PAD, tw - 2.0 * (RIM_PT + BAR_PAD), BAR_H)
+	var bottom: float = th - e - spare / 3.0   # the dice's foot
+	var across: float = floorf((tw - 2.0 * e - 4.0 * 8.0) / 5.0)
+	var die: float = floorf(minf(minf(across, DIE_MAX), bottom - bar.end.y - _room_mid_need()))
+	f.score_pt = SCORE_ROOMY
+	f.die = die
+	_bar_frames(f, bar, BAR_LABEL_TOP, BAR_VALUE_H)
+	f.t_dice = Rect2(e, bottom - die, tw - 2.0 * e, die)
+	_band_frames(f, tw, RIM_PT + CARD_INSET_PT)
 	if f.die < 24.0:
-		push_error("layout: a roomy table of %.1f leaves dice of %.0f at the 11d2b figures" % [th, f.die])
+		push_error("layout: a roomy table of %.1f leaves dice of %.0f under the score bar" % [th, f.die])
 
 
-## The table height a roomy table of width tw needs for the 4-player board (Ben's card after 11d2b, "Shorter windows
-## (Rec.)"): the number at SCORE_ROOMY and the die as big as five across allow (at most DIE_MAX), with every 11d2b figure,
-## PURGATORY PURG_GAP_PT clear of its line and the dice, and a choice card clear of the dice. The same sums as
-## _room_frames, solved for the table's height, so the two cannot drift apart (tests/stage11d2b_room_test.gd checks the
-## outcome: number 56, dice 49 at 2, 3 and 4 players on the iPhones).
+## The score bar's frames (table points): the bar, its three sections (t_pot, t_score: THIS TURN, t_total), and in each
+## the label's row and the value's row (t_*_label, t_score is the number's row). t_from is the total's value row (the
+## name the 11d2 pill's row had: the reveal and the moments read it).
+func _bar_frames(f: Dictionary, bar: Rect2, label_top: float, value_h: float) -> void:
+	var mid_w: float = bar.size.x - BAR_POT_W - BAR_TOTAL_W
+	var vy: float = bar.position.y + label_top + BAR_LABEL_H
+	f.t_bar = bar
+	f.t_pot = Rect2(bar.position.x, bar.position.y, BAR_POT_W, bar.size.y)
+	f.t_mid_sec = Rect2(bar.position.x + BAR_POT_W, bar.position.y, mid_w, bar.size.y)
+	f.t_total = Rect2(bar.end.x - BAR_TOTAL_W, bar.position.y, BAR_TOTAL_W, bar.size.y)
+	f.t_score = Rect2(f.t_mid_sec.position.x, vy, mid_w, value_h)
+	f.t_from = Rect2(f.t_total.position.x, vy, BAR_TOTAL_W, value_h)
+	f.t_pot_value = Rect2(bar.position.x, vy, BAR_POT_W, value_h)
+	f.t_label_y = bar.position.y + label_top
+
+
+## The band (table points): t_mid, everything between the bar's foot and the dice's top across the felt; t_band, a
+## choice card's CARD_H row centered in it, x in from the table's edge.
+func _band_frames(f: Dictionary, tw: float, x: float) -> void:
+	var top: float = (f.t_bar as Rect2).end.y
+	f.t_mid = Rect2(x, top, tw - 2.0 * x, (f.t_dice as Rect2).position.y - top)
+	f.t_band = Rect2(x, top + (f.t_mid.size.y - CARD_H) / 2.0, tw - 2.0 * x, CARD_H)
+
+
+## The table height a roomy table of width tw needs: the bar, the band's least (_room_mid_need) and the die as big as
+## five across allow (at most DIE_MAX), 32 (and antialiasing's two pixels) from the felt's bottom. The same sums as
+## _room_frames, solved for the table's height, so the two cannot drift apart. _frames gives the windows' height to the
+## table where it is shorter than this (Ben's card after 11d2b, "Shorter windows (Rec.)").
 func _room_need(tw: float) -> float:
 	var aa: float = 2.0 / pt_k
 	var e: float = RIM_PT + ROOM_PT + aa
-	var pot := 56.0
 	var across: float = floorf((tw - 2.0 * e - 4.0 * 8.0) / 5.0)
 	var die: float = minf(across, DIE_MAX)
-	var ink: Array = _number_ink(SCORE_ROOMY)
-	var ink_top: float = e + maxf(0.0, (pot - float(ink[1])) / 2.0)
-	var pill_top: float = ink_top + float(ink[1]) + ROOM_PILL_GAP + aa
 	# 0.01 over, so _room_frames' floorf lands on the die and not one under it
-	return pill_top + _room_mid_need() + die + e + 0.01
+	return RIM_PT + BAR_PAD + BAR_H + _room_mid_need() + die + e + 0.01
 
 
-## The least height from the top of the pill's row to the top of the dice on a roomy table (Stage 11g's middle third
-## comes on top of it): PURGATORY PURG_GAP_PT clear of the Purgatory line's ink and of the dice, or a choice card clear
-## of the dice, whichever needs more.
+## The band's least height (from the bar's foot to the dice's top): a band card (Stage 12f: its label line, its gap and
+## its row of tiles) BAND_DICE_GAP clear of the bar and of the dice, or PURGATORY's capitals PURG_GAP_PT clear of both,
+## whichever needs more.
 func _room_mid_need() -> float:
 	var aa: float = 2.0 / pt_k
-	var line_ink: Array = _purg_line_ink()
-	var by_purg: float = float(line_ink[0]) + float(line_ink[1]) + 2.0 * (PURG_GAP_PT + aa) + float(_purg_cap_ink()[1])
-	var by_card: float = CARD_H + BAND_DICE_GAP
+	var by_purg: float = 2.0 * (PURG_GAP_PT + aa) + float(_purg_cap_ink()[1])
+	var by_card: float = BAND_LABEL_H + BAND_GAP + CARD_H + 2.0 * BAND_DICE_GAP
 	return maxf(by_purg, by_card)
 
 
@@ -5112,26 +5117,22 @@ func _text_ink(base: Font, trims: Array, size_pt: float, row_pt: float, chars: S
 	return [(base_y + y0) / pt_k, (y1 - y0) / pt_k]
 
 
-## The tight table (the SE's short one; the SE is not a supported size): as Stage 11d2 left it.
+## The tight table (the SE's short one; the SE is not a supported size): the score bar shorter (its number SCORE_TIGHT),
+## the band, the dice at the foot. The die gives way where the table is short.
 func _tight_frames(f: Dictionary, tw: float, th: float) -> void:
 	var pad: float = RIM_TIGHT_PT + INSET_TIGHT_PT
-	var pot := 48.0
-	var base_die := 48.0
 	var iw: float = tw - 2.0 * pad
 	f.score_pt = SCORE_TIGHT
-	var s_ink: Array = SCORE_INK[int(f.score_pt)]
-	var sc_h: float = f.score_pt + 4.0
-	# the score's digits start at the inset, as the pot does, the total's row beside it; the band is 2 under the pot
-	f.t_score = Rect2(pad, pad - float(s_ink[0]), 120, sc_h)
-	f.t_from = Rect2(pad + 128.0, pad - float(s_ink[0]) + (sc_h - TOTAL_ROW) / 2.0, iw - 128.0 - pot - 8.0, TOTAL_ROW)
-	f.t_band = Rect2(pad, pad + pot + 2.0, iw, 44)
-	# the dice grow into the table's free height (4 of it kept under the band), at most DIE_MAX, never smaller than the
-	# table's base size, except that five across always fit inside the inset
-	var free: float = th - pad - f.t_band.end.y - base_die
+	var bar := Rect2(pad, pad, iw, BAR_LABEL_TOP_TIGHT + BAR_LABEL_H + BAR_VALUE_TIGHT + BAR_FOOT_TIGHT)
+	_bar_frames(f, bar, BAR_LABEL_TOP_TIGHT, BAR_VALUE_TIGHT)
+	# the dice: the largest that leaves the band its least and keeps five across, at most DIE_MAX
 	var across: float = floorf((iw - 4.0 * 8.0) / 5.0)
-	f.die = minf(across, floorf(maxf(base_die, minf(DIE_MAX, base_die + maxf(0.0, free - 4.0)))))
-	f.t_pot = Rect2(tw - pad - pot, pad, pot, pot)
+	var room: float = th - pad - bar.end.y - (CARD_H + 2.0 * BAND_DICE_GAP)
+	f.die = floorf(minf(minf(across, DIE_MAX), room))
 	f.t_dice = Rect2(pad, th - pad - f.die, iw, f.die)
+	_band_frames(f, tw, pad)
+	if f.die < 24.0:
+		push_error("layout: a tight table of %.1f leaves dice of %.0f under the score bar" % [th, f.die])
 
 
 ## A full-screen layer of the turn screen; it takes no taps itself.
@@ -5218,9 +5219,7 @@ func _page_turn() -> void:
 	# Strike's or Deal's choice, or Jealous Grasp's copies: a card on the table, in the chooser's seat colour
 	var card := _table_card()
 	if card != null:
-		_place_card(card_layer, card)   # Stage 12f: a card up, on the cards layer   # an ability is armed, so the total's pill is off (_table_v2)
-		if lay.roomy and total_box != null and is_instance_valid(total_box):
-			total_box.visible = false   # the card is in the pill's place (Stage 11d2b, _room_frames)
+		_place_card(card_layer, card)   # Stage 12f: a card up, on the cards layer (Stage 12g: in the band, the bar in view)
 	# the one instruction: the hint line
 	title = _garamond_label("", 16, BONE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -6508,32 +6507,26 @@ func _table_v2(i: int) -> Control:
 		master_rise = _master_node(mk)
 		_put(t, master_rise, _master_rect())   # first on the felt: every word on the table is drawn over him
 	# no name line since Stage 11d2 (the lit window and the strip's "Your turn" say whose turn it is)
-	# Stage 11d2, the cleaner board: the big number (warm bone, flat: leaf is for headings), under it the new total on a
-	# small pewter pill that opens the ledger card, POT and the dice. The number is the turn's total change after the roll
-	# (Stage 11a, Ben's card "The turn's total change (Rec.)": +90 after the roll, +180 after Feast, +130 after a die
-	# bought; the ledger card keeps each step), your points before it (Ben's card "Points alone (Rec.)": no line), 0 after
-	# a fall with "740, no score this turn" in red where the total goes (no pill, no tap)
+	# Stage 12g: the score bar (_score_bar): POT, THIS TURN (the turn's total change after the roll, Stage 11a's "The
+	# turn's total change (Rec.)"; before it, POINTS and the player's points) and TOTAL with its › (it opens the ledger
+	# card). In Purgatory THIS TURN is 0 and the total is red, with no › (nothing changes a player's points after a roll in
+	# Purgatory, so there is no ledger); before the roll TOTAL shows a dash.
 	var big := str(p.points)
-	var big_col := Kit.ink("score")
 	var line := ""
-	var with_total := false
+	var rolled := false
 	if s.phase == Rules.FATE or s.phase == Rules.SWAP:
 		pass
 	elif p.purgatory:
-		# nothing changes a player's points after a roll in Purgatory (no buy, no ability), so there is no ledger
 		big = "0"
-		line = "%d, no score this turn" % roll_before
+		line = str(p.points)
+		rolled = true
 	else:
 		big = _sgn(p.points - roll_before)
 		line = str(p.points)
-		with_total = true
-	var score := _cinzel_label(big, float(lay.score_pt), big_col, true)
-	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	score.set_meta("score", true)
-	var sr: Rect2 = lay.t_score
-	if lay.roomy:
-		sr.position.x -= _ink_left(score.get_theme_font("font"), big, fpx(lay.score_pt)) / pt_k   # the ink, not the label's box, on the figure (Stage 11d2b)
-	_put(t, score, sr)
+		rolled = true
+	var with_total: bool = rolled and not p.purgatory
+	var tappable: bool = with_total and i == s.turn and act.is_empty() and not felt_target
+	var score: Label = _score_bar(t, big, line, rolled, p.purgatory, tappable)
 	if with_total and i == s.turn:
 		# a change after the roll (Feast, a die bought, an ability's cost or gain) counts from what was shown to the new
 		# total change, as it happens (Stage 11a); the roll's own count is _count_score's (the turn's first showing here)
@@ -6542,42 +6535,9 @@ func _table_v2(i: int) -> Control:
 			_count_change(score, big_seen, now_big)
 		big_turn = s.turn_count
 		big_seen = now_big
-	if cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x > px(sr.size.x) + 0.5:
-		push_error("the table: the score '%s' is wider than its %.0f pt box" % [big, sr.size.x])
-	# the total's row: the pill (with_total: the turn after a roll), or the Purgatory line, or nothing (before the roll)
-	var fr: Rect2 = lay.t_from
-	var tappable: bool = with_total and i == s.turn and act.is_empty() and not felt_target
-	total_box = null
-	text = _garamond_label(line + (TOTAL_TAP if with_total else ""), TOTAL_PT, DANGER if p.purgatory else BONE)
-	text.autowrap_mode = TextServer.AUTOWRAP_OFF
-	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	text.set_meta("from_line", true)
-	if with_total:
-		# the pill hugs its words; while an ability is armed or a card is up it is off (the kit's off look) and takes no tap
-		var w: float = ceilf(garamond.get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(TOTAL_PT)).x / pt_k) + 2.0 * TOTAL_PAD
-		var pill := Panel.new()
-		pill.name = "TotalPill"
-		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		Kit.panel(pill, "pill_pewter", Vector2.ZERO, null, 1.0, Color.WHITE if tappable else Color(1, 1, 1, Kit.OFF))
-		pill.set_meta("total_pill", true)
-		pill.set_meta("off", not tappable)
-		_put(t, pill, Rect2(fr.position, Vector2(minf(w, fr.size.x), fr.size.y)))
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		if not tappable:
-			text.modulate.a = Kit.OFF
-		_put(pill, text, Rect2(Vector2.ZERO, Vector2(minf(w, fr.size.x), fr.size.y)))
-		total_box = pill
-		if w > fr.size.x + 0.5:
-			push_error("the table: the total '%s' is wider than its %.0f pt row" % [text.text, fr.size.x])
-	else:
-		text.visible = line != ""
-		_put(t, text, fr)
-		total_box = text
-		if garamond.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(TOTAL_PT)).x > px(fr.size.x) + 0.5:
-			push_error("the table: '%s' is wider than its %.0f pt row" % [line, fr.size.x])
 	if tappable:
-		# the tap area: the number and the pill together, 44 or more tall (Ben's card: "opened by a tap on the number or
-		# total (it must look tappable)")
+		# the tap area: TOTAL's whole section, 44 or more each way (Ben's card in 11d2: "opened by a tap on the number or
+		# total (it must look tappable)"; Stage 12g: the total's section with its ›)
 		var tb := Button.new()
 		tb.focus_mode = Control.FOCUS_NONE
 		_flat(tb)
@@ -6585,43 +6545,28 @@ func _table_v2(i: int) -> Control:
 		tb.set_meta("key", "ledger_open")
 		tb.set_meta("words", "This turn, line by line")
 		btn["ledger_open"] = tb
-		var tw_: float = maxf(cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x / pt_k, total_box.size.x / pt_k)
-		_put(t, tb, Rect2(sr.position, Vector2(maxf(44.0, tw_), fr.end.y - sr.position.y)))
+		var tr: Rect2 = lay.t_total
+		_put(t, tb, Rect2(tr.position, Vector2(maxf(44.0, tr.size.x), maxf(44.0, tr.size.y))))
 	banner = null
 	if p.purgatory and s.phase == Rules.END:
 		banner = _cinzel_label("PURGATORY", 40, DANGER, true)
 		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		Kit.gilt(banner, true)   # engraved in red
+		# placed by its ink from the outlines (Stage 11d3: _purg_cap_ink): its capitals midway between the bar's foot and
+		# the dice (Stage 12g: the band)
 		var br: Rect2 = lay.t_band
-		if lay.roomy:
-			# placed by its ink from the outlines (Stage 11d2; Stage 11d3: _purg_cap_ink): its capitals midway between the Purgatory line's ink and the dice
-			var line_ink: Array = _purg_line_ink()
-			var cap_ink: Array = _purg_cap_ink()
-			var above: float = fr.position.y + float(line_ink[0]) + float(line_ink[1])
-			var mid: float = (above + lay.t_dice.position.y) / 2.0
-			br.position.y = mid - float(cap_ink[1]) / 2.0 - float(cap_ink[0])
+		var cap_ink: Array = _purg_cap_ink()
+		br.position.y = (lay.t_mid as Rect2).get_center().y - float(cap_ink[1]) / 2.0 - float(cap_ink[0])
 		_put(t, banner, br)
 	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and the line under it fade as he rises
 	# and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in front of
 	# him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still and
-	# headless he is not on the table at all.
+	# headless he is not on the table at all. Stage 12g: the number and the total are the bar's; he stands in the band
+	# under it (_master_rect), so they fade as Ben's card says although he no longer stands behind them.
 	if master_rise != null:
-		master_rise.hides = [score, total_box]
+		master_rise.hides = [score] + _total_words()
 		master_rise.pose()
-	# the pot: the spare dice, an object dice fly to and from
-	var pot := _Bowl.new()   # a round dish, drawn: not one more box on the table
-	pot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pot.fill = Color(BG, 0.55)
-	pot.rim = TABLE_RIM.lightened(0.25)
-	pot.width = px(1.5)
-	pot.set_meta("key", "pot")
-	_put(t, pot, lay.t_pot)
-	pot_label = _cinzel_label("POT %d" % s.supply, 13, Kit.ink("plate"), true)
-	pot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_put(pot, pot_label, Rect2(Vector2.ZERO, lay.t_pot.size))
-	pot_chip = pot
 	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
 	var faces: Array = []
 	var empty := 0
@@ -6786,6 +6731,144 @@ func _table_v2(i: int) -> Control:
 	panels[i].table = t
 	later.append(_pop_dice.bind(i, faces if s.phase != Rules.FATE else [], flow))
 	return t
+
+
+## Stage 12g: the score bar on the felt (lay.t_bar, _bar_frames), built as the 12e mockup drew it: inset_wood in a muted
+## rim, three sections with a hairline between them, in each its label (Cinzel Bold BAR_LABEL_PT, label ink) and its
+## value centered across the section by their ink (_center_ink). Sets score_label (THIS TURN's number), text and
+## total_box (the total and its ›, which the reveal fades in at its punch), pot_chip (POT's section: a die forms in or
+## burns away from the pot there, under its words) and pot_label (POT's number). Returns the number.
+func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool, tappable: bool) -> Label:
+	var b0: Vector2 = (lay.t_bar as Rect2).position
+	var bar := Panel.new()
+	bar.name = "ScoreBar"
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(bar, "inset_wood", Vector2.ZERO, Color(Kit.MUTED, 0.8), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	bar.set_meta("score_bar", true)
+	_put(t, bar, lay.t_bar)
+	score_bar = bar
+	var bh: float = (lay.t_bar as Rect2).size.y
+	for x in [(lay.t_mid_sec as Rect2).position.x, (lay.t_total as Rect2).position.x]:
+		var rule := ColorRect.new()   # the hairline between two sections
+		rule.color = Color(Kit.MUTED, 0.45)
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rule.set_meta("bar_rule", true)
+		_put(bar, rule, Rect2(Vector2(x - b0.x, 10.0), Vector2(maxf(1.0, pt_k * 0.5) / pt_k, bh - 20.0)))
+	var label_y: float = float(lay.t_label_y) - b0.y
+	var sections := [[lay.t_pot, "POT"], [lay.t_mid_sec, "THIS TURN" if rolled else "POINTS"], [lay.t_total, "TOTAL"]]
+	var hosts: Array = []
+	for sec in sections:
+		var r: Rect2 = sec[0]
+		var host := Control.new()   # the section: its words are its children
+		host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_put(bar, host, Rect2(r.position - b0, r.size))
+		var lab := _cinzel_label(sec[1], BAR_LABEL_PT, Kit.ink("label"), true)
+		lab.set_meta("bar_label", sec[1])
+		_bar_text(host, lab, Rect2(0.0, label_y, r.size.x, BAR_LABEL_H))
+		hosts.append(host)
+	var vy: float = (lay.t_score as Rect2).position.y - b0.y
+	var vh: float = (lay.t_score as Rect2).size.y
+	# POT
+	var pot: Control = hosts[0]
+	pot.name = "pot"
+	pot.set_meta("key", "pot")
+	pot_label = _cinzel_label(str(s.supply), BAR_SIDE_PT, Kit.ink("plate"), true)
+	pot_label.set_meta("pot_value", true)
+	_bar_text(pot, pot_label, Rect2(0.0, vy, BAR_POT_W, vh))
+	pot_chip = pot
+	# THIS TURN: the number
+	var mid: Control = hosts[1]
+	var mw: float = (lay.t_mid_sec as Rect2).size.x
+	var score := _cinzel_label(big, float(lay.score_pt), Kit.ink("score"), true)
+	score.set_meta("score", true)
+	_bar_text(mid, score, Rect2(0.0, vy, mw, vh))
+	if cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x > px(mw) + 0.5:
+		push_error("the table: the score '%s' is wider than its %.0f pt section" % [big, mw])
+	# TOTAL: the total centered, its › to its right in the room left over; a dash before the roll
+	var tot: Control = hosts[2]
+	var tv := Control.new()   # the total's value row: the total and its ›
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tv.set_meta("total_value", true)
+	_put(tot, tv, Rect2(0.0, vy, BAR_TOTAL_W, vh))
+	text = _cinzel_label(line if rolled else "–", BAR_SIDE_PT, DANGER if purg else (Kit.ink("plate") if rolled else MUTED), true)
+	text.set_meta("from_line", true)
+	_bar_text(tv, text, Rect2(0.0, 0.0, BAR_TOTAL_W, vh))
+	total_box = tv
+	total_arrow = null
+	if rolled and not purg:
+		var arrow := _cinzel_label(TOTAL_TAP.strip_edges(), BAR_SIDE_PT, MUTED, true)
+		arrow.set_meta("total_arrow", true)
+		total_arrow = arrow
+		arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var span: Vector3 = _ink_span(text.get_theme_font("font"), text.text, fpx(BAR_SIDE_PT))
+		var aspan: Vector3 = _ink_span(arrow.get_theme_font("font"), arrow.text, fpx(BAR_SIDE_PT))
+		var ink_right: float = (px(BAR_TOTAL_W) + (span.y - span.x)) / 2.0   # the total's ink is centered: its right edge
+		# the › centered in the room from the total's ink to BAR_ARROW_GAP short of the section's right edge
+		var room_mid: float = (ink_right + px(BAR_TOTAL_W - BAR_ARROW_GAP)) / 2.0
+		var ax: float = room_mid - (aspan.x + aspan.y) / 2.0   # the label's left, so its ink's middle is there
+		_put(tv, arrow, Rect2(Vector2(ax / pt_k, 0.0), Vector2(aspan.z / pt_k + 1.0, vh)))
+		arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if ax + aspan.x < ink_right + px(BAR_ARROW_GAP) - 0.5:
+			push_error("the table: the total '%s' and its › are wider than TOTAL's %.0f pt section" % [text.text, BAR_TOTAL_W])
+		if not tappable:
+			arrow.modulate.a = Kit.OFF   # an ability armed or a card up: the › is off (the ledger takes no tap meanwhile)
+	return score
+
+
+var score_bar: Control   # Stage 12g: the score bar (the tests read it)
+var total_arrow: Label   # Stage 12g: the › beside the total, or null
+
+
+## The total's own words in the score bar (the total and its ›): what fades with the big number while the Master or a
+## moment's words are up (their self_modulate: a container's would not reach them).
+func _total_words() -> Array:
+	return [text, total_arrow].filter(func(n): return n != null and is_instance_valid(n))
+
+
+## A label in a bar section's row: centered across it by its ink (_center_ink), and in its row's height.
+func _bar_text(host: Control, l: Label, r: Rect2) -> void:
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(host, l, r)
+	_center_ink(l)
+
+
+## A centered label's ink centered in its box: Godot centers the line's advance, so a glyph's side bearings put the ink
+## off center by half their difference; the label is moved by that much (from its text now; a number that counts keeps
+## its final text's offset, the digits' bearings being alike). Stage 12g (Ben: "just needed centered text").
+func _center_ink(l: Label) -> void:
+	var sp: Vector3 = _ink_span(l.get_theme_font("font"), l.text, l.get_theme_font_size("font_size"))
+	if sp.z <= 0.0:
+		return
+	var off: float = sp.z / 2.0 - (sp.x + sp.y) / 2.0   # the advance's middle less the ink's middle
+	l.position.x += off
+	l.set_meta("ink_off", off)
+
+
+## A text's ink across its line, pixels from the pen's start: x its left, y its right, z the line's advance (Vector3.ZERO
+## if the font gives no outlines). From the glyphs' outlines, as _ink_left.
+func _ink_span(font: Font, txt: String, size_px: int) -> Vector3:
+	if txt == "" or font == null:
+		return Vector3.ZERO
+	var tl := TextLine.new()
+	tl.add_string(txt, font, size_px)
+	var ts := TextServerManager.get_primary_interface()
+	var x0 := INF
+	var x1 := -INF
+	var pen := 0.0
+	for g in ts.shaped_text_get_glyphs(tl.get_rid()):
+		var c: Dictionary = ts.font_get_glyph_contours(g.font_rid, g.font_size, g.index)
+		var ox: float = pen + float(g.get("offset", Vector2.ZERO).x)
+		for q in c.get("points", PackedVector3Array()):
+			x0 = minf(x0, ox + q.x)
+			x1 = maxf(x1, ox + q.x)
+		pen += float(g.get("advance", 0.0)) * int(g.get("repeat", 1))
+	if x0 == INF:
+		push_error("the table: no outlines for '%s'; it is centered by its box" % txt)
+		return Vector3.ZERO
+	return Vector3(x0, x1, pen)
 
 
 ## Dice with pips (v2): a scoring die (4 to 6) bone with dark pips; 1 to 3 outlined with muted pips; an unrolled die an
@@ -7632,7 +7715,7 @@ func _table_card() -> Control:
 	_fit_name(hl, 13, px(band.size.x))
 	if band.size.y >= BAND_LABEL_H + BAND_GAP + CARD_H:
 		card.add_child(hl)
-	else:
+	elif lay.roomy:   # a tight table (the SE's, not a supported size) drops it: its band is the tiles' row (_tight_frames)
 		push_error("the band card's label line does not fit above its tiles (%.1f pt of %.1f)" % [band.size.y, BAND_LABEL_H + BAND_GAP + CARD_H])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", px(8))
@@ -7705,15 +7788,25 @@ func _table_card() -> Control:
 	return card
 
 
-## Stage 12f: the band card's frame, layout points on the page: across the felt BAND_CARD_IN in from its inner edge, from
-## the band's top down to BAND_DICE_GAP above the dice (at most a label line, its gap and a row of tiles).
+## Stage 12f: the band card's frame, layout points on the page: across the felt BAND_CARD_IN in from its inner edge, a
+## label line, its gap and a row of tiles tall at most. Stage 12g: centered in the band between the score bar and the
+## dice, BAND_DICE_GAP clear of both, the label line dropped first where the band is shorter.
 func _band_rect() -> Rect2:
 	var tbl: Rect2 = lay.table
 	var x0: float = RIM_PT + BAND_CARD_IN if lay.roomy else lay.t_band.position.x   # a tight table: its band as it is
-	var top: float = lay.t_band.position.y
-	var room: float = lay.t_dice.position.y - BAND_DICE_GAP - top
-	var h: float = minf(BAND_LABEL_H + BAND_GAP + CARD_H, room)
-	return Rect2(tbl.position + Vector2(x0, top), Vector2(tbl.size.x - 2.0 * x0, maxf(h, CARD_H)))
+	var mid: Rect2 = lay.t_mid
+	var room: float = mid.size.y - 2.0 * BAND_DICE_GAP
+	var h: float = maxf(minf(BAND_LABEL_H + BAND_GAP + CARD_H, room), CARD_H)
+	return Rect2(tbl.position + Vector2(x0, mid.get_center().y - h / 2.0), Vector2(tbl.size.x - 2.0 * x0, h))
+
+
+## Stage 12g: where Hubris's card and the target cards start (page points): BAND_DICE_GAP under the score bar, so the bar
+## stays in view over them. On a tight table (the SE's, not a supported size) the bar's own top: under it a target card of
+## three rows does not fit (188 pt of 147), and the call after 12f was that the SE's big card may start higher.
+func _under_bar() -> float:
+	if not lay.roomy:
+		return lay.table.position.y + (lay.t_bar as Rect2).position.y
+	return lay.table.position.y + (lay.t_bar as Rect2).end.y + BAND_DICE_GAP
 
 
 ## Cancel's width on a band card (pixels): its word at 13 with room for the pill's ends, never under 64 points.
@@ -7776,29 +7869,6 @@ func pt(n: float) -> float:
 	return n * pt_k
 
 
-## The pot: a round dish (fill and rim), drawn.
-class _Bowl extends Control:
-	var fill := Color.BLACK
-	var rim := Color.WHITE
-	var width := 1.0
-	var lit := 0.0:   # Stage 8: its rim lit as a die lands in it, 0 to 1 (_pot_react)
-		set(v):
-			lit = v
-			queue_redraw()
-	## Stage 8h: the dish's squash, drawn (_pot_react), not the node's scale: the die forming in it and "POT n" are its
-	## children and keep their size and place while it squashes.
-	var squash := Vector2.ONE:
-		set(v):
-			squash = v
-			queue_redraw()
-	func _draw() -> void:
-		var r: float = minf(size.x, size.y) / 2.0
-		draw_set_transform(size / 2.0, 0.0, squash)
-		draw_circle(Vector2.ZERO, r, fill, true, -1.0, true)
-		draw_arc(Vector2.ZERO, r - width / 2.0, 0.0, TAU, 48, rim.lerp(Color(1.0, 0.92, 0.78), clampf(lit, 0.0, 1.0)), width * (1.0 + lit), true)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
 ## Outlined or filled shapes drawn under a node, by kind (the tests and the captures count them): die, plate, box (every
 ## other rounded rectangle or painted kit piece: tokens, buttons, strips, the table, cards), dashed (a die waiting), circle (the pot), arch (a
 ## window's drawn outline). rounded_rects: die + plate + box + dashed.
@@ -7810,8 +7880,8 @@ func shape_counts(root: Node) -> Dictionary:
 		if c is _Dashed:
 			out.dashed += 1
 			continue
-		if c is _Bowl or c is _InfoMark:
-			out.circle += 1   # the pot's dish and the info marks: circles, not rounded rectangles (docs/layout-v2.md)
+		if c is _InfoMark:
+			out.circle += 1   # the info marks: circles, not rounded rectangles (docs/layout-v2.md; the pot's dish was one until Stage 12g)
 			continue
 		if c is _Arch:
 			if c.outline_only and c.width > 0.0 and c.edge.a > 0.0:
@@ -10207,19 +10277,15 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 	# the foot: the hint's foot where the hint is under the table (every layout today), else the table's
 	var foot: float = lay.hint.end.y if lay.hint.position.y >= tbl.end.y - 0.5 else tbl.end.y
 	if not seats_in.is_empty():
-		# under the score (Ben's card "Start under the score (Rec.)", after 10d's first half): from the band's top, so the
-		# name, the big number and TOTAL (alone above the band meanwhile: _fill_ledger's band_busy) stay in view
-		# from the band's top: on a roomy table that is the total's pill's place since Stage 11d2b, so the pill is hidden
-		# while the card is up (it is off then anyway); starting under the pill left the card too short for its rows
-		var top: float = tbl.position.y + lay.t_band.position.y
-		if lay.roomy and total_box != null and is_instance_valid(total_box):
-			total_box.visible = false
+		# under the score (Ben's card "Start under the score (Rec.)", after 10d's first half): Stage 12g, under the score
+		# bar (_under_bar), so the bar stays in view
+		var top: float = _under_bar()
 		var r := Rect2(tbl.position.x, top, tbl.size.x, foot - top)
 		felt_card = _target_card(seats_in, r)
 		_put(ui, felt_card, r)
 		key = "target:%s:%d:%d" % [act.key, int(act.by), s.turn_count]
 	elif s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and act_key() == "hubris":
-		var top2: float = tbl.position.y + lay.t_band.position.y   # Stage 12f: from the band's top, as the target card
+		var top2: float = _under_bar()   # Stage 12g: under the score bar, as the target card
 		var r2 := Rect2(tbl.position.x, top2, tbl.size.x, foot - top2)
 		felt_card = _hubris_card(r2)
 		_put(ui, felt_card, r2)
@@ -10790,10 +10856,11 @@ func _wash_rect() -> Rect2:
 	return _on_table(Rect2(8.0, 8.0, lay.table.size.x - 16.0, lay.t_dice.position.y - 12.0))
 
 
-## The top of a block of words block_h tall, centered between the big number's top and the dice (page points): the
-## mocks' titles sit on the felt over the score's place, which fades while they are up.
+## The top of a block of words block_h tall, centered in the band between the score bar and the dice (page points;
+## Stage 12g: centered between the big number's top and the dice until then, over the score's place, which fades while
+## they are up, as the bar's number and total still do).
 func _block_top(block_h: float) -> float:
-	return lay.table.position.y + (lay.t_score.position.y + lay.t_dice.position.y) / 2.0 - block_h / 2.0
+	return lay.table.position.y + (lay.t_mid as Rect2).get_center().y - block_h / 2.0
 
 
 ## A gold-leaf title (Cinzel Bold, gilt) across the table, centered, at page points y.
@@ -10828,7 +10895,7 @@ func _moment_piece(n: Control, r: Rect2) -> Control:
 ## The table's big number and the line under it fade while a moment's words are over their place (their self_modulate,
 ## as the Master's hides): a = how far the words are up.
 func _hide_header(a: float) -> void:
-	for n in [score_label, total_box]:
+	for n in [score_label] + _total_words():
 		if n != null and is_instance_valid(n):
 			n.self_modulate.a = 1.0 - a
 
@@ -11282,7 +11349,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	_put(table_node, m, _master_rect())
 	# first on the felt, over its fill: the words are drawn over him (Stage 11d3c: 11d3 put him under the fill, unseen)
 	table_node.move_child(m, _felt_fill_index() + 1)
-	m.hides = [score_label, total_box]
+	m.hides = [score_label] + _total_words()
 	m.pose()
 	cross_node = m
 	_master_rise(m, at + CROSS_MASTER_AT, false)
@@ -11506,8 +11573,8 @@ func _escape_start(at: float) -> void:
 		wsp.dot = 1.8 * pt_k
 		wsp.rise = 20.0 * pt_k
 		wsp.seed = 17
-	# FREE where PURGATORY stood: midway between the total's row and the dice
-	var mid: float = lay.table.position.y + (lay.t_from.end.y + lay.t_dice.position.y) / 2.0
+	# FREE where PURGATORY stood: the band's middle (Stage 12g)
+	var mid: float = lay.table.position.y + (lay.t_mid as Rect2).get_center().y
 	var top: float = mid - 40.0 * 1.2 / 2.0
 	var band: Control = _moment_piece(Moments.Band.new(), Rect2(lay.table.position.x, top - 8.0, lay.table.size.x, 58.0))
 	var word := _moment_title("FREE", 40.0, top)
@@ -11574,38 +11641,22 @@ func _master_kind(i: int) -> String:
 
 
 ## His rect on the table (points, from the table's top-left): standing on the floor at the dice's top (MASTER_GAP_PT
-## clear), as wide as MASTER_W of the felt at most, at his cut's shape, and no higher than the felt's inset. The widest
-## that keeps his drawn shape (his cut's own pixels, _MasterRise.tops) MASTER_GAP_PT clear of the pot's dish: his crown is
-## in the middle and his shoulders are low, so he may stand taller than the dish's foot beside it. He crosses the band
-## and PURGATORY (docs/layout-v2.md, the band rule as Stage 8b changed it) and the words above it, never the pot or the
-## dice.
+## clear), as wide as MASTER_W of the felt at most, at his cut's shape. Stage 12g: he stands in the band, his head
+## MASTER_GAP_PT under the score bar's foot (he crossed the old number and stood beside the pot's dish until then); he
+## crosses PURGATORY (docs/layout-v2.md, the band rule as Stage 8b changed it), never the bar or the dice.
 func _master_rect() -> Rect2:
 	var bw: float = float(_MasterRise.BUST.get_width())
 	var aspect: float = bw / float(_MasterRise.BUST.get_height())
 	var floor_y: float = lay.t_dice.position.y - MASTER_GAP_PT
 	var x0: float = lay.t_dice.position.x
 	var iw: float = lay.t_dice.size.x
-	var felt_top: float = lay.t_pot.position.y
-	var pot: Rect2 = lay.t_pot.grow(MASTER_GAP_PT)
-	var tops: PackedFloat32Array = _MasterRise.tops()
-	var w: float = iw * MASTER_W
-	while w > 20.0:
-		var h: float = w / aspect
-		var r := Rect2(x0 + (iw - w) / 2.0, floor_y - h, w, h)
-		var ok: bool = r.position.y >= felt_top
-		if ok and r.end.x > pot.position.x:
-			# his highest drawn pixel over the dish's columns must be under the dish's foot
-			var c0: int = clampi(int(floor((pot.position.x - r.position.x) / w * bw)), 0, int(bw) - 1)
-			var c1: int = clampi(int(ceil((pot.end.x - r.position.x) / w * bw)), 0, int(bw) - 1)
-			var hi: float = 1.0
-			for c in range(c0, c1 + 1):
-				hi = minf(hi, tops[c])
-			ok = r.position.y + hi * h >= pot.end.y
-		if ok:
-			return r
-		w -= 2.0
-	push_error("the Master: no room on the felt between the pot and the dice")
-	return Rect2(x0, floor_y, iw, 0.0)
+	var top: float = (lay.t_mid as Rect2).position.y + MASTER_GAP_PT
+	var w: float = minf(iw * MASTER_W, (floor_y - top) * aspect)
+	if w <= 20.0:
+		push_error("the Master: no room in the band between the score bar and the dice")
+		return Rect2(x0, floor_y, iw, 0.0)
+	var h: float = w / aspect
+	return Rect2(x0 + (iw - w) / 2.0, floor_y - h, w, h)
 
 
 func _master_node(kind: String) -> Control:

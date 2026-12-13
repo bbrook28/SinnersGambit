@@ -178,10 +178,13 @@ func gold() -> String:
 
 
 ## The score ledger's words in order ("Roll +90 Buy a die −50 TOTAL 40"); "" when the board shows no total (before the
-## roll, in Purgatory). Since Stage 11d2 the rows are in the ledger card only (the felt shows the total on its pill), so
-## this reads the rows the card is filled from (h.ledger), the Roll row's note after it.
+## roll, in Purgatory). Since Stage 11d2 the rows are in the ledger card only, so this reads the rows the card is filled
+## from (h.ledger), the Roll row's note after it. Stage 12g: the board shows a total with a ledger when the score bar's
+## TOTAL has its › (the 11d2 pill until then).
 func ledger_text() -> String:
-	if h.total_box == null or not is_instance_valid(h.total_box) or not h.total_box.is_visible_in_tree() or not h.total_box.has_meta("total_pill"):
+	if h.total_box == null or not is_instance_valid(h.total_box) or not h.total_box.is_visible_in_tree():
+		return ""
+	if h.total_box.get_children().filter(func(c): return c.has_meta("total_arrow")).is_empty():
 		return ""
 	var lg: Dictionary = h.ledger(h.s.turn)
 	var out := []

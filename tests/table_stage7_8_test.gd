@@ -94,7 +94,7 @@ func test_stage7e() -> void:
 	await screen([4, 5, 1,  1, 1, 5])
 	tap("ready")
 	tap("roll")
-	check("7e B1: after the roll, +90 over the total 90 on its pill; Roll +90, TOTAL 90 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+90" and h.text.text == "90 ›" and ledger_text() == "Roll +90 TOTAL 90")
+	check("7e B1: after the roll, +90 beside the total 90 (Stage 12g: the score bar); Roll +90, TOTAL 90 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+90" and h.text.text == "90" and ledger_text() == "Roll +90 TOTAL 90")
 	tap("buy")
 	check("11a: after a buy, +40 from 0; Roll +90, Buy a die −50, TOTAL 40 (%s / %s)" % [_score_text(), ledger_text()], _score_text() == "+40" and ledger_text() == "Roll +90 Buy a die −50 TOTAL 40")
 	await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
@@ -103,7 +103,7 @@ func test_stage7e() -> void:
 	tap("roll")
 	tap("feast")
 	tap("confirm")
-	check("11a: after Feast, +220 over 620; Roll +150, Feast +70, TOTAL 620 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+220" and h.text.text == "620 ›" and ledger_text() == "Roll +150 Feast +70 TOTAL 620" and h.text.visible)
+	check("11a: after Feast, +220 over 620; Roll +150, Feast +70, TOTAL 620 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+220" and h.text.text == "620" and ledger_text() == "Roll +150 Feast +70 TOTAL 620" and h.text.visible)
 	check("11d1c: no die is bought on a Feast turn: Buy a die is off and the ledger keeps its rows (%s)" % words("buy"), not can_tap("buy") and ledger_text() == "Roll +150 Feast +70 TOTAL 620" and h.s.seats[0].points == 620)
 
 
@@ -260,38 +260,38 @@ func test_stage7f() -> void:
 				for c in h.table_node.find_children("*", "Label", true, false):
 					if c.has_meta("score"):
 						score_r = c.get_global_rect()
-				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; the score in view and clear; roomy: the pill hidden under the card (Stage 11d2b), tight: the line in view and clear" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, band_pt.size.x],
+				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; the score bar in view above the card and clear of it (Stage 12g)" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, band_pt.size.x],
 					words("choose_points") == want_p and words("choose_die") == want_d and cr.size.x <= band.size.x + 1.0
 					and h.table_node.get_global_rect().grow(1.0).encloses(cr) and _score_text() != "" and not cr.intersects(score_r)
-					and (not h.total_box.is_visible_in_tree() if h.lay.roomy else (h.text.visible and not cr.intersects(h.text.get_global_rect()))))
+					and h.total_box.is_visible_in_tree() and h.score_bar.is_visible_in_tree() and not cr.intersects(h.score_bar.get_global_rect()))
 	fit_names = []
 	TableScreen.fake_device = ""
 
 
 func test_stage8a() -> void:
-	# 1: the gaps, from the frames and the number's ink box (_number_ink), on every size and player count; since Stage
-	# 11d2b the figures (MAIN_SCREEN_STAGES.md, "After 11d2"), minimums: 32 from the felt's inner edge to the number's
-	# ink, the pot and the dice, 16 from the number's ink to the pill, the pot's middle the number's. The drawn pixels
-	# are measured by tests/stage11d2b_room_test.gd; this checks the frames on the four sizes
+	# 1: the gaps, from the frames, on every size and player count. Since Stage 12g the score bar (12 from the felt's inner
+	# edge, left, top and right; 4 on a tight table, its pad) and under it the band, at least _room_mid_need, then the
+	# dice 32 from the felt's sides and bottom (Stage 11d2b's figures, minimums). The drawn pixels are measured by
+	# tests/stage11d2b_room_test.gd; this checks the frames on the four sizes
 	for dev in ["iphone", "se", "iphone17", "iphone_max"]:
 		for n in [2, 3, 4]:
 			await table_at(dev, 0, [4, 5, 1], ["gluttony", "lust", "wrath", "pride"].slice(0, n))
 			var f: Dictionary = h.lay
-			if not f.roomy:
-				check("8 gap: %s at %d players: a tight table, the total beside the score (no gap under it)" % [dev, n], f.t_from.position.x > f.t_score.position.x)
-				continue
-			var ink: Array = h._number_ink(float(f.score_pt))
-			var rim: float = h.RIM_PT
 			var tw: float = f.table.size.x
 			var th: float = f.table.size.y
-			var top: float = f.t_score.position.y + float(ink[0])
-			var foot: float = top + float(ink[1])
-			var g := [top - rim, f.t_from.position.y - foot, f.t_pot.position.y - rim, tw - rim - f.t_pot.end.x, absf(f.t_pot.get_center().y - (top + foot) / 2.0), f.t_dice.position.x - rim, th - rim - f.t_dice.end.y]
-			check("11d2b frames: %s at %d players: the number's ink %.1f from the felt's top (32), the pill %.1f under it (16), POT %.1f from the top and %.1f from the right (32), its middle %.2f off the number's, the dice %.1f from the left and %.1f from the bottom (32); the band under the number (%.1f >= %.1f)" % [dev, n, g[0], g[1], g[2], g[3], g[4], g[5], g[6], f.t_band.position.y, foot],
-				g[0] >= 31.99 and g[1] >= 15.99 and g[2] >= 31.99 and g[3] >= 31.99 and g[4] < 0.01 and g[5] >= 31.99 and g[6] >= 31.99 and f.t_band.position.y >= foot + 15.99)
-	# five dice in one row inside the figures: 49 on the iPhone at 4 players (Stage 11d2b; 55 in 11d2), the SE's tight table 58
-	# (55 until Stage 11g, when its table took the 27 the one row of rival dice frees)
-	for pair in [["iphone", 49.0], ["se", 58.0]]:
+			var bar: Rect2 = f.t_bar
+			if not f.roomy:
+				var pad: float = h.RIM_TIGHT_PT + h.INSET_TIGHT_PT
+				check("8 gap: %s at %d players: a tight table, the bar at its pad (%.1f, %.1f), the band %.1f over the dice (44 and 8 at least)" % [dev, n, bar.position.x, bar.position.y, f.t_dice.position.y - bar.end.y],
+					is_equal_approx(bar.position.x, pad) and is_equal_approx(bar.position.y, pad) and is_equal_approx(bar.end.x, tw - pad) and f.t_dice.position.y - bar.end.y >= h.CARD_H + 2.0 * h.BAND_DICE_GAP - 0.01)
+				continue
+			var rim: float = h.RIM_PT
+			var g := [bar.position.x - rim, bar.position.y - rim, tw - rim - bar.end.x, f.t_dice.position.y - bar.end.y, f.t_dice.position.x - rim, tw - rim - f.t_dice.end.x, th - rim - f.t_dice.end.y]
+			check("12g frames: %s at %d players: the score bar %.1f, %.1f, %.1f from the felt's left, top and right (12), the band %.1f (at least %.1f), the dice row %.1f and %.1f from the sides and %.1f from the bottom (32)" % [dev, n, g[0], g[1], g[2], g[3], h._room_mid_need(), g[4], g[5], g[6]],
+				absf(g[0] - 12.0) < 0.01 and absf(g[1] - 12.0) < 0.01 and absf(g[2] - 12.0) < 0.01 and g[3] >= h._room_mid_need() - 0.01 and g[4] >= 31.99 and g[5] >= 31.99 and g[6] >= 31.99)
+	# five dice in one row inside the figures: 49 on the iPhone at 4 players (Stage 11d2b; 55 in 11d2), the SE's tight table 56
+	# (55 until Stage 11g, when its table took the 27 the one row of rival dice frees; 58 until Stage 12g's score bar)
+	for pair in [["iphone", 49.0], ["se", 56.0]]:
 		await table_at(pair[0], 0, [4, 5, 1])
 		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
 
@@ -546,7 +546,8 @@ func test_stage8_motion() -> void:
 		check("8 motion, %s: Feast's die %s where it was (x %.0f, its place %.0f) and forms nowhere (%d forms), nothing flies (%d)" % [tag, "fades out" if reduce else "burns away with embers and smoke", burn_x, hole_x, forms.size(), flying],
 			burns.size() == 1 and absf(burn_x - hole_x) < 1.0 and (lit_burns == 0) == reduce and forms.is_empty() and flying == 0)
 		await _game_wait(h.move_lands_at() - h.REFORM_AT - 0.05 + h.POT_REACT * 0.3)
-		var squashed: bool = h.pot_chip.squash != Vector2.ONE or h.pot_chip.lit > 0.0 or h.pot_chip.has_meta("reacting")
+		# Stage 12g: the bar's POT number takes the dish's squash and dip (_pot_react)
+		var squashed: bool = h.pot_label.scale != Vector2.ONE or h.pot_label.has_meta("reacting")
 		await _game_wait(h.POT_REACT + 0.3)
 		check("8 motion, %s: the dish does not react to a die that leaves the game, and no die lands (%s)" % [tag, str(fed)], not squashed and not fed.has(["die_land", h.LAND_BUZZ_MS]))
 		if not reduce:
@@ -561,8 +562,8 @@ func test_stage8_motion() -> void:
 			await _game_wait(2 / 60.0)
 			var out: Array = embers.call("burn")
 			var out_at_pot: bool = out.size() == 1 and ((out[0].get_meta("box") as Rect2).position + out[0].core.get_center()).distance_to(pot_c) < 1.0
-			check("8 motion, motion on: a bought die burns away at the pot (%s) and the dish dips (%s)" % [str(out_at_pot), str(h.pot_chip.squash)],
-				out_at_pot and h.pot_chip.has_meta("reacting") and h.pot_chip.squash != Vector2.ONE)
+			check("8 motion, motion on: a bought die burns away at the pot (%s) and POT's number dips (%s)" % [str(out_at_pot), str(h.pot_label.scale)],
+				out_at_pot and h.pot_label.has_meta("reacting") and h.pot_label.scale != Vector2.ONE)
 		# Purgatory's hit: the table shakes (only the table) and comes back exactly; the hit is felt
 		await screen([1, 2, 3,  4, 4, 4], 1, false, ["gluttony", "pride", "wrath", "envy"])
 		h.fed.connect(on_fed)
@@ -783,11 +784,12 @@ func test_stage8f() -> void:
 
 
 ## Stage 11d2, the cleaner board (it replaces Stage 8g's ledger column on the felt; Ben's cards in Stage 11, "After the
-## cleaner-board renders" and "11c decided"): the big number, the new total under it on a small pewter pill ("770 ›") that
-## opens the ledger card, POT and the dice. On every supported size at 2, 3 and 4 players: a buy then a Bite reads
-## +140 over "770 ›"; the pill is Garamond 20 in bone, clear of the dice, the pot and the number; a tap on it opens the
-## ledger card with every row; the rows add up. Then the worst case, a choice card up (the pill off, no tap),
-## Purgatory (the red line, no pill) and before the roll (the points alone).
+## cleaner-board renders" and "11c decided"), and since Stage 12g the score bar (Ben, after 12f-1: "look at the picture.
+## we already had it, just needed centered text"): POT, THIS TURN and TOTAL with its ›, a tap on TOTAL opening the
+## ledger card. On every supported size at 2, 3 and 4 players: a buy then a Bite reads +140 and 770 ›; the total is
+## Cinzel Bold 20 in the plate's ink, in TOTAL's section, the › off it and inside the section; a tap on TOTAL's section
+## opens the ledger card with every row; the rows add up. Then the worst case, a choice card up (the › off, no tap),
+## Purgatory (the total in red, no ›) and before the roll (POINTS, a dash under TOTAL).
 func test_stage8g() -> void:
 	for dev in TableScreen.SUPPORTED:
 		for n in [2, 3, 4]:
@@ -799,24 +801,22 @@ func test_stage8g() -> void:
 			tap("bite")
 			tap("target1")
 			await frames()
-			var pill: Control = h.total_box
-			var pr: Rect2 = pill.get_global_rect()
-			# the number's row is taller than its figures: the pill is clear of their ink (SCORE_INK), 8 under it
-			var ink_foot: float = h.score_label.get_global_rect().position.y + (float(h.SCORE_INK[int(h.lay.score_pt)][0]) + float(h.SCORE_INK[int(h.lay.score_pt)][1])) * h.pt_k
-			var clear: bool = not pr.intersects(h.tray.get_global_rect()) and not pr.intersects(h.pot_chip.get_global_rect()) and (pr.position.y >= ink_foot - 0.5 or pr.position.x >= h.score_label.get_global_rect().end.x)
+			var sec: Rect2 = Rect2(h.table_node.get_global_rect().position + h.lay.t_total.position * h.pt_k, h.lay.t_total.size * h.pt_k)
+			var arrow: Label = _arrow()
 			var k: float = h.pt_k
-			var looks: bool = pill.has_meta("total_pill") and not pill.get_meta("off") and absf(h.text.get_theme_font_size("font_size") / k - 20.0) < 0.5 and h.text.get_theme_color("font_color") == h.BONE
-			check("11d2 board: %s at %d players, a buy then Bite: %s over \"%s\" (Garamond 20, bone, on the pewter pill), clear of the dice, the pot and the number (%s); %s" % [dev, n, _score_text(), h.text.text, str(clear), ledger_text()],
-				_score_text() == "+140" and h.text.text == "770 ›" and looks and clear and ledger_text() == "Roll +150 Buy a die −50 Bite +40 TOTAL 770")
-			check("11d2 board: %s at %d players: the number and the pill are one tap, 44 or more each way" % [dev, n], can_tap("ledger_open") and h.btn.ledger_open.size.x >= h.pt(44) - 0.5 and h.btn.ledger_open.size.y >= h.pt(44) - 0.5
-				and h.btn.ledger_open.get_global_rect().grow(0.5).encloses(pr))
+			var looks: bool = (arrow != null and arrow.modulate.a == 1.0 and absf(h.text.get_theme_font_size("font_size") / k - 20.0) < 0.5 and h.text.get_theme_color("font_color") == Kit.ink("plate")
+				and sec.has_point(h.text.get_global_rect().get_center()) and sec.grow(0.5).encloses(arrow.get_global_rect()) and arrow.get_global_rect().position.x >= h.text.get_global_rect().get_center().x)
+			check("11d2 board: %s at %d players, a buy then Bite: %s and \"%s ›\" (Cinzel Bold 20 in the plate's ink, in TOTAL's section, the › beside it) (%s); %s" % [dev, n, _score_text(), h.text.text, str(looks), ledger_text()],
+				_score_text() == "+140" and h.text.text == "770" and looks and ledger_text() == "Roll +150 Buy a die −50 Bite +40 TOTAL 770")
+			check("11d2 board: %s at %d players: TOTAL's section is the tap, 44 or more each way" % [dev, n], can_tap("ledger_open") and h.btn.ledger_open.size.x >= h.pt(44) - 0.5 and h.btn.ledger_open.size.y >= h.pt(44) - 0.5
+				and h.btn.ledger_open.get_global_rect().grow(0.5).encloses(sec.grow(-0.5)))
 			tap("ledger_open")
 			check("11d2 board: %s at %d players: the tap opens the ledger card with every row (%s)" % [dev, n, h.ledger_words], h.ledger_card.visible and h.ledger_words.contains("Buy a die −50 | ") and h.ledger_words.contains("Bite +40") and h.ledger_words.ends_with("TOTAL 770"))
 			tap("ledger_close")
 	TableScreen.fake_device = ""
 
 	# the worst case, at 4 players on the iPhone: Slowed by Aura, a die bought, a Bite, then Wrath's Spark on the roll:
-	# the rows still add up (ledger() logs an error when they do not) and the pill keeps its place
+	# the rows still add up (ledger() logs an error when they do not)
 	await table_at("iphone", 0, [6, 5, 4, 2, 1, 3, 6], ["gluttony", "wrath", "sloth", "pride"], func(): h.s.seats[0].lethargic = true)
 	tap("roll")
 	tap("buy")
@@ -825,10 +825,10 @@ func test_stage8g() -> void:
 	tap("spark_out")
 	spark_pick(0)
 	await frames()
-	check("11d2 worst case: iPhone, 4 players: %s; the pill says %s" % [ledger_text(), h.text.text], ledger_text().contains("Spark") and ledger_text().contains("Slowed") and h.text.text == "%d ›" % h.s.seats[0].points)
+	check("11d2 worst case: iPhone, 4 players: %s; TOTAL says %s" % [ledger_text(), h.text.text], ledger_text().contains("Spark") and ledger_text().contains("Slowed") and h.text.text == "%d" % h.s.seats[0].points)
 
-	# a choice card in the band: the pill is off (the kit's off look) and takes no tap; since Stage 11d2b the band is the
-	# pill's place on a roomy table, so the pill is hidden while the card is up
+	# a choice card in the band: the › is off (the kit's off look) and TOTAL takes no tap; since Stage 12g the bar stays in
+	# view over the card
 	for dev in TableScreen.SUPPORTED:
 		for n in [2, 4]:
 			await table_at(dev, 0, [6, 6, 5], ["wrath", "lust", "gluttony", "pride"].slice(0, n))
@@ -837,23 +837,33 @@ func test_stage8g() -> void:
 			tap("target1")
 			await frames()
 			var card: Control = h.btn.choose_points.get_parent().get_parent()
-			var pr2: Rect2 = h.total_box.get_global_rect()
-			check("11d2 card: %s at %d players, Strike's choice up: the pill off, no tap, hidden under the card (%s, %s, %s)" % [dev, n, str(h.total_box.get_meta("off")), str(h.total_box.is_visible_in_tree()), str(card.get_global_rect().intersects(pr2))],
-				h.total_box.get_meta("off") and not can_tap("ledger_open") and not h.total_box.is_visible_in_tree() and h.text.text == "800 ›")
+			var arrow2: Label = _arrow()
+			check("11d2 card: %s at %d players, Strike's choice up: the › off, no tap, the bar in view and clear of the card (%s, %s)" % [dev, n, str(arrow2.modulate.a if arrow2 != null else -1.0), str(h.total_box.is_visible_in_tree())],
+				arrow2 != null and arrow2.modulate.a < 1.0 and not can_tap("ledger_open") and h.total_box.is_visible_in_tree() and h.text.text == "800" and not card.get_global_rect().intersects(h.score_bar.get_global_rect()))
 	TableScreen.fake_device = ""
 
-	# Purgatory: a red sentence where the total goes, no pill, no tap (version B; Stage 8h deleted version A)
+	# Purgatory: 0 under THIS TURN, the total in red under TOTAL, no ›, no tap (the 12e mockup; Stage 11d2's red sentence
+	# "630, no score this turn" until Stage 12g)
 	await table_at("iphone", 0, [1, 2, 3])
 	tap("roll")
 	await frames()
-	check("11d2 Purgatory: 0, \"630, no score this turn\" at 20 in red, no pill, no tap (%s)" % h.text.text,
-		_score_text() == "0" and h.text.text == "630, no score this turn" and not h.total_box.has_meta("total_pill") and h.text.get_theme_color("font_color") == h.DANGER and not can_tap("ledger_open") and h.banner != null and not ("purg_ledger" in h))
+	check("12g Purgatory: 0, the total 630 in red, no ›, no tap (%s)" % h.text.text,
+		_score_text() == "0" and h.text.text == "630" and _arrow() == null and h.text.get_theme_color("font_color") == h.DANGER and not can_tap("ledger_open") and h.banner != null and not ("purg_ledger" in h))
 	TableScreen.fake_device = ""
 
-	# before the roll: the points alone (Ben's card "Points alone (Rec.)")
+	# before the roll: POINTS and the points (Ben's card "Points alone (Rec.)"), a dash under TOTAL, no tap
 	await table_at("iphone", 0, [4, 5, 6])
-	check("11d2 before the roll: 630 big and nothing under it, no tap (%s)" % h.text.text, _score_text() == "630" and not h.text.visible and not can_tap("ledger_open"))
+	check("12g before the roll: POINTS 630, a dash under TOTAL, no tap (%s)" % h.text.text, _score_text() == "630" and h.text.text == "–" and _arrow() == null and not can_tap("ledger_open")
+		and h.score_bar.find_children("*", "Label", true, false).any(func(l): return l.get_meta("bar_label", "") == "POINTS"))
 	TableScreen.fake_device = ""
+
+
+## The score bar's › beside the total, or null (Stage 12g).
+func _arrow() -> Label:
+	for c in h.total_box.get_children():
+		if c.has_meta("total_arrow"):
+			return c
+	return null
 
 
 func test_stage8h() -> void:
@@ -863,7 +873,8 @@ func test_stage8h() -> void:
 	check("8h embers: stronger than Stage 8f's (%d embers, %d puffs, flare %.2f, glow %.2f, rise %.2f, spread %.2f)" % [h.EMBER_COUNT, h.SMOKE_PUFFS, h.FLARE_SIZE, h.FLARE_GLOW, h.SMOKE_RISE, h.EMBER_SPREAD], stronger)
 
 	# the pot: Feast's die forms in the dish at POT_DIE of its width, under "POT n", which keeps its size and place; a
-	# die bought burns away there the same way; the dish's squash is drawn
+	# die bought burns away there the same way; the dish's squash is drawn. Stage 12g: the dish is the score bar's POT
+	# section and "POT n" its two words (POT over n); a die burns away and forms in the section, under them
 	await screen([6, 4, 5, 5, 6,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	h.s.seats[0].dice = 5
 	h._refresh()
@@ -882,7 +893,7 @@ func test_stage8h() -> void:
 	var still_label: bool = h.pot_label.get_global_rect().is_equal_approx(label_rect) and h.pot_chip.scale == Vector2.ONE
 	# Stage 11d1: the fed die leaves the game: nothing forms in the dish or anywhere else, and POT n stays as it was
 	check("8h pot, Feast: no die forms in the dish (%d) or on the effects layer (%d), the number and the dish's node unmoved, unscaled (%s), POT %d (%s); %s" % [pf.size(), in_fx, str(still_label), h.s.supply, h.pot_label.text, _watch_words(w)],
-		pf.is_empty() and in_fx == 0 and still_label and h.pot_label.text == "POT %d" % h.s.supply and w.moved < 0.5 and w.outside.is_empty())
+		pf.is_empty() and in_fx == 0 and still_label and h.pot_label.text == "%d" % h.s.supply and w.moved < 0.5 and w.outside.is_empty())
 	# Stage 8i: the ring is gone (the number reads without it: build/main_screen/stage8i/)
 	var ring: int = h.pot_label.get_theme_constant("outline_size")
 	check("8i pot: POT n has no ring (%d px)" % ring, ring == 0)
@@ -1007,18 +1018,19 @@ func test_stage8b() -> void:
 	tap("ready")
 	tap("roll")
 	var m: Control = h.master_rise
-	check("8b fall: he is on the table for the fall, first on the felt, not yet out of the dark (%s, rise %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), m.rise if m != null else -1.0],
-		m != null and m.get_meta("kind", "") == "fall" and m.rise == 0.0 and m.get_parent() == h.table_node and m.get_index() < h.score_label.get_index() and m.get_index() < h.banner.get_index())
-	# his rect: on the floor MASTER_GAP_PT above the dice, his drawn columns over the dish under its foot
+	check("8b fall: he is on the table for the fall, on the felt under the score bar, not yet out of the dark (%s, rise %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), m.rise if m != null else -1.0],
+		m != null and m.get_meta("kind", "") == "fall" and m.rise == 0.0 and m.get_parent() == h.table_node and m.get_index() < h.score_bar.get_index() and m.get_index() < h.banner.get_index())
+	# his rect: on the floor MASTER_GAP_PT above the dice, his drawn shape under the score bar's foot (Stage 12g: the dish's
+	# until then; the bar's POT section is the pot)
 	var r: Rect2 = h._master_rect()
 	var gap: float = h.MASTER_GAP_PT
-	var pot: Rect2 = h.lay.t_pot.grow(gap)
+	var pot: Rect2 = (h.lay.t_bar as Rect2).grow(gap)
 	var tops: PackedFloat32Array = m.tops()
 	var bw: float = float(m.BUST.get_width())
 	var hi := 1.0
 	for c in range(clampi(int((pot.position.x - r.position.x) / r.size.x * bw), 0, int(bw) - 1), clampi(int(ceil((pot.end.x - r.position.x) / r.size.x * bw)), 0, int(bw) - 1) + 1):
 		hi = minf(hi, tops[c])
-	check("8b his rect: standing %.1f pt above the dice's row, his drawn shape %.1f pt under the dish's foot (gap %.0f), at most MASTER_W of the felt (%.0f of %.0f)" % [h.lay.t_dice.position.y - r.end.y, r.position.y + hi * r.size.y - pot.end.y + gap, gap, r.size.x, h.lay.t_dice.size.x],
+	check("8b his rect: standing %.1f pt above the dice's row, his drawn shape %.1f pt under the score bar's foot (gap %.0f), at most MASTER_W of the felt (%.0f of %.0f)" % [h.lay.t_dice.position.y - r.end.y, r.position.y + hi * r.size.y - pot.end.y + gap, gap, r.size.x, h.lay.t_dice.size.x],
 		absf(h.lay.t_dice.position.y - r.end.y - gap) < 0.01 and r.position.y + hi * r.size.y >= pot.end.y - 0.01 and r.size.x <= h.lay.t_dice.size.x * h.MASTER_W + 0.01 and r.position.y >= h.lay.t_pot.position.y)
 	var held: Control = h.own_win.get_meta("held") if h.own_win.has_meta("held") else null
 	var smp := await _sample_master(m, h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.3 + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)

@@ -535,9 +535,11 @@ func test_stage10d2_cards() -> void:
 		var score: Control = _meta_node(h.table_node, "score")
 		var total: Control = h.total_box
 		var top: float = fc.get_global_rect().position.y if fc != null else -1.0
-		var ok_total: bool = total != null and not total.is_visible_in_tree()   # Stage 11d2b: the card takes the pill's place, the pill hidden
-		check("10d2 target on %s at %d players: the card starts at the band (%.1f; since Stage 11d2b the total's pill's place), under the big number (%.1f), the pill hidden (%s)" % [dev_n[0], n, top / h.pt_k, score.get_global_rect().end.y / h.pt_k if score != null else -1.0, str(total.get_global_rect().end.y / h.pt_k) if total != null else "none"],
-			fc != null and absf(top - (tbl.position.y + h.lay.t_band.position.y * h.pt_k)) < 1.0 and score != null and score.get_global_rect().end.y <= top + 0.5 and ok_total)
+		# Stage 12g: the card starts 4 under the score bar, which stays in view (the number and the total in it)
+		var bar_foot: float = h.score_bar.get_global_rect().end.y
+		var ok_total: bool = total != null and total.is_visible_in_tree() and h.score_bar.is_visible_in_tree()
+		check("10d2 target on %s at %d players: the card starts 4 under the score bar (%.1f; the bar's foot %.1f), the number and the total in view above it" % [dev_n[0], n, top / h.pt_k, bar_foot / h.pt_k],
+			fc != null and absf(top - (bar_foot + h.BAND_DICE_GAP * h.pt_k)) < 1.0 and score != null and score.get_global_rect().end.y <= top + 0.5 and ok_total)
 		var rows_in := true
 		for r in h.target_rows:
 			rows_in = rows_in and fc.get_global_rect().grow(0.5).encloses(r.node.get_global_rect())
@@ -1257,8 +1259,8 @@ func test_stage11d2_plates() -> void:
 				elif absf(marks[0].size.x / h.pt_k - 22.0) > 0.5:
 					bad.append("P%d: mark %.1f across" % [i + 1, marks[0].size.x / h.pt_k])
 			var counts: Dictionary = h.shape_counts(h.page)
-			check("11d2 plates: %s at %d players: name and score centered under each window, 8 apart; one 22 pt mark on each window, taking no taps; %d circles (the pot and %d marks) (%s)" % [dev, n, counts.circle, n, "; ".join(bad)],
-				bad.is_empty() and counts.circle == 1 + n)
+			check("11d2 plates: %s at %d players: name and score centered under each window, 8 apart; one 22 pt mark on each window, taking no taps; %d circles (%d marks; since Stage 12g the pot is the score bar's, no dish) (%s)" % [dev, n, counts.circle, n, "; ".join(bad)],
+				bad.is_empty() and counts.circle == n)
 			# armed: the windows are targets, no marks
 			tap("strike")
 			await frames()

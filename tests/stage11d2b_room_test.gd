@@ -1,34 +1,45 @@
 ## Stage 11d2b: the board's room, measured from the rendered pixels (Ben, after 11d2: "do you not feel that this is far
-## too cramped?"; the figures are build/main_screen/MAIN_SCREEN_STAGES.md, "After 11d2"). They are minimums:
-## - 32 pt from the felt's inner edge (inside the wood rim) to the big number's ink, on the left and on the top;
-## - 16 pt from the foot of the number's ink to the top of the total's pill (in Purgatory: the "no score" line's ink);
-## - POT's ring 32 pt in from the felt's top and right inner edges, its middle level with the number's (within 1 pt);
-## - the dice 32 pt from the felt's left and bottom inner edges.
-## On the iPhone and the iPhone Max, at 2, 3 and 4 players, in four states: before the roll (the points alone), after a
-## roll (the pill), nine dice, and Purgatory.
+## too cramped?"; the figures are build/main_screen/MAIN_SCREEN_STAGES.md, "After 11d2"). Since Stage 12g the number, its
+## total and POT are in the score bar (Ben, after 12f-1, of the 12e bar: "look at the picture. we already had it, just
+## needed centered text"). The figures, minimums unless said:
+## - the bar 12 pt in from the felt's inner edge (left, top, right; within 1 px over);
+## - in each of the bar's three sections (POT, THIS TURN, TOTAL) its label's ink and its value's ink centered across the
+##   section, within 1 px; the › clear of the total's ink and of the section's right edge by 4 pt;
+## - the dice 32 pt from the felt's bottom inner edge and at least 32 from its sides, centered across it (within 1 px);
+## - the band from the bar's ink to the dice's ink at least the band's least (_room_mid_need: a band card clear of both);
+## - PURGATORY 8 pt clear of the bar and of the dice;
+## - the spare height: two thirds to the band, one third under the dice (within 1 pt).
+## On the iPhone and the iPhone Max, at 2, 3 and 4 players, in five states: before the roll (the points alone), after a
+## roll, after a roll that takes the total to four digits, nine dice, and Purgatory.
 ## How it measures: each state is drawn in an off-screen viewport at the phone's pixels (3 a point), then drawn again with
-## one piece hidden (the number, the pill or line, the pot, the dice row); the pixels that change are that piece's ink
-## (its antialiased edge and any shadow included, so a gap is never measured larger than it looks). The felt's inner edge
-## is the table's frame less the rim (TableScreen.RIM_PT), which is where the felt's shader draws it.
+## one piece hidden (a label, the bar, the dice row); the pixels that change are that piece's ink (its antialiased edge
+## included, so a gap is never measured larger than it looks). The felt's inner edge is the table's frame less the rim
+## (TableScreen.RIM_PT), which is where the felt's frame draws it.
 ## Drawing needs a renderer: run_all.sh runs this headless, so it starts itself again with a window (a second Godot, as
 ## tests/save_test.gd does for its relaunch) and passes on that run's lines. A run that draws nothing fails.
-## -- out=PATH (under build/): also saves each state's picture and measures.json there (the Stage 11d2b evidence).
+## -- out=PATH (under build/): also saves each state's picture and measures.json there (the evidence).
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
 const Rules = preload("res://game/rules.gd")
-const ROOM := 32.0       # the felt's inner edge to the number, the pot and the dice
-const PILL_GAP := 16.0   # the number's ink to the pill
-const LEVEL := 1.0       # the pot's middle and the number's middle, at most this far apart
-const PURG_GAP := 8.0    # PURGATORY's capitals clear of the Purgatory line's ink and of the dice (Ben's card after 11d2b)
+const ROOM := 32.0       # the felt's inner edge to the dice
+const BAR := 12.0        # the felt's inner edge to the score bar (12e's mockup)
+const PX := 1.0          # centering: a value's ink middle from its section's middle, at most this many pixels
+## ... and a label's (Cinzel Bold 13): their glyphs are drawn on whole pixels, so a label whose ink the outlines put 0.2 px
+## off its middle (POINTS) is drawn 1.0 px off on the iPhone and 1.1 on the Max (Stage 12g; handoff_stage_12g.md)
+const LABEL_PX := 1.5
+const PURG_GAP := 8.0    # PURGATORY's capitals clear of the bar and of the dice (Ben's card after 11d2b)
 ## A pixel is a piece's ink where the piece makes it lighter, by more than this (of full scale) in a channel: the letters',
 ## the ring's, the pill's and the dice faces' antialiased edges count; a shadow the piece casts on the felt (darker) does
 ## not. Checked at 1:1 on the iPhone Max: a rolled die's face ends on its frame and its shadow reaches about 3.5 pt
 ## under it (the handoff gives the shadow's reach).
 const INK := 0.1
+## The bar's words are measured to their faintest antialiased edge (a curved letter's edge fades sooner than a straight
+## stem's, so at INK a word reads up to a pixel off its middle when it is not): any change over WORD_INK.
+const WORD_INK := 0.02
 const NEAR := 15.0       # the search for a piece's ink: its frame grown by this (pt), clipped to the table
 const DEVICES := ["iphone", "iphone_max"]
-const STATES := ["pre", "roll", "nine", "purg"]
+const STATES := ["pre", "roll", "big", "nine", "purg"]
 
 var _fails := 0
 var vp: SubViewport
@@ -130,6 +141,8 @@ func _board(dev: String, n: int, st: String) -> void:
 		h.s.seats[i].last_roll = rolls[i]
 	h.s.round_number = 4
 	var faces := [4, 5, 1]
+	if st == "big":
+		Rules.add_points(h.s, 0, 960 - 740)   # a total of four digits after the roll
 	if st == "purg":
 		faces = [1, 2, 3]
 	if st == "nine":
@@ -150,7 +163,7 @@ func _grab() -> Image:
 
 
 ## The pixels inside r that a lights over b (sgn -1: that a darkens), as a rect (pixels); an empty Rect2 if none.
-func _ink(a: Image, b: Image, r: Rect2i, sgn := 1.0) -> Rect2:
+func _ink(a: Image, b: Image, r: Rect2i, sgn := 1.0, least := INK) -> Rect2:
 	var x0 := 1 << 30
 	var y0 := 1 << 30
 	var x1 := -1
@@ -160,7 +173,7 @@ func _ink(a: Image, b: Image, r: Rect2i, sgn := 1.0) -> Rect2:
 		for x in range(r.position.x, r.end.x):
 			var p := a.get_pixel(x, y)
 			var q := b.get_pixel(x, y)
-			if maxf(maxf(sgn * (p.r - q.r), sgn * (p.g - q.g)), sgn * (p.b - q.b)) > INK:
+			if maxf(maxf(sgn * (p.r - q.r), sgn * (p.g - q.g)), sgn * (p.b - q.b)) > least:
 				x0 = mini(x0, x)
 				y0 = mini(y0, y)
 				x1 = maxi(x1, x)
@@ -174,7 +187,7 @@ func _ink(a: Image, b: Image, r: Rect2i, sgn := 1.0) -> Rect2:
 var shade := Rect2()   # the last piece's shadow: what it darkens (reported, not checked)
 
 
-func _piece(full: Image, nodes: Array, r: Rect2i) -> Rect2:
+func _piece(full: Image, nodes: Array, r: Rect2i, least := INK) -> Rect2:
 	var live: Array = nodes.filter(func(n): return n != null and is_instance_valid(n) and n.is_visible_in_tree())
 	if live.is_empty():
 		return Rect2()
@@ -189,7 +202,7 @@ func _piece(full: Image, nodes: Array, r: Rect2i) -> Rect2:
 		n.visible = true
 	var area := r.intersection(Rect2i(near.position.floor(), near.size.ceil()))
 	shade = _ink(full, without, area, -1.0)
-	return _ink(full, without, area)
+	return _ink(full, without, area, 1.0, least)
 
 
 func _measure(dev: String, n: int, st: String) -> void:
@@ -200,72 +213,108 @@ func _measure(dev: String, n: int, st: String) -> void:
 	var tr: Rect2 = t.get_global_rect()
 	var area := Rect2i(tr.position.floor(), tr.size.ceil())
 	var inner: Rect2 = tr.grow(-TableScreen.RIM_PT * k)
-	var score: Control = null
-	for c in t.get_children():
-		if c.has_meta("score"):
-			score = c
+	var on_t := func(r: Rect2) -> Rect2: return Rect2(tr.position + r.position * k, r.size * k)
 	var dice_row: Control = null
 	for c in t.get_children():
-		if c.has_meta("dice_row") or (c is HBoxContainer and c.position.distance_to(h.lay.t_dice.position * k) < 1.0):
+		if c.has_meta("dice_row"):
 			dice_row = c
-	var num: Rect2 = await _piece(full, [score], area)
-	var total: Rect2 = await _piece(full, [h.total_box], area) if st != "pre" else Rect2()
-	var pot: Rect2 = await _piece(full, [h.pot_chip], area)
+	var bar: Rect2 = await _piece(full, [h.score_bar], area)
 	var dice: Rect2 = await _piece(full, [dice_row], area)
 	var dice_shade: Rect2 = shade
 	var banner: Rect2 = await _piece(full, [h.banner], area) if st == "purg" else Rect2()
 	var g := {}
-	g.num_left = (num.position.x - inner.position.x) / k
-	g.num_top = (num.position.y - inner.position.y) / k
-	if st != "pre":
-		g.num_total = (total.position.y - num.end.y) / k
-	g.pot_top = (pot.position.y - inner.position.y) / k
-	g.pot_right = (inner.end.x - pot.end.x) / k
-	g.pot_level = absf(pot.get_center().y - num.get_center().y) / k
+	g.bar_left = (bar.position.x - inner.position.x) / k
+	g.bar_top = (bar.position.y - inner.position.y) / k
+	g.bar_right = (inner.end.x - bar.end.x) / k
 	g.dice_left = (dice.position.x - inner.position.x) / k
+	g.dice_right = (inner.end.x - dice.end.x) / k
 	g.dice_bottom = (inner.end.y - dice.end.y) / k
+	g.band = (dice.position.y - bar.end.y) / k
 	if st == "purg":
-		g.total_banner = (banner.position.y - total.end.y) / k
+		g.bar_banner = (banner.position.y - bar.end.y) / k
 		g.banner_dice = (dice.position.y - banner.end.y) / k
 	if dice_shade.has_area():
 		g.dice_shadow_bottom = (inner.end.y - dice_shade.end.y) / k   # reported only: the dice's shadow is not their ink
+	# the bar's words: each label and value against its section's middle, pixels (the total's › separately)
+	var words := {}
+	var labels: Array = h.score_bar.find_children("*", "Label", true, false)
+	var secs := {"POT": h.lay.t_pot, "THIS TURN": h.lay.t_mid_sec, "POINTS": h.lay.t_mid_sec, "TOTAL": h.lay.t_total}
+	var arrow: Label = null
+	for l in labels:
+		if l.has_meta("total_arrow"):
+			arrow = l
+			continue
+		var sec: Rect2 = h.lay.t_total
+		var name := ""
+		if l.has_meta("bar_label"):
+			name = str(l.get_meta("bar_label"))
+			sec = secs[name]
+		elif l.has_meta("pot_value"):
+			name = "POT's value"
+			sec = h.lay.t_pot
+		elif l.has_meta("score"):
+			name = "the number"
+			sec = h.lay.t_mid_sec
+		elif l.has_meta("from_line"):
+			name = "the total"
+		else:
+			continue
+		var ink: Rect2 = await _piece(full, [l], area, WORD_INK)
+		var mid: float = on_t.call(sec).get_center().x
+		words[name] = [ink, ink.get_center().x - mid, l.text, LABEL_PX if l.has_meta("bar_label") else PX]
+	var total_ink: Rect2 = words.get("the total", [Rect2()])[0]
+	var arrow_ink: Rect2 = await _piece(full, [arrow], area, WORD_INK) if arrow != null else Rect2()
 	for key in g:
 		g[key] = snappedf(g[key], 0.1)
-	check("%s: every piece drew (number %s, pot %s, dice %s%s)" % [tag, num.size, pot.size, dice.size, "" if st == "pre" else ", total %s" % total.size],
-		num.has_area() and pot.has_area() and dice.has_area() and (st == "pre" or total.has_area()) and (st != "purg" or banner.has_area()))
-	check("%s: the number's ink %.1f pt from the felt's left (32)" % [tag, g.num_left], g.num_left >= ROOM - 0.05)
-	check("%s: the number's ink %.1f pt from the felt's top (32)" % [tag, g.num_top], g.num_top >= ROOM - 0.05)
-	if st != "pre":
-		check("%s: %s %.1f pt under the number's ink (16)" % [tag, "the Purgatory line's ink" if st == "purg" else "the total's pill", g.num_total], g.num_total >= PILL_GAP - 0.05)
-	check("%s: POT's ring %.1f pt from the felt's top (32)" % [tag, g.pot_top], g.pot_top >= ROOM - 0.05)
-	check("%s: POT's ring %.1f pt from the felt's right (32)" % [tag, g.pot_right], g.pot_right >= ROOM - 0.05)
-	check("%s: POT's middle %.1f pt off the number's middle (1)" % [tag, g.pot_level], g.pot_level <= LEVEL + 0.05)
-	check("%s: the dice %.1f pt from the felt's left (32)" % [tag, g.dice_left], g.dice_left >= ROOM - 0.05)
+	check("%s: every piece drew (bar %s, dice %s, %d words%s)" % [tag, bar.size, dice.size, words.size(), "" if arrow == null else ", the › %s" % arrow_ink.size],
+		bar.has_area() and dice.has_area() and words.size() == 6 and words.values().all(func(w): return (w[0] as Rect2).has_area()) and (st != "purg" or banner.has_area())
+		and (arrow != null) == (st != "pre" and st != "purg") and (arrow == null or arrow_ink.has_area()))
+	# the bar's frame is BAR in (lay.t_bar); its drawn edge lands within a pixel inside it and two over it (the Max's 3.36
+	# pixels a point put the frame between pixels)
+	check("%s: the bar %.1f, %.1f, %.1f pt from the felt's left, top and right (12: 1 px under, 2 over)" % [tag, g.bar_left, g.bar_top, g.bar_right],
+		[g.bar_left, g.bar_top, g.bar_right].all(func(v): return v >= BAR - 1.0 / k - 0.01 and v <= BAR + 2.0 / k + 0.01))
+	for name in words:
+		var w: Array = words[name]
+		check("%s: %s ('%s') %.2f px off its section's middle (%.1f)" % [tag, name, w[2], w[1], w[3]], absf(w[1]) <= w[3])
+	if arrow != null and total_ink.has_area():
+		var sec_r: Rect2 = on_t.call(h.lay.t_total)
+		var gap_l: float = (arrow_ink.position.x - total_ink.end.x) / k
+		var gap_r: float = (sec_r.end.x - arrow_ink.end.x) / k
+		g.arrow_from_total = snappedf(gap_l, 0.1)
+		g.arrow_from_edge = snappedf(gap_r, 0.1)
+		check("%s: the › %.1f pt from the total's ink and %.1f from TOTAL's right edge (4 each)" % [tag, gap_l, gap_r], gap_l >= 4.0 - 0.05 and gap_r >= 4.0 - 0.05)
+	# centered: from the dice's own frames (a dim die's edge is fainter, so its ink reads narrower than a bright one's)
+	var faces: Array = dice_row.get_children().filter(func(c): return c is Control and c.visible and not c.has_meta("row_gap"))
+	var row_l: float = (faces[0] as Control).get_global_rect().position.x
+	var row_r: float = (faces[-1] as Control).get_global_rect().end.x
+	g.dice_off = ((row_l + row_r) / 2.0 - inner.get_center().x) / k
+	check("%s: the dice %.1f and %.1f pt from the felt's sides (32), centered (their frames' middle %.2f px off the felt's)" % [tag, g.dice_left, g.dice_right, g.dice_off * k],
+		g.dice_left >= ROOM - 0.05 and g.dice_right >= ROOM - 0.05 and absf(g.dice_off * k) <= PX)
 	check("%s: the dice %.1f pt from the felt's bottom (32)" % [tag, g.dice_bottom], g.dice_bottom >= ROOM - 0.05)
+	var least: float = h._room_mid_need()
+	check("%s: the band %.1f pt from the bar's ink to the dice's ink (at least %.1f)" % [tag, g.band, least], g.band >= least - 0.05)
 	if st == "purg":
-		check("%s: PURGATORY %.1f clear of the line and %.1f of the dice (8)" % [tag, g.total_banner, g.banner_dice], g.total_banner >= PURG_GAP - 0.05 and g.banner_dice >= PURG_GAP - 0.05)
-	# Stage 11g (Ben's card after 11f, "Even spacing (Rec.)"): the felt's spare height, past what the pieces at full size and
-	# the figures above need, in thirds: above the number and POT (POT's ring past its 32, on the pixels), below the dice
-	# (the dice past their 32, on the pixels), and between the pill's row and the dice (from the frames: the dice's top
-	# less the pill row's top, less the least that gap may be, _room_mid_need: PURGATORY or a choice card). Each within
-	# 1 pt of a third of the spare (the frames' share, lay.room_third, checked against the table's height too).
+		check("%s: PURGATORY %.1f clear of the bar and %.1f of the dice (8)" % [tag, g.bar_banner, g.banner_dice], g.bar_banner >= PURG_GAP - 0.05 and g.banner_dice >= PURG_GAP - 0.05)
+	# the felt's spare height, past what the bar, the band's least and the dice need (_room_need): two thirds to the band
+	# (from the frames: the dice's top less the bar's foot, less the band's least), one third under the dice (the dice past
+	# their 32, on the pixels); each within 1 pt, and the frames' share (lay.room_third) checked against the table's height
 	var spare: float = h.lay.table.size.y - (h._room_need(h.lay.table.size.x) - 0.01)
 	var third: float = spare / 3.0
-	g.third = third
-	g.top_third = g.pot_top - ROOM
-	g.bottom_third = g.dice_bottom - ROOM
-	g.mid_third = h.lay.t_dice.position.y - h.lay.t_from.position.y - h._room_mid_need()
-	for key in ["third", "top_third", "bottom_third", "mid_third"]:
-		g[key] = snappedf(g[key], 0.1)
-	check("%s: the spare %.1f pt in thirds of %.1f: above POT %.1f, between the pill's row and the dice %.1f, below the dice %.1f (each within 1)" % [tag, spare, third, g.top_third, g.mid_third, g.bottom_third],
-		spare > 1.0 and absf(h.lay.room_third - third) < 0.05 and absf(g.top_third - third) <= 1.0 and absf(g.mid_third - third) <= 1.0 and absf(g.bottom_third - third) <= 1.0)
-	# Stage 11d3 (Ben's card after 11d2b, "Shorter windows (Rec.)"): the board is the 4-player one at every count, and at 2
-	# and 3 players the windows stay taller than 4 players' 108
+	g.third = snappedf(third, 0.1)
+	g.band_spare = snappedf(h.lay.t_dice.position.y - (h.lay.t_bar as Rect2).end.y - least, 0.1)
+	g.bottom_third = snappedf(g.dice_bottom - ROOM, 0.1)
+	check("%s: the spare %.1f pt: %.1f to the band (two thirds, %.1f), %.1f under the dice (a third, %.1f; each within 1)" % [tag, spare, g.band_spare, 2.0 * third, g.bottom_third, third],
+		spare > 1.0 and absf(h.lay.room_third - third) < 0.05 and absf(g.band_spare - 2.0 * third) <= 1.0 and absf(g.bottom_third - third) <= 1.0)
 	check("%s: the number %d and the dice %d (56 and 49 at every player count)" % [tag, h.lay.score_pt, h.lay.die], is_equal_approx(h.lay.score_pt, 56.0) and is_equal_approx(h.lay.die, 49.0))
-	if n < 4:
-		check("%s: the windows %.1f tall, taller than 4 players' 108" % [tag, h.lay.win], h.lay.win > 108.0)
+	# Stage 11d3 (Ben's card after 11d2b, "Shorter windows (Rec.)"): the windows give the table what the board needs.
+	# Stage 12g: with the bar and the band card's room the iPhone's windows are 106.3 at every count (108 at 4 players
+	# before; taller than 108 at 2 and 3 players was checked here until then: handoff_stage_12g.md, open question)
+	check("%s: the windows %.1f tall, not under the layout's floor of 100" % [tag, h.lay.win], h.lay.win >= 100.0)
 	var pk := func(r: Rect2) -> Array: return [snappedf(r.position.x / k, 0.1), snappedf(r.position.y / k, 0.1), snappedf(r.size.x / k, 0.1), snappedf(r.size.y / k, 0.1)]
-	measures.append({"device": dev, "players": n, "state": st, "gaps": g, "pt_k": k, "die": h.lay.die, "score_pt": h.lay.score_pt,
-		"inner": pk.call(inner), "number": pk.call(num), "total": pk.call(total), "pot": pk.call(pot), "dice": pk.call(dice), "banner": pk.call(banner)})
+	var wd := {}
+	for name in words:
+		wd[name] = {"ink": pk.call(words[name][0]), "off_px": snappedf(words[name][1], 0.01), "text": words[name][2]}
+	measures.append({"device": dev, "players": n, "state": st, "gaps": g, "pt_k": k, "die": h.lay.die, "score_pt": h.lay.score_pt, "win": h.lay.win,
+		"inner": pk.call(inner), "bar": pk.call(bar), "dice": pk.call(dice), "banner": pk.call(banner), "arrow": pk.call(arrow_ink), "words": wd})
 	if out != "":
 		full.save_png(ProjectSettings.globalize_path("res://build/%s/%s_%dp_%s.png" % [out, dev, n, st]))

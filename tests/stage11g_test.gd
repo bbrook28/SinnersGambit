@@ -18,6 +18,9 @@ func _initialize() -> void:
 ## dice, 129 under the windows. [2, 3, 4 players].
 const TABLE_BEFORE := {"iphone": [271.2, 271.2, 271.9], "iphone17": [271.2, 271.2, 273.5], "iphone_max": [271.2, 271.2, 281.3]}
 const WIN_BEFORE := {"iphone": [108.7, 108.7, 108.0], "iphone17": [110.4, 110.4, 108.0], "iphone_max": [118.1, 118.1, 108.0]}
+## ... and since Stage 12g's score bar (the board needs 273.7, 270.7 before; handoff_stage_12g.md)
+const TABLE_NOW := {"iphone": [294.7, 294.7, 294.7], "iphone17": [294.7, 294.7, 294.7], "iphone_max": [294.7, 294.7, 302.3]}
+const WIN_NOW := {"iphone": [106.1, 106.1, 106.1], "iphone17": [107.8, 107.8, 107.8], "iphone_max": [115.6, 115.6, 108.0]}
 
 
 ## Step 1 (Ben's card "A (Rec.)"): "rival dice in one row, no reserved second row; the table takes the 27 pt. The strip,
@@ -47,8 +50,14 @@ func test_seat_row() -> void:
 			check("11g %s %dp: the panel 57 (plate 22, one dice row 24) 2 under every window, strip 44 5 under it" % [dev, n], rows_ok)
 			var tb: float = TABLE_BEFORE[dev][n - 2]
 			var wb: float = WIN_BEFORE[dev][n - 2]
-			check("11g %s %dp: the windows as before (%.1f, before %.1f) and the table 21 taller (%.1f, before %.1f)" % [dev, n, f.win, wb, f.table.size.y, tb],
-				absf(f.win - wb) < 0.06 and absf(f.table.size.y - (tb + 21.0)) < 0.06)
+			# Stage 12g: the score bar and the band card's room make the roomy board 3 taller (_room_need 273.7, 270.7
+			# before), so where the windows give the table its height they are about 2.5 shorter and the table 294.7 (21
+			# taller than before 11g until then); the iPhone 4p and the iPhone 17 4p join them (their table was taller than
+			# it needed); the Max at 4 players keeps its 108 (handoff_stage_12g.md)
+			var wb2: float = WIN_NOW[dev][n - 2]
+			var tb2: float = TABLE_NOW[dev][n - 2]
+			check("11g %s %dp: the windows %.1f (%.1f before 11g, %.1f since 12g) and the table %.1f (%.1f before 11g, %.1f since 12g)" % [dev, n, f.win, wb, wb2, f.table.size.y, tb, tb2],
+				absf(f.win - wb2) < 0.06 and absf(f.table.size.y - tb2) < 0.06)
 			# Spark's button keeps its 44 pt (Wrath out of turn: P3 is Wrath at 3 and 4 players; at 2 there is none)
 			if n >= 3:
 				await process_frame
