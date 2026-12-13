@@ -11,7 +11,14 @@
 ## Menu, a seat's card ...), a person's Spark armed, a person choosing their answer to the CPU's Strike or Cut a Deal.
 ## A tap anywhere but the holes (the Menu, the seat windows, a person's Spark button) speeds the turn up and skips a
 ## moment playing; this node also takes the taps meant for the dimmed buttons (TableScreen.cpu_turn locks them too).
-## No CPU Wrath Sparks out of turn here (Stage 13c).
+## Stage 13c, Spark of Rage out of turn after the roll (Cpu.play_turn's order: the roll, Lust's swap or settle, the Spark,
+## the ability): a CPU Wrath Sparks another CPU's roll in this turn's "spark" step (its moment at a CPU's half length), and
+## the person's roll once a turn, once it has landed and Lust's swap or settle is done (_person_turn; full length, the
+## person's own turn). A person's Wrath gets the beat instead (Ben's decision before 13a, "the fixed 2 s Spark beat"):
+## on a CPU's turn whose roll shows a 5 or 6 the person's Spark could take, and the person can spend Spark, the CPU holds
+## BEAT_S with Go on in the bottom button's place (TableScreen.spark_beat); Go on ends it early, arming Spark ends it and
+## the CPU waits (_quiet) until it is aimed or dropped. A tap elsewhere is taken and does not end it, and it runs after an
+## earlier speed-up tap in the turn too: the choice is the person's.
 extends Control
 
 const Rules = preload("res://game/rules.gd")
@@ -19,17 +26,23 @@ const Cpu = preload("res://game/cpu.gd")
 
 const BEFORE_S := 0.35   # as the practice's RIVAL_BEFORE_S
 const AFTER_S := 0.45    # as the practice's RIVAL_AFTER_S
+const BEAT_S := 2.0      # the Spark beat (decided before 13a: "the fixed 2 s Spark beat")
 
 var t                    # the table screen
 var bot: Dictionary      # the CPU, game/cpu.gd's defaults
 var turn_id := -1        # s.turn_count of the turn being played
-var phase := ""          # the next step: open, roll, landed, swap, swap_target, ability, grasp_key, aim, wait_choice, buy, pass
+var phase := ""          # the next step: open, roll, landed, swap, swap_target, spark, beat, ability, grasp_key, aim, wait_choice, buy, pass
 var due := false       # the step's beat has passed
 var fast := false        # tapped: no beats for the rest of the turn
 var plan := []           # the move about to be made: [key, args]
 var steps := 0           # moves made (the tests read it)
 var turns := 0           # CPU turns played to their end
 var taps := 0            # taps taken to speed up
+var beat_id := 0         # the beat now (its timer ends only its own beat)
+var beat_done := false   # the beat's BEAT_S has passed, or Go on was tapped
+var beats := 0           # beats held (the tests read it)
+var sparked_turn := -1   # s.turn_count of the person's turn a CPU Wrath has decided its Spark on (_person_turn)
+var cpu_sparks := 0      # Sparks of Rage fired by a CPU Wrath out of turn (the tests read it)
 
 
 func _init(table) -> void:
@@ -46,12 +59,20 @@ func active() -> bool:
 
 func _process(_delta: float) -> void:
 	if not active():
+		if t.spark_beat:
+			_end_beat()   # the turn left the CPU (the match ended, the menu came up)
+		_person_turn()
 		return
 	if t.s.turn_count != turn_id:
 		turn_id = t.s.turn_count
 		fast = false
 		plan = []
+		if t.spark_beat:
+			_end_beat()
 		_next("open", BEFORE_S)
+	if t.spark_beat and (t.person_acting() or Rules.block(t.s, "spark", {"by": Cpu.spark_spot(t.s)[0]}) != ""):
+		_end_beat()   # the person armed their Spark (the CPU waits for it: _quiet) or fired it named: the beat ends now
+		_next("ability", AFTER_S)
 	_tick()
 
 
@@ -93,17 +114,46 @@ func _tick() -> void:
 				steps += 1
 				if plan.is_empty():
 					t._on_settle()
-					_next("ability", AFTER_S)
+					_next("spark", AFTER_S)
 				else:
 					t._on_ability("whisper", seat)
 					_next("swap_target", BEFORE_S)
 			else:
-				phase = "ability"
+				phase = "spark"
 				_tick()
 		"swap_target":
 			steps += 1
 			t._on_target(int(plan[1].target))
-			_next("ability", AFTER_S)
+			_next("spark", AFTER_S)
+		"spark":
+			if s.phase == Rules.OVER:
+				return
+			var w: int = Cpu.spark_spot(s)[0]
+			if w >= 0 and s.seats[w].cpu:
+				if _cpu_spark():
+					_next("ability", AFTER_S)
+					return
+			elif w >= 0 and _beat_due(w):
+				beats += 1
+				beat_id += 1
+				beat_done = false
+				t.spark_beat = true
+				t._refresh()
+				phase = "beat"
+				due = true
+				var me := self
+				var id := beat_id
+				t._after(BEAT_S, func():
+					if is_instance_valid(me) and me.beat_id == id:
+						me.beat_done = true)
+				return
+			phase = "ability"
+			_tick()
+		"beat":
+			# ends on its timer or Go on; a Spark the person fired at once (named) has used it, so there is nothing to wait for
+			if beat_done or Rules.block(s, "spark", {"by": Cpu.spark_spot(s)[0]}) != "":
+				_end_beat()
+				_next("ability", AFTER_S if not fast else 0.0)
 		"ability":
 			if s.phase == Rules.OVER:
 				return
@@ -159,6 +209,61 @@ func _tick() -> void:
 			t._on_pass()
 
 
+## A CPU Wrath's Spark of Rage out of turn on the turn player's roll, if game/cpu.gd would fire it now: fired through
+## the screen as the person's named Spark is (_on_spark_named), so its badge, moment, log line and hint all show.
+func _cpu_spark() -> bool:
+	var sp: Array = _plan(func(b): Cpu.spark_out_of_turn(t.s, b))
+	if sp.is_empty():
+		return false
+	steps += 1
+	cpu_sparks += 1
+	t._on_ability("spark", int(sp[1].by), {"target": int(sp[1].target), "index": int(sp[1].index)})
+	t._step()
+	return true
+
+
+## The beat is due: the person's Wrath (w) can spend Spark now and the turn player's roll has the die it would take.
+func _beat_due(w: int) -> bool:
+	var s = t.s
+	if s.seats[w].cpu or Rules.block(s, "spark", {"by": w}) != "":
+		return false
+	var j: int = t._spark_die(s.turn)
+	return j >= 0 and Rules.block(s, "spark", {"by": w, "target": s.turn, "index": j}) == ""
+
+
+func _end_beat() -> void:
+	beat_done = true
+	beat_id += 1
+	if t.spark_beat:
+		t.spark_beat = false
+		t._refresh()
+
+
+## Go on, tapped in the beat: the CPU goes on now.
+func go_on() -> void:
+	if phase == "beat" and t.spark_beat:
+		beat_done = true
+
+
+## On a person's turn, a CPU Wrath decides its Spark of Rage once (Cpu.play_turn's order): after the person's roll has
+## landed (no moment playing) and Lust's swap or settle is done (the GAMBIT phase), with the table quiet (no card up,
+## nothing armed). Fired at once when quiet, so a quick End turn cannot dodge it; its moment is a hit on a person (full
+## length). The rules' cap holds it (Cpu.capped in spark_out_of_turn).
+func _person_turn() -> void:
+	var s = t.s
+	if s == null or t.practice != null or (t.main_menu != null and t.main_menu.visible) or t.cpu_turn():
+		return
+	if s.turn_count == sparked_turn or s.phase != Rules.GAMBIT or t.view != "turn" or t.cards_up():
+		return
+	if not t.act.is_empty() or t.moment_busy() or t.moment_playing():
+		return
+	var w: int = Cpu.spark_spot(s)[0]
+	if w < 0 or not s.seats[w].cpu:
+		return
+	sparked_turn = s.turn_count
+	_cpu_spark()
+
+
 ## The next step after sec on the game's clock; at once when tapped to speed up.
 func _next(p: String, sec: float) -> void:
 	phase = p
@@ -201,7 +306,7 @@ func _has_point(p: Vector2) -> bool:
 	if not active() or phase == "wait_choice" or t.person_acting():
 		return false   # a person answering the CPU or aiming their Spark: their taps go to the table
 	var b: Dictionary = t.btn
-	var keys := ["menu", "spark_out"]
+	var keys := ["menu", "spark_out", "go_on"]
 	for i in t.s.seats.size():
 		keys.append("sin%d" % i)
 	for k in keys:
@@ -221,7 +326,8 @@ func _gui_input(ev: InputEvent) -> void:
 	tapped()
 
 
-## A tap while a CPU plays: the moment playing is skipped and the rest of the turn has no beats.
+## A tap while a CPU plays: the moment playing is skipped and the rest of the turn has no pauses. The Spark beat is not
+## one of them: it ends only on its timer, Go on or the person's Spark (the choice is the person's).
 func tapped() -> void:
 	taps += 1
 	if t.moment_busy():

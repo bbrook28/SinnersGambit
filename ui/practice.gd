@@ -548,8 +548,10 @@ func _quiet_for_rival() -> bool:
 	return not t.moment_busy()
 
 
+## The strip under the turn player's portrait: "Your turn", or a rival's Sin's name alone ("Sloth"), as a CPU's (Stage
+## 13c, Ben's card "Sin name alone (Recommended)": "<Sin> is playing" took two lines in the 84.25 pt strip).
 func turn_words(i: int) -> String:
-	return "Your turn" if i == ME else "%s is playing" % t.sin_name(i)
+	return "Your turn" if i == ME else t.cpu_words(i)
 
 
 ## The hint while a rival plays.

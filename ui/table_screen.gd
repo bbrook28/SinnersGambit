@@ -5565,6 +5565,8 @@ func _page_turn() -> void:
 	var cpu_lock: bool = cpu_turn()
 	if bottom != null and cpu_lock:
 		_cpu_dim(bottom)   # Stage 13b: the person's buttons, dimmed and off while a CPU plays
+	if cpu_lock and spark_beat and not card_up:
+		bottom = _go_on()   # Stage 13c: the Spark beat's Go on, live, in the bottom button's place
 	if card_up or cpu_lock:
 		for b in token_row.get_children():
 			if b is Control:
@@ -6689,7 +6691,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		elif i == focus:
 			words = "Your turn" if words == "" else words
 			if practice != null and words == "Your turn":
-				words = practice.turn_words(i)   # Stage 10e: a rival's turn says "Sloth is playing"
+				words = practice.turn_words(i)   # Stage 10e: a rival's turn says "Sloth" (Stage 13c: the Sin's name alone)
 			elif p.cpu and words == "Your turn":
 				words = cpu_words(i)   # Stage 13b: a CPU's turn has no "Your turn" ribbon; its strip says who plays
 			col = SEAT_COLORS[i]
@@ -11394,6 +11396,29 @@ func _drive(host: Node, secs: float, f: Callable, delay := 0.0) -> Tween:
 		tw.tween_interval(delay)
 	tw.tween_method(f, 0.0, secs, secs)
 	return tw
+
+
+var spark_beat := false         # Stage 13c: the Spark beat is on (ui/cpu_play.gd sets it): Go on in the bottom button's place
+
+
+## Stage 13c: the Spark beat's Go on: the kit's pewter pill at the bottom slot's size, live on the CPU's turn (gold stays
+## off it: the other choice, the person's Spark, is pewter too, and gold marks only the one thing to press now). A tap
+## ends the beat (ui/cpu_play.gd's go_on).
+func _go_on() -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = "Go on"
+	b.add_theme_font_override("font", cinzel_bold)
+	b.add_theme_font_size_override("font_size", fpx(20))
+	Kit.button(b, "pill_pewter", lay.bottom.size.y * pt_k)
+	_kit_ink(b, BONE)
+	b.pressed.connect(func():
+		if cpu_play != null:
+			cpu_play.go_on())
+	b.set_meta("key", "go_on")
+	b.set_meta("words", "Go on")
+	btn["go_on"] = b
+	return b
 
 
 var moment_full := false        # Stage 13b: the moment being started runs at full length on a CPU's turn too (a hit on a person: _hit_start)

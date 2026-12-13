@@ -31,6 +31,19 @@ func _initialize() -> void:
 		test_cpu_words_one_line,
 		test_win_you,
 		test_last_match_nbsp,
+		test_cpu_spark_on_cpu,
+		test_cpu_spark_on_person,
+		test_cpu_spark_capped,
+		test_practice_rival_words,
+		test_beat_times_out,
+		test_beat_go_on,
+		test_beat_arm,
+		test_beat_after_speed_up,
+		test_no_beat,
+		test_go_on_size,
+		test_person_deals_cpu,
+		test_two_people_card,
+		test_never_wait,
 	])
 
 
@@ -54,6 +67,7 @@ func _until(done: Callable, secs: float, dt := 0.05) -> float:
 ## A 1-person, 3-CPU match on these Sins with these points, the person in seat me, on the first seat's turn (round 3:
 ## the CPUs weigh their abilities as in any round from 2).
 func _cpu_table(sins: Array, points: Array, me: int, faces = null) -> void:
+	TableScreen.fake_device = ""
 	await screen(faces, 1, false, sins)
 	h.start_cpu_match([me])
 	for i in 4:
@@ -659,3 +673,275 @@ func test_last_match_nbsp() -> void:
 		check("13c confirm %s: 'Last\\u00a0match' in the words (%s), %d lines" % [dev, str(txt.contains("Last match")), tl.get_line_count()],
 			h.confirm_card.visible and txt.contains("Last match") and not txt.contains("Last match"))
 	TableScreen.fake_device = ""
+
+
+# ---- Stage 13c, step 2: a CPU Wrath's Spark of Rage out of turn
+
+## A CPU Wrath (Player 2) Sparks another CPU's roll (Player 1, Pride, the leader, rolls a 6) in that turn's spark step:
+## once, through the screen (its log line), its moment at the CPU's half length (speed 2), and the turn goes on.
+func test_cpu_spark_on_cpu() -> void:
+	await _cpu_table(["pride", "wrath", "gluttony", "envy"], [400, 200, 200, 200], 3, [6, 4, 1])
+	h.animate = true   # the moments play (off by default in the tests)
+	h._refresh()
+	var speeds := {}
+	var seen := {"line": "", "spark_line": -1}
+	var took: float = await _until(func():
+		if h.cpu_play.cpu_sparks > 0 and seen.line == "":
+			seen.line = h.title.text
+		if h.cpu_play.cpu_sparks > 0 and h.cpu_play.phase == "ability":
+			for tw in h.skip_tweens:   # the Spark's moment: between the Spark and the CPU's next step
+				if tw != null and tw.is_valid():
+					speeds[float(tw.get_meta("speed", 1.0))] = true
+		return h.s.turn == 1, 12.0)
+	var lines: Array = _log_lines().filter(func(l): return l.contains("Spark of Rage"))
+	check("CPU Spark on a CPU: Player 2 (a CPU Wrath) Sparked Player 1's roll once (%d, log %s), the turn ended in %.2f s" % [h.cpu_play.cpu_sparks, str(lines), took],
+		h.cpu_play.cpu_sparks == 1 and lines.size() == 1 and lines[0].begins_with("Player 2") and took > 0.0)
+	check("CPU Spark on a CPU: its moment ran at the CPU's speed %s; the hint said '%s'" % [str(speeds.keys()), seen.line],
+		speeds.keys() == [2.0] and seen.line.contains("Player 2") and seen.line.contains("Player 1"))
+	check("CPU Spark on a CPU: the cap is not noted for a CPU target (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
+
+
+## The person's turn (Player 1, Envy, the leader) rolls a 6; a CPU Wrath (Player 2) Sparks it once, after the roll has
+## landed, at full length (speed 1); the result line names the CPU and says "your" for the person; the cap notes the hit.
+func _spark_on_person(hits: Array) -> Dictionary:
+	await _cpu_table(["envy", "wrath", "gluttony", "pride"], [400, 200, 200, 200], 0, [6, 4, 1])
+	h.s.cpu_hits = hits.duplicate()
+	h.animate = true   # the moments play (off by default in the tests)
+	h._refresh()
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	var out := {"line": "", "speeds": {}, "busy_at_fire": false}
+	await _until(func():
+		if h.cpu_play.cpu_sparks > 0 and out.line == "":
+			out.line = h.title.text
+		return out.line != "", 4.0)
+	await _until(func():
+		for tw in h.skip_tweens:
+			if tw != null and tw.is_valid():
+				out.speeds[float(tw.get_meta("speed", 1.0))] = true
+		return not h.moment_busy() and not h.moment_playing(), 10.0)
+	out["sparks"] = h.cpu_play.cpu_sparks
+	out["log"] = _log_lines().filter(func(l): return l.contains("Spark of Rage"))
+	out["decided"] = h.cpu_play.sparked_turn == h.s.turn_count
+	out["pass"] = can_tap("pass")
+	return out
+
+
+func test_cpu_spark_on_person() -> void:
+	var o: Dictionary = await _spark_on_person([])
+	check("CPU Spark on you: Player 2 (a CPU Wrath) Sparked the person's 6 once on their own turn (%d, log %s)" % [o.sparks, str(o.log)],
+		o.sparks == 1 and o.log.size() == 1 and o.log[0].begins_with("Player 2"))
+	check("CPU Spark on you: its moment at full length (speeds %s)" % str(o.speeds.keys()), o.speeds.keys() == [1.0])
+	check("CPU Spark on you: the result line names the CPU and says you (%s)" % o.line,
+		o.line.contains("Player 2") and (o.line.contains("you") or o.line.contains("Your")) and not o.line.contains("Player 1"))
+	check("CPU Spark on you: the cap noted the person as hit (cpu_hits %s); End turn is live after it (%s)" % [str(h.s.cpu_hits), str(o.pass)],
+		h.s.cpu_hits == [0] and o.pass)
+
+
+## The person has had their CPU hit this round already: the CPU Wrath does not Spark them (Cpu.capped).
+func test_cpu_spark_capped() -> void:
+	var o: Dictionary = await _spark_on_person([0])
+	check("CPU Spark capped: a person already hit this round is not Sparked (sparks %d, log %s), decided once (%s)" % [o.sparks, str(o.log), str(o.decided)],
+		o.sparks == 0 and o.log.is_empty() and o.decided)
+
+
+## Stage 13c (Ben's card, 2026-12-13): a practice rival's label under its portrait is the Sin's name alone.
+func test_practice_rival_words() -> void:
+	await screen([4, 4, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	var words := []
+	for sin_i in 3:
+		words.append(h.cpu_words(sin_i))
+	check("Practice rival label: the CPU's words are the Sin's name alone (%s)" % str(words),
+		words == ["Wrath", "Pride", "Gluttony"])
+	var src: String = FileAccess.get_file_as_string("res://ui/practice.gd")
+	check("Practice rival label: practice.gd's turn_words gives a rival the CPU's words (Sin name alone), not '<Sin> is playing'",
+		src.contains('return "Your turn" if i == ME else t.cpu_words(i)') and not src.contains("%s is playing"))
+
+
+# ---- Stage 13c, step 3: the Spark beat for the person's Wrath on a CPU's turn
+
+## The person (Player 4, Wrath) at a CPU table; Player 1 (Pride, a CPU) rolls faces; the other rolls hold no 5 or 6 (so
+## the person's Spark names Player 1's die), or Player 2's holds a 6 (so it only arms).
+func _beat_table(faces: Array, second_six := false) -> void:
+	# the iPhone at twice its points (786 x 1704): the whole screen inside the 1080 x 1920 test window, so a pushed tap on
+	# the bottom button's place reaches it (as table_review_test's test_roll_reveal)
+	TableScreen.fake_device = "iphone"
+	await screen(faces, 1, false, ["pride", "gluttony", "envy", "wrath"], 1704, 786)
+	h.start_cpu_match([3])
+	for i in 4:
+		h.s.seats[i].points = 200
+	h.s.round_number = 3
+	h.s.turn_count = 8
+	views = []
+	h.s.seats[1].last_roll = [6, 2, 1] if second_six else [4, 2, 1]
+	h.s.seats[2].last_roll = [4, 2, 1]
+	h._refresh()
+
+
+func test_beat_times_out() -> void:
+	await _beat_table([6, 4, 1])
+	var up: float = await _until(func(): return h.spark_beat, 6.0, 1.0 / 60.0)
+	var go: bool = can_tap("go_on")
+	var steps_then: int = h.cpu_play.steps
+	var spark_lit: bool = can_tap("spark_out") and str(h.btn["spark_out"].get_meta("words", "")).begins_with("Spark P1's")
+	var end_dim: bool = not can_tap("pass")
+	var held: float = await _until(func(): return not h.spark_beat, 5.0, 1.0 / 60.0)
+	check("Beat: it came up after the CPU's roll (%.2f s) with Go on live (%s), the person's Spark named (%s), End turn not live (%s)" % [up, str(go), str(spark_lit), str(end_dim)],
+		up >= 0.0 and go and spark_lit and end_dim)
+	check("Beat: it held the CPU %.2f s (2 s) with no CPU step in it (steps %d to %d at the end)" % [held, steps_then, h.cpu_play.steps],
+		absf(held - 2.0) < 0.05 and h.cpu_play.beats == 1)
+	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+	check("Beat: Go on gone after it (%s), the CPU's turn went on to its end (%.2f s), no Spark fired (%s)" % [str(can_tap("go_on")), took, str(_log_lines().filter(func(l): return l.contains("Spark")))],
+		not h.spark_beat and took >= 0.0 and not _log_lines().any(func(l): return l.contains("Spark of Rage")))
+
+
+## Go on, a real tap: the beat ends at once and the CPU goes on. A real tap elsewhere first (the hint bar) is taken and
+## does not end it.
+func test_beat_go_on() -> void:
+	await _beat_table([6, 4, 1])
+	await _until(func(): return h.spark_beat, 6.0)
+	var taps0: int = h.cpu_play.taps
+	await finger(h.title.get_global_rect().get_center())
+	await _until(func(): return false, 0.3)
+	var still_on: bool = h.spark_beat
+	check("Beat: a real tap on the hint bar was taken (taps %d to %d) and did not end the beat (%s)" % [taps0, h.cpu_play.taps, str(still_on)],
+		h.cpu_play.taps == taps0 + 1 and still_on)
+	var steps_then: int = h.cpu_play.steps
+	await finger(centre("go_on"))
+	await _until(func(): return false, 1.0 / 60.0)
+	var ended: bool = not h.spark_beat
+	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, 3.0)
+	check("Beat: a real tap on Go on ended it at once (%s) and the CPU went on (%.2f s)" % [str(ended), moved],
+		ended and moved >= 0.0 and moved < 1.0)
+
+
+## Arming the person's Spark in the beat (a second roll open to it, so the button arms): the beat ends, the CPU waits
+## while it is armed, and a real tap on the CPU's window aims it; the CPU then goes on.
+func test_beat_arm() -> void:
+	await _beat_table([6, 4, 1], true)
+	await _until(func(): return h.spark_beat, 6.0)
+	await finger(centre("spark_out"))
+	var armed: bool = not h.act.is_empty() and int(h.act.by) == 3
+	var steps_then: int = h.cpu_play.steps
+	await _until(func(): return false, 3.0)
+	check("Beat: arming Spark in it ended the beat (%s) and the CPU waited 3 s while armed (%s, steps %d to %d)" % [str(not h.spark_beat), str(armed), steps_then, h.cpu_play.steps],
+		armed and not h.spark_beat and h.cpu_play.steps == steps_then and h.s.turn == 0)
+	var aim := "pick0" if can_tap("pick0") else "target0"
+	var aim_ok: bool = can_tap(aim)
+	if aim_ok:
+		await finger(centre(aim))
+	check("Beat: a real tap on %s aimed the Spark at the CPU (%s)" % [aim, str(_log_lines().filter(func(l): return l.contains("Spark of Rage")))],
+		aim_ok and h.act.is_empty() and _log_lines().any(func(l): return l.contains("Spark of Rage")))
+	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+	check("Beat: after the aimed Spark the CPU's turn went on to its end (%.2f s), the beat not shown again (%d)" % [took, h.cpu_play.beats],
+		took >= 0.0 and h.cpu_play.beats == 1)
+
+
+## A speed-up tap before the CPU's roll: the beat still comes and still lasts 2 s.
+func test_beat_after_speed_up() -> void:
+	await _beat_table([6, 4, 1])
+	await _until(func(): return false, 0.1)
+	await finger(h.title.get_global_rect().get_center())
+	var fast: bool = h.cpu_play.fast
+	await _until(func(): return h.spark_beat, 6.0, 1.0 / 60.0)
+	var held: float = await _until(func(): return not h.spark_beat, 5.0, 1.0 / 60.0)
+	check("Beat after a speed-up tap: the turn was sped up (%s) and the beat still held %.2f s" % [str(fast), held],
+		fast and absf(held - 2.0) < 0.05 and h.cpu_play.beats == 1)
+
+
+## No beat: the CPU's roll has no 5 or 6 Spark could take; nor when the person has used Spark this turn already.
+func test_no_beat() -> void:
+	await _beat_table([4, 4, 1])
+	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+	check("No beat: a roll with no 5 or 6 holds no beat (beats %d), the turn ended in %.2f s" % [h.cpu_play.beats, took],
+		h.cpu_play.beats == 0 and took >= 0.0)
+	TableScreen.rules_over = {}   # round 1 as built: no abilities, so the person cannot spend Spark
+	await _beat_table([6, 4, 1])
+	h.s.round_number = 1
+	h._refresh()
+	var why: String = Rules.block(h.s, "spark", {"by": 3})
+	took = await _until(func(): return h.s.turn == 1, 10.0)
+	TableScreen.rules_over = {"abilities_round": 1}
+	check("No beat: a 6 the person cannot Spark (round 1: '%s') holds none (beats %d, %.2f s)" % [why, h.cpu_play.beats, took],
+		why != "" and h.cpu_play.beats == 0 and took >= 0.0)
+	TableScreen.fake_device = ""
+
+
+## Go on is 44 points or more each way on both phones, at each phone's own pixels.
+func test_go_on_size() -> void:
+	for dev in PHONES:
+		await _phone_table(dev, [3], ["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1])
+		await _until(func(): return h.spark_beat, 6.0)
+		var ok: bool = can_tap("go_on")
+		var sz: Vector2 = h.btn["go_on"].size if ok else Vector2.ZERO
+		check("Go on on %s: live (%s), %.1f x %.1f pt (44 or more each way)" % [dev, str(ok), sz.x / h.pt(1), sz.y / h.pt(1)],
+			ok and sz.x >= h.pt(44) - 1.0 and sz.y >= h.pt(44) - 1.0)
+	TableScreen.fake_device = ""
+
+
+# ---- Stage 13c, step 4: choice cards
+
+## A person's Cut a Deal on a CPU: the CPU answers at once (Cpu.choice), no card; the result line shows.
+func test_person_deals_cpu() -> void:
+	await _cpu_table(["greed", "pride", "gluttony", "envy"], [300, 400, 200, 100], 0)   # a seeded rng: Cpu.choice draws randf
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	await _until(func(): return not h.moment_busy(), 5.0)
+	h._on_ability("deal", 0)
+	var blocked: String = Rules.block(h.s, "deal", {"by": 0, "target": 1})
+	h._on_target(1)
+	var line: String = h.title.text
+	var last: String = str(h.log.entries[-1].get("text", ""))
+	check("Person's Deal on a CPU: answered at once (log '%s', blocked '%s'), no card (%s), the result line '%s'" % [last, blocked, str(h.person_choosing()), line],
+		blocked == "" and h.act.is_empty() and not h.person_choosing() and last.contains("Player 2, who chose to") and line != "")
+
+
+## Two people and two CPUs (people in seats 1 and 3): the CPU Wrath (Player 2) Strikes Player 3; the card names the
+## choosing person by seat; Player 3's real tap answers.
+func test_two_people_card() -> void:
+	await screen([4, 4, 1], 1, false, ["pride", "wrath", "envy", "gluttony"])
+	h.start_cpu_match([0, 2])
+	for i in 4:
+		h.s.seats[i].points = [100, 300, 400, 200][i]
+	h.s.round_number = 3
+	h.s.turn_count = 9
+	h.s.turn = 1
+	for i in [0, 2, 3]:
+		h.s.seats[i].last_roll = [4, 2, 1]
+	h._refresh()
+	var waited: float = await _until(func(): return h.person_choosing(), 10.0)
+	var card := " ".join(_seen(h.card_layer))
+	var who: int = int(h.act.args.get("target", -1)) if not h.act.is_empty() else -1
+	check("Two people: a CPU's Strike on a person (seat %d) brought their card (%.2f s); it names the seat (%s)" % [who, waited, card],
+		waited >= 0.0 and (who == 0 or who == 2) and card.contains("%s is choosing" % h.seat_name(maxi(who, 0))) and not card.contains("You"))
+	if can_tap("choose_points"):
+		await finger(centre("choose_points"))
+	var took: float = await _until(func(): return h.s.turn == 2, 10.0)
+	check("Two people: the person's real tap answered it and the CPU's turn ended (%.2f s)" % took, took >= 0.0)
+
+
+## Charm, Bite and Aura by a CPU on the person, and a CPU's Spark on the person, never wait for an answer: no choice
+## card, the CPU's turn ends.
+func test_never_wait() -> void:
+	var cases := [
+		["charm", ["lust", "pride", "gluttony", "envy"], [300, 200, 200, 400]],
+		["bite", ["gluttony", "pride", "sloth", "envy"], [200, 250, 250, 400]],
+		["aura", ["sloth", "pride", "gluttony", "envy"], [200, 250, 250, 400]],
+	]
+	for c in cases:
+		await _cpu_table(c[1], c[2], 3, [5, 4, 1])
+		var seen := {"choosing": false}
+		var took: float = await _until(func():
+			if h.person_choosing():
+				seen.choosing = true
+			return h.s.turn == 1, 12.0)
+		var name: String = {"charm": "Charm", "bite": "Voracious Bite", "aura": "Lethargic Aura"}[c[0]]
+		var used: Array = _log_lines().filter(func(l): return l.contains(name))
+		print("cpu_screen_test: never wait, %s: %s" % [c[0], str(_log_lines())])
+		check("Never waits, %s: used on the person (%s), no choice card (%s), the CPU's turn ended (%.2f s)" % [c[0], str(used), str(seen.choosing), took],
+			used.size() == 1 and used[0].contains("Player 4") and not seen.choosing and took >= 0.0)
+	var o: Dictionary = await _spark_on_person([])
+	check("Never waits, spark: a CPU's Spark on the person asks nothing (choosing %s, sparks %d)" % [str(h.person_choosing()), o.sparks],
+		not h.person_choosing() and o.sparks == 1)
