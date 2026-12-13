@@ -724,7 +724,7 @@ func test_stage12i_settings() -> void:
 	await _tap_at(_mid(h.btn.settings_done))
 	await process_frame
 	check("12i Done closes the sheet", not h.settings_card.visible and can_tap("play"))
-	# its place on each phone, in a test build (with Test notes, 510 pt) and a release build (444 pt)
+	# its place on each phone, in a test build (with Test notes, 518 pt) and a release build (452 pt)
 	for dev in ["iphone", "iphone_max", "se"]:
 		for notes in [true, false]:
 			TableScreen.fake_device = dev
@@ -739,7 +739,7 @@ func test_stage12i_settings() -> void:
 			var panel: Control = h.settings_sheet.get_child(0)
 			var pr: Rect2 = panel.get_global_rect()
 			var foot: float = h.global_position.y + h.size.y + h.safe_b
-			var want_h: float = 510.0 if notes else 444.0
+			var want_h: float = 518.0 if notes else 452.0
 			var top_pt: float = (pr.position.y - (h.global_position.y - h.safe_t)) / kk   # from the screen's top, points
 			var room = h.room
 			var title_end: float = (preload("res://ui/room.gd").slot_of(room.table, "ui_title").rect.end.y * room.k + room.get_global_rect().position.y - (h.global_position.y - h.safe_t)) / kk

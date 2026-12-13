@@ -10610,6 +10610,9 @@ const SETTINGS_TITLE_GAP := 6.0
 const SETTINGS_ROW_SUB := 66.0
 const SETTINGS_ROW_LATER := 52.0
 const SETTINGS_LATER_LABEL := 20.0
+## Space over LATER, so it sits as far under the row above as one row's label sits under the line above it (measured at
+## 1:1 on the iPhone, a second line's baseline to the next cap top: 27.7 pt between two rows, 19.7 to LATER without it).
+const SETTINGS_LATER_GAP := 8.0
 const SETTINGS_DONE_GAP := 12.0
 const SETTINGS_CTRL_H := 44.0
 const SETTINGS_SWITCH_W := 72.0
@@ -10617,10 +10620,10 @@ const SETTINGS_ACTION_W := 88.0
 const SETTINGS_LATER := ["Sound", "Music", "Restore purchases"]
 
 
-## The sheet's height above the safe bottom, layout points: 444 without the Test notes row, 510 with it.
+## The sheet's height above the safe bottom, layout points: 452 without the Test notes row, 518 with it.
 static func settings_height(notes_row: bool) -> float:
 	var live: int = 3 if notes_row else 2
-	return SETTINGS_PAD_Y + SETTINGS_TITLE_H + SETTINGS_TITLE_GAP + live * SETTINGS_ROW_SUB + SETTINGS_LATER_LABEL \
+	return SETTINGS_PAD_Y + SETTINGS_TITLE_H + SETTINGS_TITLE_GAP + live * SETTINGS_ROW_SUB + SETTINGS_LATER_GAP + SETTINGS_LATER_LABEL \
 			+ SETTINGS_LATER.size() * SETTINGS_ROW_LATER + SETTINGS_DONE_GAP + SETTINGS_CTRL_H + SETTINGS_PAD_Y
 
 
@@ -10673,6 +10676,7 @@ func _fill_settings() -> void:
 		b.set_meta("row", r[1])
 		_put(sheet, b, Rect2(px0 + inner - r[5], cy + (SETTINGS_ROW_SUB - SETTINGS_CTRL_H) / 2.0, r[5], SETTINGS_CTRL_H))
 		cy += SETTINGS_ROW_SUB
+	cy += SETTINGS_LATER_GAP
 	var later := _cinzel_label("LATER", 13, GOLD, true)
 	later.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_put(sheet, later, Rect2(px0, cy, inner, SETTINGS_LATER_LABEL))
