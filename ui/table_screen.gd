@@ -2431,7 +2431,11 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
 	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
 		line += " It cost %d." % Sins.cost(s.cfg, key)
-	if by != s.turn:
+	if by != s.turn and k == "spark" and s.seats[by].cpu and not r.is_empty():
+		# Stage 13d (Ben's card after 13c, "Reword (Recommended)"): a CPU's Spark out of turn names who rerolled what,
+		# "Player 2 rerolled your 6: it came up 4." (between CPUs "... Player 1's 6 ..."). A person's keeps the prefix.
+		line = "%s rerolled %s %d: it came up %d." % [seat_name(by), poss_to(int(r.target)), int(r.was), int(r.face)]
+	elif by != s.turn:
 		line = "%s: %s" % [name_to(by, true), line]
 	flash_line = line
 	last_result = line
@@ -5600,6 +5604,8 @@ func _page_turn() -> void:
 		# otherwise"; "<Sin> is playing" stays under the portrait only). The bar keeps its frame, empty, so nothing moves.
 		# A person acting on the CPU's turn (their choice card, their Spark armed) keeps their own line.
 		title.text = ""
+	if cpu_turn() and spark_beat and not person_acting():
+		title.text = beat_hint()   # Stage 13d: the beat says what it is for, only while it lasts (_end_beat redraws)
 	_hint_two_lines()
 	pt_on = false
 	for f in later:
@@ -11421,6 +11427,19 @@ func _go_on() -> Button:
 	b.set_meta("words", "Go on")
 	btn["go_on"] = b
 	return b
+
+
+## Stage 13d (Ben's card after 13c, "Add a hint (Recommended)"): the hint bar during the Spark beat, "Spark Pride's 6,
+## or Go on.", naming the CPU by its Sin (its label under the portrait) and the face Spark would take. Spark takes one
+## die, the turn player's highest 5 or 6 (_spark_die), so with a 5 and a 6 showing the line names the 6, the die the
+## tap would reroll, not both. Empty once the person's named Spark has rerolled it: the screen redraws before
+## ui/cpu_play.gd ends the beat (its next frame), and the line would name a die that is gone.
+func beat_hint() -> String:
+	var j := _spark_die(s.turn)
+	var w: int = Cpu.spark_spot(s)[0]
+	if j < 0 or w < 0 or Rules.block(s, "spark", {"by": w}) != "":
+		return ""
+	return "Spark %s's %d, or Go on." % [sin_name(s.turn), int(s.seats[s.turn].last_roll[j])]
 
 
 var moment_full := false        # Stage 13b: the moment being started runs at full length on a CPU's turn too (a hit on a person: _hit_start)

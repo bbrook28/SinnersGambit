@@ -24,6 +24,7 @@
 ## clip=go_on: the same, the person taps Go on 0.8 s into the beat.
 ## clip=beat_spark: the same, the person taps their named Spark 0.8 s into the beat (fired at once).
 ## clip=beat_arm: the same with a second 6 open to the Spark (Player 2's), so the button arms; aimed at Pride 1 s later.
+## clip=beat_glut (Stage 13d): beat_out with Gluttony (the longest Sin name) as the CPU, for the beat's hint on one line.
 ## clip=spark_you: the person (Envy, Player 1, the leader) rolls a 6; Wrath (a CPU) Sparks it on the person's turn.
 ## clip=spark_cpu: Wrath (a CPU, Player 2) Sparks Pride's (a CPU, Player 1, the leader) 6.
 ## clip=strike_cpu: the person (Wrath, Player 1) Strikes Pride (a CPU); it answers at once.
@@ -114,6 +115,7 @@ func _initialize() -> void:
 		"go_on": [["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1], 3, 3],
 		"beat_spark": [["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1], 3, 3],
 		"beat_arm": [["pride", "gluttony", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1], 3, 3],
+		"beat_glut": [["gluttony", "pride", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1], 3, 3],
 		"spark_you": [["envy", "wrath", "gluttony", "pride"], [400, 200, 200, 200], [6, 4, 1], 0, 3],
 		"spark_cpu": [["pride", "wrath", "gluttony", "envy"], [400, 200, 200, 200], [6, 4, 1], 3, 3],
 		"strike_cpu": [["wrath", "pride", "gluttony", "envy"], [300, 400, 200, 100], [4, 4, 1], 0, 3],
@@ -142,7 +144,7 @@ func _initialize() -> void:
 	if clip == "strike" or clip == "stills":
 		for i in [1, 2, 3]:
 			h.s.seats[i].last_roll = [4, 2, 1]
-	if ["beat_out", "go_on", "beat_spark", "beat_arm", "spark_you", "spark_cpu", "strike_cpu", "deal_cpu"].has(clip):
+	if ["beat_out", "go_on", "beat_spark", "beat_arm", "beat_glut", "spark_you", "spark_cpu", "strike_cpu", "deal_cpu"].has(clip):
 		for i in 4:
 			h.s.seats[i].last_roll = [4, 2, 1]   # no older 5 or 6 open to a Spark
 		if clip == "beat_arm":
@@ -274,10 +276,10 @@ func _initialize() -> void:
 			await _still("9_win_you_win")
 		"match":
 			await _match()
-		"beat_out", "go_on", "beat_spark", "beat_arm":
+		"beat_out", "go_on", "beat_spark", "beat_arm", "beat_glut":
 			await until(func(): return h.spark_beat, 15.0)
 			await hold(0.8)
-			await _pic("13c_beat_go_on")
+			await _pic("13d_beat_gluttony" if clip == "beat_glut" else "13c_beat_go_on")
 			if clip == "go_on":
 				h.btn["go_on"].pressed.emit()
 			elif clip == "beat_spark":

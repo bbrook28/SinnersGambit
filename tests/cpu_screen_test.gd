@@ -45,6 +45,8 @@ func _initialize() -> void:
 		test_two_people_card,
 		test_never_wait,
 		test_person_hit_full,
+		test_beat_hint_five_six,
+		test_beat_hint_one_line,
 	])
 
 
@@ -699,6 +701,8 @@ func test_cpu_spark_on_cpu() -> void:
 		h.cpu_play.cpu_sparks == 1 and lines.size() == 1 and lines[0].begins_with("Player 2") and took > 0.0)
 	check("CPU Spark on a CPU: its moment ran at the CPU's speed %s; the hint said '%s'" % [str(speeds.keys()), seen.line],
 		speeds.keys() == [2.0] and seen.line.contains("Player 2") and seen.line.contains("Player 1"))
+	check("13d CPU Spark on a CPU: the line reads 'Player 2 rerolled Player 1's 6: it came up N.' (%s)" % seen.line,
+		seen.line.begins_with("Player 2 rerolled Player 1's 6: it came up ") and seen.line.ends_with(".") and not seen.line.contains("was rerolled"))
 	check("CPU Spark on a CPU: the cap is not noted for a CPU target (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
 
 
@@ -736,6 +740,8 @@ func test_cpu_spark_on_person() -> void:
 	check("CPU Spark on you: its moment at full length (speeds %s)" % str(o.speeds.keys()), o.speeds.keys() == [1.0])
 	check("CPU Spark on you: the result line names the CPU and says you (%s)" % o.line,
 		o.line.contains("Player 2") and (o.line.contains("you") or o.line.contains("Your")) and not o.line.contains("Player 1"))
+	check("13d CPU Spark on you: the line reads 'Player 2 rerolled your 6: it came up N.' (%s)" % o.line,
+		o.line.begins_with("Player 2 rerolled your 6: it came up ") and o.line.ends_with(".") and not o.line.contains("was rerolled"))
 	check("CPU Spark on you: the cap noted the person as hit (cpu_hits %s); End turn is live after it (%s)" % [str(h.s.cpu_hits), str(o.pass)],
 		h.s.cpu_hits == [0] and o.pass)
 
@@ -787,7 +793,11 @@ func test_beat_times_out() -> void:
 	var steps_then: int = h.cpu_play.steps
 	var spark_lit: bool = can_tap("spark_out") and str(h.btn["spark_out"].get_meta("words", "")).begins_with("Spark P1's")
 	var end_dim: bool = not can_tap("pass")
+	var during: String = h.title.text
 	var held: float = await _until(func(): return not h.spark_beat, 5.0, 1.0 / 60.0)
+	var after: String = h.title.text
+	check("13d beat hint, timed out: '%s' during the beat, '%s' after it" % [during, after],
+		during == "Spark Pride's 6, or Go on." and after != during and not after.contains("Go on"))
 	check("Beat: it came up after the CPU's roll (%.2f s) with Go on live (%s), the person's Spark named (%s), End turn not live (%s)" % [up, str(go), str(spark_lit), str(end_dim)],
 		up >= 0.0 and go and spark_lit and end_dim)
 	check("Beat: it held the CPU %.2f s (2 s) with no CPU step in it (steps %d to %d at the end)" % [held, steps_then, h.cpu_play.steps],
@@ -812,6 +822,8 @@ func test_beat_go_on() -> void:
 	await finger(centre("go_on"))
 	await _until(func(): return false, 1.0 / 60.0)
 	var ended: bool = not h.spark_beat
+	check("13d beat hint, Go on: cleared when Go on ended the beat ('%s')" % h.title.text,
+		ended and not h.title.text.contains("Go on"))
 	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, 3.0)
 	check("Beat: a real tap on Go on ended it at once (%s) and the CPU went on (%.2f s)" % [str(ended), moved],
 		ended and moved >= 0.0 and moved < 1.0)
@@ -824,6 +836,8 @@ func test_beat_arm() -> void:
 	await _until(func(): return h.spark_beat, 6.0)
 	await finger(centre("spark_out"))
 	var armed: bool = not h.act.is_empty() and int(h.act.by) == 3
+	check("13d beat hint, Spark armed: the beat's line gone, the armed Spark's own line instead ('%s')" % h.title.text,
+		armed and not h.title.text.contains("Go on") and h.title.text == "Tap a window with a 5 or 6.")
 	var steps_then: int = h.cpu_play.steps
 	await _until(func(): return false, 3.0)
 	check("Beat: arming Spark in it ended the beat (%s) and the CPU waited 3 s while armed (%s, steps %d to %d)" % [str(not h.spark_beat), str(armed), steps_then, h.cpu_play.steps],
@@ -966,4 +980,30 @@ func test_person_hit_full() -> void:
 	print("cpu_screen_test: the person's Spark on a CPU, %.2f s from the tap to quiet (game time), hit_by %d" % [took, h.hit_by])
 	check("Person's hit on a CPU: their Spark fired (%s) and its moment ran at full length (speeds %s)" % [str(_log_lines().filter(func(l): return l.contains("Spark of Rage"))), str(speeds.keys())],
 		_log_lines().any(func(l): return l.contains("Spark of Rage")) and speeds.keys() == [1.0])
+	TableScreen.fake_device = ""
+
+
+# ---- Stage 13d: the beat's hint (Ben's card after 13c, "Add a hint (Recommended)")
+
+## A CPU roll showing a 5 and a 6: Spark takes one die, the 6 (_spark_die), so the hint names the 6.
+func test_beat_hint_five_six() -> void:
+	await _beat_table([5, 6, 1])
+	await _until(func(): return h.spark_beat, 6.0)
+	check("13d beat hint, a 5 and a 6: names the 6 Spark would take ('%s')" % h.title.text,
+		h.spark_beat and h.title.text == "Spark Pride's 6, or Go on.")
+	await _until(func(): return h.s.turn == 1, 10.0)
+	TableScreen.fake_device = ""
+
+
+## The beat's hint on one line at each phone's own pixels with the longest Sin name (Gluttony) as the CPU.
+func test_beat_hint_one_line() -> void:
+	for dev in PHONES:
+		await _phone_table(dev, [3], ["gluttony", "pride", "envy", "wrath"], [200, 200, 200, 200], [6, 4, 1])
+		await _until(func(): return h.spark_beat, 6.0)
+		await process_frame
+		var l: Label = h.title
+		var w: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x / h.pt_k
+		check("13d beat hint %s: '%s' on %d line(s), %.1f pt in a %.1f pt bar" % [dev, l.text, l.get_line_count(), w, h.lay.hint.size.x],
+			l.text == "Spark Gluttony's 6, or Go on." and l.get_line_count() == 1)
+		await _until(func(): return h.s.turn == 1, 10.0)
 	TableScreen.fake_device = ""
