@@ -168,6 +168,25 @@ func _initialize() -> void:
 			await until(func(): return h.cpu_play.phase == "landed" and not h.moment_busy(), 15.0)
 			await hold(0.2)
 			await _still("1_cpu_mid_move_hint_empty")
+			# Stage 13c: the CPU's driver paused for two hand-set shots: P2's row at the most dice a row shows (9: two and
+			# "+7", as audit shot b30), and Gluttony as the CPU playing (seats 1 and 3 swap Sins for the shot), then put back
+			h.cpu_play.set_process(false)
+			var roll_was: Array = h.s.seats[1].last_roll.duplicate()
+			h.s.seats[1].last_roll = [6, 5, 4, 3, 2, 1, 6, 5, 4]
+			h._refresh()
+			await hold(1.5)   # past the row's pop flares
+			await _still("1b_nine_dice_row")
+			h.s.seats[1].last_roll = roll_was
+			h.s.seats[0].sin = "gluttony"
+			h.s.seats[2].sin = "wrath"
+			h._refresh()
+			await hold(1.5)   # past the row's pop flares
+			await _still("1c_gluttony_playing")
+			h.s.seats[0].sin = "wrath"
+			h.s.seats[2].sin = "gluttony"
+			h._refresh()
+			await hold(0.2)
+			h.cpu_play.set_process(true)
 			h.btn["menu"].pressed.emit()
 			await hold(0.6)
 			await _still("2_menu_on_cpu_turn")
@@ -211,6 +230,8 @@ func _initialize() -> void:
 			h._refresh()
 			await hold(1.5)   # a roll set by hand starts its reveal: at 0.4 s the controls below the felt were not in yet
 			await _still("8b_borrowed_die_rolled_you")
+			# Stage 13c: a hand-set log line in which the person took 90 from Player 1, so the footer names them ("you")
+			h.log.entries.append({"round": h.s.round_number, "who": h.who(3), "text": "used Vengeful Strike on Player 1 (hand-set for this still)", "delta": 0, "total": 1060, "others": [[h.seat_name(0), -90]]})
 			h.s.seats[3].points = 1060
 			h.s.winner = 3
 			h.s.phase = Rules.OVER

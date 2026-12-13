@@ -1518,7 +1518,7 @@ func test_menus() -> void:
 	check("a tap outside the Menu leaves it up", h.game_menu.visible)
 	tap("menu_restart")
 	check("Restart asks first, and says where the log stays in the menu's own words, Last match (%s)" % h.confirm_text.text, h.confirm_card.is_visible_in_tree() and can_tap("confirm_yes") and can_tap("confirm_no") and h.confirm_title.text == "Restart the match?"
-		and h.confirm_text.text.ends_with("Its log stays under Last match until the next match's first roll.") and not h.confirm_text.text.contains("Last match log"))
+		and h.confirm_text.text.ends_with("Its log stays under Last\u00a0match until the next match's first roll.") and not h.confirm_text.text.contains("Last match log"))
 	tap("confirm_no")
 	check("Cancel keeps the match as it was", h.log.lines() == [line] and h.game_menu.visible and h.s.seats[0].points == 90)
 	tap("menu_restart")

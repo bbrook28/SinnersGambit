@@ -1880,7 +1880,7 @@ func _on_confirm_no() -> void:
 	_refresh()
 
 
-const LEAVE := "The match so far ends here. Its log stays under Last match until the next match's first roll."
+const LEAVE := "The match so far ends here. Its log stays under Last\u00a0match until the next match's first roll."
 
 func _ask_restart() -> void:
 	_ask("Restart the match?", "Same players, same Sins, everyone back to the start. " + LEAVE, "Restart", restart_match)
@@ -5901,10 +5901,12 @@ func _seat_v2(i: int, focus: int) -> Control:
 	var hold := Control.new()
 	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(col, hold, Rect2(c.dice.position - o, c.dice.size))
-	var roll := HFlowContainer.new()
-	roll.alignment = FlowContainer.ALIGNMENT_CENTER
-	roll.add_theme_constant_override("h_separation", px(3))
-	roll.add_theme_constant_override("v_separation", px(3))
+	# Stage 13c: one row by construction (an HBox, not a flow that wraps), its dice and gaps floored to pixels (rival_px):
+	# rival_shown counts the places in points, and dice rounded up one by one made the row wider than its tray on the
+	# Max (3.36 px a point: 3 x 81 + 2 x 10 = 263 px in 262.8), so the flow put the third die under the tray
+	var roll := HBoxContainer.new()
+	roll.alignment = BoxContainer.ALIGNMENT_CENTER
+	roll.add_theme_constant_override("separation", rival_px(RIVAL_GAP))
 	roll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	roll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hold.add_child(roll)
@@ -5936,20 +5938,23 @@ func _seat_v2(i: int, focus: int) -> Control:
 	var plain_shown: int = shown - special_shown
 	var borrowed_shown: int = mini(rolled_in, special_shown)
 	for j in plain_shown:
-		var pd := _rival_die(i, faces, j, rolled_in, RIVAL_D)
+		var pd := _rival_die(i, faces, j, rolled_in, RIVAL_D, rival_px(RIVAL_D))
 		pd.set_meta("fi", j)
 		roll.add_child(pd)
 	for b in borrowed_shown:
 		var j: int = plain + b
-		var bd := _rival_die(i, faces, j, rolled_in, RIVAL_D)
+		var bd := _rival_die(i, faces, j, rolled_in, RIVAL_D, rival_px(RIVAL_D))
 		bd.set_meta("fi", j)
 		roll.add_child(bd)
 	for k in special_shown - borrowed_shown:
-		var wd := _die(-1, px(RIVAL_D), "")
+		var wd := _die(-1, rival_px(RIVAL_D), "")
 		wd.set_meta("waiting", true)
 		roll.add_child(wd)
 	if shown < n_all:
 		roll.add_child(_more_tag(n_all - shown))
+	var row_px: float = roll.get_combined_minimum_size().x
+	if row_px > c.dice.size.x * pt_k + 0.01:
+		push_error("seat %d: its row of dice is %.1f px in a %.1f px tray" % [i, row_px, c.dice.size.x * pt_k])
 	# the strip: Spark, a preview, a reason, a result or the seat's status; never on the art
 	var strip := _strip(i, info, focus)
 	_put(col, strip, Rect2(c.strip.position - o, c.strip.size))
@@ -6029,8 +6034,8 @@ static func rival_shown(n: int, w: float) -> int:
 
 ## Die j of seat i's last roll (faces) at dpt points, as its row shows it: the last rolled_in dice ringed as borrowed, a
 ## held player's low dice carved with the Purgatory edge (Stage 8b). The seat row and the seat's card both use it.
-func _rival_die(i: int, faces: Array, j: int, rolled_in: int, dpt: float) -> Control:
-	var dd := _die(faces[j], px(dpt))
+func _rival_die(i: int, faces: Array, j: int, rolled_in: int, dpt: float, dpx := -1) -> Control:
+	var dd := _die(faces[j], dpx if dpx > 0 else px(dpt))
 	if j >= faces.size() - rolled_in:
 		_ring(dd, BORROWED, maxi(1, px(1.5)))
 	elif _shown_purg(i) and int(faces[j]) <= int(s.cfg.low_max) and int(faces[j]) > 0:
@@ -6039,11 +6044,16 @@ func _rival_die(i: int, faces: Array, j: int, rolled_in: int, dpt: float) -> Con
 	return dd
 
 
+## A length in the seat row's dice (Stage 13c), floored to pixels, so a row rival_shown fits in points fits in pixels.
+func rival_px(n: float) -> int:
+	return int(floor(n * pt_k + 0.001))
+
+
 ## The "+N" tag that ends a crowded seat row (Stage 11g): Garamond 16 in bone, on the dice's line, as tall as a die.
 func _more_tag(n: int) -> Label:
 	var l := _garamond_label("+%d" % n, 16, BONE)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.custom_minimum_size = Vector2(0, px(RIVAL_D))
+	l.custom_minimum_size = Vector2(0, rival_px(RIVAL_D))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.set_meta("more", n)
 	return l
@@ -8858,7 +8868,7 @@ func win_foot(st: Array) -> String:
 		var who_n := []
 		for i in st.size():
 			if int(st[i][pair[0]]) == most:
-				who_n.append(seat_name(i))
+				who_n.append(name_to(i))   # Stage 13c: "you" for the one person at a CPU table
 		parts.append("%s: %s." % [pair[1], _and_list(who_n)])
 	return " ".join(parts)
 
@@ -8905,7 +8915,7 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 		row.add_theme_constant_override("separation", px(6))
 		row.custom_minimum_size.y = px(WIN_ROW_PT)
 		row.set_meta("win_row", i)
-		var nl := _cinzel_label("%s · %s" % [seat_tag(i), sin_name(i).to_upper()], 16, SEAT_COLORS[i], true)
+		var nl := _cinzel_label("%s · %s" % ["YOU" if i == lone_human() else seat_tag(i), sin_name(i).to_upper()], 16, SEAT_COLORS[i], true)   # Stage 13c
 		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nl.clip_text = true
 		var pl := _cinzel_label(str(s.seats[i].points), 16, Kit.ink("plate"), true)
@@ -11474,9 +11484,11 @@ func cpu_turn() -> bool:
 	return s != null and s.phase != Rules.OVER and s.turn < s.seats.size() and s.seats[s.turn].cpu
 
 
-## Who is playing a CPU's turn, as the practice's turn_words says it: "Wrath is playing".
+## Who is playing a CPU's turn, under its portrait: the Sin's name, "Gluttony" (Stage 13c). Until 13c it was "Wrath is
+## playing", which took two lines: the strip is 84.25 pt and "<Sin> is playing" in Garamond 16 is 88.6 (Lust) to 118.2
+## (Gluttony); the Sin's name alone is at most 57.7 (Gluttony). Ben's card after 13b asked for one line.
 func cpu_words(i: int) -> String:
-	return "%s is playing" % sin_name(i)
+	return sin_name(i)
 
 
 ## A person is choosing their answer to a Strike or a Cut a Deal (the choice card is theirs to tap, a CPU's turn or not).
