@@ -118,8 +118,10 @@ const LINK_RULE := Rect2(-36, 25, 72, 72.0 * 109.0 / 464.0)   # ... and its rule
 ## gaps' middles (ink measured on the iPhone's main menu: HOW TO PLAY ends at 111.3, LAST MATCH is 85.0 wide, TEST NOTES
 ## started at 294.0); test_room in tests/table_core_test.gd holds these numbers. Stage 12i (Ben's card "A: in the link
 ## row (Rec.)"): SETTINGS is the third link, in TEST NOTES' place, in every build (TEST NOTES moved into the Settings
-## sheet, test builds only); its piece is centered on the third anchor like the others.
-const LINK_EDGES := [16.0, 132.67, 266.5, 377.0]
+## sheet, test builds only); its piece is centered on the third anchor like the others. The second inner edge is the
+## middle of the gap between LAST MATCH's and SETTINGS' letter faces (their masks as drawn on 1179 x 2556, 1206 x 2622 and
+## 1320 x 2868: 239.2 and 302.3 to 302.6, middles 270.7 to 270.9; scratch/stage12i/ink_centers.py); test_room holds it.
+const LINK_EDGES := [16.0, 132.67, 270.75, 377.0]
 const LINK_MID := [64.45, W / 2.0, 335.225]
 ## Every build has the same three links (Stage 12i): the release build's two-link pair is gone.
 const LINKS := ["ui_how_to_play", "ui_last_match_log", "ui_settings"]

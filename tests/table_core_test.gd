@@ -1589,7 +1589,7 @@ func test_room() -> void:
 		"dice_five": [110, 612, 72, 72, 0, "mix"], "dice_two": [226, 630, 72, 72, 0, "mix"], "dice_skull": [172, 586, 72, 72, 0, "mix"],
 		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
 		"ui_play": [106.5, 704, 180, 48, 0, "mix"],   # Stage 11b: PLAY's gold frame alone (Room.PLAY_FRAME); until then the dice and the word
-		"ui_how_to_play": [16, 752, 116.67, 44, 0, "mix"], "ui_last_match_log": [132.67, 752, 133.83, 44, 0, "mix"], "ui_settings": [266.5, 752, 110.5, 44, 0, "mix"],   # Stage 12h: LAST MATCH centered; Stage 12i: SETTINGS in TEST NOTES' place
+		"ui_how_to_play": [16, 752, 116.67, 44, 0, "mix"], "ui_last_match_log": [132.67, 752, 138.08, 44, 0, "mix"], "ui_settings": [270.75, 752, 106.25, 44, 0, "mix"],   # Stage 12h: LAST MATCH centered; Stage 12i: SETTINGS in TEST NOTES' place
 		"ui_version": [96.5, 796, 200, 22, 0, "mix"]}
 	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 774), "link 1": Vector2(196.5, 774), "link 2": Vector2(335.225, 774), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
 	var t0: Dictionary = Room.layout(59.0, 34.0, 852.0)
@@ -1612,8 +1612,8 @@ func test_room() -> void:
 	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top: grown
 	# past the sheet's to take in the dice at rest, turned, since 2026-12-03), the
 	# three links (w, w, w, h, top), the wicks (left, right), the crown, the title's bottom
-	var lines := {"iphone": [572, 180, 48, 704, 116.7, 133.8, 110.5, 44, 752, 412, 473, 202, 196], "iphone17": [588, 184, 49, 723, 119.3, 136.9, 113.0, 45, 772, 425, 487, 210, 202],
-		"iphone_max": [647, 202, 54, 794, 130.6, 149.8, 123.7, 49, 848, 468, 536, 233, 215]}
+	var lines := {"iphone": [572, 180, 48, 704, 116.7, 138.1, 106.3, 44, 752, 412, 473, 202, 196], "iphone17": [588, 184, 49, 723, 119.3, 141.2, 108.7, 45, 772, 425, 487, 210, 202],
+		"iphone_max": [647, 202, 54, 794, 130.6, 154.6, 119.0, 49, 848, 468, 536, 233, 215]}
 	for device in TableScreen.SUPPORTED:
 		var d: Dictionary = TableScreen.DEVICES[device]
 		var u: float = d.w / 393.0
