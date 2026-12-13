@@ -9967,6 +9967,8 @@ func _fill_seat_card() -> void:
 	# Stage 12j (Ben's card after 12j step 2, "Full height, no scroll (Rec.)"): the card takes the Sin card's full height,
 	# from 8 under the Menu's foot to the Sin card's foot (8 above the safe bottom), over the dimmed hint and buttons:
 	# the same place every time, never under the windows. Its words sit at the top, Sin card and Close at its foot.
+	# Stage 12j (Ben's card after 12j steps 2b-4, "Fit its words (Rec.)"): its top stays 8 under the Menu's foot, and it is
+	# only as tall as its words need, up to that full height (set at the end, once the words are measured).
 	var full := _seat_rect()
 	var pcard := PanelContainer.new()
 	Kit.panel(pcard, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
@@ -10047,6 +10049,9 @@ func _fill_seat_card() -> void:
 		var n_dice: int = faces.size() + waiting
 		var per_row: int = maxi(1, int((inner - 24.0 + RIVAL_GAP) / (RIVAL_D + RIVAL_GAP)))
 		flow.custom_minimum_size.x = px(mini(n_dice, per_row) * (RIVAL_D + RIVAL_GAP) - RIVAL_GAP)
+		# its rows' height set here: an HFlow reports none until it is first laid out, so the card's need came out a row short
+		var n_rows: int = int(ceil(float(n_dice) / per_row))
+		flow.custom_minimum_size.y = px(n_rows * (RIVAL_D + RIVAL_GAP) - RIVAL_GAP)
 		for j in faces.size():
 			flow.add_child(_rival_die(i, faces, j, rolled_in, RIVAL_D))
 		for k in waiting:
@@ -10081,14 +10086,21 @@ func _fill_seat_card() -> void:
 	var cb := _pb_button("seat_close", "Close", _on_seat_close, "main")
 	col.add_child(_pb_row([sb, cb]))
 	seat_words = " ".join(all)
-	# the room: the card's height less the panel's pads, the buttons and SEAT_BTN_GAP over them (the last panel stays at
-	# least that far from Sin card and Close). It scrolls only where its words are taller (the SE-shaped screen).
-	var room: float = full.size.y - 2.0 * Kit.PANEL_PAD.y - 52.0 - SEAT_BTN_GAP
+	# the room: the full height less what the card holds besides its words (the panel's margins, SEAT_BTN_GAP and the
+	# buttons, measured with the scroll at no height; the last panel stays at least SEAT_BTN_GAP from Sin card and Close).
+	# It scrolls only where its words are taller (the SE-shaped screen).
+	pcard.custom_minimum_size = Vector2.ZERO   # _put gave it the full height; measured without it
+	var rest: float = pcard.get_combined_minimum_size().y / pt_k
+	var room: float = full.size.y - rest
 	var need: float = v.get_combined_minimum_size().y / pt_k
 	sc.custom_minimum_size.y = px(minf(need, room))
 	if need <= room + 0.5:
 		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	seat_fit = {"need": need, "room": room, "scrolls": need > room + 0.5, "card": full}
+	# no height of its own: the panel is as tall as what it holds (a Control never stays under its minimum size), so it
+	# follows its words when they settle after the first layout (an HFlow of dice measures its rows only once laid out)
+	pcard.custom_minimum_size = Vector2(full.size.x * pt_k, 0.0)
+	pcard.size = Vector2(full.size.x * pt_k, 0.0)
+	seat_fit = {"need": need, "room": room, "scrolls": need > room + 0.5, "full": full}
 
 
 const SEAT_BTN_GAP := 12.0   # Stage 12j: the least gap between the seat card's last panel and Sin card / Close
@@ -10185,6 +10197,10 @@ func _fill_ledger_card() -> void:
 			dd.set_meta("ledger_die", true)
 			gap.add_child(dd)
 		gap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		# one row of dice counted before the first layout (an HFlow reports no height until then); a roll long enough to
+		# wrap is measured a row short and its rows scroll
+		if not row[3].is_empty():
+			gap.custom_minimum_size.y = px(LEDGER_DIE_PT)
 		r.add_child(gap)
 		var amt: String = str(row[1])
 		var col: Color = BONE if k == 0 else (DANGER if amt.begins_with("−") else GOLD)
@@ -10900,7 +10916,7 @@ func _fill_log_card() -> void:
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(log_card, title, Rect2(x0, 6.0, cw, 44.0))
-	var sub_words := "Every move, newest first. R is the round; in brackets, the change to that player's points and their total."
+	var sub_words := "Every move, newest first. R is the round."   # Stage 12j (Ben's card after 12j steps 2b-4, "Drop 'in brackets' (Rec.)")
 	var sub := _wpt(_centered(_pb_text(sub_words, MUTED)), cw)
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh: float = _text_h(_pb_text(sub_words, MUTED), cw)

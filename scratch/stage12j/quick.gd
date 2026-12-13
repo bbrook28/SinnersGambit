@@ -117,6 +117,8 @@ func _seats_part() -> void:
 	h.news[2] = [{"you": "Player 1 struck you", "they": "Player 1 struck them", "change": "−50"}, {"you": "Your die came back", "they": "Their die came back"}, {"you": "Player 4's Aura", "they": "Player 4's Aura", "change": "slowed"}]
 	h.s.seats[2].purgatory = true
 	h.s.seats[2].lethargic = true
+	h.s.seats[2].last_roll = [1, 2, 3, 2, 6]   # the fullest: LAST ROLL's tray too
+	h.s.seats[2].dice = 5
 	h._refresh()
 	tap("sin2")
 	await _shot("s_seat_purgatory_lines")
