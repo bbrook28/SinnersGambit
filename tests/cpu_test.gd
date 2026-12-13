@@ -53,6 +53,7 @@ func _init() -> void:
 	test_spark_out_of_turn()
 	test_answers()
 	test_cap()
+	test_cap_two()
 	test_cap_old_save()
 	test_whole_matches()
 	test_same_seed()
@@ -243,6 +244,40 @@ func test_cap() -> void:
 		Cpu.spark_out_of_turn(s4, Cpu.bot())
 		check("Cap: Wrath's Spark out of turn on the leader's 6 %s (Wrath's Spark used: %s)" % ["refused when a CPU hit the leader this round" if capped else "made when not capped", str(s4.seats[1].spark_used)],
 			s4.seats[1].spark_used == (not capped))
+
+
+## The sim's looser cap (cap=2, Cpu.cap_hits; Stage 13b, Ben 2026-12-13: "sim a looser cap"): each CPU hit is noted
+## once, so two hits on the leader show as [1, 1]; at 2 a second CPU hit on the leader is allowed (Sloth's Aura goes
+## to Player 2 after one Bite), a third refused (after two, it goes elsewhere). The game keeps 1.
+func test_cap_two() -> void:
+	var aura_at := func(s) -> int:
+		for i in 4:
+			if s.seats[i].lethargic:
+				return i
+		return -1
+	check("Cap 2: the game's cap is 1", Cpu.cap_hits == 1)
+	var s = table(["sloth", "pride", "gluttony", "envy"], [450, 700, 350, 100], Rules.GAMBIT)
+	for i in 4:
+		s.seats[i].cpu = true
+	s.turn = 2
+	Rules.use(s, "bite", {"target": 1})
+	# a second CPU's hit on the same player (a Strike that took points), noted as Rules.use notes it
+	Rules._note_cpu_hit(s, "strike", 1, s.seats[1].points + 50, s.loans.size())
+	check("Cap 2: two CPU hits on Player 2 are noted once each (%s)" % str(s.cpu_hits), s.cpu_hits == [1, 1])
+	Cpu.cap_hits = 2
+	for hits in [[1], [1, 1]]:
+		var s2 = table(["sloth", "pride", "gluttony", "envy"], [450, 600, 350, 100], Rules.GAMBIT)
+		for i in 4:
+			s2.seats[i].cpu = true
+		s2.cpu_hits = hits.duplicate()
+		s2.turn = 0
+		Cpu.gambit(s2, Cpu.bot())
+		var hit: int = aura_at.call(s2)
+		if hits.size() == 1:
+			check("Cap 2: after one CPU hit on Player 2 a second is allowed (Sloth's Aura at Player %d)" % (hit + 1), hit == 1)
+		else:
+			check("Cap 2: after two CPU hits on Player 2 a third is refused (Sloth's Aura at Player %d)" % (hit + 1), hit >= 0 and hit != 1)
+	Cpu.cap_hits = 1
 
 
 ## A save made before Stage 13b has no cpu or cpu_hits: it loads with every seat a person and no hits.

@@ -40,7 +40,7 @@ var winner := -1           # the winning seat, or -1 (also on a draw)
 var draw: Array = []       # a drawn match: the seats tied on the highest score, in seat order (Stage 10b); else []
 var loans: Array = []      # dice taken for a time: {owner, taker, left (the taker's turns still to end), fresh (taken this turn), rolled (in a roll the taker made; shown only)}
 var t1_log: Array = []     # Tier 1 abilities used: {turn (turn_count then), key}; Jealous Grasp reads the last round of it
-var cpu_hits: Array = []   # the seats a CPU's attack hit this round (Rules._note_cpu_hit; emptied when the round turns): game/cpu.gd aims no attack at them (Stage 13b)
+var cpu_hits: Array = []   # the seats a CPU's attack hit this round, once a hit (Rules._note_cpu_hit; emptied when the round turns): game/cpu.gd aims no attack at them (Stage 13b)
 
 
 # ---- the match as plain data, for the save file (Stage 10b part 2; ui/match_save.gd writes and checks it)

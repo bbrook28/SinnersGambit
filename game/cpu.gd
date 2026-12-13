@@ -542,10 +542,15 @@ static func leader(s, skip: int) -> int:
 
 
 ## The attack cap (Stage 13b, Ben's card after 13a): the CPUs together attack the same player at most once a round. True
-## when me is a CPU and t has been hit by a CPU's attack this round (s.cpu_hits, noted by Rules.use). A person's attacks
-## neither count (Rules._note_cpu_hit) nor are limited here.
+## when me is a CPU and t has been hit cap_hits times by a CPU's attack this round (s.cpu_hits holds a seat once a hit,
+## noted by Rules.use). A person's attacks neither count (Rules._note_cpu_hit) nor are limited here.
 static func capped(s, me: int, t: int) -> bool:
-	return s.seats[me].cpu and s.cpu_hits.has(t)
+	return s.seats[me].cpu and s.cpu_hits.count(t) >= cap_hits
+
+
+## The hits a CPU's attacks may make on one player a round (Stage 13b). The game keeps 1; only the sim sets another
+## (cap=2, a looser cap simmed for Ben on 2026-12-13). Must be 1 or more: a seat marked a CPU is always capped somewhere.
+static var cap_hits := 1
 
 
 ## The others an attack by me may be aimed at: others() less the capped ones. Every attack the bot weighs (Spark,

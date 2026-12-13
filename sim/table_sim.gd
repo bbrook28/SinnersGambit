@@ -119,7 +119,8 @@
 ##   counted.
 ## - cap=0 (Stage 13b): the seats are not marked as CPUs (State.Seat.cpu), so no hit is noted (Rules._note_cpu_hit) and
 ##   the CPUs' attack cap (game/cpu.gd capped: the CPUs together attack the same player at most once a round) is off;
-##   the sim then plays as before 13b, byte for byte. On by default: the sim and the CPU players are one bot.
+##   the sim then plays as before 13b, byte for byte. On by default (cap=1): the sim and the CPU players are one bot.
+##   cap=2: at most 2 CPU hits on one player a round (Cpu.cap_hits), a looser cap simmed for Ben (2026-12-13).
 ## Removed in Stage 11d1 (the rules now do them, or what they changed is gone): o11's p60/p70 and the tithe rows,
 ## trib_*, bite_lead/bite_cap*/bite_free40/bite_steal40, feast_gone*, glance_m1, w2_own, whisper_fall50, allure_*;
 ## allure=, vig=, purg=, whisper_rest= (Whisper rests in the rules since 0.26.0). Removed in Stage 11d1c (the rules do
@@ -181,7 +182,7 @@ var lx := {}              # lineups: this set's counterfactuals, name -> [count,
 var hero := ""            # hero=: the bot one seat a match plays (Stage 12a; see the top of the file)
 var hero_seat := -1       # this match's hero seat (-1: none)
 var piles := false        # piles=1: count the pile-on (Stage 13a; see the top of the file)
-var cap := true           # cap=0: every seat a person to the rules, so the CPUs' attack cap is off (Stage 13b; see the top of the file)
+var cap := true           # cap=0: every seat a person to the rules, so the CPUs' attack cap is off; cap=2: at most 2 CPU hits on a player a round (Cpu.cap_hits; Stage 13b, see the top of the file)
 var pile_round := -1      # piles: the round being counted in this match (-1: none yet)
 var pile_lead := []       # piles: for each seat, whether it led at that round's start
 var pile_hits := []       # piles: for each seat, [hits, hits that took points or a die] this round
@@ -248,7 +249,10 @@ func _initialize() -> void:
 			"lineups": lineups = kv[1] == "1"
 			"hero": hero = kv[1]
 			"piles": piles = kv[1] == "1"
-			"cap": cap = kv[1] == "1"
+			"cap":
+				cap = int(kv[1]) > 0
+				if int(kv[1]) > 0:
+					Cpu.cap_hits = int(kv[1])
 			"allure", "vig", "purg", "whisper_rest":
 				push_error("table_sim: option %s was removed in Stage 11d1 (see the top of the file)" % kv[0])
 				quit(1)
