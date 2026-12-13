@@ -119,6 +119,7 @@ func test_cpu_strike_waits() -> void:
 	await _until(func(): return false, 3.0)
 	check("CPU Strike: the person's choice card came up after %.2f s, and the CPU's turn waited 3 s for it (turn %d, still choosing: %s, Lose/Pay tappable: %s)" % [waited, h.s.turn, str(h.person_choosing()), str(can_tap("choose_points"))],
 		waited > 0.0 and h.s.turn == turn_then and turn_then == 0 and h.person_choosing() and can_tap("choose_points"))
+	check("CPU Strike: the person's choice card has no Cancel (the Strike is the CPU's to cancel, not theirs: %s)" % str(can_tap("back")), not can_tap("back"))
 	await finger(centre("choose_points"))
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
 	check("CPU Strike: the person's real tap on Lose 50 answered it (points %d) and the CPU's turn went on to its end (%.2f s)" % [h.s.seats[3].points, took],

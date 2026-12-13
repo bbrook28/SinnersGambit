@@ -8067,6 +8067,8 @@ func _table_card() -> Control:
 		b.set_meta("words", it[5])
 		btn[it[0]] = b
 		row.add_child(b)
+	if cpu_turn() and person_choosing():
+		return card   # Stage 13b: the CPU's Strike or Cut a Deal: Cancel is the attacker's, not the person's who answers
 	var cancel := _pb_button("back", "Cancel", _on_back, "outline", CARD_H)
 	cancel.add_theme_font_size_override("font_size", fpx(13))
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
