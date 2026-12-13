@@ -180,7 +180,15 @@ static func gilt(l: Label, own := false) -> void:
 		if sh.position != at:
 			sh.position = at
 		if sh.size != l.size:
+			# Stage 12h: a size is clamped to the cached minimum size, and a Label does not always drop that cache when its
+			# autowrap changes (a title made wrapped, then set to one line: the shadow kept its wrapped height, 867 px
+			# under a 55 px title, and its centered words drew 135 pt lower). Refresh the cache first.
+			sh.update_minimum_size()
 			sh.size = l.size
+			# (before its first layout the heading is 0 x 0, under any label's minimum: nothing to match yet)
+			var least := sh.get_combined_minimum_size()
+			if sh.size != l.size and l.size.x >= least.x and l.size.y >= least.y:
+				push_error("Kit.gilt: the shadow of '%s' is %s, its heading %s" % [l.text, sh.size, l.size])
 	same.call()
 	l.draw.connect(same)
 

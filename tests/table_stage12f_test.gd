@@ -291,6 +291,11 @@ func test_stage12h_cards() -> void:
 		check("12h target card on %s at %d players: the name on one line (%s, %d lines), the cost a badge (%s), the pewter panel (%s)" % [dev_n[0], n, t.text if t else "-", t.get_line_count() if t else -1, b.text if b else "-", str(fc.get_meta("piece", "")) if fc else "-"],
 			fc != null and t != null and t.text == "VENGEFUL STRIKE" and t.get_line_count() == 1 and b != null and b.text == "50 POINTS" and str(fc.get_meta("piece", "")) == "panel_pewter"
 			and fc.get_global_rect().encloses(t.get_global_rect()) and fc.get_global_rect().encloses(b.get_global_rect()) and not t.get_global_rect().intersects(h.btn.back.get_global_rect()))
+		# the title's gold-leaf shadow has the title's own rect, a pixel or two lower (12h step 2's ghost: a shadow left at
+		# its wrapped height drew a second "VENGEFUL STRIKE" about 135 pt under the title)
+		var gs: Array = t.get_children().filter(func(c): return c is Label and c.has_meta("gilt_shadow")) if t else []
+		check("12h target card on %s at %d players: the title's shadow is the title's size (%s of %s)" % [dev_n[0], n, str(gs[0].size) if gs.size() == 1 else "-", str(t.size) if t else "-"],
+			gs.size() == 1 and gs[0].size == t.size and gs[0].position.y >= 1.0 and gs[0].position.y <= 3.0)
 	TableScreen.fake_device = ""
 	# Charm's name and badge side by side
 	await screen([4, 5, 1], 1, false, ["lust", "pride", "gluttony", "envy"])
