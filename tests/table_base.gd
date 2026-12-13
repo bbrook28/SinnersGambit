@@ -385,7 +385,7 @@ func _texts(n: Node) -> Array:
 func log_shown() -> Array:
 	var out := []
 	for c in h.log_list.get_children():
-		out.append(c.text)
+		out.append(c.get_meta("line", ""))   # Stage 12j: each move is a framed card; its line as the copy writes it
 	return out
 
 

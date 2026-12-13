@@ -937,7 +937,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			p.last_used[key] = s.turn_count
 			var paid := 0
 			if a.choice == "die":
-				_take_die(s, t, seat, int(cfg[key + "_rounds"]))
+				_take_die(s, t, seat, int(cfg[key + "_rounds"]), key)
 			elif key == "strike":
 				paid = -add_points(s, t, -int(cfg.strike_loss))
 			else:
@@ -972,7 +972,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			_targeted(s, seat, t, r)
 			p.last_target[key] = t
 			p.last_used[key] = s.turn_count
-			_take_die(s, t, seat, int(cfg.charm_rounds))
+			_take_die(s, t, seat, int(cfg.charm_rounds), "charm")
 			r["target"] = t
 		"glance":
 			var gp := glance_pick(s, seat)
@@ -1061,9 +1061,10 @@ static func _change_die(s, seat: int, index: int, face: int) -> int:
 	return add_points(s, seat, delta)
 
 
-## One of the owner's dice goes to the taker for that many of the taker's turns.
-static func _take_die(s, owner: int, taker: int, rounds: int) -> void:
+## One of the owner's dice goes to the taker for that many of the taker's turns. via: the ability that took it ("charm",
+## "strike", "deal"; the match log credits the die's score to it, Stage 12j; a loan saved before 12j has none).
+static func _take_die(s, owner: int, taker: int, rounds: int, via := "") -> void:
 	s.seats[owner].dice -= 1
 	s.seats[taker].dice += 1
 	s.seats[taker].held += 1
-	s.loans.append({"owner": owner, "taker": taker, "left": rounds, "fresh": true, "rolled": false})
+	s.loans.append({"owner": owner, "taker": taker, "left": rounds, "fresh": true, "rolled": false, "via": via})

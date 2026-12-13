@@ -752,6 +752,12 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 		words += _share(seat, "hubris", -Rules.score(cfg, r.faces))
 	if r.get("drip", false):
 		words += _share(seat, "drip", int(cfg.drip_gain), int(cfg.drip_gain))
+	var charmed := _charm_scored(r, seat)
+	if charmed >= 0:
+		# Stage 12j (POLISH.md, 0.36.0 play): a die Charm took scores for Charm in the totals, as Glance's and Whisper's
+		# gains do; its use (and cost) was counted when Charm was used, so this adds no use
+		log.credit(seat, Sins.ability_name("charm"), charmed)
+		words += ", Charm's die %s" % MatchLog.signed(charmed)
 	if r.get("aura", false):
 		words += ", Lethargic Aura (one die rolled twice, the lower kept)"
 	if r.escaped:
@@ -762,6 +768,30 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 		words += ", %d of %d low, " % [low, r.faces.size()] + MatchLog.FELL
 	_log(seat, words, roll_before - _tribute_on(r, seat))
 	_tribute_show(r.get("tribute", {}), seat, _roll_gain_name(r))
+
+
+## What the dice Charm took scored in this roll (-1 for none rolled): they are the last of the roll's own dice (before a
+## Glance's copied die), as the seat's row rings them (_rival_die); none in Purgatory.
+func _charm_scored(r: Dictionary, seat: int) -> int:
+	var n := 0
+	var all := 0
+	for l in s.loans:
+		if int(l.taker) == seat and l.get("rolled", false):
+			all += 1
+			if str(l.get("via", "")) == "charm":
+				n += 1
+	if n == 0:
+		return -1
+	if r.purgatory:
+		return 0
+	var faces: Array = r.faces
+	var end: int = faces.size() - (1 if int(r.get("glance", 0)) > 0 else 0)
+	var got := 0
+	for k in n:
+		var j: int = end - all + k
+		if j >= 0 and j < faces.size():
+			got += Rules.face_score(s.cfg, int(faces[j]))
+	return got
 
 
 ## What Tribute paid this seat out of a result ({seat, gain}), or 0: so a log line's change is the seat's own.
@@ -894,7 +924,7 @@ func _tag3(i: int) -> String:
 ## down 1 point at a time until it fits, never under 13, so a name never widens the page or moves anything else.
 ## c is a Label (its font and size are set) or a Button. Returns true if it fits.
 func _fit_name(c: Control, pts: float, max_px: float) -> bool:
-	var words: String = c.text
+	var words: String = c.text.to_upper() if c is Label and (c as Label).uppercase else c.text
 	var p := pts
 	while p > 13.0 and _cinzel_w(words, p) > max_px:
 		p -= 1.0
@@ -1425,6 +1455,55 @@ func _overlay(fill: Color) -> Control:
 	r.color = fill
 	c.add_child(_bleed(r))
 	return c
+
+
+## Stage 12j: a reading card's overlay (the seat card, the Sin card, the ledger card, the log): as _overlay, but its fill
+## is drawn and takes taps everywhere except over the turn page's Menu, which stays lit and live over the card (the
+## rule Stage 12f built for the action cards with _CardBlock; here the hole is the Menu's own drawn rect, _menu_hole).
+func _reading_overlay(fill: Color) -> Control:
+	var c := Control.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE   # the dim takes the taps (all but the hole's)
+	var r := _HoleDim.new()
+	r.fill = fill
+	r.hole_of = _menu_hole
+	c.add_child(_bleed(r))
+	return c
+
+
+## The Menu a reading card leaves open: the turn page's, mid-match (not on the main menu, the win screen or a page that
+## has none); null for none.
+func _menu_hole() -> Control:
+	if view != "turn" or s == null or s.phase == Rules.OVER or main_menu == null or main_menu.visible:
+		return null
+	if help_btn == null or not is_instance_valid(help_btn) or not help_btn.is_visible_in_tree():
+		return null
+	return help_btn
+
+
+## Stage 12j: while a reading card is the card on top, the turn page's Menu is drawn over it, lit (z_index: drawing only;
+## its taps come through the card's _HoleDim); else in its place on the page.
+func _menu_over(top: Control) -> void:
+	if help_btn == null or not is_instance_valid(help_btn):
+		return
+	help_btn.z_index = 1 if top in [seat_card, sin_card, ledger_card, log_card] and _menu_hole() != null else 0
+
+
+## A fill over the whole screen that takes every tap but over a hole (hole_of's Control, where it is drawn), so the
+## Control under the hole gets it (the engine asks _has_point before it gives a Control a tap). The fill is drawn whole:
+## the Control under the hole is drawn over it (_menu_over).
+class _HoleDim extends Control:
+	var fill := Color.BLACK
+	var hole_of: Callable
+	func _hole() -> Rect2:
+		var c = hole_of.call() if hole_of.is_valid() else null
+		if c == null or not is_instance_valid(c):
+			return Rect2()
+		return get_global_transform().affine_inverse() * (c as Control).get_global_rect()
+	func _has_point(p: Vector2) -> bool:
+		return Rect2(Vector2.ZERO, size).has_point(p) and not _hole().has_point(p)
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), fill)
 
 
 ## fake_safe: the unsafe zones as translucent red bars over everything.
@@ -3383,6 +3462,8 @@ func _cards() -> void:
 		top = rules_page
 	elif confirm_card.visible:
 		top = confirm_card
+	elif game_menu.visible and (not log_card.visible or game_menu.get_index() > log_card.get_index()):
+		top = game_menu   # Stage 12j: the Menu opened over the log mid-match is the card on top
 	elif log_card.visible:
 		top = log_card
 	elif game_menu.visible:
@@ -3401,6 +3482,7 @@ func _cards() -> void:
 		top = seat_card
 	elif ledger_card.visible:
 		top = ledger_card
+	_menu_over(top)
 	if top == null:
 		seen_top = null
 		return
@@ -3607,9 +3689,9 @@ func _build() -> void:
 	# the cards: empty overlays, filled at each redraw in layout points (layout v2 Phase B, _cards)
 	howto = _overlay(BG)
 	add_child(howto)
-	sin_card = _overlay(BG)
+	sin_card = _reading_overlay(BG)
 	add_child(sin_card)
-	log_card = _overlay(BG)
+	log_card = _reading_overlay(BG)
 	add_child(log_card)
 	pick_card = _overlay(BG)
 	add_child(pick_card)
@@ -3647,10 +3729,10 @@ func _build() -> void:
 	add_child(rules_page)
 	rules_page.visible = false
 	# Stage 10d: the seat card and the ledger card, over the dimmed turn screen (as the Menu), their panel on the felt
-	seat_card = _overlay(Color(0, 0, 0, 0.62))
+	seat_card = _reading_overlay(Color(0, 0, 0, 0.62))
 	add_child(seat_card)
 	seat_card.visible = false
-	ledger_card = _overlay(Color(0, 0, 0, 0.62))
+	ledger_card = _reading_overlay(Color(0, 0, 0, 0.62))
 	add_child(ledger_card)
 	ledger_card.visible = false
 
@@ -4775,8 +4857,8 @@ const PURG_CAP_INK := [6.1, 29.0]
 const PURG_LINE_INK := [7.6, 17.0]
 ## The score ledger's words (Stage 8g; Ben's cards "A: ledger (Rec.)" and "19–20 pt, bone (Rec.)"): since Stage 11d2 only
 ## in the ledger card (the column on the felt is gone). TOTAL (gold label ink) and the total (warm bone) a size up.
-const LEDGER_TOTAL_PT := 24.0     # the total, Cinzel Bold, a size up from the rows
-const LEDGER_TOTAL_WORD_PT := 16.0   # the word TOTAL, Cinzel Bold in gold label ink (its capitals stand as tall as the rows' figures)
+const LEDGER_TOTAL_PT := 40.0     # the total, Cinzel Bold (Stage 12j: the 12e mockup's 40; 24 before)
+const LEDGER_TOTAL_WORD_PT := 20.0   # (Stage 12j: 20, the mockup's; 16 before) the word TOTAL, Cinzel Bold in gold label ink (its capitals stand as tall as the rows' figures)
 var board_flick_still := 0.0      # the swell while held: 0 its rest; the contrast check sets 1, its brightest
 var board_glow: Control           # the light node on screen now (the tests read it)
 
@@ -8357,24 +8439,43 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	help_btn = _pb_button("menu", "Menu", _on_menu, "outline", 44)
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
 	_put(root, help_btn, Rect2(lay.w - 16.0 - 72.0, 6, 72, 44))
+	# Stage 12j (Ben's cards after 12e, set A; the mockup is scratch/stage12e/mock.gd _mock_pass): PASS THE PHONE TO in
+	# gold leaf over a short gold rule, the big arched portrait in a gold edge with its glow, PLAYER n engraved in the
+	# seat's color, "Sin · n points", then up to three since-your-last-turn lines in a framed panel; centered in the
+	# free height (even_gaps), I'm Player n at the foot.
 	var v := _pb_col(root, 58.0)
-	title = _pb_text("Pass the phone to", MUTED)
+	title = _pb_title("Pass the phone to")
+	title.uppercase = true
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	var fixed: float = 22.0 + 46.0 + 22.0 * 2.0 + (16.0 + 12.0 + PASS_ROW * lines.size() if not lines.is_empty() else 0.0) + 52.0 + 12.0 * 5
-	var art_h: float = clampf(lay.h - 66.0 - fixed - 20.0, 80.0, 300.0)
-	var art_w: float = minf(art_h * WINDOW_RATIO, _pb_width())
-	var art := _pb_art(s.seats[seat].sin, art_w)
+	var head := VBoxContainer.new()
+	head.add_theme_constant_override("separation", px(10))
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(title)
+	var rule_c := CenterContainer.new()
+	rule_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rule := _ledger_rule(Color(GOLD, 0.6), 1.0)
+	rule.custom_minimum_size.x = px(PASS_RULE_W)
+	rule_c.add_child(rule)
+	head.add_child(rule_c)
+	v.add_child(head)
+	var news_h: float = _pass_news_h(lines)
+	var fixed: float = 28.0 + 10.0 + 1.0 + 48.0 + 26.0 + (news_h + 12.0 if not lines.is_empty() else 0.0) + 52.0 + 12.0 * 5 + 2.0 * PASS_EDGE
+	var art_h: float = clampf(lay.h - 66.0 - fixed - 20.0, 80.0, PASS_ART_MAX_H)
+	var art_w: float = minf(art_h * WINDOW_RATIO, _pb_width() - 2.0 * PASS_EDGE)
+	var art := _pass_portrait(s.seats[seat].sin, art_w)
 	art.set_meta("subject", true)
 	v.add_child(art)
-	_page_bg(root, Rect2((lay.w - art_w) / 2.0, 58.0 + PB_LINE + 12.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the window
+	_page_bg(root, Rect2((lay.w - art_w) / 2.0, 58.0 + 40.0 + 12.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the window
 	var nm := _cinzel_label(seat_name(seat), 40, SEAT_COLORS[seat], true)
+	nm.uppercase = true
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.gilt(nm, true)   # the player's name, engraved in their seat color
 	_fit_name(nm, 40, _pb_width() * pt_k)
 	v.add_child(nm)
 	pass_name = nm
-	text = _pb_text(sub, MUTED)
+	text = _garamond_label(sub, 20, MUTED)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(text)
 	if not lines.is_empty():
@@ -8387,7 +8488,41 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	pt_on = false
 
 
-const PASS_ROW := 30.0   # a "since your last turn" row on the pass page, points (Garamond 20)
+const PASS_RULE_W := 120.0     # Stage 12j: the gold rule under PASS THE PHONE TO (the 12e mockup's)
+const PASS_EDGE := 4.0         # the portrait's gold edge stands this far outside it
+const PASS_ART_MAX_H := 300.0  # the portrait's tallest
+
+
+## The pass page's portrait: the Sin's window in its arch with a gold edge and its glow PASS_EDGE outside it.
+func _pass_portrait(sin: String, w: float) -> Control:
+	var h: float = w / WINDOW_RATIO
+	var box := Control.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.custom_minimum_size = Vector2(w + 2.0 * PASS_EDGE, h + 2.0 * PASS_EDGE) * pt_k
+	var a := _Arch.new()
+	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if real_art and sin != "":
+		a.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sin)
+	else:
+		a.fill = Color("2b2230")
+	a.position = Vector2(PASS_EDGE, PASS_EDGE) * pt_k
+	a.size = Vector2(w, h) * pt_k
+	box.add_child(a)
+	var edge := _Arch.new()
+	edge.outline_only = true
+	edge.edge = GOLD.darkened(0.15)
+	edge.width = px(3)
+	edge.glow = true
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.size = box.custom_minimum_size
+	box.add_child(edge)
+	var c := CenterContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(box)
+	return c
+
+
+const PASS_ROW := 26.0   # a "since your last turn" row on the pass page, points (Garamond 16 since Stage 12j)
 
 
 ## The pass page's "since your last turn" (Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c; the mockup
@@ -8395,24 +8530,28 @@ const PASS_ROW := 30.0   # a "since your last turn" row on the pass page, points
 ## up to three: a dot in the color of the seat it came from, what happened in Garamond 20 ("P1 struck you"), and the
 ## change at the right (danger red for a loss, else bone). The column is as wide as the page's at most 300.
 func _pass_news(lines: Array) -> Control:
-	var cw: float = minf(_pb_width(), 300.0)
+	# Stage 12j: in a framed panel (the seat card's), each line in Garamond 16 ("you")
+	var cw: float = minf(_pb_width(), PASS_NEWS_W)
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(pc, "inset_wood", Vector2(12.0, 8.0) * pt_k, Color(Kit.MUTED, 0.7), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	pc.set_meta("pass_news", true)
+	holder.add_child(pc)
 	var v := VBoxContainer.new()
-	v.custom_minimum_size.x = px(cw)
-	v.add_theme_constant_override("separation", 0)
+	v.custom_minimum_size.x = px(cw - 24.0)
+	v.add_theme_constant_override("separation", px(2))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(v)
+	pc.add_child(v)
 	var head := _cinzel_label("SINCE YOUR LAST TURN", 13, Kit.ink("label"), true)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.custom_minimum_size.y = px(16.0 + 12.0)
-	head.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	v.add_child(head)
 	for e in lines:
 		var d: Dictionary = e if e is Dictionary else {"by": -1, "you": str(e), "they": str(e), "change": ""}
 		var row := HBoxContainer.new()
 		row.custom_minimum_size.y = px(PASS_ROW)
-		row.add_theme_constant_override("separation", px(10))
+		row.add_theme_constant_override("separation", px(8))
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var by: int = int(d.get("by", -1))
 		var dot := _garamond_label("\u25CF", 16, SEAT_COLORS[by] if by >= 0 and by < SEAT_COLORS.size() else MUTED)
@@ -8420,7 +8559,7 @@ func _pass_news(lines: Array) -> Control:
 		dot.modulate.a = 1.0 if by >= 0 else 0.0
 		row.add_child(dot)
 		var words: String = str(d.get("tag_you", d.get("you", "")))
-		var wl := _garamond_label(words, 20, BONE)
+		var wl := _garamond_label(words, 16, BONE)
 		wl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		wl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long line (an older entry's full sentence) takes a second line, never cut
@@ -8430,12 +8569,22 @@ func _pass_news(lines: Array) -> Control:
 		row.add_child(wl)
 		var ch: String = str(d.get("change", ""))
 		if ch != "":
-			var cl := _garamond_label(ch.replace("-", "\u2212"), 20, DANGER if is_loss(ch) else BONE)
+			var cl := _garamond_label(ch.replace("-", "\u2212"), 16, DANGER if is_loss(ch) else BONE)
 			cl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			row.add_child(cl)
 		v.add_child(row)
 	return holder
+
+
+const PASS_NEWS_W := 320.0   # the since-your-last-turn panel's widest, points
+
+
+## The since-your-last-turn panel's height in points (lines short enough for one line each, as PASS_ROW holds them).
+func _pass_news_h(lines: Array) -> float:
+	if lines.is_empty():
+		return 0.0
+	return 16.0 + 16.0 + 2.0 + (PASS_ROW + 2.0) * lines.size()
 
 
 ## The win screen (Phase B, on the pass page's layout; Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c, the
@@ -9815,7 +9964,17 @@ func _fill_seat_card() -> void:
 	if i < 0 or i >= s.seats.size():
 		return
 	var p = s.seats[i]
-	var col := _pb_low(seat_card)
+	# Stage 12j (Ben's card after 12j step 2, "Full height, no scroll (Rec.)"): the card takes the Sin card's full height,
+	# from 8 under the Menu's foot to the Sin card's foot (8 above the safe bottom), over the dimmed hint and buttons:
+	# the same place every time, never under the windows. Its words sit at the top, Sin card and Close at its foot.
+	var full := _seat_rect()
+	var pcard := PanelContainer.new()
+	Kit.panel(pcard, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	_put(seat_card, pcard, full)
+	seat_card.set_meta("riser", pcard)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	pcard.add_child(col)
 	var inner: float = lay.table.size.x - 2.0 * Kit.PANEL_PAD.x
 	var all: Array = []
 	# everything but the buttons scrolls where it is taller than the room under the Menu (the SE with NOW and news lines);
@@ -9916,15 +10075,29 @@ func _fill_seat_card() -> void:
 			all.append(said)
 		pc.add_child(blk)
 		v.add_child(pc)
+	_pb_spacer(col)
+	col.get_child(-1).custom_minimum_size.y = px(SEAT_BTN_GAP)
 	var sb := _pb_button("seat_sin", "Sin card", _on_seat_sin, "outline")
 	var cb := _pb_button("seat_close", "Close", _on_seat_close, "main")
 	col.add_child(_pb_row([sb, cb]))
 	seat_words = " ".join(all)
-	# the room: from 8 under the Menu's foot to the table's foot, less the panel's pads, the buttons and the gap
-	var room: float = lay.table.end.y - (6.0 + 44.0 + 8.0) - 2.0 * Kit.PANEL_PAD.y - 52.0 - 10.0
+	# the room: the card's height less the panel's pads, the buttons and SEAT_BTN_GAP over them (the last panel stays at
+	# least that far from Sin card and Close). It scrolls only where its words are taller (the SE-shaped screen).
+	var room: float = full.size.y - 2.0 * Kit.PANEL_PAD.y - 52.0 - SEAT_BTN_GAP
 	var need: float = v.get_combined_minimum_size().y / pt_k
 	sc.custom_minimum_size.y = px(minf(need, room))
-	seat_fit = {"need": need, "room": room, "scrolls": need > room + 0.5}
+	if need <= room + 0.5:
+		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	seat_fit = {"need": need, "room": room, "scrolls": need > room + 0.5, "card": full}
+
+
+const SEAT_BTN_GAP := 12.0   # Stage 12j: the least gap between the seat card's last panel and Sin card / Close
+
+
+## The seat card's place (layout points): the table's width, from 8 under the Menu's foot to the Sin card's foot.
+func _seat_rect() -> Rect2:
+	var top: float = lay.bar.position.y + 44.0 + 8.0
+	return Rect2(lay.table.position.x, top, lay.table.size.x, lay.h - 8.0 - top)
 
 
 ## How each die of a roll scored, in a sentence: "The 4 scores 40, the 5 scores 50; the 1 scores nothing.", the same faces
@@ -9960,81 +10133,81 @@ func roll_words(faces: Array) -> String:
 
 
 ## The ledger card (Ben's card "Ledger card on TOTAL (Rec.)"): the turn explained line by line: From, the roll with each
-## die's score, each later change with what it was, the rule and TOTAL; Close.
+## die's score, each later change with what it was, the rule and TOTAL; Match log and Close.
+## Stage 12j (Ben's cards after 12e, set A; the mockup is scratch/stage12e/mock.gd _mock_ledger): THIS TURN in gold leaf,
+## each row a label in Garamond 20 (Roll with its dice) and its amount in Cinzel Bold 20 (a gain gold, a loss danger red),
+## its explaining line in Garamond 16 muted, a faint rule between rows, a gold rule, TOTAL with the big number. The panel
+## stands on the table's foot, as tall as its rows, up to 8 under the Menu's foot; a turn that does not fit there takes
+## the seat card's full height (_seat_rect) over the hint and buttons, and only then do its rows scroll.
 func _fill_ledger_card() -> void:
 	var i: int = s.turn
 	var lg := ledger(i)
-	# the panel stands on the table's foot, as wide as the table, and is as tall as its rows, TOTAL and Close (Ben's card
-	# after 11e, "Fit to its rows (Rec.)"; it replaces 10d's "Ledger card stays in the felt (Rec.)", under which it was never
-	# taller than the table and its rows scrolled). It may reach up to the page's top margin (LEDGER_TOP_PT under the safe
-	# area's top); only rows that would go past that scroll, Close staying under them.
-	var holder := VBoxContainer.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_theme_constant_override("separation", 0)
-	var reach := Rect2(lay.table.position.x, LEDGER_TOP_PT, lay.table.size.x, lay.table.end.y - LEDGER_TOP_PT)
-	_put(ledger_card, holder, reach)
-	# a BoxContainer lays its children out in whole pixels: with a whole-pixel height its last child (the card) ends on
-	# the holder's foot, the table's foot, and not up to two pixels short of it (seen after Stage 12g's 6 pt shorter
-	# table). The top stays where it is (the Notice rise starts from it).
-	holder.size.y = roundf(holder.size.y)
-	holder.custom_minimum_size.y = holder.size.y
-	_pb_spacer(holder)
-	var pc := PanelContainer.new()
-	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
-	holder.add_child(pc)
-	ledger_card.set_meta("riser", holder)
-	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", px(10))
-	pc.add_child(outer)
-	var sc := ScrollContainer.new()
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer.add_child(sc)
-	ledger_scroll = sc
-	ledger_fade = null
-	ledger_bar = null
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", px(10))
-	sc.add_child(v)
 	var inner: float = lay.table.size.x - 2.0 * Kit.PANEL_PAD.x
 	var parts: Array = []
-	var t := _wpt(_pb_title("THIS TURN"), inner)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", px(8))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := _wpt(_centered(_pb_title("THIS TURN")), inner)
 	v.add_child(t)
 	parts.append(t.text)
-	var add_row := func(label: String, amount: String, why: Array) -> void:
-		var blk := VBoxContainer.new()
-		blk.add_theme_constant_override("separation", 0)
-		var r := HBoxContainer.new()
-		var a := _garamond_label(label, 20, BONE)
-		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.add_child(a)
-		var b := _garamond_label(amount, 20, BONE)
-		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		r.add_child(b)
-		blk.add_child(r)
-		parts.append(label + " " + amount)
-		for w in why:
-			if str(w) != "":
-				blk.add_child(_wpt(_pb_text(str(w), MUTED), inner))
-				parts.append(str(w))
-		v.add_child(blk)
-	add_row.call("From", str(lg.from), [])
+	var rows: Array = []   # each row's [label, amount (signed, or the From total), why lines, dice faces]
+	rows.append(["From", str(lg.from), [], []])
 	var faces: Array = last_r.get("faces", s.seats[i].last_roll)
 	var note := _roll_note(i)
 	var notes := [roll_words(faces)]
 	if note != "":
 		for n in note.split(" · ", false):
 			notes.append(n.left(1).to_upper() + n.substr(1) + ".")
-	add_row.call("Roll: " + ", ".join(faces.map(func(f): return str(f))), _signed_line(int(lg.rows[0][1])), notes)
+	rows.append(["Roll", _signed_line(int(lg.rows[0][1])), notes, faces])
 	for st in turn_steps:
-		add_row.call(str(st[0]), _signed_line(int(st[1])), [str(st[2]) if st.size() > 2 else ""])
-	var rule := ColorRect.new()
-	rule.color = Color(MUTED, 0.6)
-	rule.custom_minimum_size = Vector2(0, maxf(1.0, px(1)))
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(rule)
+		rows.append([str(st[0]), _signed_line(int(st[1])), [str(st[2]) if st.size() > 2 else ""], []])
+	for k in rows.size():
+		var row: Array = rows[k]
+		var blk := VBoxContainer.new()
+		blk.add_theme_constant_override("separation", px(2))
+		blk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", px(8))
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var a := _garamond_label(str(row[0]), 20, BONE)
+		a.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		r.add_child(a)
+		# the roll's dice beside its label, wrapping where a long roll is wider than the row (they take the free width)
+		var gap := HFlowContainer.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gap.add_theme_constant_override("h_separation", px(3))
+		gap.add_theme_constant_override("v_separation", px(3))
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for f in row[3]:
+			var dd := _die(int(f), px(LEDGER_DIE_PT), "")
+			dd.custom_minimum_size = Vector2.ONE * px(LEDGER_DIE_PT)
+			dd.set_meta("ledger_die", true)
+			gap.add_child(dd)
+		gap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(gap)
+		var amt: String = str(row[1])
+		var col: Color = BONE if k == 0 else (DANGER if amt.begins_with("−") else GOLD)
+		var b := _cinzel_label(amt, 20.0, col, true)
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		b.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		b.set_meta("ledger_amount", amt)
+		r.add_child(b)
+		blk.add_child(r)
+		var shown_label: String = str(row[0])
+		if k == 1:
+			shown_label = "Roll: " + ", ".join(faces.map(func(f): return str(f)))   # the words the tests and the audit read
+		parts.append(shown_label + " " + amt)
+		for w in row[2]:
+			if str(w) != "":
+				blk.add_child(_wpt(_pb_text(str(w), MUTED), inner))
+				parts.append(str(w))
+		v.add_child(blk)
+		if k < rows.size() - 1:
+			v.add_child(_ledger_rule(Color(MUTED, 0.3), 0.5))
+	v.add_child(_ledger_rule(Color(GOLD, 0.5), 1.0))
 	var tr := HBoxContainer.new()
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tw := _cinzel_label("TOTAL", LEDGER_TOTAL_WORD_PT, Kit.ink("label"), true)
 	tw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tw.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -10045,39 +10218,86 @@ func _fill_ledger_card() -> void:
 	tr.set_meta("ledger_total", true)
 	v.add_child(tr)
 	parts.append("TOTAL %d" % int(lg.total))
+	ledger_words = " | ".join(parts)
+	# the place: on the table's foot up to 8 under the Menu's foot, else the full height (the seat card's place)
+	var full := _seat_rect()
+	var fixed: float = 2.0 * Kit.PANEL_PAD.y + 10.0 + LEDGER_LOG_H + 10.0 + 52.0
+	# measured in the tree (a wrapped label off it reports no height), then moved into its scroll below
+	ledger_card.add_child(v)
+	var rows_h: float = v.get_combined_minimum_size().y / pt_k
+	ledger_card.remove_child(v)
+	var over_table: bool = rows_h + fixed <= lay.table.end.y - full.position.y
+	var reach := Rect2(lay.table.position.x, full.position.y, lay.table.size.x, (lay.table.end.y if over_table else full.end.y) - full.position.y)
+	var holder := VBoxContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_theme_constant_override("separation", 0)
+	_put(ledger_card, holder, reach)
+	# a BoxContainer lays its children out in whole pixels: with a whole-pixel height its last child (the card) ends on
+	# the holder's foot, and not up to two pixels short of it (seen after Stage 12g's 6 pt shorter table)
+	holder.size.y = roundf(holder.size.y)
+	holder.custom_minimum_size.y = holder.size.y
+	_pb_spacer(holder)
+	var pc := PanelContainer.new()
+	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	holder.add_child(pc)
+	ledger_card.set_meta("riser", holder)
+	ledger_card.set_meta("full", not over_table)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", px(10))
+	pc.add_child(outer)
+	var room: float = reach.size.y - fixed
+	var wrap := Control.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.custom_minimum_size.y = px(minf(rows_h, room))
+	if not over_table:
+		wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL   # full height: the rows at the top, the buttons at the foot
+	outer.add_child(wrap)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wrap.add_child(sc)
+	sc.add_child(v)
+	ledger_scroll = sc
+	ledger_fade = null
+	ledger_bar = null
 	# Stage 12i: the match log mid-match (it left the Menu in 12h): the same log card the win screen's Match log opens,
 	# over this card; its Close comes back here. Pewter, 44 tall, over Close (the gold one, the thing to press).
 	outer.add_child(_pb_button("ledger_log", "Match log", _on_log, "outline", LEDGER_LOG_H))
 	outer.add_child(_pb_button("ledger_close", "Close", _on_ledger_close, "main"))
-	ledger_words = " | ".join(parts)
-	# the rows' height: all of them where they fit, else what is left of the reach (they scroll)
-	var room: float = reach.size.y - 2.0 * Kit.PANEL_PAD.y - 10.0 - LEDGER_LOG_H - 10.0 - 52.0
-	var rows_h: float = v.get_combined_minimum_size().y / pt_k
-	sc.custom_minimum_size.y = px(minf(rows_h, room))
-	ledger_card.set_meta("scrolls", rows_h > room)
+	ledger_card.set_meta("scrolls", rows_h > room + 0.5)
 	ledger_card.set_meta("rows_room", [rows_h, room])   # points: the rows' height and the room they have (tests, the handoff)
-	if rows_h <= room:
+	if rows_h <= room + 0.5:
 		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		return
-	# dragged, as a phone scrolls, with the engine's bar hidden (shown, it would widen the card past the felt by its width).
-	# The cue (Ben's card "Add a fade cue (Rec.)", asked during 10d2): the rows fade out over LEDGER_FADE_PT at an edge that
-	# has more beyond it (a shader on the rows, which every row's text and rule share: use_parent_material), and a thin bar
-	# in the kit's warm muted, in the panel's right margin beside the rows, shows only while they are dragged.
+	# dragged, as a phone scrolls, with the engine's bar hidden; the cue (Ben's card "Add a fade cue (Rec.)", 10d2)
+	var cue := _scroll_cue(sc, v, wrap)
+	ledger_fade = cue.fade
+	ledger_bar = cue.bar
+
+
+const LEDGER_DIE_PT := 22.0   # Stage 12j: the ledger's Roll row dice (the 12e mockup's)
+
+
+## A rule across the ledger's rows (a hairline of this color and height in points).
+func _ledger_rule(col: Color, hpt: float) -> ColorRect:
+	var rule := ColorRect.new()
+	rule.color = col
+	rule.custom_minimum_size = Vector2(0, maxf(1.0, px(hpt)))
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rule
+
+
+## Stage 12j: the scroll cue the ledger card has had since 10d2, for every list that scrolls (the ledger's rows, the log's
+## moves, Test notes' sections): the list fades out over LEDGER_FADE_PT at each edge with more beyond it (a shader on
+## the list, which every piece of it shares: use_parent_material), and a thin bar in the kit's warm muted shows beside
+## it while it is dragged. sc fills wrap, a plain Control as tall as the list's window. Returns {fade, bar}.
+func _scroll_cue(sc: ScrollContainer, content: Control, wrap: Control) -> Dictionary:
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	var wrap := Control.new()
-	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wrap.custom_minimum_size.y = sc.custom_minimum_size.y
-	sc.custom_minimum_size.y = 0
-	outer.add_child(wrap)
-	outer.move_child(wrap, 0)
-	sc.reparent(wrap, false)
-	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var mat := ShaderMaterial.new()
 	mat.shader = _ledger_fade_shader()
-	v.material = mat
-	for n in v.find_children("*", "CanvasItem", true, false):
+	content.material = mat
+	for n in content.find_children("*", "CanvasItem", true, false):
 		(n as CanvasItem).use_parent_material = true
-	ledger_fade = mat
 	var bar := Panel.new()
 	var bs := StyleBoxFlat.new()
 	bs.bg_color = Color(MUTED, 0.8)
@@ -10086,13 +10306,13 @@ func _fill_ledger_card() -> void:
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.modulate.a = 0.0
 	wrap.add_child(bar)
-	ledger_bar = bar
 	var sync := _EveryFrame.new()
-	sync.each = _ledger_edges
+	sync.each = _cue_edges.bind(sc, mat, bar)
 	wrap.add_child(sync)
-	sc.scroll_started.connect(_ledger_drag.bind(true))
-	sc.scroll_ended.connect(_ledger_drag.bind(false))
-	_ledger_edges()
+	sc.scroll_started.connect(_cue_drag.bind(sc, mat, bar, true))
+	sc.scroll_ended.connect(_cue_drag.bind(sc, mat, bar, false))
+	_cue_edges(sc, mat, bar)
+	return {"fade": mat, "bar": bar}
 
 
 const LEDGER_LOG_H := 44.0        # Stage 12i: the ledger card's Match log button
@@ -10135,50 +10355,55 @@ void fragment() {
 
 ## Which edges of the ledger card's rows have more beyond them: [above, below].
 func ledger_edges() -> Array:
-	if ledger_scroll == null or not is_instance_valid(ledger_scroll):
+	return scroll_edges(ledger_scroll)
+
+
+## Which edges of a scrolling list have more beyond them: [above, below].
+static func scroll_edges(sc: ScrollContainer) -> Array:
+	if sc == null or not is_instance_valid(sc):
 		return [false, false]
-	var sb := ledger_scroll.get_v_scroll_bar()
+	var sb := sc.get_v_scroll_bar()
 	return [sb.value > 0.5, sb.value < sb.max_value - sb.page - 0.5]
 
 
-## The cue for where the rows are: each edge with more beyond it fades out over LEDGER_FADE_PT, and the bar beside them is as
-## long as the part in view is of the whole, at its place. Every frame while the card is up (_EveryFrame).
-func _ledger_edges() -> void:
-	if ledger_fade == null or ledger_scroll == null or not is_instance_valid(ledger_scroll):
+## The cue for where a list is: each edge with more beyond it fades out over LEDGER_FADE_PT, and the bar beside it is as
+## long as the part in view is of the whole, at its place. Every frame while the list is up (_EveryFrame).
+func _cue_edges(sc: ScrollContainer, mat: ShaderMaterial, bar: Panel) -> void:
+	if mat == null or sc == null or not is_instance_valid(sc):
 		return
-	var e := ledger_edges()
-	var r: Rect2 = ledger_scroll.get_global_rect()
-	ledger_fade.set_shader_parameter("top_y", r.position.y)
-	ledger_fade.set_shader_parameter("foot_y", r.end.y)
-	ledger_fade.set_shader_parameter("fade_px", minf(LEDGER_FADE_PT * pt_k, r.size.y * 0.45))
-	ledger_fade.set_shader_parameter("fade_top", 1.0 if e[0] else 0.0)
-	ledger_fade.set_shader_parameter("fade_foot", 1.0 if e[1] else 0.0)
-	if ledger_bar == null or not is_instance_valid(ledger_bar):
+	var e := scroll_edges(sc)
+	var r: Rect2 = sc.get_global_rect()
+	mat.set_shader_parameter("top_y", r.position.y)
+	mat.set_shader_parameter("foot_y", r.end.y)
+	mat.set_shader_parameter("fade_px", minf(LEDGER_FADE_PT * pt_k, r.size.y * 0.45))
+	mat.set_shader_parameter("fade_top", 1.0 if e[0] else 0.0)
+	mat.set_shader_parameter("fade_foot", 1.0 if e[1] else 0.0)
+	if bar == null or not is_instance_valid(bar):
 		return
-	var sb := ledger_scroll.get_v_scroll_bar()
-	var h: float = ledger_scroll.size.y
+	var sb := sc.get_v_scroll_bar()
+	var h: float = sc.size.y
 	var whole: float = maxf(1.0, sb.max_value - sb.min_value)
 	var bh: float = h * clampf(sb.page / whole, 0.1, 1.0)
 	var by: float = (h - bh) * clampf(sb.value / maxf(1.0, whole - sb.page), 0.0, 1.0)
 	var w: float = LEDGER_BAR_PT * pt_k
-	# in the panel's right margin: a third of the way from the rows' edge to the panel's rim
-	ledger_bar.position = Vector2(ledger_scroll.size.x + Kit.PANEL_PAD.x * pt_k * 0.35 - w / 2.0, by)
-	ledger_bar.size = Vector2(w, bh)
+	# in the panel's right margin: a third of the way from the list's edge to the panel's rim
+	bar.position = Vector2(sc.size.x + Kit.PANEL_PAD.x * pt_k * 0.35 - w / 2.0, by)
+	bar.size = Vector2(w, bh)
 
 
-## The bar shows while the rows are dragged and goes when the drag ends: a Quiet fade either way (Reduce Motion keeps it);
+## The bar shows while the list is dragged and goes when the drag ends: a Quiet fade either way (Reduce Motion keeps it);
 ## still or headless it shows and goes at once.
-func _ledger_drag(on: bool) -> void:
-	if ledger_bar == null or not is_instance_valid(ledger_bar):
+func _cue_drag(sc: ScrollContainer, mat: ShaderMaterial, bar: Panel, on: bool) -> void:
+	if bar == null or not is_instance_valid(bar):
 		return
-	_ledger_edges()
+	_cue_edges(sc, mat, bar)
 	if not animate:
-		ledger_bar.modulate.a = 1.0 if on else 0.0
+		bar.modulate.a = 1.0 if on else 0.0
 		return
-	var t := ledger_bar.create_tween()
+	var t := bar.create_tween()
 	if not on:
 		t.tween_interval(0.3)
-	t.tween_property(ledger_bar, "modulate:a", 1.0 if on else 0.0, QUIET_S)
+	t.tween_property(bar, "modulate:a", 1.0 if on else 0.0, QUIET_S)
 
 
 ## The seats the target card has a row for, when an ability that picks a player is armed on the turn screen: every seat
@@ -10664,41 +10889,95 @@ class _SparkGlow extends Control:
 
 ## The match log card: every move, newest first, scrolling; Copy log and Close.
 func _fill_log_card() -> void:
-	var v := _pb_col(log_card)
-	v.add_child(_centered(_pb_title("Match log")))
-	v.add_child(_centered(_pb_text("Every move, newest first. R is the round; in brackets, the change to that player's points and their total.", MUTED)))
+	# Stage 12j (Ben's cards after 12e, set A; the mockup is scratch/stage12e/mock.gd _mock_log): MATCH LOG in gold leaf on
+	# the Menu's line, its explaining line, the moves as small framed cards on the kit's panel, scrolling inside it with
+	# the scroll cue (_scroll_cue), and Copy log and Close fixed under it. The same from the win screen, Last match and
+	# the ledger card's Match log (mid-match the Menu stays live at the title's right: nothing here takes its taps).
+	var cw: float = _pb_width()
+	var x0: float = (lay.w - cw) / 2.0
+	var title := _centered(_pb_title("MATCH LOG"))
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(log_card, title, Rect2(x0, 6.0, cw, 44.0))
+	var sub_words := "Every move, newest first. R is the round; in brackets, the change to that player's points and their total."
+	var sub := _wpt(_centered(_pb_text(sub_words, MUTED)), cw)
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh: float = _text_h(_pb_text(sub_words, MUTED), cw)
+	_put(log_card, sub, Rect2(x0, 6.0 + 44.0 + 6.0, cw, sh))
+	var foot: float = lay.h - 8.0 - 52.0
+	var ftop: float = 6.0 + 44.0 + 6.0 + sh + 10.0
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(frame, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	_put(log_card, frame, Rect2(x0, ftop, cw, foot - 12.0 - ftop))
+	frame.set_meta("subject", true)
+	var wrap := Control.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(wrap)
 	var sc := ScrollContainer.new()
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sc.set_meta("log_scroll", true)
+	wrap.add_child(sc)
+	log_scroll = sc
 	log_list = VBoxContainer.new()
 	log_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	log_list.add_theme_constant_override("separation", px(10))
+	log_list.add_theme_constant_override("separation", px(LOG_CARD_GAP))
+	log_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sc.add_child(log_list)
-	var holder := PanelContainer.new()   # the list on the kit's panel
-	Kit.panel(holder, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
-	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	holder.add_child(sc)
-	v.add_child(holder)
-	_fill_log()
+	_fill_log(cw - 2.0 * Kit.PANEL_PAD.x)
+	log_cue = _scroll_cue(sc, log_list, wrap)
 	copy_btn = _pb_button("copy_log", copy_words, _on_copy_log)
 	log_close_btn = _pb_button("close_log", "Close", _on_close_log, "main")
-	v.add_child(_pb_row([copy_btn, log_close_btn]))
-	holder.set_meta("subject", true)
-	var top: float = 6.0 + 26.0 + 2.0 * PB_LINE + 2.0 * 12.0   # the candlelight, on the list: under the title and its line, over the buttons
-	_page_bg(log_card, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), lay.h - 8.0 - 52.0 - 12.0 - top))
+	_put(log_card, _pb_row([copy_btn, log_close_btn]), Rect2(x0, foot, cw, 52.0))
+	_page_bg(log_card, Rect2(x0, ftop, cw, foot - 12.0 - ftop))
 
 
-## The log card's list: the shown log's header, then its moves newest first (Garamond 16).
-func _fill_log() -> void:
+const LOG_CARD_GAP := 6.0   # Stage 12j: between two of the log's move cards
+var log_scroll: ScrollContainer   # Stage 12j: the log's moves (the tests scroll it)
+var log_cue := {}                 # its scroll cue: {fade, bar}
+
+
+## The log card's list: the shown log's header, then its moves newest first, each a small framed card (Stage 12j): a head
+## in Cinzel Bold 13 gold ("R4 · PLAYER 1 (WRATH)", MATCH for the header), the move in Garamond 16, then its change and
+## total (and any other player's) in muted Garamond 16. Each card keeps its line as the copy writes it (meta "line").
+func _fill_log(iw: float) -> void:
 	var lg = shown_log if shown_log != null else log
 	if lg.header != "":
-		log_list.add_child(_pb_text(lg.header, MUTED))
+		log_list.add_child(_log_entry("MATCH", lg.header, "", lg.header, iw))
 	for i in range(lg.entries.size() - 1, -1, -1):
-		log_list.add_child(_pb_text(MatchLog.line(lg.entries[i])))
+		var e: Dictionary = lg.entries[i]
+		var parts := ["%s, total %d" % [MatchLog.signed(int(e.delta)), int(e.total)]]
+		for o in e.get("others", []):
+			parts.append("%s %s, total %d" % [o[0], MatchLog.signed(int(o[1])), int(o[2])])
+		var text: String = str(e.text)
+		log_list.add_child(_log_entry("R%d · %s" % [int(e.round), str(e.who).to_upper()], text.left(1).to_upper() + text.substr(1), "; ".join(parts), MatchLog.line(e), iw))
 	if lg.entries.is_empty():
-		var none := _pb_text("Nothing has happened yet.", MUTED)
+		var none := _wpt(_pb_text("Nothing has happened yet.", MUTED), iw)
 		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Stage 12c: a single line, centered (lists stay left)
+		none.set_meta("line", none.text)
 		log_list.add_child(none)
+
+
+func _log_entry(head: String, move: String, change: String, line: String, iw: float) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(pc, "inset_wood", Vector2(10.0, 8.0) * pt_k, Color(Kit.MUTED, 0.6), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	pc.set_meta("line", line)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(2))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(v)
+	var h := _cinzel_label(head, 13.0, Kit.ink("label"), true)
+	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wpt(h, iw - 20.0)
+	h.set_meta("log_head", true)
+	v.add_child(h)
+	v.add_child(_wpt(_pb_text(move), iw - 20.0))
+	if change != "":
+		v.add_child(_wpt(_pb_text(change, MUTED), iw - 20.0))
+	return pc
 
 
 func _fill_confirm() -> void:
@@ -10861,62 +11140,109 @@ static func no_widow(text: String) -> String:
 	var at: int = text.rfind(" ")
 	if at <= 0 or text.count(" ") < 3:
 		return text
-	return text.substr(0, at) + " " + text.substr(at + 1)
+	# Stage 12j: a hyphen in the last word is a break too ("left-aligned." ended a line alone as "aligned."): there it is
+	# the non-breaking hyphen (U+2011, in EB Garamond)
+	return text.substr(0, at) + "\u00A0" + text.substr(at + 1).replace("-", "\u2011")
 
 
 func _fill_notes() -> void:
-	var v := _pb_compact(notes_card)
-	v.add_child(_centered(_pb_title("Test notes")))
+	# Stage 12j (Ben's cards after 12e, set A; the mockup is scratch/stage12e/mock.gd _mock_notes): TEST NOTES in gold leaf,
+	# the version line in Cinzel Bold 13 gold, then each section in its own framed panel (its label in Cinzel Bold 16 gold,
+	# each note's lead phrase in Cinzel Bold 13 gold over its sentence in Garamond 16), scrolling between the fixed title
+	# and the foot with the scroll cue (_scroll_cue); Performance readout (pewter) and Close (gold) fixed at the foot.
+	var cw: float = _pb_width()
+	var x0: float = (lay.w - cw) / 2.0
+	var t := _centered(_pb_title("Test notes"))
+	t.uppercase = true
+	t.autowrap_mode = TextServer.AUTOWRAP_OFF
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_put(notes_card, t, Rect2(x0, 6.0, cw, 44.0))
+	notes_shown = notes_items(notes_words())
+	var y: float = 6.0 + 44.0 + 4.0
+	var k := 0
+	if not notes_shown.is_empty() and str(notes_shown[0].kind) == "head":
+		var hd := _wpt(_centered(_cinzel_label(str(notes_shown[0].words), 13.0, Kit.ink("label"), true)), cw)
+		hd.uppercase = true
+		hd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hd.set_meta("note", "head")
+		var hh: float = _text_h(_cinzel_label(str(notes_shown[0].words).to_upper(), 13.0, GOLD, true), cw)
+		_put(notes_card, hd, Rect2(x0, y, cw, hh))
+		y += hh + 12.0
+		k = 1
+	var foot: float = lay.h - 8.0 - 52.0 - 8.0 - NOTES_PERF_H
+	var wrap := Control.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(notes_card, wrap, Rect2(x0, y, cw, foot - 12.0 - y))
 	notes_scroll = ScrollContainer.new()
 	notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	notes_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wrap.add_child(notes_scroll)
 	notes_list = VBoxContainer.new()
 	notes_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notes_list.add_theme_constant_override("separation", px(12))
-	notes_shown = notes_items(notes_words())
-	for i in notes_shown.size():
-		var it: Dictionary = notes_shown[i]
+	notes_list.add_theme_constant_override("separation", px(8))
+	notes_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notes_scroll.add_child(notes_list)
+	var iw: float = cw - 2.0 * NOTES_PAD
+	var sec: VBoxContainer = null
+	while k < notes_shown.size():
+		var it: Dictionary = notes_shown[k]
+		if str(it.kind) == "label" or sec == null:
+			var pc := PanelContainer.new()
+			pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			Kit.panel(pc, "inset_wood", Vector2(NOTES_PAD, 10.0) * pt_k, Color(Kit.MUTED, 0.6), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+			pc.set_meta("notes_section", true)
+			notes_list.add_child(pc)
+			sec = VBoxContainer.new()
+			sec.add_theme_constant_override("separation", px(8))
+			sec.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pc.add_child(sec)
 		var node: Control
 		match str(it.kind):
-			"head":
-				node = _pb_title(str(it.words), Kit.ink("label"), 16.0)
 			"label":
-				node = _pb_title(str(it.words), Kit.ink("label"), 16.0)   # a section label: gold (Ben, 2026-12-06)
-				if i > 1:
-					# a section starts further from what is above it than its items are from each other
-					var gap := Control.new()
-					gap.custom_minimum_size = Vector2(0, px(6))
-					gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-					notes_list.add_child(gap)
+				node = _wpt(_cinzel_label(str(it.words), 16.0, Kit.ink("label"), true), iw)
+				(node as Label).uppercase = true
+				(node as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			"item":
-				var row := HBoxContainer.new()
-				row.add_theme_constant_override("separation", 0)
-				var dot := _garamond_label("\u2022", 16, MUTED)
-				dot.custom_minimum_size = Vector2(px(14), 0)
-				dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-				row.add_child(dot)
 				var col := VBoxContainer.new()
-				col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				col.add_theme_constant_override("separation", px(3))
+				col.add_theme_constant_override("separation", px(2))
+				col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				if str(it.lead) != "":
-					col.add_child(_pb_title(str(it.lead), Kit.ink("label"), 13.0))
-				col.add_child(_pb_text(no_widow(str(it.words))))
-				row.add_child(col)
-				node = row
+					var ld := _wpt(_cinzel_label(str(it.lead), 13.0, Kit.ink("label"), true), iw)
+					ld.uppercase = true
+					ld.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					col.add_child(ld)
+				col.add_child(_wpt(_pb_text(no_widow(str(it.words))), iw))
+				node = col
 			_:
-				node = _pb_text(no_widow(str(it.words)))
-		node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				node = _wpt(_pb_text(no_widow(str(it.words))), iw)
 		node.set_meta("note", str(it.kind))
-		notes_list.add_child(node)
-	notes_scroll.add_child(notes_list)
-	var room: float = lay.h - 20.0 - 2.0 * Kit.PANEL_PAD.y - 28.0 - 52.0 - 30.0 - 52.0 - 10.0   # Stage 10a: the readout's switch too
-	notes_scroll.custom_minimum_size = Vector2(0, room * pt_k)
-	v.add_child(notes_scroll)
+		sec.add_child(node)
+		k += 1
+	notes_cue = _scroll_cue(notes_scroll, notes_list, wrap)
 	# Stage 10a: the performance readout's switch, pewter, lit with a bone rim while on (as the Menu's Reduce motion)
-	v.add_child(_pb_button("notes_perf", "Performance readout: %s" % ("On" if perf_setting else "Off"), _on_notes_perf, "chosen" if perf_setting else "outline"))
+	var perf_b := _pb_button("notes_perf", "Performance readout: %s" % ("On" if perf_setting else "Off"), _on_notes_perf, "chosen" if perf_setting else "outline", NOTES_PERF_H)
+	_put(notes_card, perf_b, Rect2(x0, foot, cw, NOTES_PERF_H))
 	notes_close_btn = _pb_button("notes_close", "Close", _on_notes_close, "main")
-	v.add_child(notes_close_btn)
-	v.get_parent().set_meta("subject", true)
-	_page_bg(notes_card, Rect2(16.0, 10.0, lay.w - 32.0, lay.h - 20.0))   # the candlelight, on the card (it fills the page)
+	_put(notes_card, notes_close_btn, Rect2(x0, lay.h - 8.0 - 52.0, cw, 52.0))
+	wrap.set_meta("subject", true)
+	_page_bg(notes_card, Rect2(x0, y, cw, foot - 12.0 - y))   # the candlelight, on the notes
+
+
+const NOTES_PAD := 12.0       # Stage 12j: inside a Test notes section's frame, each side
+const NOTES_PERF_H := 44.0    # Stage 12j: the Performance readout switch
+var notes_cue := {}           # Test notes' scroll cue: {fade, bar}
+
+
+## How many of Test notes' notes (a note, or a sentence) are whole in the list's window as it is scrolled now.
+func notes_in_view() -> int:
+	if notes_scroll == null or not is_instance_valid(notes_scroll):
+		return 0
+	var win: Rect2 = notes_scroll.get_global_rect().grow(0.5)
+	var n := 0
+	for c in notes_list.find_children("*", "Control", true, false):
+		if c.has_meta("note") and ["item", "line"].has(str(c.get_meta("note"))) and win.encloses(c.get_global_rect()):
+			n += 1
+	return n
 
 
 # ---- Stage 11d3: the moments (build/main_screen/stage11c/mockups/src/mock.html, SC.awaken, SC.hit, SC.cross,

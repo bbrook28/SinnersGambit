@@ -25,6 +25,16 @@ func count(seat: int, ability: String, mine: int, others := 0) -> void:
 	t.others += others
 
 
+## Points an ability brought a seat after the use that was counted (a die taken by Charm, scored when it is rolled):
+## added to its total, not to its uses.
+func credit(seat: int, ability: String, mine: int) -> void:
+	if not tally.has(seat):
+		tally[seat] = {}
+	if not tally[seat].has(ability):
+		tally[seat][ability] = {"uses": 0, "mine": 0, "others": 0}
+	tally[seat][ability].mine += mine
+
+
 static func signed(n: int) -> String:
 	return "+%d" % n if n >= 0 else "−%d" % -n   # the true minus sign (U+2212; Stage 11d2b, Ben's card "Minus sign (Rec.)")
 

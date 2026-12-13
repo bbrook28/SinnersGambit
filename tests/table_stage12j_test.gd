@@ -10,6 +10,7 @@ func _initialize() -> void:
 		test_stage12j_resume_rolled,
 		test_stage12j_resume_unrolled,
 		test_stage12j_sin_seat_cards,
+		test_stage12j_menu_over_cards,
 	])
 
 
@@ -195,7 +196,6 @@ func test_stage12j_sin_seat_cards() -> void:
 	await _tap_at(Vector2(h.px(30), h.px(400)) + h.get_global_rect().position)
 	await process_frame
 	check("12j seat card: a tap outside it does nothing", h.seat_card.visible and not h.game_menu.visible)
-	# NOT YET (handoff_stage_12j_wip.md): the Menu over the reading cards; today their overlay takes the tap
 	await _tap_at(_mid(h.btn.seat_sin))
 	await process_frame
 	check("12j seat card's Sin card button: the Sin card (%s)" % h.sin_words.left(40), h.sin_card.visible and not h.seat_card.visible and h.sin_words.begins_with("Player 2: Lust"))
@@ -233,4 +233,80 @@ func test_stage12j_sin_seat_cards() -> void:
 	await _tap_at(Vector2(h.px(4), h.px(400)) + h.get_global_rect().position)
 	await process_frame
 	check("12j rules sheet: a tap outside the sheet closes it, as before 12j", not h.pick_rules)
+	TableScreen.fake_device = ""
+
+
+## Stage 12j step 2b: the seat card takes the Sin card's full height (8 under the Menu's foot to 8 above the safe bottom)
+## and nothing in it scrolls on the iPhone; the Menu stays live over every reading card (the seat card, the Sin card,
+## the ledger card, the log opened from it): a real tap on it opens the Menu above the card, its Close leaves the card
+## up, and its actions work from there (Restart asks first; Return saves).
+func test_stage12j_menu_over_cards() -> void:
+	var path_was: String = MatchSave.path
+	MatchSave.path = "user://table_stage12j_match.json"
+	MatchSave.clear()
+	TableScreen.fake_device = "iphone"
+	await screen([6, 5, 4], 1, false, ["wrath", "lust", "gluttony", "pride"], 1704, 786)
+	h.saves = true
+	h.s.seats[1].last_roll = [2, 2, 6]
+	tap("ready")
+	tap("roll")
+	await process_frame
+	# the seat card's place, fullest (two NOW lines and three since-their-last-turn lines): one height, no scroll
+	h.news[2] = [{"you": "Player 1 struck you", "they": "Player 1 struck them", "change": "−50"}, {"you": "Your die came back", "they": "Their die came back"}, {"you": "Player 4's Aura", "they": "Player 4's Aura", "change": "Slowed"}]
+	h.s.seats[2].purgatory = true
+	h.s.seats[2].lethargic = true
+	for k in [1, 2]:
+		await _tap_at(_mid(h.btn["sin%d" % k]))
+		await process_frame
+		var pc: Control = h.seat_card.get_meta("riser")
+		var r: Rect2 = Rect2(pc.get_global_rect().position / h.pt_k - h.get_global_rect().position / h.pt_k, pc.size / h.pt_k)
+		var menu_foot: float = (h.help_btn.get_global_rect().end.y - h.get_global_rect().position.y) / h.pt_k
+		var close_top: float = (h.btn.seat_close.get_global_rect().position.y - h.get_global_rect().position.y) / h.pt_k
+		var sc: Array = h.seat_card.find_children("*", "ScrollContainer", true, false)
+		var last_end := 0.0
+		for c in sc[0].get_child(0).get_children():
+			last_end = maxf(last_end, (c.get_global_rect().end.y - h.get_global_rect().position.y) / h.pt_k)
+		check("12j seat card %d: from 8 under the Menu's foot to 8 above the safe bottom (%.1f..%.1f, Menu foot %.1f, page %.1f)" % [k, r.position.y, r.end.y, menu_foot, h.lay.h],
+			absf(r.position.y - menu_foot - 8.0) < 0.6 and absf(r.end.y - (h.lay.h - 8.0)) < 0.6)
+		check("12j seat card %d: no scroll on the iPhone, the last panel 12 or more above Sin card / Close (%s, gap %.1f)" % [k, str(h.seat_fit), close_top - last_end],
+			not h.seat_fit.scrolls and sc[0].vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED and close_top - last_end >= 11.9)
+		if k == 1:
+			await _tap_at(_mid(h.btn.seat_close))
+			await process_frame
+	# the Menu over each reading card: [what opens it, the card]
+	var opens := [
+		["seat card", func(): pass, h.seat_card],
+		["Sin card", func(): await _tap_at(_mid(h.btn.seat_sin)), h.sin_card],
+		["ledger card", func():
+			await _tap_at(_mid(h.btn.close))
+			await process_frame
+			await _tap_at(_mid(h.btn.ledger_open)), h.ledger_card],
+		["log", func(): await _tap_at(_mid(h.btn.ledger_log)), h.log_card],
+	]
+	for o in opens:
+		await o[1].call()
+		await process_frame
+		var card: Control = o[2]
+		check("12j %s: up" % o[0], card.visible)
+		check("12j %s: the Menu is drawn over it, lit (z %d)" % [o[0], h.help_btn.z_index], h.help_btn.z_index > 0 and h.help_btn.is_visible_in_tree())
+		await _tap_at(_mid(h.help_btn))
+		await process_frame
+		check("12j %s: a real tap on Menu opens the Menu above it" % o[0], h.game_menu.visible and h.game_menu.get_index() > card.get_index() and h.btn.has("menu_main") and h.help_btn.z_index == 0)
+		await _tap_at(_mid(h.btn.menu_close))
+		await process_frame
+		check("12j %s: the Menu's Close leaves it up" % o[0], card.visible and not h.game_menu.visible)
+	# from the log (over the ledger card): Restart asks first, Keep playing goes back; Return saves
+	await _tap_at(_mid(h.help_btn))
+	await process_frame
+	await _tap_at(_mid(h.btn.menu_restart))
+	await process_frame
+	check("12j the Menu's Restart over the log asks first", h.confirm_card.visible and h.confirm_card.get_index() > h.log_card.get_index())
+	await _tap_at(_mid(h.btn.confirm_no))
+	await process_frame
+	check("12j ... Keep playing: back to the Menu, the log still under it", h.game_menu.visible and h.log_card.visible and not h.confirm_card.visible)
+	await _tap_at(_mid(h.btn.menu_main))
+	await process_frame
+	check("12j ... Return to main menu: the main menu, the match saved", h.main_menu.visible and MatchSave.exists())
+	MatchSave.clear()
+	MatchSave.path = path_was
 	TableScreen.fake_device = ""
