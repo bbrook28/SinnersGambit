@@ -1,0 +1,451 @@
+## Stage 10e: the practice match (ui/practice.gd) and the tips in real matches. The practice is played through as a
+## learner would, by taps: the lessons come in the storyboard's order, a tap off target does nothing but pulse the ring,
+## Strike's choice goes on either way, the last roll wins 1070 to 1040, and the tips show once a phone, count as seen
+## after the practice and come back with the Menu's Show tips again. A practice left part way comes back at its lesson,
+## and a saved real match is never touched by it.
+## godot --headless --path . --script res://tests/practice_test.gd   (only=<test name> runs one)
+extends "res://tests/table_base.gd"
+
+const Practice = preload("res://ui/practice.gd")
+const MatchSave = preload("res://ui/match_save.gd")
+
+## The steps a learner meets, in order, when End turn is tapped at the last turn (no Bite there).
+const ORDER := ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08", "r1s", "r2w", "s10", "s12", "s13", "s14", "s15",
+	"r2s", "r3w", "s16", "s18", "s19", "r3s", "r4w", "s20", "s22", "s22b", "r4s", "s23", "s24", "s25", "r5w", "s26a",
+	"s26", "s27", "s28", "s29", "r8w", "s32", "s33", "r8s"]   # then "end", a wait for the match to end
+
+var only := ""
+var stolen := -1   # the Bite lesson's "STOLE n", read at s28 by play()
+
+
+func _initialize() -> void:
+	TableScreen.still = true
+	TableScreen.settings_path = "user://practice_test_settings.cfg"
+	MatchSave.path = "user://practice_test_match.json"
+	Practice.practice_path = "user://practice_test_practice.json"
+	TableScreen.rules_over = {}
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = a.substr(5)
+	_wipe()
+	for t in ["test_order_and_win", "test_off_target", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
+			"test_resume", "test_leave", "test_rival_pace", "test_tip_fit", "test_rival_waits_for_cards"]:
+		if only == "" or only == t:
+			print("-- " + t)
+			await call(t)
+	_wipe()
+	print("practice_test: %d failure(s)" % _fails)
+	quit(1 if _fails > 0 else 0)
+
+
+func _wipe() -> void:
+	for f in [TableScreen.settings_path, MatchSave.path, Practice.practice_path]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+
+
+## A screen as the app opens it (main menu, saving on), the practice started from it.
+func practice_screen(saves := false) -> void:
+	if h != null:
+		h.queue_free()
+	h = TableScreen.new()
+	h.rng = Faces.new([])
+	h.saves = saves
+	h.menu_first = true
+	h.size = Vector2(1080, TALL)
+	root.add_child(h)
+	await process_frame
+	await process_frame
+
+
+## Plays the practice by taps to its end (or to the step stop). strike: "points" or "die"; bite: Bite at the last turn.
+## Returns the step ids met, in order.
+func play(strike := "points", bite := false, stop := "") -> Array:
+	var met: Array = []
+	var pr = h.practice
+	for n in 4000:
+		if h.practice == null or not is_instance_valid(pr):
+			break
+		var id: String = pr.step_id()
+		if id == stop:
+			break
+		if met.is_empty() or met[-1] != id:
+			met.append(id)
+		if id == "" or id == "end" and h.s.phase == Rules.OVER:
+			break
+		var st: Dictionary = pr.steps[pr.at]
+		if str(st.kind) == "wait":
+			if can_tap("awaken_ok"):
+				tap("awaken_ok")
+			await _game_wait(0.05)
+			continue
+		if str(st.kind) != "card" or pr.card == null:
+			await _game_wait(0.1)   # a rival's turn plays on the game's clock
+			continue
+		if id == "s28":
+			stolen = pr._stolen()
+		if st.get("read", false):
+			pr.tapped()
+		else:
+			match id:
+				"s02", "s12", "s16", "s20", "s26a", "s32":
+					tap("roll")
+				"s05":
+					tap("buy")
+				"s08", "s15", "s19", "s22b", "s28", "s33c":
+					tap("pass")
+				"s13":
+					tap("feast")
+				"s14":
+					tap("confirm")
+				"s24":
+					tap("choose_points" if strike == "points" else "choose_die")
+				"s26":
+					tap("bite")
+				"s27", "s33b":
+					tap("pick0")
+				"s33":
+					tap("bite" if bite else "pass")
+				_:
+					check("a step the driver knows (%s)" % id, false)
+					break
+		await process_frame
+		await process_frame
+	if not met.is_empty() and met[-1] == "end":
+		met.pop_back()   # the last wait (the match ending) is met or not depending on the frame the driver looks in
+	return met
+
+
+func test_order_and_win() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	check("the practice starts on the learner's turn, Wrath has rolled", h.practice != null and h.s.turn == Practice.ME and h.view == "turn" and h.s.seats[0].last_roll == [5, 5, 3])
+	check("three players: Wrath, Gluttony, Sloth", h.s.seats.map(func(q): return q.sin) == Practice.SINS)
+	check("the main menu is down", not h.main_menu.visible)
+	var met := await play()
+	check("the steps in the storyboard's order (met %s)" % str(met), met == ORDER)
+	check("the match is over, the learner wins", h.s.phase == Rules.OVER and h.s.winner == Practice.ME)
+	check("1070 against 1040 (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.seats[1].points == 1070 and h.s.seats[0].points == 1040)
+	check("the win page has Play a real match (gold), Practice again, Main menu", can_tap("practice_real") and can_tap("practice_again") and can_tap("practice_main"))
+	check("... and the practice's line", _texts(h).has("Practice done. Tips will help in your first real match."))
+	# Stage 11e (Ben's card "Fix it (Rec.)"): TOOK and LOST count the Bite and the Strike as in a real match, the jump to
+	# round 8 included (its points are set, the log goes on)
+	var ws: Array = h.win_stats()
+	var strike_loss: int = int(h.s.cfg.strike_loss)
+	check("the Bite stole something (%d)" % stolen, stolen > 0)
+	check("Gluttony TOOK the Bite's %d (stats %s)" % [stolen, str(ws)], int(ws[Practice.ME].took) == stolen)
+	check("Wrath LOST the Bite's %d" % stolen, int(ws[0].lost) == stolen)
+	check("Wrath TOOK Strike's %d, Gluttony LOST it" % strike_loss, int(ws[0].took) == strike_loss and int(ws[Practice.ME].lost) == strike_loss)
+	var cells := {}
+	for l in h.page.find_children("*", "Label", true, false):
+		if l.has_meta("win_cell"):
+			var row: Node = l.get_parent().get_parent()
+			cells["%d:%s" % [int(row.get_meta("win_row")), l.get_meta("win_cell")]] = l.text
+	check("the page reads Gluttony TOOK +%d (%s)" % [stolen, str(cells)], cells.get("%d:TOOK" % Practice.ME, "") == "+%d" % stolen)
+	check("the page reads Wrath LOST −%d" % stolen, cells.get("0:LOST", "") == "−%d" % stolen)
+	var c := ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	check("every tip counts as seen after the practice", TableScreen.TIPS.all(func(k): return bool(c.get_value("prompts", k, false))))
+	check("no practice save once it is done", not FileAccess.file_exists(Practice.practice_path))
+	tap("practice_real")
+	await process_frame
+	check("Play a real match: the setup page, the practice gone", h.practice == null and not h.main_menu.visible and h.howto.visible and h.s.seats.size() == 4)
+
+
+func test_off_target() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	var pr = h.practice
+	pr.tapped()   # the first card (a read) goes on
+	await process_frame
+	await process_frame
+	check("on the Roll lesson", pr.step_id() == "s02" and pr.card != null)
+	var before: int = pr.pulses
+	var pts: Array = h.s.seats.map(func(q): return q.points)
+	# a tap on the felt, nowhere near Roll: the practice takes it, and nothing happens but one pulse
+	var away := Vector2(h.size.x / 2.0, h.size.y * 0.3)
+	check("the practice takes a tap off target", pr._has_point(away - pr.global_position + h.global_position))
+	pr._gui_input(_press(away))
+	await process_frame
+	check("a tap off target pulses the ring once", pr.pulses == before + 1)
+	check("... and changes nothing (still before the roll, same step, same points)", h.s.phase == Rules.FATE and pr.step_id() == "s02" and h.s.seats.map(func(q): return q.points) == pts)
+	var roll: Control = h.btn.roll
+	var mid: Vector2 = roll.get_global_rect().get_center() - pr.get_global_rect().position
+	check("a tap on the lit Roll reaches the table", not pr._has_point(mid))
+	var b: Control = h.btn.menu
+	check("the Menu is always open", not pr._has_point(b.get_global_rect().get_center() - pr.get_global_rect().position))
+	check("the lit control has a ring", pr.lit_rects.size() == 1)
+	tap("roll")
+	await process_frame
+	await process_frame
+	check("Roll goes on", pr.step_id() == "s03")
+	before = pr.pulses
+	pr.tapped()
+	await process_frame
+	await process_frame
+	check("a tap on a read card goes on, with no pulse", pr.step_id() == "s04" and pr.pulses == before)
+
+
+func _press(p: Vector2) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = p
+	e.global_position = p
+	return e
+
+
+func test_strike_lend() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	var met := await play("die")
+	check("Lend a die: the practice goes on to its end (met %s)" % str(met), met == ORDER)
+	check("... and still wins (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.winner == Practice.ME and h.s.seats[1].points > h.s.seats[0].points)
+
+
+func test_final_bite() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	var met := await play("points", true)
+	var want: Array = ORDER.duplicate()
+	want.insert(want.find("r8s"), "s33c")
+	want.insert(want.find("s33c"), "s33b")
+	check("a Bite at the last turn: pick, then End turn (met %s)" % str(met), met == want)
+	check("a free Bite widens the win (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.winner == Practice.ME and h.s.seats[1].points == 1090)
+
+
+## Tips: each once a phone, in a real match; the Menu's Show tips again brings them back.
+func test_tips() -> void:
+	_wipe()
+	await screen([4, 5, 6, 1])
+	tap("ready")
+	await process_frame
+	await process_frame
+	check("a test's or a tool's table shows no tip (only ui/main.gd's screen does)", h.tip_strip == null and not FileAccess.file_exists(TableScreen.settings_path))
+	await screen([4, 5, 6, 1])
+	h.tips = true   # as ui/main.gd's screen
+	tap("ready")
+	await process_frame
+	check("the roll tip on the first turn", h.tip_key == "roll" and h.tip_strip != null)
+	check("... in its words", str(h.tip_strip.get_meta("words")).begins_with("Roll your dice. 4, 5 and 6 score 40, 50 and 60"))
+	var c := ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	check("... saved as seen", bool(c.get_value("prompts", "roll", false)))
+	check("the tip takes no taps", h.tip_strip.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	h._input(_press(Vector2(10, 10)))
+	await process_frame
+	check("the next tap closes it", h.tip_strip == null or h.tip_key == "buy")
+	# a new screen on the same phone: the roll tip is not shown again
+	await screen([4, 5, 6, 1])
+	h.tips = true   # as ui/main.gd's screen
+	tap("ready")
+	await process_frame
+	check("a tip shows once a phone", h.tip_key != "roll")
+	tap("menu")
+	tap("menu_tips")
+	await process_frame
+	await process_frame
+	await process_frame
+	c = ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	check("Show tips again clears [prompts]", not c.has_section("prompts") or c.get_section_keys("prompts").size() <= 1)
+	check("... and the roll tip shows again", h.tip_key == "roll")
+
+
+## Stage 11e: a tip's coin and words sit inside the tip frame's inner edge (clear of its corner ornaments, which shrink
+## with a short strip: Kit.panel_reach), the same distance from it on both sides, on every phone, the SE included, for
+## the longest words each tip can have. (They ran under the right ornament in p1 and p2.)
+func test_tip_fit() -> void:
+	var tips := [["roll", "Roll your dice. 4, 5 and 6 score 40, 50 and 60; 1, 2 and 3 score nothing."],
+		["buy", "A die costs 50 and rolls from your next turn. One a turn."],
+		["awaken", "Abilities are open: one a turn. Tap an ability to arm it, or a window's i to read it."],
+		["ability", "Pick a player, or tap Cancel. Nothing is spent until you pick."],
+		["fall", "Purgatory: 70% or more of the dice showed 1, 2 or 3. Next turn, one 1, 2 or 3 gets you out."],
+		["hit", "Gluttony's Bite took 50 from Player 4. A hit flashes the window and the score."],
+		["final", "Final round: everyone after Player 4 gets one last turn. Beat 1040 to win."]]
+	for dev in ["se", "iphone", "iphone17", "iphone_max"]:
+		await table_at(dev, 0, [4, 5, 1])
+		await process_frame
+		for t in tips:
+			h._tip_show(t[0], t[1])
+			await process_frame
+			var pc: Control = h.tip_strip
+			var row: Control = pc.get_child(0)
+			var coin: Control = row.get_child(0)
+			var l: Label = row.get_child(1)
+			var reach: float = Kit.panel_reach(pc.size, h.pt_k)
+			var left: float = coin.global_position.x - pc.global_position.x - reach
+			var right: float = pc.global_position.x + pc.size.x - (l.global_position.x + l.size.x) - reach
+			var lines: int = l.get_line_count()
+			check("%s, tip %s: the strip is as tall as its words (strip %.0f, words %.0f px)" % [dev, t[0], pc.size.y, l.size.y], pc.size.y <= l.size.y + 2.0 * (Kit.panel_rim(Vector2(pc.size.x, INF), h.pt_k) + h.TIP_GAP_Y * h.pt_k) + 1.0)
+			var rim: float = Kit.panel_rim(pc.size, h.pt_k)
+			var top: float = l.global_position.y - pc.global_position.y - rim
+			var bottom: float = pc.global_position.y + pc.size.y - (l.global_position.y + l.size.y) - rim
+			check("%s, tip %s: the words' lines inside the rim above and below (%.1f, %.1f px)" % [dev, t[0], top, bottom], top >= h.TIP_GAP_Y * h.pt_k - 0.5 and bottom >= h.TIP_GAP_Y * h.pt_k - 0.5)
+			check("%s, tip %s: inside the frame's inner edge (left %.1f, right %.1f px past the ornaments, %d lines)" % [dev, t[0], left, right, lines],
+				left >= h.TIP_GAP * h.pt_k - 0.5 and right >= h.TIP_GAP * h.pt_k - 0.5 and absf(left - right) <= 1.0)
+			check("%s, tip %s: the words take their whole line box (no line cut)" % [dev, t[0]], l.get_visible_line_count() == lines and l.size.y >= l.get_minimum_size().y - 0.5)
+			h._tip_close()
+	TableScreen.fake_device = ""
+
+
+## "New here?" on the first Play, once; How to play's first card has the Practice match pill.
+func test_entry() -> void:
+	_wipe()
+	await practice_screen(true)
+	h._on_play()
+	await process_frame
+	check("the first Play asks New here?", h.confirm_card.visible and h.confirm_words[0] == "New here?")
+	tap("confirm_no")
+	await process_frame
+	check("Not now: the setup page, no practice", h.practice == null and not h.main_menu.visible)
+	h.to_main_menu()
+	h._on_play()
+	await process_frame
+	check("New here? is asked once", not h.confirm_card.visible)
+	h.to_main_menu()
+	h._on_help("main")
+	await process_frame
+	check("How to play's first card has the Practice match pill", can_tap("rules_practice"))
+	tap("rules_practice")
+	await process_frame
+	check("the pill starts the practice", h.practice != null and h.practice.step_id() == "s01")
+	h.end_practice()
+
+
+## A practice left part way: saved at its lesson's first turn, and the next Play offers it back; a real match's save is
+## never touched by it.
+func test_resume() -> void:
+	_wipe()
+	await practice_screen(true)
+	MatchSave.write_at(MatchSave.path, {"marker": "a real match"})
+	var real := FileAccess.get_file_as_string(MatchSave.path)
+	h.start_practice()
+	await process_frame
+	await play("points", false, "s18")
+	var got := Practice.saved(h)
+	check("saved at the Purgatory lesson's first turn", got.get("step", "") == "s16" and got.get("lesson", 0) == 5)
+	check("the real match's save is untouched", FileAccess.get_file_as_string(MatchSave.path) == real)
+	# killed: a new screen, Play offers the practice back (the real save is broken here, so it is not offered first)
+	DirAccess.remove_absolute(MatchSave.path)
+	await practice_screen(true)
+	h._on_play()
+	await process_frame
+	check("Play offers the practice back", h.confirm_card.visible and h.confirm_words[0] == "Practice match" and str(h.confirm_words[1]).begins_with("You stopped at lesson 5 of 7"))
+	tap("confirm_yes")
+	await process_frame
+	await process_frame
+	check("Continue practice: back at the start of that turn", h.practice != null and h.practice.step_id() == "s16" and h.s.turn == Practice.ME and h.s.phase == Rules.FATE)
+	var met := await play()
+	check("... and on to the end", h.s.phase == Rules.OVER and h.s.winner == Practice.ME and met[0] == "s16")
+
+
+func test_leave() -> void:
+	_wipe()
+	await practice_screen(true)
+	h.start_practice()
+	await process_frame
+	await play("points", false, "s05")
+	await process_frame
+	tap("practice_skip")
+	await process_frame
+	check("Skip asks Leave the practice?", h.confirm_card.visible and h.confirm_words[0] == "Leave the practice?")
+	tap("confirm_no")
+	await process_frame
+	check("Stay keeps the lesson", h.practice != null and h.practice.step_id() == "s05")
+	tap("menu")
+	check("the Menu has Leave practice", can_tap("menu_leave") and not can_tap("menu_restart"))
+	tap("menu_leave")
+	tap("confirm_yes")
+	await process_frame
+	check("Leave: the main menu, the practice gone", h.practice == null and h.main_menu.visible)
+	check("... its place kept", Practice.saved(h).get("step", "") == "s01")
+	check("... and the table as it was (4 players)", h.seats == 4)
+
+
+## A rival's turn (Ben's card "1.5 s as approved (Rec.)"): it rolls RIVAL_BEFORE_S after it opens and ends RIVAL_AFTER_S
+## after the roll has landed (a still table lands at once; with motion on the landing adds about 0.7 s, measured by
+## scratch/stage11e/rival_time.gd), and a tap speeds it up.
+func test_rival_pace() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	await play("points", false, "r1s")
+	var pr = h.practice
+	check("on Sloth's first turn", pr.step_id() == "r1s")
+	var frames := 0
+	# frame by frame (the phase "landed" lasts one frame on a still table, where the dice land at once)
+	while str(pr.rival.get("phase", "")) != "landed" and frames < 2000:
+		await process_frame
+		frames += 1
+	check("Sloth rolls", str(pr.rival.get("phase", "")) == "landed" and not h.s.seats[2].last_roll.is_empty())
+	# the dice still landing: the turn waits for them, however long
+	h.holding = true
+	await _game_wait(1.0)
+	await process_frame
+	check("the turn waits while the dice land", pr.step_id() == "r1s")
+	h.holding = false
+	# the landed tick (the practice's _process runs this same call each frame), run here so the wait below is all on the
+	# game's clock: a tween made during a real frame is advanced by that frame's whole time before the clock starts
+	# (Godot steps tweens after the nodes' _process), so a slow frame shortened what this measured (run 68's runner:
+	# 0.40 s; forced 10 fps frames: 0.37 s)
+	pr._rival_tick()
+	check("the wait after the roll starts once the dice have landed", str(pr.rival.get("phase", "")) == "pass" and not pr.rival.ready)
+	var waited := 0.0
+	while not pr.rival.get("ready", true) and waited < 5.0:
+		await _game_wait(1.0 / 60.0)   # the game's own clock (its step is 1/60 s), no frames in between
+		waited += 1.0 / 60.0
+	# it ends in the 1/60 s step that reaches RIVAL_AFTER_S (the tween's summed steps can fall a hair short of it, so
+	# that may be the step after: 0.467 s)
+	var step := 1.0 / 60.0
+	check("then ends %.3f s after the landing, in the step that reaches RIVAL_AFTER_S %.2f" % [waited, Practice.RIVAL_AFTER_S],
+		waited >= Practice.RIVAL_AFTER_S - 0.001 and waited <= Practice.RIVAL_AFTER_S + step + 0.001)
+	await process_frame
+	await process_frame
+	check("... Wrath's turn next", pr.step_id() == "r2w")
+	pr.tapped()   # a tap speeds it up
+	frames = 0
+	while pr.step_id() == "r2w" and frames < 30:
+		await process_frame
+		frames += 1
+	check("a tap ends a rival's turn at once (%d frames, no game time)" % frames, pr.step_id() != "r2w")
+
+
+## Stage 12b, item 1 (Ben after 0.36.0: "Certain cards are persisting between turns and only go away once dismissed"):
+## a rival does not play on under the Menu (or a card opened from it), so the card is never still up on the learner's
+## next turn; once it closes the rival goes on.
+func test_rival_waits_for_cards() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	await play("points", false, "r1s")
+	var pr = h.practice
+	var seat: int = h.s.turn
+	tap("menu")
+	check("12b: the Menu opens on a rival's turn (%s)" % pr.step_id(), h.game_menu.visible and pr.step_id() == "r1s")
+	pr.tapped()   # a tap to speed the rival up does not get past the Menu either
+	await _game_wait(3.0)
+	await process_frame
+	check("12b: with the Menu up the rival waits: still their turn (seat %d, step %s), not rolled (%s)" % [h.s.turn, pr.step_id(), str(h.s.seats[seat].last_roll)],
+		h.s.turn == seat and pr.step_id() == "r1s" and h.game_menu.visible)
+	tap("menu_rules")
+	await _game_wait(2.0)
+	check("12b: How to play from the Menu: the rival still waits (seat %d)" % h.s.turn, h.s.turn == seat and h.rules_page.visible)
+	tap("rules_done")
+	tap("menu_close")
+	var frames := 0
+	while h.s.turn == seat and frames < 600:
+		await _game_wait(0.1)
+		frames += 1
+	check("12b: once the Menu closes the rival plays on and passes (seat %d, step %s), and no card is up on the next turn" % [h.s.turn, pr.step_id()],
+		h.s.turn != seat and not h.cards_up())
