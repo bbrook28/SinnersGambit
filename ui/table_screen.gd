@@ -752,12 +752,14 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 		words += _share(seat, "hubris", -Rules.score(cfg, r.faces))
 	if r.get("drip", false):
 		words += _share(seat, "drip", int(cfg.drip_gain), int(cfg.drip_gain))
-	var charmed := _charm_scored(r, seat)
-	if charmed >= 0:
-		# Stage 12j (POLISH.md, 0.36.0 play): a die Charm took scores for Charm in the totals, as Glance's and Whisper's
-		# gains do; its use (and cost) was counted when Charm was used, so this adds no use
-		log.credit(seat, Sins.ability_name("charm"), charmed)
-		words += ", Charm's die %s" % MatchLog.signed(charmed)
+	# Stage 12j (POLISH.md, 0.36.0 play): a die Charm took scores for Charm in the totals, as Glance's and Whisper's
+	# gains do; Stage 13a (Ben's card "Credit them too (Rec.)"): so does a die Vengeful Strike or Cut a Deal took. Each
+	# use (and cost) was counted when the ability was used, so this adds no use. Only Charm's roll entry names its die.
+	var taken := _taken_scored(r, seat)
+	for via in taken:
+		log.credit(seat, Sins.ability_name(via), int(taken[via]))
+	if taken.has("charm"):
+		words += ", Charm's die %s" % MatchLog.signed(int(taken.charm))
 	if r.get("aura", false):
 		words += ", Lethargic Aura (one die rolled twice, the lower kept)"
 	if r.escaped:
@@ -770,28 +772,27 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 	_tribute_show(r.get("tribute", {}), seat, _roll_gain_name(r))
 
 
-## What the dice Charm took scored in this roll (-1 for none rolled): they are the last of the roll's own dice (before a
-## Glance's copied die), as the seat's row rings them (_rival_die); none in Purgatory.
-func _charm_scored(r: Dictionary, seat: int) -> int:
-	var n := 0
-	var all := 0
+## What the dice taken from other players scored in this roll, by the ability that took them ({"charm": 60}; {} for
+## none rolled): they are the last of the roll's own dice (before a Glance's copied die), in the order of s.loans, as the
+## seat's row rings them (_rival_die); 0 in Purgatory. A loan with no ability named (an old save) is not counted.
+func _taken_scored(r: Dictionary, seat: int) -> Dictionary:
+	var rolled := []
 	for l in s.loans:
 		if int(l.taker) == seat and l.get("rolled", false):
-			all += 1
-			if str(l.get("via", "")) == "charm":
-				n += 1
-	if n == 0:
-		return -1
-	if r.purgatory:
-		return 0
+			rolled.append(str(l.get("via", "")))
+	var out := {}
 	var faces: Array = r.faces
 	var end: int = faces.size() - (1 if int(r.get("glance", 0)) > 0 else 0)
-	var got := 0
-	for k in n:
-		var j: int = end - all + k
-		if j >= 0 and j < faces.size():
-			got += Rules.face_score(s.cfg, int(faces[j]))
-	return got
+	for k in rolled.size():
+		var via: String = rolled[k]
+		if via == "":
+			continue
+		var j: int = end - rolled.size() + k
+		var got := 0
+		if not r.purgatory and j >= 0 and j < faces.size():
+			got = Rules.face_score(s.cfg, int(faces[j]))
+		out[via] = int(out.get(via, 0)) + got
+	return out
 
 
 ## What Tribute paid this seat out of a result ({seat, gain}), or 0: so a log line's change is the seat's own.

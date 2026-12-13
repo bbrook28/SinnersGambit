@@ -14,6 +14,8 @@ func _initialize() -> void:
 		test_stage12j_ledger_card,
 		test_stage12j_log,
 		test_stage12j_charm_totals,
+		test_stage13a_strike_totals,
+		test_stage13a_deal_totals,
 		test_stage12j_notes,
 		test_stage12j_pass_page,
 	])
@@ -477,6 +479,47 @@ func test_stage12j_charm_totals() -> void:
 		last.contains("rolled 4, 4, 4, 6") and last.contains("Charm's die +60") and last.ends_with("total %d]" % h.s.seats[0].points))
 	check("12j Charm: Copy log's totals credit the die: Charm x1 +30 (cost 30, die 60; %s)" % lust, lust.contains("Charm x1 +30"))
 	tap("close_log")
+
+
+## Stage 13a (Ben's card "Credit them too (Rec.)"): a die taken by Vengeful Strike or Cut a Deal scores for that ability in
+## Copy log's totals once rolled, as Charm's does (12j); the roll's entry line itself is unchanged (no die words).
+func _taken_die_totals(sin: String, key: String, cost: int) -> void:
+	await screen([], 1, false, [sin, "pride", "gluttony", "envy"])
+	tap("ready")
+	h.s.rng = Faces.new([4, 4, 4])
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	tap(key)
+	tap("target2")
+	tap("choose_die")
+	tap("pass")
+	turns(3)
+	tap("ready")
+	h.s.rng = Faces.new([4, 4, 4, 6])
+	tap("roll")
+	var last: String = h.log.lines()[-1]
+	tap("pass")
+	open_log()
+	tap("copy_log")
+	var mine: String = ""
+	for l in Array(h.copied.split("\n")):
+		if str(l).begins_with("Player 1 (%s)" % sin.capitalize()):
+			mine = l
+	var name: String = h.Sins.ability_name(key)
+	var want := "%s x1 %s" % [name, h.MatchLog.signed(60 - cost)]
+	check("13a %s: the roll with the taken die is logged as before, no die words (%s)" % [name, last],
+		last.contains("rolled 4, 4, 4, 6, scored") and not last.contains("die") and last.ends_with("total %d]" % h.s.seats[0].points))
+	check("13a %s: Copy log's totals credit the taken die: %s (cost %d, die 60; %s)" % [name, want, cost, mine], mine.contains(want))
+	tap("close_log")
+
+
+func test_stage13a_strike_totals() -> void:
+	await _taken_die_totals("wrath", "strike", 50)
+
+
+func test_stage13a_deal_totals() -> void:
+	await _taken_die_totals("greed", "deal", 30)
 
 
 ## Stage 12j step 4: Test notes: the version line, framed sections scrolling with the fade cue, the readout's switch
