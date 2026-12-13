@@ -98,6 +98,8 @@ func test_cpu_attack_on_person() -> void:
 	var hint_after: String = seen.hint
 	check("CPU attack: Sloth's turn ended in %.2f s with Lethargic Aura on the person (slowed: %s); the hint showed '%s'" % [took, str(h.s.seats[3].lethargic), hint_after],
 		took > 0.0 and h.s.seats[3].lethargic and hint_after.contains("next roll"))
+	var rx := RegEx.create_from_string("(?i)\\byou(r)?\\b")
+	check("CPU attack: the CPU's line names its seat, not 'you' (%s)" % hint_after, rx.search(hint_after) == null and hint_after.contains("Player 1 gains"))
 	check("CPU attack: the log has it (%s); the cap noted the person as hit this round (%s)" % [str(_log_lines()), str(h.s.cpu_hits)],
 		_log_lines().any(func(l): return l.contains("Lethargic Aura")) and h.s.cpu_hits == [3])
 

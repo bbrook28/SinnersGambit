@@ -8,9 +8,17 @@
 ## clip=attack: Gluttony (a CPU) Bites the person (Envy, the leader), the hit at full length.
 ## clip=strike: Wrath (a CPU) Strikes the person; the choice card comes up and waits; the person taps Lose 50 after 1.5 s.
 ## clip=three: the person (Player 1) ends their turn; three CPU turns in a row; the person's turn comes back.
+## clip=awaken: round 2's first turn, Wrath (a CPU) awakens (the CPU taps the card away, as the practice's rivals do).
+## clip=purgatory: Gluttony (a CPU) rolls three low dice and falls; the two other CPUs and the person (Player 4) play;
+##   Gluttony's escape roll (a 2 scripted in it) frees it.
+## clip=cross: Wrath (a CPU, on 960) crosses 1000: the count, then FINAL ROUND.
+## clip=awaken_p, purgatory_p, cross_p: the same with the person in Player 1's seat (their taps made by the tool), for
+##   the length of the same moment at full speed.
 ## clip=match: a whole match, the person played by game/cpu.gd through the screen (no movie needed): the game time of each
 ##   CPU turn, by kind, goes to <frames dir or build/main_screen/stage13b>/turn_times.txt.
-## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt.
+## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt,
+## and each span of frames with a moment playing (moment_busy) in <dir>/moments.txt (frame from, frames, seconds, turn,
+## CPU's turn or not).
 extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
@@ -72,6 +80,12 @@ func _initialize() -> void:
 		"strike": [["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], [4, 4, 1], 3, 3],
 		"three": [["envy", "wrath", "gluttony", "sloth"], [300, 320, 280, 260], [5, 4, 1, 6, 5, 2, 4, 4, 1, 6, 6, 3], 0, 3],
 		"match": [["wrath", "lust", "gluttony", "envy"], [0, 0, 0, 0], [], 0, 1],
+		"awaken": [["wrath", "pride", "gluttony", "envy"], [120, 100, 90, 80], [5, 4, 1], 3, 2],
+		"awaken_p": [["wrath", "pride", "gluttony", "envy"], [120, 100, 90, 80], [5, 4, 1], 0, 2],
+		"purgatory": [["gluttony", "pride", "sloth", "envy"], [300, 280, 260, 240], [1, 2, 3], 3, 3],
+		"purgatory_p": [["gluttony", "pride", "sloth", "envy"], [300, 280, 260, 240], [1, 2, 3], 0, 3],
+		"cross": [["wrath", "pride", "gluttony", "envy"], [960, 500, 400, 300], [6, 6, 5], 3, 3],
+		"cross_p": [["wrath", "pride", "gluttony", "envy"], [960, 500, 400, 300], [6, 6, 5], 0, 3],
 	}.get(clip, [])
 	if setup.is_empty():
 		push_error("cpu_clips: clip=plain, ability, attack, strike, three or match")
@@ -86,6 +100,10 @@ func _initialize() -> void:
 	if int(setup[4]) > 1:
 		h.s.round_number = int(setup[4])
 		h.s.turn_count = 4 * (int(setup[4]) - 1)
+	if clip.begins_with("awaken"):
+		h.awaken_seen = -1   # round 2's first turn as if it had just opened: the awakening plays
+		h.awaken_state = ""
+		h.awaken_closed = false
 	for i in 4:
 		h.s.seats[i].points = setup[1][i]
 	if clip == "strike":
@@ -112,6 +130,31 @@ func _initialize() -> void:
 			tap("pass")
 			await until(func(): return h.s.turn == 0, 40.0)
 			await hold(1.5)
+		"awaken", "cross":
+			await until(func(): return h.s.turn != 0, 20.0)
+			await hold(1.0)
+		"purgatory":
+			await until(func(): return h.s.turn == 3, 30.0)
+			await _person_turn()
+			h.rng.queue = [2, 5, 6, 5]   # the escape roll: one low die frees it
+			await until(func(): return h.s.turn == 1, 30.0)
+			await hold(1.0)
+		"awaken_p", "cross_p":
+			await until(func(): return h.s.phase == Rules.FATE and not h.moment_busy() and h._awaken_on() == false or h.awaken_state == "card", 20.0)
+			if h.awaken_state == "card":
+				await hold(1.0)   # the person reads the card a second, then taps Continue
+				h._on_awaken_tap()
+				await until(func(): return not h.moment_busy(), 10.0)
+			await _person_turn()
+			await until(func(): return not h.moment_busy(), 10.0)
+			await hold(1.0)
+		"purgatory_p":
+			await _person_turn()
+			await until(func(): return h.s.turn == 0, 30.0)
+			h.rng.queue = [2, 5, 6, 5]
+			await _person_turn()
+			await until(func(): return not h.moment_busy(), 10.0)
+			await hold(1.0)
 		"match":
 			await _match()
 	_finish()
@@ -130,6 +173,7 @@ func _match() -> void:
 			var seat: int = h.s.turn
 			var log_from: int = h.log.entries.size()
 			var f0 := shot_clock
+			var purg_at_start: bool = h.s.seats[seat].purgatory
 			await until(func(): return h.s.turn_count != tc or h.s.phase == Rules.OVER or h.person_choosing(), 60.0)
 			if h.person_choosing():
 				await hold(1.0)
@@ -141,7 +185,10 @@ func _match() -> void:
 				var tx: String = str(e.text)
 				if tx.begins_with("used ") or tx.contains(" used "):
 					kind = "attack_person" if tx.contains("Player 1") or str(e.get("others", [])).contains("Player 1") else ("ability" if kind == "plain" else kind)
-			rows.append("%d %d %s %.2f" % [tc, seat, kind, (shot_clock - f0) / 30.0])
+			var text_all := " ".join(h.log.entries.slice(log_from).map(func(e): return str(e.get("text", ""))))
+			var bought: bool = text_all.contains("bought")
+			var purg: bool = purg_at_start or text_all.contains("Purgatory")
+			rows.append("%d %d %s %.2f buy=%s purgatory=%s" % [tc, seat, kind, (shot_clock - f0) / 30.0, str(bought), str(purg)])
 		else:
 			await _person_turn()
 	var dir: String = frames_dir if frames_dir != "" else ProjectSettings.globalize_path("res://build/main_screen/stage13b")
@@ -187,10 +234,21 @@ func _person_turn() -> void:
 var shot_clock := 0   # frames since the start (30 a second)
 
 
+var busy_from := -1
+var busy_rows: Array = []
+
+
 func _process(_delta: float) -> bool:
 	shot_clock += 1
 	if frames_dir == "" or h == null or not is_instance_valid(h) or clip == "match":
 		return false
+	if h.s != null:
+		var busy: bool = h.moment_busy()
+		if busy and busy_from < 0:
+			busy_from = shot
+		elif not busy and busy_from >= 0:
+			busy_rows.append("%d %d %.2f turn=%d cpu=%s" % [busy_from, shot - busy_from, (shot - busy_from) / 30.0, h.s.turn, str(h.cpu_turn())])
+			busy_from = -1
 	vp.get_texture().get_image().save_png("%s/%03d.png" % [frames_dir, shot])
 	var hint: String = h.title.text if h.title != null and is_instance_valid(h.title) else ""
 	hints.append("%d turn=%d cpu=%s phase=%s hint=%s" % [shot, h.s.turn if h.s != null else -1, str(h.cpu_turn()), str(h.cpu_play.phase) if h.cpu_play != null else "", hint.replace("\n", " ")])
@@ -202,6 +260,8 @@ func _finish() -> void:
 	if frames_dir != "" and clip != "match":
 		var f := FileAccess.open(frames_dir + "/hints.txt", FileAccess.WRITE)
 		f.store_string("\n".join(hints) + "\n")
+		var m := FileAccess.open(frames_dir + "/moments.txt", FileAccess.WRITE)
+		m.store_string("# frame_from frames seconds turn cpu (a span with moment_busy true)\n" + "\n".join(busy_rows) + "\n")
 	quit(0)
 
 

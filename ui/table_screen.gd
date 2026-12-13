@@ -2417,33 +2417,39 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 func result_line(r: Dictionary, k: String) -> String:
 	var t: String = seat_name(r.target) if r.has("target") else ""
 	var out := ""
+	# Stage 13b: a CPU's line names its seat where a person's says "you" (the person reading the table is not the CPU)
+	var by: int = int(r.get("by", s.turn))
+	var cpu: bool = by >= 0 and by < s.seats.size() and s.seats[by].cpu
+	var you: String = seat_name(by) if cpu else "you"
+	var your: String = seat_name(by) + "'s" if cpu else "your"
+	var mine: String = your if r.get("by", s.turn) == s.turn else "their"
 	match k:
 		"spark":
 			out = "%s's %d was rerolled: it came up %d." % [t, r.was, r.face]
 		"strike", "deal":
 			if r.choice == "die":
-				out = "%s lent a die %s." % [t, loan_words(int(s.cfg[k + "_rounds"]), "your" if r.by == s.turn else "their")]
+				out = "%s lent a die %s." % [t, loan_words(int(s.cfg[k + "_rounds"]), mine)]
 			else:
 				out = "%s chose to %s %d." % [t, "lose" if k == "strike" else "pay", r.paid]
 		"whisper":
-			out = "Your %d for %s's %d." % [r.gave, t, r.got]
+			out = "%s %d for %s's %d." % [your.capitalize() if not cpu else your, r.gave, t, r.got]
 			if int(r.get("paid", 0)) > 0:
 				out += " It cost %d." % int(r.paid)
 		"charm":
-			out = "%s lends you a die %s." % [t, loan_words(int(s.cfg.charm_rounds), "your" if r.by == s.turn else "their")]
+			out = "%s lends %s a die %s." % [t, you, loan_words(int(s.cfg.charm_rounds), mine)]
 		"glance":
-			out = "Your next roll: one die shows %d, copied from %s." % [r.face, t]
+			out = "%s next roll: one die shows %d, copied from %s." % [your.capitalize() if not cpu else your, r.face, t]
 		"hubris":
 			out = "Beat %d and the roll scores %d more. Fail and it is 0." % [r.beat, int(s.cfg.hubris_win_add)]
 		"superiority":
-			out = "The first player to target you loses %d." % int(s.cfg.superiority_loss)
+			out = "The first player to target %s loses %d." % [you, int(s.cfg.superiority_loss)]
 		"feast":
-			out = "Your %d left the game for %d." % [r.face, r.gain]
+			out = "%s %d left the game for %d." % [your.capitalize() if not cpu else your, r.face, r.gain]
 		"bite":
-			out = "Stole %d from %s." % [r.stolen, t]
+			out = ("%s stole %d from %s." % [you, r.stolen, t]) if cpu else ("Stole %d from %s." % [r.stolen, t])
 		"aura":
 			# Stage 11h part 3 (Ben's card "Name it (Rec.)"): its own gain named, as the card says ("You gain 10")
-			out = "%s's next roll: one die rolled twice, the lower kept. You gain %d." % [t, int(r.gross)]
+			out = "%s's next roll: one die rolled twice, the lower kept. %s %d." % [t, (you + " gains") if cpu else "You gain", int(r.gross)]
 		"drip":
 			out = "%d more." % r.gain
 	for q in r.get("superiority", []):
