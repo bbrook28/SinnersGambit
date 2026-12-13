@@ -239,6 +239,41 @@ func _end_beat() -> void:
 		t._refresh()
 
 
+## Stage 13d: a match continued on a CPU's turn (TableScreen.continue_match): the turn goes on from the step its state
+## shows, with no step made twice. Not rolled: from the start. Lust's swap open: the swap. Rolled: the Spark step (so the
+## Spark beat comes again if the person can still Spark: a beat or an armed Spark is the person's open choice, and a 2 s
+## beat gives it back without making it for them; the armed Spark is a half-made tap and is not kept), then the ability,
+## the buy and End turn; once the CPU has used its ability after the roll (Hubris, Glance and Whisper come before the
+## Spark step) from the buy, once it has bought from End turn. A person's answer to the CPU's Strike or Cut a Deal still
+## owed: its choice card is up again (from the saved act) and the CPU waits for it, as before the save. Anything else
+## armed (the CPU's own move half made) is dropped and its step makes it again.
+const BEFORE_SPARK := ["hubris", "glance", "whisper"]
+func resume() -> void:
+	var s = t.s
+	turn_id = s.turn_count
+	fast = false
+	plan = []
+	_end_beat()
+	if t.person_choosing():
+		phase = "wait_choice"
+		due = true
+		return
+	if not t.act.is_empty():
+		t.act = {}
+		t._refresh()
+	var p = s.seats[s.turn]
+	if s.phase == Rules.FATE:
+		_next("open", BEFORE_S)
+	elif s.phase == Rules.SWAP:
+		_next("swap", BEFORE_S)
+	elif p.bought > 0:
+		_next("pass", BEFORE_S)
+	elif p.used.keys().any(func(k): return not BEFORE_SPARK.has(k)):
+		_next("buy", BEFORE_S)
+	else:
+		_next("spark", BEFORE_S)
+
+
 ## Go on, tapped in the beat: the CPU goes on now.
 func go_on() -> void:
 	if phase == "beat" and t.spark_beat:

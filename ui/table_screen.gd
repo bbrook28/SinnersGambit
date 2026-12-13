@@ -463,7 +463,6 @@ var play_then := ""             # Play's throw ends in: "" the setup page, "cont
 var practice = null             # Stage 10e: the practice match over this screen (ui/practice.gd), or null
 var cpu_seats: Array = []       # Stage 13b: the seats CPUs play in the match here (kept by Restart; start_cpu_match sets it, to_main_menu empties it)
 var cpu_play = null             # Stage 13b: the node that plays a CPU's turn (ui/cpu_play.gd), made by start_cpu_match
-var cpu_unsaved_said := false   # Stage 13b: "not saved" logged once a match
 ## Stage 10e: the tips in real matches (the storyboard's section 5): each shows once a phone, the first time its moment
 ## happens, as a strip over the hint line; saved under [prompts] in settings_path, one key a tip.
 const TIPS := ["roll", "buy", "awaken", "ability", "fall", "hit", "final"]
@@ -597,7 +596,6 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	for i in cpu_seats:
 		if i < s.seats.size():
 			s.seats[i].cpu = true   # Stage 13b: the CPUs keep their seats (Restart)
-	cpu_unsaved_said = false
 	fresh = true
 	panels = []
 	last_r = {}
@@ -657,8 +655,6 @@ func match_under_way() -> bool:
 func save_now() -> void:
 	if practice != null:
 		return   # Stage 10e: the practice keeps its own save (ui/practice.gd); a saved real match is never touched by it
-	if _cpu_unsaved():
-		return
 	if saves and match_under_way():
 		MatchSave.write(self)
 
@@ -679,6 +675,9 @@ func can_continue() -> bool:
 
 ## Continue: the saved match, at the turn it was saved on, on the turn player's pass page. Returns false,
 ## changing nothing, if there is no saved match or it is old or broken (MatchSave.read logs which).
+## Stage 13d: a match with CPU seats gets them back (cpu_seats from each seat's saved kind) and has no pass page when the
+## turn is a CPU's or only one person plays (the pass page is only between two people); on a CPU's turn
+## ui/cpu_play.gd picks the turn up where its state stands (CpuPlay.resume).
 func continue_match() -> bool:
 	var got := MatchSave.read(self)
 	if got.is_empty():
@@ -686,6 +685,10 @@ func continue_match() -> bool:
 	var sc: Dictionary = got.screen
 	seats = sc.seats
 	var st = got.state
+	cpu_seats = []
+	for i in st.seats.size():
+		if st.seats[i].cpu:
+			cpu_seats.append(i)
 	_keep_log()
 	new_match(st.seats.map(func(q): return q.sin), false)   # every passing piece of the screen back to a new match's
 	st.cfg = s.cfg
@@ -708,6 +711,15 @@ func continue_match() -> bool:
 	flies = []
 	view = "handover"
 	main_menu.visible = false
+	if not cpu_seats.is_empty():
+		_ensure_cpu_play()
+		cpu_play.sparked_turn = -1   # the node outlives a match: a turn number from an earlier one must not stand here
+		var people: int = s.seats.filter(func(q): return not q.cpu).size()
+		if s.seats[s.turn].cpu or people < 2:
+			_on_ready()
+			if cpu_turn():
+				cpu_play.resume()
+			return true
 	_refresh()
 	return true
 
@@ -1893,11 +1905,8 @@ func _ask_restart() -> void:
 ## own Menu has Leave practice instead, a screen that does not save) ends the match as before (to_main_menu). A save
 ## that cannot be written is logged by MatchSave.write and the match is ended as before, never left half saved.
 func return_to_main() -> void:
-	if not cpu_seats.is_empty() and match_under_way():
-		# Stage 13b: a match with CPU seats is not saved until Stage 13d: it ends, after the confirm this asked before 12i
-		_ask("Return to the main menu?", LEAVE, "Main menu", to_main_menu)
-		return
 	if saves and practice == null and match_under_way() and MatchSave.write(self):
+		cpu_seats = []   # Stage 13d: the saved match keeps its seats' kinds (Continue puts them back); the table under the menu has none
 		new_match()
 		menu_back = true
 		main_menu.visible = true
@@ -11578,17 +11587,6 @@ func _rest_a(n: Node) -> float:
 	return float(n.get_meta("rest_a", 1.0))
 
 
-## Stage 13b: a match with CPU seats is not saved until Stage 13d (saving a seat's kind, resuming on a CPU's turn): the
-## turn save and the background save skip it, and say so once a match in the log.
-func _cpu_unsaved() -> bool:
-	if s == null or not s.seats.any(func(p): return p.cpu):
-		return false
-	if not cpu_unsaved_said:
-		cpu_unsaved_said = true
-		print("table: a match with CPU seats is not saved (until Stage 13d)")
-	return true
-
-
 ## Stage 13b: a 4-seat match where CPUs play every seat but humans (seat numbers from 0), the Sins dealt at random (a
 ## test's fixed Sins, sins, seat by seat), on its first turn with no pass page. Until setup (Stage 13d) only the tests
 ## and the evidence tools start one (tools: cpu=1).
@@ -11603,12 +11601,19 @@ func start_cpu_match(humans: Array = [0]) -> void:
 	new_match([], false)
 	for c in [main_menu, rules_page, howto, game_menu, confirm_card, log_card]:
 		c.visible = false
+	dealt = true   # Stage 13d: the Sins are dealt (new_match read it from How to play's card, up or not): the match saves
+	picking = false
+	_ensure_cpu_play()
+	_on_ready()
+
+
+## The node that plays the CPUs' turns, made once (start_cpu_match, continue_match).
+func _ensure_cpu_play() -> void:
 	if cpu_play == null:
 		cpu_play = CpuPlay.new(self)
 		add_child(cpu_play)
 		_bleed(cpu_play)
 		move_child(cpu_play, view_root.get_index() + 1)   # over the table, under every card (as the practice)
-	_on_ready()
 
 
 # ---- Stage 10e: the practice match (ui/practice.gd) and the tips

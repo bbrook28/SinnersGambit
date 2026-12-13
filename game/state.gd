@@ -49,9 +49,9 @@ var cpu_hits: Array = []   # the seats a CPU's attack hit this round, once a hit
 # refused by from_plain (the caller logs it and ignores the file).
 
 const NOT_SAVED := ["cfg", "rng"]
-## Fields added after save version 3 without a new save version (Stage 13b): a file that lacks one keeps the field's
-## default, so a save made before them still loads. Any other missing field is refused, as before.
-const ADDED := ["cpu", "cpu_hits"]
+## Fields added since the last save version without a new one: a file that lacks one keeps the field's default. None
+## since save version 4 (Stage 13d), which holds cpu and cpu_hits (Stage 13b's two); any missing field is refused.
+const ADDED := []
 
 
 ## The names of an object's own script variables, in declaration order.

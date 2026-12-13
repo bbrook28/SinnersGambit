@@ -9,6 +9,10 @@
 ## read() checks all of it before anything is used: a missing file is nothing to say; an old, broken or impossible one
 ## is ignored with push_error, never a crash.
 ##
+## Seats played by a CPU (Stage 13d): each seat's kind is Seat.cpu, a field of the match, so it is saved with State and
+## needs no line here; continue_match() rebuilds the screen's cpu_seats from it and lets ui/cpu_play.gd pick up a CPU's
+## turn where its state stands (CpuPlay.resume).
+##
 ## The screen variables are listed by hand (SCREEN): a new variable that the turn screen needs to draw a match must be
 ## added here, and SAVE_VERSION raised when the file's shape changes. The match's own fields are not listed: State and
 ## Seat save every field they have.
@@ -20,7 +24,7 @@ const Rules = preload("res://game/rules.gd")
 const MatchLog = preload("res://ui/match_log.gd")
 const Version = preload("res://ui/version.gd")
 
-const SAVE_VERSION := 3   # 3 since Stage 11d1: Seat.tier2 and Seat.tithed gone, State.gone added (2 since Stage 10b4: Seat.tithed)
+const SAVE_VERSION := 4   # 4 since Stage 13d: Seat.cpu and State.cpu_hits in every file, CPU matches saved; 3 since Stage 11d1: Seat.tier2 and Seat.tithed gone, State.gone added (2 since Stage 10b4: Seat.tithed)
 static var path := "user://match_save.json"   # the tests point it elsewhere
 
 ## The table screen's variables that belong to the match, saved as they are (types checked against the screen's own).

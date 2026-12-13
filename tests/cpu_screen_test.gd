@@ -5,6 +5,7 @@ extends "res://tests/table_base.gd"
 
 const Cpu = preload("res://game/cpu.gd")
 const MatchSave = preload("res://ui/match_save.gd")
+const MatchLog = preload("res://ui/match_log.gd")
 
 
 func _initialize() -> void:
@@ -24,7 +25,12 @@ func _initialize() -> void:
 		test_cpu_moments,
 		test_cpu_dim_after_reveal,
 		test_stale_reveal,
-		test_cpu_unsaved,
+		test_save_person_turn,
+		test_save_cpu_turn,
+		test_save_beat,
+		test_save_choice,
+		test_save_two_people,
+		test_save_old_version,
 		test_whole_match,
 		test_tray_one_row,
 		test_chip_clear,
@@ -443,26 +449,167 @@ func test_stale_reveal() -> void:
 	TableScreen.rules_over = {"abilities_round": 1}
 
 
-## A match with CPU seats is not saved (until Stage 13d): after a turn and on the background save no file is written;
-## Return to main menu asks first and then ends it.
-func test_cpu_unsaved() -> void:
-	var path_was: String = MatchSave.path
-	MatchSave.path = "user://cpu_screen_test_match.json"
+## Stage 13d: a match with CPU seats saves (after a turn, on the background save, on Return to main menu) and Continue
+## puts it back as it was: each seat's kind, no pass page into a CPU's turn or with one person, the CPU's turn picked up
+## where it stood. The tests' own save file; MatchSave.path is put back after each.
+const SAVE_AT := "user://cpu_screen_test_match.json"
+
+
+func _save_on() -> String:
+	var was: String = MatchSave.path
+	MatchSave.path = SAVE_AT
 	MatchSave.clear()
-	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [100, 100, 100, 100], 0, [5, 4, 1])
 	h.saves = true
+	return was
+
+
+## Return to main menu (the save), then Continue (as Play's Saved match does), stepping a frame between.
+func _save_and_continue() -> Dictionary:
+	h.return_to_main()
+	var out := {"saved": MatchSave.exists(), "menu": h.main_menu.visible, "cpu_seats_after": h.cpu_seats.duplicate()}
+	await _until(func(): return false, 0.1)
+	views = []
+	out["continued"] = h.continue_match()
+	out["view"] = h.view
+	out["kinds"] = h.s.seats.map(func(q): return q.cpu)
+	return out
+
+
+## The roll entries of a seat on this turn in the log.
+func _rolls_of(seat: int, round_n: int) -> int:
+	var name: String = h.seat_name(seat)
+	return h.log.entries.filter(func(e): return str(e.get("who", "")).begins_with(name) and int(e.get("round", -1)) == round_n and str(e.get("text", "")).begins_with(MatchLog.ROLLED)).size()
+
+
+## One person, three CPUs: saved after the person's turn and by the background save; Return to main menu saves with no
+## confirm, the table under the menu has no CPU seats; Continue on the person's rolled turn has no pass page and puts
+## every seat's kind back; End turn then plays the CPUs' turns.
+func test_save_person_turn() -> void:
+	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [100, 100, 100, 100], 0, [4, 4, 1])
+	var was := _save_on()
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	h.save_now()
+	var bg: bool = MatchSave.exists()
+	MatchSave.clear()
+	var o: Dictionary = await _save_and_continue()
+	check("13d save, person's turn: the background save writes a CPU match (%s); Return saves with no confirm (%s, menu %s, confirm %s), the table under it has no CPU seats (%s)" % [str(bg), str(o.saved), str(o.menu), str(h.confirm_card.visible), str(o.cpu_seats_after)],
+		bg and o.saved and o.menu and o.cpu_seats_after.is_empty())
+	check("13d save, person's turn: Continue (%s) opens the turn with no pass page (view %s, views %s), kinds %s, cpu_seats %s, lone human %d, End turn live (%s)" % [str(o.continued), o.view, str(views), str(o.kinds), str(h.cpu_seats), h.lone_human(), str(can_tap("pass"))],
+		o.continued and o.view == "turn" and o.kinds == [false, true, true, true] and h.cpu_seats == [1, 2, 3] and h.lone_human() == 0 and can_tap("pass"))
+	tap("pass")
+	var took: float = await _until(func(): return h.s.turn == 0, 30.0)
+	check("13d save, person's turn: after End turn the three CPUs played their turns (%.2f s, views %s, CPU turns %d)" % [took, str(views), h.cpu_play.turns],
+		took >= 0.0 and not views.has("handover") and h.cpu_play.turns >= 3)
+	MatchSave.clear()
+	MatchSave.path = was
+
+
+## Saved on a CPU's turn before its roll, and again after it rolled: Continue plays that turn with no pass page, from
+## where it stood (one roll for the seat that turn, never two).
+func test_save_cpu_turn() -> void:
+	for when in ["open", "rolled"]:
+		await _cpu_table(["wrath", "pride", "gluttony", "envy"], [100, 100, 100, 100], 0, [4, 4, 1])
+		var was := _save_on()
+		tap("roll")
+		if can_tap("settle"):
+			tap("settle")
+		tap("pass")
+		if when == "rolled":
+			await _until(func(): return h.s.turn == 1 and h.s.phase == Rules.GAMBIT and not h.moment_busy(), 10.0)
+		var phase_then: String = h.s.phase
+		var round_n: int = h.s.round_number
+		var o: Dictionary = await _save_and_continue()
+		var cp_phase: String = h.cpu_play.phase
+		var took: float = await _until(func(): return h.s.turn == 2, 15.0)
+		check("13d save, CPU turn %s (phase %s): Continue (%s) opened it with no pass page (view %s, views %s), the CPU picked up at '%s', the turn ended (%.2f s), Player 2 rolled %d time(s)" % [when, phase_then, str(o.continued), o.view, str(views), cp_phase, took, _rolls_of(1, round_n)],
+			o.saved and o.continued and o.view == "turn" and not views.has("handover") and took >= 0.0 and _rolls_of(1, round_n) == 1
+			and phase_then == (Rules.FATE if when == "open" else Rules.GAMBIT))
+		MatchSave.clear()
+		MatchSave.path = was
+
+
+## Saved during the Spark beat, and with the person's Spark armed in it: Continue comes back to the beat (the person's
+## choice is open again, nothing armed), the CPU's roll is not made again, and the beat then times out and the turn ends.
+func test_save_beat() -> void:
+	for armed in [false, true]:
+		await _beat_table([6, 4, 1], armed)
+		var was := _save_on()
+		await _until(func(): return h.spark_beat, 6.0)
+		if armed:
+			await finger(centre("spark_out"))
+		var armed_then: bool = not h.act.is_empty()
+		var round_n: int = h.s.round_number
+		var o: Dictionary = await _save_and_continue()
+		var act_after: bool = h.act.is_empty()
+		var back: float = await _until(func(): return h.spark_beat, 3.0, 1.0 / 60.0)
+		var hint: String = h.title.text
+		var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+		check("13d save, beat%s (armed then %s): Continue (%s, view %s) has nothing armed (%s), the beat back after %.2f s ('%s'), Pride rolled once (%d), the turn ended (%.2f s)" % [" with Spark armed" if armed else "", str(armed_then), str(o.continued), o.view, str(act_after), back, hint, _rolls_of(0, round_n), took],
+			o.saved and o.continued and o.view == "turn" and armed_then == armed and act_after and back >= 0.0 and hint == "Spark Pride's 6, or Go on." and _rolls_of(0, round_n) == 1 and took >= 0.0)
+		MatchSave.clear()
+		MatchSave.path = was
+	TableScreen.fake_device = ""
+
+
+## Saved while the person must answer the CPU's Strike: Continue brings the choice card back for them, the CPU waits, and
+## their real tap on Lose 50 answers it.
+func test_save_choice() -> void:
+	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], 3, [4, 4, 1])
+	var was := _save_on()
+	for i in [1, 2, 3]:
+		h.s.seats[i].last_roll = [4, 2, 1]
+	await _until(func(): return h.person_choosing(), 10.0)
+	var o: Dictionary = await _save_and_continue()
+	var choosing: bool = h.person_choosing()
+	await _until(func(): return false, 2.0)
+	check("13d save, the person's answer owed: Continue (%s, view %s) brings the choice card back (%s, Lose tappable %s), the CPU waits 2 s (turn %d, phase %s)" % [str(o.continued), o.view, str(choosing), str(can_tap("choose_points")), h.s.turn, h.cpu_play.phase],
+		o.saved and o.continued and o.view == "turn" and choosing and can_tap("choose_points") and h.s.turn == 0 and h.cpu_play.phase == "wait_choice")
+	await finger(centre("choose_points"))
+	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+	check("13d save, the person's answer owed: their tap on Lose 50 answered it (points %d) and the CPU's turn ended (%.2f s)" % [h.s.seats[3].points, took],
+		took >= 0.0 and h.s.seats[3].points == 350)
+	MatchSave.clear()
+	MatchSave.path = was
+
+
+## Two people (seats 1 and 3) and two CPUs: saved on Player 3's turn (after a CPU's, so with no pass page then);
+## Continue keeps the kinds and shows Player 3's pass page (the pass page is between two people); the seat names stay.
+func test_save_two_people() -> void:
+	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [100, 100, 100, 100], 0, [4, 4, 1])
+	h.start_cpu_match([0, 2])
+	h.s.round_number = 3
+	h.s.turn_count = 8
+	var was := _save_on()
 	tap("roll")
 	if can_tap("settle"):
 		tap("settle")
 	tap("pass")
+	await _until(func(): return h.s.turn == 2 and h.view == "turn" and not h.moment_busy(), 15.0)
+	var o: Dictionary = await _save_and_continue()
+	check("13d save, two people: Continue (%s) on Player 3's turn shows their pass page (view %s), kinds %s, no lone human (%d)" % [str(o.continued), o.view, str(o.kinds), h.lone_human()],
+		o.saved and o.continued and o.view == "handover" and o.kinds == [false, true, false, true] and h.lone_human() == -1)
+	MatchSave.clear()
+	MatchSave.path = was
+
+
+## A file of save version 3 (before seat kinds were in every file) is ignored: no Continue, nothing changed.
+func test_save_old_version() -> void:
+	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [100, 100, 100, 100], 0, [4, 4, 1])
+	var was := _save_on()
 	h.save_now()
-	check("CPU match: not saved after a turn or by the background save (file there: %s)" % str(MatchSave.exists()), not MatchSave.exists())
-	h.return_to_main()
-	var asked: bool = h.confirm_card.visible and not h.main_menu.visible
-	tap("confirm_yes")
-	check("CPU match: Return to main menu asks first (%s), then ends it (main menu %s, no CPU seats %s, no save %s)" % [str(asked), str(h.main_menu.visible), str(h.cpu_seats.is_empty()), str(not MatchSave.exists())],
-		asked and h.main_menu.visible and h.cpu_seats.is_empty() and not MatchSave.exists())
-	MatchSave.path = path_was
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_AT))
+	d["save_version"] = 3
+	for p in d.state.seats:
+		p.erase("cpu")
+	d.state.erase("cpu_hits")
+	MatchSave.write_at(SAVE_AT, d)
+	var s_then = h.s
+	check("13d save, version 3: the file is ignored (can continue: %s, continue_match: %s), the match on the table unchanged (%s); MatchSave.SAVE_VERSION %d" % [str(h.can_continue()), str(h.continue_match()), str(h.s == s_then), MatchSave.SAVE_VERSION],
+		not h.can_continue() and not h.continue_match() and h.s == s_then and MatchSave.SAVE_VERSION == 4)
+	MatchSave.clear()
+	MatchSave.path = was
 
 
 ## One whole 1-person, 3-CPU match: the test plays the person with game/cpu.gd through the screen's handlers (taps on
