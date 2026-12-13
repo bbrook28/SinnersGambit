@@ -17,7 +17,8 @@
 ## clip=stills: PNGs at the device's pixels (3 a point) in <frames dir>: a CPU mid-move (its hint, the seat strip, the
 ##   person's buttons dimmed), the Menu open and a seat card opened from a window during the CPU's turn, the choice card
 ##   over the CPU's Strike ("You are choosing"), the hint's result line naming you after Lose 50 (4b), the CPU's own
-##   target card (3a), the first frame of the person's turn returning, the "Return to the main menu?" confirm.
+##   target card (3a), the first frame of the person's turn returning, the "Return to the main menu?" confirm, a CPU's
+##   row holding the person's die (FROM YOU, 8; rolled with, YOU on its ring, 8b) and the person's win (You win, 9).
 ## clip=match: a whole match, the person played by game/cpu.gd through the screen (no movie needed): the game time of each
 ##   CPU turn, by kind, goes to <frames dir or build/main_screen/stage13b>/turn_times.txt.
 ## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt,
@@ -193,6 +194,29 @@ func _initialize() -> void:
 			h.return_to_main()
 			await hold(0.6)
 			await _still("7_return_confirm")
+			h._on_confirm_no()
+			# Stage 13b, fourth session: Player 1 (a CPU) holds the person's die, before its roll (FROM YOU) and once rolled
+			# with (its ring's YOU); then the person's win (You win). Set on the state, shot before the CPU's beat ends.
+			h.s.turn = 0
+			h.s.phase = Rules.FATE
+			h.s.seats[0].last_roll = []
+			Rules._take_die(h.s, 3, 0, 2, "charm")
+			h._refresh()
+			await hold(0.4)
+			await _still("8_borrowed_die_from_you")
+			h.s.loans[-1].rolled = true
+			h.s.loans[-1].fresh = false
+			h.s.seats[0].last_roll = [4, 2, 1, 5]
+			h.s.phase = Rules.GAMBIT
+			h._refresh()
+			await hold(0.4)
+			await _still("8b_borrowed_die_rolled_you")
+			h.s.seats[3].points = 1060
+			h.s.winner = 3
+			h.s.phase = Rules.OVER
+			h._refresh()
+			await hold(1.5)
+			await _still("9_win_you_win")
 		"match":
 			await _match()
 	_finish()
@@ -239,6 +263,12 @@ func _person_turn() -> void:
 	var s = h.s
 	var me: int = s.turn
 	await hold(0.5)
+	# round 2's awakening card waits for the person's tap (Continue), as in awaken_p; left up, it held every later turn
+	await until(func(): return not h.moment_busy() or h.awaken_state == "card", 10.0)
+	if h.awaken_state == "card":
+		await hold(1.0)
+		h._on_awaken_tap()
+		await until(func(): return not h.moment_busy(), 10.0)
 	var pre: Array = h.cpu_play._plan(func(b): Cpu.before_roll(s, b))
 	if not pre.is_empty():
 		h._on_ability(pre[0], me)
@@ -329,4 +359,9 @@ func until(done: Callable, secs: float) -> void:
 		if done.call():
 			return
 		await process_frame
-	push_error("cpu_clips: waited %.0f s" % secs)
+	# what the screen was doing, so a stalled run says why (Stage 13b, fourth session)
+	var st := "view=%s" % h.view
+	if h.s != null:
+		st += " turn=%d round=%d phase=%s cpu_turn=%s cpu_play=%s choosing=%s moment=%s act=%s hint=%s" % [h.s.turn, h.s.round_number, str(h.s.phase), str(h.cpu_turn()),
+			str(h.cpu_play.phase) if h.cpu_play != null else "", str(h.person_choosing()), str(h.moment_busy()), str(h.act), h.title.text.replace("\n", " ") if h.title != null and is_instance_valid(h.title) else ""]
+	push_error("cpu_clips: waited %.0f s (%s)" % [secs, st])

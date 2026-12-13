@@ -21,8 +21,14 @@ import sys, os
 from PIL import Image
 p = sys.argv[1]
 if os.path.getsize(p) > 2_000_000:
-    Image.open(p).convert('RGB').save(p[:-4] + '.jpg', quality=85)
+    im = Image.open(p).convert('RGB')
+    j = p[:-4] + '.jpg'
+    for q in (85, 75, 65, 55):   # the first quality that keeps it under 2 MB
+        im.save(j, quality=q)
+        if os.path.getsize(j) <= 2_000_000:
+            break
     os.remove(p)
+    print(os.path.basename(j), os.path.getsize(j), 'bytes, quality', q)
 PY
 	rm -rf "$T"
 done
