@@ -209,7 +209,7 @@ func _initialize() -> void:
 			h.s.seats[0].last_roll = [4, 2, 1, 5]
 			h.s.phase = Rules.GAMBIT
 			h._refresh()
-			await hold(0.4)
+			await hold(1.5)   # a roll set by hand starts its reveal: at 0.4 s the controls below the felt were not in yet
 			await _still("8b_borrowed_die_rolled_you")
 			h.s.seats[3].points = 1060
 			h.s.winner = 3
