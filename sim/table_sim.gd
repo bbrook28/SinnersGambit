@@ -121,6 +121,12 @@
 ##   the CPUs' attack cap (game/cpu.gd capped: the CPUs together attack the same player at most once a round) is off;
 ##   the sim then plays as before 13b, byte for byte. On by default (cap=1): the sim and the CPU players are one bot.
 ##   cap=2: at most 2 CPU hits on one player a round (Cpu.cap_hits), a looser cap simmed for Ben (2026-12-13).
+##   Since the fourth session the cap protects only a person (Ben, 2026-12-13): with every seat a CPU nothing is capped,
+##   so cap=1 alone plays as cap=0. human=<seat 1..n | rand>: that seat is a person to the rules (Seat.cpu off), still
+##   played by this sim's bot, so it is never capped as an attacker and is protected as a target; rand picks a seat each
+##   match from its own generator (the match's dice are untouched). Its lines: "human seat" (win rate overall and per
+##   Sin it held, the CPU seats' win rate per Sin, CPU hits a round on it against on the CPU seats, how often it led
+##   after round 4 and won then). cpucap=1: the third session's cap, held between the CPUs too (Rules.cpu_cap_all).
 ## Removed in Stage 11d1 (the rules now do them, or what they changed is gone): o11's p60/p70 and the tithe rows,
 ## trib_*, bite_lead/bite_cap*/bite_free40/bite_steal40, feast_gone*, glance_m1, w2_own, whisper_fall50, allure_*;
 ## allure=, vig=, purg=, whisper_rest= (Whisper rests in the rules since 0.26.0). Removed in Stage 11d1c (the rules do
@@ -182,10 +188,14 @@ var lx := {}              # lineups: this set's counterfactuals, name -> [count,
 var hero := ""            # hero=: the bot one seat a match plays (Stage 12a; see the top of the file)
 var hero_seat := -1       # this match's hero seat (-1: none)
 var piles := false        # piles=1: count the pile-on (Stage 13a; see the top of the file)
+var human_opt := ""       # human=: the seat that is a person to the rules ("" none, "rand", or 1..n; see the top of the file)
+var human_seat := -1      # human: this match's person seat (-1: none)
+var hrng := RandomNumberGenerator.new()   # human=rand: its own generator, so the matches' dice are as without it
+var htab := {}            # human: this row's counts (see _human_lines)
 var cap := true           # cap=0: every seat a person to the rules, so the CPUs' attack cap is off; cap=2: at most 2 CPU hits on a player a round (Cpu.cap_hits; Stage 13b, see the top of the file)
 var pile_round := -1      # piles: the round being counted in this match (-1: none yet)
 var pile_lead := []       # piles: for each seat, whether it led at that round's start
-var pile_hits := []       # piles: for each seat, [hits, hits that took points or a die] this round
+var pile_hits := []       # piles: for each seat, [hits, hits that took points or a die, hits by a CPU (human=)] this round
 var pile_tab := {}        # piles: this row's counts, "all"/"lead"/"all_pd"/"lead_pd" -> [0 hits, 1, 2, 3+]
 var bot := {}             # the bot as game/cpu.gd plays it, with this sim's counting and option rows (_make_bot, each row)
 const ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]   # the abilities aimed at another player
@@ -249,6 +259,8 @@ func _initialize() -> void:
 			"lineups": lineups = kv[1] == "1"
 			"hero": hero = kv[1]
 			"piles": piles = kv[1] == "1"
+			"human": human_opt = kv[1]
+			"cpucap": Rules.cpu_cap_all = kv[1] == "1"
 			"cap":
 				cap = int(kv[1]) > 0
 				if int(kv[1]) > 0:
@@ -341,6 +353,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 	var ties := 0
 	dstat = {"sealed": 0, "trades": 0, "broken": 0, "caught": 0, "kept": 0, "leader": 0, "leader_broken": 0}
 	pile_tab = {"all": [0, 0, 0, 0], "lead": [0, 0, 0, 0], "all_pd": [0, 0, 0, 0], "lead_pd": [0, 0, 0, 0]}
+	htab = {"wins": 0, "matches": 0, "sin_w": {}, "sin_n": {}, "cpu_w": {}, "cpu_n": {}, "hum": [0, 0, 0, 0], "cpu": [0, 0, 0, 0], "lead4": 0, "lead4_wins": 0}
+	hrng.seed = seed_value * 7919 + n
 	var habit_wins := {"honest": 0, "opportunist": 0}
 	var habit_seen := {"honest": 0, "opportunist": 0}
 	var betrayer_wins := 0
@@ -417,8 +431,14 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			for i in n:
 				sins_now.append(sets[set_i][order[i]])
 		var s = Rules.new_match(cfg, rng, sins_now)
-		for p in s.seats:
-			p.cpu = cap   # every seat is a bot: the CPUs' attack cap (game/cpu.gd capped) holds between all of them
+		human_seat = -1
+		if human_opt == "rand":
+			human_seat = hrng.randi_range(0, n - 1)
+		elif human_opt != "":
+			human_seat = clampi(int(human_opt) - 1, 0, n - 1)
+		for i in n:
+			# every seat is a bot; human= marks one a person to the rules, so the CPUs' attack cap (game/cpu.gd capped) protects it
+			s.seats[i].cpu = cap and i != human_seat
 		hero_seat = m % n if hero != "" else -1
 		s.cfg = cfg.duplicate()   # deal_opt and late_opt set this match's numbers on it (_deal_cfg, _strike_cfg)
 		for p in s.seats:
@@ -455,7 +475,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				if pact.has(s.turn):
 					was_bound[s.turn] = true
 			one_used = false
-			if piles and s.round_number != pile_round:
+			if (piles or human_seat >= 0) and s.round_number != pile_round:
 				_pile_round(s)
 			if ps != "plain":
 				_before_roll(s)
@@ -546,7 +566,7 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 				leader_r4 = Cpu.leader(s, -1)
 		if s.phase != Rules.OVER:
 			timeouts += 1
-		if piles:
+		if piles or human_seat >= 0:
 			_pile_close()
 		for k in ep:
 			long_here = _close_ep(purg_eps, ep[k]) or long_here
@@ -591,6 +611,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			if m % per_set == per_set - 1:
 				lrows.append(_lineup_line(sets[set_i], per_set, lw, lseat, ldraws, lgains))
 		if s.winner < 0:
+			if human_seat >= 0:
+				_human_match(s, leader_r4)   # a draw: every seat counted, no one won
 			continue
 		var w: String = s.seats[s.winner].sin
 		wins[w] = wins.get(w, 0) + 1
@@ -619,6 +641,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			lead4 += 1
 			if leader_r4 == s.winner:
 				lead4_wins += 1
+		if human_seat >= 0:
+			_human_match(s, leader_r4)
 		var second := 0
 		for i in n:
 			if i != s.winner:
@@ -684,6 +708,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			lines.append_array(_diag_lines(sins))
 	if piles:
 		lines.append(_pile_line())
+	if human_opt != "":
+		lines.append_array(_human_lines(fair))
 	lines.append_array(lrows)
 	return lines
 
@@ -699,7 +725,7 @@ func _pile_round(s) -> void:
 	pile_hits = []
 	for q in s.seats:
 		pile_lead.append(q.points == top)
-		pile_hits.append([0, 0])
+		pile_hits.append([0, 0, 0])
 
 
 ## piles: add the round being counted to the row's tally.
@@ -712,7 +738,47 @@ func _pile_close() -> void:
 				pile_tab["all" + sfx][c] += 1
 				if pile_lead[i]:
 					pile_tab["lead" + sfx][c] += 1
+			if human_seat >= 0:
+				htab["hum" if i == human_seat else "cpu"][mini(3, int(pile_hits[i][2]))] += 1
 	pile_round = -1
+
+
+## human: count this match (draws included: a draw is no win for anyone).
+func _human_match(s, leader_r4: int) -> void:
+	htab.matches += 1
+	for i in s.seats.size():
+		var sn: String = s.seats[i].sin
+		var k := "sin" if i == human_seat else "cpu"
+		htab[k + "_n"][sn] = htab[k + "_n"].get(sn, 0) + 1
+		if i == s.winner:
+			htab[k + "_w"][sn] = htab[k + "_w"].get(sn, 0) + 1
+	if s.winner == human_seat:
+		htab.wins += 1
+	if leader_r4 == human_seat:
+		htab.lead4 += 1
+		htab.lead4_wins += 1 if s.winner == human_seat else 0
+
+
+## human: the row's lines (see the top of the file).
+func _human_lines(fair: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var rate := func(k: String) -> String:
+		var parts := []
+		for sn in Config.SINS:
+			if htab[k + "_n"].get(sn, 0) > 0:
+				parts.append("%s %.1f%% of %d" % [sn.capitalize(), 100.0 * htab[k + "_w"].get(sn, 0) / htab[k + "_n"][sn], htab[k + "_n"][sn]])
+		return ", ".join(parts)
+	var hits := func(k: String) -> String:
+		var c: Array = htab[k]
+		var t: int = maxi(1, c[0] + c[1] + c[2] + c[3])
+		return "%d seat-rounds: 0 %.1f%%, 1 %.1f%%, 2+ %.1f%%, 3+ %.1f%%" % [c[0] + c[1] + c[2] + c[3], 100.0 * c[0] / t, 100.0 * c[1] / t, 100.0 * (c[2] + c[3]) / t, 100.0 * c[3] / t]
+	out.append("   human seat (%s, cap %d%s): won %.2f%% of %d matches (fair %.1f%%); led after round 4 in %.1f%% of matches and won %.0f%% of those" % [
+		human_opt, Cpu.cap_hits, ", cpucap" if Rules.cpu_cap_all else "", 100.0 * htab.wins / maxi(1, htab.matches), htab.matches, fair,
+		100.0 * htab.lead4 / maxi(1, htab.matches), 100.0 * htab.lead4_wins / maxi(1, htab.lead4)])
+	out.append("   human seat win rate by the Sin it held: " + rate.call("sin"))
+	out.append("   CPU seats' win rate when dealt: " + rate.call("cpu"))
+	out.append("   CPU hits a round (from round 2) on the human seat: %s | on the CPU seats: %s" % [hits.call("hum"), hits.call("cpu")])
+	return out
 
 
 ## piles: the row's line.
@@ -983,7 +1049,7 @@ func _try(s, key: String, a: Dictionary) -> bool:
 	last_use = r
 	if r.is_empty():
 		return false
-	if piles and ATTACKS.has(str(r.get("copied", key))) and r.has("target") and pile_round >= 2:   # a Grasp copy counts as its attack
+	if (piles or human_seat >= 0) and ATTACKS.has(str(r.get("copied", key))) and r.has("target") and pile_round >= 2:   # a Grasp copy counts as its attack
 		var pt: int = r.target
 		var took: bool = s.seats[pt].points < before[pt]
 		for l in s.loans.slice(loans_before):
@@ -991,6 +1057,7 @@ func _try(s, key: String, a: Dictionary) -> bool:
 		if took or str(r.get("copied", key)) == "aura":
 			pile_hits[pt][0] += 1
 			pile_hits[pt][1] += 1 if took else 0
+			pile_hits[pt][2] += 1 if s.seats[by].cpu else 0
 	if key == "spark" and late_opt == "spark2" and Rules.final_leader(s) >= 0:
 		# late=spark2: in the final round a second die of the target's showing 5 or 6 is rerolled too
 		var t2: int = r.target

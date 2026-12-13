@@ -541,11 +541,13 @@ static func leader(s, skip: int) -> int:
 	return best
 
 
-## The attack cap (Stage 13b, Ben's card after 13a): the CPUs together attack the same player at most once a round. True
-## when me is a CPU and t has been hit cap_hits times by a CPU's attack this round (s.cpu_hits holds a seat once a hit,
-## noted by Rules.use). A person's attacks neither count (Rules._note_cpu_hit) nor are limited here.
+## The attack cap (Stage 13b; Ben, 2026-12-13: it protects only a person): the CPUs together attack a person at most
+## once a round and attack each other freely. True when me is a CPU, t is a person (not a CPU) and t has been hit
+## cap_hits times by a CPU's attack this round (s.cpu_hits holds a seat once a hit, noted by Rules.use). A person's
+## attacks neither count (Rules._note_cpu_hit) nor are limited here. Rules.cpu_cap_all (only the sim's cpucap=1 sets
+## it) brings back the cap of the third session, which held between the CPUs too.
 static func capped(s, me: int, t: int) -> bool:
-	return s.seats[me].cpu and s.cpu_hits.count(t) >= cap_hits
+	return s.seats[me].cpu and (Rules.cpu_cap_all or not s.seats[t].cpu) and s.cpu_hits.count(t) >= cap_hits
 
 
 ## The hits a CPU's attacks may make on one player a round (Stage 13b). The game keeps 1; only the sim sets another

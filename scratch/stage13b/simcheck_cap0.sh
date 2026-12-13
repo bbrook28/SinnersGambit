@@ -1,13 +1,14 @@
 #!/bin/bash
 # Stage 13b: 13a's check runs with cap=0 (the CPUs' attack cap off): their reports must be byte for byte 13a's after3/
 # bash scratch/stage13a/simcheck.sh <dir>   -> <dir>/<name>.txt (the report file) and <dir>/<name>.out (stdout)
+# CAP=1 bash ... runs them with cap=1 instead (fourth session: with no human seat it must equal cap=0).
 # 12a's check: seed 3, 1,500 matches, 2, 3 and 4 players, full and lean. Added: lineups, hero, diag and option rows
 # that run the sim's non-default bot paths (they must not change either).
 cd /c/Projects/SinnersGambit
 G="$LOCALAPPDATA/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe/Godot_v4.7.2-stable_win64_console.exe"
 D=$1; mkdir -p $D
 job() { local name=$1; shift
-  "$G" --headless --path . --script res://sim/table_sim.gd -- "$@" cap=0 out=s13b_$name > $D/$name.out 2>&1
+  "$G" --headless --path . --script res://sim/table_sim.gd -- "$@" cap=${CAP:-0} out=s13b_$name > $D/$name.out 2>&1
   echo "$name exit $?" >> $D/exits.txt
   cp build/sim_step1/s13b_${name}_3.txt $D/$name.txt 2>/dev/null; }
 : > $D/exits.txt

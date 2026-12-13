@@ -1041,12 +1041,20 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 const CPU_ATTACKS := ["spark", "strike", "deal", "bite", "aura", "charm"]
 
 
+## The CPUs' attack cap of the third session of Stage 13b, which held between the CPUs too (Cpu.capped). Off in the
+## game; only the sim's cpucap=1 sets it, to compare the two caps.
+static var cpu_cap_all := false
+
+
 ## A CPU's use was made (Stage 13b, Ben's card after 13a: the CPUs together attack the same player at most once a round).
 ## A hit, as the sim's pile-on count has it: an attack that took points from its target, took one of its dice (a loan
 ## made by this use) or slowed it (Aura); a Spark reroll that cost nothing is not one. The target goes in s.cpu_hits once
-## for each hit, until the round turns (pass_turn). game/cpu.gd reads it; a human's use is never noted.
+## for each hit, until the round turns (pass_turn). game/cpu.gd reads it; a human's use is never noted, and neither is a
+## CPU's hit on another CPU (Ben, 2026-12-13: the cap protects only a person), unless cpu_cap_all is set.
 static func _note_cpu_hit(s, key: String, t: int, t_before: int, loans_before: int) -> void:
 	if not CPU_ATTACKS.has(key) or t < 0 or t >= s.seats.size():
+		return
+	if s.seats[t].cpu and not cpu_cap_all:
 		return
 	var took: bool = s.seats[t].points < t_before or key == "aura"
 	for l in s.loans.slice(loans_before):
