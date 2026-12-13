@@ -900,7 +900,7 @@ func test_log() -> void:
 	]
 	check("the scripted match gives the expected log: round, player, Sin, roll, ability, points and total (got: %s)" % " | ".join(h.log.lines()), h.log.lines() == want)
 	open_log()
-	var newest_first := want.duplicate()
+	var newest_first: Array = h.log.lines(true)   # Stage 13e: the card and the copy carry each move's time
 	newest_first.reverse()
 	check("on screen the header, then the same lines, newest first", log_shown() == [h.log.header] + newest_first)
 	tap("copy_log")
@@ -1536,7 +1536,7 @@ func test_menus() -> void:
 	check("Back to Sin selection keeps the log, and Sin selection shows Last match, in those words (%s)" % h.btn.last_log.text, h.howto.visible and can_tap("deal") and can_tap("last_log") and h.last_log.lines() == [line]
 		and h.btn.last_log.text == "Last match")
 	tap("last_log")
-	check("Last match shows that match", h.log_card.is_visible_in_tree() and log_shown().has(line))
+	check("Last match shows that match", h.log_card.is_visible_in_tree() and log_shown().has(h.last_log.lines(true)[0]))
 	tap("close_log")
 	tap("deal")
 	tap("ready")
@@ -1551,7 +1551,7 @@ func test_menus() -> void:
 		and h.btn.last_log.get_meta("words") == "LAST MATCH" and h.room.letters.has("ui_last_match_label"))
 	tap("last_log")
 	tap("copy_log")
-	check("Copy log there copies the last match", h.copied.contains(line) and h.copied.begins_with("Sinners' Gambit"))
+	check("Copy log there copies the last match (with its time, Stage 13e)", h.copied.contains(h.last_log.lines(true)[0]) and h.copied.begins_with("Sinners' Gambit"))
 	tap("close_log")
 	tap("play")
 	check("Play: Sin selection still offers the last match's log", can_tap("last_log") and can_tap("deal"))

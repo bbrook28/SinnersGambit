@@ -13,6 +13,7 @@ func _initialize() -> void:
 		test_stage12j_menu_over_cards,
 		test_stage12j_ledger_card,
 		test_stage12j_log,
+		test_stage13e_log_times,
 		test_stage12j_charm_totals,
 		test_stage13a_strike_totals,
 		test_stage13a_deal_totals,
@@ -579,4 +580,39 @@ func test_stage12j_pass_page() -> void:
 			panel.size() == (1 if lines == 3 else 0) and (lines == 0 or (seen.contains("Player 1 struck you") and seen.contains("Tribute from Player 3's Feast"))))
 		check("12j pass page, %d lines: centered, the gap over the head as the gap over I'm Player 2 (%s)" % [lines, str(gaps)],
 			gaps.size() == 2 and gaps[0] > 4.0 and absf(gaps[0] - gaps[1]) < 1.0)
+	TableScreen.fake_device = ""
+
+
+## Stage 13e: each log card shows its move's time into the match at its head row's right, in muted Cinzel Bold 13, inside
+## the card and clear of the round and the player (the head wraps in what is left), on both phones, with 3 moves and with
+## 31; the longest head (Gluttony, round 12) and a time past the hour ("62:05") included. The header card has no time.
+func test_stage13e_log_times() -> void:
+	for dev in ["iphone", "iphone_max"]:
+		TableScreen.fake_device = dev
+		await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], _dev_h(dev), _dev_w(dev))
+		tap("ready")
+		for n in [3, 31]:
+			h.log.entries = []
+			for k in n:
+				h.log.clock = 3725.0 if k == n - 1 else 12.0 + k * 7.3
+				h.log.add(1 + k * 11 / maxi(1, n - 1), h.who(2 if k % 2 else k % 4), "rolled 4, 5, 1, scored 90", 90, 100 + k * 10, [] if k % 3 else [["Player 2", -50, 400]])
+			h._on_log()
+			await process_frame
+			await process_frame
+			var times: Array = h.log_card.find_children("*", "Label", true, false).filter(func(c): return c.has_meta("log_time"))
+			var bad: Array = []
+			for tl in times:
+				var card: Control = tl.get_parent().get_parent().get_parent()   # the row, its column, the card
+				var head: Label = tl.get_parent().get_child(0)
+				var tr: Rect2 = tl.get_global_rect()
+				var cr: Rect2 = card.get_global_rect()
+				var hr: Rect2 = head.get_global_rect()
+				var ink: float = h.cinzel_bold.get_string_size(tl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tl.get_theme_font_size("font_size")).x
+				if not (cr.encloses(tr) and hr.end.x <= tr.position.x + 0.5 and ink <= tr.size.x + 0.5 and tr.end.x <= cr.end.x - 8.0 * h.pt_k):
+					bad.append("%s %s in %s, head to %.0f" % [tl.text, str(tr), str(cr), hr.end.x])
+			var texts: Array = times.map(func(c): return c.text)
+			check("13e log on %s, %d moves: a time on every move's card (%d), muted, inside the card, clear of the head (%s); 62:05 for 3725 s; the header has none" % [dev, n, times.size(), str(bad)],
+				times.size() == n and bad.is_empty() and texts.has("62:05") and times.all(func(c): return c.get_theme_color("font_color") == h.MUTED)
+				and log_shown()[0] == h.log.header)
+			tap("close_log")
 	TableScreen.fake_device = ""

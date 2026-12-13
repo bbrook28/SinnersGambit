@@ -11221,7 +11221,8 @@ func _fill_log(iw: float) -> void:
 		for o in e.get("others", []):
 			parts.append("%s %s, total %d" % [o[0], MatchLog.signed(int(o[1])), int(o[2])])
 		var text: String = str(e.text)
-		log_list.add_child(_log_entry("R%d · %s" % [int(e.round), str(e.who).to_upper()], text.left(1).to_upper() + text.substr(1), "; ".join(parts), MatchLog.line(e), iw))
+		var at: String = MatchLog.clock_text(float(e.at)) if e.has("at") else ""   # Stage 13e: its time into the match
+		log_list.add_child(_log_entry("R%d · %s" % [int(e.round), str(e.who).to_upper()], text.left(1).to_upper() + text.substr(1), "; ".join(parts), MatchLog.line(e, true), iw, at))
 	if lg.entries.is_empty():
 		var none := _wpt(_pb_text("Nothing has happened yet.", MUTED), iw)
 		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Stage 12c: a single line, centered (lists stay left)
@@ -11229,7 +11230,9 @@ func _fill_log(iw: float) -> void:
 		log_list.add_child(none)
 
 
-func _log_entry(head: String, move: String, change: String, line: String, iw: float) -> PanelContainer:
+## at (Stage 13e): the move's time into the match ("1:05"), in muted Cinzel Bold 13 at the head row's right, beside the
+## round and the player (the head wraps in what is left); "" for the header and for an entry saved before the times.
+func _log_entry(head: String, move: String, change: String, line: String, iw: float, at := "") -> PanelContainer:
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.panel(pc, "inset_wood", Vector2(10.0, 8.0) * pt_k, Color(Kit.MUTED, 0.6), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
@@ -11240,9 +11243,24 @@ func _log_entry(head: String, move: String, change: String, line: String, iw: fl
 	pc.add_child(v)
 	var h := _cinzel_label(head, 13.0, Kit.ink("label"), true)
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_wpt(h, iw - 20.0)
 	h.set_meta("log_head", true)
-	v.add_child(h)
+	if at == "":
+		_wpt(h, iw - 20.0)
+		v.add_child(h)
+	else:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", px(8))
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tl := _cinzel_label(at, 13.0, MUTED, true)
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tl.set_meta("log_time", true)
+		var tw: float = ceilf(_cinzel_w(at, 13.0) / pt_k) + 1.0   # points (_cinzel_w measures pixels)
+		tl.custom_minimum_size.x = px(tw)
+		_wpt(h, iw - 20.0 - 8.0 - tw)
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(h)
+		row.add_child(tl)
+		v.add_child(row)
 	v.add_child(_wpt(_pb_text(move), iw - 20.0))
 	if change != "":
 		v.add_child(_wpt(_pb_text(change, MUTED), iw - 20.0))
@@ -11833,9 +11851,20 @@ func _on_tips_again() -> void:
 	_on_settings_done()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_tick_clock(delta)
 	if tips and s != null and practice == null and tips_seen.size() < TIPS.size():
 		_tip_check()
+
+
+## Stage 13e: the match log's clock (MatchLog.clock, the times in the log) runs while a match is under way and on
+## screen: not once it is over, not under the main menu (Return to main menu leaves it saved), not in the practice (its
+## log is not kept). The frames stop while the app is in the background, so that time is not counted. Real time, not the
+## game's clock (_after): the playtest measures how long a turn takes a person.
+func _tick_clock(delta: float) -> void:
+	if s == null or log == null or practice != null or s.phase == Rules.OVER or (main_menu != null and main_menu.visible):
+		return
+	log.clock += delta
 
 
 ## The tip whose moment is now, if it has not been seen on this phone: shown, and saved as seen. Not in the practice,

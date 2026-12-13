@@ -5,12 +5,19 @@ extends RefCounted
 var header := ""          # the first line on screen and in the copy: version, players, how the Sins were given out
 var entries: Array = []   # {round, who, text, delta, total, others}, oldest first
 var tally := {}           # seat -> {ability name -> {uses, mine, others}}
+## Stage 13e (Ben's card before 13a, "Add times to log (Rec.)"): seconds into the match, counted by the table screen
+## while the match is under way and on screen (TableScreen._process: not on the main menu, not once it is over, not
+## while the app is in the background, where iOS stops the frames). Each entry keeps the clock it was made at ("at"),
+## so the playtest's Copy log gives each turn's length as the difference of two times. Time into the match, not into
+## the turn: one number an entry measures every span (a turn, the CPUs' turns between two of the person's, the pass
+## page) from the log alone, where time into the turn would lose the gaps between turns. Display only.
+var clock := 0.0
 
 
 ## One move. who: "Player 1 (Wrath)". delta: what it did to that player's points; total: their points after it.
 ## others: [[name, delta, total], ...] for each other player whose points the move changed.
 func add(round_number: int, who: String, text: String, delta: int, total: int, others := []) -> void:
-	entries.append({"round": round_number, "who": who, "text": text, "delta": delta, "total": total, "others": others})
+	entries.append({"round": round_number, "who": who, "text": text, "delta": delta, "total": total, "others": others, "at": snappedf(clock, 0.1)})
 
 
 ## One use of an ability by a seat: the points it gave the user, and what it did to the other players' points.
@@ -40,17 +47,25 @@ static func signed(n: int) -> String:
 
 
 ## An entry as one line of plain text: the same words on screen and in the copy. Another player's change goes in the
-## same bracket: "[+0, total 70; Player 2 -50, total 430]".
-static func line(e: Dictionary) -> String:
+## same bracket: "[+0, total 70; Player 2 -50, total 430]". timed (Stage 13e): its time into the match after the round,
+## "R2 1:05 Player 1 (Wrath): ..." (the card and Copy log); an entry from a save made before the times has none.
+static func line(e: Dictionary, timed := false) -> String:
 	var parts := ["%s, total %d" % [signed(e.delta), e.total]]
 	for o in e.get("others", []):
 		parts.append("%s %s, total %d" % [o[0], signed(o[1]), o[2]])
-	return "R%d %s: %s [%s]" % [e.round, e.who, e.text, "; ".join(parts)]
+	var at := (" " + clock_text(float(e.at))) if timed and e.has("at") else ""
+	return "R%d%s %s: %s [%s]" % [e.round, at, e.who, e.text, "; ".join(parts)]
 
 
-## Every move, oldest first.
-func lines() -> Array:
-	return entries.map(func(e): return line(e))
+## Seconds into the match as minutes and whole seconds, "1:05" (an hour and more: "61:05").
+static func clock_text(sec: float) -> String:
+	var n: int = maxi(0, int(floor(sec)))
+	return "%d:%02d" % [n / 60, n % 60]
+
+
+## Every move, oldest first (timed: with its time, as the card and Copy log show it).
+func lines(timed := false) -> Array:
+	return entries.map(func(e): return line(e, timed))
 
 
 ## One line a player: their points, then uses and points for each ability they used.
@@ -70,7 +85,7 @@ func totals(names: Array, points: Array) -> Array:
 
 ## The whole match as plain text: the header, one line a move, oldest first, then the totals.
 func copy_text(names: Array, points: Array) -> String:
-	return "\n".join(([header] if header != "" else []) + lines() + ["Totals"] + totals(names, points))
+	return "\n".join(([header] if header != "" else []) + lines(true) + ["Totals"] + totals(names, points))
 
 
 ## The words of a roll's entry (TableScreen._log_roll) that stats reads: a roll's entry starts with ROLLED, and a fall,
@@ -112,7 +127,7 @@ func to_plain() -> Dictionary:
 	var t := {}
 	for seat in tally:
 		t[str(seat)] = tally[seat].duplicate(true)
-	return {"header": header, "entries": entries.duplicate(true), "tally": t}
+	return {"header": header, "entries": entries.duplicate(true), "tally": t, "clock": snappedf(clock, 0.1)}
 
 
 ## Fills this (new) log from to_plain's data, numbers already ints. Returns "" or why the data is refused.
@@ -121,8 +136,14 @@ func from_plain(d: Dictionary) -> String:
 		return "the log has no header, entries or tally"
 	for e in d.entries:
 		if not (e is Dictionary and e.get("round") is int and e.get("who") is String and e.get("text") is String
-				and e.get("delta") is int and e.get("total") is int and e.get("others", []) is Array):
+				and e.get("delta") is int and e.get("total") is int and e.get("others", []) is Array
+				and (not e.has("at") or ((e.at is int or e.at is float) and float(e.at) >= 0.0))):
 			return "a log entry is malformed: %s" % str(e)
+	# Stage 13e: a save made before the times (save version 4 all the same) has no clock and no entry times: it loads,
+	# its entries show no time, and the clock goes on from the last time saved (0 if none)
+	var c = d.get("clock", 0.0)
+	if not ((c is int or c is float) and float(c) >= 0.0):
+		return "the log's clock is malformed"
 	var t := {}
 	for k in d.tally:
 		if not (str(k).is_valid_int() and d.tally[k] is Dictionary):
@@ -135,4 +156,9 @@ func from_plain(d: Dictionary) -> String:
 	header = d.header
 	entries = d.entries.duplicate(true)
 	tally = t
+	clock = float(c)
+	for e in entries:
+		if e.has("at"):
+			e.at = float(e.at)   # the save's reader makes a whole number an int: back to the float add() stores
+			clock = maxf(clock, e.at)
 	return ""

@@ -50,6 +50,7 @@ func _initialize() -> void:
 	await test_broken()
 	await test_real_kill()
 	await test_continue_card()
+	await test_log_times()
 	MatchSave.clear()
 	print("save_test: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -457,3 +458,51 @@ func test_continue_card() -> void:
 	tap("play")
 	check("new match: on the next launch Play asks nothing", not h.confirm_card.visible and not h.main_menu.visible)
 	_drop()
+
+
+## Stage 13e (Ben's card before 13a, "Add times to log (Rec.)"): each log entry keeps its time into the match; a save keeps
+## the times and the clock, and Continue goes on from there; a save from before the times (version 4 all the same, no
+## "at" and no "clock") still loads, its entries with no time; a time that is not a number is refused.
+func test_log_times() -> void:
+	var dice := Faces.new([])
+	await screen(dice)
+	tap("ready")
+	h.log.clock = 65.4
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	h.log.clock = 71.0
+	tap("pass")
+	var at: Array = h.log.entries.map(func(e): return e.get("at"))
+	check("13e log times: each entry has its time into the match (%s)" % str(at), at.size() >= 1 and is_equal_approx(float(at[0]), 65.4))
+	check("13e log times: the timed line puts it after the round, the plain line is as before (%s)" % h.log.lines(true)[0],
+		h.log.lines(true)[0].begins_with("R1 1:05 Player 1 (Wrath): rolled") and h.log.lines()[0].begins_with("R1 Player 1 (Wrath): rolled"))
+	await relaunch(dice)
+	var at2: Array = h.log.entries.map(func(e): return e.get("at"))
+	check("13e log times: Continue keeps every entry's time and the clock goes on from the save (%s, clock %.1f)" % [str(at2), h.log.clock],
+		at2 == at and h.log.clock >= 71.0 - 0.001 and h.log.entries[0].at is float)
+	# a save made before the times: no "at", no "clock"
+	var d := MatchSave.to_dict(h)
+	d.log.erase("clock")
+	for e in d.log.entries:
+		e.erase("at")
+	var old := MatchSave.from_dict(JSON.parse_string(JSON.stringify(d)), h, "a pre-13e save")
+	check("13e log times: a version-4 save from before the times loads; its entries show no time and the clock is 0",
+		not old.is_empty() and old.log.lines(true) == old.log.lines() and old.log.clock == 0.0)
+	for e in d.log.entries:
+		e["at"] = "late"
+	check("13e log times: an entry whose time is not a number is refused (an error is logged on purpose)",
+		MatchSave.from_dict(JSON.parse_string(JSON.stringify(d)), h, "a test file with a bad time").is_empty())
+	# the clock: on while the match is on screen, held on the main menu and once the match is over
+	var c0: float = h.log.clock
+	h._tick_clock(0.5)
+	var on: bool = is_equal_approx(h.log.clock, c0 + 0.5)
+	h.main_menu.visible = true
+	h._tick_clock(0.5)
+	var menu_held: bool = is_equal_approx(h.log.clock, c0 + 0.5)
+	h.main_menu.visible = false
+	h.s.phase = Rules.OVER
+	h._tick_clock(0.5)
+	check("13e log times: the clock runs on the table (%s), not under the main menu (%s), not once the match is over (%s)" % [on, menu_held, is_equal_approx(h.log.clock, c0 + 0.5)],
+		on and menu_held and is_equal_approx(h.log.clock, c0 + 0.5))
+	MatchSave.clear()
