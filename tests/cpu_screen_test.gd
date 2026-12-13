@@ -110,6 +110,10 @@ func test_cpu_strike_waits() -> void:
 	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], 3, [4, 4, 1])
 	for i in [1, 2, 3]:
 		h.s.seats[i].last_roll = [4, 2, 1]
+	await _until(func(): return h.cpu_play.phase == "aim" and not h.act.is_empty(), 10.0)
+	var m: Color = h.card_layer.modulate
+	check("CPU Strike: the CPU's own target card is dimmed and opaque, so the felt does not show through it (%s)" % str(m),
+		m.a == 1.0 and m.r < 0.5 and h.card_layer.get_child_count() > 0)
 	var waited: float = await _until(func(): return h.person_choosing(), 10.0)
 	var turn_then: int = h.s.turn
 	await _until(func(): return false, 3.0)

@@ -5505,7 +5505,7 @@ func _page_turn() -> void:
 	if card_up:
 		_card_block()
 	if cpu_turn() and not person_acting():
-		_cpu_dim(card_layer)   # Stage 13b: a CPU's target card, Hubris card or Confirm is its own: dimmed, off
+		_cpu_dim(card_layer, true)   # Stage 13b: a CPU's target card, Hubris card or Confirm is its own: dimmed, off
 	# the tokens and the bottom button
 	buttons = Control.new()
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -11443,15 +11443,18 @@ func person_acting() -> bool:
 
 
 ## Stage 13b: while a CPU plays, the person's buttons under n are drawn dimmed (as under a card, CARD_UNDER_DIM) and
-## switched off; ui/cpu_play.gd also takes the taps there (to speed the turn up).
-func _cpu_dim(n: Node) -> void:
+## switched off; ui/cpu_play.gd also takes the taps there (to speed the turn up). opaque (a CPU's own card): darkened
+## by the same amount and kept opaque, as a card faded by its opacity let the felt's dice show through its rows.
+func _cpu_dim(n: Node, opaque := false) -> void:
 	var all: Array = n.find_children("*", "BaseButton", true, false)
 	if n is BaseButton:
 		all.append(n)
 	for b in all:
 		b.disabled = true
 		b.set_meta("cpu_lock", true)
-	if n is Control and n.modulate.a > 0.5:
+	if n is Control and opaque:
+		n.modulate = Color(CARD_UNDER_DIM, CARD_UNDER_DIM, CARD_UNDER_DIM, 1.0)
+	elif n is Control and n.modulate.a > 0.5:
 		n.modulate.a = CARD_UNDER_DIM
 
 

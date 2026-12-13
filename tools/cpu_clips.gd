@@ -14,6 +14,9 @@
 ## clip=cross: Wrath (a CPU, on 960) crosses 1000: the count, then FINAL ROUND.
 ## clip=awaken_p, purgatory_p, cross_p: the same with the person in Player 1's seat (their taps made by the tool), for
 ##   the length of the same moment at full speed.
+## clip=stills: PNGs at the device's pixels (3 a point) in <frames dir>: a CPU mid-move (its hint, the seat strip, the
+##   person's buttons dimmed), the Menu open and a seat card opened from a window during the CPU's turn, the choice card
+##   over the CPU's Strike, the CPU's own target card (3a), the first frame of the person's turn returning, the "Return to the main menu?" confirm.
 ## clip=match: a whole match, the person played by game/cpu.gd through the screen (no movie needed): the game time of each
 ##   CPU turn, by kind, goes to <frames dir or build/main_screen/stage13b>/turn_times.txt.
 ## frames=<dir> saves every frame of the view as <dir>/NNN.png and each frame's hint and whose turn in <dir>/hints.txt,
@@ -58,13 +61,16 @@ func _initialize() -> void:
 			frames_dir = ProjectSettings.globalize_path("res://" + a.substr(7).trim_prefix("res://"))
 			DirAccess.make_dir_recursive_absolute(frames_dir)
 	TableScreen.fake_device = device
+	var full := Vector2(884, 1920)
+	if clip == "stills":
+		full = Vector2(TableScreen.DEVICES[device].w * 3.0, TableScreen.DEVICES[device].h * 3.0)
 	var box := SubViewportContainer.new()
 	box.stretch = true
-	box.position = Vector2((1080.0 - 884.0) / 2.0, 0.0)
-	box.size = Vector2(884.0, 1920.0)
+	box.position = Vector2((1080.0 - 884.0) / 2.0, 0.0) if clip != "stills" else Vector2.ZERO
+	box.size = full
 	root.add_child(box)
 	vp = SubViewport.new()
-	vp.size = Vector2i(884, 1920)
+	vp.size = Vector2i(full)
 	box.add_child(vp)
 	TableScreen.settings_path = "user://cpu_clips_settings.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
@@ -72,12 +78,13 @@ func _initialize() -> void:
 	c.set_value("practice", "offered", true)
 	c.save(TableScreen.settings_path)
 	h = TableScreen.new()
-	h.size = Vector2(884, 1920)
+	h.size = full
 	var setup: Array = {
 		"plain": [["wrath", "pride", "gluttony", "envy"], [0, 0, 0, 0], [5, 4, 1], 3, 1],
 		"ability": [["gluttony", "pride", "sloth", "envy"], [200, 400, 250, 250], [5, 4, 1], 3, 3],
 		"attack": [["gluttony", "pride", "sloth", "envy"], [200, 250, 250, 400], [5, 4, 1], 3, 3],
 		"strike": [["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], [4, 4, 1], 3, 3],
+		"stills": [["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], [4, 4, 1], 3, 3],
 		"three": [["envy", "wrath", "gluttony", "sloth"], [300, 320, 280, 260], [5, 4, 1, 6, 5, 2, 4, 4, 1, 6, 6, 3], 0, 3],
 		"match": [["wrath", "lust", "gluttony", "envy"], [0, 0, 0, 0], [], 0, 1],
 		"awaken": [["wrath", "pride", "gluttony", "envy"], [120, 100, 90, 80], [5, 4, 1], 3, 2],
@@ -106,7 +113,7 @@ func _initialize() -> void:
 		h.awaken_closed = false
 	for i in 4:
 		h.s.seats[i].points = setup[1][i]
-	if clip == "strike":
+	if clip == "strike" or clip == "stills":
 		for i in [1, 2, 3]:
 			h.s.seats[i].last_roll = [4, 2, 1]
 	h._refresh()
@@ -155,6 +162,33 @@ func _initialize() -> void:
 			await _person_turn()
 			await until(func(): return not h.moment_busy(), 10.0)
 			await hold(1.0)
+		"stills":
+			await until(func(): return h.cpu_play.phase == "landed" and not h.moment_busy(), 15.0)
+			await hold(0.2)
+			await _still("1_cpu_mid_move")
+			h.btn["menu"].pressed.emit()
+			await hold(0.6)
+			await _still("2_menu_on_cpu_turn")
+			h.btn["menu_close"].pressed.emit()
+			await until(func(): return h.cpu_play.phase == "aim" and not h.act.is_empty(), 15.0)
+			await hold(0.2)
+			await _still("3a_cpu_target_card")
+			h._on_window(2)
+			await hold(0.6)
+			await _still("3_seat_card_on_cpu_turn")
+			h.seat_card.visible = false
+			h._refresh()
+			await until(func(): return h.person_choosing(), 15.0)
+			await hold(0.8)
+			await _still("4_choice_card_cpu_strike")
+			h.btn["choose_points"].pressed.emit()
+			await until(func(): return h.s.turn == 3, 30.0)
+			await _still("5_person_turn_first_frame")
+			await hold(0.8)
+			await _still("6_person_turn_settled")
+			h.return_to_main()
+			await hold(0.6)
+			await _still("7_return_confirm")
 		"match":
 			await _match()
 	_finish()
@@ -240,7 +274,9 @@ var busy_rows: Array = []
 
 func _process(_delta: float) -> bool:
 	shot_clock += 1
-	if frames_dir == "" or h == null or not is_instance_valid(h) or clip == "match":
+	if h != null and is_instance_valid(h) and h.safe_bars != null:
+		h.safe_bars.visible = false   # the fake device's red unsafe zones are a debug view (the other evidence tools hide them too)
+	if frames_dir == "" or h == null or not is_instance_valid(h) or clip == "match" or clip == "stills":
 		return false
 	if h.s != null:
 		var busy: bool = h.moment_busy()
@@ -263,6 +299,13 @@ func _finish() -> void:
 		var m := FileAccess.open(frames_dir + "/moments.txt", FileAccess.WRITE)
 		m.store_string("# frame_from frames seconds turn cpu (a span with moment_busy true)\n" + "\n".join(busy_rows) + "\n")
 	quit(0)
+
+
+## A still of the view now, at the viewport's pixels, after the frame is drawn.
+func _still(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	vp.get_texture().get_image().save_png("%s/%s_%s.png" % [frames_dir, name, device])
+	print("still ", name, " hint=", h.title.text if h.title != null and is_instance_valid(h.title) else "")
 
 
 func tap(key: String) -> void:
