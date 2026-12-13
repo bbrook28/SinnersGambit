@@ -1,0 +1,293 @@
+## Stage 13b: a CPU's turn on the table screen (ui/cpu_play.gd plays it through the screen's own handlers; game/cpu.gd
+## decides). Driven on the game's own clock (_game_step), with real taps (pushed input) where a person would tap.
+## godot --headless --path . --script res://tests/cpu_screen_test.gd [-- only=test_name]
+extends "res://tests/table_base.gd"
+
+const Cpu = preload("res://game/cpu.gd")
+const MatchSave = preload("res://ui/match_save.gd")
+
+
+func _initialize() -> void:
+	await run("cpu_screen_test", [
+		test_cpu_plain_turn,
+		test_cpu_attack_on_person,
+		test_cpu_strike_waits,
+		test_three_cpu_turns,
+		test_person_locked,
+		test_person_strikes_cpu,
+		test_cpu_moments,
+		test_cpu_unsaved,
+		test_whole_match,
+	])
+
+
+var views: Array = []   # every view seen while stepping (a pass page would show as "handover")
+
+
+## Steps the game's clock in steps of dt until done() or for at most secs; returns the game seconds it took (-1: not
+## done). Every view the screen showed is kept in views.
+func _until(done: Callable, secs: float, dt := 0.05) -> float:
+	var t := 0.0
+	while t < secs:
+		if done.call():
+			return t
+		await _game_step(dt)
+		t += dt
+		if not views.has(h.view):
+			views.append(h.view)
+	return t if done.call() else -1.0
+
+
+## A 1-person, 3-CPU match on these Sins with these points, the person in seat me, on the first seat's turn (round 3:
+## the CPUs weigh their abilities as in any round from 2).
+func _cpu_table(sins: Array, points: Array, me: int, faces = null) -> void:
+	await screen(faces, 1, false, sins)
+	h.start_cpu_match([me])
+	for i in 4:
+		h.s.seats[i].points = points[i]
+	h.s.round_number = 3
+	h.s.turn_count = 8
+	h._refresh()
+	views = []
+
+
+## The log's move lines as text.
+func _log_lines() -> Array:
+	return h.log.entries.map(func(e): return "%s %s" % [str(e.get("who", "")), str(e.get("text", ""))])
+
+
+## A CPU's plain turn (round 1: roll and buy only): it rolls, ends its turn, and the next seat's turn opens with no pass
+## page; the hint and the strip say who is playing; no Your turn ribbon.
+func test_cpu_plain_turn() -> void:
+	TableScreen.rules_over = {}   # round 1 as built: no abilities
+	await screen([5, 4, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.start_cpu_match([3])
+	views = []
+	var hint_seen: String = h.title.text
+	var cpu_on: bool = h.cpu_turn()
+	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+	check("CPU plain turn: Player 1 (a CPU) played its turn on its own in %.2f s of game time; the hint said '%s'" % [took, hint_seen],
+		cpu_on and took > 0.5 and took < 4.0 and hint_seen == "Wrath is playing.")
+	check("CPU plain turn: no pass page into or out of it (views %s), its roll in the log (%s)" % [str(views), str(_log_lines())],
+		not views.has("handover") and _log_lines().any(func(l): return l.contains("rolled")))
+	check("CPU plain turn: no Your turn ribbon on a CPU's seat (%s)" % str(_ribbons()), _ribbons().is_empty())
+	TableScreen.rules_over = {"abilities_round": 1}
+
+
+## The seats whose strip carries the Your turn ribbon now.
+func _ribbons() -> Array:
+	var out := []
+	for n in h.view_root.find_children("*", "Control", true, false):
+		if n.has_meta("ribbon"):
+			out.append(str(n.get_meta("ribbon")))
+	return out
+
+
+## A CPU's attack on the person: Sloth (Player 1, a CPU) Auras the leader, the person (Player 4); the badge, the log line
+## and the hint show it, and the person's next roll is slowed.
+func test_cpu_attack_on_person() -> void:
+	# Sloth stays within 150 of the leader after its roll and Slow Drip (200 + 90 + 40), so its Aura is free and worth it
+	await _cpu_table(["sloth", "pride", "gluttony", "envy"], [200, 250, 250, 400], 3, [5, 4, 1])
+	var seen := {"hint": ""}   # a lambda keeps its own copy of a local: the hint goes in a Dictionary
+	var took: float = await _until(func():
+		if h.flash_line != "" and seen.hint == "":
+			seen.hint = h.title.text
+		return h.s.turn == 1, 10.0)
+	var hint_after: String = seen.hint
+	check("CPU attack: Sloth's turn ended in %.2f s with Lethargic Aura on the person (slowed: %s); the hint showed '%s'" % [took, str(h.s.seats[3].lethargic), hint_after],
+		took > 0.0 and h.s.seats[3].lethargic and hint_after.contains("next roll"))
+	check("CPU attack: the log has it (%s); the cap noted the person as hit this round (%s)" % [str(_log_lines()), str(h.s.cpu_hits)],
+		_log_lines().any(func(l): return l.contains("Lethargic Aura")) and h.s.cpu_hits == [3])
+
+
+## A CPU's Strike on the person: Wrath (Player 1, a CPU, within 150 of the leader: free) Strikes the person (Player 4,
+## the leader, no 5 or 6 to Spark); the choice card comes up for the person and the CPU's turn waits for the answer.
+func test_cpu_strike_waits() -> void:
+	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400], 3, [4, 4, 1])
+	for i in [1, 2, 3]:
+		h.s.seats[i].last_roll = [4, 2, 1]
+	var waited: float = await _until(func(): return h.person_choosing(), 10.0)
+	var turn_then: int = h.s.turn
+	await _until(func(): return false, 3.0)
+	check("CPU Strike: the person's choice card came up after %.2f s, and the CPU's turn waited 3 s for it (turn %d, still choosing: %s, Lose/Pay tappable: %s)" % [waited, h.s.turn, str(h.person_choosing()), str(can_tap("choose_points"))],
+		waited > 0.0 and h.s.turn == turn_then and turn_then == 0 and h.person_choosing() and can_tap("choose_points"))
+	await finger(centre("choose_points"))
+	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+	check("CPU Strike: the person's real tap on Lose 50 answered it (points %d) and the CPU's turn went on to its end (%.2f s)" % [h.s.seats[3].points, took],
+		took >= 0.0 and h.s.seats[3].points == 350)
+
+
+## Three CPU turns in a row end on the person's turn, with no pass page; the person's buttons are live again.
+func test_three_cpu_turns() -> void:
+	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [100, 100, 100, 100], 0, [5, 4, 1])
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	tap("pass")
+	views = []
+	var took: float = await _until(func(): return h.s.turn == 0, 30.0)
+	check("Three CPU turns: the person's turn came back in %.2f s with no pass page (views %s)" % [took, str(views)],
+		took > 0.0 and not views.has("handover") and h.view == "turn")
+	check("Three CPU turns: the person's Roll is live again, the hint is not a CPU's (%s)" % h.title.text,
+		can_tap("roll") and not h.title.text.contains("is playing") and not h.cpu_turn())
+
+
+## While a CPU plays: the person's Roll and Buy ignore real taps (dimmed, off), Menu opens (the CPU waits under it), and
+## a seat window opens that seat's card.
+func test_person_locked() -> void:
+	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [100, 100, 100, 100], 3, [5, 4, 1])
+	var roll_b: Control = h.btn.get("roll")
+	var off: bool = roll_b != null and roll_b.disabled and roll_b.get_meta("cpu_lock", false)
+	# a real tap where Roll is: the CPU's own roll is the only roll made (by the CPU, after its beat)
+	var log_before: int = h.log.entries.size()
+	await finger(roll_b.get_global_rect().get_center())
+	var rolled_by_tap: bool = h.log.entries.size() != log_before and h.s.turn == 0 and h.cpu_play.phase == "open"
+	check("Locked: Roll is off and dimmed while a CPU plays (%s), and a real tap on it rolls nothing for the person (%s)" % [str(off), str(not rolled_by_tap)],
+		off and not rolled_by_tap)
+	# the Menu: a real tap opens it, and the CPU waits under it
+	await _until(func(): return h.cpu_play.phase == "landed" or h.cpu_play.phase == "swap" or h.cpu_play.phase == "ability" or h.cpu_play.phase == "buy", 5.0)
+	await finger(centre("menu"))
+	var menu_up: bool = h.game_menu.visible
+	var phase_then: String = h.cpu_play.phase
+	var steps_then: int = h.cpu_play.steps
+	await _until(func(): return false, 3.0)
+	check("Locked: the Menu opens with a real tap (%s) and the CPU waits under it for 3 s (steps %d to %d)" % [str(menu_up), steps_then, h.cpu_play.steps],
+		menu_up and h.cpu_play.steps == steps_then and h.cpu_play.phase == phase_then)
+	await finger(centre("menu_close"))
+	# a seat window: its card
+	await finger(centre("sin2"))
+	var card_up: bool = h.seat_card.visible and h.seat_show == 2
+	check("Locked: a real tap on Player 3's window opens their seat card while a CPU plays (%s)" % str(card_up), card_up)
+	h.seat_card.visible = false
+	h._refresh()
+	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
+	check("Locked: the CPU's turn went on once the cards closed (%.2f s)" % took, took >= 0.0)
+
+
+## A person's Strike on a CPU: the CPU answers at once (game/cpu.gd's choice), no choice card.
+func test_person_strikes_cpu() -> void:
+	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [300, 400, 200, 100], 0, [4, 4, 1])
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	var want: String = Cpu.choice(h.s, 1, "strike", Cpu.bot())
+	h._on_ability("strike", 0)
+	h._on_target(1)
+	check("Person's Strike on a CPU: answered at once (%s, as game/cpu.gd chooses: %s), no choice card (%s)" % [str(h.log.entries[-1].get("text", "")), want, str(h.person_choosing())],
+		h.act.is_empty() and not h.person_choosing() and str(h.log.entries[-1].get("text", "")).contains("lose" if want == "points" else "lent"))
+
+
+## A CPU's moments at half length, a hit on the person at full: Gluttony (a CPU) Bites the leader, a CPU (Player 2),
+## then in a second table the person (Player 4) (an Aura takes no points: no hit moment). The hit's tweens run at CPU_MOMENT_SPEED (2) and 1, and the hit lasts about
+## half as long on the game's clock (from the Aura to the table quiet again).
+func test_cpu_moments() -> void:
+	var got := []
+	for target in [1, 3]:
+		var pts := [200, 250, 250, 250]
+		pts[target] = 400
+		await _cpu_table(["gluttony", "pride", "sloth", "envy"], pts, 3, [5, 4, 1])
+		h.animate = true
+		h._refresh()
+		await _until(func(): return h.flash_line != "", 10.0)
+		var speeds := {}
+		for tw in h.skip_tweens:
+			if tw != null and tw.is_valid():
+				speeds[float(tw.get_meta("speed", 1.0))] = true
+		var took: float = await _until(func(): return not h.moment_busy(), 10.0, 1.0 / 60.0)
+		got.append([target, speeds.keys(), took])
+	print("cpu_screen_test: hit on a CPU %.2f s, on the person %.2f s (game time, from the Bite to quiet)" % [got[0][2], got[1][2]])
+	check("CPU moments: a CPU's hit on a CPU runs at speed %s for %.2f s, on the person at %s for %.2f s (about half: %.2f)" % [str(got[0][1]), got[0][2], str(got[1][1]), got[1][2], got[0][2] / maxf(0.01, got[1][2])],
+		got[0][1] == [2.0] and got[1][1] == [1.0] and got[0][2] > 0.0 and absf(got[0][2] / got[1][2] - 0.5) < 0.1)
+
+
+## A match with CPU seats is not saved (until Stage 13d): after a turn and on the background save no file is written;
+## Return to main menu asks first and then ends it.
+func test_cpu_unsaved() -> void:
+	var path_was: String = MatchSave.path
+	MatchSave.path = "user://cpu_screen_test_match.json"
+	MatchSave.clear()
+	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [100, 100, 100, 100], 0, [5, 4, 1])
+	h.saves = true
+	tap("roll")
+	if can_tap("settle"):
+		tap("settle")
+	tap("pass")
+	h.save_now()
+	check("CPU match: not saved after a turn or by the background save (file there: %s)" % str(MatchSave.exists()), not MatchSave.exists())
+	h.return_to_main()
+	var asked: bool = h.confirm_card.visible and not h.main_menu.visible
+	tap("confirm_yes")
+	check("CPU match: Return to main menu asks first (%s), then ends it (main menu %s, no CPU seats %s, no save %s)" % [str(asked), str(h.main_menu.visible), str(h.cpu_seats.is_empty()), str(not MatchSave.exists())],
+		asked and h.main_menu.visible and h.cpu_seats.is_empty() and not MatchSave.exists())
+	MatchSave.path = path_was
+
+
+## One whole 1-person, 3-CPU match: the test plays the person with game/cpu.gd through the screen's handlers (taps on
+## Roll, Settle and End turn); the CPUs play themselves. It ends with a winner, every move in the log, and a CPU turn's
+## game time is kept for the evidence table.
+func test_whole_match() -> void:
+	await screen(null, 7, false, ["wrath", "lust", "gluttony", "envy"])
+	TableScreen.rules_over = {}
+	h.start_cpu_match([0])
+	views = []
+	var times: Array = []   # game seconds per CPU turn
+	var t0 := 0.0
+	var clock := 0.0
+	var cpu_was := false
+	var guard := 0
+	while h.s.phase != Rules.OVER and guard < 400:
+		guard += 1
+		if h.cpu_turn():
+			var seat: int = h.s.turn
+			var tc: int = h.s.turn_count
+			var took: float = await _until(func(): return h.s.turn_count != tc or h.s.phase == Rules.OVER or h.person_choosing(), 60.0)
+			if h.person_choosing():
+				var t: int = int(h.act.args.target)
+				tap("choose_points" if Cpu.choice(h.s, t, h.act.key, Cpu.bot()) == "points" else "choose_die")
+				var more: float = await _until(func(): return h.s.turn_count != tc or h.s.phase == Rules.OVER, 60.0)
+				took += maxf(0.0, more)
+			times.append(took)
+		else:
+			await _person_turn()
+	check("Whole match: ended (round %d, %d moves in the log), winner Player %d, or a draw %s; no pass page (views %s)" % [h.s.round_number, h.log.entries.size(), h.s.winner + 1, str(h.s.draw), str(views)],
+		h.s.phase == Rules.OVER and (h.s.winner >= 0 or not h.s.draw.is_empty()) and not views.has("handover"))
+	var avg: float = times.reduce(func(a, b): return a + b, 0.0) / maxf(1.0, times.size())
+	print("cpu_screen_test: CPU turns %d, average %.2f s of game time, longest %.2f s" % [times.size(), avg, times.max() if not times.is_empty() else 0.0])
+	check("Whole match: every CPU turn ended (%d turns, average %.2f s)" % [times.size(), avg], times.size() > 10 and not times.has(-1.0))
+	var rolls: int = _log_lines().filter(func(l): return l.contains(" rolled ")).size()
+	check("Whole match: every turn's roll is in the log (%d rolls, %d turns)" % [rolls, h.s.turn_count + 1], rolls == h.s.turn_count + 1)
+	TableScreen.rules_over = {"abilities_round": 1}
+
+
+## The person's turn played by game/cpu.gd through the screen: Roll, Lust's swap or Settle, the ability, the buy, End turn.
+func _person_turn() -> void:
+	var s = h.s
+	var me: int = s.turn
+	var pre: Array = h.cpu_play._plan(func(b): Cpu.before_roll(s, b))
+	if not pre.is_empty():
+		h._on_ability(pre[0], me)
+	tap("roll")
+	await _until(func(): return not h.moment_busy(), 10.0)
+	if s.phase == Rules.SWAP:
+		var w: Array = h.cpu_play._plan(func(b): Cpu.whisper(s, b))
+		if w.is_empty():
+			tap("settle")
+		else:
+			h._on_ability("whisper", me)
+			h._on_target(int(w[1].target))
+	if s.phase == Rules.OVER:
+		return
+	var g: Array = h.cpu_play._plan(func(b): Cpu.gambit(s, b))
+	if not g.is_empty():
+		h._on_ability(g[0], me)
+		if g[0] == "grasp" and not h.act.get("args", {}).has("key"):
+			h._on_grasp_key(str(g[1].key))
+		if not h.act.is_empty():
+			if g[1].has("target"):
+				h._on_target(int(g[1].target))
+			else:
+				h._on_confirm()
+		await _until(func(): return not h.moment_busy(), 10.0)
+	if Cpu.wants_buy(s, Cpu.bot()):
+		h._on_buy()
+	tap("pass")

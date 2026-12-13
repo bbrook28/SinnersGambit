@@ -26,6 +26,8 @@ const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: the hidde
 const MatchSave = preload("res://ui/match_save.gd")   # Stage 10b part 2: the match saved and resumed
 const State = preload("res://game/state.gd")
 const Practice = preload("res://ui/practice.gd")   # Stage 10e: the practice match (the tutorial), over this screen
+const CpuPlay = preload("res://ui/cpu_play.gd")     # Stage 13b: a CPU seat's turn, played through this screen's handlers
+const Cpu = preload("res://game/cpu.gd")            # Stage 13b: a CPU's answer to a person's Strike or Cut a Deal
 ## The home screen's sounds, and since Stage 8 the table's (the roll, each landing, the score's ticks, Purgatory's hit).
 ## Dice poker's files, used as placeholders: listed for replacement before 1.0 in docs/standing-requirements.md (Ben,
 ## 2026-11-30).
@@ -265,6 +267,9 @@ const HOWTO := [
 ## of every moment is here, so the CPU work can shorten a CPU's moments without touching the moments' code. Seconds from
 ## the moment's start. The values before 12c are in each comment ("was"). build/main_screen/stage12c/timing_table.md.
 @export_subgroup("Moments")
+## Stage 13b (decided before 13a): a CPU's moments run at about half length: on a CPU's turn every moment's tween
+## (_skippable) runs this many times as fast; the person's own moments and any hit on a person at full length.
+@export var CPU_MOMENT_SPEED := 2.0
 @export var MOMENT_PUNCH_SCALE := 1.15   # a moment's one punch: its word (or the hit's amount) lands this much larger and comes back
 @export var MOMENT_PUNCH_S := 0.2        # ... over this long (Reduce Motion: none)
 @export var AWAKEN_NAME_AT := 0.15    # the awakening: the Sin's name starts to come in (was 0.3) ...
@@ -456,6 +461,9 @@ var confirm_from_menu := false  # the confirm card was asked from the Menu (Canc
 var confirm_no_then: Callable   # the confirm card's second button, when it does more than close the card
 var play_then := ""             # Play's throw ends in: "" the setup page, "continue" the saved match (Stage 10b3), "practice" (Stage 10e)
 var practice = null             # Stage 10e: the practice match over this screen (ui/practice.gd), or null
+var cpu_seats: Array = []       # Stage 13b: the seats CPUs play in the match here (kept by Restart; start_cpu_match sets it, to_main_menu empties it)
+var cpu_play = null             # Stage 13b: the node that plays a CPU's turn (ui/cpu_play.gd), made by start_cpu_match
+var cpu_unsaved_said := false   # Stage 13b: "not saved" logged once a match
 ## Stage 10e: the tips in real matches (the storyboard's section 5): each shows once a phone, the first time its moment
 ## happens, as a strip over the hint line; saved under [prompts] in settings_path, one key a tip.
 const TIPS := ["roll", "buy", "awaken", "ability", "fall", "hit", "final"]
@@ -586,6 +594,10 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	var over: Dictionary = rules_over.duplicate()
 	over["seats"] = seats
 	s = Rules.new_match(Config.merged(over), rng, fixed)
+	for i in cpu_seats:
+		if i < s.seats.size():
+			s.seats[i].cpu = true   # Stage 13b: the CPUs keep their seats (Restart)
+	cpu_unsaved_said = false
 	fresh = true
 	panels = []
 	last_r = {}
@@ -645,6 +657,8 @@ func match_under_way() -> bool:
 func save_now() -> void:
 	if practice != null:
 		return   # Stage 10e: the practice keeps its own save (ui/practice.gd); a saved real match is never touched by it
+	if _cpu_unsaved():
+		return
 	if saves and match_under_way():
 		MatchSave.write(self)
 
@@ -1846,6 +1860,10 @@ func _ask_restart() -> void:
 ## own Menu has Leave practice instead, a screen that does not save) ends the match as before (to_main_menu). A save
 ## that cannot be written is logged by MatchSave.write and the match is ended as before, never left half saved.
 func return_to_main() -> void:
+	if not cpu_seats.is_empty() and match_under_way():
+		# Stage 13b: a match with CPU seats is not saved until Stage 13d: it ends, after the confirm this asked before 12i
+		_ask("Return to the main menu?", LEAVE, "Main menu", to_main_menu)
+		return
 	if saves and practice == null and match_under_way() and MatchSave.write(self):
 		new_match()
 		menu_back = true
@@ -1874,6 +1892,7 @@ func to_sin_selection() -> void:
 func to_main_menu() -> void:
 	save_clear()
 	_keep_log()
+	cpu_seats = []   # Stage 13b: the next match is people only until a CPU match is started again
 	new_match()
 	menu_back = true
 	main_menu.visible = true
@@ -2029,6 +2048,7 @@ func _on_pass() -> void:
 	act = {}
 	arrivals = []
 	var loans_before: Array = s.loans.duplicate()
+	var was: int = s.turn
 	if Rules.pass_turn(s):
 		returned = ""
 		for l in loans_before:
@@ -2051,6 +2071,10 @@ func _on_pass() -> void:
 			_keep_log()
 	if practice != null and view == "handover":
 		_on_ready()   # Stage 10e: the practice has no pass page: the next turn opens at once
+		return
+	if view == "handover" and (s.seats[was].cpu or s.seats[s.turn].cpu):
+		_on_ready()   # Stage 13b: the pass page only between two people; into or out of a CPU's turn the turn opens at once
+		save_now()
 		return
 	_refresh()
 	if s.phase == Rules.OVER:
@@ -2094,6 +2118,13 @@ func _grasp_options() -> Array:
 ## A window tapped: a target while an ability is armed; with nothing armed on the turn screen, the seat card (Stage 10d,
 ## Ben's card "Seat card on a portrait (Rec.)"); else the Sin's card.
 func _on_window(i: int) -> void:
+	if cpu_turn():
+		# Stage 13b: while a CPU plays, a window only opens that seat's card (the CPU waits while it is up)
+		if view == "turn" and s.phase != Rules.OVER and Sins.INFO.has(str(s.seats[i].sin)):
+			seat_show = i
+			seat_card.visible = true
+			_refresh()
+		return
 	var info := _arm_info(i)
 	if info.get("target", false):
 		_on_target(i)
@@ -2204,6 +2235,8 @@ func _on_target(i: int) -> void:
 		act.args["theirs"] = best[1]
 	elif k == "spark":
 		act.args["index"] = _spark_die(i)
+	elif (k == "strike" or k == "deal") and act.key == k and s.seats[i].cpu and not act.args.has("choice"):
+		act.args["choice"] = Cpu.choice(s, i, k, Cpu.bot())   # Stage 13b: a CPU answers a Strike or a Cut a Deal at once
 	_step()
 
 
@@ -2213,6 +2246,8 @@ func _on_choice(c: String) -> void:
 
 
 func _on_die(seat: int, index: int) -> void:
+	if cpu_turn():
+		return   # Stage 13b: a die is not a person's to tap while a CPU plays
 	var a: Dictionary = act.args
 	match act_key():
 		"spark", "glance":
@@ -2740,7 +2775,7 @@ func _show_points(i: int, to: int) -> void:
 		# Stage 11d3, the hit: the plate counts down over HIT_COUNT_S in red, then bone
 		lbl.modulate = Color(1.0, 0.36, 0.34)
 		lbl.text = str(from)
-		var th := _skippable(lbl.create_tween())
+		var th := _skippable(lbl.create_tween(), not s.seats[i].cpu)   # Stage 13b: a hit on a person at full length
 		th.tween_interval(HIT_COUNT_AT)   # Stage 12c: a beat after the glow and the change (was at once)
 		th.tween_method(func(v: float): lbl.text = str(int(round(v))), float(from), float(to), HIT_COUNT_S)
 		th.tween_property(lbl, "modulate", Color.WHITE, 0.1)
@@ -5462,6 +5497,8 @@ func _page_turn() -> void:
 	card_up = felt_card != null or card != null
 	if card_up:
 		_card_block()
+	if cpu_turn() and not person_choosing():
+		_cpu_dim(card_layer)   # Stage 13b: a CPU's target card, Hubris card or Confirm is its own: dimmed, off
 	# the tokens and the bottom button
 	buttons = Control.new()
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5475,7 +5512,10 @@ func _page_turn() -> void:
 	# Stage 12f: with a card up its own buttons are the ones to press: the bottom button's place stays empty and the
 	# tokens are drawn dimmed and switched off
 	var bottom: Control = null if card_up else _bottom_v2()
-	if card_up:
+	var cpu_lock: bool = cpu_turn()
+	if bottom != null and cpu_lock:
+		_cpu_dim(bottom)   # Stage 13b: the person's buttons, dimmed and off while a CPU plays
+	if card_up or cpu_lock:
 		for b in token_row.get_children():
 			if b is Control:
 				if b is BaseButton:
@@ -5502,6 +5542,8 @@ func _page_turn() -> void:
 		hint_override = ""
 	if practice != null and practice.hint() != "":
 		title.text = practice.hint()   # Stage 10e: "Tap to speed up." while a rival plays
+	if cpu_turn() and flash_line == "" and card_hint == "":
+		title.text = cpu_words(s.turn) + "."   # Stage 13b: "Wrath is playing." (what an ability did shows as for anyone)
 	_hint_two_lines()
 	pt_on = false
 	for f in later:
@@ -6516,7 +6558,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	var words := ""
 	var col := BONE
 	var other_armed: bool = not act.is_empty() and not (act.key == "spark" and act.by == i)
-	if p.sin == "wrath" and i != s.turn and not info.get("choose", false) and not other_armed:
+	if p.sin == "wrath" and not p.cpu and i != s.turn and not info.get("choose", false) and not other_armed:   # Stage 13b: a CPU Wrath does not Spark out of turn (Stage 13c)
 		var why := Rules.block(s, "spark", {"by": i})
 		var armed_here: bool = not act.is_empty() and act.key == "spark" and act.by == i
 		if why == "" or armed_here:
@@ -6584,6 +6626,8 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			words = "Your turn" if words == "" else words
 			if practice != null and words == "Your turn":
 				words = practice.turn_words(i)   # Stage 10e: a rival's turn says "Sloth is playing"
+			elif p.cpu and words == "Your turn":
+				words = cpu_words(i)   # Stage 13b: a CPU's turn has no "Your turn" ribbon; its strip says who plays
 			col = SEAT_COLORS[i]
 			if words == "Your turn":
 				# Stage 12g (Ben's card after 12e, "'Your turn', Garamond 16 (Rec.)"): the words are the ribbon under the
@@ -8180,7 +8224,9 @@ func _card_block() -> void:
 	var bl := _CardBlock.new()
 	bl.name = "card_block"
 	bl.set_meta("card_block", true)
-	bl.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Stage 13b: under a CPU's own card the seat windows stay live for the seat card; ui/cpu_play.gd takes every other
+	# tap there (and the card's own buttons are off, _cpu_dim)
+	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE if cpu_turn() and not person_choosing() else Control.MOUSE_FILTER_STOP
 	bl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	if help_btn != null and is_instance_valid(help_btn):
 		bl.hole = Rect2(help_btn.position, help_btn.size)   # the Menu: on the controls layer, which has the same origin
@@ -11276,13 +11322,14 @@ func notes_in_view() -> int:
 func _drive(host: Node, secs: float, f: Callable, delay := 0.0) -> Tween:
 	var tw := host.create_tween()
 	moment_tweens.append(tw)   # Stage 10e: moment_busy
-	skip_tweens.append(tw)     # Stage 12c: a tap skips it
+	_skippable(tw, moment_full)   # Stage 12c: a tap skips it (Stage 13b: and a CPU's runs at CPU_MOMENT_SPEED)
 	if delay > 0.0:
 		tw.tween_interval(delay)
 	tw.tween_method(f, 0.0, secs, secs)
 	return tw
 
 
+var moment_full := false        # Stage 13b: the moment being started runs at full length on a CPU's turn too (a hit on a person: _hit_start)
 var moment_tweens: Array = []   # Stage 10e: the tweens of the moments and the Master now playing (moment_busy)
 var skip_tweens: Array = []     # Stage 12c: every tween a tap skips (skip_moments): the moments', the Master's, Purgatory's
 var skipping := false           # Stage 12c: skip_moments is ending them: a shake or an ember started now ends at once
@@ -11290,8 +11337,14 @@ var skips := 0                  # Stage 12c: taps that skipped a moment (the tes
 
 
 ## Stage 12c: a tween a tap skips (skip_moments). Returns it.
-func _skippable(tw: Tween) -> Tween:
+func _skippable(tw: Tween, full := false) -> Tween:
 	skip_tweens.append(tw)
+	# Stage 13b (decided before 13a: a CPU's moments at about half length, the person's own and any CPU hit on a person
+	# at full length): every moment's tween comes through here (_drive and the Master's, Purgatory's and the hit's own),
+	# so its speed is set once, here. Tween.speed_scale is honored by the tests' custom_step too.
+	var k: float = CPU_MOMENT_SPEED if cpu_turn() and not full else 1.0
+	tw.set_speed_scale(k)
+	tw.set_meta("speed", k)   # Tween has no getter for it: the tests read this
 	return tw
 
 
@@ -11355,6 +11408,71 @@ func moment_busy() -> bool:
 			live.append(tw)
 	moment_tweens = live
 	return not live.is_empty()
+
+
+# ---- Stage 13b: CPU seats (ui/cpu_play.gd plays their turns; game/cpu.gd decides)
+
+## A CPU's turn is on the table (the match not over).
+func cpu_turn() -> bool:
+	return s != null and s.phase != Rules.OVER and s.turn < s.seats.size() and s.seats[s.turn].cpu
+
+
+## Who is playing a CPU's turn, as the practice's turn_words says it: "Wrath is playing".
+func cpu_words(i: int) -> String:
+	return "%s is playing" % sin_name(i)
+
+
+## A person is choosing their answer to a Strike or a Cut a Deal (the choice card is theirs to tap, a CPU's turn or not).
+func person_choosing() -> bool:
+	if act.is_empty() or not (act.key == "strike" or act.key == "deal") or not act.args.has("target"):
+		return false
+	return not s.seats[int(act.args.target)].cpu and not act.args.has("choice")
+
+
+## Stage 13b: while a CPU plays, the person's buttons under n are drawn dimmed (as under a card, CARD_UNDER_DIM) and
+## switched off; ui/cpu_play.gd also takes the taps there (to speed the turn up).
+func _cpu_dim(n: Node) -> void:
+	var all: Array = n.find_children("*", "BaseButton", true, false)
+	if n is BaseButton:
+		all.append(n)
+	for b in all:
+		b.disabled = true
+		b.set_meta("cpu_lock", true)
+	if n is Control and n.modulate.a > 0.5:
+		n.modulate.a = CARD_UNDER_DIM
+
+
+## Stage 13b: a match with CPU seats is not saved until Stage 13d (saving a seat's kind, resuming on a CPU's turn): the
+## turn save and the background save skip it, and say so once a match in the log.
+func _cpu_unsaved() -> bool:
+	if s == null or not s.seats.any(func(p): return p.cpu):
+		return false
+	if not cpu_unsaved_said:
+		cpu_unsaved_said = true
+		print("table: a match with CPU seats is not saved (until Stage 13d)")
+	return true
+
+
+## Stage 13b: a 4-seat match where CPUs play every seat but humans (seat numbers from 0), the Sins dealt at random (a
+## test's fixed Sins, sins, seat by seat), on its first turn with no pass page. Until setup (Stage 13d) only the tests
+## and the evidence tools start one (tools: cpu=1).
+func start_cpu_match(humans: Array = [0]) -> void:
+	if practice != null:
+		return
+	seats = 4
+	cpu_seats = []
+	for i in seats:
+		if not humans.has(i):
+			cpu_seats.append(i)
+	new_match([], false)
+	for c in [main_menu, rules_page, howto, game_menu, confirm_card, log_card]:
+		c.visible = false
+	if cpu_play == null:
+		cpu_play = CpuPlay.new(self)
+		add_child(cpu_play)
+		_bleed(cpu_play)
+		move_child(cpu_play, view_root.get_index() + 1)   # over the table, under every card (as the practice)
+	_on_ready()
 
 
 # ---- Stage 10e: the practice match (ui/practice.gd) and the tips
@@ -11999,7 +12117,10 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 		glow.a = 0.0
 	else:
 		update.call(0.0)
-	_drive(moment_layer, hit_length(), update, delay).tween_callback(func():
+	moment_full = not s.seats[i].cpu   # Stage 13b: a hit on a person runs at full length, a CPU's turn or not
+	var hit_tw := _drive(moment_layer, hit_length(), update, delay)
+	moment_full = false
+	hit_tw.tween_callback(func():
 		if is_instance_valid(amount):
 			amount.modulate.a = 0.0)   # its end state exactly (the fade's last step can leave a trace of it)
 
@@ -12105,7 +12226,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	_master_rise(m, at + CROSS_MASTER_AT, false)
 	var tws := m.create_tween()
 	moment_tweens.append(tws)   # Stage 10e: the practice waits for the Master (moment_busy)
-	skip_tweens.append(tws)
+	_skippable(tws)
 	tws.tween_interval(at + CROSS_OUT_AT)
 	_master_sink_on(tws, m, false)
 	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
@@ -12457,7 +12578,7 @@ func _master_rise(m: Control, at: float, smoke := true) -> void:
 	m.back = 0.0 if reduce_motion else 1.0 - MASTER_ENTER_SCALE
 	var tw := m.create_tween()
 	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
-	skip_tweens.append(tw)
+	_skippable(tw)
 	tw.tween_interval(at)
 	tw.tween_property(m, "rise", 1.0, MASTER_RISE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if not reduce_motion:
@@ -12474,7 +12595,7 @@ func _master_laugh(m: Control, at: float) -> void:
 	_skippable(_after(at, func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB)))
 	var tw := m.create_tween()
 	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
-	skip_tweens.append(tw)
+	_skippable(tw)
 	tw.tween_interval(at)
 	var moves: bool = not reduce_motion
 	tw.tween_method(func(v: float):
@@ -12566,7 +12687,7 @@ func _master_free(m: Control) -> void:
 			_dice_fx("snuff", 0, 0.05, START_DB - 6.0)))
 	var tw := m.create_tween()
 	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
-	skip_tweens.append(tw)
+	_skippable(tw)
 	tw.tween_interval(land)
 	tw.tween_property(m, "flash", 1.0, 0.06)
 	if not reduce_motion:
@@ -12583,12 +12704,12 @@ func _master_free(m: Control) -> void:
 	m.hold = 1.0
 	var twn := m.create_tween()
 	moment_tweens.append(twn)   # the practice waits for it too (moment_busy)
-	skip_tweens.append(twn)
+	_skippable(twn)
 	twn.tween_interval(release + ESCAPE_S)
 	twn.tween_property(m, "hold", 0.0, NOTICE_IN)
 	var tw2 := m.create_tween()
 	moment_tweens.append(tw2)   # Stage 10e: the practice waits for the Master (moment_busy)
-	skip_tweens.append(tw2)
+	_skippable(tw2)
 	tw2.tween_interval(release)
 	_master_sink_on(tw2, m, false)   # Stage 11d3c: no wisp over the escape's FREE and the number
 	var held: Control = own_win.get_meta("held") if own_win != null and own_win.has_meta("held") else null
