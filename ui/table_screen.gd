@@ -2169,7 +2169,11 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 	for i in keep_flash:
 		flash[i] = keep_flash[i] if not flash.has(i) else str(flash[i]) + " · " + str(keep_flash[i])
 	var line: String = result_line(r, k) if not r.is_empty() else event
-	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0:
+	# Stage 12h (Ben's card after 12g, "Drop 'It cost 30.' (Rec.)"): Aura on an armed Pride names its gain and what
+	# Superiority took, and with the cost it ran to three lines in the hint's strip; the ledger keeps the cost. Of every
+	# paid ability's line with Superiority, only this one was over two lines (scratch/stage12h/hint_lines.gd).
+	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
+	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
 		line += " It cost %d." % Sins.cost(s.cfg, key)
 	if by != s.turn:
 		line = "%s: %s" % [seat_name(by), line]
@@ -4612,7 +4616,7 @@ const BAR_ARROW_GAP := 4.0        # the › at least this far from the total's i
 const HINT_PAD := 10.0           # Stage 12g: the hint's words this far in from its strip's sides (12e option B)
 ## The most rounded rectangles or painted pieces a 4-player turn screen may draw (docs/layout-v2.md, "Boxes"): 27 since
 ## Stage 11d2b; about 33 for the framed board (Ben, Stage 12g). tests/table_review_test.gd and table_stage9_11_test.gd hold to it.
-const BOX_LIMIT := 33
+const BOX_LIMIT := 36
 const HINT_HEAD_IN := 4.0        # ... and, under FREE ATTACKS, the head this far down and the line this far up (clear of the rim)
 ## The tight table (the SE's; not a supported size): the same bar, shorter (its number is SCORE_TIGHT, 40)
 const BAR_VALUE_TIGHT := 44.0
@@ -6515,8 +6519,7 @@ func _table_v2(i: int) -> Control:
 	master_rise = null
 	var mk := _master_kind(i)
 	if mk != "":
-		master_rise = _master_node(mk)
-		_put(t, master_rise, _master_rect())   # first on the felt: every word on the table is drawn over him
+		master_rise = _master_node(mk)   # put into the score bar once it is made (_put_master)
 	# no name line since Stage 11d2 (the lit window and the strip's "Your turn" say whose turn it is)
 	# Stage 12g: the score bar (_score_bar): POT, THIS TURN (the turn's total change after the roll, Stage 11a's "The
 	# turn's total change (Rec.)"; before it, POINTS and the player's points) and TOTAL with its › (it opens the ledger
@@ -6538,6 +6541,8 @@ func _table_v2(i: int) -> Control:
 	var with_total: bool = rolled and not p.purgatory
 	var tappable: bool = with_total and i == s.turn and act.is_empty() and not felt_target
 	var score: Label = _score_bar(t, big, line, rolled, p.purgatory, tappable)
+	if master_rise != null:
+		_put_master(master_rise)
 	if with_total and i == s.turn:
 		# a change after the roll (Feast, a die bought, an ability's cost or gain) counts from what was shown to the new
 		# total change, as it happens (Stage 11a); the roll's own count is _count_score's (the turn's first showing here)
@@ -6573,8 +6578,8 @@ func _table_v2(i: int) -> Control:
 	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and the line under it fade as he rises
 	# and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in front of
 	# him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still and
-	# headless he is not on the table at all. Stage 12g: the number and the total are the bar's; he stands in the band
-	# under it (_master_rect), so they fade as Ben's card says although he no longer stands behind them.
+	# headless he is not on the table at all. Stage 12g: the number and the total are the bar's; since Stage 12h he stands
+	# behind them again, over the bar's wood (_master_rect, _put_master), and POT stays.
 	if master_rise != null:
 		master_rise.hides = [score] + _total_words()
 		master_rise.pose()
@@ -11369,7 +11374,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	var m: Control = _master_node("cross")
 	m.eye_col = CROSS_EYE_COL
 	m.rise = 0.0
-	_put(table_node, m, _master_rect())
+	_put(table_node, m, _master_rect(false))
 	# first on the felt, over its fill: the words are drawn over him (Stage 11d3c: 11d3 put him under the fill, unseen)
 	table_node.move_child(m, _felt_fill_index() + 1)
 	m.hides = [score_label] + _total_words()
@@ -11668,22 +11673,40 @@ func _master_kind(i: int) -> String:
 
 
 ## His rect on the table (points, from the table's top-left): standing on the floor at the dice's top (MASTER_GAP_PT
-## clear), as wide as MASTER_W of the felt at most, at his cut's shape. Stage 12g: he stands in the band, his head
-## MASTER_GAP_PT under the score bar's foot (he crossed the old number and stood beside the pot's dish until then); he
-## crosses PURGATORY (docs/layout-v2.md, the band rule as Stage 8b changed it), never the bar or the dice.
-func _master_rect() -> Rect2:
+## clear), as wide as MASTER_W of the felt at most, at his cut's shape, centered on the felt. Stage 12h (Ben's card after
+## 12g, "Behind the bar (Rec.)"): in Purgatory he stands from the score bar's top down to the dice, about his size before
+## the bar came (12f), drawn over the bar's wood and under its words (_put_master); PURGATORY stays in front of him.
+## Where MASTER_W of the felt is reached before the bar's top (the iPhone and the Max), he is that wide and his top is
+## lower: he stands on the floor, never higher than the bar's top.
+## over_bar false (crossing 1000, which is drawn under the bar): he stands in the band, his head MASTER_GAP_PT under the
+## bar's foot, as in Stage 12g.
+func _master_rect(over_bar := true) -> Rect2:
 	var bw: float = float(_MasterRise.BUST.get_width())
 	var aspect: float = bw / float(_MasterRise.BUST.get_height())
 	var floor_y: float = lay.t_dice.position.y - MASTER_GAP_PT
 	var x0: float = lay.t_dice.position.x
 	var iw: float = lay.t_dice.size.x
-	var top: float = (lay.t_mid as Rect2).position.y + MASTER_GAP_PT
+	var top: float = (lay.t_bar as Rect2).position.y if over_bar else (lay.t_mid as Rect2).position.y + MASTER_GAP_PT
 	var w: float = minf(iw * MASTER_W, (floor_y - top) * aspect)
 	if w <= 20.0:
-		push_error("the Master: no room in the band between the score bar and the dice")
+		push_error("the Master: no room on the felt between the score bar and the dice")
 		return Rect2(x0, floor_y, iw, 0.0)
 	var h: float = w / aspect
 	return Rect2(x0 + (iw - w) / 2.0, floor_y - h, w, h)
+
+
+## Stage 12h: the Purgatory Master goes into the score bar as its first child, so the bar's wood is under him and its
+## words (POT, and THIS TURN and TOTAL, which fade while he is up: _MasterRise.hides) and hairlines are over him; every
+## node put on the table after the bar (PURGATORY, the dice, the cards) is over him too.
+func _put_master(m: Control) -> void:
+	var bar: Control = score_bar
+	if bar == null or not is_instance_valid(bar):
+		push_error("the Master: no score bar to stand behind; he is put on the felt")
+		_put(table_node, m, _master_rect())
+		return
+	var r: Rect2 = _master_rect()
+	_put(bar, m, Rect2(r.position - (lay.t_bar as Rect2).position, r.size))
+	bar.move_child(m, 0)
 
 
 func _master_node(kind: String) -> Control:

@@ -1018,20 +1018,20 @@ func test_stage8b() -> void:
 	tap("ready")
 	tap("roll")
 	var m: Control = h.master_rise
-	check("8b fall: he is on the table for the fall, on the felt under the score bar, not yet out of the dark (%s, rise %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), m.rise if m != null else -1.0],
-		m != null and m.get_meta("kind", "") == "fall" and m.rise == 0.0 and m.get_parent() == h.table_node and m.get_index() < h.score_bar.get_index() and m.get_index() < h.banner.get_index())
-	# his rect: on the floor MASTER_GAP_PT above the dice, his drawn shape under the score bar's foot (Stage 12g: the dish's
-	# until then; the bar's POT section is the pot)
+	# Stage 12h (Ben's card after 12g, "Behind the bar (Rec.)"): he is the score bar's first child: over its wood, under its
+	# words; PURGATORY (the banner, put on the table after the bar) is over him
+	check("8b fall: he is on the table for the fall, in the score bar under its words, not yet out of the dark (%s, rise %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), m.rise if m != null else -1.0],
+		m != null and m.get_meta("kind", "") == "fall" and m.rise == 0.0 and m.get_parent() == h.score_bar and m.get_index() == 0 and h.score_bar.get_index() < h.banner.get_index())
+	# his rect: on the floor MASTER_GAP_PT above the dice, his rect's top at the score bar's top or, where
+	# MASTER_W of the felt is reached first (the iPhone: 255 of 278 wide, 158 of 213 tall), lower; centered on the felt
 	var r: Rect2 = h._master_rect()
 	var gap: float = h.MASTER_GAP_PT
-	var pot: Rect2 = (h.lay.t_bar as Rect2).grow(gap)
-	var tops: PackedFloat32Array = m.tops()
-	var bw: float = float(m.BUST.get_width())
-	var hi := 1.0
-	for c in range(clampi(int((pot.position.x - r.position.x) / r.size.x * bw), 0, int(bw) - 1), clampi(int(ceil((pot.end.x - r.position.x) / r.size.x * bw)), 0, int(bw) - 1) + 1):
-		hi = minf(hi, tops[c])
-	check("8b his rect: standing %.1f pt above the dice's row, his drawn shape %.1f pt under the score bar's foot (gap %.0f), at most MASTER_W of the felt (%.0f of %.0f)" % [h.lay.t_dice.position.y - r.end.y, r.position.y + hi * r.size.y - pot.end.y + gap, gap, r.size.x, h.lay.t_dice.size.x],
-		absf(h.lay.t_dice.position.y - r.end.y - gap) < 0.01 and r.position.y + hi * r.size.y >= pot.end.y - 0.01 and r.size.x <= h.lay.t_dice.size.x * h.MASTER_W + 0.01 and r.position.y >= h.lay.t_pot.position.y)
+	var bar: Rect2 = h.lay.t_bar
+	var drawn: Rect2 = Rect2(m.get_global_rect().position / h.pt_k - h.table_node.get_global_rect().position / h.pt_k, m.size / h.pt_k)
+	check("8b his rect (%s pt): standing %.1f pt above the dice's row, his top at or under the bar's top (%.1f, bar %.1f), centered on the felt (%.2f), at most MASTER_W of it (%.0f of %.0f), drawn where it says (%s)" % [str(r), h.lay.t_dice.position.y - r.end.y, r.position.y, bar.position.y, r.get_center().x - h.lay.t_dice.get_center().x, r.size.x, h.lay.t_dice.size.x, str(drawn)],
+		absf(h.lay.t_dice.position.y - r.end.y - gap) < 0.01 and r.position.y >= bar.position.y - 0.01
+		and (absf(r.position.y - bar.position.y) < 0.01 or absf(r.size.x - h.lay.t_dice.size.x * h.MASTER_W) < 0.01) and absf(r.get_center().x - h.lay.t_dice.get_center().x) < 0.01
+		and r.size.x <= h.lay.t_dice.size.x * h.MASTER_W + 0.01 and drawn.position.distance_to(r.position) < 0.5)
 	var held: Control = h.own_win.get_meta("held") if h.own_win.has_meta("held") else null
 	var smp := await _sample_master(m, h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.3 + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)
 	var pos_same := true

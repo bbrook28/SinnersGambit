@@ -717,8 +717,10 @@ func test_abilities() -> void:
 	check("the attacker loses 20, and the line says so", h.event.contains("Lethargic Aura on Player 1") and h.event.contains("Superiority: Player 2 lost 20") and h.panels[1].points.text == str(400 + 120 + 40 - 30 + 10 - 20))   # 120 is under 150: Slow Drip +40 (Stage 11d1d)
 	check("the strip under the target says what the Aura did (%s)" % seat_text(0), seat_text(0).contains("Slowed") and h.s.seats[0].lethargic)
 	# Stage 11h part 3 (Ben's card "Name it (Rec.)"): the result line names Aura's own gain, as the card says ("You gain 10")
-	check("the result line names the gain, then what Superiority took and the cost (%s)" % h.flash_line,
-		h.flash_line == "Player 1's next roll: one die rolled twice, the lower kept. You gain 10. Superiority: 20 lost for targeting Player 1. It cost 30.")
+	# Stage 12h (Ben's card after 12g): no "It cost 30." here, so the hint keeps to two lines in its strip
+	check("the result line names the gain, then what Superiority took, without the cost (%s)" % h.flash_line,
+		h.flash_line == "Player 1's next roll: one die rolled twice, the lower kept. You gain 10. Superiority: 20 lost for targeting Player 1.")
+	check("... and it takes two lines in the hint's strip (%d)" % h.title.get_line_count(), h.title.get_line_count() <= 2)
 	h._clear_flash()
 	h._refresh()
 	check("then it shows Slowed (Aura's one word, Stage 7e B3), and is no longer Armed (%s)" % seat_text(0), seat_text(0).contains("Slowed") and not seat_text(0).contains("Lethargic") and not seat_text(0).contains("Armed"))

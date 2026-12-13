@@ -187,6 +187,9 @@ func test_stage10a() -> void:
 		off_first and says_off and on_now and saved and shape and in_corner)
 	var again = TableScreen.new()
 	again.rng = Faces.new([4])
+	# Stage 12h: the size the app gives it (ui/main.gd sets full-rect anchors before add_child); with none it was laid out
+	# at 0 wide, pt_k 0, which logged "a roomy table of 360.0 leaves dice of -inf" and "no outlines for PURGATORY's glyphs"
+	again.size = h.size
 	root.add_child(again)
 	await frames(2)
 	var kept: bool = again.perf.visible
