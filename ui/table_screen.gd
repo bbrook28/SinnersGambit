@@ -5616,6 +5616,7 @@ func _page_turn() -> void:
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.set_meta("hint", true)
+	_wrap_even(title, true)   # 0.38.0b fault 6: no lone last line ("Player 4.")
 	# Stage 12g (12e option B, "the hint alone"): the line sits in a framed strip, the kit's wood in a muted thin rim,
 	# its words 10 in from each side. The strip is the label's own stylebox, so it goes and comes with the line.
 	title.add_theme_stylebox_override("normal", Kit.style("inset_wood", Color.WHITE, Vector2(HINT_PAD * pt_k, 0),
@@ -5737,7 +5738,7 @@ func _page_turn() -> void:
 		cover.gui_input.connect(_on_reveal_tap)
 		if rev.is_empty():
 			_after(reveal_at, _reveal_now.bind(page_gen))
-	if free_said != "" and title.text == free_said:
+	if free_said != "" and title.text.replace("\u00A0", " ") == free_said:
 		_free_head()   # Stage 11d3: FREE ATTACKS over the hint's why
 	if turn_start_due:
 		turn_start_due = false
@@ -8683,11 +8684,15 @@ func _pb_text(words: String, col := BONE) -> Label:
 const WRAP_REF_K := 3.0
 const WRAP_MARGIN := 0.98
 const WRAP_LONE := 0.34
-func _wrap_even(l: Label) -> Label:
+## joins_only (the hint line, whose words the game and its tests read back): no newlines; a lone last line is fixed by
+## joining the words of its rebalanced last line with U+00A0, as no_widow does, and the phone breaks before them.
+func _wrap_even(l: Label, joins_only := false) -> Label:
+	l.set_meta("wrap_joins", joins_only)
 	l.set_meta("wrap_unit", pt_k if pt_on else size.x / float(LEVELS[level].u))   # pixels a point where it is made (as px)
 	l.set_meta("wrap_words", l.text)
 	l.set_meta("wrap_out", l.text)
 	l.resized.connect(_rebreak.bind(l))
+	l.minimum_size_changed.connect(_rebreak.bind(l))   # its text set again (the hint line is set after it is placed)
 	return l
 
 
@@ -8697,15 +8702,17 @@ func _rebreak(l: Label) -> void:
 	if l.text != str(l.get_meta("wrap_out")):
 		l.set_meta("wrap_words", l.text)   # set again by its maker
 	var unit: float = l.get_meta("wrap_unit")
+	var sb: StyleBox = l.get_theme_stylebox("normal")
+	var inner: float = l.size.x - (sb.get_minimum_size().x if sb != null else 0.0)   # inside its own frame (the hint's strip)
 	# the width in whole points: a label's pixels round its width by up to half a pixel, a few tenths of a point
-	var out: String = wrap_lines(str(l.get_meta("wrap_words")), l.get_theme_font("font"), l.get_theme_font_size("font_size") / unit, roundf(l.size.x / unit))
+	var out: String = wrap_lines(str(l.get_meta("wrap_words")), l.get_theme_font("font"), l.get_theme_font_size("font_size") / unit, roundf(inner / unit), bool(l.get_meta("wrap_joins", false)))
 	l.set_meta("wrap_out", out)
 	if out != l.text:
 		l.text = out
 
 
 ## The words broken into lines for a width of wpt points at size_pt, as _wrap_even decides them (see there).
-static func wrap_lines(words: String, f: Font, size_pt: float, wpt: float) -> String:
+static func wrap_lines(words: String, f: Font, size_pt: float, wpt: float, joins := false) -> String:
 	if f == null or wpt <= 0.0:
 		return words
 	var fs: int = maxi(1, int(round(size_pt * WRAP_REF_K)))
@@ -8732,7 +8739,11 @@ static func wrap_lines(words: String, f: Font, size_pt: float, wpt: float) -> St
 					if f.get_string_size(try[-1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x >= WRAP_LONE * wid:
 						lines = try
 						break
-		paras.append("\n".join(lines))
+			if joins:
+				# the phone breaks a joined text itself, and may fit one more word on a line than this 2% narrower room
+				# did: the last line's words are kept together, so none is left alone there
+				lines = [" ".join(lines.slice(0, lines.size() - 1)), str(lines[-1]).replace(" ", "\u00A0")]
+		paras.append((" " if joins else "\n").join(lines))
 	return "\n".join(paras)
 
 

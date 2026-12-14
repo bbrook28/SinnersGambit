@@ -138,7 +138,7 @@ func test_cpu_attack_on_person() -> void:
 	var seen := {"hint": ""}   # a lambda keeps its own copy of a local: the hint goes in a Dictionary
 	var took: float = await _until(func():
 		if h.flash_line != "" and seen.hint == "":
-			seen.hint = h.title.text
+			seen.hint = h.title.text.replace("\u00A0", " ")   # 0.38.0b: a two-line hint keeps its last line's words together with U+00A0
 		return h.s.turn == 1, 10.0)
 	var hint_after: String = seen.hint
 	check("CPU attack: Sloth's turn ended in %.2f s with Lethargic Aura on the person (slowed: %s); the hint showed '%s'" % [took, str(h.s.seats[3].lethargic), hint_after],

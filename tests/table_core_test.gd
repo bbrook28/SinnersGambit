@@ -2662,7 +2662,7 @@ func test_notes() -> void:
 	tap("set_notes")
 	var items: Array = TableScreen.notes_items(file)
 	var drawn: Array = h.notes_card.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("note"))   # Stage 12j: the sections are framed panels, the version line over them
-	var seen := " ".join(_seen(h.notes_card)).replace(" ", " ").replace("\u2011", "-")   # Stage 11a: each note's last two words are joined (no_widow)
+	var seen := " ".join(_seen(h.notes_card)).replace(" ", " ").replace("\u2011", "-").replace("\n", " ")   # Stage 11a: each note's last two words are joined (no_widow); 0.38.0b: body text is broken with newlines (_wrap_even)
 	var lost := []
 	for it in items:
 		for part in [str(it.get("lead", "")), str(it.words)]:

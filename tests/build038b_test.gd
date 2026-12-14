@@ -15,6 +15,7 @@ func _initialize() -> void:
 		test_feast_tag,
 		test_from_slot,
 		test_same_wraps,
+		test_lone_words,
 	])
 
 
@@ -419,4 +420,76 @@ func test_same_wraps() -> void:
 				if not t in got:
 					diff.append("-" + t)
 			check("038b same wraps: %s on %s as on the iPhone (%d labels; %s)" % [state, dev, got.size(), str(diff)], not got.is_empty() and diff.is_empty())
+	TableScreen.fake_device = ""
+
+
+## The lines a label draws, as the phone breaks them: [line count, its last line's width / its widest line's].
+func _last_share(l: Label) -> Array:
+	var f: Font = l.get_theme_font("font")
+	var fs: int = l.get_theme_font_size("font_size")
+	var sb: StyleBox = l.get_theme_stylebox("normal")
+	var tp := TextParagraph.new()
+	tp.add_string(l.text, f, fs)
+	tp.width = l.size.x - (sb.get_minimum_size().x if sb != null else 0.0)
+	tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	var n: int = tp.get_line_count()
+	var widest := 0.0
+	for i in n:
+		widest = maxf(widest, tp.get_line_size(i).x)
+	return [n, tp.get_line_size(n - 1).x / maxf(widest, 1.0)]
+
+
+func _no_lone(where: String, n: Node, dev: String) -> void:
+	for l in n.find_children("*", "Label", true, false):
+		if not l.is_visible_in_tree() or l.text.strip_edges() == "" or l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			continue
+		var got: Array = _last_share(l)
+		if got[0] >= 2:
+			check("038b no lone last line: %s on %s, '%s...' %d lines, the last %.0f%% of the widest" % [where, dev, l.text.replace("\n", " / ").left(50), got[0], got[1] * 100.0],
+				got[1] >= h.WRAP_LONE - 0.04)
+
+
+## Fault 6: no lone word on a last line: How to play's pages (2, 5 and 6 had one), every Sin's rules sheet ("leader."
+## on Wrath's), the ledger card's note ("nothing."), the hint's sentence after Bite on an armed Superiority ("Player 4."),
+## on every phone. A wrapped text's last line is at least about a third of its widest (WRAP_LONE).
+func test_lone_words() -> void:
+	for dev in PHONES:
+		await _phone(dev)
+		tap("ready")
+		tap("menu")
+		tap("menu_rules")
+		await frames()
+		for page in 12:
+			_no_lone("How to play page %d" % (page + 1), h.rules_page, dev)
+			if not can_tap("rules_next"):
+				break
+			tap("rules_next")
+			await frames()
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		tap("pick")
+		await frames()
+		for sn in ["wrath", "greed", "lust", "envy", "pride", "gluttony", "sloth"]:
+			h._on_pick(sn)
+			h._on_pick_rules()
+			await frames()
+			_no_lone("%s's rules sheet" % sn, h.pick_card, dev)
+			h._on_pick_rules_close()
+		await _phone(dev, ["wrath", "lust", "gluttony", "pride"], [4, 5, 1])
+		h.s.seats[0].points = 740
+		h.s.round_number = 3
+		tap("ready")
+		tap("roll")
+		tap("buy")
+		tap("ledger_open")
+		await frames()
+		_no_lone("the ledger card", h.ledger_card, dev)
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(["gluttony", "lust", "wrath", "pride"], 0, [6, 5, 4, 2, 1], [5, 3, 3, 5], func(): h.s.seats[3].armed = true)
+		tap("ready")
+		tap("roll")
+		tap("bite")
+		tap("target3")
+		await frames()
+		check("038b the hint after Bite on an armed Superiority on %s names the loss ('%s')" % [dev, h.title.text], "Superiority" in h.title.text)
+		_no_lone("the hint after Bite on an armed Superiority", h.title.get_parent(), dev)
 	TableScreen.fake_device = ""

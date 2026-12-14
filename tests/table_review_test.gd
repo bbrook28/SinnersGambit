@@ -275,7 +275,7 @@ func test_review_d() -> void:
 		for i in h.HOWTO.size():
 			await frames()
 			var lp := layout_problems()
-			if h.rules_words.text != h.HOWTO[i] or h.rules_count.text != "%d / %d" % [i + 1, h.HOWTO.size()] or not lp.is_empty():
+			if h.rules_words.text.replace("\n", " ") != h.HOWTO[i].replace("\n", " ") or h.rules_count.text != "%d / %d" % [i + 1, h.HOWTO.size()] or not lp.is_empty():
 				bad.append("%s card %d: '%s' %s %s" % [device, i + 1, h.rules_words.text.left(20), h.rules_count.text, "; ".join(lp.slice(0, 2))])
 			if i < h.HOWTO.size() - 1:
 				tap("rules_next")
