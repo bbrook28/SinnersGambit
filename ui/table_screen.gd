@@ -7076,10 +7076,19 @@ func _table_v2(i: int) -> Control:
 	var room: float = lay.t_dice.size.x
 	var gpt := 8.0
 	var dpt: float = lay.die
+	# 0.38.0b: a labeled slot (NEW, FROM Pn) is as wide as its words need with SLOT_PAD each side (_slot_form), so the
+	# row is sized with those widths, not count dice
+	var slot_words: Array = []
+	for k in p.bought:
+		slot_words.append("NEW")
+	for o in incoming:
+		slot_words.append("FROM\n%s" % tag_to(o).to_upper())
 	if count > 5:
 		gpt = 6.0
 		dpt = minf(dpt, floorf((room - (count - 1) * gpt) / float(count)))
-	elif count * dpt + (count - 1) * gpt > room + 0.01:
+	while dpt > 12.0 and _row_pt(count, dpt, gpt, slot_words) > room + 0.01:
+		dpt -= 1.0
+	if _row_pt(count, dpt, gpt, slot_words) > room + 0.01:
 		push_error("the table: %d dice of %.0f pt do not fit the felt's %.1f (_frames sizes the die so five fit)" % [count, dpt, room])
 	var d: int = px(dpt)
 	var flow := HBoxContainer.new()
@@ -7088,7 +7097,15 @@ func _table_v2(i: int) -> Control:
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flow.set_meta("dice_row", true)
 	# a row of smaller dice (six or more) keeps the row's foot, so its dice stay on the figure from the felt's bottom
-	_put(t, flow, Rect2(lay.t_dice.position + Vector2(0, lay.t_dice.size.y - dpt), Vector2(lay.t_dice.size.x, dpt)) if lay.roomy else lay.t_dice)
+	# 0.38.0b: a labeled slot taller than the dice (FROM over Pn in a row of eight or more places) raises the row's top;
+	# its foot stays, and every place stands on it (SHRINK_END below)
+	var row_h: float = dpt
+	for sw in slot_words:
+		row_h = maxf(row_h, _slot_form(sw, dpt).y)
+	var row_r: Rect2 = Rect2(lay.t_dice.position + Vector2(0, lay.t_dice.size.y - row_h), Vector2(lay.t_dice.size.x, row_h)) if lay.roomy else lay.t_dice
+	if not lay.roomy and row_h > dpt:
+		row_r = Rect2(row_r.position + Vector2(0, row_r.size.y / 2.0 + dpt / 2.0 - row_h), Vector2(row_r.size.x, row_h))
+	_put(t, flow, row_r)
 	var mine: Array = []
 	for l in s.loans:
 		if l.taker == i and l.get("rolled", false):
@@ -7169,7 +7186,7 @@ func _table_v2(i: int) -> Control:
 		dd.set_meta("arriving", o)
 		flow.add_child(dd)
 	for dd in flow.get_children():
-		dd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dd.size_flags_vertical = Control.SIZE_SHRINK_CENTER if row_h <= dpt else Control.SIZE_SHRINK_END
 	if gone_at >= faces.size() and gone_at >= 0:
 		var gap2 := Control.new()
 		gap2.custom_minimum_size = Vector2(d, d)
@@ -7350,12 +7367,47 @@ func _ink_span(font: Font, txt: String, size_px: int) -> Vector3:
 
 ## Dice with pips (v2): a scoring die (4 to 6) bone with dark pips; 1 to 3 outlined with muted pips; an unrolled die an
 ## empty outline; a die bought or arriving (face -1) a dashed outline with its label.
+## 0.38.0b: a labeled dashed slot's size in points at a die of dpt points, [width, height]: its words as given (FROM
+## over Pn, NEW) at 13, the type's floor, with SLOT_PAD clear each side and SLOT_PAD_Y above and below; as wide and as
+## tall as the die, or as the words need where that is more (only in a row of eight or more places).
+const SLOT_PAD := 5.0
+const SLOT_PAD_Y := 3.0
+func _slot_form(label: String, dpt: float) -> Vector2:
+	var w := 0.0
+	for ln in label.split("\n"):
+		w = maxf(w, _cinzel_w(ln, 13) / pt_k)
+	return Vector2(maxf(dpt, ceilf(w + 2.0 * SLOT_PAD)), maxf(dpt, ceilf(_slot_lines_h(label) + 2.0 * SLOT_PAD_Y)))
+
+
+## The height in points of a slot's words at 13 (as _cinzel_label draws them, line height trimmed).
+func _slot_lines_h(words: String) -> float:
+	var l := _cinzel_label(words, 13, MUTED, true)
+	add_child(l)   # measured in the tree, as it is drawn (out of it the trimmed font's line height is not applied)
+	var hgt: float = l.get_minimum_size().y / pt_k
+	remove_child(l)
+	l.free()
+	return hgt
+
+
+## A felt row's width in points: count places of dpt, gpt apart, the labeled slots (slot_words) as wide as _slot_form.
+func _row_pt(count: int, dpt: float, gpt: float, slot_words: Array) -> float:
+	var w: float = count * dpt + maxi(0, count - 1) * gpt
+	for sw in slot_words:
+		w += _slot_form(sw, dpt).x - dpt
+	return w
+
+
 func _die_v2(face: int, d: int, label: String) -> Control:
 	var pc := Panel.new()
 	pc.custom_minimum_size = Vector2(d, d)
-	pc.size = pc.custom_minimum_size
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var radius: float = 4.0 if d < px(30) else 10.0
+	if face == -1 and label != "":
+		# 0.38.0b: the words fit inside the dashed box with SLOT_PAD clear each side: the box widens where they need it
+		# (the 0.38.0 recheck: FROM P2 and FROM YOU at 13, the type's floor, ran into the box's sides)
+		var form: Vector2 = _slot_form(label, d / pt_k)
+		pc.custom_minimum_size = Vector2(maxf(d, ceilf(form.x * pt_k)), maxf(d, ceilf(form.y * pt_k)))
+	pc.size = pc.custom_minimum_size
 	if face == -1:
 		pc.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		var arriving: bool = label.begins_with("FROM")

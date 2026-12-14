@@ -13,6 +13,7 @@ func _initialize() -> void:
 		test_dice_rows,
 		test_leader_plate,
 		test_feast_tag,
+		test_from_slot,
 	])
 
 
@@ -192,3 +193,75 @@ func test_feast_tag() -> void:
 			check("038b feast tag %s %s %d dice: '%s' one line %s inside the panel (%s), touching nothing (%s)" % [dev, c[2], c[1], lab.text, str(tr), str(panel.encloses(tr)), str(hits)],
 				lab.text.begins_with("GONE +") and lab.get_line_count() == 1 and panel.encloses(tr) and hits.is_empty())
 	TableScreen.fake_device = ""
+
+
+## Fault 4: a labeled dashed slot's words (FROM P2, FROM YOU, NEW) stand inside the box with clear room: 4 points or
+## more each side and 2 or more above and below, the box inside the felt's panel and clear of every other place on the
+## row; at 3 to 9 dice with one or two dice lent in, and after a die bought, on every phone.
+func test_from_slot() -> void:
+	for dev in PHONES:
+		for c in [[3, 1, false], [5, 1, false], [5, 2, false], [9, 2, false], [3, 1, true], [6, 1, true]]:
+			await _phone(dev)
+			if c[2]:
+				h.start_cpu_match([1])   # one person, in seat 2: a die lent from them reads FROM YOU
+				await frames()
+			h.s.seats[0].dice = c[0] - c[1]
+			for k in c[1]:
+				h.Rules._take_die(h.s, 1 + k, 0, 1, "charm")
+			h.s.round_number = 4
+			if not c[2]:
+				tap("ready")
+			h._refresh()
+			await frames()
+			_slots_ok("%s %d dice, %d lent%s" % [dev, c[0], c[1], " from the person" if c[2] else ""], c[1])
+		# a die bought after the roll: its NEW slot
+		await _phone(dev)
+		h.s.seats[0].points = 400
+		h.s.round_number = 4
+		tap("ready")
+		tap("roll")
+		tap("buy")
+		await frames()
+		_slots_ok("%s after a die bought" % dev, 1)
+	TableScreen.fake_device = ""
+
+
+func _slots_ok(what: String, want: int) -> void:
+	var row: Array = h.view_root.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("dice_row") and n.is_visible_in_tree())
+	if row.size() != 1:
+		check("038b slot %s: the felt's row (%d)" % [what, row.size()], false)
+		return
+	var panel: Rect2 = h.panels[0].node.get_global_rect()
+	var places: Array = row[0].get_children()
+	var slots: Array = places.filter(func(n): return n.has_meta("ghost"))
+	var bad: Array = []
+	var words: Array = []
+	for sl in slots:
+		var lab: Label = null
+		for ch in sl.get_children():
+			if ch is Label:
+				lab = ch
+		if lab == null or lab.text == "":
+			continue
+		words.append(lab.text.replace("\n", "/"))
+		var ink_w := 0.0
+		for ln in lab.text.split("\n"):
+			ink_w = maxf(ink_w, h._cinzel_w(ln, 13))
+		var side: float = (sl.size.x - ink_w) / 2.0 / h.pt_k
+		var top: float = (sl.size.y - lab.get_minimum_size().y) / 2.0 / h.pt_k
+		var r: Rect2 = sl.get_global_rect()
+		if side < 4.0 or top < 2.0 or not panel.encloses(r):
+			bad.append("%s side %.1f top %.1f (box %s, words %.1f pt, measured %.1f pt)" % [lab.text.replace("\n", "/"), side, top, str(sl.size / h.pt_k), lab.get_minimum_size().y / h.pt_k, h._slot_lines_h(lab.text)])
+		for o in places:
+			if o != sl and o.get_global_rect().intersects(r.grow(-0.5)):
+				bad.append("%s overlaps a place" % lab.text.replace("\n", "/"))
+		for k in h.btn.keys():
+			var b = h.btn[k]
+			if is_instance_valid(b) and b.is_visible_in_tree() and b.get_global_rect().intersects(r.grow(-0.5)):
+				bad.append("%s overlaps %s" % [lab.text.replace("\n", "/"), k])
+		var foot: float = places[0].get_global_rect().end.y
+		for o in places:
+			if absf(o.get_global_rect().end.y - foot) > 1.0 and absf(o.get_global_rect().get_center().y - places[0].get_global_rect().get_center().y) > 1.0:
+				bad.append("places on neither one foot nor one line")
+				break
+	check("038b slot %s: %s, each clear inside its box (%s)" % [what, str(words), str(bad)], words.size() == want and bad.is_empty())
