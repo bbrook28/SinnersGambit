@@ -1735,6 +1735,9 @@ func _menu_look() -> void:
 	if room == null or menu_version == null or not is_instance_valid(menu_version):
 		return
 	menu_version.modulate.a = room.text_alpha()
+	# 0.38.0c: the Settings sheet stands SETTINGS_FOOT over the safe bottom (fault 15), so the version line, at the
+	# screen's foot, would show half cut under its rim: it is hidden while the sheet is up (requirement 149)
+	menu_version.visible = settings_card == null or not settings_card.visible
 
 
 ## A sound the room says is due (the dice thrown on Play: since Stage 11a the menu's dice make no sound before Play):
@@ -3646,6 +3649,7 @@ func _cards() -> void:
 	if not main_menu.visible:
 		settings_card.visible = false   # the Settings sheet belongs to the main menu: it goes with it
 		settings_closing = false
+	_menu_look()   # the version line is hidden while the Settings sheet is up
 	# the hint line goes while the Menu or a confirm card is over the turn screen: the card's edge cut it in half
 	# (Stage 7e, audit 3.9); it is back when the card closes
 	if title != null and is_instance_valid(title) and title.has_meta("hint"):

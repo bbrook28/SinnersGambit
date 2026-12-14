@@ -724,6 +724,7 @@ func test_stage12i_settings() -> void:
 	await _tap_at(_mid(h.btn.settings_done))
 	await process_frame
 	check("12i Done closes the sheet", not h.settings_card.visible and can_tap("play"))
+	check("0.38.0c: the version line is back once the sheet is gone", h.menu_version.visible)
 	# its place on each phone, in a test build (with Test notes, 518 pt) and a release build (452 pt)
 	for dev in ["iphone", "iphone_max", "iphone17", "iphone15_max", "se"]:
 		for notes in [true, false]:
@@ -753,6 +754,11 @@ func test_stage12i_settings() -> void:
 			print("12i SHEET %s %s: height %.1f layout pt (%.1f device pt), its top %.1f device pt from the screen's top; the title ends at %.1f, the Master's eyes at %.1f; screen %.0f device pt" % [dev, "test build" if notes else "release build", want_h, want_h * dk, top_pt * dk, title_end * dk, eyes * dk, d.h])
 			check("12i %s, %s: the sheet from 8 pt in, %d pt tall, 8 pt over the safe bottom%s; every control 44 pt and inside the screen, nothing cut (%s)" % [dev, "test build" if notes else "release build", int(want_h), "" if dev == "se" else ", its top under the title and the Master's eyes", ", ".join(out)],
 				at_size and under and out.is_empty() and h.btn.has("set_notes") == notes)
+			# 0.38.0c: the version line stands at the screen's foot, under the sheet's lower rim: hidden while it is up
+			# (requirement 149; it showed half cut there once the sheet stood clear of the home bar)
+			var vr: Rect2 = h.menu_version.get_global_rect()
+			check("0.38.0c %s, %s: the version line (its top %.1f px, the sheet's foot %.1f px) is hidden while the sheet is up" % [dev, "test build" if notes else "release build", vr.position.y, pr.end.y],
+				not h.menu_version.is_visible_in_tree())
 	TableScreen.test_notes = true
 	# with motion on: it rises from the foot, then goes back down on Done
 	TableScreen.fake_device = "iphone"
