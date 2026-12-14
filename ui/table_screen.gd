@@ -11645,30 +11645,32 @@ const SETTINGS_ACTION_W := 88.0
 const SETTINGS_LATER := ["Sound", "Music", "Restore purchases"]
 
 
-## The sheet's height above the safe bottom, layout points: 452 without the Test notes row, 518 with it.
+## The sheet's height, layout points: 452 without the Test notes row, 518 with it (it stands SETTINGS_FOOT over the safe bottom).
 static func settings_height(notes_row: bool) -> float:
 	var live: int = 3 if notes_row else 2
 	return SETTINGS_PAD_Y + SETTINGS_TITLE_H + SETTINGS_TITLE_GAP + live * SETTINGS_ROW_SUB + SETTINGS_LATER_GAP + SETTINGS_LATER_LABEL \
 			+ SETTINGS_LATER.size() * SETTINGS_ROW_LATER + SETTINGS_DONE_GAP + SETTINGS_CTRL_H + SETTINGS_PAD_Y
 
 
+## 0.38.0c fault 15: the sheet stands this far over the safe bottom (Stage 12i took it to the screen's foot, and its rim
+## then lay in the home bar's area; Ben's card after the 0.38.0 recheck)
+const SETTINGS_FOOT := 8.0
+
+
 func _fill_settings() -> void:
 	var hh: float = settings_height(test_notes)
-	var foot: float = safe_b / pt_k   # the screen's foot, under the safe bottom, layout points
 	var w: float = lay.w - 16.0
 	var x := 8.0
-	var y: float = lay.h - hh
+	var y: float = lay.h - SETTINGS_FOOT - hh
 	var sheet := Control.new()
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.name = "SettingsSheet"
-	sheet.set_meta("to_foot", true)   # it reaches the screen's foot under the safe bottom on purpose (as a bottom sheet does)
-	_put(settings_card, sheet, Rect2(0, y, lay.w, hh + foot))
+	_put(settings_card, sheet, Rect2(0, y, lay.w, hh))
 	settings_sheet = sheet
 	var panel := Panel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", Kit.style("panel_pewter", Color.WHITE, Vector2.ZERO, null, pt_k))
-	panel.set_meta("to_foot", true)
-	_put(sheet, panel, Rect2(x, 0, w, hh + foot))
+	_put(sheet, panel, Rect2(x, 0, w, hh))
 	var px0: float = x + Kit.PANEL_PAD.x
 	var inner: float = w - 2.0 * Kit.PANEL_PAD.x
 	var cy: float = SETTINGS_PAD_Y
