@@ -4236,7 +4236,7 @@ func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 
 
 ## A borrowed die in the tray: ringed blue, tagged with its lender and the turns left.
-## The die Feast will give up, while Feast is armed: a bone frame 4 points outside it and a bone tag above it, one line,
+## The die Feast will give up, while Feast is armed: a bone frame 4 points outside it and a bone tag under it, one line,
 ## saying what happens and what it gains ("GONE +90": since Stage 11d1 the die leaves the game).
 func _feast_tag(d: Control) -> void:
 	d.set_meta("feast_pick", true)
@@ -4253,8 +4253,10 @@ func _feast_tag(d: Control) -> void:
 	var tag_pt := 13.0 if pt_on else 11.0
 	var fs: int = px(tag_pt)
 	var gain := int(s.cfg.feast_gain)
-	# above the die, outside it (Stage 7e, audit 3.3: across its top it hid the upper pips, so a 4 read as a 2): one
-	# line, at least as wide as the die, centered on it, in the band's empty space over the row
+	# outside the die (Stage 7e, audit 3.3: across its top it hid the upper pips, so a 4 read as a 2): one line, at
+	# least as wide as the die, centered on it. Under the die since 0.38.0b: above it, the band over the row holds the
+	# Feast confirm row on the felt since Stage 12, which hid the tag's upper half (the 0.38.0 recheck, c05 and c73);
+	# under the row is the felt's foot, empty while Feast is armed
 	var words := "GONE +%d" % gain   # Stage 11d1: the fed die leaves the game (it went to the pot)
 	var pc := _die_tag(BONE)
 	var lab := _cinzel_label(words, tag_pt, Kit.ink("button"), true)
@@ -4267,12 +4269,12 @@ func _feast_tag(d: Control) -> void:
 	var half: float = maxf(d.custom_minimum_size.x, cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0 * px(3) + px(4)) / 2.0
 	pc.anchor_left = 0.5
 	pc.anchor_right = 0.5
-	pc.anchor_top = 0.0
-	pc.anchor_bottom = 0.0
+	pc.anchor_top = 1.0
+	pc.anchor_bottom = 1.0
 	pc.offset_left = -half
 	pc.offset_right = half
-	pc.offset_bottom = -px(4) - px(3)   # clear of the bone frame 4 points outside the die
-	pc.offset_top = pc.offset_bottom - tag_h
+	pc.offset_top = px(4) + px(3)   # clear of the bone frame 4 points outside the die
+	pc.offset_bottom = pc.offset_top + tag_h
 
 
 ## A die's tag (Stage 7c; Ben, 2026-12-06): the kit's wood in a thin rim of the tag's color (bone for Feast's, orange
@@ -6697,7 +6699,7 @@ func _plate_v2(i: int) -> Control:
 	nm.clip_text = true
 	# what the plate leaves the name: its width less the margins, the gap, the score and the crown. A tag that does not
 	# fit there even at 13 and the closest step shows as many of its letters as fit (2, then 1), so it is never cut
-	# (Ben, 2026-11-29); since 0.38.0b no phone reaches that, and it logs an error if one does
+	# (Ben, 2026-11-29); since 0.38.0b no phone reaches that with a seat number (P2), and it logs an error if one does
 	var room_px: float = _plate_room(i, leader, step)
 	if not _fit_name(nm, 13, room_px) and not wide:
 		var tg := seat_tag(i)
@@ -6705,7 +6707,8 @@ func _plate_v2(i: int) -> Control:
 			nm.text = tg.left(n)
 			if _fit_name(nm, 13, room_px):
 				break
-		push_error("the plate of seat %d: '%s' does not fit beside %s (%.0f of %.0f px); shown as '%s'" % [i + 1, tg, str(_shown_pts(i)), _cinzel_w(tg, 13), room_px, nm.text])
+		if tg == "P%d" % (i + 1):   # the seat number: whole on every phone since 0.38.0b (a three-letter name may still shorten on the SE)
+			push_error("the plate of seat %d: '%s' does not fit beside %s (%.0f of %.0f px); shown as '%s'" % [i + 1, tg, str(_shown_pts(i)), _cinzel_w(tg, 13), room_px, nm.text])
 	nm.custom_minimum_size.x = minf(ceilf(_cinzel_w(nm.text, 13)) + 1.0, room_px)   # its own width (centered with the score), at most the room
 	who.add_child(nm)
 	var pts := _cinzel_label(str(_shown_pts(i)), 13, LEADER if leader else BONE, true)

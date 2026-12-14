@@ -12,6 +12,7 @@ func _initialize() -> void:
 		test_seat_card_tray,
 		test_dice_rows,
 		test_leader_plate,
+		test_feast_tag,
 	])
 
 
@@ -144,4 +145,50 @@ func test_leader_plate() -> void:
 				if i == lead or dev != "se":
 					check("038b plate %s, P%d leads: seat %d '%s' %s (want '%s', ink %.0f in %.0f px, step %d)" % [dev, lead + 1, i + 1, nm.text, pc.get_meta("points").text, want, ink, nm.size.x, int(pc.get_meta("plate_step", -1))],
 						whole and (i != lead or pc.get_meta("leader")))
+	TableScreen.fake_device = ""
+
+
+## Fault 3: Feast's "GONE +70" tag is whole: inside the felt's panel, clear of every button on screen and of every other
+## die, at 3, 5 and 9 dice and on a Grasp copy of Feast, on every phone.
+func test_feast_tag() -> void:
+	for dev in PHONES:
+		for c in [["gluttony", 3, "feast"], ["gluttony", 5, "feast"], ["gluttony", 9, "feast"], ["envy", 3, "grasp"]]:
+			var faces: Array = [6, 5, 4, 3, 2, 1, 6, 5, 2].slice(0, c[1])
+			await _phone(dev, [c[0], "gluttony", "wrath", "pride"], faces)
+			h.s.seats[0].dice = c[1]
+			h.s.seats[0].points = 400
+			h.s.round_number = 4
+			if c[2] == "grasp":
+				h.s.t1_log.append({"turn": h.s.turn_count - 1, "key": "feast"})   # what Grasp copies (as tools/audit_shots.gd's c73)
+			tap("ready")
+			tap("roll")
+			await frames()
+			if c[2] == "grasp":
+				if not can_tap("grasp"):
+					check("038b feast tag %s grasp: Grasp can be used" % dev, false)
+					continue
+				tap("grasp")
+				await frames()
+				if can_tap("copy_feast"):
+					tap("copy_feast")
+			else:
+				tap("feast")
+			await frames()
+			var tags: Array = h.view_root.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("feast_words") and n.is_visible_in_tree())
+			if tags.size() != 1:
+				check("038b feast tag %s %s %d dice: shown (%d)" % [dev, c[2], c[1], tags.size()], false)
+				continue
+			var tr: Rect2 = tags[0].get_global_rect()
+			var panel: Rect2 = h.panels[0].node.get_global_rect()
+			var hits: Array = []
+			for k in h.btn.keys():
+				var b = h.btn[k]
+				if is_instance_valid(b) and b.is_visible_in_tree() and b.get_global_rect().intersects(tr):
+					hits.append(k)
+			for d in h.n_dice(0):
+				if d != tags[0].get_parent() and d.get_global_rect().intersects(tr):
+					hits.append("die")
+			var lab: Label = tags[0].get_child(0)
+			check("038b feast tag %s %s %d dice: '%s' one line %s inside the panel (%s), touching nothing (%s)" % [dev, c[2], c[1], lab.text, str(tr), str(panel.encloses(tr)), str(hits)],
+				lab.text.begins_with("GONE +") and lab.get_line_count() == 1 and panel.encloses(tr) and hits.is_empty())
 	TableScreen.fake_device = ""

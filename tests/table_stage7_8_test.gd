@@ -146,7 +146,8 @@ func test_stage7e_c() -> void:
 	fit_names = []
 	TableScreen.fake_device = ""
 
-	# 3.3: Feast's tag is one line above its die, clear of it; a loan tag's words are clear of its rim top and bottom
+	# 3.3: Feast's tag is one line under its die (above it until 0.38.0b, when the Feast confirm row on the felt hid it),
+	# clear of it; a loan tag's words are clear of its rim top and bottom
 	await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	give(0, 400)
 	tap("ready")
@@ -160,8 +161,8 @@ func test_stage7e_c() -> void:
 			tag = c
 			fed = c.get_parent()
 	var tl: Label = tag.get_child(0) if tag != null else null
-	check("7e 3.3: Feast's tag reads GONE +70 on one line, above its die and clear of it, its words %.1f points inside the rim at top and bottom (tag %s, words %s, die %s)" % [h.TAG_PAD_Y, str(tag.get_global_rect() if tag != null else null), str(tl.get_global_rect() if tl != null else null), str(fed.get_global_rect() if fed != null else null)],
-		tag != null and tl.text == "GONE +70" and not tl.text.contains("\n") and tag.get_global_rect().end.y <= fed.get_global_rect().position.y - 1.0
+	check("7e 3.3: Feast's tag reads GONE +70 on one line, under its die and clear of it, its words %.1f points inside the rim at top and bottom (tag %s, words %s, die %s)" % [h.TAG_PAD_Y, str(tag.get_global_rect() if tag != null else null), str(tl.get_global_rect() if tl != null else null), str(fed.get_global_rect() if fed != null else null)],
+		tag != null and tl.text == "GONE +70" and not tl.text.contains("\n") and tag.get_global_rect().position.y >= fed.get_global_rect().end.y + 1.0
 		and tl.get_global_rect().position.y - tag.get_global_rect().position.y >= round(h.TAG_PAD_Y * h.pt_k) - 0.5 and tag.get_global_rect().end.y - tl.get_global_rect().end.y >= round(h.TAG_PAD_Y * h.pt_k) - 0.5)
 
 	# 3.5: "In Purgatory" on one line in a rival's strip; 3.6: a framed two-line badge is broken evenly, at 13
