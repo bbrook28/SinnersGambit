@@ -9191,10 +9191,13 @@ func _pb_compact(parent: Control) -> VBoxContainer:
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 0.38.0c (audit row 14: the Menu and the restart card left the tray's dice and NEW cut in half under their foot): on
-	# the turn page a compact card is centered on the felt and at least as tall as it, so nothing on the felt shows half
-	# under it; elsewhere it is centered on the screen
+	# the turn page a compact card stands over the felt's height and is at least as tall as it, so nothing on the felt
+	# shows half under it; elsewhere it is centered on the screen. Across, it is always centered on the screen's width
+	# (fix round R1: centered on the felt, which is narrower than the card, the CenterContainer grew to the right and the
+	# card sat about 17 px right of center on every phone).
 	var on_felt: bool = view == "turn" and s != null and page != null and is_instance_valid(page) and not main_menu.visible and lay.has("table")
-	_put(parent, holder, lay.table if on_felt else Rect2(0, 0, lay.w, lay.h))
+	var tbl: Rect2 = lay.table if on_felt else Rect2()
+	_put(parent, holder, Rect2(0, tbl.position.y, lay.w, tbl.size.y) if on_felt else Rect2(0, 0, lay.w, lay.h))
 	var pc := PanelContainer.new()
 	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
 	if on_felt:
