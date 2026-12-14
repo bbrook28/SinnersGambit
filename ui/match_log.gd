@@ -143,15 +143,15 @@ func from_plain(d: Dictionary) -> String:
 	# its entries show no time, and the clock goes on from the last time saved (0 if none)
 	var c = d.get("clock", 0.0)
 	if not ((c is int or c is float) and float(c) >= 0.0):
-		return "the log's clock is malformed"
+		return "the log’s clock is malformed"
 	var t := {}
 	for k in d.tally:
 		if not (str(k).is_valid_int() and d.tally[k] is Dictionary):
-			return "the log's tally is malformed"
+			return "the log’s tally is malformed"
 		for ab in d.tally[k]:
 			var u = d.tally[k][ab]
 			if not (u is Dictionary and u.get("uses") is int and u.get("mine") is int and u.get("others") is int):
-				return "the log's tally is malformed"
+				return "the log’s tally is malformed"
 		t[int(k)] = d.tally[k].duplicate(true)
 	header = d.header
 	entries = d.entries.duplicate(true)

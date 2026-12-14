@@ -74,7 +74,7 @@ static var _tex := {}
 ## The ink of a text's job. A job that is not in INK is an error, said loudly: no text falls back to a color of its own.
 static func ink(role: String) -> Color:
 	if not INK.has(role):
-		push_error("Kit: no ink for the text style '%s' (one of %s)" % [role, str(INK.keys())])
+		push_error("Kit: no ink for the text style ‘%s’ (one of %s)" % [role, str(INK.keys())])
 		return Color.MAGENTA
 	return INK[role]
 
@@ -188,7 +188,7 @@ static func gilt(l: Label, own := false) -> void:
 			# (before its first layout the heading is 0 x 0, under any label's minimum: nothing to match yet)
 			var least := sh.get_combined_minimum_size()
 			if sh.size != l.size and l.size.x >= least.x and l.size.y >= least.y:
-				push_error("Kit.gilt: the shadow of '%s' is %s, its heading %s" % [l.text, sh.size, l.size])
+				push_error("Kit.gilt: the shadow of ‘%s’ is %s, its heading %s" % [l.text, sh.size, l.size])
 	same.call()
 	l.draw.connect(same)
 
@@ -198,7 +198,7 @@ static func tex(piece: String) -> Texture2D:
 	if not _tex.has(piece):
 		var t: Texture2D = PerfReadout.load_timed(DIR + piece + ".png", "kit " + piece) if NAMES.has(piece) else null
 		if t == null:
-			push_error("Kit: no picture for the piece '%s' (%s%s.png; make it with tools/kit_pieces.py)" % [piece, DIR, piece])
+			push_error("Kit: no picture for the piece ‘%s’ (%s%s.png; make it with tools/kit_pieces.py)" % [piece, DIR, piece])
 		_tex[piece] = t
 	return _tex[piece]
 

@@ -153,7 +153,7 @@ static func _check(d: Dictionary, t):
 	if d.has("rng"):
 		var r = d.rng
 		if not (r is Dictionary and str(r.get("seed", "")).is_valid_int() and str(r.get("state", "")).is_valid_int()):
-			return "the dice's random state is malformed"
+			return "the dice’s random state is malformed"
 		rng = [str(r.seed).to_int(), str(r.state).to_int()]
 	return {"state": st, "log": lg, "screen": sc, "rng": rng}
 
@@ -170,13 +170,13 @@ static func _check_state(st, n: int) -> String:
 	for i in n:
 		var p = st.seats[i]
 		if p.sin != "" and (not Config.SINS.has(p.sin) or sins.has(p.sin)):
-			return "seat %d's Sin %s" % [i, p.sin]
+			return "seat %d’s Sin %s" % [i, p.sin]
 		sins.append(p.sin)
 		if p.points < 0 or p.dice < 0 or p.held < 0 or p.held > p.dice:
 			return "seat %d: %d points, %d dice, %d held" % [i, p.points, p.dice, p.held]
 		for f in p.last_roll:
 			if not (f is int and f >= 1 and f <= 6):
-				return "seat %d's last roll %s" % [i, str(p.last_roll)]
+				return "seat %d’s last roll %s" % [i, str(p.last_roll)]
 	for l in st.loans:
 		if not (l is Dictionary and l.get("owner") is int and l.get("taker") is int and l.get("left") is int
 				and l.owner >= 0 and l.owner < n and l.taker >= 0 and l.taker < n):

@@ -90,7 +90,7 @@ func _over_number(seconds: float) -> Array:
 			if not c.is_visible_in_tree():
 				continue
 			if c.has_meta("master_smoke") and int(c.puffs) > 0:
-				bad.append("%d: the Master's smoke" % k)
+				bad.append("%d: the Master’s smoke" % k)
 			elif c.get_global_rect().intersects(r):
 				bad.append("%d: %s %s" % [k, c.get_class(), str(c.get_meta("ember", ""))])
 	return bad
@@ -115,7 +115,7 @@ func test_awaken() -> void:
 	await _round2(["wrath", "pride", "gluttony", "envy"])
 	var forge: Array = [h.btn.get("spark"), h.btn.get("strike")]
 	var base: Array = [0.45, 0.45]   # both are off before the roll (Spark is never for your own turn; Strike after the roll)
-	check("11d3 awakening: it starts on Wrath's first turn of round 2 (%s), a catcher over the page takes taps, both tokens hidden until they forge (%s)" % [h.awaken_state, str(forge.map(func(b): return b.modulate.a if b != null else -1.0))],
+	check("11d3 awakening: it starts on Wrath’s first turn of round 2 (%s), a catcher over the page takes taps, both tokens hidden until they forge (%s)" % [h.awaken_state, str(forge.map(func(b): return b.modulate.a if b != null else -1.0))],
 		h.awaken_state == "play" and can_tap("awaken_ok") and forge.all(func(b): return b != null and b.modulate.a == 0.0))
 	var name_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "WRATH")
 	var under: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "awakens")
@@ -137,7 +137,7 @@ func test_awaken() -> void:
 	var pe = pills[0] if not pills.is_empty() else null
 	var pcore: Rect2 = Rect2(pe.get_meta("box").position + pe.core.position, pe.core.size) if pe != null else Rect2()
 	var pdrawn: Rect2 = pe.drawn if pe != null else Rect2()
-	check("11e awakening at 0.7 s: Spark's flare is a pill on the token's whole rect at its resting size (core %s, token %s), its light drawn across the token's width (%.0f of %.0f)" % [str(pcore), str(tok), pdrawn.size.x, tok.size.x],
+	check("11e awakening at 0.7 s: Spark’s flare is a pill on the token’s whole rect at its resting size (core %s, token %s), its light drawn across the token’s width (%.0f of %.0f)" % [str(pcore), str(tok), pdrawn.size.x, tok.size.x],
 		pills.size() == 1 and pcore.position.distance_to(tok.position) < 1.0 and pcore.size.distance_to(tok.size) < 1.0 and pdrawn.size.x >= tok.size.x * 0.9)
 	await _game_step(0.55)   # 1.25 s
 	var bad: Array = await _card_over_board(0.4)   # 1.25 to 1.65 s, every frame: the card comes in at 1.45 s (Stage 12c)
@@ -145,7 +145,7 @@ func test_awaken() -> void:
 	# Ben's card "Today's price (Rec.)": at 600 to 640 everyone is within 150 of the leader, so Strike's token reads Free
 	var want: String = "WRATH AWAKENS\nSPARK OF RAGE · FREE\n%s\nVENGEFUL STRIKE · FREE\n%s\nOne ability a turn.\nContinue" % [TableScreen.pick_short("spark", h.s.cfg), TableScreen.pick_short("strike", h.s.cfg)]
 	check("11d3c awakening, 1.25 to 1.65 s frame by frame: no frame shows the card over the board (%s)" % ", ".join(bad), bad.is_empty() and _card_a() > 0.0)
-	check("11d3 awakening at 1.65 s: card A is up (%s), both tokens in (%s), the name gone (%.2f), the board out (%.2f), Strike's price now %d" % [card_words.replace("\n", " / "), str(forge.map(func(b): return b.modulate.a)), name_l[0].modulate.a, _board_a(), Rules.cost_now(h.s, 0, "strike")],
+	check("11d3 awakening at 1.65 s: card A is up (%s), both tokens in (%s), the name gone (%.2f), the board out (%.2f), Strike’s price now %d" % [card_words.replace("\n", " / "), str(forge.map(func(b): return b.modulate.a)), name_l[0].modulate.a, _board_a(), Rules.cost_now(h.s, 0, "strike")],
 		h.awaken_state == "card" and card_words == want and Rules.cost_now(h.s, 0, "strike") == 0 and forge.all(func(b): return absf(b.modulate.a - 0.45) < 0.001 and b.scale == Vector2.ONE) and name_l[0].modulate.a == 0.0 and _board_a() == 0.0)
 	var after := _board_rects()
 	check("11d3 awakening: no board piece moved (%d rects the same)" % before.size(), before == after)
@@ -242,7 +242,7 @@ func test_hit() -> void:
 	tap("choose_points")
 	var amount: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_amount"))
 	var strip: Control = h.panels[1].strip
-	check("11d3 hit: Player 2's window rim and plate glow red (%d, %d), the strip's words wait (%.2f), the plate counts in red (%s)" % [_pieces("RimGlow").size(), _pieces("PillGlow").size(), strip.modulate.a, str(h.panels[1].points.modulate)],
+	check("11d3 hit: Player 2’s window rim and plate glow red (%d, %d), the strip’s words wait (%.2f), the plate counts in red (%s)" % [_pieces("RimGlow").size(), _pieces("PillGlow").size(), strip.modulate.a, str(h.panels[1].points.modulate)],
 		_pieces("RimGlow").size() == 1 and _pieces("PillGlow").size() == 1 and strip.modulate.a == 0.0 and h.panels[1].points.modulate.g < 0.5 and amount.size() == 1 and amount[0].text == "−50")
 	await _game_step(1 / 60.0)
 	var y0: float = amount[0].position.y
@@ -253,14 +253,14 @@ func test_hit() -> void:
 	var ar: Rect2 = amount[0].get_global_rect()
 	var mr: Rect2 = marks[0].get_global_rect() if not marks.is_empty() else Rect2()
 	var sx: float = h.panels[1].points.get_global_rect().get_center().x
-	check("11e hit: the −50 float starts above the window's i mark (float bottom %.1f, mark top %.1f) over the plate's score (%.1f vs %.1f)" % [ar.end.y, mr.position.y, ar.get_center().x, sx],
+	check("11e hit: the −50 float starts above the window’s i mark (float bottom %.1f, mark top %.1f) over the plate’s score (%.1f vs %.1f)" % [ar.end.y, mr.position.y, ar.get_center().x, sx],
 		not marks.is_empty() and ar.end.y <= mr.position.y and absf(ar.get_center().x - sx) < 2.0)
 	await _game_step(0.3)
 	var mid := int(h.panels[1].points.text)
 	check("11d3 hit at 0.3 s: the plate counting down (%d), −50 rising (%.1f px) and shown (%.2f), the glow fading (%.2f)" % [mid, y0 - amount[0].position.y, amount[0].modulate.a, _pieces("RimGlow")[0].a],
 		mid < 500 and mid > 450 and amount[0].position.y < y0 and amount[0].modulate.a == 1.0 and _pieces("RimGlow")[0].a < 0.6)
 	await _game_step(0.9)
-	check("11d3 hit at 1.2 s: 450 in bone, −50 gone (%.2f), the strip's words in (%.2f), the glow out" % [amount[0].modulate.a, strip.modulate.a],
+	check("11d3 hit at 1.2 s: 450 in bone, −50 gone (%.2f), the strip’s words in (%.2f), the glow out" % [amount[0].modulate.a, strip.modulate.a],
 		h.panels[1].points.text == "450" and h.panels[1].points.modulate == Color.WHITE and amount[0].modulate.a == 0.0 and strip.modulate.a == 1.0 and _pieces("RimGlow")[0].a == 0.0)
 	_game_release()
 	check("11d3 hit: none on the player who struck", amount.size() == 1 and int(amount[0].get_meta("hit_amount")) == 1)
@@ -287,16 +287,16 @@ func test_hit_own() -> void:
 	var amount: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_amount"))
 	var rims: Array = _pieces("RimGlow")
 	var wait: float = h.reveal_at
-	check("11d3c hit on the turn player's own seat (Player 2, %d): it waits for the rerolled die to land (%.2f s; glow %.2f)" % [lost, wait, rims[0].a if not rims.is_empty() else -1.0],
+	check("11d3c hit on the turn player’s own seat (Player 2, %d): it waits for the rerolled die to land (%.2f s; glow %.2f)" % [lost, wait, rims[0].a if not rims.is_empty() else -1.0],
 		lost < 0 and h.s.turn == 1 and wait > 0.0 and rims.size() == 1 and rims[0].a == 0.0 and amount.size() == 1 and amount[0].modulate.a == 0.0)
 	await _game_step(wait + h.HIT_FLOAT_AT + 0.05)   # Stage 12c: the change pops in a beat after the glow
 	rims = _pieces("RimGlow")
-	check("11d3c hit on the own seat once the die has landed: the window's rim and the plate glow red (%.2f, %d) on Player 2's window (%s), the plate counts down in red (%s, %s), %s floats" % [rims[0].a, _pieces("PillGlow").size(), str(rims[0].position == h.lay.cols[1].window.position * h.pt_k), h.panels[1].points.text, str(h.panels[1].points.modulate), amount[0].text],
+	check("11d3c hit on the own seat once the die has landed: the window’s rim and the plate glow red (%.2f, %d) on Player 2’s window (%s), the plate counts down in red (%s, %s), %s floats" % [rims[0].a, _pieces("PillGlow").size(), str(rims[0].position == h.lay.cols[1].window.position * h.pt_k), h.panels[1].points.text, str(h.panels[1].points.modulate), amount[0].text],
 		rims[0].a > 0.5 and _pieces("PillGlow").size() == 1 and rims[0].position == h.lay.cols[1].window.position * h.pt_k and int(h.panels[1].points.text) > h.s.seats[1].points and h.panels[1].points.modulate.g < 0.5
 		and int(amount[0].get_meta("hit_amount")) == 1 and amount[0].text == h.MatchLog.signed(lost) and amount[0].modulate.a == 1.0)
 	var ax: float = amount[0].get_global_rect().get_center().x
 	var sx: float = h.panels[1].points.get_global_rect().get_center().x
-	check("11d3c hit on the own seat: the float is over the redrawn plate's score (%.1f vs %.1f)" % [ax, sx], absf(ax - sx) < 2.0 and h.panels[1].points.size.x > 0.0)
+	check("11d3c hit on the own seat: the float is over the redrawn plate’s score (%.1f vs %.1f)" % [ax, sx], absf(ax - sx) < 2.0 and h.panels[1].points.size.x > 0.0)
 	await _game_step(1.2)
 	check("11d3c hit on the own seat at 1.2 s after: the plate counted down to %d in bone (%s), the glow and the float out" % [h.s.seats[1].points, h.panels[1].points.text],
 		h.panels[1].points.text == str(h.s.seats[1].points) and h.panels[1].points.modulate == Color.WHITE and rims[0].a == 0.0 and amount[0].modulate.a == 0.0)
@@ -318,7 +318,7 @@ func test_cross() -> void:
 		not h.final_box.visible and h.cross_node != null and h.cross_node.eye_col == h.CROSS_EYE_COL and h.cross_node.rise < 0.1)
 	var over: Array = await _over_number(0.4)   # 0.6 s into it
 	var felt_i: int = h._felt_fill_index()
-	check("11d3c crossing at 0.6 s: the Master rising (%.2f) on the felt, drawn over its fill and under the score bar (his place %d, the fill's %d), seen (%s)" % [h.cross_node.rise, h.cross_node.get_index(), felt_i, str(h.cross_node.is_visible_in_tree())],
+	check("11d3c crossing at 0.6 s: the Master rising (%.2f) on the felt, drawn over its fill and under the score bar (his place %d, the fill’s %d), seen (%s)" % [h.cross_node.rise, h.cross_node.get_index(), felt_i, str(h.cross_node.is_visible_in_tree())],
 		h.cross_node.rise > 0.3 and h.cross_node.rise < 1.0 and felt_i >= 0 and h.cross_node.get_parent() == h.table_node and h.cross_node.get_index() > felt_i and h.cross_node.get_index() < h.score_bar.get_index() and h.cross_node.is_visible_in_tree() and h.cross_node.modulate.a == 1.0)
 	over += await _over_number(0.6)   # 1.2 s into it
 	var title_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
@@ -333,7 +333,7 @@ func test_cross() -> void:
 	await _game_step(0.6)
 	check("11d3 crossing: he has gone back (%.2f), the big number back (%.2f)" % [h.cross_node.rise, h.score_label.self_modulate.a], h.cross_node.rise == 0.0 and h.score_label.self_modulate.a == 1.0)
 	_game_release()
-	check("11d3c crossing: the line names the player (Ben's card \"Player names (Rec.)\")", h.cross_line(0, 1000) == "Player 1 has 1000. Everyone else gets one last turn.")
+	check("11d3c crossing: the line names the player (Ben’s card “Player names (Rec.)”)", h.cross_line(0, 1000) == "Player 1 has 1000. Everyone else gets one last turn.")
 	h.s.turn = 1
 	check("11d3c crossing: from the second seat (%s)" % h.cross_hint(1000), h.cross_hint(1000) == "Players 3 and 4 each get one last turn to beat 1000.")
 	h.s.turn = 2
@@ -399,7 +399,7 @@ func test_final_open() -> void:
 		await _game_step(0.5)
 		var a_mid: float = line_l[0].modulate.a if not line_l.is_empty() else -1.0
 		await _game_step(0.9)
-		check("11d3 FINAL ROUND opening (%d vs %d): \"%s\", up at 0.5 s (%.2f), gone by 1.4 s (%.2f), the plank stays" % [c[0], c[1], line_l[0].text if not line_l.is_empty() else "-", a_mid, line_l[0].modulate.a if not line_l.is_empty() else -1.0],
+		check("11d3 FINAL ROUND opening (%d vs %d): “%s”, up at 0.5 s (%.2f), gone by 1.4 s (%.2f), the plank stays" % [c[0], c[1], line_l[0].text if not line_l.is_empty() else "-", a_mid, line_l[0].modulate.a if not line_l.is_empty() else -1.0],
 			line_l.size() == 1 and line_l[0].text == c[2] and a_mid == 1.0 and line_l[0].modulate.a == 0.0 and h.final_box.visible and h.score_label.self_modulate.a == 1.0)
 		_game_release()
 		h._refresh()
@@ -446,7 +446,7 @@ func test_escape() -> void:
 	check("11d3 escape: FREE in gold leaf comes in and rises (%.1f px, %.2f), a pale flare on the window (%.2f), over a band (%.2f)" % [y_in - word[0].position.y, word[0].modulate.a, _pieces("Flare")[0].a if not _pieces("Flare").is_empty() else -1.0, _pieces("Band")[0].a if not _pieces("Band").is_empty() else -1.0],
 		word.size() == 1 and word[0].has_meta("gilt") and word[0].position.y < y_in and word[0].modulate.a == 1.0 and _pieces("Flare")[0].a > 0.2 and _pieces("Band")[0].a == 1.0)
 	var r: Rect2 = word[0].get_global_rect()
-	check("11d3 escape: FREE sits between the total's row and the dice (%s, dice at %.0f)" % [str(r), h.tray.get_global_rect().position.y], r.end.y <= h.tray.get_global_rect().position.y + 1.0)
+	check("11d3 escape: FREE sits between the total’s row and the dice (%s, dice at %.0f)" % [str(r), h.tray.get_global_rect().position.y], r.end.y <= h.tray.get_global_rect().position.y + 1.0)
 	# Stage 11e (POLISH.md, 11d3c): the big number stays hidden while FREE is up, as the mock shows (the Master sinking
 	# brought it back under FREE before)
 	var seen_num: Array = []

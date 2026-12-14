@@ -202,7 +202,7 @@ func make_puppet() -> Node2D:
 	var n = SinPuppet.new()
 	var err: String = n.build(spec, frames)
 	if err != "":
-		push_error("sin_live: %s's puppet: %s" % [sin, err])   # loud: the window shows its still
+		push_error("sin_live: %s’s puppet: %s" % [sin, err])   # loud: the window shows its still
 		broken = true
 		n.free()
 		return null

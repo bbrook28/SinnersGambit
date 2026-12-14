@@ -111,13 +111,13 @@ func test_cpu_plain_turn() -> void:
 	var mid := {"hint": h.title.text, "box": h.title.size, "shown": h.title.is_visible_in_tree(), "turn": h.s.turn}
 	var cpu_on: bool = h.cpu_turn()
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-	check("CPU plain turn: Player 1 (a CPU) played its turn on its own in %.2f s of game time; the strip under the portrait said Wrath (%s; Stage 13c: the Sin's name, on one line)" % [took, strip],
+	check("CPU plain turn: Player 1 (a CPU) played its turn on its own in %.2f s of game time; the strip under the portrait said Wrath (%s; Stage 13c: the Sin’s name, on one line)" % [took, strip],
 		cpu_on and took > 0.0 and took < 4.0 and strip.contains("Wrath") and not strip.contains("is playing"))
-	check("CPU plain turn: the hint bar is empty at the start ('%s') and mid-turn ('%s', turn %d), shown and the same size (%s, %s)" % [hint_seen, mid.hint, mid.turn, str(hint_box), str(mid.box)],
+	check("CPU plain turn: the hint bar is empty at the start (‘%s’) and mid-turn (‘%s’, turn %d), shown and the same size (%s, %s)" % [hint_seen, mid.hint, mid.turn, str(hint_box), str(mid.box)],
 		hint_seen == "" and mid.hint == "" and mid.turn == 0 and mid.shown and mid.box == hint_box and hint_box.y > 0.0)
 	check("CPU plain turn: no pass page into or out of it (views %s), its roll in the log (%s)" % [str(views), str(_log_lines())],
 		not views.has("handover") and _log_lines().any(func(l): return l.contains("rolled")))
-	check("CPU plain turn: no Your turn ribbon on a CPU's seat (%s)" % str(_ribbons()), _ribbons().is_empty())
+	check("CPU plain turn: no Your turn ribbon on a CPU’s seat (%s)" % str(_ribbons()), _ribbons().is_empty())
 	TableScreen.rules_over = {"abilities_round": 1}
 
 
@@ -141,9 +141,9 @@ func test_cpu_attack_on_person() -> void:
 			seen.hint = h.title.text.replace("\u00A0", " ")   # 0.38.0b: a two-line hint keeps its last line's words together with U+00A0
 		return h.s.turn == 1, 10.0)
 	var hint_after: String = seen.hint
-	check("CPU attack: Sloth's turn ended in %.2f s with Lethargic Aura on the person (slowed: %s); the hint showed '%s'" % [took, str(h.s.seats[3].lethargic), hint_after],
+	check("CPU attack: Sloth’s turn ended in %.2f s with Lethargic Aura on the person (slowed: %s); the hint showed ‘%s’" % [took, str(h.s.seats[3].lethargic), hint_after],
 		took > 0.0 and h.s.seats[3].lethargic and hint_after.contains("next roll"))
-	check("CPU attack: the CPU's line names its seat, and the one human is 'you' (%s)" % hint_after,
+	check("CPU attack: the CPU’s line names its seat, and the one human is ‘you’ (%s)" % hint_after,
 		hint_after.begins_with("Your next roll") and hint_after.contains("Player 1 gains") and not hint_after.contains("Player 4"))
 	check("CPU attack: the log has it (%s); the cap noted the person as hit this round (%s)" % [str(_log_lines()), str(h.s.cpu_hits)],
 		_log_lines().any(func(l): return l.contains("Lethargic Aura")) and h.s.cpu_hits == [3])
@@ -157,17 +157,17 @@ func test_cpu_strike_waits() -> void:
 		h.s.seats[i].last_roll = [4, 2, 1]
 	await _until(func(): return h.cpu_play.phase == "aim" and not h.act.is_empty(), 10.0)
 	var m: Color = h.card_layer.modulate
-	check("CPU Strike: the CPU's own target card is dimmed and opaque, so the felt does not show through it (%s)" % str(m),
+	check("CPU Strike: the CPU’s own target card is dimmed and opaque, so the felt does not show through it (%s)" % str(m),
 		m.a == 1.0 and m.r < 0.5 and h.card_layer.get_child_count() > 0)
 	var waited: float = await _until(func(): return h.person_choosing(), 10.0)
 	var turn_then: int = h.s.turn
 	await _until(func(): return false, 3.0)
-	check("CPU Strike: the person's choice card came up after %.2f s, and the CPU's turn waited 3 s for it (turn %d, still choosing: %s, Lose/Pay tappable: %s)" % [waited, h.s.turn, str(h.person_choosing()), str(can_tap("choose_points"))],
+	check("CPU Strike: the person’s choice card came up after %.2f s, and the CPU’s turn waited 3 s for it (turn %d, still choosing: %s, Lose/Pay tappable: %s)" % [waited, h.s.turn, str(h.person_choosing()), str(can_tap("choose_points"))],
 		waited > 0.0 and h.s.turn == turn_then and turn_then == 0 and h.person_choosing() and can_tap("choose_points"))
-	check("CPU Strike: the person's choice card has no Cancel (the Strike is the CPU's to cancel, not theirs: %s)" % str(can_tap("back")), not can_tap("back"))
+	check("CPU Strike: the person’s choice card has no Cancel (the Strike is the CPU’s to cancel, not theirs: %s)" % str(can_tap("back")), not can_tap("back"))
 	await finger(centre("choose_points"))
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-	check("CPU Strike: the person's real tap on Lose 50 answered it (points %d) and the CPU's turn went on to its end (%.2f s)" % [h.s.seats[3].points, took],
+	check("CPU Strike: the person’s real tap on Lose 50 answered it (points %d) and the CPU’s turn went on to its end (%.2f s)" % [h.s.seats[3].points, took],
 		took >= 0.0 and h.s.seats[3].points == 350)
 
 
@@ -197,12 +197,12 @@ func _strike_on_four(humans: Array) -> Dictionary:
 ## chip under their portrait, the hint while they choose and the result line say you; the log keeps seat names.
 func test_you_one_human() -> void:
 	var w: Dictionary = await _strike_on_four([3])
-	check("You, one human: the choice card says 'You are choosing' (%s)" % w.card, w.card.contains("You are choosing") and not w.card.contains("Player 4"))
-	check("You, one human: the chip says 'You choose' (%s)" % w.chip, w.chip.contains("You choose") and not w.chip.contains("P4 chooses"))
-	check("You, one human: the hint says 'Player 1 used Vengeful Strike on you.' (%s)" % w.hint, w.hint == "Player 1 used Vengeful Strike on you.")
-	check("You, one human: the result line says 'You chose to lose 50.' (%s)" % w.after, w.after == "You chose to lose 50.")
+	check("You, one human: the choice card says ‘You are choosing’ (%s)" % w.card, w.card.contains("You are choosing") and not w.card.contains("Player 4"))
+	check("You, one human: the chip says ‘You choose’ (%s)" % w.chip, w.chip.contains("You choose") and not w.chip.contains("P4 chooses"))
+	check("You, one human: the hint says ‘Player 1 used Vengeful Strike on you.’ (%s)" % w.hint, w.hint == "Player 1 used Vengeful Strike on you.")
+	check("You, one human: the result line says ‘You chose to lose 50.’ (%s)" % w.after, w.after == "You chose to lose 50.")
 	check("You, one human: the log keeps seat names (%s)" % w.log, w.log.contains("Player 4") and not w.log.contains("You chose"))
-	check("You, one human: the lend button keeps the CPU's seat name, for P1's next 2 turns (%s)" % w.card, w.card.contains("for P1's next 2 turns"))
+	check("You, one human: the lend button keeps the CPU’s seat name, for P1’s next 2 turns (%s)" % w.card, w.card.contains("for P1’s next 2 turns"))
 
 
 ## The same with two people at the table (Players 3 and 4): seat names, as before.
@@ -224,7 +224,7 @@ func test_you_win() -> void:
 		h.s.winner = case[1]
 		h.s.phase = Rules.OVER
 		h._refresh()
-		check("You win: people %s, Player %d wins: the title says '%s' (%s)" % [str(case[0]), case[1] + 1, case[2], h.title.text], h.title.text == case[2])
+		check("You win: people %s, Player %d wins: the title says ‘%s’ (%s)" % [str(case[0]), case[1] + 1, case[2], h.title.text], h.title.text == case[2])
 
 
 ## Stage 13b, fourth session: a die a CPU holds from the one person is tagged FROM YOU while it waits, and YOU on its ring
@@ -245,10 +245,10 @@ func test_you_from() -> void:
 		# the ring's tag: "YOU" or "YOU · 1" (as fits across the die), "P4 · 1"; the round line also has a " · "
 		var ring := " | ".join(_seen(h).filter(func(t): return t == "YOU" or t.begins_with("YOU ·") or t.begins_with("P4 ·")))
 		if people.size() == 1:
-			check("From you, one person: the CPU's waiting die says FROM YOU (%s), its rolled die's ring YOU (%s)" % [waiting.replace("\n", " "), ring],
+			check("From you, one person: the CPU’s waiting die says FROM YOU (%s), its rolled die’s ring YOU (%s)" % [waiting.replace("\n", " "), ring],
 				waiting == "FROM\nYOU" and ring.begins_with("YOU"))
 		else:
-			check("From you, two people: the CPU's waiting die says FROM P4 (%s), its rolled die's ring P4 (%s)" % [waiting.replace("\n", " "), ring],
+			check("From you, two people: the CPU’s waiting die says FROM P4 (%s), its rolled die’s ring P4 (%s)" % [waiting.replace("\n", " "), ring],
 				waiting == "FROM\nP4" and ring.begins_with("P4"))
 
 
@@ -261,9 +261,9 @@ func test_three_cpu_turns() -> void:
 	tap("pass")
 	views = []
 	var took: float = await _until(func(): return h.s.turn == 0, 30.0)
-	check("Three CPU turns: the person's turn came back in %.2f s with no pass page (views %s)" % [took, str(views)],
+	check("Three CPU turns: the person’s turn came back in %.2f s with no pass page (views %s)" % [took, str(views)],
 		took > 0.0 and not views.has("handover") and h.view == "turn")
-	check("Three CPU turns: the person's Roll is live again, the hint is not a CPU's (%s)" % h.title.text,
+	check("Three CPU turns: the person’s Roll is live again, the hint is not a CPU’s (%s)" % h.title.text,
 		can_tap("roll") and not h.title.text.contains("is playing") and not h.cpu_turn())
 
 
@@ -292,11 +292,11 @@ func test_person_locked() -> void:
 	# a seat window: its card
 	await finger(centre("sin2"))
 	var card_up: bool = h.seat_card.visible and h.seat_show == 2
-	check("Locked: a real tap on Player 3's window opens their seat card while a CPU plays (%s)" % str(card_up), card_up)
+	check("Locked: a real tap on Player 3’s window opens their seat card while a CPU plays (%s)" % str(card_up), card_up)
 	h.seat_card.visible = false
 	h._refresh()
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-	check("Locked: the CPU's turn went on once the cards closed (%.2f s)" % took, took >= 0.0)
+	check("Locked: the CPU’s turn went on once the cards closed (%.2f s)" % took, took >= 0.0)
 
 
 ## A person's Strike on a CPU: the CPU answers at once (game/cpu.gd's choice), no choice card.
@@ -308,7 +308,7 @@ func test_person_strikes_cpu() -> void:
 	var want: String = Cpu.choice(h.s, 1, "strike", Cpu.bot())
 	h._on_ability("strike", 0)
 	h._on_target(1)
-	check("Person's Strike on a CPU: answered at once (%s, as game/cpu.gd chooses: %s), no choice card (%s)" % [str(h.log.entries[-1].get("text", "")), want, str(h.person_choosing())],
+	check("Person’s Strike on a CPU: answered at once (%s, as game/cpu.gd chooses: %s), no choice card (%s)" % [str(h.log.entries[-1].get("text", "")), want, str(h.person_choosing())],
 		h.act.is_empty() and not h.person_choosing() and str(h.log.entries[-1].get("text", "")).contains("lose" if want == "points" else "lent"))
 
 
@@ -322,20 +322,20 @@ func test_person_spark_named() -> void:
 	h._refresh()
 	var up: float = await _until(func(): return can_tap("spark_out") and h.spark_named(3) == 0, 6.0)
 	var said: String = str(h.btn["spark_out"].get_meta("words", "")) if h.btn.has("spark_out") else ""
-	check("Person's Spark, named: the button came up on the CPU's roll after %.2f s and names its die ('%s')" % [up, said],
+	check("Person’s Spark, named: the button came up on the CPU’s roll after %.2f s and names its die (‘%s’)" % [up, said],
 		up >= 0.0 and said.begins_with("Spark the "))
 	if up < 0.0:
 		return
 	var log_before: int = h.log.entries.size()
 	await finger(centre("spark_out"))
 	var new_lines: Array = _log_lines().slice(log_before)
-	check("Person's Spark, named: a real tap fired it at once (%s), nothing left armed (%s)" % [str(new_lines), str(h.act)],
+	check("Person’s Spark, named: a real tap fired it at once (%s), nothing left armed (%s)" % [str(new_lines), str(h.act)],
 		new_lines.any(func(l): return l.contains("Spark of Rage")) and h.act.is_empty())
-	check("13d Person's Spark, named: the line reads 'You rerolled Player 1's 6: it came up N.' (%s)" % h.flash_line,
-		h.flash_line.begins_with("You rerolled Player 1's 6: it came up ") and h.flash_line.ends_with("."))
-	check("Person's Spark, named: not noted by the cap (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
+	check("13d Person’s Spark, named: the line reads ‘You rerolled Player 1’s 6: it came up N.’ (%s)" % h.flash_line,
+		h.flash_line.begins_with("You rerolled Player 1’s 6: it came up ") and h.flash_line.ends_with("."))
+	check("Person’s Spark, named: not noted by the cap (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-	check("Person's Spark, named: the CPU's turn went on to its end (%.2f s)" % took, took >= 0.0)
+	check("Person’s Spark, named: the CPU’s turn went on to its end (%.2f s)" % took, took >= 0.0)
 
 
 ## A person's plain Spark on a CPU's turn: a second roll is open to Wrath (Player 2's older 6), so the button only arms.
@@ -347,7 +347,7 @@ func test_person_spark_armed() -> void:
 	h.s.seats[2].last_roll = [4, 2, 1]
 	h._refresh()
 	var up: float = await _until(func(): return can_tap("spark_out") and h.s.seats[0].last_roll.has(5) and h.cpu_play.phase != "open", 6.0)
-	check("Person's Spark, armed: the plain button is up on the CPU's turn (%.2f s, '%s', named %d)" % [up, str(h.btn["spark_out"].get_meta("words", "")) if h.btn.has("spark_out") else "", h.spark_named(3)],
+	check("Person’s Spark, armed: the plain button is up on the CPU’s turn (%.2f s, ‘%s’, named %d)" % [up, str(h.btn["spark_out"].get_meta("words", "")) if h.btn.has("spark_out") else "", h.spark_named(3)],
 		up >= 0.0 and h.spark_named(3) == -1)
 	if up < 0.0:
 		return
@@ -355,7 +355,7 @@ func test_person_spark_armed() -> void:
 	var armed: bool = not h.act.is_empty() and int(h.act.by) == 3
 	var steps_then: int = h.cpu_play.steps
 	await _until(func(): return false, 3.0)
-	check("Person's Spark, armed: a real tap armed it (%s) and the CPU waited 3 s (steps %d to %d, turn %d)" % [str(armed), steps_then, h.cpu_play.steps, h.s.turn],
+	check("Person’s Spark, armed: a real tap armed it (%s) and the CPU waited 3 s (steps %d to %d, turn %d)" % [str(armed), steps_then, h.cpu_play.steps, h.s.turn],
 		armed and h.cpu_play.steps == steps_then and h.s.turn == 0)
 	# dropped: a real tap on its Cancel (the strip's button, or the target card's)
 	var cancel := "spark_out" if can_tap("spark_out") else "back"
@@ -364,11 +364,11 @@ func test_person_spark_armed() -> void:
 		await finger(centre(cancel))
 	var dropped: bool = h.act.is_empty()
 	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, 3.0)
-	check("Person's Spark, armed: a real tap on %s dropped it (%s) and the CPU went on (%.2f s)" % [cancel, str(dropped), moved],
+	check("Person’s Spark, armed: a real tap on %s dropped it (%s) and the CPU went on (%.2f s)" % [cancel, str(dropped), moved],
 		cancel_ok and dropped and moved >= 0.0)
 	# armed again (if the CPU's turn is still on and the button up), then aimed with a real tap on the CPU's window
 	if h.s.turn != 0 or not can_tap("spark_out"):
-		check("Person's Spark, armed: the button was still up to arm again (turn %d)" % h.s.turn, false)
+		check("Person’s Spark, armed: the button was still up to arm again (turn %d)" % h.s.turn, false)
 		return
 	await finger(centre("spark_out"))
 	var log_before: int = h.log.entries.size()
@@ -377,11 +377,11 @@ func test_person_spark_armed() -> void:
 	if aim_ok:
 		await finger(centre(aim))
 	var new_lines: Array = _log_lines().slice(log_before)
-	check("Person's Spark, armed: a real tap on %s aimed it at the CPU (%s), nothing armed (%s), no seat card (%s)" % [aim, str(new_lines), str(h.act), str(h.seat_card.visible)],
+	check("Person’s Spark, armed: a real tap on %s aimed it at the CPU (%s), nothing armed (%s), no seat card (%s)" % [aim, str(new_lines), str(h.act), str(h.seat_card.visible)],
 		aim_ok and new_lines.any(func(l): return l.contains("Spark of Rage")) and h.act.is_empty() and not h.seat_card.visible)
-	check("Person's Spark, armed: not noted by the cap (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
+	check("Person’s Spark, armed: not noted by the cap (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-	check("Person's Spark, armed: the CPU's turn went on to its end (%.2f s)" % took, took >= 0.0)
+	check("Person’s Spark, armed: the CPU’s turn went on to its end (%.2f s)" % took, took >= 0.0)
 
 
 ## A CPU's moments at half length, a hit on the person at full: Gluttony (a CPU) Bites the leader, a CPU (Player 2),
@@ -403,7 +403,7 @@ func test_cpu_moments() -> void:
 		var took: float = await _until(func(): return not h.moment_busy(), 10.0, 1.0 / 60.0)
 		got.append([target, speeds.keys(), took])
 	print("cpu_screen_test: hit on a CPU %.2f s, on the person %.2f s (game time, from the Bite to quiet)" % [got[0][2], got[1][2]])
-	check("CPU moments: a CPU's hit on a CPU runs at speed %s for %.2f s, on the person at %s for %.2f s (about half: %.2f)" % [str(got[0][1]), got[0][2], str(got[1][1]), got[1][2], got[0][2] / maxf(0.01, got[1][2])],
+	check("CPU moments: a CPU’s hit on a CPU runs at speed %s for %.2f s, on the person at %s for %.2f s (about half: %.2f)" % [str(got[0][1]), got[0][2], str(got[1][1]), got[1][2], got[0][2] / maxf(0.01, got[1][2])],
 		got[0][1] == [2.0] and got[1][1] == [1.0] and got[0][2] > 0.0 and absf(got[0][2] / got[1][2] - 0.5) < 0.1)
 
 
@@ -436,13 +436,13 @@ func test_cpu_awaken_hold() -> void:
 	# Stage 13e trim 1: the open step's BEFORE_S ran under the card, so it does not run again once the card has left
 	var left: float = await _until(func(): return h.awaken_state == "done", 5.0, dt)
 	var next_step: float = await _until(func(): return h.cpu_play.phase != "open", 5.0, dt)
-	check("13e trim 1: the card gone (%.2f s), the CPU's next step comes %.3f s after (no second pre-roll pause of %.2f s; at most 3 frames)" % [left, next_step, h.cpu_play.BEFORE_S],
+	check("13e trim 1: the card gone (%.2f s), the CPU’s next step comes %.3f s after (no second pre-roll pause of %.2f s; at most 3 frames)" % [left, next_step, h.cpu_play.BEFORE_S],
 		left >= 0.0 and next_step >= 0.0 and next_step <= 3.0 * dt)
 	var on: float = await _until(func(): return h.s.turn_count != tc, 20.0)
 	print("cpu_screen_test: CPU awakening: sequence and fade %.2f s, card fully in %.2f s (hold %.2f s), then the turn %.2f s" % [to_in, held, hold, on])
 	check("13e CPU awakening: it played (%s), the card fully in after %.2f s, then held %.2f s (>= %.2f, under %.2f)" % [str(started), to_in, held, hold, hold + 0.5],
 		started and to_in > 0.0 and held >= hold - 0.001 and held < hold + 0.5)
-	check("13e CPU awakening: the CPU's turn goes on after the card and ends (%.2f s), no pass page (%s)" % [on, str(views)], on > 0.0 and not views.has("handover"))
+	check("13e CPU awakening: the CPU’s turn goes on after the card and ends (%.2f s), no pass page (%s)" % [on, str(views)], on > 0.0 and not views.has("handover"))
 	# a tap (the person speeding the CPU up) takes the card away at once
 	await _awaken_table(0)
 	await _until(func(): return h.awaken_state == "card", 10.0, dt)
@@ -453,7 +453,7 @@ func test_cpu_awaken_hold() -> void:
 	await _awaken_table(3)
 	var own: float = await _until(func(): return h.awaken_state == "card", 10.0, dt)
 	await _until(func(): return false, 4.0, dt)
-	check("13e person's awakening: the card waits for the person (%s after %.2f s and 4 s more; the CPU's taps %d)" % [h.awaken_state, own, h.cpu_play.taps],
+	check("13e person’s awakening: the card waits for the person (%s after %.2f s and 4 s more; the CPU’s taps %d)" % [h.awaken_state, own, h.cpu_play.taps],
 		own > 0.0 and h.awaken_state == "card" and not h.cpu_turn())
 	TableScreen.rules_over = {"abilities_round": 1}
 
@@ -479,8 +479,8 @@ func test_cpu_dim_after_reveal() -> void:
 			a *= (n as CanvasItem).modulate.a
 		n = n.get_parent()
 	var shines: Array = h.btn.get("pass").find_children("*", "Control", true, false).filter(func(c): return c.has_meta("kit_shine") and c.is_visible_in_tree()) if shown_b else []
-	check("CPU dim: no shine crosses the CPU-locked End turn's gold frame (%d shown)" % shines.size(), shown_b and shines.is_empty())
-	check("CPU dim: End turn on the CPU's turn after its roll's reveal, motion on, is at %.2f of full light (the dim is %.2f; on screen: %s, the reveal ran: %s)" % [a, h.CARD_UNDER_DIM, str(shown_b), str(seen.rev)],
+	check("CPU dim: no shine crosses the CPU-locked End turn’s gold frame (%d shown)" % shines.size(), shown_b and shines.is_empty())
+	check("CPU dim: End turn on the CPU’s turn after its roll’s reveal, motion on, is at %.2f of full light (the dim is %.2f; on screen: %s, the reveal ran: %s)" % [a, h.CARD_UNDER_DIM, str(shown_b), str(seen.rev)],
 		shown_b and seen.rev and absf(a - h.CARD_UNDER_DIM) < 0.02)
 	TableScreen.rules_over = {"abilities_round": 1}
 
@@ -501,7 +501,7 @@ func test_stale_reveal() -> void:
 	var stale: bool = not h.rev.is_empty()
 	tap("pass")
 	var moved: float = await _until(func(): return h.s.turn == 2 or (h.s.turn == 1 and h.s.phase == Rules.OVER), 20.0)
-	check("Stale reveal: End turn tapped while the person's reveal was ending (let go at %.2f s, rev still set: %s); the CPU's falling roll with no scoring dice still ends its turn (%.2f s; holding %s)" % [let_go, str(stale), moved, str(h.holding)],
+	check("Stale reveal: End turn tapped while the person’s reveal was ending (let go at %.2f s, rev still set: %s); the CPU’s falling roll with no scoring dice still ends its turn (%.2f s; holding %s)" % [let_go, str(stale), moved, str(h.holding)],
 		let_go >= 0.0 and stale and moved > 0.0)
 	TableScreen.rules_over = {"abilities_round": 1}
 
@@ -551,13 +551,13 @@ func test_save_person_turn() -> void:
 	var bg: bool = MatchSave.exists()
 	MatchSave.clear()
 	var o: Dictionary = await _save_and_continue()
-	check("13d save, person's turn: the background save writes a CPU match (%s); Return saves with no confirm (%s, menu %s, confirm %s), the table under it has no CPU seats (%s)" % [str(bg), str(o.saved), str(o.menu), str(h.confirm_card.visible), str(o.cpu_seats_after)],
+	check("13d save, person’s turn: the background save writes a CPU match (%s); Return saves with no confirm (%s, menu %s, confirm %s), the table under it has no CPU seats (%s)" % [str(bg), str(o.saved), str(o.menu), str(h.confirm_card.visible), str(o.cpu_seats_after)],
 		bg and o.saved and o.menu and o.cpu_seats_after.is_empty())
-	check("13d save, person's turn: Continue (%s) opens the turn with no pass page (view %s, views %s), kinds %s, cpu_seats %s, lone human %d, End turn live (%s)" % [str(o.continued), o.view, str(views), str(o.kinds), str(h.cpu_seats), h.lone_human(), str(can_tap("pass"))],
+	check("13d save, person’s turn: Continue (%s) opens the turn with no pass page (view %s, views %s), kinds %s, cpu_seats %s, lone human %d, End turn live (%s)" % [str(o.continued), o.view, str(views), str(o.kinds), str(h.cpu_seats), h.lone_human(), str(can_tap("pass"))],
 		o.continued and o.view == "turn" and o.kinds == [false, true, true, true] and h.cpu_seats == [1, 2, 3] and h.lone_human() == 0 and can_tap("pass"))
 	tap("pass")
 	var took: float = await _until(func(): return h.s.turn == 0, 30.0)
-	check("13d save, person's turn: after End turn the three CPUs played their turns (%.2f s, views %s, CPU turns %d)" % [took, str(views), h.cpu_play.turns],
+	check("13d save, person’s turn: after End turn the three CPUs played their turns (%.2f s, views %s, CPU turns %d)" % [took, str(views), h.cpu_play.turns],
 		took >= 0.0 and not views.has("handover") and h.cpu_play.turns >= 3)
 	MatchSave.clear()
 	MatchSave.path = was
@@ -580,7 +580,7 @@ func test_save_cpu_turn() -> void:
 		var o: Dictionary = await _save_and_continue()
 		var cp_phase: String = h.cpu_play.phase
 		var took: float = await _until(func(): return h.s.turn == 2, 15.0)
-		check("13d save, CPU turn %s (phase %s): Continue (%s) opened it with no pass page (view %s, views %s), the CPU picked up at '%s', the turn ended (%.2f s), Player 2 rolled %d time(s)" % [when, phase_then, str(o.continued), o.view, str(views), cp_phase, took, _rolls_of(1, round_n)],
+		check("13d save, CPU turn %s (phase %s): Continue (%s) opened it with no pass page (view %s, views %s), the CPU picked up at ‘%s’, the turn ended (%.2f s), Player 2 rolled %d time(s)" % [when, phase_then, str(o.continued), o.view, str(views), cp_phase, took, _rolls_of(1, round_n)],
 			o.saved and o.continued and o.view == "turn" and not views.has("handover") and took >= 0.0 and _rolls_of(1, round_n) == 1
 			and phase_then == (Rules.FATE if when == "open" else Rules.GAMBIT))
 		MatchSave.clear()
@@ -603,8 +603,8 @@ func test_save_beat() -> void:
 		var back: float = await _until(func(): return h.spark_beat, 3.0, 1.0 / 60.0)
 		var hint: String = h.title.text
 		var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-		check("13d save, beat%s (armed then %s): Continue (%s, view %s) has nothing armed (%s), the beat back after %.2f s ('%s'), Pride rolled once (%d), the turn ended (%.2f s)" % [" with Spark armed" if armed else "", str(armed_then), str(o.continued), o.view, str(act_after), back, hint, _rolls_of(0, round_n), took],
-			o.saved and o.continued and o.view == "turn" and armed_then == armed and act_after and back >= 0.0 and hint == "Spark Pride's 6, or Go on." and _rolls_of(0, round_n) == 1 and took >= 0.0)
+		check("13d save, beat%s (armed then %s): Continue (%s, view %s) has nothing armed (%s), the beat back after %.2f s (‘%s’), Pride rolled once (%d), the turn ended (%.2f s)" % [" with Spark armed" if armed else "", str(armed_then), str(o.continued), o.view, str(act_after), back, hint, _rolls_of(0, round_n), took],
+			o.saved and o.continued and o.view == "turn" and armed_then == armed and act_after and back >= 0.0 and hint == "Spark Pride’s 6, or Go on." and _rolls_of(0, round_n) == 1 and took >= 0.0)
 		MatchSave.clear()
 		MatchSave.path = was
 	TableScreen.fake_device = ""
@@ -621,11 +621,11 @@ func test_save_choice() -> void:
 	var o: Dictionary = await _save_and_continue()
 	var choosing: bool = h.person_choosing()
 	await _until(func(): return false, 2.0)
-	check("13d save, the person's answer owed: Continue (%s, view %s) brings the choice card back (%s, Lose tappable %s), the CPU waits 2 s (turn %d, phase %s)" % [str(o.continued), o.view, str(choosing), str(can_tap("choose_points")), h.s.turn, h.cpu_play.phase],
+	check("13d save, the person’s answer owed: Continue (%s, view %s) brings the choice card back (%s, Lose tappable %s), the CPU waits 2 s (turn %d, phase %s)" % [str(o.continued), o.view, str(choosing), str(can_tap("choose_points")), h.s.turn, h.cpu_play.phase],
 		o.saved and o.continued and o.view == "turn" and choosing and can_tap("choose_points") and h.s.turn == 0 and h.cpu_play.phase == "wait_choice")
 	await finger(centre("choose_points"))
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-	check("13d save, the person's answer owed: their tap on Lose 50 answered it (points %d) and the CPU's turn ended (%.2f s)" % [h.s.seats[3].points, took],
+	check("13d save, the person’s answer owed: their tap on Lose 50 answered it (points %d) and the CPU’s turn ended (%.2f s)" % [h.s.seats[3].points, took],
 		took >= 0.0 and h.s.seats[3].points == 350)
 	MatchSave.clear()
 	MatchSave.path = was
@@ -645,7 +645,7 @@ func test_save_two_people() -> void:
 	tap("pass")
 	await _until(func(): return h.s.turn == 2 and h.view == "turn" and not h.moment_busy(), 15.0)
 	var o: Dictionary = await _save_and_continue()
-	check("13d save, two people: Continue (%s) on Player 3's turn shows their pass page (view %s), kinds %s, no lone human (%d)" % [str(o.continued), o.view, str(o.kinds), h.lone_human()],
+	check("13d save, two people: Continue (%s) on Player 3’s turn shows their pass page (view %s), kinds %s, no lone human (%d)" % [str(o.continued), o.view, str(o.kinds), h.lone_human()],
 		o.saved and o.continued and o.view == "handover" and o.kinds == [false, true, false, true] and h.lone_human() == -1)
 	MatchSave.clear()
 	MatchSave.path = was
@@ -703,7 +703,7 @@ func test_whole_match() -> void:
 	check("Whole match: every CPU turn ended (%d turns, average %.2f s)" % [times.size(), avg], times.size() > 10 and not times.has(-1.0))
 	# a roll's own entry starts with "rolled" (an Aura's line says "rolled twice" in the middle)
 	var rolls: int = h.log.entries.filter(func(e): return str(e.text).begins_with("rolled ")).size()
-	check("Whole match: every turn's roll is in the log (%d rolls, %d turns)" % [rolls, h.s.turn_count + 1], rolls == h.s.turn_count + 1)
+	check("Whole match: every turn’s roll is in the log (%d rolls, %d turns)" % [rolls, h.s.turn_count + 1], rolls == h.s.turn_count + 1)
 	TableScreen.rules_over = {"abilities_round": 1}
 
 
@@ -799,8 +799,8 @@ func test_tray_one_row() -> void:
 				var r: Rect2 = d.get_global_rect()
 				inside = inside and tray.encloses(r) and panel.encloses(r)
 				one_line = one_line and absf(r.get_center().y - dice[0].get_global_rect().get_center().y) < 1.0
-			var want: int = 3 if k == 3 else 2
-			check("13c tray %s, %d dice: %d dice%s in one row inside the tray %s and the panel (in: %s, one line: %s)" % [dev, k, dice.size(), (" and " + more[0].text) if not more.is_empty() else "", str(tray), str(inside), str(one_line)],
+			var want: int = 3 if k == 3 else h.rival_places(k, h.lay.cols[1].dice.size.x)   # 0.38.0c: beside the "N dice" tag
+			check("13c tray %s, %d dice: %d dice%s in one row inside the tray %s and the panel (in: %s, one line: %s)" % [dev, k, dice.size(), (" and " + more[0].get_meta("label").text) if not more.is_empty() else "", str(tray), str(inside), str(one_line)],
 				dice.size() == want and inside and one_line and (k == 3) == more.is_empty())
 	TableScreen.fake_device = ""
 
@@ -815,14 +815,14 @@ func test_chip_clear() -> void:
 		var chip: Control = h.panels[3].strip
 		var cr: Rect2 = chip.get_global_rect()
 		var hits := _rival_dice().filter(func(e): return e[1].intersects(cr))
-		check("13c chip %s: '%s' (%s) overlaps no die (%d dice, %d hit)" % [dev, seat_text(3).replace("\n", " "), str(cr), _rival_dice().size(), hits.size()],
+		check("13c chip %s: ‘%s’ (%s) overlaps no die (%d dice, %d hit)" % [dev, seat_text(3).replace("\n", " "), str(cr), _rival_dice().size(), hits.size()],
 			h.person_choosing() and seat_text(3).replace("\n", " ").contains("You choose") and _rival_dice().size() >= 6 and hits.is_empty())
 		# the person's own turn: the Your turn ribbon under their panel
 		await _phone_table(dev, [0], ["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400])
 		var rb: Array = h.view_root.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("ribbon") and n.has_meta("label") and n.is_visible_in_tree())
 		var rr: Rect2 = rb[0].get_global_rect() if rb.size() == 1 else Rect2()
 		var rhits := _rival_dice().filter(func(e): return e[1].intersects(rr))
-		check("13c ribbon %s: 'Your turn' (%s) overlaps no die (%d dice)" % [dev, str(rr), _rival_dice().size()],
+		check("13c ribbon %s: ‘Your turn’ (%s) overlaps no die (%d dice)" % [dev, str(rr), _rival_dice().size()],
 			rb.size() == 1 and _rival_dice().size() >= 9 and rhits.is_empty())
 	TableScreen.fake_device = ""
 
@@ -838,7 +838,7 @@ func test_cpu_words_one_line() -> void:
 			var l = h.panels[0].strip.get_meta("label") if h.panels[0].strip.has_meta("label") else null
 			var lines: int = l.get_line_count() if l != null else 0
 			var w: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x / h.pt_k if l != null else 0.0
-			check("13c words %s %s: '%s' on %d line(s), %.1f pt in a %.1f pt strip, Garamond %.1f" % [dev, sn, l.text if l != null else "", lines, w, h.lay.cols[0].strip.size.x, l.get_theme_font_size("font_size") / h.pt_k if l != null else 0.0],
+			check("13c words %s %s: ‘%s’ on %d line(s), %.1f pt in a %.1f pt strip, Garamond %.1f" % [dev, sn, l.text if l != null else "", lines, w, h.lay.cols[0].strip.size.x, l.get_theme_font_size("font_size") / h.pt_k if l != null else 0.0],
 				l != null and h.cpu_turn() and l.text == h.sin_name(0) and lines == 1 and w <= h.lay.cols[0].strip.size.x and l.get_theme_font_size("font_size") / h.pt_k >= 16.0 - 0.01)
 	TableScreen.fake_device = ""
 
@@ -878,7 +878,7 @@ func test_last_match_nbsp() -> void:
 		await process_frame
 		var tl: Label = h.confirm_text
 		var txt: String = tl.text
-		check("13c confirm %s: 'Last\\u00a0match' in the words (%s), %d lines" % [dev, str(txt.contains("Last match")), tl.get_line_count()],
+		check("13c confirm %s: ‘Last\\u00a0match’ in the words (%s), %d lines" % [dev, str(txt.contains("Last match")), tl.get_line_count()],
 			h.confirm_card.visible and txt.contains("Last match") and not txt.contains("Last match"))
 	TableScreen.fake_device = ""
 
@@ -902,12 +902,12 @@ func test_cpu_spark_on_cpu() -> void:
 					speeds[float(tw.get_meta("speed", 1.0))] = true
 		return h.s.turn == 1, 12.0)
 	var lines: Array = _log_lines().filter(func(l): return l.contains("Spark of Rage"))
-	check("CPU Spark on a CPU: Player 2 (a CPU Wrath) Sparked Player 1's roll once (%d, log %s), the turn ended in %.2f s" % [h.cpu_play.cpu_sparks, str(lines), took],
+	check("CPU Spark on a CPU: Player 2 (a CPU Wrath) Sparked Player 1’s roll once (%d, log %s), the turn ended in %.2f s" % [h.cpu_play.cpu_sparks, str(lines), took],
 		h.cpu_play.cpu_sparks == 1 and lines.size() == 1 and lines[0].begins_with("Player 2") and took > 0.0)
-	check("CPU Spark on a CPU: its moment ran at the CPU's speed %s; the hint said '%s'" % [str(speeds.keys()), seen.line],
+	check("CPU Spark on a CPU: its moment ran at the CPU’s speed %s; the hint said ‘%s’" % [str(speeds.keys()), seen.line],
 		speeds.keys() == [2.0] and seen.line.contains("Player 2") and seen.line.contains("Player 1"))
-	check("13d CPU Spark on a CPU: the line reads 'Player 2 rerolled Player 1's 6: it came up N.' (%s)" % seen.line,
-		seen.line.begins_with("Player 2 rerolled Player 1's 6: it came up ") and seen.line.ends_with(".") and not seen.line.contains("was rerolled"))
+	check("13d CPU Spark on a CPU: the line reads ‘Player 2 rerolled Player 1’s 6: it came up N.’ (%s)" % seen.line,
+		seen.line.begins_with("Player 2 rerolled Player 1’s 6: it came up ") and seen.line.ends_with(".") and not seen.line.contains("was rerolled"))
 	check("CPU Spark on a CPU: the cap is not noted for a CPU target (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
 
 
@@ -940,12 +940,12 @@ func _spark_on_person(hits: Array) -> Dictionary:
 
 func test_cpu_spark_on_person() -> void:
 	var o: Dictionary = await _spark_on_person([])
-	check("CPU Spark on you: Player 2 (a CPU Wrath) Sparked the person's 6 once on their own turn (%d, log %s)" % [o.sparks, str(o.log)],
+	check("CPU Spark on you: Player 2 (a CPU Wrath) Sparked the person’s 6 once on their own turn (%d, log %s)" % [o.sparks, str(o.log)],
 		o.sparks == 1 and o.log.size() == 1 and o.log[0].begins_with("Player 2"))
 	check("CPU Spark on you: its moment at full length (speeds %s)" % str(o.speeds.keys()), o.speeds.keys() == [1.0])
 	check("CPU Spark on you: the result line names the CPU and says you (%s)" % o.line,
 		o.line.contains("Player 2") and (o.line.contains("you") or o.line.contains("Your")) and not o.line.contains("Player 1"))
-	check("13d CPU Spark on you: the line reads 'Player 2 rerolled your 6: it came up N.' (%s)" % o.line,
+	check("13d CPU Spark on you: the line reads ‘Player 2 rerolled your 6: it came up N.’ (%s)" % o.line,
 		o.line.begins_with("Player 2 rerolled your 6: it came up ") and o.line.ends_with(".") and not o.line.contains("was rerolled"))
 	check("CPU Spark on you: the cap noted the person as hit (cpu_hits %s); End turn is live after it (%s)" % [str(h.s.cpu_hits), str(o.pass)],
 		h.s.cpu_hits == [0] and o.pass)
@@ -964,10 +964,10 @@ func test_practice_rival_words() -> void:
 	var words := []
 	for sin_i in 3:
 		words.append(h.cpu_words(sin_i))
-	check("Practice rival label: the CPU's words are the Sin's name alone (%s)" % str(words),
+	check("Practice rival label: the CPU’s words are the Sin’s name alone (%s)" % str(words),
 		words == ["Wrath", "Pride", "Gluttony"])
 	var src: String = FileAccess.get_file_as_string("res://ui/practice.gd")
-	check("Practice rival label: practice.gd's turn_words gives a rival the CPU's words (Sin name alone), not '<Sin> is playing'",
+	check("Practice rival label: practice.gd’s turn_words gives a rival the CPU’s words (Sin name alone), not ‘<Sin> is playing’",
 		src.contains('return "Your turn" if i == ME else t.cpu_words(i)') and not src.contains("%s is playing"))
 
 
@@ -1001,14 +1001,14 @@ func test_beat_times_out() -> void:
 	var during: String = h.title.text
 	var held: float = await _until(func(): return not h.spark_beat, 5.0, 1.0 / 60.0)
 	var after: String = h.title.text
-	check("13d beat hint, timed out: '%s' during the beat, '%s' after it" % [during, after],
-		during == "Spark Pride's 6, or Go on." and after != during and not after.contains("Go on"))
-	check("Beat: it came up after the CPU's roll (%.2f s) with Go on live (%s), the person's Spark named (%s), End turn not live (%s)" % [up, str(go), str(spark_lit), str(end_dim)],
+	check("13d beat hint, timed out: ‘%s’ during the beat, ‘%s’ after it" % [during, after],
+		during == "Spark Pride’s 6, or Go on." and after != during and not after.contains("Go on"))
+	check("Beat: it came up after the CPU’s roll (%.2f s) with Go on live (%s), the person’s Spark named (%s), End turn not live (%s)" % [up, str(go), str(spark_lit), str(end_dim)],
 		up >= 0.0 and go and spark_lit and end_dim)
 	check("Beat: it held the CPU %.2f s (2 s) with no CPU step in it (steps %d to %d at the end)" % [held, steps_then, h.cpu_play.steps],
 		absf(held - 2.0) < 0.05 and h.cpu_play.beats == 1)
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-	check("Beat: Go on gone after it (%s), the CPU's turn went on to its end (%.2f s), no Spark fired (%s)" % [str(can_tap("go_on")), took, str(_log_lines().filter(func(l): return l.contains("Spark")))],
+	check("Beat: Go on gone after it (%s), the CPU’s turn went on to its end (%.2f s), no Spark fired (%s)" % [str(can_tap("go_on")), took, str(_log_lines().filter(func(l): return l.contains("Spark")))],
 		not h.spark_beat and took >= 0.0 and not _log_lines().any(func(l): return l.contains("Spark of Rage")))
 
 
@@ -1027,7 +1027,7 @@ func test_beat_go_on() -> void:
 	await finger(centre("go_on"))
 	await _until(func(): return false, 1.0 / 60.0)
 	var ended: bool = not h.spark_beat
-	check("13d beat hint, Go on: cleared when Go on ended the beat ('%s')" % h.title.text,
+	check("13d beat hint, Go on: cleared when Go on ended the beat (‘%s’)" % h.title.text,
 		ended and not h.title.text.contains("Go on"))
 	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, 3.0)
 	check("Beat: a real tap on Go on ended it at once (%s) and the CPU went on (%.2f s)" % [str(ended), moved],
@@ -1041,7 +1041,7 @@ func test_beat_arm() -> void:
 	await _until(func(): return h.spark_beat, 6.0)
 	await finger(centre("spark_out"))
 	var armed: bool = not h.act.is_empty() and int(h.act.by) == 3
-	check("13d beat hint, Spark armed: the beat's line gone, the armed Spark's own line instead ('%s')" % h.title.text,
+	check("13d beat hint, Spark armed: the beat’s line gone, the armed Spark’s own line instead (‘%s’)" % h.title.text,
 		armed and not h.title.text.contains("Go on") and h.title.text == "Tap a window with a 5 or 6.")
 	var steps_then: int = h.cpu_play.steps
 	await _until(func(): return false, 3.0)
@@ -1054,7 +1054,7 @@ func test_beat_arm() -> void:
 	check("Beat: a real tap on %s aimed the Spark at the CPU (%s)" % [aim, str(_log_lines().filter(func(l): return l.contains("Spark of Rage")))],
 		aim_ok and h.act.is_empty() and _log_lines().any(func(l): return l.contains("Spark of Rage")))
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
-	check("Beat: after the aimed Spark the CPU's turn went on to its end (%.2f s), the beat not shown again (%d)" % [took, h.cpu_play.beats],
+	check("Beat: after the aimed Spark the CPU’s turn went on to its end (%.2f s), the beat not shown again (%d)" % [took, h.cpu_play.beats],
 		took >= 0.0 and h.cpu_play.beats == 1)
 
 
@@ -1083,7 +1083,7 @@ func test_no_beat() -> void:
 	var why: String = Rules.block(h.s, "spark", {"by": 3})
 	took = await _until(func(): return h.s.turn == 1, 10.0)
 	TableScreen.rules_over = {"abilities_round": 1}
-	check("No beat: a 6 the person cannot Spark (round 1: '%s') holds none (beats %d, %.2f s)" % [why, h.cpu_play.beats, took],
+	check("No beat: a 6 the person cannot Spark (round 1: ‘%s’) holds none (beats %d, %.2f s)" % [why, h.cpu_play.beats, took],
 		why != "" and h.cpu_play.beats == 0 and took >= 0.0)
 	TableScreen.fake_device = ""
 
@@ -1114,7 +1114,7 @@ func test_person_deals_cpu() -> void:
 	h._on_target(1)
 	var line: String = h.title.text
 	var last: String = str(h.log.entries[-1].get("text", ""))
-	check("Person's Deal on a CPU: answered at once (log '%s', blocked '%s'), no card (%s), the result line '%s'" % [last, blocked, str(h.person_choosing()), line],
+	check("Person’s Deal on a CPU: answered at once (log ‘%s’, blocked ‘%s’), no card (%s), the result line ‘%s’" % [last, blocked, str(h.person_choosing()), line],
 		blocked == "" and h.act.is_empty() and not h.person_choosing() and last.contains("Player 2, who chose to") and line != "")
 
 
@@ -1134,12 +1134,12 @@ func test_two_people_card() -> void:
 	var waited: float = await _until(func(): return h.person_choosing(), 10.0)
 	var card := " ".join(_seen(h.card_layer))
 	var who: int = int(h.act.args.get("target", -1)) if not h.act.is_empty() else -1
-	check("Two people: a CPU's Strike on a person (seat %d) brought their card (%.2f s); it names the seat (%s)" % [who, waited, card],
+	check("Two people: a CPU’s Strike on a person (seat %d) brought their card (%.2f s); it names the seat (%s)" % [who, waited, card],
 		waited >= 0.0 and (who == 0 or who == 2) and card.contains("%s is choosing" % h.seat_name(maxi(who, 0))) and not card.contains("You"))
 	if can_tap("choose_points"):
 		await finger(centre("choose_points"))
 	var took: float = await _until(func(): return h.s.turn == 2, 10.0)
-	check("Two people: the person's real tap answered it and the CPU's turn ended (%.2f s)" % took, took >= 0.0)
+	check("Two people: the person’s real tap answered it and the CPU’s turn ended (%.2f s)" % took, took >= 0.0)
 
 
 ## Charm, Bite and Aura by a CPU on the person, and a CPU's Spark on the person, never wait for an answer: no choice
@@ -1160,10 +1160,10 @@ func test_never_wait() -> void:
 		var name: String = {"charm": "Charm", "bite": "Voracious Bite", "aura": "Lethargic Aura"}[c[0]]
 		var used: Array = _log_lines().filter(func(l): return l.contains(name))
 		print("cpu_screen_test: never wait, %s: %s" % [c[0], str(_log_lines())])
-		check("Never waits, %s: used on the person (%s), no choice card (%s), the CPU's turn ended (%.2f s)" % [c[0], str(used), str(seen.choosing), took],
+		check("Never waits, %s: used on the person (%s), no choice card (%s), the CPU’s turn ended (%.2f s)" % [c[0], str(used), str(seen.choosing), took],
 			used.size() == 1 and used[0].contains("Player 4") and not seen.choosing and took >= 0.0)
 	var o: Dictionary = await _spark_on_person([])
-	check("Never waits, spark: a CPU's Spark on the person asks nothing (choosing %s, sparks %d)" % [str(h.person_choosing()), o.sparks],
+	check("Never waits, spark: a CPU’s Spark on the person asks nothing (choosing %s, sparks %d)" % [str(h.person_choosing()), o.sparks],
 		not h.person_choosing() and o.sparks == 1)
 
 
@@ -1182,8 +1182,8 @@ func test_person_hit_full() -> void:
 			if tw != null and tw.is_valid():
 				speeds[float(tw.get_meta("speed", 1.0))] = true
 		return not h.moment_busy() and not h.moment_playing(), 10.0, 1.0 / 60.0)
-	print("cpu_screen_test: the person's Spark on a CPU, %.2f s from the tap to quiet (game time), hit_by %d" % [took, h.hit_by])
-	check("Person's hit on a CPU: their Spark fired (%s) and its moment ran at full length (speeds %s)" % [str(_log_lines().filter(func(l): return l.contains("Spark of Rage"))), str(speeds.keys())],
+	print("cpu_screen_test: the person’s Spark on a CPU, %.2f s from the tap to quiet (game time), hit_by %d" % [took, h.hit_by])
+	check("Person’s hit on a CPU: their Spark fired (%s) and its moment ran at full length (speeds %s)" % [str(_log_lines().filter(func(l): return l.contains("Spark of Rage"))), str(speeds.keys())],
 		_log_lines().any(func(l): return l.contains("Spark of Rage")) and speeds.keys() == [1.0])
 	TableScreen.fake_device = ""
 
@@ -1194,8 +1194,8 @@ func test_person_hit_full() -> void:
 func test_beat_hint_five_six() -> void:
 	await _beat_table([5, 6, 1])
 	await _until(func(): return h.spark_beat, 6.0)
-	check("13d beat hint, a 5 and a 6: names the 6 Spark would take ('%s')" % h.title.text,
-		h.spark_beat and h.title.text == "Spark Pride's 6, or Go on.")
+	check("13d beat hint, a 5 and a 6: names the 6 Spark would take (‘%s’)" % h.title.text,
+		h.spark_beat and h.title.text == "Spark Pride’s 6, or Go on.")
 	await _until(func(): return h.s.turn == 1, 10.0)
 	TableScreen.fake_device = ""
 
@@ -1208,8 +1208,8 @@ func test_beat_hint_one_line() -> void:
 		await process_frame
 		var l: Label = h.title
 		var w: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x / h.pt_k
-		check("13d beat hint %s: '%s' on %d line(s), %.1f pt in a %.1f pt bar" % [dev, l.text, l.get_line_count(), w, h.lay.hint.size.x],
-			l.text == "Spark Gluttony's 6, or Go on." and l.get_line_count() == 1)
+		check("13d beat hint %s: ‘%s’ on %d line(s), %.1f pt in a %.1f pt bar" % [dev, l.text, l.get_line_count(), w, h.lay.hint.size.x],
+			l.text == "Spark Gluttony’s 6, or Go on." and l.get_line_count() == 1)
 		await _until(func(): return h.s.turn == 1, 10.0)
 	TableScreen.fake_device = ""
 
@@ -1235,7 +1235,7 @@ func test_spark_button_fits() -> void:
 			for ln in l.text.split("\n"):
 				w = maxf(w, l.get_theme_font("font").get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
 		var lh: float = l.get_theme_font("font").get_height(l.get_theme_font_size("font_size")) * l.text.split("\n").size() if l != null else 0.0
-		check("13d Spark button %s: '%s' (%d line(s)), %.1f x %.1f px of words in a %.1f x %.1f px button" % [dev, said, l.text.split("\n").size() if l != null else 0, w, lh, b.size.x if b else 0.0, b.size.y if b else 0.0],
+		check("13d Spark button %s: ‘%s’ (%d line(s)), %.1f x %.1f px of words in a %.1f x %.1f px button" % [dev, said, l.text.split("\n").size() if l != null else 0, w, lh, b.size.x if b else 0.0, b.size.y if b else 0.0],
 			said == "Spark the 6" and l != null and w <= b.size.x - h.px(8.0) and lh <= b.size.y)
 		await _until(func(): return h.s.turn == 1, 10.0)
 	TableScreen.fake_device = ""
@@ -1256,12 +1256,12 @@ func test_two_people_spark_line() -> void:
 	views = []
 	var up: float = await _until(func(): return can_tap("spark_out") and h.spark_named(2) == 0, 6.0)
 	var said: String = str(h.btn["spark_out"].get_meta("words", "")) if h.btn.has("spark_out") else ""
-	check("13d two people: the Spark button names the die (%.2f s, '%s')" % [up, said], up >= 0.0 and said == "Spark the 6")
+	check("13d two people: the Spark button names the die (%.2f s, ‘%s’)" % [up, said], up >= 0.0 and said == "Spark the 6")
 	if up < 0.0:
 		return
 	await finger(centre("spark_out"))
-	check("13d two people: the line reads 'Player 3 rerolled Player 1's 6: it came up N.' (%s)" % h.flash_line,
-		h.flash_line.begins_with("Player 3 rerolled Player 1's 6: it came up ") and h.flash_line.ends_with("."))
+	check("13d two people: the line reads ‘Player 3 rerolled Player 1’s 6: it came up N.’ (%s)" % h.flash_line,
+		h.flash_line.begins_with("Player 3 rerolled Player 1’s 6: it came up ") and h.flash_line.ends_with("."))
 	await _until(func(): return h.s.turn == 1, 10.0)
 
 
@@ -1276,8 +1276,8 @@ func test_spark_line_shows() -> void:
 	await finger(centre("spark_out"))
 	var took: float = await _until(func(): return not h.moment_busy() and not h.moment_playing(), 10.0, 1.0 / 60.0)
 	await _game_wait(0.2)
-	check("13d Person's Spark: the moment ran (%.2f s) and its line is on the strip 0.2 s after it, the CPU waiting ('%s', CPU step %s)" % [took, h.title.text, h.cpu_play.phase],
-		took > 0.3 and h.title.text.begins_with("You rerolled Player 1's 6") and h.title.is_visible_in_tree() and not h.cpu_play.due and h.s.turn == 0)
+	check("13d Person’s Spark: the moment ran (%.2f s) and its line is on the strip 0.2 s after it, the CPU waiting (‘%s’, CPU step %s)" % [took, h.title.text, h.cpu_play.phase],
+		took > 0.3 and h.title.text.begins_with("You rerolled Player 1’s 6") and h.title.is_visible_in_tree() and not h.cpu_play.due and h.s.turn == 0)
 	await _until(func(): return h.s.turn == 1, 10.0)
-	check("13d Person's Spark: the CPU's turn then went on to its end", h.s.turn == 1)
+	check("13d Person’s Spark: the CPU’s turn then went on to its end", h.s.turn == 1)
 	TableScreen.fake_device = ""

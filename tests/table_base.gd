@@ -76,7 +76,7 @@ func set_seats(n: int) -> void:
 ## 0.30.0: each ability's result line is kept in results (there is no result card to tap away).
 func tap(key: String) -> void:
 	if not can_tap(key):
-		check("tap '%s' (on screen: %s)" % [key, ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], false)
+		check("tap ‘%s’ (on screen: %s)" % [key, ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], false)
 		return
 	h.btn[key].pressed.emit()
 	if h.result_seq != seen_results:
@@ -233,9 +233,9 @@ func _walk(n: Node, scr: Rect2, min_btn: float, out: Array) -> void:
 		if r.size.x > 0 and r.size.y > 0 and not on_screen:
 			out.append("%s off screen %s" % [_name(c), str(r)])
 		if c.has_meta("badge_box") and not c.get_parent().get_global_rect().grow(0.5).encloses(r):
-			out.append("badge '%s' wider than its window (%s in %s)" % [c.get_meta("badge"), str(r), str(c.get_parent().get_global_rect())])
+			out.append("badge ‘%s’ wider than its window (%s in %s)" % [c.get_meta("badge"), str(r), str(c.get_parent().get_global_rect())])
 		if c is Label and c.has_meta("badge_text") and c.get_line_count() > 2:
-			out.append("badge '%s' on %d lines" % [c.text, c.get_line_count()])
+			out.append("badge ‘%s’ on %d lines" % [c.text, c.get_line_count()])
 		if c is Label and c.text != "":
 			var need: Vector2 = c.get_minimum_size()
 			var font: Font = c.get_theme_font("font")
@@ -257,7 +257,7 @@ func _name(c: Control) -> String:
 	if c is Button and c.has_meta("key"):
 		return "button %s" % c.get_meta("key")
 	if c is Label:
-		return "'%s'" % c.text.left(30)
+		return "‘%s’" % c.text.left(30)
 	return c.get_class()
 
 
@@ -579,10 +579,10 @@ func type_problems(root: Node = null) -> Array:
 		var f: Font = c.get_theme_font("font")
 		var garamond: bool = f is FontVariation and (f.base_font == h.GARAMOND_FILE or (f.base_font is FontVariation and f.base_font.base_font == h.GARAMOND_FILE))
 		if real < 13.0 - 0.000001:
-			bad.append("'%s' %.2f pt" % [txt.left(20), real])
+			bad.append("‘%s’ %.2f pt" % [txt.left(20), real])
 		elif garamond and real < 16.0 - 0.000001 and c != h.menu_version:
 			# the main menu's version line is the one sentence under 16 (Ben, 2026-11-30: EB Garamond, 13 pt); it still has the 13 pt floor above
-			bad.append("sentence '%s' %.2f pt" % [txt.left(20), real])
+			bad.append("sentence ‘%s’ %.2f pt" % [txt.left(20), real])
 	if sizes.size() > 5:
 		bad.append("%d font sizes %s" % [sizes.size(), str(sizes.keys())])
 	# plates: one form for the whole row
@@ -822,7 +822,7 @@ func pb_pages(device: String) -> void:
 	tap("pick_back")
 	tap("deal")
 	await pb_at("pass page")
-	h.news[0] = ["Player 4's Bite: −20.", "Tribute from Player 2's Voracious Bite: +10.", "Your die came back from Player 3."]
+	h.news[0] = ["Player 4’s Bite: −20.", "Tribute from Player 2’s Voracious Bite: +10.", "Your die came back from Player 3."]
 	h._refresh()
 	await pb_at("pass page, three lines of news")
 	h.s.seats[0].purgatory = true
@@ -974,9 +974,9 @@ func _name_probs() -> Array:
 		var font: Font = c.get_theme_font("font")
 		var fs: int = c.get_theme_font_size("font_size")
 		if fs / h.pt_k * zoom < 13.0 - 0.01:
-			out.append("'%s' at %.1f pt" % [t.left(24), fs / h.pt_k * zoom])
+			out.append("‘%s’ at %.1f pt" % [t.left(24), fs / h.pt_k * zoom])
 		if not scr.grow(1.0).encloses(r):
-			out.append("'%s' outside the safe area" % t.left(24))
+			out.append("‘%s’ outside the safe area" % t.left(24))
 		var room: float = r.size.x
 		if c is Button:
 			var sb: StyleBox = c.get_theme_stylebox("normal")
@@ -985,13 +985,13 @@ func _name_probs() -> Array:
 		if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF:
 			for wd in t.split(" "):
 				if font.get_string_size(wd, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room + 2.0:
-					out.append("'%s' broken inside a word" % t.left(24))
+					out.append("‘%s’ broken inside a word" % t.left(24))
 		else:
 			var w := 0.0
 			for ln in t.split("\n"):
 				w = maxf(w, font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 			if w > room + 2.0:
-				out.append("'%s' cut (%d > %d)" % [t.left(24), int(w), int(room)])
+				out.append("‘%s’ cut (%d > %d)" % [t.left(24), int(w), int(room)])
 	return out
 
 

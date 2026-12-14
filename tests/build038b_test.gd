@@ -95,7 +95,7 @@ func test_dice_rows() -> void:
 				margin = minf(margin, minf(r.position.x - panel.position.x, panel.end.x - r.end.x))
 				for b in range(a + 1, dice.size()):
 					overlap = overlap or r.intersects(dice[b].get_global_rect())
-			check("038b felt %s, %d dice: %d drawn, %d line, none overlapping (%s), %.1f pt from the panel's edge" % [dev, k, dice.size(), lines.size(), str(overlap), margin / h.pt_k],
+			check("038b felt %s, %d dice: %d drawn, %d line, none overlapping (%s), %.1f pt from the panel’s edge" % [dev, k, dice.size(), lines.size(), str(overlap), margin / h.pt_k],
 				dice.size() == k and lines.size() == 1 and not overlap and margin >= 8.0 * h.pt_k - 0.5)
 			if k <= 9:
 				tap("ledger_open")
@@ -158,7 +158,7 @@ func test_leader_plate() -> void:
 				var ink: float = h._cinzel_w(nm.text, 13)
 				var whole: bool = nm.text == want and ink <= nm.size.x + 0.5 and pc.get_global_rect().grow(0.5).encloses(nm.get_global_rect()) and pc.get_global_rect().grow(0.5).encloses(pc.get_meta("points").get_global_rect())
 				if i == lead or dev != "se":
-					check("038b plate %s, P%d leads: seat %d '%s' %s (want '%s', ink %.0f in %.0f px, step %d)" % [dev, lead + 1, i + 1, nm.text, pc.get_meta("points").text, want, ink, nm.size.x, int(pc.get_meta("plate_step", -1))],
+					check("038b plate %s, P%d leads: seat %d ‘%s’ %s (want ‘%s’, ink %.0f in %.0f px, step %d)" % [dev, lead + 1, i + 1, nm.text, pc.get_meta("points").text, want, ink, nm.size.x, int(pc.get_meta("plate_step", -1))],
 						whole and (i != lead or pc.get_meta("leader")))
 	TableScreen.fake_device = ""
 
@@ -204,7 +204,7 @@ func test_feast_tag() -> void:
 				if d != tags[0].get_parent() and d.get_global_rect().intersects(tr):
 					hits.append("die")
 			var lab: Label = tags[0].get_child(0)
-			check("038b feast tag %s %s %d dice: '%s' one line %s inside the panel (%s), touching nothing (%s)" % [dev, c[2], c[1], lab.text, str(tr), str(panel.encloses(tr)), str(hits)],
+			check("038b feast tag %s %s %d dice: ‘%s’ one line %s inside the panel (%s), touching nothing (%s)" % [dev, c[2], c[1], lab.text, str(tr), str(panel.encloses(tr)), str(hits)],
 				lab.text.begins_with("GONE +") and lab.get_line_count() == 1 and panel.encloses(tr) and hits.is_empty())
 	TableScreen.fake_device = ""
 
@@ -249,7 +249,7 @@ func test_from_slot() -> void:
 func _slots_ok(what: String, want: int, count: int) -> void:
 	var row: Array = h.view_root.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("dice_row") and n.is_visible_in_tree())
 	if row.size() != 1:
-		check("038b slot %s: the felt's row (%d)" % [what, row.size()], false)
+		check("038b slot %s: the felt’s row (%d)" % [what, row.size()], false)
 		return
 	var panel: Rect2 = h.panels[0].node.get_global_rect()
 	var places: Array = row[0].get_children()
@@ -302,9 +302,9 @@ func _slots_ok(what: String, want: int, count: int) -> void:
 	if places.size() != count:
 		bad.append("%d places (want %d)" % [places.size(), count])
 	if die_w > 0.0 and not wide and die_px < roundf(plain * h.pt_k) - 0.5:
-		bad.append("dice %.1f pt, the row's size %.0f" % [die_w, plain])
+		bad.append("dice %.1f pt, the row’s size %.0f" % [die_w, plain])
 	if die_w > 0.0 and wide and die_w < plain - 3.0:
-		bad.append("dice %.1f pt, more than 3 under the row's %.0f for a wide word" % [die_w, plain])
+		bad.append("dice %.1f pt, more than 3 under the row’s %.0f for a wide word" % [die_w, plain])
 	for sl in slots:
 		var lab3: Label = sl.get_child(sl.get_child_count() - 1) if sl.get_child_count() > 0 and sl.get_child(sl.get_child_count() - 1) is Label else null
 		if lab3 == null or die_w <= 0.0:
@@ -387,7 +387,7 @@ func test_same_wraps() -> void:
 		tap("ready")
 		tap("roll")
 		await frames()
-		seen.get_or_add("free attacks (Wrath's turn)", {})[dev] = _wraps(h.view_root)
+		seen.get_or_add("free attacks (Wrath’s turn)", {})[dev] = _wraps(h.view_root)
 		_fill("free attacks", h.view_root, dev)
 		await _at(dev, ["lust", "pride"])
 		await _mock(["lust", "pride"], 0, [4, 4, 4], [3, 3], func(): h.s.seats[1].last_roll = [6, 4, 2])
@@ -397,8 +397,8 @@ func test_same_wraps() -> void:
 			tap("settle")
 		tap("charm")
 		await frames()
-		seen.get_or_add("Charm's card, 2 players", {})[dev] = _wraps(h.view_root)
-		_fill("Charm's card", h.view_root, dev)
+		seen.get_or_add("Charm’s card, 2 players", {})[dev] = _wraps(h.view_root)
+		_fill("Charm’s card", h.view_root, dev)
 		tap("menu")
 		tap("menu_rules")
 		await frames()
@@ -416,8 +416,8 @@ func test_same_wraps() -> void:
 			h._on_pick(sn)
 			h._on_pick_rules()
 			await frames()
-			seen.get_or_add("%s's rules sheet" % sn, {})[dev] = _wraps(h.pick_card)
-			_fill("%s's rules sheet" % sn, h.pick_card, dev)
+			seen.get_or_add("%s’s rules sheet" % sn, {})[dev] = _wraps(h.pick_card)
+			_fill("%s’s rules sheet" % sn, h.pick_card, dev)
 			h._on_pick_rules_close()
 		await _at(dev, [], true)
 		tap("settings")
@@ -502,7 +502,7 @@ func _fill(where: String, n: Node, dev: String) -> void:
 		tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 		var drawn: int = tp.get_line_count()
 		var made: int = l.text.split("\n").size()
-		check("038b fills its panel: %s on %s, '%s...' (%d wrapped paragraphs, the widest line of the rest at least %s of %.0f px; exempt %s; under 90%% %s; %d lines made, %d drawn)" % [where, dev, l.text.replace("\n", " / ").left(40), wrapped, ("%.1f%%" % (worst * 100.0)) if wrapped > exempt.size() + bad.size() else "-", inner, str(exempt), str(bad), made, drawn],
+		check("038b fills its panel: %s on %s, ‘%s...’ (%d wrapped paragraphs, the widest line of the rest at least %s of %.0f px; exempt %s; under 90%% %s; %d lines made, %d drawn)" % [where, dev, l.text.replace("\n", " / ").left(40), wrapped, ("%.1f%%" % (worst * 100.0)) if wrapped > exempt.size() + bad.size() else "-", inner, str(exempt), str(bad), made, drawn],
 			bad.is_empty() and drawn == made)
 
 
@@ -528,7 +528,7 @@ func _no_lone(where: String, n: Node, dev: String) -> void:
 			continue
 		var got: Array = _last_share(l)
 		if got[0] >= 2:
-			check("038b no lone last line: %s on %s, '%s...' %d lines, the last %.0f%% of the widest" % [where, dev, l.text.replace("\n", " / ").left(50), got[0], got[1] * 100.0],
+			check("038b no lone last line: %s on %s, ‘%s...’ %d lines, the last %.0f%% of the widest" % [where, dev, l.text.replace("\n", " / ").left(50), got[0], got[1] * 100.0],
 				got[1] >= h.WRAP_LONE - 0.04)
 
 
@@ -555,7 +555,7 @@ func test_lone_words() -> void:
 			h._on_pick(sn)
 			h._on_pick_rules()
 			await frames()
-			_no_lone("%s's rules sheet" % sn, h.pick_card, dev)
+			_no_lone("%s’s rules sheet" % sn, h.pick_card, dev)
 			h._on_pick_rules_close()
 		await _phone(dev, ["wrath", "lust", "gluttony", "pride"], [4, 5, 1])
 		h.s.seats[0].points = 740
@@ -573,7 +573,7 @@ func test_lone_words() -> void:
 		tap("bite")
 		tap("target3")
 		await frames()
-		check("038b the hint after Bite on an armed Superiority on %s names the loss ('%s')" % [dev, h.title.text], "Superiority" in h.title.text)
+		check("038b the hint after Bite on an armed Superiority on %s names the loss (‘%s’)" % [dev, h.title.text], "Superiority" in h.title.text)
 		_no_lone("the hint after Bite on an armed Superiority", h.title.get_parent(), dev)
 	TableScreen.fake_device = ""
 
@@ -591,7 +591,7 @@ func test_settings_link() -> void:
 		var a2: Vector2 = tb.anchors["link 2"]
 		var l1: Rect2 = Room.slot_of(tb, "ui_last_match_log").rect
 		var l2: Rect2 = Room.slot_of(tb, "ui_settings").rect
-		check("038b fault 7 on %s: SETTINGS mirrors HOW TO PLAY (%.2f + %.2f = %.2f, the width 393), LAST MATCH centered (%.2f), the gaps between rules equal (%.2f, %.2f), the tap areas meet (%.2f, %.2f) and SETTINGS' tap area holds its anchor"
+		check("038b fault 7 on %s: SETTINGS mirrors HOW TO PLAY (%.2f + %.2f = %.2f, the width 393), LAST MATCH centered (%.2f), the gaps between rules equal (%.2f, %.2f), the tap areas meet (%.2f, %.2f) and SETTINGS’ tap area holds its anchor"
 			% [dev, a0.x, a2.x, a0.x + a2.x, a1.x, a1.x - a0.x, a2.x - a1.x, l1.end.x, l2.position.x],
 			absf(a0.x + a2.x - 393.0) < 0.01 and absf(a1.x - 196.5) < 0.01 and absf((a1.x - a0.x) - (a2.x - a1.x)) < 0.01
 			and absf(l1.end.x - l2.position.x) < 0.01 and l2.has_point(Vector2(a2.x, l2.get_center().y)))
@@ -656,7 +656,7 @@ func test_confirm_label() -> void:
 			await frames()
 			var said: Array = _card_labels()
 			var btn_t: String = h.btn.confirm.text if h.btn.has("confirm") else "-"
-			check("038b confirm label %s, Superiority %s: label %s, button '%s'" % [dev, "free" if free else "paid", str(said), btn_t],
+			check("038b confirm label %s, Superiority %s: label %s, button ‘%s’" % [dev, "free" if free else "paid", str(said), btn_t],
 				is_free == free and said.has("SUPERIORITY") and not said.any(func(x): return x.contains("·")) and btn_t.to_lower().contains("free" if free else "−"))
 		await _phone(dev, ["gluttony", "wrath", "lust", "pride"], [6, 5, 4, 2, 1])
 		h.s.round_number = 4
@@ -698,7 +698,7 @@ func test_frame_clear() -> void:
 		# the words step down only through the type scale (stepping 16 to 14 made a sixth size on the Hubris card)
 		var b: Button = h.btn.get("roll")
 		var sz: float = round(b.get_theme_font_size("font_size") / h.pt_k) if b != null else -1.0
-		check("038c frame words %s: '%s' at %.0f pt, a type-scale size" % [dev, b.text if b != null else "-", sz], sz in h.TYPE_SCALE)
+		check("038c frame words %s: ‘%s’ at %.0f pt, a type-scale size" % [dev, b.text if b != null else "-", sz], sz in h.TYPE_SCALE)
 	TableScreen.fake_device = ""
 
 
@@ -809,8 +809,8 @@ func test_paid_cost() -> void:
 					await frames()
 					var lines: int = h.title.get_line_count()
 					if lines > 2:   # a line with no cost on it over two lines is not this fault's: logged for the handoff
-						print("NOTE 038c hint over two lines, no cost on it: %s, %s, %s: '%s' (%d)" % [dev, "CPU" if cpu else "person", k, line, lines])
-					check("038c paid cost %s, %s, %s%s: '%s' (%d line(s))" % [dev, "CPU" if cpu else "person", k, " + Superiority" if not sup.is_empty() else "", line, lines],
+						print("NOTE 038c hint over two lines, no cost on it: %s, %s, %s: ‘%s’ (%d)" % [dev, "CPU" if cpu else "person", k, line, lines])
+					check("038c paid cost %s, %s, %s%s: ‘%s’ (%d line(s))" % [dev, "CPU" if cpu else "person", k, " + Superiority" if not sup.is_empty() else "", line, lines],
 						(line.contains(want) if not bare else not line.contains("It cost")) and not line.contains("It cost %d" % n) and (lines <= 2 or not line.contains("It cost")))
 	TableScreen.fake_device = ""
 
@@ -861,7 +861,7 @@ func test_free_head() -> void:
 			var line_top: float = t.global_position.y + sb.get_margin(SIDE_TOP) + li.x
 			var gaps := [(head_top - top - wood) / k, (line_top - head_top - hi.y) / k, (top + t.size.y - wood - line_top - li.y) / k]
 			var spread: float = gaps.max() - gaps.min()
-			check("038c free head %s, %s: '%s' (%s words), ink %.1f pt clear of the wood (at least %.0f), %d line(s); gaps %s pt (spread %.1f)" % [dev, "final" if final else "within 150", words, "long" if long_said else "short", clear, h.FREE_LINE_CLEAR, t.get_line_count(), str(gaps.map(func(g): return snappedf(g, 0.1))), spread],
+			check("038c free head %s, %s: ‘%s’ (%s words), ink %.1f pt clear of the wood (at least %.0f), %d line(s); gaps %s pt (spread %.1f)" % [dev, "final" if final else "within 150", words, "long" if long_said else "short", clear, h.FREE_LINE_CLEAR, t.get_line_count(), str(gaps.map(func(g): return snappedf(g, 0.1))), spread],
 				t.get_line_count() == 1 and long_said == long_fits and (clear >= h.FREE_LINE_CLEAR - 0.5 or not long_said) and clear >= 4.0 and spread <= 1.0 and gaps.min() >= 2.0)
 	TableScreen.fake_device = ""
 
@@ -998,7 +998,7 @@ func test_two_line_rule() -> void:
 								more += str(p[0])
 						if more.length() > line.length() and h.hint_lines(more) <= 2:
 							kept_most = false
-					check("038c two lines %s, %s, %s, %s: '%s' (%d line(s), %d parts)" % [dev, "CPU" if cpu else "person", c[0], state, line, lines, parts.size()],
+					check("038c two lines %s, %s, %s, %s: ‘%s’ (%d line(s), %d parts)" % [dev, "CPU" if cpu else "person", c[0], state, line, lines, parts.size()],
 						lines >= 1 and lines <= 2 and line.begins_with(str(parts[0][0])) and kept_most)
 	print("038c two-line rule: the most lines seen %d" % worst)
 	TableScreen.fake_device = ""

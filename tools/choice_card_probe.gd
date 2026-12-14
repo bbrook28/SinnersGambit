@@ -24,7 +24,7 @@ func _initialize() -> void:
 		print("%s: band %.0f px (%.1f pt), pt_k %.3f, head8 %.1f pt, tag %.1f pt" % [dev, band, h.lay.card.size.x, h.pt_k, name8 / h.pt_k, tag3 / h.pt_k])
 		for ps in ["You lose 50 points", "−50 points"]:
 			print("  Lose 50 / %s: %.1f pt" % [ps, h._card_button_w("Lose 50", ps) / h.pt_k])
-		for ds in ["Back after Player 1's next 2 turns", "Player 1's next 2 turns", "P1's next 2 turns", "Next 2 turns"]:
+		for ds in ["Back after Player 1’s next 2 turns", "Player 1’s next 2 turns", "P1’s next 2 turns", "Next 2 turns"]:
 			print("  Lend a die / %s: %.1f pt" % [ds, h._card_button_w("Lend a die", ds) / h.pt_k])
 		h.pt_on = false
 		f.queue_free()

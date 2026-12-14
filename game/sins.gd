@@ -16,7 +16,7 @@ const INFO := {
 		"t1": {"key": "tribute", "name": "Tribute", "text": "Always on. When another player gains points from an ability, you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."},
 		"t2": {"key": "deal", "name": "Cut a Deal", "text": "A player pays you 50, or lends you a die for your next turn. They choose. Not the same player twice in a row."}},
 	"lust": {
-		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll scores, swap your lowest die for a player's highest. A swap on a roll that would fall into Purgatory costs 50. Not to reach 1000. Not two turns in a row."},
+		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll scores, swap your lowest die for a player’s highest. A swap on a roll that would fall into Purgatory costs 50. A swap can’t take you to 1000 or more. Not two turns in a row."},
 		"t2": {"key": "charm", "name": "Charm", "text": "A player lends you one of their dice for your next turn. Not the same player twice in a row. Not a player in Purgatory."}},
 	"envy": {
 		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll, one of your dice copies the highest die another player shows, one pip less: a 6 becomes a 5. In Purgatory it copies a 1, 2 or 3 as it is."},

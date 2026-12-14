@@ -121,23 +121,23 @@ func test_order_and_win() -> void:
 	await practice_screen()
 	h.start_practice()
 	await process_frame
-	check("the practice starts on the learner's turn, Wrath has rolled", h.practice != null and h.s.turn == Practice.ME and h.view == "turn" and h.s.seats[0].last_roll == [5, 5, 3])
+	check("the practice starts on the learner’s turn, Wrath has rolled", h.practice != null and h.s.turn == Practice.ME and h.view == "turn" and h.s.seats[0].last_roll == [5, 5, 3])
 	check("three players: Wrath, Gluttony, Sloth", h.s.seats.map(func(q): return q.sin) == Practice.SINS)
 	check("the main menu is down", not h.main_menu.visible)
 	var met := await play()
-	check("the steps in the storyboard's order (met %s)" % str(met), met == ORDER)
+	check("the steps in the storyboard’s order (met %s)" % str(met), met == ORDER)
 	check("the match is over, the learner wins", h.s.phase == Rules.OVER and h.s.winner == Practice.ME)
 	check("1070 against 1040 (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.seats[1].points == 1070 and h.s.seats[0].points == 1040)
 	check("the win page has Play a real match (gold), Practice again, Main menu", can_tap("practice_real") and can_tap("practice_again") and can_tap("practice_main"))
-	check("... and the practice's line", _texts(h).has("Practice done. Tips will help in your first real match."))
+	check("... and the practice’s line", _texts(h).has("Practice done. Tips will help in your first real match."))
 	# Stage 11e (Ben's card "Fix it (Rec.)"): TOOK and LOST count the Bite and the Strike as in a real match, the jump to
 	# round 8 included (its points are set, the log goes on)
 	var ws: Array = h.win_stats()
 	var strike_loss: int = int(h.s.cfg.strike_loss)
 	check("the Bite stole something (%d)" % stolen, stolen > 0)
-	check("Gluttony TOOK the Bite's %d (stats %s)" % [stolen, str(ws)], int(ws[Practice.ME].took) == stolen)
-	check("Wrath LOST the Bite's %d" % stolen, int(ws[0].lost) == stolen)
-	check("Wrath TOOK Strike's %d, Gluttony LOST it" % strike_loss, int(ws[0].took) == strike_loss and int(ws[Practice.ME].lost) == strike_loss)
+	check("Gluttony TOOK the Bite’s %d (stats %s)" % [stolen, str(ws)], int(ws[Practice.ME].took) == stolen)
+	check("Wrath LOST the Bite’s %d" % stolen, int(ws[0].lost) == stolen)
+	check("Wrath TOOK Strike’s %d, Gluttony LOST it" % strike_loss, int(ws[0].took) == strike_loss and int(ws[Practice.ME].lost) == strike_loss)
 	var cells := {}
 	for l in h.page.find_children("*", "Label", true, false):
 		if l.has_meta("win_cell"):
@@ -229,7 +229,7 @@ func test_tips() -> void:
 	tap("ready")
 	await process_frame
 	await process_frame
-	check("a test's or a tool's table shows no tip (only ui/main.gd's screen does)", h.tip_strip == null and not FileAccess.file_exists(TableScreen.settings_path))
+	check("a test’s or a tool’s table shows no tip (only ui/main.gd’s screen does)", h.tip_strip == null and not FileAccess.file_exists(TableScreen.settings_path))
 	await screen([4, 5, 6, 1])
 	h.tips = true   # as ui/main.gd's screen
 	tap("ready")
@@ -272,10 +272,10 @@ func test_tips() -> void:
 func test_tip_fit() -> void:
 	var tips := [["roll", "Roll your dice. 4, 5 and 6 score 40, 50 and 60; 1, 2 and 3 score nothing."],
 		["buy", "A die costs 50 and rolls from your next turn. One a turn."],
-		["awaken", "Abilities are open: one a turn. Tap an ability to arm it, or a window's i to read it."],
+		["awaken", "Abilities are open: one a turn. Tap an ability to arm it, or a window’s i to read it."],
 		["ability", "Pick a player, or tap Cancel. Nothing is spent until you pick."],
 		["fall", "Purgatory: 70% or more of the dice showed 1, 2 or 3. Next turn, one 1, 2 or 3 gets you out."],
-		["hit", "Gluttony's Bite took 50 from Player 4. A hit flashes the window and the score."],
+		["hit", "Gluttony’s Bite took 50 from Player 4. A hit flashes the window and the score."],
 		["final", "Final round: everyone after Player 4 gets one last turn. Beat 1040 to win."]]
 	for dev in ["se", "iphone", "iphone17", "iphone_max"]:
 		await table_at(dev, 0, [4, 5, 1])
@@ -295,8 +295,8 @@ func test_tip_fit() -> void:
 			var rim: float = Kit.panel_rim(pc.size, h.pt_k)
 			var top: float = l.global_position.y - pc.global_position.y - rim
 			var bottom: float = pc.global_position.y + pc.size.y - (l.global_position.y + l.size.y) - rim
-			check("%s, tip %s: the words' lines inside the rim above and below (%.1f, %.1f px)" % [dev, t[0], top, bottom], top >= h.TIP_GAP_Y * h.pt_k - 0.5 and bottom >= h.TIP_GAP_Y * h.pt_k - 0.5)
-			check("%s, tip %s: inside the frame's inner edge (left %.1f, right %.1f px past the ornaments, %d lines)" % [dev, t[0], left, right, lines],
+			check("%s, tip %s: the words’ lines inside the rim above and below (%.1f, %.1f px)" % [dev, t[0], top, bottom], top >= h.TIP_GAP_Y * h.pt_k - 0.5 and bottom >= h.TIP_GAP_Y * h.pt_k - 0.5)
+			check("%s, tip %s: inside the frame’s inner edge (left %.1f, right %.1f px past the ornaments, %d lines)" % [dev, t[0], left, right, lines],
 				left >= h.TIP_GAP * h.pt_k - 0.5 and right >= h.TIP_GAP * h.pt_k - 0.5 and absf(left - right) <= 1.0)
 			check("%s, tip %s: the words take their whole line box (no line cut)" % [dev, t[0]], l.get_visible_line_count() == lines and l.size.y >= l.get_minimum_size().y - 0.5)
 			h._tip_close()
@@ -320,7 +320,7 @@ func test_entry() -> void:
 	h.to_main_menu()
 	h._on_help("main")
 	await process_frame
-	check("How to play's first card has the Practice match pill", can_tap("rules_practice"))
+	check("How to play’s first card has the Practice match pill", can_tap("rules_practice"))
 	tap("rules_practice")
 	await process_frame
 	check("the pill starts the practice", h.practice != null and h.practice.step_id() == "s01")
@@ -338,8 +338,8 @@ func test_resume() -> void:
 	await process_frame
 	await play("points", false, "s18")
 	var got := Practice.saved(h)
-	check("saved at the Purgatory lesson's first turn", got.get("step", "") == "s16" and got.get("lesson", 0) == 5)
-	check("the real match's save is untouched", FileAccess.get_file_as_string(MatchSave.path) == real)
+	check("saved at the Purgatory lesson’s first turn", got.get("step", "") == "s16" and got.get("lesson", 0) == 5)
+	check("the real match’s save is untouched", FileAccess.get_file_as_string(MatchSave.path) == real)
 	# killed: a new screen, Play offers the practice back (the real save is broken here, so it is not offered first)
 	DirAccess.remove_absolute(MatchSave.path)
 	await practice_screen(true)
@@ -387,7 +387,7 @@ func test_rival_pace() -> void:
 	await process_frame
 	await play("points", false, "r1s")
 	var pr = h.practice
-	check("on Sloth's first turn", pr.step_id() == "r1s")
+	check("on Sloth’s first turn", pr.step_id() == "r1s")
 	var frames := 0
 	# frame by frame (the phase "landed" lasts one frame on a still table, where the dice land at once)
 	while str(pr.rival.get("phase", "")) != "landed" and frames < 2000:
@@ -417,13 +417,13 @@ func test_rival_pace() -> void:
 		waited >= Practice.RIVAL_AFTER_S - 0.001 and waited <= Practice.RIVAL_AFTER_S + step + 0.001)
 	await process_frame
 	await process_frame
-	check("... Wrath's turn next", pr.step_id() == "r2w")
+	check("... Wrath’s turn next", pr.step_id() == "r2w")
 	pr.tapped()   # a tap speeds it up
 	frames = 0
 	while pr.step_id() == "r2w" and frames < 30:
 		await process_frame
 		frames += 1
-	check("a tap ends a rival's turn at once (%d frames, no game time)" % frames, pr.step_id() != "r2w")
+	check("a tap ends a rival’s turn at once (%d frames, no game time)" % frames, pr.step_id() != "r2w")
 
 
 ## Stage 12b, item 1 (Ben after 0.36.0: "Certain cards are persisting between turns and only go away once dismissed"):
@@ -438,7 +438,7 @@ func test_rival_waits_for_cards() -> void:
 	var pr = h.practice
 	var seat: int = h.s.turn
 	tap("menu")
-	check("12b: the Menu opens on a rival's turn (%s)" % pr.step_id(), h.game_menu.visible and pr.step_id() == "r1s")
+	check("12b: the Menu opens on a rival’s turn (%s)" % pr.step_id(), h.game_menu.visible and pr.step_id() == "r1s")
 	pr.tapped()   # a tap to speed the rival up does not get past the Menu either
 	await _game_wait(3.0)
 	await process_frame

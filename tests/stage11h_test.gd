@@ -145,18 +145,19 @@ func test_purgatory_tokens_fit() -> void:
 					for l in ls:
 						sizes.append(l.get_theme_font_size("font_size"))
 						var why := _outside_rim(b, l)
-						if l.text == h.PURG_SUB:
+						if l == ls[-1]:
 							seen.append("%s %s clears the rim by %.1f px" % [b.get_meta("key"), l.text, _clear(b, l)])
 						if why != "":
 							# the SE is not designed for (CLAUDE.md): there only the Purgatory line must fit; a name over the rim is
 							# reported in the check's words (Superiority's, by 3 to 6 px, on every SE turn)
-							seen.append("%s %s: %s%s" % [b.get_meta("key"), l.text, why, " (SE, reported)" if dev == "se" and l.text != h.PURG_SUB else ""])
-							if dev != "se" or l.text == h.PURG_SUB:
+							seen.append("%s %s: %s%s" % [b.get_meta("key"), l.text, why, " (SE, reported)" if dev == "se" else ""])
+							if dev != "se":
 								ok = false
-					ok = ok and ls.size() == 2 and sizes[0] == sizes[1] and ls[1].text == h.PURG_SUB
-					if ls.size() == 2 and ls[1].text != h.PURG_SUB:
+					# 0.38.0c (audit row 15): the second line is the token's price, not "Purgatory"
+					ok = ok and ls.size() == 2 and sizes[0] == sizes[1] and ls[1].text != h.PURG_SUB and ls[1].text == h._cost_words(str(b.get_meta("key")))
+					if ls.size() == 2 and ls[1].text == h.PURG_SUB:
 						seen.append("%s says %s" % [b.get_meta("key"), ls[1].text])
-				check("11h %s, %s in Purgatory, %s: %d off tokens say Purgatory at their name's size, inside the pill's rim (%s)" % [dev, sin, when, offs, "; ".join(seen)],
+				check("11h %s, %s in Purgatory, %s: %d off tokens keep their price line at their name’s size, inside the pill’s rim (%s)" % [dev, sin, when, offs, "; ".join(seen)],
 					ok and offs >= 2)
 	TableScreen.fake_device = ""
 
@@ -239,6 +240,6 @@ func test_choosing_fits() -> void:
 					if why != "":
 						out.append("line %d: %s" % [i + 1, why])
 			# the SE is not designed for (CLAUDE.md): its overlap is reported in the words, not failed
-			check("11h %s, %s at %d players: \"%s\" is on %d line(s), its ink %s pt inside the wood (%s)" % [dev, c[0], c[1].size(), l.text.replace("\n", " / ") if l != null else "none", lines, CLEAR_PT, ("; ".join(out) + (" (SE, reported)" if dev == "se" else "")) if not out.is_empty() else "clear"],
+			check("11h %s, %s at %d players: “%s” is on %d line(s), its ink %s pt inside the wood (%s)" % [dev, c[0], c[1].size(), l.text.replace("\n", " / ") if l != null else "none", lines, CLEAR_PT, ("; ".join(out) + (" (SE, reported)" if dev == "se" else "")) if not out.is_empty() else "clear"],
 				l != null and lines >= 1 and lines <= 2 and (out.is_empty() or dev == "se"))
 	TableScreen.fake_device = ""

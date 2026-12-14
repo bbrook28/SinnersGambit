@@ -71,10 +71,10 @@ func test_box_budget() -> void:
 		call.append("%s %d" % [k, c.rounded_rects])
 		if c.rounded_rects > TableScreen.CARD_BOX_LIMIT:
 			cover.append("%s %d" % [k, c.rounded_rects])
-	print("CARD BOXES (a card's own): ", ", ".join(call))
+	print("CARD BOXES (a card’s own): ", ", ".join(call))
 	check("a card up draws at most %d rounded rectangles of its own (%s)" % [TableScreen.CARD_BOX_LIMIT, ", ".join(cover)], cover.is_empty())
 	for k in ["seat card", "Sin card", "ledger card", "log over the ledger", "Strike: the target chooses"]:
-		check("the box count has a card up in '%s'" % k, card_counts.has(k))
+		check("the box count has a card up in ‘%s’" % k, card_counts.has(k))
 	TableScreen.fake_device = ""
 
 
@@ -118,7 +118,7 @@ func test_token_hint() -> void:
 	await press("feast")
 	check("a tap on the dimmed Feast puts the reason in the hint (%s)" % h.title.text, h.title.text == "Feast: After your roll.")
 	await press("bite")
-	check("and on Bite, with the rules' own reason (%s)" % h.title.text, h.title.text == "Voracious Bite: " + h.Rules.block(h.s, "bite") and not can_tap("bite"))
+	check("and on Bite, with the rules’ own reason (%s)" % h.title.text, h.title.text == "Voracious Bite: " + h.Rules.block(h.s, "bite") and not can_tap("bite"))
 	tap("roll")
 	var before: int = h.s.seats[0].points
 	await press("feast", 0.6)
@@ -162,7 +162,7 @@ func test_resize() -> void:
 	var match_after := [h.s.turn, h.s.phase, h.act.duplicate(true), h.s.seats.map(func(p): return [p.points, p.dice, p.last_roll.duplicate()]), h.log.lines().size()]
 	check("resized mid-turn (folded, unfolded, folded, an iPad half window, iPad portrait; portrait only): redrawn at each size, Bite still armed, the match the same (%s)" % " | ".join(bad), bad.is_empty() and match_before == match_after)
 	tap("target1")
-	check("and the turn goes on: the Bite lands after the resizes (%s)" % h.flash_line, h.act.is_empty() and h.flash_line.begins_with("Stole") and h.log.lines()[-1].contains("Voracious Bite"))
+	check("and the turn goes on: the Bite lands after the resizes (%s)" % h.flash_line, h.act.is_empty() and h.flash_line.begins_with("You stole") and h.log.lines()[-1].contains("Voracious Bite"))
 	TableScreen.fake_device = ""
 
 
@@ -211,7 +211,7 @@ func test_review_b() -> void:
 		tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
 		await frames()
 		var match_words: String = h.sin_words.trim_prefix("Player 1: Wrath ")
-		check("%s: the Sin pick's card and the in-match card say the same (%d and %d words), ability names in Cinzel Bold (%s)" % [device, pick_words.split(" ").size(), match_words.split(" ").size(), "" if pick_words == match_words and bold_names else "%s | %s | bold %s" % [pick_words.left(60), match_words.left(60), str(bold_names)]],
+		check("%s: the Sin pick’s card and the in-match card say the same (%d and %d words), ability names in Cinzel Bold (%s)" % [device, pick_words.split(" ").size(), match_words.split(" ").size(), "" if pick_words == match_words and bold_names else "%s | %s | bold %s" % [pick_words.left(60), match_words.left(60), str(bold_names)]],
 			pick_words == match_words and bold_names and match_words.contains("Spark of Rage"))
 		tap("close")
 	TableScreen.fake_device = ""
@@ -261,7 +261,7 @@ func test_review_c() -> void:
 			tap("pick_rules_close")
 	check("setup: no ScrollContainer at the three sizes (%s)" % ", ".join(scrolls), scrolls.is_empty())
 	check("setup: How to play opens and closes, and nothing on setup has moved (%s)" % "; ".join(moved.slice(0, 4)), moved.is_empty())
-	check("Sin pick: every Sin's rules sheet whole above its Close at the three sizes (%s)" % "; ".join(cut.slice(0, 4)), cut.is_empty())
+	check("Sin pick: every Sin’s rules sheet whole above its Close at the three sizes (%s)" % "; ".join(cut.slice(0, 4)), cut.is_empty())
 	check("Sin pick: going to a Sin moves no window (%s)" % ", ".join(shifted.slice(0, 4)), shifted.is_empty())
 	TableScreen.fake_device = ""
 
@@ -276,7 +276,7 @@ func test_review_d() -> void:
 			await frames()
 			var lp := layout_problems()
 			if h.rules_words.text.replace("\n", " ") != h.HOWTO[i].replace("\n", " ") or h.rules_count.text != "%d / %d" % [i + 1, h.HOWTO.size()] or not lp.is_empty():
-				bad.append("%s card %d: '%s' %s %s" % [device, i + 1, h.rules_words.text.left(20), h.rules_count.text, "; ".join(lp.slice(0, 2))])
+				bad.append("%s card %d: ‘%s’ %s %s" % [device, i + 1, h.rules_words.text.left(20), h.rules_count.text, "; ".join(lp.slice(0, 2))])
 			if i < h.HOWTO.size() - 1:
 				tap("rules_next")
 		tap("rules_done")
@@ -490,7 +490,7 @@ func test_feast_preview() -> void:
 	check("Feast armed: only the 4 (the third die) is marked to go (marked %s)" % str(marked), marked == [2] and h.s.seats[0].last_roll[2] == 4)
 	check("Feast armed: the mark says it leaves the game and gains 70 (%s)" % words, words.contains("GONE") and words.contains("+70"))
 	check("Feast armed: nothing has happened yet (points %d, pot %d)" % [h.s.seats[0].points, h.s.supply], h.s.seats[0].points == pts and h.s.supply == pot and h.s.seats[0].dice == 3)
-	check("Feast armed: the band card's gold button confirms it and says what it does (Stage 12f; %s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +70" and _on_card(h.btn.confirm))
+	check("Feast armed: the band card’s gold button confirms it and says what it does (Stage 12f; %s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +70" and _on_card(h.btn.confirm))
 	tap("confirm")
 	check("Feast confirmed: +70, the die left the game (not the pot: Stage 11d1), the mark is gone", h.s.seats[0].points == pts + 70 and h.s.supply == pot and h.s.gone == 1 and h.s.seats[0].dice == 2
 		and h.tray.get_children().filter(func(c): return c.has_meta("feast_pick")).is_empty())
@@ -542,11 +542,11 @@ func test_names() -> void:
 	var fields: Array = []
 	for i in 4:
 		fields.append(h.name_fields.has(i) and is_instance_valid(h.name_fields[i]) and h.name_fields[i].is_visible_in_tree())
-	check("setup: a name field for each of the 4 seats, empty, \"Player n\" greyed in it, Cinzel Bold", fields == [true, true, true, true]
+	check("setup: a name field for each of the 4 seats, empty, “Player n” greyed in it, Cinzel Bold", fields == [true, true, true, true]
 		and h.name_fields[0].text == "" and h.name_fields[2].placeholder_text == "Player 3" and h.name_fields[0].get_theme_font("font") == h.cinzel_bold)
 	tap("people2")
 	var cpu_rows: Array = h.howto.find_children("*", "Button", true, false).filter(func(l): return l.has_meta("cpu_row") and l.is_visible_in_tree()).map(func(l): return l.text)
-	check("setup at 2 people: 2 name fields, then the CPUs' seats as words (%s)" % ", ".join(cpu_rows), h.name_fields[1].is_visible_in_tree() and not (h.name_fields.has(2) and is_instance_valid(h.name_fields[2]) and h.name_fields[2].is_visible_in_tree())
+	check("setup at 2 people: 2 name fields, then the CPUs’ seats as words (%s)" % ", ".join(cpu_rows), h.name_fields[1].is_visible_in_tree() and not (h.name_fields.has(2) and is_instance_valid(h.name_fields[2]) and h.name_fields[2].is_visible_in_tree())
 		and cpu_rows == ["Player 3 · CPU", "Player 4 · CPU"] and h.seats == 4)
 	tap("people4")
 	type_name(0, "Benjamin")
@@ -559,7 +559,7 @@ func test_names() -> void:
 	check("the pass page names the player (%s)" % h.pass_name.text, pass_to(0) == false and h.pass_name.text == "Benjamin" and shown().contains("Benjamin"))
 	tap("ready")
 	var plates := " ".join(_seen(h.view_root))
-	check("the turn screen's plates show the names or their tags, never Player n or Pn for a named seat", (plates.contains("BENJAMIN") or plates.contains("BEN"))
+	check("the turn screen’s plates show the names or their tags, never Player n or Pn for a named seat", (plates.contains("BENJAMIN") or plates.contains("BEN"))
 		and (plates.contains("ALEXANDR") or plates.contains("ALE")) and (plates.contains("PLAYER 3") or plates.contains("P3")) and not plates.contains("PLAYER 1") and not plates.contains("P1 "))
 	check("the log header uses the tags (%s)" % h.log.header, h.log.header.contains("BEN Wrath") and h.log.header.contains("P3 "))
 	tap("roll")
@@ -637,11 +637,11 @@ func test_cues() -> void:
 	check("a: the pulse is on the tokens (%d)" % h.cue_nodes.size(), tok and h.cue_nodes.size() >= 2)
 	# c: Bite armed, the windows that can be hit
 	# Stage 12f: the windows are under the card's blocker; the pulse is on the card's PICKs
-	await _cue_case("c (the card's picks)", func(): tap("bite"), "c:")
+	await _cue_case("c (the card’s picks)", func(): tap("bite"), "c:")
 	var wins := true
 	for n in h.cue_nodes:
 		wins = wins and _on_card(n.get_parent()) and str(n.get_parent().get_meta("key", "")).begins_with("pick")
-	check("c: the pulse is on the card's PICKs (%d)" % h.cue_nodes.size(), wins and h.cue_nodes.size() == 3)
+	check("c: the pulse is on the card’s PICKs (%d)" % h.cue_nodes.size(), wins and h.cue_nodes.size() == 3)
 	tap("back")   # backs out, on the card
 	# b: Feast armed, the bottom button confirms
 	await _cue_case("b (Confirm on the bottom button)", func(): tap("feast"), "b:confirm")
@@ -676,7 +676,7 @@ func test_cues() -> void:
 	rest = h.cue_key.begins_with("c:") and h.cue_nodes.size() == 3
 	for n in h.cue_nodes:
 		rest = rest and float(n.rest) == 1.0 and float(n.pulse) == 0.0
-	check("Reduce Motion, c: the card's PICKs have their still ring and nothing pulses", rest and h.cue_runs == 0)
+	check("Reduce Motion, c: the card’s PICKs have their still ring and nothing pulses", rest and h.cue_runs == 0)
 	tap("back")   # Stage 12f: Cancel on the card
 	tap("feast")
 	await frames()
@@ -716,10 +716,10 @@ func test_dead_ends() -> void:
 	tap("roll")
 	await frames()
 	var off := sig()
-	check("Grasp, the only copy refused: the token is dimmed with the copy's reason, and cannot be armed (%s)" % words("grasp"), not can_tap("grasp") and words("grasp") == "Jealous Grasp · Scored 150+"
+	check("Grasp, the only copy refused: the token is dimmed with the copy’s reason, and cannot be armed (%s)" % words("grasp"), not can_tap("grasp") and words("grasp") == "Jealous Grasp · Scored 150+"
 		and str(h.btn.grasp.get_meta("token")) == "off" and h.act.is_empty() and can_tap("pass"))
 	await press("grasp")
-	check("a tap on it puts the rules' reason in the hint (%s)" % h.title.text, h.title.text == "Jealous Grasp: You scored 150 or more this turn." and h.act.is_empty())
+	check("a tap on it puts the rules’ reason in the hint (%s)" % h.title.text, h.title.text == "Jealous Grasp: You scored 150 or more this turn." and h.act.is_empty())
 	await frames()
 	var lp := layout_problems()
 	check("nothing cut off or off screen with Grasp dimmed (%s)" % "; ".join(lp.slice(0, 3)), lp.is_empty())
@@ -754,7 +754,7 @@ func test_dead_ends() -> void:
 	await frames()
 	check("2 players, the turn after a Strike: its token is dimmed and says Next turn (%s)" % words("strike"), not can_tap("strike") and words("strike") == "Vengeful Strike · Next turn" and can_tap("pass"))
 	await press("strike")
-	check("a tap on it gives the rules' reason (%s)" % h.title.text, h.title.text == "Vengeful Strike: " + Rules.TWO_RUNNING and h.act.is_empty())
+	check("a tap on it gives the rules’ reason (%s)" % h.title.text, h.title.text == "Vengeful Strike: " + Rules.TWO_RUNNING and h.act.is_empty())
 	await frames()
 	moved = _same(live, sig())
 	lp = layout_problems()
@@ -801,7 +801,7 @@ func test_tribute_purgatory() -> void:
 		tap("ready")
 		await frames()
 		var free := sig()
-		check("%s: a free Greed's token says Always on (%s)" % [device, str(_texts(h.btn.tribute))], _texts(h.btn.tribute) == ["Tribute", "Always on"] and words("tribute") == "Tribute · Always on: a sixth of others' ability gains")
+		check("%s: a free Greed’s token says Always on (%s)" % [device, str(_texts(h.btn.tribute))], _texts(h.btn.tribute) == ["Tribute", "Always on"] and words("tribute") == "Tribute · Always on: a sixth of what others gain from abilities")
 		tap("roll")
 		await frames()
 		check("%s: Greed in Purgatory: the token says Off in Purgatory (%s / %s)" % [device, str(_texts(h.btn.tribute)), words("tribute")], h.s.seats[1].purgatory and _texts(h.btn.tribute) == ["Tribute", "Off in\nPurgatory"]
@@ -816,16 +816,16 @@ func test_tribute_purgatory() -> void:
 		for l in h.btn.tribute.find_children("*", "Label", true, false):
 			var need: Vector2 = l.get_minimum_size()
 			if need.x > box.size.x - h.pt(4) or not box.grow(0.5).encloses(l.get_global_rect()):
-				lp.append("'%s' does not fit its token (%d of %d wide)" % [l.text, int(need.x), int(box.size.x)])
+				lp.append("‘%s’ does not fit its token (%d of %d wide)" % [l.text, int(need.x), int(box.size.x)])
 		check("%s: it fits its token, and nothing moves (%s; %s)" % [device, "; ".join(lp.slice(0, 3)), moved], lp.is_empty() and moved == "")
 	TableScreen.fake_device = ""
 	# Slow Drip is the other always-on ability, and pays nothing in Purgatory either: the same line
 	await screen([1, 2, 3], 1, false, ["sloth", "wrath", "gluttony", "envy"])
 	tap("ready")
-	check("a free Sloth's token says Always on", _texts(h.btn.drip) == ["Slow Drip", "Always on"])
+	check("a free Sloth’s token says Always on", _texts(h.btn.drip) == ["Slow Drip", "Always on"])
 	tap("roll")
-	check("Sloth in Purgatory: Slow Drip's token says Off in Purgatory too (%s)" % words("drip"), h.s.seats[0].purgatory and _texts(h.btn.drip) == ["Slow Drip", "Off in\nPurgatory"] and words("drip") == "Slow Drip · Off in Purgatory")
+	check("Sloth in Purgatory: Slow Drip’s token says Off in Purgatory too (%s)" % words("drip"), h.s.seats[0].purgatory and _texts(h.btn.drip) == ["Slow Drip", "Off in\nPurgatory"] and words("drip") == "Slow Drip · Off in Purgatory")
 	await screen([4, 4, 4])
 	tap("ready")
 	for seats_n in [4, 2]:
-		check("the Sin card has Tribute's words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."))
+		check("the Sin card has Tribute’s words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."))

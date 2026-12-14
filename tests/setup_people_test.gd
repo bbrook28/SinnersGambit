@@ -67,7 +67,7 @@ func test_counts() -> void:
 		tap("deal")
 		var want: Array = range(4).map(func(i): return i >= n)
 		var opened: bool = (h.view == "turn" and can_tap("roll")) if n == 1 else pass_to(1)
-		check("13d2 Deal at %d: seats %s (people first, CPUs after), cpu_seats %s, %s, under way %s" % [n, _kinds(), h.cpu_seats, "no pass page" if n == 1 else "Player 1's pass page", h.match_under_way()],
+		check("13d2 Deal at %d: seats %s (people first, CPUs after), cpu_seats %s, %s, under way %s" % [n, _kinds(), h.cpu_seats, "no pass page" if n == 1 else "Player 1’s pass page", h.match_under_way()],
 			_kinds() == want and h.cpu_seats == range(n, 4) and opened and h.match_under_way() and (n < 4 or h.cpu_play == null))
 
 
@@ -77,7 +77,7 @@ func test_pick_one() -> void:
 	tap("people1")
 	tap("pick")
 	var title: String = h.pick_title.text if h.pick_title != null else ""
-	check("13d2 Pick with 1 person: the Sin pick's title says YOU (%s)" % title, h.picking and title == "YOU")
+	check("13d2 Pick with 1 person: the Sin pick’s title says YOU (%s)" % title, h.picking and title == "YOU")
 	pick("pride")
 	var sins: Array = h.s.seats.map(func(q): return q.sin)
 	var distinct := {}
@@ -94,13 +94,13 @@ func test_pick_two() -> void:
 	tap("pick")
 	pick("pride")
 	var second: String = h.pick_title.text if h.pick_title != null else ""
-	check("13d2 Pick with 2 people: the second pick is Player 2's (%s)" % second, h.picking and second == "PLAYER 2")
+	check("13d2 Pick with 2 people: the second pick is Player 2’s (%s)" % second, h.picking and second == "PLAYER 2")
 	pick("lust")
 	var sins: Array = h.s.seats.map(func(q): return q.sin)
 	var distinct := {}
 	for x in sins:
 		distinct[x] = true
-	check("13d2 Pick with 2 people: Pride and Lust, the CPUs dealt from the rest (%s), Player 1's pass page" % ", ".join(sins),
+	check("13d2 Pick with 2 people: Pride and Lust, the CPUs dealt from the rest (%s), Player 1’s pass page" % ", ".join(sins),
 		sins[0] == "pride" and sins[1] == "lust" and distinct.size() == 4 and _kinds() == [false, false, true, true] and pass_to(1))
 
 
@@ -113,13 +113,13 @@ func test_two_people_pass() -> void:
 	tap("ready")
 	tap("roll")
 	tap("pass")
-	check("13d2 two people: Player 1's turn ends on Player 2's pass page", pass_to(2))
+	check("13d2 two people: Player 1’s turn ends on Player 2’s pass page", pass_to(2))
 	tap("ready")
 	tap("roll")
 	tap("pass")
 	views = []
 	var took: float = await _until(func(): return h.s.turn == 0 and h.view == "turn" and h.s.turn_count >= 4, 40.0)
-	check("13d2 two people: the CPUs play and Player 1's turn comes back (%.1f s) with no pass page (views %s)" % [took, views],
+	check("13d2 two people: the CPUs play and Player 1’s turn comes back (%.1f s) with no pass page (views %s)" % [took, views],
 		took >= 0.0 and not views.has("handover") and can_tap("roll"))
 
 
@@ -145,7 +145,7 @@ func test_default_one() -> void:
 	h.people_default = 1
 	tap("sins_menu")
 	tap("play")
-	check("13d2 the game's setup opens at 1 person (rows %s)" % [_cpu_rows()], h.howto.is_visible_in_tree() and h.btn.people1.has_meta("lit") and h.name_fields.size() == 1 and _cpu_rows().size() == 3)
+	check("13d2 the game’s setup opens at 1 person (rows %s)" % [_cpu_rows()], h.howto.is_visible_in_tree() and h.btn.people1.has_meta("lit") and h.name_fields.size() == 1 and _cpu_rows().size() == 3)
 	tap("people3")
 	tap("sins_menu")
 	tap("play")
@@ -165,7 +165,7 @@ func test_back_to_setup() -> void:
 	tap("people2")
 	tap("deal")
 	h.to_sin_selection()
-	check("13d2 back to setup after a 2-person match: 2 lit, CPUs' rows, no CPU on the setup table", h.btn.people2.has_meta("lit") and _cpu_rows() == ["Player 3 · CPU", "Player 4 · CPU"] and h.cpu_seats.is_empty() and not _kinds().has(true))
+	check("13d2 back to setup after a 2-person match: 2 lit, CPUs’ rows, no CPU on the setup table", h.btn.people2.has_meta("lit") and _cpu_rows() == ["Player 3 · CPU", "Player 4 · CPU"] and h.cpu_seats.is_empty() and not _kinds().has(true))
 	tap("deal")
 	check("13d2 and Deal starts it again with the same seats", _kinds() == [false, false, true, true] and pass_to(1))
 

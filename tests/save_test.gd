@@ -109,7 +109,7 @@ func can_tap(key: String) -> bool:
 
 func tap(key: String) -> void:
 	if not can_tap(key):
-		check("tap '%s' (on screen: %s)" % [key, ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], false)
+		check("tap ‘%s’ (on screen: %s)" % [key, ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], false)
 		return
 	h.btn[key].pressed.emit()
 
@@ -193,10 +193,10 @@ func test_after_turn() -> void:
 	turns(2)
 	var before := picture()
 	await relaunch(dice)
-	check("after two turns, killed with no background save: Continue opens Player 3's pass page", pass_to(3) and h.view == "handover")
+	check("after two turns, killed with no background save: Continue opens Player 3’s pass page", pass_to(3) and h.view == "handover")
 	check("... with the match as it was: points, dice, log, round (%s)" % str(h.s.seats.map(func(q): return q.points)), picture() == before and h.log.entries.size() == 2)
 	turns(2)
-	check("the match plays on from there: round 2, Player 1's turn", h.s.round_number == 2 and pass_to(1))
+	check("the match plays on from there: round 2, Player 1’s turn", h.s.round_number == 2 and pass_to(1))
 
 
 ## Mid-turn: rolled and bought a die, then the app goes to the background and is killed.
@@ -231,7 +231,7 @@ func test_purgatory() -> void:
 	check("Player 1 falls into Purgatory", h.s.seats[0].purgatory and h.s.phase == Rules.END)
 	background()
 	await relaunch(dice)
-	check("killed after the fall: Continue opens Player 1's pass page, which says in Purgatory (%s)" % shown(), pass_to(1) and shown().contains("in Purgatory"))
+	check("killed after the fall: Continue opens Player 1’s pass page, which says in Purgatory (%s)" % shown(), pass_to(1) and shown().contains("in Purgatory"))
 	tap("ready")
 	check("... then the turn as it was: PURGATORY, only End turn, the fall not played again",
 		h.banner != null and h.banner.text == "PURGATORY" and h.s.phase == Rules.END and can_tap("pass") and not can_tap("roll") and h.seen_purg == h.s.turn_count)
@@ -239,7 +239,7 @@ func test_purgatory() -> void:
 	turns(3)
 	check("back to Player 1, in Purgatory, before the escape roll", pass_to(1) and h.s.seats[0].purgatory)
 	await relaunch(dice)
-	check("killed before the escape roll (saved at the pass): Continue opens Player 1's pass page in Purgatory", pass_to(1) and shown().contains("in Purgatory"))
+	check("killed before the escape roll (saved at the pass): Continue opens Player 1’s pass page in Purgatory", pass_to(1) and shown().contains("in Purgatory"))
 	tap("ready")
 	check("... and the roll is the escape roll", can_tap("roll") and h.btn.roll.text == "Roll to escape")
 	tap("roll")
@@ -260,7 +260,7 @@ func test_final_round() -> void:
 	check("Player 2 on %d: the final round has begun (FINAL ROUND in the log once)" % h.s.seats[1].points, finals == 1)
 	background()
 	await relaunch(dice)
-	check("killed in the final round: Continue opens Player 3's pass page", pass_to(3))
+	check("killed in the final round: Continue opens Player 3’s pass page", pass_to(3))
 	tap("ready")
 	check("... the FINAL ROUND banner is up (%s)" % h.final_shown, h.final_shown.begins_with("FINAL ROUND"))
 	check("... and the log does not say FINAL ROUND again", h.log.entries.filter(func(e): return e.text.begins_with("FINAL ROUND")).size() == 1)
@@ -282,14 +282,14 @@ func test_leaving() -> void:
 	var st_was := JSON.stringify(h.s.to_plain())
 	var log_was := JSON.stringify(h.log.to_plain())
 	h.return_to_main()
-	check("Stage 12i: the Menu's Return to main menu keeps the match: saved mid-turn, Continue offered, the main menu up", MatchSave.exists() and h.can_continue() and h.main_menu.visible)
+	check("Stage 12i: the Menu’s Return to main menu keeps the match: saved mid-turn, Continue offered, the main menu up", MatchSave.exists() and h.can_continue() and h.main_menu.visible)
 	var got := MatchSave.read(h)
 	check("... the save is the match as it was when Return was tapped", not got.is_empty() and JSON.stringify(got.state.to_plain()) == st_was and JSON.stringify(got.log.to_plain()) == log_was)
 	h.to_main_menu()
-	check("... Sin selection's Main menu then (nothing dealt) keeps it", MatchSave.exists())
+	check("... Sin selection’s Main menu then (nothing dealt) keeps it", MatchSave.exists())
 	h.continue_match()
 	h.to_main_menu()
-	check("continued, then left by to_main_menu (the win screen's Main menu, a finished match's way out): the save is gone", not MatchSave.exists())
+	check("continued, then left by to_main_menu (the win screen’s Main menu, a finished match’s way out): the save is gone", not MatchSave.exists())
 	await screen(Faces.new([]))
 	turns(1)
 	h.restart_match()
@@ -314,7 +314,7 @@ func test_leaving() -> void:
 	await process_frame
 	background()
 	h.to_main_menu()   # Sin selection's Main menu with nothing dealt
-	check("at launch, the app to the background and Sin selection's Main menu keep the saved match", MatchSave.exists() and h.can_continue())
+	check("at launch, the app to the background and Sin selection’s Main menu keep the saved match", MatchSave.exists() and h.can_continue())
 	MatchSave.clear()
 	await screen(Faces.new([]), ["wrath", "pride", "gluttony", "envy"], true, false)
 	turns(1)
@@ -396,7 +396,7 @@ func test_real_kill() -> void:
 	var rng := _after_tag(text, "CHILD RNG ")
 	check("the child process played, saved and was killed (no line after its kill; no missing button)", state != "" and rng != "" and not text.contains("CHILD NO BUTTON") and MatchSave.exists())
 	var ok := await relaunch(null)
-	check("after the kill, Continue opens Player 3's pass page", ok and pass_to(3))
+	check("after the kill, Continue opens Player 3’s pass page", ok and pass_to(3))
 	check("... with the match exactly as the killed process had it", JSON.stringify(h.s.to_plain()) == state and JSON.stringify(h.log.lines()) == lines)
 	check("... and the dice go on as they would have (the random state is restored: %s)" % rng, str(h.rng.state) == rng)
 	tap("ready")
@@ -440,12 +440,12 @@ func test_continue_card() -> void:
 	check("continue card: its buttons are Continue match (gold) and New match", h.confirm_yes_btn.text == "Continue match"
 		and h.confirm_yes_btn.get_meta("kind") == "main" and h.confirm_no_btn.text == "New match")
 	tap("confirm_yes")
-	check("continue card: Continue match returns to the saved turn's pass page", not h.confirm_card.visible and not h.main_menu.visible and pass_to(2))
+	check("continue card: Continue match returns to the saved turn’s pass page", not h.confirm_card.visible and not h.main_menu.visible and pass_to(2))
 	check("continue card: the same match as saved", picture() == before)
 	await launch()
 	tap("play")
 	tap("confirm_no")
-	check("new match: asks first, with the words of Ben's card", h.confirm_card.visible and h.confirm_title.text == "Start a new match?"
+	check("new match: asks first, with the words of Ben’s card", h.confirm_card.visible and h.confirm_title.text == "Start a new match?"
 		and h.confirm_text.text == "The saved one ends." and h.confirm_yes_btn.text == "New match" and h.confirm_no_btn.text == "Back")
 	check("new match: the save is still there while it asks", MatchSave.exists())
 	tap("confirm_no")
@@ -479,7 +479,7 @@ func test_log_times() -> void:
 		h.log.lines(true)[0].begins_with("R1 1:05 Player 1 (Wrath): rolled") and h.log.lines()[0].begins_with("R1 Player 1 (Wrath): rolled"))
 	await relaunch(dice)
 	var at2: Array = h.log.entries.map(func(e): return e.get("at"))
-	check("13e log times: Continue keeps every entry's time and the clock goes on from the save (%s, clock %.1f)" % [str(at2), h.log.clock],
+	check("13e log times: Continue keeps every entry’s time and the clock goes on from the save (%s, clock %.1f)" % [str(at2), h.log.clock],
 		at2 == at and h.log.clock >= 71.0 - 0.001 and h.log.entries[0].at is float)
 	# a save made before the times: no "at", no "clock"
 	var d := MatchSave.to_dict(h)

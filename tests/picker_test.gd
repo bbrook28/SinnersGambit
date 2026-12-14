@@ -52,7 +52,7 @@ func can_tap(key: String) -> bool:
 
 func tap(key: String) -> void:
 	if not can_tap(key):
-		check("tap '%s' (on screen: %s)" % [key, ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], false)
+		check("tap ‘%s’ (on screen: %s)" % [key, ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], false)
 		return
 	h.btn[key].pressed.emit()
 
@@ -105,11 +105,11 @@ func off_screen() -> Array:
 		if c is NinePatchRect:
 			r = Rect2(r.position, c.size * c.scale)
 		if r.size.x > 0 and r.size.y > 0 and not scr.encloses(r) and r.size.x < h.size.x * 2.0:
-			out.append("%s %s" % [c.get_class() if not c is Label else "'%s'" % c.text.left(24), str(r)])
+			out.append("%s %s" % [c.get_class() if not c is Label else "‘%s’" % c.text.left(24), str(r)])
 		if c is Label and c.text != "" and c.autowrap_mode == TextServer.AUTOWRAP_OFF:
 			var w: float = c.get_theme_font("font").get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x
 			if w > r.size.x + 2.0:
-				out.append("'%s' cut off (%d > %d)" % [c.text.left(24), int(w), int(r.size.x)])
+				out.append("‘%s’ cut off (%d > %d)" % [c.text.left(24), int(w), int(r.size.x)])
 	return out
 
 
@@ -203,7 +203,7 @@ func test_taken() -> void:
 	for c in h.pick_card.get_children():
 		if c.get("taken") != null and c.get("cur") != null:
 			pips = c
-	check("the dots: Lust's marked taken, the one in view is Lust", pips != null and pips.taken[2] == true and pips.taken.count(true) == 1 and pips.cur == 2)
+	check("the dots: Lust’s marked taken, the one in view is Lust", pips != null and pips.taken[2] == true and pips.taken.count(true) == 1 and pips.cur == 2)
 	h._on_pick("wrath")
 	tap("take")
 	h._on_pick("greed")
@@ -248,7 +248,7 @@ func test_rules_sheet() -> void:
 			var panels: Array = sc.find_children("*", "PanelContainer", true, false).filter(func(c): return c.has_meta("ability_panel"))
 			var last_end: float = panels[-1].get_global_rect().end.y
 			var fits: bool = t_r.end.y <= sc_r.position.y + 0.5 and sc_r.end.y <= close_r.position.y + 0.5 and panels.size() == 2 and (last_end <= sc_r.end.y + 0.5 or h.sin_sheet_fit.scrolls)
-			check("%s %s: the rules sheet has the card's words (%s), the portrait and two framed panels between the title and Close (the panels end %.0f, Close at %.0f, scrolls %s)" % [device, sin, "same" if h.sin_words == " ".join(want) else h.sin_words.left(50), last_end / h.pt_k, close_r.position.y / h.pt_k, str(h.sin_sheet_fit.scrolls)],
+			check("%s %s: the rules sheet has the card’s words (%s), the portrait and two framed panels between the title and Close (the panels end %.0f, Close at %.0f, scrolls %s)" % [device, sin, "same" if h.sin_words == " ".join(want) else h.sin_words.left(50), last_end / h.pt_k, close_r.position.y / h.pt_k, str(h.sin_sheet_fit.scrolls)],
 				h.pick_rules and h.sin_words == " ".join(want) and fits and off_screen().is_empty())
 			tap("pick_rules_close")
 	await screen()
@@ -285,12 +285,12 @@ func test_power_lines() -> void:
 			var key: String = Sins.INFO[sin][t].key
 			var shown: String = label("power line %s (Garamond 16)" % t)
 			if shown != h.pick_short(key, h.s.cfg) or shown == "":
-				bad.append("%s: '%s'" % [key, shown])
+				bad.append("%s: ‘%s’" % [key, shown])
 			if shown.to_lower().contains("rival"):
 				bad.append("%s says rival" % key)
 			if shown.split(" ", false).size() > 8:
 				bad.append("%s: %d words" % [key, shown.split(" ", false).size()])
-	check("every short line is pick_short's, says player and is at most 8 words (%s)" % "; ".join(bad), bad.is_empty())
+	check("every short line is pick_short’s, says player and is at most 8 words (%s)" % "; ".join(bad), bad.is_empty())
 	# the numbers: each one as the config has it now, then each changed
 	var nums := {"strike": ["strike_loss"], "deal": ["deal_pay"], "hubris": ["hubris_win_add"], "superiority": ["superiority_loss"],
 		"feast": ["feast_gain"], "bite": ["bite_steal"], "drip": ["drip_under", "drip_gain"]}
@@ -301,7 +301,7 @@ func test_power_lines() -> void:
 				miss.append("%s lacks %s %d" % [key, ck, int(Config.DEFAULTS[ck])])
 	if not h.pick_short("spark", h.s.cfg).contains("5 or 6"):
 		miss.append("spark lacks 5 or 6")
-	check("the lines have the config's numbers today (%s)" % "; ".join(miss), miss.is_empty())
+	check("the lines have the config’s numbers today (%s)" % "; ".join(miss), miss.is_empty())
 	var n := 101
 	for key in nums:
 		for ck in nums[key]:
@@ -323,11 +323,11 @@ func test_power_lines() -> void:
 		var shown: String = label("power line %s (Garamond 16)" % t)
 		for ck in nums[key]:
 			if not shown.contains(str(n)):
-				moved.append("%s: '%s' lacks %d" % [key, shown, n])
+				moved.append("%s: ‘%s’ lacks %d" % [key, shown, n])
 			n += 1
 	h._on_pick("wrath")
-	if label("power line t1 (Garamond 16)") != "Force a player's 4, 5 or 6 to reroll.":
-		moved.append("spark: '%s'" % label("power line t1 (Garamond 16)"))
+	if label("power line t1 (Garamond 16)") != "Force a player’s 4, 5 or 6 to reroll.":
+		moved.append("spark: ‘%s’" % label("power line t1 (Garamond 16)"))
 	check("a tuning change shows in the lines at once (%s)" % "; ".join(moved), moved.is_empty())
 
 
@@ -346,7 +346,7 @@ func test_live() -> void:
 			wrong.append(m)
 	if not SinLive.blend_for("Android", "Pixel 3") or not SinLive.blend_for("Windows", ""):
 		wrong.append("off iOS")
-	check("the portraits' tier by device: step on A10 and older, blend on newer and off iOS (%s)" % ", ".join(wrong), wrong.is_empty())
+	check("the portraits’ tier by device: step on A10 and older, blend on newer and off iOS (%s)" % ", ".join(wrong), wrong.is_empty())
 	var files := {"pride": 30, "gluttony": 30, "sloth": 48, "envy": 48, "lust": 51, "greed": 24}   # Wrath is a puppet (test_puppet); Lust has her old frames again since Stage 11a (24 idle, 27 gesture)
 	for sin in Config.SINS:
 		if sin == "wrath":
@@ -387,7 +387,7 @@ func test_live() -> void:
 			if st == p.period:
 				break
 			if seq.slice(st, st + G) != Array(p.gesture):
-				bad.append("gesture at %d is not the play list's" % st)
+				bad.append("gesture at %d is not the play list’s" % st)
 			for sm in [st, st + G]:
 				if seq[sm - 1] == seq[sm]:
 					bad.append("%s twice at the seam at %d" % [seq[sm], sm])
@@ -399,7 +399,7 @@ func test_live() -> void:
 			bad.append("no gestures")
 		if p.still()[0] != p.rest or not p.rest.resource_path.ends_with(p.idle[0]) or p.still()[2] != 0.0:
 			bad.append("held is not idle frame 0")
-		check("%s's portrait: %d frames, the play list's idle (%d) and gesture (%d) in order, %d gestures in %d frames, no doubled frame at a seam, held on %s (%s)" % [sin, p.frames.size(), L, G, p.starts.size(), p.period, p.idle[0], "; ".join(bad.slice(0, 3))], bad.is_empty())
+		check("%s’s portrait: %d frames, the play list’s idle (%d) and gesture (%d) in order, %d gestures in %d frames, no doubled frame at a seam, held on %s (%s)" % [sin, p.frames.size(), L, G, p.starts.size(), p.period, p.idle[0], "; ".join(bad.slice(0, 3))], bad.is_empty())
 		p.frames.clear()
 	SinLive.focused = ""
 	# the Sin pick: every page live for its Sin; only the one in view loads, on a thread, and the others let go
@@ -420,7 +420,7 @@ func test_live() -> void:
 	check("every page of the Sin pick is live for its Sin, and Wrath in view loads his layers (%d)" % w.frames.size(), pages_ok and SinLive.focused == "wrath" and w.ready())
 	h._on_pick("greed")
 	await frames()
-	check("on to Greed: Wrath's frames let go, Greed's asked for", SinLive.focused == "greed" and w.frames.is_empty())
+	check("on to Greed: Wrath’s frames let go, Greed’s asked for", SinLive.focused == "greed" and w.frames.is_empty())
 	h.animate = false
 	h._refresh()
 	check("with motion off nothing is loaded", SinLive.focused == "" and SinLive.of("greed").frames.is_empty())
@@ -508,7 +508,7 @@ func test_puppet() -> void:
 	h._on_pick("greed")
 	await frames()
 	var art_g = h.pick_pages[Config.SINS.find("wrath")].get_child(0)   # a pick redraws the pages
-	check("on to Greed: Wrath's puppet is gone and his layers let go", not is_instance_valid(old_puppet) and art_g.puppet == null and w.frames.is_empty())
+	check("on to Greed: Wrath’s puppet is gone and his layers let go", not is_instance_valid(old_puppet) and art_g.puppet == null and w.frames.is_empty())
 	h._on_pick("wrath")
 	h.animate = false
 	h._refresh()

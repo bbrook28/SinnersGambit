@@ -163,7 +163,8 @@ func _sentences(t: String) -> Array:
 func _has_verb(sentence: String) -> bool:
 	var words := sentence.to_lower().replace(",", " ").replace(":", " ").replace(".", " ").split(" ", false)
 	for w in words:
-		if VERBS.has(w) or w.ends_with("ed"):
+		# 0.38.0c: a contraction holds its verb ("You’re still in Purgatory.")
+		if VERBS.has(w) or w.ends_with("ed") or w.ends_with("’re") or w.ends_with("’m") or w.ends_with("'re") or w.ends_with("'m"):
 			return true
 	return false
 
@@ -197,10 +198,12 @@ func _lines(at: String, name: String) -> void:
 	if h.s == null or h.main_menu.visible:
 		prev = {}
 		return
-	var now := {"seq": h.result_seq, "purg": h.s.seats.map(func(p): return p.purgatory), "turn": h.s.turn,
+	# 0.38.0c: a state is compared only with the one before it in the same flow (each flow is its own mock match: the
+	# first state of a flow after a result in the last flow is not a result left unsaid; c04, c34, c43, c70, c72, d26, d30)
+	var now := {"flow": flow, "seq": h.result_seq, "purg": h.s.seats.map(func(p): return p.purgatory), "turn": h.s.turn,
 		"hubris": h.s.seats.map(func(p): return p.hubris), "phase": h.s.phase, "round": h.s.round_number}
 	var hint: String = h.title.text if h.title != null and is_instance_valid(h.title) else ""
-	if not prev.is_empty() and prev.turn == now.turn and prev.round == now.round:
+	if not prev.is_empty() and prev.flow == now.flow and prev.turn == now.turn and prev.round == now.round:
 		if now.seq != prev.seq and str(h.flash_line).strip_edges() == "":
 			_flag("160 lines", "%s: an ability was used and the result line is empty" % at)
 		for i in now.purg.size():
@@ -284,7 +287,14 @@ func _states(at: String, shown: Array) -> void:
 func _overlays(at: String, shown: Array, cover: int) -> void:
 	if cover >= 0:
 		var card: Control = h.get_child(cover)
+		# 0.38.0c: an overlay is a Control whose dim is its first child (a ColorRect, or the reading cards' _HoleDim with
+		# its fill); the first run read the overlay's own color, so every overlay counted as undimmed
 		var dim: float = card.color.a if card is ColorRect else 0.0
+		for ch in card.get_children():
+			if ch is ColorRect:
+				dim = maxf(dim, ch.color.a)
+			elif ch is Control and "fill" in ch and ch.fill is Color:
+				dim = maxf(dim, ch.fill.a)
 		for it in shown:
 			var c = it[0]
 			if it[2] > cover and c is Control and _draws(c) and not _part_of_overlay(c):

@@ -87,14 +87,16 @@ const LEVELS := {
 const WINDOW_RATIO := 0.78   # width / height of the Sin window art (assets/art/runtime/sins/<sin>_window.png, 640x820)
 ## The How to play card: shown before the first turn of each match, and from the How to play button at any time.
 const HOWTO := [
-	"Reach 1000 and that round is the last: then the highest score of 1000 or more wins. A tie for it is a draw.",
-	"On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60.",
-	"If 70% or more of your dice show 1, 2 or 3 (3 of 3 or 4 dice, 4 of 5) you are in Purgatory: no score, and your turn ends. On your next turn, one die showing 1, 2 or 3 gets you out.",
-	"After rolling you can buy one die a turn for 50. Not on a turn you Feast.",
-	"Each Sin has two abilities. Tap a Sin's window to read them. Both open in round 2.",
+	# 0.38.0c (audit row 10): the goal first, the Purgatory rule without its fractions (the card's dice show one), POT
+	# explained (audit row 4), and the last card a sentence ("Then pass the phone." was a fragment)
+	"Roll dice for points. Reach 1000 and that round is the last: then the highest score of 1000 or more wins. A tie is a draw.",
+	"On your turn, roll all your dice once. A 4, 5 or 6 scores 40, 50 or 60. A 1, 2 or 3 scores nothing.",
+	"If 70% or more of your dice show 1, 2 or 3, you fall into Purgatory: no score, and your turn ends. Next turn, one die showing 1, 2 or 3 gets you out.",
+	"After rolling you can buy one die a turn for 50, from the pot. POT shows how many dice are left in it. Not on a turn you Feast.",
+	"Each Sin has two abilities. Tap a Sin’s window to read them. Both open in round 2.",
 	"One ability a turn, before or after you roll.",
 	"Talk and make deals. Promises are not binding.",
-	"Then pass the phone.",
+	"End your turn, then pass the phone to the next player.",
 ]
 
 ## Transitions (Ben, 2026-11-28): only the look moves; every tap changes the match at once, as before. Off while still.
@@ -757,7 +759,7 @@ func _log_header(picked: bool) -> void:
 	var names := []
 	for i in s.seats.size():
 		names.append("%s %s" % [seat_tag(i), sin_name(i) if s.seats[i].sin != "" else "no Sin"])
-	log.header = "Sinners' Gambit %s, %d players, Sins %s: %s" % [Version.VERSION, s.seats.size(), "picked" if picked else "dealt", ", ".join(names)]
+	log.header = "Sinners’ Gambit %s, %d players, Sins %s: %s" % [Version.VERSION, s.seats.size(), "picked" if picked else "dealt", ", ".join(names)]
 
 
 ## An ability changed what this roll scored: count it, show it beside the score, and return the words for the log.
@@ -778,10 +780,14 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 		words += _share(seat, "whisper", whisper)
 	if r.get("glance", 0) > 0:
 		words += _share(seat, "glance", 0 if r.purgatory else Rules.face_score(cfg, r.glance))
+	# 0.38.0c (audit row 1): the Hubris words say what happened, with the number to beat; the totals keep counting what
+	# Hubris added (+80) or took (the dice's worth), as before
 	if r.get("hubris", "") == "won":
-		words += _share(seat, "hubris", r.scored - Rules.score(cfg, r.faces))
+		_share(seat, "hubris", r.scored - Rules.score(cfg, r.faces))
+		words += ", Hubris %s: beat %d" % [MatchLog.signed(r.scored - Rules.score(cfg, r.faces)), int(r.beat)]
 	elif r.get("hubris", "") == "lost":
-		words += _share(seat, "hubris", -Rules.score(cfg, r.faces))
+		_share(seat, "hubris", -Rules.score(cfg, r.faces))
+		words += ", Hubris failed: %d to beat" % int(r.beat)
 	if r.get("drip", false):
 		words += _share(seat, "drip", int(cfg.drip_gain), int(cfg.drip_gain))
 	# Stage 12j (POLISH.md, 0.36.0 play): a die Charm took scores for Charm in the totals, as Glance's and Whisper's
@@ -791,7 +797,7 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 	for via in taken:
 		log.credit(seat, Sins.ability_name(via), int(taken[via]))
 	if taken.has("charm"):
-		words += ", Charm's die %s" % MatchLog.signed(int(taken.charm))
+		words += ", Charm’s die %s" % MatchLog.signed(int(taken.charm))
 	if r.get("aura", false):
 		words += ", Lethargic Aura (one die rolled twice, the lower kept)"
 	if r.escaped:
@@ -854,9 +860,9 @@ func _tribute_show(t: Dictionary, from: int, what: String) -> void:
 	var gain: int = int(t.gain)
 	var bit := "Tribute +%d" % gain
 	flash[g] = bit if not flash.has(g) else str(flash[g]) + " · " + bit
-	_news(g, {"by": from, "you": "Tribute from %s's %s" % [seat_name(from), what], "they": "Tribute from %s's %s" % [seat_name(from), what],
-		"tag_you": "Tribute from %s's %s" % [seat_tag(from), what], "change": "+%d" % gain})
-	log.add(s.round_number, who(g), "Tribute: gained %d from %s's %s" % [gain, seat_name(from), what], gain, s.seats[g].points)
+	_news(g, {"by": from, "you": "Tribute from %s’s %s" % [seat_name(from), what], "they": "Tribute from %s’s %s" % [seat_name(from), what],
+		"tag_you": "Tribute from %s’s %s" % [seat_tag(from), what], "change": "+%d" % gain})
+	log.add(s.round_number, who(g), "Tribute: gained %d from %s’s %s" % [gain, seat_name(from), what], gain, s.seats[g].points)
 	log.count(g, Sins.ability_name("tribute"), gain)
 
 
@@ -1005,18 +1011,30 @@ func lone_human() -> int:
 	return h
 
 
-## A seat named on screen: "you" (cap: "You") for the one human at a CPU table (lone_human), else its name.
+## 0.38.0c (audit row 6, requirement 142: "you" means the player whose turn it is): the seat a sentence calls "you": the
+## turn player when a person plays it; on a CPU's turn the one person at a CPU table (Stage 13b); else -1 (a CPU's turn
+## with two or more people: every seat is named). Tags keep PN (tag_to: the lone human only, Stage 13b).
+func you_seat() -> int:
+	if s == null:
+		return -1
+	# the match over: no one's turn (the win page names every seat, as before; the lone human stays "you")
+	if s.phase != Rules.OVER and s.turn >= 0 and s.turn < s.seats.size() and not s.seats[s.turn].cpu:
+		return s.turn
+	return lone_human()
+
+
+## A seat named on screen: "you" (cap: "You") for you_seat, else its name.
 func name_to(i: int, cap := false) -> String:
-	if i >= 0 and i == lone_human():
+	if i >= 0 and i == you_seat():
 		return "You" if cap else "you"
 	return seat_name(i)
 
 
-## A seat's possessive on screen: "your" (cap: "Your") for the one human at a CPU table, else "Player 4's".
+## A seat's possessive on screen: "your" (cap: "Your") for you_seat, else "Player 4's".
 func poss_to(i: int, cap := false) -> String:
-	if i >= 0 and i == lone_human():
+	if i >= 0 and i == you_seat():
 		return "Your" if cap else "your"
-	return seat_name(i) + "'s"
+	return seat_name(i) + "’s"
 
 
 ## A seat's short tag on screen: "you" for the one human at a CPU table, else seat_tag ("P4").
@@ -1110,6 +1128,47 @@ func roll_note(r: Dictionary) -> String:
 	if r.get("drip", false):
 		out += " Slow Drip: under %d, so %d more." % [int(s.cfg.drip_under), int(s.cfg.drip_gain)]
 	return out
+
+
+## 0.38.0c (audit rows 1 and 15): the hint's line after a roll that did more than score: a Hubris won or failed, a fall
+## into Purgatory, a roll that stays there, an escape; "" for a plain roll (the hint then says the next step). The turn
+## player is "you" where name_to says so, else named.
+func roll_line(r: Dictionary) -> String:
+	var t: int = s.turn
+	var bits: Array = []
+	if int(r.get("glance", 0)) > 0 and not glance_from.is_empty():
+		# Glance's result line went with the roll's tap (_on_roll clears the flash): the roll's line says it, past tense
+		var seen: int = int(glance_from[1])
+		if int(r.glance) < seen:
+			bits.append("%s die copied %s %d, one pip less: %d." % [poss_to(t, true), poss_to(int(glance_from[0])), seen, int(r.glance)])
+		else:
+			bits.append("%s die copied %s %d." % [poss_to(t, true), poss_to(int(glance_from[0])), seen])
+	if r.get("hubris", "") == "won":
+		bits.append("%s Hubris beat %d: %s." % [poss_to(t, true), int(r.beat), _signed_line(int(s.cfg.hubris_win_add))])
+	elif r.get("hubris", "") == "lost":
+		bits.append("%s Hubris failed: %d to beat. This roll scores 0." % [poss_to(t, true), int(r.beat)])
+	if r.get("escaped", false):
+		bits.append("%s out of Purgatory." % _is_to(t))
+	elif r.get("purgatory", false):
+		bits.append(purg_line(t, not Rules.falls(s.cfg, r.faces)))
+	return " ".join(bits)
+
+
+var glance_from: Array = []   # 0.38.0c: [seat, face] Glance copied on this roll, or [] (roll_line)
+
+
+## "You’re" for the seat name_to calls you, else "Player 3 is".
+func _is_to(i: int) -> String:
+	return "You’re" if name_to(i, true) == "You" else "%s is" % name_to(i, true)
+
+
+## The Purgatory line (0.38.0c, audit row 15; it was "All low. Next turn, one 1, 2 or 3 gets you out."): a fall says so,
+## a roll that stays in says so, and what gets the player out. A CPU's is the first sentence only.
+func purg_line(i: int, still: bool) -> String:
+	var head: String = ("%s still in Purgatory." % _is_to(i)) if still else ("%s into Purgatory." % (name_to(i, true) + " fell"))
+	if name_to(i, true) != "You":
+		return head
+	return head + " Next turn, roll one 1,\u00a02\u00a0or\u00a03 to get out."   # "1, 2 or 3" kept on one line
 
 
 ## The 70% fall in words (Stage 11d1): "Every die shows 1, 2 or 3" when all of them do, else "3 of your 4 dice show 1, 2
@@ -1952,7 +2011,7 @@ func _on_confirm_no() -> void:
 	_refresh()
 
 
-const LEAVE := "The match so far ends here. Its log stays under Last\u00a0match until the next match's first roll."
+const LEAVE := "The match so far ends here. Its log stays under Last\u00a0match until the next match’s first roll."
 
 func _ask_restart() -> void:
 	_ask("Restart the match?", "Same players, same Sins, everyone back to the start. " + LEAVE, "Restart", restart_match)
@@ -2079,6 +2138,11 @@ func _on_close() -> void:
 
 func _on_roll() -> void:
 	# Hubris or Glance armed: they are used as the roll is made
+	glance_from = []
+	if not act.is_empty() and act.by == s.turn and act.key == "glance":
+		var gp := Rules.glance_pick(s, s.turn)
+		if not gp.is_empty():
+			glance_from = [gp[0], s.seats[gp[0]].last_roll[gp[1]]]   # whose die it copies, and its face (roll_line)
 	if not act.is_empty() and act.by == s.turn and ["hubris", "glance"].has(act.key):
 		_step()
 	_clear_flash()
@@ -2102,6 +2166,7 @@ func _on_roll() -> void:
 		note = roll_note(r)
 		last_r = r
 		_log_roll(r)
+		flash_line = roll_line(r)
 	turn_steps = []
 	roll_after = s.seats[s.turn].points
 	_refresh()
@@ -2116,6 +2181,7 @@ func _on_settle() -> void:
 	last_r = r
 	note = roll_note(r) + _log_refused(s.turn, swap_refused, roll_before)
 	_log_roll(r)
+	flash_line = roll_line(r)
 	roll_after = s.seats[s.turn].points
 	_refresh()
 
@@ -2166,7 +2232,7 @@ func _on_pass() -> void:
 		returned = ""
 		for l in loans_before:
 			if not s.loans.has(l):
-				returned += ("" if returned == "" else " ") + ("Your die came back." if l.owner == lone_human() else "%s's die went back to them." % seat_name(l.owner))
+				returned += ("" if returned == "" else " ") + ("Your die came back." if l.owner == lone_human() else "%s’s die went back to them." % seat_name(l.owner))
 				_news(l.owner, {"by": l.taker, "you": "Your die came back from %s" % seat_name(l.taker), "they": "Their die came back from %s" % seat_name(l.taker), "tag_you": "Your die came back from %s" % seat_tag(l.taker), "change": ""})
 		view = "handover"
 		note = ""
@@ -2553,7 +2619,8 @@ func line_parts(r: Dictionary, k: String, key: String) -> Array:
 	if k == "whisper" and int(r.get("paid", 0)) > 0:
 		parts.append([paid_cost(by, int(r.paid)), 1])
 	for q in r.get("superiority", []):
-		parts.append([" Superiority: %d lost for targeting %s." % [int(s.cfg.superiority_loss), name_to(q)], 2])
+		var payer: String = seat_name(by) if by >= 0 and by < s.seats.size() and s.seats[by].cpu else "you"
+		parts.append([" Superiority took %d from %s." % [int(s.cfg.superiority_loss), payer], 2])   # 0.38.0c: short, so Aura's line keeps it in two lines (Stage 12h)
 	# Stage 12h: Aura on an armed Pride never shows its cost (Ben's card; it was three lines in every case then)
 	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
 	if Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
@@ -2586,13 +2653,13 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 	# Stage 13b (Ben, 2026-12-13): the one human at a CPU table is "you" here: tc starts a sentence, tp is possessive
 	var tc: String = name_to(int(r.target), true) if r.has("target") else ""
 	var tp: String = poss_to(int(r.target), true) if r.has("target") else ""
-	var tyou: bool = r.has("target") and int(r.target) == lone_human()
+	var tyou: bool = r.has("target") and int(r.target) == you_seat()
 	var out := ""
 	# Stage 13b: a CPU's line names its seat where a person's says "you" (the person reading the table is not the CPU)
 	var by: int = int(r.get("by", s.turn))
 	var cpu: bool = by >= 0 and by < s.seats.size() and s.seats[by].cpu
 	var you: String = seat_name(by) if cpu else "you"
-	var your: String = seat_name(by) + "'s" if cpu else "your"
+	var your: String = seat_name(by) + "’s" if cpu else "your"
 	var mine: String = your if r.get("by", s.turn) == s.turn else "their"
 	match k:
 		"spark":
@@ -2603,7 +2670,8 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 			else:
 				out = "%s chose to %s %d." % [tc, "lose" if k == "strike" else "pay", r.paid]
 		"whisper":
-			out = "%s %d for %s %d." % [your.capitalize() if not cpu else your, r.gave, tp if not tyou else "your", r.got]
+			# 0.38.0c (audit row 16): a verb ("Your 1 for Player 4's 6." had none)
+			out = "%s swapped %s %d for %s %d." % [you.capitalize(), "their" if cpu else "your", r.gave, poss_to(int(r.target)), r.got]
 			if whole and int(r.get("paid", 0)) > 0:
 				out += paid_cost(by, int(r.paid))
 		"charm":
@@ -2615,9 +2683,10 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 		"superiority":
 			out = "The first player to target %s loses %d." % [you, int(s.cfg.superiority_loss)]
 		"feast":
-			out = "%s %d left the game for %d." % [your.capitalize() if not cpu else your, r.face, r.gain]
+			# 0.38.0c (audit row 16): "Your 4 left the game for 70." read as a sale
+			out = "%s gave up %s %d and gained %d." % [you.capitalize(), "their" if cpu else "your", r.face, r.gain]
 		"bite":
-			out = ("%s stole %d from %s." % [you, r.stolen, t]) if cpu else ("Stole %d from %s." % [r.stolen, t])
+			out = "%s stole %d from %s." % [you.capitalize(), r.stolen, t]   # 0.38.0c: who stole ("Stole 20 from ..." had no subject)
 		"aura":
 			# Stage 11h part 3 (Ben's card "Name it (Rec.)"): its own gain named, as the card says ("You gain 10")
 			out = "%s next roll: one die rolled twice, the lower kept. %s %d." % [tp, (you + " gains") if cpu else "You gain", int(r.gross)]
@@ -2625,7 +2694,7 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 			out = "%d more." % r.gain
 	if whole:   # the whole line (the ledger's step); the hint's is put together by paid_line from line_parts
 		for q in r.get("superiority", []):
-			out += " Superiority: %d lost for targeting %s." % [int(s.cfg.superiority_loss), name_to(q)]
+			out += " Superiority took %d from %s." % [int(s.cfg.superiority_loss), you]
 	return out
 
 
@@ -2883,13 +2952,13 @@ func _short(key: String, why: String) -> String:
 	if why.begins_with("No one can go below"):
 		return "2 dice left"
 	if why == "Not the same target twice running.":
-		return "Not the last target twice"
+		return "Not twice in a row"   # 0.38.0c (audit row 16: "the last target twice" misread)
 	if why == "Wait for the roll to be scored.":
 		return "After scoring"
 	if why == "One Tier 1 a turn." or why == "One Tier 2 a turn.":
 		return "one ability a turn"
 	if why.begins_with("They do not have") or why.begins_with("They have neither"):
-		return "Can't pay"
+		return "Can’t pay"
 	if why == "They have not rolled yet.":
 		return "No roll yet"
 	if why.begins_with("You scored"):
@@ -2910,7 +2979,7 @@ func _short(key: String, why: String) -> String:
 func _view_handover() -> void:
 	var p = s.seats[s.turn]
 	var lines: Array = news[s.turn].slice(maxi(0, news[s.turn].size() - 3)) if news.size() > s.turn else []
-	_page_pass(s.turn, "%s · %d points%s" % [sin_name(s.turn), p.points, " · in Purgatory" if p.purgatory else ""], "ready", "I'm %s" % seat_name(s.turn), _on_ready, lines)
+	_page_pass(s.turn, "%s · %d points%s" % [sin_name(s.turn), p.points, " · in Purgatory" if p.purgatory else ""], "ready", "I’m %s" % seat_name(s.turn), _on_ready, lines)
 
 
 # ---- pass the phone
@@ -4071,7 +4140,7 @@ func _row_out(key: String) -> String:
 		"aura":
 			return pay + "they roll worse, you +%d" % int(cfg.aura_gain)
 		"tribute":
-			return "Always on: %s of others' ability gains" % Rules.part_word(int(cfg.tribute_part))
+			return "Always on: %s of what others gain from abilities" % Rules.part_word(int(cfg.tribute_part))
 		"drip":
 			return "Always on: +%d under %d" % [int(cfg.drip_gain), int(cfg.drip_under)]
 	return ""
@@ -4103,7 +4172,7 @@ func hubris_odds(n: int, bar: int, lethargic := false) -> int:
 func glance_words(by: int, gp: Array) -> String:
 	var seen: int = s.seats[gp[0]].last_roll[gp[1]]
 	var face := Rules.glance_face(s, by, seen)
-	return "copy %s's %d" % [seat_name(gp[0]), seen] + ("" if face == seen else " as a %d" % face)
+	return "copy %s’s %d" % [seat_name(gp[0]), seen] + ("" if face == seen else " as a %d" % face)
 
 
 ## What Voracious Bite would steal now (Stage 11d1: 20 plus a fifth of the target's lead, at most 50), over the players
@@ -4134,11 +4203,11 @@ func _armed_hint() -> String:
 	match k:
 		"feast":
 			var j := _feast_die(s.turn)
-			return "Your %d leaves the game for %d." % [p.last_roll[j], int(s.cfg.feast_gain)] if j >= 0 else ""
+			return "Give up your %d and gain %d." % [p.last_roll[j], int(s.cfg.feast_gain)] if j >= 0 else ""
 		"superiority":
 			return "The first player to target you loses %d." % int(s.cfg.superiority_loss)
 		"bite":
-			return "Tap a player: take %d, plus a fifth of their lead over you, %d at most." % [int(s.cfg.bite_steal), int(s.cfg.bite_max)]
+			return "Tap a player to take %d, plus a fifth of their lead (%d at most)." % [int(s.cfg.bite_steal), int(s.cfg.bite_max)]
 		"aura":
 			return "Tap a player: next turn they roll one die twice and keep the lower, and you gain %d." % int(s.cfg.aura_gain)
 		"whisper":
@@ -4161,8 +4230,12 @@ func _armed_hint() -> String:
 			var gp := Rules.glance_pick(s, s.turn)
 			if gp.is_empty():
 				return ""
-			var face := Rules.glance_face(s, s.turn, s.seats[gp[0]].last_roll[gp[1]])
-			return "One of your dice shows %d, copied from %s's %d, and is not rolled." % [face, seat_name(gp[0]), s.seats[gp[0]].last_roll[gp[1]]]
+			var seen: int = s.seats[gp[0]].last_roll[gp[1]]
+			var face := Rules.glance_face(s, s.turn, seen)
+			# 0.38.0c (audit row 5): the one-pip-less rule said where it applies (not in Purgatory: Rules.glance_face)
+			if face < seen:
+				return "Your die copies %s %d, one pip less: %d." % [poss_to(gp[0]), seen, face]
+			return "Your die copies %s %d." % [poss_to(gp[0]), seen]
 	return ""
 
 
@@ -4184,7 +4257,7 @@ func _ink_left(font: Font, text: String, size_px: int) -> float:
 	for p in c.get("points", PackedVector3Array()):
 		x = minf(x, p.x)
 	if x == INF:
-		push_error("the table: no outline for the first glyph of '%s'; its ink is placed by its box" % text)
+		push_error("the table: no outline for the first glyph of ‘%s’; its ink is placed by its box" % text)
 		return 0.0
 	return x + float(g0.get("offset", Vector2.ZERO).x)
 
@@ -4206,12 +4279,8 @@ func _hint_now(any_ability: bool) -> String:
 	if not act.is_empty() and act.by != s.turn:
 		return "Tap a window with a 5 or 6." if act.by == lone_human() else "%s: tap a window with a 5 or 6." % seat_name(act.by)
 	if p.purgatory and s.phase != Rules.FATE and s.phase != Rules.OVER and not p.last_roll.is_empty():
-		var low: int = Rules.lows(s.cfg, p.last_roll)
-		# Stage 10b4, quick win 6: short enough that no word is left alone on the second line; Stage 11d1: the 70% fall
-		var lead := "Still in."
-		if Rules.falls(s.cfg, p.last_roll):
-			lead = "All low." if low == p.last_roll.size() else "%d of %d low." % [low, p.last_roll.size()]
-		return lead + " Next turn, one 1, 2 or 3 gets you out."
+		# 0.38.0c (audit row 15): the fall or the stay said in words (purg_line; it was "All low." / "Still in.")
+		return purg_line(s.turn, roll_purg)
 	if not act.is_empty() and act.by == s.turn:
 		var ah := _armed_hint()
 		if ah != "":
@@ -4219,7 +4288,8 @@ func _hint_now(any_ability: bool) -> String:
 	if act.is_empty():
 		for w in s.seats.size():
 			if spark_named(w) == s.turn:
-				return "%s may Spark your %d before you end your turn." % [sin_name(w), p.last_roll[_spark_die(s.turn)]]
+				# 0.38.0c (audit row 17): a seat is named, never by its Sin ("Wrath may Spark ...")
+				return "%s may Spark your %d before you end your turn." % [seat_name(w), p.last_roll[_spark_die(s.turn)]]
 	if s.phase == Rules.FATE and p.purgatory:
 		return "Roll at least one 1, 2 or 3 to get out."
 	if s.phase == Rules.SWAP and act.is_empty():
@@ -4229,9 +4299,9 @@ func _hint_now(any_ability: bool) -> String:
 			var after: int = l.left - (0 if l.fresh else 1)
 			var when := "after this turn" if after <= 0 else ("after your next turn" if after == 1 else "after %d more turns" % after)
 			if l.get("rolled", false):
-				return "The ringed die is %s's. It goes back %s." % [seat_name(l.owner), when]
+				return "The ringed die is %s’s. It goes back %s." % [seat_name(l.owner), when]
 			# not yet rolled: it waits in its dashed slot, FROM Pn (Stage 7e B2)
-			return "%s's die joins %s roll. It goes back %s." % [seat_name(l.owner), "this" if s.phase == Rules.FATE else "your next", when]
+			return "%s’s die joins %s roll. It goes back %s." % [seat_name(l.owner), "this" if s.phase == Rules.FATE else "your next", when]
 	if fl >= 0 and (s.phase == Rules.FATE or s.phase == Rules.GAMBIT):
 		return "You hold the score to beat." if need_to_win(s.turn) == 0 else "You need %d more to win." % need_to_win(s.turn)
 	# round 1 (Stage 11d2, the round-1 plate's two hint lines as mocked, lock_*.png): roll, then buy or end
@@ -5527,7 +5597,7 @@ func _room_mid_need() -> float:
 func _number_ink(size_pt: float) -> Array:
 	var ink: Array = _text_ink(cinzel_bold, [0.2, 0.25], size_pt, size_pt + 4.0, "+−0123456789")
 	if ink.is_empty():
-		push_error("the table: no outlines for the big number's glyphs; its ink is taken from SCORE_INK")
+		push_error("the table: no outlines for the big number’s glyphs; its ink is taken from SCORE_INK")
 		return SCORE_INK.get(int(size_pt), [0.0, size_pt])
 	return ink
 
@@ -5539,7 +5609,7 @@ func _number_ink(size_pt: float) -> Array:
 func _purg_cap_ink() -> Array:
 	var ink: Array = _text_ink(cinzel_bold, [0.2, 0.25], 40.0, CARD_H, "PURGATORY")
 	if ink.is_empty():
-		push_error("the table: no outlines for PURGATORY's glyphs; its ink is taken from PURG_CAP_INK")
+		push_error("the table: no outlines for PURGATORY’s glyphs; its ink is taken from PURG_CAP_INK")
 		return PURG_CAP_INK
 	return ink
 
@@ -5547,7 +5617,7 @@ func _purg_cap_ink() -> Array:
 func _purg_line_ink() -> Array:
 	var ink: Array = _text_ink(garamond, [0.12, 0.08], TOTAL_PT, TOTAL_ROW, "0123456789, no score this turn")
 	if ink.is_empty():
-		push_error("the table: no outlines for the Purgatory line's glyphs; its ink is taken from PURG_LINE_INK")
+		push_error("the table: no outlines for the Purgatory line’s glyphs; its ink is taken from PURG_LINE_INK")
 		return PURG_LINE_INK
 	return ink
 
@@ -5699,6 +5769,8 @@ func _page_turn() -> void:
 	# Stage 10d: the target card or the Hubris card on the felt, down over the hint's place (its sentence says it)
 	_felt_cards(card_layer, target_in)
 	card_up = felt_card != null or card != null
+	if card != null and breakdown_label != null and is_instance_valid(breakdown_label):
+		breakdown_label.visible = false   # 0.38.0c: a choice card in the band: the ledger card keeps the rows
 	if card_up:
 		_card_block()
 	if cpu_turn() and not person_acting():
@@ -5726,7 +5798,10 @@ func _page_turn() -> void:
 			if b is Control:
 				if b is BaseButton:
 					b.disabled = true
-				if b.modulate.a > 0.5:
+				# 0.38.0c (audit row 11): the armed token keeps full strength (its gold says what is armed; at 0.45 it read
+				# as off); it is switched off like the rest while the card is up
+				var lit: bool = ["armed", "confirm"].has(str(b.get_meta("token", "")))
+				if b.modulate.a > 0.5 and not lit:
 					b.modulate.a = CARD_UNDER_DIM
 				b.set_meta("under_card", true)
 	if bottom != null:
@@ -5776,10 +5851,16 @@ func _page_turn() -> void:
 		rev_after = SCORE_COUNT
 		rev_now_at = reveal_at
 		rev_count_at = reveal_at + SCORE_COUNT
-		var hidden: Array = [score_label, total_box, token_row, bottom] + ([title] if not pops.is_empty() else [])
+		var hidden: Array = [score_label, total_box, token_row, bottom, breakdown_label] + ([title] if not pops.is_empty() else [])
 		for n in hidden:
 			if n != null and is_instance_valid(n):
 				n.modulate.a = 0.0
+				if n == breakdown_label:
+					# 0.38.0c: the breakdown comes once the number has counted (and its dice popped)
+					var bt: Tween = n.create_tween()
+					bt.tween_interval(reveal_at + SCORE_COUNT + 0.15 * pops.size())
+					bt.tween_property(n, "modulate:a", 1.0, 0.2)
+					continue
 				if not pops.is_empty() or (n == total_box and line_waits):
 					continue   # _count_score or _score_reveal shows them
 				var tw: Tween = n.create_tween()
@@ -6087,7 +6168,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 	# the roll's order, and "+N" counts the plain dice not shown. A borrowed or waiting die past every place (more of
 	# them than the row's places, which no legal match reaches) is counted in "+N" too, and logged.
 	var n_all: int = faces.size() + waiting
-	var shown: int = rival_shown(n_all, c.dice.size.x)
+	var shown: int = rival_places(n_all, c.dice.size.x)
 	var plain: int = faces.size() - rolled_in
 	var special: int = rolled_in + waiting
 	var special_shown: int = mini(special, shown)
@@ -6109,7 +6190,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 		wd.set_meta("waiting", true)
 		roll.add_child(wd)
 	if shown < n_all:
-		roll.add_child(_more_tag(n_all - shown))
+		roll.add_child(_more_tag(n_all))
 	var row_px: float = roll.get_combined_minimum_size().x
 	if row_px > c.dice.size.x * pt_k + 0.01:
 		push_error("seat %d: its row of dice is %.1f px in a %.1f px tray" % [i, row_px, c.dice.size.x * pt_k])
@@ -6143,7 +6224,7 @@ func _ribbon_rect(i: int, words: String) -> Rect2:
 	var c: Dictionary = lay.cols[i]
 	var w: float = garamond.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x / pt_k + 2.0 * RIBBON_PAD
 	if w > c.column.size.x:
-		push_error("seat %d: the ribbon \"%s\" is %.1f wide in a %.1f column" % [i, words, w, c.column.size.x])
+		push_error("seat %d: the ribbon “%s” is %.1f wide in a %.1f column" % [i, words, w, c.column.size.x])
 	return Rect2(c.panel_active.get_center().x - w / 2.0, c.panel_active.end.y + RIBBON_GAP, w, RIBBON_H)
 
 
@@ -6235,14 +6316,45 @@ func rival_px(n: float) -> int:
 	return int(floor(n * pt_k + 0.001))
 
 
-## The "+N" tag that ends a crowded seat row (Stage 11g): Garamond 16 in bone, on the dice's line, as tall as a die.
-func _more_tag(n: int) -> Label:
-	var l := _garamond_label("+%d" % n, 16, BONE)
+## 0.38.0c (audit row 22: "+3" after two dice read as 3 points): the tag that ends a crowded seat row says how many dice
+## the seat holds ("5 dice"), Garamond 16 in bone on wood in a thin muted rim (a seat tag, as the status strip's), as
+## tall as a die; it replaces Stage 11g's "+N" (Ben's card after 11f, "2 dice + '+N' (Rec.)"): the row shows the dice
+## that fit beside it (rival_places), the seat's card shows them all. meta "more": the seat's whole count.
+const MORE_PAD := 5.0   # points: the words to the tag's rim, each side
+
+
+func _more_words(n: int) -> String:
+	return "%d dice" % n
+
+
+## The more tag's width, points (its words at Garamond 16 and MORE_PAD each side).
+func _more_w(n: int) -> float:
+	return ceilf(garamond.get_string_size(_more_words(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x) / pt_k + 2.0 * MORE_PAD
+
+
+## How many of a seat's n dice its row of w points shows: all where they fit at RIVAL_D, else as many as fit beside the
+## "N dice" tag (_more_tag), in pixels as the row lays them out.
+func rival_places(n: int, w: float) -> int:
+	if n <= int(floor((w + RIVAL_GAP) / (RIVAL_D + RIVAL_GAP))):
+		return n
+	var left: float = w - _more_w(n)
+	return maxi(0, int(floor((left) / (RIVAL_D + RIVAL_GAP))))
+
+
+func _more_tag(n: int) -> PanelContainer:
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.panel(box, "inset_wood", Vector2(px(MORE_PAD), 0), Color(Kit.MUTED, 0.8), 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	box.custom_minimum_size = Vector2(_more_w(n) * pt_k, rival_px(RIVAL_D))
+	box.set_meta("tag", true)
+	box.set_meta("more", n)
+	var l := _garamond_label(_more_words(n), 16, BONE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.custom_minimum_size = Vector2(0, rival_px(RIVAL_D))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.set_meta("more", n)
-	return l
+	box.add_child(l)
+	box.set_meta("label", l)
+	return box
 
 
 ## The Sin window (v2): the art masked to its arch, no square frame; the state is drawn as an arch outline.
@@ -6786,7 +6898,7 @@ func _plate_v2(i: int) -> Control:
 			if _fit_name(nm, 13, room_px):
 				break
 		if tg == "P%d" % (i + 1):   # the seat number: whole on every phone since 0.38.0b (a three-letter name may still shorten on the SE)
-			push_error("the plate of seat %d: '%s' does not fit beside %s (%.0f of %.0f px); shown as '%s'" % [i + 1, tg, str(_shown_pts(i)), _cinzel_w(tg, 13), room_px, nm.text])
+			push_error("the plate of seat %d: ‘%s’ does not fit beside %s (%.0f of %.0f px); shown as ‘%s’" % [i + 1, tg, str(_shown_pts(i)), _cinzel_w(tg, 13), room_px, nm.text])
 	nm.custom_minimum_size.x = minf(ceilf(_cinzel_w(nm.text, 13)) + 1.0, room_px)   # its own width (centered with the score), at most the room
 	who.add_child(nm)
 	var pts := _cinzel_label(str(_shown_pts(i)), 13, LEADER if leader else BONE, true)
@@ -6842,8 +6954,10 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			# Stage 10d (Ben's card "All of it (Rec.)"): the die it would Spark named on the button ("Spark P1's 6"), on two
 			# lines where one does not fit; a tap Sparks it at once, with a warm glow round the button
 			var named: int = -1 if armed_here else spark_named(i)
-			var said := "Cancel" if armed_here else "Spark"
-			var shown := said
+			# 0.38.0c (audit row 13): the idle button says whose Spark it is ("P3 Spark"; "Your Spark" for the one person at
+			# a CPU table, as tag_to says "you"); it sits under that seat's plate, on another player's turn
+			var said := "Cancel" if armed_here else ("Your Spark" if tag_to(i) == "you" else "%s Spark" % seat_tag(i))
+			var shown := said if _cinzel_w(said, 13) <= px(sz.x - 16.0) else said.replace(" Spark", "\nSpark")
 			if named >= 0:
 				# Stage 13d2 (Ben's card after 13d, "Spark the 6 (Recommended)"): "Spark the 6" (or the 5); the Sin's name did
 				# not fit at the 13 pt floor ("Gluttony's 6" ran past the pill's rim on both phones). On a CPU's turn the
@@ -6894,9 +7008,12 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		# label keeps "Player 2 is choosing" / "You are choosing" (the test notes quote it)
 		words = "You choose" if i == lone_human() else "%s chooses" % seat_tag(i)
 		col = SEAT_COLORS[i]
-	elif flash.has(i) and i != focus:
+	elif flash.has(i) and (i != focus or hit_by != focus):
+		# 0.38.0c (audit row 6): the turn player's own strip shows what another player did to them (a Spark out of turn:
+		# "−20 · 6 → 4"), as any other seat's does
 		words = str(flash[i])
 		col = DANGER if is_loss(words) else BONE
+		status = true   # 0.38.0c (audit row 13): a result on a seat ("−50", "Swapped", "Die taken") wears the one seat tag
 	else:
 		words = _status(i)
 		status = words != "" and s.winner != i and not p.purgatory
@@ -7074,8 +7191,10 @@ func _table_v2(i: int) -> Control:
 	# turn's total change (Rec.)"; before it, POINTS and the player's points) and TOTAL with its › (it opens the ledger
 	# card). In Purgatory THIS TURN is 0 and the total is red, with no › (nothing changes a player's points after a roll in
 	# Purgatory, so there is no ledger); before the roll TOTAL shows a dash.
-	var big := str(p.points)
-	var line := ""
+	# 0.38.0c (audit row 4): one meaning per column. THIS TURN is the turn's change (0 before the roll), TOTAL is the
+	# player's banked score at every phase (before the roll too: it was POINTS in the middle and a dash under TOTAL)
+	var big := "0"
+	var line := str(p.points)
 	var rolled := false
 	if s.phase == Rules.FATE or s.phase == Rules.SWAP:
 		pass
@@ -7124,6 +7243,8 @@ func _table_v2(i: int) -> Control:
 		var cap_ink: Array = _purg_cap_ink()
 		br.position.y = (lay.t_mid as Rect2).get_center().y - float(cap_ink[1]) / 2.0 - float(cap_ink[0])
 		_put(t, banner, br)
+	if with_total and i == s.turn:
+		_breakdown(t, breakdown_words(i))
 	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and the line under it fade as he rises
 	# and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in front of
 	# him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still and
@@ -7142,6 +7263,12 @@ func _table_v2(i: int) -> Control:
 		empty = p.dice - (1 if p.glance > 0 else 0)
 		if p.glance > 0:
 			faces = [p.glance]
+		elif i == s.turn and not act.is_empty() and act.by == s.turn and act_key() == "glance":
+			# 0.38.0c (audit row 5): Glance armed: the die it will copy is in the tray already (the line says from whom)
+			var gp := Rules.glance_pick(s, s.turn)
+			if not gp.is_empty() and empty > 0:
+				faces = [Rules.glance_face(s, s.turn, s.seats[gp[0]].last_roll[gp[1]])]
+				empty -= 1
 		for l in s.loans:
 			if l.taker == i and not l.get("rolled", false) and empty > 0:
 				incoming.append(l.owner)
@@ -7187,7 +7314,7 @@ func _table_v2(i: int) -> Control:
 	while dpt > 12.0 and _row_pt(count, dpt, gpt, slot_words) > room + 0.01:
 		dpt -= 1.0
 	if _row_pt(count, dpt, gpt, slot_words) > room + 0.01:
-		push_error("the table: %d dice of %.0f pt do not fit the felt's %.1f (_frames sizes the die so five fit)" % [count, dpt, room])
+		push_error("the table: %d dice of %.0f pt do not fit the felt’s %.1f (_frames sizes the die so five fit)" % [count, dpt, room])
 	var d: int = px(dpt)
 	var flow := HBoxContainer.new()
 	flow.add_theme_constant_override("separation", px(gpt))
@@ -7348,7 +7475,7 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 		rule.set_meta("bar_rule", true)
 		_put(bar, rule, Rect2(Vector2(x - b0.x, 10.0), Vector2(maxf(1.0, pt_k * 0.5) / pt_k, bh - 20.0)))
 	var label_y: float = float(lay.t_label_y) - b0.y
-	var sections := [[lay.t_pot, "POT"], [lay.t_mid_sec, "THIS TURN" if rolled else "POINTS"], [lay.t_total, "TOTAL"]]
+	var sections := [[lay.t_pot, "POT"], [lay.t_mid_sec, "THIS TURN"], [lay.t_total, "TOTAL"]]
 	var hosts: Array = []
 	for sec in sections:
 		var r: Rect2 = sec[0]
@@ -7372,18 +7499,19 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 	# THIS TURN: the number
 	var mid: Control = hosts[1]
 	var mw: float = (lay.t_mid_sec as Rect2).size.x
-	var score := _cinzel_label(big, float(lay.score_pt), Kit.ink("score"), true)
+	var score := _cinzel_label(big, float(lay.score_pt), Kit.ink("score"), true)   # warm bone at every phase (docs/layout-v2.md "Type rules"; 0 before the roll)
 	score.set_meta("score", true)
 	_bar_text(mid, score, Rect2(0.0, vy, mw, vh))
 	if cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x > px(mw) + 0.5:
-		push_error("the table: the score '%s' is wider than its %.0f pt section" % [big, mw])
-	# TOTAL: the total centered, its › to its right in the room left over; a dash before the roll
+		push_error("the table: the score ‘%s’ is wider than its %.0f pt section" % [big, mw])
+	# TOTAL: the total centered, its › to its right in the room left over (after the roll)
 	var tot: Control = hosts[2]
 	var tv := Control.new()   # the total's value row: the total and its ›
 	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tv.set_meta("total_value", true)
 	_put(tot, tv, Rect2(0.0, vy, BAR_TOTAL_W, vh))
-	text = _cinzel_label(line if rolled else "–", BAR_SIDE_PT, DANGER if purg else (Kit.ink("plate") if rolled else MUTED), true)
+	# 0.38.0c (audit rows 4 and 15): the banked score at every phase, never red (red is for a loss; Purgatory loses nothing)
+	text = _cinzel_label(line, BAR_SIDE_PT, Kit.ink("plate"), true)
 	text.set_meta("from_line", true)
 	_bar_text(tv, text, Rect2(0.0, 0.0, BAR_TOTAL_W, vh))
 	total_box = tv
@@ -7402,13 +7530,71 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 		_put(tv, arrow, Rect2(Vector2(ax / pt_k, 0.0), Vector2(aspan.z / pt_k + 1.0, vh)))
 		arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if ax + aspan.x < ink_right + px(BAR_ARROW_GAP) - 0.5:
-			push_error("the table: the total '%s' and its › are wider than TOTAL's %.0f pt section" % [text.text, BAR_TOTAL_W])
+			push_error("the table: the total ‘%s’ and its › are wider than TOTAL’s %.0f pt section" % [text.text, BAR_TOTAL_W])
 		if not tappable:
 			arrow.modulate.a = Kit.OFF   # an ability armed or a card up: the › is off (the ledger takes no tap meanwhile)
 	return score
 
 
 var score_bar: Control   # Stage 12g: the score bar (the tests read it)
+var breakdown_label: Label   # 0.38.0c: the line under the bar saying what THIS TURN is made of, or null
+const BREAKDOWN_GAP := 6.0   # 0.38.0c: the breakdown line's top under the bar's foot (points)
+const BREAKDOWN_PT := 16.0   # its size: EB Garamond's least for a sentence (docs/layout-v2.md "Type")
+
+
+## 0.38.0c (audit row 4, requirement 144): what THIS TURN is made of, when more than the roll made it: "Roll +150 ·
+## Feast +50", "Roll +250 (incl. Hubris +80)", "Roll 0 (Hubris failed) · Bite +30". The ledger's rows, so it adds up
+## to the number shown (dice plus each change); "" when the roll alone made it.
+func breakdown_words(i: int) -> String:
+	var led: Dictionary = ledger(i)
+	var rows: Array = led.rows
+	var note: String = _short_note(i)
+	if rows.size() <= 1 and note == "":
+		return ""
+	var bits: Array = []
+	for k in rows.size():
+		var w: String = "%s %s" % [rows[k][0], _signed_line(int(rows[k][1]))]
+		if k == 0 and note != "":
+			w += " (%s)" % note
+		bits.append(w)
+	return " · ".join(bits)
+
+
+## The roll's note as the breakdown says it: _roll_note's, with a lost Hubris short ("Hubris failed").
+func _short_note(i: int) -> String:
+	var n: String = _roll_note(i)
+	if n.begins_with("Hubris lost"):
+		n = "Hubris failed" + n.substr(n.find(" · ")) if n.contains(" · ") else "Hubris failed"
+	return n
+
+
+## The breakdown line under the score bar, centered across the felt in the band's top. Where it would meet what the band
+## holds (a choice card, PURGATORY, FINAL ROUND) it is not shown: the ledger card keeps the same rows.
+func _breakdown(t: Control, words: String) -> void:
+	breakdown_label = null
+	if words == "":
+		return
+	var top: float = (lay.t_bar as Rect2).end.y + BREAKDOWN_GAP
+	var mid: Rect2 = lay.t_mid
+	var l := Label.new()
+	l.text = words
+	l.add_theme_font_override("font", garamond)
+	l.add_theme_font_size_override("font_size", fpx(BREAKDOWN_PT))
+	l.add_theme_color_override("font_color", Kit.ink("muted"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_meta("breakdown", true)
+	var lines: int = _lines_of(words, mid.size.x, BREAKDOWN_PT)
+	var h: float = garamond.get_height(fpx(BREAKDOWN_PT)) * lines / pt_k
+	var r := Rect2(mid.position.x, top, mid.size.x, h)
+	# it gives way to the band's own things and to the dice
+	if r.end.y > (lay.t_dice as Rect2).position.y - 4.0 or lines > 2:
+		return
+	if banner != null and is_instance_valid(banner) and banner.visible:
+		return
+	_put(t, l, r)
+	breakdown_label = l
 var total_arrow: Label   # Stage 12g: the › beside the total, or null
 
 
@@ -7456,7 +7642,7 @@ func _ink_rows(font: Font, size_px: int, txt: String) -> Vector2:
 			y0 = minf(y0, q.y)
 			y1 = maxf(y1, q.y)
 	if y0 == INF:
-		push_error("the table: no outlines for '%s'; its ink is taken as its line" % txt)
+		push_error("the table: no outlines for ‘%s’; its ink is taken as its line" % txt)
 		return Vector2(0.0, font.get_height(size_px))
 	return Vector2(font.get_ascent(size_px) + y0, y1 - y0)
 
@@ -7480,7 +7666,7 @@ func _ink_span(font: Font, txt: String, size_px: int) -> Vector3:
 			x1 = maxf(x1, ox + q.x)
 		pen += float(g.get("advance", 0.0)) * int(g.get("repeat", 1))
 	if x0 == INF:
-		push_error("the table: no outlines for '%s'; it is centered by its box" % txt)
+		push_error("the table: no outlines for ‘%s’; it is centered by its box" % txt)
 		return Vector3.ZERO
 	return Vector3(x0, x1, pen)
 
@@ -7922,7 +8108,10 @@ class _EmberLight extends Control:
 
 
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
-const PURG_SUB := "Purgatory"   # an off token's second line in Purgatory (Ben's card after 11h, "'Purgatory' (Rec.)": "In Purgatory" ran over the pill's rim on every phone)
+## 0.38.0c (audit row 15; this replaces Ben's card after 11h, "'Purgatory' (Rec.)"): an off token in Purgatory keeps its
+## price line, dimmed as any off token; Purgatory is not a price. The hint says Purgatory (purg_line) and a tap on the
+## token says why ("No abilities in Purgatory"). PURG_SUB stays as the word the tests check is not on a token.
+const PURG_SUB := "Purgatory"
 
 
 ## The tokens (v2): the Sin's two abilities and Buy a die, in one row, name and cost only. Armed: a gold outline
@@ -7975,7 +8164,7 @@ func _tokens() -> bool:
 			# in Purgatory a token that cannot be used says so, not its cost (Stage 11a, carried from 10d3: it read "Feast
 			# FREE", switched off; "Purgatory" since 11h, PURG_SUB); Glance, which works there (Rules.PURGATORY_OK), keeps its line, also when another
 			# reason blocks it (no one has rolled, used this turn): Purgatory is not why
-			var sub: String = PURG_SUB if p.purgatory and not Rules.PURGATORY_OK.has(key) and why != "" and act.is_empty() else _cost_words(key)
+			var sub: String = _cost_words(key)
 			var tok := _token(key, short, sub, "off" if why != "" else "on", _on_ability.bind(key, s.turn), words, "%s: %s" % [name, detail])
 			slots.append(tok)
 			_cost_change(key, tok)
@@ -8003,7 +8192,7 @@ func _tokens() -> bool:
 		detail = "Buy a die: %s." % (line if off else "%d points, and you roll %s from your next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)])
 		if act.is_empty() and Rules.fed_this_turn(s, s.turn):
 			detail = "Buy a die: " + Rules.FED_NO_BUY
-		slots.append(_token("buy", "Buy a die", PURG_SUB if p.purgatory and act.is_empty() else _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
+		slots.append(_token("buy", "Buy a die", _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
 		any = any or not off
 	for b in slots:
 		token_row.add_child(b)
@@ -8141,7 +8330,12 @@ func _token(key: String, name: String, sub: String, state: String, then: Callabl
 		"passive":
 			piece = "inset_wood"
 			name_col = MUTED
-	Kit.button(b, piece, lay.tokens.size.y * pt_k, null, false, true)   # an off token dims whole (below)
+	if state == "passive":
+		# 0.38.0c (audit row 13): "Always on" is a seat tag's slim wood in a thin muted rim, filling its slot as the pewter
+		# tokens beside it do (it sat smaller and rimless inside its slot, out of line with the row)
+		Kit.button(b, piece, lay.tokens.size.y * pt_k, Color(Kit.MUTED, 0.8), false, true, Kit.SLIM_STRIP * pt_k)
+	else:
+		Kit.button(b, piece, lay.tokens.size.y * pt_k, null, false, true)   # an off token dims whole (below)
 	if state == "off":
 		b.modulate = Color(1, 1, 1, 0.45)
 	var v := VBoxContainer.new()
@@ -8241,17 +8435,20 @@ func _confirm_primary() -> Button:
 		return null
 	var k := act_key()
 	var words := ""
+	# 0.38.0c (audit row 7): a Grasp copy says its net gain, Grasp's cost taken off ("Feast: lose the 4, +50 after Grasp")
+	var grasp: int = Rules.cost_now(s, s.turn, "grasp") if act.key == "grasp" else 0
+	var after: String = " after Grasp" if grasp > 0 else ""
 	match k:
 		"feast":
 			var j := _feast_die(s.turn)
 			if j < 0:
 				return null
-			words = "Feast: lose the %d, +%d" % [s.seats[s.turn].last_roll[j], int(s.cfg.feast_gain)]
+			words = "Feast: lose the %d, %s%s" % [s.seats[s.turn].last_roll[j], _signed_line(int(s.cfg.feast_gain) - grasp), after]
 		"superiority":
 			var c: int = Rules.cost_now(s, s.turn, "superiority")
 			words = "Superiority: free" if c == 0 else "Superiority: −%d" % c
 		"drip":
-			words = "Slow Drip: +%d" % int(s.cfg.drip_gain)
+			words = "Slow Drip: %s%s" % [_signed_line(int(s.cfg.drip_gain) - grasp), after]
 		_:
 			return null
 	var b := _primary_v2("confirm", words, _on_confirm)
@@ -8316,7 +8513,8 @@ func _table_card() -> Control:
 		for x in opts:
 			items.append(["copy_" + x, SHORT.get(x, x), "", false, _on_grasp_key.bind(x), "Copy %s · %s" % [SHORT.get(x, x), _row_out(x)]])
 		var c: int = Rules.cost_now(s, s.turn, "grasp")
-		card_hint = "Jealous Grasp%s: a copy works as it does for its owner." % ((" costs %d" % c) if c > 0 else "")
+		# 0.38.0c (audit row 16): what to do first
+		card_hint = "Tap an ability to copy.%s It works as it does for its owner." % ((" It costs %d." % c) if c > 0 else "")
 	elif ["strike", "deal"].has(k) and a.has("target") and not a.has("choice"):
 		who_i = a.target
 		head = seat_name(who_i)
@@ -8334,7 +8532,7 @@ func _table_card() -> Control:
 		var ps: String = "" if no_points == "" else _short(k, no_points)
 		# the die line, and the widest one a tag could make (3 letters): the buttons are as wide as that, so a name
 		# never moves a button (Ben, 2026-11-29)
-		var ds: Array = [loan_words(n, seat_tag(act.by) + "'s"), loan_words(n, "MMM's")] if no_die == "" else ["2 dice left", "2 dice left"]
+		var ds: Array = [loan_words(n, seat_tag(act.by) + "’s"), loan_words(n, "MMM’s")] if no_die == "" else ["2 dice left", "2 dice left"]
 		var band_px: float = px(lay.card.size.x)
 		var tag_px: float = _cinzel_w("MMM", 13) + 2.0
 		var pick := [seat_tag(who_i), tag_px]
@@ -8385,7 +8583,7 @@ func _table_card() -> Control:
 	if band.size.y >= BAND_LABEL_H + BAND_GAP + CARD_H:
 		card.add_child(hl)
 	elif lay.roomy:   # a tight table (the SE's, not a supported size) drops it: its band is the tiles' row (_tight_frames)
-		push_error("the band card's label line does not fit above its tiles (%.1f pt of %.1f)" % [band.size.y, BAND_LABEL_H + BAND_GAP + CARD_H])
+		push_error("the band card’s label line does not fit above its tiles (%.1f pt of %.1f)" % [band.size.y, BAND_LABEL_H + BAND_GAP + CARD_H])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", px(8))
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -8402,7 +8600,7 @@ func _table_card() -> Control:
 			row.add_theme_constant_override("separation", px(4))
 			cancel_w = ceilf(_cinzel_w("Cancel", 13) + px(12))
 			if tw_px + cancel_w + px(4.0 * tiles.size()) > px(band.size.x) + 0.5:
-				push_error("the band card's tiles and Cancel are wider than the band (%.1f pt of %.1f)" % [(tw_px + cancel_w) / pt_k + 4.0 * tiles.size(), band.size.x])
+				push_error("the band card’s tiles and Cancel are wider than the band (%.1f pt of %.1f)" % [(tw_px + cancel_w) / pt_k + 4.0 * tiles.size(), band.size.x])
 	# Bite's tiles share the width left by Cancel
 	var even_w: float = 0.0
 	if k == "bite" and not tiles.is_empty():
@@ -8680,7 +8878,7 @@ func _news_hit(b: String, k: String, r: Dictionary, i: int, change: String) -> D
 	var verbs := {"strike": ["%s struck you", "%s struck them"], "deal": ["%s cut a deal with you", "%s cut a deal with them"],
 		"bite": ["%s bit you", "%s bit them"], "aura": ["%s slowed you", "%s slowed them"],
 		"whisper": ["%s swapped a die with you", "%s swapped a die with them"]}
-	var you := "%s's %s" % [b, SHORT.get(k, Sins.ability_name(k))]
+	var you := "%s’s %s" % [b, SHORT.get(k, Sins.ability_name(k))]
 	var they := you
 	if k == "spark" and r.get("target", -1) == i:
 		you = "%s sparked your %d" % [b, int(r.get("was", 0))]
@@ -8951,13 +9149,21 @@ func _pb_row(items: Array) -> HBoxContainer:
 func _pb_compact(parent: Control) -> VBoxContainer:
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(parent, holder, Rect2(0, 0, lay.w, lay.h))
+	# 0.38.0c (audit row 14: the Menu and the restart card left the tray's dice and NEW cut in half under their foot): on
+	# the turn page a compact card is centered on the felt and at least as tall as it, so nothing on the felt shows half
+	# under it; elsewhere it is centered on the screen
+	var on_felt: bool = view == "turn" and s != null and page != null and is_instance_valid(page) and not main_menu.visible and lay.has("table")
+	_put(parent, holder, lay.table if on_felt else Rect2(0, 0, lay.w, lay.h))
 	var pc := PanelContainer.new()
 	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
+	if on_felt:
+		pc.custom_minimum_size = Vector2(0, (lay.table as Rect2).size.y * pt_k)
 	holder.add_child(pc)
 	var v := VBoxContainer.new()
 	v.custom_minimum_size = Vector2(minf(lay.w - 72.0, 360.0) * pt_k, 0)
 	v.add_theme_constant_override("separation", px(10))
+	if on_felt:
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
 	pc.add_child(v)
 	return v
 
@@ -9303,7 +9509,7 @@ func win_foot(st: Array) -> String:
 		var who_n := []
 		for i in st.size():
 			if int(st[i][pair[0]]) == most:
-				who_n.append(name_to(i))   # Stage 13c: "you" for the one person at a CPU table
+				who_n.append("you" if i == lone_human() else seat_name(i))   # Stage 13c: "you" only for the one person at a CPU table (never the turn player: the summary is the whole match's)
 		parts.append("%s: %s." % [pair[1], _and_list(who_n)])
 	return " ".join(parts)
 
@@ -9863,21 +10069,21 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 			for f in range(int(cfg.spark_min), 7):
 				faces.append(str(f))
 			var said: String = faces[0] if faces.size() == 1 else ", ".join(faces.slice(0, -1)) + " or " + faces[-1]
-			return "Force a player's %s to reroll." % said
+			return "Force a player’s %s to reroll." % said
 		"strike":
 			return "Player chooses: lose %d or lend a die." % int(cfg.strike_loss)
 		"tribute":
-			return "Gain %s of others' ability gains." % Rules.part_word(int(cfg.tribute_part))
+			return "Gain %s of others’ gains from abilities." % Rules.part_word(int(cfg.tribute_part))   # 8 words at most (picker_test)
 		"deal":
 			return "Player chooses: pay %d or lend a die." % int(cfg.deal_pay)
 		"whisper":
-			return "Swap your lowest die for a player's highest."
+			return "Swap your lowest die for a player’s highest."
 		"charm":
-			return "Borrow a player's die for your next turn."
+			return "Borrow a player’s die for your next turn."
 		"glance":
 			return "Copy the highest die shown, one pip less."
 		"grasp":
-			return "Copy a player's Spark, Whisper, Feast or Drip."
+			return "Copy a player’s Spark, Whisper, Feast or Drip."
 		"hubris":
 			return "Beat the roll before yours: +%d. Miss: 0." % int(cfg.hubris_win_add)
 		"superiority":
@@ -9889,7 +10095,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"drip":
 			return "Rolls under %d gain %d more." % [int(cfg.drip_under), int(cfg.drip_gain)]
 		"aura":
-			return "A player's die rolls twice, keeps the lower."
+			return "A player’s die rolls twice, keeps the lower."
 	push_error("pick_short: no short line for %s" % key)   # loud: a new ability needs its line
 	return ""
 
@@ -10314,7 +10520,7 @@ func sin_badge(key: String) -> String:
 	if Sins.PASSIVE.has(key):
 		return "ALWAYS ON"
 	var c: int = Sins.cost(s.cfg, key) if Sins.tier(key) == 2 else 0
-	return "FREE" if c == 0 else "%d POINTS" % c
+	return "FREE" if c == 0 else "COSTS %d" % c   # 0.38.0c (audit row 16): "50 POINTS" beside "A player loses 50" read as the loss
 
 
 const PICK_RULES_SHADE := 0.94   # Stage 12j: the Sin pick under its rules sheet (the sheet has no panel of its own now)
@@ -11076,9 +11282,9 @@ func _target_row_words(k: String, i: int, info: Dictionary) -> String:
 		"bite":
 			return "Take %d" % Rules.bite_steal_for(s, act.by, i)
 		"aura":
-			return "Slowed next turn"
+			return "Next roll: lower of two"   # 0.38.0c (audit row 16): what Slowed does
 		"charm":
-			return "Lend you a die"
+			return "Lends you a die"
 	# Spark, Whisper and the rest: the words the windows' badges have said since Stage 7e (Reroll 6, +60: your 1 for 6),
 	# capitalized
 	var bw := str(info.get("badge", ""))
@@ -11178,7 +11384,7 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 		head.add_child(tb)
 	else:
 		# a name wider than the room on its own (none today)
-		push_error("the target card: '%s' does not fit one line beside Cancel (%.0f of %.0f pt)" % [name_w, _cinzel_w(name_w, 20) / pt_k, head_w.call(inner_w)])
+		push_error("the target card: ‘%s’ does not fit one line beside Cancel (%.0f of %.0f pt)" % [name_w, _cinzel_w(name_w, 20) / pt_k, head_w.call(inner_w)])
 		var t2 := _wpt(_pb_title(title_w), head_w.call(inner_w))
 		t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t2.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -11270,9 +11476,9 @@ func _hubris_card(r: Rect2) -> Control:
 	var inner_w: float = r.size.x - 2.0 * pad.x
 	var sentence := "With your %s." % dice_text(p.dice)
 	if not s.seats[prev].last_roll.is_empty() and bar == int(s.seats[prev].last_score):
-		sentence = "(%s's last roll) with your %s." % [seat_name(prev), dice_text(p.dice)]
+		sentence = "(%s’s last roll) with your %s." % [seat_name(prev), dice_text(p.dice)]
 		if _text_h(_pb_text(sentence), inner_w) > PB_LINE:
-			sentence = "(%s's last roll) with your %s." % [seat_tag(prev), dice_text(p.dice)]   # a long name: its tag, on one line
+			sentence = "(%s’s last roll) with your %s." % [seat_tag(prev), dice_text(p.dice)]   # a long name: its tag, on one line
 	var pc := PanelContainer.new()
 	Kit.panel(pc, "panel_pewter", pad * pt_k, null, pt_k)
 	pc.set_meta("felt_card", "hubris")
@@ -11666,14 +11872,16 @@ const SETTINGS_DONE_GAP := 12.0
 const SETTINGS_CTRL_H := 44.0
 const SETTINGS_SWITCH_W := 72.0
 const SETTINGS_ACTION_W := 88.0
-const SETTINGS_LATER := ["Sound", "Music", "Restore purchases"]
+## 0.38.0c (audit row 9): the rows still to come (Sound, Music, Restore purchases) are hidden until they work; "Restore
+## purchases: Later" read as broken. The sheet lays them out again when this lists them.
+const SETTINGS_LATER: Array = []
 
 
-## The sheet's height, layout points: 452 without the Test notes row, 518 with it (it stands SETTINGS_FOOT over the safe bottom).
+## The sheet's height, layout points: 268 without the Test notes row, 334 with it (0.38.0c: no Later rows) (it stands SETTINGS_FOOT over the safe bottom).
 static func settings_height(notes_row: bool) -> float:
 	var live: int = 3 if notes_row else 2
-	return SETTINGS_PAD_Y + SETTINGS_TITLE_H + SETTINGS_TITLE_GAP + live * SETTINGS_ROW_SUB + SETTINGS_LATER_GAP + SETTINGS_LATER_LABEL \
-			+ SETTINGS_LATER.size() * SETTINGS_ROW_LATER + SETTINGS_DONE_GAP + SETTINGS_CTRL_H + SETTINGS_PAD_Y
+	var later: float = 0.0 if SETTINGS_LATER.is_empty() else SETTINGS_LATER_GAP + SETTINGS_LATER_LABEL + SETTINGS_LATER.size() * SETTINGS_ROW_LATER
+	return SETTINGS_PAD_Y + SETTINGS_TITLE_H + SETTINGS_TITLE_GAP + live * SETTINGS_ROW_SUB + later + SETTINGS_DONE_GAP + SETTINGS_CTRL_H + SETTINGS_PAD_Y
 
 
 ## 0.38.0c fault 15: the sheet stands this far over the safe bottom (Stage 12i took it to the screen's foot, and its rim
@@ -11727,11 +11935,12 @@ func _fill_settings() -> void:
 		b.set_meta("row", r[1])
 		_put(sheet, b, Rect2(px0 + inner - r[5], cy + (SETTINGS_ROW_SUB - SETTINGS_CTRL_H) / 2.0, r[5], SETTINGS_CTRL_H))
 		cy += SETTINGS_ROW_SUB
-	cy += SETTINGS_LATER_GAP
-	var later := _cinzel_label("LATER", 13, GOLD, true)
-	later.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_put(sheet, later, Rect2(px0, cy, inner, SETTINGS_LATER_LABEL))
-	cy += SETTINGS_LATER_LABEL
+	if not SETTINGS_LATER.is_empty():
+		cy += SETTINGS_LATER_GAP
+		var later := _cinzel_label("LATER", 13, GOLD, true)
+		later.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_put(sheet, later, Rect2(px0, cy, inner, SETTINGS_LATER_LABEL))
+		cy += SETTINGS_LATER_LABEL
 	for i in SETTINGS_LATER.size():
 		if i > 0:
 			_settings_hair(sheet, px0, cy, inner)
@@ -11956,7 +12165,7 @@ func beat_hint() -> String:
 	var w: int = Cpu.spark_spot(s)[0]
 	if j < 0 or w < 0 or Rules.block(s, "spark", {"by": w}) != "":
 		return ""
-	return "Spark %s's %d, or Go on." % [sin_name(s.turn), int(s.seats[s.turn].last_roll[j])]
+	return "Spark %s’s %d, or Go on." % [sin_name(s.turn), int(s.seats[s.turn].last_roll[j])]
 
 
 var moment_full := false        # Stage 13b: the moment being started runs at full length on a CPU's turn too (a hit on a person: _hit_start)
@@ -12018,7 +12227,7 @@ func skip_moments() -> bool:
 				tw.custom_step(100.0)
 	for tw in skip_tweens:
 		if tw != null and tw.is_valid():
-			push_error("Stage 12c: a moment's tween still runs after a skip")
+			push_error("Stage 12c: a moment’s tween still runs after a skip")
 	if awaken_state == "play":
 		_on_awaken_tap()   # its sequence ended before its own callback could bring the card (a redraw): the card now
 	skipping = false
@@ -12266,7 +12475,7 @@ func _tip_check() -> void:
 					words = "A die costs %d and rolls from your next turn. One a turn." % int(s.cfg.die_cost)
 			"awaken":
 				if awaken_state == "done" and s.round_number >= int(s.cfg.get("abilities_round", 2)):
-					words = "Abilities are open: one a turn. Tap an ability to arm it, or a window's i to read it."
+					words = "Abilities are open: one a turn. Tap an ability to arm it, or a window’s i to read it."
 			"ability":
 				if not act.is_empty() and range(s.seats.size()).any(func(i): return shown.call("pick%d" % i) or shown.call("target%d" % i)):
 					words = "Pick a player, or tap Cancel. Nothing is spent until you pick."
@@ -12275,7 +12484,7 @@ func _tip_check() -> void:
 					words = "Purgatory: %d%% or more of the dice showed 1, 2 or 3. Next turn, one 1, 2 or 3 gets you out." % int(s.cfg.fall_pct)
 			"hit":
 				if not tip_hit.is_empty():
-					words = "%s's %s took %d from %s. A hit flashes the window and the score." % [sin_name(tip_hit[0]), SHORT.get(tip_hit[1], Sins.ability_name(tip_hit[1])), -int(tip_hit[3]), name_to(tip_hit[2])]
+					words = "%s’s %s took %d from %s. A hit flashes the window and the score." % [sin_name(tip_hit[0]), SHORT.get(tip_hit[1], Sins.ability_name(tip_hit[1])), -int(tip_hit[3]), name_to(tip_hit[2])]
 			"final":
 				var fl: int = Rules.final_leader(s)
 				if fl >= 0:
@@ -12851,7 +13060,7 @@ func cross_hint(pts: int, fits := Callable()) -> String:
 ## Stage 12g: the hint's strip holds two lines of its words (44 tall); a third would cross its rim. Loud, not hidden.
 func _hint_two_lines() -> void:
 	if title != null and is_instance_valid(title) and title.text != "" and title.get_line_count() > 2:
-		push_error("the hint: '%s' takes %d lines in its strip" % [title.text, title.get_line_count()])
+		push_error("the hint: ‘%s’ takes %d lines in its strip" % [title.text, title.get_line_count()])
 
 
 ## Whether words fit the hint's one line (its own font, size and width).
@@ -12945,7 +13154,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			title.text = h
 			if title.get_line_count() > 1:
-				push_error("the hint: '%s' wraps after crossing 1000" % h))
+				push_error("the hint: ‘%s’ wraps after crossing 1000" % h))
 
 
 # ---- 4. FINAL ROUND opening each remaining turn
@@ -13094,7 +13303,7 @@ func _free_head() -> void:
 		sb.set_content_margin(SIDE_TOP, (head_ink + hi.y / pt_k + gap - r.position.y) * pt_k - li.x)
 		sb.set_content_margin(SIDE_BOTTOM, 0.0)
 	if gap < 2.0 or title.get_line_count() > 1:
-		push_error("the hint: '%s' under FREE ATTACKS: %d line(s), gaps of %.1f pt" % [title.text, title.get_line_count(), gap])
+		push_error("the hint: ‘%s’ under FREE ATTACKS: %d line(s), gaps of %.1f pt" % [title.text, title.get_line_count(), gap])
 
 
 ## Whether the long free-attack line keeps FREE_LINE_CLEAR from the hint strip's wood each side in a strip w_pt wide,

@@ -127,28 +127,28 @@ func test_stage12b_reveal_length() -> void:
 ## is driven by its own call (_on_pass, what End turn and the practice's rivals call), with the card up.
 func test_stage12b_turn_cards() -> void:
 	var gone := func(what: String) -> void:
-		check("12b stuck cards: %s, then the turn ends: gone on the next player's pass page and turn (seat %d, view %s; seat card %s, Sin card %s, ledger %s, felt card %s, choice card %s, seat_show %d, sin_show %s)" % [what, h.s.turn, h.view, str(h.seat_card.visible), str(h.sin_card.visible), str(h.ledger_card.visible), str(h.felt_card != null and is_instance_valid(h.felt_card)), str(_choice_up()), h.seat_show, str(h.sin_show)],
+		check("12b stuck cards: %s, then the turn ends: gone on the next player’s pass page and turn (seat %d, view %s; seat card %s, Sin card %s, ledger %s, felt card %s, choice card %s, seat_show %d, sin_show %s)" % [what, h.s.turn, h.view, str(h.seat_card.visible), str(h.sin_card.visible), str(h.ledger_card.visible), str(h.felt_card != null and is_instance_valid(h.felt_card)), str(_choice_up()), h.seat_show, str(h.sin_show)],
 			h.s.turn == 1 and not h.seat_card.visible and not h.sin_card.visible and not h.ledger_card.visible and not (h.felt_card != null and is_instance_valid(h.felt_card) and h.felt_card.is_inside_tree()) and not _choice_up() and h.seat_show == -1 and h.sin_show.is_empty())
 	# a seat's card (a portrait's tap)
 	await screen([6, 5, 4,  4, 4, 4], 1, false, ["wrath", "gluttony", "pride", "envy"])
 	tap("ready")
 	tap("roll")
 	tap("sin1")
-	check("12b: a portrait's tap opens the seat card", h.seat_card.visible and h.seat_show == 1)
+	check("12b: a portrait’s tap opens the seat card", h.seat_card.visible and h.seat_show == 1)
 	h._on_pass()
-	gone.call("a seat's card up")
+	gone.call("a seat’s card up")
 	tap("ready")
-	gone.call("a seat's card up (after I'm the next player)")
+	gone.call("a seat’s card up (after I’m the next player)")
 	# a Sin's card (the seat card's Sin card button)
 	await screen([6, 5, 4,  4, 4, 4], 1, false, ["wrath", "gluttony", "pride", "envy"])
 	tap("ready")
 	tap("roll")
 	tap("sin1")
 	tap("seat_sin")
-	check("12b: the seat card's Sin card button opens the Sin's card", h.sin_card.visible and not h.sin_show.is_empty())
+	check("12b: the seat card’s Sin card button opens the Sin’s card", h.sin_card.visible and not h.sin_show.is_empty())
 	h._on_pass()
 	tap("ready")
-	gone.call("a Sin's card up")
+	gone.call("a Sin’s card up")
 	# the ledger card (the total's pill)
 	await screen([6, 5, 4,  4, 4, 4], 1, false, ["wrath", "gluttony", "pride", "envy"])
 	tap("ready")
@@ -195,7 +195,7 @@ func test_stage12b_turn_cards() -> void:
 	tap("pass")
 	tap("ready")
 	var next: String = str(h.awaken_card.get_meta("words", "")) if h.awaken_card != null and is_instance_valid(h.awaken_card) and h.awaken_card.is_inside_tree() else ""
-	check("12b stuck cards: Wrath's awakening (%s) holds the turn (End turn off: %s); on Pride's turn the awakening up is Pride's own (%s)" % [first.get_slice("\n", 0), str(blocked), next.get_slice("\n", 0)],
+	check("12b stuck cards: Wrath’s awakening (%s) holds the turn (End turn off: %s); on Pride’s turn the awakening up is Pride’s own (%s)" % [first.get_slice("\n", 0), str(blocked), next.get_slice("\n", 0)],
 		first.begins_with("WRATH AWAKENS") and blocked and not next.contains("WRATH") and (next == "" or next.begins_with("PRIDE AWAKENS")))
 	TableScreen.rules_over = {"abilities_round": 1}
 
@@ -350,7 +350,7 @@ func test_stage12b_centered() -> void:
 	TableScreen.fake_device = ""
 	for line in report:
 		print(line)
-	check("12b centered: every title, sentence, single line and button Stage 12b centers is within 1 pt of its card's middle on the iPhone and the iPhone Max (%d pieces measured; off: %s)" % [report.size(), ", ".join(off)],
+	check("12b centered: every title, sentence, single line and button Stage 12b centers is within 1 pt of its card’s middle on the iPhone and the iPhone Max (%d pieces measured; off: %s)" % [report.size(), ", ".join(off)],
 		off.is_empty() and report.size() > 40)
 
 

@@ -41,7 +41,7 @@ func test_stage12f_card_up() -> void:
 	check("Hubris armed: a card is up, with its blocker under it on the cards layer", h.card_up and blocks.size() == 1 and h.felt_card != null and h.felt_card.get_parent() == h.card_layer)
 	var toks: Array = h.token_row.get_children()
 	check("under the card the tokens are off and drawn dimmed (%s)" % str(toks.map(func(b): return [b.get_meta("key", ""), b.disabled, snappedf(b.modulate.a, 0.01)])),
-		toks.all(func(b): return b.disabled and b.modulate.a <= 0.46) and not can_tap("hubris"))
+		toks.all(func(b): return b.disabled and (b.modulate.a <= 0.46 if b.get_meta("token", "") != "armed" else b.modulate.a == 1.0)) and not can_tap("hubris"))   # 0.38.0c (audit row 11): the armed token keeps full strength
 	check("no Cancel token and no bottom button under the card: they are on the card", not h.token_row.get_children().any(func(b): return b.get_meta("key", "") == "back")
 		and h.felt_card.is_ancestor_of(h.btn.back) and h.felt_card.is_ancestor_of(h.btn.roll))
 	# a real tap on the armed token's place, on the felt outside the card, on the dice: nothing changes
@@ -76,9 +76,9 @@ func test_stage12f_card_up() -> void:
 		and h.felt_card.find_children("*", "Control", true, false).any(func(c): return c.has_meta("target_head") and c.is_ancestor_of(h.btn.back)))
 	var win: Control = h.panels[1].window
 	await _tap_at(_mid(win))
-	check("a real tap on a rival's window does nothing while the card is up (act %s)" % str(h.act.args), not h.act.is_empty() and not h.act.args.has("target"))
+	check("a real tap on a rival’s window does nothing while the card is up (act %s)" % str(h.act.args), not h.act.is_empty() and not h.act.args.has("target"))
 	await _tap_at(_mid(h.btn.pick1))
-	check("a real tap on the card's PICK fires it: Player 2 is the target", h.act.get("args", {}).get("target", -1) == 1 or (h.act.is_empty() and h.log.entries.size() > 0))
+	check("a real tap on the card’s PICK fires it: Player 2 is the target", h.act.get("args", {}).get("target", -1) == 1 or (h.act.is_empty() and h.log.entries.size() > 0))
 
 
 ## Hubris's big card: HUBRIS, BEAT n, its sentence, the ten marks, the two outcomes and its own buttons, inside the felt
@@ -90,7 +90,7 @@ func test_stage12f_hubris() -> void:
 	var top: float = h._under_bar() * h.pt_k   # Stage 12g: 4 under the score bar, which stays in view
 	var foot: float = h.lay.hint.end.y * h.pt_k
 	var r: Rect2 = c.get_global_rect()
-	check("the card is from 4 under the score bar to the hint's foot (%.1f to %.1f; card %.1f to %.1f), the bar in view and clear of it" % [top, foot, r.position.y, r.end.y], absf(r.position.y - top) < 1.0 and r.end.y <= foot + 1.0
+	check("the card is from 4 under the score bar to the hint’s foot (%.1f to %.1f; card %.1f to %.1f), the bar in view and clear of it" % [top, foot, r.position.y, r.end.y], absf(r.position.y - top) < 1.0 and r.end.y <= foot + 1.0
 		and h.score_bar.is_visible_in_tree() and not r.intersects(h.score_bar.get_global_rect()))
 	check("its words: HUBRIS, BEAT 50, the sentence, the two outcomes (%s)" % str(h.felt_words), h.felt_words == ["HUBRIS", "BEAT 50", "With your 3 dice.", "About 6 in 10: the roll scores 80 more.", "About 4 in 10: it scores 0."])
 	var rb: Rect2 = h.btn.roll.get_global_rect()
@@ -103,7 +103,7 @@ func test_stage12f_hubris() -> void:
 	var kids: Array = h.felt_card.get_child(0).get_children()
 	var last: Rect2 = kids[-1].get_global_rect()
 	var first: Rect2 = kids[0].get_global_rect()
-	check("as drawn, its lines are inside the padding (first %.1f, last's foot %.1f; inside %.1f to %.1f)" % [first.position.y, last.end.y, inner.position.y, inner.end.y], first.position.y >= inner.position.y - 0.5 and last.end.y <= inner.end.y + 0.5)
+	check("as drawn, its lines are inside the padding (first %.1f, last’s foot %.1f; inside %.1f to %.1f)" % [first.position.y, last.end.y, inner.position.y, inner.end.y], first.position.y >= inner.position.y - 0.5 and last.end.y <= inner.end.y + 0.5)
 	await _tap_at(_mid(h.btn.roll))
 	await process_frame
 	check("Roll with Hubris on the card rolls with Hubris: 60 beats 50, +140 (%s)" % ledger_text(), h.act.is_empty() and ledger_text().begins_with("Roll +140 incl. Hubris +80 ") and h.log.lines()[0].contains("declared Hubris"))
@@ -141,7 +141,7 @@ func test_stage12f_band() -> void:
 	tap("strike")
 	tap("pick1")
 	await process_frame
-	if _band_ok("Strike's choice"):
+	if _band_ok("Strike’s choice"):
 		var lab: Array = h.card_layer.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("band_label"))
 		check("its label says who chooses (%s)" % (lab[0].text if not lab.is_empty() else "none"), not lab.is_empty() and lab[0].text == "Player 2 is choosing")
 		await _tap_at(_mid(h.panels[1].window))
@@ -173,7 +173,7 @@ func test_stage12f_band() -> void:
 	tap("feast")
 	await process_frame
 	if _band_ok("Feast"):
-		check("Feast's confirm is the gold frame on the card (%s)" % h.btn.confirm.text, _on_card(h.btn.confirm) and str(h.btn.confirm.get_meta("piece", "")) == "frame_gold" and not h.buttons.is_ancestor_of(h.btn.confirm))
+		check("Feast’s confirm is the gold frame on the card (%s)" % h.btn.confirm.text, _on_card(h.btn.confirm) and str(h.btn.confirm.get_meta("piece", "")) == "frame_gold" and not h.buttons.is_ancestor_of(h.btn.confirm))
 		var pts2: int = h.s.seats[0].points
 		await _tap_at(_mid(h.btn.confirm))
 		await process_frame
@@ -189,7 +189,7 @@ func test_stage12f_band() -> void:
 	if _band_ok("Superiority"):
 		await _tap_at(_mid(h.btn.back))
 		await process_frame
-		check("Cancel on Superiority's card backs out, nothing used", h.act.is_empty() and h.s.seats[0].used.is_empty() and not h.card_up)
+		check("Cancel on Superiority’s card backs out, nothing used", h.act.is_empty() and h.s.seats[0].used.is_empty() and not h.card_up)
 
 	# Glance's roll, before the roll
 	await screen([6, 6, 5], 1, false, ["envy", "pride", "wrath", "gluttony"])
@@ -220,14 +220,14 @@ func test_stage12f_awaken() -> void:
 	check("the awakening: a tap while it plays brings its card (%s), Continue on the card (%s)" % [h.awaken_state, go.text if go != null else "-"],
 		h.awaken_state == "card" and go != null and go.text == "Continue" and h.awaken_card != null and h.awaken_card.is_ancestor_of(go))
 	var words: String = str(h.awaken_card.get_meta("words", ""))
-	check("the awakening card's words end with its one-ability line and Continue (%s)" % words.replace("\n", " / "), words.ends_with("\nOne ability a turn.\nContinue"))
+	check("the awakening card’s words end with its one-ability line and Continue (%s)" % words.replace("\n", " / "), words.ends_with("\nOne ability a turn.\nContinue"))
 	check("Continue is inside the table (%s)" % str(go.get_global_rect()), h.table_node.get_global_rect().grow(1.0).encloses(go.get_global_rect()))
 	await _tap_at(h.table_node.get_global_rect().get_center())
 	await _tap_at(Vector2(h.table_node.get_global_rect().get_center().x, h.table_node.get_global_rect().position.y + 4.0 * h.pt_k))
 	await _tap_at(_mid(h.btn.roll))
-	check("taps on the felt and on the roll's place do nothing while the card is up (%s, phase %s)" % [h.awaken_state, str(h.s.phase)], h.awaken_state == "card" and h.s.phase == Rules.FATE)
+	check("taps on the felt and on the roll’s place do nothing while the card is up (%s, phase %s)" % [h.awaken_state, str(h.s.phase)], h.awaken_state == "card" and h.s.phase == Rules.FATE)
 	await _tap_at(_mid(h.help_btn))
-	check("the Menu still opens over the awakening's card", h.game_menu.visible)
+	check("the Menu still opens over the awakening’s card", h.game_menu.visible)
 	tap("menu_close")
 	await process_frame
 	check("the card is still up after the Menu (%s)" % h.awaken_state, h.awaken_state == "card" and h.btn.has("awaken_ok"))
@@ -296,7 +296,7 @@ func test_stage12h_cards() -> void:
 		# the title's gold-leaf shadow has the title's own rect, a pixel or two lower (12h step 2's ghost: a shadow left at
 		# its wrapped height drew a second "VENGEFUL STRIKE" about 135 pt under the title)
 		var gs: Array = t.get_children().filter(func(c): return c is Label and c.has_meta("gilt_shadow")) if t else []
-		check("12h target card on %s at %d players: the title's shadow is the title's size (%s of %s)" % [dev_n[0], n, str(gs[0].size) if gs.size() == 1 else "-", str(t.size) if t else "-"],
+		check("12h target card on %s at %d players: the title’s shadow is the title’s size (%s of %s)" % [dev_n[0], n, str(gs[0].size) if gs.size() == 1 else "-", str(t.size) if t else "-"],
 			gs.size() == 1 and gs[0].size == t.size and gs[0].position.y >= 1.0 and gs[0].position.y <= 3.0)
 	TableScreen.fake_device = ""
 	# Charm's name and badge side by side
@@ -309,7 +309,7 @@ func test_stage12h_cards() -> void:
 	await process_frame
 	var tc: Label = _with_meta(h.felt_card, "target_title") if h.felt_card else null
 	var bc: Label = _with_meta(h.felt_card, "target_badge") if h.felt_card else null
-	check("12h Charm's card: CHARM and 30 POINTS side by side on one line (%s, %s)" % [tc.text if tc else "-", bc.text if bc else "-"],
+	check("12h Charm’s card: CHARM and 30 POINTS side by side on one line (%s, %s)" % [tc.text if tc else "-", bc.text if bc else "-"],
 		tc != null and bc != null and tc.text == "CHARM" and bc.text == "30 POINTS" and bc.get_global_rect().position.x > tc.get_global_rect().end.x and absf(bc.get_global_rect().get_center().y - tc.get_global_rect().get_center().y) < 2.0 * h.pt_k)
 
 	# Spark out of turn armed: one Cancel, the card's; the strip's is back once the card closes
@@ -319,12 +319,12 @@ func test_stage12h_cards() -> void:
 		if c.get_meta("key", "") == "spark_out":
 			strip_b = c
 	var cancels: Array = h.find_children("*", "Button", true, false).filter(func(c): return c.is_visible_in_tree() and str(c.get_meta("words", "")) == "Cancel")
-	check("12h Spark out of turn armed: the target card is up and holds the one Cancel shown (%d shown; the strip's hidden: %s)" % [cancels.size(), str(strip_b != null and not strip_b.visible)],
+	check("12h Spark out of turn armed: the target card is up and holds the one Cancel shown (%d shown; the strip’s hidden: %s)" % [cancels.size(), str(strip_b != null and not strip_b.visible)],
 		h.felt_card != null and cancels.size() == 1 and h.felt_card.is_ancestor_of(cancels[0]) and strip_b != null and not strip_b.is_visible_in_tree())
 	await _tap_at(_mid(h.btn.back))
 	await process_frame
 	var spark_now: Button = h.btn.get("spark_out", null)
-	check("12h after the card's Cancel: no card, the strip's Spark button is shown again (%s)" % (spark_now.get_meta("words", "") if spark_now else "-"),
+	check("12h after the card’s Cancel: no card, the strip’s Spark button is shown again (%s)" % (spark_now.get_meta("words", "") if spark_now else "-"),
 		h.felt_card == null and h.act.is_empty() and spark_now != null and spark_now.is_visible_in_tree() and not spark_now.disabled)
 
 	# Roll with Hubris: its right fleur at least HUBRIS_FLEUR_CLEAR from the corner ornament's metal, 44 tall
@@ -335,7 +335,7 @@ func test_stage12h_cards() -> void:
 		var rb: Rect2 = h.btn.roll.get_global_rect()
 		var reach: float = h.Kit.panel_reach(h.felt_card.size, h.pt_k)
 		var clear: float = (card.end.x - reach - rb.end.x) / h.pt_k
-		check("12h Hubris on %s: Roll with Hubris ends %.1f pt from the corner ornament's metal (at least %.0f), 44 tall (%.1f), Cancel 44 (%.1f)" % [dev, clear, h.HUBRIS_FLEUR_CLEAR, rb.size.y / h.pt_k, h.btn.back.size.y / h.pt_k],
+		check("12h Hubris on %s: Roll with Hubris ends %.1f pt from the corner ornament’s metal (at least %.0f), 44 tall (%.1f), Cancel 44 (%.1f)" % [dev, clear, h.HUBRIS_FLEUR_CLEAR, rb.size.y / h.pt_k, h.btn.back.size.y / h.pt_k],
 			clear >= h.HUBRIS_FLEUR_CLEAR - 0.01 and absf(rb.size.y - 44.0 * h.pt_k) < 1.0 and absf(h.btn.back.size.y - 44.0 * h.pt_k) < 1.0)
 	TableScreen.fake_device = ""
 
@@ -362,7 +362,7 @@ func test_stage12h_reduce() -> void:
 	var sc0: Vector2 = cards[0].scale if not cards.is_empty() else Vector2.ZERO
 	await _game_step(0.5)
 	var moved: bool = cards.is_empty() or cards[0].get_global_rect().position != at0 or cards[0].scale != sc0
-	check("12h Reduce Motion, Strike's choice up: the card does not move or grow while it comes in (%s, at %s)" % [str(h.reduce_motion), str(at0)], h.reduce_motion and not cards.is_empty() and not moved)
+	check("12h Reduce Motion, Strike’s choice up: the card does not move or grow while it comes in (%s, at %s)" % [str(h.reduce_motion), str(at0)], h.reduce_motion and not cards.is_empty() and not moved)
 	await _tap_at(_mid(h.help_btn))
 	check("12h Reduce Motion, band card up: the Menu opens", h.game_menu.visible)
 	tap("menu_close")
@@ -444,7 +444,7 @@ func test_stage12h_save() -> void:
 	var act_was: Dictionary = h.act.duplicate(true)
 	await _resume_from_save()
 	var lab: Array = h.card_layer.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("band_label"))
-	check("12h resume with Strike's choice up: the same choice card is up (%s), its buttons live (%s)" % [lab[0].text if not lab.is_empty() else "none", str(h.btn.has("choose_points"))],
+	check("12h resume with Strike’s choice up: the same choice card is up (%s), its buttons live (%s)" % [lab[0].text if not lab.is_empty() else "none", str(h.btn.has("choose_points"))],
 		h.act == act_was and h.card_up and not lab.is_empty() and lab[0].text == "Player 2 is choosing" and h.btn.has("choose_points") and _on_card(h.btn.choose_points) and _on_card(h.btn.back))
 	var pts: int = h.s.seats[1].points
 	await _tap_at(_mid(h.btn.choose_points))
@@ -462,9 +462,9 @@ func test_stage12h_save() -> void:
 	h._refresh()
 	tap("ready")
 	await process_frame
-	check("12h the awakening's card is up before the save (%s)" % h.awaken_state, h.awaken_state == "card" and h.btn.has("awaken_ok"))
+	check("12h the awakening’s card is up before the save (%s)" % h.awaken_state, h.awaken_state == "card" and h.btn.has("awaken_ok"))
 	await _resume_from_save()
-	check("12h resume with the awakening's card up: its card is up again, Continue on it (%s)" % h.awaken_state, h.awaken_state == "card" and h.btn.has("awaken_ok") and h.awaken_card != null and h.awaken_card.is_ancestor_of(h.btn.awaken_ok))
+	check("12h resume with the awakening’s card up: its card is up again, Continue on it (%s)" % h.awaken_state, h.awaken_state == "card" and h.btn.has("awaken_ok") and h.awaken_card != null and h.awaken_card.is_ancestor_of(h.btn.awaken_ok))
 	tap("awaken_ok")
 	await process_frame
 	check("12h after it, Continue ends it and the turn goes on (%s)" % h.awaken_state, (h.awaken_state == "done" or h.awaken_state == "leaving") and can_tap("roll"))
@@ -514,7 +514,7 @@ func test_stage12i_return() -> void:
 	var was := _match_sig()
 	await _tap_at(_mid(h.btn.menu))
 	await process_frame
-	check("12i the Menu opens over Strike's choice (a real tap)", h.game_menu.visible and h.btn.has("menu_main"))
+	check("12i the Menu opens over Strike’s choice (a real tap)", h.game_menu.visible and h.btn.has("menu_main"))
 	await _tap_at(_mid(h.btn.menu_main))
 	await process_frame
 	check("12i Return to main menu: no confirm, the main menu is up and the match is saved", h.main_menu.visible and not h.confirm_card.visible and not h.game_menu.visible and MatchSave.exists() and h.can_continue())
@@ -523,11 +523,11 @@ func test_stage12i_return() -> void:
 	check("12i Play with the match saved: the choice card, Continue match (gold) and New match", h.confirm_card.visible and h.confirm_yes_btn.text == "Continue match" and h.confirm_yes_btn.get_meta("kind") == "main" and h.confirm_no_btn.text == "New match")
 	await _tap_at(_mid(h.btn.confirm_yes))
 	await process_frame
-	check("12i Continue match: Player 1's pass page (the turn it was)", not h.main_menu.visible and h.view == "handover" and pass_to(1))
+	check("12i Continue match: Player 1’s pass page (the turn it was)", not h.main_menu.visible and h.view == "handover" and pass_to(1))
 	await _tap_at(_mid(h.btn.ready))
 	await process_frame
 	var lab: Array = h.card_layer.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("band_label"))
-	check("12i ... then the same seat, points, dice, pot, round and Strike's choice card, live (%s)" % _match_sig(),
+	check("12i ... then the same seat, points, dice, pot, round and Strike’s choice card, live (%s)" % _match_sig(),
 		_match_sig() == was and h.card_up and not lab.is_empty() and lab[0].text == "Player 2 is choosing" and h.btn.has("choose_points") and _on_card(h.btn.choose_points))
 	# a relaunch with that save gives the same
 	await _tap_at(_mid(h.btn.menu))
@@ -563,7 +563,7 @@ func test_stage12i_return() -> void:
 	await process_frame
 	await _tap_at(_mid(h.btn.confirm_yes))
 	await process_frame
-	check("12i New match, confirmed: the save is gone, a fresh match's setup is up", not MatchSave.exists() and not h.confirm_card.visible and not h.main_menu.visible and h.fresh and h.howto.visible)
+	check("12i New match, confirmed: the save is gone, a fresh match’s setup is up", not MatchSave.exists() and not h.confirm_card.visible and not h.main_menu.visible and h.fresh and h.howto.visible)
 
 	# edge: Return just after the fall into Purgatory (the Master's moment is not played again on Continue)
 	await screen([1, 2, 3], 1, false, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
@@ -623,7 +623,7 @@ func test_stage12i_return() -> void:
 	await _tap_at(_mid(h.btn.menu_main))
 	await process_frame
 	await _play_then(true)
-	check("12i edge, Return from Player 2's pass page (Menu there: %s): Continue gives the same pass page" % str(on_pass), on_pass and _match_sig() == was and pass_to(2))
+	check("12i edge, Return from Player 2’s pass page (Menu there: %s): Continue gives the same pass page" % str(on_pass), on_pass and _match_sig() == was and pass_to(2))
 	MatchSave.clear()
 
 	# edge: Return with the awakening's Continue up (round 2): it comes up again on that turn
@@ -647,7 +647,7 @@ func test_stage12i_return() -> void:
 	await _play_then(true)
 	await _tap_at(_mid(h.btn.ready))
 	await process_frame
-	check("12i edge, Return with the awakening's card up (Menu over it: %s): Continue brings its card back, the match the same" % str(menu_over),
+	check("12i edge, Return with the awakening’s card up (Menu over it: %s): Continue brings its card back, the match the same" % str(menu_over),
 		card_before and menu_over and _match_sig() == was and h.awaken_state == "card" and h.btn.has("awaken_ok"))
 	tap("awaken_ok")
 	await process_frame
@@ -670,7 +670,7 @@ func test_stage12i_settings() -> void:
 	h.main_menu.visible = true
 	h._refresh()
 	await process_frame
-	check("12i the main menu's links: How to play, Last match, Settings; no Test notes link (a test build)",
+	check("12i the main menu’s links: How to play, Last match, Settings; no Test notes link (a test build)",
 		can_tap("main_rules") and h.btn.has("last_log") and can_tap("settings") and not h.btn.has("notes") and h.btn.settings.get_meta("words") == "SETTINGS")
 	await _tap_at(_mid(h.btn.settings))
 	await process_frame
@@ -682,9 +682,9 @@ func test_stage12i_settings() -> void:
 		if (h.btn[key].get_global_rect().size / k - sizes[key]).length() > 0.6:
 			bad.append("%s %s" % [key, str(h.btn[key].get_global_rect().size / k)])
 	var later: Array = h.settings_card.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("later")).map(func(l): return l.text)
-	check("12i the rows: the switch 72 x 44 saying Off, Show and Open 88 x 44, Done in the gold frame, Sound, Music and Restore purchases with no control; 4 controls to tap (%s; later %s; tappable %s)" % ["; ".join(bad), str(later), str(h.btn.keys().filter(func(b): return can_tap(b)))],
+	check("12i the rows: the switch 72 x 44 saying Off, Show and Open 88 x 44, Done in the gold frame, no Later rows (0.38.0c, audit row 9); 4 controls to tap (%s; later %s; tappable %s)" % ["; ".join(bad), str(later), str(h.btn.keys().filter(func(b): return can_tap(b)))],
 		bad.is_empty() and h.btn.set_motion.text == "Off" and h.btn.set_tips.text == "Show" and h.btn.set_notes.text == "Open" and h.btn.settings_done.get_meta("kind") == "main"
-		and later == ["Sound", "Music", "Restore purchases"] and h.btn.keys().filter(func(b): return can_tap(b)).size() == 4)
+		and later.is_empty() and h.btn.keys().filter(func(b): return can_tap(b)).size() == 4)
 	# a tap on the dim above the sheet does nothing
 	var dim_at := Vector2(h.size.x * 0.5, h.global_position.y + 40.0 * k)
 	await _tap_at(dim_at)
@@ -725,7 +725,7 @@ func test_stage12i_settings() -> void:
 	await process_frame
 	check("12i Done closes the sheet", not h.settings_card.visible and can_tap("play"))
 	check("0.38.0c: the version line is back once the sheet is gone", h.menu_version.visible)
-	# its place on each phone, in a test build (with Test notes, 518 pt) and a release build (452 pt)
+	# its place on each phone, in a test build (with Test notes, 334 pt) and a release build (268 pt; 0.38.0c: 518 and 452 with the Later rows)
 	for dev in ["iphone", "iphone_max", "iphone17", "iphone15_max", "se"]:
 		for notes in [true, false]:
 			TableScreen.fake_device = dev
@@ -740,7 +740,7 @@ func test_stage12i_settings() -> void:
 			var panel: Control = h.settings_sheet.get_child(0)
 			var pr: Rect2 = panel.get_global_rect()
 			var foot: float = h.global_position.y + h.size.y - h.SETTINGS_FOOT * kk   # 0.38.0c fault 15: 8 pt over the safe bottom
-			var want_h: float = 518.0 if notes else 452.0
+			var want_h: float = 334.0 if notes else 268.0
 			var top_pt: float = (pr.position.y - (h.global_position.y - h.safe_t)) / kk   # from the screen's top, points
 			var room = h.room
 			var title_end: float = (preload("res://ui/room.gd").slot_of(room.table, "ui_title").rect.end.y * room.k + room.get_global_rect().position.y - (h.global_position.y - h.safe_t)) / kk
@@ -751,13 +751,13 @@ func test_stage12i_settings() -> void:
 			var at_size: bool = absf(pr.position.x / kk - 8.0) < 0.6 and absf(pr.size.x / kk - (lw - 16.0)) < 0.6 and absf(pr.size.y / kk - want_h) < 0.6 and absf(pr.end.y - foot) < 1.0
 			var under: bool = dev == "se" or (top_pt > title_end and top_pt > eyes)
 			var dk: float = d.w / lw   # device points a layout point
-			print("12i SHEET %s %s: height %.1f layout pt (%.1f device pt), its top %.1f device pt from the screen's top; the title ends at %.1f, the Master's eyes at %.1f; screen %.0f device pt" % [dev, "test build" if notes else "release build", want_h, want_h * dk, top_pt * dk, title_end * dk, eyes * dk, d.h])
-			check("12i %s, %s: the sheet from 8 pt in, %d pt tall, 8 pt over the safe bottom%s; every control 44 pt and inside the screen, nothing cut (%s)" % [dev, "test build" if notes else "release build", int(want_h), "" if dev == "se" else ", its top under the title and the Master's eyes", ", ".join(out)],
+			print("12i SHEET %s %s: height %.1f layout pt (%.1f device pt), its top %.1f device pt from the screen’s top; the title ends at %.1f, the Master’s eyes at %.1f; screen %.0f device pt" % [dev, "test build" if notes else "release build", want_h, want_h * dk, top_pt * dk, title_end * dk, eyes * dk, d.h])
+			check("12i %s, %s: the sheet from 8 pt in, %d pt tall, 8 pt over the safe bottom%s; every control 44 pt and inside the screen, nothing cut (%s)" % [dev, "test build" if notes else "release build", int(want_h), "" if dev == "se" else ", its top under the title and the Master’s eyes", ", ".join(out)],
 				at_size and under and out.is_empty() and h.btn.has("set_notes") == notes)
 			# 0.38.0c: the version line stands at the screen's foot, under the sheet's lower rim: hidden while it is up
 			# (requirement 149; it showed half cut there once the sheet stood clear of the home bar)
 			var vr: Rect2 = h.menu_version.get_global_rect()
-			check("0.38.0c %s, %s: the version line (its top %.1f px, the sheet's foot %.1f px) is hidden while the sheet is up" % [dev, "test build" if notes else "release build", vr.position.y, pr.end.y],
+			check("0.38.0c %s, %s: the version line (its top %.1f px, the sheet’s foot %.1f px) is hidden while the sheet is up" % [dev, "test build" if notes else "release build", vr.position.y, pr.end.y],
 				not h.menu_version.is_visible_in_tree())
 	TableScreen.test_notes = true
 	# with motion on: it rises from the foot, then goes back down on Done
@@ -772,7 +772,7 @@ func test_stage12i_settings() -> void:
 	var home: float = y0
 	await _game_wait(h.SHEET_IN_S + 0.1)
 	home = h.settings_sheet.position.y
-	check("12i with motion on the sheet rises from the screen's foot (from %.0f to %.0f px)" % [y0, home], y0 > home + 100.0)
+	check("12i with motion on the sheet rises from the screen’s foot (from %.0f to %.0f px)" % [y0, home], y0 > home + 100.0)
 	tap("settings_done")
 	check("12i Done: it goes down first (still up while it goes)", h.settings_card.visible and h.settings_closing)
 	await _game_wait(h.SHEET_OUT_S + 0.1)

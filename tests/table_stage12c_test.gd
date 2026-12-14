@@ -98,7 +98,7 @@ func test_stage12c_skip() -> void:
 	var mid_playing: bool = h.moment_playing()
 	await _tap_felt()
 	var bn: Label = h.banner
-	check("12c skip, Purgatory: a tap 0.9 s in (playing %s) ends it: the Master gone (%s), PURGATORY up at rest (%.2f, scale %.2f), the low dice carved, nothing playing (%s), the turn still Player 1's (%s)" % [str(mid_playing), str(_master_up()), bn.modulate.a if bn != null else -1.0, bn.scale.x if bn != null else -1.0, str(h.moment_playing()), h.view],
+	check("12c skip, Purgatory: a tap 0.9 s in (playing %s) ends it: the Master gone (%s), PURGATORY up at rest (%.2f, scale %.2f), the low dice carved, nothing playing (%s), the turn still Player 1’s (%s)" % [str(mid_playing), str(_master_up()), bn.modulate.a if bn != null else -1.0, bn.scale.x if bn != null else -1.0, str(h.moment_playing()), h.view],
 		mid_playing and not _master_up() and bn != null and bn.modulate.a == 1.0 and bn.scale == Vector2.ONE and not h.moment_playing() and h.view == "turn" and h.s.turn == 0
 		and h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips").carved > 0.0).all(func(c): return c.get_meta("pips").carved == 1.0))
 	await _tap_key("pass")
@@ -132,7 +132,7 @@ func test_stage12c_skip() -> void:
 	mid_playing = h.moment_playing()
 	await _tap_felt()
 	var strip: Control = h.panels[1].strip
-	check("12c skip, the hit: a tap 0.2 s in (playing %s) ends it: the plate on 450 in its own ink (%s, %s), the strip's words in (%.2f), nothing showing (%s) or playing (%s)" % [str(mid_playing), h.panels[1].points.text, str(h.panels[1].points.modulate), strip.modulate.a, str(_showing()), str(h.moment_playing())],
+	check("12c skip, the hit: a tap 0.2 s in (playing %s) ends it: the plate on 450 in its own ink (%s, %s), the strip’s words in (%.2f), nothing showing (%s) or playing (%s)" % [str(mid_playing), h.panels[1].points.text, str(h.panels[1].points.modulate), strip.modulate.a, str(_showing()), str(h.moment_playing())],
 		mid_playing and h.panels[1].points.text == "450" and h.panels[1].points.modulate == Color.WHITE and strip.modulate.a == 1.0 and _showing().is_empty() and not h.moment_playing())
 	await _tap_key("pass")
 	check("12c skip, the hit: the next tap acts (End turn: %s)" % h.view, h.view == "handover" or h.s.turn == 1)
@@ -287,7 +287,7 @@ func test_stage12c_lengths() -> void:
 	for k in out:
 		lines.append("%s %.2f s" % [k, out[k]])
 	print("12c lengths: " + ", ".join(lines))
-	check("12c lengths: Purgatory (roll's tap to the Master gone) %.2f s (at most 3.2), the awakening's card at %.2f s (at most 1.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank faded in, %.2f s (at most 2.0), the final-round opener %.2f s (at most 1.4), the escape after the release, the number back, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
+	check("12c lengths: Purgatory (roll’s tap to the Master gone) %.2f s (at most 3.2), the awakening’s card at %.2f s (at most 1.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank faded in, %.2f s (at most 2.0), the final-round opener %.2f s (at most 1.4), the escape after the release, the number back, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
 		out.purgatory <= 3.2 and out.awaken_card <= 1.6 and out.hit <= 1.1 and out.cross <= 2.0 and out.final_open <= 1.4 and out.escape <= 1.5)
 
 
@@ -370,4 +370,4 @@ func test_stage12c_centered() -> void:
 	TableScreen.fake_device = ""
 	for line in report:
 		print(line)
-	check("12c centered: the log's empty line and the choice card's name within 1 pt of their middles on the iPhone and the iPhone Max (%s)" % "; ".join(report), ok and report.size() == 4)
+	check("12c centered: the log’s empty line and the choice card’s name within 1 pt of their middles on the iPhone and the iPhone Max (%s)" % "; ".join(report), ok and report.size() == 4)

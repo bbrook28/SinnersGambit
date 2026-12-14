@@ -91,7 +91,7 @@ func _match(label: String, seed_value: int, sins: Array, people: Array, save_rou
 	check("13e %s: played to its end on the game clock: round %d, %s; %d CPU turns, longest %.2f s" % [label, h.s.round_number, "Player %d wins" % (h.s.winner + 1) if h.s.winner >= 0 else "a draw %s" % str(h.s.draw), cpu_times.size(), cpu_times.max() if not cpu_times.is_empty() else 0.0],
 		h.s.phase == Rules.OVER and (h.s.winner >= 0 or not h.s.draw.is_empty()) and cpu_times.size() > 10)
 	if save_round >= 0:
-		check("13e %s: saved on round %d's CPU turn and continued (%s)" % [label, save_round, str(saved)],
+		check("13e %s: saved on round %d’s CPU turn and continued (%s)" % [label, save_round, str(saved)],
 			saved.get("saved", false) and saved.get("continued", false) and saved.get("view", "") == "turn" and saved.get("kinds", []) == h.s.seats.map(func(q): return q.cpu))
 	_log_against_rules(label)
 
@@ -109,17 +109,17 @@ func _log_against_rules(label: String) -> void:
 	var r_uses: int = moves.keys().filter(func(k): return not k.ends_with(":buy")).size()
 	var other: Array = texts.filter(func(x): return not (x.begins_with(MatchLog.ROLLED) or x.begins_with("bought a die") or x.begins_with("wins at the end") or x.begins_with("draw at the end") \
 		or x.begins_with("Tribute:") or x.begins_with("FINAL ROUND") or x.begins_with("the score to beat") or x.begins_with("Whisper of Desire refused") or x.begins_with("tried ")))
-	check("13e %s: the log's rolls %d = the rules' turns %d; buys %d = %d; end lines %d" % [label, rolls, h.s.turn_count + 1, buys, r_buys, ends],
+	check("13e %s: the log’s rolls %d = the rules’ turns %d; buys %d = %d; end lines %d" % [label, rolls, h.s.turn_count + 1, buys, r_buys, ends],
 		rolls == h.s.turn_count + 1 and buys == r_buys and ends == 1)
 	if other.size() != r_uses:
-		print("cpu_match_test %s: ability lines %s; rules' uses %s" % [label, str(other), str(moves.keys().filter(func(k): return not k.ends_with(":buy")))])
-	check("13e %s: the log's ability moves %d = the rules' %d" % [label, other.size(), r_uses], other.size() == r_uses)
+		print("cpu_match_test %s: ability lines %s; rules’ uses %s" % [label, str(other), str(moves.keys().filter(func(k): return not k.ends_with(":buy")))])
+	check("13e %s: the log’s ability moves %d = the rules’ %d" % [label, other.size(), r_uses], other.size() == r_uses)
 	var ats: Array = es.map(func(e): return float(e.get("at", -1.0)))
 	var rising := true
 	for i in range(1, ats.size()):
 		if ats[i] < ats[i - 1]:
 			rising = false
-	check("13e %s: the log's times never go back (%d entries, %.1f s to %.1f s)" % [label, ats.size(), ats[0] if not ats.is_empty() else -1.0, ats[-1] if not ats.is_empty() else -1.0],
+	check("13e %s: the log’s times never go back (%d entries, %.1f s to %.1f s)" % [label, ats.size(), ats[0] if not ats.is_empty() else -1.0, ats[-1] if not ats.is_empty() else -1.0],
 		rising and not ats.is_empty() and ats[0] >= 0.0 and ats[-1] > ats[0])
 
 
@@ -202,7 +202,7 @@ func _person_turn() -> void:
 		h._on_ability(pre[0], me)
 	_tap_or_stuck("roll")
 	if await _until(func(): return not h.moment_busy(), STEP_LIMIT) < 0.0:
-		stuck = "the person's roll never landed: round %d, Player %d" % [s.round_number, me + 1]
+		stuck = "the person’s roll never landed: round %d, Player %d" % [s.round_number, me + 1]
 		return
 	if s.phase == Rules.SWAP:
 		var w: Array = h.cpu_play._plan(func(b): Cpu.whisper(s, b))
@@ -225,7 +225,7 @@ func _person_turn() -> void:
 			else:
 				h._on_confirm()
 		if await _until(func(): return not h.moment_busy(), STEP_LIMIT) < 0.0:
-			stuck = "the person's %s never ended: round %d, Player %d" % [g[0], s.round_number, me + 1]
+			stuck = "the person’s %s never ended: round %d, Player %d" % [g[0], s.round_number, me + 1]
 			return
 		# a Strike or Cut a Deal on the other person: that person answers on its choice card
 		if h.person_choosing():

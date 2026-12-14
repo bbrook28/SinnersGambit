@@ -87,7 +87,7 @@ func test_stage12j_menu_back() -> void:
 	root.add_child(h)
 	await process_frame
 	await process_frame
-	check("12j launch: the room's entrance plays (entering %s), no fade cover" % str(h.room.entering()),
+	check("12j launch: the room’s entrance plays (entering %s), no fade cover" % str(h.room.entering()),
 		h.main_menu.visible and h.room.entering() and (h.menu_cover == null or not h.menu_cover.visible))
 	h.queue_free()
 	h = null
@@ -102,7 +102,7 @@ func test_stage12j_menu_back() -> void:
 	await _game_wait(0.2)
 	check("12j Return: the fade is half way at 0.15 s (%.2f) and gone by 0.35 s (visible %s)" % [mid, str(h.menu_cover.visible)],
 		mid > 0.2 and mid < 0.8 and not h.menu_cover.visible)
-	check("12j Return: the room's lettering is there at once (%.2f)" % h.room.text_alpha(), h.room.text_alpha() > 0.99)
+	check("12j Return: the room’s lettering is there at once (%.2f)" % h.room.text_alpha(), h.room.text_alpha() > 0.99)
 	# Play within 0.35 s of a fresh Return (a second time, the fade's first frames)
 	h.animate = false
 	h._refresh()
@@ -132,10 +132,10 @@ func test_stage12j_resume_rolled() -> void:
 	h.animate = true
 	h._refresh()
 	await _game_wait(1.0)
-	check("12j resume: Continue lands on the pass page first (PASS THE PHONE TO, I'm Player 1; view %s)" % h.view, h.view == "handover" and pass_to(1) and can_tap("ready"))
+	check("12j resume: Continue lands on the pass page first (PASS THE PHONE TO, I’m Player 1; view %s)" % h.view, h.view == "handover" and pass_to(1) and can_tap("ready"))
 	await _tap_at(_mid(h.btn.ready))
 	var run := _running()
-	check("12j resume: the same turn and the turn's number in the first frame (%s, was %s)" % [_match_sig() + "|" + _big(), sig], _match_sig() + "|" + _big() == sig)
+	check("12j resume: the same turn and the turn’s number in the first frame (%s, was %s)" % [_match_sig() + "|" + _big(), sig], _match_sig() + "|" + _big() == sig)
 	var faded: Array = [h.page, h.score_label, h.total_box, h.token_row, h.own_win].filter(func(n): return n != null and is_instance_valid(n) and n.modulate.a < 0.999)
 	check("12j resume: the page, number, total, tokens and window fully shown (%d faded)" % faded.size(), faded.is_empty())
 	var dice: Array = h.tray.get_children().filter(func(c): return c.has_meta("face") and int(c.get_meta("face")) > 0)
@@ -181,7 +181,7 @@ func test_stage12j_resume_unrolled() -> void:
 	var faded: Array = h.buttons.get_children().filter(func(c): return c.modulate.a < 0.5)
 	check("12j resume before the roll: the turn start plays (%d of the bottom rows fading in), Roll there" % faded.size(), not faded.is_empty() and h.btn.has("roll"))
 	var rival: Array = h.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("ember"))
-	check("12j resume before the roll: the rival's dice not cast again (%d embers)" % rival.size(), rival.is_empty())
+	check("12j resume before the roll: the rival’s dice not cast again (%d embers)" % rival.size(), rival.is_empty())
 	h.animate = false
 	MatchSave.clear()
 
@@ -208,10 +208,10 @@ func test_stage12j_sin_seat_cards() -> void:
 	check("12j seat card: a tap outside it does nothing", h.seat_card.visible and not h.game_menu.visible)
 	await _tap_at(_mid(h.btn.seat_sin))
 	await process_frame
-	check("12j seat card's Sin card button: the Sin card (%s)" % h.sin_words.left(40), h.sin_card.visible and not h.seat_card.visible and h.sin_words.begins_with("Player 2: Lust"))
+	check("12j seat card’s Sin card button: the Sin card (%s)" % h.sin_words.left(40), h.sin_card.visible and not h.seat_card.visible and h.sin_words.begins_with("Player 2: Lust"))
 	var panels: Array = h.sin_card.find_children("*", "PanelContainer", true, false).filter(func(c): return c.has_meta("ability_panel"))
 	var badges: Array = h.sin_card.find_children("*", "Label", true, false).filter(func(c): return c.has_meta("cost_badge")).map(func(l): return l.text)
-	check("12j Sin card: two framed panels with their badges in the buttons' cost words (%s)" % str(badges), panels.size() == 2 and badges == ["FREE", "30 POINTS"])
+	check("12j Sin card: two framed panels with their badges in the buttons’ cost words (%s)" % str(badges), panels.size() == 2 and badges == ["FREE", "COSTS 30"])
 	await _tap_at(Vector2(h.px(200), h.px(30)) + h.get_global_rect().position)
 	await process_frame
 	check("12j Sin card: a tap outside the panels does nothing", h.sin_card.visible)
@@ -234,7 +234,7 @@ func test_stage12j_sin_seat_cards() -> void:
 	var title: Control = h.pick_texts["rules: Sin name (Cinzel Bold 20)"]
 	await _tap_at(title.get_global_rect().get_center())
 	await process_frame
-	check("12j rules sheet: a tap on the sheet's title leaves it up", h.pick_rules)
+	check("12j rules sheet: a tap on the sheet’s title leaves it up", h.pick_rules)
 	await _tap_at(_mid(h.btn.pick_rules_close))
 	await process_frame
 	check("12j rules sheet: Close by a real tap", not h.pick_rules)
@@ -262,7 +262,7 @@ func test_stage12j_menu_over_cards() -> void:
 	tap("roll")
 	await process_frame
 	# the seat card's place, fullest (two NOW lines and three since-their-last-turn lines): one height, no scroll
-	h.news[2] = [{"you": "Player 1 struck you", "they": "Player 1 struck them", "change": "−50"}, {"you": "Your die came back", "they": "Their die came back"}, {"you": "Player 4's Aura", "they": "Player 4's Aura", "change": "Slowed"}]
+	h.news[2] = [{"you": "Player 1 struck you", "they": "Player 1 struck them", "change": "−50"}, {"you": "Your die came back", "they": "Their die came back"}, {"you": "Player 4’s Aura", "they": "Player 4’s Aura", "change": "Slowed"}]
 	h.s.seats[2].purgatory = true
 	h.s.seats[2].lethargic = true
 	for k in [1, 2]:
@@ -281,7 +281,7 @@ func test_stage12j_menu_over_cards() -> void:
 		var close_foot: float = (h.btn.seat_close.get_global_rect().end.y - h.get_global_rect().position.y) / h.pt_k
 		var fits: bool = r.end.y <= h.lay.h - 8.0 + 0.6 and close_foot <= r.end.y \
 			and (close_top - last_end < 12.0 + 1.5 or absf(r.end.y - (h.lay.h - 8.0)) < 0.6)
-		check("12j seat card %d: from 8 under the Menu's foot, as tall as its words (%.1f..%.1f, Menu foot %.1f, page %.1f, gap %.1f)" % [k, r.position.y, r.end.y, menu_foot, h.lay.h, close_top - last_end],
+		check("12j seat card %d: from 8 under the Menu’s foot, as tall as its words (%.1f..%.1f, Menu foot %.1f, page %.1f, gap %.1f)" % [k, r.position.y, r.end.y, menu_foot, h.lay.h, close_top - last_end],
 			absf(r.position.y - menu_foot - 8.0) < 0.6 and fits)
 		check("12j seat card %d: no scroll on the iPhone, the last panel 12 or more above Sin card / Close (%s, gap %.1f)" % [k, str(h.seat_fit), close_top - last_end],
 			not h.seat_fit.scrolls and sc[0].vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED and close_top - last_end >= 11.9)
@@ -309,13 +309,13 @@ func test_stage12j_menu_over_cards() -> void:
 		check("12j %s: a real tap on Menu opens the Menu above it" % o[0], h.game_menu.visible and h.game_menu.get_index() > card.get_index() and h.btn.has("menu_main") and h.help_btn.z_index == 0)
 		await _tap_at(_mid(h.btn.menu_close))
 		await process_frame
-		check("12j %s: the Menu's Close leaves it up" % o[0], card.visible and not h.game_menu.visible)
+		check("12j %s: the Menu’s Close leaves it up" % o[0], card.visible and not h.game_menu.visible)
 	# from the log (over the ledger card): Restart asks first, Keep playing goes back; Return saves
 	await _tap_at(_mid(h.help_btn))
 	await process_frame
 	await _tap_at(_mid(h.btn.menu_restart))
 	await process_frame
-	check("12j the Menu's Restart over the log asks first", h.confirm_card.visible and h.confirm_card.get_index() > h.log_card.get_index())
+	check("12j the Menu’s Restart over the log asks first", h.confirm_card.visible and h.confirm_card.get_index() > h.log_card.get_index())
 	await _tap_at(_mid(h.btn.confirm_no))
 	await process_frame
 	check("12j ... Keep playing: back to the Menu, the log still under it", h.game_menu.visible and h.log_card.visible and not h.confirm_card.visible)
@@ -374,7 +374,7 @@ func test_stage12j_ledger_card() -> void:
 			var tl: Array = h.ledger_card.find_children("*", "Container", true, false).filter(func(c): return c.has_meta("ledger_total"))
 			var total_shown: String = (tl[0].get_child(-1) as Label).text if not tl.is_empty() else ""
 			var dice: int = h.ledger_card.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("ledger_die")).size()
-			check("12j ledger %s: the rows in the turn's order, the roll's 5 dice, TOTAL %d as the number (%s; dice %d, shown %s)" % [tag, int(lg.total), words, dice, total_shown],
+			check("12j ledger %s: the rows in the turn’s order, the roll’s 5 dice, TOTAL %d as the number (%s; dice %d, shown %s)" % [tag, int(lg.total), words, dice, total_shown],
 				h.ledger_card.visible and in_order and words.ends_with("TOTAL %d" % int(lg.total)) and total_shown == str(int(lg.total)) and dice == 5)
 			var buy: Label = _label_with(h.ledger_card, "−50")
 			check("12j ledger %s: a loss in danger red (Buy a die −50)" % tag, buy != null and buy.get_theme_color("font_color").is_equal_approx(h.DANGER))
@@ -416,10 +416,10 @@ func test_stage12j_log() -> void:
 	check("12j log from the ledger: header, then the buy, then the roll (newest first; %s)" % " | ".join(shown),
 		h.log_card.visible and shown.size() == 3 and shown[1].contains("bought a die") and shown[2].contains("rolled 4, 5, 1"))
 	var heads: Array = h.log_card.find_children("*", "Label", true, false).filter(func(c): return (c as Label).text.begins_with("R1 · PLAYER 1"))
-	check("12j log: each card's head in Cinzel Bold 13 gold, R1 · PLAYER 1 (WRATH) (%d)" % heads.size(), heads.size() == 2 and heads[0].text == "R1 · PLAYER 1 (WRATH)")
+	check("12j log: each card’s head in Cinzel Bold 13 gold, R1 · PLAYER 1 (WRATH) (%d)" % heads.size(), heads.size() == 2 and heads[0].text == "R1 · PLAYER 1 (WRATH)")
 	await _tap_at(_mid(h.btn.close_log))
 	await process_frame
-	check("12j log: Close from the ledger's Match log goes back to the ledger", not h.log_card.visible and h.ledger_card.visible and can_tap("ledger_close"))
+	check("12j log: Close from the ledger’s Match log goes back to the ledger", not h.log_card.visible and h.ledger_card.visible and can_tap("ledger_close"))
 	await _tap_at(_mid(h.btn.ledger_close))
 	await process_frame
 	for k in 30:
@@ -477,9 +477,9 @@ func test_stage12j_charm_totals() -> void:
 	for l in copy:
 		if str(l).begins_with("Player 1 (Lust)"):
 			lust = l
-	check("12j Charm: the roll with the charmed die says Charm's die +60, total the seat's points (%s)" % last,
-		last.contains("rolled 4, 4, 4, 6") and last.contains("Charm's die +60") and last.ends_with("total %d]" % h.s.seats[0].points))
-	check("12j Charm: Copy log's totals credit the die: Charm x1 +30 (cost 30, die 60; %s)" % lust, lust.contains("Charm x1 +30"))
+	check("12j Charm: the roll with the charmed die says Charm’s die +60, total the seat’s points (%s)" % last,
+		last.contains("rolled 4, 4, 4, 6") and last.contains("Charm’s die +60") and last.ends_with("total %d]" % h.s.seats[0].points))
+	check("12j Charm: Copy log’s totals credit the die: Charm x1 +30 (cost 30, die 60; %s)" % lust, lust.contains("Charm x1 +30"))
 	tap("close_log")
 
 
@@ -512,7 +512,7 @@ func _taken_die_totals(sin: String, key: String, cost: int) -> void:
 	var want := "%s x1 %s" % [name, h.MatchLog.signed(60 - cost)]
 	check("13a %s: the roll with the taken die is logged as before, no die words (%s)" % [name, last],
 		last.contains("rolled 4, 4, 4, 6, scored") and not last.contains("die") and last.ends_with("total %d]" % h.s.seats[0].points))
-	check("13a %s: Copy log's totals credit the taken die: %s (cost %d, die 60; %s)" % [name, want, cost, mine], mine.contains(want))
+	check("13a %s: Copy log’s totals credit the taken die: %s (cost %d, die 60; %s)" % [name, want, cost, mine], mine.contains(want))
 	tap("close_log")
 
 
@@ -547,8 +547,8 @@ func test_stage12j_notes() -> void:
 		var was: bool = h.perf_setting
 		await _tap_at(_mid(h.btn.notes_perf))
 		await process_frame
-		check("12j Test notes %s: the readout's switch says On and turns it on (%s)" % [dev, h.btn.notes_perf.text], h.perf_setting != was and h.btn.notes_perf.text == "Performance readout: On" and h.notes_card.visible)
-		check("13e Test notes %s: the readout's On glows as the chosen people count does, under the 8 pt to Close" % dev,
+		check("12j Test notes %s: the readout’s switch says On and turns it on (%s)" % [dev, h.btn.notes_perf.text], h.perf_setting != was and h.btn.notes_perf.text == "Performance readout: On" and h.notes_card.visible)
+		check("13e Test notes %s: the readout’s On glows as the chosen people count does, under the 8 pt to Close" % dev,
 			_glows(h.btn.notes_perf) and _glow_of(h.btn.notes_perf).reach < 8.0)
 		await _tap_at(_mid(h.btn.notes_perf))
 		await process_frame
@@ -603,7 +603,7 @@ func test_stage12j_pass_page() -> void:
 	tap("pass")
 	for lines in [0, 3]:
 		if lines == 3:
-			h.news[1] = [{"by": 0, "you": "Player 1 struck you", "they": "Player 1 struck them", "change": "−50"}, {"by": 3, "you": "Player 4's Aura slowed you", "they": "Player 4's Aura slowed them", "change": "Slowed"}, {"by": 2, "you": "Tribute from Player 3's Feast", "they": "Tribute from Player 3's Feast", "change": "+10"}]
+			h.news[1] = [{"by": 0, "you": "Player 1 struck you", "they": "Player 1 struck them", "change": "−50"}, {"by": 3, "you": "Player 4’s Aura slowed you", "they": "Player 4’s Aura slowed them", "change": "Slowed"}, {"by": 2, "you": "Tribute from Player 3’s Feast", "they": "Tribute from Player 3’s Feast", "change": "+10"}]
 			h._refresh()
 		await process_frame
 		await process_frame
@@ -611,11 +611,11 @@ func test_stage12j_pass_page() -> void:
 		var seen: String = " ".join(shown().split("\n")) if false else " ".join(_seen(h))
 		var v: Control = h.find_children("*", "VBoxContainer", true, false).filter(func(c): return c.has_meta("centered") and c.is_visible_in_tree())[0]
 		var gaps: Array = v.get_children().filter(func(c): return c.get_class() == "Control" and c.size_flags_vertical == Control.SIZE_EXPAND_FILL).map(func(c): return c.size.y / h.pt_k)
-		check("12j pass page, %d lines: PASS THE PHONE TO, PLAYER 2, Pride · 0 points, I'm Player 2 (%s)" % [lines, seen.left(160)],
+		check("12j pass page, %d lines: PASS THE PHONE TO, PLAYER 2, Pride · 0 points, I’m Player 2 (%s)" % [lines, seen.left(160)],
 			pass_to(2) and seen.to_upper().contains("PASS THE PHONE TO") and seen.contains("Pride · ") and can_tap("ready"))
 		check("12j pass page, %d lines: the framed lines panel only with lines, in the second person (%d panels)" % [lines, panel.size()],
-			panel.size() == (1 if lines == 3 else 0) and (lines == 0 or (seen.contains("Player 1 struck you") and seen.contains("Tribute from Player 3's Feast"))))
-		check("12j pass page, %d lines: centered, the gap over the head as the gap over I'm Player 2 (%s)" % [lines, str(gaps)],
+			panel.size() == (1 if lines == 3 else 0) and (lines == 0 or (seen.contains("Player 1 struck you") and seen.contains("Tribute from Player 3’s Feast"))))
+		check("12j pass page, %d lines: centered, the gap over the head as the gap over I’m Player 2 (%s)" % [lines, str(gaps)],
 			gaps.size() == 2 and gaps[0] > 4.0 and absf(gaps[0] - gaps[1]) < 1.0)
 	TableScreen.fake_device = ""
 
@@ -648,7 +648,7 @@ func test_stage13e_log_times() -> void:
 				if not (cr.encloses(tr) and hr.end.x <= tr.position.x + 0.5 and ink <= tr.size.x + 0.5 and tr.end.x <= cr.end.x - 8.0 * h.pt_k):
 					bad.append("%s %s in %s, head to %.0f" % [tl.text, str(tr), str(cr), hr.end.x])
 			var texts: Array = times.map(func(c): return c.text)
-			check("13e log on %s, %d moves: a time on every move's card (%d), muted, inside the card, clear of the head (%s); 62:05 for 3725 s; the header has none" % [dev, n, times.size(), str(bad)],
+			check("13e log on %s, %d moves: a time on every move’s card (%d), muted, inside the card, clear of the head (%s); 62:05 for 3725 s; the header has none" % [dev, n, times.size(), str(bad)],
 				times.size() == n and bad.is_empty() and texts.has("62:05") and times.all(func(c): return c.get_theme_color("font_color") == h.MUTED)
 				and log_shown()[0] == h.log.header)
 			tap("close_log")

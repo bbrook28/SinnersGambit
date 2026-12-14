@@ -32,7 +32,7 @@ const ME := 1                  # the learner's seat (Player 2, Gluttony)
 const LESSONS := 7
 const SHORT := ["", "ROLLING", "BUYING", "ROUND 1", "ABILITIES", "PURGATORY", "HITS", "FINAL ROUND"]   # the storyboard's (mock.html)
 const NAMES := ["", "Rolling and scoring", "Buying a die", "Round 1 and the awakening", "Using an ability",
-	"Purgatory and the escape", "Another player's ability", "The final round"]
+	"Purgatory and the escape", "Another player’s ability", "The final round"]
 const SAVE_VERSION := 1
 static var practice_path := "user://practice_save.json"   # the tests point it elsewhere
 
@@ -127,7 +127,7 @@ func _script() -> Array:
 			"body": func(): return "More dice, bigger rolls. The supply has %d left for everyone." % t.s.supply},
 		# ---- 3. round 1 and the awakening
 		{"id": "s07", "lesson": 3, "kind": "card", "place": "felt", "title": "ROUND 1", "read": true, "lit": ["plate"],
-			"body": func(): return "Round 1 is roll and buy only. Your Sin's two abilities open in round %d." % int(t.s.cfg.abilities_round)},
+			"body": func(): return "Round 1 is roll and buy only. Your Sin’s two abilities open in round %d." % int(t.s.cfg.abilities_round)},
 		{"id": "s08", "lesson": 3, "kind": "card", "place": "felt", "title": "END YOUR TURN", "lit": ["primary"],
 			"body": func(): return "Tap End turn. %s plays next." % t.sin_name(2),
 			"done": func(): return t.s.turn != ME},
@@ -177,7 +177,7 @@ func _script() -> Array:
 		# ---- 6. another player's ability: Wrath's turn plays up to Strike on you, then you choose
 		{"id": "s23", "lesson": 6, "kind": "rival", "save": 1, "seat": 0, "faces": [6, 6, 4], "strike": ME},
 		{"id": "s24", "lesson": 6, "kind": "card", "place": "top", "title": func(): return "%s STRIKES YOU" % t.sin_name(0).to_upper(), "lit": ["choice"], "tap": ["choose_points", "choose_die"],
-			"body": func(): return "Vengeful Strike: you lose %d, or lend %s a die for %s's next %d turns. You choose. Tap one." % [int(t.s.cfg.strike_loss), t.sin_name(0), t.sin_name(0), int(t.s.cfg.strike_rounds)],
+			"body": func(): return "Vengeful Strike: you lose %d, or lend %s a die for %s’s next %d turns. You choose. Tap one." % [int(t.s.cfg.strike_loss), t.sin_name(0), t.sin_name(0), int(t.s.cfg.strike_rounds)],
 			"done": func(): return t.act.is_empty() and t.s.seats[0].used.has("strike")},
 		{"id": "s25", "lesson": 6, "kind": "card", "place": "low", "title": "HITS SHOW HERE", "read": true, "lit": ["mywin"],
 			"body": func(): return "When an ability hits you, your window and score flash red. Watch the top row on other turns."},
@@ -189,7 +189,7 @@ func _script() -> Array:
 			"body": func(): return "Voracious Bite steals %d from a player, plus a fifth of their lead over you.%s Tap Bite." % [int(t.s.cfg.bite_steal), _free_now("bite")],
 			"done": func(): return not t.act.is_empty() and t.act.key == "bite"},
 		{"id": "s27", "lesson": 6, "kind": "card", "place": "top", "title": "PICK A PLAYER", "lit": ["pick0"],
-			"body": func(): return "The leader loses the most: %s gives up %d. Tap %s's tile." % [t.sin_name(0), Rules.bite_steal_for(t.s, ME, 0), t.seat_tag(0)],
+			"body": func(): return "The leader loses the most: %s gives up %d. Tap %s’s tile." % [t.sin_name(0), Rules.bite_steal_for(t.s, ME, 0), t.seat_tag(0)],
 			"done": func(): return me.call().used.has("bite")},
 		{"id": "s28", "lesson": 6, "kind": "card", "place": "felt", "lit": ["primary"],
 			"title": func(): return "STOLE %d" % _stolen(),
@@ -209,7 +209,7 @@ func _script() -> Array:
 			"body": func(): return "Attacks are free in the final round, so a Bite could widen the gap. Or tap End turn.",
 			"done": func(): return t.s.turn != ME or t.s.phase == Rules.OVER or (not t.act.is_empty() and t.act.key == "bite")},
 		{"id": "s33b", "lesson": 7, "kind": "card", "place": "top", "title": "PICK A PLAYER", "lit": ["picks"], "skip_if": func(): return t.act.is_empty(),
-			"body": func(): return "Tap a player's tile.",
+			"body": func(): return "Tap a player’s tile.",
 			"done": func(): return me.call().used.has("bite")},
 		{"id": "s33c", "lesson": 7, "kind": "card", "place": "felt", "title": "END YOUR TURN", "lit": ["primary"], "skip_if": func(): return t.s.turn != ME,
 			"body": func(): return "Tap End turn.",

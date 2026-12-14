@@ -63,7 +63,7 @@ func test_seat_row() -> void:
 				await process_frame
 				var sb: Rect2 = h.btn["spark_out"].get_global_rect() if can_tap("spark_out") else Rect2()
 				var wr: Rect2 = Rect2(f.cols[2].strip.position * h.pt_k, f.cols[2].strip.size * h.pt_k)
-				check("11g %s %dp: Spark's button is up, 44 pt tall (%.1f) in Wrath's strip" % [dev, n, sb.size.y / h.pt_k],
+				check("11g %s %dp: Spark’s button is up, 44 pt tall (%.1f) in Wrath’s strip" % [dev, n, sb.size.y / h.pt_k],
 					sb.has_area() and sb.size.y / h.pt_k >= 44.0 - 0.05 and absf(sb.size.y - wr.size.y) < 1.0)
 	TableScreen.fake_device = ""
 
@@ -80,7 +80,7 @@ func test_crowded() -> void:
 				await process_frame
 				var row: Control = h.panels[0].roll
 				var fit: int = int(floor((h.lay.cols[0].dice.size.x + 3.0) / 27.0))
-				var want_dice: int = k if k <= fit else fit - 1
+				var want_dice: int = k if k <= fit else h.rival_places(k, h.lay.cols[0].dice.size.x)   # 0.38.0c: beside the "N dice" tag
 				var dice: Array = row.get_children().filter(func(c): return c.has_meta("face"))
 				var tags: Array = row.get_children().filter(func(c): return c.has_meta("more"))
 				var rr: Rect2 = row.get_global_rect().grow(0.5)
@@ -94,16 +94,16 @@ func test_crowded() -> void:
 				if k > fit:
 					tag_ok = false
 					if tags.size() == 1 and not dice.is_empty():
-						var t: Label = tags[0]
-						var tr: Rect2 = t.get_global_rect()
+						var t: Label = tags[0].get_meta("label")
+						var tr: Rect2 = tags[0].get_global_rect()
 						inside = inside and rr.encloses(tr)
 						line_ok = absf(tr.get_center().y - dice[0].get_global_rect().get_center().y) < 1.0
 						var fs: int = t.get_theme_font_size("font_size")
 						var fnt: Font = t.get_theme_font("font")
-						tag_ok = t.text == "+%d" % (k - want_dice) and absf(fs / h.pt_k - 16.0) < 0.6 \
+						tag_ok = t.text == "%d dice" % k and tags[0].has_meta("tag") and absf(fs / h.pt_k - 16.0) < 0.6 \
 							and fnt != null and str(fnt.get_font_name()).contains("Garamond") \
 							and t.get_theme_color("font_color").is_equal_approx(h.BONE)
-				check("11g crowded %s %dp, %d dice (%d fit): %d dice of 24 shown%s, in the row, on its line" % [dev, n, k, fit, dice.size(), (" and " + tags[0].text) if not tags.is_empty() else ""],
+				check("11g crowded %s %dp, %d dice (%d fit): %d dice of 24 shown%s, in the row, on its line" % [dev, n, k, fit, dice.size(), (" and " + tags[0].get_meta("label").text) if not tags.is_empty() else ""],
 					dice.size() == want_dice and tag_ok and inside and line_ok and size_ok)
 				# the seat's card: every die, at the row's size
 				tap("sin0")
@@ -121,7 +121,7 @@ func test_crowded() -> void:
 					for d in ds:
 						on_screen = on_screen and scr.encloses(d.get_global_rect()) and d.is_visible_in_tree()
 					card_ok = faces_seen == faces and on_screen
-				check("11g crowded %s %dp, %d dice: the seat's card shows all %d (%d), on the screen (%s)" % [dev, n, k, k, all_in, h.seat_words.substr(0, 80)],
+				check("11g crowded %s %dp, %d dice: the seat’s card shows all %d (%d), on the screen (%s)" % [dev, n, k, k, all_in, h.seat_words.substr(0, 80)],
 					card_ok and h.seat_words.contains("LAST ROLL " + " ".join(faces.map(func(f): return str(f)))))
 	TableScreen.fake_device = ""
 
@@ -146,7 +146,7 @@ func test_crowded_loans() -> void:
 				var fit: int = int(floor((h.lay.cols[0].dice.size.x + 3.0) / 27.0))
 				var n_all: int = k + (1 if kind == "waiting" else 0)
 				var plain: int = k - (1 if kind == "rolled" else 0)
-				var shown: int = n_all if n_all <= fit else fit - 1
+				var shown: int = n_all if n_all <= fit else h.rival_places(n_all, h.lay.cols[0].dice.size.x)
 				var dice: Array = kids.filter(func(c): return c.has_meta("face"))
 				var tags: Array = kids.filter(func(c): return c.has_meta("more"))
 				var waits: Array = kids.filter(func(c): return c.has_meta("waiting"))
@@ -157,12 +157,12 @@ func test_crowded_loans() -> void:
 					else waits.is_empty() and ringed == 1 and last_die != null and int(last_die.get_meta("face")) == int(faces[-1])
 				var plain_seen: Array = dice.filter(func(c): return int(c.get_meta("face")) > 0 and c != last_die).map(func(c): return int(c.get_meta("face")))
 				var plain_ok: bool = plain_seen == faces.slice(0, shown - 1)
-				var want_tag: String = "+%d" % (plain - (shown - 1)) if shown < n_all else ""
-				var tag_ok: bool = (tags.is_empty() and want_tag == "") or (tags.size() == 1 and tags[0].text == want_tag and kids[-1] == tags[0])
-				check("11h crowded %s 4p, %d dice, %s die (%d fit): %d shown, the %s die last%s (plain %s)" % [dev, k, kind, fit, dice.size(), kind, (", then " + tags[0].text) if not tags.is_empty() else "", str(plain_seen)],
+				var want_tag: String = "%d dice" % n_all if shown < n_all else ""   # 0.38.0c: the seat's whole count
+				var tag_ok: bool = (tags.is_empty() and want_tag == "") or (tags.size() == 1 and tags[0].get_meta("label").text == want_tag and kids[-1] == tags[0])
+				check("11h crowded %s 4p, %d dice, %s die (%d fit): %d shown, the %s die last%s (plain %s)" % [dev, k, kind, fit, dice.size(), kind, (", then " + tags[0].get_meta("label").text) if not tags.is_empty() else "", str(plain_seen)],
 					dice.size() == shown and special_ok and plain_ok and tag_ok)
 				var on_card: Array = await _card_dice_marks(0)
-				check("11h crowded %s 4p, %d dice, %s die: the seat's card shows every die (waiting, ringed: %s)" % [dev, k, kind, str(on_card)],
+				check("11h crowded %s 4p, %d dice, %s die: the seat’s card shows every die (waiting, ringed: %s)" % [dev, k, kind, str(on_card)],
 					on_card == ([1, 0, k] if kind == "waiting" else [0, 1, k]))
 	TableScreen.fake_device = ""
 
@@ -209,7 +209,7 @@ func test_ledger_fits() -> void:
 				rows_in = rows_in and pr.grow(0.5).encloses(c.get_global_rect()) and safe.encloses(c.get_global_rect())
 			var words: String = h.ledger_words
 			var step_ok: bool = (what == "roll") or (what == "buy" and words.contains("Buy a die")) or (what == "feast" and words.contains("Feast"))
-			check("11g ledger %s %s: no scroll (rows %s pt of room), TOTAL (%s), Match log and Close inside the safe area (%s), the panel on the table's foot, every row in it (%s)" % [dev, what, str(h.ledger_card.get_meta("rows_room", [])), str(tr), str(safe), words],
+			check("11g ledger %s %s: no scroll (rows %s pt of room), TOTAL (%s), Match log and Close inside the safe area (%s), the panel on the table’s foot, every row in it (%s)" % [dev, what, str(h.ledger_card.get_meta("rows_room", [])), str(tr), str(safe), words],
 				tr.has_area() and not h.ledger_card.get_meta("scrolls", true) and safe.encloses(tr) and safe.encloses(h.btn.ledger_close.get_global_rect()) and safe.encloses(h.btn.ledger_log.get_global_rect())
 				and (absf(pr.end.y - tb.end.y) < 1.0 or (h.ledger_card.get_meta("full", false) and dev == "se")) and rows_in and step_ok and can_tap("ledger_close"))   # Stage 12j: on the SE a turn that does not fit over the table takes the full height
 			tap("ledger_close")

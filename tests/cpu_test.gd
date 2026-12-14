@@ -111,7 +111,7 @@ func test_glance() -> void:
 	s.seats[1].last_roll = [4, 2]
 	s.seats[2].last_roll = [5, 1, 1]
 	Cpu.before_roll(s, Cpu.bot())
-	check("Glance: taken on another player's 5 (copied %d, one pip less)" % s.seats[0].glance, s.seats[0].glance == 4)
+	check("Glance: taken on another player’s 5 (copied %d, one pip less)" % s.seats[0].glance, s.seats[0].glance == 4)
 	s = table(["envy", "wrath", "lust", "greed"], [300, 200, 200, 200], Rules.FATE)
 	s.seats[1].last_roll = [4, 2]
 	s.seats[2].last_roll = [4, 1, 1]
@@ -132,7 +132,7 @@ func test_whisper() -> void:
 	s.seats[3].last_roll = [2, 2]
 	Rules.roll(s)
 	var r: Dictionary = Cpu.whisper(s, Cpu.bot())
-	check("Whisper: Lust swaps her 1 for Player 3's 6, the biggest gain (target %s, roll %s)" % [str(r.get("target", -1)), str(s.seats[0].last_roll)],
+	check("Whisper: Lust swaps her 1 for Player 3’s 6, the biggest gain (target %s, roll %s)" % [str(r.get("target", -1)), str(s.seats[0].last_roll)],
 		s.phase == Rules.GAMBIT and int(r.get("target", -1)) == 2 and s.seats[0].last_roll.count(6) == 3)
 	s = table(["lust", "wrath", "envy", "greed"], [300, 200, 200, 200], Rules.FATE, [6, 6, 1])
 	s.seats[1].last_roll = [2, 3]   # higher than her 1, so the swap is open, but a 2 or 3 scores no more than her 1
@@ -180,7 +180,7 @@ func test_aim() -> void:
 		for i in 4:
 			if s.seats[i].lethargic:
 				hit = i
-		check("Aim%s: Aura worth %.1f on the leader and %.1f on the next (1.0 and 0.4 of 14, plus %d), aimed at Player %d" % [" (leader's Superiority armed)" if armed else "", v_lead, v_other, int(s.cfg.aura_gain), hit + 1],
+		check("Aim%s: Aura worth %.1f on the leader and %.1f on the next (1.0 and 0.4 of 14, plus %d), aimed at Player %d" % [" (leader’s Superiority armed)" if armed else "", v_lead, v_other, int(s.cfg.aura_gain), hit + 1],
 			is_equal_approx(v_lead, want_lead) and is_equal_approx(v_other, want_other) and hit == (2 if armed else 1))
 
 
@@ -211,13 +211,13 @@ func test_cap() -> void:
 		var hit: int = aura_at.call(s)
 		match case:
 			["cpu", "person"]:
-				check("Cap: a CPU's Bite on Player 2, a person, is noted (%s; Player 2 still leads, %d), and Sloth's Aura, a second CPU hit on them, goes to Player %d instead" % [str(noted), s.seats[1].points, hit + 1],
+				check("Cap: a CPU’s Bite on Player 2, a person, is noted (%s; Player 2 still leads, %d), and Sloth’s Aura, a second CPU hit on them, goes to Player %d instead" % [str(noted), s.seats[1].points, hit + 1],
 					not r.is_empty() and noted == [1] and Cpu.leader(s, 0) == 1 and hit >= 0 and hit != 1)
 			["person", "person"]:
-				check("Cap: a person's Bite on Player 2 is not noted (%s), and Sloth's Aura still goes to Player %d (Player 2)" % [str(noted), hit + 1],
+				check("Cap: a person’s Bite on Player 2 is not noted (%s), and Sloth’s Aura still goes to Player %d (Player 2)" % [str(noted), hit + 1],
 					not r.is_empty() and noted.is_empty() and hit == 1)
 			["cpu", "cpu"]:
-				check("Cap: a CPU's Bite on Player 2, a CPU, is not noted (%s), and Sloth's Aura, a second CPU hit on them, is allowed (Player %d)" % [str(noted), hit + 1],
+				check("Cap: a CPU’s Bite on Player 2, a CPU, is not noted (%s), and Sloth’s Aura, a second CPU hit on them, is allowed (Player %d)" % [str(noted), hit + 1],
 					not r.is_empty() and noted.is_empty() and hit == 1 and not Cpu.capped(s, 0, 1))
 	# the round turns: the cap is cleared and the leader, a person, is aimed at again
 	var s2 = table(["sloth", "pride", "gluttony", "envy"], [300, 400, 350, 100], Rules.GAMBIT)
@@ -229,7 +229,7 @@ func test_cap() -> void:
 	var cleared: bool = s2.cpu_hits.is_empty()
 	s2.phase = Rules.GAMBIT
 	Cpu.gambit(s2, Cpu.bot())
-	check("Cap: the round turning (round %d) clears it, and Sloth's Aura goes to Player %d (Player 2) again" % [s2.round_number, aura_at.call(s2) + 1],
+	check("Cap: the round turning (round %d) clears it, and Sloth’s Aura goes to Player %d (Player 2) again" % [s2.round_number, aura_at.call(s2) + 1],
 		passed and s2.turn == 0 and s2.round_number == 4 and cleared and aura_at.call(s2) == 1)
 	# every other player a person and capped: no attack at all, and a person is never limited
 	var s3 = table(["sloth", "pride", "gluttony", "envy"], [300, 400, 350, 100], Rules.GAMBIT)
@@ -250,7 +250,7 @@ func test_cap() -> void:
 		s4.cpu_hits = [0] if case[1] else []
 		Cpu.spark_out_of_turn(s4, Cpu.bot())
 		var want: bool = case[0] == "cpu" or not case[1]
-		check("Cap: Wrath's Spark out of turn on the leader's 6 (a %s, %s) %s (Wrath's Spark used: %s)" % [case[0], "hit by a CPU this round" if case[1] else "not hit", "made" if want else "refused", str(s4.seats[1].spark_used)],
+		check("Cap: Wrath’s Spark out of turn on the leader’s 6 (a %s, %s) %s (Wrath’s Spark used: %s)" % [case[0], "hit by a CPU this round" if case[1] else "not hit", "made" if want else "refused", str(s4.seats[1].spark_used)],
 			s4.seats[1].spark_used == want)
 	# the sim's cpucap=1 (Rules.cpu_cap_all): the third session's cap, held between the CPUs too
 	Rules.cpu_cap_all = true
@@ -263,7 +263,7 @@ func test_cap() -> void:
 	s5.turn = 0
 	Cpu.gambit(s5, Cpu.bot())
 	Rules.cpu_cap_all = false
-	check("Cap: with the sim's cpucap=1 a CPU's Bite on a CPU is noted (%s) and caps it (Sloth's Aura at Player %d); off in the game" % [str(noted5), aura_at.call(s5) + 1],
+	check("Cap: with the sim’s cpucap=1 a CPU’s Bite on a CPU is noted (%s) and caps it (Sloth’s Aura at Player %d); off in the game" % [str(noted5), aura_at.call(s5) + 1],
 		noted5 == [1] and aura_at.call(s5) >= 0 and aura_at.call(s5) != 1 and not Rules.cpu_cap_all)
 
 
@@ -276,7 +276,7 @@ func test_cap_two() -> void:
 			if s.seats[i].lethargic:
 				return i
 		return -1
-	check("Cap 2: the game's cap is 1", Cpu.cap_hits == 1)
+	check("Cap 2: the game’s cap is 1", Cpu.cap_hits == 1)
 	var s = table(["sloth", "pride", "gluttony", "envy"], [450, 700, 350, 100], Rules.GAMBIT)
 	for i in 4:
 		s.seats[i].cpu = i != 1
@@ -295,9 +295,9 @@ func test_cap_two() -> void:
 		Cpu.gambit(s2, Cpu.bot())
 		var hit: int = aura_at.call(s2)
 		if hits.size() == 1:
-			check("Cap 2: after one CPU hit on Player 2 a second is allowed (Sloth's Aura at Player %d)" % (hit + 1), hit == 1)
+			check("Cap 2: after one CPU hit on Player 2 a second is allowed (Sloth’s Aura at Player %d)" % (hit + 1), hit == 1)
 		else:
-			check("Cap 2: after two CPU hits on Player 2 a third is refused (Sloth's Aura at Player %d)" % (hit + 1), hit >= 0 and hit != 1)
+			check("Cap 2: after two CPU hits on Player 2 a third is refused (Sloth’s Aura at Player %d)" % (hit + 1), hit >= 0 and hit != 1)
 	Cpu.cap_hits = 1
 
 
@@ -336,7 +336,7 @@ func test_grasp() -> void:
 			check("Grasp: copies Slow Drip (40) over Spark (12) (copied %s, %d points)" % [s.seats[0].last_grasp, s.seats[0].points],
 				s.seats[0].last_grasp == "drip" and s.seats[0].points == 300 - int(s.cfg.grasp_cost) + int(s.cfg.drip_gain))
 		else:
-			check("Grasp: no copy when the best (Spark, 12) is worth less than its cost (copied '%s')" % s.seats[0].last_grasp, s.seats[0].last_grasp == "" and s.seats[0].points == 300)
+			check("Grasp: no copy when the best (Spark, 12) is worth less than its cost (copied ‘%s’)" % s.seats[0].last_grasp, s.seats[0].last_grasp == "" and s.seats[0].points == 300)
 
 
 ## The buy: taken when a die is likely rolled twice or more (5 turns left), refused in the final round; the lean bot's cap

@@ -250,7 +250,7 @@ func _measure(dev: String, n: int, st: String) -> void:
 			name = str(l.get_meta("bar_label"))
 			sec = secs[name]
 		elif l.has_meta("pot_value"):
-			name = "POT's value"
+			name = "POT’s value"
 			sec = h.lay.t_pot
 		elif l.has_meta("score"):
 			name = "the number"
@@ -271,28 +271,28 @@ func _measure(dev: String, n: int, st: String) -> void:
 		and (arrow != null) == (st != "pre" and st != "purg") and (arrow == null or arrow_ink.has_area()))
 	# the bar's frame is BAR in (lay.t_bar); its drawn edge lands within a pixel inside it and two over it (the Max's 3.36
 	# pixels a point put the frame between pixels)
-	check("%s: the bar %.1f, %.1f, %.1f pt from the felt's left, top and right (12: 1 px under, 2 over)" % [tag, g.bar_left, g.bar_top, g.bar_right],
+	check("%s: the bar %.1f, %.1f, %.1f pt from the felt’s left, top and right (12: 1 px under, 2 over)" % [tag, g.bar_left, g.bar_top, g.bar_right],
 		[g.bar_left, g.bar_top, g.bar_right].all(func(v): return v >= BAR - 1.0 / k - 0.01 and v <= BAR + 2.0 / k + 0.01))
 	for name in words:
 		var w: Array = words[name]
-		check("%s: %s ('%s') %.2f px off its section's middle (%.1f)" % [tag, name, w[2], w[1], w[3]], absf(w[1]) <= w[3])
+		check("%s: %s (‘%s’) %.2f px off its section’s middle (%.1f)" % [tag, name, w[2], w[1], w[3]], absf(w[1]) <= w[3])
 	if arrow != null and total_ink.has_area():
 		var sec_r: Rect2 = on_t.call(h.lay.t_total)
 		var gap_l: float = (arrow_ink.position.x - total_ink.end.x) / k
 		var gap_r: float = (sec_r.end.x - arrow_ink.end.x) / k
 		g.arrow_from_total = snappedf(gap_l, 0.1)
 		g.arrow_from_edge = snappedf(gap_r, 0.1)
-		check("%s: the › %.1f pt from the total's ink and %.1f from TOTAL's right edge (4 each)" % [tag, gap_l, gap_r], gap_l >= 4.0 - 0.05 and gap_r >= 4.0 - 0.05)
+		check("%s: the › %.1f pt from the total’s ink and %.1f from TOTAL’s right edge (4 each)" % [tag, gap_l, gap_r], gap_l >= 4.0 - 0.05 and gap_r >= 4.0 - 0.05)
 	# centered: from the dice's own frames (a dim die's edge is fainter, so its ink reads narrower than a bright one's)
 	var faces: Array = dice_row.get_children().filter(func(c): return c is Control and c.visible and not c.has_meta("row_gap"))
 	var row_l: float = (faces[0] as Control).get_global_rect().position.x
 	var row_r: float = (faces[-1] as Control).get_global_rect().end.x
 	g.dice_off = ((row_l + row_r) / 2.0 - inner.get_center().x) / k
-	check("%s: the dice %.1f and %.1f pt from the felt's sides (32), centered (their frames' middle %.2f px off the felt's)" % [tag, g.dice_left, g.dice_right, g.dice_off * k],
+	check("%s: the dice %.1f and %.1f pt from the felt’s sides (32), centered (their frames’ middle %.2f px off the felt’s)" % [tag, g.dice_left, g.dice_right, g.dice_off * k],
 		g.dice_left >= ROOM - 0.05 and g.dice_right >= ROOM - 0.05 and absf(g.dice_off * k) <= PX)
-	check("%s: the dice %.1f pt from the felt's bottom (32)" % [tag, g.dice_bottom], g.dice_bottom >= ROOM - 0.05)
+	check("%s: the dice %.1f pt from the felt’s bottom (32)" % [tag, g.dice_bottom], g.dice_bottom >= ROOM - 0.05)
 	var least: float = h._room_mid_need()
-	check("%s: the band %.1f pt from the bar's ink to the dice's ink (at least %.1f)" % [tag, g.band, least], g.band >= least - 0.05)
+	check("%s: the band %.1f pt from the bar’s ink to the dice’s ink (at least %.1f)" % [tag, g.band, least], g.band >= least - 0.05)
 	if st == "purg":
 		check("%s: PURGATORY %.1f clear of the bar and %.1f of the dice (8)" % [tag, g.bar_banner, g.banner_dice], g.bar_banner >= PURG_GAP - 0.05 and g.banner_dice >= PURG_GAP - 0.05)
 	# the felt's spare height, past what the bar, the band's least and the dice need (_room_need): two thirds to the band
@@ -309,7 +309,7 @@ func _measure(dev: String, n: int, st: String) -> void:
 	# Stage 11d3 (Ben's card after 11d2b, "Shorter windows (Rec.)"): the windows give the table what the board needs.
 	# Stage 12g: with the bar and the band card's room the iPhone's windows are 106.3 at every count (108 at 4 players
 	# before; taller than 108 at 2 and 3 players was checked here until then: handoff_stage_12g.md, open question)
-	check("%s: the windows %.1f tall, not under the layout's floor of 100" % [tag, h.lay.win], h.lay.win >= 100.0)
+	check("%s: the windows %.1f tall, not under the layout’s floor of 100" % [tag, h.lay.win], h.lay.win >= 100.0)
 	var pk := func(r: Rect2) -> Array: return [snappedf(r.position.x / k, 0.1), snappedf(r.position.y / k, 0.1), snappedf(r.size.x / k, 0.1), snappedf(r.size.y / k, 0.1)]
 	var wd := {}
 	for name in words:

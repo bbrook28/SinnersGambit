@@ -48,7 +48,7 @@ func test_stage9() -> void:
 		if arts[i] != null and arts[i].live:
 			lives.append(i)
 	var a0 = arts[0]
-	check("9: only the active seat's window is live (%s), for its Sin (%s), moving, its frames asked for (%s)" % [str(lives), a0.live_sin if a0 else "-", SL.focused],
+	check("9: only the active seat’s window is live (%s), for its Sin (%s), moving, its frames asked for (%s)" % [str(lives), a0.live_sin if a0 else "-", SL.focused],
 		lives == [0] and a0.live_sin == "pride" and not a0.live_hold and a0.hold_tex and h.table_live == "pride" and SL.focused == "pride")
 	var others_still := true
 	for i in [1, 2, 3]:
@@ -100,7 +100,7 @@ func test_stage9() -> void:
 	var up_at_once: bool = a1.puppet != null   # no load left for his turn screen to wait on
 	var r0: float = a1.puppet.head.rotation if a1.puppet else 0.0
 	await frames(20)
-	check("9: the pass page draws no window and loads the next seat's Sin (%s); on Player 2's turn Wrath's window moves as his puppet at once (%s, %s, head %.4f to %.4f rad) and Pride's is a still again" % [str(pass_ok), SL.focused, str(up_at_once), r0, a1.puppet.head.rotation if a1.puppet else 0.0],
+	check("9: the pass page draws no window and loads the next seat’s Sin (%s); on Player 2’s turn Wrath’s window moves as his puppet at once (%s, %s, head %.4f to %.4f rad) and Pride’s is a still again" % [str(pass_ok), SL.focused, str(up_at_once), r0, a1.puppet.head.rotation if a1.puppet else 0.0],
 		pass_ok and up_at_once and SL.focused == "wrath" and w.ready() and a1.live and a1.puppet != null and a1.puppet.head.rotation != r0 and not arts[0].live and pride_still(arts[0]))
 	# motion off (still, headless): held on the still, no puppet, nothing loaded
 	h.animate = false
@@ -140,7 +140,7 @@ func test_stage10a() -> void:
 		ticks.append(src.substr(src.rfind("\n", k) + 1, 60).strip_edges())
 		k = src.find("Time.get_ticks", k + 1)
 	# the one use left is the candlelight's slow swell (_BoardLight), a look that no rule or check reads
-	check("10a: the screen's delayed calls are on the game's clock: no SceneTree timer (%d), the machine's ticks only for the candlelight's swell (%s)" % [timers, str(ticks)],
+	check("10a: the screen’s delayed calls are on the game’s clock: no SceneTree timer (%d), the machine’s ticks only for the candlelight’s swell (%s)" % [timers, str(ticks)],
 		timers == 0 and ticks.size() == 1 and str(ticks[0]).contains("_flick_at"))
 	# mipmaps on every frame, layer and still a moving window draws, the window's filter, the blend shader's sampler
 	var no_mips: Array = []
@@ -158,7 +158,7 @@ func test_stage10a() -> void:
 	var arch = TableScreen._Arch.new()
 	var filt: int = arch.texture_filter
 	arch.free()
-	check("10a: every moving window's frame, layer and still has mipmaps (%d files, without: %s), and the window draws with them (%d)" % [files.size(), str(no_mips.slice(0, 4)), filt],
+	check("10a: every moving window’s frame, layer and still has mipmaps (%d files, without: %s), and the window draws with them (%d)" % [files.size(), str(no_mips.slice(0, 4)), filt],
 		files.size() > 200 and no_mips.is_empty() and filt == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
 	# the readout: off by default; on and off on the Test notes card, saved
 	var notes_was: bool = TableScreen.test_notes
@@ -184,7 +184,7 @@ func test_stage10a() -> void:
 	var lines: PackedStringArray = words.split("\n")
 	var shape: bool = lines.size() == 4 and lines[0].begins_with("FRAME ") and lines[1].begins_with("WORST ") and lines[2].begins_with("TEX ") and lines[3].begins_with("LOAD ")
 	var in_corner: bool = h.perf.label.position.x < h.size.x * 0.2 and h.perf.label.mouse_filter == Control.MOUSE_FILTER_IGNORE and h.perf.back.mouse_filter == Control.MOUSE_FILTER_IGNORE
-	check("10a readout: off by default (%s), the Test notes card's switch says Off (%s), turns it on and saves it (%s, %s); four lines, small in the top-left corner, taking no taps (%s, %s): %s" % [str(off_first), str(says_off), str(on_now), str(saved), str(shape), str(in_corner), words.replace("\n", " | ")],
+	check("10a readout: off by default (%s), the Test notes card’s switch says Off (%s), turns it on and saves it (%s, %s); four lines, small in the top-left corner, taking no taps (%s, %s): %s" % [str(off_first), str(says_off), str(on_now), str(saved), str(shape), str(in_corner), words.replace("\n", " | ")],
 		off_first and says_off and on_now and saved and shape and in_corner)
 	var again = TableScreen.new()
 	again.rng = Faces.new([4])
@@ -225,7 +225,7 @@ func test_stage10a() -> void:
 		sizes[str(h.pick_card.size)] = true
 		rose = rose or h.pick_card.position.y > 0.5
 	_game_release()
-	check("10a: the Sin pick's card rises (%s) at one size the whole way (%s), and its room is not built again (%d builds, was %d)" % [str(rose), str(sizes.keys()), h.pick_room.builds, b0],
+	check("10a: the Sin pick’s card rises (%s) at one size the whole way (%s), and its room is not built again (%d builds, was %d)" % [str(rose), str(sizes.keys()), h.pick_room.builds, b0],
 		rose and sizes.size() == 1 and h.pick_room.builds == b0 and h.pick_card.position.y == 0.0)
 	h.animate = false
 
@@ -249,7 +249,7 @@ func test_stage10b4() -> void:
 	var down_scale: Vector2 = h.btn.roll.scale
 	h.btn.roll.button_up.emit()
 	await _game_wait(h.TOUCH_S + 0.02)
-	check("10b4 touch: down shrinks the button to the main menu's press scale (%s), up brings it back (%s), one tick (%d)" % [str(down_scale), str(h.btn.roll.scale), h.touch_n - n0],
+	check("10b4 touch: down shrinks the button to the main menu’s press scale (%s), up brings it back (%s), one tick (%d)" % [str(down_scale), str(h.btn.roll.scale), h.touch_n - n0],
 		down_scale.is_equal_approx(Vector2.ONE * h.Room.PRESS_SCALE) and h.btn.roll.scale.is_equal_approx(Vector2.ONE) and h.touch_n - n0 == 1)
 	h.reduce_motion = true
 	var a0: float = h.btn.roll.modulate.a
@@ -282,7 +282,7 @@ func test_stage10b4() -> void:
 			lit_targets = lit_targets and not h.btn["target%d" % i].has_meta("armed_dim")
 	# Stage 10c (Ben's card "Dim targets only (Rec.)"): the felt and the user's own window stay lit
 	var own = h.btn.get("sin0", null)
-	check("10c dim: Strike armed: the felt stays lit (%s), Wrath's own window stays lit (%s), the %d target windows do not dim (%s; %d dimmed in all)" % [str(h.table_node.modulate), str(own != null and not own.has_meta("armed_dim")), targets, str(lit_targets), _meta_count(h, "armed_dim")],
+	check("10c dim: Strike armed: the felt stays lit (%s), Wrath’s own window stays lit (%s), the %d target windows do not dim (%s; %d dimmed in all)" % [str(h.table_node.modulate), str(own != null and not own.has_meta("armed_dim")), targets, str(lit_targets), _meta_count(h, "armed_dim")],
 		not h.table_node.has_meta("armed_dim") and h.table_node.modulate == Color.WHITE and own != null and not own.has_meta("armed_dim") and targets == 3 and lit_targets and _meta_count(h, "armed_dim") == 0)
 	tap("back")   # Stage 12f: Cancel is on the card
 	check("10b4 dim: cancelled, nothing is dimmed (%d)" % _meta_count(h, "armed_dim"), _meta_count(h, "armed_dim") == 0)
@@ -297,7 +297,7 @@ func test_stage10b4() -> void:
 	var m: Control = h.master_rise
 	var up_first: bool = m != null and m.rise > 0.0
 	h._input(press)
-	check("10b4 skip: the match's first fall (%d) is not cut short by a tap (up %s, still there %s)" % [h.master_falls, str(up_first), str(h.master_rise != null)], h.master_falls == 1 and up_first and h.master_rise == m)
+	check("10b4 skip: the match’s first fall (%d) is not cut short by a tap (up %s, still there %s)" % [h.master_falls, str(up_first), str(h.master_rise != null)], h.master_falls == 1 and up_first and h.master_rise == m)
 	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	h.master_falls = 1   # as if one fall has played in this match
 	h.animate = true
@@ -359,26 +359,26 @@ func test_stage10d1() -> void:
 		and can_tap("back") and fc.is_ancestor_of(h.btn.back))
 	var w1: String = rows[0].words if rows.size() > 0 else ""
 	var w2: String = rows[1].words if rows.size() > 1 else ""
-	check("10d target: each row says what it would do; Pride's says what Superiority takes (%s / %s)" % [w1, w2], w1 == "Superiority: you lose 20 too" and w2 == "Lose 50 or lend a die")
+	check("10d target: each row says what it would do; Pride’s says what Superiority takes (%s / %s)" % [w1, w2], w1 == "Superiority: you lose 20 too" and w2 == "Lose 50 or lend a die")
 	check("10d target: PICK on each row and the windows still tap (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))),
 		can_tap("pick1") and can_tap("pick2") and can_tap("pick3") and can_tap("target1") and can_tap("target2") and can_tap("target3"))
 	var boxes := []
 	_badge_boxes(h, boxes)
-	check("10d target: the strips show each seat's status, not the badges the card now holds (%d badge strips)" % boxes.size(), boxes.is_empty())
+	check("10d target: the strips show each seat’s status, not the badges the card now holds (%d badge strips)" % boxes.size(), boxes.is_empty())
 	var tr: Rect2 = h.table_node.get_global_rect()
 	var inside := fc.get_global_rect().grow(0.5)
 	var rows_in := true
 	for r in rows:
 		rows_in = rows_in and inside.encloses(r.node.get_global_rect())
 	var felt_hint: Rect2 = tr.merge(h.title.get_global_rect())   # the felt and the hint's place under it, which it covers
-	check("10d target: the card is on the felt and the hint's place (%s in %s), every row inside it (%s), the hint hidden under it (%s)" % [str(fc.get_global_rect()), str(felt_hint), str(rows_in), str(h.title.visible)],
+	check("10d target: the card is on the felt and the hint’s place (%s in %s), every row inside it (%s), the hint hidden under it (%s)" % [str(fc.get_global_rect()), str(felt_hint), str(rows_in), str(h.title.visible)],
 		felt_hint.grow(0.5).encloses(fc.get_global_rect()) and fc.get_global_rect().position.y >= tr.position.y and rows_in and not h.title.visible)
 	# Stage 13a: the page under the card keeps BOX_LIMIT, the card counted alone keeps CARD_BOX_LIMIT
 	var cc: int = h.shape_counts(h.card_layer).rounded_rects
 	var page_c: int = h.shape_counts(h.view_root).rounded_rects - cc
 	check("10d target: at 4 players the page keeps the %d-box limit (%d) and the card its %d (%d)" % [TableScreen.BOX_LIMIT, page_c, TableScreen.CARD_BOX_LIMIT, cc], page_c <= TableScreen.BOX_LIMIT and cc <= TableScreen.CARD_BOX_LIMIT and cc > 0)
 	tap("pick2")
-	check("10d target: PICK picks: the card goes and Player 3's choice is up", h.felt_card == null and can_tap("choose_points") and can_tap("choose_die"))
+	check("10d target: PICK picks: the card goes and Player 3’s choice is up", h.felt_card == null and can_tap("choose_points") and can_tap("choose_die"))
 	tap("choose_points")
 	check("10d target: the choice ends it as before (%d)" % h.s.seats[2].points, h.s.seats[2].points == 350)
 	# a reason on a row: Whisper with a player who has not rolled
@@ -404,25 +404,25 @@ func test_stage10d1() -> void:
 	give(0, 400)   # Wrath can Strike later on
 	give(2, 610)
 	h.s.seats[2].lethargic = true
-	h._news(2, "Player 4's Aura: slowed.")
+	h._news(2, "Player 4’s Aura: slowed.")
 	h._refresh()
 	tap("ready")
 	tap("roll")
 	tap("sin2")
 	check("10d seat card: a portrait opens the seat card, not the Sin card (%s)" % h.seat_words, h.seat_card.visible and not h.sin_card.visible)
 	check("10d seat card: the name, their Sin, points and dice (%s)" % h.seat_words, h.seat_words.contains("PLAYER 3") and h.seat_words.contains("Gluttony 610 POINTS 3 DICE"))   # Stage 12j: the Sin, then the points and dice tiles
-	check("10d seat card: now, Slowed with its source (%s)" % h.seat_words, h.seat_words.contains("NOW") and h.seat_words.contains("Slowed: on their next turn one die is rolled twice and the lower kept (Player 4's Lethargic Aura)."))
-	check("10d seat card: since their last turn (%s)" % h.seat_words, h.seat_words.contains("SINCE THEIR LAST TURN") and h.seat_words.contains("Player 4's Aura: slowed."))
+	check("10d seat card: now, Slowed with its source (%s)" % h.seat_words, h.seat_words.contains("NOW") and h.seat_words.contains("Slowed: on their next turn one die is rolled twice and the lower kept (Player 4’s Lethargic Aura)."))
+	check("10d seat card: since their last turn (%s)" % h.seat_words, h.seat_words.contains("SINCE THEIR LAST TURN") and h.seat_words.contains("Player 4’s Aura: slowed."))
 	check("10d seat card: Sin card and Close are its only buttons (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), can_tap("seat_sin") and can_tap("seat_close") and acts() == 2)
 	tap("seat_sin")
-	check("10d seat card: Sin card shows that seat's Sin card (%s)" % h.sin_words.left(60), h.sin_card.visible and not h.seat_card.visible and h.sin_words.contains("Gluttony"))
+	check("10d seat card: Sin card shows that seat’s Sin card (%s)" % h.sin_words.left(60), h.sin_card.visible and not h.seat_card.visible and h.sin_words.contains("Gluttony"))
 	tap("close")
 	tap("sin2")
 	tap("seat_close")
 	check("10d seat card: Close shows the table again", not h.seat_card.visible and can_tap("pass"))
 	tap("strike")
 	tap("sin2")
-	check("10d seat card: while an ability is armed a target's window targets, no seat card", not h.seat_card.visible and can_tap("choose_points"))
+	check("10d seat card: while an ability is armed a target’s window targets, no seat card", not h.seat_card.visible and can_tap("choose_points"))
 
 	# --- 3. the ledger card on TOTAL: the turn explained line by line, how each die scored
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
@@ -444,11 +444,11 @@ func test_stage10d1() -> void:
 		h.btn.ledger_log.get_meta("kind") == "outline" and absf(lb.size.y / h.pt_k - 44.0) < 0.6 and lb.end.y <= cb.position.y and h.btn.ledger_log.text == "Match log")
 	tap("ledger_log")
 	await process_frame
-	check("12i ledger: Match log opens this match's log over the card (%s)" % str(log_shown().slice(0, 2)),
+	check("12i ledger: Match log opens this match’s log over the card (%s)" % str(log_shown().slice(0, 2)),
 		h.log_card.visible and h.shown_log == h.log and h.ledger_card.visible and can_tap("close_log") and not can_tap("ledger_close") and log_shown().size() >= 1)
 	tap("close_log")
 	await process_frame
-	check("12i ledger: the log's Close comes back to the ledger card", not h.log_card.visible and h.ledger_card.visible and can_tap("ledger_close") and can_tap("ledger_log"))
+	check("12i ledger: the log’s Close comes back to the ledger card", not h.log_card.visible and h.ledger_card.visible and can_tap("ledger_close") and can_tap("ledger_log"))
 	tap("ledger_close")
 	check("10d ledger: Close shows the table again", not h.ledger_card.visible and can_tap("pass"))
 	check("10d dice words: doubles and lows grouped (%s / %s)" % [h.roll_words([5, 5, 2, 2, 6]), h.roll_words([6, 3])],
@@ -461,8 +461,8 @@ func test_stage10d1() -> void:
 	if can_tap("settle"):
 		tap("settle")
 	var ringed := _meta_count(h.tray, "spark_ring")
-	check("10d spark: Wrath's strip names the die (%s), it is ringed (%d), his window glows (%d), the hint says it (%s)" % [words("spark_out"), ringed, _meta_count(h.btn.sin1, "spark_glow"), h.title.text],
-		words("spark_out") == "Spark the 6" and ringed == 1 and h.tray.get_child(0).has_meta("spark_ring") and _meta_count(h.btn.sin1, "spark_glow") == 1 and h.title.text == "Wrath may Spark your 6 before you end your turn.")
+	check("10d spark: Wrath’s strip names the die (%s), it is ringed (%d), his window glows (%d), the hint says it (%s)" % [words("spark_out"), ringed, _meta_count(h.btn.sin1, "spark_glow"), h.title.text],
+		words("spark_out") == "Spark the 6" and ringed == 1 and h.tray.get_child(0).has_meta("spark_ring") and _meta_count(h.btn.sin1, "spark_glow") == 1 and h.title.text == "Player 2 may Spark your 6 before you end your turn.")
 	var had: int = h.s.seats[0].points
 	tap("spark_out")
 	check("10d spark: a tap sparks that die at once (%s, %d to %d, Spark used %s)" % [str(h.s.seats[0].last_roll), had, h.s.seats[0].points, str(h.s.seats[1].spark_used)],
@@ -483,7 +483,7 @@ func test_stage10d1() -> void:
 	check("10d hubris: armed, its card is on the felt with ten marks, %d filled for %d%% (%s)" % [n, pc, str(h.felt_marks.filled if h.felt_marks != null else -1)],
 		fc != null and fc.get_meta("felt_card") == "hubris" and h.felt_marks != null and h.felt_marks.count == 10 and h.felt_marks.filled == n)
 	check("10d hubris: the words (%s)" % " | ".join(h.felt_words),
-		h.felt_words == ["HUBRIS", "BEAT 90", "(Player 4's last roll) with your 3 dice.", "About %d in 10: the roll scores 80 more." % n, "About %d in 10: it scores 0." % (10 - n)])   # Stage 12f: BEAT n on its own line
+		h.felt_words == ["HUBRIS", "BEAT 90", "(Player 4’s last roll) with your 3 dice.", "About %d in 10: the roll scores 80 more." % n, "About %d in 10: it scores 0." % (10 - n)])   # Stage 12f: BEAT n on its own line
 	check("10d hubris words at the ends: under 1 and over 9 in 10 (%s / %s)" % [str(h.odds_words(3)), str(h.odds_words(97))],
 		h.odds_words(3) == ["Under 1 in 10", "Over 9 in 10"] and h.odds_words(97) == ["Over 9 in 10", "Under 1 in 10"] and h.odds_words(40) == ["About 4 in 10", "About 6 in 10"])
 	tap("back")   # Stage 12f: Cancel is on the card
@@ -502,7 +502,7 @@ func test_stage10d1() -> void:
 	var y0: float = rs.position.y
 	await _game_wait(h.NOTICE_IN + 0.03)
 	var home_y: float = rs.position.y
-	check("10d notice: the seat card starts clear (%.2f) and 24 pt low (%.1f px of %.1f), ends at full and home at the card's top inset (%.2f, %.1f)" % [a0, y0 - home_y, 24.0 * h.pt_k, h.seat_card.modulate.a, home_y],
+	check("10d notice: the seat card starts clear (%.2f) and 24 pt low (%.1f px of %.1f), ends at full and home at the card’s top inset (%.2f, %.1f)" % [a0, y0 - home_y, 24.0 * h.pt_k, h.seat_card.modulate.a, home_y],
 		a0 < 0.05 and absf(y0 - home_y - 24.0 * h.pt_k) < 1.0 and h.seat_card.modulate.a == 1.0 and absf(home_y - h._seat_rect().position.y * h.pt_k) < 1.0)   # Stage 12j: the card's top, 8 under the Menu's foot
 	tap("seat_close")
 	var still_up: bool = h.seat_card.visible
@@ -558,13 +558,13 @@ func test_stage10d2_cards() -> void:
 		# Stage 12g: the card starts 4 under the score bar, which stays in view (the number and the total in it)
 		var bar_foot: float = h.score_bar.get_global_rect().end.y
 		var ok_total: bool = total != null and total.is_visible_in_tree() and h.score_bar.is_visible_in_tree()
-		check("10d2 target on %s at %d players: the card starts 4 under the score bar (%.1f; the bar's foot %.1f), the number and the total in view above it" % [dev_n[0], n, top / h.pt_k, bar_foot / h.pt_k],
+		check("10d2 target on %s at %d players: the card starts 4 under the score bar (%.1f; the bar’s foot %.1f), the number and the total in view above it" % [dev_n[0], n, top / h.pt_k, bar_foot / h.pt_k],
 			fc != null and absf(top - (bar_foot + h.BAND_DICE_GAP * h.pt_k)) < 1.0 and score != null and score.get_global_rect().end.y <= top + 0.5 and ok_total)
 		var rows_in := true
 		for r in h.target_rows:
 			rows_in = rows_in and fc.get_global_rect().grow(0.5).encloses(r.node.get_global_rect())
 		var foot: float = h.title.get_global_rect().end.y
-		check("10d2 target on %s at %d players: every row inside the card (%s), the card's foot at the hint's (%.1f, %.1f), %s rim" % [dev_n[0], n, str(rows_in), fc.get_global_rect().end.y / h.pt_k, foot / h.pt_k, "slim" if fc.get_meta("slim", false) else "heavy"],
+		check("10d2 target on %s at %d players: every row inside the card (%s), the card’s foot at the hint’s (%.1f, %.1f), %s rim" % [dev_n[0], n, str(rows_in), fc.get_global_rect().end.y / h.pt_k, foot / h.pt_k, "slim" if fc.get_meta("slim", false) else "heavy"],
 			rows_in and absf(fc.get_global_rect().end.y - foot) < 1.0)
 		check("10d2 target on %s at %d players: PICK on each row, 44 tall at least (%s)" % [dev_n[0], n, str(h.target_rows.map(func(r): return h.btn["pick%d" % r.seat].size.y / h.pt_k))],
 			h.target_rows.all(func(r): return h.btn["pick%d" % r.seat].size.y >= 44.0 * h.pt_k - 0.5))
@@ -629,7 +629,7 @@ func test_stage10d2_cards() -> void:
 	# height (to 8 above the safe bottom) before its rows scroll
 	var top12j: float = h._seat_rect().position.y * h.pt_k
 	var reach := Rect2(tb.position.x, top12j, tb.size.x, tb.end.y - top12j).grow(0.5)
-	check("10d2 ledger card: on the table's foot, inside its reach (%s in %s), the felt's width, not scrolling when short" % [str(pan.get_global_rect()), str(reach)], reach.encloses(pan.get_global_rect()) and absf(pan.get_global_rect().end.y - tb.end.y) < 1.0 and pan.size.x > tb.size.x - 2.0 and not h.ledger_card.get_meta("scrolls", true))
+	check("10d2 ledger card: on the table’s foot, inside its reach (%s in %s), the felt’s width, not scrolling when short" % [str(pan.get_global_rect()), str(reach)], reach.encloses(pan.get_global_rect()) and absf(pan.get_global_rect().end.y - tb.end.y) < 1.0 and pan.size.x > tb.size.x - 2.0 and not h.ledger_card.get_meta("scrolls", true))
 	check("10d2 ledger fade: the short card has no fade and no bar", h.ledger_fade == null and h.ledger_bar == null)
 	tap("ledger_close")
 	for k in 24:   # 8 until Stage 11g; the card now grows to the page's top first
@@ -648,7 +648,7 @@ func test_stage10d2_cards() -> void:
 	var alphas := func() -> Array:   # how much each edge fades: [top, foot], 1 for a fade
 		return [fade.get_shader_parameter("fade_top"), fade.get_shader_parameter("fade_foot")]
 	var rows_r: Rect2 = h.ledger_scroll.get_global_rect()
-	check("10d2 ledger fade: at the top, more below: the foot fades, the top does not (%s, edges %s), at the rows' window (%.0f to %.0f of %s)" % [str(alphas.call()), str(h.ledger_edges()), fade.get_shader_parameter("top_y"), fade.get_shader_parameter("foot_y"), str(rows_r)],
+	check("10d2 ledger fade: at the top, more below: the foot fades, the top does not (%s, edges %s), at the rows’ window (%.0f to %.0f of %s)" % [str(alphas.call()), str(h.ledger_edges()), fade.get_shader_parameter("top_y"), fade.get_shader_parameter("foot_y"), str(rows_r)],
 		fade != null and rows_r.size.y > 100.0 and h.ledger_edges() == [false, true] and alphas.call() == [0.0, 1.0] and absf(fade.get_shader_parameter("foot_y") - rows_r.end.y) < 1.0)
 	var bar: Panel = h.ledger_bar
 	var pr: Rect2 = pan.get_global_rect()
@@ -759,12 +759,12 @@ func test_stage10d2_turnstart() -> void:
 	var r0: HBoxContainer = rows[0].get_parent() if rows.size() > 0 else null
 	var dot: Label = r0.get_child(0) if r0 != null else null
 	var change: Label = r0.get_child(2) if r0 != null and r0.get_child_count() > 2 else null
-	check("10d2 pass page: a row's dot in the acting seat's color, the loss at the right in red (%s, %s)" % [change.text if change != null else "none", str(dot.get_theme_color("font_color") if dot != null else "")],
+	check("10d2 pass page: a row’s dot in the acting seat’s color, the loss at the right in red (%s, %s)" % [change.text if change != null else "none", str(dot.get_theme_color("font_color") if dot != null else "")],
 		dot != null and dot.get_theme_color("font_color").is_equal_approx(h.SEAT_COLORS[1]) and change != null and change.text == "−50" and change.get_theme_color("font_color").is_equal_approx(h.DANGER))
 	check("10d2 pass page: Slowed at the right in bone (%s)" % (rows[1].get_parent().get_child(2).text if rows.size() > 1 else ""), rows.size() > 1 and rows[1].get_parent().get_child(2).text == "Slowed")
 	var col_r: Rect2 = h.page.get_global_rect()
 	var inside := rows.all(func(l): return col_r.encloses(l.get_parent().get_global_rect()) and l.get_parent().get_global_rect().size.y >= 30.0 * h.pt_k - 0.5)
-	check("10d2 pass page: each row on the page, 30 pt tall; I'm Player 1 on screen (%s)" % str(can_tap("ready")), inside and can_tap("ready"))
+	check("10d2 pass page: each row on the page, 30 pt tall; I’m Player 1 on screen (%s)" % str(can_tap("ready")), inside and can_tap("ready"))
 	h.news[0] = []
 	h._refresh()
 	var any := false
@@ -806,7 +806,7 @@ func test_stage10d2_win() -> void:
 		var row = rows.filter(func(r): return r.get_meta("win_row") == seat)[0]
 		return cells.filter(func(c): return c.get_parent().get_parent() == row and c.get_meta("win_cell") == "TOOK")[0].text
 	check("10d3 win: TOOK reads 0 for nothing taken and +30 for 30 (%s, %s)" % [took_of.call(0), took_of.call(2)], took_of.call(0) == "0" and took_of.call(2) == "+30")
-	check("10d2 win: the winner's window is lit: an edge in their seat color with its glow (%s)" % str(h.win_window.edge if h.win_window != null else null),
+	check("10d2 win: the winner’s window is lit: an edge in their seat color with its glow (%s)" % str(h.win_window.edge if h.win_window != null else null),
 		h.win_window != null and h.win_window.edge.is_equal_approx(h.SEAT_COLORS[0]) and h.win_window.glow and h.win_window.width > 0.0)
 	check("10d2 win: points and the rule in one line (%s)" % str(_texts_deep(h.page).filter(func(t): return t.contains("wins."))),
 		_texts_deep(h.page).has("1040 points. The highest score of 1000 or more wins."))
@@ -859,7 +859,7 @@ func test_stage10d2_win() -> void:
 	h._refresh()
 	m = h.win_master
 	await _game_wait(0.1 + h.MASTER_RISE_S + h.MASTER_LAUGH_S * 0.25)
-	check("10d2 draw under Reduce Motion: no laugh's movement, the eyes glow (laugh %.2f, glow %.2f)" % [m.laugh, m.glow], m.laugh == 0.0 and m.glow > 0.3)
+	check("10d2 draw under Reduce Motion: no laugh’s movement, the eyes glow (laugh %.2f, glow %.2f)" % [m.laugh, m.glow], m.laugh == 0.0 and m.glow > 0.3)
 	await _game_wait(h.MASTER_LAUGH_S)
 	h.animate = false
 	h.reduce_motion = false
@@ -891,7 +891,7 @@ func test_stage10d2_motion() -> void:
 	check("10d2 quiet: Feast armed: its band card, no old page over it (%d), the gold confirm and Cancel on the card (%s, %s)" % [g.get_child_count(), str(can_tap("confirm")), words("back")],
 		g.get_child_count() == 0 and h.moment_now and not fcards.is_empty() and can_tap("confirm") and fcards[0].is_ancestor_of(h.btn.confirm) and fcards[0].is_ancestor_of(h.btn.back) and words("back") == "Cancel")
 	await _game_wait(h.NOTICE_IN + 0.05)
-	check("10d2 notice: Feast's band card fades in (alpha %.2f, then %.2f)" % [fa0, fcards[0].modulate.a if not fcards.is_empty() and is_instance_valid(fcards[0]) else -1.0],
+	check("10d2 notice: Feast’s band card fades in (alpha %.2f, then %.2f)" % [fa0, fcards[0].modulate.a if not fcards.is_empty() and is_instance_valid(fcards[0]) else -1.0],
 		fa0 == 0.0 and is_instance_valid(fcards[0]) and fcards[0].modulate.a == 1.0)
 	tap("back")   # Cancel, on the card
 	await _game_wait(0.5)
@@ -993,7 +993,7 @@ func test_stage10d2_motion() -> void:
 	var wr: Rect2 = h.win_window.get_global_rect() if h.win_window != null else Rect2()
 	for e in burst:
 		around = around and wr.grow(wr.size.x * 0.5).has_point(e.get_global_rect().get_center())
-	check("10d2 win burst: %d flares round the winner's window as it lights (%s, winner %d)" % [burst.size(), str(around), h.s.winner], h.s.winner == 0 and burst.size() == h.WIN_BURST_N and around)
+	check("10d2 win burst: %d flares round the winner’s window as it lights (%s, winner %d)" % [burst.size(), str(around), h.s.winner], h.s.winner == 0 and burst.size() == h.WIN_BURST_N and around)
 	# drawn in front of the page's candlelight, not under it (Stage 10d2 step 6: in the win clip they were hidden under it)
 	var over_light := not burst.is_empty()
 	for e in burst:
@@ -1001,7 +1001,7 @@ func test_stage10d2_motion() -> void:
 		for c in par.get_children():
 			if c is TableScreen._BoardLight and c.get_index() > e.get_index():
 				over_light = false
-	check("10d2 win burst: drawn over the page's candlelight (%s)" % str(over_light), over_light)
+	check("10d2 win burst: drawn over the page’s candlelight (%s)" % str(over_light), over_light)
 	await _game_wait(1.0)
 	h._refresh()
 	await _game_wait(0.1)
@@ -1060,7 +1060,7 @@ func test_stage11a_play() -> void:
 			await frames(2)
 			if target.begins_with("dice"):
 				if in_play or pressed or thrown or moving or h.fx_n != n0 or not h.main_menu.visible or room.push_at >= 0.0:
-					bad.append("%s %s: in Play's area %s, pressed %s, thrown %s, moving %s, feedback %d, menu %s" % [device, target, in_play, pressed, thrown, moving, h.fx_n - n0, h.main_menu.visible])
+					bad.append("%s %s: in Play’s area %s, pressed %s, thrown %s, moving %s, feedback %d, menu %s" % [device, target, in_play, pressed, thrown, moving, h.fx_n - n0, h.main_menu.visible])
 			elif not (in_play and pressed and still_before and thrown and moving and not h.main_menu.visible and can_tap("deal")):
 				bad.append("%s PLAY: in its area %s, pressed %s, still before %s, thrown %s, dice moving %s, setup %s" % [device, in_play, pressed, still_before, thrown, moving, can_tap("deal")])
 	TableScreen.fake_device = ""
@@ -1104,7 +1104,7 @@ func test_stage11a_count() -> void:
 			counted = mid_up == "+220" and mid_down == "+200" and h.ticks == t0
 		else:
 			counted = n_up > 150 and n_up < 220 and n_down > 200 and n_down < 220 and t1 > t0 and h.ticks > t1
-		check("11a big number, %s: +150 after the roll, +220 after Feast, +200 after Wrath's Spark, %s (%s, %s half way to Feast's, %s, %s half way to the Spark's, %s; ledger %s / %s)" % [mode, "whole at once, no tick" if mode == "still" else "counting up then down, with ticks", after_roll, mid_up, after_feast, mid_down, after_buy, ledger_feast, ledger_text()],
+		check("11a big number, %s: +150 after the roll, +220 after Feast, +200 after Wrath’s Spark, %s (%s, %s half way to Feast’s, %s, %s half way to the Spark’s, %s; ledger %s / %s)" % [mode, "whole at once, no tick" if mode == "still" else "counting up then down, with ticks", after_roll, mid_up, after_feast, mid_down, after_buy, ledger_feast, ledger_text()],
 			after_roll == "+150" and after_feast == "+220" and after_buy == "+200" and counted and ledger_feast == "Roll +150 Feast +70 TOTAL 220"
 			and ledger_text().begins_with("Roll +150 Feast +70 Spark") and ledger_text().ends_with("TOTAL 200"))
 	h.animate = false
@@ -1140,7 +1140,7 @@ func test_stage11a_notes() -> void:
 			var r: Vector2i = tp.get_line_range(tp.get_line_count() - 1)
 			var last: String = lb.text.substr(r.x, r.y - r.x).strip_edges()
 			if not (last.contains(" ") or last.contains(" ")):
-				lone.append("%s: '%s'" % [device, last])
+				lone.append("%s: ‘%s’" % [device, last])
 		tap("notes_close")
 	TableScreen.fake_device = ""
 	check("11a Test notes: no note ends on a lone word, on the iPhone, iPhone 17 and iPhone Max (%d wrapped notes measured; lone: %s)" % [n, "; ".join(lone.slice(0, 4))], lone.is_empty() and n > 10)
@@ -1174,10 +1174,8 @@ func test_stage11a_purgatory_tokens() -> void:
 					continue
 				var sub: String = subs.call(k)
 				seen.append("%s %s: %s" % [sins[0], k, sub])
-				if k == "glance":
-					ok = ok and sub != h.PURG_SUB
-				else:
-					ok = ok and sub == h.PURG_SUB
+				# 0.38.0c (audit row 15): every token keeps its price line in Purgatory (Purgatory is not a price)
+				ok = ok and sub != h.PURG_SUB and sub == h._cost_words(k)
 			ok = ok and keys.has("buy") and (sins[0] != "envy" or keys.has("glance"))
 	# out of Purgatory: a cost, never "Purgatory"
 	await screen([4, 6, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
@@ -1185,7 +1183,7 @@ func test_stage11a_purgatory_tokens() -> void:
 	tap("roll")
 	await _game_wait(3.0)
 	var free_subs: Array = h.token_row.get_children().map(func(c): return subs.call(str(c.get_meta("key", ""))))
-	check("11a Purgatory tokens: each off token and Buy a die say Purgatory, Glance keeps its line, before and after a failed escape roll; none out of Purgatory (%s; out: %s)" % ["; ".join(seen), str(free_subs)],
+	check("0.38.0c Purgatory tokens: every token keeps its price line, none says Purgatory, before and after a failed escape roll; none out of Purgatory (%s; out: %s)" % ["; ".join(seen), str(free_subs)],
 		ok and seen.size() >= 8 and not free_subs.has(h.PURG_SUB))
 
 
@@ -1199,8 +1197,8 @@ func test_stage11d1_fall() -> void:
 	tap("roll")
 	check("11d1 fall: 3 of 4 dice on 1 to 3 is Purgatory: PURGATORY, no score, only End turn (%s / %s)" % [gold(), h.title.text], h.s.seats[0].purgatory and h.banner != null and h.banner.text == "PURGATORY"
 		and h.s.seats[0].points == 0 and can_tap("pass") and acts() == 1)
-	check("11d1 fall: the hint says 3 of 4 low (%s)" % h.title.text, h.title.text == "3 of 4 low. Next turn, one 1, 2 or 3 gets you out.")
-	check("11d1 fall: the roll's words say 3 of your 4 dice (%s)" % h.roll_note(h.last_r), h.roll_note(h.last_r) == "You rolled 1, 2, 3, 6. 3 of your 4 dice show 1, 2 or 3: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out.")
+	check("11d1 fall: the hint says the fall (%s)" % h.title.text, h.title.text == "You fell into Purgatory. Next turn, roll one 1,\u00a02\u00a0or\u00a03 to get out.")
+	check("11d1 fall: the roll’s words say 3 of your 4 dice (%s)" % h.roll_note(h.last_r), h.roll_note(h.last_r) == "You rolled 1, 2, 3, 6. 3 of your 4 dice show 1, 2 or 3: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out.")
 	check("11d1 fall: the log says 3 of 4 low (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 1 (Wrath): rolled 1, 2, 3, 6, scored 0, 3 of 4 low, into Purgatory [+0, total 0]")
 	check("11d1 fall: fall_words for every die and for some (%s / %s)" % [TableScreen.fall_words(3, 3), TableScreen.fall_words(4, 5)], TableScreen.fall_words(3, 3) == "Every die shows 1, 2 or 3"
 		and TableScreen.fall_words(4, 5) == "4 of your 5 dice show 1, 2 or 3")
@@ -1208,7 +1206,7 @@ func test_stage11d1_fall() -> void:
 	tap("ready")
 	tap("roll")
 	check("11d1 fall: 2 of 3 dice on 1 to 3 does not fall: the 6 scores 60 (%s)" % h.panels[0].points.text, not h.s.seats[0].purgatory and h.banner == null and h.panels[0].points.text == "60" and can_tap("buy"))
-	check("11d1: the HOWTO card says the 70% rule and that both abilities open in round 2", h.HOWTO[2].begins_with("If 70% or more of your dice show 1, 2 or 3 (3 of 3 or 4 dice, 4 of 5) you are in Purgatory")
+	check("11d1: the HOWTO card says the 70% rule and that both abilities open in round 2", h.HOWTO[2].begins_with("If 70% or more of your dice show 1, 2 or 3, you fall into Purgatory")
 		and h.HOWTO[4].ends_with("Both open in round 2."))
 
 
@@ -1246,19 +1244,19 @@ func test_stage11d1_round1() -> void:
 	check("11d1 round 1: a die bought (%d dice, %d points)" % [h.s.seats[0].dice, h.s.seats[0].points], h.s.seats[0].dice == 4 and h.s.seats[0].points == 160 - 50)
 	tap("pass")
 	tap("ready")
-	check("11d2 round 1: Sloth's Slow Drip sleeps too: the plate (%s)" % words("asleep"), not h.btn.has("drip") and words("asleep") == "Sloth awakens in round 2")
+	check("11d2 round 1: Sloth’s Slow Drip sleeps too: the plate (%s)" % words("asleep"), not h.btn.has("drip") and words("asleep") == "Sloth awakens in round 2")
 	tap("roll")
 	check("11d1 round 1: Slow Drip pays nothing in round 1: 4, 1, 1 scores 40 (%s)" % h.panels[1].points.text, h.panels[1].points.text == "40")
 	tap("pass")
 	tap("ready")
-	check("11d2 round 1: Greed's Tribute counts from round 1, so its tokens stay (%s / %s)" % [words("tribute"), str(h.btn.has("asleep"))], not h.btn.has("asleep") and words("tribute").begins_with("Tribute · ") and not can_tap("deal"))
+	check("11d2 round 1: Greed’s Tribute counts from round 1, so its tokens stay (%s / %s)" % [words("tribute"), str(h.btn.has("asleep"))], not h.btn.has("asleep") and words("tribute").begins_with("Tribute · ") and not can_tap("deal"))
 	tap("roll")
 	tap("pass")
 	turns(1)
 	tap("ready")
 	check("11d1 round 2: the round line says so", h.s.round_number == 2 and h.header.text.begins_with("ROUND 2"))
 	tap("roll")
-	check("11d1 round 2: Gluttony's abilities open (%s / %s)" % [words("feast"), words("bite")], can_tap("feast") and can_tap("bite") and not words("feast").ends_with("Round 2"))
+	check("11d1 round 2: Gluttony’s abilities open (%s / %s)" % [words("feast"), words("bite")], can_tap("feast") and can_tap("bite") and not words("feast").ends_with("Round 2"))
 	TableScreen.rules_over = over_was
 
 
@@ -1289,7 +1287,7 @@ func test_stage11d2_plates() -> void:
 				elif absf(marks[0].size.x / h.pt_k - 22.0) > 0.5:
 					bad.append("P%d: mark %.1f across" % [i + 1, marks[0].size.x / h.pt_k])
 			var counts: Dictionary = h.shape_counts(h.page)
-			check("11d2 plates: %s at %d players: name and score centered under each window, 8 apart; one 22 pt mark on each window, taking no taps; %d circles (%d marks; since Stage 12g the pot is the score bar's, no dish) (%s)" % [dev, n, counts.circle, n, "; ".join(bad)],
+			check("11d2 plates: %s at %d players: name and score centered under each window, 8 apart; one 22 pt mark on each window, taking no taps; %d circles (%d marks; since Stage 12g the pot is the score bar’s, no dish) (%s)" % [dev, n, counts.circle, n, "; ".join(bad)],
 				bad.is_empty() and counts.circle == n)
 			# armed: the windows are targets, no marks
 			tap("strike")
@@ -1332,7 +1330,7 @@ func test_stage11d2_setup() -> void:
 					if one_row and i > 0 and absf((f[i].position.y - f[i - 1].end.y) / h.pt_k - 12.0) > 0.6:
 						bad.append("names %d and %d not 12 apart (%.2f; heights %.2f, %.2f)" % [i - 1, i, (f[i].position.y - f[i - 1].end.y) / h.pt_k, f[i - 1].size.y / h.pt_k, f[i].size.y / h.pt_k])
 				if one_row and absf(f[0].size.x - h.count_row.get_global_rect().size.x) > 1.0:
-					bad.append("a name is not the column's width")
+					bad.append("a name is not the column’s width")
 				var col: VBoxContainer = h.btn.deal.get_parent().get_parent()
 				var worked: float = h._setup_h(1, col.get_child(0), col.get_child(1), col.get_child(col.get_child_count() - 4))
 				if one_row != (worked <= h.lay.h - 14.0):
@@ -1386,7 +1384,7 @@ func test_stage11e_whisper_count() -> void:
 	var stepped: String = _score_text()
 	await _game_step(float(h.rev.span) - float(cost.at) + h.AFTER_FADE + 0.05)
 	_game_release()
-	check("11e Whisper on a falling roll, motion on: the number pops up to the roll's own score, then steps down by the 50 (%s after the pops, %s after the step, then %s; want +%d, %d ticks; ledger %s)" % [popped, stepped, _score_text(), want, h.ticks - ticks0, ledger_text()],
+	check("11e Whisper on a falling roll, motion on: the number pops up to the roll’s own score, then steps down by the 50 (%s after the pops, %s after the step, then %s; want +%d, %d ticks; ledger %s)" % [popped, stepped, _score_text(), want, h.ticks - ticks0, ledger_text()],
 		want > 0 and int(cost.n) == 50 and popped == "+%d" % (want + 50) and stepped == "+%d" % want and _score_text() == "+%d" % want
 		and h.ticks - ticks0 == pops.size() + 1 and ledger_text().contains("Whisper −50"))
 	h.animate = false
@@ -1416,7 +1414,7 @@ func test_stage11e_short_lines() -> void:
 				widest = maxf(widest, w)
 				drawn.append("%s %.0f" % [l.text, w])
 			var widths: Array = h.token_row.get_children().filter(func(c): return c is Button and c.visible).map(func(c): return snappedf(c.size.x, 0.5))
-			check("11e %s, 4 players: the off %s token draws %s inside its wood (%.1f px), not its words' \"%s\"; tokens %s; its tap says why (%s)" % [dev, case[1], str(drawn), wood, case[2], str(widths), str(b.get_meta("detail", "")) if b != null else ""],
+			check("11e %s, 4 players: the off %s token draws %s inside its wood (%.1f px), not its words’ “%s”; tokens %s; its tap says why (%s)" % [dev, case[1], str(drawn), wood, case[2], str(widths), str(b.get_meta("detail", "")) if b != null else ""],
 				b != null and b.disabled and lines.size() == 2 and widest <= wood and not lines.any(func(l): return l.text == case[2]) and words(case[1]).ends_with(case[2])
 				and widths.size() == 3 and widths.max() - widths.min() <= 1.0 and str(b.get_meta("detail", "")) == case[3])
 	TableScreen.fake_device = ""
@@ -1438,7 +1436,7 @@ func test_stage11e_menu_se() -> void:
 		var top: float = rects.map(func(r): return r.position.y).min()
 		var bottom: float = rects.map(func(r): return r.end.y).max()
 		var smallest: float = rects.map(func(r): return r.size.y).min() / h.pt_k
-		check("11e %s: the Menu's four buttons are on the screen and 44 pt or more (smallest %.1f pt; %.0f to %.0f of %.0f px), nothing cut (%s)" % [dev, smallest, top, bottom, scr.size.y, ", ".join(out)],
+		check("11e %s: the Menu’s four buttons are on the screen and 44 pt or more (smallest %.1f pt; %.0f to %.0f of %.0f px), nothing cut (%s)" % [dev, smallest, top, bottom, scr.size.y, ", ".join(out)],
 			out.is_empty() and keys.all(func(k): return can_tap(k)) and smallest >= 44.0 - 0.5 and top >= scr.position.y and bottom <= scr.end.y)
 		tap("menu_close")
 	TableScreen.fake_device = ""

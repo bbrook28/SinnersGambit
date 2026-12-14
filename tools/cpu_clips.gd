@@ -264,6 +264,11 @@ func _initialize() -> void:
 			h.s.phase = Rules.FATE
 			h.s.seats[0].last_roll = []
 			Rules._take_die(h.s, 3, 0, 2, "charm")
+			# 0.38.0c (audit row 2): a legal state: a die held at the taker's Fate was taken on an earlier turn (not fresh, so
+			# it is rolled now and counted in "Roll 5 dice"), and a die bought on an earlier turn is no longer NEW (Rules
+			# resets bought at the seat's turn; this still sets the turn by hand)
+			h.s.seats[0].bought = 0
+			h.s.loans[-1].fresh = false
 			h._refresh()
 			await hold(0.4)
 			await _still("8_borrowed_die_from_you")

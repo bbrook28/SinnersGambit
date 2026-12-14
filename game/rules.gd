@@ -715,7 +715,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 	var p = s.seats[seat]
 	var cfg: Dictionary = s.cfg
 	if not copy and Sins.sin_of(key) != p.sin:
-		return "Not this Sin's ability."
+		return "Not this Sin’s ability."
 	if not awake(s):
 		return asleep_text(cfg)
 	if p.purgatory and not PURGATORY_OK.has(key):
