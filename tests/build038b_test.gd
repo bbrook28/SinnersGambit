@@ -11,6 +11,7 @@ func _initialize() -> void:
 	await run("build038b_test", [
 		test_seat_card_tray,
 		test_dice_rows,
+		test_leader_plate,
 	])
 
 
@@ -114,4 +115,33 @@ func test_dice_rows() -> void:
 				tap("rules_next")
 				await frames()
 		tap("rules_done")
+	TableScreen.fake_device = ""
+
+
+## Fault 2: the leader's plate keeps its seat's tag whole: the crown and a four-digit score, each seat the leader in turn,
+## the tag's text whole and its ink inside its label and the plate, on every phone (and the SE, which also fits since
+## 0.38.0b). The widest score a final round shows is four digits.
+func test_leader_plate() -> void:
+	for dev in PHONES + ["se"]:
+		for lead in 4:
+			await _phone(dev)
+			for i in 4:
+				h.s.seats[i].points = 1040 if i == lead else [990, 905, 870, 960][i]
+			h.s.round_number = 5
+			tap("ready")
+			await frames()
+			for i in 4:
+				var plates: Array = h.view_root.find_children("*", "PanelContainer", true, false).filter(func(c): return c.has_meta("points") and c.is_visible_in_tree() and c.get_meta("points").text == str(h.s.seats[i].points))
+				if plates.size() != 1:
+					check("038b plate %s seat %d: found (%d)" % [dev, i + 1, plates.size()], false)
+					continue
+				var pc: Control = plates[0]
+				var names: Array = pc.find_children("*", "Label", true, false).filter(func(l): return l != pc.get_meta("points"))
+				var nm: Label = names[0]
+				var want: String = h.seat_name(i).to_upper() if h.plate_long else h.seat_tag(i)
+				var ink: float = h._cinzel_w(nm.text, 13)
+				var whole: bool = nm.text == want and ink <= nm.size.x + 0.5 and pc.get_global_rect().grow(0.5).encloses(nm.get_global_rect()) and pc.get_global_rect().grow(0.5).encloses(pc.get_meta("points").get_global_rect())
+				if i == lead or dev != "se":
+					check("038b plate %s, P%d leads: seat %d '%s' %s (want '%s', ink %.0f in %.0f px, step %d)" % [dev, lead + 1, i + 1, nm.text, pc.get_meta("points").text, want, ink, nm.size.x, int(pc.get_meta("plate_step", -1))],
+						whole and (i != lead or pc.get_meta("leader")))
 	TableScreen.fake_device = ""

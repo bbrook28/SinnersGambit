@@ -6653,7 +6653,18 @@ func _plate_v2(i: int) -> Control:
 	var leader := _leader(true) == i
 	var purg: bool = _shown_purg(i)
 	var pc := PanelContainer.new()
-	var side: float = px(PLATE_RIM if leader else 5.0)
+	# 0.38.0b: the seat's tag always shows whole. Where the plate is short (the leader's crown beside a four-digit score:
+	# 3 to 4 pt on the four phones, 7.6 on the SE), its spacing closes in steps first, never its letters: the name's gap
+	# to the score, the crown's gap to the name, then the words' inset from the rim (PLATE_STEPS)
+	var wide: bool = plate_long
+	var tag_words: String = seat_name(i).to_upper() if wide else seat_tag(i)
+	var step: Array = PLATE_STEPS[0]
+	for st in PLATE_STEPS:
+		step = st
+		if _plate_room(i, leader, st) >= _cinzel_w(tag_words, 13):
+			break
+	var side: float = px(float(step[2]) if leader else minf(5.0, float(step[2])))
+	pc.set_meta("plate_step", PLATE_STEPS.find(step))
 	if leader:
 		Kit.panel(pc, "inset_wood", Vector2(side, 0), LEADER, 1.0, Color.WHITE, Kit.SLIM_PLATE * pt_k)   # the kit: wood in a thin rim of the leader's silver
 	elif purg:
@@ -6667,12 +6678,12 @@ func _plate_v2(i: int) -> Control:
 	# Stage 11d2 (Ben's card "Plates: each name and score centered under its window, 8 pt apart"): the name (with the
 	# leader's crown 3 before it) and the score are one group, centered under the window, PLATE_GAP apart
 	var nr := HBoxContainer.new()
-	nr.add_theme_constant_override("separation", px(PLATE_GAP))
+	nr.add_theme_constant_override("separation", px(float(step[0])))
 	nr.alignment = BoxContainer.ALIGNMENT_CENTER
 	nr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(nr)
 	var who := HBoxContainer.new()
-	who.add_theme_constant_override("separation", px(3))
+	who.add_theme_constant_override("separation", px(float(step[1])))
 	who.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nr.add_child(who)
 	if leader:
@@ -6681,19 +6692,20 @@ func _plate_v2(i: int) -> Control:
 		cr.custom_minimum_size = Vector2(px(11), px(8))
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		who.add_child(cr)
-	var wide: bool = plate_long
-	var nm := _cinzel_label(seat_name(i).to_upper() if wide else seat_tag(i), 13, LEADER if leader else (BONE if purg else SEAT_COLORS[i]), true)
+	var nm := _cinzel_label(tag_words, 13, LEADER if leader else (BONE if purg else SEAT_COLORS[i]), true)
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
 	# what the plate leaves the name: its width less the margins, the gap, the score and the crown. A tag that does not
-	# fit there even at 13 shows as many of its letters as fit (2, then 1), so it is never cut (Ben, 2026-11-29)
-	var room_px: float = lay.cols[i].plate.size.x * pt_k - 2.0 * side - px(PLATE_GAP) - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + px(3) if leader else 0) - 2.0
+	# fit there even at 13 and the closest step shows as many of its letters as fit (2, then 1), so it is never cut
+	# (Ben, 2026-11-29); since 0.38.0b no phone reaches that, and it logs an error if one does
+	var room_px: float = _plate_room(i, leader, step)
 	if not _fit_name(nm, 13, room_px) and not wide:
 		var tg := seat_tag(i)
 		for n in [2, 1]:
 			nm.text = tg.left(n)
 			if _fit_name(nm, 13, room_px):
 				break
+		push_error("the plate of seat %d: '%s' does not fit beside %s (%.0f of %.0f px); shown as '%s'" % [i + 1, tg, str(_shown_pts(i)), _cinzel_w(tg, 13), room_px, nm.text])
 	nm.custom_minimum_size.x = minf(ceilf(_cinzel_w(nm.text, 13)) + 1.0, room_px)   # its own width (centered with the score), at most the room
 	who.add_child(nm)
 	var pts := _cinzel_label(str(_shown_pts(i)), 13, LEADER if leader else BONE, true)
@@ -6705,6 +6717,15 @@ func _plate_v2(i: int) -> Control:
 
 
 const PLATE_GAP := 8.0   # Stage 11d2: a plate's name and score, centered under the window, this far apart (points)
+## 0.38.0b: a plate's spacing in points, [name to score, crown to name, words' inset from the rim], widest first; a plate
+## takes the first step its tag fits whole at. The last step leaves 2 pt between the leader's 2 pt rim and its words.
+const PLATE_STEPS := [[PLATE_GAP, 3.0, PLATE_RIM], [5.0, 2.0, 5.0], [4.0, 2.0, 4.0]]
+
+
+## The pixels a plate's name has at spacing step: the plate less its insets, the gap, the score and the crown.
+func _plate_room(i: int, leader: bool, step: Array) -> float:
+	var side: float = px(float(step[2]) if leader else minf(5.0, float(step[2])))
+	return lay.cols[i].plate.size.x * pt_k - 2.0 * side - px(float(step[0])) - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + px(float(step[1])) if leader else 0) - 2.0
 
 
 ## The strip under a window (v2): one thing at a time, in this order. Spark of Rage on another's turn (a button);
