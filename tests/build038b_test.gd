@@ -21,6 +21,7 @@ func _initialize() -> void:
 		test_confirm_label,
 		test_frame_clear,
 		test_chooses_one_line,
+		test_loan_tag_gap,
 	])
 
 
@@ -729,4 +730,36 @@ func test_chooses_one_line() -> void:
 			var want: String = "You choose" if cpu else "P2 chooses"
 			check("038b chooses %s, %s: %s" % [dev, "one person" if cpu else "people", str(got)],
 				got.size() == 1 and str(got[0]).begins_with(want + " [1 line(s), inside true]"))
+	TableScreen.fake_device = ""
+
+
+## Fault 13: a borrowed die's face ends LOAN_TAG_GAP above its loan tag, with 3 and 5 dice, on the four phones.
+func test_loan_tag_gap() -> void:
+	for dev in PHONES:
+		for n in [4, 6]:   # quick.gd's c16 route (tools/audit_shots.gd "loan"): seat 3 rolls with a die lent by seat 2
+			await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+			await _mock(["gluttony", "lust", "wrath", "pride"], 2, [6, 4, 2, 5, 6, 3].slice(0, n), [5, 3, 3, 5], func():
+				h.s.round_number = 5
+				h.s.seats[1].dice = 2
+				h.s.seats[1].last_roll = [4, 1]
+				h.s.seats[2].dice = n
+				h.s.seats[2].held = 1
+				h.s.loans.append({"owner": 1, "taker": 2, "left": 2, "fresh": false}))
+			tap("ready")
+			tap("roll")
+			await frames()
+			var gaps := []
+			for t in h.find_children("*", "PanelContainer", true, false):
+				if not t.has_meta("loan_tag") or not t.is_visible_in_tree():
+					continue
+				var d: Control = t.get_parent()
+				if not d.has_meta("pips"):
+					continue
+				var f: Control = d.get_meta("pips")   # the face as _Face._draw places it: a square centered in its height less cut
+				var fh: float = f.size.y - f.cut
+				var side: float = minf(f.size.x, fh)
+				var face_foot: float = f.get_global_rect().position.y + (fh + side) / 2.0
+				gaps.append(snappedf((t.get_global_rect().position.y - face_foot) / h.pt_k, 0.1))
+			check("038b loan tag gap %s, %d dice: %s pt between the face and the tag (at least %.0f)" % [dev, n, str(gaps), h.LOAN_TAG_GAP],
+				not gaps.is_empty() and gaps.all(func(g): return g >= h.LOAN_TAG_GAP - 0.4))
 	TableScreen.fake_device = ""

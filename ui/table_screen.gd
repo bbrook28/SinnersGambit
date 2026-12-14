@@ -4297,6 +4297,9 @@ func _die_tag(rim: Color) -> PanelContainer:
 	return pc
 
 
+const LOAN_TAG_GAP := 3.0   # points between a borrowed die's face and its loan tag
+
+
 func _loan_tag(d: Control, l: Dictionary) -> void:
 	_ring(d, BORROWED, px(3))
 	var after: int = l.left - (0 if l.fresh else 1)
@@ -4330,7 +4333,15 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 	pc.set_meta("loan_tag", words)
 	d.set_meta("loan", seat_tag(l.owner))
 	if d.has_meta("pips"):
-		d.get_meta("pips").cut = px(2) + tag_h   # the pips stay above the tag
+		# the face stays above the tag with LOAN_TAG_GAP between (0.38.0b fault 13: the face's foot and its lowest pips sat
+		# on the tag's rim). Set from the tag's drawn height, again whenever it changes: before layout the label's own
+		# height is short of its final size and the wood's margins are not in it (13 px short on the iPhone)
+		var face: Control = d.get_meta("pips")
+		var fit := func() -> void:
+			if is_instance_valid(face) and is_instance_valid(pc):
+				face.cut = px(2) + maxf(tag_h, pc.size.y) + px(LOAN_TAG_GAP)
+		fit.call()
+		pc.resized.connect(fit)
 
 
 ## After a redraw: the dice that moved burn away where they were and form where they went (_move), the pot bumps when
