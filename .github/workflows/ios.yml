@@ -89,11 +89,11 @@ jobs:
         # Since Stage 11b table_test is four files (tests/table_*_test.gd), about 45 to 65 s each on a PC.
         # The windowed pixel test (stage11d2b_room_test.gd) is skipped here (Ben's card after 11d2b, "Skip it on CI");
         # it starts a second Godot with a window, not tried on this runner. It runs in every local full run.
-        # 0.38.0c: the screen standards' guard tests (screen_standards_test.gd, requirements 159 to 164) are skipped until
-        # the audit's SEV 1 and SEV 2 rows they list are fixed; then they come out of this list and must pass.
+        # 0.38.0c: the screen standards' guard tests (screen_standards_test.gd, requirements 159 to 164, the four phones)
+        # run here since the audit's SEV 1 and SEV 2 rows they listed were fixed (0 failures on each phone), and must pass.
         env:
           TEST_TIMEOUT: 600
-          SKIP_TESTS: stage11d2b_room_test.gd screen_standards_test.gd
+          SKIP_TESTS: stage11d2b_room_test.gd
         run: |
           GODOT=~/godot/Godot.app/Contents/MacOS/Godot bash tests/run_all.sh
 

@@ -2737,9 +2737,27 @@ func _redraw() -> void:
 	_final_round()
 	level = _screen_level()   # the size px() uses where no layout points are on (pt_on off)
 	_build_view()   # layout v2: every page has fixed frames in layout points; nothing is fitted after the build
+	_seat_card_felt()
 	_cards()
 	_touch_all()
 	_cue_update()
+
+
+## 0.38.0c, audit row 14 (Ben's card "B: hide dice below (Rec.)", 2026-12-14; 12j's "Fit its words" kept): the seat card
+## is only as tall as its words, so its foot can end part way down the felt, and the felt's dice and the rest on it
+## showed cut in half under that foot (through the card's dim). While the seat card is up, everything placed on the felt
+## is hidden, its felt and metal frame kept, so the felt shows plain below the card; the page is built again when the
+## card closes (_notice_close), with them back (Quiet fades them in). The felt is built new at every redraw (_table_v2),
+## so nothing here has to be undone.
+func _seat_card_felt() -> void:
+	if seat_card == null or not seat_card.visible or view != "turn":
+		return
+	if table_node == null or not is_instance_valid(table_node) or not table_node.is_inside_tree():
+		push_error("seat card up with no felt on the turn page")
+		return
+	for c in table_node.get_children():
+		if c is CanvasItem and not (c.has_meta("surface_art") or c.has_meta("felt_frame")):
+			c.visible = false
 
 
 ## Stage 10b4, quick win 2 (Ben's card "Shrink and buzz (Rec.)"): every button of the table screen and its cards answers a
@@ -4284,6 +4302,12 @@ func _hint_now(any_ability: bool) -> String:
 	if not act.is_empty() and act.by == s.turn:
 		var ah := _armed_hint()
 		if ah != "":
+			# 0.38.0c (audit row 19): a free attack armed says why it is free (its token said "40 points" before the roll,
+			# then FREE with no reason when tapped at once: the cost line only shows while nothing is armed), where the
+			# two lines hold it
+			var why := free_reason(act_key())
+			if why != "" and not cpu_turn() and hint_lines(ah + " " + why) in [1, 2]:
+				ah += " " + why
 			return ah
 	if act.is_empty():
 		for w in s.seats.size():
@@ -5129,6 +5153,10 @@ const BAR_LABEL_PT := 13.0        # the labels, Cinzel Bold in label ink
 const BAR_SIDE_PT := 20.0         # POT's and TOTAL's values, Cinzel Bold
 const BAR_ARROW_GAP := 4.0        # the › at least this far from the total's ink and from the section's right edge
 const HINT_PAD := 10.0           # Stage 12g: the hint's words this far in from its strip's sides (12e option B)
+## 0.38.0c (audit row 18): the hint's strip is as tall as two lines of its words need with room above and below them
+## (it was 44, and a two-line hint's letters ran to its rims: c36, c70, c72, c82). The same height for one line, so the
+## page does not move when the hint takes a second line; the table gives the 8.
+const HINT_H := 52.0
 ## The most rounded rectangles or painted pieces a 4-player turn screen may draw (docs/layout-v2.md, "Boxes"): 27 since
 ## Stage 11d2b; about 33 for the framed board (Ben, Stage 12g). tests/table_review_test.gd and table_stage9_11_test.gd hold to it.
 const BOX_LIMIT := 36
@@ -5405,7 +5433,7 @@ func _frames() -> Dictionary:
 	var B: float = safe_b / real_k
 	var zoom: float = maxf(1.0, minf(pts.x / 393.0, pts.y / 852.0))
 	var land: bool = pts.x > pts.y
-	var need: float = (6.0 + 118.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0) if land else (6.0 + 44.0 + 8.0 + 100.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0 + 44.0 + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
+	var need: float = (6.0 + 118.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0) if land else (6.0 + 44.0 + 8.0 + 100.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0 + HINT_H + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
 	if (pts.y - T - B) / zoom < need:
 		zoom = (pts.y - T - B) / need
 	pt_k = real_k * zoom
@@ -5427,11 +5455,11 @@ func _frames() -> Dictionary:
 		win = 118.0 if tight else 150.0
 		bw = ws - 32.0
 		seats_h = win + SEAT_UNDER_WIN
-		var rest: float = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
+		var rest: float = (y1 - y0) - (44.0 + seats_h + HINT_H + tok + btn_h + 5.0 * 8.0)
 		if rest < 162.0:
 			win = maxf(100.0, win - (162.0 - rest))   # the table keeps the 162 its tight layout needs
 			seats_h = win + SEAT_UNDER_WIN
-			rest = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
+			rest = (y1 - y0) - (44.0 + seats_h + HINT_H + tok + btn_h + 5.0 * 8.0)
 		# The window zone is as tall as this player count's windows (Stage 4, layout B; Ben, 2026-12-05): a window is as
 		# wide as its column allows, so at 3 and 4 players it is shorter than the zone, and the table takes what it leaves.
 		var n0: int = s.seats.size()
@@ -5448,7 +5476,7 @@ func _frames() -> Dictionary:
 		# the windows are settled (with the two rows' 129, SEAT_UNDER_WIN); the row under them is SEAT_UNDER, and the
 		# height that frees goes to the table
 		seats_h = win + SEAT_UNDER
-		rest = (y1 - y0) - (44.0 + seats_h + 44.0 + tok + btn_h + 5.0 * 8.0)
+		rest = (y1 - y0) - (44.0 + seats_h + HINT_H + tok + btn_h + 5.0 * 8.0)
 		var table: float = minf(rest, TABLE_MAX)
 		var spare: float = rest - table
 		var cw: float = minf(bw, CONTROLS_MAX)
@@ -5461,8 +5489,8 @@ func _frames() -> Dictionary:
 		y += seats_h + 8.0
 		f.table = Rect2(16, y, bw, table)
 		y += table + 8.0 + spare
-		f.hint = Rect2(cx, y, cw, 44)
-		y += 52.0
+		f.hint = Rect2(cx, y, cw, HINT_H)
+		y += HINT_H + 8.0
 		f.tokens = Rect2(cx, y, cw, tok)
 		y += tok + 8.0
 		f.bottom = Rect2(cx, y, cw, btn_h)
@@ -5480,7 +5508,7 @@ func _frames() -> Dictionary:
 		f.table = Rect2(bx, y0 + seats_h + 8.0, bw, minf(rest2, TABLE_MAX))
 		f.bottom = Rect2(cx2, y1 - btn_h, ctl, btn_h)
 		f.tokens = Rect2(cx2, y1 - btn_h - 8.0 - tok, ctl, tok)
-		f.hint = Rect2(cx2, y1 - btn_h - 8.0 - tok - 8.0 - 44.0, ctl, 44)
+		f.hint = Rect2(cx2, y1 - btn_h - 8.0 - tok - 8.0 - HINT_H, ctl, HINT_H)
 	f.win = win
 	var n: int = s.seats.size()
 	var colw: float = (bw - (n - 1) * 8.0) / n
@@ -7020,17 +7048,19 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		if s.winner == i:
 			col = GOLD
 		elif i == focus:
-			words = "Your turn" if words == "" else words
-			if practice != null and words == "Your turn":
-				words = practice.turn_words(i)   # Stage 10e: a rival's turn says "Sloth" (Stage 13c: the Sin's name alone)
-			elif p.cpu and words == "Your turn":
-				words = cpu_words(i)   # Stage 13b: a CPU's turn has no "Your turn" ribbon; its strip says who plays
+			var turn_words := "Your turn"
+			if practice != null:
+				turn_words = practice.turn_words(i)   # Stage 10e: a rival's turn says "Sloth" (Stage 13c: the Sin's name alone)
+			elif p.cpu:
+				turn_words = cpu_words(i)   # Stage 13b: a CPU's turn has no "Your turn" ribbon; its strip says who plays
 			col = SEAT_COLORS[i]
-			if words == "Your turn":
+			if turn_words == "Your turn":
 				# Stage 12g (Ben's card after 12e, "'Your turn', Garamond 16 (Rec.)"): the words are the ribbon under the
-				# seat's panel (_ribbon); the strip under it stays empty
-				box.set_meta("ribbon", words)
-				words = ""
+				# seat's panel (_ribbon). 0.38.0c (audit row 19): the ribbon stays when the seat has a status ("Superiority
+				# armed" took its place, and the ribbon went); the status keeps its tag in the strip under it
+				box.set_meta("ribbon", turn_words)
+			elif words == "":
+				words = turn_words
 		elif p.purgatory:
 			words = "In Purgatory" if words == "" else "In Purgatory · " + words
 			col = DANGER
@@ -8300,6 +8330,15 @@ func free_why(key: String) -> String:
 	return "%s costs %d again: %s." % [name, Sins.cost(s.cfg, key), why]
 
 
+## 0.38.0c (audit row 19): why an attack is free now, for the turn player ("" when it is not): the armed hint's tail.
+func free_reason(key: String) -> String:
+	if not Rules.FREE_KEYS.has(key) or not Rules.free_attack(s, s.turn, key):
+		return ""
+	if Rules.final_leader(s) >= 0:
+		return "Free: it is the final round."
+	return "Free: you are within %d of the leader." % int(s.cfg.get("free_gap", 150))
+
+
 ## A token's cost: Free, or its points now.
 func _cost_words(key: String) -> String:
 	if key == "buy":
@@ -9367,7 +9406,8 @@ func _page_win() -> void:
 	var pw: float = _pb_width()
 	# the sums of the page's fixed parts, points: title 46, one line of words (two on a draw), THE MATCH's label and a row
 	# a player, the line under them (room for two lines), the two rows of buttons, the column's gaps
-	var fixed: float = 46.0 + PB_LINE * (2.0 if drawn else 1.0) + WIN_HEAD_PT + WIN_ROW_PT * n + PB_LINE * 2.0 + 52.0 * 2.0 + 12.0 * (8.0 if drawn else 7.0)
+	# 0.38.0c (audit row 20): and the key's line under the table
+	var fixed: float = 46.0 + PB_LINE * (2.0 if drawn else 1.0) + WIN_HEAD_PT + WIN_ROW_PT * n + PB_LINE + PB_LINE * 2.0 + 52.0 * 2.0 + 12.0 * (9.0 if drawn else 8.0)
 	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, 300.0)
 	var art_w: float = minf(art_h * WINDOW_RATIO, pw)
 	if drawn:
@@ -9413,6 +9453,11 @@ func _page_win() -> void:
 	var st: Array = win_stats()
 	var table := _win_table(order, st, pw)
 	v.add_child(table)
+	# 0.38.0c (audit row 20): the columns said in one line, in their order (BEST, TOOK, LOST and FALLS were never explained)
+	var key := _pb_text(WIN_KEY, MUTED)
+	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key.set_meta("win_key", true)
+	v.add_child(key)
 	var foot := _pb_text(win_foot(st), MUTED)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.set_meta("win_foot", true)
@@ -9479,7 +9524,10 @@ func _win_burst(arch: Control, host: Control) -> void:
 const DRAW_ROW_GAP_PT := 8.0   # a three-way Draw: the gap over the row of windows under the Master (twice it between them), points
 const WIN_ROW_PT := 32.0    # a player's row there
 const WIN_EDGE_PT := 2.0    # the winner's window's lit edge
-const WIN_COLS := ["BEST", "TOOK", "LOST", "FALLS"]
+## 0.38.0c (audit row 20, "scores sit straight after each name, so they don't line up in a column"): the score is a column
+## of its own, SCORE, right-aligned as the others, and a key line under the table says what the others count
+const WIN_COLS := ["SCORE", "BEST", "TOOK", "LOST", "FALLS"]
+const WIN_KEY := "Best roll; points taken and lost; falls into Purgatory."
 
 var win_window: Control   # the winner's lit window (the tests read it)
 var win_master: Control   # the Master on the Draw screen (the tests read it)
@@ -9514,23 +9562,24 @@ func win_foot(st: Array) -> String:
 	return " ".join(parts)
 
 
-## THE MATCH: a label row (THE MATCH, BEST, TOOK, LOST, FALLS) and a row a player in order: "Pn · SIN" in the seat's
-## color and their points (Cinzel Bold 16), then the four numbers (Garamond 18; a loss in danger red). Each number column
-## is as wide as its widest word, and the name gets what is left, its words fitted down (never under 13) to it.
+## THE MATCH: a label row (THE MATCH, SCORE, BEST, TOOK, LOST, FALLS) and a row a player in order: "Pn · SIN" in the
+## seat's color, their points (Cinzel Bold 16, right-aligned in SCORE since 0.38.0c), then the four numbers (Garamond 18;
+## a loss in danger red). Each number column is as wide as its widest word, and the name gets what is left, its words
+## fitted down (never under 13) to it.
 func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 	var t := VBoxContainer.new()
 	t.add_theme_constant_override("separation", 0)
 	t.set_meta("win_table", true)
-	var cells := []   # for each row: [took, lost, falls, best] words
+	var cells := []   # for each row: [score, best, took, lost, falls] words
 	for i in order:
 		var e: Dictionary = st[i]
 		# nothing taken reads 0, as nothing lost does (Stage 10d3: it read +0; the screen never writes +0, _sgn)
-		cells.append([str(e.best), ("+%d" % int(e.took)) if int(e.took) > 0 else "0", ("−%d" % int(e.lost)) if int(e.lost) > 0 else "0", str(e.falls)])
+		cells.append([str(s.seats[i].points), str(e.best), ("+%d" % int(e.took)) if int(e.took) > 0 else "0", ("−%d" % int(e.lost)) if int(e.lost) > 0 else "0", str(e.falls)])
 	var col_w := []
 	for c in WIN_COLS.size():
 		var most: float = cinzel_bold.get_string_size(WIN_COLS[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x
 		for r in cells:
-			most = maxf(most, garamond.get_string_size(r[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(18)).x)
+			most = maxf(most, (cinzel_bold.get_string_size(r[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)) if c == 0 else garamond.get_string_size(r[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(18))).x)
 		col_w.append(most + px(10))
 	var cols_px: float = 0.0
 	for x in col_w:
@@ -9559,19 +9608,22 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 		var nl := _cinzel_label("%s · %s" % ["YOU" if i == lone_human() else seat_tag(i), sin_name(i).to_upper()], 16, SEAT_COLORS[i], true)   # Stage 13c
 		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nl.clip_text = true
-		var pl := _cinzel_label(str(s.seats[i].points), 16, Kit.ink("plate"), true)
-		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_fit_name(nl, 16, name_px - px(6) * 2.0 - _cinzel_w(pl.text, 16))
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_fit_name(nl, 16, name_px - px(6))
 		# clipped text asks for no width of its own: it is given the width its fitted words take (no more than allowed)
 		nl.custom_minimum_size.x = minf(nl.get_meta("name_max_px"), nl.get_theme_font("font").get_string_size(nl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, nl.get_theme_font_size("font_size")).x + px(2))
 		row.add_child(nl)
-		row.add_child(pl)
 		var nums := HBoxContainer.new()
 		nums.add_theme_constant_override("separation", 0)
+		var pl: Label = null
 		for c in WIN_COLS.size():
 			var words: String = cells[r][c]
-			var l := _garamond_label(words, 18, DANGER if c == 2 and words != "0" else BONE)
+			var l: Label
+			if c == 0:
+				l = _cinzel_label(words, 16, Kit.ink("plate"), true)
+				pl = l
+			else:
+				l = _garamond_label(words, 18, DANGER if WIN_COLS[c] == "LOST" and words != "0" else BONE)
 			l.custom_minimum_size.x = col_w[c]
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -10348,6 +10400,10 @@ func _fill_pick_rules(sin: String) -> void:
 		for c in b.get_children():
 			if c is CanvasItem:
 				c.visible = false
+		# 0.38.0c (audit a21): a frame button's piece is its own Panel beside it (_frame_button): BACK's pewter pill
+		# showed as an empty ghost pill through the shade, and TAKE's gold frame went under Close
+		if b.has_meta("frame") and is_instance_valid(b.get_meta("frame")):
+			b.get_meta("frame").visible = false
 	var full := Rect2(0, -safe_t / pt_k, W, H + (safe_t + safe_b) / pt_k)
 	var dim := _pb_button("pick_rules_close_bg", "", _on_pick_rules_close)   # a tap outside the sheet closes it, as before 12j
 	_flat(dim)
@@ -13057,7 +13113,8 @@ func cross_hint(pts: int, fits := Callable()) -> String:
 	return forms[0] if not fits.is_valid() else forms[-1]
 
 
-## Stage 12g: the hint's strip holds two lines of its words (44 tall); a third would cross its rim. Loud, not hidden.
+## Stage 12g: the hint's strip holds two lines of its words (HINT_H tall, 52 since 0.38.0c); a third would cross its
+## rim. Loud, not hidden.
 func _hint_two_lines() -> void:
 	if title != null and is_instance_valid(title) and title.text != "" and title.get_line_count() > 2:
 		push_error("the hint: ‘%s’ takes %d lines in its strip" % [title.text, title.get_line_count()])

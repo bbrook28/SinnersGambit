@@ -206,6 +206,18 @@ func test_stage12j_sin_seat_cards() -> void:
 	await _tap_at(Vector2(h.px(30), h.px(400)) + h.get_global_rect().position)
 	await process_frame
 	check("12j seat card: a tap outside it does nothing", h.seat_card.visible and not h.game_menu.visible)
+	# 0.38.0c row 14 (Ben's card "B: hide dice below (Rec.)"): while the seat card is up the felt shows plain, nothing
+	# on it (its dice, NEW slot, score bar) drawn under the card's foot; back when the card closes
+	var felt_items := func() -> Array:
+		return h.table_node.get_children().filter(func(c): return c is CanvasItem and not (c.has_meta("surface_art") or c.has_meta("felt_frame")))
+	var shown_up: Array = felt_items.call().filter(func(c): return c.visible)
+	check("0.38.0c row 14: seat card up, nothing on the felt shown (%d of %d items shown)" % [shown_up.size(), felt_items.call().size()], felt_items.call().size() > 0 and shown_up.is_empty())
+	await _tap_at(_mid(h.btn.seat_close))
+	await process_frame
+	var hidden_after: Array = felt_items.call().filter(func(c): return not c.visible)
+	check("0.38.0c row 14: seat card closed, the felt's items back (%d hidden)" % hidden_after.size(), not h.seat_card.visible and hidden_after.is_empty())
+	await _tap_at(_mid(h.btn.sin1))
+	await process_frame
 	await _tap_at(_mid(h.btn.seat_sin))
 	await process_frame
 	check("12j seat card’s Sin card button: the Sin card (%s)" % h.sin_words.left(40), h.sin_card.visible and not h.seat_card.visible and h.sin_words.begins_with("Player 2: Lust"))

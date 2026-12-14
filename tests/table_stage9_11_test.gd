@@ -798,7 +798,16 @@ func test_stage10d2_win() -> void:
 	var rows: Array = h.page.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("win_row"))
 	var cells: Array = h.page.find_children("*", "Label", true, false).filter(func(n): return n.has_meta("win_cell"))
 	check("10d2 win: THE MATCH has a row a player, highest first, each with BEST, TOOK, LOST and FALLS (%d rows, %d cells)" % [rows.size(), cells.size()],
-		rows.size() == 4 and rows[0].get_meta("win_row") == 0 and cells.size() == 16 and _texts_deep(h.page).has("THE MATCH") and _texts_deep(h.page).has("FALLS"))
+		rows.size() == 4 and rows[0].get_meta("win_row") == 0 and cells.size() == 20 and _texts_deep(h.page).has("THE MATCH") and _texts_deep(h.page).has("FALLS"))
+	# 0.38.0c (audit row 20): the scores in a column of their own (SCORE, right edges in line with the header's), and the
+	# key line under the table
+	await process_frame
+	var score_ends: Array = cells.filter(func(c): return c.get_meta("win_cell") == "SCORE").map(func(c): return snappedf(c.get_global_rect().end.x, 0.5))
+	var score_head: Array = h.page.find_children("*", "Label", true, false).filter(func(l): return l.text == "SCORE")
+	var head_end: float = snappedf(score_head[0].get_global_rect().end.x, 0.5) if score_head.size() == 1 else -1.0
+	var texts: Array = _texts_deep(h.page)
+	check("0.38.0c row 20: SCORE is a column, its four right edges and its header's at one x (%s, head %.1f), the key under the table" % [str(score_ends), head_end],
+		score_ends.size() == 4 and score_ends.all(func(x): return x == head_end) and texts.has(h.WIN_KEY))
 	var lost0: Label = cells.filter(func(c): return c.get_parent().get_parent() == rows[0] and c.get_meta("win_cell") == "LOST")[0]
 	check("10d2 win: a loss reads −30 in danger red (%s)" % lost0.text, lost0.text == "−30" and lost0.get_theme_color("font_color").is_equal_approx(h.DANGER))
 	# Stage 10d3: nothing taken reads 0, as nothing lost does (it read +0 beside LOST's 0)

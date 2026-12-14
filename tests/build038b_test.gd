@@ -961,6 +961,7 @@ func test_two_line_rule() -> void:
 		"drip": {"gain": 40},
 	}
 	var worst := 0
+	var room_worst := 99.0
 	for dev in PHONES:
 		for cpu in [false, true]:
 			await _phone(dev, ["pride", "sloth", "wrath", "envy"], [4, 4, 4])
@@ -1000,5 +1001,11 @@ func test_two_line_rule() -> void:
 							kept_most = false
 					check("038c two lines %s, %s, %s, %s: ‘%s’ (%d line(s), %d parts)" % [dev, "CPU" if cpu else "person", c[0], state, line, lines, parts.size()],
 						lines >= 1 and lines <= 2 and line.begins_with(str(parts[0][0])) and kept_most)
+					if lines == 2:
+						# 0.38.0c row 18: two lines keep at least 4 pt between their line boxes and the strip's 2.5 pt rims
+						var block: float = 2.0 * h.title.get_line_height() + h.title.get_theme_constant("line_spacing")
+						var clear: float = ((h.title.size.y - block) / 2.0) / h.pt_k - 2.5
+						room_worst = minf(room_worst, clear)
 	print("038c two-line rule: the most lines seen %d" % worst)
+	check("0.38.0c row 18: a two-line hint clears the strip's rims by at least 4 pt (least %.1f pt)" % room_worst, room_worst >= 4.0)
 	TableScreen.fake_device = ""

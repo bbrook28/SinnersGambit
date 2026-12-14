@@ -162,6 +162,10 @@ func test_swipe() -> void:
 	# a tap on the window that does not move opens the rules
 	await swipe(0.0)
 	check("a tap on the window opens the rules sheet", h.pick_rules and can_tap("pick_rules_close"))
+	# 0.38.0c (audit a21): BACK's pewter pill and TAKE's frame (each its own Panel beside its button) are not drawn under
+	# the sheet's shade (BACK showed as an empty ghost pill); the sheet's own Close is one too, and stays
+	var frames_shown: Array = h._buttons_in(h.pick_card).filter(func(x): return x.has_meta("frame") and x.get_meta("frame").visible and str(x.get_meta("key", x.name)) != "pick_rules_close").map(func(x): return str(x.get_meta("key", x.name)))
+	check("0.38.0c a21: no frame button's piece drawn under the rules sheet (%s)" % str(frames_shown), frames_shown.is_empty())
 	tap("pick_rules_close")
 	h.animate = true   # the slide itself: the strip moves between two Sins, then lands
 	tap("pick_next")
