@@ -2678,13 +2678,7 @@ func test_notes() -> void:
 	check("Test notes: the file has the shape the card draws: a heading first, section labels, bullets, lead phrases (%s)" % str(kinds),
 		items[0].kind == "head" and int(kinds.get("label", 0)) >= 1 and int(kinds.get("item", 0)) >= 3
 		and items.filter(func(it): return it.kind == "item" and str(it.get("lead", "")) != "").size() >= 1)
-	var parsed: Array = TableScreen.notes_items("0.1.0, a test
-
-Setup:
-A sentence.
-- Check: the words
-- No lead here
-- A very long start that is not a lead phrase at all: the rest")
+	var parsed: Array = TableScreen.notes_items("0.1.0, a test\n\nSetup:\nA sentence.\n- Check: the words\n- No lead here\n- A very long start that is not a lead phrase at all: the rest")
 	check("notes_items: head, label, line, a bullet with a lead, a bullet without, and a long start is not a lead (%s)" % str(parsed.map(func(it): return it.kind)),
 		parsed.map(func(it): return it.kind) == ["head", "label", "line", "item", "item", "item"] and parsed[3].lead == "Check" and parsed[3].words == "the words"
 		and str(parsed[4].get("lead", "")) == "" and str(parsed[5].get("lead", "")) == "" and parsed[1].words == "Setup")

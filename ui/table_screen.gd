@@ -2636,8 +2636,7 @@ func hint_lines(words: String) -> int:
 	var sb: StyleBox = title.get_theme_stylebox("normal")
 	var inner: float = title.size.x - (sb.get_minimum_size().x if sb != null else 0.0)
 	var fs: int = title.get_theme_font_size("font_size")
-	return wrap_lines(words, title.get_theme_font("font"), fs / unit, roundf(inner / unit), false, fs, inner).split("
-").size()
+	return wrap_lines(words, title.get_theme_font("font"), fs / unit, roundf(inner / unit), false, fs, inner).split("\n").size()   # "\n", not a line break in the quotes: a CRLF checkout made it "\r\n" (0.38.0c)
 
 
 ## " It cost you 30." on a person's line, " It cost Player 2 30." on a CPU's (0.38.0c fault 10, Ben's words: "Player 3

@@ -29,6 +29,7 @@ func _initialize() -> void:
 		test_notes_foot,
 		test_two_line_rule,
 		test_row19,
+		test_no_raw_line_breaks,
 	])
 
 
@@ -1068,3 +1069,20 @@ func test_row19() -> void:
 					and (said.ends_with(why) if fits else not said.contains("Free:")))
 	print("038c row 19: free reason kept %d, left out %d" % [seen["kept"], seen["left out"]])
 	TableScreen.fake_device = ""
+
+
+## 0.38.0c: a string opened at the very end of a line holds a raw line break, which a CRLF checkout (git's autocrlf on
+## Windows) turns into "\r\n": hint_lines split on one and counted every hint as one line in a fresh clone (CI on macOS
+## checks out LF and never saw it). Escapes ("\n") only, in ui/, game/ and tests/.
+func test_no_raw_line_breaks() -> void:
+	var re := RegEx.create_from_string("[(=,]\\s*\"\\r?$")
+	var bad := []
+	for dir in ["res://ui/", "res://game/", "res://tests/"]:
+		for f in DirAccess.get_files_at(dir):
+			if not f.ends_with(".gd"):
+				continue
+			var lines := FileAccess.get_file_as_string(dir + f).split("\n")
+			for n in lines.size():
+				if not lines[n].strip_edges().begins_with("#") and re.search(lines[n]) != null:
+					bad.append("%s:%d" % [f, n + 1])
+	check("038c no raw line break opens a string (%s)" % str(bad), bad.is_empty())
