@@ -28,6 +28,7 @@ func _initialize() -> void:
 		test_gold_frames,
 		test_notes_foot,
 		test_two_line_rule,
+		test_row19,
 	])
 
 
@@ -1008,4 +1009,62 @@ func test_two_line_rule() -> void:
 						room_worst = minf(room_worst, clear)
 	print("038c two-line rule: the most lines seen %d" % worst)
 	check("0.38.0c row 18: a two-line hint clears the strip's rims by at least 4 pt (least %.1f pt)" % room_worst, room_worst >= 4.0)
+	TableScreen.fake_device = ""
+
+
+## 0.38.0c row 19, on the four phones: (a) with Superiority armed on Pride's own turn, the turn seat's strip keeps the
+## "Your turn" ribbon and shows "Superiority armed" in its status tag; (b) an armed free attack (Strike, Aura, Bite,
+## each free within 150 of the leader and in the final round) ends its hint with the free reason where two lines hold
+## it, and where they do not, the hint is the armed hint alone, whole (no cut reason). Prints which way each case went.
+func test_row19() -> void:
+	var seen := {"kept": 0, "left out": 0}
+	for dev in PHONES:
+		await _phone(dev, ["pride", "wrath", "gluttony", "envy"])
+		h.s.round_number = 4
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		tap("superiority")
+		tap("confirm")
+		await frames()
+		var ribbons := []
+		var tags := []
+		for n in h.view_root.find_children("*", "Control", true, false):
+			if not n.is_visible_in_tree():
+				continue
+			if n.has_meta("ribbon") and not n.has_meta("strip"):   # the ribbon itself (its strip carries the words too)
+				ribbons.append(str(n.get_meta("ribbon")))
+			if n.has_meta("status_box"):
+				tags.append(str(n.get_meta("badge")))
+		check("038c row 19 %s: Superiority armed keeps the Your turn ribbon (ribbons %s) and its status tag (tags %s)" % [dev, str(ribbons), str(tags)],
+			h.s.seats[0].armed and ribbons == ["Your turn"] and tags.has("Superiority armed"))
+		for c in [["wrath", "strike"], ["envy", "aura"], ["gluttony", "bite"]]:
+			for why_case in ["gap", "final"]:
+				var sins := ["wrath", "pride", "gluttony", "envy"]
+				sins.erase(c[0])
+				sins.push_front(c[0])
+				if c[1] == "aura":
+					sins = ["sloth", "pride", "gluttony", "wrath"]
+				await _phone(dev, sins)
+				h.s.round_number = 4
+				# the roll of 6, 5, 4 adds 150 to seat 0: 500 against 600 (within 150, not the leader), or 950 against 1000
+				var pts := [350, 600, 400, 300] if why_case == "gap" else [800, 1000, 400, 300]
+				for q in 4:
+					h.s.seats[q].points = pts[q]
+				h._refresh()
+				tap("ready")
+				tap("roll")
+				tap(c[1])
+				await frames()
+				var ah: String = h._armed_hint()
+				var why: String = h.free_reason(c[1])
+				var said: String = h.title.text.replace("\u00a0", " ")   # the no-lone-word rule may bind the last two words
+				var fits: bool = h.hint_lines(ah + " " + why) in [1, 2]
+				var want := ah + " " + why if fits else ah
+				seen["kept" if fits else "left out"] += 1
+				var want_why := "Free: it is the final round." if why_case == "final" else "Free: you are within 150 of the leader."
+				check("038c row 19 %s, %s free (%s), %d points: hint ‘%s’ (%d line(s); reason %s; want ‘%s’, why ‘%s’, free %s, lines %d)" % [dev, c[1], why_case, h.s.seats[0].points, said, h.title.get_line_count(), "kept" if fits else "left out", want, why, str(Rules.free_attack(h.s, 0, c[1])), h.hint_lines(ah + " " + why)],
+					Rules.free_attack(h.s, 0, c[1]) and why == want_why and ah != "" and said == want and h.title.get_line_count() <= 2
+					and (said.ends_with(why) if fits else not said.contains("Free:")))
+	print("038c row 19: free reason kept %d, left out %d" % [seen["kept"], seen["left out"]])
 	TableScreen.fake_device = ""
