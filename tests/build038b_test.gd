@@ -17,6 +17,7 @@ func _initialize() -> void:
 		test_same_wraps,
 		test_lone_words,
 		test_settings_link,
+		test_status_strip,
 	])
 
 
@@ -584,3 +585,45 @@ func test_settings_link() -> void:
 			% [dev, a0.x, a2.x, a0.x + a2.x, a1.x, a1.x - a0.x, a2.x - a1.x, l1.end.x, l2.position.x],
 			absf(a0.x + a2.x - 393.0) < 0.01 and absf(a1.x - 196.5) < 0.01 and absf((a1.x - a0.x) - (a2.x - a1.x)) < 0.01
 			and absf(l1.end.x - l2.position.x) < 0.01 and l2.has_point(Vector2(a2.x, l2.get_center().y)))
+
+
+## Fault 8: a seat's status (Superiority armed on its own turn, Slowed, 1 die out) is on a framed strip, the words inside
+## its rim on one or two lines, on the four phones.
+func test_status_strip() -> void:
+	for dev in PHONES:
+		await _phone(dev, ["pride", "wrath", "gluttony", "envy"])
+		h.s.round_number = 4
+		h.s.seats[0].armed = true
+		h.s.seats[2].lethargic = true
+		Rules._take_die(h.s, 3, 1, 1, "charm")
+		h._refresh()
+		tap("ready")
+		await frames()
+		var want := {"Superiority armed": false, "Slowed": false, "1 die out": false}
+		var bad := []
+		for b in h.find_children("*", "PanelContainer", true, false):
+			if not b.has_meta("status_box") or not b.is_visible_in_tree():
+				continue
+			var w: String = str(b.get_meta("badge"))
+			var l: Label = b.get_meta("label")
+			var br: Rect2 = b.get_global_rect().grow(-h.px(h.STRIP_RIM))
+			var iw: float = _widest_line(l)
+			var lr: Rect2 = Rect2(l.get_global_rect().position + Vector2((l.size.x - iw) / 2.0, 0), Vector2(iw, l.size.y))
+			if want.has(w):
+				want[w] = true
+			if not br.grow(0.5).encloses(Rect2(lr.position.x, br.position.y, lr.size.x, br.size.y)) or l.get_line_count() > 2:
+				bad.append("%s (%s in %s, %d lines)" % [w, str(lr), str(br), l.get_line_count()])
+		check("038b status strip %s: framed %s, words inside the rim (%s)" % [dev, str(want), str(bad)], not want.values().has(false) and bad.is_empty())
+	TableScreen.fake_device = ""
+
+
+## The widest line a label draws (pixels), as its own wrap breaks it.
+func _widest_line(l: Label) -> float:
+	var tp := TextParagraph.new()
+	tp.add_string(l.text, l.get_theme_font("font"), l.get_theme_font_size("font_size"))
+	tp.width = l.size.x if l.autowrap_mode != TextServer.AUTOWRAP_OFF else -1.0
+	tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	var w := 0.0
+	for n in tp.get_line_count():
+		w = maxf(w, tp.get_line_size(n).x)
+	return w

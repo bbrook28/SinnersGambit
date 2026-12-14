@@ -6757,6 +6757,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	var words := ""
 	var col := BONE
 	var other_armed: bool = not act.is_empty() and not (act.key == "spark" and act.by == i)
+	var status := false   # 0.38.0b fault 8: the seat's status (Superiority armed, Slowed, 1 die out), framed
 	if p.sin == "wrath" and not p.cpu and i != s.turn and not info.get("choose", false) and not other_armed:   # Stage 13b: a CPU Wrath does not Spark out of turn (Stage 13c)
 		var why := Rules.block(s, "spark", {"by": i})
 		var armed_here: bool = not act.is_empty() and act.key == "spark" and act.by == i
@@ -6822,6 +6823,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		col = DANGER if is_loss(words) else BONE
 	else:
 		words = _status(i)
+		status = words != "" and s.winner != i and not p.purgatory
 		if s.winner == i:
 			col = GOLD
 		elif i == focus:
@@ -6841,13 +6843,18 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			col = DANGER
 		elif _lent(i) > 0 and not p.armed:
 			col = BORROWED
-	# the kit: what firing would do on wood in a rim of the targetable color; "P2 is choosing" on plain
-	# wood; every other strip is words only
+	# the kit: what firing would do on wood in a rim of the targetable color; a seat's status (0.38.0b fault 8: "Slowed"
+	# and "Superiority armed" floated as plain words under the plate) on the same wood in a rim of its words' color, as
+	# the "Your turn" ribbon; "P2 is choosing" on plain wood; every other strip is words only
 	var room_pt: float = sz.x - 8.0
 	var chooses := false
+	if status and words != "" and frame.a == 0:
+		frame = col
 	if frame.a > 0:
 		Kit.panel(box, "inset_wood", Vector2(px(STRIP_RIM), 0), frame, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 		room_pt = sz.x - 2.0 * STRIP_RIM
+		if status:
+			box.set_meta("status_box", true)
 	elif info.get("choose", false) and (words.ends_with(" is choosing") or words == "You are choosing"):
 		box.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(3), 0)))
 		box.set_meta("piece", "inset_wood")
