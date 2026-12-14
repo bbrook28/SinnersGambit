@@ -181,6 +181,35 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 139. Text written for Ben to publish or send as his own (store text, docs, posts) follows the human-writing skill and its scanner. (/home/user/My-Website/CLAUDE.md, "Writing")
 140. Portrait only (Ben, 2026-11-29): no landscape layout, capture or test; the sizes are the 11 portrait ones in docs/layout-v2.md (iPhones, iPad portrait and its half and third windows, iPhone Duo folded and unfolded). (docs/layout-v2.md, "Portrait only") Supported sizes (Ben, 2026-11-29): 393 x 852, 402 x 874 and 440 x 956 only; every other size, the iPhone SE (375 x 667) included, is out of the tests and captures.
 
+## Screen quality (from the 0.38.0 screen audit, 2026-12-14; how to meet them: docs/screen-checklist.md)
+
+141. Every ability use and every state change shows a line on screen that says who did what to whom and how much (a failed Hubris, a Glance copy, a Purgatory fall and escape, a Spark on someone else's turn included). (build/main_screen/audit038/AUDIT_038.md rows 1, 5, 6, 15)
+142. "You" is the player whose turn it is; other seats are "Player N" in sentences and "PN" on plates, tags and buttons; a Sin's name never stands for a seat. (AUDIT_038 rows 6, 17)
+143. One name per ability: the full name on cards and sheets, the short name on buttons, and no other forms. (AUDIT_038 row 17)
+144. The score panel's columns keep one meaning before and after the roll; THIS TURN itemizes every ability gain or cost, and the shown numbers add up. (AUDIT_038 row 4)
+145. The dice shown are the dice rolled: a tray's places match "Roll N dice", a lent die leaves the lender's tray and seat, a borrowed or copied die shows in the borrower's. (AUDIT_038 rows 2, 3, 5)
+146. One status-tag component for every seat status; its owner is named when it is not on the owner's seat; no bare floating text; a status never looks like a button. (AUDIT_038 rows 13, 22)
+147. An armed label is drawn at full strength; a disabled control shows its reason. (AUDIT_038 row 11)
+148. The message bar grows to fit its lines; no line touches a rim. (AUDIT_038 row 18)
+149. An open sheet or card covers or dims everything under it. (AUDIT_038 row 14)
+150. No empty band over 120 pt in a panel or between the seat row and the board unless the design calls for it and the handoff says so; panels fit their content. (AUDIT_038 rows 10, 30)
+151. Buttons in a pair or row are the same size and line up. (AUDIT_038 row 31)
+152. Every hint and result is a whole sentence with a verb; a cost is labelled as a cost, never confusable with an effect. (AUDIT_038 row 16)
+153. No placeholder words or values in a release build ("Later", "TODO", "–" for a missing value, test times). (AUDIT_038 rows 9, 20)
+154. Curly apostrophes and quotes; Cinzel numbers never read as letters. (AUDIT_038 rows 29, 33)
+155. No picture is drawn larger than its own pixels on any phone. (AUDIT_038 row 23)
+156. Nothing important in a picture is cut by the screen edge, a frame or another element; art never covers the title. (AUDIT_038 rows 23, 25)
+157. A state that replaces a Sin's portrait has its own version for each Sin. (AUDIT_038 row 8)
+158. One frame per kind of window, with clean edges at 3x; one texture for each kind of panel. (AUDIT_038 rows 24, 28)
+159. Test: the strings lint passes (banned forms, placeholders, straight apostrophes, verbless lines) over every shown string and game/sins.gd. (docs/screen-checklist.md section 5)
+160. Test: every ability and state change ends with a non-empty line, and every THIS TURN breakdown adds up. (docs/screen-checklist.md section 5)
+161. Test: no Label is shown on the table outside the tag, plate, bar, button or card components. (docs/screen-checklist.md section 5)
+162. Test: armed labels at alpha 1.0; every disabled control has a reason. (docs/screen-checklist.md section 5)
+163. Test: no visible table node shows through an open sheet or card. (docs/screen-checklist.md section 5)
+164. Test: every TextureRect is drawn at or under its texture's size on the largest phone. (docs/screen-checklist.md section 5)
+165. The sweep covers every screen and state in docs/screen-checklist.md section 6, with no byte-identical shots unless listed, and each shot's json lists only what is on screen; a new screen or state is added to the shot list in the stage that builds it. (AUDIT_038, "Not covered")
+166. Every stage that changes what the player sees ends its handoff with the checklist table (pass / fail / not checked, with the crop or test), the state sheet and the string table; chat's review uses the whole checklist on all four phones at 1:1; one real full match is played before a TestFlight push. (docs/screen-checklist.md sections 1, 2, 7)
+
 ## Supported sizes (Ben, 2026-11-29)
 
 Everything must be right at three sizes: 393 x 852 (`iphone`), 402 x 874 (`iphone17`) and 440 x 956 (`iphone_max`); `TableScreen.SUPPORTED`. The tests and captures run at these three only, and the default test screen is the 393 x 852 shape (`tests/table_test.gd`, `TALL`).

@@ -48,6 +48,8 @@ The work now. Why: `docs/fun-brief.md`. Rules, approved: `docs/step1-rules.md` (
 - Commit locally; push only when Ben says (the repo is public). Never commit `project.godot`.
 - Never grade your own visual work: send evidence (screenshots at device size, clips) without a verdict. Nothing is done without evidence.
 - The UI does all the work: every rule the player meets is shown and explained on screen.
+- Anything the player sees or reads follows `docs/screen-checklist.md` (standing requirements 141 to 166, from the 0.38.0 screen audit): a state sheet before building (each state's line, number, seat tag, buttons and art), one naming rule ("you" for the player whose turn it is, Player N / PN, one name per ability), one status-tag style, a line and an itemized number for every ability and state, no placeholder words, art never upscaled or cut. A stage's handoff ends with the checklist table, the state sheet and the string table.
+- A sweep covers every screen and state in `docs/screen-checklist.md` section 6 on all four phones, every shot looked at in 1:1 crops (never from a contact sheet); a new screen or state joins the audit tool's shot list in the stage that builds it. One real full match before a TestFlight push.
 
 ## About Ben
 Game/level designer, expert in UE5/Blueprint/combat design. Reads code; Claude writes it, Ben reviews. Judges feel himself.
