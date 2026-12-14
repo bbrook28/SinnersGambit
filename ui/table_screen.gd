@@ -8382,7 +8382,11 @@ func _band_cancel_w() -> float:
 func _armed_title(k: String) -> String:
 	var cost: int = 0 if act.key == "grasp" else Rules.cost_now(s, act.by, act.key)
 	var t: String = Sins.ability_name(k).to_upper()
-	if cost > 0 and not ["feast", "superiority", "drip"].has(k):
+	# the confirm cards (Feast, Superiority, Slow Drip) say the price on their gold button ("Superiority: free"), so
+	# their label is the name alone (0.38.0b fault 9: "SUPERIORITY · FREE" sat over "Superiority: free")
+	if ["feast", "superiority", "drip"].has(k):
+		return t
+	if cost > 0:
 		t += " · %d" % cost
 	elif Rules.free_attack(s, act.by, act.key):
 		t += " · FREE"

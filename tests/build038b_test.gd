@@ -18,6 +18,7 @@ func _initialize() -> void:
 		test_lone_words,
 		test_settings_link,
 		test_status_strip,
+		test_confirm_label,
 	])
 
 
@@ -627,3 +628,45 @@ func _widest_line(l: Label) -> float:
 	for n in tp.get_line_count():
 		w = maxf(w, tp.get_line_size(n).x)
 	return w
+
+
+## Fault 9: Superiority's confirm card, free and paid: its label line is the ability's name alone, and the gold button
+## states the price once ("Superiority: free" / "Superiority: −20"); the same for Feast. On the four phones.
+func test_confirm_label() -> void:
+	for dev in PHONES:
+		for free in [true, false]:
+			await _phone(dev, ["pride", "wrath", "gluttony", "envy"])
+			h.s.round_number = 4
+			h._refresh()
+			tap("ready")
+			tap("roll")
+			h.s.seats[1].points = h.s.seats[0].points + (100 if free else 400)   # within 150 of the leader: free
+			h._refresh()
+			var is_free: bool = Rules.free_attack(h.s, 0, "superiority")
+			tap("superiority")
+			await frames()
+			var said: Array = _card_labels()
+			var btn_t: String = h.btn.confirm.text if h.btn.has("confirm") else "-"
+			check("038b confirm label %s, Superiority %s: label %s, button '%s'" % [dev, "free" if free else "paid", str(said), btn_t],
+				is_free == free and said.has("SUPERIORITY") and not said.any(func(x): return x.contains("·")) and btn_t.to_lower().contains("free" if free else "−"))
+		await _phone(dev, ["gluttony", "wrath", "lust", "pride"], [6, 5, 4, 2, 1])
+		h.s.round_number = 4
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		tap("feast")
+		await frames()
+		var fs: Array = _card_labels()
+		check("038b confirm label %s, Feast: label %s" % [dev, str(fs)], fs.has("FEAST") and not fs.any(func(x): return x.contains("·")))
+	TableScreen.fake_device = ""
+
+
+## The Cinzel words on the band cards (their label lines).
+func _card_labels() -> Array:
+	var out := []
+	for c in h.card_layer.get_children():
+		if c.has_meta("band_card"):
+			for l in c.find_children("*", "Label", true, false):
+				if l.is_visible_in_tree() and l.text == l.text.to_upper() and l.text.strip_edges() != "":
+					out.append(l.text)
+	return out
