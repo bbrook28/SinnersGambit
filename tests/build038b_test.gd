@@ -195,12 +195,16 @@ func test_feast_tag() -> void:
 	TableScreen.fake_device = ""
 
 
-## Fault 4: a labeled dashed slot's words (FROM P2, FROM YOU, NEW) stand inside the box with clear room: 4 points or
-## more each side and 2 or more above and below, the box inside the felt's panel and clear of every other place on the
-## row; at 3 to 9 dice with one or two dice lent in, and after a die bought, on every phone.
+## Fault 4 and Ben's card after it: a labeled dashed slot's words (FROM P2, FROM YOU, NEW, or just P2 / YOU in a crowded
+## row) stand inside the box with clear room (4 points or more each side, 2 or more above and below), the box inside
+## the felt's panel and clear of every other place; the dice keep the row's size (shrinking only where a one-line word
+## is wider than a die: YOU or NEW at nine places); FROM over Pn only where its box is no taller than a die, and a
+## crowded Pn slot no bigger than a die. 3 to 9 places, one or two dice lent in, FROM YOU in a CPU match, NEW after a
+## die bought, on every phone.
 func test_from_slot() -> void:
 	for dev in PHONES:
-		for c in [[3, 1, false], [5, 1, false], [5, 2, false], [9, 2, false], [3, 1, true], [6, 1, true]]:
+		for c in [[3, 1, false], [4, 1, false], [5, 1, false], [5, 2, false], [6, 1, false], [6, 2, false], [7, 1, false], [7, 2, false],
+				[8, 1, false], [8, 2, false], [9, 1, false], [9, 2, false], [3, 1, true], [6, 1, true], [9, 1, true], [9, 2, true]]:
 			await _phone(dev)
 			if c[2]:
 				h.start_cpu_match([1])   # one person, in seat 2: a die lent from them reads FROM YOU
@@ -213,20 +217,22 @@ func test_from_slot() -> void:
 				tap("ready")
 			h._refresh()
 			await frames()
-			_slots_ok("%s %d dice, %d lent%s" % [dev, c[0], c[1], " from the person" if c[2] else ""], c[1])
-		# a die bought after the roll: its NEW slot
-		await _phone(dev)
-		h.s.seats[0].points = 400
-		h.s.round_number = 4
-		tap("ready")
-		tap("roll")
-		tap("buy")
-		await frames()
-		_slots_ok("%s after a die bought" % dev, 1)
+			_slots_ok("%s %d places, %d lent%s" % [dev, c[0], c[1], " (one from the person)" if c[2] else ""], c[1], c[0])
+		# a die bought after the roll: its NEW slot, in a short row and at nine places
+		for n in [3, 8]:
+			await _phone(dev, ["wrath", "lust", "gluttony", "pride"], [6, 5, 4, 3, 2, 1, 6, 5].slice(0, n))
+			h.s.seats[0].dice = n
+			h.s.seats[0].points = 400
+			h.s.round_number = 4
+			tap("ready")
+			tap("roll")
+			tap("buy")
+			await frames()
+			_slots_ok("%s %d places after a die bought" % [dev, n + 1], 1, n + 1)
 	TableScreen.fake_device = ""
 
 
-func _slots_ok(what: String, want: int) -> void:
+func _slots_ok(what: String, want: int, count: int) -> void:
 	var row: Array = h.view_root.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("dice_row") and n.is_visible_in_tree())
 	if row.size() != 1:
 		check("038b slot %s: the felt's row (%d)" % [what, row.size()], false)
@@ -264,4 +270,33 @@ func _slots_ok(what: String, want: int) -> void:
 			if absf(o.get_global_rect().end.y - foot) > 1.0 and absf(o.get_global_rect().get_center().y - places[0].get_global_rect().get_center().y) > 1.0:
 				bad.append("places on neither one foot nor one line")
 				break
-	check("038b slot %s: %s, each clear inside its box (%s)" % [what, str(words), str(bad)], words.size() == want and bad.is_empty())
+	# the dice keep the row's size: what count places get with 6 apart (8 at five or fewer), less only where a one-line
+	# word is wider than such a die
+	var room: float = h.lay.t_dice.size.x
+	var plain: float = h.lay.die if count <= 5 else minf(h.lay.die, floorf((room - (count - 1) * 6.0) / float(count)))
+	var wide := false
+	for sl in slots:
+		var lab2: Label = sl.get_child(sl.get_child_count() - 1) if sl.get_child_count() > 0 and sl.get_child(sl.get_child_count() - 1) is Label else null
+		if lab2 != null and not "\n" in lab2.text and h._cinzel_w(lab2.text, 13) / h.pt_k + 8.0 > plain:
+			wide = true
+	var die_w := 0.0
+	var die_px := 0.0
+	for o in places:
+		if not o.has_meta("ghost"):
+			die_w = o.size.x / h.pt_k
+			die_px = o.size.x
+	if places.size() != count:
+		bad.append("%d places (want %d)" % [places.size(), count])
+	if die_w > 0.0 and not wide and die_px < roundf(plain * h.pt_k) - 0.5:
+		bad.append("dice %.1f pt, the row's size %.0f" % [die_w, plain])
+	if die_w > 0.0 and wide and die_w < plain - 3.0:
+		bad.append("dice %.1f pt, more than 3 under the row's %.0f for a wide word" % [die_w, plain])
+	for sl in slots:
+		var lab3: Label = sl.get_child(sl.get_child_count() - 1) if sl.get_child_count() > 0 and sl.get_child(sl.get_child_count() - 1) is Label else null
+		if lab3 == null or die_w <= 0.0:
+			continue
+		if "\n" in lab3.text and sl.size.y > die_px + 0.5:
+			bad.append("%s taller than a die" % lab3.text.replace("\n", "/"))
+		if lab3.text.begins_with("P") and not "\n" in lab3.text and sl.size.x > die_px + 0.5:
+			bad.append("%s wider than a die" % lab3.text)
+	check("038b slot %s: %s, dice %.1f pt (row %.0f), each clear inside its box (%s)" % [what, str(words), die_w, plain, str(bad)], words.size() == want and bad.is_empty())

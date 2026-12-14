@@ -7078,14 +7078,24 @@ func _table_v2(i: int) -> Control:
 	var dpt: float = lay.die
 	# 0.38.0b: a labeled slot (NEW, FROM Pn) is as wide as its words need with SLOT_PAD each side (_slot_form), so the
 	# row is sized with those widths, not count dice
-	var slot_words: Array = []
-	for k in p.bought:
-		slot_words.append("NEW")
-	for o in incoming:
-		slot_words.append("FROM\n%s" % tag_to(o).to_upper())
 	if count > 5:
 		gpt = 6.0
 		dpt = minf(dpt, floorf((room - (count - 1) * gpt) / float(count)))
+	# 0.38.0b (Ben's card after fault 4): the dice keep the row's size and the words give way. FROM over Pn only where
+	# it fits at the die's height or less and the row still fits; else the slot says just Pn (or YOU). The gaps give
+	# way first (to SLOT_GAP_MIN); the dice only where a word is wider than a die (YOU or NEW at nine places)
+	var long_words: Array = incoming.map(func(o): return "FROM\n%s" % tag_to(o).to_upper())
+	var news: Array = []
+	for k in p.bought:
+		news.append("NEW")
+	var long_ok: bool = true
+	for w in long_words:
+		long_ok = long_ok and _slot_form(w, dpt).y <= dpt
+	long_ok = long_ok and _row_pt(count, dpt, SLOT_GAP_MIN, news + long_words) <= room + 0.01
+	var from_words: Array = long_words if long_ok else incoming.map(func(o): return tag_to(o).to_upper())
+	var slot_words: Array = news + from_words
+	while not slot_words.is_empty() and gpt > SLOT_GAP_MIN and _row_pt(count, dpt, gpt, slot_words) > room + 0.01:
+		gpt -= 1.0
 	while dpt > 12.0 and _row_pt(count, dpt, gpt, slot_words) > room + 0.01:
 		dpt -= 1.0
 	if _row_pt(count, dpt, gpt, slot_words) > room + 0.01:
@@ -7181,8 +7191,9 @@ func _table_v2(i: int) -> Control:
 		var bd := _die(-1, d)
 		bd.set_meta("bought", true)   # a bought die's slot: the first open one after the dice (where the buy flies to)
 		flow.add_child(bd)
-	for o in incoming:
-		var dd := _die(-1, d, "FROM\n%s" % tag_to(o).to_upper())   # FROM YOU: the person's die on a CPU's row (Stage 13b)
+	for k in incoming.size():
+		var o: int = incoming[k]
+		var dd := _die(-1, d, from_words[k])   # FROM YOU: the person's die on a CPU's row (Stage 13b); just YOU when crowded
 		dd.set_meta("arriving", o)
 		flow.add_child(dd)
 	for dd in flow.get_children():
@@ -7370,13 +7381,18 @@ func _ink_span(font: Font, txt: String, size_px: int) -> Vector3:
 ## 0.38.0b: a labeled dashed slot's size in points at a die of dpt points, [width, height]: its words as given (FROM
 ## over Pn, NEW) at 13, the type's floor, with SLOT_PAD clear each side and SLOT_PAD_Y above and below; as wide and as
 ## tall as the die, or as the words need where that is more (only in a row of eight or more places).
+## A one-line word (NEW, or Pn / YOU in a crowded row) keeps SLOT_PAD_ONE each side, so a seat's tag fits a die of 25,
+## the die at nine places (Ben's card: the crowded slot no bigger than a die).
 const SLOT_PAD := 5.0
+const SLOT_PAD_ONE := 4.0
 const SLOT_PAD_Y := 3.0
+const SLOT_GAP_MIN := 4.0
 func _slot_form(label: String, dpt: float) -> Vector2:
 	var w := 0.0
 	for ln in label.split("\n"):
 		w = maxf(w, _cinzel_w(ln, 13) / pt_k)
-	return Vector2(maxf(dpt, ceilf(w + 2.0 * SLOT_PAD)), maxf(dpt, ceilf(_slot_lines_h(label) + 2.0 * SLOT_PAD_Y)))
+	var pad: float = SLOT_PAD if "\n" in label else SLOT_PAD_ONE
+	return Vector2(maxf(dpt, ceilf(w + 2.0 * pad)), maxf(dpt, ceilf(_slot_lines_h(label) + 2.0 * SLOT_PAD_Y)))
 
 
 ## The height in points of a slot's words at 13 (as _cinzel_label draws them, line height trimmed).
@@ -7405,12 +7421,16 @@ func _die_v2(face: int, d: int, label: String) -> Control:
 	if face == -1 and label != "":
 		# 0.38.0b: the words fit inside the dashed box with SLOT_PAD clear each side: the box widens where they need it
 		# (the 0.38.0 recheck: FROM P2 and FROM YOU at 13, the type's floor, ran into the box's sides)
-		var form: Vector2 = _slot_form(label, d / pt_k)
-		pc.custom_minimum_size = Vector2(maxf(d, ceilf(form.x * pt_k)), maxf(d, ceilf(form.y * pt_k)))
+		# counted in pixels (a seat's tag at nine places is 24.8 points of a 25-point die: no pixel to spare)
+		var ink := 0.0
+		for ln in label.split("\n"):
+			ink = maxf(ink, _cinzel_w(ln, 13))
+		var pad: float = SLOT_PAD if "\n" in label else SLOT_PAD_ONE
+		pc.custom_minimum_size = Vector2(maxf(d, ceilf(ink + 2.0 * pad * pt_k)), maxf(d, ceilf((_slot_lines_h(label) + 2.0 * SLOT_PAD_Y) * pt_k)))
 	pc.size = pc.custom_minimum_size
 	if face == -1:
 		pc.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-		var arriving: bool = label.begins_with("FROM")
+		var arriving: bool = label != "NEW"   # FROM Pn, or just Pn / YOU in a crowded row
 		var dash := _Dashed.new()
 		dash.color = MUTED   # FROM Pn is orange only until its die forms (_move; Ben, Stage 7e A4)
 		dash.radius = px(radius)
