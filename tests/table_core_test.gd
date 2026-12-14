@@ -694,7 +694,7 @@ func test_abilities() -> void:
 	tap("target1")
 	check("Voracious Bite: 20 paid, 20 stolen", h.panels[0].points.text == "520" and h.panels[1].points.text == "80" and h.event.contains("used Voracious Bite on Player 2: stole 20"))
 	check("once a turn: the row says used this turn; the change is on Player 2's window and the line says what it cost (%s)" % h.flash_line, not can_tap("bite") and words("bite") == "Voracious Bite · Used this turn"
-		and h.flash.get(1, "") == "−20" and h.flash_line == "Stole 20 from Player 2. It cost 20.")
+		and h.flash.get(1, "") == "−20" and h.flash_line == "Stole 20 from Player 2. It cost you 20.")
 
 	# Superiority, then Lethargic Aura into it
 	await screen([4, 4, 4], 1, false, ["pride", "sloth", "wrath", "envy"])
@@ -798,7 +798,7 @@ func test_abilities() -> void:
 		and words("target1") == "Borrow a die" and row_words(1) == "Lend you a die" and h.title.text == "Tap a player: they lend you a die for your next turn." and not h.btn.has("pass"))
 	tap("target2")
 	check("Charm: 30 paid, Player 3 lends Lust a die for her next turn (%s / %s)" % [h.event, h.flash_line], h.panels[0].points.text == str(240 - 30) and h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2
-		and h.event.contains("used Charm on Player 3, who lends a die for their next turn.") and h.flash_line == "Player 3 lends you a die for your next turn. It cost 30." and can_tap("pass"))
+		and h.event.contains("used Charm on Player 3, who lends a die for their next turn.") and h.flash_line == "Player 3 lends you a die for your next turn. It cost you 30." and can_tap("pass"))
 	check("once a turn: Charm's token says used this turn", not can_tap("charm") and words("charm") == "Charm · Used this turn")
 	tap("pass")
 	turns(3)

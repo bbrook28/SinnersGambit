@@ -5,6 +5,7 @@
 extends "res://tests/table_base.gd"
 
 const PHONES := ["iphone", "iphone_max", "iphone17", "iphone15_max"]
+const Sins = preload("res://game/sins.gd")
 
 
 func _initialize() -> void:
@@ -22,6 +23,7 @@ func _initialize() -> void:
 		test_frame_clear,
 		test_chooses_one_line,
 		test_loan_tag_gap,
+		test_paid_cost,
 	])
 
 
@@ -766,4 +768,44 @@ func test_loan_tag_gap() -> void:
 				gaps.append(snappedf((t.get_global_rect().position.y - face_foot) / h.pt_k, 0.1))
 			check("038b loan tag gap %s, %d dice: %s pt between the face and the tag (at least %.0f)" % [dev, n, str(gaps), h.LOAN_TAG_GAP],
 				not gaps.is_empty() and gaps.all(func(g): return g >= h.LOAN_TAG_GAP - 0.4))
+	TableScreen.fake_device = ""
+
+
+## Fault 10: a paid ability's line says who paid: "It cost you N." on a person's turn, "It cost Player 1 N." on a
+## CPU's, and the hint stays within two lines with Superiority's words added (Aura on an armed Pride drops the cost,
+## Stage 12h), on the four phones. The line is the game's own (paid_line), shown in the hint as the game shows it.
+func test_paid_cost() -> void:
+	var rs := {
+		"strike": {"target": 3, "choice": "pay", "paid": 50},
+		"deal": {"target": 3, "choice": "pay", "paid": 50},
+		"whisper": {"target": 3, "gave": 1, "got": 6, "paid": 50},
+		"charm": {"target": 3},
+		"glance": {"target": 3, "face": 6},
+		"bite": {"target": 3, "stolen": 50},
+		"aura": {"target": 3, "gross": 10},
+	}
+	for dev in PHONES:
+		for cpu in [false, true]:
+			await _phone(dev, ["pride", "sloth", "wrath", "envy"], [4, 4, 4])
+			tap("ready")
+			tap("roll")
+			await frames()
+			h.s.seats[0].cpu = cpu
+			for k in rs:
+				for sup in [[], [3]]:
+					var r: Dictionary = rs[k].duplicate()
+					r["by"] = 0
+					r["superiority"] = sup
+					var line: String = h.paid_line(r, k, k)
+					var n: int = int(r.paid) if k == "whisper" else Sins.cost(h.s.cfg, k)
+					var want: String = "It cost %s %d." % ["Player 1" if cpu else "you", n]
+					var bare: bool = (k == "aura" and not sup.is_empty()) or n == 0 or (k != "whisper" and h.hint_lines(h.result_line(r, k) + " " + want) > 2)
+					h.flash_line = line
+					h._refresh()
+					await frames()
+					var lines: int = h.title.get_line_count()
+					if lines > 2:   # a line with no cost on it over two lines is not this fault's: logged for the handoff
+						print("NOTE 038c hint over two lines, no cost on it: %s, %s, %s: '%s' (%d)" % [dev, "CPU" if cpu else "person", k, line, lines])
+					check("038c paid cost %s, %s, %s%s: '%s' (%d line(s))" % [dev, "CPU" if cpu else "person", k, " + Superiority" if not sup.is_empty() else "", line, lines],
+						(line.contains(want) if not bare else not line.contains("It cost")) and not line.contains("It cost %d" % n) and (lines <= 2 or not line.contains("It cost")))
 	TableScreen.fake_device = ""

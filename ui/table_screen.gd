@@ -2501,13 +2501,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		_news(i, news_hit(by, k, r, i, str(flash[i])))
 	for i in keep_flash:
 		flash[i] = keep_flash[i] if not flash.has(i) else str(flash[i]) + " · " + str(keep_flash[i])
-	var line: String = result_line(r, k) if not r.is_empty() else event
-	# Stage 12h (Ben's card after 12g, "Drop 'It cost 30.' (Rec.)"): Aura on an armed Pride names its gain and what
-	# Superiority took, and with the cost it ran to three lines in the hint's strip; the ledger keeps the cost. Of every
-	# paid ability's line with Superiority, only this one was over two lines (scratch/stage12h/hint_lines.gd).
-	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
-	if not r.is_empty() and Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
-		line += " It cost %d." % Sins.cost(s.cfg, key)
+	var line: String = paid_line(r, k, key) if not r.is_empty() else event
 	if by != s.turn and k == "spark" and not r.is_empty():
 		# Stage 13d (Ben's card after 13c, "Reword (Recommended)"): a Spark out of turn names who rerolled what, "Player 2
 		# rerolled your 6: it came up 4." (between CPUs "... Player 1's 6 ..."); a person's own the same way (chat's call,
@@ -2527,6 +2521,41 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 	elif ((k == "strike" or k == "deal") and r.get("choice", "") == "die") or k == "charm":
 		flies.append({"from": "seat%d" % r.target, "to": "arrive%d" % r.target if by == s.turn else "seat%d" % by, "face": 0})
 	_refresh()
+
+
+## The hint's line after an ability: result_line and, for a paid Tier 2 ability, who paid what (paid_cost). key is the
+## ability used, k the one whose result it is (a Grasp copy's).
+func paid_line(r: Dictionary, k: String, key: String) -> String:
+	var line: String = result_line(r, k)
+	# Stage 12h (Ben's card after 12g, "Drop 'It cost 30.' (Rec.)"): Aura on an armed Pride names its gain and what
+	# Superiority took, and with the cost it ran to three lines in the hint's strip; the ledger keeps the cost. Of every
+	# paid ability's line with Superiority, only this one was over two lines (scratch/stage12h/hint_lines.gd).
+	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
+	if Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
+		var with_cost: String = line + paid_cost(int(r.get("by", s.turn)), Sins.cost(s.cfg, key))
+		# 0.38.0c fault 10: naming who paid made a CPU's Charm on an armed Pride three lines; as Stage 12h did for Aura,
+		# the cost gives way where it would take the hint past two lines (the ledger keeps it)
+		line = with_cost if hint_lines(with_cost) <= 2 else line
+	return line
+
+
+## How many lines the hint's strip breaks words into, by its own wrap rule (_rebreak's figures); 0 before it is laid out.
+func hint_lines(words: String) -> int:
+	if not is_instance_valid(title) or not title.has_meta("wrap_unit") or title.size.x < 2.0:
+		return 0
+	var unit: float = title.get_meta("wrap_unit")
+	var sb: StyleBox = title.get_theme_stylebox("normal")
+	var inner: float = title.size.x - (sb.get_minimum_size().x if sb != null else 0.0)
+	var fs: int = title.get_theme_font_size("font_size")
+	return wrap_lines(words, title.get_theme_font("font"), fs / unit, roundf(inner / unit), false, fs, inner).split("
+").size()
+
+
+## " It cost you 30." on a person's line, " It cost Player 2 30." on a CPU's (0.38.0c fault 10, Ben's words: "Player 3
+## chose to pay 50. It cost 30." left who paid the 30 unsaid). A CPU's line names its seat, as result_line does.
+func paid_cost(by: int, n: int) -> String:
+	var cpu: bool = by >= 0 and by < s.seats.size() and s.seats[by].cpu
+	return " It cost %s %d." % [seat_name(by) if cpu else "you", n]
 
 
 ## The result card's one short line.
@@ -2554,7 +2583,7 @@ func result_line(r: Dictionary, k: String) -> String:
 		"whisper":
 			out = "%s %d for %s %d." % [your.capitalize() if not cpu else your, r.gave, tp if not tyou else "your", r.got]
 			if int(r.get("paid", 0)) > 0:
-				out += " It cost %d." % int(r.paid)
+				out += paid_cost(by, int(r.paid))
 		"charm":
 			out = "%s %s %s a die %s." % [tc, "lend" if tyou else "lends", you, loan_words(int(s.cfg.charm_rounds), mine)]
 		"glance":
