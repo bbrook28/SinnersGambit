@@ -51,5 +51,16 @@ The work now. Why: `docs/fun-brief.md`. Rules, approved: `docs/step1-rules.md` (
 - Anything the player sees or reads follows `docs/screen-checklist.md` (standing requirements 141 to 166, from the 0.38.0 screen audit): a state sheet before building (each state's line, number, seat tag, buttons and art), one naming rule ("you" for the player whose turn it is, Player N / PN, one name per ability), one status-tag style, a line and an itemized number for every ability and state, no placeholder words, art never upscaled or cut. A stage's handoff ends with the checklist table, the state sheet and the string table.
 - A sweep covers every screen and state in `docs/screen-checklist.md` section 6 on all four phones, every shot looked at in 1:1 crops (never from a contact sheet); a new screen or state joins the audit tool's shot list in the stage that builds it. One real full match before a TestFlight push.
 
+## Skills
+- The rule (Ben, 2026-12-14): use the installed skills consistently, not only built-in judgment. Every Claude Code prompt and every chat review names the installed skills it loads, and each review and handoff says which ran.
+- The map:
+  - Mechanics, scoring, "it feels wrong": anthropic-skills:game-design-framework.
+  - Pops, motion, turn feedback: design-skills:interaction-design, vectorlab-ux-skills:motion, vectorlab-ux-skills:transitions.
+  - Any screen review or sweep: ui-design-review:ui-review, design-skills:design-critique, ui-consistency:verifying.
+  - Every shown string: design-skills:ux-writing, design:ux-copy.
+  - Comparing with Balatro, Inscryption and others: ui-design-review:ui-compare (UXKIN isn't connected, so say the comparison is from general knowledge).
+  - Market and launch: game-trend-skills (evaluating-game-ideas, launching-on-zero-budget).
+  - Art: the spritecook skills, in the art session only.
+
 ## About Ben
 Game/level designer, expert in UE5/Blueprint/combat design. Reads code; Claude writes it, Ben reviews. Judges feel himself.
