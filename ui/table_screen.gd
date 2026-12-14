@@ -2578,10 +2578,13 @@ func px(n: float) -> int:
 	return int(round(n * size.x / float(LEVELS[level].u)))
 
 
-## A font's pixel size: on the turn screen rounded up, so no text is ever under its size in points (13, 16) at any scale.
+## A font's pixel size on the turn screen: the nearest pixel to its share of the layout (n x pt_k), so a line wraps
+## where it does on every phone, and never under its size in the phone's real points (13, 16; real_k).
+## 0.38.0b fault 5: it was n x pt_k rounded up, 1.8% over the layout's share at 16 on the iPhone 17 (3.069 a point),
+## so near-full lines wrapped or took the short form there alone. pt_k is real_k or more on every supported phone.
 func fpx(n: float) -> int:
 	if pt_on:
-		return int(ceil(n * pt_k - 0.001))
+		return maxi(int(ceil(n * real_k - 0.001)), int(round(n * pt_k)))
 	return px(n)
 
 
@@ -4927,6 +4930,7 @@ const SEAT_UNDER_WIN := 129.0
 var pt_on := false           # px() is in layout points: the turn screen is being drawn
 var v2_on := false           # this redraw's page is the layout v2 turn screen
 var pt_k := 1.0              # viewport units a layout point (the turn screen)
+var real_k := 1.0            # viewport units a real point of the phone (_frames, _fill_main; fpx's floor)
 var lay := {}                # this redraw's frames (_frames)
 var fx_layer: Control        # the effects layer: the dice's embers, smoke and flares (Stage 8f)
 var token_row: HBoxContainer # the tokens
@@ -5253,7 +5257,7 @@ func screen_points(full: Vector2) -> Vector2:
 func _frames() -> Dictionary:
 	var full: Vector2 = size + Vector2(safe_l + safe_r, safe_t + safe_b)
 	var pts := screen_points(full)
-	var real_k: float = full.x / pts.x   # viewport units a real point
+	real_k = full.x / pts.x   # viewport units a real point
 	var T: float = safe_t / real_k
 	var B: float = safe_b / real_k
 	var zoom: float = maxf(1.0, minf(pts.x / 393.0, pts.y / 852.0))
@@ -5478,7 +5482,7 @@ func _purg_line_ink() -> Array:
 ## The ink of any of these characters in a label of this font (trimmed as _tight, at size_pt) centered in a row row_pt
 ## tall: [the ink's top from the row's top, its height] in layout points; empty if the font gives no outlines.
 func _text_ink(base: Font, trims: Array, size_pt: float, row_pt: float, chars: String) -> Array:
-	var sz := int(ceil(size_pt * pt_k - 0.001))   # the label's pixel size on the turn screen (fpx with pt_on; _frames runs before pt_on is set)
+	var sz := maxi(int(ceil(size_pt * real_k - 0.001)), int(round(size_pt * pt_k)))   # the label's pixel size on the turn screen (fpx with pt_on; _frames runs before pt_on is set)
 	var f: Font = _tight(base, sz, trims[0], trims[1])   # the label's font (_cinzel_label, _garamond_label)
 	var ts := TextServerManager.get_primary_interface()
 	var tl := TextLine.new()
@@ -8667,7 +8671,83 @@ func _centered(l: Label) -> Label:
 func _pb_text(words: String, col := BONE) -> Label:
 	var l := _garamond_label(words, 16, col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return _wrap_even(l)
+
+
+## 0.38.0b faults 5 and 6: a wrapped label whose lines are decided in layout points, the same on every phone, with no
+## lone word left on its last line. Each time its width changes the words are broken at the iPhone's scale
+## (WRAP_REF_K pixels a point) in WRAP_MARGIN of the width, so a phone whose type is a pixel larger for its scale (the
+## iPhone 17, the Max) breaks where the iPhone does; then, if the last line is under WRAP_LONE of the longest, words
+## come down to it: the widest room a step under that keeps the line count and gives the last line that share. The breaks are newlines in the text; autowrap stays
+## on as the guard. A text set again by its maker is taken as the new words. U+00A0 (no_widow) never breaks.
+const WRAP_REF_K := 3.0
+const WRAP_MARGIN := 0.98
+const WRAP_LONE := 0.34
+func _wrap_even(l: Label) -> Label:
+	l.set_meta("wrap_unit", pt_k if pt_on else size.x / float(LEVELS[level].u))   # pixels a point where it is made (as px)
+	l.set_meta("wrap_words", l.text)
+	l.set_meta("wrap_out", l.text)
+	l.resized.connect(_rebreak.bind(l))
 	return l
+
+
+func _rebreak(l: Label) -> void:
+	if not is_instance_valid(l) or l.size.x < 2.0:
+		return
+	if l.text != str(l.get_meta("wrap_out")):
+		l.set_meta("wrap_words", l.text)   # set again by its maker
+	var unit: float = l.get_meta("wrap_unit")
+	# the width in whole points: a label's pixels round its width by up to half a pixel, a few tenths of a point
+	var out: String = wrap_lines(str(l.get_meta("wrap_words")), l.get_theme_font("font"), l.get_theme_font_size("font_size") / unit, roundf(l.size.x / unit))
+	l.set_meta("wrap_out", out)
+	if out != l.text:
+		l.text = out
+
+
+## The words broken into lines for a width of wpt points at size_pt, as _wrap_even decides them (see there).
+static func wrap_lines(words: String, f: Font, size_pt: float, wpt: float) -> String:
+	if f == null or wpt <= 0.0:
+		return words
+	var fs: int = maxi(1, int(round(size_pt * WRAP_REF_K)))
+	var room: float = wpt * WRAP_REF_K * WRAP_MARGIN
+	var paras: Array = []
+	for para in words.split("\n"):
+		var lines: Array = _greedy(para, f, fs, room)
+		if lines.size() >= 2:
+			var widest := 0.0
+			for ln in lines:
+				widest = maxf(widest, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+			if f.get_string_size(lines[-1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x < WRAP_LONE * widest:
+				# rebalance: the widest room a little under this one that keeps the count and gives the last line its
+				# share, so only the words it needs come down (the block keeps its width)
+				var r: float = room
+				while r > room * 0.6:
+					r -= room * 0.01
+					var try: Array = _greedy(para, f, fs, r)
+					if try.size() > lines.size():
+						break
+					var wid := 0.0
+					for ln in try:
+						wid = maxf(wid, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+					if f.get_string_size(try[-1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x >= WRAP_LONE * wid:
+						lines = try
+						break
+		paras.append("\n".join(lines))
+	return "\n".join(paras)
+
+
+static func _greedy(para: String, f: Font, fs: int, room: float) -> Array:
+	var lines: Array = []
+	var cur := ""
+	for w in para.split(" ", false):
+		var t: String = w if cur == "" else cur + " " + w
+		if cur != "" and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			lines.append(cur)
+			cur = w
+		else:
+			cur = t
+	lines.append(cur)
+	return lines
 
 
 ## A wrapped label given its width (layout points) where it is made (Stage 10d). A card placed on its own (not in a page's
@@ -9273,7 +9353,9 @@ func _fill_main() -> void:
 	press_slot = ""
 	room.press_clear()
 	var was_k := pt_k
+	var was_real := real_k
 	pt_k = (size.x + safe_l + safe_r) / Room.W   # this fill is in the room's points
+	real_k = (size.x + safe_l + safe_r) / screen_points(size + Vector2(safe_l + safe_r, safe_t + safe_b)).x
 	var tbl: Dictionary = Room.layout(safe_t / pt_k, safe_b / pt_k, (size.y + safe_t + safe_b) / pt_k)
 	var o: Vector2 = Vector2(safe_l, safe_t) / pt_k   # this screen sits inside the safe area
 	var at := func(name: String) -> Rect2:
@@ -9307,6 +9389,7 @@ func _fill_main() -> void:
 	menu_version.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(menu_col, menu_version, at.call("ui_version"))
 	pt_k = was_k
+	real_k = was_real
 	_menu_look()
 
 
@@ -9463,6 +9546,7 @@ func _fill_rules() -> void:
 		col.add_child(row)
 	var words := _garamond_label(HOWTO[rules_i], 20, BONE)
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_wrap_even(words)   # 0.38.0b: the same lines on every phone, no lone last word ("roll.")
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rules_words = words

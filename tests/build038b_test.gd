@@ -14,6 +14,7 @@ func _initialize() -> void:
 		test_leader_plate,
 		test_feast_tag,
 		test_from_slot,
+		test_same_wraps,
 	])
 
 
@@ -300,3 +301,122 @@ func _slots_ok(what: String, want: int, count: int) -> void:
 		if lab3.text.begins_with("P") and not "\n" in lab3.text and sl.size.x > die_px + 0.5:
 			bad.append("%s wider than a die" % lab3.text)
 	check("038b slot %s: %s, dice %.1f pt (row %.0f), each clear inside its box (%s)" % [what, str(words), die_w, plain, str(bad)], words.size() == want and bad.is_empty())
+
+
+## A screen at the phone's own pixels: the main menu first (menu), or setup (as screen(): no deal), with as many seats
+## as the Sins given.
+func _at(dev: String, sins: Array, menu := false) -> void:
+	TableScreen.fake_device = dev
+	var d: Dictionary = TableScreen.DEVICES[dev]
+	if h != null:
+		h.queue_free()
+	if frame != null:
+		frame.queue_free()
+	h = TableScreen.new()
+	h.rng = Faces.new([])
+	h.sins = sins
+	if sins.size() >= 2:
+		h.seats = sins.size()
+	h.menu_first = menu
+	h.size = Vector2(int(d.w * 3.0), int(d.h * 3.0))
+	frame = Control.new()
+	frame.size = h.size
+	root.add_child(frame)
+	frame.add_child(h)
+	await process_frame
+	await process_frame
+
+
+## tools/audit_shots.gd's _mock: round 4, points and last rolls set, seat to play, the dice scripted.
+func _mock(sins: Array, seat: int, faces: Array, dice := [5, 3, 3, 5], more := Callable()) -> void:
+	tap("deal")
+	var pts := [630, 830, 610, 640]
+	var rolls := [[6, 5, 4, 2, 1], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
+	for i in h.s.seats.size():
+		Rules.add_points(h.s, i, pts[i])
+		h.s.seats[i].last_roll = rolls[i].slice(0, dice[i])
+		h.s.seats[i].dice = dice[i]
+		h.s.seats[i].last_score = Rules.score(h.s.cfg, rolls[i].slice(0, dice[i]))
+	h.s.round_number = 4
+	h.s.turn = seat
+	h.s.turn_count = 12 + seat
+	if more.is_valid():
+		more.call()
+	h.s.rng = Faces.new(faces)
+	h._refresh()
+	await frames()
+
+
+## Every visible label's words with the lines they take, sorted: "text [lines]". Not the seats' plates: their PLAYER n
+## or Pn follows the plate's width, which the layout gives the taller phones more of (not a rounding).
+func _wraps(n: Node) -> Array:
+	var out: Array = []
+	for l in n.find_children("*", "Label", true, false):
+		var plate := false
+		var a: Node = l.get_parent()
+		while a != null and a != n:
+			plate = plate or a.has_meta("points")
+			a = a.get_parent()
+		if l.is_visible_in_tree() and l.text.strip_edges() != "" and not plate:
+			out.append("%s [%d]" % [l.text.replace("\n", " / "), l.get_line_count()])
+	out.sort()
+	return out
+
+
+## Fault 5: the same texts take the same words and the same lines on the four phones (the iPhone 17 alone took the
+## short FREE ATTACKS line and other wraps): FREE ATTACKS on Wrath's turn, Charm's card at two players, every How to
+## play page, every Sin's rules sheet, Test notes.
+func test_same_wraps() -> void:
+	var seen := {}   # state -> phone -> the labels
+	for dev in PHONES:
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(["gluttony", "lust", "wrath", "pride"], 2, [6, 6, 5])
+		tap("ready")
+		tap("roll")
+		await frames()
+		seen.get_or_add("free attacks (Wrath's turn)", {})[dev] = _wraps(h.view_root)
+		await _at(dev, ["lust", "pride"])
+		await _mock(["lust", "pride"], 0, [4, 4, 4], [3, 3], func(): h.s.seats[1].last_roll = [6, 4, 2])
+		tap("ready")
+		tap("roll")
+		if can_tap("settle"):
+			tap("settle")
+		tap("charm")
+		await frames()
+		seen.get_or_add("Charm's card, 2 players", {})[dev] = _wraps(h.view_root)
+		tap("menu")
+		tap("menu_rules")
+		await frames()
+		for page in 12:
+			seen.get_or_add("How to play page %d" % (page + 1), {})[dev] = _wraps(h.rules_page)
+			if not can_tap("rules_next"):
+				break
+			tap("rules_next")
+			await frames()
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		tap("pick")
+		await frames()
+		for sn in ["wrath", "greed", "lust", "envy", "pride", "gluttony", "sloth"]:
+			h._on_pick(sn)
+			h._on_pick_rules()
+			await frames()
+			seen.get_or_add("%s's rules sheet" % sn, {})[dev] = _wraps(h.pick_card)
+			h._on_pick_rules_close()
+		await _at(dev, [], true)
+		tap("settings")
+		tap("set_notes")
+		await frames()
+		seen.get_or_add("Test notes", {})[dev] = _wraps(h.notes_card)
+	for state in seen:
+		var ref: Array = seen[state].get("iphone", [])
+		for dev in PHONES:
+			var got: Array = seen[state].get(dev, [])
+			var diff: Array = []
+			for t in got:
+				if not t in ref:
+					diff.append("+" + t)
+			for t in ref:
+				if not t in got:
+					diff.append("-" + t)
+			check("038b same wraps: %s on %s as on the iPhone (%d labels; %s)" % [state, dev, got.size(), str(diff)], not got.is_empty() and diff.is_empty())
+	TableScreen.fake_device = ""
