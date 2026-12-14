@@ -16,6 +16,7 @@ func _initialize() -> void:
 		test_from_slot,
 		test_same_wraps,
 		test_lone_words,
+		test_settings_link,
 	])
 
 
@@ -564,3 +565,22 @@ func test_lone_words() -> void:
 		check("038b the hint after Bite on an armed Superiority on %s names the loss ('%s')" % [dev, h.title.text], "Superiority" in h.title.text)
 		_no_lone("the hint after Bite on an armed Superiority", h.title.get_parent(), dev)
 	TableScreen.fake_device = ""
+
+
+## Fault 7: SETTINGS' link mirrors HOW TO PLAY's about the screen's middle (LAST MATCH centered), so the three links'
+## rules are evenly spaced; its tap area meets LAST MATCH's at the middle of the gap between their words, on every phone.
+func test_settings_link() -> void:
+	var Room = preload("res://ui/room.gd")
+	for dev in PHONES:
+		var d: Dictionary = TableScreen.DEVICES[dev]
+		var u: float = d.w / 393.0
+		var tb: Dictionary = Room.layout(d.t / u, d.b / u, d.h / u)
+		var a0: Vector2 = tb.anchors["link 0"]
+		var a1: Vector2 = tb.anchors["link 1"]
+		var a2: Vector2 = tb.anchors["link 2"]
+		var l1: Rect2 = Room.slot_of(tb, "ui_last_match_log").rect
+		var l2: Rect2 = Room.slot_of(tb, "ui_settings").rect
+		check("038b fault 7 on %s: SETTINGS mirrors HOW TO PLAY (%.2f + %.2f = %.2f, the width 393), LAST MATCH centered (%.2f), the gaps between rules equal (%.2f, %.2f), the tap areas meet (%.2f, %.2f) and SETTINGS' tap area holds its anchor"
+			% [dev, a0.x, a2.x, a0.x + a2.x, a1.x, a1.x - a0.x, a2.x - a1.x, l1.end.x, l2.position.x],
+			absf(a0.x + a2.x - 393.0) < 0.01 and absf(a1.x - 196.5) < 0.01 and absf((a1.x - a0.x) - (a2.x - a1.x)) < 0.01
+			and absf(l1.end.x - l2.position.x) < 0.01 and l2.has_point(Vector2(a2.x, l2.get_center().y)))

@@ -1584,15 +1584,15 @@ func test_room() -> void:
 		"window_lust_front": [360.5, 96, 62, 212.252, 1, "add"], "chandelier": [136.5, 109, 120, 36, 0.8, "mix"], "fx_back": [0, 0, 393, 852, 0.7, "per effect"],
 		"ui_title": [16, 91, 361, 104.72, 1, "mix"],
 		"master": [-89, 170, 546, 546, 0.4, "mix"], "table_top": [0, 572, 393, 280, 0, "mix"], "table_light": [0, 572, 393, 280, 0, "add"],
-		"ui_play_label": [86.5, 708, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 756, 104, 20, 0, "mix"], "ui_last_match_label": [144.5, 756, 104, 20, 0, "mix"], "ui_settings_label": [283.225, 756, 104, 20, 0, "mix"],
+		"ui_play_label": [86.5, 708, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 756, 104, 20, 0, "mix"], "ui_last_match_label": [144.5, 756, 104, 20, 0, "mix"], "ui_settings_label": [276.55, 756, 104, 20, 0, "mix"],
 		"candle_left_body": [18.651, 412, 66.699, 190, 0, "mix"], "candle_left_flame": [36.702, 363.353, 30.29, 51.401, 0, "add"], "candle_left_glow": [7.33, 357.233, 91.787, 91.787, 0, "add"],
 		"candle_right_body": [330.549, 473, 50.902, 145, 0, "mix"], "candle_right_flame": [342.457, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.042, 431.205, 70.048, 70.048, 0, "add"],
 		"dice_five": [110, 612, 72, 72, 0, "mix"], "dice_two": [226, 630, 72, 72, 0, "mix"], "dice_skull": [172, 586, 72, 72, 0, "mix"],
 		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
 		"ui_play": [106.5, 704, 180, 48, 0, "mix"],   # Stage 11b: PLAY's gold frame alone (Room.PLAY_FRAME); until then the dice and the word
-		"ui_how_to_play": [16, 752, 116.67, 44, 0, "mix"], "ui_last_match_log": [132.67, 752, 138.08, 44, 0, "mix"], "ui_settings": [270.75, 752, 106.25, 44, 0, "mix"],   # Stage 12h: LAST MATCH centered; Stage 12i: SETTINGS in TEST NOTES' place
+		"ui_how_to_play": [16, 752, 116.67, 44, 0, "mix"], "ui_last_match_log": [132.67, 752, 134.78, 44, 0, "mix"], "ui_settings": [267.45, 752, 109.55, 44, 0, "mix"],   # Stage 12h: LAST MATCH centered; Stage 12i: SETTINGS in TEST NOTES' place; 0.38.0b: SETTINGS mirrors HOW TO PLAY
 		"ui_version": [96.5, 796, 200, 22, 0, "mix"]}
-	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 774), "link 1": Vector2(196.5, 774), "link 2": Vector2(335.225, 774), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
+	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 774), "link 1": Vector2(196.5, 774), "link 2": Vector2(328.55, 774), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
 	var t0: Dictionary = Room.layout(59.0, 34.0, 852.0)
 	var off := []
 	for name in sheet:
@@ -1612,9 +1612,9 @@ func test_room() -> void:
 	# Stage 12i: every build has the same three links (the release build's pair is gone): layout() has no switch for it
 	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top: grown
 	# past the sheet's to take in the dice at rest, turned, since 2026-12-03), the
-	# three links (w, w, w, h, top), the wicks (left, right), the crown, the title's bottom
-	var lines := {"iphone": [572, 180, 48, 704, 116.7, 138.1, 106.3, 44, 752, 412, 473, 202, 196], "iphone17": [588, 184, 49, 723, 119.3, 141.2, 108.7, 45, 772, 425, 487, 210, 202],
-		"iphone_max": [647, 202, 54, 794, 130.6, 154.6, 119.0, 49, 848, 468, 536, 233, 215]}
+	# three links (w, w, w, h, top; 0.38.0b fault 7: SETTINGS mirrors HOW TO PLAY, so the last two widths moved 3.3 pt), the wicks (left, right), the crown, the title's bottom
+	var lines := {"iphone": [572, 180, 48, 704, 116.7, 134.8, 109.6, 44, 752, 412, 473, 202, 196], "iphone17": [588, 184, 49, 723, 119.3, 137.9, 112.1, 45, 772, 425, 487, 210, 202],
+		"iphone_max": [647, 202, 54, 794, 130.6, 150.9, 122.7, 49, 848, 468, 536, 233, 215]}
 	for device in TableScreen.SUPPORTED:
 		var d: Dictionary = TableScreen.DEVICES[device]
 		var u: float = d.w / 393.0

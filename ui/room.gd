@@ -121,8 +121,12 @@ const LINK_RULE := Rect2(-36, 25, 72, 72.0 * 109.0 / 464.0)   # ... and its rule
 ## sheet, test builds only); its piece is centered on the third anchor like the others. The second inner edge is the
 ## middle of the gap between LAST MATCH's and SETTINGS' letter faces (their masks as drawn on 1179 x 2556, 1206 x 2622 and
 ## 1320 x 2868: 239.2 and 302.3 to 302.6, middles 270.7 to 270.9; scratch/stage12i/ink_centers.py); test_room holds it.
-const LINK_EDGES := [16.0, 132.67, 270.75, 377.0]
-const LINK_MID := [64.45, W / 2.0, 335.225]
+## 0.38.0b fault 7: SETTINGS sat on TEST NOTES' old anchor, 6.7 pt further from the middle than HOW TO PLAY (the three
+## rules under the words were 132.05 and 138.7 apart). Its anchor now mirrors HOW TO PLAY's (W less it), so the three
+## rules are evenly spaced with LAST MATCH centered; its piece moved 6.675 left, so its ink starts at about 295.7 and the
+## second inner edge is the new middle of the gap, (239.2 + 295.7) / 2.
+const LINK_EDGES := [16.0, 132.67, 267.45, 377.0]
+const LINK_MID := [64.45, W / 2.0, W - 64.45]
 ## Every build has the same three links (Stage 12i): the release build's two-link pair is gone.
 const LINKS := ["ui_how_to_play", "ui_last_match_log", "ui_settings"]
 ## The painted lettering (Ben, 2026-11-30: "A, gilded"; build/table_blockout/lettering_paper.md, section 2). Each piece
@@ -158,7 +162,9 @@ const RULE_TINT := 0.75      # ... at this much of the picture's own light
 ##   size to the next (it still does by a few percent, which the 5% has to hold). "PLAY" (about 10 pixels a point) and
 ##   the title (about 6) have them too, by Ben's word after round 5: all eight files (each piece and its mask) are
 ##   imported with mipmaps, and the table tests (tests/table_*_test.gd) fail if one is not.
-const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "ui_settings_label": 1.07}
+## 0.38.0b fault 7: SETTINGS moved 6.675 pt left and its faces read 0.430 on the 15 Pro Max (5.9% under HOW TO PLAY):
+## its gain went from 1.07 to 1.10, measured: the three within 3.9%, held +14.2%.
+const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "ui_settings_label": 1.10}
 const LINK_GAIN_MOST := 1.3
 ## The title's own gain, by the same rule (Ben, 2026-12-01: "a brightness gain for the title only in the lettering shader
 ## to reach 4.5 : 1"). The title is worn gold leaf (t3 of the art pass), darker than the first title: at its file's own
