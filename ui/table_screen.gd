@@ -10303,15 +10303,24 @@ func _fill_seat_card() -> void:
 		flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		flow.set_meta("seat_card_dice", true)
 		var n_dice: int = faces.size() + waiting
-		var per_row: int = maxi(1, int((inner - 24.0 + RIVAL_GAP) / (RIVAL_D + RIVAL_GAP)))
-		flow.custom_minimum_size.x = px(mini(n_dice, per_row) * (RIVAL_D + RIVAL_GAP) - RIVAL_GAP)
+		# 0.38.0b: counted in the pixels the dice are drawn at (each die and gap rounded on its own, as the flow lays
+		# them out), not in points rounded once: 3 x 24 + 2 x 3 points rounded as a whole came out a pixel or two under
+		# three rounded dice and gaps on the Max, the iPhone 17 and the 15 Pro Max, so the flow put the third die on a
+		# second row (the same class as 13c's seat rows, rival_px)
+		var dpx: int = px(RIVAL_D)
+		var gpx: int = px(RIVAL_GAP)
+		var room_px: int = px(inner) - 2 * px(12.0)
+		var per_row: int = maxi(1, int(float(room_px + gpx) / float(dpx + gpx)))
+		var in_row: int = mini(n_dice, per_row)
+		flow.custom_minimum_size.x = in_row * dpx + (in_row - 1) * gpx
 		# its rows' height set here: an HFlow reports none until it is first laid out, so the card's need came out a row short
 		var n_rows: int = int(ceil(float(n_dice) / per_row))
-		flow.custom_minimum_size.y = px(n_rows * (RIVAL_D + RIVAL_GAP) - RIVAL_GAP)
+		flow.custom_minimum_size.y = n_rows * dpx + (n_rows - 1) * gpx
+		flow.set_meta("per_row", per_row)
 		for j in faces.size():
-			flow.add_child(_rival_die(i, faces, j, rolled_in, RIVAL_D))
+			flow.add_child(_rival_die(i, faces, j, rolled_in, RIVAL_D, dpx))
 		for k in waiting:
-			var wd := _die(-1, px(RIVAL_D), "")
+			var wd := _die(-1, dpx, "")
 			wd.set_meta("waiting", true)
 			flow.add_child(wd)
 		tray.add_child(flow)
