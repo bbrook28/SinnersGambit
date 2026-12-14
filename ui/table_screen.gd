@@ -8675,14 +8675,17 @@ func _pb_text(words: String, col := BONE) -> Label:
 	return _wrap_even(l)
 
 
-## 0.38.0b faults 5 and 6: a wrapped label whose lines are decided in layout points, the same on every phone, with no
-## lone word left on its last line. Each time its width changes the words are broken at the iPhone's scale
-## (WRAP_REF_K pixels a point) in WRAP_MARGIN of the width, so a phone whose type is a pixel larger for its scale (the
-## iPhone 17, the Max) breaks where the iPhone does; then, if the last line is under WRAP_LONE of the longest, words
-## come down to it: the widest room a step under that keeps the line count and gives the last line that share. The breaks are newlines in the text; autowrap stays
-## on as the guard. A text set again by its maker is taken as the new words. U+00A0 (no_widow) never breaks.
+## 0.38.0b faults 5 and 6 and the rules-text wrap: a wrapped label whose lines are decided in layout points, with no
+## lone word left on its last line. Each time its width changes the words are broken where a line fits both the
+## iPhone's own type at the iPhone's scale (WRAP_REF_K pixels a point, the label's width in whole points) and this
+## phone's own type at the label's own pixels: so the iPhone 17 (the same 393 points, its type a pixel smaller for its
+## scale) breaks where the iPhone does, no phone's own wrap ever adds a line, and the lines fill the panel (0.38.0b's
+## first take broke in 98% of the width, which gave Wrath's Vengeful Strike a fourth line). Then, if the last line is
+## under WRAP_LONE of the longest, the fewest words of the line before come down to it (_pull_down); the lines above
+## keep their fill. Ben's card (2026-12-14, "Fill each phone"): the iPhone and iPhone 17 wrap alike, the Max phones may
+## take fewer lines. The breaks are newlines in the text; autowrap stays on as the guard. A text set again by its maker
+## is taken as the new words. U+00A0 (no_widow) never breaks.
 const WRAP_REF_K := 3.0
-const WRAP_MARGIN := 0.98
 const WRAP_LONE := 0.34
 ## joins_only (the hint line, whose words the game and its tests read back): no newlines; a lone last line is fixed by
 ## joining the words of its rebalanced last line with U+00A0, as no_widow does, and the phone breaks before them.
@@ -8705,54 +8708,71 @@ func _rebreak(l: Label) -> void:
 	var sb: StyleBox = l.get_theme_stylebox("normal")
 	var inner: float = l.size.x - (sb.get_minimum_size().x if sb != null else 0.0)   # inside its own frame (the hint's strip)
 	# the width in whole points: a label's pixels round its width by up to half a pixel, a few tenths of a point
-	var out: String = wrap_lines(str(l.get_meta("wrap_words")), l.get_theme_font("font"), l.get_theme_font_size("font_size") / unit, roundf(inner / unit), bool(l.get_meta("wrap_joins", false)))
+	var fs: int = l.get_theme_font_size("font_size")
+	var out: String = wrap_lines(str(l.get_meta("wrap_words")), l.get_theme_font("font"), fs / unit, roundf(inner / unit), bool(l.get_meta("wrap_joins", false)), fs, inner)
 	l.set_meta("wrap_out", out)
 	if out != l.text:
 		l.text = out
 
 
-## The words broken into lines for a width of wpt points at size_pt, as _wrap_even decides them (see there).
-static func wrap_lines(words: String, f: Font, size_pt: float, wpt: float, joins := false) -> String:
+## The words broken into lines for a width of wpt points at size_pt, as _wrap_even decides them (see there); with
+## own_fs, each line also fits own_px pixels at the phone's own pixel size own_fs.
+static func wrap_lines(words: String, f: Font, size_pt: float, wpt: float, joins := false, own_fs := 0, own_px := 0.0) -> String:
 	if f == null or wpt <= 0.0:
 		return words
 	var fs: int = maxi(1, int(round(size_pt * WRAP_REF_K)))
-	var room: float = wpt * WRAP_REF_K * WRAP_MARGIN
+	var room: float = wpt * WRAP_REF_K
 	var paras: Array = []
 	for para in words.split("\n"):
-		var lines: Array = _greedy(para, f, fs, room)
+		var lines: Array = _greedy(para, f, fs, room, own_fs, own_px)
 		if lines.size() >= 2:
 			var widest := 0.0
 			for ln in lines:
 				widest = maxf(widest, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 			if f.get_string_size(lines[-1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x < WRAP_LONE * widest:
-				# rebalance: the widest room a little under this one that keeps the count and gives the last line its
-				# share, so only the words it needs come down (the block keeps its width)
-				var r: float = room
-				while r > room * 0.6:
-					r -= room * 0.01
-					var try: Array = _greedy(para, f, fs, r)
-					if try.size() > lines.size():
-						break
-					var wid := 0.0
-					for ln in try:
-						wid = maxf(wid, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-					if f.get_string_size(try[-1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x >= WRAP_LONE * wid:
-						lines = try
-						break
+				lines = _pull_down(lines, f, fs, room, own_fs, own_px)
 			if joins:
-				# the phone breaks a joined text itself, and may fit one more word on a line than this 2% narrower room
-				# did: the last line's words are kept together, so none is left alone there
+				# the phone breaks a joined text itself, and may fit a word more on a line than the reference did: the
+				# last line's words are kept together, so none is left alone there
 				lines = [" ".join(lines.slice(0, lines.size() - 1)), str(lines[-1]).replace(" ", "\u00A0")]
 		paras.append((" " if joins else "\n").join(lines))
 	return "\n".join(paras)
 
 
-static func _greedy(para: String, f: Font, fs: int, room: float) -> Array:
+## The lone-word fix: the fewest words of the line before the last come down to it, until the last line is at least
+## WRAP_LONE of the widest. Only those two lines change, so the lines above keep their greedy fill (0.38.0b's first take
+## narrowed the whole block, which left a four-line rules text at 81% of its panel). The lines as they were if no pull
+## does it (one word left above, or the last line would no longer fit).
+static func _pull_down(lines: Array, f: Font, fs: int, room: float, own_fs := 0, own_room := 0.0) -> Array:
+	var above: PackedStringArray = str(lines[-2]).split(" ", false)
+	var last: String = lines[-1]
+	while above.size() > 1:
+		last = above[-1] + " " + last
+		above.remove_at(above.size() - 1)
+		var w: float = f.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if w > room or (own_fs > 0 and f.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, own_fs).x > own_room):
+			break
+		var out: Array = lines.slice(0, lines.size() - 2)
+		out.append(" ".join(above))
+		out.append(last)
+		var widest := 0.0
+		for ln in out:
+			widest = maxf(widest, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		if w >= WRAP_LONE * widest:
+			return out
+	return lines
+
+
+## Greedy lines: a word goes on the line while the line fits room at fs and, with own_fs, own_room at own_fs.
+static func _greedy(para: String, f: Font, fs: int, room: float, own_fs := 0, own_room := 0.0) -> Array:
 	var lines: Array = []
 	var cur := ""
 	for w in para.split(" ", false):
 		var t: String = w if cur == "" else cur + " " + w
-		if cur != "" and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		var over: bool = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room
+		if own_fs > 0:
+			over = over or f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, own_fs).x > own_room
+		if cur != "" and over:
 			lines.append(cur)
 			cur = w
 		else:

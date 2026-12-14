@@ -364,7 +364,7 @@ func _wraps(n: Node) -> Array:
 	return out
 
 
-## Fault 5: the same texts take the same words and the same lines on the four phones (the iPhone 17 alone took the
+## Fault 5 and the rules-text wrap: the same texts take the same words and lines on the iPhone and iPhone 17, and fill their labels on all four phones (the iPhone 17 alone took the
 ## short FREE ATTACKS line and other wraps): FREE ATTACKS on Wrath's turn, Charm's card at two players, every How to
 ## play page, every Sin's rules sheet, Test notes.
 func test_same_wraps() -> void:
@@ -376,6 +376,7 @@ func test_same_wraps() -> void:
 		tap("roll")
 		await frames()
 		seen.get_or_add("free attacks (Wrath's turn)", {})[dev] = _wraps(h.view_root)
+		_fill("free attacks", h.view_root, dev)
 		await _at(dev, ["lust", "pride"])
 		await _mock(["lust", "pride"], 0, [4, 4, 4], [3, 3], func(): h.s.seats[1].last_roll = [6, 4, 2])
 		tap("ready")
@@ -385,11 +386,13 @@ func test_same_wraps() -> void:
 		tap("charm")
 		await frames()
 		seen.get_or_add("Charm's card, 2 players", {})[dev] = _wraps(h.view_root)
+		_fill("Charm's card", h.view_root, dev)
 		tap("menu")
 		tap("menu_rules")
 		await frames()
 		for page in 12:
 			seen.get_or_add("How to play page %d" % (page + 1), {})[dev] = _wraps(h.rules_page)
+			_fill("How to play page %d" % (page + 1), h.rules_page, dev)
 			if not can_tap("rules_next"):
 				break
 			tap("rules_next")
@@ -402,15 +405,17 @@ func test_same_wraps() -> void:
 			h._on_pick_rules()
 			await frames()
 			seen.get_or_add("%s's rules sheet" % sn, {})[dev] = _wraps(h.pick_card)
+			_fill("%s's rules sheet" % sn, h.pick_card, dev)
 			h._on_pick_rules_close()
 		await _at(dev, [], true)
 		tap("settings")
 		tap("set_notes")
 		await frames()
 		seen.get_or_add("Test notes", {})[dev] = _wraps(h.notes_card)
+		_fill("Test notes", h.notes_card, dev)
 	for state in seen:
 		var ref: Array = seen[state].get("iphone", [])
-		for dev in PHONES:
+		for dev in ["iphone17"]:   # the rules-text wrap (Ben's card): the Max phones may take their own lines
 			var got: Array = seen[state].get(dev, [])
 			var diff: Array = []
 			for t in got:
@@ -421,6 +426,72 @@ func test_same_wraps() -> void:
 					diff.append("-" + t)
 			check("038b same wraps: %s on %s as on the iPhone (%d labels; %s)" % [state, dev, got.size(), str(diff)], not got.is_empty() and diff.is_empty())
 	TableScreen.fake_device = ""
+
+
+## The rules-text wrap: a _wrap_even label's lines fill it. For each paragraph of its words that wraps, its widest line
+## at the phone's own type is at least 90% of the label's inner width, with two exceptions where no break can do both
+## (the reading recorded in the 0.38.0b handoff): greedy's own break is under 90% (the next word does not fit, and no
+## other break fills more), or a two-line paragraph whose last line was a lone word (fault 6's rule wins: the fewest
+## words came down, so one word back up would leave the last line under WRAP_LONE again). And the phone's own wrap adds
+## no line to the breaks made in layout points (the guard never fires).
+func _fill(where: String, n: Node, dev: String) -> void:
+	for l in n.find_children("*", "Label", true, false):
+		if not l.is_visible_in_tree() or not l.has_meta("wrap_words") or bool(l.get_meta("wrap_joins", false)):
+			continue
+		var f: Font = l.get_theme_font("font")
+		var fs: int = l.get_theme_font_size("font_size")
+		var sb: StyleBox = l.get_theme_stylebox("normal")
+		var inner: float = l.size.x - (sb.get_minimum_size().x if sb != null else 0.0)
+		var unit: float = l.get_meta("wrap_unit")
+		var wpt: float = roundf(inner / unit)
+		var rfs: int = maxi(1, int(round(fs / unit * h.WRAP_REF_K)))
+		var rroom: float = wpt * h.WRAP_REF_K
+		var worst := 1.0
+		var wrapped := 0
+		var bad := []
+		var exempt := []
+		for para in str(l.get_meta("wrap_words")).split("\n"):
+			var out: String = h.wrap_lines(para, f, fs / unit, wpt, false, fs, inner)
+			var lines: PackedStringArray = out.split("\n")
+			if lines.size() < 2:
+				continue
+			wrapped += 1
+			var widest := 0.0
+			for ln in lines:
+				widest = maxf(widest, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+			if widest / inner >= 0.90:
+				worst = minf(worst, widest / inner)
+				continue
+			var g: Array = h._greedy(para, f, rfs, rroom, fs, inner)
+			var why := ""
+			if Array(lines) == g:
+				var gw := 0.0
+				for ln in g:
+					gw = maxf(gw, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+				if gw / inner < 0.90:
+					why = "greedy %.0f%%" % (100.0 * widest / inner)
+			elif lines.size() == 2 and g.size() == 2:
+				var rw := func(t: String) -> float: return f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x
+				var last_ok: bool = rw.call(lines[1]) >= h.WRAP_LONE * maxf(rw.call(lines[0]), rw.call(lines[1]))
+				var wl: PackedStringArray = lines[1].split(" ", false)
+				var up: String = lines[0] + " " + wl[0]
+				var rest: String = " ".join(wl.slice(1))
+				var no_room: bool = rw.call(up) > rroom or f.get_string_size(up, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > inner
+				var fewest: bool = wl.size() < 2 or no_room or rw.call(rest) < h.WRAP_LONE * maxf(rw.call(up), rw.call(rest))
+				if last_ok and fewest and rw.call(g[1]) < h.WRAP_LONE * rw.call(g[0]):
+					why = "lone word %.0f%%" % (100.0 * widest / inner)
+			if why == "":
+				bad.append("%.0f%%: %s" % [100.0 * widest / inner, " | ".join(lines)])
+			else:
+				exempt.append(why)
+		var tp := TextParagraph.new()
+		tp.add_string(l.text, f, fs)
+		tp.width = inner
+		tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+		var drawn: int = tp.get_line_count()
+		var made: int = l.text.split("\n").size()
+		check("038b fills its panel: %s on %s, '%s...' (%d wrapped paragraphs, the widest line of the rest at least %s of %.0f px; exempt %s; under 90%% %s; %d lines made, %d drawn)" % [where, dev, l.text.replace("\n", " / ").left(40), wrapped, ("%.1f%%" % (worst * 100.0)) if wrapped > exempt.size() + bad.size() else "-", inner, str(exempt), str(bad), made, drawn],
+			bad.is_empty() and drawn == made)
 
 
 ## The lines a label draws, as the phone breaks them: [line count, its last line's width / its widest line's].
