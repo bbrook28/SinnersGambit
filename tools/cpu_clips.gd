@@ -17,7 +17,7 @@
 ## clip=stills: PNGs at the device's pixels (3 a point) in <frames dir>: a CPU mid-move (its hint, the seat strip, the
 ##   person's buttons dimmed), the Menu open and a seat card opened from a window during the CPU's turn, the choice card
 ##   over the CPU's Strike ("You are choosing"), the hint's result line naming you after Lose 50 (4b), the CPU's own
-##   target card (3a), the first frame of the person's turn returning, the "Return to the main menu?" confirm, a CPU's
+##   target card (3a), the first frame of the person's turn returning, the main menu after Return to main menu (the match saved) and Play's Continue match / New match card (7, 7b), a CPU's
 ##   row holding the person's die (FROM YOU, 8; rolled with, YOU on its ring, 8b) and the person's win (You win, 9).
 ## Stage 13c (Spark out of turn, the Spark beat, choice cards on a CPU):
 ## clip=beat_out: the person's Wrath (Player 4) on Pride's (a CPU) turn; Pride rolls a 6: the 2 s beat with Go on, timed out.
@@ -35,6 +35,8 @@
 ##   CPU turn, by kind, goes to <frames dir or build/main_screen/stage13b>/turn_times.txt.
 ## clip=match_b (Stage 13e): the same with a CPU Wrath (Player 2) and the person as Envy (Player 1), so the CPU's Spark
 ##   of Rage on the person's roll is measured too (clip=match's person holds Wrath: the beat).
+## clip=match_c (0.38.0c): the same with Pride (the person), Greed, Sloth and Wrath, so match and match_c between them
+##   seat all seven Sins.
 ## Stage 13e: with clip=match or match_b, timeline.txt (beside turn_times.txt) has one row a frame: frame, turn_count,
 ##   seat, cpu_turn, cpu_play's step, moment_busy, a CPU-turn moment at full length (a hit on the person), the Spark
 ##   beat, the step's wait running (cpu_play.due false), the awakening's state, cpu_sparks, the hint; summed by
@@ -113,6 +115,7 @@ func _initialize() -> void:
 		"three": [["envy", "wrath", "gluttony", "sloth"], [300, 320, 280, 260], [5, 4, 1, 6, 5, 2, 4, 4, 1, 6, 6, 3], 0, 3],
 		"match": [["wrath", "lust", "gluttony", "envy"], [0, 0, 0, 0], [], 0, 1],
 		"match_b": [["envy", "wrath", "gluttony", "lust"], [0, 0, 0, 0], [], 0, 1],
+		"match_c": [["pride", "greed", "sloth", "wrath"], [0, 0, 0, 0], [], 0, 1],
 		"awaken": [["wrath", "pride", "gluttony", "envy"], [120, 100, 90, 80], [5, 4, 1], 3, 2],
 		"awaken_p": [["wrath", "pride", "gluttony", "envy"], [120, 100, 90, 80], [5, 4, 1], 0, 2],
 		"purgatory": [["gluttony", "pride", "sloth", "envy"], [300, 280, 260, 240], [1, 2, 3], 3, 3],
@@ -254,10 +257,23 @@ func _initialize() -> void:
 			await _still("5_person_turn_first_frame")
 			await hold(0.8)
 			await _still("6_person_turn_settled")
+			# 0.38.0c (the audit's still 7 fault): Return to main menu has no confirm since Stage 12i: it saves the match. The
+			# real path, with saving on (a file of the tool's own): the menu after the return, then Play's choice card,
+			# then Continue match back to this turn.
+			var MatchSave = load("res://ui/match_save.gd")
+			MatchSave.path = "user://cpu_clips_match.json"
+			h.saves = true
 			h.return_to_main()
 			await hold(0.6)
-			await _still("7_return_confirm")
-			h._on_confirm_no()
+			await _still("7_return_saved_menu")
+			h._on_play()
+			await hold(0.6)
+			await _still("7b_play_saved_choice")
+			h._on_continue_saved()
+			await until(func(): return not h.main_menu.visible and h.s.seats.size() == 4, 10.0)
+			await hold(0.6)
+			h.saves = false
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(MatchSave.path))
 			# Stage 13b, fourth session: Player 1 (a CPU) holds the person's die, before its roll (FROM YOU) and once rolled
 			# with (its ring's YOU); then the person's win (You win). Set on the state, shot before the CPU's beat ends.
 			h.s.turn = 0
@@ -287,7 +303,7 @@ func _initialize() -> void:
 			h._refresh()
 			await hold(1.5)
 			await _still("9_win_you_win")
-		"match", "match_b":
+		"match", "match_b", "match_c":
 			await _match()
 		"beat_out", "go_on", "beat_spark", "beat_arm", "beat_glut":
 			await until(func(): return h.spark_beat, 15.0)
@@ -399,6 +415,13 @@ func _match() -> void:
 	f.store_string("# turn_count seat kind seconds (game time at 30 frames a second; winner Player %d)\n" % (h.s.winner + 1) + "\n".join(rows) + "\n")
 	var tl := FileAccess.open(dir + "/timeline.txt", FileAccess.WRITE)
 	tl.store_string("# frame turn_count seat cpu_turn step busy full beat waiting awaken sparks | hint (30 frames a second; Stage 13e)\n" + "\n".join(timeline) + "\n")
+	# 0.38.0c (the real-match check): the win screen as drawn and the match log as Copy log gives it, to check the log's
+	# times, BEST and the win table against what happened
+	await hold(4.0)
+	vp.get_texture().get_image().save_png(dir + "/win_screen.png")
+	h._on_copy_log()
+	var lf := FileAccess.open(dir + "/match_log.txt", FileAccess.WRITE)
+	lf.store_string(str(h.copied) + "\n")
 
 
 func _person_turn() -> void:

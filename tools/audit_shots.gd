@@ -101,7 +101,16 @@ func _all() -> void:
 	tap("set_motion")
 	tap("set_notes")
 	await _shot("a02_test_notes_top")
+	# 0.38.0c sweep (checklist section 6, "Test notes, every section top to bottom"): each page between the top and the
+	# end, scrolled by the list's own height less a quarter, so every line is whole in at least one shot
 	if h.notes_scroll != null:
+		var page: int = int(h.notes_scroll.size.y * 0.75)
+		var bar: VScrollBar = h.notes_scroll.get_v_scroll_bar()
+		var n := 1
+		while page > 0 and h.notes_scroll.scroll_vertical + int(h.notes_scroll.size.y) < int(bar.max_value) and n < 30:
+			h.notes_scroll.scroll_vertical += page
+			await _shot("a02_test_notes_page%02d" % n)
+			n += 1
 		h.notes_scroll.scroll_vertical = 100000
 	await _shot("a03_test_notes_end")
 	tap("notes_close")
@@ -144,6 +153,12 @@ func _all() -> void:
 	h._on_pick_rules()
 	await _shot("a21_pick_rules_sheet")
 	h._on_pick_rules_close()
+	# 0.38.0c sweep (checklist section 6, "every Sin's rules sheet"): the other six
+	for sn in ["greed", "lust", "envy", "pride", "gluttony", "sloth"]:
+		h._on_pick(sn)
+		h._on_pick_rules()
+		await _shot("a21_pick_rules_%s" % sn)
+		h._on_pick_rules_close()
 	h._on_pick("greed")
 	tap("take")
 	h._on_pick("greed")
@@ -500,6 +515,10 @@ func _all() -> void:
 				tap("confirm_yes")
 			await _shot("e43_main_menu_after_match")
 			tap("last_log")
+			# 0.38.0c: e44 is the same log card with the same log as e42 (Last match opens the match just ended), so the two
+			# pictures are byte-identical by design (listed in the sweep); this records that it came from the main menu
+			if not (h.main_menu.visible and h.log_card.visible and h.shown_log == h.last_log):
+				missing.append([flow, "e44: the Last match card from the main menu", "not shown"])
 			await _shot("e44_last_match")
 	# a tie for the win: a draw since Stage 10b (it went to the later seat)
 	flow = "tie"
@@ -618,6 +637,9 @@ func _shot(name: String) -> void:
 	for ov in [h.howto, h.sin_card, h.seat_card, h.ledger_card, h.log_card, h.pick_card, h.main_menu, h.game_menu, h.settings_card, h.confirm_card, h.notes_card, h.rules_page]:
 		if ov != null and ov.visible and ov.get_parent() == h:
 			cover = maxi(cover, ov.get_index())
+	# 0.38.0c (checklist section 5, "each shot's json lists only labels that are on screen"): what lies under the topmost
+	# full-screen card or page is left out (e44's listed setup's labels under the Last match card)
+	items = items.filter(func(x): return int(x.top) >= cover)
 	var info := {"shot": name, "flow": flow, "device": dev, "cover": cover, "size": [img.get_width(), img.get_height()], "pt": [d.w, d.h], "safe": [d.t, d.b, d.l, d.r],
 		"state": _state(), "items": items, "missing_so_far": missing.size()}
 	var f := FileAccess.open(ProjectSettings.globalize_path("res://build/%s/%s.json" % [dir, name]), FileAccess.WRITE)
