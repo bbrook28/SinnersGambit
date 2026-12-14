@@ -26,6 +26,7 @@ func _initialize() -> void:
 		test_paid_cost,
 		test_free_head,
 		test_gold_frames,
+		test_notes_foot,
 	])
 
 
@@ -906,3 +907,31 @@ func _frame_fit(b: Button) -> Array:
 		return ["-", -1.0, -1.0]
 	var c: Array = _clear_of(b)
 	return [c[0], c[1], round(b.get_theme_font_size("font_size") / h.pt_k)]
+
+
+## Fault 16: Test notes, scrolled to the top: no section shows at the window's foot without its first line (its top
+## rim alone was a faint empty band on the 15 Pro Max), and the window is not cut where no section needs it.
+func test_notes_foot() -> void:
+	for dev in PHONES:
+		await _phone(dev)
+		h.main_menu.visible = true
+		h._refresh()
+		tap("settings")
+		tap("set_notes")
+		await frames(3)
+		var win: Rect2 = h.notes_scroll.get_global_rect()
+		var bad := []
+		var shown := 0
+		for pc in h.notes_list.get_children():
+			var r: Rect2 = (pc as Control).get_global_rect()
+			if r.position.y >= win.end.y - 0.5 or r.end.y <= win.position.y:
+				continue
+			shown += 1
+			var l: Label = pc.find_children("*", "Label", true, false)[0]
+			var line_foot: float = l.get_global_rect().position.y + l.get_line_height()
+			if r.end.y > win.end.y + 0.5 and line_foot > win.end.y + 0.5:
+				bad.append("%s cut %.1f pt below its top" % [l.text.left(16), (win.end.y - r.position.y) / h.pt_k])
+		var wrap: Control = h.notes_scroll.get_parent()
+		check("038c notes foot %s: %d section(s) in the window (%.1f of %.1f pt), none shown without its first line %s" % [dev, shown, win.size.y / h.pt_k, float(wrap.get_meta("full_h")) / h.pt_k, str(bad)],
+			shown >= 1 and bad.is_empty())
+	TableScreen.fake_device = ""

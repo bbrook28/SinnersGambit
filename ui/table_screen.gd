@@ -11825,6 +11825,8 @@ func _fill_notes() -> void:
 		sec.add_child(node)
 		k += 1
 	notes_cue = _scroll_cue(notes_scroll, notes_list, wrap)
+	wrap.set_meta("full_h", (foot - 12.0 - y) * pt_k)
+	notes_list.sort_children.connect(_notes_trim.bind(wrap))   # after the list places its sections
 	# Stage 10a: the performance readout's switch, pewter, lit with a bone rim while on (as the Menu's Reduce motion)
 	var perf_b := _pb_button("notes_perf", "Performance readout: %s" % ("On" if perf_setting else "Off"), _on_notes_perf, "chosen" if perf_setting else "outline", NOTES_PERF_H)
 	_put(notes_card, perf_b, Rect2(x0, foot, cw, NOTES_PERF_H))
@@ -11832,6 +11834,33 @@ func _fill_notes() -> void:
 	_put(notes_card, notes_close_btn, Rect2(x0, lay.h - 8.0 - 52.0, cw, 52.0))
 	wrap.set_meta("subject", true)
 	_page_bg(notes_card, Rect2(x0, y, cw, foot - 12.0 - y))   # the candlelight, on the notes
+
+
+## 0.38.0c fault 16: the notes' window as laid out (full_h, pixels) ends where it is, unless its foot falls on a section
+## above that section's first line (its top rim, an empty frame under the scroll cue's fade, on the 15 Pro Max): then
+## it ends at the section before (the gap left over sits above the Performance readout). Run when the list is laid out.
+func _notes_trim(wrap: Control) -> void:
+	if not is_instance_valid(wrap) or not is_instance_valid(notes_list):
+		return
+	var full: float = wrap.get_meta("full_h")
+	var cut: float = full
+	var sep: float = notes_list.get_theme_constant("separation")
+	for pc in notes_list.get_children():
+		var c := pc as Control
+		if c == null or c.position.y >= full or c.position.y + c.size.y <= full:
+			continue
+		var first: Array = c.find_children("*", "Label", true, false)
+		if first.is_empty():
+			break
+		var l: Label = first[0]
+		var line_foot: float = c.position.y + (l.get_global_rect().position.y - c.get_global_rect().position.y) + l.get_line_height()
+		if full < line_foot and c.position.y - sep > 0.0:
+			cut = c.position.y - sep
+		break
+	wrap.set_meta("cut_h", cut)
+	if absf(wrap.size.y - cut) > 0.5:
+		wrap.custom_minimum_size.y = cut   # _put set its minimum to the full height
+		wrap.size = Vector2(wrap.size.x, cut)
 
 
 const NOTES_PAD := 12.0       # Stage 12j: inside a Test notes section's frame, each side
