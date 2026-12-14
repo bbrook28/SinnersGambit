@@ -19,6 +19,7 @@ func _initialize() -> void:
 		test_settings_link,
 		test_status_strip,
 		test_confirm_label,
+		test_frame_clear,
 	])
 
 
@@ -670,3 +671,30 @@ func _card_labels() -> Array:
 				if l.is_visible_in_tree() and l.text == l.text.to_upper() and l.text.strip_edges() != "":
 					out.append(l.text)
 	return out
+
+
+## Fault 11: Roll with Hubris on the Hubris card keeps FRAME_CLEAR from the wood's ends, on the four phones; and so does
+## every bottom button seen on the way (Roll).
+func test_frame_clear() -> void:
+	for dev in PHONES:
+		await _phone(dev, ["pride", "wrath", "gluttony", "envy"])
+		h.s.round_number = 4
+		h._refresh()
+		tap("ready")
+		var r0 := _clear_of(h.btn.get("roll"))
+		tap("hubris")
+		await frames()
+		var r1 := _clear_of(h.btn.get("roll"))
+		check("038b frame clear %s: Roll %s, Roll with Hubris %s (at least %.0f pt each side)" % [dev, str(r0), str(r1), h.FRAME_CLEAR],
+			r0[1] >= h.FRAME_CLEAR - 0.5 and str(r1[0]).contains("Hubris") and r1[1] >= h.FRAME_CLEAR - 0.5)
+	TableScreen.fake_device = ""
+
+
+## [a gold frame button's words, the points clear between their ink box and the wood's ends on each side].
+func _clear_of(b: Button) -> Array:
+	if b == null:
+		return ["-", -1.0]
+	var fs: int = b.get_theme_font_size("font_size")
+	var ink: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var wood: float = b.size.x - 2.0 * Kit.wood("frame_gold", b.size.y)
+	return [b.text, snappedf((wood - ink) / 2.0 / h.pt_k, 0.1)]

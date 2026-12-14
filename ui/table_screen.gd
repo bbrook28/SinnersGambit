@@ -8166,7 +8166,17 @@ func _confirm_primary() -> Button:
 ## Words on the bottom button that may be long: their size steps down to fit the button (never under 13).
 func _fit_words(b: Button, pts: float) -> void:
 	if lay.has("bottom"):
-		_fit_name(b, pts, lay.bottom.size.x * pt_k - 2.0 * Kit.wood("frame_gold", lay.bottom.size.y * pt_k))   # on the wood, between the fleur ends
+		_fit_name(b, pts, frame_words_px(lay.bottom.size.x * pt_k, lay.bottom.size.y * pt_k))
+
+
+## 0.38.0b fault 11: the pixels a gold frame's words may take: the wood between its fleur ends less FRAME_CLEAR points
+## each side ("Roll with Hubris" filled the wood and sat about 5 pt from the rim on every phone); a longer label steps
+## down a size sooner. w_px, h_px: the frame's size in pixels. Used by the bottom button and the Hubris card's Roll.
+const FRAME_CLEAR := 8.0
+
+
+func frame_words_px(w_px: float, h_px: float) -> float:
+	return w_px - 2.0 * Kit.wood("frame_gold", h_px) - 2.0 * px(FRAME_CLEAR)
 
 
 ## The bottom button's look: the kit's gold frame with the shine, gold words in Cinzel Bold 20 (stepped down to fit).
@@ -11229,7 +11239,7 @@ func _hubris_card(r: Rect2) -> Control:
 	roll.custom_minimum_size.y = 44.0 * pt_k
 	_kit_primary(roll, 44.0 * pt_k)
 	var roll_w: float = inner_w - (HUBRIS_BTN_IN - pad.x) - (right_in - pad.x) - CARD_CANCEL_W - 8.0
-	_fit_name(roll, 16, px(roll_w) - 2.0 * Kit.wood("frame_gold", 44.0 * pt_k))
+	_fit_name(roll, 16, frame_words_px(px(roll_w), 44.0 * pt_k))
 	roll.pressed.connect(_on_roll)
 	roll.set_meta("key", "roll")
 	roll.set_meta("words", "Roll with Hubris · Beat %d: about %d%%. Win: +%d. Lose: 0." % [bar, pct, int(s.cfg.hubris_win_add)])
