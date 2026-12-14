@@ -27,6 +27,7 @@ func _initialize() -> void:
 		test_free_head,
 		test_gold_frames,
 		test_notes_foot,
+		test_two_line_rule,
 	])
 
 
@@ -934,4 +935,70 @@ func test_notes_foot() -> void:
 		var wrap: Control = h.notes_scroll.get_parent()
 		check("038c notes foot %s: %d section(s) in the window (%.1f of %.1f pt), none shown without its first line %s" % [dev, shown, win.size.y / h.pt_k, float(wrap.get_meta("full_h")) / h.pt_k, str(bad)],
 			shown >= 1 and bad.is_empty())
+	TableScreen.fake_device = ""
+
+
+## 0.38.0c, the general two-line rule (paid_line): every ability's hint line, as a person's and a CPU's, on a plain
+## target, a target with Superiority armed and as a free attack, on the four phones: at most two lines in the hint's
+## strip; the result itself always there; the parts kept are the most that fit two lines, the cost clauses going first,
+## then Superiority's (a Grasp copy of each copyable ability too).
+func test_two_line_rule() -> void:
+	var rs := {
+		"spark": {"target": 3, "was": 6, "face": 4},
+		"strike": {"target": 3, "choice": "pay", "paid": 50},
+		"strike_die": {"target": 3, "choice": "die"},
+		"deal": {"target": 3, "choice": "pay", "paid": 50},
+		"deal_die": {"target": 3, "choice": "die"},
+		"whisper": {"target": 3, "gave": 1, "got": 6, "paid": 50},
+		"whisper_free": {"target": 3, "gave": 1, "got": 6},
+		"charm": {"target": 3},
+		"glance": {"target": 3, "face": 5},
+		"hubris": {"beat": 170},
+		"superiority": {},
+		"feast": {"face": 4, "gain": 70},
+		"bite": {"target": 3, "stolen": 50},
+		"aura": {"target": 3, "gross": 10},
+		"drip": {"gain": 40},
+	}
+	var worst := 0
+	for dev in PHONES:
+		for cpu in [false, true]:
+			await _phone(dev, ["pride", "sloth", "wrath", "envy"], [4, 4, 4])
+			tap("ready")
+			tap("roll")
+			await frames()
+			h.s.seats[0].cpu = cpu
+			var cases := []
+			for name in rs:
+				var k: String = name.split("_")[0]
+				cases.append([name, k, k])
+				if Sins.GRASP_OK.has(k):
+					cases.append([name + " (Grasp)", k, "grasp"])
+			for c in cases:
+				for state in ["plain", "superiority", "free"]:
+					var r: Dictionary = rs[c[0].split(" ")[0]].duplicate()
+					r["by"] = 0
+					if c[2] == "grasp":
+						r["copied"] = c[1]
+					r["superiority"] = [3] if state == "superiority" and r.has("target") else []
+					r["free"] = state == "free"
+					var parts: Array = h.line_parts(r, c[1], c[2])
+					var line: String = h.paid_line(r, c[1], c[2])
+					h.flash_line = line
+					h._refresh()
+					await frames()
+					var lines: int = h.title.get_line_count()
+					worst = maxi(worst, lines)
+					# the most kept: dropping fewer parts would have gone past two lines
+					var kept_most := true
+					for drop in [0, 1]:
+						var more := ""
+						for p in parts:
+							if int(p[1]) == 0 or int(p[1]) > drop:
+								more += str(p[0])
+						if more.length() > line.length() and h.hint_lines(more) <= 2:
+							kept_most = false
+					check("038c two lines %s, %s, %s, %s: '%s' (%d line(s), %d parts)" % [dev, "CPU" if cpu else "person", c[0], state, line, lines, parts.size()],
+						lines >= 1 and lines <= 2 and line.begins_with(str(parts[0][0])) and kept_most)
+	print("038c two-line rule: the most lines seen %d" % worst)
 	TableScreen.fake_device = ""

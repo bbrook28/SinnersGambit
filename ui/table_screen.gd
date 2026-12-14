@@ -2528,18 +2528,37 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 
 ## The hint's line after an ability: result_line and, for a paid Tier 2 ability, who paid what (paid_cost). key is the
 ## ability used, k the one whose result it is (a Grasp copy's).
+## The two-line rule (Stage 12h, Ben's card after 12g "Drop 'It cost 30.' (Rec.)"; made general in 0.38.0c): the line is
+## built from parts, and where the whole would take the hint's strip past two lines the parts give way in this order:
+## first every cost clause ("It cost you 30.", a Whisper's 50 on a falling roll included), then Superiority's clause
+## (what the one who acted lost for targeting an armed Pride: a cost too). The result itself never goes. The THIS TURN
+## breakdown and the log keep what the line leaves out.
 func paid_line(r: Dictionary, k: String, key: String) -> String:
-	var line: String = result_line(r, k)
-	# Stage 12h (Ben's card after 12g, "Drop 'It cost 30.' (Rec.)"): Aura on an armed Pride names its gain and what
-	# Superiority took, and with the cost it ran to three lines in the hint's strip; the ledger keeps the cost. Of every
-	# paid ability's line with Superiority, only this one was over two lines (scratch/stage12h/hint_lines.gd).
+	var parts: Array = line_parts(r, k, key)
+	for drop in [0, 1, 2]:
+		var line := ""
+		for p in parts:
+			if int(p[1]) == 0 or int(p[1]) > drop:
+				line += str(p[0])
+		if drop == 2 or hint_lines(line) <= 2:   # 0 (the strip not laid out yet) keeps the whole line
+			return line
+	return ""
+
+
+## The hint line's parts, in reading order, each [words, rank]: rank 0 always stays, 1 a cost clause (goes first), 2
+## Superiority's clause (goes next). See paid_line.
+func line_parts(r: Dictionary, k: String, key: String) -> Array:
+	var by: int = int(r.get("by", s.turn))
+	var parts: Array = [[result_line(r, k, false), 0]]
+	if k == "whisper" and int(r.get("paid", 0)) > 0:
+		parts.append([paid_cost(by, int(r.paid)), 1])
+	for q in r.get("superiority", []):
+		parts.append([" Superiority: %d lost for targeting %s." % [int(s.cfg.superiority_loss), name_to(q)], 2])
+	# Stage 12h: Aura on an armed Pride never shows its cost (Ben's card; it was three lines in every case then)
 	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
 	if Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
-		var with_cost: String = line + paid_cost(int(r.get("by", s.turn)), Sins.cost(s.cfg, key))
-		# 0.38.0c fault 10: naming who paid made a CPU's Charm on an armed Pride three lines; as Stage 12h did for Aura,
-		# the cost gives way where it would take the hint past two lines (the ledger keeps it)
-		line = with_cost if hint_lines(with_cost) <= 2 else line
-	return line
+		parts.append([paid_cost(by, Sins.cost(s.cfg, key)), 1])
+	return parts
 
 
 ## How many lines the hint's strip breaks words into, by its own wrap rule (_rebreak's figures); 0 before it is laid out.
@@ -2562,7 +2581,7 @@ func paid_cost(by: int, n: int) -> String:
 
 
 ## The result card's one short line.
-func result_line(r: Dictionary, k: String) -> String:
+func result_line(r: Dictionary, k: String, whole := true) -> String:
 	var t: String = name_to(int(r.target)) if r.has("target") else ""
 	# Stage 13b (Ben, 2026-12-13): the one human at a CPU table is "you" here: tc starts a sentence, tp is possessive
 	var tc: String = name_to(int(r.target), true) if r.has("target") else ""
@@ -2585,7 +2604,7 @@ func result_line(r: Dictionary, k: String) -> String:
 				out = "%s chose to %s %d." % [tc, "lose" if k == "strike" else "pay", r.paid]
 		"whisper":
 			out = "%s %d for %s %d." % [your.capitalize() if not cpu else your, r.gave, tp if not tyou else "your", r.got]
-			if int(r.get("paid", 0)) > 0:
+			if whole and int(r.get("paid", 0)) > 0:
 				out += paid_cost(by, int(r.paid))
 		"charm":
 			out = "%s %s %s a die %s." % [tc, "lend" if tyou else "lends", you, loan_words(int(s.cfg.charm_rounds), mine)]
@@ -2604,8 +2623,9 @@ func result_line(r: Dictionary, k: String) -> String:
 			out = "%s next roll: one die rolled twice, the lower kept. %s %d." % [tp, (you + " gains") if cpu else "You gain", int(r.gross)]
 		"drip":
 			out = "%d more." % r.gain
-	for q in r.get("superiority", []):
-		out += " Superiority: %d lost for targeting %s." % [int(s.cfg.superiority_loss), name_to(q)]
+	if whole:   # the whole line (the ledger's step); the hint's is put together by paid_line from line_parts
+		for q in r.get("superiority", []):
+			out += " Superiority: %d lost for targeting %s." % [int(s.cfg.superiority_loss), name_to(q)]
 	return out
 
 
