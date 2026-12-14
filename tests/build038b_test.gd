@@ -25,6 +25,7 @@ func _initialize() -> void:
 		test_loan_tag_gap,
 		test_paid_cost,
 		test_free_head,
+		test_gold_frames,
 	])
 
 
@@ -861,3 +862,47 @@ func test_free_head() -> void:
 			check("038c free head %s, %s: '%s' (%s words), ink %.1f pt clear of the wood (at least %.0f), %d line(s); gaps %s pt (spread %.1f)" % [dev, "final" if final else "within 150", words, "long" if long_said else "short", clear, h.FREE_LINE_CLEAR, t.get_line_count(), str(gaps.map(func(g): return snappedf(g, 0.1))), spread],
 				t.get_line_count() == 1 and long_said == long_fits and (clear >= h.FREE_LINE_CLEAR - 0.5 or not long_said) and clear >= 4.0 and spread <= 1.0 and gaps.min() >= 2.0)
 	TableScreen.fake_device = ""
+
+
+## Fault 11, part 3: every gold frame's words keep FRAME_CLEAR from the wood's ends and stand at a type-scale size: the
+## band's confirm (Superiority free and paid, Feast) and the pass page's I'm Player n, also with a 12-letter name.
+func test_gold_frames() -> void:
+	for dev in PHONES:
+		var got := []
+		for nm in ["", "Maximiliana"]:
+			await _phone(dev, ["pride", "wrath", "gluttony", "envy"])
+			if nm != "":
+				h.player_names = [nm, "", "", ""]
+				h._refresh()
+			await frames()
+			got.append(_frame_fit(h.btn.get("ready")))
+		for free in [true, false]:
+			await _phone(dev, ["pride", "wrath", "gluttony", "envy"])
+			h.s.round_number = 4
+			h._refresh()
+			tap("ready")
+			tap("roll")
+			h.s.seats[1].points = h.s.seats[0].points + (100 if free else 400)
+			h._refresh()
+			tap("superiority")
+			await frames()
+			got.append(_frame_fit(h.btn.get("confirm")))
+		await _phone(dev, ["gluttony", "wrath", "lust", "pride"], [6, 5, 4, 2, 1])
+		h.s.round_number = 4
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		tap("feast")
+		await frames()
+		got.append(_frame_fit(h.btn.get("confirm")))
+		check("038c gold frames %s: %s (at least %.0f pt clear, type-scale sizes)" % [dev, str(got), h.FRAME_CLEAR],
+			got.size() == 5 and got.all(func(g): return g[1] >= h.FRAME_CLEAR - 0.5 and g[2] in h.TYPE_SCALE))
+	TableScreen.fake_device = ""
+
+
+## [a gold frame button's words, points clear of the wood's ends, its size in points].
+func _frame_fit(b: Button) -> Array:
+	if b == null:
+		return ["-", -1.0, -1.0]
+	var c: Array = _clear_of(b)
+	return [c[0], c[1], round(b.get_theme_font_size("font_size") / h.pt_k)]

@@ -8389,7 +8389,7 @@ func _table_card() -> Control:
 			g.custom_minimum_size = Vector2(0, CARD_H * pt_k)
 			g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			Kit.button(g, "frame_gold", CARD_H * pt_k)
-			_fit_name(g, 16, px(band.size.x - 8.0) - cancel_w - 2.0 * Kit.wood("frame_gold", CARD_H * pt_k))
+			_fit_name(g, 16, frame_words_px(px(band.size.x - 8.0) - cancel_w, CARD_H * pt_k), true)
 			row.add_child(g)
 			continue
 		var b := Button.new()
@@ -9010,7 +9010,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	_pb_spacer(v)
 	_even_gaps(root, v, 0, art, "pass")
 	buttons = _pb_button(key, label, then, "main")
-	_fit_name(buttons, 16, _pb_width() * pt_k - 2.0 * Kit.wood("frame_gold", 52.0 * pt_k))   # "I'm <name>" on the wood, between the fleur ends
+	_fit_name(buttons, 16, frame_words_px(_pb_width() * pt_k, 52.0 * pt_k), true)   # "I'm <name>" on the wood, between the fleur ends
 	v.add_child(buttons)
 	pt_on = false
 
