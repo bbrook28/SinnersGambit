@@ -6,7 +6,8 @@
 ##   159 strings: no straight apostrophe or quote, no "Lend you", no placeholder word ("Later", "TODO", a lone "–", a
 ##       test's 0:00), no Sin's name standing for a seat in a hint, every result line a sentence with a verb.
 ##   160 lines: a state change (an ability used, a Hubris roll, a Purgatory fall or escape) leaves a line in the hint;
-##       THIS TURN's breakdown is shown when an ability changed it, and its parts add up to the number shown.
+##       THIS TURN's breakdown is shown when an ability changed it, and its parts add up to the number shown; every
+##       ability the turn player used after the roll, and every Superiority loss, has its own row (0.38.0c fix round).
 ##   161 tags: no Label on the table outside the tag, plate, bar, button or card components.
 ##   162 states: an armed token drawn at full strength; every disabled token with its reason.
 ##   163 overlays: nothing of the table drawn above an open sheet or card; a sheet with no dim leaves nothing half cut
@@ -217,6 +218,7 @@ func _lines(at: String, name: String) -> void:
 	if h.view != "turn" or h.s.phase == Rules.FATE:
 		return
 	var led: Dictionary = h.ledger(h.s.turn)
+	_rows_for_uses(at, led)
 	var parts: Array = led.rows.slice(1).filter(func(r): return str(r[0]) != "Buy a die")
 	if parts.is_empty() and str(led.get("note", "")) == "":
 		return
@@ -229,6 +231,36 @@ func _lines(at: String, name: String) -> void:
 		var want := "%s %s" % [r[0], TableScreen._signed_line(int(r[1]))]
 		if not said.contains(want):
 			_flag("160 lines", "%s: the breakdown '%s' leaves out '%s'" % [at, said, want])
+
+
+## 0.38.0c fix round (F3): every ability the turn player used after the roll has its own ledger row (one at 0 included),
+## and every Superiority loss this turn is a row of its own. Read from outside the ledger: the rules' record of the turn's
+## uses (p.used, with p.last_grasp for what Grasp copied) and the match log's lines of this turn (the trailing lines by
+## the turn player, with Tribute's and a Spark's lines among them). Hubris and Glance are said in the Roll row's note,
+## Lust's own Whisper in the roll, so they have none.
+func _rows_for_uses(at: String, led: Dictionary) -> void:
+	var t: int = h.s.turn
+	var p = h.s.seats[t]
+	var labels: Array = led.rows.slice(1).map(func(r): return str(r[0]))
+	for k in p.used:
+		var kk: String = str(p.last_grasp) if k == "grasp" else str(k)
+		if ["hubris", "glance", "tribute"].has(kk) or k == "whisper":
+			continue
+		var want: String = h.SHORT.get(kk, Sins.ability_name(k))
+		if not labels.has(want):
+			_flag("160 lines", "%s: %s was used this turn and has no row of THIS TURN (%s)" % [at, want, str(led.rows)])
+	var lost := 0
+	var me: String = " %s: " % h.who(t)
+	var lines: Array = h.log.lines()
+	for n in range(lines.size() - 1, -1, -1):
+		var ln: String = lines[n]
+		if not (ln.contains(me) or ln.contains("Tribute:") or ln.contains("used Spark of Rage")):
+			break
+		if ln.contains(me) and ln.contains("Superiority: %s lost" % h.seat_name(t)):
+			lost += 1
+	var rows: int = labels.count(h.SUPERIORITY_ROW) - (1 if p.used.has("superiority") else 0)
+	if rows != lost:
+		_flag("160 lines", "%s: Superiority took points %d time(s) this turn and THIS TURN has %d row(s) for it (%s)" % [at, lost, rows, str(led.rows)])
 
 
 # ---- 161: no bare label on the table

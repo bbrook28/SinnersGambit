@@ -2361,9 +2361,21 @@ func _spark_face() -> int:
 
 ## A change to the turn player's points after their roll: a row of the score ledger (Stage 7e B1; Stage 8g).
 ## why (Stage 10d): what it was, in a sentence, for the ledger card ("You roll it from your next turn.").
-func _turn_step(label: String, change: int, why := "") -> void:
-	if change != 0 and (s.phase == Rules.GAMBIT or s.phase == Rules.END):
+## used: an ability the turn player used, which keeps its row at 0 (0.38.0c fix round, F3: every ability used this turn
+## has its own row, one whose cost nets its gain to 0 included); any other change of 0 leaves no row.
+func _turn_step(label: String, change: int, why := "", used := false) -> void:
+	if (change != 0 or used) and (s.phase == Rules.GAMBIT or s.phase == Rules.END):
 		turn_steps.append([label, change, why])
+
+
+## 0.38.0c fix round (F3): what an armed Pride's Superiority took from the turn player, its own row of the ledger
+## ("Superiority −20"), never folded into the ability's row. lost: r.superiority_lost when the turn player used it.
+func _superiority_step(lost: int) -> void:
+	if lost > 0:
+		_turn_step(SUPERIORITY_ROW, -lost, "Superiority took %d from %s." % [lost, name_to(s.turn)])
+
+
+const SUPERIORITY_ROW := "Superiority"   # F3: the loss's row label (the tests read it)
 
 
 ## A signed amount in the score ledger: + or the minus sign ("+150", "−50").
@@ -2495,12 +2507,17 @@ func _step() -> void:
 			_tribute_show(r.get("tribute", {}), by, Sins.ability_name("whisper"))
 			# the swap settled the roll: Roll is the roll's own score, and the 50 a swap on a falling roll costs is its own
 			# step in the ledger (Stage 11d1)
-			roll_after = s.seats[s.turn].points + paid_w
+			var sup_w: int = int(r.get("superiority_lost", 0)) if by == s.turn else 0
+			roll_after = s.seats[s.turn].points + paid_w + sup_w
 			_turn_step(SHORT.whisper, -paid_w, "On a roll that would fall.")
+			_superiority_step(sup_w)
 		else:
 			# any later change to the turn player's points, whoever used the ability (Spark out of turn included)
 			var kk: String = r.get("copied", act.key) if act.key == "grasp" else act.key
-			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), s.seats[s.turn].points - pts[s.turn], ("%s: " % name_to(by, true) if by != s.turn else "") + result_line(r, kk))
+			# 0.38.0c fix round (F3): the turn player's own use keeps its row at 0, and Superiority's loss is a row of its own
+			var sup: int = int(r.get("superiority_lost", 0)) if by == s.turn else 0
+			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), s.seats[s.turn].points - pts[s.turn] + sup, ("%s: " % name_to(by, true) if by != s.turn else "") + result_line(r, kk), by == s.turn)
+			_superiority_step(sup)
 			event += _log_refused(by, copy_refused, pts[by])
 			var tri: Dictionary = r.get("tribute", {})
 			var snap: Array = pts.duplicate()

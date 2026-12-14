@@ -891,7 +891,8 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 
 
 ## Use an ability with every choice made (NEEDS). Returns {} (and nothing changes) if it is not allowed, else what
-## happened: always {ok, key, by}; "superiority": [seats whose Superiority fired] where someone was targeted; and per
+## happened: always {ok, key, by}; "superiority": [seats whose Superiority fired] where someone was targeted, with
+## "superiority_lost" (what it took from the user); and per
 ## ability: spark {target, was, face, change, lost}; strike/deal {target, choice, paid}; whisper {target, gave, got,
 ## saved (lifted out of a fall), paid (cfg.whisper_save_cost, on a roll that would fall, else 0), + the settled roll
 ## before scoring}; charm {target}; glance
@@ -998,7 +999,9 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			var got_r := use(s, a.key, sub)
 			gained = int(got_r.get("gross", 0))   # the copy's gain (the 20 not counted)
 			r["superiority"] = got_r.get("superiority", [])
+			r["superiority_lost"] = int(got_r.get("superiority_lost", 0))
 			got_r.erase("superiority")
+			got_r.erase("superiority_lost")
 			got_r.erase("key")
 			got_r.erase("tribute")
 			r.merge(got_r)
@@ -1085,7 +1088,8 @@ static func _targeted(s, attacker: int, target: int, r: Dictionary) -> void:
 	var tp = s.seats[target]
 	if tp.sin == "pride" and tp.armed and not tp.purgatory:
 		tp.armed = false
-		add_points(s, attacker, -int(s.cfg.superiority_loss))
+		# 0.38.0c fix round (F3): what the attacker really lost (points never go under 0), its own row of THIS TURN
+		r["superiority_lost"] = int(r.get("superiority_lost", 0)) - add_points(s, attacker, -int(s.cfg.superiority_loss))
 		r.superiority.append(target)
 
 
