@@ -6816,7 +6816,10 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		words = str(info.why)
 		col = MUTED
 	elif info.get("choose", false):
-		words = "You are choosing" if i == lone_human() else "%s is choosing" % seat_tag(i)   # Stage 13b: the one human is "you"
+		# Stage 13b: the one human is "you". 0.38.0b fault 12: "P2 is choosing" (87 to 88 pt in Garamond 16) broke into
+		# two lines in the 84 pt strip on every phone; "P2 chooses" (67) and "You choose" (69) take one. The choice card's
+		# label keeps "Player 2 is choosing" / "You are choosing" (the test notes quote it)
+		words = "You choose" if i == lone_human() else "%s chooses" % seat_tag(i)
 		col = SEAT_COLORS[i]
 	elif flash.has(i) and i != focus:
 		words = str(flash[i])
@@ -6855,7 +6858,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		room_pt = sz.x - 2.0 * STRIP_RIM
 		if status:
 			box.set_meta("status_box", true)
-	elif info.get("choose", false) and (words.ends_with(" is choosing") or words == "You are choosing"):
+	elif info.get("choose", false) and (words.ends_with(" chooses") or words == "You choose"):
 		box.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(3), 0)))
 		box.set_meta("piece", "inset_wood")
 		chooses = true

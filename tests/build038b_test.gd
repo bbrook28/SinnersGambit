@@ -20,6 +20,7 @@ func _initialize() -> void:
 		test_status_strip,
 		test_confirm_label,
 		test_frame_clear,
+		test_chooses_one_line,
 	])
 
 
@@ -698,3 +699,34 @@ func _clear_of(b: Button) -> Array:
 	var ink: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var wood: float = b.size.x - 2.0 * Kit.wood("frame_gold", b.size.y)
 	return [b.text, snappedf((wood - ink) / 2.0 / h.pt_k, 0.1)]
+
+
+## Fault 12: the chooser's strip is one line, "P2 chooses" (two people and more) or "You choose" (one person and CPUs),
+## its ink inside the wood, on the four phones.
+func test_chooses_one_line() -> void:
+	for dev in PHONES:
+		for cpu in [false, true]:
+			await _phone(dev, ["gluttony", "lust", "wrath", "pride"], [6, 6, 5])
+			h.s.round_number = 4
+			h.s.turn = 2
+			h._refresh()
+			tap("ready")
+			tap("roll")
+			tap("strike")
+			tap("target1")
+			if cpu:
+				for i in [0, 2, 3]:   # the one person is the target: the strip says "you" (lone_human)
+					h.s.seats[i].cpu = true
+				h._refresh()
+			await frames()
+			var got := []
+			for n in h.find_children("*", "PanelContainer", true, false):
+				var bw: String = str(n.get_meta("badge", ""))
+				if n.is_visible_in_tree() and n.has_meta("strip") and (bw.ends_with(" choose") or bw.ends_with(" chooses")):
+					var l: Label = n.get_meta("label")
+					var inside: bool = n.get_global_rect().encloses(l.get_global_rect())
+					got.append("%s [%d line(s), inside %s]" % [l.text.replace("\n", " / "), l.get_line_count(), str(inside)])
+			var want: String = "You choose" if cpu else "P2 chooses"
+			check("038b chooses %s, %s: %s" % [dev, "one person" if cpu else "people", str(got)],
+				got.size() == 1 and str(got[0]).begins_with(want + " [1 line(s), inside true]"))
+	TableScreen.fake_device = ""

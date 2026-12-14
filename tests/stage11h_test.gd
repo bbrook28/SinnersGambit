@@ -228,7 +228,7 @@ func test_choosing_fits() -> void:
 			await process_frame
 			var box: Control = null
 			for n in h.find_children("*", "PanelContainer", true, false):
-				if n.is_visible_in_tree() and n.has_meta("strip") and str(n.get_meta("badge", "")).ends_with(" is choosing"):
+				if n.is_visible_in_tree() and n.has_meta("strip") and str(n.get_meta("badge", "")).ends_with(" chooses"):
 					box = n
 			var l: Label = box.get_meta("label") if box != null else null
 			var out := []

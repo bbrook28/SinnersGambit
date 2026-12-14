@@ -198,7 +198,7 @@ func _strike_on_four(humans: Array) -> Dictionary:
 func test_you_one_human() -> void:
 	var w: Dictionary = await _strike_on_four([3])
 	check("You, one human: the choice card says 'You are choosing' (%s)" % w.card, w.card.contains("You are choosing") and not w.card.contains("Player 4"))
-	check("You, one human: the chip says 'You are choosing' (%s)" % w.chip, w.chip.contains("You are choosing") and not w.chip.contains("P4 is"))
+	check("You, one human: the chip says 'You choose' (%s)" % w.chip, w.chip.contains("You choose") and not w.chip.contains("P4 chooses"))
 	check("You, one human: the hint says 'Player 1 used Vengeful Strike on you.' (%s)" % w.hint, w.hint == "Player 1 used Vengeful Strike on you.")
 	check("You, one human: the result line says 'You chose to lose 50.' (%s)" % w.after, w.after == "You chose to lose 50.")
 	check("You, one human: the log keeps seat names (%s)" % w.log, w.log.contains("Player 4") and not w.log.contains("You chose"))
@@ -209,7 +209,7 @@ func test_you_one_human() -> void:
 func test_you_two_humans() -> void:
 	var w: Dictionary = await _strike_on_four([2, 3])
 	check("You, two humans: the choice card names the seat (%s)" % w.card, w.card.contains("Player 4 is choosing") and not w.card.contains("You are"))
-	check("You, two humans: the chip names the seat (%s)" % w.chip, w.chip.contains("P4 is choosing"))
+	check("You, two humans: the chip names the seat (%s)" % w.chip, w.chip.contains("P4 chooses"))
 	check("You, two humans: the hint names the seat (%s)" % w.hint, w.hint == "Player 1 used Vengeful Strike on Player 4.")
 	check("You, two humans: the result line names the seat (%s)" % w.after, w.after == "Player 4 chose to lose 50.")
 
@@ -805,7 +805,7 @@ func test_tray_one_row() -> void:
 	TableScreen.fake_device = ""
 
 
-## The person's choosing chip ("You are choosing", in their strip) and the person's "Your turn" ribbon clear every die
+## The person's choosing chip ("You choose", in their strip; "You are choosing" before 0.38.0b) and the person's "Your turn" ribbon clear every die
 ## of every seat row, on both phones (13b's still 4: the chip sat on P4's wrapped third die on the Max).
 func test_chip_clear() -> void:
 	for dev in PHONES:
@@ -816,7 +816,7 @@ func test_chip_clear() -> void:
 		var cr: Rect2 = chip.get_global_rect()
 		var hits := _rival_dice().filter(func(e): return e[1].intersects(cr))
 		check("13c chip %s: '%s' (%s) overlaps no die (%d dice, %d hit)" % [dev, seat_text(3).replace("\n", " "), str(cr), _rival_dice().size(), hits.size()],
-			h.person_choosing() and seat_text(3).replace("\n", " ").contains("You are choosing") and _rival_dice().size() >= 6 and hits.is_empty())
+			h.person_choosing() and seat_text(3).replace("\n", " ").contains("You choose") and _rival_dice().size() >= 6 and hits.is_empty())
 		# the person's own turn: the Your turn ribbon under their panel
 		await _phone_table(dev, [0], ["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400])
 		var rb: Array = h.view_root.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("ribbon") and n.has_meta("label") and n.is_visible_in_tree())
