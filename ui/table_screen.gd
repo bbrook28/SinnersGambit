@@ -956,11 +956,20 @@ func _tag3(i: int) -> String:
 ## A name, or words holding one, drawn in Cinzel Bold no wider than max_px (Ben, 2026-11-29): from pts its size steps
 ## down 1 point at a time until it fits, never under 13, so a name never widens the page or moves anything else.
 ## c is a Label (its font and size are set) or a Button. Returns true if it fits.
-func _fit_name(c: Control, pts: float, max_px: float) -> bool:
+## on_scale: step down only through TYPE_SCALE's sizes (0.38.0c: fault 11's clear room stepped the Hubris card's Roll
+## from 16 to 14, a sixth size on that screen; docs/layout-v2.md "Type": at most five sizes, from 13, 16, 20, 24, 40, 56).
+const TYPE_SCALE := [56.0, 40.0, 24.0, 20.0, 16.0, 13.0]
+
+
+func _fit_name(c: Control, pts: float, max_px: float, on_scale := false) -> bool:
 	var words: String = c.text.to_upper() if c is Label and (c as Label).uppercase else c.text
 	var p := pts
 	while p > 13.0 and _cinzel_w(words, p) > max_px:
-		p -= 1.0
+		if on_scale:
+			var below: Array = TYPE_SCALE.filter(func(z): return z < p)
+			p = below[0] if not below.is_empty() else 13.0
+		else:
+			p -= 1.0
 	var fs := fpx(p)
 	if c is Label:
 		c.add_theme_font_override("font", _tight(cinzel_bold, fs, 0.2, 0.25))
@@ -8180,7 +8189,7 @@ func _confirm_primary() -> Button:
 ## Words on the bottom button that may be long: their size steps down to fit the button (never under 13).
 func _fit_words(b: Button, pts: float) -> void:
 	if lay.has("bottom"):
-		_fit_name(b, pts, frame_words_px(lay.bottom.size.x * pt_k, lay.bottom.size.y * pt_k))
+		_fit_name(b, pts, frame_words_px(lay.bottom.size.x * pt_k, lay.bottom.size.y * pt_k), true)
 
 
 ## 0.38.0b fault 11: the pixels a gold frame's words may take: the wood between its fleur ends less FRAME_CLEAR points
@@ -11253,7 +11262,7 @@ func _hubris_card(r: Rect2) -> Control:
 	roll.custom_minimum_size.y = 44.0 * pt_k
 	_kit_primary(roll, 44.0 * pt_k)
 	var roll_w: float = inner_w - (HUBRIS_BTN_IN - pad.x) - (right_in - pad.x) - CARD_CANCEL_W - 8.0
-	_fit_name(roll, 16, frame_words_px(px(roll_w), 44.0 * pt_k))
+	_fit_name(roll, 16, frame_words_px(px(roll_w), 44.0 * pt_k), true)
 	roll.pressed.connect(_on_roll)
 	roll.set_meta("key", "roll")
 	roll.set_meta("words", "Roll with Hubris · Beat %d: about %d%%. Win: +%d. Lose: 0." % [bar, pct, int(s.cfg.hubris_win_add)])

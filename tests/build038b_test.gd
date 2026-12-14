@@ -689,6 +689,10 @@ func test_frame_clear() -> void:
 		var r1 := _clear_of(h.btn.get("roll"))
 		check("038b frame clear %s: Roll %s, Roll with Hubris %s (at least %.0f pt each side)" % [dev, str(r0), str(r1), h.FRAME_CLEAR],
 			r0[1] >= h.FRAME_CLEAR - 0.5 and str(r1[0]).contains("Hubris") and r1[1] >= h.FRAME_CLEAR - 0.5)
+		# the words step down only through the type scale (stepping 16 to 14 made a sixth size on the Hubris card)
+		var b: Button = h.btn.get("roll")
+		var sz: float = round(b.get_theme_font_size("font_size") / h.pt_k) if b != null else -1.0
+		check("038c frame words %s: '%s' at %.0f pt, a type-scale size" % [dev, b.text if b != null else "-", sz], sz in h.TYPE_SCALE)
 	TableScreen.fake_device = ""
 
 
