@@ -8484,7 +8484,12 @@ func _confirm_primary() -> Button:
 			var j := _feast_die(s.turn)
 			if j < 0:
 				return null
-			words = "Feast: lose the %d, %s%s" % [s.seats[s.turn].last_roll[j], _signed_line(int(s.cfg.feast_gain) - grasp), after]
+			# fix round R2 (Ben's card, 2026-12-14): a Grasp copy drops "Feast:" (the FEAST label line above says it), so the
+			# label and Cancel stay inside the board's frame: "Lose the 4, +50 after Grasp"
+			if grasp > 0:
+				words = "Lose the %d, %s%s" % [s.seats[s.turn].last_roll[j], _signed_line(int(s.cfg.feast_gain) - grasp), after]
+			else:
+				words = "Feast: lose the %d, %s" % [s.seats[s.turn].last_roll[j], _signed_line(int(s.cfg.feast_gain))]
 		"superiority":
 			var c: int = Rules.cost_now(s, s.turn, "superiority")
 			words = "Superiority: free" if c == 0 else "Superiority: −%d" % c
@@ -8508,6 +8513,7 @@ func _fit_words(b: Button, pts: float) -> void:
 ## each side ("Roll with Hubris" filled the wood and sat about 5 pt from the rim on every phone); a longer label steps
 ## down a size sooner. w_px, h_px: the frame's size in pixels. Used by the bottom button and the Hubris card's Roll.
 const FRAME_CLEAR := 8.0
+const CARD_CLEAR_MIN := 5.0   # fix round R2: a band card's gold label at its least size, beside Cancel (Ben's 5 pt)
 
 
 func frame_words_px(w_px: float, h_px: float) -> float:
@@ -8652,7 +8658,12 @@ func _table_card() -> Control:
 			g.custom_minimum_size = Vector2(0, CARD_H * pt_k)
 			g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			Kit.button(g, "frame_gold", CARD_H * pt_k)
-			_fit_name(g, 16, frame_words_px(px(band.size.x - 8.0) - cancel_w, CARD_H * pt_k), true)
+			# fix round R2 (Ben's card, 2026-12-14: the label at least 5 pt clear of its fleurs): stepped down for FRAME_CLEAR,
+			# and at the least size it must keep CARD_CLEAR_MIN, else it widens the button past the band and pushes Cancel out
+			# of the board's frame (c73): said loudly, never silently
+			var room_px: float = frame_words_px(px(band.size.x - 8.0) - cancel_w, CARD_H * pt_k)
+			if not _fit_name(g, 16, room_px, true) and _cinzel_w(g.text, 13) > room_px + 2.0 * px(FRAME_CLEAR - CARD_CLEAR_MIN):
+				push_error("the band card’s gold label ‘%s’ is under %.0f pt from its fleurs beside Cancel at 13 pt" % [g.text, CARD_CLEAR_MIN])
 			row.add_child(g)
 			continue
 		var b := Button.new()

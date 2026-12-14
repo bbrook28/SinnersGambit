@@ -657,7 +657,7 @@ func test_abilities() -> void:
 	tap("roll")
 	check("at 400 Envy’s Tier 2 is open: Grasp says its cost and what it copies (%s)" % words("grasp"), can_tap("grasp") and words("grasp") == "Jealous Grasp · −20: copy Feast")
 	tap("grasp")
-	check("one thing to copy: Grasp arms the copied Feast at once; the bottom button confirms it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +50 after Grasp" and words("grasp") == "Jealous Grasp · Armed")
+	check("one thing to copy: Grasp arms the copied Feast at once; the bottom button confirms it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Lose the 4, +50 after Grasp" and words("grasp") == "Jealous Grasp · Armed")
 	tap("confirm")
 	check("Envy paid 20, a 4 left the game and Envy gained 70", h.panels[1].points.text == str(400 + 90 + 70 - 20) and h.event.contains("Jealous Grasp") and h.event.contains("Feast") and h.s.gone == 2 and h.s.supply == 6)
 	await screen([6, 4, 1], 1, false, ["gluttony", "pride", "wrath", "envy"])
