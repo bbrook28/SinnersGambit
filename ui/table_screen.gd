@@ -4990,15 +4990,9 @@ func _purgatory_sequence(after := 0.0) -> void:
 		t += ANIM_PURG_STEP
 	var held: Control = own_win.get_meta("held") if own_win != null and own_win.has_meta("held") else null
 	var fell: bool = held != null and held.modulate.a < 1.0
-	if own_win != null and own_win.get_child_count() > 0 and (held == null or fell):
-		var art: Control = own_win.get_child(0)   # the window's art darkens; what is drawn on it does not
-		var end: Color = art.modulate
-		art.modulate = Color.WHITE
-		var tw2 := _skippable(art.create_tween())
-		tw2.tween_interval(t)
-		tw2.tween_property(art, "modulate", end, 0.4)
 	if fell:
-		# Stage 8b: the window takes his look as it darkens (card "A: Master in glass (Rec.)")
+		# Stage 8b's timing: the window takes its Purgatory look (0.38.0c fix round: the Sin's Purgatory window, which
+		# replaced the darkening and the Master in the glass)
 		var twh := _skippable(held.create_tween())
 		twh.tween_interval(t)
 		twh.tween_property(held, "modulate:a", 1.0, HELD_FADE_S)
@@ -6465,9 +6459,13 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		"hit":
 			edge.edge = DANGER
 			edge.width = px(2)
+	var held: _Held = null
 	if held_a >= 0.0:
-		var held := _Held.new()
-		held.sin_tex = art.tex
+		held = _Held.new()
+		if real_art and sn != "":
+			held.tex = PerfReadout.load_timed(purgatory_path(sn))
+			if held.tex == null:
+				push_error("the Purgatory window %s did not load: the seat shows a dark arch" % purgatory_path(sn))
 		held.set_anchors_preset(Control.PRESET_FULL_RECT)
 		held.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		held.modulate.a = held_a
@@ -6478,13 +6476,21 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		b.add_child(_info_mark(sz))
 	if state == "dimmed":
 		art.modulate = Color(1, 1, 1, 0.4)
-	elif state == "purgatory" or state == "active_purgatory":
-		art.modulate = Color(0.55, 0.5, 0.52)
+	# 0.38.0c fix round: no 0.55 darkening in Purgatory; the Purgatory window (held) is the look
 	# not a target while one is armed (Stage 10b4); since Stage 10c (Ben's card "Dim targets only (Rec.)") the window of the
 	# player using the ability stays lit (act.by: the player whose turn it is, or Wrath for a Spark on another's turn)
 	if dim_untargeted and pt_on and i != int(act.get("by", s.turn)) and ["normal", "active", "purgatory", "active_purgatory", "hit"].has(state):
 		art.modulate *= Color(ARMED_DIM, ARMED_DIM, ARMED_DIM)
 		b.set_meta("armed_dim", true)
+	if held != null:
+		# the Purgatory window takes the window's dims (dimmed, not a target while one is armed); its own opacity is the
+		# fade's. Fully up, it is the one picture drawn in the window (the plain one under it is hidden), except on the
+		# escape roll, where it fades off the plain window.
+		held.self_modulate = art.modulate
+		var releasing: bool = i == s.turn and animate and view == "turn" and _master_kind(i) == "free"
+		art.visible = held_a < 1.0 or releasing
+		if not art.visible and table_live_win != null and table_live_win.get_ref() == art:
+			push_error("a held window's art was set to move (table_live) and is hidden")
 	b.pressed.connect(_on_window.bind(i))
 	b.set_meta("key", "sin%d" % i)
 	b.set_meta("button", b)
@@ -13764,66 +13770,33 @@ class _Carved extends Control:
 			f.paint(self, tex(f.face))
 
 
-## A seat's window held by the Master (look A): the Sin's glass inside the frame band gone to night (gray, dark, its lead
-## lines faint) and the Master's relit full picture standing in it, his foot past the glass's (6b's storyboard numbers,
-## scratch/stage6b/make_art.py). Drawn over the window's art, under its edge; the frame band is the art's own.
+## A seat's window while it is in Purgatory (0.38.0c fix round, Ben's card 2026-12-14: "The seven Purgatory windows go
+## into the game in this round"): its Sin's own Purgatory window, assets/art/runtime/sins/<sin>_purgatory.png (640 x 820,
+## the window art's size and arch; build/main_screen/art039/record.md), drawn over the window's art, under its edge, at
+## the layer's opacity (_held_alpha: faded in on the fall, out on the escape, the timings of Stage 8b's look). Before it
+## this layer was look A: the Sin's glass gone to night with the Master's full picture standing in it, over the window
+## darkened to 0.55. tex null (real_art off): a dark flat arch.
 class _Held extends Control:
-	const MASTER := preload("res://assets/art/master/master_fiddle.png")
-	const INSET := 22.0 / 640.0     # the glass: the arch this share of the width inside the picture's edge
-	const NIGHT_SHADER := "shader_type canvas_item;
-void fragment() {
-	vec3 c = COLOR.rgb;
-	float y = dot(c, vec3(0.299, 0.587, 0.114));
-	COLOR.rgb = mix(vec3(y), c, 0.25) * 0.22;
-}
-"
-	static var _night: ShaderMaterial
-	var sin_tex: Texture2D
-	var glass: Control
-	func _ready() -> void:
-		glass = Control.new()
-		glass.set_anchors_preset(Control.PRESET_FULL_RECT)
-		glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if _night == null:
-			_night = ShaderMaterial.new()
-			_night.shader = Shader.new()
-			_night.shader.code = NIGHT_SHADER
-		glass.material = _night
-		glass.draw.connect(_draw_glass)
-		add_child(glass)
-		var fig := Control.new()   # he is drawn over the night glass, on a second child (no night shader on him)
-		fig.set_anchors_preset(Control.PRESET_FULL_RECT)
-		fig.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fig.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		fig.draw.connect(func():
-			var pts := arch(size.x * INSET)
-			var k: float = size.x * (1.0 - 2.0 * INSET) * 1.12 / MASTER.get_width()
-			var bs := Vector2(MASTER.get_width(), MASTER.get_height()) * k
-			var place := Rect2(Vector2(size.x / 2.0 - bs.x * 0.52, size.y * (1.0 - INSET) - bs.y + size.x * 24.0 / 640.0), bs)
-			fig.draw_colored_polygon(pts, Color.WHITE, _uvs(pts, place), MASTER))
-		add_child(fig)
-		resized.connect(func(): glass.queue_redraw(); fig.queue_redraw())
-	func arch(inset: float) -> PackedVector2Array:
-		var r: float = size.x / 2.0 - inset
-		var c := Vector2(size.x / 2.0, size.x / 2.0)
-		var pts := PackedVector2Array()
-		pts.append(Vector2(inset, size.y - inset))
+	var tex: Texture2D
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # drawn smaller than its 640 x 820, as the window art
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		if tex != null:
+			draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
+			return
+		var r: float = size.x / 2.0
+		var pts := PackedVector2Array([Vector2(0, size.y)])
 		for k in 33:
 			var a: float = PI + PI * k / 32.0
-			pts.append(c + Vector2(cos(a), sin(a)) * r)
-		pts.append(Vector2(size.x - inset, size.y - inset))
-		return pts
-	func _uvs(pts: PackedVector2Array, place: Rect2) -> PackedVector2Array:
-		var uv := PackedVector2Array()
-		for q in pts:
-			uv.append((q - place.position) / place.size)
-		return uv
-	func _draw_glass() -> void:
-		var pts := arch(size.x * INSET)
-		if sin_tex != null:
-			glass.draw_colored_polygon(pts, Color.WHITE, _uvs(pts, Rect2(Vector2.ZERO, size)), sin_tex)
-		else:
-			glass.draw_colored_polygon(pts, Color(0.1, 0.08, 0.1))
+			pts.append(Vector2(r, r) + Vector2(cos(a), sin(a)) * r)
+		pts.append(Vector2(size.x, size.y))
+		draw_colored_polygon(pts, Color(0.1, 0.08, 0.1))
+
+
+## The seat's Purgatory window: the path its layer loads (the tests read it).
+static func purgatory_path(sin: String) -> String:
+	return "res://assets/art/runtime/sins/%s_purgatory.png" % sin
 
 
 ## The Master on the felt (Stage 8b): the hand cut (tools/master_cut.py: bust, skull, jaw), the skull on the bust and the

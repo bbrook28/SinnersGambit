@@ -12,7 +12,8 @@
 ##   162 states: an armed token drawn at full strength; every disabled token with its reason.
 ##   163 overlays: nothing of the table drawn above an open sheet or card; a sheet with no dim leaves nothing half cut
 ##       under its edge.
-##   164 textures: every TextureRect drawn at or under its texture's pixels (on the largest phone).
+##   164 textures: every TextureRect, and every Sin window's picture, drawn at or under its texture's pixels (on the
+##       largest phone); a Sin window shows one picture at full strength (0.38.0c fix round).
 extends "res://tools/audit_shots.gd"
 
 const Sins = preload("res://game/sins.gd")
@@ -396,3 +397,20 @@ func _textures(at: String, shown: Array) -> void:
 				drawn = ts * k2
 		if drawn.x > ts.x + 1.0 or drawn.y > ts.y + 1.0:
 			_flag("164 textures", "%s: %s drawn %s from %s px (%.2fx)" % [at, c.texture.resource_path.get_file(), str(drawn.round()), str(ts), drawn.x / ts.x])
+	# 0.38.0c fix round: the Sin windows draw their pictures in code (_Arch's still, the Purgatory window _Held), each
+	# across its whole rect; and a window shows one picture at full strength, never two stacked
+	for it in shown:
+		var w = it[0]
+		if w is Button and w.has_meta("arch"):
+			var full := 0
+			for layer in w.get_children():
+				if not (layer is Control) or not layer.visible or not ("tex" in layer) or not (layer.tex is Texture2D):
+					continue
+				var ts2: Vector2 = layer.tex.get_size()
+				var r2: Vector2 = layer.get_global_rect().size * layer.get_global_transform().get_scale().abs()
+				if r2.x > ts2.x + 1.0 or r2.y > ts2.y + 1.0:
+					_flag("164 textures", "%s: %s drawn %s from %s px (%.2fx)" % [at, layer.tex.resource_path.get_file(), str(r2.round()), str(ts2), r2.x / ts2.x])
+				if layer.modulate.a * layer.self_modulate.a >= 0.99:
+					full += 1
+			if full > 1:
+				_flag("164 textures", "%s: the window %s draws %d pictures at full strength" % [at, str(w.get_meta("key", "")), full])
