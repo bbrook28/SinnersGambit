@@ -1,0 +1,356 @@
+## 0.38.0c: the screen standards' guard tests (standing requirements 159 to 164, docs/screen-checklist.md section 5),
+## run at every state the audit tool reaches (tools/audit_shots.gd's own flows: no picture is taken, the checks read the
+## live screen), on the four phones, plus a lint of game/sins.gd's words.
+## godot --headless --path . --audio-driver Dummy --script res://tests/screen_standards_test.gd [-- device=iphone] [only=strings]
+## A failure names its rule, the phone, the state and what broke; the summary counts each rule's failures.
+##   159 strings: no straight apostrophe or quote, no "Lend you", no placeholder word ("Later", "TODO", a lone "–", a
+##       test's 0:00), no Sin's name standing for a seat in a hint, every result line a sentence with a verb.
+##   160 lines: a state change (an ability used, a Hubris roll, a Purgatory fall or escape) leaves a line in the hint;
+##       THIS TURN's breakdown is shown when an ability changed it, and its parts add up to the number shown.
+##   161 tags: no Label on the table outside the tag, plate, bar, button or card components.
+##   162 states: an armed token drawn at full strength; every disabled token with its reason.
+##   163 overlays: nothing of the table drawn above an open sheet or card; a sheet with no dim leaves nothing half cut
+##       under its edge.
+##   164 textures: every TextureRect drawn at or under its texture's pixels (on the largest phone).
+extends "res://tools/audit_shots.gd"
+
+const Sins = preload("res://game/sins.gd")
+const PHONES := ["iphone", "iphone_max", "iphone17", "iphone15_max"]
+const LARGEST := "iphone_max"   # 440 x 956 pt, the largest supported phone
+const SIN_NAMES := ["Wrath", "Pride", "Greed", "Lust", "Envy", "Gluttony", "Sloth"]
+## A word a sentence in a result line may carry as its verb (the lint's heuristic: a sentence with none is flagged).
+const VERBS := ["is", "are", "was", "were", "be", "has", "have", "had", "rolled", "rerolled", "came", "lent", "lends",
+	"lend", "chose", "lose", "loses", "lost", "pay", "pays", "paid", "gain", "gains", "gained", "stole", "steals",
+	"take", "takes", "took", "taken", "score", "scores", "scored", "left", "leaves", "cost", "costs", "shows", "show",
+	"copies", "copied", "kept", "keep", "fell", "fall", "falls", "beat", "beats", "failed", "fails", "swapped", "swaps",
+	"gets", "get", "got", "wins", "won", "win", "loses", "sits", "goes", "went", "moves", "moved", "rolls", "roll",
+	"buy", "bought", "buys", "ends", "end", "plays", "playing", "chooses", "choosing", "out"]
+
+var fails := {}       # rule -> count
+var total := 0
+var only := ""
+var prev := {}        # the last state's numbers, for the change checks (160)
+var sins_done := false
+
+
+func _initialize() -> void:
+	TableScreen.still = true
+	TableScreen.real_art = true
+	TableScreen.rules_over = {}
+	TableScreen.settings_path = "user://screen_standards_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TableScreen.settings_path))
+	var devs: Array = PHONES
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("device="):
+			devs = [a.substr(7)]
+		if a.begins_with("only="):
+			only = a.substr(5)
+	_lint_sins()
+	vp = SubViewport.new()
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	for d in devs:
+		dev = d
+		prev = {}
+		await _all()
+	for m in missing:
+		_flag("flow", "%s: the button %s was not there" % [m[0], m[1]])
+	print("screen_standards: %d check(s) failed; by rule %s" % [total, str(fails)])
+	print("screen_standards_test: %d failure(s)" % total)
+	quit(1 if total > 0 else 0)
+
+
+func _flag(rule: String, what: String) -> void:
+	if only != "" and not rule.begins_with(only):
+		return
+	fails[rule] = int(fails.get(rule, 0)) + 1
+	total += 1
+	print("FAIL %s %s" % [rule, what])
+
+
+## The audit tool's _shot, with no picture: the checks of this state.
+func _shot(name: String) -> void:
+	_clear_awaken()
+	for i in 4:
+		await process_frame
+	var at := "%s %s" % [dev, name]
+	var cover := -1
+	for ov in [h.howto, h.sin_card, h.seat_card, h.ledger_card, h.log_card, h.pick_card, h.main_menu, h.game_menu, h.settings_card, h.confirm_card, h.notes_card, h.rules_page]:
+		if ov != null and ov.visible and ov.get_parent() == h:
+			cover = maxi(cover, ov.get_index())
+	var shown: Array = []   # [node, alpha, layer index]
+	_seen(h, 1.0, -1, shown)
+	_strings(at, shown)
+	_lines(at, name)
+	if cover < 0:
+		_tags(at, shown)
+		_states(at, shown)
+	_overlays(at, shown, cover)
+	if dev == LARGEST:
+		_textures(at, shown)
+	print("state ", at)
+
+
+## Every visible CanvasItem under n with its drawn alpha and the screen layer it is in.
+func _seen(n: Node, alpha: float, layer: int, out: Array) -> void:
+	for c in n.get_children():
+		if not (c is CanvasItem) or not c.visible:
+			continue
+		var a: float = alpha * c.modulate.a * c.self_modulate.a
+		var ly: int = c.get_index() if n == h else layer
+		if a > 0.02:
+			out.append([c, a, ly])
+			_seen(c, a, ly, out)
+
+
+# ---- 159: the words
+
+func _text_of(c) -> String:
+	if c is Label or c is Button or c is RichTextLabel:
+		return str(c.text) if not (c is RichTextLabel) else c.get_parsed_text()
+	return ""
+
+
+func _strings(at: String, shown: Array) -> void:
+	var said := {}
+	for it in shown:
+		var t: String = _text_of(it[0]).replace(" ", " ")
+		if t.strip_edges() == "" or said.has(t):
+			continue
+		said[t] = true
+		var why := _banned(t)
+		if why != "":
+			_flag("159 strings", "%s: %s in '%s'" % [at, why, t.left(90)])
+	# the hint and the result line: a Sin's name never stands for a seat; each sentence has a verb
+	if h.title != null and is_instance_valid(h.title) and h.title.is_visible_in_tree():
+		var hint: String = h.title.text.replace(" ", " ")
+		for sn in SIN_NAMES:
+			var rx := RegEx.create_from_string("\\b%s('s| (rolled|rerolled|lends|lent|stole|gains|loses|lost|chose|takes|took|pays|paid|is|was|has|copies))\\b" % sn)
+			if rx.search(hint) != null:
+				_flag("159 strings", "%s: the Sin's name %s stands for a seat in the hint '%s'" % [at, sn, hint.left(90)])
+		if h.flash_line != "" and hint.begins_with(h.flash_line.replace(" ", " ").left(12)):
+			for sentence in _sentences(hint):
+				if not _has_verb(sentence):
+					_flag("159 strings", "%s: a result sentence with no verb '%s'" % [at, sentence])
+
+
+func _banned(t: String) -> String:
+	if t.contains("'"):
+		return "a straight apostrophe"
+	if t.contains("\""):
+		return "a straight quote"
+	if t.contains("Lend you"):
+		return "'Lend you'"
+	for w in ["Later", "TODO"]:
+		if RegEx.create_from_string("\\b%s\\b" % w).search(t) != null:
+			return "the placeholder word %s" % w
+	if t.strip_edges() == "–" or t.strip_edges() == "-":
+		return "a dash for a missing value"
+	if t.contains("0:00") and not TableScreen.test_notes:
+		return "a test time 0:00 in a release build"
+	return ""
+
+
+func _sentences(t: String) -> Array:
+	var out: Array = []
+	for part in RegEx.create_from_string("[^.!?]+[.!?]").search_all(t):
+		var p: String = part.get_string().strip_edges()
+		if p.length() > 1:
+			out.append(p)
+	return out
+
+
+func _has_verb(sentence: String) -> bool:
+	var words := sentence.to_lower().replace(",", " ").replace(":", " ").replace(".", " ").split(" ", false)
+	for w in words:
+		if VERBS.has(w) or w.ends_with("ed"):
+			return true
+	return false
+
+
+## game/sins.gd's words: the same banned forms in every string it holds.
+func _lint_sins() -> void:
+	if sins_done:
+		return
+	sins_done = true
+	var src := ""
+	for ln in FileAccess.get_file_as_string("res://game/sins.gd").split("\n"):
+		if ln.strip_edges().begins_with("#"):
+			continue
+		var cut: int = ln.rfind("#")
+		src += (ln.substr(0, cut) if cut > ln.rfind("\"") else ln) + "\n"
+	var n := 0
+	for m in RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"").search_all(src):
+		var t: String = m.get_string(1)
+		if t.length() < 4 or not t.contains(" "):
+			continue   # a key or a single word
+		n += 1
+		var why := _banned(t.replace("\\\"", "“"))
+		if why != "":
+			_flag("159 strings", "game/sins.gd: %s in '%s'" % [why, t.left(90)])
+	print("sins.gd: %d strings read" % n)
+
+
+# ---- 160: a line for every change, and THIS TURN adds up
+
+func _lines(at: String, name: String) -> void:
+	if h.s == null or h.main_menu.visible:
+		prev = {}
+		return
+	var now := {"seq": h.result_seq, "purg": h.s.seats.map(func(p): return p.purgatory), "turn": h.s.turn,
+		"hubris": h.s.seats.map(func(p): return p.hubris), "phase": h.s.phase, "round": h.s.round_number}
+	var hint: String = h.title.text if h.title != null and is_instance_valid(h.title) else ""
+	if not prev.is_empty() and prev.turn == now.turn and prev.round == now.round:
+		if now.seq != prev.seq and str(h.flash_line).strip_edges() == "":
+			_flag("160 lines", "%s: an ability was used and the result line is empty" % at)
+		for i in now.purg.size():
+			if i < prev.purg.size() and now.purg[i] != prev.purg[i] and i == h.s.turn and not hint.to_lower().contains("purgatory"):
+				_flag("160 lines", "%s: %s Purgatory and the hint does not say so ('%s')" % [at, "fell into" if now.purg[i] else "got out of", hint.left(80)])
+		var t: int = h.s.turn
+		if t < prev.hubris.size() and prev.hubris[t] and not now.hubris[t] and not hint.contains("Hubris"):
+			_flag("160 lines", "%s: a Hubris roll ended and the hint does not say how ('%s')" % [at, hint.left(80)])
+	prev = now
+	# THIS TURN: when an ability changed the turn player's points, the panel shows the parts, and they add up
+	if h.view != "turn" or h.s.phase == Rules.FATE:
+		return
+	var led: Dictionary = h.ledger(h.s.turn)
+	var parts: Array = led.rows.slice(1).filter(func(r): return str(r[0]) != "Buy a die")
+	if parts.is_empty() and str(led.get("note", "")) == "":
+		return
+	var bd: Array = h.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("breakdown") and l.is_visible_in_tree())
+	if bd.is_empty():
+		_flag("160 lines", "%s: THIS TURN changed by %s and no breakdown is shown" % [at, str(parts) + (" " + str(led.note) if str(led.get("note", "")) != "" else "")])
+		return
+	var said: String = bd[0].text.replace(" ", " ")
+	for r in parts:
+		var want := "%s %s" % [r[0], TableScreen._signed_line(int(r[1]))]
+		if not said.contains(want):
+			_flag("160 lines", "%s: the breakdown '%s' leaves out '%s'" % [at, said, want])
+
+
+# ---- 161: no bare label on the table
+
+func _component(c: Node) -> bool:
+	var n: Node = c
+	while n != null and n != h:
+		if n is BaseButton or n is PanelContainer or n is Panel:
+			return true
+		for m in ["piece", "status_box", "tag", "plate", "bar", "card", "breakdown", "component", "table_card", "band_card", "win_table", "plaque", "free_head"]:
+			if n.has_meta(m):
+				return true
+		n = n.get_parent()
+	# a label laid on a component that is its sibling (the round line on its plaque, the hint's head on its strip)
+	var r: Rect2 = c.get_global_rect().grow(-1.0)
+	for sib in c.get_parent().get_children():
+		if sib != c and sib is Control and sib.is_visible_in_tree() and (sib is Panel or sib is PanelContainer or sib is Label and sib.get_theme_stylebox("normal") is StyleBoxTexture) and sib.get_global_rect().encloses(r):
+			return true
+	return false
+
+
+func _tags(at: String, shown: Array) -> void:
+	if h.s == null or h.view != "turn" or h.s.winner >= 0 or not str(h.s.draw) in ["false", "[]", ""]:
+		return   # the win page is a page of its own: its title and sentence are not on the table
+	for it in shown:
+		var c = it[0]
+		if c is Label and c.text.strip_edges() != "" and not _component(c):
+			_flag("161 tags", "%s: a bare label '%s' at %s (%s)" % [at, c.text.left(40).replace("\n", " "), str(c.get_global_rect().position.round()), _chain(c)])
+
+
+func _chain(c: Node) -> String:
+	var out: Array = []
+	var n: Node = c.get_parent()
+	while n != null and n != h and out.size() < 6:
+		out.append("%s%s" % [n.get_class(), ("[" + ",".join(n.get_meta_list()) + "]") if not n.get_meta_list().is_empty() else ""])
+		n = n.get_parent()
+	return " < ".join(out)
+
+
+# ---- 162: armed at full strength, disabled with a reason
+
+func _states(at: String, shown: Array) -> void:
+	for it in shown:
+		var c = it[0]
+		if not (c is Button) or not c.has_meta("token"):
+			continue
+		var st := str(c.get_meta("token"))
+		if (st == "armed" or st == "confirm") and it[1] < 0.99:
+			_flag("162 states", "%s: the armed token %s is drawn at %.2f" % [at, str(c.get_meta("key", "")), it[1]])
+		if st == "off" and not c.has_meta("under_card") and str(c.get_meta("detail", "")).strip_edges() == "":
+			_flag("162 states", "%s: the off token %s has no reason" % [at, str(c.get_meta("key", ""))])
+
+
+# ---- 163: an open sheet or card covers what is under it
+
+func _overlays(at: String, shown: Array, cover: int) -> void:
+	if cover >= 0:
+		var card: Control = h.get_child(cover)
+		var dim: float = card.color.a if card is ColorRect else 0.0
+		for it in shown:
+			var c = it[0]
+			if it[2] > cover and c is Control and _draws(c) and not _part_of_overlay(c):
+				_flag("163 overlays", "%s: %s drawn over the open %s" % [at, _say(c), str(card.name)])
+		if dim < 0.3:
+			_half_cut(at, shown, card, cover)
+	# the felt's cards (the target, Hubris, seat and ledger cards on the turn page) cut nothing in half under them
+	if h.felt_card != null and is_instance_valid(h.felt_card) and h.felt_card.is_visible_in_tree():
+		var fr: Rect2 = h.felt_card.get_global_rect()
+		for it in shown:
+			var c = it[0]
+			if c is Control and c.has_meta("pips") and c.is_visible_in_tree() and not h.felt_card.is_ancestor_of(c):
+				var r: Rect2 = c.get_global_rect()
+				if r.intersects(fr) and not fr.encloses(r) and r.intersection(fr).get_area() > 4.0:
+					_flag("163 overlays", "%s: a die half under the felt's card at %s" % [at, str(r.position.round())])
+
+
+func _draws(c: Control) -> bool:
+	return (c is Label and c.text.strip_edges() != "") or c is TextureRect or (c is Button and c.text != "") or c.has_meta("pips")
+
+
+func _part_of_overlay(c: Node) -> bool:
+	for ov in [h.howto, h.sin_card, h.seat_card, h.ledger_card, h.log_card, h.pick_card, h.main_menu, h.game_menu, h.settings_card, h.confirm_card, h.notes_card, h.rules_page]:
+		if ov != null and (ov == c or ov.is_ancestor_of(c)):
+			return true
+	return false
+
+
+func _half_cut(at: String, shown: Array, card: Control, cover: int) -> void:
+	var panels: Array = card.find_children("*", "Control", true, false).filter(func(p): return p.is_visible_in_tree() and (p is Panel or p is PanelContainer) and p.get_global_rect().size.x > card.get_global_rect().size.x * 0.6)
+	if panels.is_empty():
+		return
+	var pr: Rect2 = panels[0].get_global_rect()
+	for it in shown:
+		var c = it[0]
+		if it[2] < cover and c is Control and _draws(c):
+			var r: Rect2 = c.get_global_rect()
+			if r.intersects(pr) and not pr.encloses(r) and r.intersection(pr).get_area() > 4.0 and r.get_area() < pr.get_area():
+				_flag("163 overlays", "%s: %s half cut by %s's edge" % [at, _say(c), str(card.name)])
+
+
+func _say(c: Control) -> String:
+	var t := _text_of(c).replace("\n", " ").left(30)
+	return "%s%s at %s" % [c.get_class(), (" '%s'" % t) if t != "" else "", str(c.get_global_rect().position.round())]
+
+
+# ---- 164: no picture drawn larger than its own pixels
+
+func _textures(at: String, shown: Array) -> void:
+	for it in shown:
+		var c = it[0]
+		if not (c is TextureRect) or c.texture == null:
+			continue
+		var ts: Vector2 = c.texture.get_size()
+		if c.texture is GradientTexture1D or c.texture is GradientTexture2D or minf(ts.x, ts.y) <= 8.0:
+			continue   # a ramp (a gradient a few pixels across): made to be stretched, it has no pixels to lose
+		var r: Vector2 = c.get_global_rect().size * c.get_global_transform().get_scale().abs()
+		var drawn := r
+		match c.stretch_mode:
+			TextureRect.STRETCH_KEEP, TextureRect.STRETCH_KEEP_CENTERED, TextureRect.STRETCH_TILE:
+				drawn = ts
+			TextureRect.STRETCH_KEEP_ASPECT, TextureRect.STRETCH_KEEP_ASPECT_CENTERED:
+				var k: float = minf(r.x / ts.x, r.y / ts.y)
+				drawn = ts * k
+			TextureRect.STRETCH_KEEP_ASPECT_COVERED:
+				var k2: float = maxf(r.x / ts.x, r.y / ts.y)
+				drawn = ts * k2
+		if drawn.x > ts.x + 1.0 or drawn.y > ts.y + 1.0:
+			_flag("164 textures", "%s: %s drawn %s from %s px (%.2fx)" % [at, c.texture.resource_path.get_file(), str(drawn.round()), str(ts), drawn.x / ts.x])
