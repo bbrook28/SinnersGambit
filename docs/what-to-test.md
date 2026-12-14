@@ -12,7 +12,7 @@ CPU turns:
 - Awakening: A CPU's awakening card stays up a little over a second before the CPU goes on. A tap clears it at once.
 
 Wrath:
-- Your Spark: When a CPU rolls a 5 or 6 you can Spark, the table waits 2 seconds with Go on and a hint. Spark it, tap Go on, or let it pass.
+- If you hold Wrath: When a CPU rolls a 5 or 6, the table waits 2 seconds with Go on and a hint. Spark it, tap Go on, or let it pass.
 - Their Spark: A CPU Wrath may Spark your roll once a turn. The line says which die and what it came up.
 
 Saving:
