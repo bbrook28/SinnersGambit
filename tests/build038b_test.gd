@@ -24,6 +24,7 @@ func _initialize() -> void:
 		test_chooses_one_line,
 		test_loan_tag_gap,
 		test_paid_cost,
+		test_free_head,
 	])
 
 
@@ -808,4 +809,55 @@ func test_paid_cost() -> void:
 						print("NOTE 038c hint over two lines, no cost on it: %s, %s, %s: '%s' (%d)" % [dev, "CPU" if cpu else "person", k, line, lines])
 					check("038c paid cost %s, %s, %s%s: '%s' (%d line(s))" % [dev, "CPU" if cpu else "person", k, " + Superiority" if not sup.is_empty() else "", line, lines],
 						(line.contains(want) if not bare else not line.contains("It cost")) and not line.contains("It cost %d" % n) and (lines <= 2 or not line.contains("It cost")))
+	TableScreen.fake_device = ""
+
+
+## Fault 14: under FREE ATTACKS the line's ink keeps FREE_LINE_CLEAR from the wood each side, the long words only where
+## they do; the head's ink and the line's leave three even gaps in the strip (within 1 pt); one line; on the four phones,
+## for "Within 150 of the leader" and "Final round".
+func test_free_head() -> void:
+	for dev in PHONES:
+		for final in [false, true]:
+			if final:
+				await _phone(dev, ["wrath", "pride", "gluttony", "envy"], [6, 1, 1])
+				h.s.seats[0].points = 940
+			else:
+				await _phone(dev, ["wrath", "pride", "gluttony", "envy"], [6, 6, 5])
+				h.s.seats[0].points = 400
+				h.s.seats[1].points = 700
+			h._refresh()
+			tap("ready")
+			tap("roll")
+			await frames()
+			var heads: Array = h.title.get_parent().get_children().filter(func(c): return c.has_meta("free_head") and c.is_visible_in_tree())
+			if heads.is_empty():
+				check("038c free head %s, %s: FREE ATTACKS is up (%s)" % [dev, "final" if final else "within 150", h.title.text], false)
+				continue
+			var hd: Label = heads[0]
+			var t: Label = h.title
+			var k: float = h.pt_k
+			var tf: Font = t.get_theme_font("font")
+			var fs: int = t.get_theme_font_size("font_size")
+			var sb: StyleBox = t.get_theme_stylebox("normal")
+			var words: String = t.text.replace("\u00A0", " ")
+			var key := str(t.get_meta("free_key", ""))
+			# across: the drawn line centered in the label's content box, its ink from the glyphs' outlines
+			var sp: Vector3 = h._ink_span(tf, t.text, fs)
+			var content_w: float = t.size.x - sb.get_minimum_size().x
+			var ink_l: float = sb.get_margin(SIDE_LEFT) + (content_w - sp.z) / 2.0 + sp.x
+			var ink_r: float = sb.get_margin(SIDE_LEFT) + (content_w - sp.z) / 2.0 + sp.y
+			var wood: float = Kit.SLIM_WOOD * Kit.SLIM_STRIP * k
+			var clear: float = minf(ink_l - wood, t.size.x - wood - ink_r) / k
+			var long_said: bool = words == h.free_line(key)
+			var long_fits: bool = h.free_fits(h.free_line(key), t.size.x / k)
+			# down: the head's ink and the line's, three gaps
+			var hi: Vector2 = h._ink_rows(hd.get_theme_font("font"), hd.get_theme_font_size("font_size"), hd.text.to_upper())
+			var li: Vector2 = h._ink_rows(tf, fs, t.text)
+			var top: float = t.global_position.y
+			var head_top: float = hd.global_position.y + hi.x
+			var line_top: float = t.global_position.y + sb.get_margin(SIDE_TOP) + li.x
+			var gaps := [(head_top - top - wood) / k, (line_top - head_top - hi.y) / k, (top + t.size.y - wood - line_top - li.y) / k]
+			var spread: float = gaps.max() - gaps.min()
+			check("038c free head %s, %s: '%s' (%s words), ink %.1f pt clear of the wood (at least %.0f), %d line(s); gaps %s pt (spread %.1f)" % [dev, "final" if final else "within 150", words, "long" if long_said else "short", clear, h.FREE_LINE_CLEAR, t.get_line_count(), str(gaps.map(func(g): return snappedf(g, 0.1))), spread],
+				t.get_line_count() == 1 and long_said == long_fits and (clear >= h.FREE_LINE_CLEAR - 0.5 or not long_said) and clear >= 4.0 and spread <= 1.0 and gaps.min() >= 2.0)
 	TableScreen.fake_device = ""

@@ -423,7 +423,7 @@ func test_free() -> void:
 	await _game_step(0.5)
 	var head: Array = h.title.get_parent().get_children().filter(func(c): return c.has_meta("free_head"))
 	check("11d3 free: the roll brings Wrath within 150: the token glows once (%.2f, then %.2f), FREE ATTACKS over the why (%s / %s)" % [g_mid, glow[0].a if not glow.is_empty() else -1.0, head[0].text if not head.is_empty() else "-", h.title.text],
-		glow.size() == 1 and g_mid > 0.5 and glow[0].a == 0.0 and head.size() == 1 and head[0].text == "FREE ATTACKS" and h.title.text.replace("\u00A0", " ") == "Within 150 of the leader: Strike costs nothing this turn." and words("strike").contains("Free"))
+		glow.size() == 1 and g_mid > 0.5 and glow[0].a == 0.0 and head.size() == 1 and head[0].text == "FREE ATTACKS" and h.title.text.replace("\u00A0", " ") == "Within 150 of the leader: Strike is free." and words("strike").contains("Free"))
 	_game_release()
 
 

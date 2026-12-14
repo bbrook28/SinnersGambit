@@ -7416,6 +7416,27 @@ func _center_ink(l: Label) -> void:
 	l.set_meta("ink_off", off)
 
 
+## A one-line text's ink down its line, pixels: x the ink's top from the line's top (the label draws its baseline the
+## font's ascent below the line's top), y its height. Vector2.ZERO if the font gives no outlines. As _text_ink.
+func _ink_rows(font: Font, size_px: int, txt: String) -> Vector2:
+	if txt == "" or font == null:
+		return Vector2.ZERO
+	var tl := TextLine.new()
+	tl.add_string(txt, font, size_px)
+	var ts := TextServerManager.get_primary_interface()
+	var y0 := INF
+	var y1 := -INF
+	for g in ts.shaped_text_get_glyphs(tl.get_rid()):
+		var c: Dictionary = ts.font_get_glyph_contours(g.font_rid, g.font_size, g.index)
+		for q in c.get("points", PackedVector3Array()):
+			y0 = minf(y0, q.y)
+			y1 = maxf(y1, q.y)
+	if y0 == INF:
+		push_error("the table: no outlines for '%s'; its ink is taken as its line" % txt)
+		return Vector2(0.0, font.get_height(size_px))
+	return Vector2(font.get_ascent(size_px) + y0, y1 - y0)
+
+
 ## A text's ink across its line, pixels from the pen's start: x its left, y its right, z the line's advance (Vector3.ZERO
 ## if the font gives no outlines). From the glyphs' outlines, as _ink_left.
 func _ink_span(font: Font, txt: String, size_px: int) -> Vector3:
@@ -12997,18 +13018,40 @@ func _free_head() -> void:
 	hd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hd.set_meta("free_head", true)
-	# the hint keeps its rect (no board piece moves); its line sits at the rect's foot and the head over it
-	_put(title.get_parent(), hd, Rect2(r.position.x, r.position.y + HINT_HEAD_IN, r.size.x, 18.0))
-	title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	# Stage 12g: the line at the foot of its framed strip keeps its descenders off the strip's lower rim
+	# 0.38.0c fault 14 (the long line ran to about 3.6 pt from the wood's sides on the iPhone): the long words only where
+	# their ink keeps FREE_LINE_CLEAR from the wood each side, else the short ones (free_fits)
+	var key := str(title.get_meta("free_key", ""))
+	if key != "" and not free_fits(free_line(key), r.size.x):
+		title.text = free_line(key, true)
+	# the hint keeps its rect (no board piece moves); the head's ink and the line's share the wood's height in three even
+	# gaps (above the head, between, under the line), placed by their ink from the glyphs' outlines (_ink_rows)
+	var hi: Vector2 = _ink_rows(hd.get_theme_font("font"), hd.get_theme_font_size("font_size"), hd.text.to_upper())
+	var li: Vector2 = _ink_rows(title.get_theme_font("font"), title.get_theme_font_size("font_size"), title.text)
+	var wood_in: float = Kit.SLIM_WOOD * Kit.SLIM_STRIP   # the strip's rim, points (_free_head's strip is the slim inset_wood)
+	var gap: float = (r.size.y - 2.0 * wood_in - (hi.y + li.y) / pt_k) / 3.0
+	var head_ink: float = r.position.y + wood_in + gap
+	hd.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_put(title.get_parent(), hd, Rect2(r.position.x, head_ink - hi.x / pt_k, r.size.x, 18.0))
+	hd.set_meta("free_gap", gap)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	var sb := title.get_theme_stylebox("normal")
 	if sb != null:
-		sb.set_content_margin(SIDE_BOTTOM, HINT_HEAD_IN * pt_k)
-	if title.get_line_count() > 1:
-		var key := str(title.get_meta("free_key", ""))
-		title.text = free_line(key, true)   # one line under the head: the shorter words
-		if title.get_line_count() > 1:
-			push_error("the hint: '%s' wraps under FREE ATTACKS" % title.text)
+		sb.set_content_margin(SIDE_TOP, (head_ink + hi.y / pt_k + gap - r.position.y) * pt_k - li.x)
+		sb.set_content_margin(SIDE_BOTTOM, 0.0)
+	if gap < 2.0 or title.get_line_count() > 1:
+		push_error("the hint: '%s' under FREE ATTACKS: %d line(s), gaps of %.1f pt" % [title.text, title.get_line_count(), gap])
+
+
+## Whether the long free-attack line keeps FREE_LINE_CLEAR from the hint strip's wood each side in a strip w_pt wide,
+## its ink measured at the reference scale (WRAP_REF_K, as wrap_lines decides lines: phones of one width agree).
+const FREE_LINE_CLEAR := 12.0
+
+
+func free_fits(words: String, w_pt: float) -> bool:
+	var fs: int = int(round(16.0 * WRAP_REF_K))
+	var sp: Vector3 = _ink_span(title.get_theme_font("font") if is_instance_valid(title) else garamond, words, fs)
+	var wood_in: float = Kit.SLIM_WOOD * Kit.SLIM_STRIP
+	return (sp.y - sp.x) / WRAP_REF_K <= w_pt - 2.0 * (wood_in + FREE_LINE_CLEAR)
 
 
 # ---- 6. The escape
