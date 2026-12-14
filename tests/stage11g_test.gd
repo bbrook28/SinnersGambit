@@ -19,8 +19,10 @@ func _initialize() -> void:
 const TABLE_BEFORE := {"iphone": [271.2, 271.2, 271.9], "iphone17": [271.2, 271.2, 273.5], "iphone_max": [271.2, 271.2, 281.3]}
 const WIN_BEFORE := {"iphone": [108.7, 108.7, 108.0], "iphone17": [110.4, 110.4, 108.0], "iphone_max": [118.1, 118.1, 108.0]}
 ## ... and since Stage 12g's score bar (the board needs 273.7, 270.7 before; handoff_stage_12g.md)
-const TABLE_NOW := {"iphone": [294.7, 294.7, 294.7], "iphone17": [294.7, 294.7, 294.7], "iphone_max": [294.7, 294.7, 302.3]}
-const WIN_NOW := {"iphone": [106.1, 106.1, 106.1], "iphone17": [107.8, 107.8, 107.8], "iphone_max": [115.6, 115.6, 108.0]}
+## ... and since 0.38.0c row 18 (the hint 52 tall, was 44): the windows give its 8, down to their 100 floor on the iPhone
+## (the table 1.8 short of 294.7 there, dice still 49), so the board is the same at every count on each phone
+const TABLE_NOW := {"iphone": [292.9, 292.9, 292.9], "iphone17": [294.6, 294.6, 294.6], "iphone_max": [294.7, 294.7, 294.7]}
+const WIN_NOW := {"iphone": [100.0, 100.0, 100.0], "iphone17": [100.0, 100.0, 100.0], "iphone_max": [107.6, 107.6, 107.6]}
 
 
 ## Step 1 (Ben's card "A (Rec.)"): "rival dice in one row, no reserved second row; the table takes the 27 pt. The strip,

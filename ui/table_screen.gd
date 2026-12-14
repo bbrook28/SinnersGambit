@@ -5469,7 +5469,10 @@ func _frames() -> Dictionary:
 		# Where it is short (the iPhones at 2 and 3 players), the windows give it, so at every count the board is the same.
 		var t0: float = minf(rest + (win - fit), TABLE_MAX)
 		var room_need: float = _room_need(bw)
-		if t0 >= ROOMY_MIN and t0 < room_need:
+		# Whether the table can be roomy is judged on the height it will have: under the windows the row is SEAT_UNDER,
+		# not the SEAT_UNDER_WIN that `rest` was counted with (0.38.0c: judged on t0, the iPhone at 2 and 3 players
+		# passed by 0.3 pt, and the hint's 8 pt more (HINT_H 52) tipped it to the tight board under 150 pt windows).
+		if minf(t0 + (SEAT_UNDER_WIN - SEAT_UNDER), TABLE_MAX) >= ROOMY_MIN and t0 < room_need:
 			fit -= room_need - t0
 		win = maxf(100.0, fit)
 		# the windows are settled (with the two rows' 129, SEAT_UNDER_WIN); the row under them is SEAT_UNDER, and the
@@ -9579,7 +9582,9 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 		var most: float = cinzel_bold.get_string_size(WIN_COLS[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x
 		for r in cells:
 			most = maxf(most, (cinzel_bold.get_string_size(r[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)) if c == 0 else garamond.get_string_size(r[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(18))).x)
-		col_w.append(most + px(10))
+		# each column is its widest words plus the row's own 6 pt gap (0.38.0c: 10 left the widest name, a three-letter
+		# tag with GLUTTONY, 9 pt too wide at the 13 pt floor once SCORE got its column; table_review_test's name fit)
+		col_w.append(most + px(6))
 	var cols_px: float = 0.0
 	for x in col_w:
 		cols_px += x

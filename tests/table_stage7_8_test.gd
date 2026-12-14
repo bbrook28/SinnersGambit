@@ -292,8 +292,10 @@ func test_stage8a() -> void:
 			check("12g frames: %s at %d players: the score bar %.1f, %.1f, %.1f from the felt’s left, top and right (12), the band %.1f (at least %.1f), the dice row %.1f and %.1f from the sides and %.1f from the bottom (32)" % [dev, n, g[0], g[1], g[2], g[3], h._room_mid_need(), g[4], g[5], g[6]],
 				absf(g[0] - 12.0) < 0.01 and absf(g[1] - 12.0) < 0.01 and absf(g[2] - 12.0) < 0.01 and g[3] >= h._room_mid_need() - 0.01 and g[4] >= 31.99 and g[5] >= 31.99 and g[6] >= 31.99)
 	# five dice in one row inside the figures: 49 on the iPhone at 4 players (Stage 11d2b; 55 in 11d2), the SE's tight table 56
-	# (55 until Stage 11g, when its table took the 27 the one row of rival dice frees; 58 until Stage 12g's score bar)
-	for pair in [["iphone", 49.0], ["se", 56.0]]:
+	# (55 until Stage 11g, when its table took the 27 the one row of rival dice frees; 58 until Stage 12g's score bar),
+	# 48 since 0.38.0c row 18 (the hint 8 taller: the SE's 4-player windows are already at their column's width, so its
+	# table gives the 8; the SE is reported only)
+	for pair in [["iphone", 49.0], ["se", 48.0]]:
 		await table_at(pair[0], 0, [4, 5, 1])
 		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
 

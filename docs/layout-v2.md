@@ -189,132 +189,132 @@ Every frame depends on the screen and the player count (Stage 4, layout B: the w
 
 Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real points a layout point, so the layout is 393 x 852 points; portrait.
 
-2 players: window zone 106.1 tall; the table roomy (score 56, die 49).
+2 players: window zone 100 tall; the table roomy (score 56, die 49).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 65, 361 x 44 |
-| seat row | 16, 117, 361 x 214.1 |
-| table | 16, 339.1, 361 x 294.7 |
-| hint | 16, 641.9, 361 x 44 |
+| seat row | 16, 117, 361 x 208 |
+| table | 16, 333, 361 x 292.9 |
+| hint | 16, 633.9, 361 x 52 |
 | tokens | 16, 693.9, 361 x 56 |
 | bottom button | 16, 757.9, 361 x 52 |
-| table: score bar | 37, 360.1, 319 x 90 |
-| table: bar, POT | 37, 360.1, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 384.1, 157 x 60 |
-| table: bar, TOTAL | 258, 360.1, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 471.1, 311 x 44 |
-| table: dice (die 49) | 57.7, 536.1, 277.5 x 49 |
+| table: score bar | 37, 354, 319 x 90 |
+| table: bar, POT | 37, 354, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 378, 157 x 60 |
+| table: bar, TOTAL | 258, 354, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 464.4, 311 x 44 |
+| table: dice (die 49) | 57.7, 528.8, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 62.9, 117, 82.8 x 106.1 | 45.9, 229.1, 116.8 x 22 | 45.9, 253.1, 116.8 x 24 | 42.9, 287.1, 122.8 x 44 |
-| P2 | 247.4, 117, 82.8 x 106.1 | 230.4, 229.1, 116.8 x 22 | 230.4, 253.1, 116.8 x 24 | 227.4, 287.1, 122.8 x 44 |
+| P1 | 65.3, 117, 78 x 100 | 48.3, 223, 112 x 22 | 48.3, 247, 112 x 24 | 45.3, 281, 118 x 44 |
+| P2 | 249.8, 117, 78 x 100 | 232.8, 223, 112 x 22 | 232.8, 247, 112 x 24 | 229.8, 281, 118 x 44 |
 
-3 players: window zone 106.1 tall; the table roomy (score 56, die 49).
+3 players: window zone 100 tall; the table roomy (score 56, die 49).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 65, 361 x 44 |
-| seat row | 16, 117, 361 x 214.1 |
-| table | 16, 339.1, 361 x 294.7 |
-| hint | 16, 641.9, 361 x 44 |
+| seat row | 16, 117, 361 x 208 |
+| table | 16, 333, 361 x 292.9 |
+| hint | 16, 633.9, 361 x 52 |
 | tokens | 16, 693.9, 361 x 56 |
 | bottom button | 16, 757.9, 361 x 52 |
-| table: score bar | 37, 360.1, 319 x 90 |
-| table: bar, POT | 37, 360.1, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 384.1, 157 x 60 |
-| table: bar, TOTAL | 258, 360.1, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 471.1, 311 x 44 |
-| table: dice (die 49) | 57.7, 536.1, 277.5 x 49 |
+| table: score bar | 37, 354, 319 x 90 |
+| table: bar, POT | 37, 354, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 378, 157 x 60 |
+| table: bar, TOTAL | 258, 354, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 464.4, 311 x 44 |
+| table: dice (die 49) | 57.7, 528.8, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 32.1, 117, 82.8 x 106.1 | 19, 229.1, 109 x 22 | 19, 253.1, 109 x 24 | 16, 287.1, 115 x 44 |
-| P2 | 155.1, 117, 82.8 x 106.1 | 142, 229.1, 109 x 22 | 142, 253.1, 109 x 24 | 139, 287.1, 115 x 44 |
-| P3 | 278.1, 117, 82.8 x 106.1 | 265, 229.1, 109 x 22 | 265, 253.1, 109 x 24 | 262, 287.1, 115 x 44 |
+| P1 | 34.5, 117, 78 x 100 | 19, 223, 109 x 22 | 19, 247, 109 x 24 | 16, 281, 115 x 44 |
+| P2 | 157.5, 117, 78 x 100 | 142, 223, 109 x 22 | 142, 247, 109 x 24 | 139, 281, 115 x 44 |
+| P3 | 280.5, 117, 78 x 100 | 265, 223, 109 x 22 | 265, 247, 109 x 24 | 262, 281, 115 x 44 |
 
-4 players: window zone 106.1 tall; the table roomy (score 56, die 49).
+4 players: window zone 100 tall; the table roomy (score 56, die 49).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 65, 361 x 44 |
-| seat row | 16, 117, 361 x 214.1 |
-| table | 16, 339.1, 361 x 294.7 |
-| hint | 16, 641.9, 361 x 44 |
+| seat row | 16, 117, 361 x 208 |
+| table | 16, 333, 361 x 292.9 |
+| hint | 16, 633.9, 361 x 52 |
 | tokens | 16, 693.9, 361 x 56 |
 | bottom button | 16, 757.9, 361 x 52 |
-| table: score bar | 37, 360.1, 319 x 90 |
-| table: bar, POT | 37, 360.1, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 384.1, 157 x 60 |
-| table: bar, TOTAL | 258, 360.1, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 471.1, 311 x 44 |
-| table: dice (die 49) | 57.7, 536.1, 277.5 x 49 |
+| table: score bar | 37, 354, 319 x 90 |
+| table: bar, POT | 37, 354, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 378, 157 x 60 |
+| table: bar, TOTAL | 258, 354, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 464.4, 311 x 44 |
+| table: dice (die 49) | 57.7, 528.8, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 16.7, 117, 82.8 x 106.1 | 19, 229.1, 78.3 x 22 | 19, 253.1, 78.3 x 24 | 16, 287.1, 84.3 x 44 |
-| P2 | 109, 117, 82.8 x 106.1 | 111.3, 229.1, 78.3 x 22 | 111.3, 253.1, 78.3 x 24 | 108.3, 287.1, 84.3 x 44 |
-| P3 | 201.2, 117, 82.8 x 106.1 | 203.5, 229.1, 78.3 x 22 | 203.5, 253.1, 78.3 x 24 | 200.5, 287.1, 84.3 x 44 |
-| P4 | 293.5, 117, 82.8 x 106.1 | 295.8, 229.1, 78.3 x 22 | 295.8, 253.1, 78.3 x 24 | 292.8, 287.1, 84.3 x 44 |
+| P1 | 19.1, 117, 78 x 100 | 19, 223, 78.3 x 22 | 19, 247, 78.3 x 24 | 16, 281, 84.3 x 44 |
+| P2 | 111.4, 117, 78 x 100 | 111.3, 223, 78.3 x 22 | 111.3, 247, 78.3 x 24 | 108.3, 281, 84.3 x 44 |
+| P3 | 203.6, 117, 78 x 100 | 203.5, 223, 78.3 x 22 | 203.5, 247, 78.3 x 24 | 200.5, 281, 84.3 x 44 |
+| P4 | 295.9, 117, 78 x 100 | 295.8, 223, 78.3 x 22 | 295.8, 247, 78.3 x 24 | 292.8, 281, 84.3 x 44 |
 
 ### iPhone SE, 375 x 667 (`se`)
 
 Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real points a layout point, so the layout is 375 x 667 points; portrait.
 
-2 players: window zone 114 tall; the table tight (score 40, die 45).
+2 players: window zone 106 tall; the table tight (score 40, die 45).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 26, 343 x 44 |
-| seat row | 16, 78, 343 x 222 |
-| table | 16, 308, 343 x 183 |
-| hint | 16, 499, 343 x 44 |
+| seat row | 16, 78, 343 x 214 |
+| table | 16, 300, 343 x 183 |
+| hint | 16, 491, 343 x 52 |
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
-| table: score bar | 26, 318, 323 x 66 |
-| table: bar, POT | 26, 318, 64 x 66 |
-| table: bar, THIS TURN (number) | 90, 338, 161 x 44 |
-| table: bar, TOTAL | 251, 318, 98 x 66 |
-| table: band (card, PURGATORY) | 26, 388, 323 x 44 |
-| table: dice (die 45) | 26, 436, 323 x 45 |
+| table: score bar | 26, 310, 323 x 66 |
+| table: bar, POT | 26, 310, 64 x 66 |
+| table: bar, THIS TURN (number) | 90, 330, 161 x 44 |
+| table: bar, TOTAL | 251, 310, 98 x 66 |
+| table: band (card, PURGATORY) | 26, 380, 323 x 44 |
+| table: dice (die 45) | 26, 428, 323 x 45 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 55.3, 78, 88.9 x 114 | 38.3, 198, 122.9 x 22 | 38.3, 222, 122.9 x 24 | 35.3, 256, 128.9 x 44 |
-| P2 | 230.8, 78, 88.9 x 114 | 213.8, 198, 122.9 x 22 | 213.8, 222, 122.9 x 24 | 210.8, 256, 128.9 x 44 |
+| P1 | 58.4, 78, 82.7 x 106 | 41.4, 190, 116.7 x 22 | 41.4, 214, 116.7 x 24 | 38.4, 248, 122.7 x 44 |
+| P2 | 233.9, 78, 82.7 x 106 | 216.9, 190, 116.7 x 22 | 216.9, 214, 116.7 x 24 | 213.9, 248, 122.7 x 44 |
 
-3 players: window zone 114 tall; the table tight (score 40, die 45).
+3 players: window zone 106 tall; the table tight (score 40, die 45).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 26, 343 x 44 |
-| seat row | 16, 78, 343 x 222 |
-| table | 16, 308, 343 x 183 |
-| hint | 16, 499, 343 x 44 |
+| seat row | 16, 78, 343 x 214 |
+| table | 16, 300, 343 x 183 |
+| hint | 16, 491, 343 x 52 |
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
-| table: score bar | 26, 318, 323 x 66 |
-| table: bar, POT | 26, 318, 64 x 66 |
-| table: bar, THIS TURN (number) | 90, 338, 161 x 44 |
-| table: bar, TOTAL | 251, 318, 98 x 66 |
-| table: band (card, PURGATORY) | 26, 388, 323 x 44 |
-| table: dice (die 45) | 26, 436, 323 x 45 |
+| table: score bar | 26, 310, 323 x 66 |
+| table: bar, POT | 26, 310, 64 x 66 |
+| table: bar, THIS TURN (number) | 90, 330, 161 x 44 |
+| table: bar, TOTAL | 251, 310, 98 x 66 |
+| table: band (card, PURGATORY) | 26, 380, 323 x 44 |
+| table: dice (die 45) | 26, 428, 323 x 45 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 26, 78, 88.9 x 114 | 19, 198, 103 x 22 | 19, 222, 103 x 24 | 16, 256, 109 x 44 |
-| P2 | 143, 78, 88.9 x 114 | 136, 198, 103 x 22 | 136, 222, 103 x 24 | 133, 256, 109 x 44 |
-| P3 | 260, 78, 88.9 x 114 | 253, 198, 103 x 22 | 253, 222, 103 x 24 | 250, 256, 109 x 44 |
+| P1 | 29.2, 78, 82.7 x 106 | 19, 190, 103 x 22 | 19, 214, 103 x 24 | 16, 248, 109 x 44 |
+| P2 | 146.2, 78, 82.7 x 106 | 136, 190, 103 x 22 | 136, 214, 103 x 24 | 133, 248, 109 x 44 |
+| P3 | 263.2, 78, 82.7 x 106 | 253, 190, 103 x 22 | 253, 214, 103 x 24 | 250, 248, 109 x 44 |
 
-4 players: window zone 102.2 tall; the table tight (score 40, die 56).
+4 players: window zone 102.2 tall; the table tight (score 40, die 48).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 26, 343 x 44 |
 | seat row | 16, 78, 343 x 210.2 |
-| table | 16, 296.2, 343 x 194.8 |
-| hint | 16, 499, 343 x 44 |
+| table | 16, 296.2, 343 x 186.8 |
+| hint | 16, 491, 343 x 52 |
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
 | table: score bar | 26, 306.2, 323 x 66 |
@@ -322,7 +322,7 @@ Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real point
 | table: bar, THIS TURN (number) | 90, 326.2, 161 x 44 |
 | table: bar, TOTAL | 251, 306.2, 98 x 66 |
 | table: band (card, PURGATORY) | 26, 376.6, 323 x 44 |
-| table: dice (die 56) | 26, 425, 323 x 56 |
+| table: dice (die 48) | 26, 425, 323 x 48 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -335,366 +335,366 @@ Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real point
 
 Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real points a layout point, so the layout is 393 x 853.9 points (insets 55.4, 30.4, 0, 0); portrait.
 
-2 players: window zone 115.6 tall; the table roomy (score 56, die 49).
+2 players: window zone 107.6 tall; the table roomy (score 56, die 49).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 61.4, 361 x 44 |
-| seat row | 16, 113.4, 361 x 223.6 |
-| table | 16, 344.9, 361 x 294.7 |
-| hint | 16, 647.7, 361 x 44 |
+| seat row | 16, 113.4, 361 x 215.6 |
+| table | 16, 336.9, 361 x 294.7 |
+| hint | 16, 639.7, 361 x 52 |
 | tokens | 16, 699.7, 361 x 56 |
 | bottom button | 16, 763.7, 361 x 52 |
-| table: score bar | 37, 365.9, 319 x 90 |
-| table: bar, POT | 37, 365.9, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 389.9, 157 x 60 |
-| table: bar, TOTAL | 258, 365.9, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 476.9, 311 x 44 |
-| table: dice (die 49) | 57.7, 542, 277.5 x 49 |
+| table: score bar | 37, 357.9, 319 x 90 |
+| table: bar, POT | 37, 357.9, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 381.9, 157 x 60 |
+| table: bar, TOTAL | 258, 357.9, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 468.9, 311 x 44 |
+| table: dice (die 49) | 57.7, 534, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 59.2, 113.4, 90.1 x 115.6 | 42.2, 234.9, 124.1 x 22 | 42.2, 258.9, 124.1 x 24 | 39.2, 292.9, 130.1 x 44 |
-| P2 | 243.7, 113.4, 90.1 x 115.6 | 226.7, 234.9, 124.1 x 22 | 226.7, 258.9, 124.1 x 24 | 223.7, 292.9, 130.1 x 44 |
+| P1 | 62.3, 113.4, 83.9 x 107.6 | 45.3, 226.9, 117.9 x 22 | 45.3, 250.9, 117.9 x 24 | 42.3, 284.9, 123.9 x 44 |
+| P2 | 246.8, 113.4, 83.9 x 107.6 | 229.8, 226.9, 117.9 x 22 | 229.8, 250.9, 117.9 x 24 | 226.8, 284.9, 123.9 x 44 |
 
-3 players: window zone 115.6 tall; the table roomy (score 56, die 49).
+3 players: window zone 107.6 tall; the table roomy (score 56, die 49).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 61.4, 361 x 44 |
-| seat row | 16, 113.4, 361 x 223.6 |
-| table | 16, 344.9, 361 x 294.7 |
-| hint | 16, 647.7, 361 x 44 |
+| seat row | 16, 113.4, 361 x 215.6 |
+| table | 16, 336.9, 361 x 294.7 |
+| hint | 16, 639.7, 361 x 52 |
 | tokens | 16, 699.7, 361 x 56 |
 | bottom button | 16, 763.7, 361 x 52 |
-| table: score bar | 37, 365.9, 319 x 90 |
-| table: bar, POT | 37, 365.9, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 389.9, 157 x 60 |
-| table: bar, TOTAL | 258, 365.9, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 476.9, 311 x 44 |
-| table: dice (die 49) | 57.7, 542, 277.5 x 49 |
+| table: score bar | 37, 357.9, 319 x 90 |
+| table: bar, POT | 37, 357.9, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 381.9, 157 x 60 |
+| table: bar, TOTAL | 258, 357.9, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 468.9, 311 x 44 |
+| table: dice (die 49) | 57.7, 534, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 28.4, 113.4, 90.1 x 115.6 | 19, 234.9, 109 x 22 | 19, 258.9, 109 x 24 | 16, 292.9, 115 x 44 |
-| P2 | 151.4, 113.4, 90.1 x 115.6 | 142, 234.9, 109 x 22 | 142, 258.9, 109 x 24 | 139, 292.9, 115 x 44 |
-| P3 | 274.4, 113.4, 90.1 x 115.6 | 265, 234.9, 109 x 22 | 265, 258.9, 109 x 24 | 262, 292.9, 115 x 44 |
+| P1 | 31.6, 113.4, 83.9 x 107.6 | 19, 226.9, 109 x 22 | 19, 250.9, 109 x 24 | 16, 284.9, 115 x 44 |
+| P2 | 154.6, 113.4, 83.9 x 107.6 | 142, 226.9, 109 x 22 | 142, 250.9, 109 x 24 | 139, 284.9, 115 x 44 |
+| P3 | 277.6, 113.4, 83.9 x 107.6 | 265, 226.9, 109 x 22 | 265, 250.9, 109 x 24 | 262, 284.9, 115 x 44 |
 
-4 players: window zone 108 tall; the table roomy (score 56, die 49).
+4 players: window zone 107.6 tall; the table roomy (score 56, die 49).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 61.4, 361 x 44 |
-| seat row | 16, 113.4, 361 x 216 |
-| table | 16, 337.4, 361 x 302.3 |
-| hint | 16, 647.7, 361 x 44 |
+| seat row | 16, 113.4, 361 x 215.6 |
+| table | 16, 336.9, 361 x 294.7 |
+| hint | 16, 639.7, 361 x 52 |
 | tokens | 16, 699.7, 361 x 56 |
 | bottom button | 16, 763.7, 361 x 52 |
-| table: score bar | 37, 358.4, 319 x 90 |
-| table: bar, POT | 37, 358.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 382.4, 157 x 60 |
-| table: bar, TOTAL | 258, 358.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 471.9, 311 x 44 |
-| table: dice (die 49) | 57.7, 539.4, 277.5 x 49 |
+| table: score bar | 37, 357.9, 319 x 90 |
+| table: bar, POT | 37, 357.9, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 381.9, 157 x 60 |
+| table: bar, TOTAL | 258, 357.9, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 468.9, 311 x 44 |
+| table: dice (die 49) | 57.7, 534, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 16, 113.4, 84.3 x 108 | 19, 227.4, 78.3 x 22 | 19, 251.4, 78.3 x 24 | 16, 285.4, 84.3 x 44 |
-| P2 | 108.3, 113.4, 84.3 x 108 | 111.3, 227.4, 78.3 x 22 | 111.3, 251.4, 78.3 x 24 | 108.3, 285.4, 84.3 x 44 |
-| P3 | 200.5, 113.4, 84.3 x 108 | 203.5, 227.4, 78.3 x 22 | 203.5, 251.4, 78.3 x 24 | 200.5, 285.4, 84.3 x 44 |
-| P4 | 292.8, 113.4, 84.3 x 108 | 295.8, 227.4, 78.3 x 22 | 295.8, 251.4, 78.3 x 24 | 292.8, 285.4, 84.3 x 44 |
+| P1 | 16.2, 113.4, 83.9 x 107.6 | 19, 226.9, 78.3 x 22 | 19, 250.9, 78.3 x 24 | 16, 284.9, 84.3 x 44 |
+| P2 | 108.4, 113.4, 83.9 x 107.6 | 111.3, 226.9, 78.3 x 22 | 111.3, 250.9, 78.3 x 24 | 108.3, 284.9, 84.3 x 44 |
+| P3 | 200.7, 113.4, 83.9 x 107.6 | 203.5, 226.9, 78.3 x 22 | 203.5, 250.9, 78.3 x 24 | 200.5, 284.9, 84.3 x 44 |
+| P4 | 292.9, 113.4, 83.9 x 107.6 | 295.8, 226.9, 78.3 x 22 | 295.8, 250.9, 78.3 x 24 | 292.8, 284.9, 84.3 x 44 |
 
 ### iPhone 17, 402 x 874 (`iphone17`)
 
 Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real points a layout point, so the layout is 393 x 854.4 points (insets 60.6, 33.2, 0, 0); portrait.
 
-2 players: window zone 107.8 tall; the table roomy (score 56, die 49).
+2 players: window zone 100 tall; the table roomy (score 56, die 49).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 66.6, 361 x 44 |
-| seat row | 16, 118.6, 361 x 215.8 |
-| table | 16, 342.4, 361 x 294.7 |
-| hint | 16, 645.2, 361 x 44 |
+| seat row | 16, 118.6, 361 x 208 |
+| table | 16, 334.6, 361 x 294.6 |
+| hint | 16, 637.2, 361 x 52 |
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
-| table: score bar | 37, 363.4, 319 x 90 |
-| table: bar, POT | 37, 363.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 387.4, 157 x 60 |
-| table: bar, TOTAL | 258, 363.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 474.4, 311 x 44 |
-| table: dice (die 49) | 57.7, 539.4, 277.5 x 49 |
+| table: score bar | 37, 355.6, 319 x 90 |
+| table: bar, POT | 37, 355.6, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 379.6, 157 x 60 |
+| table: bar, TOTAL | 258, 355.6, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 466.6, 311 x 44 |
+| table: dice (die 49) | 57.7, 531.5, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 62.2, 118.6, 84.1 x 107.8 | 45.2, 232.4, 118.1 x 22 | 45.2, 256.4, 118.1 x 24 | 42.2, 290.4, 124.1 x 44 |
-| P2 | 246.7, 118.6, 84.1 x 107.8 | 229.7, 232.4, 118.1 x 22 | 229.7, 256.4, 118.1 x 24 | 226.7, 290.4, 124.1 x 44 |
+| P1 | 65.3, 118.6, 78 x 100 | 48.3, 224.6, 112 x 22 | 48.3, 248.6, 112 x 24 | 45.3, 282.6, 118 x 44 |
+| P2 | 249.8, 118.6, 78 x 100 | 232.8, 224.6, 112 x 22 | 232.8, 248.6, 112 x 24 | 229.8, 282.6, 118 x 44 |
 
-3 players: window zone 107.8 tall; the table roomy (score 56, die 49).
+3 players: window zone 100 tall; the table roomy (score 56, die 49).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 66.6, 361 x 44 |
-| seat row | 16, 118.6, 361 x 215.8 |
-| table | 16, 342.4, 361 x 294.7 |
-| hint | 16, 645.2, 361 x 44 |
+| seat row | 16, 118.6, 361 x 208 |
+| table | 16, 334.6, 361 x 294.6 |
+| hint | 16, 637.2, 361 x 52 |
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
-| table: score bar | 37, 363.4, 319 x 90 |
-| table: bar, POT | 37, 363.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 387.4, 157 x 60 |
-| table: bar, TOTAL | 258, 363.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 474.4, 311 x 44 |
-| table: dice (die 49) | 57.7, 539.4, 277.5 x 49 |
+| table: score bar | 37, 355.6, 319 x 90 |
+| table: bar, POT | 37, 355.6, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 379.6, 157 x 60 |
+| table: bar, TOTAL | 258, 355.6, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 466.6, 311 x 44 |
+| table: dice (die 49) | 57.7, 531.5, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 31.4, 118.6, 84.1 x 107.8 | 19, 232.4, 109 x 22 | 19, 256.4, 109 x 24 | 16, 290.4, 115 x 44 |
-| P2 | 154.4, 118.6, 84.1 x 107.8 | 142, 232.4, 109 x 22 | 142, 256.4, 109 x 24 | 139, 290.4, 115 x 44 |
-| P3 | 277.4, 118.6, 84.1 x 107.8 | 265, 232.4, 109 x 22 | 265, 256.4, 109 x 24 | 262, 290.4, 115 x 44 |
+| P1 | 34.5, 118.6, 78 x 100 | 19, 224.6, 109 x 22 | 19, 248.6, 109 x 24 | 16, 282.6, 115 x 44 |
+| P2 | 157.5, 118.6, 78 x 100 | 142, 224.6, 109 x 22 | 142, 248.6, 109 x 24 | 139, 282.6, 115 x 44 |
+| P3 | 280.5, 118.6, 78 x 100 | 265, 224.6, 109 x 22 | 265, 248.6, 109 x 24 | 262, 282.6, 115 x 44 |
 
-4 players: window zone 107.8 tall; the table roomy (score 56, die 49).
+4 players: window zone 100 tall; the table roomy (score 56, die 49).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 66.6, 361 x 44 |
-| seat row | 16, 118.6, 361 x 215.8 |
-| table | 16, 342.4, 361 x 294.7 |
-| hint | 16, 645.2, 361 x 44 |
+| seat row | 16, 118.6, 361 x 208 |
+| table | 16, 334.6, 361 x 294.6 |
+| hint | 16, 637.2, 361 x 52 |
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
-| table: score bar | 37, 363.4, 319 x 90 |
-| table: bar, POT | 37, 363.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 387.4, 157 x 60 |
-| table: bar, TOTAL | 258, 363.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 474.4, 311 x 44 |
-| table: dice (die 49) | 57.7, 539.4, 277.5 x 49 |
+| table: score bar | 37, 355.6, 319 x 90 |
+| table: bar, POT | 37, 355.6, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 379.6, 157 x 60 |
+| table: bar, TOTAL | 258, 355.6, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 466.6, 311 x 44 |
+| table: dice (die 49) | 57.7, 531.5, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 16.1, 118.6, 84.1 x 107.8 | 19, 232.4, 78.3 x 22 | 19, 256.4, 78.3 x 24 | 16, 290.4, 84.3 x 44 |
-| P2 | 108.3, 118.6, 84.1 x 107.8 | 111.3, 232.4, 78.3 x 22 | 111.3, 256.4, 78.3 x 24 | 108.3, 290.4, 84.3 x 44 |
-| P3 | 200.6, 118.6, 84.1 x 107.8 | 203.5, 232.4, 78.3 x 22 | 203.5, 256.4, 78.3 x 24 | 200.5, 290.4, 84.3 x 44 |
-| P4 | 292.8, 118.6, 84.1 x 107.8 | 295.8, 232.4, 78.3 x 22 | 295.8, 256.4, 78.3 x 24 | 292.8, 290.4, 84.3 x 44 |
+| P1 | 19.1, 118.6, 78 x 100 | 19, 224.6, 78.3 x 22 | 19, 248.6, 78.3 x 24 | 16, 282.6, 84.3 x 44 |
+| P2 | 111.4, 118.6, 78 x 100 | 111.3, 224.6, 78.3 x 22 | 111.3, 248.6, 78.3 x 24 | 108.3, 282.6, 84.3 x 44 |
+| P3 | 203.6, 118.6, 78 x 100 | 203.5, 224.6, 78.3 x 22 | 203.5, 248.6, 78.3 x 24 | 200.5, 282.6, 84.3 x 44 |
+| P4 | 295.9, 118.6, 78 x 100 | 295.8, 224.6, 78.3 x 22 | 295.8, 248.6, 78.3 x 24 | 292.8, 282.6, 84.3 x 44 |
 
 ### iPad mini, portrait, 756 x 1158 (`mini_p`)
 
 Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real points a layout point, so the layout is 556.2 x 852 points (insets 17.7, 14.7, 0, 0); portrait.
 
-2 players: window zone 143.6 tall; the table roomy (score 56, die 72).
+2 players: window zone 135.6 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 23.7, 524.3 x 44 |
-| seat row | 16, 75.7, 524.3 x 251.6 |
-| table | 16, 335.2, 524.3 x 318 |
-| hint | 63.2, 661.3, 430 x 44 |
+| seat row | 16, 75.7, 524.3 x 243.6 |
+| table | 16, 327.2, 524.3 x 318 |
+| hint | 63.2, 653.3, 430 x 52 |
 | tokens | 63.2, 713.3, 430 x 56 |
 | bottom button | 63.2, 777.3, 430 x 52 |
-| table: score bar | 37, 356.2, 482.3 x 90 |
-| table: bar, POT | 37, 356.2, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 380.2, 320.3 x 60 |
-| table: bar, TOTAL | 421.3, 356.2, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 467.2, 474.3 x 44 |
-| table: dice (die 72) | 58, 532.3, 440.3 x 72 |
+| table: score bar | 37, 348.2, 482.3 x 90 |
+| table: bar, POT | 37, 348.2, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 372.2, 320.3 x 60 |
+| table: bar, TOTAL | 421.3, 348.2, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 459.2, 474.3 x 44 |
+| table: dice (die 72) | 58, 524.3, 440.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 89.1, 75.7, 112 x 143.6 | 72.1, 225.2, 146 x 22 | 72.1, 249.2, 146 x 24 | 69.1, 283.2, 152 x 44 |
-| P2 | 355.2, 75.7, 112 x 143.6 | 338.2, 225.2, 146 x 22 | 338.2, 249.2, 146 x 24 | 335.2, 283.2, 152 x 44 |
+| P1 | 92.2, 75.7, 105.8 x 135.6 | 75.2, 217.2, 139.8 x 22 | 75.2, 241.2, 139.8 x 24 | 72.2, 275.2, 145.8 x 44 |
+| P2 | 358.4, 75.7, 105.8 x 135.6 | 341.4, 217.2, 139.8 x 22 | 341.4, 241.2, 139.8 x 24 | 338.4, 275.2, 145.8 x 44 |
 
-3 players: window zone 143.6 tall; the table roomy (score 56, die 72).
+3 players: window zone 135.6 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 23.7, 524.3 x 44 |
-| seat row | 16, 75.7, 524.3 x 251.6 |
-| table | 16, 335.2, 524.3 x 318 |
-| hint | 63.2, 661.3, 430 x 44 |
+| seat row | 16, 75.7, 524.3 x 243.6 |
+| table | 16, 327.2, 524.3 x 318 |
+| hint | 63.2, 653.3, 430 x 52 |
 | tokens | 63.2, 713.3, 430 x 56 |
 | bottom button | 63.2, 777.3, 430 x 52 |
-| table: score bar | 37, 356.2, 482.3 x 90 |
-| table: bar, POT | 37, 356.2, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 380.2, 320.3 x 60 |
-| table: bar, TOTAL | 421.3, 356.2, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 467.2, 474.3 x 44 |
-| table: dice (die 72) | 58, 532.3, 440.3 x 72 |
+| table: score bar | 37, 348.2, 482.3 x 90 |
+| table: bar, POT | 37, 348.2, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 372.2, 320.3 x 60 |
+| table: bar, TOTAL | 421.3, 348.2, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 459.2, 474.3 x 44 |
+| table: dice (die 72) | 58, 524.3, 440.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 44.7, 75.7, 112 x 143.6 | 27.7, 225.2, 146 x 22 | 27.7, 249.2, 146 x 24 | 24.7, 283.2, 152 x 44 |
-| P2 | 222.2, 75.7, 112 x 143.6 | 205.2, 225.2, 146 x 22 | 205.2, 249.2, 146 x 24 | 202.2, 283.2, 152 x 44 |
-| P3 | 399.6, 75.7, 112 x 143.6 | 382.6, 225.2, 146 x 22 | 382.6, 249.2, 146 x 24 | 379.6, 283.2, 152 x 44 |
+| P1 | 47.8, 75.7, 105.8 x 135.6 | 30.8, 217.2, 139.8 x 22 | 30.8, 241.2, 139.8 x 24 | 27.8, 275.2, 145.8 x 44 |
+| P2 | 225.3, 75.7, 105.8 x 135.6 | 208.3, 217.2, 139.8 x 22 | 208.3, 241.2, 139.8 x 24 | 205.3, 275.2, 145.8 x 44 |
+| P3 | 402.7, 75.7, 105.8 x 135.6 | 385.7, 217.2, 139.8 x 22 | 385.7, 241.2, 139.8 x 24 | 382.7, 275.2, 145.8 x 44 |
 
-4 players: window zone 143.6 tall; the table roomy (score 56, die 72).
+4 players: window zone 135.6 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 23.7, 524.3 x 44 |
-| seat row | 16, 75.7, 524.3 x 251.6 |
-| table | 16, 335.2, 524.3 x 318 |
-| hint | 63.2, 661.3, 430 x 44 |
+| seat row | 16, 75.7, 524.3 x 243.6 |
+| table | 16, 327.2, 524.3 x 318 |
+| hint | 63.2, 653.3, 430 x 52 |
 | tokens | 63.2, 713.3, 430 x 56 |
 | bottom button | 63.2, 777.3, 430 x 52 |
-| table: score bar | 37, 356.2, 482.3 x 90 |
-| table: bar, POT | 37, 356.2, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 380.2, 320.3 x 60 |
-| table: bar, TOTAL | 421.3, 356.2, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 467.2, 474.3 x 44 |
-| table: dice (die 72) | 58, 532.3, 440.3 x 72 |
+| table: score bar | 37, 348.2, 482.3 x 90 |
+| table: bar, POT | 37, 348.2, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 372.2, 320.3 x 60 |
+| table: bar, TOTAL | 421.3, 348.2, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 459.2, 474.3 x 44 |
+| table: dice (die 72) | 58, 524.3, 440.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 22.5, 75.7, 112 x 143.6 | 19, 225.2, 119.1 x 22 | 19, 249.2, 119.1 x 24 | 16, 283.2, 125.1 x 44 |
-| P2 | 155.6, 75.7, 112 x 143.6 | 152.1, 225.2, 119.1 x 22 | 152.1, 249.2, 119.1 x 24 | 149.1, 283.2, 125.1 x 44 |
-| P3 | 288.7, 75.7, 112 x 143.6 | 285.2, 225.2, 119.1 x 22 | 285.2, 249.2, 119.1 x 24 | 282.2, 283.2, 125.1 x 44 |
-| P4 | 421.8, 75.7, 112 x 143.6 | 418.2, 225.2, 119.1 x 22 | 418.2, 249.2, 119.1 x 24 | 415.2, 283.2, 125.1 x 44 |
+| P1 | 25.7, 75.7, 105.8 x 135.6 | 19, 217.2, 119.1 x 22 | 19, 241.2, 119.1 x 24 | 16, 275.2, 125.1 x 44 |
+| P2 | 158.7, 75.7, 105.8 x 135.6 | 152.1, 217.2, 119.1 x 22 | 152.1, 241.2, 119.1 x 24 | 149.1, 275.2, 125.1 x 44 |
+| P3 | 291.8, 75.7, 105.8 x 135.6 | 285.2, 217.2, 119.1 x 22 | 285.2, 241.2, 119.1 x 24 | 282.2, 275.2, 125.1 x 44 |
+| P4 | 424.9, 75.7, 105.8 x 135.6 | 418.2, 217.2, 119.1 x 22 | 418.2, 241.2, 119.1 x 24 | 415.2, 275.2, 125.1 x 44 |
 
 ### iPad Pro 13", portrait, 1032 x 1376 (`pro_p`)
 
 Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real points a layout point, so the layout is 639 x 852 points (insets 14.9, 12.4, 0, 0); portrait.
 
-2 players: window zone 148.6 tall; the table roomy (score 56, die 72).
+2 players: window zone 140.6 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 20.9, 607 x 44 |
-| seat row | 16, 72.9, 607 x 256.6 |
-| table | 16, 337.4, 607 x 318.2 |
-| hint | 104.5, 663.6, 430 x 44 |
+| seat row | 16, 72.9, 607 x 248.6 |
+| table | 16, 329.4, 607 x 318.2 |
+| hint | 104.5, 655.6, 430 x 52 |
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
-| table: score bar | 37, 358.4, 565 x 90 |
-| table: bar, POT | 37, 358.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 382.4, 403 x 60 |
-| table: bar, TOTAL | 504, 358.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 469.4, 557 x 44 |
-| table: dice (die 72) | 58.2, 534.4, 522.6 x 72 |
+| table: score bar | 37, 350.4, 565 x 90 |
+| table: bar, POT | 37, 350.4, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 374.4, 403 x 60 |
+| table: bar, TOTAL | 504, 350.4, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 461.4, 557 x 44 |
+| table: dice (die 72) | 58.2, 526.4, 522.6 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 107.8, 72.9, 115.9 x 148.6 | 90.8, 227.4, 149.9 x 22 | 90.8, 251.4, 149.9 x 24 | 87.8, 285.4, 155.9 x 44 |
-| P2 | 415.3, 72.9, 115.9 x 148.6 | 398.3, 227.4, 149.9 x 22 | 398.3, 251.4, 149.9 x 24 | 395.3, 285.4, 155.9 x 44 |
+| P1 | 110.9, 72.9, 109.6 x 140.6 | 93.9, 219.4, 143.6 x 22 | 93.9, 243.4, 143.6 x 24 | 90.9, 277.4, 149.6 x 44 |
+| P2 | 418.4, 72.9, 109.6 x 140.6 | 401.4, 219.4, 143.6 x 22 | 401.4, 243.4, 143.6 x 24 | 398.4, 277.4, 149.6 x 44 |
 
-3 players: window zone 148.6 tall; the table roomy (score 56, die 72).
+3 players: window zone 140.6 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 20.9, 607 x 44 |
-| seat row | 16, 72.9, 607 x 256.6 |
-| table | 16, 337.4, 607 x 318.2 |
-| hint | 104.5, 663.6, 430 x 44 |
+| seat row | 16, 72.9, 607 x 248.6 |
+| table | 16, 329.4, 607 x 318.2 |
+| hint | 104.5, 655.6, 430 x 52 |
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
-| table: score bar | 37, 358.4, 565 x 90 |
-| table: bar, POT | 37, 358.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 382.4, 403 x 60 |
-| table: bar, TOTAL | 504, 358.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 469.4, 557 x 44 |
-| table: dice (die 72) | 58.2, 534.4, 522.6 x 72 |
+| table: score bar | 37, 350.4, 565 x 90 |
+| table: bar, POT | 37, 350.4, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 374.4, 403 x 60 |
+| table: bar, TOTAL | 504, 350.4, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 461.4, 557 x 44 |
+| table: dice (die 72) | 58.2, 526.4, 522.6 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 56.6, 72.9, 115.9 x 148.6 | 39.6, 227.4, 149.9 x 22 | 39.6, 251.4, 149.9 x 24 | 36.6, 285.4, 155.9 x 44 |
-| P2 | 261.6, 72.9, 115.9 x 148.6 | 244.6, 227.4, 149.9 x 22 | 244.6, 251.4, 149.9 x 24 | 241.6, 285.4, 155.9 x 44 |
-| P3 | 466.6, 72.9, 115.9 x 148.6 | 449.6, 227.4, 149.9 x 22 | 449.6, 251.4, 149.9 x 24 | 446.6, 285.4, 155.9 x 44 |
+| P1 | 59.7, 72.9, 109.6 x 140.6 | 42.7, 219.4, 143.6 x 22 | 42.7, 243.4, 143.6 x 24 | 39.7, 277.4, 149.6 x 44 |
+| P2 | 264.7, 72.9, 109.6 x 140.6 | 247.7, 219.4, 143.6 x 22 | 247.7, 243.4, 143.6 x 24 | 244.7, 277.4, 149.6 x 44 |
+| P3 | 469.7, 72.9, 109.6 x 140.6 | 452.7, 219.4, 143.6 x 22 | 452.7, 243.4, 143.6 x 24 | 449.7, 277.4, 149.6 x 44 |
 
-4 players: window zone 148.6 tall; the table roomy (score 56, die 72).
+4 players: window zone 140.6 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 20.9, 607 x 44 |
-| seat row | 16, 72.9, 607 x 256.6 |
-| table | 16, 337.4, 607 x 318.2 |
-| hint | 104.5, 663.6, 430 x 44 |
+| seat row | 16, 72.9, 607 x 248.6 |
+| table | 16, 329.4, 607 x 318.2 |
+| hint | 104.5, 655.6, 430 x 52 |
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
-| table: score bar | 37, 358.4, 565 x 90 |
-| table: bar, POT | 37, 358.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 382.4, 403 x 60 |
-| table: bar, TOTAL | 504, 358.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 469.4, 557 x 44 |
-| table: dice (die 72) | 58.2, 534.4, 522.6 x 72 |
+| table: score bar | 37, 350.4, 565 x 90 |
+| table: bar, POT | 37, 350.4, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 374.4, 403 x 60 |
+| table: bar, TOTAL | 504, 350.4, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 461.4, 557 x 44 |
+| table: dice (die 72) | 58.2, 526.4, 522.6 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 30.9, 72.9, 115.9 x 148.6 | 19, 227.4, 139.8 x 22 | 19, 251.4, 139.8 x 24 | 16, 285.4, 145.8 x 44 |
-| P2 | 184.7, 72.9, 115.9 x 148.6 | 172.8, 227.4, 139.8 x 22 | 172.8, 251.4, 139.8 x 24 | 169.8, 285.4, 145.8 x 44 |
-| P3 | 338.4, 72.9, 115.9 x 148.6 | 326.5, 227.4, 139.8 x 22 | 326.5, 251.4, 139.8 x 24 | 323.5, 285.4, 145.8 x 44 |
-| P4 | 492.2, 72.9, 115.9 x 148.6 | 480.3, 227.4, 139.8 x 22 | 480.3, 251.4, 139.8 x 24 | 477.3, 285.4, 145.8 x 44 |
+| P1 | 34.1, 72.9, 109.6 x 140.6 | 19, 219.4, 139.8 x 22 | 19, 243.4, 139.8 x 24 | 16, 277.4, 145.8 x 44 |
+| P2 | 187.8, 72.9, 109.6 x 140.6 | 172.8, 219.4, 139.8 x 22 | 172.8, 243.4, 139.8 x 24 | 169.8, 277.4, 145.8 x 44 |
+| P3 | 341.6, 72.9, 109.6 x 140.6 | 326.5, 219.4, 139.8 x 22 | 326.5, 243.4, 139.8 x 24 | 323.5, 277.4, 145.8 x 44 |
+| P4 | 495.3, 72.9, 109.6 x 140.6 | 480.3, 219.4, 139.8 x 22 | 480.3, 243.4, 139.8 x 24 | 477.3, 277.4, 145.8 x 44 |
 
 ### iPad Pro 13" landscape, half window, 688 x 1032 (`pro_half`)
 
 Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real points a layout point, so the layout is 568 x 852 points (insets 19.8, 16.5, 0, 0); portrait.
 
-2 players: window zone 139.6 tall; the table roomy (score 56, die 72).
+2 players: window zone 131.6 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 25.8, 536 x 44 |
-| seat row | 16, 77.8, 536 x 247.6 |
-| table | 16, 333.4, 536 x 318.1 |
-| hint | 69, 659.5, 430 x 44 |
+| seat row | 16, 77.8, 536 x 239.6 |
+| table | 16, 325.4, 536 x 318.1 |
+| hint | 69, 651.5, 430 x 52 |
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
-| table: score bar | 37, 354.4, 494 x 90 |
-| table: bar, POT | 37, 354.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 378.4, 332 x 60 |
-| table: bar, TOTAL | 433, 354.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 465.4, 486 x 44 |
-| table: dice (die 72) | 58.1, 530.4, 451.9 x 72 |
+| table: score bar | 37, 346.4, 494 x 90 |
+| table: bar, POT | 37, 346.4, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 370.4, 332 x 60 |
+| table: bar, TOTAL | 433, 346.4, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 457.4, 486 x 44 |
+| table: dice (die 72) | 58.1, 522.4, 451.9 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 93.6, 77.8, 108.9 x 139.6 | 76.6, 223.4, 142.9 x 22 | 76.6, 247.4, 142.9 x 24 | 73.6, 281.4, 148.9 x 44 |
-| P2 | 365.6, 77.8, 108.9 x 139.6 | 348.6, 223.4, 142.9 x 22 | 348.6, 247.4, 142.9 x 24 | 345.6, 281.4, 148.9 x 44 |
+| P1 | 96.7, 77.8, 102.7 x 131.6 | 79.7, 215.4, 136.7 x 22 | 79.7, 239.4, 136.7 x 24 | 76.7, 273.4, 142.7 x 44 |
+| P2 | 368.7, 77.8, 102.7 x 131.6 | 351.7, 215.4, 136.7 x 22 | 351.7, 239.4, 136.7 x 24 | 348.7, 273.4, 142.7 x 44 |
 
-3 players: window zone 139.6 tall; the table roomy (score 56, die 72).
+3 players: window zone 131.6 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 25.8, 536 x 44 |
-| seat row | 16, 77.8, 536 x 247.6 |
-| table | 16, 333.4, 536 x 318.1 |
-| hint | 69, 659.5, 430 x 44 |
+| seat row | 16, 77.8, 536 x 239.6 |
+| table | 16, 325.4, 536 x 318.1 |
+| hint | 69, 651.5, 430 x 52 |
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
-| table: score bar | 37, 354.4, 494 x 90 |
-| table: bar, POT | 37, 354.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 378.4, 332 x 60 |
-| table: bar, TOTAL | 433, 354.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 465.4, 486 x 44 |
-| table: dice (die 72) | 58.1, 530.4, 451.9 x 72 |
+| table: score bar | 37, 346.4, 494 x 90 |
+| table: bar, POT | 37, 346.4, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 370.4, 332 x 60 |
+| table: bar, TOTAL | 433, 346.4, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 457.4, 486 x 44 |
+| table: dice (die 72) | 58.1, 522.4, 451.9 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 48.2, 77.8, 108.9 x 139.6 | 31.2, 223.4, 142.9 x 22 | 31.2, 247.4, 142.9 x 24 | 28.2, 281.4, 148.9 x 44 |
-| P2 | 229.6, 77.8, 108.9 x 139.6 | 212.6, 223.4, 142.9 x 22 | 212.6, 247.4, 142.9 x 24 | 209.6, 281.4, 148.9 x 44 |
-| P3 | 410.9, 77.8, 108.9 x 139.6 | 393.9, 223.4, 142.9 x 22 | 393.9, 247.4, 142.9 x 24 | 390.9, 281.4, 148.9 x 44 |
+| P1 | 51.3, 77.8, 102.7 x 131.6 | 34.3, 215.4, 136.7 x 22 | 34.3, 239.4, 136.7 x 24 | 31.3, 273.4, 142.7 x 44 |
+| P2 | 232.7, 77.8, 102.7 x 131.6 | 215.7, 215.4, 136.7 x 22 | 215.7, 239.4, 136.7 x 24 | 212.7, 273.4, 142.7 x 44 |
+| P3 | 414, 77.8, 102.7 x 131.6 | 397, 215.4, 136.7 x 22 | 397, 239.4, 136.7 x 24 | 394, 273.4, 142.7 x 44 |
 
-4 players: window zone 139.6 tall; the table roomy (score 56, die 72).
+4 players: window zone 131.6 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 25.8, 536 x 44 |
-| seat row | 16, 77.8, 536 x 247.6 |
-| table | 16, 333.4, 536 x 318.1 |
-| hint | 69, 659.5, 430 x 44 |
+| seat row | 16, 77.8, 536 x 239.6 |
+| table | 16, 325.4, 536 x 318.1 |
+| hint | 69, 651.5, 430 x 52 |
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
-| table: score bar | 37, 354.4, 494 x 90 |
-| table: bar, POT | 37, 354.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 378.4, 332 x 60 |
-| table: bar, TOTAL | 433, 354.4, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 465.4, 486 x 44 |
-| table: dice (die 72) | 58.1, 530.4, 451.9 x 72 |
+| table: score bar | 37, 346.4, 494 x 90 |
+| table: bar, POT | 37, 346.4, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 370.4, 332 x 60 |
+| table: bar, TOTAL | 433, 346.4, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 457.4, 486 x 44 |
+| table: dice (die 72) | 58.1, 522.4, 451.9 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 25.6, 77.8, 108.9 x 139.6 | 19, 223.4, 122 x 22 | 19, 247.4, 122 x 24 | 16, 281.4, 128 x 44 |
-| P2 | 161.6, 77.8, 108.9 x 139.6 | 155, 223.4, 122 x 22 | 155, 247.4, 122 x 24 | 152, 281.4, 128 x 44 |
-| P3 | 297.6, 77.8, 108.9 x 139.6 | 291, 223.4, 122 x 22 | 291, 247.4, 122 x 24 | 288, 281.4, 128 x 44 |
-| P4 | 433.6, 77.8, 108.9 x 139.6 | 427, 223.4, 122 x 22 | 427, 247.4, 122 x 24 | 424, 281.4, 128 x 44 |
+| P1 | 28.7, 77.8, 102.7 x 131.6 | 19, 215.4, 122 x 22 | 19, 239.4, 122 x 24 | 16, 273.4, 128 x 44 |
+| P2 | 164.7, 77.8, 102.7 x 131.6 | 155, 215.4, 122 x 22 | 155, 239.4, 122 x 24 | 152, 273.4, 128 x 44 |
+| P3 | 300.7, 77.8, 102.7 x 131.6 | 291, 215.4, 122 x 22 | 291, 239.4, 122 x 24 | 288, 273.4, 128 x 44 |
+| P4 | 436.7, 77.8, 102.7 x 131.6 | 427, 215.4, 122 x 22 | 427, 239.4, 122 x 24 | 424, 273.4, 128 x 44 |
 
 ### iPad Pro 13" landscape, third window, 459 x 1032 (`pro_third`)
 
@@ -706,16 +706,16 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 |---|---|
 | top bar | 16, 26.5, 361 x 44 |
 | seat row | 16, 78.5, 361 x 258 |
-| table | 16, 344.5, 361 x 337.8 |
-| hint | 16, 690.4, 361 x 44 |
+| table | 16, 344.5, 361 x 329.8 |
+| hint | 16, 682.4, 361 x 52 |
 | tokens | 16, 742.4, 361 x 56 |
 | bottom button | 16, 806.4, 361 x 52 |
 | table: score bar | 37, 365.5, 319 x 90 |
 | table: bar, POT | 37, 365.5, 64 x 90 |
 | table: bar, THIS TURN (number) | 101, 389.5, 157 x 60 |
 | table: bar, TOTAL | 258, 365.5, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 490.9, 311 x 44 |
-| table: dice (die 49) | 57.7, 570.3, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 488.3, 311 x 44 |
+| table: dice (die 49) | 57.7, 565, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -728,16 +728,16 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 |---|---|
 | top bar | 16, 26.5, 361 x 44 |
 | seat row | 16, 78.5, 361 x 255.4 |
-| table | 16, 342, 361 x 340.4 |
-| hint | 16, 690.4, 361 x 44 |
+| table | 16, 342, 361 x 332.4 |
+| hint | 16, 682.4, 361 x 52 |
 | tokens | 16, 742.4, 361 x 56 |
 | bottom button | 16, 806.4, 361 x 52 |
 | table: score bar | 37, 363, 319 x 90 |
 | table: bar, POT | 37, 363, 64 x 90 |
 | table: bar, THIS TURN (number) | 101, 387, 157 x 60 |
 | table: bar, TOTAL | 258, 363, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 489.2, 311 x 44 |
-| table: dice (die 49) | 57.7, 569.4, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 486.5, 311 x 44 |
+| table: dice (die 49) | 57.7, 564.1, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -752,7 +752,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | top bar | 16, 26.5, 361 x 44 |
 | seat row | 16, 78.5, 361 x 216 |
 | table | 16, 302.6, 361 x 360 |
-| hint | 16, 690.4, 361 x 44 |
+| hint | 16, 682.4, 361 x 52 |
 | tokens | 16, 742.4, 361 x 56 |
 | bottom button | 16, 806.4, 361 x 52 |
 | table: score bar | 37, 323.6, 319 x 90 |
@@ -780,7 +780,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | top bar | 16, 30, 346 x 44 |
 | seat row | 16, 82, 346 x 258 |
 | table | 16, 348, 346 x 360 |
-| hint | 16, 962.1, 346 x 44 |
+| hint | 16, 954.1, 346 x 52 |
 | tokens | 16, 1014.1, 346 x 56 |
 | bottom button | 16, 1078.2, 346 x 52 |
 | table: score bar | 37, 369, 304 x 90 |
@@ -802,7 +802,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | top bar | 16, 30, 346 x 44 |
 | seat row | 16, 82, 346 x 249 |
 | table | 16, 339, 346 x 360 |
-| hint | 16, 962.1, 346 x 44 |
+| hint | 16, 954.1, 346 x 52 |
 | tokens | 16, 1014.1, 346 x 56 |
 | bottom button | 16, 1078.2, 346 x 52 |
 | table: score bar | 37, 360, 304 x 90 |
@@ -825,7 +825,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | top bar | 16, 30, 346 x 44 |
 | seat row | 16, 82, 346 x 211.2 |
 | table | 16, 301.2, 346 x 360 |
-| hint | 16, 962.1, 346 x 44 |
+| hint | 16, 954.1, 346 x 52 |
 | tokens | 16, 1014.1, 346 x 56 |
 | bottom button | 16, 1078.2, 346 x 52 |
 | table: score bar | 37, 322.2, 304 x 90 |
@@ -852,16 +852,16 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 |---|---|
 | top bar | 16, 6, 350 x 44 |
 | seat row | 16, 58, 350 x 226 |
-| table | 16, 292, 350 x 209.9 |
-| hint | 16, 509.9, 350 x 44 |
+| table | 16, 292, 350 x 201.9 |
+| hint | 16, 501.9, 350 x 52 |
 | tokens | 16, 561.9, 350 x 52 |
 | bottom button | 16, 621.9, 350 x 48 |
 | table: score bar | 26, 302, 330 x 66 |
 | table: bar, POT | 26, 302, 64 x 66 |
 | table: bar, THIS TURN (number) | 90, 322, 168 x 44 |
 | table: bar, TOTAL | 258, 302, 98 x 66 |
-| table: band (card, PURGATORY) | 26, 378.4, 330 x 44 |
-| table: dice (die 59) | 26, 432.9, 330 x 59 |
+| table: band (card, PURGATORY) | 26, 374.4, 330 x 44 |
+| table: dice (die 59) | 26, 424.9, 330 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -874,16 +874,16 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 |---|---|
 | top bar | 16, 6, 350 x 44 |
 | seat row | 16, 58, 350 x 226 |
-| table | 16, 292, 350 x 209.9 |
-| hint | 16, 509.9, 350 x 44 |
+| table | 16, 292, 350 x 201.9 |
+| hint | 16, 501.9, 350 x 52 |
 | tokens | 16, 561.9, 350 x 52 |
 | bottom button | 16, 621.9, 350 x 48 |
 | table: score bar | 26, 302, 330 x 66 |
 | table: bar, POT | 26, 302, 64 x 66 |
 | table: bar, THIS TURN (number) | 90, 322, 168 x 44 |
 | table: bar, TOTAL | 258, 302, 98 x 66 |
-| table: band (card, PURGATORY) | 26, 378.4, 330 x 44 |
-| table: dice (die 59) | 26, 432.9, 330 x 59 |
+| table: band (card, PURGATORY) | 26, 374.4, 330 x 44 |
+| table: dice (die 59) | 26, 424.9, 330 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -897,16 +897,16 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 |---|---|
 | top bar | 16, 6, 350 x 44 |
 | seat row | 16, 58, 350 x 212.5 |
-| table | 16, 278.5, 350 x 223.4 |
-| hint | 16, 509.9, 350 x 44 |
+| table | 16, 278.5, 350 x 215.4 |
+| hint | 16, 501.9, 350 x 52 |
 | tokens | 16, 561.9, 350 x 52 |
 | bottom button | 16, 621.9, 350 x 48 |
 | table: score bar | 26, 288.5, 330 x 66 |
 | table: bar, POT | 26, 288.5, 64 x 66 |
 | table: bar, THIS TURN (number) | 90, 308.5, 168 x 44 |
 | table: bar, TOTAL | 258, 288.5, 98 x 66 |
-| table: band (card, PURGATORY) | 26, 371.7, 330 x 44 |
-| table: dice (die 59) | 26, 432.9, 330 x 59 |
+| table: band (card, PURGATORY) | 26, 367.7, 330 x 44 |
+| table: dice (die 59) | 26, 424.9, 330 x 59 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -919,74 +919,74 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 
 Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real points a layout point, so the layout is 599.4 x 852 points (insets 21.5, 17.9, 0, 0); portrait.
 
-2 players: window zone 136.5 tall; the table roomy (score 56, die 72).
+2 players: window zone 128.5 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 27.5, 567.5 x 44 |
-| seat row | 16, 79.5, 567.5 x 244.5 |
-| table | 16, 332, 567.5 x 318.1 |
-| hint | 84.7, 658.1, 430 x 44 |
+| seat row | 16, 79.5, 567.5 x 236.5 |
+| table | 16, 324, 567.5 x 318.1 |
+| hint | 84.7, 650.1, 430 x 52 |
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
-| table: score bar | 37, 353, 525.5 x 90 |
-| table: bar, POT | 37, 353, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 377, 363.5 x 60 |
-| table: bar, TOTAL | 464.5, 353, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 464, 517.5 x 44 |
-| table: dice (die 72) | 58.1, 529, 483.2 x 72 |
+| table: score bar | 37, 345, 525.5 x 90 |
+| table: bar, POT | 37, 345, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 369, 363.5 x 60 |
+| table: bar, TOTAL | 464.5, 345, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 456, 517.5 x 44 |
+| table: dice (die 72) | 58.1, 521, 483.2 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 102.6, 79.5, 106.4 x 136.5 | 85.6, 222, 140.4 x 22 | 85.6, 246, 140.4 x 24 | 82.6, 280, 146.4 x 44 |
-| P2 | 390.4, 79.5, 106.4 x 136.5 | 373.4, 222, 140.4 x 22 | 373.4, 246, 140.4 x 24 | 370.4, 280, 146.4 x 44 |
+| P1 | 105.8, 79.5, 100.2 x 128.5 | 88.8, 214, 134.2 x 22 | 88.8, 238, 134.2 x 24 | 85.8, 272, 140.2 x 44 |
+| P2 | 393.5, 79.5, 100.2 x 128.5 | 376.5, 214, 134.2 x 22 | 376.5, 238, 134.2 x 24 | 373.5, 272, 140.2 x 44 |
 
-3 players: window zone 136.5 tall; the table roomy (score 56, die 72).
+3 players: window zone 128.5 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 27.5, 567.5 x 44 |
-| seat row | 16, 79.5, 567.5 x 244.5 |
-| table | 16, 332, 567.5 x 318.1 |
-| hint | 84.7, 658.1, 430 x 44 |
+| seat row | 16, 79.5, 567.5 x 236.5 |
+| table | 16, 324, 567.5 x 318.1 |
+| hint | 84.7, 650.1, 430 x 52 |
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
-| table: score bar | 37, 353, 525.5 x 90 |
-| table: bar, POT | 37, 353, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 377, 363.5 x 60 |
-| table: bar, TOTAL | 464.5, 353, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 464, 517.5 x 44 |
-| table: dice (die 72) | 58.1, 529, 483.2 x 72 |
+| table: score bar | 37, 345, 525.5 x 90 |
+| table: bar, POT | 37, 345, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 369, 363.5 x 60 |
+| table: bar, TOTAL | 464.5, 345, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 456, 517.5 x 44 |
+| table: dice (die 72) | 58.1, 521, 483.2 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 54.7, 79.5, 106.4 x 136.5 | 37.7, 222, 140.4 x 22 | 37.7, 246, 140.4 x 24 | 34.7, 280, 146.4 x 44 |
-| P2 | 246.5, 79.5, 106.4 x 136.5 | 229.5, 222, 140.4 x 22 | 229.5, 246, 140.4 x 24 | 226.5, 280, 146.4 x 44 |
-| P3 | 438.3, 79.5, 106.4 x 136.5 | 421.3, 222, 140.4 x 22 | 421.3, 246, 140.4 x 24 | 418.3, 280, 146.4 x 44 |
+| P1 | 57.8, 79.5, 100.2 x 128.5 | 40.8, 214, 134.2 x 22 | 40.8, 238, 134.2 x 24 | 37.8, 272, 140.2 x 44 |
+| P2 | 249.6, 79.5, 100.2 x 128.5 | 232.6, 214, 134.2 x 22 | 232.6, 238, 134.2 x 24 | 229.6, 272, 140.2 x 44 |
+| P3 | 441.4, 79.5, 100.2 x 128.5 | 424.4, 214, 134.2 x 22 | 424.4, 238, 134.2 x 24 | 421.4, 272, 140.2 x 44 |
 
-4 players: window zone 136.5 tall; the table roomy (score 56, die 72).
+4 players: window zone 128.5 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
 | top bar | 16, 27.5, 567.5 x 44 |
-| seat row | 16, 79.5, 567.5 x 244.5 |
-| table | 16, 332, 567.5 x 318.1 |
-| hint | 84.7, 658.1, 430 x 44 |
+| seat row | 16, 79.5, 567.5 x 236.5 |
+| table | 16, 324, 567.5 x 318.1 |
+| hint | 84.7, 650.1, 430 x 52 |
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
-| table: score bar | 37, 353, 525.5 x 90 |
-| table: bar, POT | 37, 353, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 377, 363.5 x 60 |
-| table: bar, TOTAL | 464.5, 353, 98 x 90 |
-| table: band (card, PURGATORY) | 41, 464, 517.5 x 44 |
-| table: dice (die 72) | 58.1, 529, 483.2 x 72 |
+| table: score bar | 37, 345, 525.5 x 90 |
+| table: bar, POT | 37, 345, 64 x 90 |
+| table: bar, THIS TURN (number) | 101, 369, 363.5 x 60 |
+| table: bar, TOTAL | 464.5, 345, 98 x 90 |
+| table: band (card, PURGATORY) | 41, 456, 517.5 x 44 |
+| table: dice (die 72) | 58.1, 521, 483.2 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 30.7, 79.5, 106.4 x 136.5 | 19, 222, 129.9 x 22 | 19, 246, 129.9 x 24 | 16, 280, 135.9 x 44 |
-| P2 | 174.6, 79.5, 106.4 x 136.5 | 162.9, 222, 129.9 x 22 | 162.9, 246, 129.9 x 24 | 159.9, 280, 135.9 x 44 |
-| P3 | 318.4, 79.5, 106.4 x 136.5 | 306.7, 222, 129.9 x 22 | 306.7, 246, 129.9 x 24 | 303.7, 280, 135.9 x 44 |
-| P4 | 462.3, 79.5, 106.4 x 136.5 | 450.6, 222, 129.9 x 22 | 450.6, 246, 129.9 x 24 | 447.6, 280, 135.9 x 44 |
+| P1 | 33.8, 79.5, 100.2 x 128.5 | 19, 214, 129.9 x 22 | 19, 238, 129.9 x 24 | 16, 272, 135.9 x 44 |
+| P2 | 177.7, 79.5, 100.2 x 128.5 | 162.9, 214, 129.9 x 22 | 162.9, 238, 129.9 x 24 | 159.9, 272, 135.9 x 44 |
+| P3 | 321.6, 79.5, 100.2 x 128.5 | 306.7, 214, 129.9 x 22 | 306.7, 238, 129.9 x 24 | 303.7, 272, 135.9 x 44 |
+| P4 | 465.4, 79.5, 100.2 x 128.5 | 450.6, 214, 129.9 x 22 | 450.6, 238, 129.9 x 24 | 447.6, 272, 135.9 x 44 |
 
 ## Color swatches
 

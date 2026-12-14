@@ -2881,9 +2881,10 @@ func test_layout_b() -> void:
 	TableScreen.fake_device = ""
 	# Stage 12g: the score bar and the band card's room make the board 3 taller (273.7 for 270.7), so the iPhone's windows
 	# are 106.1 at every count (108.7 at 2 and 3 players, 108.0 at 4 before) and the Max's 115.6 at 2 and 3 (118.1); the
-	# SE's dice 45 at 2 and 3 players, 56 at 4 (58 before): handoff_stage_12g.md
-	var named: bool = str(seen.get("iphone 2p", [])) == str([106.1, 56, 49]) and str(seen.get("iphone 3p", [])) == str([106.1, 56, 49]) and str(seen.get("iphone_max 2p", [])) == str([115.6, 56, 49]) and str(seen.get("iphone 4p", [])) == str([106.1, 56, 49]) and str(seen.get("se 4p", [])) == str([102.2, 40, 56]) and seen.get("se 2p", [0, 0])[1] == 40
-	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone windows 106.1 at every count (Max 115.6 at 2 and 3), number 56, dice 49 as at 4p (Stage 11d3, Shorter windows; Stage 12g, the score bar), SE 40 with 4p dice 56 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
+	# SE's dice 45 at 2 and 3 players, 56 at 4 (58 before): handoff_stage_12g.md. Since 0.38.0c row 18 (the hint 52, was
+	# 44) the windows give its 8: 100 on the iPhone (its floor), 107.6 on the Max; the SE's 4-player table gives it (dice 48)
+	var named: bool = str(seen.get("iphone 2p", [])) == str([100.0, 56, 49]) and str(seen.get("iphone 3p", [])) == str([100.0, 56, 49]) and str(seen.get("iphone_max 2p", [])) == str([107.6, 56, 49]) and str(seen.get("iphone 4p", [])) == str([100.0, 56, 49]) and str(seen.get("se 4p", [])) == str([102.2, 40, 48]) and seen.get("se 2p", [0, 0])[1] == 40
+	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone windows 100 at every count (Max 107.6), number 56, dice 49 as at 4p (Stage 11d3, Shorter windows; Stage 12g, the score bar), SE 40 with 4p dice 48 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the
