@@ -16,7 +16,11 @@ round its label grown to hold its outline and shadow:
     Godot 4.7.2, no longer holds);
   - part 6, the centering on the drawn pixels: where measure.txt gives the source's middle (a pop holding on its source,
     a matching pop's plate across), the middle of the drawn fill's box (the number's ink, sign included) against it;
-    OFF CENTER if more than 3 px (1 pt) either way. An outside check on the game's own placement (_pop_place).
+    OFF CENTER if more than 3 px (1 pt) either way. An outside check on the game's own placement (_pop_place). Part 7:
+    the fill's own pixels inside the label's box only (an earlier version took every changed pixel, embers included);
+  - part 7, a matching pop over its plate: its drawing's lowest pixel (shadow included, any change from the _bg twin
+    over 6 in the label's columns) against the plate's drawn top (its seat panel's rim, from measure.txt); OVER RIM if
+    it reaches it.
 """
 import sys, os
 sys.stdout.reconfigure(encoding="utf-8")
@@ -50,6 +54,8 @@ def main():
     off_center = 0
     centered = 0
     rows = 0
+    over_rim = 0
+    rim_rows = []
     for dev in sorted(os.listdir(root)):
         ddir = os.path.join(root, dev)
         if not os.path.isdir(ddir):
@@ -69,6 +75,7 @@ def main():
                 fill_c, out_c, ol_px = hexcol(f[7]), hexcol(f[8]), float(f[9])
                 sx = float(f[10]) if len(f) > 10 and f[10] != "-" else None
                 sy = float(f[11]) if len(f) > 11 and f[11] != "-" else None
+                ptop = float(f[12]) if len(f) > 12 and f[12] != "-" else None
                 g = int(ol_px * 3 + 30)   # room for the outline and the shadow (its drop and blur) round the box
                 img = np.asarray(Image.open(os.path.join(d, fr + ".png")).convert("RGB"), float)
                 bg = np.asarray(Image.open(os.path.join(d, fr + "_bg.png")).convert("RGB"), float)
@@ -97,13 +104,15 @@ def main():
                 # the centering: the drawn fill's box (the biggest pieces of it: the number's glyphs, not stray pixels)
                 dx = dy = None
                 if sx is not None:
-                    # only inside the label's own box (the glyphs are drawn there; other motion in the frame, such as
-                    # a token's dimmed words or an ember, can differ from the _bg twin outside it)
-                    inbox = np.zeros_like(core)
+                    # the fill's own pixels (nearest the fill color, not the anti-aliased rim) inside the label's own
+                    # box only: the glyphs are drawn there, and other motion in the frame (embers near a token, a
+                    # token's dimmed words) differs from the _bg twin outside it. Part 7: an earlier version took every
+                    # changed pixel round the box, and Strike's embers stretched b03's box to x 662 to 1043.
+                    inbox = np.zeros_like(fill)
                     inbox[max(0, y - y0):max(0, y - y0 + h), max(0, x - x0):max(0, x - x0 + w)] = True
-                    lab, n = ndimage.label(core & inbox)
+                    lab, n = ndimage.label(fill & inbox)
                     if n:
-                        sizes = ndimage.sum(core, lab, range(1, n + 1))
+                        sizes = ndimage.sum(fill & inbox, lab, range(1, n + 1))
                         keep = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s >= 0.05 * sizes.max()])
                         ys, xs = np.nonzero(keep)
                         cx = x0 + (xs.min() + xs.max() + 1) / 2.0
@@ -116,6 +125,22 @@ def main():
                             off_center += 1
                             print("%s %s %s %s frame %s: OFF CENTER, the drawn number's middle %+.1f px across, %s down from its source's"
                                   % (dev, state, kind, words, fr, dx, ("%+.1f px" % dy) if dy is not None else "-"))
+                # part 7, a matching pop over its plate: the lowest pixel of its whole drawing (any change from the _bg
+                # twin in the label's columns, the faint shadow included) against the plate's drawn top (its seat
+                # panel's rim); OVER RIM if it reaches the rim's row or below
+                if ptop is not None:
+                    cols = np.zeros_like(pop)
+                    cols[:, max(0, x - x0):max(0, x - x0 + w)] = True
+                    faint = (np.abs(img - bg).sum(axis=2) > 6) & cols
+                    ys = np.nonzero(faint.any(axis=1))[0]
+                    if ys.size:
+                        bottom = y0 + ys.max()
+                        room = ptop - (bottom + 1)
+                        rim_rows.append(room)
+                        if room < 0:
+                            over_rim += 1
+                            print("%s %s %s %s frame %s: OVER RIM, the drawing's lowest pixel row %d, the plate's rim at %.1f (%.1f px over)"
+                                  % (dev, state, kind, words, fr, bottom, ptop, -room))
                 key = (kind, words)
                 prev = worst.get(key)
                 cur = {"fo": (c_fo, fr), "w": (width, ol_px, fr), "c": (dx, dy, fr)}
@@ -139,7 +164,8 @@ def main():
                 cen = "not on its source in a measured frame" if c[0] is None else "worst %+.1f px across, %s down (frame %s)" % (c[0], ("%+.1f px" % c[1]) if c[1] is not None else "-", c[2])
                 print("%s %s %s %s: fill : outline %.2f (frame %s); outline %.1f px a side (expected %.1f); centering %s%s"
                       % (dev, state, kind, words, r["fo"][0], r["fo"][1], r["w"][0], r["w"][1], cen, flag))
-    print("pops measured: %d; NOT MET: %d; OUTLINE OFF frames: %d; centering checked on %d frames, OFF CENTER: %d" % (rows, bad, off, centered, off_center))
+    print("pops measured: %d; NOT MET: %d; OUTLINE OFF frames: %d; centering checked on %d frames, OFF CENTER: %d; plate pops' reach checked on %d frames, least room %s, OVER RIM: %d"
+          % (rows, bad, off, centered, off_center, len(rim_rows), ("%.1f px" % min(rim_rows)) if rim_rows else "-", over_rim))
 
 
 main()

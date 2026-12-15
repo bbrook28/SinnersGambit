@@ -9,7 +9,8 @@
 ##   -> build/<out>/<device>/<state>/NNN.png and <state>/frames.txt (frame, time, THIS TURN, the pops shown)
 ##   measure=1 (0.38.0d part 2; parts 5 and 6): also NNN_bg.png, the same frame with every whole pop hidden (its number, outline
 ##   and shadow), and measure.txt (frame, kind, words, its box in pixels, the fill's color, the outline's color, the
-##   outline's width a side in pixels, and since part 6 its source's middle x and y or "-"); python tools/pop_contrast.py
+##   outline's width a side in pixels, since part 6 its source's middle x and y or "-", since part 7 a matching pop's
+##   plate top (its seat panel's drawn rim) or "-" and the label's scale in the frame); python tools/pop_contrast.py
 ##   <out dir> then gives each whole pop's fill against its own outline, the outline's drawn width and how far the drawn
 ##   number's middle is from its source's
 ## Needs a window (not --headless): the motion is on there as on a phone.
@@ -176,6 +177,7 @@ func _state(state: String) -> void:
 					# height is the plate rule's, so "-"); "-" in flight
 					var sx := "-"
 					var sy := "-"
+					var ptop := "-"   # part 7: a matching pop's plate top, its seat panel's drawn rim (frame pixels), for pop_contrast.py
 					if l.has_meta("pop"):
 						for p in h.pop_run.get("pops", []):
 							if p.get("label") == l and k * STEP - float(p.at) < h.POP_HOLD_S - 0.06:
@@ -186,7 +188,10 @@ func _state(state: String) -> void:
 						var i: int = int(l.get_meta("hit_amount"))
 						if i < h.panels.size() and h.panels[i].get("plate") != null and is_instance_valid(h.panels[i].plate):
 							sx = "%.1f" % h.panels[i].plate.get_global_rect().get_center().x
-					meas.append("%03d %s %s %d %d %d %d %s %s %.2f %s %s" % [k, "pop" if l.has_meta("pop") else "plate", l.text, int(r.position.x), int(r.position.y), int(ceil(r.size.x)), int(ceil(r.size.y)), l.get_theme_color("font_color").to_html(false), l.get_theme_color("font_outline_color").to_html(false), ol, sx, sy])
+							var rim_n = h.panels[i].get("seat_panel")
+							if rim_n != null and is_instance_valid(rim_n):
+								ptop = "%.1f" % rim_n.get_global_rect().position.y
+					meas.append("%03d %s %s %d %d %d %d %s %s %.2f %s %s %s %.4f" % [k, "pop" if l.has_meta("pop") else "plate", l.text, int(r.position.x), int(r.position.y), int(ceil(r.size.x)), int(ceil(r.size.y)), l.get_theme_color("font_color").to_html(false), l.get_theme_color("font_outline_color").to_html(false), ol, sx, sy, ptop, gs])
 					l.visible = false
 				await process_frame
 				await process_frame

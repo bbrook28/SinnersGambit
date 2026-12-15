@@ -258,9 +258,11 @@ func test_hit() -> void:
 	var ac: Vector2 = h.moment_layer.get_global_transform() * h.pop_center(amount[0])
 	var ar := Rect2(ac, Vector2.ZERO)
 	var amid: float = h.pop_center(amount[0]).y
-	var room: float = (inv * pr).position.y - (amid + h._pop_reach(amount[0]).y * h.MOMENT_PUNCH_SCALE)
+	# part 7: the plate's top edge is its seat panel's drawn pewter rim (seat_panel), SEAT_PAD above the plate's line
+	var rim_top: float = (inv * h.panels[1].seat_panel.get_global_rect()).position.y
+	var room: float = rim_top - (amid + h._pop_reach(amount[0]).y * h.MOMENT_PUNCH_SCALE)
 	var backing: int = h.moment_layer.get_children().filter(func(c): return c.get_class() == "Control" and c.has_meta("hit_puff")).size()
-	check("038d hit: the −50 starts above Player 2’s plate (its middle %s, the plate %s; its drawing %.1f px clear of the plate’s top), outlined (%d), nothing behind it (%d)" % [str(ar.get_center().round()), str(pr), room, amount[0].get_theme_constant("outline_size"), backing],
+	check("038d hit: the −50 starts above Player 2’s plate (its middle %s, the plate %s; its drawing %.1f px clear of the plate’s rim), outlined (%d), nothing behind it (%d)" % [str(ar.get_center().round()), str(pr), room, amount[0].get_theme_constant("outline_size"), backing],
 		absf(ar.get_center().x - pr.get_center().x) < h.pt_k and ar.get_center().y < pr.position.y and room >= -0.5 and amount[0].get_theme_constant("outline_size") > 0 and backing == 0)
 	await _game_step(0.3)
 	var mid := int(h.panels[1].points.text)

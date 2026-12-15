@@ -153,6 +153,7 @@ func test_plate_pop() -> void:
 			check("plate pop %s: two pops from P%d, the second after its own pop is gone (%s; gone at %.2f)" % [tag, t + 1, str(plan), h.hit_gone_after(t)],
 				plan.size() == 2 and plan[0][1] == t and plan[1][1] == t and plan[1][2] >= h.hit_gone_after(t) - 0.001)
 			var worst := INF     # the least room between the pop's drawn reach (ink, outline, shadow) and the plate's top (layer pixels)
+			var no_panel := 0    # frames with the pop up and no seat panel found on the page
 			var both := 0        # frames with the second pop and the seat's own showing together
 			var two := 0         # frames with two of the turn's pops from the seat showing
 			var seen := 0        # frames with the seat's own pop showing
@@ -169,9 +170,15 @@ func test_plate_pop() -> void:
 					if y0 == INF:
 						y0 = hl[0].position.y
 					rose = rose or hl[0].position.y < y0 - 1.0
-				if own_up and h.panels[t].plate != null and is_instance_valid(h.panels[t].plate):
+				# part 7 (chat's measure of e6604d9, iPhone c36 frame 003: the reach ended 2 px over the pewter rim): the plate's
+				# top edge is its seat panel's drawn rim (the "seat_panel" node, SEAT_PAD above the name-and-score line), found
+				# by its meta in the page, not through panels[], so the check does not lean on what the hit itself reads
+				var sp: Control = _seat_panel(t)
+				if own_up and sp == null:
+					no_panel += 1
+				if own_up and sp != null:
 					var inv: Transform2D = h.moment_layer.get_global_transform().affine_inverse()
-					var pr: Rect2 = inv * h.panels[t].plate.get_global_rect()
+					var pr: Rect2 = inv * sp.get_global_rect()
 					var l: Label = hl[0]
 					var mid: float = h.pop_center(l).y   # the scale's pivot is the middle of its ink (part 6)
 					worst = minf(worst, pr.position.y - (mid + h._pop_reach(l).y * l.scale.y))
@@ -181,11 +188,26 @@ func test_plate_pop() -> void:
 				for p in up:
 					if p == h.pop_run.pops[1] and own_up:
 						both += 1
-			check("plate pop %s: P%d's own pop shown (%d frames) and rising (%s); its drawing's reach stays above the plate's top (least room %.1f px)" % [tag, t + 1, seen, str(rose), worst],
+			check("plate pop %s: P%d's own pop shown (%d frames) and rising (%s); its drawing's reach stays above the plate's drawn top, its seat panel's rim (least room %.1f px)" % [tag, t + 1, seen, str(rose), worst],
 				seen > 10 and rose and worst >= -0.5)
+			check("plate pop %s: P%d's seat panel found on every frame the pop shows (missing on %d)" % [tag, t + 1, no_panel], no_panel == 0)
 			check("plate pop %s: one pop at a time on P%d (second with its own: %d frames; two of the turn's: %d)" % [tag, t + 1, both, two], both == 0 and two == 0)
 			_game_release()
 	TableScreen.fake_device = ""
+
+
+## The seat panel (the plate's pewter rim, drawn) of seat i on the page now, or null.
+func _seat_panel(i: int) -> Control:
+	var out: Control = null
+	var stack: Array = [h.page]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n == null or not is_instance_valid(n):
+			continue
+		if n is Control and n.has_meta("seat_panel") and int(n.get_meta("seat_panel")) == i and n.is_visible_in_tree():
+			out = n
+		stack.append_array(n.get_children())
+	return out
 
 
 ## 0.38.0d part 4 (Ben's card "Same rule (Recommended)"): a pop on a seat's dice row never covers that seat's name and

@@ -6823,7 +6823,8 @@ func _seat_v2(i: int, focus: int) -> Control:
 		_put(col, _ribbon(i, rw), Rect2(rr.position - o, rr.size))
 	var pts: Label = plate.get_meta("points")
 	var dict := {"tile": col, "node": col, "sin": win, "points": pts, "roll": roll, "tag": strip.get_meta("label") if strip.has_meta("label") else null,
-		"spark": btn.get("spark_out") if btn.has("spark_out") and strip.is_ancestor_of(btn.spark_out) else null, "window": win, "plate": plate, "strip": strip}
+		"spark": btn.get("spark_out") if btn.has("spark_out") and strip.is_ancestor_of(btn.spark_out) else null, "window": win, "plate": plate, "strip": strip,
+		"seat_panel": sp}   # 0.38.0d part 7: the plate's drawn pewter rim (the hit's pop stays above it)
 	panels[i] = dict
 	if i == focus:
 		own_win = win
@@ -13665,7 +13666,13 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 		rim.a = a
 		glow.a = a
 		var plate_n: Control = panels[i].get("plate") if i < panels.size() else null   # the plate as drawn now
-		if plate_n != null and is_instance_valid(plate_n) and plate_n.is_inside_tree() and plate_n.size.x > 0.0:
+		# 0.38.0d part 7 (chat's measure of e6604d9: the reach ended 2 px over the pewter rim on the iPhone): the plate's top
+		# edge is its seat panel's drawn rim, SEAT_PAD above the name-and-score line (the "plate" node), not that line's top
+		var rim_n: Control = panels[i].get("seat_panel") if i < panels.size() else null
+		if home.is_empty() and (rim_n == null or not is_instance_valid(rim_n)):
+			push_error("hit on seat %d: no seat panel to place its pop above" % i)
+		if plate_n != null and is_instance_valid(plate_n) and plate_n.is_inside_tree() and plate_n.size.x > 0.0 \
+				and rim_n != null and is_instance_valid(rim_n) and rim_n.is_inside_tree():
 			# 0.38.0d part 3 (Ben's card "Above plate, one at a time (Recommended)"): over the plate's middle, its drawing's
 			# whole reach (its ink, outline and shadow, at the punch's largest) ending at the plate's top edge, so the plate's name
 			# and its counting score are never under it; it rises from there over the window. Measured every frame once
@@ -13676,7 +13683,7 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 			amount.size = amount.get_minimum_size()
 			var reach: float = _pop_reach(amount).y * MOMENT_PUNCH_SCALE   # its drawing's reach down, at the punch's largest
 			home["x"] = g.get_center().x
-			home["y"] = g.position.y - reach
+			home["y"] = (inv * rim_n.get_global_rect()).position.y - reach
 		if not home.is_empty():
 			# Stage 12c: the change pops in at HIT_FLOAT_AT (the moment's punch), a beat after the glow, then floats up
 			var tf: float = T - HIT_FLOAT_AT
