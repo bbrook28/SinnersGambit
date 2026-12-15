@@ -3555,6 +3555,7 @@ func _pops_prepare() -> void:
 		pop_seen = turn_steps.size()
 		return
 	var at := 0.0
+	var seat_free := {}   # 0.38.0d part 3: seat -> when the last pop shown there (the hit on its plate included) is gone
 	for k in range(mini(pop_seen, turn_steps.size()), turn_steps.size()):
 		var st: Array = turn_steps[k]
 		for part in (st[3] if st.size() > 3 else []):
@@ -3563,9 +3564,20 @@ func _pops_prepare() -> void:
 				continue
 			var src: String = str(part[0])
 			var ref = int(part[1]) if src != "button" else str(part[1])
+			if src == "seat":
+				# 0.38.0d part 3 (Ben's card "Above plate, one at a time (Recommended)"): one pop at a time on a seat. The
+				# first pop from a seat starts with that seat's own pop over its plate (the matching pair, Ben's card
+				# "Matching pop (Recommended)"); a later pop from the same seat waits until every earlier one there is
+				# gone (in c36 Superiority's −20 sat beside P4's own −20 and read as −40)
+				var i: int = int(ref)
+				if pop_seat_at.has(i):
+					at = maxf(at, float(seat_free.get(i, 0.0)))
+				else:
+					pop_seat_at[i] = at
+					if hit_due.has(i):
+						seat_free[i] = at + hit_gone_after(i)
+				seat_free[i] = maxf(float(seat_free.get(i, 0.0)), at + POP_HOLD_S + POP_FLIGHT_S)
 			pops_now.append({"src": src, "ref": ref, "n": n, "at": at})
-			if src == "seat" and not pop_seat_at.has(int(ref)):
-				pop_seat_at[int(ref)] = at
 			at += POP_HOLD_S + POP_FLIGHT_S
 	pop_seen = turn_steps.size()
 
@@ -3575,6 +3587,25 @@ func pop_delay(i: int) -> float:
 	if pops_now.is_empty():
 		return 0.0
 	return float(pop_seat_at.get(i, 0.0))
+
+
+## 0.38.0d part 3: the pops' clock against seat i's hit's (_skippable: a CPU's moments run at CPU_MOMENT_SPEED, a hit on
+## a person, or by a person, at full length). Both are the clocks' speeds; a time on the pops' clock is this times one
+## on the hit's.
+func pop_hit_ratio(i: int) -> float:
+	var k_pop: float = CPU_MOMENT_SPEED if cpu_turn() else 1.0
+	var k_hit: float = CPU_MOMENT_SPEED if cpu_turn() and not hit_full(i) else 1.0
+	return k_pop / k_hit
+
+
+## Does seat i's hit run at full length on a CPU's turn (Stage 13b and 13c)?
+func hit_full(i: int) -> bool:
+	return i < s.seats.size() and (not s.seats[i].cpu or (hit_by >= 0 and hit_by < s.seats.size() and not s.seats[hit_by].cpu))
+
+
+## How long, on the pops' clock, seat i's matching pop shows from its start (its float gone: _hit_start).
+func hit_gone_after(i: int) -> float:
+	return (HIT_FLOAT_AT + HIT_FLOAT_S * 0.95 / 0.9) * pop_hit_ratio(i)
 
 
 ## Starts the planned pops into score (THIS TURN), which shows from until the first lands.
@@ -3782,6 +3813,11 @@ class _PopDrawer extends Control:
 	var trail_n := 7
 	var trail_s := 0.25
 	var candle := Color(1.0, 0.62, 0.30)
+	const RY_K := 1.2
+
+	## How far a puff reaches up and down from its middle, its feathered edge included, for words r tall (half) on pad.
+	static func reach_y(r: float, pad: float, k: float) -> float:
+		return (r + pad) * RY_K * k
 
 	func _draw() -> void:
 		for t in trails:
@@ -3801,7 +3837,7 @@ class _PopDrawer extends Control:
 			var hw: float = maxf(float(p.w), float(p.get("cw", 0.0))) + pad
 			var hh: float = maxf(float(p.r), float(p.get("ch", 0.0))) + pad
 			var rx: float = hw * 1.42   # an oval through the box's corners: sqrt(2) of its half sizes
-			var ry: float = hh * 1.2    # the words' box is taller than their ink: less to spare up and down
+			var ry: float = hh * RY_K   # the words' box is taller than their ink: less to spare up and down
 			var dark := Color(0.035, 0.018, 0.018)
 			draw_set_transform(p.at, 0.0, Vector2(rx / ry, 1.0))
 			for k in 10:
@@ -4938,7 +4974,9 @@ func _effects() -> void:
 	if hit_wait > 0.0:
 		hit_reveal = hits
 	for i in hits:
-		_hit_start(i, int(hits[i]), maxf(hit_wait, pop_delay(i)))   # 0.38.0d: as the pop from that seat starts
+		# 0.38.0d: as the pop from that seat starts (part 3: its time on the hit's own clock, which a CPU's turn may run
+		# at another speed than the pops')
+		_hit_start(i, int(hits[i]), maxf(hit_wait, pop_delay(i) / pop_hit_ratio(i)))
 	if not cross.is_empty() and int(cross.turn) == s.turn_count:
 		var at: float = SCORE_COUNT
 		if escape_end >= 0.0:
@@ -13316,7 +13354,8 @@ const AWAKEN_GO_W := 160.0   # Stage 12f: the awakening card's Continue (the gol
 # flash: Ben's card "Keep gold flash (Rec.)")
 
 ## The hit on seat i for change (below 0): the window's rim and the plate glow red, fading over HIT_GLOW_S; the plate
-## counts down over HIT_COUNT_S in red (_show_points); the change floats up HIT_RISE_PT from over the plate's score over
+## counts down over HIT_COUNT_S in red (_show_points); the change floats up HIT_RISE_PT from just above the plate (its
+## puff's edge on the plate's top edge, 0.38.0d part 3) over
 ## HIT_FLOAT_S, fading from 0.55 of it; the strip's words come in at HIT_STRIP_AT. Reduce Motion: no float rise.
 ## delay: seconds until it starts (a roll still landing, Stage 11d3c). The plate's label and the strip are held weakly:
 ## the plates are drawn again when a roll lands (_reveal_now), freeing the label this hit first measured.
@@ -13364,14 +13403,16 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 		glow.a = a
 		var plate_n: Control = panels[i].get("plate") if i < panels.size() else null   # the plate as drawn now
 		if plate_n != null and is_instance_valid(plate_n) and plate_n.is_inside_tree() and plate_n.size.x > 0.0:
-			# on the plate: its middle. Measured every frame once laid out: a plate drawn again when a roll lands
-			# (_reveal_now) has no size on its first frame (Stage 11d3c)
-			var g: Rect2 = plate_n.get_global_rect()
+			# 0.38.0d part 3 (Ben's card "Above plate, one at a time (Recommended)"): over the plate's middle, its puff's
+			# whole reach (the feathered edge, at the punch's largest) ending at the plate's top edge, so the plate's name
+			# and its counting score are never under it; it rises from there over the window. Measured every frame once
+			# laid out: a plate drawn again when a roll lands (_reveal_now) has no size on its first frame (Stage 11d3c)
 			var inv: Transform2D = moment_layer.get_global_transform().affine_inverse()
-			var at: Vector2 = inv * g.get_center()
+			var g: Rect2 = inv * plate_n.get_global_rect()
 			amount.size = amount.get_minimum_size()
-			home["x"] = at.x - amount.size.x / 2.0
-			home["y"] = at.y - amount.size.y / 2.0
+			var reach: float = _PopDrawer.reach_y(amount.size.y * MOMENT_PUNCH_SCALE * 0.5, puff.pad, puff.puff_k)
+			home["x"] = g.get_center().x - amount.size.x / 2.0
+			home["y"] = g.position.y - reach - amount.size.y / 2.0
 		if not home.is_empty():
 			# Stage 12c: the change pops in at HIT_FLOAT_AT (the moment's punch), a beat after the glow, then floats up
 			var tf: float = T - HIT_FLOAT_AT
@@ -13394,7 +13435,7 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 		update.call(0.0)
 	# Stage 13b: a hit on a person runs at full length, a CPU's turn or not; Stage 13c: so does a person's own hit on a CPU
 	# (their Spark of Rage on a CPU's roll ran at the CPU's half length: "a person's moments at full length")
-	moment_full = not s.seats[i].cpu or (hit_by >= 0 and hit_by < s.seats.size() and not s.seats[hit_by].cpu)
+	moment_full = hit_full(i)
 	var hit_tw := _drive(moment_layer, hit_length(), update, delay)
 	moment_full = false
 	hit_tw.tween_callback(func():

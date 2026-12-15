@@ -11,6 +11,7 @@ const PHONES := ["iphone", "iphone_max", "iphone17", "iphone15_max"]
 func _initialize() -> void:
 	await run("fix038d_test", [
 		test_pops_c36,
+		test_plate_pop,
 		test_pops_sources,
 		test_pops_land,
 		test_ledger_sentences,
@@ -28,6 +29,10 @@ func _at(dev: String, sins: Array) -> void:
 ## tools/audit_shots.gd's _mock: round 4, points and last rolls set, the seat to play, the dice scripted.
 func _mock(seat: int, faces: Array, more := Callable(), dice := [5, 3, 3, 5]) -> void:
 	tap("deal")
+	if h.sins.size() != 4:   # 2 or 3 seats, set in code (as table_base.gd's table_at)
+		h.seats = h.sins.size()
+		h.new_match(h.sins.duplicate(), false)
+		h.view = "handover"
 	var pts := [630, 830, 610, 640]
 	var rolls := [[6, 5, 4, 2, 1], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
 	for i in h.s.seats.size():
@@ -96,13 +101,14 @@ func test_pops_c36() -> void:
 		# turn player's pop is on a puff whose core is POP_PUFF_ALPHA dark (its contrast: tools/pop_contrast.py)
 		var hl: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("hit_amount") and int(c.get_meta("hit_amount")) == 3)
 		var hp: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_puff") and int(c.get_meta("hit_puff")) == 3)
-		var plate_c: Vector2 = h.panels[3].plate.get_global_rect().get_center()
+		# part 3 (Ben's card "Above plate, one at a time (Recommended)"): above the plate, over its middle
+		var pg: Rect2 = h.panels[3].plate.get_global_rect()
 		var hc: Vector2 = hl[0].get_global_rect().get_center() if not hl.is_empty() else Vector2(-999, -999)
-		var on_plate: bool = h.panels[3].plate.get_global_rect().grow(2).has_point(hc)
+		var above: bool = absf(hc.x - pg.get_center().x) < 2.5 and hc.y < pg.position.y
 		var hpuffs: Array = hp[0].puffs if not hp.is_empty() else []
 		var dpuffs: Array = h.pop_run.drawer.puffs if h.pop_run.has("drawer") else []
-		check("pops %s c36 at 0.2 s: P4's −20 on its plate (%s, plate middle %s), on a puff (%d), the +20 on a puff (%d) %.2f dark" % [dev, str(hc.round()), str(plate_c.round()), hpuffs.size(), dpuffs.size(), h.pop_run.drawer.puff_a if h.pop_run.has("drawer") else -1.0],
-			on_plate and hpuffs.size() == 1 and dpuffs.size() == 1 and is_equal_approx(h.pop_run.drawer.puff_a, h.POP_PUFF_ALPHA) and float(dpuffs[0].a) > 0.99)
+		check("pops %s c36 at 0.2 s: P4's −20 above its plate (%s, plate %s), on a puff (%d), the +20 on a puff (%d) %.2f dark" % [dev, str(hc.round()), str(pg), hpuffs.size(), dpuffs.size(), h.pop_run.drawer.puff_a if h.pop_run.has("drawer") else -1.0],
+			above and hpuffs.size() == 1 and dpuffs.size() == 1 and is_equal_approx(h.pop_run.drawer.puff_a, h.POP_PUFF_ALPHA) and float(dpuffs[0].a) > 0.99)
 		await _game_step(0.25)
 		var p2: Array = _pops()
 		check("pops %s c36 at 0.45 s: +20 in flight, left its source (%s)" % [dev, str(p2)], p2[0][1] > 0.9 and not row.grow(4).has_point(p2[0][2]))
@@ -111,6 +117,63 @@ func test_pops_c36() -> void:
 		await _game_step(1.0)
 		check("pops %s c36 at 1.8 s: THIS TURN %s, pops gone %s" % [dev, h.score_label.text, str(_pops())], h.score_label.text == big0 and _pops().is_empty())
 		_game_release()
+	TableScreen.fake_device = ""
+
+
+## 0.38.0d part 3 (Ben's card "Above plate, one at a time (Recommended)"): c36 at 2, 3 and 4 players on the four phones,
+## frame by frame (1/60 s) from the tap to the last landing: the bitten seat's matching pop and its whole puff (the
+## feathered edge included) stay above its plate's top edge, so the plate's name and counting score are never under
+## it; it rises from there. One pop at a time on that seat: Superiority's −20 (the turn's second pop from it) never
+## shows while the seat's own −20 does, and no two of the turn player's pops from it show at once. The matching pair
+## (the seat's own −20 and the +20 it pays) starts together, as Ben's card "Matching pop (Recommended)" says.
+func test_plate_pop() -> void:
+	for sins in [["gluttony", "lust", "wrath", "pride"], ["gluttony", "wrath", "pride"], ["gluttony", "pride"]]:
+		var t: int = sins.size() - 1
+		for dev in PHONES:
+			await _at(dev, sins)
+			await _mock(0, [6, 5, 4, 2, 1], func(): h.s.seats[t].armed = true)
+			await _rolled()
+			tap("bite")
+			tap("target%d" % t)
+			await frames(1)
+			var tag := "%s %dp P%d" % [dev, sins.size(), t + 1]
+			var plan: Array = h.pop_run.get("pops", []).map(func(p): return [str(p.src), int(p.ref) if str(p.src) == "seat" else -1, float(p.at)])
+			check("plate pop %s: two pops from P%d, the second after its own pop is gone (%s; gone at %.2f)" % [tag, t + 1, str(plan), h.hit_gone_after(t)],
+				plan.size() == 2 and plan[0][1] == t and plan[1][1] == t and plan[1][2] >= h.hit_gone_after(t) - 0.001)
+			var worst := INF     # the least room between the puff's reach and the plate's top (layer pixels)
+			var both := 0        # frames with the second pop and the seat's own showing together
+			var two := 0         # frames with two of the turn's pops from the seat showing
+			var seen := 0        # frames with the seat's own pop showing
+			var rose := false
+			var y0 := INF
+			var span: float = float(h.pop_run.get("span", 0.0))
+			var n: int = int(ceil((span + 0.3) * 60.0))
+			for f in n:
+				await _game_step(1 / 60.0)
+				var hl: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("hit_amount") and int(c.get_meta("hit_amount")) == t)
+				var hp: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_puff") and int(c.get_meta("hit_puff")) == t)
+				var own_up: bool = not hl.is_empty() and hl[0].modulate.a > 0.0
+				if own_up:
+					seen += 1
+					if y0 == INF:
+						y0 = hl[0].position.y
+					rose = rose or hl[0].position.y < y0 - 1.0
+				if not hp.is_empty() and h.panels[t].plate != null and is_instance_valid(h.panels[t].plate):
+					var inv: Transform2D = h.moment_layer.get_global_transform().affine_inverse()
+					var pr: Rect2 = inv * h.panels[t].plate.get_global_rect()
+					for pf in hp[0].puffs:
+						var reach: float = TableScreen._PopDrawer.reach_y(float(pf.r), hp[0].pad, hp[0].puff_k)
+						worst = minf(worst, pr.position.y - (float(pf.at.y) + reach))
+				var up: Array = h.pop_run.get("pops", []).filter(func(p): return p.has("label") and is_instance_valid(p.label) and p.label.modulate.a > 0.0)
+				if up.size() > 1:
+					two += 1
+				for p in up:
+					if p == h.pop_run.pops[1] and own_up:
+						both += 1
+			check("plate pop %s: P%d's own pop shown (%d frames) and rising (%s); its puff's reach stays above the plate's top (least room %.1f px)" % [tag, t + 1, seen, str(rose), worst],
+				seen > 10 and rose and worst >= -0.5)
+			check("plate pop %s: one pop at a time on P%d (second with its own: %d frames; two of the turn's: %d)" % [tag, t + 1, both, two], both == 0 and two == 0)
+			_game_release()
 	TableScreen.fake_device = ""
 
 
