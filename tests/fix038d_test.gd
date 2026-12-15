@@ -102,18 +102,21 @@ func test_pops_c36() -> void:
 		var want_px: int = maxi(int(ceil(h.POP_TEXT_PT * h.real_k - 0.001)), int(round(h.POP_TEXT_PT * h.pt_k)))   # fpx with the page's points on
 		check("pops %s c36: words at %d px, want %d (%d pt)" % [dev, fs, want_px, h.POP_TEXT_PT], fs == want_px)
 		check("pops %s c36 at 0.2 s: P4's plate has its −20 (%s)" % [dev, str(_hit_amount(3))], _hit_amount(3).size() == 2 and _hit_amount(3)[0] == "−20" and _hit_amount(3)[1] > 0.5)
-		# part 2 (chat's review): the matching pop is on P4's plate (not over the window), on its own dark puff, and the
-		# turn player's pop is on a puff whose core is POP_PUFF_ALPHA dark (its contrast: tools/pop_contrast.py)
+		# part 2 (chat's review): the matching pop is at P4's plate (not over the window). Part 5 (Ben's card "A: outlined, no
+		# backing (Recommended)"): both are outlined numbers with their shadow, POP_OUTLINE_PT a side, and nothing is
+		# drawn behind them (their contrast: tools/pop_contrast.py)
 		var hl: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("hit_amount") and int(c.get_meta("hit_amount")) == 3)
-		var hp: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_puff") and int(c.get_meta("hit_puff")) == 3)
 		# part 3 (Ben's card "Above plate, one at a time (Recommended)"): above the plate, over its middle
 		var pg: Rect2 = h.panels[3].plate.get_global_rect()
 		var hc: Vector2 = hl[0].get_global_rect().get_center() if not hl.is_empty() else Vector2(-999, -999)
 		var above: bool = absf(hc.x - pg.get_center().x) < 2.5 and hc.y < pg.position.y
-		var hpuffs: Array = hp[0].puffs if not hp.is_empty() else []
-		var dpuffs: Array = h.pop_run.drawer.puffs if h.pop_run.has("drawer") else []
-		check("pops %s c36 at 0.2 s: P4's −20 above its plate (%s, plate %s), on a puff (%d), the +20 on a puff (%d) %.2f dark" % [dev, str(hc.round()), str(pg), hpuffs.size(), dpuffs.size(), h.pop_run.drawer.puff_a if h.pop_run.has("drawer") else -1.0],
-			above and hpuffs.size() == 1 and dpuffs.size() == 1 and is_equal_approx(h.pop_run.drawer.puff_a, h.POP_PUFF_ALPHA) and float(dpuffs[0].a) > 0.99)
+		var want_ol: int = int(round(h.POP_OUTLINE_PT * h.pt_k * h.OUTLINE_SIZE_PER_PX))
+		var looks: Array = ([lbl[0]] if not lbl.is_empty() else []) + hl   # the +20 (the −20 waits, already made) and P4's −20
+		var outlined: bool = looks.size() == 2 and looks.all(func(l): return l.get_theme_constant("outline_size") == want_ol and l.get_theme_color("font_outline_color") == h.POP_OUTLINE_COL and l.get_theme_font("font") == h.pop_font)
+		var shadows: Array = looks.map(func(l): return l.get_children().filter(func(c): return c is Label and c.has_meta("pop_shadow") and c.show_behind_parent).size())
+		var backing: int = h.moment_layer.get_children().filter(func(c): return not (c is Label) and (c.has_meta("hit_puff") or ("puffs" in c))).size()
+		check("pops %s c36 at 0.2 s: P4's −20 above its plate (%s, plate %s); both outlined %d px (%s), with their shadows %s, nothing behind them (%d)" % [dev, str(hc.round()), str(pg), want_ol, str(outlined), str(shadows), backing],
+			above and outlined and shadows == [h.POP_SHADOW_LAYERS, h.POP_SHADOW_LAYERS] and backing == 0)
 		await _game_step(0.25)
 		var p2: Array = _pops()
 		check("pops %s c36 at 0.45 s: +20 in flight, left its source (%s)" % [dev, str(p2)], p2[0][1] > 0.9 and not row.grow(4).has_point(p2[0][2]))
@@ -126,8 +129,8 @@ func test_pops_c36() -> void:
 
 
 ## 0.38.0d part 3 (Ben's card "Above plate, one at a time (Recommended)"): c36 at 2, 3 and 4 players on the four phones,
-## frame by frame (1/60 s) from the tap to the last landing: the bitten seat's matching pop and its whole puff (the
-## feathered edge included) stay above its plate's top edge, so the plate's name and counting score are never under
+## frame by frame (1/60 s) from the tap to the last landing: the bitten seat's matching pop and its whole drawing (its
+## ink, outline and shadow) stay above its plate's top edge, so the plate's name and counting score are never under
 ## it; it rises from there. One pop at a time on that seat: Superiority's −20 (the turn's second pop from it) never
 ## shows while the seat's own −20 does, and no two of the turn player's pops from it show at once. The matching pair
 ## (the seat's own −20 and the +20 it pays) starts together, as Ben's card "Matching pop (Recommended)" says.
@@ -145,7 +148,7 @@ func test_plate_pop() -> void:
 			var plan: Array = h.pop_run.get("pops", []).map(func(p): return [str(p.src), int(p.ref) if str(p.src) == "seat" else -1, float(p.at)])
 			check("plate pop %s: two pops from P%d, the second after its own pop is gone (%s; gone at %.2f)" % [tag, t + 1, str(plan), h.hit_gone_after(t)],
 				plan.size() == 2 and plan[0][1] == t and plan[1][1] == t and plan[1][2] >= h.hit_gone_after(t) - 0.001)
-			var worst := INF     # the least room between the puff's reach and the plate's top (layer pixels)
+			var worst := INF     # the least room between the pop's drawn reach (ink, outline, shadow) and the plate's top (layer pixels)
 			var both := 0        # frames with the second pop and the seat's own showing together
 			var two := 0         # frames with two of the turn's pops from the seat showing
 			var seen := 0        # frames with the seat's own pop showing
@@ -156,26 +159,25 @@ func test_plate_pop() -> void:
 			for f in n:
 				await _game_step(1 / 60.0)
 				var hl: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("hit_amount") and int(c.get_meta("hit_amount")) == t)
-				var hp: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_puff") and int(c.get_meta("hit_puff")) == t)
 				var own_up: bool = not hl.is_empty() and hl[0].modulate.a > 0.0
 				if own_up:
 					seen += 1
 					if y0 == INF:
 						y0 = hl[0].position.y
 					rose = rose or hl[0].position.y < y0 - 1.0
-				if not hp.is_empty() and h.panels[t].plate != null and is_instance_valid(h.panels[t].plate):
+				if own_up and h.panels[t].plate != null and is_instance_valid(h.panels[t].plate):
 					var inv: Transform2D = h.moment_layer.get_global_transform().affine_inverse()
 					var pr: Rect2 = inv * h.panels[t].plate.get_global_rect()
-					for pf in hp[0].puffs:
-						var reach: float = TableScreen._PopDrawer.reach_y(float(pf.r), hp[0].pad, hp[0].puff_k)
-						worst = minf(worst, pr.position.y - (float(pf.at.y) + reach))
+					var l: Label = hl[0]
+					var mid: float = l.position.y + l.size.y / 2.0   # the scale's pivot is the box's middle
+					worst = minf(worst, pr.position.y - (mid + h._pop_reach(l).y * l.scale.y))
 				var up: Array = h.pop_run.get("pops", []).filter(func(p): return p.has("label") and is_instance_valid(p.label) and p.label.modulate.a > 0.0)
 				if up.size() > 1:
 					two += 1
 				for p in up:
 					if p == h.pop_run.pops[1] and own_up:
 						both += 1
-			check("plate pop %s: P%d's own pop shown (%d frames) and rising (%s); its puff's reach stays above the plate's top (least room %.1f px)" % [tag, t + 1, seen, str(rose), worst],
+			check("plate pop %s: P%d's own pop shown (%d frames) and rising (%s); its drawing's reach stays above the plate's top (least room %.1f px)" % [tag, t + 1, seen, str(rose), worst],
 				seen > 10 and rose and worst >= -0.5)
 			check("plate pop %s: one pop at a time on P%d (second with its own: %d frames; two of the turn's: %d)" % [tag, t + 1, both, two], both == 0 and two == 0)
 			_game_release()
@@ -184,9 +186,9 @@ func test_plate_pop() -> void:
 
 ## 0.38.0d part 4 (Ben's card "Same rule (Recommended)"): a pop on a seat's dice row never covers that seat's name and
 ## score. c36 at 2, 3 and 4 players on the four phones, frame by frame (1/60 s) from the tap to the last landing: every
-## pop from a seat is drawn on a puff stopped at the bottom of that seat's name-and-score line (the plate), the puff's
-## whole upward reach (_PopDrawer.up_reach, the feathered edge included, at the swell's largest) and the words' box end
-## below that line, and the number sits on the seat's dice row while it holds there.
+## pop from a seat has its whole drawing (its ink, outline and shadow, _pop_reach, at its scale that frame) below the
+## bottom of that seat's name-and-score line (the plate), and the number sits on the seat's dice row while it holds there
+## (part 5: no puff; until then a puff pressed under the line).
 func test_dice_row_pop() -> void:
 	for sins in [["gluttony", "lust", "wrath", "pride"], ["gluttony", "wrath", "pride"], ["gluttony", "pride"]]:
 		var t: int = sins.size() - 1
@@ -198,10 +200,8 @@ func test_dice_row_pop() -> void:
 			tap("target%d" % t)
 			await frames(1)
 			var tag := "%s %dp P%d" % [dev, sins.size(), t + 1]
-			var worst := INF      # least room between the plate's bottom and the puff's drawn top (layer pixels)
-			var worst_w := INF    # least room between the plate's bottom and the words' box top
+			var worst := INF      # least room between the plate's bottom and the pop's drawn top (layer pixels)
 			var frames_up := 0    # frames with a seat's pop showing
-			var unclipped := 0    # seat pops showing with no stop on their puff
 			var off_row := 0      # seat pops that first showed off their dice row
 			var held := {}
 			var span: float = float(h.pop_run.get("span", 0.0))
@@ -212,23 +212,18 @@ func test_dice_row_pop() -> void:
 				var inv: Transform2D = h.moment_layer.get_global_transform().affine_inverse()
 				var pr: Rect2 = inv * h.panels[t].plate.get_global_rect()
 				var rr: Rect2 = inv * h.panels[t].roll.get_global_rect()
-				var d = h.pop_run.drawer
 				var up: Array = h.pop_run.pops.filter(func(p): return str(p.src) == "seat" and is_instance_valid(p.label) and p.label.modulate.a > 0.0)
-				var stopped: Array = d.puffs.filter(func(pf): return pf.has("top"))
-				unclipped += maxi(0, up.size() - stopped.size())
-				for pf in stopped:
-					worst = minf(worst, float(pf.at.y) - TableScreen._PopDrawer.up_reach(pf, d.pad, d.puff_k) - pr.end.y)
 				for p in up:
 					frames_up += 1
 					var lr: Rect2 = Rect2(p.label.position, p.label.size * p.label.scale.x)
 					lr.position += p.label.size * (1.0 - p.label.scale.x) / 2.0
-					worst_w = minf(worst_w, lr.position.y - pr.end.y)
+					worst = minf(worst, lr.get_center().y - h._pop_reach(p.label).x * p.label.scale.y - pr.end.y)
 					if not held.has(p.label):   # where it first shows: it holds there before it flies
 						held[p.label] = true
 						if not rr.grow(2.0).has_point(lr.get_center()):
 							off_row += 1
-			check("dice-row pop %s: %d frames up, every seat pop's puff stopped (%d not), its reach under P%d's name and score (least room %.1f px), the words too (%.1f px), on the row (%d off)" % [tag, frames_up, unclipped, t + 1, worst, worst_w, off_row],
-				frames_up > 20 and unclipped == 0 and worst >= -0.5 and worst_w >= -0.5 and off_row == 0)
+			check("dice-row pop %s: %d frames up, every seat pop's drawing under P%d's name and score (least room %.1f px), on the row (%d off)" % [tag, frames_up, t + 1, worst, off_row],
+				frames_up > 20 and worst >= -0.5 and off_row == 0)
 			_game_release()
 	TableScreen.fake_device = ""
 
@@ -264,12 +259,10 @@ func test_pops_sources() -> void:
 		var tok: Rect2 = h.btn.buy.get_global_rect() if h.btn.has("buy") else Rect2()
 		check("pops %s b03 Buy a die: %s, at %s on its token %s" % [dev, str(plan2), str(at2), str(tok)],
 			plan2 == ["button buy −50"] and tok.has_point(at2))
-		# part 2: while it is on the token, the puff's core holds the token's words (POP_COVER of the token's box)
-		var bp: Array = h.pop_run.drawer.puffs if h.pop_run.has("drawer") else []
-		var cw: float = float(bp[0].get("cw", 0.0)) if not bp.is_empty() else 0.0
-		var lsc: float = h.moment_layer.get_global_transform().affine_inverse().get_scale().x
-		check("pops %s b03: the puff covers Buy a die's words (half width %.0f, token's words %.0f)" % [dev, cw, tok.size.x * lsc * h.POP_COVER.x * 0.5],
-			not bp.is_empty() and cw >= tok.size.x * lsc * h.POP_COVER.x * 0.5 - 1.0)
+		# part 5 (Ben's card "A: outlined, no backing (Recommended)"): the token's words show round the number; nothing
+		# covers them (part 2's puff and its token cover are gone)
+		check("pops %s b03: no cover on the token (the drawer has no puffs: %s)" % [dev, str("puffs" in h.pop_run.drawer) if h.pop_run.has("drawer") else "no drawer"],
+			h.pop_run.has("drawer") and not ("puffs" in h.pop_run.drawer))
 		await _game_step(1.0)
 		check("pops %s b03: THIS TURN %s" % [dev, h.score_label.text], h.score_label.text == h._sgn(b0 - 50))
 		_game_release()
@@ -339,8 +332,12 @@ func test_pops_land() -> void:
 	await frames()
 	check("pops still: none (%d), THIS TURN whole (%s)" % [h.pops_played - n0, h.score_label.text], h.pops_played == n0 and h.score_label.text == "+150" and _pops().is_empty())
 	var names: Array = h.get_property_list().map(func(p): return p.name)
-	var want := ["POP_HOLD_S", "POP_FLIGHT_S", "POP_TEXT_PT", "POP_PUFF_K", "POP_PUFF_ALPHA", "POP_TRAIL_N", "POP_TRAIL_S", "POP_SCALE", "PUNCH_SCALE", "PUNCH_S"]
-	check("pops: the exports %s" % str(want.filter(func(w): return not names.has(w))), want.all(func(w): return names.has(w)) and h.POP_HOLD_S == 0.3 and h.POP_FLIGHT_S == 0.3 and h.POP_TEXT_PT == 24.0)
+	var want := ["POP_HOLD_S", "POP_FLIGHT_S", "POP_TEXT_PT", "POP_OUTLINE_PT", "POP_OUTLINE_COL", "POP_SHADOW_GROW_PT", "POP_SHADOW_BLUR_PT", "POP_SHADOW_DROP_PT", "POP_SHADOW_ALPHA", "POP_TRAIL_N", "POP_TRAIL_S", "POP_SCALE", "PUNCH_SCALE", "PUNCH_S"]
+	var gone := ["POP_PUFF_K", "POP_PUFF_ALPHA", "POP_PUFF_PAD_PT"]
+	check("pops: the exports (missing %s; still there %s), the mockup's starting values" % [str(want.filter(func(w): return not names.has(w))), str(gone.filter(func(w): return names.has(w)))],
+		want.all(func(w): return names.has(w)) and not gone.any(func(w): return names.has(w))
+		and h.POP_HOLD_S == 0.3 and h.POP_FLIGHT_S == 0.3 and h.POP_TEXT_PT == 28.0 and h.POP_OUTLINE_PT == 2.7 and h.POP_OUTLINE_COL == Color8(16, 9, 7)
+		and h.POP_SHADOW_GROW_PT == 0.3 and h.POP_SHADOW_BLUR_PT == 2.0 and h.POP_SHADOW_DROP_PT == 2.0 and h.POP_SHADOW_ALPHA == 0.85)
 	TableScreen.fake_device = ""
 
 

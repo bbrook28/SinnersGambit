@@ -247,20 +247,19 @@ func test_hit() -> void:
 	await _game_step(1 / 60.0)
 	var y0: float = amount[0].position.y
 	# 0.38.0d part 3 (Ben's card "Above plate, one at a time (Recommended)"): the float starts just above the plate, over
-	# its middle, its puff's whole reach ending at the plate's top edge (in part 2 on the plate; before, over the window's
-	# "i" mark, Stage 11e)
+	# its middle, its drawing's whole reach (its ink, outline and shadow: _pop_reach, part 5) ending at the plate's top
+	# edge (in part 2 on the plate; before, over the window's "i" mark, Stage 11e)
 	await process_frame
 	await _game_step(1 / 60.0)   # the plate laid out (the float follows it from its first laid-out frame)
 	var ar: Rect2 = amount[0].get_global_rect()
 	var pr: Rect2 = h.panels[1].plate.get_global_rect()
-	var hp: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_puff") and int(c.get_meta("hit_puff")) == 1)
 	var inv: Transform2D = h.moment_layer.get_global_transform().affine_inverse()
-	var room := -INF   # its puff at its largest (the punch), not yet drawn: it pops in at HIT_FLOAT_AT
-	if not hp.is_empty():
-		var mid: float = amount[0].position.y + amount[0].size.y / 2.0
-		room = (inv * pr).position.y - (mid + TableScreen._PopDrawer.reach_y(amount[0].size.y * h.MOMENT_PUNCH_SCALE * 0.5, hp[0].pad, hp[0].puff_k))
-	check("038d hit: the −50 starts above Player 2’s plate (its middle %s, the plate %s; its puff %.1f px clear of the plate’s top)" % [str(ar.get_center().round()), str(pr), room],
-		absf(ar.get_center().x - pr.get_center().x) < 2.5 and ar.get_center().y < pr.position.y and room >= -0.5)
+	# its drawing at its largest (the punch; it pops in at HIT_FLOAT_AT), not yet drawn: no puff behind it (part 5)
+	var amid: float = amount[0].position.y + amount[0].size.y / 2.0
+	var room: float = (inv * pr).position.y - (amid + h._pop_reach(amount[0]).y * h.MOMENT_PUNCH_SCALE)
+	var backing: int = h.moment_layer.get_children().filter(func(c): return c.get_class() == "Control" and c.has_meta("hit_puff")).size()
+	check("038d hit: the −50 starts above Player 2’s plate (its middle %s, the plate %s; its drawing %.1f px clear of the plate’s top), outlined (%d), nothing behind it (%d)" % [str(ar.get_center().round()), str(pr), room, amount[0].get_theme_constant("outline_size"), backing],
+		absf(ar.get_center().x - pr.get_center().x) < 2.5 and ar.get_center().y < pr.position.y and room >= -0.5 and amount[0].get_theme_constant("outline_size") > 0 and backing == 0)
 	await _game_step(0.3)
 	var mid := int(h.panels[1].points.text)
 	check("11d3 hit at 0.3 s: the plate counting down (%d), −50 rising (%.1f px) and shown (%.2f), the glow fading (%.2f)" % [mid, y0 - amount[0].position.y, amount[0].modulate.a, _pieces("RimGlow")[0].a],

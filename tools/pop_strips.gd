@@ -7,9 +7,10 @@
 ## gluttony, wrath, pride and gluttony, pride), and states=a,b to make only those.
 ## godot --path . --audio-driver Dummy --script res://tools/pop_strips.gd -- device=iphone [out=main_screen/build038d/sweep/pops] [measure=1]
 ##   -> build/<out>/<device>/<state>/NNN.png and <state>/frames.txt (frame, time, THIS TURN, the pops shown)
-##   measure=1 (0.38.0d part 2): also NNN_bg.png, the same frame with every whole pop's words hidden (its puff kept), and
-##   measure.txt (frame, kind, words, rect in pixels, the words' color); python tools/pop_contrast.py <out dir> then
-##   gives each whole pop's words against what is under their glyphs
+##   measure=1 (0.38.0d part 2; part 5): also NNN_bg.png, the same frame with every whole pop hidden (its number, outline
+##   and shadow), and measure.txt (frame, kind, words, its box in pixels, the fill's color, the outline's color, the
+##   outline's width a side in pixels); python tools/pop_contrast.py <out dir> then gives each whole pop's fill against
+##   its outline and the outline's outer edge against what is under it
 ## Needs a window (not --headless): the motion is on there as on a phone.
 extends "res://tools/table_shots.gd"
 
@@ -164,7 +165,11 @@ func _state(state: String) -> void:
 			if not whole.is_empty():
 				for l in whole:
 					var r: Rect2 = l.get_global_rect()
-					meas.append("%03d %s %s %d %d %d %d %s" % [k, "pop" if l.has_meta("pop") else "plate", l.text, int(r.position.x), int(r.position.y), int(ceil(r.size.x)), int(ceil(r.size.y)), l.get_theme_color("font_color").to_html(false)])
+					# part 5: the outline's color and its width a side in the frame's pixels (outline_size / 4, times the
+					# label's scale), for tools/pop_contrast.py
+					var gs: float = l.get_global_transform().get_scale().x
+					var ol: float = float(l.get_theme_constant("outline_size")) / h.OUTLINE_SIZE_PER_PX * gs
+					meas.append("%03d %s %s %d %d %d %d %s %s %.2f" % [k, "pop" if l.has_meta("pop") else "plate", l.text, int(r.position.x), int(r.position.y), int(ceil(r.size.x)), int(ceil(r.size.y)), l.get_theme_color("font_color").to_html(false), l.get_theme_color("font_outline_color").to_html(false), ol])
 					l.visible = false
 				await process_frame
 				await process_frame
