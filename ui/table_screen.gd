@@ -192,6 +192,21 @@ const HOWTO := [
 @export var PUNCH_S := 0.2
 @export var PILL_FLASH := 0.8
 @export var AFTER_FADE := 0.15
+## 0.38.0d, the pops (Ben's cards, 2026-12-14: "Cut it; show pops (Rec.)", "As mocked (Recommended)", "One after other
+## (Recommended)", "Matching pop (Recommended)"; mockups build/main_screen/build038c/pops/). Each change to the turn
+## player's points after the roll pops where it happened (on a die, a seat or the token paid with), holds there, flies
+## into THIS TURN with a short ember trail, and THIS TURN counts to the new number and punches (the reveal's POP_SCALE,
+## PUNCH_SCALE and PUNCH_S, reused); one after another, in the order they happened (_pops_play). Starting values for Ben
+## to judge on the phone (posture B): POP_HOLD_S, POP_FLIGHT_S, POP_TEXT_PT (24; 28 if 24 does not read at 1:1), the puff
+## and the trail. Reduce Motion: the pop fades in and out where it is, with no flight, and THIS TURN changes as it fades.
+@export_subgroup("Pops")
+@export var POP_HOLD_S := 0.3        # a pop holds at its source this long from its start (its POP_S pop included)
+@export var POP_FLIGHT_S := 0.3      # ... then flies into THIS TURN over this long, easing in
+@export var POP_TEXT_PT := 24.0      # its words: Cinzel Bold, bone for a gain, danger red for a loss
+@export var POP_PUFF_K := 1.5        # the dark smoke puff behind it, this many times the words' height across
+@export var POP_PUFF_ALPHA := 0.7    # ... at its middle, at most
+@export var POP_TRAIL_N := 7         # embers left behind on its flight
+@export var POP_TRAIL_S := 0.25      # ... each fading over this long
 @export_subgroup("Embers")
 @export var BURN_S := 0.32          # a die burns away where it was
 @export var REFORM_AT := 0.18       # the die forms where it goes this long after its burn starts
@@ -2194,7 +2209,7 @@ func _on_buy() -> void:
 		note = "You bought a die for %d. You roll it from your next turn." % int(s.cfg.die_cost)
 		event = ""
 		_log(s.turn, "bought a die for %d" % int(s.cfg.die_cost), before, snap)
-		_turn_step("Buy a die", s.seats[s.turn].points - before, "You roll it from your next turn.")
+		_turn_step("Buy a die", s.seats[s.turn].points - before, "You roll it from your next turn.", false, [["button", "buy", s.seats[s.turn].points - before]])
 		flies.append({"from": "pot", "to": "bought", "face": 0})
 	_refresh()
 
@@ -2363,19 +2378,60 @@ func _spark_face() -> int:
 ## why (Stage 10d): what it was, in a sentence, for the ledger card ("You roll it from your next turn.").
 ## used: an ability the turn player used, which keeps its row at 0 (0.38.0c fix round, F3: every ability used this turn
 ## has its own row, one whose cost nets its gain to 0 included); any other change of 0 leaves no row.
-func _turn_step(label: String, change: int, why := "", used := false) -> void:
+## parts (0.38.0d, the pops): where the change happened, each [source, ref, amount], the amounts adding up to change:
+## ["seat", n, a] (to or from Player n+1), ["button", key, a] (the token paid with), ["die", index, a] (Feast's die).
+## A row of 0 with no parts was free (the ledger card says "Free").
+func _turn_step(label: String, change: int, why := "", used := false, parts: Array = []) -> void:
 	if (change != 0 or used) and (s.phase == Rules.GAMBIT or s.phase == Rules.END):
-		turn_steps.append([label, change, why])
+		var sum := 0
+		for p in parts:
+			sum += int(p[2])
+		if sum != change:
+			push_error("the pops: %s's parts %s add up to %d, the change is %d" % [label, str(parts), sum, change])
+			parts = [["button", "", change]] if change != 0 else []
+		turn_steps.append([label, change, why, parts])
 
 
 ## 0.38.0c fix round (F3): what an armed Pride's Superiority took from the turn player, its own row of the ledger
 ## ("Superiority −20"), never folded into the ability's row. lost: r.superiority_lost when the turn player used it.
-func _superiority_step(lost: int) -> void:
+func _superiority_step(lost: int, pride: int) -> void:
 	if lost > 0:
-		_turn_step(SUPERIORITY_ROW, -lost, "Superiority took %d from %s." % [lost, name_to(s.turn)])
+		_turn_step(SUPERIORITY_ROW, -lost, "Superiority took %d from %s." % [lost, name_to(s.turn)], false, [["seat", pride, -lost]])
+
+
+## 0.38.0d (the pops): where an ability's change to the turn player's points happened, as _turn_step's parts. by: who
+## used it; change: the turn player's change, Superiority's loss left out (its own step); cost: what the token cost them.
+## The cost pops on the token paid with; the rest on Feast's die, on the seat it came from (the target, or the one who
+## used it out of turn: another player's Spark), else on the token.
+func step_parts(r: Dictionary, k: String, by: int, change: int, cost: int) -> Array:
+	if change == 0 and cost == 0:
+		return []
+	if by != s.turn:
+		return [["seat", by, change]]
+	var out: Array = []
+	var key: String = str(act.key) if not act.is_empty() else str(r.get("key", k))   # the token tapped (Grasp for its copies)
+	if cost > 0:
+		out.append(["button", key, -cost])
+	var rest: int = change + cost
+	if rest != 0:
+		if k == "feast":
+			out.append(["die", -1, rest])   # where its die burns away (the tray's open place, _pop_from)
+		elif r.has("target") and int(r.target) >= 0 and int(r.target) != s.turn:
+			out.append(["seat", int(r.target), rest])
+		else:
+			out.append(["button", key, rest])
+	return out
 
 
 const SUPERIORITY_ROW := "Superiority"   # F3: the loss's row label (the tests read it)
+
+
+## 0.38.0d: a later step's amount on the ledger card: signed, or "Free" for an ability used at no cost (a row of 0 with
+## nothing to pop: Strike, Spark, Superiority armed while free). A cost and a gain that net to 0 say "0".
+static func ledger_amount(st: Array) -> String:
+	if int(st[1]) == 0 and (st.size() < 4 or (st[3] as Array).is_empty()):
+		return "Free"
+	return _signed_line(int(st[1]))
 
 
 ## A signed amount in the score ledger: + or the minus sign ("+150", "−50").
@@ -2479,6 +2535,8 @@ func _step() -> void:
 		dice_before.append(q.dice)
 	# a Whisper copied by Jealous Grasp: what it refuses is read before the swap changes the dice
 	var copy_refused: Array = refused_swaps(by, true) if act.key == "grasp" and str(args.get("key", "")) == "whisper" else []
+	# 0.38.0d (the pops): what the token itself costs the turn player, read before it is paid
+	var cost_paid: int = Rules.cost_now(s, by, act.key) if by == s.turn and Sins.tier(act.key) == 2 else 0
 	var r: Dictionary = Rules.use(s, act.key, args)
 	if r.is_empty():
 		var why: String = Rules.block(s, act.key, args)
@@ -2509,15 +2567,16 @@ func _step() -> void:
 			# step in the ledger (Stage 11d1)
 			var sup_w: int = int(r.get("superiority_lost", 0)) if by == s.turn else 0
 			roll_after = s.seats[s.turn].points + paid_w + sup_w
-			_turn_step(SHORT.whisper, -paid_w, "On a roll that would fall.")
-			_superiority_step(sup_w)
+			_turn_step(SHORT.whisper, -paid_w, "On a roll that would fall.", false, [["button", "whisper", -paid_w]] if paid_w > 0 else [])
+			_superiority_step(sup_w, int(r.get("target", -1)))
 		else:
 			# any later change to the turn player's points, whoever used the ability (Spark out of turn included)
 			var kk: String = r.get("copied", act.key) if act.key == "grasp" else act.key
 			# 0.38.0c fix round (F3): the turn player's own use keeps its row at 0, and Superiority's loss is a row of its own
 			var sup: int = int(r.get("superiority_lost", 0)) if by == s.turn else 0
-			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), s.seats[s.turn].points - pts[s.turn] + sup, ("%s: " % name_to(by, true) if by != s.turn else "") + result_line(r, kk), by == s.turn)
-			_superiority_step(sup)
+			var change: int = s.seats[s.turn].points - pts[s.turn] + sup
+			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), change, ("%s: " % name_to(by, true) if by != s.turn else "") + result_line(r, kk), by == s.turn, step_parts(r, kk, by, change, cost_paid))
+			_superiority_step(sup, int(r.get("target", -1)))
 			event += _log_refused(by, copy_refused, pts[by])
 			var tri: Dictionary = r.get("tribute", {})
 			var snap: Array = pts.duplicate()
@@ -2567,11 +2626,15 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		if d != 0:
 			bits.append(MatchLog.signed(d))
 		if d < 0 and i != by:
-			# Stage 11d3: the hit, on a loss only (a gain keeps the gold plate flash); since 11d3c on the turn player's own
-			# seat too (Ben's card "Hit own seat too": a Spark of Rage out of turn), never on the one who used the ability
+			# Stage 11d3: the hit, on a loss; since 11d3c on the turn player's own seat too (Ben's card "Hit own seat
+			# too": a Spark of Rage out of turn), never on the one who used the ability
 			hit_due[i] = d
 			if tip_hit.is_empty() or tip_hit[2] != i or tip_hit[3] != d:
 				tip_hit = [by, k, i, d]   # Stage 10e: the hit tip names it
+		elif d + int(paid.get(i, 0)) > 0 and i != by and i != s.turn:
+			# 0.38.0d (Ben's card "Matching pop (Recommended)"): a gain for another seat (Tribute) pops on its plate in
+			# bone as its total counts up, the same moment as a loss's (it was the gold plate flash)
+			hit_due[i] = d + int(paid.get(i, 0))
 		if s.seats[i].dice < dice_before[i]:
 			bits.append("Lent a die to %s" % tag_to(by) if k == "strike" or k == "deal" else "Die taken")
 		if r.get("target", -1) == i:
@@ -2615,7 +2678,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 ## built from parts, and where the whole would take the hint's strip past two lines the parts give way in this order:
 ## first every cost clause ("It cost you 30.", a Whisper's 50 on a falling roll included), then Superiority's clause
 ## (what the one who acted lost for targeting an armed Pride: a cost too). The result itself never goes. The THIS TURN
-## breakdown and the log keep what the line leaves out.
+## ledger card and the log keep what the line leaves out.
 func paid_line(r: Dictionary, k: String, key: String) -> String:
 	var parts: Array = line_parts(r, k, key)
 	for drop in [0, 1, 2]:
@@ -2904,22 +2967,27 @@ func _roll_note(i: int) -> String:
 		return ""
 	var r := last_r
 	var bits := []
+	# 0.38.0d: whole sentences, for the ledger card under its Roll row (the breakdown line's "(incl. Hubris +80)" is gone)
 	if r.get("hubris", "") == "won":
-		bits.append("incl. Hubris %s" % _signed_line(int(s.cfg.hubris_win_add)))
+		bits.append("Hubris won: the roll scores %d more." % int(s.cfg.hubris_win_add))
 	elif r.get("hubris", "") == "lost":
 		# Stage 10b4, quick win 5: by how much; the words since Stage 10c (Ben, 2026-12-08, card "\"needed to beat 100\" (Rec.)"):
 		# the number to beat itself, not the lowest score that beats it
-		bits.append("Hubris lost: you needed to beat %d, you rolled %d" % [int(r.beat), Rules.score(s.cfg, r.faces)])
+		bits.append("Hubris lost: you needed to beat %d and rolled %d." % [int(r.beat), Rules.score(s.cfg, r.faces)])
 	if r.get("glance", 0) > 0:
-		bits.append("incl. copied %d" % r.glance)
+		bits.append("Glance copied the %d in this roll." % r.glance)
 	if r.get("drip", false):
-		bits.append("incl. Slow Drip %s" % _signed_line(int(s.cfg.drip_gain)))
+		bits.append("Slow Drip added %d." % int(s.cfg.drip_gain))
 	if bits.is_empty() and not shares[i][0].is_empty():
-		bits.append("incl. " + str(shares[i][0]).replace("-", "−"))   # Lust's Whisper: "incl. Whisper +20"
+		# Lust's Whisper: "Whisper +20" -> "Whisper added 20."
+		var w: String = str(shares[i][0])
+		var cut: int = w.rfind(" ")
+		var amt: String = w.substr(cut + 1)
+		bits.append("%s %s %s." % [w.left(cut), "took" if amt.begins_with("-") or amt.begins_with("−") else "added", amt.trim_prefix("+").trim_prefix("-").trim_prefix("−")])
 	if r.get("aura", false):
-		bits.append("Slowed")
+		bits.append("You were slowed: one die rolled twice and kept the lower.")
 	if r.get("escaped", false):
-		bits.append("Out of Purgatory")
+		bits.append("You rolled out of Purgatory.")
 	return " · ".join(bits)
 
 
@@ -3056,12 +3124,13 @@ func _show_points(i: int, to: int) -> void:
 	seen_points[i] = to
 	_moment()   # a plate's count
 	var from := was
-	if (hit_due.has(i) or hit_reveal.has(i)) and to < was:
-		# Stage 11d3, the hit: the plate counts down over HIT_COUNT_S in red, then bone
-		lbl.modulate = Color(1.0, 0.36, 0.34)
+	if (hit_due.has(i) or hit_reveal.has(i)) and to != was:
+		# Stage 11d3, the hit: the plate counts down over HIT_COUNT_S in red, then bone; 0.38.0d: a gain (Tribute) counts
+		# up in gold, as the gain's flash was, with its matching pop
+		lbl.modulate = Color(1.0, 0.36, 0.34) if to < was else Color(1.0, 0.85, 0.45)
 		lbl.text = str(from)
 		var th := _skippable(lbl.create_tween(), not s.seats[i].cpu)   # Stage 13b: a hit on a person at full length
-		th.tween_interval(HIT_COUNT_AT)   # Stage 12c: a beat after the glow and the change (was at once)
+		th.tween_interval(HIT_COUNT_AT + pop_delay(i))   # Stage 12c: a beat after the glow and the change; 0.38.0d: with its pop
 		th.tween_method(func(v: float): lbl.text = str(int(round(v))), float(from), float(to), HIT_COUNT_S)
 		th.tween_property(lbl, "modulate", Color.WHITE, 0.1)
 		return
@@ -3445,6 +3514,268 @@ func skip_reveal() -> void:
 		rev_tween.custom_step(100.0)
 	elif holding:
 		_reveal_now(page_gen)
+
+
+## ---- 0.38.0d: the pops (see the Pops exports). The turn player's changes after the roll, each where it happened, one
+## after another, into THIS TURN. One tween on the page's moments layer drives them (_pops_pose), so it dies with the
+## page: a redraw drops it (a _moment: never shown doubled) and the new page shows the numbers already landed, because a
+## change pops once (pop_seen). A tap anywhere lands every waiting pop at once (pops_land, from _input) and still does
+## what it touched: no button waits on a pop. The plan is made before the plates are drawn (_pops_prepare), so the
+## seat it came from starts its own matching pop (the hit, _hit_start) as this one starts (pop_seat_at).
+##
+## State machine: none -> planned (_pops_prepare: changes since the last page, the turn already shown since its roll,
+## motion on, the turn page) -> playing (_pops_play, each pop: at its source, its POP_S pop, held to POP_HOLD_S, flying
+## over POP_FLIGHT_S easing in, landing: THIS TURN counts by it and punches over PUNCH_S; the next pop starts as one
+## lands) -> landed (_pops_end: the number whole, the nodes freed). Interrupted by: a tap (pops_land: landed at once), a
+## redraw (the page and the tween are dropped; the new page is landed). Still or headless: never planned. Reduce Motion:
+## each pop fades in and out at its source with no flight or punch, and THIS TURN takes its amount as it fades out.
+var pop_seen := 0           # turn_steps already popped this turn (a step pops once)
+var pops_now: Array = []    # this page's pops, planned: [{src, ref, n, at}]
+var pop_seat_at := {}       # seat -> when its pop starts on this page (its matching pop on the plate starts then)
+var pop_run := {}           # the pops playing: {pops, from, score, gen, span, shown, tick_at, drawer}; {} when none
+var pop_tween: Tween
+var pops_played := 0        # pops started so far (the tests read it)
+
+
+## Plans the pops for the turn page being built: every part of every step since the last page, in order, POP_HOLD_S +
+## POP_FLIGHT_S apart (one lands as the next starts). None unless the turn's roll was already shown on a page.
+func _pops_prepare() -> void:
+	if not pop_run.is_empty():
+		_moment()   # a redraw mid-pop: the old page (its number mid-count) is dropped, not faded over this one
+		_pops_end(int(pop_run.gen), false)   # this page shows the numbers landed; nothing pops again
+	pops_now = []
+	pop_seat_at = {}
+	if big_turn != s.turn_count or not animate or view != "turn":
+		pop_seen = turn_steps.size()
+		return
+	var at := 0.0
+	for k in range(mini(pop_seen, turn_steps.size()), turn_steps.size()):
+		var st: Array = turn_steps[k]
+		for part in (st[3] if st.size() > 3 else []):
+			var n: int = int(part[2])
+			if n == 0:
+				continue
+			var src: String = str(part[0])
+			var ref = int(part[1]) if src != "button" else str(part[1])
+			pops_now.append({"src": src, "ref": ref, "n": n, "at": at})
+			if src == "seat" and not pop_seat_at.has(int(ref)):
+				pop_seat_at[int(ref)] = at
+			at += POP_HOLD_S + POP_FLIGHT_S
+	pop_seen = turn_steps.size()
+
+
+## When seat i's matching pop starts on this page: its own pop's start, or the first pop's (Tribute paid with a change).
+func pop_delay(i: int) -> float:
+	if pops_now.is_empty():
+		return 0.0
+	return float(pop_seat_at.get(i, 0.0))
+
+
+## Starts the planned pops into score (THIS TURN), which shows from until the first lands.
+func _pops_play(score: Label, from: int) -> void:
+	_moment()   # the number and the pops move: the old page is dropped, not faded over this one
+	var pops: Array = pops_now.duplicate(true)
+	var to: int = from
+	for p in pops:
+		to += int(p.n)
+	var drawer := _PopDrawer.new()
+	drawer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drawer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	drawer.puff_k = POP_PUFF_K
+	drawer.puff_a = POP_PUFF_ALPHA
+	drawer.candle = BOARD_POOL_COL
+	moment_layer.add_child(drawer)
+	for p in pops:
+		var l := _cinzel_label(MatchLog.signed(int(p.n)), POP_TEXT_PT, BONE if int(p.n) > 0 else DANGER, true)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.set_meta("pop", int(p.n))
+		l.modulate.a = 0.0
+		moment_layer.add_child(l)
+		p["label"] = l
+	var span: float = float(pops[-1].at) + POP_HOLD_S + POP_FLIGHT_S + (0.0 if reduce_motion else PUNCH_S)
+	pop_run = {"pops": pops, "from": from, "to": to, "score": score, "gen": page_gen, "span": span, "shown": from, "tick_at": -INF, "drawer": drawer}
+	pops_played += pops.size()
+	score.set_meta("counting_to", to)
+	var tw := moment_layer.create_tween()
+	var k: float = CPU_MOMENT_SPEED if cpu_turn() else 1.0   # a CPU's moments at its speed (_skippable), not skipped by a tap
+	tw.set_speed_scale(k)
+	tw.set_meta("speed", k)
+	pop_tween = tw
+	moment_tweens.append(tw)   # a CPU waits for it (moment_busy); a person's buttons do not
+	tw.tween_method(_pops_pose, 0.0, span, span)
+	tw.tween_callback(_pops_end.bind(page_gen))
+
+
+## Lands every pop playing (a tap: _input). True if any were.
+func pops_land() -> bool:
+	if pop_run.is_empty() or pop_tween == null or not pop_tween.is_valid():
+		return false
+	pop_tween.custom_step(1000.0)
+	return true
+
+
+## Is a pop playing on this page?
+func pops_playing() -> bool:
+	return not pop_run.is_empty() and int(pop_run.gen) == page_gen and pop_tween != null and pop_tween.is_valid()
+
+
+## Where pop p comes from now (global): the seat's dice row, the token paid with, or Feast's die burning away.
+func _pop_from(p: Dictionary) -> Vector2:
+	match str(p.src):
+		"seat":
+			var i: int = int(p.ref)
+			if i >= 0 and i < panels.size():
+				for key in ["roll", "plate"]:
+					var n = panels[i].get(key)
+					if n != null and is_instance_valid(n) and n.is_inside_tree() and n.size.x > 0.0:
+						return n.get_global_rect().get_center()
+		"button":
+			var b = btn.get(str(p.ref))
+			if b != null and is_instance_valid(b) and b.is_inside_tree():
+				return b.get_global_rect().get_center()
+			if token_row != null and is_instance_valid(token_row):
+				return token_row.get_global_rect().get_center()
+		"die":
+			if tray != null and is_instance_valid(tray):
+				for c in tray.get_children():
+					if c.has_meta("gone") and c.size.x > 0.0:
+						return c.get_global_rect().get_center()
+				return tray.get_global_rect().get_center()
+	push_error("the pops: no place for %s" % str(p))
+	return score_label.get_global_rect().get_center() if score_label != null and is_instance_valid(score_label) else Vector2.ZERO
+
+
+## The pops at T seconds from their start.
+func _pops_pose(T: float) -> void:
+	if pop_run.is_empty() or int(pop_run.gen) != page_gen:
+		return
+	var score: Label = pop_run.score
+	if not is_instance_valid(score):
+		return
+	var inv: Transform2D = moment_layer.get_global_transform().affine_inverse()
+	var dst: Vector2 = inv * score.get_global_rect().get_center()
+	var land: float = POP_HOLD_S + POP_FLIGHT_S
+	var shown: int = int(pop_run.from)
+	var punch := 1.0
+	var paying := false
+	var puffs: Array = []
+	var trails: Array = []
+	for p in pop_run.pops:
+		var l: Label = p.label
+		var u: float = T - float(p.at)
+		var n: int = int(p.n)
+		if reduce_motion:
+			if u >= POP_HOLD_S:
+				shown += n   # THIS TURN takes it as it fades
+		elif u >= land:
+			var c: float = clampf((u - land) / PUNCH_S, 0.0, 1.0)
+			var steps: int = maxi(1, int(ceil(absf(n) / float(maxi(1, SCORE_COUNT_STEP)))))
+			shown += int(round(float(n) * floor(c * steps + 0.0001) / float(steps)))
+			if c < 1.0:
+				punch = 1.0 + (PUNCH_SCALE - 1.0) * sin(PI * c)
+				paying = paying or n < 0
+		if not is_instance_valid(l):
+			continue
+		if u < 0.0:
+			l.modulate.a = 0.0
+			continue
+		var src: Vector2 = inv * _pop_from(p)
+		var at: Vector2 = src
+		var a := 1.0
+		var k := 1.0
+		if reduce_motion:
+			a = clampf(u / POP_S, 0.0, 1.0) if u < POP_HOLD_S else clampf(1.0 - (u - POP_HOLD_S) / POP_FLIGHT_S, 0.0, 1.0)
+		else:
+			a = clampf(u / 0.08, 0.0, 1.0) if u < land else 0.0
+			if u < POP_S:
+				k = 1.0 + (POP_SCALE - 1.0) * sin(PI * u / POP_S)
+			var v: float = clampf((u - POP_HOLD_S) / POP_FLIGHT_S, 0.0, 1.0)
+			if u > POP_HOLD_S:
+				var e: float = v * v   # easing in: it leaves slowly and arrives fast
+				at = src.lerp(dst, e)
+				k = lerpf(1.0, 0.75, e)
+				trails.append({"src": src, "dst": dst, "v": v, "after": maxf(0.0, u - land)})
+		l.size = l.get_minimum_size()
+		l.pivot_offset = l.size / 2.0
+		l.position = at - l.size / 2.0
+		l.scale = Vector2(k, k)
+		l.modulate.a = a
+		if a > 0.0:
+			puffs.append({"at": at, "r": l.size.y * k * 0.5, "w": l.size.x * k * 0.5, "a": a})
+	var d: Control = pop_run.drawer
+	if is_instance_valid(d):
+		d.puffs = puffs
+		d.trails = trails
+		d.trail_n = POP_TRAIL_N
+		d.trail_s = POP_TRAIL_S
+		d.queue_redraw()
+	if shown != int(pop_run.shown):
+		pop_run.shown = shown
+		if T - float(pop_run.tick_at) >= TICK_GAP - 0.0001:
+			pop_run.tick_at = T
+			ticks += 1
+			_dice_fx("tick", 0, 0.03, TICK_DB)
+	score.text = _sgn(shown)
+	score.modulate = COST_RED if paying else Color.WHITE
+	score.pivot_offset = score.size / 2.0
+	score.scale = Vector2(punch, punch) if not reduce_motion else Vector2.ONE
+
+
+## The pops have landed (or a tap landed them): the number whole, the pops gone.
+func _pops_end(gen: int, buzz := true) -> void:
+	if pop_run.is_empty() or int(pop_run.gen) != gen:
+		return
+	var run := pop_run
+	pop_run = {}
+	var score: Label = run.score
+	if is_instance_valid(score):
+		score.text = _sgn(int(run.to))
+		score.scale = Vector2.ONE
+		score.modulate = Color.WHITE
+		score.remove_meta("counting_to")
+	for p in run.pops:
+		if is_instance_valid(p.label):
+			p.label.queue_free()
+	if is_instance_valid(run.drawer):
+		run.drawer.queue_free()
+	if buzz:
+		_dice_fx("", SCORE_BUZZ_MS)
+
+
+## The pops' dark smoke puffs and ember trails, drawn in code (no pictures): a puff is the _Ember flare's five soft
+## layers in near-black paint, so a pop reads over the ivory dice; a trail is embers in the flare's gold and candlelight
+## along the way it has flown, each fading over trail_s.
+class _PopDrawer extends Control:
+	var puffs: Array = []
+	var trails: Array = []
+	var puff_k := 1.5
+	var puff_a := 0.7
+	var trail_n := 7
+	var trail_s := 0.25
+	var candle := Color(1.0, 0.62, 0.30)
+
+	func _draw() -> void:
+		for t in trails:
+			for j in trail_n:
+				var w: float = float(t.v) * float(j + 1) / float(trail_n + 1)   # along the way flown so far
+				var age: float = (float(t.v) - w) * 0.5 + float(t.after)
+				var fade: float = clampf(1.0 - age / maxf(0.01, trail_s), 0.0, 1.0)
+				if fade <= 0.0:
+					continue
+				var c: Vector2 = (t.src as Vector2).lerp(t.dst, w * w)
+				var col: Color = Kit.GILT_TOP.lerp(candle, 1.0 - fade)
+				col.a = 0.85 * fade
+				draw_circle(c + Vector2(sin(float(j) * 2.1) * 2.0, 0.0), 2.0 + 1.5 * fade, col)
+		for p in puffs:
+			# an oval round the words' box (as wide as they are), soft: twenty layers, the outermost puff_k of the box
+			var rx: float = maxf(float(p.w), float(p.r)) * puff_k
+			var ry: float = float(p.r) * puff_k
+			draw_set_transform(p.at, 0.0, Vector2(rx / ry, 1.0))
+			for k in 20:
+				draw_circle(Vector2.ZERO, ry * (1.0 - float(k) / 21.0), Color(0.04, 0.02, 0.02, float(p.a) * puff_a * 0.065))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## A face's pose at v (0 to 1 of ANIM_DIE), cast where it lies (Stage 8f): in the first DIE_FORM_PART it forms, a touch
@@ -4572,7 +4903,7 @@ func _effects() -> void:
 	if hit_wait > 0.0:
 		hit_reveal = hits
 	for i in hits:
-		_hit_start(i, int(hits[i]), hit_wait)
+		_hit_start(i, int(hits[i]), maxf(hit_wait, pop_delay(i)))   # 0.38.0d: as the pop from that seat starts
 	if not cross.is_empty() and int(cross.turn) == s.turn_count:
 		var at: float = SCORE_COUNT
 		if escape_end >= 0.0:
@@ -5752,6 +6083,7 @@ func _page_turn() -> void:
 	free_head = false
 	var focus: int = s.turn
 	page_gen += 1
+	_pops_prepare()   # 0.38.0d: before the plates are drawn (a seat's matching pop waits for its own)
 	# Stage 13b, fourth session: a reveal from an earlier page that has already let the table go (_reveal_now ran, only
 	# _reveal_end was left) died with that page's score label, which owned its tween, if the page was rebuilt within
 	# AFTER_FADE (End turn tapped at once). Left set, it made the next roll without pops skip scheduling _reveal_now
@@ -5810,8 +6142,6 @@ func _page_turn() -> void:
 	# Stage 10d: the target card or the Hubris card on the felt, down over the hint's place (its sentence says it)
 	_felt_cards(card_layer, target_in)
 	card_up = felt_card != null or card != null
-	if card != null and breakdown_label != null and is_instance_valid(breakdown_label):
-		breakdown_label.visible = false   # 0.38.0c: a choice card in the band: the ledger card keeps the rows
 	if card_up:
 		_card_block()
 	if cpu_turn() and not person_acting():
@@ -5892,16 +6222,10 @@ func _page_turn() -> void:
 		rev_after = SCORE_COUNT
 		rev_now_at = reveal_at
 		rev_count_at = reveal_at + SCORE_COUNT
-		var hidden: Array = [score_label, total_box, token_row, bottom, breakdown_label] + ([title] if not pops.is_empty() else [])
+		var hidden: Array = [score_label, total_box, token_row, bottom] + ([title] if not pops.is_empty() else [])
 		for n in hidden:
 			if n != null and is_instance_valid(n):
 				n.modulate.a = 0.0
-				if n == breakdown_label:
-					# 0.38.0c: the breakdown comes once the number has counted (and its dice popped)
-					var bt: Tween = n.create_tween()
-					bt.tween_interval(reveal_at + SCORE_COUNT + 0.15 * pops.size())
-					bt.tween_property(n, "modulate:a", 1.0, 0.2)
-					continue
 				if not pops.is_empty() or (n == total_box and line_waits):
 					continue   # _count_score or _score_reveal shows them
 				var tw: Tween = n.create_tween()
@@ -6833,10 +7157,13 @@ func _input(ev: InputEvent) -> void:
 		_tip_close()   # Stage 10e: the next tap anywhere closes a tip; the tap itself goes on to what it was on
 	if not cue_tweens.is_empty():
 		_cue_stop()
+	var landed: bool = pops_land()   # 0.38.0d: a tap lands every pop playing, and still goes on to what it touched
 	if master_skip():   # Stage 10b4: after his first fall in a match, a tap sends the Master back early
 		return          # ... and the touch still does what it touched (his own skip, as before Stage 12c)
 	# Stage 12c: a tap skips every moment playing on the turn page; that tap does nothing else (as the reveal's skip)
 	if view == "turn" and not cards_up() and (main_menu == null or not main_menu.visible) and skip_moments():
+		if landed:
+			return   # the pops' own moments (a seat's matching pop) land with them; nothing waits on a pop, so the tap goes on
 		skips += 1
 		skip_tap = true
 		skip_downs = 1
@@ -7270,7 +7597,11 @@ func _table_v2(i: int) -> Control:
 		# a change after the roll (Feast, a die bought, an ability's cost or gain) counts from what was shown to the new
 		# total change, as it happens (Stage 11a); the roll's own count is _count_score's (the turn's first showing here)
 		var now_big: int = p.points - roll_before
-		if big_turn == s.turn_count and big_seen != now_big and animate:
+		if not pops_now.is_empty():
+			# 0.38.0d: the changes pop where they happened and fly in, one after another (_pops_play)
+			score.text = _sgn(big_seen)
+			_pops_play(score, big_seen)
+		elif big_turn == s.turn_count and big_seen != now_big and animate:
 			_count_change(score, big_seen, now_big)
 		big_turn = s.turn_count
 		big_seen = now_big
@@ -7298,8 +7629,6 @@ func _table_v2(i: int) -> Control:
 		var cap_ink: Array = _purg_cap_ink()
 		br.position.y = (lay.t_mid as Rect2).get_center().y - float(cap_ink[1]) / 2.0 - float(cap_ink[0])
 		_put(t, banner, br)
-	if with_total and i == s.turn:
-		_breakdown(t, breakdown_words(i))
 	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and the line under it fade as he rises
 	# and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in front of
 	# him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still and
@@ -7592,64 +7921,6 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 
 
 var score_bar: Control   # Stage 12g: the score bar (the tests read it)
-var breakdown_label: Label   # 0.38.0c: the line under the bar saying what THIS TURN is made of, or null
-const BREAKDOWN_GAP := 6.0   # 0.38.0c: the breakdown line's top under the bar's foot (points)
-const BREAKDOWN_PT := 16.0   # its size: EB Garamond's least for a sentence (docs/layout-v2.md "Type")
-
-
-## 0.38.0c (audit row 4, requirement 144): what THIS TURN is made of, when more than the roll made it: "Roll +150 ·
-## Feast +50", "Roll +250 (incl. Hubris +80)", "Roll 0 (Hubris failed) · Bite +30". The ledger's rows, so it adds up
-## to the number shown (dice plus each change); "" when the roll alone made it.
-func breakdown_words(i: int) -> String:
-	var led: Dictionary = ledger(i)
-	var rows: Array = led.rows
-	var note: String = _short_note(i)
-	if rows.size() <= 1 and note == "":
-		return ""
-	var bits: Array = []
-	for k in rows.size():
-		var w: String = "%s %s" % [rows[k][0], _signed_line(int(rows[k][1]))]
-		if k == 0 and note != "":
-			w += " (%s)" % note
-		bits.append(w)
-	return " · ".join(bits)
-
-
-## The roll's note as the breakdown says it: _roll_note's, with a lost Hubris short ("Hubris failed").
-func _short_note(i: int) -> String:
-	var n: String = _roll_note(i)
-	if n.begins_with("Hubris lost"):
-		n = "Hubris failed" + n.substr(n.find(" · ")) if n.contains(" · ") else "Hubris failed"
-	return n
-
-
-## The breakdown line under the score bar, centered across the felt in the band's top. Where it would meet what the band
-## holds (a choice card, PURGATORY, FINAL ROUND) it is not shown: the ledger card keeps the same rows.
-func _breakdown(t: Control, words: String) -> void:
-	breakdown_label = null
-	if words == "":
-		return
-	var top: float = (lay.t_bar as Rect2).end.y + BREAKDOWN_GAP
-	var mid: Rect2 = lay.t_mid
-	var l := Label.new()
-	l.text = words
-	l.add_theme_font_override("font", garamond)
-	l.add_theme_font_size_override("font_size", fpx(BREAKDOWN_PT))
-	l.add_theme_color_override("font_color", Kit.ink("muted"))
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.set_meta("breakdown", true)
-	var lines: int = _lines_of(words, mid.size.x, BREAKDOWN_PT)
-	var h: float = garamond.get_height(fpx(BREAKDOWN_PT)) * lines / pt_k
-	var r := Rect2(mid.position.x, top, mid.size.x, h)
-	# it gives way to the band's own things and to the dice
-	if r.end.y > (lay.t_dice as Rect2).position.y - 4.0 or lines > 2:
-		return
-	if banner != null and is_instance_valid(banner) and banner.visible:
-		return
-	_put(t, l, r)
-	breakdown_label = l
 var total_arrow: Label   # Stage 12g: the › beside the total, or null
 
 
@@ -11066,11 +11337,10 @@ func _fill_ledger_card() -> void:
 	var note := _roll_note(i)
 	var notes := [roll_words(faces)]
 	if note != "":
-		for n in note.split(" · ", false):
-			notes.append(n.left(1).to_upper() + n.substr(1) + ".")
+		notes.append_array(note.split(" · ", false))   # 0.38.0d: each a whole sentence (_roll_note)
 	rows.append(["Roll", _signed_line(int(lg.rows[0][1])), notes, faces])
 	for st in turn_steps:
-		rows.append([str(st[0]), _signed_line(int(st[1])), [str(st[2]) if st.size() > 2 else ""], []])
+		rows.append([str(st[0]), ledger_amount(st), [str(st[2]) if st.size() > 2 else ""], []])
 	for k in rows.size():
 		var row: Array = rows[k]
 		var blk := VBoxContainer.new()
@@ -11100,7 +11370,7 @@ func _fill_ledger_card() -> void:
 			gap.custom_minimum_size.y = px(LEDGER_DIE_PT)
 		r.add_child(gap)
 		var amt: String = str(row[1])
-		var col: Color = BONE if k == 0 else (DANGER if amt.begins_with("−") else GOLD)
+		var col: Color = BONE if k == 0 or amt == "Free" else (DANGER if amt.begins_with("−") else GOLD)
 		var b := _cinzel_label(amt, 20.0, col, true)
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		b.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -13020,13 +13290,14 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 		return
 	_moment()
 	var c: Dictionary = lay.cols[i]
+	var gain: bool = change > 0   # 0.38.0d: a gain for this seat (Tribute) pops in bone with a gold glow
 	var rim: Control = _moment_piece(Moments.RimGlow.new(), c.window)
-	rim.col = DANGER
+	rim.col = GOLD if gain else DANGER
 	var pr: Rect2 = Rect2(c.plate.position, c.plate.size).grow(10.0)
 	var glow: Control = _moment_piece(Moments.PillGlow.new(), pr)
-	glow.col = DANGER
+	glow.col = GOLD if gain else DANGER
 	glow.inner = 0.6
-	var amount := _cinzel_label(MatchLog.signed(change), 20, DANGER, true)
+	var amount := _cinzel_label(MatchLog.signed(change), 20, BONE if gain else DANGER, true)
 	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	amount.mouse_filter = Control.MOUSE_FILTER_IGNORE

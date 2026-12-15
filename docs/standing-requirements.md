@@ -202,7 +202,7 @@ Every audit and review ends with the table at the bottom: each requirement, pass
 157. A state that replaces a Sin's portrait has its own version for each Sin. (AUDIT_038 row 8)
 158. One frame per kind of window, with clean edges at 3x; one texture for each kind of panel. (AUDIT_038 rows 24, 28)
 159. Test: the strings lint passes (banned forms, placeholders, straight apostrophes, verbless lines) over every shown string and game/sins.gd. (docs/screen-checklist.md section 5)
-160. Test: every ability and state change ends with a non-empty line, and every THIS TURN breakdown adds up. (docs/screen-checklist.md section 5)
+160. Test: every ability and state change ends with a non-empty line, and every THIS TURN ledger (the ledger card's rows) adds up. (docs/screen-checklist.md section 5)
 161. Test: no Label is shown on the table outside the tag, plate, bar, button or card components. (docs/screen-checklist.md section 5)
 162. Test: armed labels at alpha 1.0; every disabled control has a reason. (docs/screen-checklist.md section 5)
 163. Test: no visible table node shows through an open sheet or card. (docs/screen-checklist.md section 5)

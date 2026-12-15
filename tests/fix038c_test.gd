@@ -132,15 +132,9 @@ func _rows() -> Array:
 	return [led.rows.map(func(r): return "%s %s" % [r[0], TableScreen._signed_line(int(r[1]))]), run == int(led.total)]
 
 
-## The breakdown line under the score bar, or "".
-func _breakdown() -> String:
-	var bd: Array = h.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("breakdown") and l.is_visible_in_tree())
-	return bd[0].text if not bd.is_empty() else ""
-
-
 ## F3: Bite on an armed Pride (the audit's c36): a Bite row and a Superiority −20 row; a free Strike that lends a die (a
-## use that changes no points): its row at 0; Superiority armed by Pride herself: its own row. Each adds up, and the
-## breakdown under the bar names every row, on the four phones.
+## use that changes no points): its row at 0; Superiority armed by Pride herself: its own row. Each adds up, on the four
+## phones. (0.38.0d: the breakdown line under the bar is gone; the pops and the ledger card say each part.)
 func test_turn_rows() -> void:
 	for dev in PHONES:
 		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
@@ -152,13 +146,12 @@ func test_turn_rows() -> void:
 		tap("target3")
 		await frames()
 		var r: Array = _rows()
-		var bd: String = _breakdown()
 		var net: int = h.s.seats[0].points - before
 		var sup_row: String = "Superiority −%d" % int(h.s.cfg.superiority_loss)
 		var bite_row: Array = r[0].filter(func(x): return str(x).begins_with("Bite "))
 		var bite_n: int = net + int(h.s.cfg.superiority_loss)
-		check("F3 %s Bite on an armed Pride: rows %s (Bite %s, %s, net %d), add up %s, breakdown ‘%s’" % [dev, str(r[0]), TableScreen._signed_line(bite_n), sup_row, net, str(r[1]), bd],
-			r[1] and bite_row == ["Bite " + TableScreen._signed_line(bite_n)] and r[0].has(sup_row) and bd.contains(sup_row) and bd.contains(bite_row[0] if not bite_row.is_empty() else "-"))
+		check("F3 %s Bite on an armed Pride: rows %s (Bite %s, %s, net %d), add up %s" % [dev, str(r[0]), TableScreen._signed_line(bite_n), sup_row, net, str(r[1])],
+			r[1] and bite_row == ["Bite " + TableScreen._signed_line(bite_n)] and r[0].has(sup_row))
 		# Superiority armed by Pride on her own turn: its own row (0 when free), no loss row
 		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
 		await _mock(3, [6, 5, 4, 2, 1])
@@ -168,8 +161,8 @@ func test_turn_rows() -> void:
 		tap("confirm")
 		await frames()
 		var r2: Array = _rows()
-		check("F3 %s Superiority armed: rows %s, one Superiority row, add up %s, breakdown ‘%s’" % [dev, str(r2[0]), str(r2[1]), _breakdown()],
-			r2[1] and r2[0].filter(func(x): return str(x).begins_with("Superiority ")).size() == 1 and _breakdown().contains("Superiority "))
+		check("F3 %s Superiority armed: rows %s, one Superiority row, add up %s" % [dev, str(r2[0]), str(r2[1])],
+			r2[1] and r2[0].filter(func(x): return str(x).begins_with("Superiority ")).size() == 1)
 	TableScreen.fake_device = ""
 
 

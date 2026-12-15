@@ -52,7 +52,7 @@ A state whose line, number or tag is "nothing" is a fault (Hubris, Glance, Grasp
 
 These run in `tests/run_all.sh` and on CI:
 - **Strings lint.** No banned forms (fragments without a verb, "Lend you", a Sin's name used for a seat, placeholder words, straight apostrophes) in any shown string or game/sins.gd.
-- **Result coverage.** Every ability and every state change ends with a non-empty hint or result line. A screen that changes the score has a THIS TURN breakdown that adds up: dice plus each itemized change equals the number shown.
+- **Result coverage.** Every ability and every state change ends with a non-empty hint or result line. A screen that changes the score has a THIS TURN ledger that adds up: dice plus each itemized change equals the number shown (the ledger card; since 0.38.0d each change also pops where it happened, and the line under the bar is gone).
 - **One tag style.** No Label shown on the table outside the tag, plate, bar, button or card components.
 - **Armed and disabled states.** An armed label's alpha is 1.0; a disabled button has a reason.
 - **Overlays.** No table node that is visible and drawn above the dim shows through any part of an open sheet or card.

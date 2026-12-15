@@ -6,7 +6,7 @@
 ##   159 strings: no straight apostrophe or quote, no "Lend you", no placeholder word ("Later", "TODO", a lone "–", a
 ##       test's 0:00), no Sin's name standing for a seat in a hint, every result line a sentence with a verb.
 ##   160 lines: a state change (an ability used, a Hubris roll, a Purgatory fall or escape) leaves a line in the hint;
-##       THIS TURN's breakdown is shown when an ability changed it, and its parts add up to the number shown; every
+##       THIS TURN equals the sum of the ledger's rows (0.38.0d: the breakdown line is gone, the pops say each part); every
 ##       ability the turn player used after the roll, and every Superiority loss, has its own row (0.38.0c fix round).
 ##   161 tags: no Label on the table outside the tag, plate, bar, button or card components.
 ##   162 states: an armed token drawn at full strength; every disabled token with its reason.
@@ -223,15 +223,17 @@ func _lines(at: String, name: String) -> void:
 	var parts: Array = led.rows.slice(1).filter(func(r): return str(r[0]) != "Buy a die")
 	if parts.is_empty() and str(led.get("note", "")) == "":
 		return
-	var bd: Array = h.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("breakdown") and l.is_visible_in_tree())
-	if bd.is_empty():
-		_flag("160 lines", "%s: THIS TURN changed by %s and no breakdown is shown" % [at, str(parts) + (" " + str(led.note) if str(led.get("note", "")) != "" else "")])
-		return
-	var said: String = bd[0].text.replace(" ", " ")
-	for r in parts:
-		var want := "%s %s" % [r[0], TableScreen._signed_line(int(r[1]))]
-		if not said.contains(want):
-			_flag("160 lines", "%s: the breakdown '%s' leaves out '%s'" % [at, said, want])
+	# 0.38.0d: the breakdown line is gone (each part pops where it happened, and the ledger card lists them): the ledger's
+	# rows must add up from its start to its TOTAL, and THIS TURN (the big number) must show that change, so no part goes
+	# unsaid
+	var run := 0
+	for r in led.rows:
+		run += int(r[1])
+	if int(led.from) + run != int(led.total):
+		_flag("160 lines", "%s: from %d the ledger's rows %s do not add up to its TOTAL %d" % [at, int(led.from), str(led.rows), int(led.total)])
+	if h.score_label != null and is_instance_valid(h.score_label) and h.score_label.is_visible_in_tree() and not h.score_label.has_meta("counting_to"):
+		if h.score_label.text != h._sgn(run):
+			_flag("160 lines", "%s: THIS TURN shows %s and the ledger's rows add up to %s" % [at, h.score_label.text, h._sgn(run)])
 
 
 ## 0.38.0c fix round (F3): every ability the turn player used after the roll has its own ledger row (one at 0 included),

@@ -373,7 +373,7 @@ func test_purgatory() -> void:
 		tap("pass")
 	tap("ready")
 	tap("roll")
-	check("one low die: out of Purgatory, ringed gold, the roll scores, the abilities open (%s)" % gold(), ledger_text().contains("Out of Purgatory") and h.panels[0].points.text == "90" and h.tray.get_children().filter(func(d): return d.has_meta("ringed")).size() == 1 and not str(h.btn.sin0.get_meta("state")).ends_with("purgatory") and can_tap("buy"))
+	check("one low die: out of Purgatory, ringed gold, the roll scores, the abilities open (%s)" % gold(), ledger_text().contains("You rolled out of Purgatory.") and h.panels[0].points.text == "90" and h.tray.get_children().filter(func(d): return d.has_meta("ringed")).size() == 1 and not str(h.btn.sin0.get_meta("state")).ends_with("purgatory") and can_tap("buy"))
 
 
 func test_buy() -> void:
@@ -529,7 +529,7 @@ func test_abilities() -> void:
 	check("Cancel: nothing declared, the plain Roll is back", h.act.is_empty() and h.btn.roll.text == "Roll 3 dice" and h.log.entries.is_empty())
 	tap("hubris")
 	tap("roll")
-	check("Roll with Hubris declares it as the dice are rolled; 60 beats 50: +140, its bonus a note under the Roll row, incl. Hubris +80 (Stage 8g) (%s)" % ledger_text(), gold().contains("+140") and ledger_text().begins_with("Roll +140 incl. Hubris +80 ") and h.panels[0].points.text == "140"
+	check("Roll with Hubris declares it as the dice are rolled; 60 beats 50: +140, its bonus a note under the Roll row, incl. Hubris +80 (Stage 8g) (%s)" % ledger_text(), gold().contains("+140") and ledger_text().begins_with("Roll +140 Hubris won: the roll scores 80 more. ") and h.panels[0].points.text == "140"
 		and h.log.lines()[0].contains("declared Hubris"))
 	check("no Hubris words still say the score doubles", not (h.event + shown() + h.Sins.card("hubris").text).contains("doubl"))
 
@@ -541,7 +541,7 @@ func test_abilities() -> void:
 	tap("glance")
 	check("armed: Roll with Glance, and the die it copies (%s)" % words("roll"), words("roll") == "Roll with Glance · One die shows 5, from Player 1’s 6." and words("glance").begins_with("Green-Eyed Glance") and not words("glance").contains("Cancel") and words("back") == "Cancel")
 	tap("roll")
-	check("1, 2 and the 6 copied as a 5: 50, not Purgatory, and still three dice; incl. copied 5 under the Roll row (%s)" % ledger_text(), h.panels[1].points.text == "50" and h.n_dice(1).size() == 3 and can_tap("pass") and ledger_text().begins_with("Roll +50 incl. copied 5 "))
+	check("1, 2 and the 6 copied as a 5: 50, not Purgatory, and still three dice; incl. copied 5 under the Roll row (%s)" % ledger_text(), h.panels[1].points.text == "50" and h.n_dice(1).size() == 3 and can_tap("pass") and ledger_text().begins_with("Roll +50 Glance copied the 5 in this roll. "))
 	check("the match log has the use: who was copied and the face it shows (%s)" % " | ".join(h.log.lines().slice(-2)), h.log.lines().slice(-2) == [
 		"R1 Player 2 (Envy): used Green-Eyed Glance: one die of the next roll is not rolled and shows 5, copied from Player 1. [+0, total 0]",
 		"R1 Player 2 (Envy): rolled 1, 2, 5, scored 50, Glance +50 [+50, total 50]"])
@@ -1028,12 +1028,12 @@ func test_display() -> void:
 	tap("glance")
 	check("Glance armed: its row says what to tap, Cancel beside it; Grasp says Glance is armed (%s)" % words("grasp"), words("glance").begins_with("Green-Eyed Glance") and not words("glance").contains("Cancel") and words("back") == "Cancel" and words("grasp") == "Jealous Grasp · Glance is armed")
 	tap("roll")
-	check("the score shows the copied die, one pip less: +50, incl. copied 5 under the Roll row (%s)" % ledger_text(), gold().contains("+50") and ledger_text().begins_with("Roll +50 incl. copied 5 "))
+	check("the score shows the copied die, one pip less: +50, incl. copied 5 under the Roll row (%s)" % ledger_text(), gold().contains("+50") and ledger_text().begins_with("Roll +50 Glance copied the 5 in this roll. "))
 
 	await screen([4, 1, 1], 1, false, ["sloth", "wrath", "gluttony", "envy"])
 	tap("ready")
 	tap("roll")
-	check("Slow Drip: +80, incl. Slow Drip +40 under the Roll row (%s)" % ledger_text(), gold().contains("+80") and ledger_text() == "Roll +80 incl. Slow Drip +40 TOTAL 80" and h.panels[0].points.text == "80")
+	check("Slow Drip: +80, incl. Slow Drip +40 under the Roll row (%s)" % ledger_text(), gold().contains("+80") and ledger_text() == "Roll +80 Slow Drip added 40. TOTAL 80" and h.panels[0].points.text == "80")
 
 	# a roll that would not fall (1, 2, 4), so the swap is free
 	await screen([6, 5, 1,  1, 2, 4], 1, false, ["wrath", "lust", "gluttony", "pride"])

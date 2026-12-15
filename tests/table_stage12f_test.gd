@@ -106,7 +106,7 @@ func test_stage12f_hubris() -> void:
 	check("as drawn, its lines are inside the padding (first %.1f, last’s foot %.1f; inside %.1f to %.1f)" % [first.position.y, last.end.y, inner.position.y, inner.end.y], first.position.y >= inner.position.y - 0.5 and last.end.y <= inner.end.y + 0.5)
 	await _tap_at(_mid(h.btn.roll))
 	await process_frame
-	check("Roll with Hubris on the card rolls with Hubris: 60 beats 50, +140 (%s)" % ledger_text(), h.act.is_empty() and ledger_text().begins_with("Roll +140 incl. Hubris +80 ") and h.log.lines()[0].contains("declared Hubris"))
+	check("Roll with Hubris on the card rolls with Hubris: 60 beats 50, +140 (%s)" % ledger_text(), h.act.is_empty() and ledger_text().begins_with("Roll +140 Hubris won: the roll scores 80 more. ") and h.log.lines()[0].contains("declared Hubris"))
 
 
 ## A band card's checks: on the cards layer, inside the felt from the band's top, its tiles 44 tall, clear of the dice

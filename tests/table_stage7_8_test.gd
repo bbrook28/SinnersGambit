@@ -302,9 +302,9 @@ func test_stage8a() -> void:
 	# 4: the roll's own bonus, a note under the Roll row since Stage 8g (it was a bracket on the line, Stage 8): the Roll
 	# row is the big number, bonus included, and the rows add up to TOTAL
 	var cases := [
-		["hubris won", ["wrath", "lust", "gluttony", "pride"], 3, [6, 6, 6], "hubris", "incl. Hubris +80"],
-		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "Hubris lost: you needed to beat 100, you rolled 40", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
-		["slow drip", ["sloth", "wrath", "gluttony", "envy"], 0, [4, 1, 1], "", "incl. Slow Drip +40"],
+		["hubris won", ["wrath", "lust", "gluttony", "pride"], 3, [6, 6, 6], "hubris", "Hubris won: the roll scores 80 more."],
+		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "Hubris lost: you needed to beat 100 and rolled 40.", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
+		["slow drip", ["sloth", "wrath", "gluttony", "envy"], 0, [4, 1, 1], "", "Slow Drip added 40."],
 	]
 	for c in cases:
 		await table_at("iphone", c[2], c[3], c[1], c[6] if c.size() > 6 else Callable())
@@ -829,7 +829,7 @@ func test_stage8g() -> void:
 	tap("spark_out")
 	spark_pick(0)
 	await frames()
-	check("11d2 worst case: iPhone, 4 players: %s; TOTAL says %s" % [ledger_text(), h.text.text], ledger_text().contains("Spark") and ledger_text().contains("Slowed") and h.text.text == "%d" % h.s.seats[0].points)
+	check("11d2 worst case: iPhone, 4 players: %s; TOTAL says %s" % [ledger_text(), h.text.text], ledger_text().contains("Spark") and ledger_text().contains("You were slowed:") and h.text.text == "%d" % h.s.seats[0].points)
 
 	# a choice card in the band: the › is off (the kit's off look) and TOTAL takes no tap; since Stage 12g the bar stays in
 	# view over the card
