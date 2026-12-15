@@ -2642,7 +2642,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 			# bone as its total counts up, the same moment as a loss's (it was the gold plate flash)
 			hit_due[i] = d + int(paid.get(i, 0))
 		if s.seats[i].dice < dice_before[i]:
-			bits.append("Lent a die to %s" % tag_to(by) if k == "strike" or k == "deal" else "Die taken")
+			bits.append(lent_tag(by))   # 0.38.0d: the lender's one tag (Strike, Deal and Charm alike)
 		if r.get("target", -1) == i:
 			if k == "aura":
 				bits.append("slowed")
@@ -2926,13 +2926,25 @@ func _status(i: int) -> String:
 		bits.append("Winner")
 	if p.armed:
 		# Pride's Superiority says its name in full (Stage 10b4, quick win 4: it was cut to "Armed" where it did not fit on
-		# one line; the strip's label steps down a size where room is short, _fit_label)
-		bits.append("Superiority armed" if p.sin == "pride" else "Armed")
+		# one line; the strip's label steps down a size where room is short, _fit_label). 0.38.0d: "Superiority armed"
+		# wherever it shows (a Grasp copy of it said "Armed")
+		bits.append("Superiority armed")
 	if p.lethargic:
 		bits.append("Slowed")   # Aura's one word, as on its badge and its result (Ben, Stage 7e B3; it was "Lethargic")
-	if _lent(i) > 0:
-		bits.append("%d die out" % _lent(i) if _lent(i) == 1 else "%d dice out" % _lent(i))
+	# 0.38.0d (Ben's card, fix round B): a lender's one tag names where the die went, "Lent to P3" (it was "1 die out",
+	# "Lent a die to P3" and "Die taken" on three screens); the taker's row has the die, ringed or in its dashed slot
+	var to: Array = []
+	for l in s.loans:
+		if l.owner == i and not to.has(int(l.taker)):
+			to.append(int(l.taker))
+	for t in to:
+		bits.append(lent_tag(t))
 	return " · ".join(bits)
+
+
+## The lender's tag (0.38.0d): "Lent to P3" ("Lent to you" for the one person at a CPU table).
+func lent_tag(taker: int) -> String:
+	return "Lent to %s" % tag_to(taker)
 
 
 ## Dice this seat has lent and not had back.
@@ -4639,6 +4651,9 @@ func _armed_hint() -> String:
 	match k:
 		"feast":
 			var j := _feast_die(s.turn)
+			if act.key == "grasp" and j >= 0:
+				# 0.38.0d (c73): a Grasp copy's net, as its button says ("+50 after Grasp")
+				return "Give up your %d and gain %d after Grasp." % [p.last_roll[j], int(s.cfg.feast_gain) - Rules.cost_now(s, s.turn, "grasp")]
 			return "Give up your %d and gain %d." % [p.last_roll[j], int(s.cfg.feast_gain)] if j >= 0 else ""
 		"superiority":
 			return "The first player to target you loses %d." % int(s.cfg.superiority_loss)
@@ -7466,7 +7481,9 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		# "−20 · 6 → 4"), as any other seat's does
 		words = str(flash[i])
 		col = DANGER if is_loss(words) else BONE
-		status = true   # 0.38.0c (audit row 13): a result on a seat ("−50", "Swapped", "Die taken") wears the one seat tag
+		status = true   # 0.38.0c (audit row 13): a result on a seat ("−50", "Swapped", "Lent to P3") wears the one seat tag
+		if i == focus and practice == null and not p.cpu:
+			box.set_meta("ribbon", "Your turn")   # 0.38.0d (c42, c44): another's Spark on your turn leaves your ribbon
 	else:
 		words = _status(i)
 		status = words != "" and s.winner != i and not p.purgatory
@@ -7489,8 +7506,6 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		elif p.purgatory:
 			words = "In Purgatory" if words == "" else "In Purgatory · " + words
 			col = DANGER
-		elif _lent(i) > 0 and not p.armed:
-			col = BORROWED
 	# the kit: what firing would do on wood in a rim of the targetable color; a seat's status (0.38.0b fault 8: "Slowed"
 	# and "Superiority armed" floated as plain words under the plate) on the same wood in a rim of its words' color, as
 	# the "Your turn" ribbon; "P2 is choosing" on plain wood; every other strip is words only
@@ -7513,7 +7528,8 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		room_pt = sz.x
 	if words != "":
 		words = words.left(1).to_upper() + words.substr(1)
-		var l := _fit_label(words, room_pt, col, frame.a > 0)
+		var plain: bool = (frame == TARGETABLE and act_key() == "bite") or words.begins_with("Lent to ")   # 0.38.0d (B2)
+		var l := _fit_label(words, room_pt, col, frame.a > 0, plain)
 		if chooses and l.text.contains("\n"):
 			l.add_theme_constant_override("line_spacing", -px(CHOOSE_TIGHT_PT))
 		l.set_meta("badge_text", true)
@@ -7530,8 +7546,18 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 ## broken where the two lines come out most even (Stage 7e, audit 3.6: two lines of 16 sat 4 to 5 px from the rim, and
 ## "Pay 50 or a die" left "die" alone); if no break fits, Garamond 16 on two lines as before. Words that would take three
 ## lines of 16: Cinzel Bold 13. An unframed strip's short words within a point of its width stay on one line.
-func _fit_label(words: String, wpt: float, col: Color, framed := false) -> Label:
+func _fit_label(words: String, wpt: float, col: Color, framed := false, plain := false) -> Label:
 	var l: Label
+	if plain and framed and not words.contains("\n") and _lines_of(words, wpt, 16.0) > 1 and _balanced_g(words, wpt) != words:
+		# 0.38.0d (Ben's card, fix round B, "Plain style everywhere"): Bite's preview and the lender's tag keep the plain
+		# seat-tag style on two lines, Garamond 16 broken where the lines come out most even ("You +30, / P2 −30" at
+		# 4 players, as one line of it reads at 3)
+		l = _garamond_label(_balanced_g(words, wpt), 16, col)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF   # broken by hand, each line measured to fit
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		return l
 	var one: float = garamond.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x
 	if _lines_of(words, wpt, 16.0) == 1:
 		l = _garamond_label(words, 16, col)
@@ -11178,7 +11204,7 @@ func _seat_now(i: int) -> Array:
 				by = " (%s Lethargic Aura)" % poss_to(j)
 		out.append("Slowed: on their next turn one die is rolled twice and the lower kept%s." % by)
 	if p.sin == "pride" and p.armed and not p.purgatory:
-		out.append("Armed: the first player to use an ability on them loses %d (Superiority)." % int(s.cfg.superiority_loss))
+		out.append("Superiority armed: the first player to use an ability on them loses %d." % int(s.cfg.superiority_loss))
 	for l in s.loans:
 		if l.owner == i:
 			out.append("Lent a die to %s." % name_to(l.taker))
@@ -11694,9 +11720,12 @@ func _target_sentence(k: String) -> String:
 		"aura":
 			return "Next turn they roll one die twice and keep the lower. You gain %d." % int(cfg.aura_gain)
 		"spark":
+			# 0.38.0d (c41): out of turn the sheet says whose Spark it is (the turn player's ribbon stays theirs)
+			var by_w: int = int(act.get("by", s.turn))   # an act armed on its own turn has no "by"
+			var who_w: String = ("%s Spark. " % poss_to(by_w, true)) if by_w != s.turn else ""
 			if Rules.spark_loss(cfg) <= 0:
-				return "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores 0."
-			return "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 they lose %d." % Rules.spark_loss(cfg)
+				return who_w + "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores 0."
+			return who_w + "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 they lose %d." % Rules.spark_loss(cfg)
 		"whisper":
 			if Rules.whisper_costs(s, act.by, act.key == "grasp"):
 				return "Your lowest die swaps for their highest before your roll is scored. Your roll would fall: it costs %d." % int(cfg.whisper_save_cost)

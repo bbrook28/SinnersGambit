@@ -737,9 +737,10 @@ func test_abilities() -> void:
 	check("the target’s two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel on the card (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and _on_card(h.btn.back) and not can_tap("strike") and acts() == 3
 		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · for P1’s next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
-	check("they lent a die: Wrath holds 4 dice, the lender’s strip says Lent a die to P1 (Stage 10b4, quick win 4; %s / %s)" % [seat_text(2).replace(char(10), ' '), str(h.flash)], h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).replace("\n", " ").contains("Lent a die to P1")
-		and h.event.contains("chose to lend a die for their next 2 turns") and can_tap("pass") and h.flash.get(2, "") == "Lent a die to P1")
-	var lent_l: Array = h.panels[2].strip.find_children("*", "Label", true, false).filter(func(l): return l.text.replace("\n", " ") == "Lent a die to P1")
+	check("they lent a die: Wrath holds 4 dice, the lender’s strip says Lent to P1 (0.38.0d B1, one tag; %s / %s)" % [seat_text(2).replace(char(10), ' '), str(h.flash)], h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).replace("\n", " ").contains("Lent to P1")
+		and h.event.contains("chose to lend a die for their next 2 turns") and can_tap("pass") and h.flash.get(2, "") == "Lent to P1")
+	await frames()   # 0.38.0d: "Lent to P1" is one line that wraps by its width: measured once laid out
+	var lent_l: Array = h.panels[2].strip.find_children("*", "Label", true, false).filter(func(l): return l.text.replace("\n", " ") == "Lent to P1")
 	var lone := false
 	if lent_l.size() == 1:
 		for line in lent_l[0].text.split("\n"):
@@ -748,7 +749,7 @@ func test_abilities() -> void:
 	check("Stage 10b4: the lender’s strip has no word alone on a line (%s)" % (lent_l[0].text.replace("\n", " / ") if lent_l.size() == 1 else "no label"), lent_l.size() == 1 and not lone)
 	h._clear_flash()
 	h._refresh()
-	check("then the lender shows 1 die out (%s)" % seat_text(2), seat_text(2).contains("1 die out"))
+	check("then the lender shows Lent to P1, its one tag (0.38.0d B1; %s)" % seat_text(2), seat_text(2).replace("\n", " ").contains("Lent to P1") and not seat_text(2).contains("die out"))
 
 	# Tribute (Stage 11d1, it replaced The Vig): a die bought pays Greed nothing; another player's ability gain pays a sixth (Stage 11d2)
 	await screen([6, 6, 4], 1, false, ["gluttony", "greed", "wrath", "envy"])

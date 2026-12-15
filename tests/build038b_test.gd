@@ -599,7 +599,7 @@ func test_settings_link() -> void:
 			and absf(l1.end.x - l2.position.x) < 0.01 and l2.has_point(Vector2(a2.x, l2.get_center().y)))
 
 
-## Fault 8: a seat's status (Superiority armed on its own turn, Slowed, 1 die out) is on a framed strip, the words inside
+## Fault 8: a seat's status (Superiority armed on its own turn, Slowed, Lent to P2) is on a framed strip, the words inside
 ## its rim on one or two lines, on the four phones.
 func test_status_strip() -> void:
 	for dev in PHONES:
@@ -611,7 +611,7 @@ func test_status_strip() -> void:
 		h._refresh()
 		tap("ready")
 		await frames()
-		var want := {"Superiority armed": false, "Slowed": false, "1 die out": false}
+		var want := {"Superiority armed": false, "Slowed": false, "Lent to P2": false}   # 0.38.0d B1: the lender's one tag
 		var bad := []
 		for b in h.find_children("*", "PanelContainer", true, false):
 			if not b.has_meta("status_box") or not b.is_visible_in_tree():
