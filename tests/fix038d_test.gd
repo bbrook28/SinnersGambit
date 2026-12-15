@@ -92,6 +92,17 @@ func test_pops_c36() -> void:
 		var want_px: int = maxi(int(ceil(h.POP_TEXT_PT * h.real_k - 0.001)), int(round(h.POP_TEXT_PT * h.pt_k)))   # fpx with the page's points on
 		check("pops %s c36: words at %d px, want %d (%d pt)" % [dev, fs, want_px, h.POP_TEXT_PT], fs == want_px)
 		check("pops %s c36 at 0.2 s: P4's plate has its −20 (%s)" % [dev, str(_hit_amount(3))], _hit_amount(3).size() == 2 and _hit_amount(3)[0] == "−20" and _hit_amount(3)[1] > 0.5)
+		# part 2 (chat's review): the matching pop is on P4's plate (not over the window), on its own dark puff, and the
+		# turn player's pop is on a puff whose core is POP_PUFF_ALPHA dark (its contrast: tools/pop_contrast.py)
+		var hl: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("hit_amount") and int(c.get_meta("hit_amount")) == 3)
+		var hp: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("hit_puff") and int(c.get_meta("hit_puff")) == 3)
+		var plate_c: Vector2 = h.panels[3].plate.get_global_rect().get_center()
+		var hc: Vector2 = hl[0].get_global_rect().get_center() if not hl.is_empty() else Vector2(-999, -999)
+		var on_plate: bool = h.panels[3].plate.get_global_rect().grow(2).has_point(hc)
+		var hpuffs: Array = hp[0].puffs if not hp.is_empty() else []
+		var dpuffs: Array = h.pop_run.drawer.puffs if h.pop_run.has("drawer") else []
+		check("pops %s c36 at 0.2 s: P4's −20 on its plate (%s, plate middle %s), on a puff (%d), the +20 on a puff (%d) %.2f dark" % [dev, str(hc.round()), str(plate_c.round()), hpuffs.size(), dpuffs.size(), h.pop_run.drawer.puff_a if h.pop_run.has("drawer") else -1.0],
+			on_plate and hpuffs.size() == 1 and dpuffs.size() == 1 and is_equal_approx(h.pop_run.drawer.puff_a, h.POP_PUFF_ALPHA) and float(dpuffs[0].a) > 0.99)
 		await _game_step(0.25)
 		var p2: Array = _pops()
 		check("pops %s c36 at 0.45 s: +20 in flight, left its source (%s)" % [dev, str(p2)], p2[0][1] > 0.9 and not row.grow(4).has_point(p2[0][2]))
@@ -134,6 +145,12 @@ func test_pops_sources() -> void:
 		var tok: Rect2 = h.btn.buy.get_global_rect() if h.btn.has("buy") else Rect2()
 		check("pops %s b03 Buy a die: %s, at %s on its token %s" % [dev, str(plan2), str(at2), str(tok)],
 			plan2 == ["button buy −50"] and tok.has_point(at2))
+		# part 2: while it is on the token, the puff's core holds the token's words (POP_COVER of the token's box)
+		var bp: Array = h.pop_run.drawer.puffs if h.pop_run.has("drawer") else []
+		var cw: float = float(bp[0].get("cw", 0.0)) if not bp.is_empty() else 0.0
+		var lsc: float = h.moment_layer.get_global_transform().affine_inverse().get_scale().x
+		check("pops %s b03: the puff covers Buy a die's words (half width %.0f, token's words %.0f)" % [dev, cw, tok.size.x * lsc * h.POP_COVER.x * 0.5],
+			not bp.is_empty() and cw >= tok.size.x * lsc * h.POP_COVER.x * 0.5 - 1.0)
 		await _game_step(1.0)
 		check("pops %s b03: THIS TURN %s" % [dev, h.score_label.text], h.score_label.text == h._sgn(b0 - 50))
 		_game_release()

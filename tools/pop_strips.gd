@@ -4,8 +4,11 @@
 ## clock (every tween held_tw and stepped by hand, as tests/table_base.gd's _game_step), at the device's own pixels (3 a
 ## point). Also c36_reduce (Reduce Motion on: each pop fades in and out where it is) and c36_tap (a tap 0.4 s in lands
 ## every pop at once).
-## godot --path . --audio-driver Dummy --script res://tools/pop_strips.gd -- device=iphone [out=main_screen/build038d/sweep/pops]
+## godot --path . --audio-driver Dummy --script res://tools/pop_strips.gd -- device=iphone [out=main_screen/build038d/sweep/pops] [measure=1]
 ##   -> build/<out>/<device>/<state>/NNN.png and <state>/frames.txt (frame, time, THIS TURN, the pops shown)
+##   measure=1 (0.38.0d part 2): also NNN_bg.png, the same frame with every whole pop's words hidden (its puff kept), and
+##   measure.txt (frame, kind, words, rect in pixels, the words' color); python tools/pop_contrast.py <out dir> then
+##   gives each whole pop's words against what is under their glyphs
 ## Needs a window (not --headless): the motion is on there as on a phone.
 extends "res://tools/table_shots.gd"
 
@@ -14,6 +17,7 @@ const GLW := ["gluttony", "lust", "wrath", "pride"]
 var dev := "iphone"
 var out := "main_screen/build038d/sweep/pops"
 var held_tw := {}
+var measure := false
 
 
 func _initialize() -> void:
@@ -25,6 +29,8 @@ func _initialize() -> void:
 			dev = a.substr(7)
 		if a.begins_with("out="):
 			out = a.substr(4)
+		if a == "measure=1":
+			measure = true
 	vp = SubViewport.new()
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
@@ -131,6 +137,7 @@ func _state(state: String) -> void:
 	for f in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + "/" + f))
 	var lines: Array = []
+	var meas: Array = []
 	var n: int = int(ceil((span + 0.15) / STEP)) + 1
 	for k in n:
 		if state.ends_with("_tap") and is_equal_approx(k * STEP, 0.4):
@@ -142,9 +149,24 @@ func _state(state: String) -> void:
 		img.save_png(ProjectSettings.globalize_path("%s/%03d.png" % [path, k]))
 		var pops: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("pop") and c.modulate.a > 0.0).map(func(l): return "%s@%.2f" % [l.text, l.modulate.a])
 		lines.append("%03d %.2f s THIS TURN %s scale %.3f pops %s" % [k, k * STEP, h.score_label.text, h.score_label.scale.x, str(pops)])
+		if measure:
+			var whole: Array = h.moment_layer.get_children().filter(func(c): return c is Label and (c.has_meta("pop") or c.has_meta("hit_amount")) and c.visible and c.modulate.a > 0.99)
+			if not whole.is_empty():
+				for l in whole:
+					var r: Rect2 = l.get_global_rect()
+					meas.append("%03d %s %s %d %d %d %d %s" % [k, "pop" if l.has_meta("pop") else "plate", l.text, int(r.position.x), int(r.position.y), int(ceil(r.size.x)), int(ceil(r.size.y)), l.get_theme_color("font_color").to_html(false)])
+					l.visible = false
+				await process_frame
+				await process_frame
+				vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("%s/%03d_bg.png" % [path, k]))
+				for l in whole:
+					l.visible = true
 		await _step(STEP)
 	var fa := FileAccess.open(ProjectSettings.globalize_path(path + "/frames.txt"), FileAccess.WRITE)
 	fa.store_string("\n".join(lines) + "\n")
+	if measure:
+		var fm := FileAccess.open(ProjectSettings.globalize_path(path + "/measure.txt"), FileAccess.WRITE)
+		fm.store_string("\n".join(meas) + "\n")
 	print("%s %s: %d frames over %.2f s" % [dev, state, n, span])
 	for tw in held_tw:
 		if tw != null and tw.is_valid():

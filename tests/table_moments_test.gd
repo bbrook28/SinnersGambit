@@ -246,15 +246,14 @@ func test_hit() -> void:
 		_pieces("RimGlow").size() == 1 and _pieces("PillGlow").size() == 1 and strip.modulate.a == 0.0 and h.panels[1].points.modulate.g < 0.5 and amount.size() == 1 and amount[0].text == "−50")
 	await _game_step(1 / 60.0)
 	var y0: float = amount[0].position.y
-	# Stage 11e (POLISH.md, 11d3c): the float starts clear of the window's "i" mark, still over the plate's score
+	# 0.38.0d part 2 (chat's review; Ben's card "Matching pop (Recommended)"): the float starts on the plate, its middle
+	# on the plate's (until then over the window's "i" mark, Stage 11e)
 	await process_frame
 	await _game_step(1 / 60.0)   # the plate laid out (the float follows it from its first laid-out frame)
-	var marks: Array = h.panels[1].window.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("info_mark"))
 	var ar: Rect2 = amount[0].get_global_rect()
-	var mr: Rect2 = marks[0].get_global_rect() if not marks.is_empty() else Rect2()
-	var sx: float = h.panels[1].points.get_global_rect().get_center().x
-	check("11e hit: the −50 float starts above the window’s i mark (float bottom %.1f, mark top %.1f) over the plate’s score (%.1f vs %.1f)" % [ar.end.y, mr.position.y, ar.get_center().x, sx],
-		not marks.is_empty() and ar.end.y <= mr.position.y and absf(ar.get_center().x - sx) < 2.0)
+	var pr: Rect2 = h.panels[1].plate.get_global_rect()
+	check("038d hit: the −50 starts on Player 2’s plate (its middle %s, the plate’s %s)" % [str(ar.get_center().round()), str(pr.get_center().round())],
+		ar.get_center().distance_to(pr.get_center()) < 2.5)
 	await _game_step(0.3)
 	var mid := int(h.panels[1].points.text)
 	check("11d3 hit at 0.3 s: the plate counting down (%d), −50 rising (%.1f px) and shown (%.2f), the glow fading (%.2f)" % [mid, y0 - amount[0].position.y, amount[0].modulate.a, _pieces("RimGlow")[0].a],
@@ -295,8 +294,8 @@ func test_hit_own() -> void:
 		rims[0].a > 0.5 and _pieces("PillGlow").size() == 1 and rims[0].position == h.lay.cols[1].window.position * h.pt_k and int(h.panels[1].points.text) > h.s.seats[1].points and h.panels[1].points.modulate.g < 0.5
 		and int(amount[0].get_meta("hit_amount")) == 1 and amount[0].text == h.MatchLog.signed(lost) and amount[0].modulate.a == 1.0)
 	var ax: float = amount[0].get_global_rect().get_center().x
-	var sx: float = h.panels[1].points.get_global_rect().get_center().x
-	check("11d3c hit on the own seat: the float is over the redrawn plate’s score (%.1f vs %.1f)" % [ax, sx], absf(ax - sx) < 2.0 and h.panels[1].points.size.x > 0.0)
+	var sx: float = h.panels[1].plate.get_global_rect().get_center().x
+	check("11d3c hit on the own seat: the float is on the redrawn plate (%.1f vs %.1f)" % [ax, sx], absf(ax - sx) < 2.0 and h.panels[1].plate.size.x > 0.0)
 	await _game_step(1.2)
 	check("11d3c hit on the own seat at 1.2 s after: the plate counted down to %d in bone (%s), the glow and the float out" % [h.s.seats[1].points, h.panels[1].points.text],
 		h.panels[1].points.text == str(h.s.seats[1].points) and h.panels[1].points.modulate == Color.WHITE and rims[0].a == 0.0 and amount[0].modulate.a == 0.0)

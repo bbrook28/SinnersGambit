@@ -203,8 +203,15 @@ const HOWTO := [
 @export var POP_HOLD_S := 0.3        # a pop holds at its source this long from its start (its POP_S pop included)
 @export var POP_FLIGHT_S := 0.3      # ... then flies into THIS TURN over this long, easing in
 @export var POP_TEXT_PT := 24.0      # its words: Cinzel Bold, bone for a gain, danger red for a loss
-@export var POP_PUFF_K := 1.5        # the dark smoke puff behind it, this many times the words' height across
-@export var POP_PUFF_ALPHA := 0.7    # ... at its middle, at most
+# The dark smoke puff behind it (0.38.0d part 2, chat's review: the first puff, 20 faint layers, left "+20" on ivory dice
+# and "−50" on Buy a die's lettering unreadable). A dark core round the words' box at POP_PUFF_ALPHA (on a token paid
+# with, round the token's words too, so they are hidden while it shows), feathered out to POP_PUFF_K times the core.
+# Starting values (posture B), tested by tools/pop_strips.gd measure=1 + tools/pop_contrast.py: the words against the
+# puff at least 4.5 : 1 in every frame the pop is whole, over ivory dice and over a token's lettering; if it misses,
+# raise POP_PUFF_ALPHA (or POP_PUFF_PAD_PT); if the puff reads as a hole in the table, lower POP_PUFF_K first.
+@export var POP_PUFF_K := 1.6        # the feathered smoke edge reaches this many times the core's size
+@export var POP_PUFF_ALPHA := 0.94   # the core's darkness (and the matching pop's on a plate)
+@export var POP_PUFF_PAD_PT := 4.0   # the core reaches this many points past the words' box
 @export var POP_TRAIL_N := 7         # embers left behind on its flight
 @export var POP_TRAIL_S := 0.25      # ... each fading over this long
 @export_subgroup("Embers")
@@ -306,7 +313,6 @@ const HOWTO := [
 @export var HIT_COUNT_AT := 0.3       # ... the plate counts down in red from this time (was 0)
 @export var HIT_COUNT_S := 0.45       # ... over this long (was 0.6)
 @export var HIT_STRIP_AT := 0.75      # ... and the strip's words come in at this time (was 0.95)
-@export var HIT_MARK_GAP := 2.0       # ... starting with its box this many points over the window's "i" mark (Stage 11e)
 @export var CROSS_MASTER_AT := 0.1    # crossing 1000, from the count's landing: the Master rises with gold eyes (was 0.35)
 @export var CROSS_TITLE_AT := 0.45    # ... FINAL ROUND comes in with its punch (was 0.9)
 @export var CROSS_LINE_AT := 0.6      # ... its line, a beat after (was with the title)
@@ -3583,6 +3589,7 @@ func _pops_play(score: Label, from: int) -> void:
 	drawer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	drawer.puff_k = POP_PUFF_K
 	drawer.puff_a = POP_PUFF_ALPHA
+	drawer.pad = POP_PUFF_PAD_PT * pt_k
 	drawer.candle = BOARD_POOL_COL
 	moment_layer.add_child(drawer)
 	for p in pops:
@@ -3647,6 +3654,19 @@ func _pop_from(p: Dictionary) -> Vector2:
 	return score_label.get_global_rect().get_center() if score_label != null and is_instance_valid(score_label) else Vector2.ZERO
 
 
+## A token's words' half size (in the moments layer's pixels) for a pop on the token paid with; else zero.
+## The words sit in the token's middle: POP_COVER of its box across and down (measured on the kit's pewter token).
+const POP_COVER := Vector2(0.78, 0.62)
+func _pop_cover(p: Dictionary) -> Vector2:
+	if str(p.src) != "button":
+		return Vector2.ZERO
+	var b = btn.get(str(p.ref))
+	if b == null or not is_instance_valid(b) or not b.is_inside_tree():
+		return Vector2.ZERO
+	var sc: Vector2 = moment_layer.get_global_transform().affine_inverse().get_scale()
+	return b.size * b.get_global_transform().get_scale() * sc * POP_COVER * 0.5
+
+
 ## The pops at T seconds from their start.
 func _pops_pose(T: float) -> void:
 	if pop_run.is_empty() or int(pop_run.gen) != page_gen:
@@ -3703,7 +3723,13 @@ func _pops_pose(T: float) -> void:
 		l.scale = Vector2(k, k)
 		l.modulate.a = a
 		if a > 0.0:
-			puffs.append({"at": at, "r": l.size.y * k * 0.5, "w": l.size.x * k * 0.5, "a": a})
+			var puff := {"at": at, "r": l.size.y * k * 0.5, "w": l.size.x * k * 0.5, "a": a}
+			var cover: Vector2 = _pop_cover(p)   # a token's words: hidden under the puff while it is there
+			if cover != Vector2.ZERO:
+				var left: float = 0.0 if reduce_motion else clampf((u - POP_HOLD_S) / POP_FLIGHT_S, 0.0, 1.0)
+				puff["cw"] = cover.x * (1.0 - left)
+				puff["ch"] = cover.y * (1.0 - left)
+			puffs.append(puff)
 	var d: Control = pop_run.drawer
 	if is_instance_valid(d):
 		d.puffs = puffs
@@ -3750,8 +3776,9 @@ func _pops_end(gen: int, buzz := true) -> void:
 class _PopDrawer extends Control:
 	var puffs: Array = []
 	var trails: Array = []
-	var puff_k := 1.5
-	var puff_a := 0.7
+	var puff_k := 1.6
+	var puff_a := 0.94
+	var pad := 12.0   # POP_PUFF_PAD_PT in the layer's pixels
 	var trail_n := 7
 	var trail_s := 0.25
 	var candle := Color(1.0, 0.62, 0.30)
@@ -3769,12 +3796,20 @@ class _PopDrawer extends Control:
 				col.a = 0.85 * fade
 				draw_circle(c + Vector2(sin(float(j) * 2.1) * 2.0, 0.0), 2.0 + 1.5 * fade, col)
 		for p in puffs:
-			# an oval round the words' box (as wide as they are), soft: twenty layers, the outermost puff_k of the box
-			var rx: float = maxf(float(p.w), float(p.r)) * puff_k
-			var ry: float = float(p.r) * puff_k
+			# the core: an oval holding the words' box (half sizes w, r; a token's words too: cw, ch) with pad to spare,
+			# so every glyph sits on it; then the smoke's edge, ten fainter ovals out to puff_k of the core
+			var hw: float = maxf(float(p.w), float(p.get("cw", 0.0))) + pad
+			var hh: float = maxf(float(p.r), float(p.get("ch", 0.0))) + pad
+			var rx: float = hw * 1.42   # an oval through the box's corners: sqrt(2) of its half sizes
+			var ry: float = hh * 1.2    # the words' box is taller than their ink: less to spare up and down
+			var dark := Color(0.035, 0.018, 0.018)
 			draw_set_transform(p.at, 0.0, Vector2(rx / ry, 1.0))
-			for k in 20:
-				draw_circle(Vector2.ZERO, ry * (1.0 - float(k) / 21.0), Color(0.04, 0.02, 0.02, float(p.a) * puff_a * 0.065))
+			for k in 10:
+				var f: float = lerpf(puff_k, 1.0, float(k) / 10.0)
+				dark.a = float(p.a) * puff_a * 0.11
+				draw_circle(Vector2.ZERO, ry * f, dark)
+			dark.a = float(p.a) * puff_a
+			draw_circle(Vector2.ZERO, ry, dark)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -13303,6 +13338,17 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 	amount.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	amount.set_meta("hit_amount", i)
 	amount.modulate.a = 0.0
+	# 0.38.0d part 2 (chat's review of the pop strips): the matching pop sits on the seat's plate, as Ben's card "Matching
+	# pop (Recommended)" says, on the pops' dark puff, and rises from there; until then it sat over the window's "i" mark
+	# (Stage 11e), on the glass
+	var puff := _PopDrawer.new()
+	puff.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	puff.set_anchors_preset(Control.PRESET_FULL_RECT)
+	puff.puff_k = POP_PUFF_K
+	puff.puff_a = POP_PUFF_ALPHA
+	puff.pad = POP_PUFF_PAD_PT * pt_k
+	puff.set_meta("hit_puff", i)
+	moment_layer.add_child(puff)
 	moment_layer.add_child(amount)
 	var strip: Control = panels[i].get("strip")
 	if strip != null and is_instance_valid(strip):
@@ -13316,25 +13362,16 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 		var a: float = maxf(0.0, 1.0 - T / HIT_GLOW_S)
 		rim.a = a
 		glow.a = a
-		var pts_lbl: Control = panels[i].get("points") if i < panels.size() else null   # the plate as drawn now
-		if pts_lbl != null and is_instance_valid(pts_lbl) and pts_lbl.is_inside_tree() and pts_lbl.size.x > 0.0:
-			# over the plate's score: the label's middle, 24 pt over its top (the mock). Measured every frame once laid out:
-			# a plate drawn again when a roll lands (_reveal_now) has no size on its first frame (Stage 11d3c)
-			var g: Rect2 = pts_lbl.get_global_rect()
+		var plate_n: Control = panels[i].get("plate") if i < panels.size() else null   # the plate as drawn now
+		if plate_n != null and is_instance_valid(plate_n) and plate_n.is_inside_tree() and plate_n.size.x > 0.0:
+			# on the plate: its middle. Measured every frame once laid out: a plate drawn again when a roll lands
+			# (_reveal_now) has no size on its first frame (Stage 11d3c)
+			var g: Rect2 = plate_n.get_global_rect()
 			var inv: Transform2D = moment_layer.get_global_transform().affine_inverse()
-			var at: Vector2 = inv * Vector2(g.get_center().x, g.position.y)
-			var w: float = 120.0 * pt_k
-			amount.size = Vector2(w, 30.0 * pt_k)
-			home["x"] = at.x - w / 2.0
-			home["y"] = at.y - 24.0 * pt_k - amount.size.y / 2.0
-			# Stage 11e (POLISH.md, 11d3c): lifted clear of the window's "i" mark (_info_mark: INFO_D across, its middle
-			# INFO_IN up from the window's foot), still straight over the plate's score: its box ends HIT_MARK_GAP over the
-			# mark's top, wherever the window is drawn now
-			var win: Control = panels[i].get("window") if i < panels.size() else null
-			if win != null and is_instance_valid(win) and win.is_inside_tree():
-				var wg: Rect2 = win.get_global_rect()
-				var mark_top: float = (inv * Vector2(0.0, wg.end.y - (INFO_IN.y + INFO_D / 2.0) * pt_k)).y
-				home["y"] = minf(home.y, mark_top - HIT_MARK_GAP * pt_k - amount.size.y)
+			var at: Vector2 = inv * g.get_center()
+			amount.size = amount.get_minimum_size()
+			home["x"] = at.x - amount.size.x / 2.0
+			home["y"] = at.y - amount.size.y / 2.0
 		if not home.is_empty():
 			# Stage 12c: the change pops in at HIT_FLOAT_AT (the moment's punch), a beat after the glow, then floats up
 			var tf: float = T - HIT_FLOAT_AT
@@ -13344,6 +13381,9 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 			amount.pivot_offset = amount.size / 2.0
 			var pk: float = _punch_at(T, HIT_FLOAT_AT)
 			amount.scale = Vector2(pk, pk)
+			if is_instance_valid(puff):
+				puff.puffs = [] if amount.modulate.a <= 0.0 else [{"at": amount.position + amount.size / 2.0, "r": amount.size.y * pk * 0.5, "w": amount.size.x * pk * 0.5, "a": amount.modulate.a}]
+				puff.queue_redraw()
 		var st: Control = strip_ref.get_ref()
 		if st != null:
 			st.modulate.a = clampf((T - HIT_STRIP_AT) / 0.15, 0.0, 1.0)
@@ -13358,6 +13398,9 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 	var hit_tw := _drive(moment_layer, hit_length(), update, delay)
 	moment_full = false
 	hit_tw.tween_callback(func():
+		if is_instance_valid(puff):
+			puff.puffs = []
+			puff.queue_redraw()
 		if is_instance_valid(amount):
 			amount.modulate.a = 0.0)   # its end state exactly (the fade's last step can leave a trace of it)
 
