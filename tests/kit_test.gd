@@ -197,6 +197,14 @@ func test_panel_edge() -> void:
 		maxi(top, bottom) <= Kit.PANEL_RIM and maxi(top, bottom) >= Kit.PANEL_RIM - 8.0)
 	check("the panel’s corner ornaments reach %d px in, inside Kit.PANEL_REACH (%d)" % [reach, int(Kit.PANEL_REACH)],
 		reach <= Kit.PANEL_REACH and reach >= Kit.PANEL_REACH - 8.0)
+	# 0.38.0d part 8 (D28): the metal's first light row at the middle column, Kit.PANEL_METAL
+	var metal := 0
+	while metal < hh:
+		var c := img.get_pixel(w / 2, metal)
+		if c.a > 0.95 and (c.r + c.g + c.b) / 3.0 > 0.35:
+			break
+		metal += 1
+	check("the panel’s metal starts at row %d, Kit.PANEL_METAL (%d)" % [metal, int(Kit.PANEL_METAL)], metal == int(Kit.PANEL_METAL))
 
 
 ## A piece picture's colors: [the mean of its brightest tenth (the metal's lit faces), the mean of all of it].

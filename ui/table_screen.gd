@@ -9803,7 +9803,13 @@ func _pb_compact(parent: Control) -> VBoxContainer:
 		var hang := func() -> void:
 			if not is_instance_valid(col) or not is_instance_valid(title) or not is_instance_valid(parent):
 				return
-			var below: float = (title.get_global_rect().end.y - parent.get_global_rect().position.y) / pt_k + 12.0
+			# 0.38.0d part 8 (D28, chat: "12 pt from the foot of the title's drawn letters to the card's drawn rim"): from
+			# the title's glyph ink (_ink_rect; its line box held the font's descent) to the panel's metal (Kit.panel_metal:
+			# the picture's clear rows and dark outline sit above it), not box to box
+			if title.get_line_count() != 1:
+				push_error("D28: the win title is on %d lines; the card hangs from its box" % title.get_line_count())
+			var foot: float = (title.get_global_transform() * _ink_rect(title)).end.y if title.get_line_count() == 1 else title.get_global_rect().end.y
+			var below: float = (foot - parent.get_global_rect().position.y) / pt_k + 12.0 - Kit.panel_metal(Vector2(INF, INF), pt_k) / pt_k
 			_put(parent, col, Rect2(0, below, lay.w, maxf(0.0, lay.h - below)))
 		hang.call()
 		title.item_rect_changed.connect(hang)
@@ -11319,11 +11325,37 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	# and the whole sheet is centered in its height (it left about 150 pt empty above Close, a21 and b04)
 	var used: float = minf(need, room)
 	var shift: float = maxf(0.0, room - used) / 2.0
-	title.position.y += shift * pt_k
+	var title_y: float = title.position.y
+	title.position.y = title_y + shift * pt_k
 	_put(parent, sc, Rect2(r.position.x, top + shift, cw, used))
 	close_r = Rect2(r.position.x, top + shift + used + 12.0, cw, SIN_SHEET_CLOSE)
 	var close := _frame_button(parent, close_key, "CLOSE", close_then, close_r)
 	sin_sheet_fit = {"need": need, "room": room, "scrolls": need > room + 0.5, "art_w": aw, "art_h": ah}
+	# 0.38.0d part 8 (D34, chat: "12 pt from the last ability panel's drawn rim to Close's drawn frame"): need above is
+	# an estimate from each piece's words (the panels' wood and the wrapped lines at the label's width, not the panel's),
+	# and it ran 6 to 7 pt over on every phone, 25 pt on the iPhone Max's Wrath sheet. Once the column is laid out its own
+	# least height is the sheet's height: the box, Close and the centering follow it whenever it changes (only the height
+	# moves, so the words' widths, and with them the column's height, stay as they are). Guard: fix038d_test
+	# test_sheet_gap.
+	var close_nodes: Array = [close, close.get_meta("frame"), close.get_meta("label")]
+	var refit := func() -> void:
+		if not is_instance_valid(v) or not is_instance_valid(sc) or not is_instance_valid(close) or v.size.x < 1.0:
+			return
+		var real: float = v.get_combined_minimum_size().y / pt_k
+		var u: float = minf(real, room)
+		var sh: float = maxf(0.0, room - u) / 2.0
+		if is_instance_valid(title):
+			title.position.y = title_y + sh * pt_k
+		sc.custom_minimum_size.y = u * pt_k
+		sc.position.y = (top + sh) * pt_k
+		sc.size.y = u * pt_k
+		for cn in close_nodes:
+			if is_instance_valid(cn):
+				cn.position.y = (top + sh + u + 12.0) * pt_k
+		sin_sheet_fit.need = real
+		sin_sheet_fit.scrolls = real > room + 0.5
+	v.minimum_size_changed.connect(refit)
+	v.resized.connect(refit)
 	return {"title": title, "col": v, "scroll": sc, "close": close, "names": names, "texts": texts}
 
 

@@ -24,6 +24,7 @@ func _initialize() -> void:
 		test_pop_face,
 		test_pop_center,
 		test_token_dim,
+		test_sheet_gap,
 	])
 
 
@@ -606,7 +607,13 @@ func test_group_d_layout() -> void:
 		for pc in panels:
 			if pc.find_children("*", "Button", true, false).any(func(b): return b.has_meta("key") and str(b.get_meta("key")).begins_with("menu_")) or pc.find_children("*", "Button", true, false).any(func(b): return h.btn.values().has(b) and str(h.btn.find_key(b)).begins_with("menu_")):
 				top = minf(top, pc.get_global_rect().position.y)
-		check("D28 %s: the Menu card's top %.0f is under the win title's foot %.0f (gap %.1f pt)" % [dev, top, tr.end.y, (top - tr.end.y) / h.pt_k], top < INF and top >= tr.end.y - 0.5)
+		# part 8 (chat: "12 pt from the foot of the title's drawn letters to the card's drawn rim"): the title's glyph ink
+		# (its outlines, not its line box) and the panel's metal (re-measured here from the piece's picture: the first
+		# light row at its middle column, under the dark outline that does not show on the dark page)
+		var foot: float = (h.title.get_global_transform() * h._ink_rect(h.title)).end.y
+		var metal: float = top + _panel_metal_rows() * Kit.ART_PT * h.pt_k
+		check("D28 %s: the title's one line (%d)" % [dev, h.title.get_line_count()], h.title.get_line_count() == 1)
+		check("D28 %s: the Menu card's drawn rim %.1f pt under the win title's drawn foot (12 +-1)" % [dev, (metal - foot) / h.pt_k], top < INF and absf((metal - foot) / h.pt_k - 12.0) <= 1.0)
 	# card 3 (Ben's card "Full agreed wording (Recommended)"): every Sin pick line whole on the page, wrapped where long,
 	# the same line height as the others
 	for dev in PHONES:
@@ -633,6 +640,19 @@ func test_group_d_layout() -> void:
 		check("card 3 %s: every pick line whole on its page (%s); Aura's on %d lines" % [dev, str(bad), aura[0].get_line_count() if not aura.is_empty() else 0],
 			bad.is_empty() and not aura.is_empty() and aura[0].get_line_count() >= 2)
 	TableScreen.fake_device = ""
+
+
+## The pewter panel's picture: rows from its top to the first light row of its metal at its middle column (the rows above
+## are clear or the dark outline).
+func _panel_metal_rows() -> float:
+	var img: Image = Kit.tex("panel_pewter").get_image()
+	if img.is_compressed():
+		img.decompress()
+	for y in img.get_height():
+		var c := img.get_pixel(img.get_width() / 2, y)
+		if c.a > 0.95 and (c.r + c.g + c.b) / 3.0 > 0.35:
+			return float(y)
+	return -1.0
 
 
 ## 0.38.0d part 5: a wrapping label put by hand (_put) into a parent already on screen keeps the frame it was given.
@@ -843,3 +863,31 @@ func test_token_dim() -> void:
 const MatchLog = preload("res://ui/match_log.gd")
 const Config = preload("res://game/config.gd")
 const Sins = preload("res://game/sins.gd")
+
+
+## 0.38.0d part 8 (D34, chat: "12 pt from the last ability panel's drawn rim to Close's drawn frame"): on the Sin pick's
+## rules sheet of every Sin on the four phones, where the sheet does not scroll, the last ability panel's foot is 12 +-1
+## pt above Close, and the scroll box ends where its words end (before part 8 it was about 7 pt taller than its column,
+## 42 pt on the iPhone Max's Wrath sheet: the height was an estimate).
+func test_sheet_gap() -> void:
+	for dev in PHONES:
+		await _at(dev, ["wrath", "pride", "gluttony", "envy"])
+		tap("pick")
+		await frames()
+		for sin in Config.SINS:
+			h._on_pick(sin)
+			tap("pick_rules")
+			await frames()
+			var sc: ScrollContainer = h.pick_card.find_children("*", "ScrollContainer", true, false).filter(func(c): return c.has_meta("sin_scroll"))[0]
+			var panels: Array = sc.find_children("*", "PanelContainer", true, false).filter(func(c): return c.has_meta("ability_panel"))
+			var close_r: Rect2 = h.btn.pick_rules_close.get_global_rect()
+			var last_end: float = panels[-1].get_global_rect().end.y
+			var gap: float = (close_r.position.y - last_end) / h.pt_k
+			var extra: float = (sc.get_global_rect().end.y - last_end) / h.pt_k
+			if h.sin_sheet_fit.scrolls:
+				check("D34 %s %s: the sheet scrolls; Close 12 under its box (%.1f pt)" % [dev, sin, (close_r.position.y - sc.get_global_rect().end.y) / h.pt_k], absf((close_r.position.y - sc.get_global_rect().end.y) / h.pt_k - 12.0) <= 1.0)
+			else:
+				check("D34 %s %s: the last panel's foot %.1f pt above Close (12 +-1), the box %.1f pt past it" % [dev, sin, gap, extra], absf(gap - 12.0) <= 1.0 and absf(extra) <= 1.0)
+			tap("pick_rules_close")
+			await frames()
+	TableScreen.fake_device = ""

@@ -30,6 +30,7 @@ const PANEL_MARGIN := 112.0   # the panel's corners and rim, pixels: kept at the
 const ART_PT := 64.0 / 219.0  # points per pixel of the panel: the Take frame's scale (64 pt tall)
 const PANEL_PAD := Vector2(26.0, 30.0)   # inside the panel's rim and corners, points
 const PANEL_REACH := 96.0     # how far in from the panel's side its corner ornaments' metal reaches at its widest, pixels of the picture (92 measured on panel_pewter.png's wood rows, plus its shadow; kit_test re-measures it)
+const PANEL_METAL := 7.0      # 0.38.0d part 8: rows from the panel picture's top to its metal's first light row at its middle column (above it: clear rows and a dark outline that does not show on a dark page); what the eye takes as the card's edge (kit_test re-measures it)
 const PANEL_RIM := 48.0       # the panel's top and bottom rim, pixels of the picture: its wood starts 42 rows in at the top and 47 at the bottom (kit_test re-measures it)
 const SLIM_ROW := 80.0        # a slim piece's corner: this many of the pill's rows (its round end's top), the rest of the end stretches
 const SLIM_STRIP := 0.09      # a slim piece's scale, points a pixel: a strip and a choice button (a 2.5 pt rim, 10 pt corners; two lines of 16 clear it in a 44 pt strip)
@@ -398,6 +399,11 @@ static func panel_reach(sz: Vector2, pt_k := 1.0) -> float:
 ## ... and how far down from its top, or up from its bottom, its rim reaches.
 static func panel_rim(sz: Vector2, pt_k := 1.0) -> float:
 	return PANEL_RIM * _panel_k(sz, pt_k)
+
+
+## ... and how far down from its rect's top its drawn metal starts (the card's edge as seen).
+static func panel_metal(sz: Vector2, pt_k := 1.0) -> float:
+	return PANEL_METAL * _panel_k(sz, pt_k)
 
 
 ## Viewport units a pixel of the panel's corners on a panel sz big.
