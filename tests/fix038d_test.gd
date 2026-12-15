@@ -16,6 +16,10 @@ func _initialize() -> void:
 		test_pops_sources,
 		test_pops_land,
 		test_ledger_sentences,
+		test_group_b,
+		test_group_c,
+		test_group_d_strings,
+		test_group_d_layout,
 	])
 
 
@@ -369,4 +373,242 @@ func test_ledger_sentences() -> void:
 	TableScreen.fake_device = ""
 
 
+
+## Group B (Ben's cards, fix round B), on the four phones: B1 the lender's one tag "Lent to P1" (no "die out", "Die
+## taken" or "Lent a die to"), in the plain style on two lines where it breaks (B2); B3 another's Spark on your turn
+## leaves your "Your turn" ribbon, and the Spark sheet out of turn opens with whose Spark it is; B4 "Superiority armed"
+## (a Grasp copy too); B5 Feast's hint after Grasp gives the net.
+func test_group_b() -> void:
+	for dev in PHONES:
+		# B1: Strike, the target lends a die
+		await _at(dev, ["wrath", "lust", "gluttony", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1])
+		tap("ready")
+		tap("roll")
+		tap("strike")
+		tap("target1")
+		await frames()
+		if h.btn.has("choose_die"):
+			tap("choose_die")
+		await frames()
+		var st: String = h._status(1)
+		var shown_w: String = seat_text(1).replace("\n", " ")
+		check("B1 %s: the lender's status ‘%s’ is the one tag Lent to P1 (shown ‘%s’)" % [dev, st, shown_w],
+			st.contains("Lent to P1") and not st.contains("die out") and not st.contains("Die taken") and not st.contains("Lent a die") and shown_w.contains("Lent to P1"))
+		# B4: Pride armed, on another's turn
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1], func(): h.s.seats[3].armed = true)
+		check("B4 %s: Pride's status ‘%s’ says Superiority armed" % [dev, h._status(3)], h._status(3).contains("Superiority armed"))
+		# B3: Wrath (P3) Sparks before Player 2 rolls, on Player 2's turn; two seats show a 5 or 6, so the sheet opens
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(1, [4, 4, 4])
+		tap("ready")
+		await frames()
+		if can_tap("spark_out"):
+			tap("spark_out")
+			await frames()
+			var sent: String = h._target_sentence("spark")
+			check("B3 %s: the Spark sheet out of turn opens with whose Spark it is (‘%s’)" % [dev, sent], sent.begins_with("Player 3’s Spark. "))
+			var tgt: int = 0 if h.btn.has("target0") else 3
+			spark_pick(tgt)
+			await frames()
+			var ribbons: Array = h.view_root.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("ribbon") and n.is_visible_in_tree()).map(func(n): return str(n.get_meta("ribbon")))
+			check("B3 %s: after P3's Spark on P%d, Player 2 keeps its Your turn ribbon (%s)" % [dev, tgt + 1, str(ribbons)], ribbons.has("Your turn"))
+		else:
+			check("B3 %s: Wrath's Spark is on its window before Player 2 rolls (on screen: %s)" % [dev, str(h.btn.keys())], false)
+		# B5: Envy's Grasp copies Feast; the hint gives the net
+		await _at(dev, ["envy", "gluttony", "wrath", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1], func(): h.s.t1_log.append({"turn": h.s.turn_count - 1, "key": "feast"}))
+		tap("ready")
+		tap("roll")
+		tap("grasp")
+		await frames()
+		var net: int = int(h.s.cfg.feast_gain) - Rules.cost_now(h.s, 0, "grasp")
+		check("B5 %s: Feast's hint after Grasp ‘%s’" % [dev, h._armed_hint()], h._armed_hint() == "Give up your 4 and gain %d after Grasp." % net)
+	TableScreen.fake_device = ""
+
+
+## Group C, on the four phones: d24 a used ability's token says Used (a used free Bite kept "20 points"); c82 Aura's
+## result has a verb and the pick line's wording; c24 Tribute's gain is a sentence under the ability's row.
+func test_group_c() -> void:
+	for dev in PHONES:
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1])
+		await frames()
+		tap("ready")
+		tap("roll")
+		tap("bite")
+		tap("target3")
+		await frames()
+		var sub: Array = h.btn.bite.find_children("*", "Label", true, false).map(func(l): return l.text) if h.btn.has("bite") else []
+		check("d24 %s: Bite used, its token says Used (%s)" % [dev, str(sub)], sub.has("Used") and not sub.any(func(t): return t.contains("points")))
+	var r := {"target": 1, "gross": 10}
+	var line: String = h.result_line(r, "aura")
+	check("c82: Aura's result ‘%s’" % line, line.begins_with("Player 2 is slowed: on their next roll, one die rolls twice and keeps the lower. ") and line.ends_with(" 10."))
+	check("c82: the Sin pick's line ‘%s’" % TableScreen.pick_short("aura", h.s.cfg), TableScreen.pick_short("aura", h.s.cfg) == "Slow a player: on their next roll, one die rolls twice and keeps the lower.")
+	var tw: String = h.tribute_words({"tribute": {"seat": 1, "gain": 10}})
+	check("c24: Tribute's words ‘%s’; none for no gain (‘%s’)" % [tw, h.tribute_words({})], tw == " Player 2 gained 10 from Tribute. It cost you nothing." and h.tribute_words({}) == "")
+	TableScreen.fake_device = ""
+
+
+## Group D's strings (chat's wordings, the string table in the handoff).
+func test_group_d_strings() -> void:
+	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	var bad: Array = []
+	# D1 the free banner, one wording
+	var fl: String = h.free_line("bite")
+	if not fl.ends_with(": Bite is free.") or fl.contains("costs nothing"):
+		bad.append("D1 " + fl)
+	# D2 no "Always on." in Greed's and Sloth's card text
+	for sn in ["greed", "sloth"]:
+		for t in ["t1", "t2"]:
+			if str(Sins.INFO[sn][t].text).contains("Always on."):
+				bad.append("D2 %s %s" % [sn, t])
+	# D4 and D5: "roll at least one 1, 2 or 3", number groups kept with no-break spaces
+	var how: String = "\n".join(TableScreen.HOWTO.map(func(x): return str(x)))
+	for want in ["roll at least one 1,\u00a02\u00a0or\u00a03 to get out", "4,\u00a05\u00a0or\u00a06", "Not\u00a0on\u00a0a\u00a0turn\u00a0you\u00a0Feast", "Use one ability a turn"]:
+		if not how.contains(want):
+			bad.append("D4/5/19 How to play lacks ‘%s’" % want.replace("\u00a0", "~"))
+	# D8 Bite's verb, D9 Pride's rule
+	var bite_s: String = TableScreen.pick_short("bite", h.s.cfg) if TableScreen.pick_short("bite", h.s.cfg) != "" else ""
+	var pride_s: String = TableScreen.pick_short("superiority", h.s.cfg)
+	if pride_s != "The first player who uses an ability on you loses %d." % int(h.s.cfg.superiority_loss):
+		bad.append("D9 " + pride_s)
+	if bite_s.to_lower().contains("take "):
+		bad.append("D8 " + bite_s)
+	# D12 the win legend, D14 LEAVE
+	if TableScreen.WIN_KEY != "The table shows each player’s best roll, points taken and lost, and falls into Purgatory.":
+		bad.append("D12 " + TableScreen.WIN_KEY)
+	if not TableScreen.LEAVE.contains("LAST\u00a0MATCH on the main menu"):
+		bad.append("D14 " + TableScreen.LEAVE)
+	# D17 the short names
+	if TableScreen.SHORT.deal != "Deal" or TableScreen.SHORT.drip != "Drip":
+		bad.append("D17 %s %s" % [TableScreen.SHORT.deal, TableScreen.SHORT.drip])
+	check("D strings: %s" % str(bad), bad.is_empty())
+	# D10 the target card's rows, verb first (Wrath's Strike)
+	await _at("iphone", ["wrath", "lust", "gluttony", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	tap("ready")
+	tap("roll")
+	tap("strike")
+	await frames()
+	var row_s: String = row_words(1)
+	check("D10 Strike's row ‘%s’" % row_s, row_s == "Costs them %d or lends you a die" % int(h.s.cfg.strike_loss))
+	# D24 Feast's confirm
+	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	tap("ready")
+	tap("roll")
+	tap("feast")
+	await frames()
+	check("D24 Feast's confirm ‘%s’" % words("confirm"), words("confirm") == "Lose the 4, +%d" % int(h.s.cfg.feast_gain))
+	# D15 the Hubris card's line
+	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	await _mock(3, [6, 6, 5, 2, 1], func():
+		h.s.seats[2].last_roll = [6, 6, 5]
+		h.s.seats[2].last_score = 170)
+	tap("ready")
+	tap("hubris")
+	await frames()
+	var hub: Array = h.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and l.text.contains("to beat")).map(func(l): return l.text)
+	check("D15 the Hubris line %s" % str(hub), not hub.is_empty() and hub[0].begins_with("Roll your ") and hub[0].ends_with("’s last roll.") and not hub[0].begins_with("("))
+	# D18 the leader's own banner
+	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	await _mock(1, [4, 4, 4], func(): Rules.add_points(h.s, 1, 1000 - h.s.seats[1].points))
+	tap("ready")
+	await frames()
+	check("D18 the leader's own turn ‘%s’" % h.final_label.text, h.final_label.text.ends_with("YOU LEAD") and not h.final_label.text.contains("BEAT"))
+	# D22 the Sin pick's ability names in all caps, as the sheets and the target card
+	await screen(null, 1, true)
+	tap("pick")
+	await frames()
+	var names: Dictionary = {}
+	for sn in Config.SINS:
+		for t in ["t1", "t2"]:
+			names[str(Sins.INFO[sn][t].name).to_lower()] = true
+	var seen_n: Array = h.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and names.has(l.text.to_lower())).map(func(l): return l.text)
+	check("D22 the Sin pick's ability names %s, all caps" % str(seen_n), seen_n.size() >= 2 and seen_n.all(func(t): return t == t.to_upper()))
+	TableScreen.fake_device = ""
+
+
+## Group D's layout, on the four phones: D20 the Settings switch as wide as Show and Open; D26 the pass page's Menu
+## 64 x 44 (the table's); D28 a Menu card on the win page hangs under the win title; D34 the Sin sheet covers the pick
+## fully and Close sits 12 under its column; D25 a band card whose tiles fit one width has them all that width.
+func test_group_d_layout() -> void:
+	check("D20 the Settings switch %.0f wide, Show and Open %.0f" % [TableScreen.SETTINGS_SWITCH_W, TableScreen.SETTINGS_ACTION_W], TableScreen.SETTINGS_SWITCH_W == TableScreen.SETTINGS_ACTION_W)
+	check("D34 the shade under the Sin sheet %.2f" % TableScreen.PICK_RULES_SHADE, TableScreen.PICK_RULES_SHADE == 1.0)
+	for dev in PHONES:
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1])
+		tap("ready")
+		tap("roll")
+		tap("pass")
+		await frames()
+		var mz: Vector2 = h.help_btn.size / h.pt_k if h.help_btn != null and is_instance_valid(h.help_btn) else Vector2.ZERO
+		check("D26 %s: the pass page's Menu %s pt" % [dev, str(mz.round())], absf(mz.x - 64.0) < 1.0 and absf(mz.y - 44.0) < 1.0)
+		# D25: Grasp with two to copy (c72), a band card
+		await _at(dev, ["envy", "gluttony", "wrath", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1], func():
+			h.s.t1_log.append({"turn": h.s.turn_count - 2, "key": "spark"})
+			h.s.t1_log.append({"turn": h.s.turn_count - 1, "key": "feast"}))
+		tap("ready")
+		tap("roll")
+		tap("grasp")
+		await frames()
+		var cards: Array = h.find_children("*", "VBoxContainer", true, false).filter(func(c): return c.has_meta("band_card") and c.is_visible_in_tree())
+		if cards.is_empty():
+			check("D25 %s: Grasp's band card is up" % dev, false)
+		else:
+			var sw: float = float(cards[0].get_meta("same_w"))
+			var ws: Array = cards[0].find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()).map(func(b): return snappedf(b.size.x, 0.5))
+			check("D25 %s: Grasp's band card one width (same_w %.1f, buttons %s)" % [dev, sw, str(ws)], sw > 0.0 and ws.size() >= 3 and ws.all(func(w): return absf(w - ws[0]) <= 1.0))
+		# D28: the Menu card on the win page hangs under the title
+		await _at(dev, ["gluttony", "lust", "pride", "wrath"])
+		tap("deal")
+		h.s.seats[0].points = 1110
+		h.s.winner = 0
+		h.s.phase = Rules.OVER
+		h.view = "turn"
+		h._refresh()
+		await frames()
+		tap("end_menu")
+		await frames()
+		var tr: Rect2 = h.title.get_global_rect()
+		var panels: Array = h.find_children("*", "PanelContainer", true, false).filter(func(c): return c.is_visible_in_tree() and c.get_global_rect().size.y > h.pt_k * 100 and c.get_global_rect().position.y >= tr.position.y - 1.0 and not c.has_meta("strip"))
+		var top: float = INF
+		for pc in panels:
+			if pc.find_children("*", "Button", true, false).any(func(b): return b.has_meta("key") and str(b.get_meta("key")).begins_with("menu_")) or pc.find_children("*", "Button", true, false).any(func(b): return h.btn.values().has(b) and str(h.btn.find_key(b)).begins_with("menu_")):
+				top = minf(top, pc.get_global_rect().position.y)
+		check("D28 %s: the Menu card's top %.0f is under the win title's foot %.0f (gap %.1f pt)" % [dev, top, tr.end.y, (top - tr.end.y) / h.pt_k], top < INF and top >= tr.end.y - 0.5)
+	# card 3 (Ben's card "Full agreed wording (Recommended)"): every Sin pick line whole on the page, wrapped where long,
+	# the same line height as the others
+	for dev in PHONES:
+		TableScreen.fake_device = dev
+		var d: Dictionary = TableScreen.DEVICES[dev]
+		await screen(null, 1, true, ["wrath", "pride", "gluttony", "envy"], int(d.h * 3.0), int(d.w * 3.0))
+		tap("pick")
+		await frames()
+		for st in 6:
+			tap("pick_next")   # on to Sloth, the page rebuilt each step (Aura's line in view)
+		await frames()
+		var bad: Array = []
+		var one_h := -1.0
+		for l in h.find_children("*", "Label", true, false).filter(func(x): return x.has_meta("short")):
+			var need: Vector2 = l.get_minimum_size()
+			var lr: Rect2 = l.get_global_rect()
+			var pg: Rect2 = l.get_parent().get_global_rect()
+			var lines: int = l.get_line_count()
+			if need.y > l.size.y + 0.5 or lr.position.x < pg.position.x - 0.5 or lr.end.x > pg.end.x + 0.5 or l.get_visible_line_count() < lines:
+				bad.append("%s (%d lines, needs %.0f of %.0f)" % [str(l.get_meta("short")), lines, need.y, l.size.y])
+			if lines == 1:
+				one_h = l.size.y if one_h < 0.0 else one_h
+		var aura: Array = h.find_children("*", "Label", true, false).filter(func(x): return x.has_meta("short") and str(x.get_meta("short")) == "aura")
+		check("card 3 %s: every pick line whole on its page (%s); Aura's on %d lines" % [dev, str(bad), aura[0].get_line_count() if not aura.is_empty() else 0],
+			bad.is_empty() and not aura.is_empty() and aura[0].get_line_count() >= 2)
+	TableScreen.fake_device = ""
+
+
 const MatchLog = preload("res://ui/match_log.gd")
+const Config = preload("res://game/config.gd")
+const Sins = preload("res://game/sins.gd")

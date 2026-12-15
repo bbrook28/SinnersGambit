@@ -9688,18 +9688,28 @@ func _pb_compact(parent: Control) -> VBoxContainer:
 	# shows half under it; elsewhere it is centered on the screen. Across, it is always centered on the screen's width
 	# (fix round R1: centered on the felt, which is narrower than the card, the CenterContainer grew to the right and the
 	# card sat about 17 px right of center on every phone).
-	var on_felt: bool = view == "turn" and s != null and page != null and is_instance_valid(page) and not main_menu.visible and lay.has("table")
+	# 0.38.0d part 4 (D28): the win and Draw page has no felt (its lay keeps the turn page's table rect, which put the
+	# card across the win title)
+	var won: bool = s != null and (s.winner >= 0 or not s.draw.is_empty())
+	var on_felt: bool = view == "turn" and s != null and not won and page != null and is_instance_valid(page) and not main_menu.visible and lay.has("table")
 	var tbl: Rect2 = lay.table if on_felt else Rect2()
 	var over_win: bool = not on_felt and s != null and (s.winner >= 0 or not s.draw.is_empty()) and title != null and is_instance_valid(title) \
 			and title.is_visible_in_tree() and page != null and is_instance_valid(page) and page.is_ancestor_of(title) and not main_menu.visible
 	if over_win:
 		# 0.38.0d (D28, e42b): on the win page the card hangs 12 under the win title, never across its letters
-		var below: float = (title.get_global_rect().end.y - parent.get_global_rect().position.y) / pt_k + 12.0
 		holder.queue_free()   # a column instead: the card at its top, centered across (a CenterContainer centers it down too)
 		var col := VBoxContainer.new()
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder = col
-		_put(parent, holder, Rect2(0, below, lay.w, maxf(0.0, lay.h - below)))
+		# the title sits in the page's column, which its container lays out later in the frame (on a redraw the title
+		# is new and not yet placed): the card's column follows the title's rect whenever it is set, before it is drawn
+		var hang := func() -> void:
+			if not is_instance_valid(col) or not is_instance_valid(title) or not is_instance_valid(parent):
+				return
+			var below: float = (title.get_global_rect().end.y - parent.get_global_rect().position.y) / pt_k + 12.0
+			_put(parent, col, Rect2(0, below, lay.w, maxf(0.0, lay.h - below)))
+		hang.call()
+		title.item_rect_changed.connect(hang)
 	else:
 		_put(parent, holder, Rect2(0, tbl.position.y, lay.w, tbl.size.y) if on_felt else Rect2(0, 0, lay.w, lay.h))
 	var pc := PanelContainer.new()
@@ -10744,7 +10754,19 @@ func _fill_pick() -> void:
 	var take_h := 64.0
 	var take_y: float = H - 8.0 - take_h
 	var rules_y: float = take_y - 6.0 - 44.0
-	var text_h := 44.0 + 8.0 + 46.0 + 12.0 + 46.0
+	# 0.38.0d part 4 (Ben's card "Full agreed wording (Recommended)"): an ability's line wraps where it is longer than
+	# the page (Aura's 15 words on every phone); each line's height is measured, and the block is as tall as the
+	# tallest Sin's, so every page of the carousel keeps one layout (the name and arrows at one height)
+	var line_h := {}
+	var text_h := 0.0
+	for sn0 in Config.SINS:
+		var bh := 44.0 + 8.0
+		for t0 in ["t1", "t2"]:
+			var key0: String = str(Sins.INFO[sn0][t0].key)
+			var lh: float = maxf(22.0, _text_h(_garamond_label(pick_short(key0, s.cfg), 16, BONE), W - 32.0))
+			line_h["%s_%s" % [sn0, t0]] = lh
+			bh += 24.0 + lh
+		text_h = maxf(text_h, bh + 12.0)
 	var text_y: float = rules_y - 6.0 - text_h
 	var pips_y: float = text_y - 8.0 - 10.0
 	var strip_top: float = top + 44.0 + 8.0
@@ -10829,11 +10851,14 @@ func _fill_pick() -> void:
 			var al := _garamond_label(pick_short(ab.key, s.cfg), 16, BONE)
 			al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			al.set_meta("short", ab.key)
-			_put(page, al, Rect2(16, y + 24, W - 32, 22))
+			var lh2: float = float(line_h["%s_%s" % [sn, t]])
+			if lh2 > 22.0:
+				al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # only a line that needs two (0.38.0d part 4), as the awaken card's
+			_put(page, al, Rect2(16, y + 24, W - 32, lh2))
 			if k == i:
 				pick_texts["power name %s (Cinzel Bold 16)" % t] = an
 				pick_texts["power line %s (Garamond 16)" % t] = al
-			y += 46.0 + 12.0
+			y += 24.0 + lh2 + 12.0
 	_pick_set_x(pick_x)
 	SinLive.focus(sin if animate and not reduce_motion else "")   # only the Sin in view has its frames in memory
 	# the arrows, beside the name
