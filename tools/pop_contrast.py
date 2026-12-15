@@ -1,4 +1,5 @@
-"""0.38.0d part 5: each whole pop's outline, frame by frame (Ben's card "A: outlined, no backing (Recommended)").
+"""0.38.0d parts 5 and 6: each whole pop's readability and placement, frame by frame (Ben's card "A: outlined, no backing
+(Recommended)"; part 6: chat's correction 2 and Ben's "its also not centered").
 
 python tools/pop_contrast.py build/main_screen/build038d/sweep/pops [min=4.5]
 Reads every <device>/<state>/measure.txt written by tools/pop_strips.gd measure=1. For each pop shown whole, in a box
@@ -6,17 +7,16 @@ round its label grown to hold its outline and shadow:
   - the pop's pixels are where the frame differs from its _bg twin (the pop hidden: number, outline and shadow);
   - fill: the pop's pixels nearest its fill color; outline: those nearest its outline color (WCAG relative luminance,
     from the pixels' medians, so what is drawn is what is measured);
-  - edge: the outline pixels on the pop's outer edge (outline pixels next to a pixel that is not the pop's fill or
-    outline), against the 95th percentile luminance of the _bg frame under the pop's whole drawing;
+  - the mark (min, 4.5 : 1): the fill against its own outline, on every whole pop on every phone. Part 6: the outline's
+    outer edge against the art under it is not measured (part 5's prompt asked for it by mistake: a near-black edge on
+    dark felt can never pass it, and it says nothing about reading the number);
   - the outline's drawn width a side: the median distance from the fill to the outline's outer edge, taken only where
     that edge meets art lighter than the outline (over dark art the outline cannot be told from it), against the width
     measure.txt expects; OUTLINE OFF if they differ by more than 1.5 px (the Label outline_size / 4 rule, measured on
-    Godot 4.7.2, no longer holds).
-Also: the fill against the same background, and the separation, the higher of edge : background and fill : background
-in each frame (over dark art a near-black outline cannot stand out from it, and the light fill carries the number; over
-light art the outline does). Each pop's worst frame of each is printed.
-Marks (min): fill : outline, and the separation. The edge : background mark as written in part 5's prompt is printed
-too and flagged "edge mark missed" where it is under min, so its misses are seen; they are counted apart.
+    Godot 4.7.2, no longer holds);
+  - part 6, the centering on the drawn pixels: where measure.txt gives the source's middle (a pop holding on its source,
+    a matching pop's plate across), the middle of the drawn fill's box (the number's ink, sign included) against it;
+    OFF CENTER if more than 3 px (1 pt) either way. An outside check on the game's own placement (_pop_place).
 """
 import sys, os
 sys.stdout.reconfigure(encoding="utf-8")
@@ -47,7 +47,8 @@ def main():
             want = float(a[4:])
     bad = 0
     off = 0
-    edge_miss = 0
+    off_center = 0
+    centered = 0
     rows = 0
     for dev in sorted(os.listdir(root)):
         ddir = os.path.join(root, dev)
@@ -66,6 +67,8 @@ def main():
                 fr, kind, words = f[0], f[1], f[2]
                 x, y, w, h = map(int, f[3:7])
                 fill_c, out_c, ol_px = hexcol(f[7]), hexcol(f[8]), float(f[9])
+                sx = float(f[10]) if len(f) > 10 and f[10] != "-" else None
+                sy = float(f[11]) if len(f) > 11 and f[11] != "-" else None
                 g = int(ol_px * 3 + 30)   # room for the outline and the shadow (its drop and blur) round the box
                 img = np.asarray(Image.open(os.path.join(d, fr + ".png")).convert("RGB"), float)
                 bg = np.asarray(Image.open(os.path.join(d, fr + "_bg.png")).convert("RGB"), float)
@@ -82,15 +85,7 @@ def main():
                     continue
                 lf = lum(np.median(img[fill], axis=0))
                 lo = lum(np.median(img[outl], axis=0))
-                drawn = ndimage.binary_dilation(fill | outl, iterations=1)
-                edge = outl & ndimage.binary_dilation(~(fill | outl), iterations=1)
-                le = lum(np.median(img[edge], axis=0)) if edge.sum() else lo
-                under = ndimage.binary_dilation(pop, iterations=2)
-                lb = float(np.percentile(lum(bg[under]), 95))
                 c_fo = ratio(lf, lo)
-                c_eb = ratio(le, lb)
-                c_fb = ratio(lf, lb)
-                sep = max(c_eb, c_fb)
                 # the width: from the fill (its anti-aliased rim included) to the outline's outer edge, where the pixel
                 # just outside is clearly lighter than the outline
                 core = pop & (df < 110) & (df < do)
@@ -99,15 +94,38 @@ def main():
                 outside = light & ~outl & ~ndimage.binary_dilation(core, iterations=2)   # lighter art past the ring, not the fill
                 clear_edge = outl & ndimage.binary_dilation(outside, iterations=1)
                 width = float(np.median(dist[clear_edge])) if clear_edge.sum() >= 8 else ol_px
+                # the centering: the drawn fill's box (the biggest pieces of it: the number's glyphs, not stray pixels)
+                dx = dy = None
+                if sx is not None:
+                    # only inside the label's own box (the glyphs are drawn there; other motion in the frame, such as
+                    # a token's dimmed words or an ember, can differ from the _bg twin outside it)
+                    inbox = np.zeros_like(core)
+                    inbox[max(0, y - y0):max(0, y - y0 + h), max(0, x - x0):max(0, x - x0 + w)] = True
+                    lab, n = ndimage.label(core & inbox)
+                    if n:
+                        sizes = ndimage.sum(core, lab, range(1, n + 1))
+                        keep = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s >= 0.05 * sizes.max()])
+                        ys, xs = np.nonzero(keep)
+                        cx = x0 + (xs.min() + xs.max() + 1) / 2.0
+                        cy = y0 + (ys.min() + ys.max() + 1) / 2.0
+                        dx = cx - sx
+                        dy = (cy - sy) if sy is not None else None
+                        miss = abs(dx) > 3.0 or (dy is not None and abs(dy) > 3.0)
+                        centered += 1
+                        if miss:
+                            off_center += 1
+                            print("%s %s %s %s frame %s: OFF CENTER, the drawn number's middle %+.1f px across, %s down from its source's"
+                                  % (dev, state, kind, words, fr, dx, ("%+.1f px" % dy) if dy is not None else "-"))
                 key = (kind, words)
                 prev = worst.get(key)
-                cur = {"fo": (c_fo, fr), "eb": (c_eb, fr, lb), "fb": (c_fb, fr), "sep": (sep, fr), "w": (width, ol_px, fr)}
+                cur = {"fo": (c_fo, fr), "w": (width, ol_px, fr), "c": (dx, dy, fr)}
                 if prev is None:
                     worst[key] = cur
                 else:
-                    for k in ("fo", "eb", "fb", "sep"):
-                        if cur[k][0] < prev[k][0]:
-                            prev[k] = cur[k]
+                    if cur["fo"][0] < prev["fo"][0]:
+                        prev["fo"] = cur["fo"]
+                    if dx is not None and (prev["c"][0] is None or abs(dx) + abs(dy or 0.0) > abs(prev["c"][0]) + abs(prev["c"][1] or 0.0)):
+                        prev["c"] = cur["c"]
                 if abs(width - ol_px) > 1.5:
                     off += 1
                     print("%s %s %s %s frame %s: OUTLINE OFF, drawn %.1f px a side, expected %.1f" % (dev, state, kind, words, fr, width, ol_px))
@@ -116,15 +134,12 @@ def main():
                 flag = ""
                 if r["fo"][0] < want:
                     flag += "  NOT MET (fill : outline)"
-                if r["sep"][0] < want:
-                    flag += "  NOT MET (separation)"
                 bad += flag != ""
-                if r["eb"][0] < want:
-                    flag += "  (edge mark missed)"
-                    edge_miss += 1
-                print("%s %s %s %s: fill : outline %.2f (frame %s); separation %.2f (frame %s); edge : background %.2f (frame %s, background L %.3f, 95th pct); fill : background %.2f (frame %s); outline %.1f px a side (expected %.1f)%s"
-                      % (dev, state, kind, words, r["fo"][0], r["fo"][1], r["sep"][0], r["sep"][1], r["eb"][0], r["eb"][1], r["eb"][2], r["fb"][0], r["fb"][1], r["w"][0], r["w"][1], flag))
-    print("pops measured: %d; NOT MET: %d; OUTLINE OFF frames: %d; edge mark missed: %d" % (rows, bad, off, edge_miss))
+                c = r["c"]
+                cen = "not on its source in a measured frame" if c[0] is None else "worst %+.1f px across, %s down (frame %s)" % (c[0], ("%+.1f px" % c[1]) if c[1] is not None else "-", c[2])
+                print("%s %s %s %s: fill : outline %.2f (frame %s); outline %.1f px a side (expected %.1f); centering %s%s"
+                      % (dev, state, kind, words, r["fo"][0], r["fo"][1], r["w"][0], r["w"][1], cen, flag))
+    print("pops measured: %d; NOT MET: %d; OUTLINE OFF frames: %d; centering checked on %d frames, OFF CENTER: %d" % (rows, bad, off, centered, off_center))
 
 
 main()

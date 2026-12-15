@@ -20,6 +20,10 @@ func _initialize() -> void:
 		test_group_c,
 		test_group_d_strings,
 		test_group_d_layout,
+		test_put_wrap,
+		test_pop_face,
+		test_pop_center,
+		test_token_dim,
 	])
 
 
@@ -108,8 +112,8 @@ func test_pops_c36() -> void:
 		var hl: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("hit_amount") and int(c.get_meta("hit_amount")) == 3)
 		# part 3 (Ben's card "Above plate, one at a time (Recommended)"): above the plate, over its middle
 		var pg: Rect2 = h.panels[3].plate.get_global_rect()
-		var hc: Vector2 = hl[0].get_global_rect().get_center() if not hl.is_empty() else Vector2(-999, -999)
-		var above: bool = absf(hc.x - pg.get_center().x) < 2.5 and hc.y < pg.position.y
+		var hc: Vector2 = h.moment_layer.get_global_transform() * h.pop_center(hl[0]) if not hl.is_empty() else Vector2(-999, -999)
+		var above: bool = absf(hc.x - pg.get_center().x) < h.pt_k and hc.y < pg.position.y
 		var want_ol: int = int(round(h.POP_OUTLINE_PT * h.pt_k * h.OUTLINE_SIZE_PER_PX))
 		var looks: Array = ([lbl[0]] if not lbl.is_empty() else []) + hl   # the +20 (the −20 waits, already made) and P4's −20
 		var outlined: bool = looks.size() == 2 and looks.all(func(l): return l.get_theme_constant("outline_size") == want_ol and l.get_theme_color("font_outline_color") == h.POP_OUTLINE_COL and l.get_theme_font("font") == h.pop_font)
@@ -169,7 +173,7 @@ func test_plate_pop() -> void:
 					var inv: Transform2D = h.moment_layer.get_global_transform().affine_inverse()
 					var pr: Rect2 = inv * h.panels[t].plate.get_global_rect()
 					var l: Label = hl[0]
-					var mid: float = l.position.y + l.size.y / 2.0   # the scale's pivot is the box's middle
+					var mid: float = h.pop_center(l).y   # the scale's pivot is the middle of its ink (part 6)
 					worst = minf(worst, pr.position.y - (mid + h._pop_reach(l).y * l.scale.y))
 				var up: Array = h.pop_run.get("pops", []).filter(func(p): return p.has("label") and is_instance_valid(p.label) and p.label.modulate.a > 0.0)
 				if up.size() > 1:
@@ -187,8 +191,8 @@ func test_plate_pop() -> void:
 ## 0.38.0d part 4 (Ben's card "Same rule (Recommended)"): a pop on a seat's dice row never covers that seat's name and
 ## score. c36 at 2, 3 and 4 players on the four phones, frame by frame (1/60 s) from the tap to the last landing: every
 ## pop from a seat has its whole drawing (its ink, outline and shadow, _pop_reach, at its scale that frame) below the
-## bottom of that seat's name-and-score line (the plate), and the number sits on the seat's dice row while it holds there
-## (part 5: no puff; until then a puff pressed under the line).
+## bottom of the ink of that seat's name and score (part 6: the words themselves, not the plate's band), and the number
+## sits on the seat's dice row while it holds there (part 5: no puff; until then a puff pressed under the line).
 func test_dice_row_pop() -> void:
 	for sins in [["gluttony", "lust", "wrath", "pride"], ["gluttony", "wrath", "pride"], ["gluttony", "pride"]]:
 		var t: int = sins.size() - 1
@@ -204,26 +208,29 @@ func test_dice_row_pop() -> void:
 			var frames_up := 0    # frames with a seat's pop showing
 			var off_row := 0      # seat pops that first showed off their dice row
 			var held := {}
+			var words_y: float = -INF   # the bottom of the plate's words' ink (layer pixels)
 			var span: float = float(h.pop_run.get("span", 0.0))
 			for f in int(ceil((span + 0.3) * 60.0)):
 				await _game_step(1 / 60.0)
 				if h.pop_run.is_empty():
 					continue
 				var inv: Transform2D = h.moment_layer.get_global_transform().affine_inverse()
-				var pr: Rect2 = inv * h.panels[t].plate.get_global_rect()
+				words_y = -INF
+				for w in h.panels[t].plate.find_children("*", "Label", true, false):
+					if w.is_visible_in_tree() and w.text != "":
+						words_y = maxf(words_y, (inv * (w.get_global_transform() * h._ink_rect(w))).end.y)
 				var rr: Rect2 = inv * h.panels[t].roll.get_global_rect()
 				var up: Array = h.pop_run.pops.filter(func(p): return str(p.src) == "seat" and is_instance_valid(p.label) and p.label.modulate.a > 0.0)
 				for p in up:
 					frames_up += 1
-					var lr: Rect2 = Rect2(p.label.position, p.label.size * p.label.scale.x)
-					lr.position += p.label.size * (1.0 - p.label.scale.x) / 2.0
-					worst = minf(worst, lr.get_center().y - h._pop_reach(p.label).x * p.label.scale.y - pr.end.y)
+					var lc: Vector2 = h.pop_center(p.label)
+					worst = minf(worst, lc.y - h._pop_reach(p.label).x * p.label.scale.y - words_y)
 					if not held.has(p.label):   # where it first shows: it holds there before it flies
 						held[p.label] = true
-						if not rr.grow(2.0).has_point(lr.get_center()):
+						if not rr.grow(2.0).has_point(lc):
 							off_row += 1
-			check("dice-row pop %s: %d frames up, every seat pop's drawing under P%d's name and score (least room %.1f px), on the row (%d off)" % [tag, frames_up, t + 1, worst, off_row],
-				frames_up > 20 and worst >= -0.5 and off_row == 0)
+			check("dice-row pop %s: %d frames up, every seat pop's drawing under P%d's name and score words (least room %.1f px), on the row (%d off)" % [tag, frames_up, t + 1, worst, off_row],
+				frames_up > 20 and worst >= -0.5 and words_y > -INF and off_row == 0)
 			_game_release()
 	TableScreen.fake_device = ""
 
@@ -626,6 +633,13 @@ func test_put_wrap() -> void:
 				if l.size.y > l.custom_minimum_size.y + 0.5 or l.size.x > l.custom_minimum_size.x + 0.5:
 					tall.append("%s %s, given %s" % [str(l.get_meta("short")), str(l.size.round()), str(l.custom_minimum_size.round())])
 			check("put wrap %s, Sin pick step %d: every ability line the size it was given (%s)" % [dev, st + 1, str(tall)], tall.is_empty())
+		# the table's moments layer (the Sin pick has none): a turn page on screen (part 6: the test joined the file's run
+		# list, where the Sin pick left moment_layer null; with only= it had run after a table page)
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1])
+		tap("ready")
+		await frames()
+		check("put wrap %s: the turn page's moments layer is there" % dev, h.moment_layer != null and is_instance_valid(h.moment_layer))
 		var w := Label.new()
 		w.text = "A long line of words that wraps onto more than one line on any phone in this game."
 		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -634,6 +648,173 @@ func test_put_wrap() -> void:
 		var want: Vector2 = Vector2(300, 200) * h.pt_k
 		check("put wrap %s: a wrapping label put on moment_layer is %s, given %s" % [dev, str(w.size.round()), str(want.round())], w.size.distance_to(want) < 1.0)
 		w.queue_free()
+	TableScreen.fake_device = ""
+
+
+## 0.38.0d part 6 (chat's correction 1 of part 5): the pops are set in THIS TURN's own face, so a pop matches the number
+## it lands in: the pop's font is the score's (cinzel_bold, under the score's line trim), and Digits-Title is not used.
+func test_pop_face() -> void:
+	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1], func(): h.s.seats[3].armed = true)
+	await _rolled()
+	tap("bite")
+	tap("target3")
+	await frames(1)
+	await _game_step(0.1)
+	var pops: Array = h.moment_layer.get_children().filter(func(c): return c is Label and (c.has_meta("pop") or c.has_meta("hit_amount")))
+	# THIS TURN's font is cinzel_bold under its line trim (_tight copies the font file and the weight, no fallbacks)
+	var sf: FontVariation = h.score_label.get_theme_font("font")
+	var faces: Array = pops.map(func(l): return l.get_theme_font("font"))
+	var same: bool = faces.all(func(f): return f is FontVariation and f.base_font == sf.base_font and f.variation_opentype == sf.variation_opentype and f.fallbacks.is_empty())
+	var consts: Dictionary = h.get_script().get_script_constant_map()
+	check("pop face: the pops' font (%s, %s) is THIS TURN's (%s, %s); Digits-Title gone (%s)" % [str(faces[0].base_font.resource_path) if not faces.is_empty() else "none", str(faces[0].variation_opentype) if not faces.is_empty() else "", sf.base_font.resource_path, str(sf.variation_opentype), str(not consts.has("DIGITS_TITLE_FILE"))],
+		pops.size() >= 2 and same and sf.fallbacks.is_empty() and not consts.has("DIGITS_TITLE_FILE"))
+	_game_release()
+	TableScreen.fake_device = ""
+
+
+## The ink of label l in global pixels.
+func _ink_g(l: Label) -> Rect2:
+	return l.get_global_transform() * h._ink_rect(l)
+
+
+## 0.38.0d part 6 (Ben, 2026-12-15: "its also not centered"): every pop starts centered on its source, across and up and
+## down, by the box of its whole number's ink (sign included): on a seat's dice row the row's middle (its dice as drawn),
+## on a token the token's middle, Feast's +70 on its burning die, and a seat's matching pop over its plate's middle
+## across (it stands above the plate by Ben's earlier card). Each pop's first whole frame: its ink's middle within 1 pt
+## of its source's, except where the seat's name and score push a dice-row pop down, which is measured and named.
+func test_pop_center() -> void:
+	var pushed: Array = []
+	for sins in [["gluttony", "lust", "wrath", "pride"], ["gluttony", "wrath", "pride"], ["gluttony", "pride"]]:
+		var t: int = sins.size() - 1
+		for dev in PHONES:
+			await _at(dev, sins)
+			await _mock(0, [6, 5, 4, 2, 1], func(): h.s.seats[t].armed = true)
+			await _rolled()
+			tap("bite")
+			tap("target%d" % t)
+			await frames(1)
+			var tag := "%s %dp" % [dev, sins.size()]
+			var first := {}
+			var hit_x := INF
+			var span: float = float(h.pop_run.get("span", 0.0))
+			for f in int(ceil((span + 0.3) * 60.0)):
+				await _game_step(1 / 60.0)
+				if h.pop_run.is_empty():
+					break
+				for p in h.pop_run.pops:
+					if is_instance_valid(p.label) and p.label.modulate.a >= 0.99 and not first.has(p.label):
+						var dice := Rect2()
+						for c in h.panels[t].roll.get_children():
+							if c is Control and c.visible and c.size.x > 0.0:
+								dice = c.get_global_rect() if dice.size == Vector2.ZERO else dice.merge(c.get_global_rect())
+						first[p.label] = [p.label.text, _ink_g(p.label).get_center(), dice.get_center(), float(p.label.get_meta("pop_push", 0.0))]
+				var hl: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("hit_amount") and int(c.get_meta("hit_amount")) == t)
+				if hit_x == INF and not hl.is_empty() and hl[0].modulate.a >= 0.99:
+					hit_x = _ink_g(hl[0]).get_center().x - h.panels[t].plate.get_global_rect().get_center().x
+			for l in first:
+				var e: Array = first[l]
+				var d: Vector2 = e[1] - e[2]
+				var push: float = e[3]
+				if push > 0.0:
+					pushed.append("%s %s down %.1f pt" % [tag, e[0], push / h.pt_k])
+				check("pop center %s %s on P%d's dice row: its ink's middle %s off the row's (%.1f pt across, %.1f pt down; pushed %.1f pt by the name and score)" % [tag, e[0], t + 1, str(d.round()), d.x / h.pt_k, d.y / h.pt_k, push / h.pt_k],
+					absf(d.x) <= h.pt_k and absf(d.y - push) <= h.pt_k)
+			check("pop center %s: two seat pops seen (%d); P%d's matching pop over its plate's middle (%.1f pt across)" % [tag, first.size(), t + 1, hit_x / h.pt_k], first.size() == 2 and absf(hit_x) <= h.pt_k)
+			_game_release()
+	print("pop center: pushed down by the name and score: %s" % (str(pushed) if not pushed.is_empty() else "none"))
+	# Feast's die (c06) and Buy a die's token (b03), at 4 players on the four phones
+	for dev in PHONES:
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1])
+		await _rolled()
+		tap("feast")
+		tap("confirm")
+		await frames(1)
+		var seen := false
+		for f in 30:
+			await _game_step(1 / 60.0)
+			var up: Array = h.pop_run.get("pops", []).filter(func(p): return is_instance_valid(p.label) and p.label.modulate.a >= 0.99)
+			if not up.is_empty():
+				var gone: Array = h.tray.get_children().filter(func(c): return c.has_meta("gone"))
+				var d: Vector2 = _ink_g(up[0].label).get_center() - (gone[0].get_global_rect().get_center() if not gone.is_empty() else Vector2(INF, INF))
+				check("pop center %s c06 Feast's +70 on its die: %.1f pt across, %.1f pt down" % [dev, d.x / h.pt_k, d.y / h.pt_k], absf(d.x) <= h.pt_k and absf(d.y) <= h.pt_k)
+				seen = true
+				break
+		check("pop center %s c06: the +70 seen whole" % dev, seen)
+		_game_release()
+		await _at(dev, ["wrath", "lust", "gluttony", "pride"])
+		await _mock(0, [4, 5, 1, 2, 2])
+		await _rolled()
+		tap("buy")
+		await frames(1)
+		seen = false
+		for f in 30:
+			await _game_step(1 / 60.0)
+			var up: Array = h.pop_run.get("pops", []).filter(func(p): return is_instance_valid(p.label) and p.label.modulate.a >= 0.99)
+			if not up.is_empty():
+				var d: Vector2 = _ink_g(up[0].label).get_center() - h.btn.buy.get_global_rect().get_center()
+				check("pop center %s b03 Buy a die's −50 on its token: %.1f pt across, %.1f pt down" % [dev, d.x / h.pt_k, d.y / h.pt_k], absf(d.x) <= h.pt_k and absf(d.y) <= h.pt_k)
+				seen = true
+				break
+		check("pop center %s b03: the −50 seen whole" % dev, seen)
+		_game_release()
+	TableScreen.fake_device = ""
+
+
+## 0.38.0d part 6 (Ben's card "Dim the words (Recommended)"): while Buy a die's −50 holds on its token (b03), the token's
+## words dim to POP_TOKEN_DIM, down with the pop's fade-in and back over its flight; the token's frame and state do not
+## change. Back to whole after the flight, after a tap that lands the pops and after a rebuild mid-pop; Reduce Motion
+## dims at once and brings them back when the pop has faded; still, nothing.
+func test_token_dim() -> void:
+	for dev in PHONES:
+		for mode in ["motion", "tap", "rebuild", "reduce"]:
+			await _at(dev, ["wrath", "lust", "gluttony", "pride"])
+			await _mock(0, [4, 5, 1, 2, 2])
+			h.reduce_motion = mode == "reduce"
+			await _rolled()
+			tap("buy")
+			await frames(1)
+			var b: Button = h.btn.buy
+			var lettering: Control = b.get_meta("lettering")
+			var frame0: Color = b.modulate
+			var tag := "%s %s" % [dev, mode]
+			await _game_step(0.02)
+			var early: float = lettering.modulate.a
+			await _game_step(0.2)
+			var held: float = lettering.modulate.a
+			check("token dim %s: the words dim while the −50 holds (%.2f at 0.02 s, %.2f at 0.22 s, want %.2f), the token's frame as it was (%s)" % [tag, early, held, h.POP_TOKEN_DIM, str(b.modulate)],
+				absf(held - h.POP_TOKEN_DIM) < 0.01 and b.modulate == frame0 and (early > h.POP_TOKEN_DIM + 0.05 if mode != "reduce" else absf(early - h.POP_TOKEN_DIM) < 0.01))
+			match mode:
+				"motion", "reduce":
+					await _game_step(h.POP_HOLD_S + h.POP_FLIGHT_S)
+					check("token dim %s: back whole after the pop (%.2f)" % [tag, lettering.modulate.a], is_equal_approx(lettering.modulate.a, 1.0))
+				"tap":
+					var ev := InputEventMouseButton.new()
+					ev.button_index = MOUSE_BUTTON_LEFT
+					ev.pressed = true
+					ev.position = Vector2(5, 5)
+					h._input(ev)
+					check("token dim %s: back whole at the tap (%.2f)" % [tag, lettering.modulate.a], is_equal_approx(lettering.modulate.a, 1.0))
+				"rebuild":
+					h._refresh()
+					await frames(1)
+					var dim: Array = h.find_children("*", "Button", true, false).filter(func(x): return x.has_meta("lettering") and is_instance_valid(x.get_meta("lettering")) and x.get_meta("lettering").modulate.a < 0.999)
+					check("token dim %s: no token dimmed after the rebuild (%s)" % [tag, str(dim.map(func(x): return x.get_meta("key")))], dim.is_empty())
+			_game_release()
+			h.reduce_motion = false
+	# still (headless here): no pop, no dim
+	await _at("iphone", ["wrath", "lust", "gluttony", "pride"])
+	await _mock(0, [4, 5, 1, 2, 2])
+	tap("ready")
+	tap("roll")
+	await frames()
+	tap("buy")
+	await frames()
+	var dimmed: Array = h.find_children("*", "Button", true, false).filter(func(x): return x.has_meta("lettering") and x.get_meta("lettering").modulate.a < 0.999)
+	check("token dim still: nothing dimmed (%d)" % dimmed.size(), dimmed.is_empty())
+	var names: Array = h.get_property_list().map(func(p): return p.name)
+	check("token dim: POP_TOKEN_DIM %.2f and POP_TOKEN_DIM_S %.2f exported" % [h.POP_TOKEN_DIM, h.POP_TOKEN_DIM_S], names.has("POP_TOKEN_DIM") and names.has("POP_TOKEN_DIM_S") and h.POP_TOKEN_DIM == 0.33 and h.POP_TOKEN_DIM_S == 0.15)
 	TableScreen.fake_device = ""
 
 

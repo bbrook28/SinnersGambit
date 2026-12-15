@@ -7,10 +7,11 @@
 ## gluttony, wrath, pride and gluttony, pride), and states=a,b to make only those.
 ## godot --path . --audio-driver Dummy --script res://tools/pop_strips.gd -- device=iphone [out=main_screen/build038d/sweep/pops] [measure=1]
 ##   -> build/<out>/<device>/<state>/NNN.png and <state>/frames.txt (frame, time, THIS TURN, the pops shown)
-##   measure=1 (0.38.0d part 2; part 5): also NNN_bg.png, the same frame with every whole pop hidden (its number, outline
+##   measure=1 (0.38.0d part 2; parts 5 and 6): also NNN_bg.png, the same frame with every whole pop hidden (its number, outline
 ##   and shadow), and measure.txt (frame, kind, words, its box in pixels, the fill's color, the outline's color, the
-##   outline's width a side in pixels); python tools/pop_contrast.py <out dir> then gives each whole pop's fill against
-##   its outline and the outline's outer edge against what is under it
+##   outline's width a side in pixels, and since part 6 its source's middle x and y or "-"); python tools/pop_contrast.py
+##   <out dir> then gives each whole pop's fill against its own outline, the outline's drawn width and how far the drawn
+##   number's middle is from its source's
 ## Needs a window (not --headless): the motion is on there as on a phone.
 extends "res://tools/table_shots.gd"
 
@@ -169,7 +170,23 @@ func _state(state: String) -> void:
 					# label's scale), for tools/pop_contrast.py
 					var gs: float = l.get_global_transform().get_scale().x
 					var ol: float = float(l.get_theme_constant("outline_size")) / h.OUTLINE_SIZE_PER_PX * gs
-					meas.append("%03d %s %s %d %d %d %d %s %s %.2f" % [k, "pop" if l.has_meta("pop") else "plate", l.text, int(r.position.x), int(r.position.y), int(ceil(r.size.x)), int(ceil(r.size.y)), l.get_theme_color("font_color").to_html(false), l.get_theme_color("font_outline_color").to_html(false), ol])
+					# part 6: where its source's middle is (frame pixels), for tools/pop_contrast.py's centering check on the
+					# drawn fill: a pop on its source while it holds (not yet flying; a frame's clock is k * STEP from the
+					# tap, so the last 0.06 s of the hold is left out), the plate's middle across for a matching pop (its
+					# height is the plate rule's, so "-"); "-" in flight
+					var sx := "-"
+					var sy := "-"
+					if l.has_meta("pop"):
+						for p in h.pop_run.get("pops", []):
+							if p.get("label") == l and k * STEP - float(p.at) < h.POP_HOLD_S - 0.06:
+								var c: Vector2 = h._pop_from(p) + Vector2(0.0, float(l.get_meta("pop_push", 0.0)) * h.moment_layer.get_global_transform().get_scale().y)
+								sx = "%.1f" % c.x
+								sy = "%.1f" % c.y
+					else:
+						var i: int = int(l.get_meta("hit_amount"))
+						if i < h.panels.size() and h.panels[i].get("plate") != null and is_instance_valid(h.panels[i].plate):
+							sx = "%.1f" % h.panels[i].plate.get_global_rect().get_center().x
+					meas.append("%03d %s %s %d %d %d %d %s %s %.2f %s %s" % [k, "pop" if l.has_meta("pop") else "plate", l.text, int(r.position.x), int(r.position.y), int(ceil(r.size.x)), int(ceil(r.size.y)), l.get_theme_color("font_color").to_html(false), l.get_theme_color("font_outline_color").to_html(false), ol, sx, sy])
 					l.visible = false
 				await process_frame
 				await process_frame

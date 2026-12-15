@@ -18,7 +18,6 @@ const Version = preload("res://ui/version.gd")
 
 const CINZEL_FILE := preload("res://assets/fonts/Cinzel.ttf")          # titles, names, scores, dice, short button labels
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
-const DIGITS_TITLE_FILE := preload("res://assets/fonts/Digits-Title.ttf")   # 0.38.0d part 5: the pops' digits (the mockup's)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
 const Kit = preload("res://ui/kit.gd")     # the painted kit: the one set of pieces every control, strip, plate and card is drawn from
 const Moments = preload("res://ui/moments.gd")   # Stage 11d3: the moments' drawn light (washes, bands, flares, embers, glows)
@@ -202,12 +201,13 @@ const HOWTO := [
 ## Reduce Motion: the pop fades in and out where it is, with no flight, and THIS TURN changes as it fades.
 ## 0.38.0d part 5 (Ben's card "A: outlined, no backing (Recommended)"; mockup build/main_screen/build038d/pop_look/
 ## pop_style_A.png): every pop (at its source, on a dice row, above a plate, on a token paid with, in flight) is its
-## number alone: the digits in Digits-Title, the sign in Cinzel Bold (the font's fallback), bone for a gain and danger
-## red for a loss, in a thick near-black outline with a soft shadow under it; nothing behind it (the dark puff and the
-## token cover of part 2 are gone). Starting values (posture B), tested by tools/pop_strips.gd measure=1 +
-## tools/pop_contrast.py: the fill against its outline and the outline's outer edge against the 95th percentile of what
-## is under it, each at least 4.5 : 1 on every whole pop; if the edge misses over light art, thicken POP_OUTLINE_PT; if
-## the number reads as heavy or blotted at 1:1, thin it or lower POP_TEXT_PT first.
+## number alone, set in THIS TURN's own face (part 6: Cinzel Bold, digits and sign), bone for a gain and danger red for
+## a loss, in a thick near-black outline with a soft shadow under it; nothing behind it (the dark puff and the token
+## cover of part 2 are gone). It starts centered on its source by its ink (part 6, _pop_place). Starting values (posture
+## B), tested by tools/pop_strips.gd measure=1 + tools/pop_contrast.py: the fill against its own outline at least 4.5 : 1
+## on every whole pop on the four phones (part 6: the outline's edge against the art is not a measure: a near-black edge
+## on dark felt can never pass it, and it says nothing about reading the number), and the outline's drawn width; if the
+## number reads as heavy or blotted at 1:1, thin the outline or lower POP_TEXT_PT first.
 @export_subgroup("Pops")
 @export var POP_HOLD_S := 0.3        # a pop holds at its source this long from its start (its POP_S pop included)
 @export var POP_FLIGHT_S := 0.3      # ... then flies into THIS TURN over this long, easing in
@@ -219,6 +219,13 @@ const HOWTO := [
 @export var POP_SHADOW_DROP_PT := 2.0   # ... moved down this much
 @export var POP_SHADOW_ALPHA := 0.85    # ... black at this strength where it is whole
 @export var POP_TRAIL_N := 7         # embers left behind on its flight
+## 0.38.0d part 6 (Ben's card "Dim the words (Recommended)"): while a pop holds on the token paid with (b03: −50 on Buy a
+## die), the token's words dim to POP_TOKEN_DIM, down with the pop's fade-in (ease-out) and back up over its flight
+## (ease-in), each over POP_TOKEN_DIM_S (the 150 ms motion token); its frame, wood and state do not change. Reduce Motion:
+## at once, back when the pop has faded. Starting value (posture B), judged at 1:1 in the b03 strips on the four phones:
+## if the −50 still reads busy over the words, move toward 0.2; if the token looks gone, toward 0.5.
+@export var POP_TOKEN_DIM := 0.33
+@export var POP_TOKEN_DIM_S := 0.15
 @export var POP_TRAIL_S := 0.25      # ... each fading over this long
 @export_subgroup("Embers")
 @export var BURN_S := 0.32          # a die burns away where it was
@@ -430,7 +437,11 @@ var cinzel: FontVariation     # Cinzel (600): titles, the top bar, the banner, s
 var garamond_bold: FontVariation
 var cinzel_bold: FontVariation   # Cinzel Bold (700): scores, plate scores, dice numbers, the big result number, player names, button labels
 var garamond: FontVariation   # EB Garamond
-var pop_font: FontVariation   # 0.38.0d part 5: the pops' numbers, Digits-Title's digits with Cinzel Bold's signs (its fallback)
+## 0.38.0d part 6 (chat's correction of part 5): the pops' numbers are set in THIS TURN's own face, so a pop matches the
+## number it lands in (Ben's card: "THIS TURN's own digits"). THIS TURN is _cinzel_label(..., true): cinzel_bold, Cinzel
+## at 700 with its own digits and signs (the score bar, _score_bar). Part 5's Digits-Title digits were the mockup's, not
+## THIS TURN's. fix038d_test checks the pop's face is the score's.
+var pop_font: FontVariation
 ## The tallest turn screen each level draws (5 dice each, the final round, Hubris armed, Purgatory's three lines), in
 ## points of that level's width; measured, 0.30.0 fix. A screen gets the largest level whose height holds it.
 const LEVEL_NEED := {"normal": 825.0, "crowded": 717.0, "small": 620.0}
@@ -593,9 +604,7 @@ func _init() -> void:
 	garamond_bold = FontVariation.new()   # Stage 10d2: the Hubris odds' emphasis only (docs/layout-v2.md, type rules)
 	garamond_bold.base_font = GARAMOND_FILE
 	garamond_bold.variation_opentype = {wght: 700}
-	pop_font = FontVariation.new()
-	pop_font.base_font = DIGITS_TITLE_FILE   # digits only: "+" and "−" are drawn from the fallback, on the same baseline
-	pop_font.fallbacks = [cinzel_bold]
+	pop_font = cinzel_bold   # THIS TURN's face (above)
 
 
 func _ready() -> void:
@@ -3689,33 +3698,65 @@ func _pop_label(text: String, col: Color) -> Label:
 	return l
 
 
-## How far pop label l's drawing (its glyphs' ink, the outline and the shadow) reaches up (x) and down (y) from the
-## middle of its box, in its own pixels before its scale (times its scale for the drawn reach). From the glyphs'
-## outlines, so a new font or size needs nothing.
-func _pop_reach(l: Label) -> Vector2:
+## 0.38.0d part 6 (Ben, 2026-12-15: "its also not centered"): every pop starts centered on its source by the box of its
+## whole number's ink, sign included (not by its Label's box, whose line holds the font's ascent and descent: the ink
+## sat 1.6 pt above the box's middle). The ink of label l's glyphs (one line; their outlines, without the pop's outline
+## or shadow) in l's own pixels before its scale, where l lays its line out: Label.get_character_bounds of its first
+## character gives the line's left and top, and the baseline is that top plus the line's ascent (checked on 4.7.2:
+## scratch/build038d/s7/bounds_probe.gd, the bounds' height is the line's). From the outlines, so a new font, size or
+## alignment needs nothing; the outlines are cached by font, size and text.
+var ink_cache := {}
+func _ink_rect(l: Label) -> Rect2:
+	if l.text == "":
+		return Rect2()
+	var f: Font = l.get_theme_font("font")
 	var fs: int = l.get_theme_font_size("font_size")
-	var tl := TextLine.new()
-	tl.add_string(l.text, pop_font, fs)
-	var ts := TextServerManager.get_primary_interface()
-	var y0 := INF
-	var y1 := -INF
-	for g in ts.shaped_text_get_glyphs(tl.get_rid()):
-		var c: Dictionary = ts.font_get_glyph_contours(g.font_rid, g.font_size, g.index)
-		for q in c.get("points", PackedVector3Array()):
-			y0 = minf(y0, q.y + float(g.get("offset", Vector2.ZERO).y))
-			y1 = maxf(y1, q.y + float(g.get("offset", Vector2.ZERO).y))
-	if y0 == INF:
-		push_error("the pops: no outlines for ‘%s’; its reach is its box" % l.text)
-		var hb: float = l.get_minimum_size().y / 2.0
-		return Vector2(hb, hb)
-	var box_h: float = l.get_minimum_size().y
-	var base: float = (box_h - tl.get_size().y) / 2.0 + tl.get_line_ascent()   # the baseline from the box's top
+	var key := "%d|%d|%s" % [f.get_instance_id(), fs, l.text]
+	if not ink_cache.has(key):
+		var tl := TextLine.new()
+		tl.add_string(l.text, f, fs)
+		var ts := TextServerManager.get_primary_interface()
+		var x := 0.0
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for g in ts.shaped_text_get_glyphs(tl.get_rid()):
+			var o: Vector2 = g.get("offset", Vector2.ZERO)
+			var c: Dictionary = ts.font_get_glyph_contours(g.font_rid, g.font_size, g.index)
+			for q in c.get("points", PackedVector3Array()):
+				lo = Vector2(minf(lo.x, x + o.x + q.x), minf(lo.y, o.y + q.y))
+				hi = Vector2(maxf(hi.x, x + o.x + q.x), maxf(hi.y, o.y + q.y))
+			x += float(g.advance)
+		if lo.x == INF:
+			push_error("ink: no outlines for ‘%s’; its ink is its line" % l.text)
+			ink_cache[key] = Rect2(Vector2.ZERO, tl.get_size())
+		else:
+			ink_cache[key] = Rect2(Vector2(lo.x, tl.get_line_ascent() + lo.y), hi - lo)
+	var r: Rect2 = ink_cache[key]
+	return Rect2(l.get_character_bounds(0).position + r.position, r.size)
+
+
+## How far pop label l's drawing (its glyphs' ink, the outline and the shadow) reaches up (x) and down (y) from the
+## middle of its ink (its pivot: _pop_place), in its own pixels before its scale (times its scale for the drawn reach).
+func _pop_reach(l: Label) -> Vector2:
+	var half: float = _ink_rect(l).size.y / 2.0
 	var outline: float = float(l.get_theme_constant("outline_size")) / OUTLINE_SIZE_PER_PX
 	var shadow: float = (POP_OUTLINE_PT + POP_SHADOW_GROW_PT + POP_SHADOW_BLUR_PT) * pt_k
 	var drop: float = POP_SHADOW_DROP_PT * pt_k
-	var up: float = box_h / 2.0 - (base + y0) + maxf(outline, shadow - drop)
-	var down: float = (base + y1) - box_h / 2.0 + maxf(outline, shadow + drop)
-	return Vector2(up, down)
+	return Vector2(half + maxf(outline, shadow - drop), half + maxf(outline, shadow + drop))
+
+
+## Puts pop label l with the middle of its ink at at (its parent's pixels), scaled k about that middle.
+func _pop_place(l: Label, at: Vector2, k: float) -> void:
+	l.size = l.get_minimum_size()
+	var c: Vector2 = _ink_rect(l).get_center()
+	l.pivot_offset = c
+	l.position = at - c
+	l.scale = Vector2(k, k)
+
+
+## Where pop label l's ink is centered now (its parent's pixels).
+func pop_center(l: Label) -> Vector2:
+	return l.position + l.pivot_offset
 
 
 ## Starts the planned pops into score (THIS TURN), which shows from until the first lands.
@@ -3737,7 +3778,7 @@ func _pops_play(score: Label, from: int) -> void:
 		moment_layer.add_child(l)
 		p["label"] = l
 	var span: float = float(pops[-1].at) + POP_HOLD_S + POP_FLIGHT_S + (0.0 if reduce_motion else PUNCH_S)
-	pop_run = {"pops": pops, "from": from, "to": to, "score": score, "gen": page_gen, "span": span, "shown": from, "tick_at": -INF, "drawer": drawer}
+	pop_run = {"pops": pops, "from": from, "to": to, "score": score, "gen": page_gen, "span": span, "shown": from, "tick_at": -INF, "drawer": drawer, "dimmed": {}}
 	pops_played += pops.size()
 	score.set_meta("counting_to", to)
 	var tw := moment_layer.create_tween()
@@ -3769,10 +3810,17 @@ func _pop_from(p: Dictionary) -> Vector2:
 		"seat":
 			var i: int = int(p.ref)
 			if i >= 0 and i < panels.size():
-				for key in ["roll", "plate"]:
-					var n = panels[i].get(key)
-					if n != null and is_instance_valid(n) and n.is_inside_tree() and n.size.x > 0.0:
-						return n.get_global_rect().get_center()
+				# part 6: the middle of the row's dice as drawn (the union of its shown children), not of a single die
+				var row = panels[i].get("roll")
+				if row != null and is_instance_valid(row) and row.is_inside_tree() and row.size.x > 0.0:
+					var u := Rect2()
+					for c in row.get_children():
+						if c is Control and c.visible and c.size.x > 0.0:
+							u = c.get_global_rect() if u.size == Vector2.ZERO else u.merge(c.get_global_rect())
+					return (u if u.size != Vector2.ZERO else row.get_global_rect()).get_center()
+				var pl = panels[i].get("plate")
+				if pl != null and is_instance_valid(pl) and pl.is_inside_tree() and pl.size.x > 0.0:
+					return pl.get_global_rect().get_center()
 		"button":
 			var b = btn.get(str(p.ref))
 			if b != null and is_instance_valid(b) and b.is_inside_tree():
@@ -3790,10 +3838,10 @@ func _pop_from(p: Dictionary) -> Vector2:
 
 
 ## 0.38.0d part 4 (Ben's card "Same rule (Recommended)", as the plate pop's): a pop on a seat's dice row never covers
-## that seat's name and score. The bottom of its name-and-score line (the plate) in the moments layer's pixels, which the
-## pop's whole reach (its ink, outline and shadow: _pop_reach) stays under; -INF for a pop from anywhere else. Since part
-## 5 there is no puff to press: where the reach would cross the line, the number is set lower at its source (on the
-## pictures so far it never has to be: the row's middle is far enough under the line).
+## that seat's name and score. Since part 6 (Ben, 2026-12-15: the rule protects the name-and-score text itself, not the
+## band above the divider) the bottom of the ink of that seat's name and score (the plate's words: _ink_rect) in the
+## moments layer's pixels, which the pop's whole reach (its ink, outline and shadow: _pop_reach) stays under; -INF for a
+## pop from anywhere else. Where a pop centered on the row would cross it, it is set only as far lower as it must be.
 func _pop_top(p: Dictionary) -> float:
 	if str(p.src) != "seat":
 		return -INF
@@ -3801,7 +3849,38 @@ func _pop_top(p: Dictionary) -> float:
 	var pn = panels[i].get("plate") if i >= 0 and i < panels.size() else null
 	if pn == null or not is_instance_valid(pn) or not pn.is_inside_tree() or pn.size.x <= 0.0:
 		return -INF
-	return (moment_layer.get_global_transform().affine_inverse() * pn.get_global_rect()).end.y
+	var inv: Transform2D = moment_layer.get_global_transform().affine_inverse()
+	var bottom := -INF
+	for w in pn.find_children("*", "Label", true, false):
+		if w.is_visible_in_tree() and w.text != "":
+			bottom = maxf(bottom, (inv * (w.get_global_transform() * _ink_rect(w))).end.y)
+	if bottom == -INF:
+		push_error("the pops: seat %d's plate has no words; its pops stay under the whole plate" % (i + 1))
+		return (inv * pn.get_global_rect()).end.y
+	return bottom
+
+
+## Part 6: the words of the token for key (its lettering, not its frame), or null.
+func _token_words(key: String) -> Control:
+	var b = btn.get(key)
+	if b == null or not is_instance_valid(b) or not b.has_meta("lettering"):
+		return null
+	var w = b.get_meta("lettering")
+	return w if w != null and is_instance_valid(w) else null
+
+
+## Part 6: how far a token's words are dimmed u seconds into the pop paid with it (0 not, 1 to POP_TOKEN_DIM): down with
+## its fade-in, easing out; back over its flight, easing in. Reduce Motion: at once while it shows, back when it has faded.
+func _token_dim_at(u: float) -> float:
+	if u < 0.0:
+		return 0.0
+	if reduce_motion:
+		return 1.0 if u < POP_HOLD_S + POP_FLIGHT_S else 0.0
+	if u < POP_HOLD_S:
+		var x: float = clampf(u / POP_TOKEN_DIM_S, 0.0, 1.0)
+		return 1.0 - (1.0 - x) * (1.0 - x)
+	var y: float = clampf((u - POP_HOLD_S) / POP_TOKEN_DIM_S, 0.0, 1.0)
+	return 1.0 - y * y
 
 
 ## The pops at T seconds from their start.
@@ -3818,10 +3897,15 @@ func _pops_pose(T: float) -> void:
 	var punch := 1.0
 	var paying := false
 	var trails: Array = []
+	var dims := {}   # part 6: a token's words -> how far they are dimmed now (0 not, 1 to POP_TOKEN_DIM)
 	for p in pop_run.pops:
 		var l: Label = p.label
 		var u: float = T - float(p.at)
 		var n: int = int(p.n)
+		if str(p.src) == "button":
+			var w: Control = _token_words(str(p.ref))
+			if w != null:
+				dims[w] = maxf(float(dims.get(w, 0.0)), _token_dim_at(u))
 		if reduce_motion:
 			if u >= POP_HOLD_S:
 				shown += n   # THIS TURN takes it as it fades
@@ -3840,8 +3924,12 @@ func _pops_pose(T: float) -> void:
 		var src: Vector2 = inv * _pop_from(p)
 		var top: float = _pop_top(p)
 		if top > -INF:
-			# never over the seat's name and score (its reach at the swell's largest, POP_SCALE)
-			src.y = maxf(src.y, top + _pop_reach(l).x * POP_SCALE)
+			# never over the seat's name and score (its reach at the swell's largest, POP_SCALE); centered on the row
+			# unless that would cross them, and then only as far down as it must (part 6; the push is kept for the tests)
+			l.size = l.get_minimum_size()
+			var low: float = top + _pop_reach(l).x * POP_SCALE
+			l.set_meta("pop_push", maxf(0.0, low - src.y))
+			src.y = maxf(src.y, low)
 		var at: Vector2 = src
 		var a := 1.0
 		var k := 1.0
@@ -3857,11 +3945,11 @@ func _pops_pose(T: float) -> void:
 				at = src.lerp(dst, e)
 				k = lerpf(1.0, 0.75, e)
 				trails.append({"src": src, "dst": dst, "v": v, "after": maxf(0.0, u - land)})
-		l.size = l.get_minimum_size()
-		l.pivot_offset = l.size / 2.0
-		l.position = at - l.size / 2.0
-		l.scale = Vector2(k, k)
+		_pop_place(l, at, k)
 		l.modulate.a = a
+	for w in dims:
+		w.modulate.a = lerpf(1.0, POP_TOKEN_DIM, float(dims[w]))
+		pop_run.dimmed[w] = true
 	var d: Control = pop_run.drawer
 	if is_instance_valid(d):
 		d.trails = trails
@@ -3895,6 +3983,9 @@ func _pops_end(gen: int, buzz := true) -> void:
 	for p in run.pops:
 		if is_instance_valid(p.label):
 			p.label.queue_free()
+	for w in run.get("dimmed", {}):
+		if is_instance_valid(w):
+			w.modulate.a = 1.0   # part 6: a token's words come back whole however the pops end (landed, a tap, a rebuild)
 	if is_instance_valid(run.drawer):
 		run.drawer.queue_free()
 	if buzz:
@@ -8861,6 +8952,7 @@ func _token(key: String, name: String, sub: String, state: String, then: Callabl
 	v.add_theme_constant_override("separation", px(2))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
+	b.set_meta("lettering", v)   # 0.38.0d part 6: the words a pop paid with this token dims (_token_dim_at)
 	var n := _cinzel_label(name, 13, name_col, true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -13580,19 +13672,17 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 			# laid out: a plate drawn again when a roll lands (_reveal_now) has no size on its first frame (Stage 11d3c)
 			var inv: Transform2D = moment_layer.get_global_transform().affine_inverse()
 			var g: Rect2 = inv * plate_n.get_global_rect()
+			# 0.38.0d part 6: centered across the plate by its ink, sign included (_pop_place)
 			amount.size = amount.get_minimum_size()
 			var reach: float = _pop_reach(amount).y * MOMENT_PUNCH_SCALE   # its drawing's reach down, at the punch's largest
-			home["x"] = g.get_center().x - amount.size.x / 2.0
-			home["y"] = g.position.y - reach - amount.size.y / 2.0
+			home["x"] = g.get_center().x
+			home["y"] = g.position.y - reach
 		if not home.is_empty():
 			# Stage 12c: the change pops in at HIT_FLOAT_AT (the moment's punch), a beat after the glow, then floats up
 			var tf: float = T - HIT_FLOAT_AT
 			var rise: float = 0.0 if reduce_motion or tf < 0.0 else minf(1.0, tf / HIT_FLOAT_S) * HIT_RISE_PT * pt_k
-			amount.position = Vector2(home.x, home.y - rise)
 			amount.modulate.a = 0.0 if tf < 0.0 else (1.0 if tf < 0.55 * HIT_FLOAT_S / 0.9 else maxf(0.0, 1.0 - (tf - 0.55 * HIT_FLOAT_S / 0.9) / (0.4 * HIT_FLOAT_S / 0.9)))
-			amount.pivot_offset = amount.size / 2.0
-			var pk: float = _punch_at(T, HIT_FLOAT_AT)
-			amount.scale = Vector2(pk, pk)
+			_pop_place(amount, Vector2(home.x, home.y - rise), _punch_at(T, HIT_FLOAT_AT))
 		var st: Control = strip_ref.get_ref()
 		if st != null:
 			st.modulate.a = clampf((T - HIT_STRIP_AT) / 0.15, 0.0, 1.0)
