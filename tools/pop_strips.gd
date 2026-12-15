@@ -12,7 +12,10 @@
 ##   outline's width a side in pixels, since part 6 its source's middle x and y or "-", since part 7 a matching pop's
 ##   plate top (its seat panel's drawn rim) or "-" and the label's scale in the frame); python tools/pop_contrast.py
 ##   <out dir> then gives each whole pop's fill against its own outline, the outline's drawn width and how far the drawn
-##   number's middle is from its source's
+##   number's middle is from its source's. Part 8: measure.txt's last column is the pop's own time since it started ("-" for a plate
+##   pop), and frames.txt gives the pops' clock and each pop's phase (waiting, hold, flight, punch, landed) per frame:
+##   "holding" is read from that clock, and every tween is held from the tap on (_hold_all), so a slow device's frames
+##   no longer let the pops run ahead of the strip
 ## Needs a window (not --headless): the motion is on there as on a phone.
 extends "res://tools/table_shots.gd"
 
@@ -98,6 +101,24 @@ func _step(dt: float) -> void:
 	await process_frame
 
 
+## 0.38.0d part 8: holds every tween the tree is running, without stepping it. A tween a tap starts (the pops' own,
+## pop_tween) is not held until _step first sees it, so before part 8 it ran on the window's real clock through the
+## frame loop's first awaits: the slower the device's frames, the further it got (iphone15_max's c36 strip started
+## 0.15 s in and its +20 left its source at frame 002). Called after every tap and before every await of the strip.
+func _hold_all() -> void:
+	for tw in get_processed_tweens():
+		if tw.is_valid() and tw.is_running():
+			tw.pause()
+			held_tw[tw] = true
+
+
+## The pops' own clock now (seconds since they started, at their speed), from pop_tween: -1 if none.
+func _pop_clock() -> float:
+	if h.pop_tween == null or not h.pop_tween.is_valid():
+		return -1.0
+	return h.pop_tween.get_total_elapsed_time() * float(h.pop_tween.get_meta("speed", 1.0))
+
+
 ## Runs the clock on for seconds (the roll's reveal, the turn start), in steps.
 func _run(seconds: float) -> void:
 	for i in int(ceil(seconds / STEP)):
@@ -139,6 +160,7 @@ func _state(state: String) -> void:
 		tap("confirm")
 	elif head == "b03":
 		tap("buy")
+	_hold_all()
 	if failed:
 		return
 	var span: float = float(h.pop_run.get("span", 0.0))
@@ -156,12 +178,18 @@ func _state(state: String) -> void:
 		if state.ends_with("_tap") and is_equal_approx(k * STEP, 0.4):
 			h.pops_land()   # as _input does on a tap
 			lines.append("tap at %.2f s: pops_land()" % (k * STEP))
+		_hold_all()
 		await process_frame
 		await process_frame
 		var img := vp.get_texture().get_image()
 		img.save_png(ProjectSettings.globalize_path("%s/%03d.png" % [path, k]))
 		var pops: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("pop") and c.modulate.a > 0.0).map(func(l): return "%s@%.2f" % [l.text, l.modulate.a])
-		lines.append("%03d %.2f s THIS TURN %s scale %.3f pops %s" % [k, k * STEP, h.score_label.text, h.score_label.scale.x, str(pops)])
+		var clock := _pop_clock()
+		# part 8: each pop's own phase from the pops' clock (hold, flight, punch, landed), not from k * STEP
+		var phases: Array = []
+		for p in h.pop_run.get("pops", []):
+			phases.append("%s:%s" % [p.label.text if is_instance_valid(p.get("label")) else "?", _phase(clock - float(p.at))])
+		lines.append("%03d %.2f s clock %.3f THIS TURN %s scale %.3f pops %s phases %s" % [k, k * STEP, clock, h.score_label.text, h.score_label.scale.x, str(pops), " ".join(phases)])
 		if measure:
 			var whole: Array = h.moment_layer.get_children().filter(func(c): return c is Label and (c.has_meta("pop") or c.has_meta("hit_amount")) and c.visible and c.modulate.a > 0.99)
 			if not whole.is_empty():
@@ -175,12 +203,16 @@ func _state(state: String) -> void:
 					# drawn fill: a pop on its source while it holds (not yet flying; a frame's clock is k * STEP from the
 					# tap, so the last 0.06 s of the hold is left out), the plate's middle across for a matching pop (its
 					# height is the plate rule's, so "-"); "-" in flight
+					var phase := "-"   # part 8: the pop's own time since it started, from the pops' clock
 					var sx := "-"
 					var sy := "-"
 					var ptop := "-"   # part 7: a matching pop's plate top, its seat panel's drawn rim (frame pixels), for pop_contrast.py
 					if l.has_meta("pop"):
 						for p in h.pop_run.get("pops", []):
-							if p.get("label") == l and k * STEP - float(p.at) < h.POP_HOLD_S - 0.06:
+							if p.get("label") != l:
+								continue
+							phase = "%.3f" % (clock - float(p.at))
+							if clock - float(p.at) < h.POP_HOLD_S - 0.0005:   # holding on its source, by its own clock
 								var c: Vector2 = h._pop_from(p) + Vector2(0.0, float(l.get_meta("pop_push", 0.0)) * h.moment_layer.get_global_transform().get_scale().y)
 								sx = "%.1f" % c.x
 								sy = "%.1f" % c.y
@@ -191,13 +223,15 @@ func _state(state: String) -> void:
 							var rim_n = h.panels[i].get("seat_panel")
 							if rim_n != null and is_instance_valid(rim_n):
 								ptop = "%.1f" % rim_n.get_global_rect().position.y
-					meas.append("%03d %s %s %d %d %d %d %s %s %.2f %s %s %s %.4f" % [k, "pop" if l.has_meta("pop") else "plate", l.text, int(r.position.x), int(r.position.y), int(ceil(r.size.x)), int(ceil(r.size.y)), l.get_theme_color("font_color").to_html(false), l.get_theme_color("font_outline_color").to_html(false), ol, sx, sy, ptop, gs])
+					meas.append("%03d %s %s %d %d %d %d %s %s %.2f %s %s %s %.4f %s" % [k, "pop" if l.has_meta("pop") else "plate", l.text, int(r.position.x), int(r.position.y), int(ceil(r.size.x)), int(ceil(r.size.y)), l.get_theme_color("font_color").to_html(false), l.get_theme_color("font_outline_color").to_html(false), ol, sx, sy, ptop, gs, phase])
 					l.visible = false
+				_hold_all()
 				await process_frame
 				await process_frame
 				vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("%s/%03d_bg.png" % [path, k]))
 				for l in whole:
-					l.visible = true
+					if is_instance_valid(l):   # part 8: a pop can be freed while its _bg twin is drawn (c36_tap)
+						l.visible = true
 		await _step(STEP)
 	var fa := FileAccess.open(ProjectSettings.globalize_path(path + "/frames.txt"), FileAccess.WRITE)
 	fa.store_string("\n".join(lines) + "\n")
@@ -209,3 +243,16 @@ func _state(state: String) -> void:
 		if tw != null and tw.is_valid():
 			tw.play()
 	held_tw.clear()
+
+
+## A pop's phase from its own time t since it started (hold, flight, punch, landed), for frames.txt.
+func _phase(t: float) -> String:
+	if t < 0.0:
+		return "waiting"
+	if t < h.POP_HOLD_S:
+		return "hold"
+	if t < h.POP_HOLD_S + h.POP_FLIGHT_S:
+		return "flight"
+	if not h.reduce_motion and t < h.POP_HOLD_S + h.POP_FLIGHT_S + h.PUNCH_S:
+		return "punch"
+	return "landed"
