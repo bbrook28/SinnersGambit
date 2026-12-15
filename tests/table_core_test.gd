@@ -718,8 +718,11 @@ func test_abilities() -> void:
 	check("the strip under the target says what the Aura did (%s)" % seat_text(0), seat_text(0).contains("Slowed") and h.s.seats[0].lethargic)
 	# Stage 11h part 3 (Ben's card "Name it (Rec.)"): the result line names Aura's own gain, as the card says ("You gain 10")
 	# Stage 12h (Ben's card after 12g): no "It cost 30." here, so the hint keeps to two lines in its strip
-	check("the result line names the gain, then what Superiority took, without the cost (%s)" % h.flash_line,
-		h.flash_line == "Player 1’s next roll: one die rolled twice, the lower kept. You gain 10. Superiority took 20 from you.")
+	# 0.38.0d (c82, D3): Aura's one wording is longer, so the hint's two lines drop Superiority's clause (its rank, Stage
+	# 12h); the ledger keeps Superiority's own row (0.38.0c F3) and its −20 pops on Pride's seat
+	check("the result line names the gain, without the cost; Superiority's clause gives way to keep two lines, its ledger row stays (%s; %s)" % [h.flash_line, str(h.turn_steps.map(func(r): return r[0]))],
+		h.flash_line == "Player 1 is slowed: on their next roll, one die rolls twice and keeps the lower. You gain 10."
+		and h.turn_steps.any(func(r): return str(r[0]) == h.SUPERIORITY_ROW))
 	check("... and it takes two lines in the hint’s strip (%d)" % h.title.get_line_count(), h.title.get_line_count() <= 2)
 	h._clear_flash()
 	h._refresh()

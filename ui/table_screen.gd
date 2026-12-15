@@ -2581,7 +2581,7 @@ func _step() -> void:
 			# 0.38.0c fix round (F3): the turn player's own use keeps its row at 0, and Superiority's loss is a row of its own
 			var sup: int = int(r.get("superiority_lost", 0)) if by == s.turn else 0
 			var change: int = s.seats[s.turn].points - pts[s.turn] + sup
-			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), change, ("%s: " % name_to(by, true) if by != s.turn else "") + result_line(r, kk), by == s.turn, step_parts(r, kk, by, change, cost_paid))
+			_turn_step(SHORT.get(kk, Sins.ability_name(act.key)), change, ("%s: " % name_to(by, true) if by != s.turn else "") + result_line(r, kk) + tribute_words(r), by == s.turn, step_parts(r, kk, by, change, cost_paid))
 			_superiority_step(sup, int(r.get("target", -1)))
 			event += _log_refused(by, copy_refused, pts[by])
 			var tri: Dictionary = r.get("tribute", {})
@@ -2774,7 +2774,8 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 			out = "%s stole %d from %s." % [you.capitalize(), r.stolen, t]   # 0.38.0c: who stole ("Stole 20 from ..." had no subject)
 		"aura":
 			# Stage 11h part 3 (Ben's card "Name it (Rec.)"): its own gain named, as the card says ("You gain 10")
-			out = "%s next roll: one die rolled twice, the lower kept. %s %d." % [tp, (you + " gains") if cpu else "You gain", int(r.gross)]
+			# 0.38.0d (c82, D3): one wording with the Sin pick's line
+			out = "%s is slowed: on their next roll, one die rolls twice and keeps the lower. %s %d." % [name_to(int(r.target), true), (you + " gains") if cpu else "You gain", int(r.gross)]
 		"drip":
 			out = "%d more." % r.gain
 	if whole:   # the whole line (the ledger's step); the hint's is put together by paid_line from line_parts
@@ -2917,6 +2918,15 @@ func _build_view() -> void:
 
 
 # ---- the seats' words
+
+## 0.38.0d (c24): what Tribute paid on this use, for the ledger card's line under its row: " Player 2 gained 10 from
+## Tribute. It cost you nothing." ("" for none). Tribute is not taken from the player, so it has no row of its own.
+func tribute_words(r: Dictionary) -> String:
+	var t: Dictionary = r.get("tribute", {})
+	if t.is_empty() or int(t.get("gain", 0)) <= 0:
+		return ""
+	return " %s gained %d from Tribute. It cost you nothing." % [name_to(int(t.seat), true), int(t.gain)]
+
 
 ## A seat's standing words beside its dice: Armed, Slowed (Lethargic Aura), a die taken, the winner.
 func _status(i: int) -> String:
@@ -8589,7 +8599,8 @@ func _tokens() -> bool:
 			# in Purgatory a token that cannot be used says so, not its cost (Stage 11a, carried from 10d3: it read "Feast
 			# FREE", switched off; "Purgatory" since 11h, PURG_SUB); Glance, which works there (Rules.PURGATORY_OK), keeps its line, also when another
 			# reason blocks it (no one has rolled, used this turn): Purgatory is not why
-			var sub: String = _cost_words(key)
+			# 0.38.0d (d24): a used ability's token says Used (a free Bite went back to "20 points" once used)
+			var sub: String = "Used" if p.used.has(key) else _cost_words(key)
 			var tok := _token(key, short, sub, "off" if why != "" else "on", _on_ability.bind(key, s.turn), words, "%s: %s" % [name, detail])
 			slots.append(tok)
 			_cost_change(key, tok)
@@ -10558,7 +10569,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"drip":
 			return "Rolls under %d gain %d more." % [int(cfg.drip_under), int(cfg.drip_gain)]
 		"aura":
-			return "A player’s die rolls twice, keeps the lower."
+			return "Slow a player: on their next roll, one die rolls twice and keeps the lower."
 	push_error("pick_short: no short line for %s" % key)   # loud: a new ability needs its line
 	return ""
 
