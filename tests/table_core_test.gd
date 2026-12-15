@@ -54,9 +54,9 @@ func test_howto() -> void:
 	check("How to play opens its own page from setup: the first rule, Next and Done (%s)" % h.rules_words.text, h.rules_page.visible and h.rules_words.text == h.HOWTO[0] and can_tap("rules_next") and can_tap("rules_done") and not can_tap("deal"))
 	tap("rules_done")
 	check("Done goes back to setup", can_tap("setup_rules") and can_tap("deal") and not h.rules_page.visible)
-	var all := " ".join(h.HOWTO)
+	var all := " ".join(h.HOWTO).replace("\u00a0", " ")   # 0.38.0d (D5): the card keeps number groups together with U+00A0
 	check("the card is at most eight lines", h.HOWTO.size() <= 8)
-	var facts := ["1000", "40, 50 or 60", "Purgatory", "one die showing 1, 2 or 3", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "One ability a turn"]
+	var facts := ["1000", "40, 50 or 60", "Purgatory", "roll at least one 1, 2 or 3", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "Use one ability a turn"]
 	var missing := []
 	for f in facts:
 		if not all.contains(f):
@@ -349,7 +349,7 @@ func test_purgatory() -> void:
 	await screen([1, 2, 3,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  3, 4, 5])
 	tap("ready")
 	tap("roll")
-	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and h.text.get_theme_color("font_color") == Kit.ink("plate") and h.title.text == "You fell into Purgatory. Next turn, roll one 1,\u00a02\u00a0or\u00a03 to get out."
+	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and h.text.get_theme_color("font_color") == Kit.ink("plate") and h.title.text == "You fell into Purgatory. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out."
 		and str(h.btn.sin0.get_meta("state")).ends_with("purgatory") and h.tray.get_children().filter(func(d): return d.has_meta("ringed")).size() == 3)
 	check("in Purgatory the only button is End turn; the abilities say No abilities in Purgatory", can_tap("pass") and acts() == 1 and words("strike") == "Vengeful Strike · No abilities in Purgatory" and words("buy") == "Buy a die · No buying in Purgatory")
 	tap("pass")
@@ -359,9 +359,9 @@ func test_purgatory() -> void:
 		tap("pass")
 	check("the handover says they are in Purgatory", shown().contains("in Purgatory"))
 	tap("ready")
-	check("the roll screen says how to get out, and the button is Roll to escape", h.title.text == "Roll at least one 1, 2 or 3 to get out." and h.btn.roll.text == "Roll to escape")
+	check("the roll screen says how to get out, and the button is Roll to escape", h.title.text == "Roll at least one 1,\u00a02\u00a0or\u00a03 to get out." and h.btn.roll.text == "Roll to escape")
 	tap("roll")
-	check("no low die: stays in, scores nothing, and says why (%s)" % gold(), h.title.text == "You’re still in Purgatory. Next turn, roll one 1,\u00a02\u00a0or\u00a03 to get out." and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and acts() == 1 and can_tap("pass"))
+	check("no low die: stays in, scores nothing, and says why (%s)" % gold(), h.title.text == "You’re still in Purgatory. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out." and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and acts() == 1 and can_tap("pass"))
 	tap("pass")
 	tap("ready")
 	check("Purgatory shows on other players’ turns: In Purgatory under the window, the plate dark red (%s)" % seat_text(0), seat_text(0).contains("In Purgatory") and h.btn.sin0.get_meta("state") == "purgatory")
@@ -402,8 +402,8 @@ func test_win() -> void:
 	h._refresh()
 	tap("ready")
 	tap("roll")
-	check("1000 is no win on the spot (0.25.0): the gold banner FINAL ROUND · BEAT 1000, and the turn goes on (%s / %s)" % [h.final_label.text, h.title.text],
-		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_label.text.ends_with("BEAT 1000") and h.final_label.text.begins_with("FINAL") and h.title.text == "Final round: Strike costs nothing this turn." and h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
+	check("1000 is no win on the spot (0.25.0): the gold banner FINAL ROUND · YOU LEAD on the leader’s own turn (0.38.0d D18), and the turn goes on (%s / %s)" % [h.final_label.text, h.title.text],
+		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_label.text.ends_with("YOU LEAD") and h.final_label.text.begins_with("FINAL") and h.title.text == "Final round: Strike is free." and h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
 	h._refresh()
 	check("Stage 10b4, quick win 3: the cost line is said once; the next redraw says the hint again (%s)" % h.title.text, h.title.text == "You hold the score to beat.")
 	tap("pass")
@@ -564,7 +564,7 @@ func test_abilities() -> void:
 		and h.btn.settle.text == "Score the roll" and h.panels[1].points.text == "0" and _score_text() == "0")
 	tap("whisper")
 	check("Whisper asks only whose die: the windows of players who have rolled, each badge the swap it makes (%s)" % words("target0"), can_tap("target0") and not h.btn.has("target2")
-		and words("target0") == "+60: your 1 for 6" and row_words(0) == "+60: your 1 for 6" and row_words(2) == "No roll yet")
+		and words("target0") == "+60: your 1 for 6" and row_words(0) == "Swaps your 1 for their 6: +60" and row_words(2) == "No roll yet")
 	tap("target0")
 	check("swapped, then scored: 100 and no Purgatory, nothing paid", h.panels[1].points.text == "100" and h.event.contains("swapped a 1 for their 6") and not h.event.contains("cost") and can_tap("pass") and h.title.text.contains("You swapped your 1 for Player 1’s 6."))
 
@@ -581,7 +581,7 @@ func test_abilities() -> void:
 	tap("roll")
 	check("with 100 points the row says the swap costs 50 (%s)" % words("whisper"), can_tap("whisper") and words("whisper") == "Whisper of Desire · −50: your lowest for a higher die")
 	tap("whisper")
-	check("armed on a falling roll: the badge and the row say -50, the hint says it costs 50 (%s / %s)" % [words("target0"), h.title.text], can_tap("target0") and words("target0") == "−50: your 1 for 6" and row_words(0) == "−50: your 1 for 6"
+	check("armed on a falling roll: the badge and the row say -50, the hint says it costs 50 (%s / %s)" % [words("target0"), h.title.text], can_tap("target0") and words("target0") == "−50: your 1 for 6" and row_words(0) == "Swaps your 1 for their 6: −50"
 		and h.title.text == "Tap a player: your lowest die for their highest. On a falling roll it costs 50.")
 	tap("target0")
 	check("swapped and saved: 6, 2, 3 scores 60, 50 paid: 110, no Purgatory (%s / %s)" % [h.panels[1].points.text, h.event], h.panels[1].points.text == "110" and not h.s.seats[1].purgatory
@@ -600,7 +600,7 @@ func test_abilities() -> void:
 	tap("ready")
 	tap("roll")
 	tap("whisper")
-	check("a swap that won’t save the roll: its badge says -50, still falls (%s / %s)" % [words("target0"), row_words(0)], can_tap("target0") and words("target0") == "−50, still falls" and row_words(0) == "−50, still falls")
+	check("a swap that won’t save the roll: its badge says -50, still falls (%s / %s)" % [words("target0"), row_words(0)], can_tap("target0") and words("target0") == "−50, still falls" and row_words(0) == "Costs 50, still falls")
 	tap("target0")
 	check("still allowed: 50 paid and the roll falls (%s, Purgatory %s)" % [h.panels[1].points.text, str(h.s.seats[1].purgatory)], h.panels[1].points.text == "50" and h.s.seats[1].purgatory)
 
@@ -645,7 +645,7 @@ func test_abilities() -> void:
 	tap("roll")
 	check("the Feast row says what it does: the lowest scoring die, the 4, goes (%s)" % words("feast"), words("feast") == "Feast · +70, your 4 leaves the game")
 	tap("feast")
-	check("armed: the bottom button confirms Feast with what it does, the row says Armed, and a Cancel beside it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +70" and words("feast") == "Feast · Armed" and h.title.text == "Give up your 4 and gain 70." and can_tap("back") and not can_tap("pass"))
+	check("armed: the bottom button confirms Feast with what it does, the row says Armed, and a Cancel beside it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Lose the 4, +70" and words("feast") == "Feast · Armed" and h.title.text == "Give up your 4 and gain 70." and can_tap("back") and not can_tap("pass"))
 	tap("confirm")
 	check("Feast is used for this turn: its row says used this turn", not can_tap("feast") and words("feast") == "Feast · Used this turn")
 	check("the 4 left the game for 70: not in the pot (%s)" % h.event, h.panels[0].points.text == "170" and h.s.seats[0].dice == 2 and h.s.seats[0].last_roll == [6, 1] and h.event.contains("a 4 left the game for 70 points") and h.s.supply == 6 and h.s.gone == 1 and h.pot_label.text == "6")
@@ -690,7 +690,7 @@ func test_abilities() -> void:
 	tap("bite")
 	check("armed: every other window is a target with what the Bite does there; the row says Cancel; the turn waits (%s)" % words("target1"), can_tap("target1") and can_tap("target2") and can_tap("target3")
 		and not h.btn.has("target0") and can_tap("back") and words("bite") == "Voracious Bite · Armed" and words("target1") == "You 0, P2\u00a0−20"
-		and h.title.text == "Tap a player to take 20, plus a fifth of their lead (50 at most)." and not h.btn.has("pass"))
+		and h.title.text == "Tap a player to steal 20, plus a fifth of their lead (50\u00a0at\u00a0most)." and not h.btn.has("pass"))
 	tap("target1")
 	check("Voracious Bite: 20 paid, 20 stolen", h.panels[0].points.text == "520" and h.panels[1].points.text == "80" and h.event.contains("used Voracious Bite on Player 2: stole 20"))
 	check("once a turn: the row says used this turn; the change is on Player 2’s window and the line says what it cost (%s)" % h.flash_line, not can_tap("bite") and words("bite") == "Voracious Bite · Used this turn"
@@ -703,7 +703,7 @@ func test_abilities() -> void:
 	tap("ready")
 	tap("roll")
 	tap("superiority")
-	check("armed: the bottom button confirms Superiority with its cost (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Superiority: −40" and words("superiority") == "Superiority · Armed" and h.title.text == "The first player to target you loses 20.")
+	check("armed: the bottom button confirms Superiority with its cost (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Superiority: −40" and words("superiority") == "Superiority · Armed" and h.title.text == "The first player who uses an ability on you loses 20.")
 	tap("confirm")
 	check("Superiority: 40 paid (%s)" % seat_text(0), h.panels[0].points.text == "480" and h.s.seats[0].armed)
 	tap("pass")
@@ -802,7 +802,7 @@ func test_abilities() -> void:
 		and words("target1") == "Borrow a die" and row_words(1) == "Lends you a die" and h.title.text == "Tap a player: they lend you a die for your next turn." and not h.btn.has("pass"))
 	tap("target2")
 	check("Charm: 30 paid, Player 3 lends Lust a die for her next turn (%s / %s)" % [h.event, h.flash_line], h.panels[0].points.text == str(240 - 30) and h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2
-		and h.event.contains("used Charm on Player 3, who lends a die for their next turn.") and h.flash_line == "Player 3 lends you a die for your next turn. It cost you 30." and can_tap("pass"))
+		and h.event.contains("used Charm on Player 3, who lends a die for their next turn.") and h.flash_line == "Player 3 lent you a die for your next turn. It cost you 30." and can_tap("pass"))
 	check("once a turn: Charm’s token says used this turn", not can_tap("charm") and words("charm") == "Charm · Used this turn")
 	tap("pass")
 	turns(3)
@@ -1144,7 +1144,7 @@ func test_layout(height: int) -> void:
 	await at("Spark out of turn")
 	# Stage 10d: two players are open to it, so it arms; the target card's rows say it
 	check("at %d Spark on another’s turn: no you or their, Wrath’s loss to the armed Pride on its row, no +0 (%s / %s)" % [height, row_words(1), row_words(3)],
-		row_words(1) == "Reroll 6" and row_words(3) == "Superiority: Wrath loses 20 too")
+		row_words(1) == "Rerolls their 6" and row_words(3) == "Costs Wrath 20 too (Superiority)")
 	# the result on the window and the confirm card
 	await screen([4, 1, 1,  6, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], height)
 	give(0, 360)
@@ -1523,7 +1523,7 @@ func test_menus() -> void:
 	check("a tap outside the Menu leaves it up", h.game_menu.visible)
 	tap("menu_restart")
 	check("Restart asks first, and says where the log stays in the menu’s own words, Last match (%s)" % h.confirm_text.text, h.confirm_card.is_visible_in_tree() and can_tap("confirm_yes") and can_tap("confirm_no") and h.confirm_title.text == "Restart the match?"
-		and h.confirm_text.text.ends_with("Its log stays under Last\u00a0match until the next match’s first roll.") and not h.confirm_text.text.contains("Last match log"))
+		and h.confirm_text.text.ends_with("Its log stays under LAST\u00a0MATCH on the main menu until the next match’s first roll.") and not h.confirm_text.text.contains("Last match log"))
 	tap("confirm_no")
 	check("Cancel keeps the match as it was", h.log.lines() == [line] and h.game_menu.visible and h.s.seats[0].points == 90)
 	tap("menu_restart")

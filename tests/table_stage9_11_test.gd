@@ -359,7 +359,7 @@ func test_stage10d1() -> void:
 		and can_tap("back") and fc.is_ancestor_of(h.btn.back))
 	var w1: String = rows[0].words if rows.size() > 0 else ""
 	var w2: String = rows[1].words if rows.size() > 1 else ""
-	check("10d target: each row says what it would do; Pride’s says what Superiority takes (%s / %s)" % [w1, w2], w1 == "Superiority: you lose 20 too" and w2 == "Lose 50 or lend a die")
+	check("10d target: each row says what it would do; Pride’s says what Superiority takes (%s / %s)" % [w1, w2], w1 == "Costs you 20 too (Superiority)" and w2 == "Costs them 50 or lends you a die")
 	check("10d target: PICK on each row and the windows still tap (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))),
 		can_tap("pick1") and can_tap("pick2") and can_tap("pick3") and can_tap("target1") and can_tap("target2") and can_tap("target3"))
 	var boxes := []
@@ -483,7 +483,7 @@ func test_stage10d1() -> void:
 	check("10d hubris: armed, its card is on the felt with ten marks, %d filled for %d%% (%s)" % [n, pc, str(h.felt_marks.filled if h.felt_marks != null else -1)],
 		fc != null and fc.get_meta("felt_card") == "hubris" and h.felt_marks != null and h.felt_marks.count == 10 and h.felt_marks.filled == n)
 	check("10d hubris: the words (%s)" % " | ".join(h.felt_words),
-		h.felt_words == ["HUBRIS", "BEAT 90", "(Player 4’s last roll) with your 3 dice.", "About %d in 10: the roll scores 80 more." % n, "About %d in 10: it scores 0." % (10 - n)])   # Stage 12f: BEAT n on its own line
+		h.felt_words == ["HUBRIS", "BEAT 90", "Roll your 3 dice to beat Player 4’s last roll.", "About %d in 10: the roll scores 80 more." % n, "About %d in 10: it scores 0." % (10 - n)])   # Stage 12f: BEAT n on its own line
 	check("10d hubris words at the ends: under 1 and over 9 in 10 (%s / %s)" % [str(h.odds_words(3)), str(h.odds_words(97))],
 		h.odds_words(3) == ["Under 1 in 10", "Over 9 in 10"] and h.odds_words(97) == ["Over 9 in 10", "Under 1 in 10"] and h.odds_words(40) == ["About 4 in 10", "About 6 in 10"])
 	tap("back")   # Stage 12f: Cancel is on the card
@@ -807,7 +807,7 @@ func test_stage10d2_win() -> void:
 	var head_end: float = snappedf(score_head[0].get_global_rect().end.x, 0.5) if score_head.size() == 1 else -1.0
 	var texts: Array = _texts_deep(h.page)
 	check("0.38.0c row 20: SCORE is a column, its four right edges and its header's at one x (%s, head %.1f), the key under the table" % [str(score_ends), head_end],
-		score_ends.size() == 4 and score_ends.all(func(x): return x == head_end) and texts.has(h.WIN_KEY))
+		score_ends.size() == 4 and score_ends.all(func(x): return x == head_end) and texts.map(func(t): return str(t).replace("\u00a0", " ").replace("\n", " ")).has(h.WIN_KEY))   # 0.38.0d (D12): a sentence, wrapped by hand
 	var lost0: Label = cells.filter(func(c): return c.get_parent().get_parent() == rows[0] and c.get_meta("win_cell") == "LOST")[0]
 	check("10d2 win: a loss reads −30 in danger red (%s)" % lost0.text, lost0.text == "−30" and lost0.get_theme_color("font_color").is_equal_approx(h.DANGER))
 	# Stage 10d3: nothing taken reads 0, as nothing lost does (it read +0 beside LOST's 0)
@@ -1211,7 +1211,7 @@ func test_stage11d1_fall() -> void:
 	tap("roll")
 	check("11d1 fall: 3 of 4 dice on 1 to 3 is Purgatory: PURGATORY, no score, only End turn (%s / %s)" % [gold(), h.title.text], h.s.seats[0].purgatory and h.banner != null and h.banner.text == "PURGATORY"
 		and h.s.seats[0].points == 0 and can_tap("pass") and acts() == 1)
-	check("11d1 fall: the hint says the fall (%s)" % h.title.text, h.title.text == "You fell into Purgatory. Next turn, roll one 1,\u00a02\u00a0or\u00a03 to get out.")
+	check("11d1 fall: the hint says the fall (%s)" % h.title.text, h.title.text == "You fell into Purgatory. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out.")
 	check("11d1 fall: the roll’s words say 3 of your 4 dice (%s)" % h.roll_note(h.last_r), h.roll_note(h.last_r) == "You rolled 1, 2, 3, 6. 3 of your 4 dice show 1, 2 or 3: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out.")
 	check("11d1 fall: the log says 3 of 4 low (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 1 (Wrath): rolled 1, 2, 3, 6, scored 0, 3 of 4 low, into Purgatory [+0, total 0]")
 	check("11d1 fall: fall_words for every die and for some (%s / %s)" % [TableScreen.fall_words(3, 3), TableScreen.fall_words(4, 5)], TableScreen.fall_words(3, 3) == "Every die shows 1, 2 or 3"
@@ -1220,7 +1220,7 @@ func test_stage11d1_fall() -> void:
 	tap("ready")
 	tap("roll")
 	check("11d1 fall: 2 of 3 dice on 1 to 3 does not fall: the 6 scores 60 (%s)" % h.panels[0].points.text, not h.s.seats[0].purgatory and h.banner == null and h.panels[0].points.text == "60" and can_tap("buy"))
-	check("11d1: the HOWTO card says the 70% rule and that both abilities open in round 2", h.HOWTO[2].begins_with("If 70% or more of your dice show 1, 2 or 3, you fall into Purgatory")
+	check("11d1: the HOWTO card says the 70% rule and that both abilities open in round 2", h.HOWTO[2].replace("\u00a0", " ").begins_with("If 70% or more of your dice show 1, 2 or 3, you fall into Purgatory")
 		and h.HOWTO[4].ends_with("Both open in round 2."))
 
 

@@ -490,7 +490,7 @@ func test_feast_preview() -> void:
 	check("Feast armed: only the 4 (the third die) is marked to go (marked %s)" % str(marked), marked == [2] and h.s.seats[0].last_roll[2] == 4)
 	check("Feast armed: the mark says it leaves the game and gains 70 (%s)" % words, words.contains("GONE") and words.contains("+70"))
 	check("Feast armed: nothing has happened yet (points %d, pot %d)" % [h.s.seats[0].points, h.s.supply], h.s.seats[0].points == pts and h.s.supply == pot and h.s.seats[0].dice == 3)
-	check("Feast armed: the band card’s gold button confirms it and says what it does (Stage 12f; %s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Feast: lose the 4, +70" and _on_card(h.btn.confirm))
+	check("Feast armed: the band card’s gold button confirms it and says what it does (Stage 12f; %s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Lose the 4, +70" and _on_card(h.btn.confirm))
 	tap("confirm")
 	check("Feast confirmed: +70, the die left the game (not the pot: Stage 11d1), the mark is gone", h.s.seats[0].points == pts + 70 and h.s.supply == pot and h.s.gone == 1 and h.s.seats[0].dice == 2
 		and h.tray.get_children().filter(func(c): return c.has_meta("feast_pick")).is_empty())
@@ -726,7 +726,7 @@ func test_dead_ends() -> void:
 	h.s.seats[1].last_score = 40   # the same turn with a roll under 150: the copy would pay
 	h._refresh()
 	await frames()
-	check("with the copy open the token is live (%s)" % words("grasp"), can_tap("grasp") and words("grasp") == "Jealous Grasp · −20: copy Slow Drip")
+	check("with the copy open the token is live (%s)" % words("grasp"), can_tap("grasp") and words("grasp") == "Jealous Grasp · −20: copy Drip")
 	var moved := _same(off, sig())
 	check("Grasp dimmed or live: nothing on the turn screen moves (%s)" % moved, moved == "")
 	# 2 players: Strike and Bite, each the turn after its use
@@ -822,9 +822,9 @@ func test_tribute_purgatory() -> void:
 	# Slow Drip is the other always-on ability, and pays nothing in Purgatory either: the same line
 	await screen([1, 2, 3], 1, false, ["sloth", "wrath", "gluttony", "envy"])
 	tap("ready")
-	check("a free Sloth’s token says Always on", _texts(h.btn.drip) == ["Slow Drip", "Always on"])
+	check("a free Sloth’s token says Always on", _texts(h.btn.drip) == ["Drip", "Always on"])
 	tap("roll")
-	check("Sloth in Purgatory: Slow Drip’s token says Off in Purgatory too (%s)" % words("drip"), h.s.seats[0].purgatory and _texts(h.btn.drip) == ["Slow Drip", "Off in\nPurgatory"] and words("drip") == "Slow Drip · Off in Purgatory")
+	check("Sloth in Purgatory: Slow Drip’s token says Off in Purgatory too (%s)" % words("drip"), h.s.seats[0].purgatory and _texts(h.btn.drip) == ["Drip", "Off in\nPurgatory"] and words("drip") == "Slow Drip · Off in Purgatory")
 	await screen([4, 4, 4])
 	tap("ready")
 	for seats_n in [4, 2]:

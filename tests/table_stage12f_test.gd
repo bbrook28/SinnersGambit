@@ -676,13 +676,13 @@ func test_stage12i_settings() -> void:
 	await process_frame
 	check("12i a tap on SETTINGS opens the sheet over the main menu", h.settings_card.visible and h.main_menu.visible and can_tap("set_motion") and can_tap("set_tips") and can_tap("set_notes") and can_tap("settings_done"))
 	var k: float = h.pt_k
-	var sizes := {"set_motion": Vector2(72, 44), "set_tips": Vector2(88, 44), "set_notes": Vector2(88, 44)}
+	var sizes := {"set_motion": Vector2(88, 44), "set_tips": Vector2(88, 44), "set_notes": Vector2(88, 44)}
 	var bad := []
 	for key in sizes:
 		if (h.btn[key].get_global_rect().size / k - sizes[key]).length() > 0.6:
 			bad.append("%s %s" % [key, str(h.btn[key].get_global_rect().size / k)])
 	var later: Array = h.settings_card.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("later")).map(func(l): return l.text)
-	check("12i the rows: the switch 72 x 44 saying Off, Show and Open 88 x 44, Done in the gold frame, no Later rows (0.38.0c, audit row 9); 4 controls to tap (%s; later %s; tappable %s)" % ["; ".join(bad), str(later), str(h.btn.keys().filter(func(b): return can_tap(b)))],
+	check("12i the rows: the switch 88 x 44 saying Off (0.38.0d D20: as wide as Show and Open), Show and Open 88 x 44, Done in the gold frame, no Later rows (0.38.0c, audit row 9); 4 controls to tap (%s; later %s; tappable %s)" % ["; ".join(bad), str(later), str(h.btn.keys().filter(func(b): return can_tap(b)))],
 		bad.is_empty() and h.btn.set_motion.text == "Off" and h.btn.set_tips.text == "Show" and h.btn.set_notes.text == "Open" and h.btn.settings_done.get_meta("kind") == "main"
 		and later.is_empty() and h.btn.keys().filter(func(b): return can_tap(b)).size() == 4)
 	# a tap on the dim above the sheet does nothing

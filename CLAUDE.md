@@ -54,7 +54,7 @@ The work now. Why: `docs/fun-brief.md`. Rules, approved: `docs/step1-rules.md` (
 ## Skills
 - The rule (Ben, 2026-12-14): use the installed skills consistently, not only built-in judgment. Every Claude Code prompt and every chat review names the installed skills it loads, and each review and handoff says which ran.
 - The map:
-  - Mechanics, scoring, "it feels wrong": anthropic-skills:game-design-framework.
+  - Mechanics, scoring, "it feels wrong": game-design-framework:game-design-framework (the name it is installed under in Claude Code).
   - Pops, motion, turn feedback: design-skills:interaction-design, vectorlab-ux-skills:motion, vectorlab-ux-skills:transitions.
   - Any screen review or sweep: ui-design-review:ui-review, design-skills:design-critique, ui-consistency:verifying.
   - Every shown string: design-skills:ux-writing, design:ux-copy.

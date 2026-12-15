@@ -1061,7 +1061,7 @@ func test_row19() -> void:
 				var why: String = h.free_reason(c[1])
 				var said: String = h.title.text.replace("\u00a0", " ")   # the no-lone-word rule may bind the last two words
 				var fits: bool = h.hint_lines(ah + " " + why) in [1, 2]
-				var want := ah + " " + why if fits else ah
+				var want := (ah + " " + why if fits else ah).replace("\u00a0", " ")   # as said: 0.38.0d (D5) binds "(50 at most)"
 				seen["kept" if fits else "left out"] += 1
 				var want_why := "Free: it is the final round." if why_case == "final" else "Free: you are within 150 of the leader."
 				check("038c row 19 %s, %s free (%s), %d points: hint ‘%s’ (%d line(s); reason %s; want ‘%s’, why ‘%s’, free %s, lines %d)" % [dev, c[1], why_case, h.s.seats[0].points, said, h.title.get_line_count(), "kept" if fits else "left out", want, why, str(Rules.free_attack(h.s, 0, c[1])), h.hint_lines(ah + " " + why)],

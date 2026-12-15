@@ -13,7 +13,7 @@ const INFO := {
 		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Once a round, on any turn: a player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0 and they lose 10."},
 		"t2": {"key": "strike", "name": "Vengeful Strike", "text": "A player loses 50, or lends you a die for your next 2 turns. They choose. Not the same player twice in a row. " + FREE_LINE}},
 	"greed": {
-		"t1": {"key": "tribute", "name": "Tribute", "text": "Always on. When another player gains points from an ability, you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."},
+		"t1": {"key": "tribute", "name": "Tribute", "text": "When another player gains points from an ability, you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."},
 		"t2": {"key": "deal", "name": "Cut a Deal", "text": "A player pays you 50, or lends you a die for your next turn. They choose. Not the same player twice in a row."}},
 	"lust": {
 		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll scores, swap your lowest die for a player’s highest. A swap on a roll that would fall into Purgatory costs 50. A swap can’t take you to 1000 or more. Not two turns in a row."},
@@ -28,7 +28,7 @@ const INFO := {
 		"t1": {"key": "feast", "name": "Feast", "text": "Your lowest 4, 5 or 6 leaves the game and you gain 70. No buying a die that turn. Not two turns in a row."},
 		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 from a player, plus a fifth of their lead over you, to the nearest 10. 50 at most. Not the same player twice in a row. " + FREE_LINE}},
 	"sloth": {
-		"t1": {"key": "drip", "name": "Slow Drip", "text": "Always on. A roll that scores under 150 gains 40 more. Not in Purgatory."},
+		"t1": {"key": "drip", "name": "Slow Drip", "text": "A roll that scores under 150 gains 40 more. Not in Purgatory."},
 		"t2": {"key": "aura", "name": "Lethargic Aura", "text": "On their next turn, a player rolls one of their dice twice and keeps the lower. You gain 10. " + FREE_LINE}},
 }
 

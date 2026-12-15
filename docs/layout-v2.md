@@ -176,7 +176,7 @@ Round 3 approved at `bb1a04d` on stills and tests (Ben, 2026-11-29). Still not c
 ## Wording
 - Grasp with more than one to copy: "Pick a copy".
 - Results in a strip: "Die taken" and "Die lent", capitalized.
-- Lethargic Aura's effect is one word everywhere: "P2 slowed" (armed), "slowed" (the result), "Slowed" (the status until the roll), "Slowed: one die rolled twice." (the line) (Stage 7e, Ben's card B3). The ability's own name stays Lethargic Aura.
+- Lethargic Aura's effect is one word everywhere: "P2 slowed" (armed), "slowed" (the result), "Slowed" (the status until the roll) (Stage 7e, Ben's card B3). Its line is one wording on the Sin pick and in the result (0.38.0d, D3): "Slow a player: on their next roll, one die rolls twice and keeps the lower." and "Player 2 is slowed: on their next roll, one die rolls twice and keeps the lower." The ability's own name stays Lethargic Aura.
 - Loan length, one phrase everywhere, as the cards say it: "next 2 turns" or "next turn". The hint before a Strike reads "lend you a die for your next 2 turns"; the card the target reads says "for P1's next 2 turns" (Stage 7f). No screen uses "you" and "their" for the same loan.
 
 ## Debug sizes
