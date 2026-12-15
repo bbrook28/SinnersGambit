@@ -1275,8 +1275,8 @@ func test_stage11d1_round1() -> void:
 
 
 ## Stage 11d2, 4 (Ben's cards in Stage 11, "11c decided"): each plate's name and score centered under its window, 8 pt
-## apart; a small pewter "i" mark on each window while a tap on it opens the seat's card (nothing armed), none while an
-## ability is armed. The marks take no taps (the window does) and are circles, not rounded rectangles.
+## apart. The "i" mark on each window is gone since 0.38.0d part 8 (Ben, 2026-12-15: "i really dont like the i icon at
+## all. the player should just tap the sins window"): no mark on any window, armed or not.
 func test_stage11d2_plates() -> void:
 	for dev in TableScreen.SUPPORTED:
 		for n in [2, 3, 4]:
@@ -1295,20 +1295,16 @@ func test_stage11d2_plates() -> void:
 				var gap: float = (pts.get_global_rect().position.x - who.get_global_rect().end.x) / h.pt_k
 				if absf(group.get_center().x - mid_w) > 1.0 or absf(gap - 8.0) > 0.5:
 					bad.append("P%d: group middle %.1f, window %.1f, gap %.1f" % [i + 1, group.get_center().x, mid_w, gap])
-				var marks: Array = win.get_children().filter(func(c): return c.has_meta("info_mark"))
-				if marks.size() != 1 or marks[0].mouse_filter != Control.MOUSE_FILTER_IGNORE or not win.get_global_rect().encloses(marks[0].get_global_rect()):
+				var marks: Array = win.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("info_mark") or (c is Label and c.text == "i"))
+				if not marks.is_empty():
 					bad.append("P%d: %d marks" % [i + 1, marks.size()])
-				elif absf(marks[0].size.x / h.pt_k - 22.0) > 0.5:
-					bad.append("P%d: mark %.1f across" % [i + 1, marks[0].size.x / h.pt_k])
-			var counts: Dictionary = h.shape_counts(h.page)
-			check("11d2 plates: %s at %d players: name and score centered under each window, 8 apart; one 22 pt mark on each window, taking no taps; %d circles (%d marks; since Stage 12g the pot is the score bar’s, no dish) (%s)" % [dev, n, counts.circle, n, "; ".join(bad)],
-				bad.is_empty() and counts.circle == n)
+			check("11d2 plates: %s at %d players: name and score centered under each window, 8 apart; no info mark (%s)" % [dev, n, "; ".join(bad)], bad.is_empty())
 			# armed: the windows are targets, no marks
 			tap("strike")
 			await frames()
 			var left := 0
 			for i in n:
-				left += h.btn["sin%d" % i].get_children().filter(func(c): return c.has_meta("info_mark")).size()
+				left += h.btn["sin%d" % i].find_children("*", "Control", true, false).filter(func(c): return c.has_meta("info_mark") or (c is Label and c.text == "i")).size()
 			check("11d2 marks: %s at %d players: none while Strike is armed (%d)" % [dev, n, left], left == 0)
 	TableScreen.fake_device = ""
 

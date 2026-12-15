@@ -59,7 +59,7 @@ func test_box_budget() -> void:
 	var all := []
 	for k in box_counts:
 		var c: Dictionary = box_counts[k]
-		all.append("%s %d (die %d, plate %d, box %d, dashed %d, circle %d, arch %d)" % [k, c.rounded_rects, c.die, c.plate, c.box, c.dashed, c.circle, c.arch])
+		all.append("%s %d (die %d, plate %d, box %d, dashed %d, arch %d)" % [k, c.rounded_rects, c.die, c.plate, c.box, c.dashed, c.arch])
 		if c.rounded_rects > TableScreen.BOX_LIMIT and not (k == "2 players" or k == "3 players"):
 			over.append("%s %d" % [k, c.rounded_rects])
 	print("rounded rectangles at 393 (the page): ", ", ".join(all))
@@ -181,7 +181,7 @@ func test_phase_b() -> void:
 			var all := []
 			for k in pb_counts:
 				var c: Dictionary = pb_counts[k]
-				all.append("%s %d (die %d, plate %d, box %d, dashed %d, circle %d, arch %d)" % [k, c.rounded_rects, c.die, c.plate, c.box, c.dashed, c.circle, c.arch])
+				all.append("%s %d (die %d, plate %d, box %d, dashed %d, arch %d)" % [k, c.rounded_rects, c.die, c.plate, c.box, c.dashed, c.arch])
 			print("Phase B shapes at 393: ", ", ".join(all))
 	TableScreen.fake_device = ""
 

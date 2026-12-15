@@ -512,9 +512,12 @@ var people := 4
 var people_default := 4
 ## Stage 10e: the tips in real matches (the storyboard's section 5): each shows once a phone, the first time its moment
 ## happens, as a strip over the hint line; saved under [prompts] in settings_path, one key a tip.
-const TIPS := ["roll", "buy", "awaken", "ability", "fall", "hit", "final"]
+## 0.38.0d part 8 (Ben's card "One more first-match tip (Recommended)"): "window", after "roll".
+const TIPS := ["roll", "window", "buy", "awaken", "ability", "fall", "hit", "final"]
 var tips := false               # this screen shows the tips: ui/main.gd sets it (as saves), so no test or tool table shows them unasked
 var tips_seen := {}             # tip key -> true
+var tip_turns := {}             # 0.38.0d part 8: tip key -> the turn (s.turn_count) it showed in on this screen
+var tip_last_turn := -1         # ... and the turn the last tip showed in (the window tip shares a turn with no other)
 var tip_strip: Control = null   # the tip up now, or null
 var tip_key := ""               # ... which
 var tip_hit: Array = []         # the last hit for the hit tip: [by, ability key, seat hit, change]
@@ -631,6 +634,8 @@ func _ready() -> void:
 
 
 func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
+	tip_turns = {}   # 0.38.0d part 8: the turns tips showed in belong to the match they showed in
+	tip_last_turn = -1
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
@@ -4059,70 +4064,6 @@ class _Crown extends Control:
 			Vector2(w * 0.72, h * 0.6), Vector2(w, h * 0.25), Vector2(w, h)]), color)
 
 
-## The info mark (Stage 11d2; Ben's card "Info buttons: a small pewter "i" mark on each portrait"; the 11c mock's coin,
-## build/main_screen/stage11c/mockups/info_board_*.png): a pewter coin lit from its upper left, the kit's wood inside a
-## 2.5 pt rim with a dark inner edge, and an "i" (a child label). Drawn in code, no picture; a circle, like the pot's
-## dish (shape_counts), not one of the rounded rectangles. It takes no taps: the window under it does.
-class _InfoMark extends Control:
-	const WOOD := preload("res://assets/art/ui/kit/inset_wood.png")
-	const WOOD_IN := Rect2(80, 65, 655, 90)   # the wood inside the file's rounded rim and its dark edge, in the file's pixels (opaque rows 43 to 176)
-	var k := 1.0   # pixels a point
-	## The mock's pewter at f of the way from the light spot to the farthest corner.
-	static func _pewter(f: float) -> Color:
-		var stops := [[0.0, Color("f1f3f6")], [0.38, Color("a3a9b2")], [0.7, Color("5c626b")], [1.0, Color("33373d")]]
-		for q in range(stops.size() - 1):
-			if f <= stops[q + 1][0]:
-				return (stops[q][1] as Color).lerp(stops[q + 1][1], (f - stops[q][0]) / (stops[q + 1][0] - stops[q][0]))
-		return stops[-1][1]
-	func _circle(c: Vector2, r: float, n := 40) -> PackedVector2Array:
-		var pts := PackedVector2Array()
-		for j in n:
-			var a := TAU * j / n
-			pts.append(c + Vector2(cos(a), sin(a)) * r)
-		return pts
-	func _draw() -> void:
-		var r := minf(size.x, size.y) / 2.0
-		var c := size / 2.0
-		draw_circle(c + Vector2(0, k), r, Color(0, 0, 0, 0.55))   # its shadow, 1 pt down
-		# the pewter: the mock's radial gradient (CSS "circle at 35% 30%": its stops run from that spot out to the
-		# coin's farthest corner), drawn as rays from the spot to the rim in steps, each step's ends in their colors
-		var spot := Vector2(size.x * 0.35, size.y * 0.30)
-		var reach: float = spot.distance_to(size)   # the farthest corner from the spot
-		var n := 40
-		var parts := 5
-		var edge := []
-		for j in n + 1:
-			var u := Vector2.from_angle(TAU * j / n)
-			var q := spot - c
-			var bq := u.dot(q)
-			var tt := -bq + sqrt(bq * bq - (q.length_squared() - r * r))
-			var ray := []
-			for m in parts + 1:
-				ray.append(spot + u * tt * m / parts)
-			edge.append(ray)
-		for j in n:
-			for m in parts:
-				var quad := PackedVector2Array([edge[j][m], edge[j][m + 1], edge[j + 1][m + 1], edge[j + 1][m]])
-				var cols := PackedColorArray()
-				for pt in quad:
-					cols.append(_pewter(pt.distance_to(spot) / reach))
-				draw_primitive(quad, cols, PackedVector2Array())
-		# the wood: a square from the middle of the kit's inset wood, inside its rim (WOOD_IN; the mock tiled the whole
-		# strip, so its coin showed bands of the file's clear margin)
-		var ri := r - 2.5 * k
-		var poly := _circle(c, ri)
-		var uvs := PackedVector2Array()
-		var tw := float(WOOD.get_width())
-		var th := float(WOOD.get_height())
-		var side: float = WOOD_IN.size.y
-		var mid: Vector2 = Vector2(tw / 2.0, WOOD_IN.get_center().y)
-		for pt in poly:
-			var d := (pt - c) / (2.0 * ri)
-			uvs.append(Vector2((mid.x + d.x * side) / tw, (mid.y + d.y * side) / th))
-		draw_colored_polygon(poly, Color.WHITE, uvs, WOOD)
-		draw_arc(c, ri - 0.5 * k, PI * 1.05, PI * 1.95, 24, Color(0, 0, 0, 0.6), 1.5 * k, true)   # its inner edge, dark at the top
-
-
 ## Die: scoring (bone fill, dark number), non-scoring (outline, muted number), unrolled (face 0: an empty outline),
 ## bought (face -1: dashed outline, "New next turn", or "New" when small). A face below -1 is a non-scoring look for the
 ## face -2 - face (a die that cannot make a pair).
@@ -7052,8 +6993,6 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		b.add_child(held)
 		b.set_meta("held", held)
 	b.add_child(edge)
-	if act.is_empty() and not felt_target and view == "turn" and not b.disabled:
-		b.add_child(_info_mark(sz))
 	if state == "dimmed":
 		art.modulate = Color(1, 1, 1, 0.4)
 	# 0.38.0c fix round: no 0.55 darkening in Purgatory; the Purgatory window (held) is the look
@@ -7079,37 +7018,6 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 	b.set_meta("arch", true)
 	btn["sin%d" % i] = b
 	return b
-
-
-## The info mark on a window of sz points (Stage 11d2): INFO_D across, its middle INFO_IN in from the window's right and
-## INFO_UP up from its foot (the 11c mock's places), while a tap on the window opens the seat's card (nothing armed).
-const INFO_D := 22.0
-const INFO_IN := Vector2(15.0, 16.0)
-
-
-func _info_mark(sz: Vector2) -> Control:
-	var m := _InfoMark.new()
-	m.k = pt_k
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.set_meta("info_mark", true)
-	var r := Rect2(sz - INFO_IN - Vector2(INFO_D, INFO_D) / 2.0, Vector2(INFO_D, INFO_D))
-	m.position = r.position * pt_k
-	m.size = r.size * pt_k
-	var l := Label.new()
-	l.text = "i"
-	var f := FontVariation.new()
-	f.base_font = GARAMOND_FILE   # its own variation of the file: a variation of a variation does not keep the weight
-	f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
-	f.variation_transform = Transform2D(Vector2(1.0, 0.2), Vector2(0.0, 1.0), Vector2.ZERO)   # slanted, as the FontVariation docs show it: EB Garamond has no italic file here
-	l.add_theme_font_override("font", f)
-	l.add_theme_font_size_override("font_size", fpx(16))
-	l.add_theme_color_override("font_color", BONE)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.add_child(l)
-	return m
 
 
 ## The window art in its arch (the art's corners are already clear), or a flat arch; or only the arch's outline.
@@ -9374,18 +9282,15 @@ func pt(n: float) -> float:
 
 
 ## Outlined or filled shapes drawn under a node, by kind (the tests and the captures count them): die, plate, box (every
-## other rounded rectangle or painted kit piece: tokens, buttons, strips, the table, cards), dashed (a die waiting), circle (the pot), arch (a
+## other rounded rectangle or painted kit piece: tokens, buttons, strips, the table, cards), dashed (a die waiting), arch (a
 ## window's drawn outline). rounded_rects: die + plate + box + dashed.
 func shape_counts(root: Node) -> Dictionary:
-	var out := {"die": 0, "plate": 0, "box": 0, "dashed": 0, "circle": 0, "arch": 0}
+	var out := {"die": 0, "plate": 0, "box": 0, "dashed": 0, "arch": 0}   # 0.38.0d part 8: no circles (the info mark, the last, is gone)
 	for c in root.find_children("*", "Control", true, false):
 		if not c.is_visible_in_tree():
 			continue
 		if c is _Dashed:
 			out.dashed += 1
-			continue
-		if c is _InfoMark:
-			out.circle += 1   # the info marks: circles, not rounded rectangles (docs/layout-v2.md; the pot's dish was one until Stage 12g)
 			continue
 		if c is _Arch:
 			if c.outline_only and c.width > 0.0 and c.edge.a > 0.0:
@@ -10766,7 +10671,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"superiority":
 			return "The first player who uses an ability on you loses %d." % int(cfg.superiority_loss)
 		"feast":
-			return "Lose your lowest scoring die, gain %d." % int(cfg.feast_gain)
+			return "Lose your lowest-scoring die, gain %d." % int(cfg.feast_gain)
 		"bite":
 			return "Steal %d plus a fifth of their lead." % int(cfg.bite_steal)
 		"drip":
@@ -13217,12 +13122,17 @@ func _tip_check() -> void:
 			"roll":
 				if s.phase == Rules.FATE and shown.call("roll") and not me.purgatory:
 					words = "Roll your dice. 4, 5 and 6 score %d, %d and %d; 1, 2 and 3 score nothing." % [Rules.face_score(s.cfg, 4), Rules.face_score(s.cfg, 5), Rules.face_score(s.cfg, 6)]
+			"window":
+				# 0.38.0d part 8: a person's first turn after the roll tip was seen (any turn, if it was seen before this
+				# screen), nothing armed (no card is open: checked above)
+				if tips_seen.has("roll") and s.turn_count > int(tip_turns.get("roll", -1)) and act.is_empty() and not me.cpu:
+					words = "Tap a Sin’s window to see their card."
 			"buy":
 				if shown.call("buy") and not btn.buy.disabled:
 					words = "A die costs %d and rolls from your next turn. One a turn." % int(s.cfg.die_cost)
 			"awaken":
 				if awaken_state == "done" and s.round_number >= int(s.cfg.get("abilities_round", 2)):
-					words = "Abilities are open: one a turn. Tap an ability to arm it, or a window’s i to read it."
+					words = "Abilities are open: one a turn. Tap an ability to arm it, or a Sin’s window to read it."
 			"ability":
 				if not act.is_empty() and range(s.seats.size()).any(func(i): return shown.call("pick%d" % i) or shown.call("target%d" % i)):
 					words = "Pick a player, or tap Cancel. Nothing is spent until you pick."
@@ -13236,20 +13146,26 @@ func _tip_check() -> void:
 				var fl: int = Rules.final_leader(s)
 				if fl >= 0:
 					words = "Final round: everyone after %s gets one last turn. Beat %d to win." % [name_to(fl), s.seats[fl].points]
+		# the window tip never shares a turn with another tip, either way round
+		if words != "" and tip_last_turn == s.turn_count and (k == "window" or tip_turns.get("window", -2) == s.turn_count):
+			continue
 		if words != "":
 			_tip_show(k, words)
 			return
 	tip_hit = []
 
 
-const TIP_GAP := 6.0   # points between the tip strip's corner ornaments and its coin or words, the same on both sides (Stage 11e)
+const TIP_GAP := 6.0   # points between the tip strip's corner ornaments and its words, the same on both sides (Stage 11e)
 const TIP_GAP_Y := 2.0   # ... and between its rim and its words' line box, above and below
 
 
-## The tip strip (the storyboard's p1 to p7): a pewter "i" coin and the tip's words on the kit's pewter panel, over the
-## hint line (the ability tip at the top, clear of the target card). It takes no taps; the next tap anywhere closes it.
+## The tip strip (the storyboard's p1 to p7, and the window tip): the tip's words on the kit's pewter panel (0.38.0d part
+## 8: no "i" coin; the words take its room, TIP_GAP from the ornaments on both sides), over the hint line (the ability tip at the top, clear of the target card). It takes no taps; the next tap anywhere closes it.
 func _tip_show(k: String, words: String) -> void:
 	tips_seen[k] = true
+	if s != null:
+		tip_turns[k] = s.turn_count
+		tip_last_turn = s.turn_count
 	_set_setting("prompts", k, true)
 	tip_key = k
 	if k == "hit":
@@ -13258,23 +13174,11 @@ func _tip_show(k: String, words: String) -> void:
 	pt_on = true
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", px(10))
-	pc.add_child(row)
-	var coin := Control.new()
-	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coin.custom_minimum_size = Vector2(INFO_D, INFO_D) * pt_k
-	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var m := _info_mark(Vector2(INFO_D, INFO_D) + INFO_IN + Vector2(INFO_D, INFO_D) / 2.0)
-	m.position = Vector2.ZERO
-	coin.add_child(m)
-	row.add_child(coin)
 	var w_pt: float = lay.w - 2.0 * 16.0
 	var l := _garamond_label(words, 16, BONE)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(l)
+	pc.add_child(l)
 	pt_on = was_on
 	pc.set_meta("tip", k)
 	pc.set_meta("words", words)
@@ -13290,8 +13194,8 @@ func _tip_show(k: String, words: String) -> void:
 		var sz := Vector2(w_pt * pt_k, h if pass_n > 0 else INF)
 		var side: float = Kit.panel_reach(sz, pt_k) + TIP_GAP * pt_k
 		Kit.panel(pc, "panel_pewter", Vector2(side, Kit.panel_rim(sz, pt_k) + TIP_GAP_Y * pt_k), null, pt_k)
-		l.custom_minimum_size.x = w_pt * pt_k - 2.0 * side - (INFO_D + 10.0) * pt_k
-		for c in [l, row, pc]:
+		l.custom_minimum_size.x = w_pt * pt_k - 2.0 * side   # 0.38.0d part 8: the words take the coin's room
+		for c in [l, pc]:
 			c.update_minimum_size()   # the row's and the panel's cached minimum sizes would keep the words' last wrap
 		h = pc.get_combined_minimum_size().y
 	var y: float = (lay.hint.end.y * pt_k - h) if k != "ability" else 6.0 * pt_k

@@ -9,11 +9,11 @@
 ## clip=1: the whole practice with motion on, each card held HOLD_S before its tap, for the movie writer:
 ##   godot --path . --resolution 590x1278 --fixed-fps 30 --write-movie build/main_screen/stage10e_build/clip/practice_iphone.avi
 ##     --audio-driver Dummy --script res://tools/practice_shots.gd -- device=iphone clip=1
-## tips=1 (Stage 11e, Ben's card "Yes, shoot them (Rec.)"): the tips p1 to p7 instead, each in a real match at its
+## tips=1 (Stage 11e, Ben's card "Yes, shoot them (Rec.)"): the tips p1 to p8 instead (p8, the window tip, since 0.38.0d part 8), each in a real match at its
 ## moment, shown by the game's own check (TableScreen._tip_check) on a screen that shows tips (as ui/main.gd's), with
 ## every other tip counted as seen so only that one can come up:
 ##   godot --path . --audio-driver Dummy --script res://tools/practice_shots.gd -- device=iphone tips=1
-##     [out=main_screen/stage11e/tips]   -> build/<out>/<device>/p1_roll.png ... p7_final.png
+##     [out=main_screen/stage11e/tips]   -> build/<out>/<device>/p1_roll.png ... p7_final.png, p8_window.png
 extends "res://tools/table_shots.gd"
 
 const Practice = preload("res://ui/practice.gd")
@@ -232,7 +232,7 @@ func _resume_card() -> void:
 	await _pic("x_resume")
 
 
-# ---- tips=1: the tips p1 to p7 at their moments in a real match
+# ---- tips=1: the tips p1 to p8 at their moments in a real match
 
 ## A real 4-player table (tools/table_shots.gd's: Wrath, Lust, Gluttony, Pride on the mock's scores, round 4, Player 1
 ## to play) on the device, showing tips, every tip but k already seen.
@@ -311,3 +311,8 @@ func _tips() -> void:
 	h._refresh()
 	tap("ready")
 	await _tip_pic("final", "p7_final")
+	# p8 (0.38.0d part 8): the window tip, on a turn after the roll tip was seen (here on an earlier screen), before the
+	# roll, nothing armed and no card open
+	await _tip_table("window", [])
+	tap("ready")
+	await _tip_pic("window", "p8_window")

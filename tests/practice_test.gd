@@ -263,16 +263,24 @@ func test_tips() -> void:
 	c = ConfigFile.new()
 	c.load(TableScreen.settings_path)
 	check("Show tips again clears [prompts]", not c.has_section("prompts") or c.get_section_keys("prompts").size() <= 1)
-	check("... and the roll tip shows again", h.tip_key == "roll")
+	# 0.38.0d part 8: the window tip showed in this turn (the roll tip was seen on the screen before), and no other tip
+	# shares its turn, so the roll tip shows again on the next turn
+	h._tip_close()
+	tap("roll")
+	tap("pass")
+	tap("ready")
+	await process_frame
+	check("... and the roll tip shows again (on the next turn: %s)" % h.tip_key, h.tip_key == "roll")
 
 
-## Stage 11e: a tip's coin and words sit inside the tip frame's inner edge (clear of its corner ornaments, which shrink
+## Stage 11e: a tip's words (its coin until 0.38.0d part 8) sit inside the tip frame's inner edge (clear of its corner ornaments, which shrink
 ## with a short strip: Kit.panel_reach), the same distance from it on both sides, on every phone, the SE included, for
 ## the longest words each tip can have. (They ran under the right ornament in p1 and p2.)
 func test_tip_fit() -> void:
 	var tips := [["roll", "Roll your dice. 4, 5 and 6 score 40, 50 and 60; 1, 2 and 3 score nothing."],
 		["buy", "A die costs 50 and rolls from your next turn. One a turn."],
-		["awaken", "Abilities are open: one a turn. Tap an ability to arm it, or a window’s i to read it."],
+		["window", "Tap a Sin’s window to see their card."],
+		["awaken", "Abilities are open: one a turn. Tap an ability to arm it, or a Sin’s window to read it."],
 		["ability", "Pick a player, or tap Cancel. Nothing is spent until you pick."],
 		["fall", "Purgatory: 70% or more of the dice showed 1, 2 or 3. Next turn, one 1, 2 or 3 gets you out."],
 		["hit", "Gluttony’s Bite took 50 from Player 4. A hit flashes the window and the score."],
@@ -284,11 +292,9 @@ func test_tip_fit() -> void:
 			h._tip_show(t[0], t[1])
 			await process_frame
 			var pc: Control = h.tip_strip
-			var row: Control = pc.get_child(0)
-			var coin: Control = row.get_child(0)
-			var l: Label = row.get_child(1)
+			var l: Label = pc.get_child(0)   # 0.38.0d part 8: the words alone, no coin
 			var reach: float = Kit.panel_reach(pc.size, h.pt_k)
-			var left: float = coin.global_position.x - pc.global_position.x - reach
+			var left: float = l.global_position.x - pc.global_position.x - reach
 			var right: float = pc.global_position.x + pc.size.x - (l.global_position.x + l.size.x) - reach
 			var lines: int = l.get_line_count()
 			check("%s, tip %s: the strip is as tall as its words (strip %.0f, words %.0f px)" % [dev, t[0], pc.size.y, l.size.y], pc.size.y <= l.size.y + 2.0 * (Kit.panel_rim(Vector2(pc.size.x, INF), h.pt_k) + h.TIP_GAP_Y * h.pt_k) + 1.0)

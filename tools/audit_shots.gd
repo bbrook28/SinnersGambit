@@ -107,7 +107,11 @@ func _all() -> void:
 		var page: int = int(h.notes_scroll.size.y * 0.75)
 		var bar: VScrollBar = h.notes_scroll.get_v_scroll_bar()
 		var n := 1
-		while page > 0 and h.notes_scroll.scroll_vertical + int(h.notes_scroll.size.y) < int(bar.max_value) and n < 30:
+		# 0.38.0d part 8: a page is shot only while the next scroll stops short of the end (the end is a03's): the old
+		# test (scroll + height < max_value) never failed on the iPhone Max and 17 once the list was at its end, and wrote
+		# page02 to page29 and a03 as 29 byte-identical shots there, and page02 as a03's twin on the other two phones
+		var last: int = int(bar.max_value - bar.page)
+		while page > 0 and h.notes_scroll.scroll_vertical + page < last and n < 30:
 			h.notes_scroll.scroll_vertical += page
 			await _shot("a02_test_notes_page%02d" % n)
 			n += 1
@@ -220,6 +224,13 @@ func _all() -> void:
 	tap("ready")
 	tap("roll")
 	await _shot("b20_fall_into_purgatory")
+	# 0.38.0d part 8: b21 is the fallen player's own pass page (Player 1, after the other three turns), which says they
+	# are in Purgatory; the pass to Player 2 right after the fall was the same page as b09 on every phone (no fall in it)
+	h.s.rng = Faces.new([4, 5, 6])
+	for k in 3:
+		tap("pass")
+		tap("ready")
+		tap("roll")
 	tap("pass")
 	await _shot("b21_pass_after_fall")
 	await _table([5, 6, 4], ["wrath", "lust", "gluttony", "pride"], dev)

@@ -25,6 +25,9 @@ func _initialize() -> void:
 		test_pop_center,
 		test_token_dim,
 		test_sheet_gap,
+		test_no_info_mark,
+		test_window_tip,
+		test_pick_hyphen,
 	])
 
 
@@ -891,3 +894,149 @@ func test_sheet_gap() -> void:
 			tap("pick_rules_close")
 			await frames()
 	TableScreen.fake_device = ""
+
+
+## Any info mark under node: a node with the mark's meta, or a Label reading "i" (the coin's letter).
+func _marks_under(n: Node) -> Array:
+	return n.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("info_mark") or (c is Label and c.text == "i"))
+
+
+## 0.38.0d part 8 (Ben, 2026-12-15: "i really dont like the i icon at all. the player should just tap the sins window";
+## cards "Remove it there too (Recommended)" and "One more first-match tip (Recommended)"): no info mark on any window at
+## 2, 3 and 4 players on the four phones, none on the tip strip (its words take the coin's room, TIP_GAP on both sides);
+## a tap on a window still opens the seat's card, and its Sin card button the Sin card.
+func test_no_info_mark() -> void:
+	var all := ["gluttony", "lust", "wrath", "pride"]
+	for dev in PHONES:
+		for n in [2, 3, 4]:
+			await _at(dev, all.slice(4 - n))
+			await _mock(0, [6, 5, 4, 2, 1])
+			tap("ready")
+			tap("roll")
+			await frames()
+			var marks: Array = _marks_under(h)
+			check("no info mark: %s at %d players, the turn page (%d found)" % [dev, n, marks.size()], marks.is_empty())
+			tap("sin1")
+			await frames()
+			check("no info mark: %s at %d players, a window tap opens the seat card" % [dev, n], h.seat_card.visible and h.seat_show == 1)
+			tap("seat_sin")
+			await frames()
+			check("no info mark: %s at %d players, ... and its Sin card button the Sin card" % [dev, n], h.sin_card.visible and not h.seat_card.visible)
+			tap("close")
+			await frames()
+		h._tip_show("roll", "Roll your dice. 4, 5 and 6 score 40, 50 and 60; 1, 2 and 3 score nothing.")
+		await frames()
+		var pc: Control = h.tip_strip
+		var labels: Array = pc.find_children("*", "Label", true, false)
+		var reach: float = Kit.panel_reach(pc.size, h.pt_k)
+		var l: Label = labels[0] if labels.size() == 1 else null
+		var left: float = (l.global_position.x - pc.global_position.x - reach) / h.pt_k if l != null else -1.0
+		var right: float = (pc.global_position.x + pc.size.x - l.global_position.x - l.size.x - reach) / h.pt_k if l != null else -1.0
+		check("no info mark: %s, the tip strip has its words alone (%d marks, %d labels), TIP_GAP each side (left %.1f, right %.1f pt)" % [dev, _marks_under(pc).size(), labels.size(), left, right],
+			_marks_under(pc).is_empty() and l != null and absf(left - h.TIP_GAP) <= 0.5 and absf(right - h.TIP_GAP) <= 0.5)
+		h._tip_close()
+	TableScreen.fake_device = ""
+
+
+## 0.38.0d part 8: the window tip, "window" after "roll" in TIPS: "Tap a Sin’s window to see their card." On the first
+## turn of a person after the roll tip was seen, nothing armed, no card open; never in a turn another tip showed in;
+## once a phone (tips_seen, [prompts]). And the awaken tip's new words.
+func test_window_tip() -> void:
+	check("window tip: TIPS has \"window\" right after \"roll\" (%s)" % str(TableScreen.TIPS), TableScreen.TIPS.find("window") == TableScreen.TIPS.find("roll") + 1 and TableScreen.TIPS.has("window"))
+	if not TableScreen.TIPS.has("window"):
+		return
+	for f in [TableScreen.settings_path]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	tap("deal")
+	h.tips = true
+	tap("ready")
+	await frames()
+	check("window tip: turn 1 shows the roll tip, not the window tip (%s)" % h.tip_key, h.tip_key == "roll")
+	h._tip_close()
+	h.tips = false   # the buy tip stays unseen for turn 2
+	tap("roll")
+	tap("pass")
+	await frames()
+	h.tips = true
+	tap("ready")
+	await frames()
+	check("window tip: the next person's turn shows it (%s)" % h.tip_key, h.tip_key == "window")
+	check("window tip: its words (%s)" % (str(h.tip_strip.get_meta("words")) if h.tip_strip != null else ""), h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "Tap a Sin’s window to see their card.")
+	var c := ConfigFile.new()
+	c.load(TableScreen.settings_path)
+	check("window tip: saved as seen", bool(c.get_value("prompts", "window", false)))
+	h._tip_close()
+	tap("roll")
+	await frames()
+	check("window tip: no other tip in its turn (the buy tip waits: %s)" % h.tip_key, h.tip_key == "" and not h.tips_seen.has("buy"))
+	tap("pass")
+	tap("ready")
+	tap("roll")
+	await frames()
+	check("window tip: ... the buy tip shows on a later turn (%s)" % h.tip_key, h.tip_key == "buy")
+	h._tip_close()
+	# once a phone: a new table on the same settings does not show it again
+	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	tap("deal")
+	h.tips = true
+	h._load_settings()
+	tap("ready")
+	await frames()
+	check("window tip: once a phone (%s)" % h.tip_key, h.tip_key != "window")
+	# not while armed or a card is up: the roll tip seen long ago (no turn known), every other tip seen
+	DirAccess.remove_absolute(TableScreen.settings_path)
+	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	tap("ready")
+	tap("roll")
+	await frames()
+	h.tips = true
+	for k in TableScreen.TIPS:
+		if k != "window":
+			h.tips_seen[k] = true
+	tap("bite")
+	await frames()
+	check("window tip: not while an ability is armed (%s)" % h.tip_key, h.tip_key == "")
+	h.tips = false   # a cancel shows the tip at once (_refresh checks it): the card is opened with tips off, then on
+	tap("back")
+	tap("sin1")
+	h.tips = true
+	await frames()
+	check("window tip: not while a card is open (%s; act %s, seat card %s)" % [h.tip_key, str(h.act), str(h.seat_card.visible)], h.tip_key == "" and h.seat_card.visible)
+	tap("seat_close")
+	await frames()
+	check("window tip: shows once nothing is armed or open (%s)" % h.tip_key, h.tip_key == "window")
+	h._tip_close()
+	# the awaken tip's words: round 2, the awakening played (the tests' tables open abilities in round 1: table_base.gd)
+	DirAccess.remove_absolute(TableScreen.settings_path)
+	var was_over: Dictionary = TableScreen.rules_over
+	TableScreen.rules_over = {"abilities_round": 2}
+	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	h.tips = true
+	for k in TableScreen.TIPS:
+		if k != "awaken":
+			h.tips_seen[k] = true
+	h.s.round_number = int(h.s.cfg.abilities_round)
+	h._refresh()
+	tap("ready")
+	for i in 60:
+		if h.btn.has("awaken_ok") and is_instance_valid(h.btn.awaken_ok):
+			h.btn.awaken_ok.pressed.emit()
+		if h.tip_key == "awaken":
+			break
+		await process_frame
+	check("awaken tip: its words (%s; awaken %s, view %s, phase %s, round %s)" % [str(h.tip_strip.get_meta("words")) if h.tip_strip != null else h.tip_key, h.awaken_state, h.view, h.s.phase, h.s.round_number], h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "Abilities are open: one a turn. Tap an ability to arm it, or a Sin’s window to read it.")
+	h._tip_close()
+	h.tips = false
+	TableScreen.rules_over = was_over
+	TableScreen.fake_device = ""
+
+
+## 0.38.0d part 8 (the pick reviewers' finding; docs/screen-checklist.md section 2, "a hyphen in compound adjectives
+## ('lowest-scoring')"): Feast's Sin pick line.
+func test_pick_hyphen() -> void:
+	var line: String = TableScreen.pick_short("feast", Config.merged({}))
+	check("Feast's pick line: %s" % line, line == "Lose your lowest-scoring die, gain 70.")
