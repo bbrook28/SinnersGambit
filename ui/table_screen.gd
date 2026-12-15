@@ -3722,6 +3722,21 @@ func _pop_cover(p: Dictionary) -> Vector2:
 	return b.size * b.get_global_transform().get_scale() * sc * POP_COVER * 0.5
 
 
+## 0.38.0d part 4 (Ben's card "Same rule (Recommended)", as the plate pop's): a pop on a seat's dice row never covers
+## that seat's name and score. The bottom of its name-and-score line (the plate) in the moments layer's pixels, which the
+## pop's puff stops under (_PopDrawer.up_reach); -INF for a pop from anywhere else. The number keeps its place on the
+## dice row: moving it down far enough for the whole puff would take it off the row (its reach is about 35 pt up from
+## the row's middle, the row about 12 pt from the line).
+func _pop_top(p: Dictionary) -> float:
+	if str(p.src) != "seat":
+		return -INF
+	var i: int = int(p.ref)
+	var pn = panels[i].get("plate") if i >= 0 and i < panels.size() else null
+	if pn == null or not is_instance_valid(pn) or not pn.is_inside_tree() or pn.size.x <= 0.0:
+		return -INF
+	return (moment_layer.get_global_transform().affine_inverse() * pn.get_global_rect()).end.y
+
+
 ## The pops at T seconds from their start.
 func _pops_pose(T: float) -> void:
 	if pop_run.is_empty() or int(pop_run.gen) != page_gen:
@@ -3784,6 +3799,9 @@ func _pops_pose(T: float) -> void:
 				var left: float = 0.0 if reduce_motion else clampf((u - POP_HOLD_S) / POP_FLIGHT_S, 0.0, 1.0)
 				puff["cw"] = cover.x * (1.0 - left)
 				puff["ch"] = cover.y * (1.0 - left)
+			var top: float = _pop_top(p)
+			if top > -INF:
+				puff["top"] = top
 			puffs.append(puff)
 	var d: Control = pop_run.drawer
 	if is_instance_valid(d):
@@ -3843,6 +3861,31 @@ class _PopDrawer extends Control:
 	static func reach_y(r: float, pad: float, k: float) -> float:
 		return (r + pad) * RY_K * k
 
+	## 0.38.0d part 4 (Ben's card "Same rule (Recommended)"): how far puff p's smoke is drawn up from its middle, in the
+	## layer's pixels. A puff with "top" (a pop on a rival's dice row: the bottom of that seat's name-and-score line) stops
+	## there: its feathered edge is pressed down first, then the core, so the line above is never under it.
+	static func up_reach(p: Dictionary, pad: float, k: float) -> float:
+		var ry: float = (maxf(float(p.r), float(p.get("ch", 0.0))) + pad) * RY_K
+		return _up_at(p, ry, k, k)
+
+	## The upward reach of the layer f times the core (ry, the core's half height; k, the edge's): the plain oval's, or
+	## for a puff with "top" the core held to the room up to it and the edge pressed into what room is left.
+	static func _up_at(p: Dictionary, ry: float, k: float, f: float) -> float:
+		if not p.has("top"):
+			return ry * f
+		var room: float = maxf(0.0, float((p.at as Vector2).y) - float(p.top))
+		var fu: float = clampf((room - ry) / maxf(0.001, ry * (k - 1.0)), 0.0, 1.0)
+		return minf(room, ry + (ry * f - ry) * fu)
+
+	## An oval of half width rx about c, reaching up and down from c (a pressed top: up shorter than down).
+	func _oval(c: Vector2, rx: float, up: float, down: float, col: Color) -> void:
+		var pts := PackedVector2Array()
+		for j in 48:
+			var a: float = TAU * float(j) / 48.0
+			var sy: float = sin(a)
+			pts.append(c + Vector2(rx * cos(a), sy * (up if sy < 0.0 else down)))
+		draw_colored_polygon(pts, col)
+
 	func _draw() -> void:
 		for t in trails:
 			for j in trail_n:
@@ -3863,6 +3906,15 @@ class _PopDrawer extends Control:
 			var rx: float = hw * 1.42   # an oval through the box's corners: sqrt(2) of its half sizes
 			var ry: float = hh * RY_K   # the words' box is taller than their ink: less to spare up and down
 			var dark := Color(0.035, 0.018, 0.018)
+			if p.has("top"):
+				# a dice-row pop (0.38.0d part 4): the same layers, their tops pressed under the seat's name-and-score line
+				for k in 10:
+					var f: float = lerpf(puff_k, 1.0, float(k) / 10.0)
+					dark.a = float(p.a) * puff_a * 0.11
+					_oval(p.at, rx * f, _up_at(p, ry, puff_k, f), ry * f, dark)
+				dark.a = float(p.a) * puff_a
+				_oval(p.at, rx, _up_at(p, ry, puff_k, 1.0), ry, dark)
+				continue
 			draw_set_transform(p.at, 0.0, Vector2(rx / ry, 1.0))
 			for k in 10:
 				var f: float = lerpf(puff_k, 1.0, float(k) / 10.0)

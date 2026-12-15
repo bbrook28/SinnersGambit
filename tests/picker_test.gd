@@ -277,8 +277,17 @@ func _press(down: bool) -> InputEventMouseButton:
 	return e
 
 
+## The two short lines past the 8-word mark, for good: Ben's card on 2026-12-15, "Full agreed wording (Recommended)"
+## (MAIN_SCREEN_STAGES.md, "0.38.0d part 3 open points answered"): the Sin pick shows Aura's and Pride's one agreed
+## wording (D3, D9), whole. Each is held to its exact line instead; every other line keeps the 8-word mark.
+const WORDY := {
+	"aura": "Slow a player: on their next roll, one die rolls twice and keeps the lower.",
+	"superiority": "The first player who uses an ability on you loses 20.",
+}
+
+
 ## Each short line is pick_short's, reads its numbers from the match's config (a tuning change shows at once), says
-## "player" (never "rival") and has at most 8 words.
+## "player" (never "rival") and has at most 8 words (WORDY's two: their agreed lines).
 func test_power_lines() -> void:
 	await screen()
 	tap("pick")
@@ -292,9 +301,9 @@ func test_power_lines() -> void:
 				bad.append("%s: ‘%s’" % [key, shown])
 			if shown.to_lower().contains("rival"):
 				bad.append("%s says rival" % key)
-			# 0.38.0d (D3, D9): chat's one wording for Aura (15 words) and Pride (11) is over the 8-word mark: an open
-			# question for chat in handoff_build038d.md; those two are held to their own lines instead
-			if key in ["aura", "superiority"]:
+			if WORDY.has(key):
+				if shown != WORDY[key]:
+					bad.append("%s: ‘%s’, not the agreed line" % [key, shown])
 				continue
 			if shown.split(" ", false).size() > 8:
 				bad.append("%s: %d words" % [key, shown.split(" ", false).size()])

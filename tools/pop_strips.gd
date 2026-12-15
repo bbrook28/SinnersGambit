@@ -3,7 +3,8 @@
 ## b03 (Buy a die: −50 on its token), each from the tap to the last punch's end, one frame every 50 ms of the game's own
 ## clock (every tween held_tw and stepped by hand, as tests/table_base.gd's _game_step), at the device's own pixels (3 a
 ## point). Also c36_reduce (Reduce Motion on: each pop fades in and out where it is) and c36_tap (a tap 0.4 s in lands
-## every pop at once).
+## every pop at once). Since 0.38.0d part 4 also c36_3p and c36_2p (the same Bite on an armed Pride at 3 and 2 players:
+## gluttony, wrath, pride and gluttony, pride), and states=a,b to make only those.
 ## godot --path . --audio-driver Dummy --script res://tools/pop_strips.gd -- device=iphone [out=main_screen/build038d/sweep/pops] [measure=1]
 ##   -> build/<out>/<device>/<state>/NNN.png and <state>/frames.txt (frame, time, THIS TURN, the pops shown)
 ##   measure=1 (0.38.0d part 2): also NNN_bg.png, the same frame with every whole pop's words hidden (its puff kept), and
@@ -18,6 +19,7 @@ var dev := "iphone"
 var out := "main_screen/build038d/sweep/pops"
 var held_tw := {}
 var measure := false
+var states := ["c36", "c06", "b03", "c36_reduce", "c36_tap", "c36_3p", "c36_2p"]
 
 
 func _initialize() -> void:
@@ -31,6 +33,8 @@ func _initialize() -> void:
 			out = a.substr(4)
 		if a == "measure=1":
 			measure = true
+		if a.begins_with("states="):
+			states = Array(a.substr(7).split(","))
 	vp = SubViewport.new()
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
@@ -40,7 +44,7 @@ func _initialize() -> void:
 	show.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	show.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(show)
-	for state in ["c36", "c06", "b03", "c36_reduce", "c36_tap"]:
+	for state in states:
 		await _state(state)
 		if failed:
 			break
@@ -99,9 +103,15 @@ func _run(seconds: float) -> void:
 
 func _state(state: String) -> void:
 	var reduce: bool = state.ends_with("_reduce")
+	var sins: Array = GLW
+	if state.ends_with("_3p"):
+		sins = ["gluttony", "wrath", "pride"]
+	elif state.ends_with("_2p"):
+		sins = ["gluttony", "pride"]
+	var t: int = sins.size() - 1   # Pride's seat, the target
 	match state.get_slice("_", 0):
 		"c36", "c36reduce":
-			await _mock(GLW, 0, [6, 5, 4, 2, 1], func(): h.s.seats[3].armed = true)
+			await _mock(sins, 0, [6, 5, 4, 2, 1], func(): h.s.seats[t].armed = true)
 		"c06":
 			await _mock(GLW, 0, [6, 5, 4, 2, 1])
 		"b03":
@@ -119,7 +129,7 @@ func _state(state: String) -> void:
 	if head == "c36":
 		tap("bite")
 		await _run(0.5)   # the target card's Notice
-		tap("target3")
+		tap("target%d" % t)
 	elif head == "c06":
 		tap("feast")
 		await _run(0.5)

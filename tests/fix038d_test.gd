@@ -12,6 +12,7 @@ func _initialize() -> void:
 	await run("fix038d_test", [
 		test_pops_c36,
 		test_plate_pop,
+		test_dice_row_pop,
 		test_pops_sources,
 		test_pops_land,
 		test_ledger_sentences,
@@ -173,6 +174,57 @@ func test_plate_pop() -> void:
 			check("plate pop %s: P%d's own pop shown (%d frames) and rising (%s); its puff's reach stays above the plate's top (least room %.1f px)" % [tag, t + 1, seen, str(rose), worst],
 				seen > 10 and rose and worst >= -0.5)
 			check("plate pop %s: one pop at a time on P%d (second with its own: %d frames; two of the turn's: %d)" % [tag, t + 1, both, two], both == 0 and two == 0)
+			_game_release()
+	TableScreen.fake_device = ""
+
+
+## 0.38.0d part 4 (Ben's card "Same rule (Recommended)"): a pop on a seat's dice row never covers that seat's name and
+## score. c36 at 2, 3 and 4 players on the four phones, frame by frame (1/60 s) from the tap to the last landing: every
+## pop from a seat is drawn on a puff stopped at the bottom of that seat's name-and-score line (the plate), the puff's
+## whole upward reach (_PopDrawer.up_reach, the feathered edge included, at the swell's largest) and the words' box end
+## below that line, and the number sits on the seat's dice row while it holds there.
+func test_dice_row_pop() -> void:
+	for sins in [["gluttony", "lust", "wrath", "pride"], ["gluttony", "wrath", "pride"], ["gluttony", "pride"]]:
+		var t: int = sins.size() - 1
+		for dev in PHONES:
+			await _at(dev, sins)
+			await _mock(0, [6, 5, 4, 2, 1], func(): h.s.seats[t].armed = true)
+			await _rolled()
+			tap("bite")
+			tap("target%d" % t)
+			await frames(1)
+			var tag := "%s %dp P%d" % [dev, sins.size(), t + 1]
+			var worst := INF      # least room between the plate's bottom and the puff's drawn top (layer pixels)
+			var worst_w := INF    # least room between the plate's bottom and the words' box top
+			var frames_up := 0    # frames with a seat's pop showing
+			var unclipped := 0    # seat pops showing with no stop on their puff
+			var off_row := 0      # seat pops that first showed off their dice row
+			var held := {}
+			var span: float = float(h.pop_run.get("span", 0.0))
+			for f in int(ceil((span + 0.3) * 60.0)):
+				await _game_step(1 / 60.0)
+				if h.pop_run.is_empty():
+					continue
+				var inv: Transform2D = h.moment_layer.get_global_transform().affine_inverse()
+				var pr: Rect2 = inv * h.panels[t].plate.get_global_rect()
+				var rr: Rect2 = inv * h.panels[t].roll.get_global_rect()
+				var d = h.pop_run.drawer
+				var up: Array = h.pop_run.pops.filter(func(p): return str(p.src) == "seat" and is_instance_valid(p.label) and p.label.modulate.a > 0.0)
+				var stopped: Array = d.puffs.filter(func(pf): return pf.has("top"))
+				unclipped += maxi(0, up.size() - stopped.size())
+				for pf in stopped:
+					worst = minf(worst, float(pf.at.y) - TableScreen._PopDrawer.up_reach(pf, d.pad, d.puff_k) - pr.end.y)
+				for p in up:
+					frames_up += 1
+					var lr: Rect2 = Rect2(p.label.position, p.label.size * p.label.scale.x)
+					lr.position += p.label.size * (1.0 - p.label.scale.x) / 2.0
+					worst_w = minf(worst_w, lr.position.y - pr.end.y)
+					if not held.has(p.label):   # where it first shows: it holds there before it flies
+						held[p.label] = true
+						if not rr.grow(2.0).has_point(lr.get_center()):
+							off_row += 1
+			check("dice-row pop %s: %d frames up, every seat pop's puff stopped (%d not), its reach under P%d's name and score (least room %.1f px), the words too (%.1f px), on the row (%d off)" % [tag, frames_up, unclipped, t + 1, worst, worst_w, off_row],
+				frames_up > 20 and unclipped == 0 and worst >= -0.5 and worst_w >= -0.5 and off_row == 0)
 			_game_release()
 	TableScreen.fake_device = ""
 
