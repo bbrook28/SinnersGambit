@@ -20,7 +20,7 @@ var band_rect := Rect2()         # the room between the score bar and the dice, 
 var hint_extra := 0.0            # what the line under the felt needs past its 44 (taken from the table's foot)
 var hint_past := ""
 var hint_now := ""
-var hint_lines := [0, 0]         # lines of the past line and of today's hint in the framed strip
+var mock_hint_lines := [0, 0]         # lines of the past line and of today's hint in the framed strip
 var hint_box: Panel = null
 
 
@@ -444,7 +444,7 @@ func _plan_hint() -> void:
 	hint_extra = 0.0
 	hint_past = ""
 	hint_now = ""
-	hint_lines = [0, 0]
+	mock_hint_lines = [0, 0]
 	if title == null or not is_instance_valid(title) or not title.visible or title.text == "":
 		return
 	hint_now = title.text
@@ -455,7 +455,7 @@ func _plan_hint() -> void:
 	var ln: int = _lines(hint_now, w)
 	if hint_opt == "A" and hint_past != "":
 		ln = 0
-	hint_lines = [lp, ln]
+	mock_hint_lines = [lp, ln]
 	hint_extra = maxf(0.0, float(lp + ln - 2)) * _line_h()
 	report["hint_opt"] = hint_opt
 	report["hint_lines_past"] = lp
@@ -484,10 +484,10 @@ func _mock_hint() -> void:
 	elif hint_opt == "C" and hint_past != "":
 		title.add_theme_color_override("font_color", Color(0, 0, 0, 0))
 		var lh := _line_h()
-		var all: float = float(hint_lines[0] + hint_lines[1]) * lh
+		var all: float = float(mock_hint_lines[0] + mock_hint_lines[1]) * lh
 		var y0: float = (r.size.y - all) / 2.0
-		_para(p, hint_past, 16, Kit.MUTED, Rect2(10, y0, r.size.x - 20.0, hint_lines[0] * lh), false, HORIZONTAL_ALIGNMENT_CENTER)
-		_para(p, hint_now, 16, Kit.ink("body"), Rect2(10, y0 + hint_lines[0] * lh, r.size.x - 20.0, hint_lines[1] * lh), false, HORIZONTAL_ALIGNMENT_CENTER)
+		_para(p, hint_past, 16, Kit.MUTED, Rect2(10, y0, r.size.x - 20.0, mock_hint_lines[0] * lh), false, HORIZONTAL_ALIGNMENT_CENTER)
+		_para(p, hint_now, 16, Kit.ink("body"), Rect2(10, y0 + mock_hint_lines[0] * lh, r.size.x - 20.0, mock_hint_lines[1] * lh), false, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # ---------------------------------------------------------------- the cards on the felt (Hubris, the target card)
