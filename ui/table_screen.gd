@@ -6195,14 +6195,20 @@ func _layer(parent: Control, name: String) -> Control:
 
 
 ## Puts a node at a frame given in layout points (its parent's own).
+## 0.38.0d part 5: the node gets its frame before it joins its parent. Added first, a Label that wraps
+## (AUTOWRAP_WORD_SMART) into a parent already on screen works out its least height at width 0, a word a line, and the
+## size set after it is held to that height: the Sin pick's one-line ability lines came out 722 x 1284 px after the
+## arrows rebuilt the page (scratch/build038d/s6/autowrap_probe.gd: 2797 px tall for a 137 px line). The same order hit
+## every wrapping label put by hand into a parent on screen (the moments' line on moment_layer, the hint, the Test notes
+## header). Guard: fix038d_test test_put_wrap.
 func _put(parent: Control, n: Control, r: Rect2) -> Control:
 	if n.get_parent() != null:
 		n.get_parent().remove_child(n)
-	parent.add_child(n)
 	n.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	n.custom_minimum_size = r.size * pt_k
 	n.position = r.position * pt_k
 	n.size = r.size * pt_k
+	parent.add_child(n)
 	return n
 
 

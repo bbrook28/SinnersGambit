@@ -606,6 +606,37 @@ func test_group_d_layout() -> void:
 	TableScreen.fake_device = ""
 
 
+## 0.38.0d part 5: a wrapping label put by hand (_put) into a parent already on screen keeps the frame it was given.
+## Before the fix _put added the node first and sized it after; the label then worked out its least height at width 0
+## (a word a line) and was held to it: the Sin pick's ability lines came out 722 x 1284 px after the arrows rebuilt the
+## page, and the moments' line on moment_layer had the same order. Checked two ways: a long line put on moment_layer,
+## and every Sin pick line on every page after the arrows rebuilt it (each the height _put gave it, not more).
+func test_put_wrap() -> void:
+	for dev in PHONES:
+		TableScreen.fake_device = dev
+		var d: Dictionary = TableScreen.DEVICES[dev]
+		await screen(null, 1, true, ["wrath", "pride", "gluttony", "envy"], int(d.h * 3.0), int(d.w * 3.0))
+		tap("pick")
+		await frames()
+		for st in 6:
+			tap("pick_next")   # the page rebuilt each step, its parent on screen
+			await frames()
+			var tall: Array = []
+			for l in h.find_children("*", "Label", true, false).filter(func(x): return x.has_meta("short")):
+				if l.size.y > l.custom_minimum_size.y + 0.5 or l.size.x > l.custom_minimum_size.x + 0.5:
+					tall.append("%s %s, given %s" % [str(l.get_meta("short")), str(l.size.round()), str(l.custom_minimum_size.round())])
+			check("put wrap %s, Sin pick step %d: every ability line the size it was given (%s)" % [dev, st + 1, str(tall)], tall.is_empty())
+		var w := Label.new()
+		w.text = "A long line of words that wraps onto more than one line on any phone in this game."
+		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		h._put(h.moment_layer, w, Rect2(16, 100, 300, 200))
+		await frames()
+		var want: Vector2 = Vector2(300, 200) * h.pt_k
+		check("put wrap %s: a wrapping label put on moment_layer is %s, given %s" % [dev, str(w.size.round()), str(want.round())], w.size.distance_to(want) < 1.0)
+		w.queue_free()
+	TableScreen.fake_device = ""
+
+
 const MatchLog = preload("res://ui/match_log.gd")
 const Config = preload("res://game/config.gd")
 const Sins = preload("res://game/sins.gd")
