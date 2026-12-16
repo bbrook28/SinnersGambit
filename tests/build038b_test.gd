@@ -767,10 +767,8 @@ func test_loan_tag_gap() -> void:
 				var d: Control = t.get_parent()
 				if not d.has_meta("pips"):
 					continue
-				var f: Control = d.get_meta("pips")   # the face as _Face._draw places it: a square centered in its height less cut
-				var fh: float = f.size.y - f.cut
-				var side: float = minf(f.size.x, fh)
-				var face_foot: float = f.get_global_rect().position.y + (fh + side) / 2.0
+				var f: Control = d.get_meta("pips")   # the face as _Face._draw places it (face_rect, session 11: between head and cut)
+				var face_foot: float = f.get_global_rect().position.y + f.face_rect().end.y
 				gaps.append(snappedf((t.get_global_rect().position.y - face_foot) / h.pt_k, 0.1))
 			check("038b loan tag gap %s, %d dice: %s pt between the face and the tag (at least %.0f)" % [dev, n, str(gaps), h.LOAN_TAG_GAP],
 				not gaps.is_empty() and gaps.all(func(g): return g >= h.LOAN_TAG_GAP - 0.4))

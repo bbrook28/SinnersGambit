@@ -176,8 +176,19 @@ func _state(state: String) -> void:
 	var n: int = int(ceil((span + 0.15) / STEP)) + 1
 	for k in n:
 		if state.ends_with("_tap") and is_equal_approx(k * STEP, 0.4):
-			h.pops_land()   # as _input does on a tap
-			lines.append("tap at %.2f s: pops_land()" % (k * STEP))
+			# session 11: a real tap through the viewport (a screen touch pressed, then released, at a point on the felt
+			# clear of every control), so it takes the game's own path (_input: pops_land, then skip_moments for every
+			# moment still playing, the rival seat's hit and plate count included). Until session 11 the strip called
+			# pops_land() alone, which is only the first half of that path.
+			var at := _felt_point()
+			var under := _control_at(at)
+			for pressed in [true, false]:
+				var ev := InputEventScreenTouch.new()
+				ev.index = 0
+				ev.position = at
+				ev.pressed = pressed
+				vp.push_input(ev)
+			lines.append("tap at %.2f s: screen touch at (%.0f, %.0f) px, under it: %s" % [k * STEP, at.x, at.y, under])
 		_hold_all()
 		await process_frame
 		await process_frame
@@ -189,7 +200,13 @@ func _state(state: String) -> void:
 		var phases: Array = []
 		for p in h.pop_run.get("pops", []):
 			phases.append("%s:%s" % [p.label.text if is_instance_valid(p.get("label")) else "?", _phase(clock - float(p.at))])
-		lines.append("%03d %.2f s clock %.3f THIS TURN %s scale %.3f pops %s phases %s" % [k, k * STEP, clock, h.score_label.text, h.score_label.scale.x, str(pops), " ".join(phases)])
+		# session 11: each plate's shown score and each seat's matching pop (its alpha), to settle what a tap lands
+		var plates: Array = []
+		for pi in h.panels.size():
+			var pl = h.panels[pi].get("points")
+			plates.append(str(pl.text) if pl != null and is_instance_valid(pl) else "-")
+		var hits: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("hit_amount") and c.modulate.a > 0.0).map(func(l): return "P%d %s@%.2f" % [int(l.get_meta("hit_amount")) + 1, l.text, l.modulate.a])
+		lines.append("%03d %.2f s clock %.3f THIS TURN %s scale %.3f pops %s phases %s plates %s hits %s" % [k, k * STEP, clock, h.score_label.text, h.score_label.scale.x, str(pops), " ".join(phases), "/".join(plates), str(hits)])
 		if measure:
 			var whole: Array = h.moment_layer.get_children().filter(func(c): return c is Label and (c.has_meta("pop") or c.has_meta("hit_amount")) and c.visible and c.modulate.a > 0.99)
 			if not whole.is_empty():
@@ -243,6 +260,27 @@ func _state(state: String) -> void:
 		if tw != null and tw.is_valid():
 			tw.play()
 	held_tw.clear()
+
+
+## Session 11: a point on the felt for c36_tap's touch, in the viewport's pixels: 14 pt in from the table's left edge (the
+## felt's inset is 8 on a roomy table), half way down; it fails the strip if a control that takes a tap is under it.
+func _felt_point() -> Vector2:
+	var ctl: Control = h.find_child("controls", true, false)
+	var t: Rect2 = h.lay.table
+	var p: Vector2 = ctl.get_global_transform() * (Vector2(t.position.x + 14.0, t.position.y + t.size.y * 0.5) * h.pt_k)
+	return p
+
+
+## The topmost visible control that takes a tap (mouse filter STOP) at p, as a name, or "nothing".
+func _control_at(p: Vector2) -> String:
+	var best := "nothing"
+	for n in h.find_children("*", "Control", true, false):
+		var c := n as Control
+		if c.is_visible_in_tree() and c.mouse_filter == Control.MOUSE_FILTER_STOP and c.get_global_rect().has_point(p):
+			if c is BaseButton:
+				_fail("c36_tap: the touch point is on a button (%s)" % c.get_path())
+			best = "%s (%s)" % [c.name, c.get_class()]
+	return best
 
 
 ## A pop's phase from its own time t since it started (hold, flight, punch, landed), for frames.txt.

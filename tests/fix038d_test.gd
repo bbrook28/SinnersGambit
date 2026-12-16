@@ -30,6 +30,8 @@ func _initialize() -> void:
 		test_pick_hyphen,
 		test_number_groups_wrap,
 		test_number_groups_text,
+		test_cost_again_tie,
+		test_loan_face_ring,
 	])
 
 
@@ -1100,3 +1102,48 @@ func test_number_groups_text() -> void:
 			if m != null and not code.left(m.get_start()).contains("#"):   # a quote in a trailing comment is not shown
 				bad_lines.append("%s:%d" % [f.get_file(), i + 1])
 	check("number groups: no shown string splits a group with plain spaces (%s)" % ", ".join(bad_lines), bad_lines.is_empty())
+
+
+## Session 11 (review_s10, b02: "Vengeful Strike costs 50 again: you lead." with P1 and P2 both on 830 and no crown): the
+## hint that says why an attack costs again names it as the hint's other lines do (its short name, checklist section 2
+## "Names") and says a tie for the most points as a tie (a tied player is a leader in the rules, step1-rules.md "The 0.26.0
+## set", while no plate wears the crown on a tie, layout-v2 "Plate").
+func test_cost_again_tie() -> void:
+	await _at("iphone", ["wrath", "lust", "gluttony", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	Rules.add_points(h.s, 0, 200)   # 830, tied with Player 2
+	var tie: String = h.free_why("strike")
+	check("cost again on a tie: \"%s\"" % tie, tie == "Strike costs 50 again: you are tied for the lead.")
+	Rules.add_points(h.s, 0, 50)    # 880, alone in the lead
+	var lead: String = h.free_why("strike")
+	check("cost again in the lead: \"%s\"" % lead, lead == "Strike costs 50 again: you lead.")
+
+
+## Session 11 (review_s10, c16: the borrowed die's face cut flat at its top by its orange ring): the face sits inside the
+## ring with LOAN_TAG_GAP between its top and the ring's inner edge, as it has above the tag, on the four phones (the
+## route of build038b_test's test_loan_tag_gap: seat 3 rolls with a die lent by seat 2).
+func test_loan_face_ring() -> void:
+	for dev in PHONES:
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(2, [6, 4, 2, 5], func():
+			h.s.round_number = 5
+			h.s.seats[1].dice = 2
+			h.s.seats[1].last_roll = [4, 1]
+			h.s.seats[2].dice = 4
+			h.s.seats[2].held = 1
+			h.s.loans.append({"owner": 1, "taker": 2, "left": 2, "fresh": false}))
+		tap("ready")
+		tap("roll")
+		await frames()
+		var tops := []
+		for t in h.find_children("*", "PanelContainer", true, false):
+			if not t.has_meta("loan_tag") or not t.is_visible_in_tree():
+				continue
+			var d: Control = t.get_parent()
+			var f: Control = d.get_meta("pips")
+			var fr: Rect2 = f.face_rect() if f.has_method("face_rect") else Rect2(Vector2((f.size.x - minf(f.size.x, f.size.y - f.cut)) / 2.0, (f.size.y - f.cut - minf(f.size.x, f.size.y - f.cut)) / 2.0), Vector2.ONE * minf(f.size.x, f.size.y - f.cut))
+			var ring_in: float = d.get_global_rect().position.y + h.px(3)   # _loan_tag's ring, px(3) wide
+			tops.append(snappedf((f.get_global_rect().position.y + fr.position.y - ring_in) / h.pt_k, 0.1))
+		check("loan face under its ring %s: %s pt from the ring's inner edge to the face's top (at least %.0f)" % [dev, str(tops), h.LOAN_TAG_GAP],
+			not tops.is_empty() and tops.all(func(g): return g >= h.LOAN_TAG_GAP - 0.4))
+	TableScreen.fake_device = ""

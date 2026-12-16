@@ -5023,6 +5023,7 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 		var fit := func() -> void:
 			if is_instance_valid(face) and is_instance_valid(pc):
 				face.cut = px(2) + maxf(tag_h, pc.size.y) + px(LOAN_TAG_GAP)
+				face.head = px(3) + px(LOAN_TAG_GAP)   # session 11: inside the ring (px(3), above), as far from it as from the tag
 		fit.call()
 		pc.resized.connect(fit)
 
@@ -5316,7 +5317,8 @@ func _flare_at(wd: WeakRef, gen: int) -> void:
 	var r := d.get_global_rect()
 	var art = d.get_meta("pips") if d.has_meta("pips") else null
 	if art is _Face:
-		r.size.y -= art.cut   # a loan tag's height at its foot: the face is drawn above it
+		r.position.y += art.head   # a loan die's ring above the face (session 11)
+		r.size.y -= art.cut + art.head   # a loan tag's height at its foot: the face is drawn above it
 	_ember(_die_rect(r, INF), "form", 0)
 
 
@@ -8317,6 +8319,17 @@ void fragment() {
 		set(v):
 			cut = v
 			queue_redraw()
+	## Session 11 (review_s10, c16): the height kept clear at its top, inside a borrowed die's ring (_loan_tag); until
+	## then the smaller face stood from the die's top edge, under the ring, and was cut flat there.
+	var head := 0.0:
+		set(v):
+			head = v
+			queue_redraw()
+	## The face's square at rest, in this control: as wide as it can be between head and cut, centered there.
+	func face_rect() -> Rect2:
+		var h: float = size.y - cut - head
+		var side: float = minf(size.x, h)
+		return Rect2(Vector2((size.x - side) / 2.0, head + (h - side) / 2.0), Vector2(side, side))
 	## Stage 8b: 0 the player's face, 1 the Master's carved face (TableScreen._carve), drawn over it by a child (_Carved)
 	## at this opacity, so the face's dimming does not reach his.
 	var carved := 0.0:
@@ -8353,9 +8366,9 @@ void fragment() {
 			_carved_node.queue_redraw()
 	## Draws tex on ci (this face or its _Carved child) in the face's place and pose.
 	func paint(ci: CanvasItem, tex: Texture2D) -> void:
-		var h: float = size.y - cut
-		var side: float = minf(size.x, h)
-		var o := Vector2((size.x - side) / 2.0, (h - side) / 2.0)
+		var fr := face_rect()
+		var side: float = fr.size.x
+		var o: Vector2 = fr.position
 		var mid: Vector2 = o + Vector2(side, side) / 2.0
 		if at_rest():
 			ci.draw_texture_rect(tex, Rect2(o, Vector2(side, side)), false)
@@ -8371,9 +8384,9 @@ void fragment() {
 		if face < 1 or face > 6:
 			push_error("_Face: no painted face for %d" % face)
 			return
-		var h: float = size.y - cut
-		var side: float = minf(size.x, h)
-		var o := Vector2((size.x - side) / 2.0, (h - side) / 2.0)
+		var fr := face_rect()
+		var side: float = fr.size.x
+		var o: Vector2 = fr.position
 		var mid: Vector2 = o + Vector2(side, side) / 2.0
 		if shadow > 0.0:
 			# on the felt under the face's resting place: smaller and fainter while the face is in the air
@@ -8796,15 +8809,22 @@ func _cost_change(key: String, tok: Button) -> void:
 ## Why a free attack costs what it does now, for the turn player: "Free: the final round.", "Free: within 150 of the
 ## leader.", or its cost and why it is not free.
 func free_why(key: String) -> String:
-	var name := Sins.ability_name(key)
+	# session 11 (review_s10, b02): the short name, as the hint's free line says it (free_line), and a tie for the most
+	# points said as a tie: a tied player is a leader in the rules, but no plate wears the crown on a tie
+	var name: String = SHORT.get(key, Sins.ability_name(key))
 	if Rules.free_attack(s, s.turn, key):
 		if Rules.final_leader(s) >= 0:
 			return "%s is free: it is the final round." % name
 		return "%s is free: you are within %d of the leader." % [name, int(s.cfg.get("free_gap", 150))]
 	var top := 0
+	var at_top := 0
 	for q in s.seats:
 		top = maxi(top, q.points)
-	var why := "you lead" if s.seats[s.turn].points >= top else "you are more than %d behind the leader" % int(s.cfg.get("free_gap", 150))
+	for q in s.seats:
+		at_top += 1 if q.points == top else 0
+	var why := "you are more than %d behind the leader" % int(s.cfg.get("free_gap", 150))
+	if s.seats[s.turn].points >= top:
+		why = "you are tied for the lead" if at_top > 1 else "you lead"
 	return "%s costs %d again: %s." % [name, Sins.cost(s.cfg, key), why]
 
 
