@@ -1168,13 +1168,18 @@ func test_glow_ring_face() -> void:
 		if faced.is_empty():
 			continue
 		var dd: Panel = faced[0]
-		for col in [h.BONE, h.SPARK_EMBER]:
+		for pass_k in 4:
+			var col: Color = [h.BONE, h.SPARK_EMBER][pass_k % 2]
+			# session 11, second try: the page's own draw calls _ring with pt_on (the layout v2 branch: the die's own box takes
+			# the ring); the first test called it with pt_on off, the other branch, and the shots did not change
+			h.pt_on = pass_k < 2
 			h._ring(dd, col, h.px(2), true)
+			h.pt_on = false
 			var own: StyleBoxFlat = dd.get_theme_stylebox("panel")
 			var face: Control = dd.get_meta("pips")
 			var glows: Array = dd.get_children().filter(func(c): return c is Panel and c.get_theme_stylebox("panel") is StyleBoxFlat and c.get_theme_stylebox("panel").shadow_size > 0)
 			var under: Array = glows.filter(func(c): return c.show_behind_parent and c.get_index() < face.get_index())
-			check("glow ring %s %s: no glow drawn over the face (%d glow boxes, %d under the face; the die's own box's shadow %d)" % [dev, col.to_html(false), glows.size(), under.size(), own.shadow_size],
+			check("glow ring %s %s pt_on %s: no glow drawn over the face (%d glow boxes, %d under the face; the die's own box's shadow %d)" % [dev, col.to_html(false), str(pass_k < 2), glows.size(), under.size(), own.shadow_size],
 				own.shadow_size == 0 and glows.size() == 1 and under.size() == 1)
 			for c in glows:
 				c.free()

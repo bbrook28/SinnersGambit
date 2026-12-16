@@ -4893,6 +4893,25 @@ func next_step() -> String:
 
 
 ## A ring on a die: Purgatory's red on the low dice, a borrowed die's blue, the gold of the die that frees you.
+## Session 11 (review_s10: b24's freeing die washed out to 2.4 : 1, c43's Spark die tinted across its face): a painted
+## face is drawn behind its die's panel (show_behind_parent, so a ring is its outline over the face's edge), and a
+## StyleBoxFlat's shadow is a filled shape: on the die's own box (the layout v2 branch, the one the page draws) or on a
+## ring drawn after the face, a glow covered the whole face at its alpha. The glow is its own box, behind the die's panel
+## and before the face, so only its reach outside the opaque face shows.
+func _ring_glow(d: Control, color: Color, alpha: float, size: int, radius: int) -> void:
+	var g := Panel.new()
+	g.set_anchors_preset(Control.PRESET_FULL_RECT)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.show_behind_parent = true
+	var gb := _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, radius, Vector2(0, 0))
+	gb.shadow_color = Color(color, alpha)
+	gb.shadow_size = size
+	g.add_theme_stylebox_override("panel", gb)
+	g.set_meta("ring_glow", true)
+	d.add_child(g)
+	d.move_child(g, 0)
+
+
 func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 	if pt_on and d is Panel and d.get_theme_stylebox("panel") is StyleBoxFlat:
 		# layout v2: the die's own outline takes the colour (no second box); Purgatory's sequence tweens it in
@@ -4900,7 +4919,9 @@ func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 		d.set_meta("ring_from", own.border_color if own.border_width_left > 0 else Color(color, 0.0))
 		own.border_color = color
 		own.set_border_width_all(width)
-		if glow:
+		if glow and d.has_meta("pips") and d.get_meta("pips") is _Face:
+			_ring_glow(d, color, 0.45, px(4), own.corner_radius_top_left)   # session 11: under the face, never over it
+		elif glow:
 			own.shadow_color = Color(color, 0.45)
 			own.shadow_size = px(4)
 		d.add_theme_stylebox_override("panel", own)
@@ -4915,20 +4936,7 @@ func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 	var sb := _box(Color(0, 0, 0, 0), color, width, rad, Vector2(0, 0))
 	var faced: bool = d.has_meta("pips") and d.get_meta("pips") is _Face
 	if glow and faced:
-		# session 11 (review_s10: b24's freeing die washed out, c43's Spark die tinted): a StyleBoxFlat's shadow is a filled
-		# shape, so on the ring (a child drawn after the face) it covered the whole face at its alpha. The glow is its own
-		# box, behind the die's panel and before the face, so only its reach outside the opaque face shows
-		var g := Panel.new()
-		g.set_anchors_preset(Control.PRESET_FULL_RECT)
-		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		g.show_behind_parent = true
-		var gb := _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, rad, Vector2(0, 0))
-		gb.shadow_color = Color(color, 0.55)
-		gb.shadow_size = maxi(2, int(d.custom_minimum_size.x * 0.18))
-		g.add_theme_stylebox_override("panel", gb)
-		g.set_meta("ring_glow", true)
-		d.add_child(g)
-		d.move_child(g, 0)
+		_ring_glow(d, color, 0.55, maxi(2, int(d.custom_minimum_size.x * 0.18)), rad)
 	elif glow:
 		sb.shadow_color = Color(color, 0.55)
 		sb.shadow_size = maxi(2, int(d.custom_minimum_size.x * 0.18))
