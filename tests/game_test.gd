@@ -438,7 +438,7 @@ func test_one_a_turn() -> void:
 	Rules.roll(s)
 	Rules.pass_turn(s)
 	play(s, 3)
-	check("in Purgatory with no low die on the table Glance is off, and says why", Rules.block(s, "glance") == "No die showing 1, 2 or 3 to copy.")
+	check("in Purgatory with no low die on the table Glance is off, and says why", Rules.block(s, "glance") == "No die showing 1,\u00a02\u00a0or\u00a03 to copy.")
 
 
 ## 0.26.0 (Ben, 2026-11-29): Whisper of Desire is not used on two of Lust's turns running.
@@ -1158,7 +1158,7 @@ func test_feast() -> void:
 	s = sg(["gluttony", "", "", ""], [1, 2, 3])
 	s.seats[0].purgatory = true
 	rolled(s)
-	check("an escape roll of 1, 2, 3 has no scoring die to give", Rules.block(s, "feast").contains("4, 5 or 6"))
+	check("an escape roll of 1, 2, 3 has no scoring die to give", Rules.block(s, "feast").contains("4,\u00a05\u00a0or\u00a06"))
 
 
 func test_bite() -> void:
@@ -1624,5 +1624,5 @@ func test_spark_two() -> void:
 		r.get("ok", false) and r.face == 2 and r.change == -60 and r.lost == 0 and s.seats[0].points == 120)
 	check("Rules.spark_loss: 0 at 2 players, 10 at 3 and 4", Rules.spark_loss(s.cfg) == 0 and Rules.spark_loss(Config.merged({"seats": 3})) == 10
 		and Rules.spark_loss(Config.merged({"seats": 4})) == 10)
-	check("the 2-player card says so", Sins.text("spark", 2) == "On your turn only: the other player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0. It is your ability that turn."
+	check("the 2-player card says so", Sins.text("spark", 2) == "On your turn only: the other player rerolls their 6, or their 5. If it lands 1,\u00a02\u00a0or\u00a03, it scores 0. It is your ability that turn."
 		and Sins.text("spark", 3).ends_with("it scores 0 and they lose 10."))

@@ -28,6 +28,8 @@ func _initialize() -> void:
 		test_no_info_mark,
 		test_window_tip,
 		test_pick_hyphen,
+		test_number_groups_wrap,
+		test_number_groups_text,
 	])
 
 
@@ -1040,3 +1042,61 @@ func test_window_tip() -> void:
 func test_pick_hyphen() -> void:
 	var line: String = TableScreen.pick_short("feast", Config.merged({}))
 	check("Feast's pick line: %s" % line, line == "Lose your lowest-scoring die, gain 70.")
+
+
+## 0.38.0d part 8, session 10 (chat, after step 3: "D5's rule is that number groups stay whole"): a group of numbers
+## ("4, 5 and 6", "40, 50 and 60", "1, 2 or 3") is never split by a line break. Its spaces are U+00A0, as D5 did for
+## Purgatory. The roll tip, built by _tip_check, on the four phones: the line breaks are the label's own (TextServer,
+## AUTOWRAP_WORD_SMART's flags, at the label's width; checked against get_line_count).
+const GROUP_RE := "\\d+,[ \u00a0]\\d+,?[ \u00a0](?:and|or)[ \u00a0]\\d+"
+
+
+func _breaks_inside(l: Label) -> Array:
+	var ts := TextServerManager.get_primary_interface()
+	var f: Font = l.get_theme_font("font")
+	var fs: int = l.get_theme_font_size("font_size")
+	var rid := ts.create_shaped_text()
+	ts.shaped_text_add_string(rid, l.text, f.get_rids(), fs, f.get_opentype_features())
+	var br: PackedInt32Array = ts.shaped_text_get_line_breaks(rid, l.size.x, 0, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE)
+	ts.free_rid(rid)
+	var re := RegEx.create_from_string(GROUP_RE)
+	var out := ["%d lines (label %d)" % [br.size() / 2, l.get_line_count()]]
+	for k in range(2, br.size(), 2):
+		for m in re.search_all(l.text):
+			if br[k] > m.get_start() and br[k] < m.get_end():
+				out.append("‘%s’ split at %d" % [m.get_string().replace("\u00a0", "~"), br[k]])
+	return out
+
+
+func test_number_groups_wrap() -> void:
+	for dev in PHONES:
+		if FileAccess.file_exists(TableScreen.settings_path):
+			DirAccess.remove_absolute(TableScreen.settings_path)
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		tap("deal")
+		h.tips = true
+		tap("ready")
+		await frames()
+		var l: Label = h.tip_strip.find_children("*", "Label", true, false)[0] if h.tip_key == "roll" and h.tip_strip != null else null
+		var got: Array = _breaks_inside(l) if l != null else ["no roll tip (%s)" % h.tip_key]
+		check("number groups: %s, the roll tip ‘%s’: %s" % [dev, l.text.replace("\u00a0", "~") if l != null else "", ", ".join(got)],
+			l != null and got.size() == 1 and int(got[0].get_slice(" ", 0)) == l.get_line_count())
+		h.tips = false
+	TableScreen.fake_device = ""
+
+
+## ... and no shown string in the code lists a group with ordinary spaces (quoted text, not comments): the tips, How to
+## play, the practice, the Sin cards, the rules' reasons, the hints and the roll's words.
+func test_number_groups_text() -> void:
+	var re := RegEx.create_from_string("\"[^\"]*(?:\\d|%d), (?:\\d|%d),? (?:and|or) (?:\\d|%d)[^\"]*\"")
+	var bad_lines: Array = []
+	for f in ["res://ui/table_screen.gd", "res://ui/practice.gd", "res://ui/match_log.gd", "res://game/sins.gd", "res://game/rules.gd"]:
+		var lines := FileAccess.get_file_as_string(f).split("\n")
+		for i in lines.size():
+			var code: String = lines[i].strip_edges()
+			if code.begins_with("#"):
+				continue
+			var m := re.search(code)
+			if m != null and not code.left(m.get_start()).contains("#"):   # a quote in a trailing comment is not shown
+				bad_lines.append("%s:%d" % [f.get_file(), i + 1])
+	check("number groups: no shown string splits a group with plain spaces (%s)" % ", ".join(bad_lines), bad_lines.is_empty())

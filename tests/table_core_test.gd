@@ -836,7 +836,7 @@ func test_two_players() -> void:
 	tap("close")
 	# Stage 11d2: at 2 players a Spark reroll on 1 to 3 costs nothing, and the target card says so (3 and 4: they lose 10)
 	check("2 players: Spark’s target sentence has no loss (%s)" % h._target_sentence("spark"),
-		h._target_sentence("spark") == "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores 0.")
+		h._target_sentence("spark") == "They reroll their 6, or their 5 if they have no 6. On a 1,\u00a02\u00a0or\u00a03 it scores 0.")
 	give(0, 400)
 	give(1, 400)
 	tap("roll")

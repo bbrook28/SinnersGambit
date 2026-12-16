@@ -226,12 +226,23 @@ func _all() -> void:
 	await _shot("b20_fall_into_purgatory")
 	# 0.38.0d part 8: b21 is the fallen player's own pass page (Player 1, after the other three turns), which says they
 	# are in Purgatory; the pass to Player 2 right after the fall was the same page as b09 on every phone (no fall in it)
+	# session 10: each turn is driven by the step that waits (Lust's roll stops in the swap step, "Score the roll"; the
+	# old loop tapped pass, ready, roll three times and stalled there), until Player 1's pass page is up
 	h.s.rng = Faces.new([4, 5, 6])
-	for k in 3:
-		tap("pass")
-		tap("ready")
-		tap("roll")
-	tap("pass")
+	var steps := 0
+	while not (h.view == "handover" and h.s.turn == 0) and steps < 40:
+		steps += 1
+		var did := false
+		for k in ["settle", "pass", "ready", "roll"]:
+			if h.btn.has(k) and is_instance_valid(h.btn[k]) and not h.btn[k].disabled and h.btn[k].is_visible_in_tree():
+				h.btn[k].pressed.emit()
+				did = true
+				break
+		if not did:
+			break
+		await process_frame
+	if not (h.view == "handover" and h.s.turn == 0):
+		missing.append([flow, "b21: Player 1's pass page", "view %s, turn %d, buttons %s" % [h.view, h.s.turn, str(h.btn.keys())]])
 	await _shot("b21_pass_after_fall")
 	await _table([5, 6, 4], ["wrath", "lust", "gluttony", "pride"], dev)
 	_points(0, 470)

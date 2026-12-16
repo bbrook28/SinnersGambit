@@ -10,7 +10,7 @@ const FREE_LINE := "Free in the final round, or within 150 of the leader."
 
 const INFO := {
 	"wrath": {
-		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Once a round, on any turn: a player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0 and they lose 10."},
+		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Once a round, on any turn: a player rerolls their 6, or their 5. If it lands 1,\u00a02\u00a0or\u00a03, it scores 0 and they lose 10."},
 		"t2": {"key": "strike", "name": "Vengeful Strike", "text": "A player loses 50, or lends you a die for your next 2 turns. They choose. Not the same player twice in a row. " + FREE_LINE}},
 	"greed": {
 		"t1": {"key": "tribute", "name": "Tribute", "text": "When another player gains points from an ability, you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."},
@@ -19,13 +19,13 @@ const INFO := {
 		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll scores, swap your lowest die for a player’s highest. A swap on a roll that would fall into Purgatory costs 50. A swap can’t take you to 1000 or more. Not two turns in a row."},
 		"t2": {"key": "charm", "name": "Charm", "text": "A player lends you one of their dice for your next turn. Not the same player twice in a row. Not a player in Purgatory."}},
 	"envy": {
-		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll, one of your dice copies the highest die another player shows, one pip less: a 6 becomes a 5. In Purgatory it copies a 1, 2 or 3 as it is."},
+		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll, one of your dice copies the highest die another player shows, one pip less: a 6 becomes a 5. In Purgatory it copies a 1,\u00a02\u00a0or\u00a03 as it is."},
 		"t2": {"key": "grasp", "name": "Jealous Grasp", "text": "Use Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out. Not the same one twice in a row."}},
 	"pride": {
 		"t1": {"key": "hubris", "name": "Hubris", "text": "Call it before you roll. Beat the last roll of the player before you: your roll scores 80 more. Miss: it scores 0."},
 		"t2": {"key": "superiority", "name": "Superiority", "text": "Until your next turn, the first player to use an ability on you loses 20. " + FREE_LINE}},
 	"gluttony": {
-		"t1": {"key": "feast", "name": "Feast", "text": "Your lowest 4, 5 or 6 leaves the game and you gain 70. No buying a die that turn. Not two turns in a row."},
+		"t1": {"key": "feast", "name": "Feast", "text": "Your lowest 4,\u00a05\u00a0or\u00a06 leaves the game and you gain 70. No buying a die that turn. Not two turns in a row."},
 		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 from a player, plus a fifth of their lead over you, to the nearest 10. 50 at most. Not the same player twice in a row. " + FREE_LINE}},
 	"sloth": {
 		"t1": {"key": "drip", "name": "Slow Drip", "text": "A roll that scores under 150 gains 40 more. Not in Purgatory."},
@@ -37,7 +37,7 @@ const INFO := {
 ## only on Wrath's own turn (Ben's card "Spark only on Wrath's turn (Rec.)", 2026-12-10), where a reroll that lands 1 to 3
 ## costs nothing (Stage 11d2, Rules.spark_loss).
 const TWO := {
-	"spark": "On your turn only: the other player rerolls their 6, or their 5. If it lands 1, 2 or 3, it scores 0. It is your ability that turn.",
+	"spark": "On your turn only: the other player rerolls their 6, or their 5. If it lands 1,\u00a02\u00a0or\u00a03, it scores 0. It is your ability that turn.",
 	"strike": "The other player loses 50, or lends you a die for your next 2 turns. They choose. Not two turns in a row. " + FREE_LINE,
 	"deal": "The other player pays you 50, or lends you a die for your next turn. They choose. Not two turns in a row.",
 	"charm": "The other player lends you one of their dice for your next turn. Not two turns in a row. Not while they are in Purgatory.",

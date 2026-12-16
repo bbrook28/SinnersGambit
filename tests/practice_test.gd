@@ -235,7 +235,7 @@ func test_tips() -> void:
 	tap("ready")
 	await process_frame
 	check("the roll tip on the first turn", h.tip_key == "roll" and h.tip_strip != null)
-	check("... in its words", str(h.tip_strip.get_meta("words")).begins_with("Roll your dice. 4, 5 and 6 score 40, 50 and 60"))
+	check("... in its words", str(h.tip_strip.get_meta("words")).begins_with("Roll your dice. 4,\u00a05\u00a0and\u00a06 score 40,\u00a050\u00a0and\u00a060"))
 	var c := ConfigFile.new()
 	c.load(TableScreen.settings_path)
 	check("... saved as seen", bool(c.get_value("prompts", "roll", false)))
@@ -277,7 +277,7 @@ func test_tips() -> void:
 ## with a short strip: Kit.panel_reach), the same distance from it on both sides, on every phone, the SE included, for
 ## the longest words each tip can have. (They ran under the right ornament in p1 and p2.)
 func test_tip_fit() -> void:
-	var tips := [["roll", "Roll your dice. 4, 5 and 6 score 40, 50 and 60; 1, 2 and 3 score nothing."],
+	var tips := [["roll", "Roll your dice. 4,\u00a05\u00a0and\u00a06 score 40,\u00a050\u00a0and\u00a060; 1,\u00a02\u00a0and\u00a03 score nothing."],
 		["buy", "A die costs 50 and rolls from your next turn. One a turn."],
 		["window", "Tap a Sin’s window to see their card."],
 		["awaken", "Abilities are open: one a turn. Tap an ability to arm it, or a Sin’s window to read it."],

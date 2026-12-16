@@ -316,7 +316,7 @@ func test_power_lines() -> void:
 		for ck in nums[key]:
 			if not h.pick_short(key, h.s.cfg).contains(str(int(Config.DEFAULTS[ck]))):
 				miss.append("%s lacks %s %d" % [key, ck, int(Config.DEFAULTS[ck])])
-	if not h.pick_short("spark", h.s.cfg).contains("5 or 6"):
+	if not h.pick_short("spark", h.s.cfg).contains("5\u00a0or\u00a06"):   # the group kept whole (D5)
 		miss.append("spark lacks 5 or 6")
 	check("the lines have the config’s numbers today (%s)" % "; ".join(miss), miss.is_empty())
 	var n := 101
@@ -343,7 +343,7 @@ func test_power_lines() -> void:
 				moved.append("%s: ‘%s’ lacks %d" % [key, shown, n])
 			n += 1
 	h._on_pick("wrath")
-	if label("power line t1 (Garamond 16)") != "Force a player’s 4, 5 or 6 to reroll.":
+	if label("power line t1 (Garamond 16)") != "Force a player’s 4,\u00a05\u00a0or\u00a06 to reroll.":
 		moved.append("spark: ‘%s’" % label("power line t1 (Garamond 16)"))
 	check("a tuning change shows in the lines at once (%s)" % "; ".join(moved), moved.is_empty())
 

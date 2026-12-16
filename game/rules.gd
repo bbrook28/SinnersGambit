@@ -845,7 +845,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 				return TWO_RUNNING
 			# 0.27.0: the die is taken for you (glance_pick)
 			if glance_pick(s, seat).is_empty():
-				return "No die showing 1, 2 or 3 to copy." if p.purgatory else "No one has rolled yet."
+				return "No die showing 1,\u00a02\u00a0or\u00a03 to copy." if p.purgatory else "No one has rolled yet."
 		"grasp":
 			if a.has("key"):
 				if not Sins.GRASP_OK.has(a.key):
@@ -881,9 +881,9 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 			if not spare(s, seat):
 				return "No one can go below %d dice." % int(cfg.min_dice)
 			if score(cfg, p.last_roll) == 0:
-				return "No die showing 4, 5 or 6 in your roll."
+				return "No die showing 4,\u00a05\u00a0or\u00a06 in your roll."
 			if a.has("index") and (a.index < 0 or a.index >= p.last_roll.size() or face_score(cfg, p.last_roll[a.index]) == 0):
-				return "Choose a die showing 4, 5 or 6."
+				return "Choose a die showing 4,\u00a05\u00a0or\u00a06."
 		"drip":
 			if p.last_score >= int(cfg.drip_under):
 				return "You scored %d or more this turn." % int(cfg.drip_under)

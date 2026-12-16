@@ -1153,9 +1153,9 @@ func roll_note(r: Dictionary) -> String:
 	var low := Rules.lows(s.cfg, r.faces)
 	var out := ""
 	if r.escaped:
-		out = "You rolled %s. %s showing 1, 2 or 3: you are out of Purgatory, and the roll scores %d." % [faces, dice_text(low).capitalize(), r.scored]
+		out = "You rolled %s. %s showing 1,\u00a02\u00a0or\u00a03: you are out of Purgatory, and the roll scores %d." % [faces, dice_text(low).capitalize(), r.scored]
 	elif r.purgatory and not Rules.falls(s.cfg, r.faces):
-		out = "You rolled %s. No die showing 1, 2 or 3: you need one. You stay in Purgatory and score nothing." % faces
+		out = "You rolled %s. No die showing 1,\u00a02\u00a0or\u00a03: you need one. You stay in Purgatory and score nothing." % faces
 	elif r.purgatory and s.seats[s.turn].points >= int(s.cfg.win):
 		out = "You rolled %s. %s: Purgatory. You score 0 and your turn ends. You cannot win while in Purgatory." % [faces, fall_words(low, r.faces.size())]
 	elif r.purgatory:
@@ -1220,8 +1220,8 @@ func purg_line(i: int, still: bool) -> String:
 ## or 3".
 static func fall_words(low: int, n: int) -> String:
 	if low >= n:
-		return "Every die shows 1, 2 or 3"
-	return "%d of your %d dice show 1, 2 or 3" % [low, n]
+		return "Every die shows 1,\u00a02\u00a0or\u00a03"
+	return "%d of your %d dice show 1,\u00a02\u00a0or\u00a03" % [low, n]
 
 
 ## Who did what to whom, from what Rules.use returned. key: the ability (a copy passes the copied one).
@@ -3101,10 +3101,10 @@ func _short(key: String, why: String) -> String:
 		return "No higher die"
 	if why.begins_with("No Tier 1"):
 		return "Nothing to copy"
-	if why.begins_with("No die showing 1, 2 or 3"):
+	if why.begins_with("No die showing 1,\u00a02\u00a0or\u00a03"):
 		return "No low die"
-	if why.begins_with("No die showing 4, 5 or 6"):
-		return "No 4, 5 or 6"
+	if why.begins_with("No die showing 4,\u00a05\u00a0or\u00a06"):
+		return "No 4,\u00a05\u00a0or\u00a06"
 	if why.begins_with("No one can go below"):
 		return "2 dice left"
 	if why == "Not the same target twice running.":
@@ -4672,7 +4672,7 @@ func _row_out(key: String) -> String:
 			return pay + "first attacker loses %d" % int(cfg.superiority_loss)
 		"feast":
 			var j := _feast_die(by)
-			return "+%d, your %d leaves the game" % [int(cfg.feast_gain), p.last_roll[j]] if j >= 0 else "+%d for a 4, 5 or 6" % int(cfg.feast_gain)
+			return "+%d, your %d leaves the game" % [int(cfg.feast_gain), p.last_roll[j]] if j >= 0 else "+%d for a 4,\u00a05\u00a0or\u00a06" % int(cfg.feast_gain)
 		"bite":
 			# Stage 11d1: the steal grows with the target's lead: the range over the players it could bite now
 			var take := bite_range(by)
@@ -10650,7 +10650,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 			var faces: Array = []
 			for f in range(int(cfg.spark_min), 7):
 				faces.append(str(f))
-			var said: String = faces[0] if faces.size() == 1 else ", ".join(faces.slice(0, -1)) + " or " + faces[-1]
+			var said: String = faces[0] if faces.size() == 1 else ",\u00a0".join(faces.slice(0, -1)) + "\u00a0or\u00a0" + faces[-1]   # the group kept whole (D5)
 			return "Force a player’s %s to reroll." % said
 		"strike":
 			return "Player chooses: lose %d or lend a die." % int(cfg.strike_loss)
@@ -11891,8 +11891,8 @@ func _target_sentence(k: String) -> String:
 			var by_w: int = int(act.get("by", s.turn))   # an act armed on its own turn has no "by"
 			var who_w: String = ("%s Spark. " % poss_to(by_w, true)) if by_w != s.turn else ""
 			if Rules.spark_loss(cfg) <= 0:
-				return who_w + "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 it scores 0."
-			return who_w + "They reroll their 6, or their 5 if they have no 6. On a 1, 2 or 3 they lose %d." % Rules.spark_loss(cfg)
+				return who_w + "They reroll their 6, or their 5 if they have no 6. On a 1,\u00a02\u00a0or\u00a03 it scores 0."
+			return who_w + "They reroll their 6, or their 5 if they have no 6. On a 1,\u00a02\u00a0or\u00a03 they lose %d." % Rules.spark_loss(cfg)
 		"whisper":
 			if Rules.whisper_costs(s, act.by, act.key == "grasp"):
 				return "Your lowest die swaps for their highest before your roll is scored. Your roll would fall: it costs %d." % int(cfg.whisper_save_cost)
@@ -13121,7 +13121,7 @@ func _tip_check() -> void:
 		match k:
 			"roll":
 				if s.phase == Rules.FATE and shown.call("roll") and not me.purgatory:
-					words = "Roll your dice. 4, 5 and 6 score %d, %d and %d; 1, 2 and 3 score nothing." % [Rules.face_score(s.cfg, 4), Rules.face_score(s.cfg, 5), Rules.face_score(s.cfg, 6)]
+					words = "Roll your dice. 4,\u00a05\u00a0and\u00a06 score %d,\u00a0%d\u00a0and\u00a0%d; 1,\u00a02\u00a0and\u00a03 score nothing." % [Rules.face_score(s.cfg, 4), Rules.face_score(s.cfg, 5), Rules.face_score(s.cfg, 6)]
 			"window":
 				# 0.38.0d part 8: a person's first turn after the roll tip was seen (any turn, if it was seen before this
 				# screen), nothing armed (no card is open: checked above)
@@ -13686,7 +13686,7 @@ func _players_said(seats_in: Array) -> String:
 	if not plain or seats_in.size() <= 1:
 		return _names_said(seats_in)
 	var n: Array = seats_in.map(func(i): return str(i + 1))
-	return "Players " + ", ".join(n.slice(0, -1)) + " and " + str(n[-1])
+	return "Players " + ",\u00a0".join(n.slice(0, -1)) + "\u00a0and\u00a0" + str(n[-1])   # the group kept whole (D5)
 
 
 ## The hint after it, one line (Ben's card "Fix all three (Rec.)"): the mock's "Players 2, 3 and 4 each get one last turn
