@@ -32,6 +32,9 @@ func _initialize() -> void:
 		test_number_groups_text,
 		test_cost_again_tie,
 		test_loan_face_ring,
+		test_glow_ring_face,
+		test_plate_count_start,
+		test_reduce_hit_fade,
 	])
 
 
@@ -1147,3 +1150,71 @@ func test_loan_face_ring() -> void:
 		check("loan face under its ring %s: %s pt from the ring's inner edge to the face's top (at least %.0f)" % [dev, str(tops), h.LOAN_TAG_GAP],
 			not tops.is_empty() and tops.all(func(g): return g >= h.LOAN_TAG_GAP - 0.4))
 	TableScreen.fake_device = ""
+
+
+## Session 11 (review_s10: b24's freeing die washed out, 2.4 : 1 pips, and c43's Spark die tinted across its face): a
+## painted face is drawn behind its die's panel (show_behind_parent, so a ring is its outline over the face's edge), and a
+## glowing ring put its glow on that panel's own StyleBoxFlat as a shadow, a filled shape drawn over the whole face. Now
+## the panel keeps only the ring; its glow is a box of its own behind the face, so nothing but the ring is drawn on it.
+func test_glow_ring_face() -> void:
+	for dev in PHONES:
+		await _at(dev, ["wrath", "lust", "gluttony", "pride"])
+		await _mock(0, [6, 5, 2])
+		tap("ready")
+		tap("roll")
+		await frames()
+		var faced: Array = h.tray.get_children().filter(func(d): return d is Panel and d.has_meta("pips"))
+		check("glow ring %s: a painted die on the table (%d)" % [dev, faced.size()], not faced.is_empty())
+		if faced.is_empty():
+			continue
+		var dd: Panel = faced[0]
+		for col in [h.BONE, h.SPARK_EMBER]:
+			h._ring(dd, col, h.px(2), true)
+			var own: StyleBoxFlat = dd.get_theme_stylebox("panel")
+			var face: Control = dd.get_meta("pips")
+			var glows: Array = dd.get_children().filter(func(c): return c is Panel and c.get_theme_stylebox("panel") is StyleBoxFlat and c.get_theme_stylebox("panel").shadow_size > 0)
+			var under: Array = glows.filter(func(c): return c.show_behind_parent and c.get_index() < face.get_index())
+			check("glow ring %s %s: no glow drawn over the face (%d glow boxes, %d under the face; the die's own box's shadow %d)" % [dev, col.to_html(false), glows.size(), under.size(), own.shadow_size],
+				own.shadow_size == 0 and glows.size() == 1 and under.size() == 1)
+			for c in glows:
+				c.free()
+			for c in dd.get_children():
+				if c is Panel and c.has_meta("ring"):
+					c.free()
+	TableScreen.fake_device = ""
+
+
+## Session 11 (review_s11, the pops ui-review on the iPhone 15 Pro Max and iPhone 17: b03's own plate shows 820, then
+## 851, 838 ... 820): a plate that counts to a new score shows the score it counts from until its count starts, never
+## the end value first (_show_points set the text to the new score and the count only began on the next frame).
+func test_plate_count_start() -> void:
+	await _at("iphone", ["wrath", "lust", "gluttony", "pride"])
+	await _mock(0, [6, 5, 4])
+	tap("ready")
+	await frames()
+	h.animate = true
+	var lbl: Label = h.panels[1].points
+	var was: int = int(lbl.text)
+	h.seen_points[1] = was
+	h._show_points(1, was - 50)
+	check("plate count start: \"%s\" right after a count to %d starts (from %d)" % [lbl.text, was - 50, was], lbl.text == str(was))
+	h.animate = false
+
+
+## Session 11 (review_s10 ui-review P3 and review_s11 critique 2: under Reduce Motion the seat's matching pop was absent one
+## frame and whole the next): it fades in over POP_S as every pop does under Reduce Motion (layout-v2 line 140, "each pop
+## fades in and out at its source").
+func test_reduce_hit_fade() -> void:
+	await _at("iphone", ["wrath", "lust", "gluttony", "pride"])
+	await _mock(0, [6, 5, 4])
+	tap("ready")
+	await frames()
+	h.animate = true
+	h.reduce_motion = true
+	h._hit_start(3, -20, 0.0)
+	var amt: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.has_meta("hit_amount"))
+	await _game_step(h.HIT_FLOAT_AT + h.POP_S * 0.5)
+	var a: float = amt[0].modulate.a if not amt.is_empty() else -1.0
+	check("reduce: the matching pop half way through its fade in is at %.2f (0.2 to 0.8)" % a, a > 0.2 and a < 0.8)
+	h.reduce_motion = false
+	h.animate = false

@@ -3189,6 +3189,7 @@ func _show_points(i: int, to: int) -> void:
 		th.tween_property(lbl, "modulate", Color.WHITE, 0.1)
 		return
 	lbl.modulate = Color(1.0, 0.85, 0.45) if to > was else Color(1.0, 0.5, 0.45)
+	lbl.text = str(from)   # session 11: the count's first value until its tween first steps (it showed the end value first)
 	var t := lbl.create_tween().set_parallel(true)
 	t.tween_method(func(v: float): lbl.text = str(int(round(v))), float(from), float(to), ANIM_POINTS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(lbl, "modulate", Color.WHITE, ANIM_FLASH)
@@ -4912,7 +4913,23 @@ func _ring(d: Control, color: Color, width: int, glow := false) -> void:
 	if pt_on:
 		rad = 4 if d.custom_minimum_size.x < px(30) else 10   # layout v2: the dice's own corner (points)
 	var sb := _box(Color(0, 0, 0, 0), color, width, rad, Vector2(0, 0))
-	if glow:
+	var faced: bool = d.has_meta("pips") and d.get_meta("pips") is _Face
+	if glow and faced:
+		# session 11 (review_s10: b24's freeing die washed out, c43's Spark die tinted): a StyleBoxFlat's shadow is a filled
+		# shape, so on the ring (a child drawn after the face) it covered the whole face at its alpha. The glow is its own
+		# box, behind the die's panel and before the face, so only its reach outside the opaque face shows
+		var g := Panel.new()
+		g.set_anchors_preset(Control.PRESET_FULL_RECT)
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.show_behind_parent = true
+		var gb := _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, rad, Vector2(0, 0))
+		gb.shadow_color = Color(color, 0.55)
+		gb.shadow_size = maxi(2, int(d.custom_minimum_size.x * 0.18))
+		g.add_theme_stylebox_override("panel", gb)
+		g.set_meta("ring_glow", true)
+		d.add_child(g)
+		d.move_child(g, 0)
+	elif glow:
 		sb.shadow_color = Color(color, 0.55)
 		sb.shadow_size = maxi(2, int(d.custom_minimum_size.x * 0.18))
 	r.add_theme_stylebox_override("panel", sb)
@@ -13645,6 +13662,8 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 			var tf: float = T - HIT_FLOAT_AT
 			var rise: float = 0.0 if reduce_motion or tf < 0.0 else minf(1.0, tf / HIT_FLOAT_S) * HIT_RISE_PT * pt_k
 			amount.modulate.a = 0.0 if tf < 0.0 else (1.0 if tf < 0.55 * HIT_FLOAT_S / 0.9 else maxf(0.0, 1.0 - (tf - 0.55 * HIT_FLOAT_S / 0.9) / (0.4 * HIT_FLOAT_S / 0.9)))
+			if reduce_motion and tf >= 0.0 and tf < POP_S:
+				amount.modulate.a = minf(amount.modulate.a, tf / POP_S)   # session 11: fades in, as every pop does under Reduce Motion
 			_pop_place(amount, Vector2(home.x, home.y - rise), _punch_at(T, HIT_FLOAT_AT))
 		var st: Control = strip_ref.get_ref()
 		if st != null:
