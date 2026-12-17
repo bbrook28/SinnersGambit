@@ -446,7 +446,7 @@ func test_same_wraps() -> void:
 ## at the phone's own type is at least 90% of the label's inner width, with two exceptions where no break can do both
 ## (the reading recorded in the 0.38.0b handoff): greedy's own break is under 90% (the next word does not fit, and no
 ## other break fills more), or a two-line paragraph whose last line was a lone word (fault 6's rule wins: the fewest
-## words came down, so one word back up would leave the last line under WRAP_LONE again). And the phone's own wrap adds
+## word came down to it: 0.38.0e item 16, "a lone last word is avoided only by moving one word down"). And the phone's own wrap adds
 ## no line to the breaks made in layout points (the guard never fires).
 func _fill(where: String, n: Node, dev: String) -> void:
 	for l in n.find_children("*", "Label", true, false):
@@ -484,15 +484,12 @@ func _fill(where: String, n: Node, dev: String) -> void:
 					gw = maxf(gw, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 				if gw / inner < 0.90:
 					why = "greedy %.0f%%" % (100.0 * widest / inner)
-			elif lines.size() == 2 and g.size() == 2:
-				var rw := func(t: String) -> float: return f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x
-				var last_ok: bool = rw.call(lines[1]) >= h.WRAP_LONE * maxf(rw.call(lines[0]), rw.call(lines[1]))
-				var wl: PackedStringArray = lines[1].split(" ", false)
-				var up: String = lines[0] + " " + wl[0]
-				var rest: String = " ".join(wl.slice(1))
-				var no_room: bool = rw.call(up) > rroom or f.get_string_size(up, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > inner
-				var fewest: bool = wl.size() < 2 or no_room or rw.call(rest) < h.WRAP_LONE * maxf(rw.call(up), rw.call(rest))
-				if last_ok and fewest and rw.call(g[1]) < h.WRAP_LONE * rw.call(g[0]):
+			elif lines.size() == g.size() and lines.size() >= 2 and not str(g[-1]).contains(" "):
+				# 0.38.0e item 16: greedy left one word alone, and one word of the line before came down (no more)
+				var gw: PackedStringArray = str(g[-2]).split(" ", false)
+				var one: bool = Array(lines.slice(0, lines.size() - 2)) == g.slice(0, g.size() - 2) \
+					and lines[-2] == " ".join(gw.slice(0, gw.size() - 1)) and lines[-1] == gw[-1] + " " + str(g[-1])
+				if one:
 					why = "lone word %.0f%%" % (100.0 * widest / inner)
 			if why == "":
 				bad.append("%.0f%%: %s" % [100.0 * widest / inner, " | ".join(lines)])
@@ -521,7 +518,8 @@ func _last_share(l: Label) -> Array:
 	var widest := 0.0
 	for i in n:
 		widest = maxf(widest, tp.get_line_size(i).x)
-	return [n, tp.get_line_size(n - 1).x / maxf(widest, 1.0)]
+	var lr: Vector2i = tp.get_line_range(n - 1)
+	return [n, tp.get_line_size(n - 1).x / maxf(widest, 1.0), l.text.substr(lr.x, lr.y - lr.x)]
 
 
 func _no_lone(where: String, n: Node, dev: String) -> void:
@@ -530,13 +528,15 @@ func _no_lone(where: String, n: Node, dev: String) -> void:
 			continue
 		var got: Array = _last_share(l)
 		if got[0] >= 2:
-			check("038b no lone last line: %s on %s, ‘%s...’ %d lines, the last %.0f%% of the widest" % [where, dev, l.text.replace("\n", " / ").left(50), got[0], got[1] * 100.0],
-				got[1] >= h.WRAP_LONE - 0.04)
+			# 0.38.0e item 16 (Ben's card "Fill lines normally (Recommended)"): the last line is never one word alone
+			# (it replaces "at least a third of the widest", WRAP_LONE)
+			check("038b no lone last line: %s on %s, ‘%s...’ %d lines, the last ‘%s’ (%.0f%% of the widest)" % [where, dev, l.text.replace("\n", " / ").left(50), got[0], got[2], got[1] * 100.0],
+				str(got[2]).strip_edges().replace("\u00A0", " ").contains(" "))   # a D5 group (U+00A0) is words, not one
 
 
 ## Fault 6: no lone word on a last line: How to play's pages (2, 5 and 6 had one), every Sin's rules sheet ("leader."
 ## on Wrath's), the ledger card's note ("nothing."), the hint's sentence after Bite on an armed Superiority ("Player 4."),
-## on every phone. A wrapped text's last line is at least about a third of its widest (WRAP_LONE).
+## on every phone. A wrapped text's last line is never one word alone (0.38.0e item 16).
 func test_lone_words() -> void:
 	for dev in PHONES:
 		await _phone(dev)

@@ -11,6 +11,8 @@ const Sins = preload("res://game/sins.gd")
 func _initialize() -> void:
 	await run("fix038e_test", [
 		test_total_steps,
+		test_count_steps,
+		test_draw_scroll,
 		test_reduce_light,
 		test_result_lines,
 		test_spark_title,
@@ -18,6 +20,9 @@ func _initialize() -> void:
 		test_win_buttons,
 		test_tag_family,
 		test_purg_name,
+		test_tag_grow,
+		test_fill_lines,
+		test_loan_die,
 	])
 
 
@@ -355,3 +360,233 @@ func test_purg_name() -> void:
 		check("Purgatory plate %d: the name in #%s (seat #%s), the same hue, not bone" % [i + 1, c.to_html(false), Kit.SEATS[i].to_html(false)],
 			not names.is_empty() and hue_ok and c == ON_RED[i] and c != Kit.BONE)
 	check("Purgatory plates: %d red plates checked" % reds, reds == 2)
+
+
+## Item 7 ("4 pt room + plain tag (Recommended)": "tags grow wider where needed"): a status tag whose words miss one line
+## of Garamond 16 inside its rim and 4 pt widens into the gap beside its column and keeps one line, never past half that
+## gap less TAG_APART / 2 (so two grown tags keep TAG_APART, 4 pt, between them). "You choose" (the one person chosen by
+## a CPU's Strike) is 69.3 pt in 69.4 on the 15 Pro Max: it took two lines there. On the four phones.
+## ("In Purgatory" needs 93.5 pt with its rim and room, more than a column and the whole gap: it wraps to two lines inside
+## the tag, item 2's card, guarded on drawn pixels by screen_standards rule 165.)
+const TAG_APART := 4.0   # the test's own copy of TableScreen.TAG_APART_PT, so it runs on code without it
+func test_tag_grow() -> void:
+	for dev in PHONES:
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(2, [6, 6, 5])
+		tap("ready")
+		tap("roll")
+		tap("strike")
+		tap("target1")
+		for i in [0, 2, 3]:   # the one person is the target: the strip says "You choose" (lone_human)
+			h.s.seats[i].cpu = true
+		h._refresh()
+		await frames()
+		var r: Array = _strip_of("You choose")
+		var ok := false
+		var said := "none"
+		if r[0] != null:
+			var col: Rect2 = h.lay.cols[1].column
+			var gap: float = h.lay.cols[1].column.position.x - h.lay.cols[0].column.end.x
+			var reach: float = (gap - TAG_APART) / 2.0
+			var g: Rect2 = r[0].get_global_rect()
+			var x0: float = (g.position.x - h.panels[1].tile.get_global_rect().position.x) / h.pt_k   # in the column's own points
+			var cl: float = col.position.x - h.lay.cols[1].column.position.x
+			var x1: float = x0 + g.size.x / h.pt_k
+			said = "%s, %d line(s), from %.1f to %.1f pt in a %.1f pt column (reach %.1f)" % [r[1].text.replace("\n", " / "), r[1].get_line_count(), x0, x1, col.size.x, reach]
+			ok = r[1].get_line_count() == 1 and x0 >= cl - reach - 0.05 and x1 <= cl + col.size.x + reach + 0.05
+		check("tag grow %s: %s" % [dev, said], ok)
+	TableScreen.fake_device = ""
+
+
+## Item 16 ("Fill lines normally (Recommended)"): lines fill to the width; a lone last word is fixed by moving one word
+## down, never a phrase. TableScreen.wrap_lines on Garamond 16 at the reference scale (3 px a point): (a) a last line of
+## two short words stays as greedy filled it; (b) a lone last word takes one word from the line above, no more; (c) the
+## hint's joined form keeps only its last two words together (one U+00A0), so the phone can still fill its first line.
+func test_fill_lines() -> void:
+	await _at("iphone", ["wrath", "lust"])
+	var f: Font = h.garamond
+	var w := func(t: String) -> float: return f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
+	var first := "The first player who uses an ability on you this round"
+	# (a) the first line exactly as wide as first; "loses twenty." comes down whole and stays a short last line
+	var wpt: float = (w.call(first) + 1.0) / 3.0
+	var a: String = TableScreen.wrap_lines(first + " loses twenty.", f, 16.0, wpt)
+	check("fill (a) a short last line stays: ‘%s’" % a.c_escape(), a == first + "\nloses twenty.")
+	# (b) one word left alone: "round" comes down with "this" only
+	var b: String = TableScreen.wrap_lines(first + " points.", f, 16.0, wpt)
+	check("fill (b) a lone word takes one word: ‘%s’" % b.c_escape(), b == first.trim_suffix(" round") + "\nround points.")
+	# (c) joined: one U+00A0, between the last two words; the rest plain spaces
+	var c: String = TableScreen.wrap_lines(first + " loses twenty.", f, 16.0, wpt, true)
+	check("fill (c) joined, the last two words kept together: ‘%s’" % c.c_escape(), c == first + " loses\u00A0twenty.")
+
+
+## Item 3 ("'P2' tag, full-size face (Recommended)", and chat's answer to Q1, Ben's card "A: below the ring
+## (Recommended)", build/main_screen/build038e/loan_die/q19_loan_die_compare.png, middle): the borrowed die in the turn
+## player's tray is full size, its face the size of the other dice's within 1 pt, whole inside its orange ring; its tag
+## says only the lender ("P1") and hangs under the ring, centered, clear of the ring, inside the felt's inner edge by at
+## least 2 pt and over no other die. At 2, 3 and 4 players, 4 and 6 dice, on the four phones.
+func test_loan_die() -> void:
+	for dev in PHONES:
+		for n in [2, 3, 4]:
+			for k in [4, 6]:
+				await _at(dev, ["gluttony", "lust", "wrath", "pride"].slice(0, n))
+				await _mock(1, [6, 4, 2, 5, 6, 3].slice(0, k), func():
+					h.s.round_number = 5
+					h.s.seats[1].dice = k
+					h.s.seats[1].held = 1
+					h.s.loans.append({"owner": 0, "taker": 1, "left": 2, "fresh": false}))
+				tap("ready")
+				tap("roll")
+				await frames()
+				var tag: Control = null
+				var lent: Control = null
+				var plain: Array = []
+				for t in h.find_children("*", "PanelContainer", true, false):
+					if t.has_meta("loan_tag") and t.is_visible_in_tree() and t.get_parent().has_meta("pips"):
+						tag = t
+						lent = t.get_parent()
+				if lent != null:
+					for c in lent.get_parent().get_children():
+						if c != lent and c.has_meta("pips") and c.is_visible_in_tree():
+							plain.append(c)
+				var said := "no borrowed die"
+				var ok := false
+				if tag != null and not plain.is_empty():
+					var f: Control = lent.get_meta("pips")
+					var fr: Rect2 = f.face_rect()
+					var pf: Rect2 = plain[0].get_meta("pips").face_rect()
+					var dr: Rect2 = lent.get_global_rect()
+					# the ring's inner edge: the stylebox's rect grown by its expand margin, less its border
+					var inner_by: float = 0.0
+					var rg = lent.get_meta("ringed") if lent.has_meta("ringed") else null
+					var sb: StyleBoxFlat = rg if rg is StyleBoxFlat else (rg.get_theme_stylebox("panel") if rg is Control else null)
+					if sb != null:
+						inner_by = sb.expand_margin_left - sb.border_width_left
+					var face_g := Rect2(f.get_global_rect().position + fr.position, fr.size)
+					var in_ring: bool = sb != null and dr.grow(inner_by + 0.5).encloses(face_g)
+					var tr: Rect2 = tag.get_global_rect()
+					var words: String = str(tag.get_meta("loan_tag"))
+					var frame: Control = null
+					for c in h.find_children("*", "Panel", true, false):
+						if c.has_meta("felt_frame") and c.is_visible_in_tree():
+							frame = c
+					var rim: float = (h.RIM_PT if h.lay.roomy else h.RIM_TIGHT_PT) * h.pt_k
+					var felt: Rect2 = frame.get_global_rect().grow(-rim) if frame != null else Rect2()
+					var clear_felt: bool = felt.grow(-2.0 * h.pt_k).encloses(tr)
+					var over := false
+					for c in plain:
+						over = over or c.get_global_rect().intersects(tr)
+					var below: float = (tr.position.y - dr.end.y - (sb.expand_margin_bottom if sb != null else 0.0)) / h.pt_k   # from the ring's foot
+					var centered: float = absf(tr.get_center().x - dr.get_center().x) / h.pt_k
+					said = "‘%s’, face %.1f pt (a plain die's %.1f), in its ring %s, tag %.1f pt under the die, %.1f off center, in the felt by 2 pt %s, over a die %s" % [words, fr.size.x / h.pt_k, pf.size.x / h.pt_k, str(in_ring), below, centered, str(clear_felt), str(over)]
+					ok = words == "P1" and absf(fr.size.x - pf.size.x) / h.pt_k <= 1.0 and in_ring and below >= 1.0 and centered <= 0.5 and clear_felt and not over
+				check("loan die %s %dp, %d dice: %s" % [dev, n, k, said], ok)
+				if n == 4 and k == 4:
+					# the turns left on the seat card (item 3: "The turns left go to the hint and the seat card"): P2's own
+					# turn ends, its loan has one turn left, and P3 opens P2's card
+					tap("settle")
+					tap("pass")
+					tap("ready")
+					await frames()
+					tap("sin1")
+					await frames()
+					var want := "Holding a die from Player 1 for their next turn."
+					check("loan die %s: P2's seat card says ‘%s’ (%s)" % [dev, want, h.seat_words.substr(0, 160)], h.seat_words.contains(want))
+	TableScreen.fake_device = ""
+
+
+## Item 1's extension (chat's Q2 answer: "yes, _count_score and _count_change"): when THIS TURN counts instead of popping,
+## TOTAL and the turn player's plate count with it, so TOTAL − THIS TURN is the banked score on every frame and the plate
+## shows TOTAL. The roll's even count (REVEAL_POPS off, Wrath rolls 6 5 4 2 1) from the roll's tap, and a change that
+## counts (Buy a die after the roll with no pop planned: pop_seen past the turn's steps), every 1/60 s until the count
+## has landed, motion on and Reduce Motion, on the four phones. Each counts through more than one TOTAL.
+func test_count_steps() -> void:
+	for dev in PHONES:
+		for kind in ["roll", "change"]:
+			for reduce in [false, true]:
+				await _at(dev, ["wrath", "lust", "gluttony", "pride"])
+				await _mock(0, [6, 5, 4, 2, 1])
+				h.REVEAL_POPS = false
+				h.animate = true
+				h.reduce_motion = reduce
+				tap("ready")
+				var span: float = 0.0
+				if kind == "roll":
+					tap("roll")
+					await frames(1)
+					span = h.rev_count_at + 0.1
+				else:
+					tap("roll")
+					await frames(1)
+					h.skip_reveal()
+					await _game_wait(1.0)
+					await frames()
+					h.pop_seen = 9999
+					tap("buy")
+					await frames(1)
+					span = h.SCORE_COUNT + 0.1
+				var base: int = h.roll_before
+				var bad: Array = []
+				var seen := {}
+				var t := 0.0
+				var n := 0
+				while t < span and n < 400:
+					if h.score_label != null and is_instance_valid(h.score_label) and h.score_label.has_meta("counting_to"):
+						var this_turn: int = _num(h.score_label.text)
+						var total: int = _num(h.text.text)
+						var plate: int = _num(h.panels[h.s.turn].points.text)
+						seen[total] = true
+						if total - this_turn != base or plate != total:
+							bad.append("%.2f: THIS TURN %s TOTAL %s plate %s" % [t, h.score_label.text, h.text.text, h.panels[h.s.turn].points.text])
+					await _game_step(1.0 / 60.0)
+					t += 1.0 / 60.0
+					n += 1
+				_game_release()
+				await frames()
+				var end_ok: bool = _num(h.text.text) == h.s.seats[h.s.turn].points and _num(h.panels[h.s.turn].points.text) == h.s.seats[h.s.turn].points
+				check("count steps %s %s%s: TOTAL − THIS TURN = %d and the plate = TOTAL while it counts (first misses %s); TOTAL took %d values; ends on the points %s" % [dev, kind, " reduce" if reduce else "", base, str(bad.slice(0, 3)), seen.size(), str(end_ok)],
+					bad.is_empty() and seen.size() > 1 and end_ok)
+				h.REVEAL_POPS = true
+				h.reduce_motion = false
+	TableScreen.fake_device = ""
+
+
+## Item 15 (Ben's card "Keep windows clear of it (Recommended)"): on the Draw page the Master's violin scroll and pegs show
+## whole: no tied window over them, at 2, 3 and 4 tied on the four phones. The scroll's box is measured here on the bust
+## picture's own pixels (opaque, right of x 800: the pegs and the scroll past the hand), placed by the Master's drawn rect.
+func test_draw_scroll() -> void:
+	var img: Image = load("res://assets/art/master/purgatory/bust.png").get_image()
+	if img.is_compressed():
+		img.decompress()
+	var bx := Rect2i()
+	for y in img.get_height():
+		for x in range(800, img.get_width()):
+			if img.get_pixel(x, y).a > 0.5:
+				bx = Rect2i(x, y, 1, 1) if bx.size == Vector2i.ZERO else bx.expand(Vector2i(x, y)).expand(Vector2i(x + 1, y + 1))
+	var bs := Vector2(img.get_size())
+	for dev in PHONES:
+		for tied in [[0, 2], [0, 1, 2], [0, 1, 2, 3]]:
+			await _at(dev, ["wrath", "pride", "gluttony", "envy"])
+			await _mock(0, [6, 5, 4])
+			for i in tied:
+				h.s.seats[i].points = 1040
+			h.s.winner = -1
+			h.s.draw = tied
+			h.s.phase = Rules.OVER
+			h.view = "turn"
+			h._refresh()
+			await frames()
+			var m: Control = h.win_master
+			var said := "no Master"
+			var ok := false
+			if m != null:
+				var mr: Rect2 = m.get_global_rect()
+				var k: Vector2 = mr.size / bs
+				var scroll := Rect2(mr.position + Vector2(bx.position) * k, Vector2(bx.size) * k)
+				var over: Array = []
+				for w in h.page.find_children("*", "Control", true, false):
+					if w.has_meta("draw_window") and w.get_global_rect().intersects(scroll):
+						over.append(int(w.get_meta("draw_window")))
+				said = "scroll box %s px, windows over it %s" % [str(scroll), str(over)]
+				ok = over.is_empty()
+			check("draw scroll %s, %d tied: %s" % [dev, tied.size(), said], ok)
+	TableScreen.fake_device = ""

@@ -102,7 +102,8 @@ func test_crowded() -> void:
 						line_ok = absf(tr.get_center().y - dice[0].get_global_rect().get_center().y) < 1.0
 						var fs: int = t.get_theme_font_size("font_size")
 						var fnt: Font = t.get_theme_font("font")
-						tag_ok = t.text == "%d dice" % k and tags[0].has_meta("tag") and absf(fs / h.pt_k - 16.0) < 0.6 \
+						# 0.38.0e item 7: the row holds a die-tall place; the tag (meta "tag") is its child, the plain status tag
+						tag_ok = t.text == "%d dice" % k and tags[0].get_child_count() == 1 and tags[0].get_child(0).has_meta("tag") and absf(fs / h.pt_k - 16.0) < 0.6 \
 							and fnt != null and str(fnt.get_font_name()).contains("Garamond") \
 							and t.get_theme_color("font_color").is_equal_approx(h.BONE)
 				check("11g crowded %s %dp, %d dice (%d fit): %d dice of 24 shown%s, in the row, on its line" % [dev, n, k, fit, dice.size(), (" and " + tags[0].get_meta("label").text) if not tags.is_empty() else ""],

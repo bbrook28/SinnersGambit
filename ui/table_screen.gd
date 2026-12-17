@@ -3192,6 +3192,9 @@ func _show_points(i: int, to: int) -> void:
 		# 0.38.0e item 1: the turn player's plate steps with THIS TURN as each pop lands (_pops_total), not on its own count
 		_pops_total(int(pop_run.shown))
 		return
+	if i == s.turn and count_running():
+		_follow_total(int(count_run.shown))   # ... and counts with THIS TURN when it counts (item 1's extension)
+		return
 	var was: int = seen_points[i] if seen_points.size() > i else to
 	while seen_points.size() <= i:
 		seen_points.append(to)
@@ -3318,14 +3321,17 @@ func _land_fx() -> void:
 func _count_score(lbl: Label, n: int, delay: float, after: Array = []) -> void:
 	var m: int = maxi(1, int(ceil(float(n) / float(maxi(1, SCORE_COUNT_STEP)))))
 	var state := {"shown": -1, "tick_at": -INF}
+	var gen := page_gen
 	lbl.text = "+0"
 	lbl.set_meta("counting_to", n)
+	_count_follow(gen, 0)
 	var step := func(v: float) -> void:
 		var val: int = mini(n, int(floor(v * m + 0.0001)) * SCORE_COUNT_STEP)
-		if val == int(state.shown):
+		if val == int(state.shown) or not is_instance_valid(lbl):
 			return
 		state.shown = val
 		lbl.text = "+%d" % val
+		_count_follow(gen, val)
 		var at: float = v * SCORE_COUNT
 		if val > 0 and at - float(state.tick_at) >= TICK_GAP - 0.0001:
 			state.tick_at = at
@@ -3335,6 +3341,9 @@ func _count_score(lbl: Label, n: int, delay: float, after: Array = []) -> void:
 		if is_instance_valid(lbl):
 			lbl.text = "+%d" % n
 			lbl.remove_meta("counting_to")
+		_count_follow(gen, n)
+		if gen == page_gen:
+			count_run = {}
 		for line in after:
 			if line != null and is_instance_valid(line):
 				line.create_tween().tween_property(line, "modulate:a", 1.0, 0.15)
@@ -3353,14 +3362,17 @@ func _count_change(lbl: Label, from: int, to: int) -> void:
 	var m: int = maxi(1, int(ceil(float(span) / float(maxi(1, SCORE_COUNT_STEP)))))
 	var dir: int = 1 if to > from else -1
 	var state := {"shown": from, "tick_at": -INF}
+	var gen := page_gen
 	lbl.text = _sgn(from)
 	lbl.set_meta("counting_to", to)
+	_count_follow(gen, from)
 	var step := func(v: float) -> void:
 		var val: int = from + dir * mini(span, int(floor(v * m + 0.0001)) * SCORE_COUNT_STEP)
 		if val == int(state.shown) or not is_instance_valid(lbl):
 			return
 		state.shown = val
 		lbl.text = _sgn(val)
+		_count_follow(gen, val)
 		var at: float = v * SCORE_COUNT
 		if at - float(state.tick_at) >= TICK_GAP - 0.0001:
 			state.tick_at = at
@@ -3372,6 +3384,9 @@ func _count_change(lbl: Label, from: int, to: int) -> void:
 		if is_instance_valid(lbl):
 			lbl.text = _sgn(to)
 			lbl.remove_meta("counting_to")
+		_count_follow(gen, to)
+		if gen == page_gen:
+			count_run = {}
 		_dice_fx("", SCORE_BUZZ_MS))
 
 
@@ -4014,6 +4029,29 @@ func _pops_total(this_turn: int, run := {}) -> void:
 	var r: Dictionary = run if not run.is_empty() else pop_run
 	if r.is_empty() or int(r.gen) != page_gen:
 		return
+	_follow_total(this_turn)
+
+
+## Item 1's extension (chat's Q2 answer): while THIS TURN counts instead of popping (the roll's even count, _count_score;
+## a change that counts, _count_change), TOTAL and the turn player's plate count with it. {gen, shown} while one counts.
+var count_run := {}
+
+
+## A count of THIS TURN started on this page (gen) or stepped to this_turn: TOTAL and the plate follow it; a count
+## from a page since dropped changes nothing.
+func _count_follow(gen: int, this_turn: int) -> void:
+	if gen != page_gen:
+		return
+	count_run = {"gen": gen, "shown": this_turn}
+	_follow_total(this_turn)
+
+
+func count_running() -> bool:
+	return not count_run.is_empty() and int(count_run.gen) == page_gen
+
+
+## TOTAL and the turn player's plate as the points before the roll plus this_turn (THIS TURN as shown now).
+func _follow_total(this_turn: int) -> void:
 	var total: int = roll_before + this_turn
 	if text != null and is_instance_valid(text) and text.has_meta("from_line"):
 		text.text = str(total)
@@ -5070,52 +5108,56 @@ func _die_tag(rim: Color) -> PanelContainer:
 	return pc
 
 
-const LOAN_TAG_GAP := 3.0   # points between a borrowed die's face and its loan tag
+const LOAN_TAG_GAP := 3.0   # points between a borrowed die and its loan tag under it
 
 
+## 0.38.0e item 3 (Ben's card "'P2' tag, full-size face (Recommended)", and "A: below the ring (Recommended)",
+## build/main_screen/build038e/loan_die/q19_loan_die_compare.png, middle): the borrowed die is full size, its face as big
+## as the other dice's, in the orange ring every ringed die wears (px(2)); its tag says only the lender ("P2"; YOU on a
+## CPU's row, Stage 13b) and hangs LOAN_TAG_GAP under the die, centered, in the felt below the row. The tag keeps
+## TAG_ROOM_PT between its words' ink and its rim (item 7, rule 165): it is sized from the ink. The turns left are in
+## the hint (loan_hint) and on the seat card. Until 0.38.0e the tag sat inside the die across its foot and the face
+## shrank above it (c16: about half size).
 func _loan_tag(d: Control, l: Dictionary) -> void:
-	_ring(d, BORROWED, px(3))
-	var after: int = l.left - (0 if l.fresh else 1)
-	# 11 points at least: the longest words that fit across the die (the hint over the rows says when it goes back)
-	var tag_pt := 13.0 if pt_on else 11.0
-	var fs: int = px(tag_pt)
-	var room: float = d.custom_minimum_size.x - px(4) - 2 * px(3)
-	var tg := tag_to(l.owner).to_upper()   # YOU · LAST: the person's die on a CPU's row (Stage 13b)
-	var words: String = tg
-	for w in ["%s · %s" % [tg, "LAST" if after <= 0 else "%d MORE" % after], "%s · %s" % [tg, "LAST" if after <= 0 else str(after)]]:
-		if cinzel_bold.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= room:
-			words = w
-			break
+	_ring(d, BORROWED, px(2))
+	# the ring hugs the full-size face from outside ("the ring never crosses the face"): its border drawn in the
+	# stylebox's expand margin, so the face keeps a plain die's size (StyleBoxFlat.expand_margin_*, documented)
+	var rg = d.get_meta("ringed") if d.has_meta("ringed") else null
+	if rg is StyleBoxFlat:
+		rg.set_expand_margin_all(rg.border_width_left)
+		rg.set_corner_radius_all(rg.corner_radius_top_left + rg.border_width_left)
+	var words := tag_to(l.owner).to_upper()
+	var fs: int = fpx(13.0)
 	var pc := _die_tag(BORROWED)
-	var lab := _cinzel_label(words, tag_pt, Kit.ink("button"), true)
+	Kit.panel(pc, "inset_wood", Vector2.ZERO, BORROWED, 1.0, Color.WHITE, Kit.SLIM_TAG * pt_k)   # sized from the ink below, no pad
+	var lab := _cinzel_label(words, 13.0, Kit.ink("button"), true)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(lab)
 	d.add_child(pc)
-	# inside the die, across its foot: it never leaves the panel
-	pc.anchor_left = 0.0
-	pc.anchor_right = 1.0
+	var rim_pt: float = Kit.SLIM_TAG * RIM_TEX_PX   # the tag's drawn rim, points (as TAG_RIM_PT for a strip's)
+	var ink: Vector2 = _ink_v(words, cinzel_bold, fs)
+	var edge: float = (rim_pt + TAG_ROOM_PT) * pt_k
+	var w: float = ceilf(cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0 * edge) + px(1)
+	var h: float = ceilf(ink.x + ink.y + 2.0 * edge) + px(1)
+	pc.anchor_left = 0.5
+	pc.anchor_right = 0.5
 	pc.anchor_top = 1.0
 	pc.anchor_bottom = 1.0
-	pc.offset_left = px(2)
-	pc.offset_right = -px(2)
-	var tag_h: float = lab.get_minimum_size().y + 2.0 * px(TAG_PAD_Y)
-	pc.offset_top = -px(2) - tag_h
-	pc.offset_bottom = -px(2)
-	pc.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pc.offset_left = -round(w / 2.0)
+	pc.offset_right = pc.offset_left + w
+	pc.offset_top = px(2) + px(LOAN_TAG_GAP)   # under the ring's foot (its border, drawn outside the die)
+	pc.offset_bottom = pc.offset_top + h
+	_center_tag_ink(lab, h / pt_k, cinzel_bold, 0.2, 0.25, rim_pt)   # _cinzel_label's trims
 	pc.set_meta("loan_tag", words)
+	pc.set_meta("label", lab)
 	d.set_meta("loan", seat_tag(l.owner))
-	if d.has_meta("pips"):
-		# the face stays above the tag with LOAN_TAG_GAP between (0.38.0b fault 13: the face's foot and its lowest pips sat
-		# on the tag's rim). Set from the tag's drawn height, again whenever it changes: before layout the label's own
-		# height is short of its final size and the wood's margins are not in it (13 px short on the iPhone)
-		var face: Control = d.get_meta("pips")
-		var fit := func() -> void:
-			if is_instance_valid(face) and is_instance_valid(pc):
-				face.cut = px(2) + maxf(tag_h, pc.size.y) + px(LOAN_TAG_GAP)
-				face.head = px(3) + px(LOAN_TAG_GAP)   # session 11: inside the ring (px(3), above), as far from it as from the tag
-		fit.call()
-		pc.resized.connect(fit)
+
+
+## A slim piece's drawn rim in its texture's pixels: rim_tint.png's opaque band (0.38.0e, measured on drawn pixels; see
+## TAG_RIM_PT). tests/screen_standards_test.gd's RIM_TEX_PX is its copy.
+const RIM_TEX_PX := 36.0
 
 
 ## After a redraw: the dice that moved burn away where they were and form where they went (_move), the pot bumps when
@@ -6849,7 +6891,8 @@ func _seat_v2(i: int, focus: int) -> Control:
 		push_error("seat %d: its row of dice is %.1f px in a %.1f px tray" % [i, row_px, c.dice.size.x * pt_k])
 	# the strip: Spark, a preview, a reason, a result or the seat's status; never on the art
 	var strip := _strip(i, info, focus)
-	_put(col, strip, Rect2(c.strip.position - o, c.strip.size))
+	var grow: float = float(strip.get_meta("grow_pt", 0.0))   # 0.38.0e item 7: a tag widened to keep its words on one line
+	_put(col, strip, Rect2(c.strip.position - o - Vector2(grow, 0), c.strip.size + Vector2(2.0 * grow, 0)))
 	if strip.has_meta("ribbon"):
 		var rw: String = str(strip.get_meta("ribbon"))
 		var rr := _ribbon_rect(i, rw)
@@ -7582,10 +7625,73 @@ const STRIP_RIM := 4.0   # a framed strip: its words start this far in, points (
 ## 0.38.0e item 7 (Ben's card "4 pt room + plain tag (Recommended)"): every status tag keeps TAG_ROOM_PT between its
 ## words' ink and its drawn rim's inner edge. TAG_RIM_PT is that rim at Kit.SLIM_STRIP: rim_tint.png's opaque band (36
 ## texture pixels) x 0.09, 3.24 pt; measured on the drawn pixels of c10's '5 dice' tag (lit to 3.0 pt, its lip's last
-## pixel 3.3 pt), not the 2.5 pt of kit.gd's comment. A new rim picture means measuring again (tests/screen_standards_test.gd
+## pixel 3.3 pt; kit.gd's comment said 2.5 pt until 0.38.0e). A new rim picture means measuring again (tests/screen_standards_test.gd
 ## rule 165 guards it on the four phones).
 const TAG_RIM_PT := 3.3
 const TAG_ROOM_PT := 4.0
+## 0.38.0e item 7: the least gap between two seats' tags when one or both have grown into the gap between their columns,
+## points. Posture B (starting value): it matches TAG_ROOM_PT, so a grown tag sits as far from its neighbor as its words
+## sit from its own rim. Test: fix038e_test test_tag_grow ("You choose" grown on the 15 Pro Max, within its column and
+## the reach this leaves, on the four phones). If two tags read as one, raise it.
+const TAG_APART_PT := 4.0
+
+
+## How far a seat's strip may widen on each side, points: its column's spare width, then half the gap to the next
+## column less half of TAG_APART_PT (every seat's tag may grow, so each takes half the gap).
+func _strip_grow_room(i: int) -> float:
+	var c: Dictionary = lay.cols[i]
+	var spare: float = (c.column.size.x - c.strip.size.x) / 2.0
+	if lay.cols.size() < 2:
+		return spare
+	var gap: float = lay.cols[1].column.position.x - lay.cols[0].column.end.x
+	return spare + maxf(0.0, (gap - TAG_APART_PT) / 2.0)
+
+
+## The ink of one line of text above and below its baseline, pixels (x up, y down), from its glyphs' own drawn boxes
+## (the text server's glyph size and offset at this size; not the font's ascent, which is the same for "In" and "Pg").
+func _ink_v(t: String, f: Font, fs: int) -> Vector2:
+	var ts := TextServerManager.get_primary_interface()
+	var tl := TextLine.new()
+	tl.add_string(t, f, fs)
+	var ink := Vector2.ZERO
+	for g in ts.shaped_text_get_glyphs(tl.get_rid()):
+		var gs: Vector2 = ts.font_get_glyph_size(g.font_rid, Vector2i(fs, 0), g.index)
+		var go: Vector2 = ts.font_get_glyph_offset(g.font_rid, Vector2i(fs, 0), g.index)
+		if gs.y > 0.0:
+			ink.x = maxf(ink.x, -go.y)
+			ink.y = maxf(ink.y, go.y + gs.y)
+	return ink
+
+
+## 0.38.0e items 2, 3 and 7: a tag's words (one line, or two hand-broken lines) set in a tag hpt points tall, its ink
+## centered in it; two lines are pulled together only as far as their ink needs to keep TAG_ROOM_PT inside rim_pt
+## (never spread). A label centers its line boxes, so a descender on the last line sat the ink low ('In / Purgatory'
+## ran 0.6 pt past its rim): the shift is made by moving the font's trims (_tight, base font and its trims in ems) from
+## top to bottom, so each line keeps its height. The ink is the glyphs' own (_ink_v).
+func _center_tag_ink(l: Label, hpt: float, base: Font, top_em: float, bot_em: float, rim_pt: float) -> void:
+	var parts: PackedStringArray = l.text.split("\n")
+	if parts.size() > 2:
+		return
+	var fs: int = l.get_theme_font_size("font_size")
+	var trim_t: int = int(round(fs * top_em))
+	var trim_b: int = int(round(fs * bot_em))
+	var a: Vector2 = _ink_v(parts[0], base, fs)
+	var b: Vector2 = _ink_v(parts[-1], base, fs)
+	var line_h: float = base.get_ascent(fs) + base.get_descent(fs) - trim_t - trim_b
+	var hpx: float = hpt * pt_k
+	var avail: float = hpx - 2.0 * (rim_pt + TAG_ROOM_PT) * pt_k
+	var two: bool = parts.size() == 2
+	var ls: int = mini(0, int(floor(avail - (a.x + line_h + b.y)))) if two else 0
+	var ink_h: float = (a.x + line_h + ls + b.y) if two else (a.x + a.y)
+	if ink_h > avail + 0.5:
+		push_error("the tag ‘%s’: its ink needs %.1f px, %.1f px inside the rim and its room" % [l.text.replace("\n", " / "), ink_h, avail])
+	var block: float = (2.0 * line_h + ls) if two else line_h
+	var base1: float = (hpx - block) / 2.0 + base.get_ascent(fs) - trim_t   # the first line's baseline from the label's top
+	var d: int = int(round((base1 - a.x) - (hpx - ink_h) / 2.0))   # pixels the ink moves up
+	if ls != 0:
+		l.add_theme_constant_override("line_spacing", ls)
+	if d != 0:
+		l.add_theme_font_override("font", _tight(base, fs, float(trim_t + d) / fs, float(trim_b - d) / fs))
 
 
 func _strip(i: int, info: Dictionary, focus: int) -> Control:
@@ -7711,6 +7817,14 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	if frame.a > 0:
 		Kit.panel(box, "inset_wood", Vector2(px(STRIP_RIM), 0), frame, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 		room_pt = sz.x - 2.0 * (TAG_RIM_PT + TAG_ROOM_PT)   # 0.38.0e item 7: the words' room inside the rim, 4 pt clear
+		# 0.38.0e item 7 ("tags grow wider where needed"): words that miss one line of Garamond 16 by no more than the
+		# column's spare width allow take one line, the tag widened evenly into it (the caller places it by meta
+		# grow_pt); else they wrap inside the tag as before (item 2: "it wraps to two inside the tag")
+		var need: float = garamond.get_string_size(words.left(1).to_upper() + words.substr(1), HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x / pt_k
+		var grow: float = (need - room_pt) / 2.0 + 0.1
+		if words != "" and not words.contains("\n") and need > room_pt and grow <= _strip_grow_room(i):
+			box.set_meta("grow_pt", grow)
+			room_pt += 2.0 * grow
 		if status:
 			box.set_meta("status_box", true)
 	else:
@@ -7720,7 +7834,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	if words != "":
 		words = words.left(1).to_upper() + words.substr(1)
 		var plain: bool = (frame == TARGETABLE and act_key() == "bite") or words.begins_with("Lent to ")   # 0.38.0d (B2)
-		var l := _fit_label(words, room_pt, col, frame.a > 0, plain)
+		var l := _fit_label(words, room_pt, col, frame.a > 0, plain, sz.y)
 		l.set_meta("badge_text", true)
 		box.add_child(l)
 		box.set_meta("label", l)
@@ -7735,7 +7849,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 ## broken where the two lines come out most even (Stage 7e, audit 3.6: two lines of 16 sat 4 to 5 px from the rim, and
 ## "Pay 50 or a die" left "die" alone); if no break fits, Garamond 16 on two lines as before. Words that would take three
 ## lines of 16: Cinzel Bold 13. An unframed strip's short words within a point of its width stay on one line.
-func _fit_label(words: String, wpt: float, col: Color, framed := false, plain := false) -> Label:
+func _fit_label(words: String, wpt: float, col: Color, framed := false, plain := false, hpt := 0.0) -> Label:
 	var l: Label
 	if plain and framed and not words.contains("\n") and _lines_of(words, wpt, 16.0) > 1 and _balanced_g(words, wpt) != words:
 		# 0.38.0d (Ben's card, fix round B, "Plain style everywhere"): Bite's preview and the lender's tag keep the plain
@@ -7774,6 +7888,11 @@ func _fit_label(words: String, wpt: float, col: Color, framed := false, plain :=
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if framed and hpt > 0.0:
+			# 0.38.0e items 2 and 7: two lines of 16 inside a 44 pt tag ran into the 4 pt room ('Superiority / armed',
+			# c35; 'In / Purgatory', b20 to b23, its descender 0.6 pt past the rim): the lines are pulled together and
+			# their ink centered, from the glyphs' own ink (_ink_v)
+			_center_tag_ink(l, hpt, garamond, 0.12, 0.08, TAG_RIM_PT)   # _garamond_label's trims
 		return l
 	else:
 		l = _garamond_label(words, 16, col)
@@ -9658,14 +9777,17 @@ func _pb_text(words: String, col := BONE) -> Label:
 ## phone's own type at the label's own pixels: so the iPhone 17 (the same 393 points, its type a pixel smaller for its
 ## scale) breaks where the iPhone does, no phone's own wrap ever adds a line, and the lines fill the panel (0.38.0b's
 ## first take broke in 98% of the width, which gave Wrath's Vengeful Strike a fourth line). Then, if the last line is
-## under WRAP_LONE of the longest, the fewest words of the line before come down to it (_pull_down); the lines above
-## keep their fill. Ben's card (2026-12-14, "Fill each phone"): the iPhone and iPhone 17 wrap alike, the Max phones may
-## take fewer lines. The breaks are newlines in the text; autowrap stays on as the guard. A text set again by its maker
-## is taken as the new words. U+00A0 (no_widow) never breaks.
+## one word alone, one word of the line before comes down to it (_one_down); the lines above keep their fill (0.38.0e
+## item 16, Ben's card "Fill lines normally (Recommended)": "a lone last word is avoided only by moving one word down,
+## never a phrase"; it replaces the WRAP_LONE third, which moved whole phrases: "Not a / player in Purgatory."). Ben's
+## card (2026-12-14, "Fill each phone"): the iPhone and iPhone 17 wrap alike, the Max phones may take fewer lines. The
+## breaks are newlines in the text; autowrap stays on as the guard. A text set again by its maker is taken as the new
+## words. U+00A0 (no_widow, D5's groups) never breaks.
 const WRAP_REF_K := 3.0
-const WRAP_LONE := 0.34
-## joins_only (the hint line, whose words the game and its tests read back): no newlines; a lone last line is fixed by
-## joining the words of its rebalanced last line with U+00A0, as no_widow does, and the phone breaks before them.
+## joins_only (the hint line, whose words the game and its tests read back): no newlines; its last two words are joined
+## with U+00A0, so the phone fills its lines and never leaves the last word alone. (Until 0.38.0e the whole last line
+## was joined: a near-full joined line pushed the CPU Grasp hint to three lines when the phone broke its first line one
+## word earlier than the reference.)
 func _wrap_even(l: Label, joins_only := false) -> Label:
 	l.set_meta("wrap_joins", joins_only)
 	l.set_meta("wrap_unit", pt_k if pt_on else size.x / float(LEVELS[level].u))   # pixels a point where it is made (as px)
@@ -9703,41 +9825,33 @@ static func wrap_lines(words: String, f: Font, size_pt: float, wpt: float, joins
 	for para in words.split("\n"):
 		var lines: Array = _greedy(para, f, fs, room, own_fs, own_px)
 		if lines.size() >= 2:
-			var widest := 0.0
-			for ln in lines:
-				widest = maxf(widest, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-			if f.get_string_size(lines[-1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x < WRAP_LONE * widest:
-				lines = _pull_down(lines, f, fs, room, own_fs, own_px)
 			if joins:
-				# the phone breaks a joined text itself, and may fit a word more on a line than the reference did: the
-				# last line's words are kept together, so none is left alone there
-				lines = [" ".join(lines.slice(0, lines.size() - 1)), str(lines[-1]).replace(" ", "\u00A0")]
-		paras.append((" " if joins else "\n").join(lines))
+				# the phone breaks a joined text itself: only its last two words are kept together, so the last is
+				# never alone and every line before can still fill
+				var at: int = para.rfind(" ")
+				paras.append(para.substr(0, at) + "\u00A0" + para.substr(at + 1) if at > 0 else para)
+				continue
+			if not str(lines[-1]).contains(" "):
+				lines = _one_down(lines, f, fs, room, own_fs, own_px)
+		paras.append("\n".join(lines))
 	return "\n".join(paras)
 
 
-## The lone-word fix: the fewest words of the line before the last come down to it, until the last line is at least
-## WRAP_LONE of the widest. Only those two lines change, so the lines above keep their greedy fill (0.38.0b's first take
-## narrowed the whole block, which left a four-line rules text at 81% of its panel). The lines as they were if no pull
-## does it (one word left above, or the last line would no longer fit).
-static func _pull_down(lines: Array, f: Font, fs: int, room: float, own_fs := 0, own_room := 0.0) -> Array:
+## The lone-word fix (0.38.0e item 16): the last word of the line before comes down to a last line of one word, if the
+## two fit (room at fs, and own_room at own_fs); else the lines as they were. One word only, never a phrase.
+static func _one_down(lines: Array, f: Font, fs: int, room: float, own_fs := 0, own_room := 0.0) -> Array:
 	var above: PackedStringArray = str(lines[-2]).split(" ", false)
-	var last: String = lines[-1]
-	while above.size() > 1:
-		last = above[-1] + " " + last
-		above.remove_at(above.size() - 1)
-		var w: float = f.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		if w > room or (own_fs > 0 and f.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, own_fs).x > own_room):
-			break
-		var out: Array = lines.slice(0, lines.size() - 2)
-		out.append(" ".join(above))
-		out.append(last)
-		var widest := 0.0
-		for ln in out:
-			widest = maxf(widest, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-		if w >= WRAP_LONE * widest:
-			return out
-	return lines
+	if above.size() < 2:
+		return lines
+	var last: String = above[-1] + " " + str(lines[-1])
+	if f.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		return lines
+	if own_fs > 0 and f.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, own_fs).x > own_room:
+		return lines
+	var out: Array = lines.slice(0, lines.size() - 2)
+	out.append(" ".join(above.slice(0, above.size() - 1)))
+	out.append(last)
+	return out
 
 
 ## Greedy lines: a word goes on the line while the line fits room at fs and, with own_fs, own_room at own_fs.
@@ -10300,6 +10414,9 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 ## standing in the middle of a band art_h high, and the tied players' windows at its two sides on the band's foot (half
 ## of them, rounded up, on the left; more than one a side stack upward). He rises, laughs once and stays up, his eye
 ## sockets left lit; still or headless he is simply up, eyes lit.
+const DRAW_SCROLL_GAP_PT := 6.0   # the violin scroll's end to the right-hand tied window (the windows' own stacking gap)
+
+
 func _draw_master_row(pw: float, art_h: float) -> Control:
 	var box := Control.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -10319,6 +10436,12 @@ func _draw_master_row(pw: float, art_h: float) -> Control:
 	var bh: float = _MasterRise.BUST.get_height()
 	var m_h: float = art_h - (wh + DRAW_ROW_GAP_PT if row else 0.0)   # his height: over the row, or the band's
 	var mw: float = minf(pw - (0.0 if row else 2.0 * ww * 0.6), m_h * bw / bh)
+	if not row:
+		# 0.38.0e item 15 (Ben's card "Keep windows clear of it (Recommended)"): his violin's scroll and pegs show whole.
+		# He stays centered (the page's balance) and is only as wide as keeps the scroll's right end DRAW_SCROLL_GAP_PT
+		# left of the right-hand windows; with two or four tied it had run under the right window
+		var reach: float = _MasterRise.SCROLL.end.x / bw - 0.5   # the scroll's end from his middle, in his widths
+		mw = minf(mw, (pw / 2.0 - ww - DRAW_SCROLL_GAP_PT) / reach)
 	var mh: float = mw * bh / bw
 	var m: Control = _master_node("draw")
 	m.position = Vector2((pw - mw) / 2.0, m_h - mh) * pt_k
@@ -11501,7 +11624,13 @@ func _seat_now(i: int) -> Array:
 		if l.owner == i:
 			out.append("Lent a die to %s." % name_to(l.taker))
 		elif l.taker == i:
-			out.append("Holding a die from %s." % name_to(l.owner))
+			# 0.38.0e item 3 ("The turns left go to the hint and the seat card"): the turns it still rolls with it, as the
+			# lending lines count them (loan_words); on its own turn, the turn under way counts (pass_turn uses one up)
+			if i == s.turn and not l.fresh:
+				var more: int = int(l.left) - 1
+				out.append(("Holding a die from %s until this turn ends." % name_to(l.owner)) if more <= 0 else ("Holding a die from %s for this turn and %d more." % [name_to(l.owner), more]))
+			else:
+				out.append("Holding a die from %s %s." % [name_to(l.owner), loan_words(int(l.left), "their")])
 	if p.sin == "wrath" and p.spark_used:
 		out.append("Spark of Rage is used this round.")
 	return out
@@ -12473,9 +12602,20 @@ class _SparkGlow extends Control:
 		pts.append(Vector2(size.x - inset, size.y - inset))
 		pts.append(pts[0])
 		return pts
+	## 0.38.0e item 6 (Ben's card "Soft glow on the arch (Recommended)"): a feathered glow round the whole window, its arch,
+	## sides and feet, in place of three flat bands (1.5, 4 and 6.5 points out, at 0.30, 0.22 and 0.14). Thin outlines
+	## FEATHER_STEP apart from the window's edge to FEATHER_REACH points out, each fainter by a smooth falloff from
+	## FEATHER_PEAK, the old inner band's strength (smoothstep, so it fades out with no edge). Posture B (starting values, Ben judges the 2x crops on the phone):
+	## reach the old bands' outer edge (7.75), peak 0.30; if it reads as a hard line, lower the peak or widen the reach.
+	const FEATHER_REACH := 7.75
+	const FEATHER_STEP := 0.75
+	const FEATHER_PEAK := 0.30
 	func _draw() -> void:
-		for n in 3:
-			draw_polyline(_arch(-(1.5 + 2.5 * n) * k), Color(col, 0.30 - 0.08 * n), 2.5 * k, true)
+		var n_steps: int = int(ceil(FEATHER_REACH / FEATHER_STEP))
+		for n in n_steps:
+			var d: float = (n + 0.5) * FEATHER_STEP
+			var fall: float = 1.0 - smoothstep(0.0, FEATHER_REACH, d)
+			draw_polyline(_arch(-d * k), Color(col, FEATHER_PEAK * fall), FEATHER_STEP * k, true)
 		for e in 7:
 			var ph: float = fmod(t * 0.3 + e / 7.0, 1.0) if moving else fmod(e * 0.37, 1.0)
 			var x: float = size.x * (0.15 + 0.7 * fmod(e * 0.618, 1.0))
@@ -14494,6 +14634,9 @@ static func purgatory_path(sin: String) -> String:
 ## (MASTER_LIGHT).
 class _MasterRise extends Control:
 	const BUST := preload("res://assets/art/master/purgatory/bust.png")
+	## The violin's scroll and pegs in BUST's pixels (opaque, right of the bow hand), measured on bust.png in 0.38.0e; a
+	## new bust picture means measuring again (fix038e_test test_draw_scroll measures it itself and fails if it moves).
+	const SCROLL := Rect2(800, 372, 124, 120)
 	const SKULL := preload("res://assets/art/master/purgatory/skull.png")
 	const JAW := preload("res://assets/art/master/purgatory/jaw.png")
 	# in the bust's pixels (tools/master_cut.py prints them; keep in step)

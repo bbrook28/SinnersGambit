@@ -176,7 +176,11 @@ func test_stage7e_c() -> void:
 	for c in h.view_root.find_children("*", "PanelContainer", true, false):
 		if c.has_meta("strip") and str(c.get_meta("badge", "")).begins_with("In Purgatory"):
 			purg = c.get_meta("label")
-	check("7e 3.5: ‘In Purgatory’ sits on one line in Wrath’s strip (%s)" % (purg.text if purg != null else "none"), purg != null and purg.get_line_count() == 1)
+	# 0.38.0e item 2 (Ben's card "Framed tag in red (Recommended)": "if it doesn't fit one line, it wraps to two inside
+	# the tag"): with item 7's 4 pt room it is two lines of 16, inside the tag (rule 165 measures the room on drawn pixels)
+	var pbox: Control = purg.get_parent() if purg != null else null
+	check("7e 3.5 / 0.38.0e item 2: ‘In Purgatory’ in Wrath’s strip on one line or two inside its tag (%s)" % (purg.text.replace("\n", " / ") if purg != null else "none"),
+		purg != null and purg.get_line_count() <= 2 and pbox.get_global_rect().grow(0.5).encloses(purg.get_global_rect()))
 	var bal: Label = h._fit_label("Pay 50 or a die", 60.0, h.BONE, true)
 	var parts: PackedStringArray = bal.text.split("\n")
 	check("7e 3.6: a framed badge too long for one line of 16 is two even lines of 13 (%s)" % bal.text.replace("\n", " / "), parts.size() == 2 and bal.get_theme_font_size("font_size") == h.fpx(13) and parts[1].strip_edges() != "die" and bal.autowrap_mode == TextServer.AUTOWRAP_OFF)
@@ -359,10 +363,13 @@ func test_stage8c_dice() -> void:
 	_ring_first(Color.RED)
 	var c1: Dictionary = h.shape_counts(h.table_node)
 	check("8c dice: the table counts 3 dice, and 3 with one ringed (%d, %d)" % [c0.die, c1.die], c0.die == 3 and c1.die == 3)
-	# a borrowed die's tag: the face is drawn above it, as the pips were
+	# a borrowed die's tag: since 0.38.0e item 3 (Ben's card "'P2' tag, full-size face (Recommended)") the face keeps its
+	# full size (no cut) and the tag hangs under the die (fix038e_test test_loan_die measures it on the four phones)
 	var d0: Control = h.n_dice(0)[0]
 	h._loan_tag(d0, {"owner": 1, "left": 2, "fresh": false})
-	check("8c dice: a loan tag keeps the face above it (cut %.1f)" % d0.get_meta("pips").cut, d0.get_meta("pips").cut > 0.0)
+	var lt: Control = d0.get_children().filter(func(c): return c.has_meta("loan_tag"))[0]
+	check("8c dice / 0.38.0e item 3: a loan tag leaves the face whole (cut %.1f, head %.1f) and hangs under the die (anchor top %.1f, offset %.1f)" % [d0.get_meta("pips").cut, d0.get_meta("pips").head, lt.anchor_top, lt.offset_top],
+		d0.get_meta("pips").cut == 0.0 and d0.get_meta("pips").head == 0.0 and lt.anchor_top == 1.0 and lt.offset_top > 0.0)
 	# Purgatory: the low dice ringed red over their dimmed faces
 	await screen([1, 2, 3,  4, 4, 4,  4, 4, 4,  4, 4, 4])
 	tap("ready")

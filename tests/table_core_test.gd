@@ -364,7 +364,7 @@ func test_purgatory() -> void:
 	check("no low die: stays in, scores nothing, and says why (%s)" % gold(), h.title.text == "You’re still in Purgatory. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out." and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and acts() == 1 and can_tap("pass"))
 	tap("pass")
 	tap("ready")
-	check("Purgatory shows on other players’ turns: In Purgatory under the window, the plate dark red (%s)" % seat_text(0), seat_text(0).contains("In Purgatory") and h.btn.sin0.get_meta("state") == "purgatory")
+	check("Purgatory shows on other players’ turns: In Purgatory under the window, the plate dark red (%s)" % seat_text(0), seat_text(0).replace("\n", " ").contains("In Purgatory") and h.btn.sin0.get_meta("state") == "purgatory")
 	tap("roll")
 	tap("pass")
 	for i in 2:
