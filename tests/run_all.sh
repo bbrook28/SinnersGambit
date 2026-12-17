@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Imports the project, then runs every tests/*_test.gd headless; stops on the first failure.
+# Imports the project, then runs every tests/*_test.gd headless.
+# JOBS=<n> test files at a time (default 4 locally; 1 when CI is set, as on the iOS workflow, whose macOS bash 3.2 has no
+# wait -n). JOBS=1 stops on the first failure, as before; with more, every file runs to its end and every failure is listed.
 # GODOT=<path to the Godot 4.7.2 binary> overrides the Windows path below (CI sets it).
 # TEST_TIMEOUT=<seconds> for each test (default 300); a test that runs longer fails as TIMED OUT.
 # SKIP_TESTS="<name> ...": test files skipped by name, each said in the output (the iOS workflow skips the windowed pixel
@@ -24,6 +26,48 @@ fi
 if [ $code -ne 0 ]; then
 	echo "FAILED: import (exit $code)"
 	exit 1
+fi
+JOBS="${JOBS:-$([ -n "$CI" ] && echo 1 || echo 4)}"
+if [ "$JOBS" -gt 1 ]; then
+	# Session 5 of 0.38.0e (Ben: "run them in parallel"): each file's output goes to its own file and is printed in name
+	# order once all are done, so the log reads as the serial run's. Every test file keeps its own settings and save files
+	# under user:// (table_base.gd run(); the files that set their own), so files running side by side share none.
+	OUT=$(mktemp -d)
+	n=0
+	for t in tests/*_test.gd; do
+		name=$(basename "$t")
+		case " $SKIP_TESTS " in
+			*" $name "*) echo "SKIPPED: $name (SKIP_TESTS)"; continue ;;
+		esac
+		if [ $n -ge "$JOBS" ]; then
+			wait -n
+			n=$((n - 1))
+		fi
+		( $T "$G" --headless --path . --script "res://tests/$name" > "$OUT/$name.out" 2>&1; echo $? > "$OUT/$name.code" ) &
+		n=$((n + 1))
+	done
+	wait
+	failed=""
+	for t in tests/*_test.gd; do
+		name=$(basename "$t")
+		[ -f "$OUT/$name.code" ] || continue
+		code=$(cat "$OUT/$name.code")
+		grep -E "^(PASS|FAIL) |_test: |SCRIPT ERROR|Parse Error|ERROR: Failed" "$OUT/$name.out"
+		if [ "$code" -eq 124 ]; then
+			echo "TIMED OUT: $name (over $LIMIT s)"
+			failed="$failed $name"
+		elif [ "$code" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error" "$OUT/$name.out"; then
+			echo "FAILED: $name"
+			failed="$failed $name"
+		fi
+	done
+	rm -rf "$OUT"
+	if [ -n "$failed" ]; then
+		echo "FAILED FILES:$failed"
+		exit 1
+	fi
+	echo "ALL PASSED"
+	exit 0
 fi
 for t in tests/*_test.gd; do
 	name=$(basename "$t")

@@ -1122,7 +1122,7 @@ func test_cost_again_tie() -> void:
 	check("cost again in the lead: \"%s\"" % lead, lead == "Strike costs 50 again: you lead.")
 
 
-## Session 11 (review_s10, c16: the borrowed die's face cut flat at its top by its orange ring): the face sits inside the
+## Session 11 (review_s10, c16: the borrowed die's face cut flat at its top by its orange ring); since 0.38.0e item 3 the face is whole and its ring outside it (below). Was: the face sits inside the
 ## ring with LOAN_TAG_GAP between its top and the ring's inner edge, as it has above the tag, on the four phones (the
 ## route of build038b_test's test_loan_tag_gap: seat 3 rolls with a die lent by seat 2).
 func test_loan_face_ring() -> void:
@@ -1145,10 +1145,15 @@ func test_loan_face_ring() -> void:
 			var d: Control = t.get_parent()
 			var f: Control = d.get_meta("pips")
 			var fr: Rect2 = f.face_rect() if f.has_method("face_rect") else Rect2(Vector2((f.size.x - minf(f.size.x, f.size.y - f.cut)) / 2.0, (f.size.y - f.cut - minf(f.size.x, f.size.y - f.cut)) / 2.0), Vector2.ONE * minf(f.size.x, f.size.y - f.cut))
-			var ring_in: float = d.get_global_rect().position.y + h.px(3)   # _loan_tag's ring, px(3) wide
-			tops.append(snappedf((f.get_global_rect().position.y + fr.position.y - ring_in) / h.pt_k, 0.1))
-		check("loan face under its ring %s: %s pt from the ring's inner edge to the face's top (at least %.0f)" % [dev, str(tops), h.LOAN_TAG_GAP],
-			not tops.is_empty() and tops.all(func(g): return g >= h.LOAN_TAG_GAP - 0.4))
+			# 0.38.0e item 3 (Ben's cards "'P2' tag, full-size face (Recommended)", "A: below the ring (Recommended)"): the
+			# face is whole and the ring hugs it from outside, drawn in its stylebox's expand margin; the ring's inner edge
+			# is the die's rect grown by that margin less the border, and never crosses the face (brief_038e item 3)
+			var rg = d.get_meta("ringed") if d.has_meta("ringed") else null
+			var sb: StyleBoxFlat = rg if rg is StyleBoxFlat else (rg.get_theme_stylebox("panel") if rg is Control else null)
+			var ring_in: float = d.get_global_rect().position.y - ((sb.expand_margin_top - sb.border_width_top) if sb != null else 0.0)
+			tops.append(snappedf((f.get_global_rect().position.y + fr.position.y - ring_in) / h.pt_k, 0.1) if sb != null else -99.0)
+		check("loan face inside its ring %s: %s pt from the ring's inner edge to the face's top (at least 0: the ring never crosses it)" % [dev, str(tops)],
+			not tops.is_empty() and tops.all(func(g): return g >= -0.01))
 	TableScreen.fake_device = ""
 
 

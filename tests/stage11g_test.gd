@@ -129,7 +129,7 @@ func test_crowded() -> void:
 	TableScreen.fake_device = ""
 
 
-## Stage 11h (Ben's card after 11g, "Show them first (Rec.)"): "in a crowded rival row a lent or borrowed die always takes
+## Stage 11h (Ben's card after 11g, "Show them first (Rec.)"; since 0.38.0e item 9 a die waiting at 4 players shows no slot): "in a crowded rival row a lent or borrowed die always takes
 ## a visible place; '+N' counts the plain dice." Seat 0 (P1, Gluttony) is a rival on P2's turn at 4 players, on the
 ## supported phones: 3 to 6 plain dice with a lent die waiting in its slot, and 3 to 6 dice whose last was rolled with a
 ## borrowed die (ringed). The row shows the waiting slot or the ringed die, last; the plain dice before it in the roll's
@@ -147,7 +147,9 @@ func test_crowded_loans() -> void:
 				var row: Control = h.panels[0].roll
 				var kids: Array = row.get_children()
 				var fit: int = int(floor((h.lay.cols[0].dice.size.x + 3.0) / 27.0))
-				var n_all: int = k + (1 if kind == "waiting" else 0)
+				# 0.38.0e item 9 (Ben's card "Whole last roll, no slot (Recommended)" at 4 players): a lent die not yet rolled
+				# with adds nothing to the row; the last roll shows alone by the usual rule (no slot), the card still shows it
+				var n_all: int = k
 				var plain: int = k - (1 if kind == "rolled" else 0)
 				var shown: int = n_all if n_all <= fit else h.rival_places(n_all, h.lay.cols[0].dice.size.x)
 				var dice: Array = kids.filter(func(c): return c.has_meta("face"))
@@ -156,10 +158,11 @@ func test_crowded_loans() -> void:
 				var ringed: int = _ringed_dice(row)
 				# the special die is the last die in the row, before the tag
 				var last_die: Control = dice[-1] if not dice.is_empty() else null
-				var special_ok: bool = waits.size() == 1 and last_die == waits[0] and ringed == 0 if kind == "waiting" \
+				var special_ok: bool = waits.is_empty() and ringed == 0 if kind == "waiting" \
 					else waits.is_empty() and ringed == 1 and last_die != null and int(last_die.get_meta("face")) == int(faces[-1])
 				var plain_seen: Array = dice.filter(func(c): return int(c.get_meta("face")) > 0 and c != last_die).map(func(c): return int(c.get_meta("face")))
-				var plain_ok: bool = plain_seen == faces.slice(0, shown - 1)
+				var all_seen: Array = dice.filter(func(c): return int(c.get_meta("face")) > 0).map(func(c): return int(c.get_meta("face")))
+				var plain_ok: bool = all_seen == faces.slice(0, shown) if kind == "waiting" else plain_seen == faces.slice(0, shown - 1)
 				var want_tag: String = "%d dice" % n_all if shown < n_all else ""   # 0.38.0c: the seat's whole count
 				var tag_ok: bool = (tags.is_empty() and want_tag == "") or (tags.size() == 1 and tags[0].get_meta("label").text == want_tag and kids[-1] == tags[0])
 				check("11h crowded %s 4p, %d dice, %s die (%d fit): %d shown, the %s die last%s (plain %s)" % [dev, k, kind, fit, dice.size(), kind, (", then " + tags[0].get_meta("label").text) if not tags.is_empty() else "", str(plain_seen)],

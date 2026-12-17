@@ -66,11 +66,14 @@ func test_stage7e() -> void:
 	await frames()
 	# Stage 11g: at 4 players Wrath's 3 dice and the waiting slot are more than the row's 3, so the row shows 2 places and
 	# "+2" (Ben's card after 11f, "2 dice + '+N' (Rec.)"); since Stage 11h one of the 2 is the waiting slot (Ben's card
-	# after 11g, "Show them first (Rec.)"), and "+2" counts the plain dice; the seat's card shows them all
+	# after 11g, "Show them first (Rec.)"), and "+2" counts the plain dice; the seat's card shows them all.
+	# 0.38.0e item 9 (Ben's card "Whole last roll, no slot (Recommended)" at 4 players): the row is Wrath's last roll
+	# alone (its 3 dice fit: no slot, no tag); the waiting die shows on the seat's card and as the lender's "Lent to P1"
 	var more: Array = h.panels[0].roll.get_children().filter(func(c): return c.has_meta("more")).map(func(c): return c.get_meta("label").text)
+	var row_faces: int = h.panels[0].roll.get_children().filter(func(c): return c.has_meta("fi")).size()
 	var on_card: Array = await _seat_card_dice(0)
-	check("7e B2: on the next player’s turn Wrath’s old roll has no ringed die and the lent die waits in a slot, on the seat’s card; the row says 4 dice (0.38.0c, audit row 22; was +2) (waiting, ringed: %s; %s)" % [str(on_card), str(more)],
-		on_card == [1, 0] and more == ["4 dice"] and h.panels[0].roll.get_children().filter(func(c): return c.has_meta("waiting")).size() == 1)
+	check("7e B2: on the next player’s turn Wrath’s old roll has no ringed die and the lent die waits in a slot on the seat’s card; the row is the last roll alone, 3 dice, no slot or tag (0.38.0e item 9) (waiting, ringed: %s; tag %s; %d faces)" % [str(on_card), str(more), row_faces],
+		on_card == [1, 0] and more.is_empty() and row_faces == 3 and h.panels[0].roll.get_children().filter(func(c): return c.has_meta("waiting")).is_empty())
 	for i in 3:
 		if i > 0:
 			tap("ready")

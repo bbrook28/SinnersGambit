@@ -16,7 +16,7 @@ const Sins = preload("res://game/sins.gd")
 const MatchLog = preload("res://ui/match_log.gd")
 const Version = preload("res://ui/version.gd")
 
-const CINZEL_FILE := preload("res://assets/fonts/Cinzel.ttf")          # titles, names, scores, dice, short button labels
+const CINZEL_FILE := preload("res://assets/fonts/Cinzel-Flag1.ttf")    # titles, names, scores, dice, short button labels (0.38.0e item 10: Cinzel with a flagged "1", tools/cinzel_flag1.py)
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
 const Kit = preload("res://ui/kit.gd")     # the painted kit: the one set of pieces every control, strip, plate and card is drawn from
@@ -6870,6 +6870,12 @@ func _seat_v2(i: int, focus: int) -> Control:
 					rolled_in += 1
 				else:
 					waiting += 1
+	# 0.38.0e item 9 (Ben's cards "Last roll + dashed slot (Recommended)" and, at 4 players, "Whole last roll, no slot
+	# (Recommended)"): until a lent die is rolled with, the taker's row shows its last roll. At 4 players the row is that
+	# roll alone, by the usual rule (no slot; the loan shows on the lender's "Lent to P3"); at 2 and 3 players the dashed
+	# slot follows the roll only where the roll and the slot all fit the tray in pixels, else the 4-player form.
+	if waiting > 0 and (s.seats.size() >= 4 or not _row_fits_px(faces.size() + waiting, c.dice.size.x)):
+		waiting = 0
 	# Stage 11g (Ben's cards after 11f, "A (Rec.)" and "2 dice + '+N' (Rec.)"): one row at RIVAL_D; a seat with more dice
 	# than fit shows the ones that fit less one, then "+N" for the rest (_more_tag); the seat's card shows them all
 	# Stage 11h (Ben's card after 11g, "Show them first (Rec.)"): in a crowded row a borrowed die (ringed, the roll's last
@@ -7025,6 +7031,11 @@ func _rival_die(i: int, faces: Array, j: int, rolled_in: int, dpt: float, dpx :=
 ## A length in the seat row's dice (Stage 13c), floored to pixels, so a row rival_shown fits in points fits in pixels.
 func rival_px(n: float) -> int:
 	return int(floor(n * pt_k + 0.001))
+
+
+## Do n rival dice fit a seat row of w points as the row lays them out (rival_px dice and gaps, in pixels)? 0.38.0e item 9.
+func _row_fits_px(n: int, w: float) -> bool:
+	return n * rival_px(RIVAL_D) + maxi(0, n - 1) * rival_px(RIVAL_GAP) <= w * pt_k + 0.01
 
 
 ## 0.38.0c (audit row 22: "+3" after two dice read as 3 points): the tag that ends a crowded seat row says how many dice
@@ -11639,12 +11650,14 @@ func _seat_now(i: int) -> Array:
 			out.append("Lent a die to %s." % name_to(l.taker))
 		elif l.taker == i:
 			# 0.38.0e item 3 ("The turns left go to the hint and the seat card"): the turns it still rolls with it, as the
-			# lending lines count them (loan_words); on its own turn, the turn under way counts (pass_turn uses one up)
+			# lending lines count them (loan_words); on its own turn, the turn under way counts (pass_turn uses one up).
+			# Session 5 (design-skills:ux-writing, design:ux-copy): the NOW lines' "label: sentence" form, in the turn hint's
+			# own words ("It goes back after ..."), and Charm's verb, borrow
+			var when := "after their next turn" if int(l.left) == 1 else "after their next %d turns" % int(l.left)
 			if i == s.turn and not l.fresh:
 				var more: int = int(l.left) - 1
-				out.append(("Holding a die from %s until this turn ends." % name_to(l.owner)) if more <= 0 else ("Holding a die from %s for this turn and %d more." % [name_to(l.owner), more]))
-			else:
-				out.append("Holding a die from %s %s." % [name_to(l.owner), loan_words(int(l.left), "their")])
+				when = "after this turn" if more <= 0 else ("after their next turn" if more == 1 else "after %d more turns" % more)
+			out.append("Borrowing %s die: it goes back %s." % [poss_to(l.owner), when])
 	if p.sin == "wrath" and p.spark_used:
 		out.append("Spark of Rage is used this round.")
 	return out

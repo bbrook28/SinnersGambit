@@ -23,6 +23,8 @@ func _initialize() -> void:
 		test_tag_grow,
 		test_fill_lines,
 		test_loan_die,
+		test_loan_row,
+		test_flag_one,
 		test_hint_predicts,
 	])
 
@@ -38,6 +40,10 @@ func _at(dev: String, sins: Array) -> void:
 ## tools/audit_shots.gd's _mock: round 4, points and last rolls set, the seat to play, the dice scripted.
 func _mock(seat: int, faces: Array, more := Callable(), dice := [5, 3, 3, 5]) -> void:
 	tap("deal")
+	if h.sins.size() != 4:   # 2 or 3 seats, set in code (as fix038d_test's _mock; session 5: this file's 2p and 3p cases ran at 4 seats before)
+		h.seats = h.sins.size()
+		h.new_match(h.sins.duplicate(), false)
+		h.view = "handover"
 	var pts := [630, 830, 610, 640]
 	var rolls := [[6, 5, 4, 2, 1], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
 	for i in h.s.seats.size():
@@ -544,9 +550,108 @@ func test_loan_die() -> void:
 					await frames()
 					tap("sin1")
 					await frames()
-					var want := "Holding a die from Player 1 for their next turn."
+					var want := "Borrowing Player 1’s die: it goes back after their next turn."
 					check("loan die %s: P2's seat card says ‘%s’ (%s)" % [dev, want, h.seat_words.substr(0, 160)], h.seat_words.contains(want))
 	TableScreen.fake_device = ""
+
+
+## Item 9 (Ben's cards "Last roll + dashed slot (Recommended)" and, at 4 players, "Whole last roll, no slot
+## (Recommended)"): a rival waiting for a lent die (not yet rolled with) shows its last roll in its row.
+## - 4 players: the last roll alone by the usual rule (every face where they fit, no dashed slot, no "N dice" tag; a roll
+##   longer than the row keeps the usual tag, counting its own faces), and the lender's strip says "Lent to P2".
+## - 2 and 3 players: every face then the dashed slot where all of them fit the tray in drawn pixels (the row's laid-out
+##   width), else the 4-player form, and then the faces plus a slot really are wider than the tray.
+## P2 (seat 1) borrows; at 3 and 4 players P3 (seat 2) lends, at 2 players P1 does (it is P1's turn). 1, 3 and 4 faces,
+## on the four phones.
+func test_loan_row() -> void:
+	var fell_back: Array = []
+	for dev in PHONES:
+		for n in [2, 3, 4]:
+			for k in [1, 3, 4]:
+				var lender: int = 0 if n == 2 else 2
+				await _at(dev, ["gluttony", "lust", "sloth", "pride"].slice(0, n))   # no Wrath: its Spark would hold P3's strip
+				await _mock(0, [6, 4, 2, 5, 6], func():
+					h.s.seats[1].last_roll = [6, 6, 5, 2].slice(0, k)
+					h.s.seats[1].dice = k
+					h.s.loans.append({"owner": lender, "taker": 1, "left": 2, "fresh": false}))
+				tap("ready")
+				await frames()
+				var row: Control = h.panels[1].get("roll")
+				var tray: Control = row.get_parent()
+				row.notification(Container.NOTIFICATION_SORT_CHILDREN)
+				var faces := 0
+				var slots := 0
+				var more := -1
+				for c in row.get_children():
+					if c.has_meta("waiting"):
+						slots += 1
+					elif c.has_meta("more"):
+						more = int(c.get_meta("more"))
+					elif c.has_meta("fi"):
+						faces += 1
+				var tray_px: float = tray.get_global_rect().size.x
+				var row_px: float = row.get_combined_minimum_size().x
+				var d_px: int = h.rival_px(h.RIVAL_D)
+				var g_px: int = h.rival_px(h.RIVAL_GAP)
+				var with_slot_px: float = (k + 1) * d_px + k * g_px
+				var fits_alone: bool = k * d_px + (k - 1) * g_px <= tray_px + 0.01
+				var said := "%d faces, %d slots, tag %d, row %.1f px in %.1f px (faces + slot %.1f)" % [faces, slots, more, row_px, tray_px, with_slot_px]
+				var ok := false
+				if n == 4 or slots == 0:
+					# the 4-player form: the usual rule over the last roll alone
+					ok = slots == 0 and (faces == k and more == -1 if fits_alone else more == k and faces < k)
+					if n < 4:
+						# a fall back is right only where the faces and the slot do not fit
+						ok = ok and with_slot_px > tray_px + 0.01
+						fell_back.append("%s %dp %d faces" % [dev, n, k])
+				else:
+					ok = slots == 1 and faces == k and more == -1 and row_px <= tray_px + 0.01
+				if n == 4:
+					var words := ""
+					for l in h.panels[lender].strip.find_children("*", "Label", true, false):
+						words += l.text
+					said += ", P3's strip ‘%s’" % words
+					ok = ok and words.contains("Lent to P2")
+				check("loan row %s %dp, %d faces: %s" % [dev, n, k, said], ok)
+	print("loan row: the 4-player form at 2 and 3 players (faces and slot too wide): %s" % (", ".join(fell_back) if not fell_back.is_empty() else "none"))
+	TableScreen.fake_device = ""
+
+
+## Item 10 (Ben's card "Flagged '1' in Cinzel (Recommended)"): every Cinzel face the game draws numbers with (the table
+## screen's cinzel and cinzel_bold, which the plates, the win table, the pass page, the score bar and the pops use, and
+## assets/fonts/cinzel_bold.tres) draws a "1" whose flag reaches at least FLAG_MORE font units (of 1000) further left
+## than Cinzel's own "1" at the same weight, read from the glyph's outline as the text server draws it (its variation
+## applied). Every other glyph is Cinzel's: "I", "0" and "4" have the same outline as Cinzel's own.
+const FLAG_MORE := 25.0
+func test_flag_one() -> void:
+	await screen(null, 1, true)
+	var ts := TextServerManager.get_primary_interface()
+	var own: FontFile = load("res://assets/fonts/Cinzel.ttf")
+	var faces := {"cinzel": h.cinzel, "cinzel_bold": h.cinzel_bold, "cinzel_bold.tres": load("res://assets/fonts/cinzel_bold.tres")}
+	for name in faces:
+		var fv: FontVariation = faces[name]
+		var ref := FontVariation.new()
+		ref.base_font = own
+		ref.variation_opentype = fv.variation_opentype
+		var out := {}
+		for ch in ["1", "I", "0", "4"]:
+			var pts := []
+			for f in [fv, ref]:
+				var rid: RID = f.get_rids()[0]
+				var gi: int = ts.font_get_glyph_index(rid, 1000, ch.unicode_at(0), 0)
+				pts.append(ts.font_get_glyph_contours(rid, 1000, gi).get("points", PackedVector3Array()))
+			out[ch] = pts
+		var game_x: float = INF
+		var own_x: float = INF
+		for p in out["1"][0]:
+			game_x = minf(game_x, p.x)
+		for p in out["1"][1]:
+			own_x = minf(own_x, p.x)
+		var same := true
+		for ch in ["I", "0", "4"]:
+			same = same and out[ch][0] == out[ch][1]
+		check("flagged 1, %s (%s): its tip at x %.0f, Cinzel's own at %.0f (at least %.0f further left), I 0 4 unchanged %s" % [name, str(fv.variation_opentype), game_x, own_x, FLAG_MORE, str(same)],
+			own_x - game_x >= FLAG_MORE and same)
 
 
 ## Item 1's extension (chat's Q2 answer: "yes, _count_score and _count_change"): when THIS TURN counts instead of popping,
