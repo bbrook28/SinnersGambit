@@ -2748,15 +2748,29 @@ func line_parts(r: Dictionary, k: String, key: String) -> Array:
 	return parts
 
 
-## How many lines the hint's strip breaks words into, by its own wrap rule (_rebreak's figures); 0 before it is laid out.
+## How many lines the hint's strip draws words in; 0 before it is laid out. The words are set as _rebreak sets them
+## (wrap_lines, joined: the phone breaks the hint itself) and the lines are counted by the text server's own line breaker
+## (TextParagraph, the call Label makes, with the hint label's autowrap flags), not by a second model of it: until
+## 0.38.0e part 3 this counted wrap_lines' greedy lines, which leave out the space after a line's last word that the
+## text server counts when it breaks, and the CPU Grasp + Superiority line drew 3 lines where 2 were predicted
+## (tests/fix038e_test.gd test_hint_predicts).
 func hint_lines(words: String) -> int:
 	if not is_instance_valid(title) or not title.has_meta("wrap_unit") or title.size.x < 2.0:
 		return 0
+	if title.autowrap_mode != TextServer.AUTOWRAP_WORD_SMART:
+		push_error("hint_lines: the hint's autowrap is %d, not word smart: its flags below no longer match" % title.autowrap_mode)
 	var unit: float = title.get_meta("wrap_unit")
 	var sb: StyleBox = title.get_theme_stylebox("normal")
 	var inner: float = title.size.x - (sb.get_minimum_size().x if sb != null else 0.0)
 	var fs: int = title.get_theme_font_size("font_size")
-	return wrap_lines(words, title.get_theme_font("font"), fs / unit, roundf(inner / unit), false, fs, inner).split("\n").size()   # "\n", not a line break in the quotes: a CRLF checkout made it "\r\n" (0.38.0c)
+	var f: Font = title.get_theme_font("font")
+	var set_as: String = wrap_lines(words, f, fs / unit, roundf(inner / unit), bool(title.get_meta("wrap_joins", false)), fs, inner)
+	var p := TextParagraph.new()
+	p.add_string(set_as, f, fs)
+	# Label's AUTOWRAP_WORD_SMART: mandatory, word bound and adaptive breaks, with the label's own edge-space trim
+	p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE | title.autowrap_trim_flags
+	p.width = inner
+	return p.get_line_count()
 
 
 ## " It cost you 30." on a person's line, " It cost Player 2 30." on a CPU's (0.38.0c fault 10, Ben's words: "Player 3

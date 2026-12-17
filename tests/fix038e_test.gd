@@ -23,6 +23,7 @@ func _initialize() -> void:
 		test_tag_grow,
 		test_fill_lines,
 		test_loan_die,
+		test_hint_predicts,
 	])
 
 
@@ -417,6 +418,60 @@ func test_fill_lines() -> void:
 	# (c) joined: one U+00A0, between the last two words; the rest plain spaces
 	var c: String = TableScreen.wrap_lines(first + " loses twenty.", f, 16.0, wpt, true)
 	check("fill (c) joined, the last two words kept together: ‘%s’" % c.c_escape(), c == first + " loses\u00A0twenty.")
+
+
+## The hint's line count, as predicted (hint_lines, which paid_line trusts to keep the line within two) and as drawn,
+## for every ability's line as a person's and a CPU's, a Grasp copy of each copyable ability too, on a plain target,
+## one with Superiority armed and as a free attack, on the four phones. Until session 4 of part 3 the prediction was a
+## greedy fill that left out the space after a line's last word, which the text server counts when it breaks a line:
+## the CPU Grasp + Superiority line took 3 lines on the iPhone, the Max and the 15 Pro Max while predicted 2.
+func test_hint_predicts() -> void:
+	var rs := {
+		"spark": {"target": 3, "was": 6, "face": 4},
+		"strike": {"target": 3, "choice": "pay", "paid": 50},
+		"strike_die": {"target": 3, "choice": "die"},
+		"deal": {"target": 3, "choice": "pay", "paid": 50},
+		"whisper": {"target": 3, "gave": 1, "got": 6, "paid": 50},
+		"charm": {"target": 3},
+		"glance": {"target": 3, "face": 5},
+		"hubris": {"beat": 170},
+		"feast": {"face": 4, "gain": 70},
+		"bite": {"target": 3, "stolen": 50},
+		"aura": {"target": 3, "gross": 10},
+		"drip": {"gain": 40},
+	}
+	for dev in PHONES:
+		for cpu in [false, true]:
+			TableScreen.fake_device = dev
+			var d: Dictionary = TableScreen.DEVICES[dev]
+			await screen([4, 4, 4], 1, false, ["pride", "sloth", "wrath", "envy"], int(d.h * 3.0), int(d.w * 3.0))
+			tap("ready")
+			tap("roll")
+			await frames()
+			h.s.seats[0].cpu = cpu
+			var bad := []
+			var n := 0
+			for name in rs:
+				var k: String = name.split("_")[0]
+				for key in ([k, "grasp"] if Sins.GRASP_OK.has(k) else [k]):
+					for state in ["plain", "superiority", "free"]:
+						var r: Dictionary = rs[name].duplicate()
+						r["by"] = 0
+						if key == "grasp":
+							r["copied"] = k
+						r["superiority"] = [3] if state == "superiority" and r.has("target") else []
+						r["free"] = state == "free"
+						var line: String = h.paid_line(r, k, key)
+						h.flash_line = line
+						h._refresh()
+						await frames()
+						n += 1
+						var want: int = h.hint_lines(line)
+						var drawn: int = h.title.get_line_count()
+						if want != drawn:
+							bad.append("%s %s %s: predicted %d, drawn %d, ‘%s’" % [name, key, state, want, drawn, line])
+			check("hint lines predicted = drawn, %s, %s, %d lines: %s" % [dev, "CPU" if cpu else "person", n, "; ".join(bad)], bad.is_empty())
+	TableScreen.fake_device = ""
 
 
 ## Item 3 ("'P2' tag, full-size face (Recommended)", and chat's answer to Q1, Ben's card "A: below the ring

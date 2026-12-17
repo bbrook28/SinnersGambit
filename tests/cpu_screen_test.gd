@@ -242,14 +242,16 @@ func test_you_from() -> void:
 		h.s.seats[0].last_roll = [4, 2, 1, 5]
 		h.s.phase = Rules.GAMBIT
 		h._refresh()
-		# the ring's tag: "YOU" or "YOU · 1" (as fits across the die), "P4 · 1"; the round line also has a " · "
-		var ring := " | ".join(_seen(h).filter(func(t): return t == "YOU" or t.begins_with("YOU ·") or t.begins_with("P4 ·")))
+		# the ring's tag (0.38.0e item 3, Ben's card "'P2' tag, full-size face (Recommended)": only the lender, "YOU" or
+		# "P4", under the die): found by its node's meta, as plates also say "P4"
+		var tags: Array = h.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("loan_tag") and c.is_visible_in_tree())
+		var ring := " | ".join(tags.map(func(c): return str(c.get_meta("loan_tag"))))
 		if people.size() == 1:
 			check("From you, one person: the CPU’s waiting die says FROM YOU (%s), its rolled die’s ring YOU (%s)" % [waiting.replace("\n", " "), ring],
-				waiting == "FROM\nYOU" and ring.begins_with("YOU"))
+				waiting == "FROM\nYOU" and ring == "YOU")
 		else:
 			check("From you, two people: the CPU’s waiting die says FROM P4 (%s), its rolled die’s ring P4 (%s)" % [waiting.replace("\n", " "), ring],
-				waiting == "FROM\nP4" and ring.begins_with("P4"))
+				waiting == "FROM\nP4" and ring == "P4")
 
 
 ## Three CPU turns in a row end on the person's turn, with no pass page; the person's buttons are live again.
