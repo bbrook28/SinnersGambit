@@ -6974,7 +6974,7 @@ func rival_px(n: float) -> int:
 ## the seat holds ("5 dice"), Garamond 16 in bone on wood in a thin muted rim (a seat tag, as the status strip's), as
 ## tall as a die; it replaces Stage 11g's "+N" (Ben's card after 11f, "2 dice + '+N' (Rec.)"): the row shows the dice
 ## that fit beside it (rival_places), the seat's card shows them all. meta "more": the seat's whole count.
-const MORE_PAD := 5.0   # points: the words to the tag's rim, each side
+const MORE_PAD := TAG_RIM_PT + TAG_ROOM_PT + 0.2   # points: the words to the tag's edge, each side (0.38.0e item 7: the rim and 4 pt clear)
 
 
 func _more_words(n: int) -> String:
@@ -6995,11 +6995,20 @@ func rival_places(n: int, w: float) -> int:
 	return maxi(0, int(floor((left) / (RIVAL_D + RIVAL_GAP))))
 
 
-func _more_tag(n: int) -> PanelContainer:
+## 0.38.0e item 7 (Ben's card "4 pt room + plain tag (Recommended)"): the plain status tag (the "Your turn" piece: wood
+## in a rim of its words' color, bone here), MORE_H tall so the words' ink keeps 4 pt from the rim; it stands in a
+## place as tall as a die (the row keeps its height) and reaches (MORE_H - RIVAL_D) / 2 over and under it.
+const MORE_H := 27.0
+
+
+func _more_tag(n: int) -> Control:
+	var place := Control.new()
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place.custom_minimum_size = Vector2(_more_w(n) * pt_k, rival_px(RIVAL_D))
+	place.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var box := PanelContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Kit.panel(box, "inset_wood", Vector2(px(MORE_PAD), 0), Color(Kit.MUTED, 0.8), 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
-	box.custom_minimum_size = Vector2(_more_w(n) * pt_k, rival_px(RIVAL_D))
+	Kit.panel(box, "inset_wood", Vector2.ZERO, BONE, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 	box.set_meta("tag", true)
 	box.set_meta("more", n)
 	var l := _garamond_label(_more_words(n), 16, BONE)
@@ -7008,7 +7017,13 @@ func _more_tag(n: int) -> PanelContainer:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(l)
 	box.set_meta("label", l)
-	return box
+	place.add_child(box)
+	var hpx: float = round(MORE_H * pt_k)
+	box.position = Vector2(0, (rival_px(RIVAL_D) - hpx) / 2.0)
+	box.size = Vector2(_more_w(n) * pt_k, hpx)
+	place.set_meta("more", n)   # the row's child the tests and the flights find (its box keeps meta "more" for rule 165)
+	place.set_meta("label", l)
+	return place
 
 
 ## The Sin window (v2): the art masked to its arch, no square frame; the state is drawn as an arch outline.
@@ -7523,7 +7538,7 @@ func _plate_v2(i: int) -> Control:
 		cr.custom_minimum_size = Vector2(px(11), px(8))
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		who.add_child(cr)
-	var nm := _cinzel_label(tag_words, 13, LEADER if rimmed else (BONE if purg else SEAT_COLORS[i]), true)
+	var nm := _cinzel_label(tag_words, 13, LEADER if rimmed else (Kit.SEATS_ON_RED[i] if purg else SEAT_COLORS[i]), true)   # 0.38.0e item 11: the seat's color on red
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
 	# what the plate leaves the name: its width less the margins, the gap, the score and the crown. A tag that does not
@@ -7564,10 +7579,13 @@ func _plate_room(i: int, leader: bool, step: Array) -> float:
 ## what firing would do, framed in the targetable colour; why it cannot be picked; Choosing; what the last
 ## ability did to this seat; else the seat's status.
 const STRIP_RIM := 4.0   # a framed strip: its words start this far in, points (on the wood, inside the thin rim)
-const CHOOSE_TIGHT_PT := 6.0   # "P2 is / choosing" on two lines in its plain-wood pill: the lines this much closer (points),
-# so the g at the end of "choosing" clears the pill's round foot (the 11h sweep: it sat on it). Measured: the least at
-# which tests/stage11h_test.gd's test_choosing_fits finds every line's ink 2 pt inside the wood on the iPhone, iPhone 17
-# and Max (5 does not; at 8 "is" touches the h). A new font, size or strip height means measuring again.
+## 0.38.0e item 7 (Ben's card "4 pt room + plain tag (Recommended)"): every status tag keeps TAG_ROOM_PT between its
+## words' ink and its drawn rim's inner edge. TAG_RIM_PT is that rim at Kit.SLIM_STRIP: rim_tint.png's opaque band (36
+## texture pixels) x 0.09, 3.24 pt; measured on the drawn pixels of c10's '5 dice' tag (lit to 3.0 pt, its lip's last
+## pixel 3.3 pt), not the 2.5 pt of kit.gd's comment. A new rim picture means measuring again (tests/screen_standards_test.gd
+## rule 165 guards it on the four phones).
+const TAG_RIM_PT := 3.3
+const TAG_ROOM_PT := 4.0
 
 
 func _strip(i: int, info: Dictionary, focus: int) -> Control:
@@ -7647,6 +7665,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		# label keeps "Player 2 is choosing" / "You are choosing" (the test notes quote it)
 		words = "You choose" if i == lone_human() else "%s chooses" % seat_tag(i)
 		col = SEAT_COLORS[i]
+		status = true   # 0.38.0e item 13 (Ben's card "Framed tag like 'Your turn' (Recommended)"): the framed status tag
 	elif flash.has(i) and (i != focus or hit_by != focus):
 		# 0.38.0c (audit row 6): the turn player's own strip shows what another player did to them (a Spark out of turn:
 		# "−20 · 6 → 4"), as any other seat's does
@@ -7674,28 +7693,26 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 				box.set_meta("ribbon", turn_words)
 				if p.purgatory and words == "":
 					words = "In Purgatory"   # 0.38.0d (D32, b22, b23): the ribbon says whose turn, the strip why
-					col = DANGER
+					col = Kit.DANGER_ON_WOOD
+					status = true   # 0.38.0e item 2 (Ben's card "Framed tag in red (Recommended)"): a second tag under the ribbon
 			elif words == "":
 				words = turn_words
 		elif p.purgatory:
 			words = "In Purgatory" if words == "" else "In Purgatory · " + words
-			col = DANGER
+			col = Kit.DANGER_ON_WOOD
+			status = true   # 0.38.0e item 2: red words in a red rim, as the Purgatory plate
 	# the kit: what firing would do on wood in a rim of the targetable color; a seat's status (0.38.0b fault 8: "Slowed"
 	# and "Superiority armed" floated as plain words under the plate) on the same wood in a rim of its words' color, as
-	# the "Your turn" ribbon; "P2 is choosing" on plain wood; every other strip is words only
+	# the "Your turn" ribbon (since 0.38.0e "In Purgatory" in red and "P2 chooses" in the seat's color too); every other
+	# strip is words only
 	var room_pt: float = sz.x - 8.0
-	var chooses := false
 	if status and words != "" and frame.a == 0:
-		frame = col
+		frame = DANGER if col == Kit.DANGER_ON_WOOD else col   # 0.38.0e item 2: a red rim, as the Purgatory plate
 	if frame.a > 0:
 		Kit.panel(box, "inset_wood", Vector2(px(STRIP_RIM), 0), frame, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
-		room_pt = sz.x - 2.0 * STRIP_RIM
+		room_pt = sz.x - 2.0 * (TAG_RIM_PT + TAG_ROOM_PT)   # 0.38.0e item 7: the words' room inside the rim, 4 pt clear
 		if status:
 			box.set_meta("status_box", true)
-	elif info.get("choose", false) and (words.ends_with(" chooses") or words == "You choose"):
-		box.add_theme_stylebox_override("panel", Kit.fill("inset_wood", Color.WHITE, Vector2(px(3), 0)))
-		box.set_meta("piece", "inset_wood")
-		chooses = true
 	else:
 		# words only: the whole strip's width, no margin (Stage 7e, audit 3.5: "In Purgatory" broke into two lines)
 		box.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 10, Vector2.ZERO))
@@ -7704,8 +7721,6 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		words = words.left(1).to_upper() + words.substr(1)
 		var plain: bool = (frame == TARGETABLE and act_key() == "bite") or words.begins_with("Lent to ")   # 0.38.0d (B2)
 		var l := _fit_label(words, room_pt, col, frame.a > 0, plain)
-		if chooses and l.text.contains("\n"):
-			l.add_theme_constant_override("line_spacing", -px(CHOOSE_TIGHT_PT))
 		l.set_meta("badge_text", true)
 		box.add_child(l)
 		box.set_meta("label", l)

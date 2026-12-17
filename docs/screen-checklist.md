@@ -31,7 +31,7 @@ A state whose line, number or tag is "nothing" is a fault (Hubris, Glance, Grasp
 
 ## 3. Layout and components (one of each)
 
-- **One status-tag component** for anything shown under a seat: SPARK, Slowed, Superiority armed, 1 die out, Tribute +10, Swapped, Die taken and −N. No bare floating text. No status that looks like a button. Where the status isn't on its owner's seat, it names the owner.
+- **One status-tag component** for anything shown under a seat: SPARK, Slowed, Superiority armed, 1 die out, Tribute +10, Swapped, Die taken, −N, In Purgatory (red), P2 chooses and N dice (0.38.0e). Its words' ink keeps 4 pt from its drawn rim (rule 165 in `tests/screen_standards_test.gd`; the rim is 3.3 pt, measured on drawn pixels). No bare floating text. No status that looks like a button. Where the status isn't on its owner's seat, it names the owner.
 - **One look per button state.** Ready is a full-strength label. Armed is a full-strength label with a gold rim. Disabled is a dim label, and the hint or card gives the reason. An armed label is never dimmed.
 - **The message bar** grows to fit its lines. No line touches a rim.
 - **Sheets and cards** cover or dim everything they sit over: no half-cut dice, no ghost buttons and no tags poking through.

@@ -12,6 +12,9 @@
 ##   162 states: an armed token drawn at full strength; every disabled token with its reason.
 ##   163 overlays: nothing of the table drawn above an open sheet or card; a sheet with no dim leaves nothing half cut
 ##       under its edge.
+##   165 tag room (0.38.0e item 7, Ben's card "4 pt room + plain tag (Recommended)"): every status tag (a seat's framed
+##       status, the "Your turn" ribbon, the "N dice" tag, a borrowed die's tag) keeps at least TAG_ROOM_PT between its
+##       words' ink (the glyphs' outlines, line by line) and its drawn rim's inner edge, on every side.
 ##   164 textures: every TextureRect, and every Sin window's picture, drawn at or under its texture's pixels (on the
 ##       largest phone); a Sin window shows one picture at full strength (0.38.0c fix round).
 extends "res://tools/audit_shots.gd"
@@ -87,6 +90,7 @@ func _shot(name: String) -> void:
 	if cover < 0:
 		_tags(at, shown)
 		_states(at, shown)
+		_tag_room(at, shown)
 	_overlays(at, shown, cover)
 	if dev == LARGEST:
 		_textures(at, shown)
@@ -416,3 +420,59 @@ func _textures(at: String, shown: Array) -> void:
 					full += 1
 			if full > 1:
 				_flag("164 textures", "%s: the window %s draws %d pictures at full strength" % [at, str(w.get_meta("key", "")), full])
+
+
+# ---- 165: room inside a tag
+
+const TAG_ROOM_PT := 4.0
+## A slim piece's rim, in its texture's pixels: rim_tint.png's opaque band (alpha over half from pixel 1 to 36: the lit
+## metal and its dark lip). Measured on the drawn pixels in 0.38.0e (the '5 dice' tag of c10 on the iPhone and the
+## iPhone 17, build038d/sweep11b: lit to 3.0 pt, the lip's last pixel at 3.3 pt), not the 2.5 pt of kit.gd's comment.
+## A piece's slim (viewport units a texture pixel) scales it. A new rim picture means measuring again.
+const RIM_TEX_PX := 36.0
+
+
+## The ink of label l in the global pixels, every line (a multi-line label measured line by line: _ink_rect takes one).
+func _label_ink(l: Label) -> Rect2:
+	var u := Rect2()
+	var idx := 0
+	for line in l.text.split("\n"):
+		if line.strip_edges() != "":
+			var t := Label.new()
+			t.text = line
+			t.add_theme_font_override("font", l.get_theme_font("font"))
+			t.add_theme_font_size_override("font_size", l.get_theme_font_size("font_size"))
+			h.add_child(t)
+			var r: Rect2 = h._ink_rect(t)
+			var first: Rect2 = t.get_character_bounds(0)
+			t.free()
+			var at: Rect2 = l.get_character_bounds(idx)
+			var g := Rect2(l.get_global_transform() * (at.position + r.position - first.position), r.size * l.get_global_transform().get_scale())
+			u = g if u.size == Vector2.ZERO else u.merge(g)
+		idx += line.length() + 1
+	return u
+
+
+func _tag_room(at: String, shown: Array) -> void:
+	if h.s == null or h.view != "turn":
+		return
+	for it in shown:
+		var c = it[0]
+		if not (c is PanelContainer) or not (c.has_meta("status_box") or c.has_meta("ribbon") or c.has_meta("more") or c.has_meta("loan_tag")):
+			continue
+		var sb = c.get_theme_stylebox("panel")
+		var slim: float = float(sb.get("slim")) if sb != null and sb.get("slim") != null else 0.0
+		var l = c.get_meta("label") if c.has_meta("label") else null
+		if l == null:
+			for k in c.get_children():
+				if k is Label:
+					l = k
+		if l == null or not is_instance_valid(l) or l.text.strip_edges() == "" or slim <= 0.0:
+			continue
+		var rim: float = RIM_TEX_PX * slim   # viewport pixels
+		var inner: Rect2 = c.get_global_rect().grow(-rim)
+		var ink: Rect2 = _label_ink(l)
+		var gaps := [ink.position.x - inner.position.x, inner.end.x - ink.end.x, ink.position.y - inner.position.y, inner.end.y - ink.end.y]
+		var least: float = gaps.min() / h.pt_k
+		if least < TAG_ROOM_PT - 0.05:
+			_flag("165 tag room", "%s: '%s' %.1f pt from its rim (left, right, top, bottom: %s pt)" % [at, l.text.replace("\n", " / "), least, str(gaps.map(func(g): return snappedf(g / h.pt_k, 0.1)))])

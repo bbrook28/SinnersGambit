@@ -50,6 +50,14 @@ const MUTED := Color("c2b49a")       # secondary words: warm, not gray
 const DANGER := Color("ff5c57")      # Purgatory, a loss, an off-limits reason
 const BORROWED := Color("ff9f43")    # a borrowed or arriving die
 const SEATS := [Color("f08ba4"), Color("7fb5db"), Color("34c771"), Color("bb94ff")]   # rose, sapphire, emerald, amethyst: told apart with deuteranopia and protanopia simulated (tools/seat_colors.py)
+## 0.38.0e (a11y-enforcer:contrast; the 95th percentile of the drawn wood, as tools/audit_contrast.py takes it): a seat's
+## name on the red Purgatory plate (inset_danger, 95th percentile #850f0f) keeps its seat color where it is 4.5 : 1 or
+## more (sapphire 4.60, emerald 4.61), else the same hue lighter until 4.8 (rose 4.31 -> #f299af 4.80, amethyst 4.24 ->
+## #c5a3ff 4.85) (item 11, Ben's card "Keep the seat color (Recommended)"); DANGER on the plain wood is 3.84 there, so a
+## red status tag's words ("In Purgatory") are DANGER lighter until 4.8 on #61270d (item 2, #ff817d 4.82). New wood
+## pictures or seat colors mean measuring again.
+const SEATS_ON_RED := [Color("f299af"), Color("7fb5db"), Color("34c771"), Color("c5a3ff")]
+const DANGER_ON_WOOD := Color("ff817d")
 const INK := {
 	"title": GOLD,      # a page's or a card's title, FINAL ROUND, the win title: drawn in gold leaf (gilt)
 	"label": GOLD,      # the round line, a section label (PLAYERS, the Test notes labels and leads)

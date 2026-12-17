@@ -6,7 +6,6 @@ extends "res://tests/table_base.gd"
 func _initialize() -> void:
 	await run("stage11h_test", [
 		test_purgatory_tokens_fit,
-		test_choosing_fits,
 	])
 
 
@@ -162,84 +161,6 @@ func test_purgatory_tokens_fit() -> void:
 	TableScreen.fake_device = ""
 
 
-## The plain wood's shape (inset_wood.png, drawn by Kit.fill with Kit.INSET_MARGIN cut from every side): for each row of
-## the picture, the first and last opaque column, or [-1, -1] where the row has none.
-var wood_rows: Array = []
-
-
-func _wood_rows() -> Array:
-	if not wood_rows.is_empty():
-		return wood_rows
-	var img := Image.load_from_file(ProjectSettings.globalize_path(Kit.DIR + "inset_wood.png"))
-	for y in img.get_height():
-		var a := -1
-		var b := -1
-		for x in img.get_width():
-			if img.get_pixel(x, y).a > 0.5:
-				if a < 0:
-					a = x
-				b = x
-		wood_rows.append([a, b])
-	return wood_rows
-
-
-## What of a label's ink, grown by m pixels on every side, is not on a plain-wood strip's wood (Kit.Piece._three with
-## Kit.INSET_MARGIN: the picture's rows and columns less the margin, at the box's height; the ends kept, the middle
-## stretched). "" when on it.
-func _off_wood(box: Control, ink: Rect2, m: float) -> String:
-	var rows := _wood_rows()
-	var inner: float = Kit.INSET_MARGIN
-	var tw: float = 814.0
-	var k: float = box.size.y / (rows.size() - 2.0 * inner)
-	var cap: float = minf(Kit.PILL_CAP, tw * 0.5)
-	var br: Rect2 = box.get_global_rect()
-	var g := ink.grow(m)
-	for y in range(int(floor(g.position.y)), int(ceil(g.end.y)) + 1):
-		var r: int = int(inner + (y - br.position.y) / k)
-		if r < 0 or r >= rows.size() or rows[r][0] < 0:
-			return "row %d (%.0f px down the strip) has no wood" % [r, y - br.position.y]
-		# the left end: picture column c is drawn at (c - inner) * k from the box's left; the right end mirrored
-		var lx: float = br.position.x + (rows[r][0] - inner) * k
-		var rx: float = br.end.x - (tw - 1 - rows[r][1] - inner) * k
-		if rows[r][0] >= cap:
-			lx = br.position.x
-		if g.position.x < lx or g.end.x > rx:
-			return "row %d: the ink spans %.0f to %.0f px, the wood %.0f to %.0f" % [r, g.position.x - br.position.x, g.end.x - br.position.x, lx - br.position.x, rx - br.position.x]
-	return ""
-
-
-## The 11h sweep (c12_strike_choice, c22_deal_choice): "P2 is / choosing" wrapped to two lines in its plain-wood pill and
-## the g's descender sat on the pill's foot. Its words now fit on one line, or on two lines clear of its edge: every
-## line's ink 2 pt (CLEAR_PT) inside the wood on every row it covers. Strike's and Cut a Deal's choice at 4 players, and
-## Strike's at 2 and 3, on the iPhone, iPhone 17 and Max; on the SE measured and reported.
-const CLEAR_PT := 2.0
-
-
-func test_choosing_fits() -> void:
-	var cases := [["strike", ["gluttony", "lust", "wrath", "pride"], 2, "target1", 1],
-		["strike", ["gluttony", "lust", "wrath"], 2, "target1", 1],
-		["strike", ["gluttony", "wrath"], 1, "target0", 0],
-		["deal", ["greed", "lust", "wrath", "pride"], 0, "target2", 2]]
-	for dev in SWEEP:
-		for c in cases:
-			await table_at(dev, c[2], [6, 5, 4, 2, 1] if c[0] == "deal" else [6, 6, 5], c[1])
-			tap("roll")
-			tap(c[0])
-			tap(c[3])
-			await process_frame
-			var box: Control = null
-			for n in h.find_children("*", "PanelContainer", true, false):
-				if n.is_visible_in_tree() and n.has_meta("strip") and str(n.get_meta("badge", "")).ends_with(" chooses"):
-					box = n
-			var l: Label = box.get_meta("label") if box != null else null
-			var out := []
-			var lines: int = l.get_line_count() if l != null else 0
-			if l != null:
-				for i in lines:
-					var why := _off_wood(box, _ink(l, i), h.px(CLEAR_PT))
-					if why != "":
-						out.append("line %d: %s" % [i + 1, why])
-			# the SE is not designed for (CLAUDE.md): its overlap is reported in the words, not failed
-			check("11h %s, %s at %d players: “%s” is on %d line(s), its ink %s pt inside the wood (%s)" % [dev, c[0], c[1].size(), l.text.replace("\n", " / ") if l != null else "none", lines, CLEAR_PT, ("; ".join(out) + (" (SE, reported)" if dev == "se" else "")) if not out.is_empty() else "clear"],
-				l != null and lines >= 1 and lines <= 2 and (out.is_empty() or dev == "se"))
-	TableScreen.fake_device = ""
+## 0.38.0e item 13 (Ben's card "Framed tag like 'Your turn' (Recommended)"): "P2 chooses" is the framed status tag, not
+## plain wood; test_choosing_fits (its words 2 pt inside the plain wood's shape) gave way to tests/screen_standards_test.gd
+## rule 165 (4 pt from the words' ink to the rim, every status tag, the four phones) and fix038e_test's test_tag_family.

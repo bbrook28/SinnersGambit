@@ -16,6 +16,8 @@ func _initialize() -> void:
 		test_spark_title,
 		test_hubris_line,
 		test_win_buttons,
+		test_tag_family,
+		test_purg_name,
 	])
 
 
@@ -270,3 +272,86 @@ func test_win_buttons() -> void:
 		check("win buttons %s: Sins says \"%s\", trio fits %s; Restart match in the Menu mid-match %s, from the win page %s" % [dev, said, str(fits), str(mid), str(at_win)],
 			said == "Change Sins" and fits and mid and not at_win)
 	TableScreen.fake_device = ""
+
+
+## A visible strip whose words begin with w: [its box, its label], or [null, null].
+func _strip_of(w: String) -> Array:
+	for n in h.find_children("*", "PanelContainer", true, false):
+		if n.is_visible_in_tree() and n.has_meta("strip") and str(n.get_meta("badge", "")).begins_with(w):
+			return [n, n.get_meta("label")]
+	return [null, null]
+
+
+## "box rim #rrggbb, words #rrggbb, status_box" for the checks' words.
+func _tag_desc(b: Array) -> String:
+	if b[0] == null:
+		return "(no strip)"
+	var sb = b[0].get_theme_stylebox("panel")
+	var rim: String = ("#" + sb.rim_tone.to_html(false)) if sb is Kit.Piece and sb.rim != null else "none"
+	return "rim %s, words #%s, status_box %s, piece %s" % [rim, b[1].get_theme_color("font_color").to_html(false), str(b[0].has_meta("status_box")), sb.piece if sb is Kit.Piece else "-"]
+
+
+## Items 2 and 13 (Ben's cards "Framed tag in red (Recommended)", "Framed tag like 'Your turn' (Recommended)"): "In
+## Purgatory" on the framed status tag (inset_wood) in a red rim with red words (DANGER_WOOD, 4.5 : 1 or more), for
+## a rival and, under the "Your turn" ribbon, for the turn player; "P2 chooses" on the same tag, its words and rim in the
+## seat's color.
+func test_tag_family() -> void:
+	for dev in PHONES:
+		await _at(dev, ["wrath", "lust", "gluttony", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1], func(): h.s.seats[1].purgatory = true)
+		tap("ready")
+		await frames()
+		var r: Array = _strip_of("In Purgatory")
+		var sb = r[0].get_theme_stylebox("panel") if r[0] != null else null
+		check("tag %s rival In Purgatory: %s" % [dev, _tag_desc(r)], r[0] != null and r[0].has_meta("status_box") and sb is Kit.Piece and sb.piece == "inset_wood"
+			and sb.rim != null and sb.rim_tone == Kit.DANGER and r[1].get_theme_color("font_color") == DANGER_WOOD)
+		await _at(dev, ["wrath", "lust", "gluttony", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1], func(): h.s.seats[0].purgatory = true)
+		tap("ready")
+		await frames()
+		r = _strip_of("In Purgatory")
+		sb = r[0].get_theme_stylebox("panel") if r[0] != null else null
+		check("tag %s turn seat In Purgatory under the ribbon: %s, ribbon %s" % [dev, _tag_desc(r), str(r[0].get_meta("ribbon", "")) if r[0] != null else "-"],
+			r[0] != null and r[0].get_meta("ribbon", "") == "Your turn" and r[0].has_meta("status_box") and sb is Kit.Piece and sb.rim_tone == Kit.DANGER
+			and r[1].get_theme_color("font_color") == DANGER_WOOD)
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		await _mock(2, [6, 6, 5])
+		tap("ready")
+		tap("roll")
+		tap("strike")
+		tap("target1")
+		await frames()
+		r = _strip_of("P2 chooses")
+		sb = r[0].get_theme_stylebox("panel") if r[0] != null else null
+		check("tag %s P2 chooses: %s" % [dev, _tag_desc(r)], r[0] != null and r[0].has_meta("status_box") and sb is Kit.Piece and sb.piece == "inset_wood"
+			and sb.rim != null and sb.rim_tone == SEAT_COLS[1] and r[1].get_theme_color("font_color") == SEAT_COLS[1])
+	TableScreen.fake_device = ""
+
+
+const SEAT_COLS := Kit.SEATS
+## The test's own copy of the tints (the contrast is worked out in ui/kit.gd's comment), so the test runs on code without them.
+const ON_RED := [Color("f299af"), Color("7fb5db"), Color("34c771"), Color("c5a3ff")]
+const DANGER_WOOD := Color("ff817d")
+
+
+## Item 11 (Ben's card "Keep the seat color (Recommended)"): on the red Purgatory plate the name keeps its seat color, or a
+## lighter tint of its hue that is 4.5 : 1 on the red (Kit.SEATS_ON_RED); never the bone of before.
+func test_purg_name() -> void:
+	await _at("iphone", ["wrath", "lust", "gluttony", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1], func():
+		for i in [1, 2, 3]:
+			h.s.seats[i].purgatory = true)
+	tap("ready")
+	await frames()
+	var reds := 0
+	for i in [1, 2, 3]:
+		var pl: Control = h.panels[i].plate
+		if pl.get_meta("piece", "") != "inset_danger":
+			continue   # the leader (seat 2, 830) keeps its silver-rimmed plate in Purgatory: no red plate there
+		reds += 1
+		var names: Array = pl.find_children("*", "Label", true, false).filter(func(l): return l.text.begins_with("P%d" % (i + 1)))
+		var c: Color = names[0].get_theme_color("font_color") if not names.is_empty() else Color.BLACK
+		var hue_ok: bool = absf(c.h - Kit.SEATS[i].h) < 0.03 or absf(absf(c.h - Kit.SEATS[i].h) - 1.0) < 0.03
+		check("Purgatory plate %d: the name in #%s (seat #%s), the same hue, not bone" % [i + 1, c.to_html(false), Kit.SEATS[i].to_html(false)],
+			not names.is_empty() and hue_ok and c == ON_RED[i] and c != Kit.BONE)
+	check("Purgatory plates: %d red plates checked" % reds, reds == 2)
