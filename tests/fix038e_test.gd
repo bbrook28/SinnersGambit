@@ -5,12 +5,17 @@
 extends "res://tests/table_base.gd"
 
 const PHONES := ["iphone", "iphone_max", "iphone17", "iphone15_max"]
+const Sins = preload("res://game/sins.gd")
 
 
 func _initialize() -> void:
 	await run("fix038e_test", [
 		test_total_steps,
 		test_reduce_light,
+		test_result_lines,
+		test_spark_title,
+		test_hubris_line,
+		test_win_buttons,
 	])
 
 
@@ -140,3 +145,128 @@ func test_reduce_light() -> void:
 		h.reduce_motion = false
 	TableScreen.fake_device = ""
 
+
+## Item 4 (Ben's card "Take them all (Recommended)"): the result lines say who acted, on whom, and the result in numbers,
+## taken from the result (two amounts each, so a fixed string cannot pass). The hint's line (paid_line) on Wrath's,
+## Lust's and Envy's turns at a 4-person table; Spark out of turn through _show_result's own branch.
+func test_result_lines() -> void:
+	await _at("iphone", ["wrath", "lust", "gluttony", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	for n in [20, 30]:
+		# c43: Wrath's own Spark on Player 2's 6 (change −n, nothing lost to the 1 to 3 rule)
+		var r := {"ok": true, "key": "spark", "by": 0, "superiority": [], "target": 1, "was": 6, "face": 4, "change": -n, "lost": 0}
+		var l1: String = h.paid_line(r, "spark", "spark")
+		check("c43 own Spark %d: \"%s\"" % [n, l1], l1 == "You rerolled Player 2’s 6: it came up 4. They lose %d." % n)
+		# a Spark that lands 1 to 3 loses its spark_loss on top of the die's change
+		r = {"ok": true, "key": "spark", "by": 0, "superiority": [], "target": 1, "was": 6, "face": 2, "change": -n, "lost": 10}
+		var l1b: String = h.paid_line(r, "spark", "spark")
+		check("c43 own Spark landing low %d: \"%s\"" % [n, l1b], l1b == "You rerolled Player 2’s 6: it came up 2. They lose %d." % (n + 10))
+		# c52: Lust's swap (its gain is the use's gross)
+		r = {"ok": true, "key": "whisper", "by": 0, "superiority": [], "target": 3, "gave": 1, "got": 6, "saved": false, "paid": 0, "gross": n * 3}
+		var l2: String = h.paid_line(r, "whisper", "whisper")
+		check("c52 swap %d: \"%s\"" % [n, l2], l2 == "You swapped your 1 for Player 4’s 6: +%d." % (n * 3))
+		# c74: Envy's Grasp copying Feast (the cost clause stays where it fits)
+		r = {"ok": true, "key": "grasp", "by": 0, "superiority": [], "copied": "feast", "face": 4, "gain": 70 + n - 20, "gross": 70 + n - 20}
+		var l3: String = h.paid_line(r, "feast", "grasp")
+		check("c74 Grasp %d: \"%s\"" % [n, l3], l3 == "Grasp: you gave up your 4 and gained %d. It cost you %d." % [70 + n - 20, Sins.cost(h.s.cfg, "grasp")])
+		# c36: Bite on an armed Pride (seat 3): the one who acted loses superiority_loss to Pride's Superiority
+		r = {"ok": true, "key": "bite", "by": 0, "superiority": [3], "superiority_lost": 20, "target": 3, "stolen": n}
+		var l4: String = h.paid_line(r, "bite", "bite")
+		check("c36 Superiority %d: \"%s\"" % [n, l4], l4.begins_with("You stole %d from Player 4." % n) and l4.contains(" You lose %d to Player 4’s Superiority." % int(h.s.cfg.superiority_loss)) and not l4.contains("took"))
+		# c82: Aura's own gain, past tense
+		r = {"ok": true, "key": "aura", "by": 0, "superiority": [], "target": 1, "gross": n}
+		var l5: String = h.result_line(r, "aura")
+		check("c82 Aura %d: \"%s\"" % [n, l5], l5.ends_with(" You gained %d." % n) and not l5.contains("gain %d" % n))
+	# c42/c44: Wrath (seat 2) Sparks the turn player's 6 out of turn: the person whose turn it is reads "your" and "You lose"
+	await _at("iphone", ["lust", "gluttony", "wrath", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	await _rolled()
+	var pts: Array = h.s.seats.map(func(st): return st.points)
+	var rolls: Array = h.s.seats.map(func(st): return st.last_roll.duplicate())
+	var dice: Array = h.s.seats.map(func(st): return st.dice)
+	h.s.seats[0].last_roll[0] = 6
+	Rules.add_points(h.s, 0, -20)
+	var ro := {"ok": true, "key": "spark", "by": 2, "superiority": [], "target": 0, "was": 6, "face": 4, "change": -20, "lost": 0}
+	h._show_result("spark", pts, rolls, dice, ro)
+	await frames()
+	check("c42 Spark out of turn: \"%s\"" % h.flash_line, h.flash_line == "Player 3 rerolled your 6: it came up 4. You lose 20.")
+	h.animate = false
+
+
+## Item 5 (Ben's card "Title it 'Player 3’s Spark' (Recommended)"): out of turn the Spark target card's title names the
+## chooser (cost badge as now); on Wrath's own turn it stays SPARK OF RAGE.
+func _card_title() -> String:
+	for l in h.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree() and l.has_meta("target_title"):
+			return l.text
+	return "(none)"
+
+
+func test_spark_title() -> void:
+	await _at("iphone", ["lust", "gluttony", "wrath", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1], func(): h.s.seats[1].last_roll = [6, 6, 2])
+	h.animate = false
+	tap("ready")
+	tap("roll")
+	await frames()
+	tap("settle")   # Lust's turn stops at the swap: score the roll first, then Wrath's Spark is open out of turn
+	await frames()
+	tap("spark_out")
+	await frames()
+	var out_t: String = _card_title()
+	check("Spark out of turn: card title \"%s\"" % out_t, out_t == "PLAYER 3’S SPARK")
+	await _at("iphone", ["wrath", "lust", "gluttony", "pride"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	tap("ready")
+	tap("roll")
+	await frames()
+	tap("spark")
+	await frames()
+	var own_t: String = _card_title()
+	check("Spark on Wrath's own turn: card title \"%s\"" % own_t, own_t == "SPARK OF RAGE")
+
+
+## Item 12 (Ben's card "'Miss: your roll scores 0.' (Recommended)"): Hubris's pick line.
+func test_hubris_line() -> void:
+	await _at("iphone", ["pride", "lust", "gluttony", "wrath"])
+	await _mock(0, [6, 5, 4, 2, 1])
+	var t: String = TableScreen.pick_short("hubris", h.s.cfg)
+	check("Hubris pick line: \"%s\"" % t, t == "Beat the roll before yours: +%d. Miss: your roll scores 0." % int(h.s.cfg.hubris_win_add))
+
+
+## Item 14 (Ben's card "'Change Sins' + no Restart there (Recommended)"): the win page's Sins button says Change Sins (it
+## opens the Sin pick); the Menu opened from the win page has no Restart match (Rematch is on the page); mid-match the
+## Menu keeps it. The trio fits: no label wider than its button.
+func test_win_buttons() -> void:
+	for dev in PHONES:
+		await _at(dev, ["wrath", "lust", "gluttony", "pride"])
+		await _mock(0, [6, 5, 4, 2, 1])
+		tap("menu")
+		await frames()
+		var mid: bool = can_tap("menu_restart")
+		tap("menu_close")
+		await frames()
+		h.s.winner = 0
+		h.s.phase = Rules.OVER
+		h.view = "end"
+		h._refresh()
+		await frames()
+		var b = h.btn.get("end_sins")
+		var said: String = b.text if b != null else "(none)"
+		var fits := true
+		for k in ["log_win", "end_sins", "end_menu"]:
+			var x = h.btn.get(k)
+			if x == null:
+				fits = false
+				continue
+			for l in x.find_children("*", "Label", true, false):
+				if l.get_minimum_size().x > x.size.x + 0.5:
+					fits = false
+			if x.get_theme_font("font").get_string_size(x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, x.get_theme_font_size("font_size")).x > x.size.x + 0.5:
+				fits = false
+		tap("end_menu")
+		await frames()
+		var at_win: bool = can_tap("menu_restart")
+		check("win buttons %s: Sins says \"%s\", trio fits %s; Restart match in the Menu mid-match %s, from the win page %s" % [dev, said, str(fits), str(mid), str(at_win)],
+			said == "Change Sins" and fits and mid and not at_win)
+	TableScreen.fake_device = ""

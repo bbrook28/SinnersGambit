@@ -2690,7 +2690,8 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 		# Stage 13d (Ben's card after 13c, "Reword (Recommended)"): a Spark out of turn names who rerolled what, "Player 2
 		# rerolled your 6: it came up 4." (between CPUs "... Player 1's 6 ..."); a person's own the same way (chat's call,
 		# 13d): "You rerolled Player 1's 6: ..." alone at a CPU table, else "Player 3 rerolled Player 1's 6: ...".
-		line = "%s rerolled %s %d: it came up %d." % [name_to(by, true), poss_to(int(r.target)), int(r.was), int(r.face)]
+		# 0.38.0e item 4 (Ben's card "Take them all (Recommended)"): and what it cost, "... You lose 20." (result_line)
+		line = result_line(r, k, false)
 	elif by != s.turn:
 		line = "%s: %s" % [name_to(by, true), line]
 	flash_line = line
@@ -2731,11 +2732,15 @@ func paid_line(r: Dictionary, k: String, key: String) -> String:
 func line_parts(r: Dictionary, k: String, key: String) -> Array:
 	var by: int = int(r.get("by", s.turn))
 	var parts: Array = [[result_line(r, k, false), 0]]
+	if key == "grasp" and r.has("copied"):
+		# 0.38.0e item 4 (c74): the hint names the copy, "Grasp: you gave up your 4 and gained 70." (the ledger's step
+		# already says Grasp)
+		var w: String = str(parts[0][0])
+		parts[0][0] = "Grasp: " + ("you" + w.substr(3) if w.begins_with("You ") else w)
 	if k == "whisper" and int(r.get("paid", 0)) > 0:
 		parts.append([paid_cost(by, int(r.paid)), 1])
 	for q in r.get("superiority", []):
-		var payer: String = seat_name(by) if by >= 0 and by < s.seats.size() and s.seats[by].cpu else "you"
-		parts.append([" Superiority took %d from %s." % [int(s.cfg.superiority_loss), payer], 2])   # 0.38.0c: short, so Aura's line keeps it in two lines (Stage 12h)
+		parts.append([sup_clause(by, int(q)), 2])   # 0.38.0c: short, so Aura's line keeps it in two lines (Stage 12h)
 	# Stage 12h: Aura on an armed Pride never shows its cost (Ben's card; it was three lines in every case then)
 	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
 	if Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
@@ -2764,9 +2769,8 @@ func paid_cost(by: int, n: int) -> String:
 ## The result card's one short line.
 func result_line(r: Dictionary, k: String, whole := true) -> String:
 	var t: String = name_to(int(r.target)) if r.has("target") else ""
-	# Stage 13b (Ben, 2026-12-13): the one human at a CPU table is "you" here: tc starts a sentence, tp is possessive
+	# Stage 13b (Ben, 2026-12-13): the one human at a CPU table is "you" here: tc starts a sentence
 	var tc: String = name_to(int(r.target), true) if r.has("target") else ""
-	var tp: String = poss_to(int(r.target), true) if r.has("target") else ""
 	var tyou: bool = r.has("target") and int(r.target) == you_seat()
 	var out := ""
 	# Stage 13b: a CPU's line names its seat where a person's says "you" (the person reading the table is not the CPU)
@@ -2777,7 +2781,12 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 	var mine: String = your if r.get("by", s.turn) == s.turn else "their"
 	match k:
 		"spark":
-			out = "%s %d was rerolled: it came up %d." % [tp, r.was, r.face]
+			# 0.38.0e item 4 (c43, c42/c44): who rerolled whose die, and what the target lost ("They lose 20.", the one
+			# reading "You lose 20."); the loss is the die's change and the low-landing loss on top (r.lost)
+			out = "%s rerolled %s %d: it came up %d." % [name_to(by, true), poss_to(int(r.target)), int(r.was), int(r.face)]
+			var net: int = int(r.get("change", 0)) - int(r.get("lost", 0))
+			if net != 0:
+				out += " %s %s %d." % ["You" if tyou else "They", "lose" if net < 0 else "gain", absi(net)]
 		"strike", "deal":
 			if r.choice == "die":
 				out = "%s lent %s a die %s." % [tc, you, loan_words(int(s.cfg[k + "_rounds"]), mine)]   # 0.38.0d (c14): "lent you a die"
@@ -2785,7 +2794,7 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 				out = "%s chose to %s %d." % [tc, "lose" if k == "strike" else "pay", r.paid]
 		"whisper":
 			# 0.38.0c (audit row 16): a verb ("Your 1 for Player 4's 6." had none)
-			out = "%s swapped %s %d for %s %d." % [you.capitalize(), "their" if cpu else "your", r.gave, poss_to(int(r.target)), r.got]
+			out = "%s swapped %s %d for %s %d: +%d." % [you.capitalize(), "their" if cpu else "your", r.gave, poss_to(int(r.target)), r.got, int(r.get("gross", 0))]   # 0.38.0e item 4 (c52): the gain
 			if whole and int(r.get("paid", 0)) > 0:
 				out += paid_cost(by, int(r.paid))
 		"charm":
@@ -2806,13 +2815,20 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 			# 0.38.0d (c82, D3): one wording with the Sin pick's line
 			# the one human slowed reads "You are slowed: on your next roll" (it read "You is slowed", cpu_screen_test)
 			var slowed: String = "You are slowed: on your next roll" if int(r.target) == you_seat() else "%s is slowed: on their next roll" % seat_name(int(r.target))
-			out = "%s, one die rolls twice and keeps the lower. %s %d." % [slowed, (you + " gains") if cpu else "You gain", int(r.gross)]
+			out = "%s, one die rolls twice and keeps the lower. %s %d." % [slowed, (you + " gained") if cpu else "You gained", int(r.gross)]   # 0.38.0e item 4: past tense
 		"drip":
 			out = "%d more." % r.gain
 	if whole:   # the whole line (the ledger's step); the hint's is put together by paid_line from line_parts
 		for q in r.get("superiority", []):
-			out += " Superiority took %d from %s." % [int(s.cfg.superiority_loss), you]
+			out += sup_clause(by, int(q))
 	return out
+
+
+## 0.38.0e item 4 (c36, Ben's card "Take them all (Recommended)"): what the one who acted lost to an armed Pride, " You
+## lose 20 to Player 4’s Superiority." (a CPU's: " Player 2 loses 20 to ...").
+func sup_clause(by: int, pride: int) -> String:
+	var cpu: bool = by >= 0 and by < s.seats.size() and s.seats[by].cpu
+	return " %s %d to %s Superiority." % [(seat_name(by) + " loses") if cpu else "You lose", int(s.cfg.superiority_loss), poss_to(pride)]
 
 
 # ---- drawing (0.28.0)
@@ -10096,7 +10112,7 @@ func _page_win() -> void:
 		pt_on = false
 		return
 	# Stage 10b4, quick win 8 (Ben's card "Rematch gold (Rec.)"): Menu opens the game's Menu, where Restart match now is
-	var trio := [_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Sins", to_sin_selection), _pb_button("end_menu", "Menu", _on_menu)]
+	var trio := [_pb_button("log_win", "Match log", _on_log), _pb_button("end_sins", "Change Sins", to_sin_selection), _pb_button("end_menu", "Menu", _on_menu)]
 	# the three share the width; where a word is not 6 points clear of the pill's rim at 16, all three go to 13, a size
 	# the page already has, so the page keeps its sizes (Stage 7e, audit 3.4: "Match log" ran to its rim)
 	var each_px: float = (pw * pt_k - 2.0 * px(8)) / 3.0
@@ -10761,7 +10777,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"grasp":
 			return "Copy a player’s Spark, Whisper, Feast or Drip."
 		"hubris":
-			return "Beat the roll before yours: +%d. Miss: 0." % int(cfg.hubris_win_add)
+			return "Beat the roll before yours: +%d. Miss: your roll scores 0." % int(cfg.hubris_win_add)   # 0.38.0e item 12
 		"superiority":
 			return "The first player who uses an ability on you loses %d." % int(cfg.superiority_loss)
 		"feast":
@@ -12046,6 +12062,9 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	# Stage 12h (chat's call after 12f-1): the ability's name on one line, its cost or FREE a badge beside it in the
 	# tokens' cost line (Cinzel Bold 13, gold as on the armed token); title_w keeps the old words for the tests and the log
 	var name_w: String = Sins.ability_name(k).to_upper()
+	if k == "spark" and act.by != s.turn:
+		# 0.38.0e item 5 (Ben's card "Title it 'Player 3’s Spark' (Recommended)"): out of turn the title names the chooser
+		name_w = (seat_name(act.by) + "’s Spark").to_upper()
 	var badge_w := ""
 	if cost > 0:
 		badge_w = "%d POINTS" % cost
@@ -12585,6 +12604,10 @@ func _fill_game_menu() -> void:
 	# Return to main menu saves the match and goes at once (Stage 12i, return_to_main); Restart still asks first.
 	var items: Array = [["menu_rules", "How to play", _on_menu_rules], ["menu_restart", "Restart match", _ask_restart],
 			["menu_main", "Return to main menu", return_to_main], ["menu_close", "Close", _on_menu_close]]
+	if s != null and s.phase == Rules.OVER:
+		# 0.38.0e item 14 (Ben's card "'Change Sins' + no Restart there (Recommended)"): from the win page Rematch is on
+		# the page, so the Menu leaves Restart match out; mid-match it keeps it
+		items.remove_at(1)
 	if practice != null:
 		# Stage 10e: in the practice, Leave practice ("Leave the practice?", as Skip) stands for the ways out
 		items = [["menu_rules", "How to play", _on_menu_rules], ["menu_leave", "Leave practice", practice.ask_leave], ["menu_close", "Close", _on_menu_close]]

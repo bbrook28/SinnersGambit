@@ -416,7 +416,7 @@ func test_win() -> void:
 	turns(1)
 	check("the winner screen names the winner at the end of the round, the score once in the standings, and FINAL ROUND is gone (%s)" % h.title.text, h.title.text == "Player 1 wins" and seat_text(0).contains("1000")
 		and not shown().contains("FINAL") and not shown().contains("POT") and not shown().contains("ROUND") and _seen(h.view_root).filter(func(w): return w == "1000").size() == 1)
-	check("the winner screen offers Match log, Sins, Menu and Rematch (Restart match is in the Menu since Stage 10b4)", can_tap("log_win") and can_tap("end_rematch") and can_tap("end_sins") and can_tap("end_menu") and acts() == 4)
+	check("the winner screen offers Match log, Change Sins, Menu and Rematch (Restart match is in the Menu since Stage 10b4)", can_tap("log_win") and can_tap("end_rematch") and can_tap("end_sins") and can_tap("end_menu") and acts() == 4)
 	tap("end_sins")
 	check("a new match opens on the How to play card again, with the number of players, the Sins to choose, Main menu and the finished match’s log", can_tap("deal") and can_tap("pick") and can_tap("people2") and can_tap("sins_menu") and can_tap("last_log"))
 	tap("deal")
@@ -566,7 +566,7 @@ func test_abilities() -> void:
 	check("Whisper asks only whose die: the windows of players who have rolled, each badge the swap it makes (%s)" % words("target0"), can_tap("target0") and not h.btn.has("target2")
 		and words("target0") == "+60: your 1 for 6" and row_words(0) == "Swaps your 1 for their 6: +60" and row_words(2) == "No roll yet")
 	tap("target0")
-	check("swapped, then scored: 100 and no Purgatory, nothing paid", h.panels[1].points.text == "100" and h.event.contains("swapped a 1 for their 6") and not h.event.contains("cost") and can_tap("pass") and h.title.text.contains("You swapped your 1 for Player 1’s 6."))
+	check("swapped, then scored: 100 and no Purgatory, nothing paid", h.panels[1].points.text == "100" and h.event.contains("swapped a 1 for their 6") and not h.event.contains("cost") and can_tap("pass") and h.title.text.contains("You swapped your 1 for Player 1’s 6: +"))
 
 	# Whisper of Desire on a roll that would fall (1, 2, 3): any swap costs 50 (Stage 11d1), refused under 50
 	await screen([6, 5, 1,  1, 2, 3], 1, false, ["wrath", "lust", "gluttony", "pride"])
@@ -721,7 +721,7 @@ func test_abilities() -> void:
 	# 0.38.0d (c82, D3): Aura's one wording is longer, so the hint's two lines drop Superiority's clause (its rank, Stage
 	# 12h); the ledger keeps Superiority's own row (0.38.0c F3) and its −20 pops on Pride's seat
 	check("the result line names the gain, without the cost; Superiority's clause gives way to keep two lines, its ledger row stays (%s; %s)" % [h.flash_line, str(h.turn_steps.map(func(r): return r[0]))],
-		h.flash_line == "Player 1 is slowed: on their next roll, one die rolls twice and keeps the lower. You gain 10."
+		h.flash_line == "Player 1 is slowed: on their next roll, one die rolls twice and keeps the lower. You gained 10."
 		and h.turn_steps.any(func(r): return str(r[0]) == h.SUPERIORITY_ROW))
 	check("... and it takes two lines in the hint’s strip (%d)" % h.title.get_line_count(), h.title.get_line_count() <= 2)
 	h._clear_flash()
@@ -1046,7 +1046,7 @@ func test_display() -> void:
 	tap("roll")
 	tap("whisper")
 	tap("target0")
-	check("Whisper of Desire: the swap in the line over the rows, and the log has the swap then the roll (%s / %s)" % [h.title.text, " | ".join(h.log.lines().slice(-2))], h.title.text.contains("You swapped your 1 for Player 1’s 6.")
+	check("Whisper of Desire: the swap in the line over the rows, and the log has the swap then the roll (%s / %s)" % [h.title.text, " | ".join(h.log.lines().slice(-2))], h.title.text.contains("You swapped your 1 for Player 1’s 6: +")
 		and h.log.lines().slice(-2) == ["R1 Player 2 (Lust): used Whisper of Desire on Player 1: swapped a 1 for their 6. [+0, total 0]", "R1 Player 2 (Lust): rolled 6, 2, 4, scored 100, Whisper +60 [+100, total 100]"])
 	tap("spark_out")
 	spark_pick(1)
@@ -2633,7 +2633,7 @@ func test_result_card() -> void:
 	tap("spark_out")
 	spark_pick(1)
 	check("Spark of Rage out of turn: the die that changed and the points on the window, and the line names Wrath (%s / %s)" % [str(h.flash), h.flash_line],
-		str(h.flash.get(1, "")).begins_with("−70") and str(h.flash.get(1, "")).contains("6 → 2") and h.flash_line == "Player 1 rerolled your 6: it came up 2.")
+		str(h.flash.get(1, "")).begins_with("−70") and str(h.flash.get(1, "")).contains("6 → 2") and h.flash_line == "Player 1 rerolled your 6: it came up 2. You lose 70.")
 
 
 ## 0.27.0: a die bought shows at once, dashed and marked New next turn, until that turn.

@@ -314,7 +314,8 @@ func test_stage10b4() -> void:
 		h.master_falls == 2 and up_first and h.master_rise == null and (not is_instance_valid(m) or not m.is_inside_tree()) and not hides.is_empty() and hides.all(func(n): return n.self_modulate.a == 1.0))
 	h.animate = false
 
-	# --- quick win 8: Rematch on the win screen, same players and Sins; Restart match is in the Menu
+	# --- quick win 8: Rematch on the win screen, same players and Sins; since 0.38.0e item 14 (Ben's card "'Change Sins' +
+	# no Restart there (Recommended)") the Menu opened from the win page has no Restart match (Rematch is on the page)
 	await screen([6, 1, 1,  4, 4, 4], 1, false, ["wrath", "lust", "gluttony", "pride"])
 	h.s.seats[0].points = 940
 	h._refresh()
@@ -322,7 +323,7 @@ func test_stage10b4() -> void:
 	var sins_was: Array = h.s.seats.map(func(q): return q.sin)
 	check("10b4 win: Rematch is the main button, Restart match is not on the page (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), h.s.winner == 0 and can_tap("end_rematch") and not can_tap("end_restart") and h.btn.end_rematch.text.contains("Rematch"))
 	tap("end_menu")
-	check("10b4 win: the Menu has Restart match (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), can_tap("menu_restart") and h.game_menu.visible)
+	check("0.38.0e win: the Menu has no Restart match (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), not can_tap("menu_restart") and h.game_menu.visible)
 	tap("menu_close")
 	await frames()
 	tap("end_rematch")
