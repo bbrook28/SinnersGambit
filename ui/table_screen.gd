@@ -212,6 +212,11 @@ const HOWTO := [
 @export var POP_HOLD_S := 0.3        # a pop holds at its source this long from its start (its POP_S pop included)
 @export var POP_FLIGHT_S := 0.3      # ... then flies into THIS TURN over this long, easing in
 @export var POP_TEXT_PT := 28.0      # its number's size (the mockup's 28)
+## 0.38.0e item 8 (Ben's card "A short light on THIS TURN (Recommended)"): under Reduce Motion, as THIS TURN takes each
+## amount its number brightens (its modulate up to REDUCE_LIGHT, over a tenth of REDUCE_LIGHT_S, and back over the rest):
+## light, no movement, so the change 500 px from the pop is seen. Starting values (posture B), Ben judges on the phone.
+@export var REDUCE_LIGHT := 1.35
+@export var REDUCE_LIGHT_S := 0.25
 @export var POP_OUTLINE_PT := 2.7    # the dark outline round every glyph, per side (8 px at 3x)
 @export var POP_OUTLINE_COL := Color8(16, 9, 7)   # near-black brown
 @export var POP_SHADOW_GROW_PT := 0.3   # the shadow: the outline's shape grown by this much
@@ -3167,6 +3172,10 @@ func _final_round() -> void:
 ## A seat's points: counted from the last total shown to the new one, with a gold (gained) or red (lost) flash.
 func _show_points(i: int, to: int) -> void:
 	var lbl: Label = panels[i].points
+	if i == s.turn and pops_playing():
+		# 0.38.0e item 1: the turn player's plate steps with THIS TURN as each pop lands (_pops_total), not on its own count
+		_pops_total(int(pop_run.shown))
+		return
 	var was: int = seen_points[i] if seen_points.size() > i else to
 	while seen_points.size() <= i:
 		seen_points.append(to)
@@ -3786,6 +3795,7 @@ func _pops_play(score: Label, from: int) -> void:
 	var span: float = float(pops[-1].at) + POP_HOLD_S + POP_FLIGHT_S + (0.0 if reduce_motion else PUNCH_S)
 	pop_run = {"pops": pops, "from": from, "to": to, "score": score, "gen": page_gen, "span": span, "shown": from, "tick_at": -INF, "drawer": drawer, "dimmed": {}}
 	pops_played += pops.size()
+	_pops_total(from)
 	score.set_meta("counting_to", to)
 	var tw := moment_layer.create_tween()
 	var k: float = CPU_MOMENT_SPEED if cpu_turn() else 1.0   # a CPU's moments at its speed (_skippable), not skipped by a tap
@@ -3904,6 +3914,7 @@ func _pops_pose(T: float) -> void:
 	var paying := false
 	var trails: Array = []
 	var dims := {}   # part 6: a token's words -> how far they are dimmed now (0 not, 1 to POP_TOKEN_DIM)
+	var light := 0.0   # 0.38.0e item 8: Reduce Motion's light on THIS TURN (0 none, 1 at its brightest)
 	for p in pop_run.pops:
 		var l: Label = p.label
 		var u: float = T - float(p.at)
@@ -3915,6 +3926,7 @@ func _pops_pose(T: float) -> void:
 		if reduce_motion:
 			if u >= POP_HOLD_S:
 				shown += n   # THIS TURN takes it as it fades
+				light = maxf(light, _reduce_light_at(u - POP_HOLD_S))
 		elif u >= land:
 			var c: float = clampf((u - land) / PUNCH_S, 0.0, 1.0)
 			var steps: int = maxi(1, int(ceil(absf(n) / float(maxi(1, SCORE_COUNT_STEP)))))
@@ -3969,9 +3981,45 @@ func _pops_pose(T: float) -> void:
 			ticks += 1
 			_dice_fx("tick", 0, 0.03, TICK_DB)
 	score.text = _sgn(shown)
+	_pops_total(shown)
 	score.modulate = COST_RED if paying else Color.WHITE
+	if light > 0.0:
+		var b: float = lerpf(1.0, REDUCE_LIGHT, light)
+		score.modulate = Color(b, b, b, 1.0)
 	score.pivot_offset = score.size / 2.0
 	score.scale = Vector2(punch, punch) if not reduce_motion else Vector2.ONE
+
+
+## 0.38.0e item 1 (Ben's card "Step as each pop lands (Recommended)"): TOTAL and the turn player's own plate show the
+## points before the roll plus what THIS TURN shows now, so they change at the moment THIS TURN takes each amount (and
+## count with it through its punch) and the bar never disagrees with itself (b03 showed +90 beside 820 until the −50
+## landed). Rival plates keep their own count (_show_points). run: the pops (pop_run, or the run just ended).
+func _pops_total(this_turn: int, run := {}) -> void:
+	var r: Dictionary = run if not run.is_empty() else pop_run
+	if r.is_empty() or int(r.gen) != page_gen:
+		return
+	var total: int = roll_before + this_turn
+	if text != null and is_instance_valid(text) and text.has_meta("from_line"):
+		text.text = str(total)
+	var i: int = s.turn
+	if i < panels.size() and panels[i] is Dictionary and panels[i].has("points") and is_instance_valid(panels[i].points):
+		panels[i].points.text = str(total)
+		panels[i].points.modulate = Color.WHITE
+		while seen_points.size() <= i:
+			seen_points.append(total)
+		seen_points[i] = total
+
+
+## Item 8: Reduce Motion's light on THIS TURN w seconds after it took an amount: up over the first tenth of
+## REDUCE_LIGHT_S, back down over the rest (easing out), 0 outside it.
+func _reduce_light_at(w: float) -> float:
+	var up: float = REDUCE_LIGHT_S * 0.1
+	if w < 0.0 or w >= REDUCE_LIGHT_S:
+		return 0.0
+	if w < up:
+		return w / up
+	var d: float = (w - up) / maxf(0.001, REDUCE_LIGHT_S - up)
+	return (1.0 - d) * (1.0 - d)
 
 
 ## The pops have landed (or a tap landed them): the number whole, the pops gone.
@@ -3984,6 +4032,7 @@ func _pops_end(gen: int, buzz := true) -> void:
 	if is_instance_valid(score):
 		score.text = _sgn(int(run.to))
 		score.scale = Vector2.ONE
+		_pops_total(int(run.to), run)
 		score.modulate = Color.WHITE
 		score.remove_meta("counting_to")
 	for p in run.pops:
