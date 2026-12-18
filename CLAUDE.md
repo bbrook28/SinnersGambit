@@ -34,6 +34,7 @@ The work now. Why: `docs/fun-brief.md`. Rules, approved: `docs/step1-rules.md` (
 - Test notes, a small button on the main menu and the pass page opening `docs/what-to-test.md` on a card; the file is bundled by the export's include_filter and is also TestFlight's What to Test text, always set by `ios.yml` from that file (Ben, 2026-11-29; the run has no notes box); the file is plain text in a fixed shape that the card draws (Ben, 2026-12-06; `TableScreen.notes_items`), and every build's notes keep it: line 1 the heading (version, devices), a line ending ":" a section label (group the notes by screen), each note a "- " line, with a short lead phrase and ": " first where it helps ("- Greed: Check that ...", the sentence after it capitalized), any other line a sentence; `TableScreen.test_notes` is the one switch, off for a release
 - State and handoff: overall state, decisions and rules in `HANDOFF.md` (untracked, never committed); a code session's stage work in `build/main_screen/handoff_<stage>_WIP.md`.
 - Sessions: named `Sinners' Gambit #n – topic`, filed in the sidebar section "Sinners' Gambit"; numbering starts at 11.
+- Test devices (Ben, 2026-12-18): an iPhone Duo and a base iPad (the standard 11-inch); no iPhone 15 Pro Max any more.
 
 ## Skills
 - The rule (Ben, 2026-12-14): use the installed skills consistently, not only built-in judgment. Every Claude Code prompt and every chat review names the installed skills it loads, and each review and handoff says which ran.
