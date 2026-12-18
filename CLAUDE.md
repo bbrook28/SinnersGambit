@@ -8,7 +8,7 @@ The work now. Why: `docs/fun-brief.md`. Rules, approved: `docs/step1-rules.md` (
 - The current game's rules are `docs/step1-rules.md`. Its section "The final rule set of Stage 11" overrides older rulings where they differ.
 - What is built, stage by stage, and every build so far: `docs/HISTORY.md` (not loaded at start; read the part you need).
 - Not built: Tier 3.
-- Parked (Ben, 2026-11-29), for the real art and layout pass: iPad and iPhone Duo support. Design for two shapes from the start, tall (iPhone) and squarish (iPad, and both Duo screens, about 1.4 to 1), and the layout must survive a fold or unfold mid-match. Until then the stopgap layout stays phone-only.
+- iPhone Duo support (Ben, 2026-12-18: "both games should be built for all iphone duo resolutions/configurations. Most apps dont do this yet so itd be good marketing"): folded (outer screen), open (inner screen), fold or unfold mid-match, and both orientations in each (the game locks portrait today, `window/handheld/orientation=1`). It moves before the solo playtest (Ben's card "Move it earlier"); the next SG code session plans it and Ben OKs the order on a card. Design for two shapes from the start, tall (iPhone) and squarish (iPad, and both Duo screens, about 1.4 to 1), and the layout must survive a fold or unfold mid-match. iPad support stays parked (Ben, 2026-11-29) for the real art and layout pass.
 
 ## Kept
 - `assets/art/` (the glass windows are `assets/art/runtime/sins/<sin>.png`; the Master of the Dance, the Danse Macabre Reaper, is in `assets/art/master/`), `assets/fonts/` (Pirata One, IM Fell English, Cinzel), `assets/icons/`.
