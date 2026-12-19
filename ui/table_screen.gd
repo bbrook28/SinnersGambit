@@ -1461,6 +1461,41 @@ static func notes_items(text: String) -> Array:
 	return out
 
 
+## iPhone Duo plan step 1 (build/main_screen/duo/duo_plan_s25.md; Ben's card "First section (Recommended)", 2026-12-19):
+## the screen this build runs on, the first section of the Test notes card, so Ben can read the Duo's real numbers on
+## his own phone (Apple publishes no point sizes or safe areas for it). Test builds only. The live values are the ones
+## safe_insets() and screen_points() use: the window in pixels, the screen's scale, the display's safe rect in pixels.
+func screen_now_rows() -> Array:
+	if not test_notes:
+		return []
+	if fake_device != "" and DEVICES.has(fake_device):
+		var d: Dictionary = DEVICES[fake_device]   # a test stand-in: the device at 3 px a point, its insets from DEVICES
+		return screen_rows(Vector2(d.w, d.h) * 3.0, 3.0, Rect2(d.l * 3.0, d.t * 3.0, (d.w - d.l - d.r) * 3.0, (d.h - d.t - d.b) * 3.0))
+	var win := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area()) if OS.has_feature("mobile") else Rect2(Vector2.ZERO, win)
+	return screen_rows(win, DisplayServer.screen_get_scale(), safe)
+
+
+## The readout's rows (notes_items' shape, marked "screen"): the size in points (pixels over the scale) with the pixels
+## and the scale beside it, and the safe area's insets in points. Points to one decimal where they are not whole.
+static func screen_rows(px_size: Vector2, scale: float, safe_px: Rect2) -> Array:
+	var sc: float = scale if scale > 0.0 else 1.0
+	var k: String = String.num(sc, 2)
+	if not k.contains("."):
+		k += ".0"
+	var pt := func(v: float) -> String:
+		var r: float = snappedf(v / sc, 0.1)
+		return str(int(round(r))) if is_equal_approx(r, round(r)) else String.num(r, 1)
+	var size_w := "%s × %s points (%d × %d pixels, %s per point)" % [pt.call(px_size.x), pt.call(px_size.y), int(round(px_size.x)), int(round(px_size.y)), k]
+	var safe_w := "Top %s, bottom %s, left %s, right %s points." % [pt.call(maxf(0.0, safe_px.position.y)), pt.call(maxf(0.0, px_size.y - safe_px.end.y)),
+		pt.call(maxf(0.0, safe_px.position.x)), pt.call(maxf(0.0, px_size.x - safe_px.end.x))]
+	return [
+		{"kind": "label", "lead": "", "words": "This screen", "screen": true},
+		{"kind": "item", "lead": "Size", "words": size_w, "screen": true},
+		{"kind": "item", "lead": "Safe area", "words": safe_w, "screen": true},
+	]
+
+
 ## Settings' Reduce motion switch (the in-match Menu's until Stage 12i): flips the game's own setting, saves it, and holds
 ## or frees the motion at once.
 func _on_menu_motion() -> void:
@@ -13031,9 +13066,12 @@ func _fill_notes() -> void:
 	notes_scroll.add_child(notes_list)
 	var iw: float = cw - 2.0 * NOTES_PAD
 	var sec: VBoxContainer = null
-	while k < notes_shown.size():
-		var it: Dictionary = notes_shown[k]
-		if str(it.kind) == "label" or sec == null:
+	var rows: Array = screen_now_rows() + notes_shown.slice(k)   # the screen readout's own panel first (Duo plan step 1)
+	k = 0
+	while k < rows.size():
+		var it: Dictionary = rows[k]
+		var ends_screen: bool = k > 0 and rows[k - 1].get("screen", false) and not it.get("screen", false)   # the readout's panel holds only the readout
+		if str(it.kind) == "label" or sec == null or ends_screen:
 			var pc := PanelContainer.new()
 			pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			Kit.panel(pc, "inset_wood", Vector2(NOTES_PAD, 10.0) * pt_k, Color(Kit.MUTED, 0.6), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
@@ -13062,7 +13100,7 @@ func _fill_notes() -> void:
 				node = col
 			_:
 				node = _wpt(_pb_text(no_widow(str(it.words))), iw)
-		node.set_meta("note", str(it.kind))
+		node.set_meta("screen_note" if it.get("screen", false) else "note", str(it.kind))   # "note" stays one node a line of the file
 		sec.add_child(node)
 		k += 1
 	notes_cue = _scroll_cue(notes_scroll, notes_list, wrap)

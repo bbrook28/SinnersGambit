@@ -363,14 +363,15 @@ func _mock(sins: Array, seat: int, faces: Array, dice := [5, 3, 3, 5], more := C
 
 
 ## Every visible label's words with the lines they take, sorted: "text [lines]". Not the seats' plates: their PLAYER n
-## or Pn follows the plate's width, which the layout gives the taller phones more of (not a rounding).
+## or Pn follows the plate's width, which the layout gives the taller phones more of (not a rounding). Not Test notes'
+## THIS SCREEN readout either (meta "screen_note", the Duo plan's step 1): it shows each phone's own size, so it differs by design.
 func _wraps(n: Node) -> Array:
 	var out: Array = []
 	for l in n.find_children("*", "Label", true, false):
-		var plate := false
+		var plate: bool = l.has_meta("screen_note")
 		var a: Node = l.get_parent()
 		while a != null and a != n:
-			plate = plate or a.has_meta("points")
+			plate = plate or a.has_meta("points") or a.has_meta("screen_note")
 			a = a.get_parent()
 		if l.is_visible_in_tree() and l.text.strip_edges() != "" and not plate:
 			out.append("%s [%d]" % [l.text.replace("\n", " / "), l.get_line_count()])
