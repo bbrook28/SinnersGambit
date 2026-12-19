@@ -23,6 +23,9 @@ round its label grown to hold its outline and shadow:
   - part 7, a matching pop over its plate: its drawing's lowest pixel (shadow included, any change from the _bg twin
     over 6 in the label's columns) against the plate's drawn top (its seat panel's rim, from measure.txt); OVER RIM if
     it reaches it.
+  - session #24, every pop measure.txt lists is accounted for: one with no measured frame (each frame the same as its
+    _bg twin, or too few fill or outline pixels) prints NOT MEASURED and counts in the summary's "NOT MEASURED: N".
+    Test: python tools/pop_contrast_test.py.
 """
 import sys, os, re
 sys.stdout.reconfigure(encoding="utf-8")
@@ -77,6 +80,7 @@ def main():
     rows = 0
     over_rim = 0
     unread = 0
+    unmeasured = 0
     rim_rows = []
     for dev in sorted(os.listdir(root)):
         ddir = os.path.join(root, dev)
@@ -88,11 +92,14 @@ def main():
             if not os.path.isfile(m):
                 continue
             worst = {}
+            listed = []   # session #24: every pop measure.txt names, so one with no measured frame is reported, not dropped
             for line in open(m, encoding="utf-8"):
                 f = line.split()
                 if len(f) < 10:
                     continue
                 fr, kind, words = f[0], f[1], f[2]
+                if (kind, words) not in listed:
+                    listed.append((kind, words))
                 x, y, w, h = map(int, f[3:7])
                 fill_c, out_c, ol_px = hexcol(f[7]), hexcol(f[8]), float(f[9])
                 sx = float(f[10]) if len(f) > 10 and f[10] != "-" else None
@@ -202,9 +209,17 @@ def main():
                 cen = "not on its source in a measured frame" if c[0] is None else "worst %+.1f px across, %s down (frame %s)" % (c[0], ("%+.1f px" % c[1]) if c[1] is not None else "-", c[2])
                 print("%s %s %s %s: fill : outline %.2f (frame %s); outline %.1f px a side (expected %.1f); centering %s%s"
                       % (dev, state, kind, words, r["fo"][0], r["fo"][1], r["w"][0], r["w"][1], cen, flag))
+            # Session #24 (Ben's card "Make it say so (Recommended)"): a pop measure.txt lists but no frame of which could
+            # be measured (every frame matched its _bg twin, or too few fill or outline pixels) is a failure, not a gap:
+            # in the 0.38.0e sweep 4 such pops dropped out and the report said "pops measured: 60" with nothing wrong.
+            for kind, words in listed:
+                if (kind, words) not in worst:
+                    unmeasured += 1
+                    print("%s %s %s %s: NOT MEASURED, no frame of it could be measured (each frame the same as its _bg twin, or too few fill or outline pixels)"
+                          % (dev, state, kind, words))
     print("outline opacity cut %.3f; outline width not read on %d frames" % (OPAQUE, unread))
-    print("pops measured: %d; NOT MET: %d; OUTLINE OFF frames: %d; centering checked on %d frames, OFF CENTER: %d; plate pops' reach checked on %d frames, least room %s, OVER RIM: %d"
-          % (rows, bad, off, centered, off_center, len(rim_rows), ("%.1f px" % min(rim_rows)) if rim_rows else "-", over_rim))
+    print("pops measured: %d; NOT MEASURED: %d; NOT MET: %d; OUTLINE OFF frames: %d; centering checked on %d frames, OFF CENTER: %d; plate pops' reach checked on %d frames, least room %s, OVER RIM: %d"
+          % (rows, unmeasured, bad, off, centered, off_center, len(rim_rows), ("%.1f px" % min(rim_rows)) if rim_rows else "-", over_rim))
 
 
 main()
