@@ -71,7 +71,16 @@ func test_screen_first_on_card() -> void:
 		second_words = " ".join(_seen(panels[1])).replace("\n", " ").replace("\u00A0", " ")
 	check("the first panel is THIS SCREEN with the folded Duo's numbers: ‘%s’" % first_words.c_escape(),
 		first_words.to_lower().contains("this screen") and first_words.contains("466 × 678") and first_words.contains("1398 × 2034") and first_words.contains("right 84"))
-	check("the file's first section comes after it: ‘%s’" % second_words.left(40).c_escape(), second_words.to_lower().contains("setup"))
+	# The file's own first section name, read from what the card shows, so the check follows the notes as they change
+	# (Ben's card "Fix the test (Recommended)", 2026-12-19: the 0.38.0 notes open with "Your Duo", not "Setup").
+	var first_label := ""
+	for it in h.notes_shown:
+		if it.kind == "label":
+			first_label = it.words
+			break
+	check("the file has a section label to look for (‘%s’)" % first_label, first_label != "")
+	check("the file's first section, ‘%s’, comes after it: ‘%s’" % [first_label, second_words.left(40).c_escape()],
+		first_label != "" and second_words.to_lower().begins_with(first_label.to_lower()))
 	check("the version line is still above it", panels.size() >= 1 and panels[0].get_global_rect().position.y > _head_y())
 	var tagged: Array = h.notes_card.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("note"))
 	check("the file's notes are drawn as before, one 'note' node each (%d of %d)" % [tagged.size(), h.notes_shown.size()], tagged.size() == h.notes_shown.size())

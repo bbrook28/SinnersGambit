@@ -1,5 +1,10 @@
 0.38.0, iPhone only, upright only
 
+Your Duo:
+- Folded: Open Test notes with the phone folded and screenshot the top of the card.
+- Open: Unfold the phone, open Test notes again and take a second screenshot.
+- Why: THIS SCREEN shows the size and safe area the game reads. The next build lays out the Duo from them.
+
 Setup:
 - Solo: Setup opens on PEOPLE 1, and the other three seats are CPUs, listed as Player N · CPU. Deal them out or Pick Sins, then play a whole match against 3 CPUs.
 - People: PEOPLE 2 to 4 is pass and play, with CPUs in the seats left. The chosen count glows.
@@ -15,6 +20,28 @@ CPU turns:
 Wrath:
 - If you hold Wrath: When a CPU rolls a 5 or 6, the table waits 2 seconds with Go on and a hint. Spark it, tap Go on, or let it pass.
 - Their Spark: A CPU playing Wrath may Spark your roll once a turn. The line says which die and what it came up.
+- Out of turn: The Spark card’s title names who is choosing, such as PLAYER 3’S SPARK.
+- The glow: When a Spark is named on another player’s turn, Wrath’s whole arch glows softly.
+
+Scoring:
+- Pops: Each gain or loss pops up as a number where it happens, then flies into THIS TURN.
+- Totals: TOTAL and your plate go up or down as each pop lands.
+- Other seats: A loss on another seat pops just above its plate, one at a time.
+- Hit on you: When a CPU’s Spark hits your own roll, your plate counts down in red with THIS TURN.
+- Reduce Motion: With it on, THIS TURN lights up briefly as it takes each amount.
+
+Turn screen:
+- Result lines: Each line says who did what and how much, such as “You rerolled Player 2’s 6: it came up 4. They lose 20.”
+- Tags: In Purgatory is a red framed tag. P2 chooses is framed in that player’s color.
+- Borrowed die: Full size in its blue ring, with a small P2 tag under it. The lender’s plate says Lent to P3.
+- Purgatory: Each Sin has its own window picture while held in Purgatory.
+- Numbers: The 1 has a small flag on top, so it does not read as an I.
+- Line breaks: Lines fill to the width, and no line ends with one word left alone.
+
+First match tips:
+- Abilities: The tip shows when one of your ability buttons first lights up. Pride and Envy see it before the roll, the others after.
+- Picking: One line at the bottom says “Pick a player, or tap Cancel.”
+- Hits: The tip names the player, such as “Your Strike took 50 from Player 2.”
 
 Saving:
 - Continue: Go back to the main menu on a CPU’s turn, then Continue. The CPU should pick up where it stood.
@@ -23,11 +50,14 @@ Saving:
 Match log:
 - Times: Each move shows its time into the match, on the log card and in Copy log.
 
-Turn screen:
-- Pro Max: Each rival window holds its dice in one row.
+Win and draw:
+- Win page: The Sins button now says Change Sins. Its Menu has no Restart match.
+- Draw page: With 2 to 4 tied, the Master is narrower so the windows stay clear of him.
 
 Judge on the phone:
 - The beat: Do the 2 seconds on a CPU’s 5 or 6 feel like a choice or a wait?
 - Their Spark: When a CPU Sparks your roll, is it clear what happened to your die?
 - Awakening: Is there time to read a CPU’s awakening card, or does it stay too long?
 - The wait: Three CPU turns between yours take about 10 seconds, up to about 22 in round 2. Does that drag?
+- Pops: Each pop holds 0.3 seconds, then flies 0.3 seconds. Is that easy to follow, and big enough?
+- The ledger: Tap › beside TOTAL to open it. Is that the right place for it?
