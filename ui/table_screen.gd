@@ -3769,6 +3769,15 @@ var ink_cache := {}
 func _ink_rect(l: Label) -> Rect2:
 	if l.text == "":
 		return Rect2()
+	var r: Rect2 = _line_ink(l)
+	return Rect2(l.get_character_bounds(0).position + r.position, r.size)
+
+
+## The ink of label l's glyphs (one line, as _ink_rect) from the top left of its line box: needs no layout, so a card can
+## space two labels by their ink before they are drawn (0.38.0e step 8, _target_card's name and cost).
+func _line_ink(l: Label) -> Rect2:
+	if l.text == "":
+		return Rect2()
 	var f: Font = l.get_theme_font("font")
 	var fs: int = l.get_theme_font_size("font_size")
 	var key := "%d|%d|%s" % [f.get_instance_id(), fs, l.text]
@@ -3791,8 +3800,7 @@ func _ink_rect(l: Label) -> Rect2:
 			ink_cache[key] = Rect2(Vector2.ZERO, tl.get_size())
 		else:
 			ink_cache[key] = Rect2(Vector2(lo.x, tl.get_line_ascent() + lo.y), hi - lo)
-	var r: Rect2 = ink_cache[key]
-	return Rect2(l.get_character_bounds(0).position + r.position, r.size)
+	return ink_cache[key]
 
 
 ## How far pop label l's drawing (its glyphs' ink, the outline and the shadow) reaches up (x) and down (y) from the
@@ -7573,17 +7581,13 @@ func _plate_v2(i: int) -> Control:
 	var rimmed: bool = leader and i != active_seat
 	var pc := PanelContainer.new()
 	# 0.38.0b: the seat's tag always shows whole. Where the plate is short (the leader's crown beside a four-digit score:
-	# 3 to 4 pt on the four phones, 7.6 on the SE), its spacing closes in steps first, never its letters: the name's gap
-	# to the score, the crown's gap to the name, then the words' inset from the rim (PLATE_STEPS)
+	# 3 to 4 pt on the four phones, 7.6 on the SE), its spacing closes first, never its letters: the name's gap to the
+	# score, the crown's gap to the name, then the words' inset from the rim, each only as far as needed (_plate_spacing)
 	var wide: bool = plate_long
 	var tag_words: String = seat_name(i).to_upper() if wide else seat_tag(i)
-	var step: Array = PLATE_STEPS[0]
-	for st in PLATE_STEPS:
-		step = st
-		if _plate_room(i, leader, st) >= _cinzel_w(tag_words, 13):
-			break
-	var side: float = px(float(step[2]) if leader else minf(5.0, float(step[2])))
-	pc.set_meta("plate_step", PLATE_STEPS.find(step))
+	var sp: Array = _plate_spacing(i, leader, tag_words)   # [name to score, crown to name, inset], pixels
+	var side: float = sp[2]
+	pc.set_meta("plate_step", 0 if sp[0] == px(PLATE_WIDE[0]) else (2 if sp == [px(PLATE_TIGHT[0]), px(PLATE_TIGHT[1]), px(PLATE_TIGHT[2])] else 1))   # 0 widest, 1 between, 2 tightest (tests' messages)
 	if rimmed:
 		Kit.panel(pc, "inset_wood", Vector2(side, 0), LEADER, 1.0, Color.WHITE, Kit.SLIM_PLATE * pt_k)   # the kit: wood in a thin rim of the leader's silver
 	elif purg:
@@ -7597,12 +7601,12 @@ func _plate_v2(i: int) -> Control:
 	# Stage 11d2 (Ben's card "Plates: each name and score centered under its window, 8 pt apart"): the name (with the
 	# leader's crown 3 before it) and the score are one group, centered under the window, PLATE_GAP apart
 	var nr := HBoxContainer.new()
-	nr.add_theme_constant_override("separation", px(float(step[0])))
+	nr.add_theme_constant_override("separation", sp[0])
 	nr.alignment = BoxContainer.ALIGNMENT_CENTER
 	nr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(nr)
 	var who := HBoxContainer.new()
-	who.add_theme_constant_override("separation", px(float(step[1])))
+	who.add_theme_constant_override("separation", sp[1])
 	who.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nr.add_child(who)
 	if leader:
@@ -7617,7 +7621,7 @@ func _plate_v2(i: int) -> Control:
 	# what the plate leaves the name: its width less the margins, the gap, the score and the crown. A tag that does not
 	# fit there even at 13 and the closest step shows as many of its letters as fit (2, then 1), so it is never cut
 	# (Ben, 2026-11-29); since 0.38.0b no phone reaches that with a seat number (P2), and it logs an error if one does
-	var room_px: float = _plate_room(i, leader, step)
+	var room_px: float = _plate_room(i, leader, sp)
 	if not _fit_name(nm, 13, room_px) and not wide:
 		var tg := seat_tag(i)
 		for n in [2, 1]:
@@ -7637,15 +7641,39 @@ func _plate_v2(i: int) -> Control:
 
 
 const PLATE_GAP := 8.0   # Stage 11d2: a plate's name and score, centered under the window, this far apart (points)
-## 0.38.0b: a plate's spacing in points, [name to score, crown to name, words' inset from the rim], widest first; a plate
-## takes the first step its tag fits whole at. The last step leaves 2 pt between the leader's 2 pt rim and its words.
-const PLATE_STEPS := [[PLATE_GAP, 3.0, PLATE_RIM], [5.0, 2.0, 5.0], [4.0, 2.0, 4.0]]
+## A plate's spacing in points, [name to score, crown to name, words' inset from the rim]: the widest (a plain plate's
+## inset is at most 5) and the tightest. The tightest leaves 2 pt between the leader's 2 pt rim and its words (0.38.0b).
+const PLATE_WIDE := [PLATE_GAP, 3.0, PLATE_RIM]
+const PLATE_TIGHT := [4.0, 2.0, 4.0]
 
 
-## The pixels a plate's name has at spacing step: the plate less its insets, the gap, the score and the crown.
-func _plate_room(i: int, leader: bool, step: Array) -> float:
-	var side: float = px(float(step[2]) if leader else minf(5.0, float(step[2])))
-	return lay.cols[i].plate.size.x * pt_k - 2.0 * side - px(float(step[0])) - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + px(float(step[1])) if leader else 0) - 2.0
+## 0.38.0e fix round step 7 (Ben's cards "Gaps use all room (Rec.)" and "Build it, rewrite rule (Recommended)"; until
+## then a plate jumped whole steps, 8 then 5 then 4 pt, and a leader's "P2 1040" kept about 8 px unused): a plate's
+## spacing in pixels, [name to score, crown to name, inset]. The widest where its tag fits whole; else each closes only by
+## the pixels still short, name to score first, then the crown's gap (the leader's), then the inset (2 px a pixel of
+## inset), never under PLATE_TIGHT. Guard: fix038f_test test_crown_plate_gaps; a tag still short at the tightest is
+## shortened and logged by _plate_v2.
+func _plate_spacing(i: int, leader: bool, words: String) -> Array:
+	var sp: Array = [px(PLATE_WIDE[0]), px(PLATE_WIDE[1]), px(float(PLATE_WIDE[2]) if leader else minf(5.0, PLATE_WIDE[2]))]
+	var lo: Array = [px(PLATE_TIGHT[0]), px(PLATE_TIGHT[1]), px(PLATE_TIGHT[2])]
+	var short: int = int(ceil(_cinzel_w(words, 13) - _plate_room(i, leader, sp)))
+	for k in [0, 1, 2]:
+		if short <= 0:
+			break
+		if k == 1 and not leader:
+			continue   # a plain plate has no crown
+		var per: int = 2 if k == 2 else 1   # an inset pixel is taken on both sides
+		var take: int = mini(int(ceil(float(short) / per)), sp[k] - lo[k])
+		if take > 0:
+			sp[k] -= take
+			short -= take * per
+	return sp
+
+
+## The pixels a plate's name has at spacing sp (pixels, as _plate_spacing gives): the plate less its insets, the gap, the
+## score and the crown.
+func _plate_room(i: int, leader: bool, sp: Array) -> float:
+	return lay.cols[i].plate.size.x * pt_k - 2.0 * sp[2] - sp[0] - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + sp[1] if leader else 0) - 2.0
 
 
 ## The strip under a window (v2): one thing at a time, in this order. Spark of Rage on another's turn (a button);
@@ -9861,7 +9889,11 @@ static func wrap_lines(words: String, f: Font, size_pt: float, wpt: float, joins
 				var at: int = para.rfind(" ")
 				paras.append(para.substr(0, at) + "\u00A0" + para.substr(at + 1) if at > 0 else para)
 				continue
-			if not str(lines[-1]).contains(" "):
+			# a last line held together by U+00A0 (no_widow's join, a joined phrase) is two words or more, not a lone
+			# word: _greedy splits on plain spaces only, so it must be looked for here too (session #14's flags: "brings
+			# up / your choice card.", "left in / it.": Ben's card "Fix now (Recommended)")
+			var last_line: String = str(lines[-1])
+			if not last_line.contains(" ") and not last_line.contains("\u00A0"):
 				lines = _one_down(lines, f, fs, room, own_fs, own_px)
 		paras.append("\n".join(lines))
 	return "\n".join(paras)
@@ -12321,6 +12353,8 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 			bl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			bl.set_meta("target_badge", true)
 			tb.add_child(bl)
+			if not beside:
+				tb.add_theme_constant_override("separation", _under_gap(t, bl))
 		head.add_child(tb)
 	else:
 		# a name wider than the room on its own (none today)
@@ -12388,6 +12422,24 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 
 
 const TARGET_BADGE_GAP := 8.0   # Stage 12h: between the target card's name and its cost badge, points
+const TARGET_UNDER_INK := 4.0   # 0.38.0e step 8 (Ben's card "4 pt between ink (Rec.)"): the name's ink to the cost's under it, points
+
+
+## 0.38.0e step 8 (Ben's cards "4 pt between ink (Rec.)", session #15, and "Build 4 pt (Recommended)", session #20): the
+## separation (pixels) that puts the cost's ink TARGET_UNDER_INK under the name's, the two stacked one line each at their
+## own height (a VBox at its children's minimum, no stylebox): the name's line foot below its ink, plus the cost's line top
+## above its ink, taken from the glyphs' outlines (_line_ink), so a new font, size or text needs nothing. Logs an error if
+## the two lines no longer fit the header's 44 pt.
+func _under_gap(name_l: Label, cost_l: Label) -> int:
+	var nf: Font = name_l.get_theme_font("font")
+	var cf: Font = cost_l.get_theme_font("font")
+	var nh: float = nf.get_height(name_l.get_theme_font_size("font_size"))
+	var ch: float = cf.get_height(cost_l.get_theme_font_size("font_size"))
+	var now: float = (nh - _line_ink(name_l).end.y) + _line_ink(cost_l).position.y
+	var sep := int(round(TARGET_UNDER_INK * pt_k - now))
+	if nh + sep + ch > 44.0 * pt_k + 0.5:
+		push_error("the target card: ‘%s’ over ‘%s’ with %.0f pt between their ink is %.1f pt, over the header’s 44" % [name_l.text, cost_l.text, TARGET_UNDER_INK, (nh + sep + ch) / pt_k])
+	return sep
 
 
 ## Hubris's odds as words for the ten marks: n in 10 to win and the rest to lose, "Under 1 in 10" and "Over 9 in 10" at
@@ -13435,17 +13487,30 @@ func _tip_check() -> void:
 				if shown.call("buy") and not btn.buy.disabled:
 					words = "A die costs %d and rolls from your next turn. One a turn." % int(s.cfg.die_cost)
 			"awaken":
-				if awaken_state == "done" and s.round_number >= int(s.cfg.get("abilities_round", 2)):
+				# Ben's cards "Show it after the roll (Rec.)" and "When buttons light (Rec.)" (session #15): the first time
+				# one of the turn player's own ability buttons is lit (shown and not disabled), not on the round alone; so
+				# Pride's Hubris and Envy's Glance show it before the roll, the other Sins after it. Not while the awakening
+				# plays (checked above).
+				var lit := false
+				if s.round_number >= int(s.cfg.get("abilities_round", 2)) and Sins.INFO.has(me.sin):
+					for tk in ["t1", "t2"]:
+						var ak: String = Sins.INFO[me.sin][tk].key
+						lit = lit or (shown.call(ak) and not btn[ak].disabled)
+				if lit:
 					words = "Abilities are open: one a turn. Tap an ability to arm it, or a Sin’s window to read it."
 			"ability":
 				if not act.is_empty() and range(s.seats.size()).any(func(i): return shown.call("pick%d" % i) or shown.call("target%d" % i)):
-					words = "Pick a player, or tap Cancel. Nothing is spent until you pick."
+					# Ben's card "Shorter, one line (Recommended)" (session #17): one line, so the strip fits the main
+					# button's frame (_tip_show); "Nothing is spent until you pick." made it two lines, too tall there
+					words = "Pick a player, or tap Cancel."
 			"fall":
 				if me.purgatory and s.phase != Rules.FATE:
 					words = "Purgatory: %d%% or more of the dice showed 1,\u00a02\u00a0or\u00a03. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out." % int(s.cfg.fall_pct)
 			"hit":
 				if not tip_hit.is_empty():
-					words = "%s’s %s took %d from %s. A hit flashes the window and the score." % [sin_name(tip_hit[0]), SHORT.get(tip_hit[1], Sins.ability_name(tip_hit[1])), -int(tip_hit[3]), name_to(tip_hit[2])]
+					# seats named as the result lines name them, never by Sin (Ben's card "Your Strike took 50 (Rec.)",
+					# session #15; docs/screen-checklist.md: short names for seats): "Your Strike took 50 from Player 2."
+					words = "%s %s took %d from %s. A hit flashes the window and the score." % [poss_to(tip_hit[0], true), SHORT.get(tip_hit[1], Sins.ability_name(tip_hit[1])), -int(tip_hit[3]), name_to(tip_hit[2])]
 			"final":
 				var fl: int = Rules.final_leader(s)
 				if fl >= 0:
@@ -13464,7 +13529,7 @@ const TIP_GAP_Y := 2.0   # ... and between its rim and its words' line box, abov
 
 
 ## The tip strip (the storyboard's p1 to p7, and the window tip): the tip's words on the kit's pewter panel (0.38.0d part
-## 8: no "i" coin; the words take its room, TIP_GAP from the ornaments on both sides), over the hint line (the ability tip at the top, clear of the target card). It takes no taps; the next tap anywhere closes it.
+## 8: no "i" coin; the words take its room, TIP_GAP from the ornaments on both sides), over the hint line (the ability tip in the main button's frame under the ability buttons, empty while a player is picked and clear of the target card: Ben's cards "In the empty space (Rec.)", session #15, and "Shorter, one line (Recommended)", session #17). It takes no taps; the next tap anywhere closes it.
 func _tip_show(k: String, words: String) -> void:
 	tips_seen[k] = true
 	if s != null:
@@ -13502,10 +13567,20 @@ func _tip_show(k: String, words: String) -> void:
 		for c in [l, pc]:
 			c.update_minimum_size()   # the row's and the panel's cached minimum sizes would keep the words' last wrap
 		h = pc.get_combined_minimum_size().y
-	var y: float = (lay.hint.end.y * pt_k - h) if k != "ability" else 6.0 * pt_k
+	var y: float = (lay.hint.end.y * pt_k - h) if k != "ability" else lay.bottom.position.y * pt_k
 	pc.position = Vector2(16.0 * pt_k, maxf(0.0, y))
 	pc.size = Vector2(w_pt * pt_k, h)
 	tip_strip = pc
+	if k == "ability" and not act.is_empty():
+		# the frame must stay empty and tall enough while a player is picked: say so loudly if a new state or longer
+		# words break that (fix038f_test test_pick_tip_place measures it on four phones)
+		if (y + h) / pt_k > lay.h + 0.5:
+			push_error("the pick tip: its foot %.1f pt is below the safe area's %.1f pt" % [(y + h) / pt_k, lay.h])
+		var tip_r := Rect2(pc.position, pc.size).grow(-0.5 * pt_k)
+		for bk in btn:
+			var b = btn[bk]
+			if b is Control and is_instance_valid(b) and b.is_visible_in_tree() and b.size.y < size.y * 0.9 and Rect2(b.global_position - global_position, b.size).intersects(tip_r):
+				push_error("the pick tip lies over the visible button %s" % bk)
 	if animate:
 		pc.modulate.a = 0.0
 		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)

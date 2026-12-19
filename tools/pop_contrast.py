@@ -10,10 +10,12 @@ round its label grown to hold its outline and shadow:
   - the mark (min, 4.5 : 1): the fill against its own outline, on every whole pop on every phone. Part 6: the outline's
     outer edge against the art under it is not measured (part 5's prompt asked for it by mistake: a near-black edge on
     dark felt can never pass it, and it says nothing about reading the number);
-  - the outline's drawn width a side: the median distance from the fill to the outline's outer edge, taken only where
-    that edge meets art lighter than the outline (over dark art the outline cannot be told from it), against the width
+  - the outline's drawn width a side: the median distance from the fill to the outline's outer edge, against the width
     measure.txt expects; OUTLINE OFF if they differ by more than 1.5 px (the Label outline_size / 4 rule, measured on
-    Godot 4.7.2, no longer holds);
+    Godot 4.7.2, no longer holds). Session #21: the edge is where the pop stops covering the art (frame against its _bg
+    twin) at least halfway between the shadow's strength (POP_SHADOW_ALPHA, read from ui/table_screen.gd) and opaque,
+    read only where the art differs enough from the outline color; a frame where it can't be read is listed and
+    counted ("width not read"), never passed silently;
   - part 6, the centering on the drawn pixels: where measure.txt gives the source's middle (a pop holding on its source,
     a matching pop's plate across), the middle of the drawn fill's box (the number's ink, sign included) against it;
     OFF CENTER if more than 3 px (1 pt) either way. An outside check on the game's own placement (_pop_place). Part 7:
@@ -22,7 +24,7 @@ round its label grown to hold its outline and shadow:
     over 6 in the label's columns) against the plate's drawn top (its seat panel's rim, from measure.txt); OVER RIM if
     it reaches it.
 """
-import sys, os
+import sys, os, re
 sys.stdout.reconfigure(encoding="utf-8")
 from PIL import Image
 import numpy as np
@@ -43,6 +45,25 @@ def hexcol(h):
     return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float)
 
 
+def shadow_alpha():
+    """POP_SHADOW_ALPHA from ui/table_screen.gd (the shadow's strength where it is whole); stops loudly if not found."""
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "table_screen.gd")
+    m = re.search(r"POP_SHADOW_ALPHA\s*:?=\s*([0-9.]+)", open(src, encoding="utf-8").read())
+    if not m:
+        sys.exit("pop_contrast: POP_SHADOW_ALPHA not found in ui/table_screen.gd; the outline's opacity cut needs it")
+    a = float(m.group(1))
+    if not 0.0 < a < 0.95:
+        sys.exit("pop_contrast: POP_SHADOW_ALPHA %.2f leaves no room between the shadow and the opaque outline" % a)
+    return a
+
+
+OPAQUE = (1.0 + shadow_alpha()) / 2.0   # above the shadow at its strongest, below the opaque outline
+# Session #21, a judgment from the 0.38.0e sweep's 528 measured frames: every reading off by more than 1.5 px rested on
+# 1.3% or less of the outline's edge (flight frames over dark felt, where the art is as dark as the outline), every
+# reading from 1.4% up was within 1.4 px. 2% is the line; a frame under it is listed as "width not read".
+EDGE_SHARE = 0.02
+
+
 def main():
     root = sys.argv[1]
     want = 4.5
@@ -55,6 +76,7 @@ def main():
     centered = 0
     rows = 0
     over_rim = 0
+    unread = 0
     rim_rows = []
     for dev in sorted(os.listdir(root)):
         ddir = os.path.join(root, dev)
@@ -93,14 +115,30 @@ def main():
                 lf = lum(np.median(img[fill], axis=0))
                 lo = lum(np.median(img[outl], axis=0))
                 c_fo = ratio(lf, lo)
-                # the width: from the fill (its anti-aliased rim included) to the outline's outer edge, where the pixel
-                # just outside is clearly lighter than the outline
+                # the width: from the fill (its anti-aliased rim included) to the outline's outer edge. Session #21 (Ben's
+                # card "Fix the tool (Rec.)"): the edge is found by opacity against the _bg twin, not by color. The
+                # outline is opaque; the soft shadow round it is near-black too but at most POP_SHADOW_ALPHA strong, so
+                # a color cut read shadow as outline or art as shadow (91 frames OUTLINE OFF in the 0.38.0e sweep, all
+                # thinner than expected). Per pixel, how far it moved from the art (_bg) toward the outline color: 1 is
+                # opaque outline; only where the art is far enough from that color for the move to be read.
                 core = pop & (df < 110) & (df < do)
                 dist = ndimage.distance_transform_edt(~core)
-                light = lum(img) > lo + 0.02
-                outside = light & ~outl & ~ndimage.binary_dilation(core, iterations=2)   # lighter art past the ring, not the fill
-                clear_edge = outl & ndimage.binary_dilation(outside, iterations=1)
-                width = float(np.median(dist[clear_edge])) if clear_edge.sum() >= 8 else ol_px
+                span = out_c - bg
+                n2 = (span ** 2).sum(axis=2)
+                cover = ((img - bg) * span).sum(axis=2) / np.maximum(n2, 1.0)
+                readable = np.sqrt(n2) > 60
+                opaque = readable & (cover >= OPAQUE)
+                past = readable & (cover < OPAQUE) & ~ndimage.binary_dilation(core, iterations=2)   # past the ring, not the fill
+                clear_edge = opaque & ndimage.binary_dilation(past, iterations=1) & (dist < ol_px * 2.5)
+                # enough of the edge to trust a median: EDGE_SHARE of the outline's whole outer edge (the ring of pixels at
+                # its expected width), so the need scales with the pop's size on every phone
+                ring = int(((dist >= ol_px - 0.5) & (dist < ol_px + 0.5)).sum())
+                if clear_edge.sum() >= max(8, EDGE_SHARE * ring):
+                    width = float(np.median(dist[clear_edge]))
+                else:
+                    width = ol_px
+                    unread += 1
+                    print("%s %s %s %s frame %s: outline width not read (art under it too close to the outline color)" % (dev, state, kind, words, fr))
                 # the centering: the drawn fill's box (the biggest pieces of it: the number's glyphs, not stray pixels)
                 dx = dy = None
                 if sx is not None:
@@ -164,6 +202,7 @@ def main():
                 cen = "not on its source in a measured frame" if c[0] is None else "worst %+.1f px across, %s down (frame %s)" % (c[0], ("%+.1f px" % c[1]) if c[1] is not None else "-", c[2])
                 print("%s %s %s %s: fill : outline %.2f (frame %s); outline %.1f px a side (expected %.1f); centering %s%s"
                       % (dev, state, kind, words, r["fo"][0], r["fo"][1], r["w"][0], r["w"][1], cen, flag))
+    print("outline opacity cut %.3f; outline width not read on %d frames" % (OPAQUE, unread))
     print("pops measured: %d; NOT MET: %d; OUTLINE OFF frames: %d; centering checked on %d frames, OFF CENTER: %d; plate pops' reach checked on %d frames, least room %s, OVER RIM: %d"
           % (rows, bad, off, centered, off_center, len(rim_rows), ("%.1f px" % min(rim_rows)) if rim_rows else "-", over_rim))
 

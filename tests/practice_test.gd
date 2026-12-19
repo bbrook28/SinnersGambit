@@ -281,9 +281,9 @@ func test_tip_fit() -> void:
 		["buy", "A die costs 50 and rolls from your next turn. One a turn."],
 		["window", "Tap a Sin’s window to see their card."],
 		["awaken", "Abilities are open: one a turn. Tap an ability to arm it, or a Sin’s window to read it."],
-		["ability", "Pick a player, or tap Cancel. Nothing is spent until you pick."],
+		["ability", "Pick a player, or tap Cancel."],
 		["fall", "Purgatory: 70% or more of the dice showed 1, 2 or 3. Next turn, one 1, 2 or 3 gets you out."],
-		["hit", "Gluttony’s Bite took 50 from Player 4. A hit flashes the window and the score."],
+		["hit", "Player 4’s Strike took 50 from Player 2. A hit flashes the window and the score."],
 		["final", "Final round: everyone after Player 4 gets one last turn. Beat 1040 to win."]]
 	for dev in ["se", "iphone", "iphone17", "iphone_max"]:
 		await table_at(dev, 0, [4, 5, 1])

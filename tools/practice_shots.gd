@@ -270,11 +270,16 @@ func _tips() -> void:
 	tap("ready")
 	tap("roll")
 	await _tip_pic("buy", "p2_buy")
-	# p3: round 2 (abilities_round), once the Sin's awakening has played
-	await _tip_table("awaken", [])
+	# p3: round 2 (abilities_round), once the Sin's awakening has played and Player 1's (Wrath's) ability buttons are lit,
+	# which is after the roll (0.38.0e fix round step 4, Ben's card "When buttons light (Rec.)": only Pride and Envy have a
+	# button lit before the roll)
+	await _tip_table("awaken", [4, 5, 1])
 	h.s.round_number = int(h.s.cfg.abilities_round)
 	h._refresh()
 	tap("ready")
+	await process_frame
+	_clear_awaken()
+	tap("roll")
 	await _tip_pic("awaken", "p3_awaken")
 	# p4: an ability armed, its targets up (Wrath's Strike)
 	await _tip_table("ability", [4, 5, 1])

@@ -1032,6 +1032,13 @@ func test_window_tip() -> void:
 	for i in 60:
 		if h.btn.has("awaken_ok") and is_instance_valid(h.btn.awaken_ok):
 			h.btn.awaken_ok.pressed.emit()
+		if h.awaken_state == "done":
+			break
+		await process_frame
+	# since session #17 (Ben's card "Show it after the roll (Rec.)") the tip waits for a lit ability button: Gluttony's
+	# Feast lights after the roll (fix038f_test test_awaken_tip_lit tests the timing)
+	tap("roll")
+	for i in 240:
 		if h.tip_key == "awaken":
 			break
 		await process_frame
