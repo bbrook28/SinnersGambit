@@ -306,7 +306,19 @@ func test_hit_own() -> void:
 	var ax: float = amount[0].get_global_rect().get_center().x
 	var sx: float = h.panels[1].plate.get_global_rect().get_center().x
 	check("11d3c hit on the own seat: the float is on the redrawn plate (%.1f vs %.1f)" % [ax, sx], absf(ax - sx) < 2.0 and h.panels[1].plate.size.x > 0.0)
-	await _game_step(1.2)
+	# Session #11 (Ben's card "Yes, red like THIS TURN (Recommended)", after 0.38.0e item 1 left the plate white): frame by
+	# frame, Player 2's plate is red exactly while THIS TURN is (the −70 landing in it), and TOTAL stays bone
+	var odd: Array = []
+	var red_frames := 0
+	for f in 72:   # the 1.2 s to the check below, a frame at a time
+		await _game_step(1.0 / 60.0)
+		var this_red: bool = h.score_label.modulate == h.COST_RED
+		var plate_red: bool = h.panels[1].points.modulate == h.COST_RED
+		red_frames += 1 if plate_red else 0
+		if this_red != plate_red or h.text.modulate != Color.WHITE:
+			odd.append("%d: THIS TURN %s, plate %s, TOTAL %s" % [f, str(h.score_label.modulate), str(h.panels[1].points.modulate), str(h.text.modulate)])
+	check("s11 hit on the own seat, frame by frame: the plate red with THIS TURN (%d frames), TOTAL in bone (%s)" % [red_frames, ", ".join(odd.slice(0, 4))],
+		odd.is_empty() and red_frames > 0)
 	check("11d3c hit on the own seat at 1.2 s after: the plate counted down to %d in bone (%s), the glow and the float out" % [h.s.seats[1].points, h.panels[1].points.text],
 		h.panels[1].points.text == str(h.s.seats[1].points) and h.panels[1].points.modulate == Color.WHITE and rims[0].a == 0.0 and amount[0].modulate.a == 0.0)
 	_game_release()

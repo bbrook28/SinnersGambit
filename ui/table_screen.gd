@@ -3839,6 +3839,9 @@ func _pops_play(score: Label, from: int) -> void:
 		p["label"] = l
 	var span: float = float(pops[-1].at) + POP_HOLD_S + POP_FLIGHT_S + (0.0 if reduce_motion else PUNCH_S)
 	pop_run = {"pops": pops, "from": from, "to": to, "score": score, "gen": page_gen, "span": span, "shown": from, "tick_at": -INF, "drawer": drawer, "dimmed": {}}
+	# Session #11 (Ben's card "Yes, red like THIS TURN (Recommended)"): a hit on the turn player's own seat (Stage 11d3c,
+	# a Spark of Rage out of turn) is known here, before _effects clears hit_due; its plate is red while THIS TURN is
+	pop_run["hit_turn"] = int(hit_due.get(s.turn, 0)) < 0
 	pops_played += pops.size()
 	_pops_total(from)
 	score.set_meta("counting_to", to)
@@ -4026,7 +4029,7 @@ func _pops_pose(T: float) -> void:
 			ticks += 1
 			_dice_fx("tick", 0, 0.03, TICK_DB)
 	score.text = _sgn(shown)
-	_pops_total(shown)
+	_pops_total(shown, {}, paying and bool(pop_run.get("hit_turn", false)))
 	score.modulate = COST_RED if paying else Color.WHITE
 	if light > 0.0:
 		var b: float = lerpf(1.0, REDUCE_LIGHT, light)
@@ -4039,11 +4042,12 @@ func _pops_pose(T: float) -> void:
 ## points before the roll plus what THIS TURN shows now, so they change at the moment THIS TURN takes each amount (and
 ## count with it through its punch) and the bar never disagrees with itself (b03 showed +90 beside 820 until the −50
 ## landed). Rival plates keep their own count (_show_points). run: the pops (pop_run, or the run just ended).
-func _pops_total(this_turn: int, run := {}) -> void:
+## red: the plate in COST_RED (a hit on the turn player's own seat landing in THIS TURN while it is red, _pops_pose).
+func _pops_total(this_turn: int, run := {}, red := false) -> void:
 	var r: Dictionary = run if not run.is_empty() else pop_run
 	if r.is_empty() or int(r.gen) != page_gen:
 		return
-	_follow_total(this_turn)
+	_follow_total(this_turn, red)
 
 
 ## Item 1's extension (chat's Q2 answer): while THIS TURN counts instead of popping (the roll's even count, _count_score;
@@ -4064,15 +4068,16 @@ func count_running() -> bool:
 	return not count_run.is_empty() and int(count_run.gen) == page_gen
 
 
-## TOTAL and the turn player's plate as the points before the roll plus this_turn (THIS TURN as shown now).
-func _follow_total(this_turn: int) -> void:
+## TOTAL and the turn player's plate as the points before the roll plus this_turn (THIS TURN as shown now); the plate
+## red (COST_RED) or bone, TOTAL's color left as it is (bone).
+func _follow_total(this_turn: int, red := false) -> void:
 	var total: int = roll_before + this_turn
 	if text != null and is_instance_valid(text) and text.has_meta("from_line"):
 		text.text = str(total)
 	var i: int = s.turn
 	if i < panels.size() and panels[i] is Dictionary and panels[i].has("points") and is_instance_valid(panels[i].points):
 		panels[i].points.text = str(total)
-		panels[i].points.modulate = Color.WHITE
+		panels[i].points.modulate = COST_RED if red else Color.WHITE
 		while seen_points.size() <= i:
 			seen_points.append(total)
 		seen_points[i] = total
