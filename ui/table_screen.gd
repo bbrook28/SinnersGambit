@@ -399,6 +399,7 @@ const DEVICES := {
 	"mini_half": {"w": 378.0, "h": 1158.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"duo_folded": {"w": 466.0, "h": 678.0, "t": 0.0, "b": 0.0, "l": 0.0, "r": 84.0},   # insets not published: the 84 pt side rail of one third-party source
 	"duo_open": {"w": 669.0, "h": 951.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},   # insets not published: an iPad's
+	"ipad": {"w": 820.0, "h": 1180.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},   # Ben's base 11-inch iPad (Ben's card, 2026-12-20: "820 x 1180 points (Recommended)"), the other iPads' insets; for the captures, not in SUPPORTED
 }
 ## The supported sizes (Ben, 2026-11-29): everything must be right at these three; the others in DEVICES stay for the
 ## layout code but are out of the tests and captures.
