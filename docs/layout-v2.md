@@ -1,3 +1,5 @@
+Describes how the game is now; not process rules.
+
 # Layout v2: the turn screen as a table
 
 Status: Phase A (the turn screen) and Phase B (every other page: the pass page, the win screen, the Sin card, setup and the Sin pick, the log, the confirm, the Menu, Test notes, the title; the secret pick was removed in Stage 11d1), on `feat/layout-v2`. Both follow the same rules and the same point scale.

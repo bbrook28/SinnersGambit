@@ -5,3 +5,4 @@
 *.ipa
 export_presets.cfg.bak
 /build/
+docs/archive/

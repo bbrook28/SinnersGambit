@@ -1,3 +1,5 @@
+Describes how the game is now; not process rules.
+
 # Step 1 rules: 2 to 4 players, one phone
 
 Status: **Approved by Ben 2026-11-24.** Brief: `docs/fun-brief.md`. Build notes: `docs/step1-build.md`.
