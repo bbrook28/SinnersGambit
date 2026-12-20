@@ -1120,7 +1120,16 @@ func _ring_first(color: Color) -> void:
 ## that step each frame, whatever time the frame took on the machine. A tween made during a step (a callback's, or a die
 ## move started on the frame's signal) is taken in and stepped in the same step. _game_release() hands them all back to
 ## the tree's own processing.
+## Session #32: the engine's time scale is 0 while this runs, and put back after. A tween the game makes during a frame
+## (the beat's _after, made by a CPU step) gets one update from the engine before the loop below can take it in; at
+## time scale 1 that update was the frame's real delta, so on a slow machine (GitHub's runner, about 0.05 s a frame) the
+## beat ended early (1.95 s of 2 in the 0.38.0 build). At time scale 0 the engine moves nothing, and custom_step, which
+## the time scale does not touch, moves every tween by dt alone. Only here, not for a whole test run: the tests'
+## create_timer waits and every frame outside _game_step run on the time scale. tests/cpu_screen_test.gd's
+## test_beat_slow_frames fails if a frame's real time reaches the game's clock again.
 func _game_step(seconds: float) -> void:
+	var was_scale: float = Engine.time_scale
+	Engine.time_scale = 0.0
 	var dt: float = 1.0 / 60.0
 	var n: int = int(ceil(seconds / dt - 0.0001))
 	for i in n:
@@ -1139,10 +1148,23 @@ func _game_step(seconds: float) -> void:
 					fresh = true
 			if not fresh:
 				break
+		if frame_ms > 0:
+			OS.delay_msec(frame_ms)   # a slower machine: the next frame's real delta takes this long
 		await process_frame
+		if Engine.time_scale != 0.0:
+			check("the game’s clock: the time scale was set to %s while _game_step ran (it must stay 0: a frame’s real time moves the tweens again)" % Engine.time_scale, false)
+			Engine.time_scale = 0.0
+		# the match log's clock (TableScreen._tick_clock) runs on the frame's delta, 0 at time scale 0: it moves on the same
+		# step as the tweens, as on a phone both move on the same real time (cpu_match_test's log times never go back)
+		if h != null and is_instance_valid(h):
+			h._tick_clock(dt)
+	Engine.time_scale = was_scale
 
 
 var _stepped := {}
+## A test that plays a slower machine (GitHub's runner) sets this: every frame _game_step waits on takes this many real
+## milliseconds. The game's clock must not move with it (session #32: the 0.38.0 build's beat check read 1.95 s of 2).
+var frame_ms := 0
 
 
 func _game_release() -> void:

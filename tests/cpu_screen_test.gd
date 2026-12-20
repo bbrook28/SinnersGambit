@@ -42,6 +42,7 @@ func _initialize() -> void:
 		test_cpu_spark_capped,
 		test_practice_rival_words,
 		test_beat_times_out,
+		test_beat_slow_frames,
 		test_beat_go_on,
 		test_beat_arm,
 		test_beat_after_speed_up,
@@ -1012,6 +1013,17 @@ func test_beat_times_out() -> void:
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
 	check("Beat: Go on gone after it (%s), the CPU’s turn went on to its end (%.2f s), no Spark fired (%s)" % [str(can_tap("go_on")), took, str(_log_lines().filter(func(l): return l.contains("Spark")))],
 		not h.spark_beat and took >= 0.0 and not _log_lines().any(func(l): return l.contains("Spark of Rage")))
+
+
+## Session #32: the beat holds 2 s of the game's clock on a slow machine too (every frame 100 ms of real time; the 0.38.0
+## TestFlight run read 1.95 s on GitHub's runner, a frame's real time leaking into the game's clock).
+func test_beat_slow_frames() -> void:
+	frame_ms = 100
+	await _beat_table([6, 4, 1])
+	await _until(func(): return h.spark_beat, 6.0, 1.0 / 60.0)
+	var held: float = await _until(func(): return not h.spark_beat, 5.0, 1.0 / 60.0)
+	frame_ms = 0
+	check("Beat on a slow machine (100 ms a frame): it held the CPU %.2f s of the game’s clock (2 s)" % held, absf(held - 2.0) < 0.05)
 
 
 ## Go on, a real tap: the beat ends at once and the CPU goes on. A real tap elsewhere first (the hint bar) is taken and
