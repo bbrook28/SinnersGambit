@@ -482,10 +482,10 @@ func _match_sig() -> String:
 ## Real taps on the main menu: Play, then the choice card's button (yes: Continue match; no: New match).
 func _play_then(yes: bool) -> void:
 	await _tap_at(_mid(h.btn.play))
-	await process_frame
+	await held_frames(1)   # session #39: held, as _tap_at
 	if h.confirm_card.visible:
 		await _tap_at(_mid(h.btn.confirm_yes if yes else h.btn.confirm_no))
-		await process_frame
+		await held_frames(1)
 
 
 ## Stage 12i: Return to main menu saves the match (no confirm) and the main menu's Play offers Continue match, as after a

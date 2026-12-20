@@ -62,7 +62,7 @@ func test_stage9() -> void:
 			break
 	var t0: float = lp.t
 	var n0: String = lp.name_at(int(floor(lp.t * lp.fps)))
-	await frames(30)
+	await real_frames(30)   # session #39: the window's own clock (ui/sin_live.gd) moves on the frame's delta; a held frame stops it
 	check("9: its frames load (%d) and its clock runs (%.2f to %.2f s, frame %s to %s)" % [lp.frames.size(), t0, lp.t, n0, lp.name_at(int(floor(lp.t * lp.fps)))],
 		lp.ready() and lp.t > t0 + 0.05)
 	# Reduce Motion from the Menu's switch: held on its still at once, frames let go; off again, it moves again
@@ -99,7 +99,7 @@ func test_stage9() -> void:
 	var a1 = arts[1]
 	var up_at_once: bool = a1.puppet != null   # no load left for his turn screen to wait on
 	var r0: float = a1.puppet.head.rotation if a1.puppet else 0.0
-	await frames(20)
+	await real_frames(20)   # session #39: Wrath's puppet is posed on the frame's delta; a held frame stops it
 	check("9: the pass page draws no window and loads the next seat’s Sin (%s); on Player 2’s turn Wrath’s window moves as his puppet at once (%s, %s, head %.4f to %.4f rad) and Pride’s is a still again" % [str(pass_ok), SL.focused, str(up_at_once), r0, a1.puppet.head.rotation if a1.puppet else 0.0],
 		pass_ok and up_at_once and SL.focused == "wrath" and w.ready() and a1.live and a1.puppet != null and a1.puppet.head.rotation != r0 and not arts[0].live and pride_still(arts[0]))
 	# motion off (still, headless): held on the still, no puppet, nothing loaded

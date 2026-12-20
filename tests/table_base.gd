@@ -54,8 +54,9 @@ func screen(faces = null, seed_value := 1, card := false, sins := ["wrath", "pri
 		frame.size = Vector2(wide, tall)
 		root.add_child(frame)
 		frame.add_child(h)
-	await process_frame
-	await process_frame
+	# Session #39: held (held_frames), so the frame a test's first step or tap comes in began with the game's clock still
+	# (session #37: the CPU's first step, made in a frame that began at time scale 1, ran ahead by that frame's real time)
+	await held_frames(2)
 	if not card:
 		tap("deal")   # the How to play card, tested in test_howto: the Sins as dealt (the fixed ones here)
 
@@ -443,7 +444,35 @@ func mark(key: String) -> String:
 	return ""
 
 
+## Waits n frames with the game's clock still (held_frames): for layout to settle, never for motion to move.
 func frames(n := 3) -> void:
+	await held_frames(n)
+
+
+## Session #39 (the test-clock fix; Ben's card "OK the plan (Recommended)" on scratch/s35/test_clock_plan.md): waits n
+## frames with the engine's time scale at 0, so a frame's real time cannot move the game between a test's action and
+## its own clock (_game_step). On GitHub's slower runner a frame is about 0.05 s, and three checks read the pops, the
+## main menu's fade and the menu's Master that far ahead (fix038e test_reduce_light, table_stage12j
+## test_stage12j_menu_back, table_core test_master_pause, all red at Godot's --frame-delay 100).
+## The engine scales a frame's delta as the frame starts, so a new time scale reaches the frame after the one it is set
+## in: the scale is set to 0 before the first frame is awaited and put back after the last one, so every frame waited
+## here begins with the clock still, and the rest of the frame the caller goes on in does too. Put back before it
+## returns: a create_timer wait after it follows the time scale and would never end at 0.
+## A guard fails the test if the time scale is not 0 after a held frame (game code that sets it itself).
+func held_frames(n := 1) -> void:
+	var was: float = Engine.time_scale
+	Engine.time_scale = 0.0
+	for i in n:
+		await process_frame
+		if Engine.time_scale != 0.0:
+			check("the game’s clock: the time scale was set to %s during a held frame (it must stay 0: a frame’s real time moves the game)" % Engine.time_scale, false)
+			Engine.time_scale = 0.0
+	Engine.time_scale = was
+
+
+## n frames on real time, for a check that needs the clock to move with them (a Sin window's frames, the performance
+## readout): each such use says why. Every other wait holds the clock (held_frames).
+func real_frames(n := 3) -> void:
 	for i in n:
 		await process_frame
 
@@ -905,7 +934,7 @@ func finger(at: Vector2) -> void:
 		e.position = at
 		e.global_position = at
 		root.push_input(e, true)
-		await process_frame
+		await held_frames(1)   # session #39: what the tap starts waits for the test's own clock
 
 
 func centre(key: String) -> Vector2:

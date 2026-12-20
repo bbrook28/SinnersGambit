@@ -412,5 +412,4 @@ func _inner_of(c: Control) -> Rect2:
 
 
 func _settle() -> void:
-	await process_frame
-	await process_frame
+	await held_frames(2)   # session #39: layout settles, the game's clock stays still

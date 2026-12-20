@@ -66,10 +66,12 @@ func _rolled_and_returned() -> String:
 	var sig := _match_sig() + "|" + _big()
 	steady = _running().size()
 	print("12j probe: steady %d" % steady)
+	# session #39: held frames (held_frames), so the main menu's fade waits for the test's own clock (it read 0.16 for
+	# over 0.9 at Godot's --frame-delay 100)
 	await _tap_at(_mid(h.btn.menu))
-	await process_frame
+	await held_frames(1)
 	await _tap_at(_mid(h.btn.menu_main))
-	await process_frame
+	await held_frames(1)
 	return sig
 
 
@@ -110,13 +112,13 @@ func test_stage12j_menu_back() -> void:
 	h.animate = true
 	h._refresh()
 	await _tap_at(_mid(h.btn.ready))
-	await process_frame
+	await held_frames(1)   # session #39: held, as in _rolled_and_returned
 	await _tap_at(_mid(h.btn.menu))
-	await process_frame
+	await held_frames(1)
 	await _tap_at(_mid(h.btn.menu_main))
 	await _game_wait(0.1)
 	await _tap_at(_mid(h.btn.play))
-	await process_frame
+	await held_frames(1)
 	check("12j Return: Play takes a tap 0.1 s into the fade (the Saved match card: %s)" % str(h.confirm_card.visible), h.confirm_card.visible and h.confirm_yes_btn.text == "Continue match")
 	h.animate = false
 	MatchSave.clear()

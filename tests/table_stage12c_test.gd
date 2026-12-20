@@ -29,11 +29,12 @@ func _round2(sins: Array, seat := 0, faces := [6, 6, 5]) -> void:
 
 
 ## A press and a release at a place on screen, through the viewport (as a phone's tap).
+## Session #39: its frames held (held_frames), so a fade or move the tap starts waits for the test's own clock.
 func _tap_at(at: Vector2) -> void:
 	touch(at, true)
-	await process_frame
+	await held_frames(1)
 	touch(at, false)
-	await process_frame
+	await held_frames(1)
 
 
 ## A tap on the felt (its middle), where no control is.
@@ -42,9 +43,9 @@ func _tap_felt() -> bool:
 	var n0: int = h.skips
 	touch(at, true)
 	var taken: bool = h.skips == n0 + 1 and h.skip_tap
-	await process_frame
+	await held_frames(1)   # session #39: held, as _tap_at
 	touch(at, false)
-	await process_frame
+	await held_frames(1)
 	return taken
 
 
@@ -55,9 +56,9 @@ func _tap_key(key: String) -> bool:
 	var n0: int = h.skips
 	touch(at, true)
 	var taken: bool = h.skips != n0 or h.skip_tap
-	await process_frame
+	await held_frames(1)   # session #39: held, as _tap_at
 	touch(at, false)
-	await process_frame
+	await held_frames(1)
 	if not taken and can_tap(key):
 		tap(key)
 	return not taken
