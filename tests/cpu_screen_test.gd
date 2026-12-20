@@ -58,7 +58,58 @@ func _initialize() -> void:
 		test_two_people_spark_line,
 		test_spark_line_shows,
 		test_cpu_awaken_hold,
+		test_cpu_pace,
+		test_cpu_line_min,
 	])
+
+
+## Session #36 (Ben's cards "0.6 s (Recommended)" and "1.0 s (Recommended)"): a CPU waits BEFORE_S 0.6 s from its
+## turn's open to its roll, and AFTER_S 1.0 s from its roll's landing to its next move (Sloth, Player 1, no pre-roll
+## ability: its next move is its Aura on the leader).
+## Session #37 (Ben's card "Fix it in this test (Recommended)"): the CPU node is held for the first stepped frame. That
+## frame began before _game_step set the time scale to 0, so the engine gives a tween made in it that frame's real delta:
+## the CPU's open step, made there, ran 0.0011 to 0.0167 s ahead (0.617 or 0.633 s by test order) and about 0.1 s ahead
+## on a slow machine (0.533 s at 100 ms frames, scratch/s37/seq_probe.gd). Held, the turn opens on a frame of delta 0 and
+## the roll reads 0.6 s plus the CPU's two fixed frames (its timer ends in one frame, it acts the next), in every order
+## and at any frame speed. The same leak in other tests belongs to the test-clock fix (tests/table_base.gd).
+func test_cpu_pace() -> void:
+	await _cpu_table(["sloth", "pride", "gluttony", "envy"], [200, 250, 250, 400], 3, [5, 4, 1])
+	var dt := 1.0 / 60.0
+	h.cpu_play.set_process(false)
+	await _game_step(dt)
+	h.cpu_play.set_process(true)
+	var to_roll: float = await _until(func(): return h.cpu_play.steps >= 1, 5.0, dt)
+	await _until(func(): return h.cpu_play.phase == "swap", 5.0, dt)
+	var to_move: float = await _until(func(): return h.cpu_play.steps >= 2, 5.0, dt)
+	# Ben's card values written out, not read from cpu_play, so a changed constant fails here
+	var want_roll: float = 0.6 + 2.0 * dt
+	var want_move: float = 1.0 + dt   # the landing is seen in the frame the CPU starts its pause
+	check("Session #36 pace: the roll %.3f s after the turn opened (0.6 and two frames: %.3f), the next move %.3f s after the landing (1.0 and a frame: %.3f)" % [to_roll, want_roll, to_move, want_move],
+		absf(to_roll - want_roll) <= 0.5 * dt and absf(to_move - want_move) <= 0.5 * dt)
+
+
+## Session #36 (Ben's card "At least 2.0 s (Recommended)": "The CPU's next move waits until the line has shown 2.0 s,
+## counted once the animation is over."): Sloth's Aura on the person, motion on; from the first frame its line is in the
+## hint bar with no moment playing, the CPU's next step (its End turn) waits at least 2.0 s; the line stays on screen all
+## that time.
+func test_cpu_line_min() -> void:
+	await _cpu_table(["sloth", "pride", "gluttony", "envy"], [200, 250, 250, 400], 3, [5, 4, 1])
+	h.animate = true
+	h._refresh()
+	var dt := 1.0 / 60.0
+	var up: float = await _until(func(): return h.flash_line.contains("Lethargic") or h.flash_line.contains("slowed") or (h.flash_line != "" and h.cpu_play.steps >= 2 and not h.moment_busy()), 10.0, dt)
+	await _until(func(): return not h.moment_busy() and h.flash_line != "", 10.0, dt)
+	var line: String = h.flash_line
+	var steps_then: int = h.cpu_play.steps
+	var tc: int = h.s.turn_count
+	var seen := {"kept": true}
+	var held: float = await _until(func():
+		var moved: bool = h.cpu_play.steps != steps_then or h.s.turn_count != tc
+		if not moved:   # the step that ends the wait clears the line in its own frame
+			seen.kept = seen.kept and h.title.text.replace("\u00A0", " ") == line.replace("\u00A0", " ") and h.title.is_visible_in_tree()
+		return moved, 10.0, dt)
+	check("Session #36 line minimum: ‘%s’ up after %.2f s; the CPU’s next step came %.3f s after the line was on screen with no moment (at least 2.0), the line kept all that time (%s)" % [line, up, held, str(seen.kept)],
+		up >= 0.0 and line != "" and held >= 2.0 - dt and seen.kept)
 
 
 var views: Array = []   # every view seen while stepping (a pass page would show as "handover")
@@ -366,7 +417,12 @@ func test_person_spark_armed() -> void:
 	if cancel_ok:
 		await finger(centre(cancel))
 	var dropped: bool = h.act.is_empty()
-	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, 3.0)
+	# Session #36 (Ben's card "1.0 s (Recommended)" for AFTER_S): armed before the CPU's roll had settled, so after the
+	# drop the CPU's next move comes after AFTER_S (to the swap step), the Spark beat (the person can still Spark this
+	# roll) and AFTER_S again (to its ability): 4.0 s now, 2.9 s with the old 0.45 s pauses, which this window's fixed
+	# 3.0 s had fitted. The window follows the CPU's own values, with half a second over.
+	var limit: float = 2.0 * h.cpu_play.AFTER_S + h.cpu_play.BEAT_S + 0.5
+	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, limit)
 	check("Person’s Spark, armed: a real tap on %s dropped it (%s) and the CPU went on (%.2f s)" % [cancel, str(dropped), moved],
 		cancel_ok and dropped and moved >= 0.0)
 	# armed again (if the CPU's turn is still on and the button up), then aimed with a real tap on the CPU's window
@@ -387,9 +443,10 @@ func test_person_spark_armed() -> void:
 	check("Person’s Spark, armed: the CPU’s turn went on to its end (%.2f s)" % took, took >= 0.0)
 
 
-## A CPU's moments at half length, a hit on the person at full: Gluttony (a CPU) Bites the leader, a CPU (Player 2),
-## then in a second table the person (Player 4) (an Aura takes no points: no hit moment). The hit's tweens run at CPU_MOMENT_SPEED (2) and 1, and the hit lasts about
-## half as long on the game's clock (from the Aura to the table quiet again).
+## A CPU's moments at full length since session #36 (Ben's card "Normal speed (Recommended)"; half length before): Gluttony
+## (a CPU) Bites the leader, a CPU (Player 2), then in a second table the person (Player 4) (an Aura takes no points: no hit
+## moment). The hit's tweens run at CPU_MOMENT_SPEED (1) both times, and the hit lasts as long on the game's clock (from
+## the Bite to the table quiet again).
 func test_cpu_moments() -> void:
 	var got := []
 	for target in [1, 3]:
@@ -406,8 +463,10 @@ func test_cpu_moments() -> void:
 		var took: float = await _until(func(): return not h.moment_busy(), 10.0, 1.0 / 60.0)
 		got.append([target, speeds.keys(), took])
 	print("cpu_screen_test: hit on a CPU %.2f s, on the person %.2f s (game time, from the Bite to quiet)" % [got[0][2], got[1][2]])
-	check("CPU moments: a CPU’s hit on a CPU runs at speed %s for %.2f s, on the person at %s for %.2f s (about half: %.2f)" % [str(got[0][1]), got[0][2], str(got[1][1]), got[1][2], got[0][2] / maxf(0.01, got[1][2])],
-		got[0][1] == [2.0] and got[1][1] == [1.0] and got[0][2] > 0.0 and absf(got[0][2] / got[1][2] - 0.5) < 0.1)
+	# Session #36 (Ben's card "Normal speed (Recommended)", replacing "a CPU's moments at about half length"): a CPU's hit
+	# on a CPU runs at full length, as on the person
+	check("CPU moments: a CPU’s hit on a CPU runs at speed %s for %.2f s, on the person at %s for %.2f s (the same: %.2f)" % [str(got[0][1]), got[0][2], str(got[1][1]), got[1][2], got[0][2] / maxf(0.01, got[1][2])],
+		got[0][1] == [1.0] and got[1][1] == [1.0] and got[0][2] > 0.0 and absf(got[0][2] / got[1][2] - 1.0) < 0.1)
 
 
 ## Stage 13e: a CPU's awakening (its first turn of round 2, motion on): the sequence plays at the CPU's speed, then its
@@ -889,7 +948,8 @@ func test_last_match_nbsp() -> void:
 # ---- Stage 13c, step 2: a CPU Wrath's Spark of Rage out of turn
 
 ## A CPU Wrath (Player 2) Sparks another CPU's roll (Player 1, Pride, the leader, rolls a 6) in that turn's spark step:
-## once, through the screen (its log line), its moment at the CPU's half length (speed 2), and the turn goes on.
+## once, through the screen (its log line), its moment at CPU_MOMENT_SPEED (1 since session #36, Ben's card "Normal speed
+## (Recommended)"; 2 before), and the turn goes on.
 func test_cpu_spark_on_cpu() -> void:
 	await _cpu_table(["pride", "wrath", "gluttony", "envy"], [400, 200, 200, 200], 3, [6, 4, 1])
 	h.animate = true   # the moments play (off by default in the tests)
@@ -908,7 +968,7 @@ func test_cpu_spark_on_cpu() -> void:
 	check("CPU Spark on a CPU: Player 2 (a CPU Wrath) Sparked Player 1’s roll once (%d, log %s), the turn ended in %.2f s" % [h.cpu_play.cpu_sparks, str(lines), took],
 		h.cpu_play.cpu_sparks == 1 and lines.size() == 1 and lines[0].begins_with("Player 2") and took > 0.0)
 	check("CPU Spark on a CPU: its moment ran at the CPU’s speed %s; the hint said ‘%s’" % [str(speeds.keys()), seen.line],
-		speeds.keys() == [2.0] and seen.line.contains("Player 2") and seen.line.contains("Player 1"))
+		speeds.keys() == [1.0] and seen.line.contains("Player 2") and seen.line.contains("Player 1"))   # session #36: normal speed
 	check("13d CPU Spark on a CPU: the line reads ‘Player 2 rerolled Player 1’s 6: it came up N.’ (%s)" % seen.line,
 		seen.line.begins_with("Player 2 rerolled Player 1’s 6: it came up ") and seen.line.ends_with(".") and not seen.line.contains("was rerolled"))
 	check("CPU Spark on a CPU: the cap is not noted for a CPU target (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))

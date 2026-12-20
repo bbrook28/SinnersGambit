@@ -6,8 +6,8 @@
 ## rules allow (_plan), and this node turns that move into the taps the screen already has. The screen decides nothing.
 ##
 ## Pacing, on the game's own clock (TableScreen._after): BEFORE_S after the turn opens and between arming and its target
-## or Confirm, AFTER_S after the roll has landed and after an ability's moment, as the practice's rivals (about 1.5 s
-## for a plain turn). A step waits while the table is not quiet: a moment playing (moment_busy), a card up (cards_up: the
+## or Confirm, AFTER_S after the roll has landed and after an ability's moment (session #36: slower than the practice's
+## rivals now, and a line in the hint bar held LINE_MIN_S, _line_hold). A step waits while the table is not quiet: a moment playing (moment_busy), a card up (cards_up: the
 ## Menu, a seat's card ...), a person's Spark armed, a person choosing their answer to the CPU's Strike or Cut a Deal.
 ## A tap anywhere but the holes (the Menu, the seat windows, a person's Spark button) speeds the turn up and skips a
 ## moment playing; this node also takes the taps meant for the dimmed buttons (TableScreen.cpu_turn locks them too).
@@ -24,8 +24,14 @@ extends Control
 const Rules = preload("res://game/rules.gd")
 const Cpu = preload("res://game/cpu.gd")
 
-const BEFORE_S := 0.35   # as the practice's RIVAL_BEFORE_S
-const AFTER_S := 0.45    # as the practice's RIVAL_AFTER_S
+## Session #36 (Ben's cards after 0.38.0, "The turn speed is WAY too fast ... impossible to read now"): BEFORE_S "0.6 s
+## (Recommended)" (was 0.35, the practice's RIVAL_BEFORE_S, which keeps 0.35), AFTER_S "1.0 s (Recommended)" (was 0.45),
+## and LINE_MIN_S "At least 2.0 s (Recommended)": "The CPU's next move waits until the line has shown 2.0 s, counted once
+## the animation is over" (_line_hold). Starting values (posture B): Ben judges them on the phone; if he still cannot
+## follow a turn or finish a line, they go up.
+const BEFORE_S := 0.6
+const AFTER_S := 1.0
+const LINE_MIN_S := 2.0
 const BEAT_S := 2.0      # the Spark beat (decided before 13a: "the fixed 2 s Spark beat")
 ## Stage 13e: a CPU's awakening card stays up this long once fully in (faded in), before the CPU taps its Continue. Above
 ## the brief's floor, the person's sequence over the CPU's moment speed (1.47 / 2 = 0.735 s, stage13b/frames/awaken*),
@@ -52,6 +58,9 @@ var sparked_turn := -1   # s.turn_count of the person's turn a CPU Wrath has dec
 var cpu_sparks := 0      # Sparks of Rage fired by a CPU Wrath out of turn (the tests read it)
 var awaken_turn := -1    # s.turn_count of the CPU turn whose awakening card's hold has started (_awaken_hold)
 var awaken_held := false # that hold has run: the CPU may tap the card's Continue (_quiet)
+var line_seen := ""      # the hint line (TableScreen.flash_line) whose LINE_MIN_S has started (_line_hold)
+var line_id := 0         # the line hold now running (a replaced line's timer ends nothing)
+var line_ok := true      # no line, or the line has shown LINE_MIN_S: the CPU may take its next step (_quiet)
 
 
 func _init(table) -> void:
@@ -83,7 +92,33 @@ func _process(_delta: float) -> void:
 		_end_beat()   # the person armed their Spark (the CPU waits for it: _quiet) or fired it named: the beat ends now
 		_next("ability", AFTER_S)   # counted once the Spark is aimed or dropped and its moment is over (_next)
 	_awaken_hold()
+	_line_hold()
 	_tick()
+
+
+## Session #36: the line saying what just happened (flash_line, the only words in the hint bar on a CPU's turn) is held
+## LINE_MIN_S on the game's own clock from the first frame it shows with no moment playing (a moment hides the strip);
+## _quiet lets no step be taken before. It runs alongside the step's own beat (AFTER_S), so the next step comes at the
+## later of the two. A new line starts its own hold; no line, nothing to hold. A speed-up tap skips it (_quiet: fast).
+func _line_hold() -> void:
+	var words: String = t.flash_line
+	if words == "":
+		line_seen = ""
+		line_ok = true
+		line_id += 1
+		return
+	if words == line_seen:
+		return
+	line_ok = false   # held from the moment it is set, so a step cannot slip in before the moment ends
+	if t.moment_busy():
+		return
+	line_seen = words
+	line_id += 1
+	var me := self
+	var id := line_id
+	t._after(LINE_MIN_S, func():
+		if is_instance_valid(me) and me.line_id == id:
+			me.line_ok = true)
 
 
 ## Stage 13e: the CPU's awakening card is held AWAKEN_HOLD_S from the first frame it is fully in (its fade-in done), once
@@ -122,6 +157,8 @@ func _quiet() -> bool:
 		return false
 	if not t.act.is_empty() and int(t.act.by) != t.s.turn:
 		return false   # a person's Spark of Rage armed out of turn: the CPU waits for it
+	if not line_ok and not fast:
+		return false   # session #36: the last line has not shown LINE_MIN_S yet (_line_hold)
 	return not t.moment_busy()
 
 

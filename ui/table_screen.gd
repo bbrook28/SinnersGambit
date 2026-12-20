@@ -309,9 +309,10 @@ const HOWTO := [
 ## of every moment is here, so the CPU work can shorten a CPU's moments without touching the moments' code. Seconds from
 ## the moment's start. The values before 12c are in each comment ("was"). build/main_screen/stage12c/timing_table.md.
 @export_subgroup("Moments")
-## Stage 13b (decided before 13a): a CPU's moments run at about half length: on a CPU's turn every moment's tween
-## (_skippable) runs this many times as fast; the person's own moments and any hit on a person at full length.
-@export var CPU_MOMENT_SPEED := 2.0
+## Stage 13b (decided before 13a): a CPU's moments ran at about half length (2.0): on a CPU's turn every moment's tween
+## (_skippable) and the pops run this many times as fast. Session #36 (Ben's card "Normal speed (Recommended)", after
+## 0.38.0's CPU turns were too fast to read): 1.0, a CPU's moments and pops at the person's own length.
+@export var CPU_MOMENT_SPEED := 1.0
 @export var MOMENT_PUNCH_SCALE := 1.15   # a moment's one punch: its word (or the hit's amount) lands this much larger and comes back
 @export var MOMENT_PUNCH_S := 0.2        # ... over this long (Reduce Motion: none)
 @export var AWAKEN_NAME_AT := 0.15    # the awakening: the Sin's name starts to come in (was 0.3) ...
