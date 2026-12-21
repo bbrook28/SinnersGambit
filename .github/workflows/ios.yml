@@ -5,16 +5,10 @@ name: iOS TestFlight
 # Run it from the Actions tab ("Run workflow"). Same pipeline as Sumo Scuffle (its docs/IOS.md covers setup).
 
 on:
+  # Every run tests: the skip_tests switch (0.38.0's one untested build) was removed after run 50714231197 passed with
+  # tests on (the test clock fix, 5fa0bae). Ben's cards "Remove after a green run (Recommended)" and, session #44,
+  # "Remove skip + raise limit (Recommended)".
   workflow_dispatch:
-    inputs:
-      # STOPGAP (Ben's card, 2026-12-20, "Skip GitHub's tests once (Recommended)"): the 0.38.0 build failed twice on tests
-      # that count on-screen time with one real frame outside the test's own clock, which only breaks on this runner's slow
-      # frames (proven on a PC with Godot's --frame-delay; the same suite passed there on the same commit). Off by default,
-      # so every build tests unless this run says so. The real fix (the test helper's held frames) comes before the next build.
-      skip_tests:
-        description: "Skip the Tests step for this run only (the suite must have passed on a PC on this commit)"
-        type: boolean
-        default: false
   push:
     tags: ["v*"]
 
@@ -26,7 +20,10 @@ jobs:
     # Apple requires the iOS 27 SDK for uploads (email to Ben, 2026-11-21). GitHub has Xcode 27 only on its
     # public-preview image xcode-27 (actions/runner-images#14404; macos-26 tops out at Xcode 26.6); it may queue.
     runs-on: xcode-27
-    timeout-minutes: 60
+    # 90 (was 60; Ben's card, session #44, "Remove skip + raise limit (Recommended)"): run 50714231197 took 57 min
+    # (tests 44 min, the What to Test step about 3 min, and that step alone may wait up to 45 min for App Store Connect).
+    # The limit is there to stop a hung run, not to time a normal one.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
@@ -92,12 +89,7 @@ jobs:
         run: |
           ~/godot/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tests/load_check.gd
 
-      - name: Tests skipped (skip_tests was set for this run)
-        if: ${{ inputs.skip_tests }}
-        run: echo "::warning::Tests skipped for this run (skip_tests). The suite must have passed on a PC on commit $(git rev-parse --short=7 HEAD)."
-
       - name: Tests (the rules and the screen; a failure stops the build before the export)
-        if: ${{ !inputs.skip_tests }}
         # 600 s for each test file (tests/run_all.sh's default is 300): table_test took about 340 s on this runner in
         # run 65; run 66 timed it out at 300 once the image had a timeout command. The limit is there to catch a hung test.
         # Since Stage 11b table_test is four files (tests/table_*_test.gd), about 45 to 65 s each on a PC.
