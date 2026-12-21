@@ -10,6 +10,8 @@
 # that failed there; run the suite with it before a TestFlight build). The import is not slowed.
 # SKIP_TESTS="<name> ...": test files skipped by name, each said in the output (the iOS workflow skips the windowed pixel
 # test, stage11d2b_room_test.gd: Ben's card after 11d2b, "Skip it on CI (Rec.)"; it runs in every local full run).
+# A test file fails if it prints no "PASS " line (it ran no check), in both branches below, and in the parallel branch
+# if it left no exit code (#43, rules as tests step 1: a file that checks nothing no longer counts as passed).
 cd "$(dirname "$0")/.."
 G="${GODOT:-$LOCALAPPDATA/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe/Godot_v4.7.2-stable_win64_console.exe}"
 FD=""
@@ -60,7 +62,14 @@ if [ "$JOBS" -gt 1 ]; then
 	failed=""
 	for t in tests/*_test.gd; do
 		name=$(basename "$t")
-		[ -f "$OUT/$name.code" ] || continue
+		case " $SKIP_TESTS " in
+			*" $name "*) continue ;;
+		esac
+		if [ ! -f "$OUT/$name.code" ]; then
+			echo "FAILED: $name (no exit code saved: it never finished)"
+			failed="$failed $name"
+			continue
+		fi
 		code=$(cat "$OUT/$name.code")
 		grep -E "^(PASS|FAIL) |_test: |SCRIPT ERROR|Parse Error|ERROR: Failed" "$OUT/$name.out"
 		if [ "$code" -eq 124 ]; then
@@ -68,6 +77,9 @@ if [ "$JOBS" -gt 1 ]; then
 			failed="$failed $name"
 		elif [ "$code" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error" "$OUT/$name.out"; then
 			echo "FAILED: $name"
+			failed="$failed $name"
+		elif ! grep -qE "^PASS " "$OUT/$name.out"; then
+			echo "FAILED: $name (no PASS line: 0 checks ran)"
 			failed="$failed $name"
 		fi
 	done
@@ -93,6 +105,10 @@ for t in tests/*_test.gd; do
 	fi
 	if [ $code -ne 0 ] || echo "$out" | grep -qE "SCRIPT ERROR|Parse Error"; then
 		echo "FAILED: $name"
+		exit 1
+	fi
+	if ! echo "$out" | grep -qE "^PASS "; then
+		echo "FAILED: $name (no PASS line: 0 checks ran)"
 		exit 1
 	fi
 done

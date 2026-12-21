@@ -36,6 +36,8 @@ var total := 0
 var only := ""
 var prev := {}        # the last state's numbers, for the change checks (160)
 var sins_done := false
+var sins_read := 0    # game/sins.gd strings the lint read (the guard below needs at least one)
+var visited := {}     # phone -> states checked (the guard below needs at least one per phone)
 
 
 func _initialize() -> void:
@@ -60,6 +62,14 @@ func _initialize() -> void:
 		await _all()
 	for m in missing:
 		_flag("flow", "%s: the button %s was not there" % [m[0], m[1]])
+	# #43 (rules as tests, step 1): the rules above only count problems, so a run that reached no screen or read no Sin
+	# card would pass. This guard needs states on every phone and Sin-card strings, and it counts whatever only= says.
+	var empty: Array = devs.filter(func(d): return int(visited.get(d, 0)) == 0)
+	if empty.is_empty() and sins_read > 0:
+		print("PASS screen_standards ran: states checked per phone %s, %d sins.gd strings read" % [str(visited), sins_read])
+	else:
+		total += 1
+		print("FAIL screen_standards ran nothing: no state on %s; %d sins.gd strings read" % [str(empty), sins_read])
 	print("screen_standards: %d check(s) failed; by rule %s" % [total, str(fails)])
 	print("screen_standards_test: %d failure(s)" % total)
 	quit(1 if total > 0 else 0)
@@ -79,6 +89,7 @@ func _shot(name: String) -> void:
 	for i in 4:
 		await process_frame
 	var at := "%s %s" % [dev, name]
+	visited[dev] = int(visited.get(dev, 0)) + 1
 	var cover := -1
 	for ov in [h.howto, h.sin_card, h.seat_card, h.ledger_card, h.log_card, h.pick_card, h.main_menu, h.game_menu, h.settings_card, h.confirm_card, h.notes_card, h.rules_page]:
 		if ov != null and ov.visible and ov.get_parent() == h:
@@ -195,6 +206,7 @@ func _lint_sins() -> void:
 		var why := _banned(t.replace("\\\"", "“"))
 		if why != "":
 			_flag("159 strings", "game/sins.gd: %s in '%s'" % [why, t.left(90)])
+	sins_read = n
 	print("sins.gd: %d strings read" % n)
 
 

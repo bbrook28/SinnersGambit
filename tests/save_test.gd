@@ -16,6 +16,14 @@ const Practice = preload("res://ui/practice.gd")
 var _fails := 0
 var h
 
+## The fields a save holds (game/state.gd's State and Seat variables, but cfg and rng), written out so dropping one from
+## the save fails test_round_trip. A new field goes here as well as in game/state.gd.
+const SAVED_MATCH := ["seats", "supply", "gone", "turn", "round_number", "turn_count", "phase", "winner", "draw", "loans",
+	"t1_log", "cpu_hits"]
+const SAVED_SEAT := ["sin", "cpu", "points", "dice", "held", "bought", "purgatory", "last_roll", "last_score", "last_mult",
+	"used_t1", "used_t2", "used", "spark_used", "hubris", "glance", "armed", "lethargic", "last_target", "last_grasp",
+	"last_used"]
+
 
 class Faces:
 	var queue: Array = []
@@ -180,10 +188,19 @@ func test_round_trip() -> void:
 		if h.s.phase == Rules.OVER:
 			break
 	check("a saved match reads back field for field, every turn of 24 (%s)" % bad, same)
-	var st := State.new()
-	var p := State.Seat.new()
-	check("every field of the match and of a seat is in the file (State and Seat save all their fields)",
-		h.s.to_plain().keys() == State.fields(st) and h.s.to_plain().seats[0].keys() == State.fields(p))
+	# #43 (rules as tests, step 1): compared with a list written out here, not with State.fields(), which to_plain is
+	# built from (so that check could never fail: a field wrongly put in NOT_SAVED left both lists at once). A field added
+	# to State or Seat fails here until it is added to the list below, on purpose.
+	var keys: Array = h.s.to_plain().keys()
+	var seat_keys: Array = h.s.to_plain().seats[0].keys()
+	keys.sort()
+	seat_keys.sort()
+	var want: Array = SAVED_MATCH.duplicate()
+	var seat_want: Array = SAVED_SEAT.duplicate()
+	want.sort()
+	seat_want.sort()
+	check("every field of the match is in the file (match keys %s)" % str(keys), keys == want)
+	check("every field of a seat is in the file (seat keys %s)" % str(seat_keys), seat_keys == seat_want)
 
 
 ## After each turn: saved at the pass; killed with no notification; the next turn's pass page comes back.
