@@ -188,9 +188,11 @@ func test_stage10a() -> void:
 	await frames(30)
 	var words: String = h.perf.words()
 	var lines: PackedStringArray = words.split("\n")
-	var shape: bool = lines.size() == 4 and lines[0].begins_with("FRAME ") and lines[1].begins_with("WORST ") and lines[2].begins_with("TEX ") and lines[3].begins_with("LOAD ")
+	# Duo diagnostics (#49; Ben's card "Change the test (Recommended)"): the first four as before, plus the three screen
+	# lines, the edge strip's line and the two iOS settings
+	var shape: bool = lines.size() == 9 and lines[0].begins_with("FRAME ") and lines[1].begins_with("WORST ") and lines[2].begins_with("TEX ") and lines[3].begins_with("LOAD ") and lines[4].begins_with("OS SAFE ") and lines[5].begins_with("VIEWPORT ") and lines[6].begins_with("PAD L ") and lines[7].begins_with("EDGE ") and lines[8] == "IOS suppress gesture on  hide home indicator on"
 	var in_corner: bool = h.perf.label.position.x < h.size.x * 0.2 and h.perf.label.mouse_filter == Control.MOUSE_FILTER_IGNORE and h.perf.back.mouse_filter == Control.MOUSE_FILTER_IGNORE
-	check("10a readout: off by default (%s), the Test notes card’s switch says Off (%s), turns it on and saves it (%s, %s); four lines, small in the top-left corner, taking no taps (%s, %s): %s" % [str(off_first), str(says_off), str(on_now), str(saved), str(shape), str(in_corner), words.replace("\n", " | ")],
+	check("10a readout: off by default (%s), the Test notes card’s switch says Off (%s), turns it on and saves it (%s, %s); nine lines (four, then OS SAFE, VIEWPORT, PAD, EDGE, IOS), small in the top-left corner, taking no taps (%s, %s): %s" % [str(off_first), str(says_off), str(on_now), str(saved), str(shape), str(in_corner), words.replace("\n", " | ")],
 		off_first and says_off and on_now and saved and shape and in_corner)
 	var again = TableScreen.new()
 	again.rng = Faces.new([4])
@@ -215,6 +217,78 @@ func test_stage10a() -> void:
 	check("10a readout: a real load is noted with its cost, a cached one is not (%d, then %d: %s)" % [first, PR.load_count, str(PR.loads)],
 		held != null and held2 == held and first == 1 and PR.load_count == 1 and str(PR.loads[0].what) == "probe" and float(PR.loads[0].ms) >= 0.0)
 	PR.clear_loads()
+	# Duo diagnostics (#49; Ben's card "Add it (Recommended)"): on the folded Duo stand-in the PAD line gives the applied
+	# right padding in screen pixels and points as the device list has it (84 pt, 3 px a point: "right 252 px = 84.0 pt")
+	TableScreen.fake_device = "duo_folded"
+	var dd: Dictionary = TableScreen.DEVICES["duo_folded"]
+	await screen([4, 5, 6], 1, false, ["wrath", "pride", "gluttony", "envy"], int(dd.h * 3.0), int(dd.w * 3.0))
+	var pad_line: String = h.perf.words().split("\n")[6]
+	var pad_want := "right %d px = %s pt" % [roundi(float(dd.r) * 3.0), String.num(float(dd.r), 1)]
+	check("Duo diagnostics: the folded Duo's PAD line ends \"%s\" (%s)" % [pad_want, pad_line],
+		pad_line.begins_with("PAD L ") and pad_line.ends_with(pad_want) and float(dd.r) > 0.0)
+	# Duo diagnostics step 2 (#49; Ben's cards "With the readout (Recommended)", "Only over dead space (Recommended)"):
+	# the edge strip covers the right padding top to bottom while the readout is on, and counts only touch events
+	var pr = h.perf
+	pr.set_on(true)
+	await frames(2)
+	var hr: Rect2 = h.get_global_rect()
+	var sr: Rect2 = pr.strip_rect()
+	var covers: bool = pr.strip.visible and is_equal_approx(sr.position.x, hr.end.x) and is_equal_approx(sr.size.x, h.safe_r) \
+		and is_equal_approx(sr.position.y, hr.position.y - h.safe_t) and is_equal_approx(sr.end.y, hr.end.y + h.safe_b) \
+		and pr.strip.mouse_filter == Control.MOUSE_FILTER_IGNORE and is_equal_approx(pr.strip.position.x, sr.position.x)
+	var mid := sr.get_center()
+	var vpt: Viewport = h.get_viewport()
+	var send := func(ev: InputEvent) -> void:
+		vpt.push_input(ev, true)
+	var t := InputEventScreenTouch.new()
+	t.index = 0
+	t.position = mid
+	t.pressed = true
+	send.call(t.duplicate())
+	t.pressed = false
+	send.call(t.duplicate())   # a tap in the strip
+	var m := InputEventMouseButton.new()
+	m.button_index = MOUSE_BUTTON_LEFT
+	m.position = mid
+	m.pressed = true
+	send.call(m.duplicate())
+	m.pressed = false
+	send.call(m.duplicate())   # the emulated mouse of a touch: not counted
+	t.index = 1
+	t.pressed = true
+	send.call(t.duplicate())
+	var dr := InputEventScreenDrag.new()
+	dr.index = 1
+	dr.position = Vector2(sr.position.x - 50.0, mid.y)
+	send.call(dr.duplicate())
+	dr.position = Vector2(sr.position.x - 120.0, mid.y)
+	send.call(dr.duplicate())   # still the one swipe
+	t.position = dr.position
+	t.pressed = false
+	send.call(t.duplicate())   # lifted outside: not a tap
+	t.index = 2
+	t.position = hr.get_center()
+	t.pressed = true
+	send.call(t.duplicate())
+	t.pressed = false
+	send.call(t.duplicate())   # a touch on the game: not a start in the strip
+	var edge_line: String = pr.words().split("\n")[7]
+	var want_near: int = roundi((sr.end.x - mid.x) * pr.px_per_unit(pr.os_now()))
+	check("Duo diagnostics: the folded Duo's edge strip covers the right padding top to bottom, lets touches through (%s: %s); a tap, a mouse click, a swipe out and a touch on the game give 2 starts, 1 tap, 1 swipe, nearest %d px (%s)" % [str(covers), str(sr), want_near, edge_line],
+		covers and pr.edge_starts == 2 and pr.edge_taps == 1 and pr.edge_swipes == 1 and roundi(pr.edge_nearest) == want_near
+		and edge_line == "EDGE starts 2  taps 1  swipes out 1  nearest %d px" % want_near)
+	pr.set_on(false)
+	var off_hidden: bool = not pr.strip.visible
+	var od: Dictionary = TableScreen.DEVICES["duo_open"]
+	TableScreen.fake_device = "duo_open"
+	await screen([4, 5, 6], 1, false, ["wrath", "pride", "gluttony", "envy"], int(od.h * 3.0), int(od.w * 3.0))
+	h.perf.set_on(true)
+	await frames(2)
+	var open_hidden: bool = not h.perf.strip.visible and h.safe_r == 0.0
+	h.perf.set_on(false)
+	TableScreen.fake_device = ""
+	check("Duo diagnostics: the edge strip is hidden with the readout off (%s) and on the open Duo, no right padding (%s)" % [str(off_hidden), str(open_hidden)],
+		off_hidden and open_hidden)
 
 	# the Sin pick opens with its card rising as one piece: its size never changes, so its room is not built again
 	await screen([4, 5, 6], 1, true)
