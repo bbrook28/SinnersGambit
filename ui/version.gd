@@ -4,7 +4,7 @@
 ## stay empty in the repo, so a build made here shows "local" and the commit git reports.
 extends RefCounted
 
-const VERSION := "0.38.0"
+const VERSION := "0.39.0"
 const BUILD := ""
 const COMMIT := ""
 

@@ -1,16 +1,12 @@
-0.38.0, iPhone only, upright only
-
-Your Duo:
-- Folded: Open Test notes with the phone folded and screenshot the top of the card.
-- Open: Unfold the phone, open Test notes again and take a second screenshot.
-- Why: THIS SCREEN shows the size and safe area the game reads. The next build lays out the Duo from them.
+0.39.0, iPhone only, upright only
 
 Setup:
 - Solo: Setup opens on PEOPLE 1, and the other three seats are CPUs, listed as Player N · CPU. Deal them out or Pick Sins, then play a whole match against 3 CPUs.
 - People: PEOPLE 2 to 4 is pass and play, with CPUs in the seats left. The chosen count glows.
 
 CPU turns:
-- Their turn: A CPU’s buttons stay on screen, dimmed, and its moments play at half length. A tap skips a moment.
+- Their turn: A CPU’s buttons stay on screen, dimmed, and its moments play at full length, as on your own turn. A tap skips a moment.
+- Pace: A CPU waits 0.6 seconds when its turn opens and before it picks a target, and 1 second after its roll lands or an ability plays. Each line stays up at least 2 seconds before the CPU goes on.
 - You: With one person at the table the game says “you”: You are choosing, You win, FROM YOU.
 - Your plate keeps P1.
 - The cap: The CPUs together hit you at most once a round. They hit each other freely.
@@ -58,6 +54,6 @@ Judge on the phone:
 - The beat: Do the 2 seconds on a CPU’s 5 or 6 feel like a choice or a wait?
 - Their Spark: When a CPU Sparks your roll, is it clear what happened to your die?
 - Awakening: Is there time to read a CPU’s awakening card, or does it stay too long?
-- The wait: Three CPU turns between yours take about 10 seconds, up to about 22 in round 2. Does that drag?
+- The wait: A CPU turn takes about 4.5 seconds, up to about 8.5, so three CPU turns between yours take about 13 to 16 seconds. Can you follow each move and finish each line, and does the wait drag?
 - Pops: Each pop holds 0.3 seconds, then flies 0.3 seconds. Is that easy to follow, and big enough?
 - The ledger: Tap › beside TOTAL to open it. Is that the right place for it?
