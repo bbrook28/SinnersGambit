@@ -1,4 +1,13 @@
-0.39.0, iPhone only, upright only
+0.40.0, iPhone only, upright only
+
+Measuring the Duo:
+- Turn it on: Main menu, SETTINGS, Open beside Test notes, then Performance readout: On.
+- OS SAFE: The safe area iOS gives, window and screen size, and pixels per point.
+- PAD: The empty space the game leaves at each edge; the right also in pixels and points.
+- The strip: A faint pink strip covers empty space at the right edge. It flashes when touched; touches still reach the game.
+- EDGE: Touches started in the strip, taps, swipes out of it, and the closest touch to the right edge.
+- IOS: Whether the build holds back edge gestures and hides the home indicator.
+- Try it: Folded and open, tap and swipe the strip on a table page.
 
 Setup:
 - Solo: Setup opens on PEOPLE 1, and the other three seats are CPUs, listed as Player N · CPU. Deal them out or Pick Sins, then play a whole match against 3 CPUs.
@@ -49,11 +58,3 @@ Match log:
 Win and draw:
 - Win page: The Sins button now says Change Sins. Its Menu has no Restart match.
 - Draw page: With 2 to 4 tied, the Master is narrower so the windows stay clear of him.
-
-Judge on the phone:
-- The beat: Do the 2 seconds on a CPU’s 5 or 6 feel like a choice or a wait?
-- Their Spark: When a CPU Sparks your roll, is it clear what happened to your die?
-- Awakening: Is there time to read a CPU’s awakening card, or does it stay too long?
-- The wait: A CPU turn takes about 4.5 seconds, up to about 8.5, so three CPU turns between yours take about 13 to 16 seconds. Can you follow each move and finish each line, and does the wait drag?
-- Pops: Each pop holds 0.3 seconds, then flies 0.3 seconds. Is that easy to follow, and big enough?
-- The ledger: Tap › beside TOTAL to open it. Is that the right place for it?
