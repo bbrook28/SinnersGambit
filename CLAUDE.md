@@ -26,7 +26,7 @@ Nothing written before the 2026-12-20 reset binds. Old rules, card answers and a
 
 ## Builds
 
-- `.github/workflows/ios.yml` builds for TestFlight. It reads `VERSION` from `ui/version.gd` (minor for each build Ben plays, patch for fixes), runs `tests/load_check.gd` and `tests/run_all.sh` before the export, and sets TestFlight's What to Test text from docs/what-to-test.md (also bundled in the game; keep its fixed shape, parsed by `TableScreen.notes_items`).
+- `.github/workflows/ios.yml` builds for TestFlight. It reads `VERSION` from `ui/version.gd` (minor for each build Ben plays, patch for fixes), runs `tests/load_check.gd` and `tests/run_all.sh` before the export, and sets TestFlight's What to Test text from docs/what-to-test.md (also bundled in the game).
 - Before a build, check every request Ben has made since the last one is done; batch them into one build.
 
 ## Checks before pushing
@@ -46,6 +46,4 @@ Nothing written before the 2026-12-20 reset binds. Old rules, card answers and a
 
 ## Gotchas (facts, not rules)
 
-- Measured numbers tied to the current art: the three link gains (1.0, 1.05, 1.07), `Room.TITLE_GAIN`, `Room.LINK_OFF_DIM`, `TableScreen.VERSION_INK` (re-measure with `tools/room_shots.gd`, then `build/room_tools/menu_contrast.py`); `Room.MARKS` (`build/art_pass/master_check.py`); the header's `INSET_PT`, `NAME_INK_TOP`, `SCORE_INK`, `LINE_INK_TOP` (`tools/header_shots.gd`, `header_boxes.py`). New art or fonts mean measuring again.
-- `tools/live_frames_copy.py` must not be run for Lust: her frames in `live/lust/` come from `9e32f42`, not from that tool.
 - A headless Godot import rewrites tracked `.import` files; leave them out of commits.

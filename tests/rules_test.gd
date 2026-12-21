@@ -1,11 +1,14 @@
 ## Rules as tests (#43, plan step 3; Ben's cards "Those two (Recommended)", "Today's, neck edit (Recommended)"): two of the
 ## project's rules, checked by file hashes so breaking one fails the suite instead of relying on a session remembering.
-##   1. Lust's animation frames are never regenerated (CLAUDE.md: tools/live_frames_copy.py must not be run for Lust). Her
+## Both rules live here now: their CLAUDE.md Gotchas lines were deleted by Ben's card (#43, "Lust frames line (Rec.)",
+## "Measured numbers (Rec.)").
+##   1. Lust's animation frames are never regenerated (tools/live_frames_copy.py must not be run for Lust). Her
 ##      51 frames and play.json are held to the versions committed after the 10 December neck edit (27c0b55, itself an
 ##      edit of 9e32f42's frames), and her folder must hold exactly those files.
-##   2. Measured numbers tied to the current art (CLAUDE.md Gotchas): each group of numbers lists the art and font files
-##      it was measured on (from the comments beside the numbers). A changed file fails and names the numbers to measure
-##      again and the tool to measure with; after measuring, update the numbers and this file's hashes together.
+##   2. Measured numbers tied to the current art (new art or fonts mean measuring again): each group of numbers lists the
+##      art and font files it was measured on (from the comments beside the numbers). A changed file fails and names the
+##      numbers to measure again and the tool to measure with; after measuring, update the numbers and this file's hashes
+##      together.
 ## The .import files are left out: a headless import rewrites them, and their line endings differ between Windows and the
 ## Mac that runs CI. play.json is hashed with its line endings made the same (git converts them on checkout).
 ## godot --headless --path . --script res://tests/rules_test.gd
