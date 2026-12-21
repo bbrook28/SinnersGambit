@@ -182,7 +182,7 @@ Round 3 approved at `bb1a04d` on stills and tests (Ben, 2026-11-29). Still not c
 - Loan length, one phrase everywhere, as the cards say it: "next 2 turns" or "next turn". The hint before a Strike reads "lend you a die for your next 2 turns"; the card the target reads says "for P1's next 2 turns" (Stage 7f). No screen uses "you" and "their" for the same loan.
 
 ## Debug sizes
-`TableScreen.fake_device` names one of the devices below (the 440 x 956 iPhone Pro Max class is faked with 62 top and 34 bottom) for the tests and screenshots: its point size and its insets are faked and the unsafe zones drawn red. `fake_safe` alone keeps today's iPhone behavior (59/34 on a tall shape, 20 on an SE shape). The iPad insets are 24 top and 20 bottom (as measured on Face ID iPads, not confirmed for the newest models). The iPhone Duo insets are not published; the folded screen is faked with the 84 pt side rail one third-party source reports and nothing at the top or bottom, the unfolded one with 24 and 20. On the device the game reads the real safe area.
+`TableScreen.fake_device` names one of the devices below (the 440 x 956 iPhone Pro Max class is faked with 62 top and 34 bottom) for the tests and screenshots: its point size and its insets are faked and the unsafe zones drawn red. `fake_safe` alone keeps today's iPhone behavior (59/34 on a tall shape, 20 on an SE shape). The iPad insets are 24 top and 20 bottom (as measured on Face ID iPads, not confirmed for the newest models). The iPhone Duo insets are Ben's readings of the iOS safe area on his Duo (docs/RECEIPTS.md "#51: Ben's Duo readings"): folded, 0 top, 34 bottom, 0 left, 84 right; unfolded and upright, 0 top, 34 bottom, 0 left, 0 right. On the device the game reads the real safe area.
 
 ## Frames (layout points, from the screen's top-left, safe areas included)
 
@@ -847,6 +847,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 
 ### iPhone Duo, folded (outer screen), 466 x 678 (`duo_folded`)
 
+Out of date: these frames came from the old faked insets below; the test size now uses Ben's readings (0 top, 34 bottom, 0 left, 84 right). They are redone after the layout steps.
+
 Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real points a layout point, so the layout is 466 x 678 points; portrait.
 
 2 players: window zone 118 tall; the table tight (score 40, die 59).
@@ -919,6 +921,8 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 | P4 | 284.5, 58, 81.5 x 104.5 | 287.5, 168.5, 75.5 x 22 | 287.5, 192.5, 75.5 x 24 | 284.5, 226.5, 81.5 x 44 |
 
 ### iPhone Duo, unfolded (inner screen), 669 x 951 (`duo_open`)
+
+Out of date: these frames came from the old faked insets below; the test size now uses Ben's readings (0 top, 34 bottom, 0 left, 0 right). They are redone after the layout steps.
 
 Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real points a layout point, so the layout is 599.4 x 852 points (insets 21.5, 17.9, 0, 0); portrait.
 

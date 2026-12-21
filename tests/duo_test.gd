@@ -39,7 +39,7 @@ func _words(rows: Array) -> Array:
 
 ## The words for a given screen: points from pixels over the scale, the insets in points.
 func test_screen_words() -> void:
-	# the Duo folded: 1398 x 2034 px (Apple) at 3 px a point, a made-up 84 pt right inset
+	# the Duo folded: 1398 x 2034 px (Apple) at 3 px a point, a made-up 84 px (28 pt) right inset
 	var a: Array = _words(TableScreen.screen_rows(Vector2(1398, 2034), 3.0, Rect2(0, 0, 1314, 2034)))
 	check("folded: %s" % str(a), a == [
 		"label||This screen",
