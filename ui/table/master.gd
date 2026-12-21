@@ -1,0 +1,267 @@
+## Part of the table screen, split out of ui/table_screen.gd by file (#46; plan in docs/RECEIPTS.md, #41).
+## This file: the Master and Purgatory (Stage 8b).
+## Chain: base -> pieces -> statics -> hooks -> shared -> menus -> cpu_practice -> turn_dice -> master -> pages -> cards -> moment_play -> turn_seats -> turn_board; ui/table_screen.gd is the last link. ui/table/pages.gd extends this file.
+extends "res://ui/table/turn_dice.gd"
+
+# ---- Stage 8b: the Master owns Purgatory (build/main_screen/master_purgatory.md, Ben's cards after Stage 6b) ----
+
+
+## Which of his moments the table shows now, for the turn player i, or "": "fall" (the roll that sends them in: he rises,
+## laughs and sinks back), "watch" (their escape roll is next: he rises and watches), "fail" (the escape failed: he
+## laughs and sinks back) or "free" (a 1, 2 or 3 freed them: he starts and lets go). Each plays once a turn (seen_*); a
+## redraw after it shows the table without him. Still and headless: never (nothing moves there; the window's look and
+## the carved dice say who he holds).
+func _master_kind(i: int) -> String:
+	if not animate or i != s.turn:
+		return ""
+	var p = s.seats[i]
+	if s.phase == Rules.FATE:
+		return "watch" if p.purgatory and not _awaken_on() else ""   # Stage 11d3: after the awakening's card
+	if last_r.is_empty():
+		return ""
+	if p.purgatory and s.phase == Rules.END:
+		if roll_purg:
+			return "fail" if seen_escape != s.turn_count else ""
+		return "fall" if seen_purg != s.turn_count else ""
+	if last_r.get("escaped", false) and seen_escape != s.turn_count:
+		return "free"
+	return ""
+
+
+## His rect on the table (points, from the table's top-left): standing on the floor at the dice's top (MASTER_GAP_PT
+## clear), as wide as MASTER_W of the felt at most, at his cut's shape, centered on the felt. Stage 12h (Ben's card after
+## 12g, "Behind the bar (Rec.)"): in Purgatory he stands from the score bar's top down to the dice, about his size before
+## the bar came (12f), drawn over the bar's wood and under its words (_put_master); PURGATORY stays in front of him.
+## Where MASTER_W of the felt is reached before the bar's top (the iPhone and the Max), he is that wide and his top is
+## lower: he stands on the floor, never higher than the bar's top.
+## over_bar false (crossing 1000, which is drawn under the bar): he stands in the band, his head MASTER_GAP_PT under the
+## bar's foot, as in Stage 12g.
+func _master_rect(over_bar := true) -> Rect2:
+	var bw: float = float(_MasterRise.BUST.get_width())
+	var aspect: float = bw / float(_MasterRise.BUST.get_height())
+	var floor_y: float = lay.t_dice.position.y - MASTER_GAP_PT
+	var x0: float = lay.t_dice.position.x
+	var iw: float = lay.t_dice.size.x
+	var top: float = (lay.t_bar as Rect2).position.y if over_bar else (lay.t_mid as Rect2).position.y + MASTER_GAP_PT
+	var w: float = minf(iw * MASTER_W, (floor_y - top) * aspect)
+	if w <= 20.0:
+		push_error("the Master: no room on the felt between the score bar and the dice")
+		return Rect2(x0, floor_y, iw, 0.0)
+	var h: float = w / aspect
+	return Rect2(x0 + (iw - w) / 2.0, floor_y - h, w, h)
+
+
+## Stage 12h: the Purgatory Master goes into the score bar as its first child, so the bar's wood is under him and its
+## words (POT, and THIS TURN and TOTAL, which fade while he is up: _MasterRise.hides) and hairlines are over him; every
+## node put on the table after the bar (PURGATORY, the dice, the cards) is over him too.
+func _put_master(m: Control) -> void:
+	var bar: Control = score_bar
+	if bar == null or not is_instance_valid(bar):
+		push_error("the Master: no score bar to stand behind; he is put on the felt")
+		_put(table_node, m, _master_rect())
+		return
+	var r: Rect2 = _master_rect()
+	_put(bar, m, Rect2(r.position - (lay.t_bar as Rect2).position, r.size))
+	bar.move_child(m, 0)
+
+
+func _master_node(kind: String) -> Control:
+	var m := _MasterRise.new()
+	m.set_meta("kind", kind)
+	m.light = MASTER_LIGHT
+	m.pt = pt_k
+	m.heave_px = MASTER_HEAVE_PT
+	m.jaw_deg = MASTER_JAW_DEG
+	m.jaw_drop = MASTER_JAW_DROP
+	m.head_deg = MASTER_HEAD_DEG
+	m.eye_glow = MASTER_EYE_GLOW
+	m.eye_col = MASTER_EYE_COL
+	m.squash = MASTER_FLINCH
+	# up already when he was watching (a redraw while he watches, or the escape roll's page); else not yet out of the dark
+	var up: bool = kind == "fail" or kind == "free" or (kind == "watch" and seen_watch == s.turn_count)
+	m.rise = 1.0 if up else 0.0
+	return m
+
+
+## He comes up out of the dark at `at` (seconds from now), over MASTER_RISE_S, easing out: from black and unseen to his
+## light, and from MASTER_ENTER_SCALE of his size to his size, where he stands (nothing slides), with a breath of smoke
+## and embers at his foot. Reduce Motion: he only fades in (no growth, no embers: Ben's card E1, "Keep fades, drop moves").
+## smoke false (Stage 11d3c, crossing 1000): his embers without the smoke's puffs, which rise over the big number.
+func _master_rise(m: Control, at: float, smoke := true) -> void:
+	m.back = 0.0 if reduce_motion else 1.0 - MASTER_ENTER_SCALE
+	var tw := m.create_tween()
+	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
+	_skippable(tw)
+	tw.tween_interval(at)
+	tw.tween_property(m, "rise", 1.0, MASTER_RISE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if not reduce_motion:
+		_master_smoke_at(m, at, true, smoke)
+
+
+## The laugh at `at` (Ben's card "Slow and small (Rec.)"): once, over MASTER_LAUGH_S, his head tilts back with the jaw
+## opening a little and his shoulders heave, his eye sockets glowing ember-red, then all of it eases back (one smooth
+## rise and fall, no shake); the laugh's sound at its start (behind SOUND_ON); then MASTER_HOLD_S, then he recedes.
+## Reduce Motion (Ben's card "Fade header, keep glow (Rec.)"): no tilt, no heave, no jaw, but the eyes glow once on the
+## same curve (light, not movement), the sound at its moment, then he fades out.
+func _master_laugh(m: Control, at: float) -> void:
+	var gen := page_gen
+	_skippable(_after(at, func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB)))
+	var tw := m.create_tween()
+	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
+	_skippable(tw)
+	tw.tween_interval(at)
+	var moves: bool = not reduce_motion
+	tw.tween_method(func(v: float):
+		var c: float = 0.5 - 0.5 * cos(TAU * v)
+		m.glow = c
+		if moves:
+			m.laugh = c, 0.0, 1.0, MASTER_LAUGH_S)
+	tw.tween_callback(func(): m.laugh = 0.0; m.glow = 0.0)
+	tw.tween_interval(MASTER_HOLD_S)
+	_master_sink_on(tw, m)
+
+
+## He recedes into the dark where he is: to MASTER_EXIT_SCALE of his size and to black and unseen, over MASTER_SINK_S,
+## leaving a wisp of smoke. Reduce Motion: he only fades out.
+## Stage 10b4, quick win 7 (Ben's card "Tap skips after the first time (Rec.)"): while the Master is up on the table and
+## this is not his first fall of the match (his later falls and every escape roll), a touch sends him back at once: his
+## tweens go with his node, the words he hid come back, and he leaves a wisp of smoke (none under Reduce Motion). The
+## touch still does what it touched. Returns true if he was sent back.
+func master_skip() -> bool:
+	var m = master_rise
+	if m == null or not is_instance_valid(m) or not m.is_inside_tree() or m.rise <= 0.0:
+		return false
+	var kind := str(m.get_meta("kind", ""))
+	if master_falls < 1 or (kind == "fall" and master_falls < 2):
+		return false
+	if not reduce_motion:
+		_master_smoke_at(m, 0.0, false)
+	for n in m.hides:
+		if n != null and is_instance_valid(n):
+			n.self_modulate.a = 1.0
+	m.hides = []
+	master_rise = null
+	m.get_parent().remove_child(m)
+	m.queue_free()   # the tweens bound to him stop with him
+	return true
+
+
+## smoke false (Stage 11d3c: crossing 1000 and the escape): no wisp, whose puffs rise over the big number and the moment's
+## words (the "grey circles" Ben saw in the 11d3 strips).
+func _master_sink_on(tw: Tween, m: Control, smoke := true) -> void:
+	tw.tween_callback(func():
+		m.back = 0.0 if reduce_motion else 1.0 - MASTER_EXIT_SCALE
+		if not reduce_motion and smoke:
+			_master_smoke_at(m, 0.0, false))
+	tw.tween_property(m, "rise", 0.0, MASTER_SINK_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+
+
+## His breath of smoke and embers as he comes (embers true), or the wisp of smoke he leaves: Stage 8f's burn with no die
+## (_Ember, face 0), three across his foot, each a third of his width, at `at` seconds from now; none after a redraw.
+func _master_smoke_at(m: Control, at: float, embers: bool, puffs := true) -> void:
+	var gen := page_gen
+	var mw: WeakRef = weakref(m)
+	var go := func():
+		var n = mw.get_ref()
+		if gen != page_gen or n == null:
+			return
+		var g: Rect2 = n.get_global_rect()
+		var side: float = g.size.x / 3.0
+		for k in 3:
+			var core := Rect2(g.position.x + side * k, g.end.y - side * 1.15, side, side)
+			var e := _ember(core, "burn", 0)
+			e.set_meta("master_smoke", true)
+			if not embers:
+				e.embers = 0
+			if not puffs:
+				e.puffs = 0
+	if at <= 0.0:
+		go.call()
+	else:
+		_skippable(_after(at, go))
+
+
+## The release: at the landing of the first die that freed the player (a 1, 2 or 3, the rules as built) he starts, with
+## a flash of red and the start's sound (dice poker's _flinch(), behind SOUND_ON); from the start's end he sinks and the
+## window loses his look over HELD_FADE_S, and the freeing dice, which landed as his, turn back to the player's, one by
+## one (ANIM_PURG_STEP) in small flares. Reduce Motion: no squash and no flares; he and the look fade.
+func _master_free(m: Control) -> void:
+	var faces: Array = last_r.get("faces", [])
+	var j := 0
+	for k in faces.size():
+		if int(faces[k]) <= int(s.cfg.low_max):
+			j = k
+			break
+	var land: float = j * _die_step(faces.size()) + ANIM_DIE * DIE_FORM_PART
+	var gen := page_gen
+	_skippable(_after(land, func():
+		if gen == page_gen:
+			_dice_fx("skull", 0, 0.05, START_DB)
+			_dice_fx("snuff", 0, 0.05, START_DB - 6.0)))
+	var tw := m.create_tween()
+	moment_tweens.append(tw)   # Stage 10e: the practice waits for the Master (moment_busy)
+	_skippable(tw)
+	tw.tween_interval(land)
+	tw.tween_property(m, "flash", 1.0, 0.06)
+	if not reduce_motion:
+		tw.parallel().tween_property(m, "flinch", 1.0, MASTER_FLINCH_IN)
+		tw.tween_property(m, "flinch", 0.0, MASTER_FLINCH_OUT).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(m, "flash", 0.0, 0.45)
+	else:
+		tw.tween_property(m, "flash", 0.0, 0.45)
+	var release: float = land + MASTER_FLINCH_IN + 0.1
+	escape_end = release + ESCAPE_S   # Stage 11d3: crossing 1000 on this roll waits for the escape
+	_escape_start(release)
+	# Stage 11e (POLISH.md, 11d3c): the big number and the total stay down while FREE is up (gone ESCAPE_S after the
+	# release), then fade in over NOTICE_IN; before, they came back as he sank, under FREE
+	m.hold = 1.0
+	var twn := m.create_tween()
+	moment_tweens.append(twn)   # the practice waits for it too (moment_busy)
+	_skippable(twn)
+	twn.tween_interval(release + ESCAPE_S)
+	twn.tween_property(m, "hold", 0.0, NOTICE_IN)
+	var tw2 := m.create_tween()
+	moment_tweens.append(tw2)   # Stage 10e: the practice waits for the Master (moment_busy)
+	_skippable(tw2)
+	tw2.tween_interval(release)
+	_master_sink_on(tw2, m, false)   # Stage 11d3c: no wisp over the escape's FREE and the number
+	var held: Control = own_win.get_meta("held") if own_win != null and own_win.has_meta("held") else null
+	if held != null:
+		var twh := _skippable(held.create_tween())
+		twh.tween_interval(release)
+		twh.tween_property(held, "modulate:a", 0.0, HELD_FADE_S)
+	if tray == null:
+		return
+	var k := 0
+	for d in tray.get_children():
+		var art = d.get_meta("pips") if d.has_meta("pips") else null
+		if art is _Face and art.carved > 0.0:
+			var twc: Tween = _skippable(art.create_tween())
+			twc.tween_interval(release + k * ANIM_PURG_STEP)
+			if not reduce_motion:
+				twc.tween_callback(_flare_at.bind(weakref(d), page_gen))
+			twc.tween_property(art, "carved", 0.0, CARVE_S)
+			k += 1
+
+
+## How a seat's window shows him (Ben's card "A: Master in glass (Rec.)"): -1 not at all, else the look's opacity now:
+## 1 while the seat is held; 0 on the roll that sends the turn player in (the fall's sequence brings it in); 1 on the
+## escape roll that frees them (the release takes it away).
+func _held_alpha(i: int) -> float:
+	var p = s.seats[i]
+	if i == s.turn and animate and view == "turn":
+		var mk := _master_kind(i)   # the page being built (master_rise is still the last page's here)
+		if mk == "fall":
+			return 0.0
+		if mk == "free":
+			return 1.0
+	return 1.0 if p.purgatory else -1.0
+
+
+## A die drawn as the Master's carved die (Stage 8b): carved 1 is his, 0 the player's (the fall turns it, the release
+## turns it back). Only a painted face takes it.
+func _carve(d: Control, carved: float) -> void:
+	var art = d.get_meta("pips") if d.has_meta("pips") else null
+	if art is _Face:
+		art.carved = carved
+		d.set_meta("carved", true)

@@ -132,7 +132,13 @@ func test_stage9() -> void:
 ## moving windows' art has mipmaps and is drawn with them (the fuzz); the hidden performance readout is off by default,
 ## switched on the Test notes card and saved, and says its four lines; a load is noted only when it is a real read.
 func test_stage10a() -> void:
-	var src := FileAccess.get_file_as_string("res://ui/table_screen.gd")
+	# the whole screen script: ui/table_screen.gd and every file of the chain it extends (ui/table/, since the split in
+	# session #46), found through the script's own extends links so a file added to the chain is read too
+	var src := ""
+	var sc: Script = TableScreen
+	while sc != null:
+		src += FileAccess.get_file_as_string(sc.resource_path) + "\n"
+		sc = sc.get_base_script()
 	var timers: int = src.count("create_timer(")
 	var ticks: Array = []
 	var k := src.find("Time.get_ticks")

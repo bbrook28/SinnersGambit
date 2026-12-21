@@ -718,11 +718,25 @@ func test_pop_face() -> void:
 	var sf: FontVariation = h.score_label.get_theme_font("font")
 	var faces: Array = pops.map(func(l): return l.get_theme_font("font"))
 	var same: bool = faces.all(func(f): return f is FontVariation and f.base_font == sf.base_font and f.variation_opentype == sf.variation_opentype and f.fallbacks.is_empty())
-	var consts: Dictionary = h.get_script().get_script_constant_map()
+	# get_script_constant_map() lists a script's own constants only; since the split (session #46) they sit in the chain's
+	# first files (ui/table/), so every link of the chain is asked
+	var consts: Dictionary = {}
+	for sc in _chain_of(h.get_script()):
+		consts.merge(sc.get_script_constant_map())
 	check("pop face: the pops' font (%s, %s) is THIS TURN's (%s, %s); Digits-Title gone (%s)" % [str(faces[0].base_font.resource_path) if not faces.is_empty() else "none", str(faces[0].variation_opentype) if not faces.is_empty() else "", sf.base_font.resource_path, str(sf.variation_opentype), str(not consts.has("DIGITS_TITLE_FILE"))],
 		pops.size() >= 2 and same and sf.fallbacks.is_empty() and not consts.has("DIGITS_TITLE_FILE"))
 	_game_release()
 	TableScreen.fake_device = ""
+
+
+## Script sc and every script of the chain it extends, sc first: for the screen, ui/table_screen.gd then the files of
+## ui/table/ it extends (the split, session #46), found through the extends links so a file added to the chain is read.
+func _chain_of(sc: Script) -> Array:
+	var out: Array = []
+	while sc != null:
+		out.append(sc)
+		sc = sc.get_base_script()
+	return out
 
 
 ## The ink of label l in global pixels.
@@ -1102,7 +1116,8 @@ func test_number_groups_wrap() -> void:
 func test_number_groups_text() -> void:
 	var re := RegEx.create_from_string("\"[^\"]*(?:\\d|%d), (?:\\d|%d),? (?:and|or) (?:\\d|%d)[^\"]*\"")
 	var bad_lines: Array = []
-	for f in ["res://ui/table_screen.gd", "res://ui/practice.gd", "res://ui/match_log.gd", "res://game/sins.gd", "res://game/rules.gd"]:
+	var screen_files: Array = _chain_of(TableScreen).map(func(sc): return sc.resource_path)   # the screen's chain (session #46 split)
+	for f in screen_files + ["res://ui/practice.gd", "res://ui/match_log.gd", "res://game/sins.gd", "res://game/rules.gd"]:
 		var lines := FileAccess.get_file_as_string(f).split("\n")
 		for i in lines.size():
 			var code: String = lines[i].strip_edges()

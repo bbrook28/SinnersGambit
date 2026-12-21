@@ -1076,12 +1076,50 @@ func test_row19() -> void:
 func test_no_raw_line_breaks() -> void:
 	var re := RegEx.create_from_string("[(=,]\\s*\"\\r?$")
 	var bad := []
+	var scanned := {}   # every file read, by its res:// path, for the guard below
 	for dir in ["res://ui/", "res://game/", "res://tests/"]:
-		for f in DirAccess.get_files_at(dir):
+		# ui/ with its subfolders (the screen's chain is in ui/table/ since the split, session #46); game/ and tests/ have none
+		var files: Array = _files_under(dir) if dir == "res://ui/" else Array(DirAccess.get_files_at(dir))
+		for f in files:
 			if not f.ends_with(".gd"):
 				continue
+			scanned[dir + f] = true
 			var lines := FileAccess.get_file_as_string(dir + f).split("\n")
 			for n in lines.size():
 				if not lines[n].strip_edges().begins_with("#") and re.search(lines[n]) != null:
 					bad.append("%s:%d" % [f, n + 1])
 	check("038c no raw line break opens a string (%s)" % str(bad), bad.is_empty())
+	# Ben's review note on the split plan (2026-12-20): fail if any .gd under ui/ is left out of that scan. A walk of its
+	# own (DirAccess.open and list_dir_begin, not the scan's get_files_at), so a gap in the scan's walk is not repeated here
+	var found := []
+	var missed := []
+	var stack := ["res://ui/"]
+	while not stack.is_empty():
+		var d: String = stack.pop_back()
+		var da := DirAccess.open(d)
+		if da == null:
+			missed.append("cannot open " + d)
+			continue
+		da.list_dir_begin()
+		var nm := da.get_next()
+		while nm != "":
+			if da.current_is_dir():
+				stack.append(d + nm + "/")
+			elif nm.ends_with(".gd"):
+				found.append(d + nm)
+				if not scanned.has(d + nm):
+					missed.append(d + nm)
+			nm = da.get_next()
+		da.list_dir_end()
+	check("038c no raw line break: every .gd under ui/ is in that scan (%d found, %d of ui/ scanned; left out %s)" % [found.size(), scanned.keys().filter(func(k): return k.begins_with("res://ui/")).size(), str(missed)],
+		not found.is_empty() and missed.is_empty())
+
+
+## The files under dir and its subfolders, as paths from dir ("table/base.gd").
+func _files_under(dir: String, sub := "") -> Array:
+	var out: Array = []
+	for f in DirAccess.get_files_at(dir + sub):
+		out.append(sub + f)
+	for d in DirAccess.get_directories_at(dir + sub):
+		out.append_array(_files_under(dir, sub + d + "/"))
+	return out

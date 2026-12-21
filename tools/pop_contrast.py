@@ -27,7 +27,7 @@ round its label grown to hold its outline and shadow:
     _bg twin, or too few fill or outline pixels) prints NOT MEASURED and counts in the summary's "NOT MEASURED: N".
     Test: python tools/pop_contrast_test.py.
 """
-import sys, os, re
+import sys, os, re, glob
 sys.stdout.reconfigure(encoding="utf-8")
 from PIL import Image
 import numpy as np
@@ -49,11 +49,14 @@ def hexcol(h):
 
 
 def shadow_alpha():
-    """POP_SHADOW_ALPHA from ui/table_screen.gd (the shadow's strength where it is whole); stops loudly if not found."""
-    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "table_screen.gd")
-    m = re.search(r"POP_SHADOW_ALPHA\s*:?=\s*([0-9.]+)", open(src, encoding="utf-8").read())
+    """POP_SHADOW_ALPHA from the table screen (the shadow's strength where it is whole); stops loudly if not found.
+    #46: the table screen is ui/table_screen.gd plus the ui/table/*.gd files it extends (the split), so all are read."""
+    ui = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui")
+    srcs = [os.path.join(ui, "table_screen.gd")] + sorted(glob.glob(os.path.join(ui, "table", "*.gd")))
+    text = "\n".join(open(s, encoding="utf-8").read() for s in srcs)
+    m = re.search(r"POP_SHADOW_ALPHA\s*:?=\s*([0-9.]+)", text)
     if not m:
-        sys.exit("pop_contrast: POP_SHADOW_ALPHA not found in ui/table_screen.gd; the outline's opacity cut needs it")
+        sys.exit("pop_contrast: POP_SHADOW_ALPHA not found in ui/table_screen.gd or ui/table/; the outline's opacity cut needs it")
     a = float(m.group(1))
     if not 0.0 < a < 0.95:
         sys.exit("pop_contrast: POP_SHADOW_ALPHA %.2f leaves no room between the shadow and the opaque outline" % a)
