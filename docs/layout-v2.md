@@ -9,7 +9,7 @@ The page splits into the board (the seats and the table) and the controls (the t
 
 ## Rules the frames keep
 - Every zone has a fixed frame for a given screen and player count (the window zone's height and so the table's depend on the player count, Ben 2026-12-05): no state moves anything (armed, results, Purgatory, loans, a die joining or leaving, the final round).
-- Taps 44 pt or more. The safe areas hold nothing but the background.
+- Taps 44 pt or more. The safe areas hold nothing but the background, except the side ones on an upright screen (only the folded Duo has one, 84 pt on the right): upright, every page uses the full width, centered (Ben's card "Widen every page (Recommended)", 2026-12-22). Its camera is in the top right corner, so what sits in the top row ends where that 84 pt starts: BACK on the Sin pick, How to play's page counter, the draw page's windows (`_top_right_in`; Ben's cards, 2026-12-22). There Menu is at the left margin on every page that has it (x 16 to 80; `lay.menu`, `lay.menu_left`), the round's plate and the final round's banner are centered on the page (`lay.round`), and a Sin's rules in a match start at the top with their title on Menu's line, the free height under Close (Ben's cards "Centered (Recommended)", "Yes, same line (Recommended)", "Build it (Recommended)", 2026-12-22).
 - Type: Cinzel Bold for titles, names, numbers, the bottom button and tokens; EB Garamond for sentences. Five sizes on a turn screen (five at most): 13 (labels, plates, tokens, die tags, the card), 16 (sentences: the hint, the strips; the ledger card's notes and its word TOTAL), 20 (the bottom button; the new total on its pill and Purgatory's "740, no score this turn", Stage 11d2; the ledger card's rows), 24 (the ledger card's total), 40 (PURGATORY, and the score on a tight table), 56 (the score on a roomy table; Stage 4, layout B, Ben 2026-12-05). Six sizes exist, never more than five on one screen: the ledger card (24) and PURGATORY (40) are not shown together (Purgatory has no ledger; Stage 8h deleted version A, which had one). Since Stage 11d2 the turn screen's felt has no 16 and no 24 of its own. No text under 13.0 points and no Garamond under 16.0, in real points at every size: font pixel sizes are rounded up, never down.
 - Boxes: no turn-screen state draws more than 33 rounded rectangles or painted pieces at 4 players (`TableScreen.BOX_LIMIT`; 26 until Stage 11d2b, then 27 (Ben's card "Raise to 27 (Rec.)": the total's pill took the nine-dice turn to 27), about 33 for the framed board of Stage 12g: the rival panels, the score bar, the round's plaque and the hint's strip) (dice, tokens, buttons, strips with a frame, filled plates, the table, the bar, the card). A painted kit piece counts as the one box it takes the place of (Stage 7b; `shape_counts` counts a control wearing a kit piece as a box, the leader's plate as a plate). A plain plate is words with no box, `shape_counts` counts no circles (the info mark's round coin on each window, Stage 11d2, was the last: it is gone since 0.38.0d part 8; the pot's dish went in Stage 12g, when POT moved into the score bar), and a ring on a die is the die's own outline, not a second box; a painted die is one die, ringed or not (`shape_counts`, Stage 8).
 - Corner sizes of what is still drawn flat: 4 (rival dice's outlines and rings, tags), 10 (table dice's outlines and rings, the pot), 18 (the table). A rolled die is its painted face, with the face's own corners (Stage 8). Tokens, buttons, strips, plates and cards are kit pieces and have the pieces' own shapes (below).
@@ -110,7 +110,7 @@ Behind the board (Stage 6b, Ben, 2026-12-05: "Candlelight only"; it replaces Sta
 
 The same candlelight is behind pass the phone, the win screen, How to play, the match log and Test notes (Stage 7b, Ben, 2026-12-06: "Yes (Rec.)"), with its pool on the page's subject: the player's window, the rule's card, the log's list, the notes card (`_page_bg`; `page_glow` is the light of the page filled last). Setup and a Sin's card have it too (Stage 7c, Ben, 2026-12-06: "Yes, both (Rec.)"): on setup the pool is on the player count, the two start buttons and the name fields, on a Sin's card it is on the card. The cards over the turn screen (the Menu, the confirm) have none.
 
-- The framed board (Stage 12g; it replaces the bullets below where they differ): the felt sits in the cards' pewter frame (`panel_pewter_rim`, its metal 9, 6 on a tight table). At its top, 12 in from the felt's inner edge, the score bar (`_score_bar`, `t_bar`; `inset_wood` in a muted rim, 90 tall, 66 on a tight table): three sections, POT 64 wide, THIS TURN the rest, TOTAL 98, with hairlines between; labels Cinzel Bold 13 in label ink, values Cinzel Bold (POT and TOTAL 20, THIS TURN the score's 56, 40 tight), each centered on its section by its ink. Before the roll the middle says POINTS and the total "–"; in Purgatory 0 and the total in danger red with no ›. After the roll the total has a › to its right in the space it leaves, and a tap anywhere on TOTAL (44 tall at least) opens the ledger card. No pot dish and no pill: a die to or from the pot forms or burns at the middle of POT's section, and the pot's number bumps and dips there. The band (`t_mid`) is between the bar and the dice: PURGATORY, FINAL ROUND, the Master (smaller there) and the band cards (Strike's, Deal's and Grasp's choices, Bite's tiles, the confirms), centered in it. Hubris's card and the target cards start under the bar (on a tight table at the bar's top). The dice row is centered across the felt, 32 from the sides and the bottom at least. The hint under the felt is a framed strip (12e option B: `inset_wood` in a muted rim, its words 10 in from each side, `HINT_PAD`). The seat row is 108 under the windows (rival panels, the Your turn ribbon); the round line is on a plaque.
+- The framed board (Stage 12g; it replaces the bullets below where they differ): the felt sits in the cards' pewter frame (`panel_pewter_rim`, its metal 9, 6 on a tight table). At its top, 12 in from the felt's inner edge, the score bar (`_score_bar`, `t_bar`; `inset_wood` in a muted rim, 90 tall, 66 on a tight table): three sections, POT and TOTAL 80 wide each, THIS TURN the rest and so centered on the table (Ben, 2026-12-22: "Center it (Recommended)"), with hairlines between; labels Cinzel Bold 13 in label ink, values Cinzel Bold (POT and TOTAL 20, THIS TURN the score's 56, 40 tight), each centered on its section by its ink. Before the roll the middle says POINTS and the total "–"; in Purgatory 0 and the total in danger red with no ›. After the roll the total has a › to its right in the space it leaves, and a tap anywhere on TOTAL (44 tall at least) opens the ledger card. No pot dish and no pill: a die to or from the pot forms or burns at the middle of POT's section, and the pot's number bumps and dips there. The band (`t_mid`) is between the bar and the dice: PURGATORY, FINAL ROUND, the Master (smaller there) and the band cards (Strike's, Deal's and Grasp's choices, Bite's tiles, the confirms), centered in it. Hubris's card and the target cards start under the bar (on a tight table at the bar's top). The dice row is centered across the felt, 32 from the sides and the bottom at least. The hint under the felt is a framed strip (12e option B: `inset_wood` in a muted rim, its words 10 in from each side, `HINT_PAD`). The seat row is 108 under the windows (rival panels, the Your turn ribbon); the round line is on a plaque.
 - The room (Stage 11d2b; Ben, after 11d2: "do you not feel that this is far too cramped?"; the figures in `build/main_screen/MAIN_SCREEN_STAGES.md`, "After 11d2"; they replace 11d2's 16 inset on a roomy table): fixed figures, minimums, measured on the drawn ink of the iPhone and the iPhone Max at 2, 3 and 4 players, before the roll, after it, with nine dice and in Purgatory (`tests/stage11d2b_room_test.gd`, which fails under any of them). 32 from the felt's inner edge (the rim's inner edge) to the big number's ink, left and top; 16 from the foot of its ink to the top of the total's pill (in Purgatory, to the line's ink); POT's ring 32 in from the top and the right, its middle level with the number's; the dice 32 from the left and the bottom (a die's soft shadow below it is not its ink). `ROOM_PT`, `ROOM_PILL_GAP`, `_room_frames`. The pot keeps its 56, so the number's ink starts (56 - its height) / 2 under the 32 (38.7 for the 56 number, 45 for the 40): its middle is the pot's. The number's ink box is the box of every digit and sign from the glyphs' outlines (`_number_ink`), and its left edge is the first glyph's ink (`_ink_left`), so any number starts on the figure; each figure keeps two device pixels clear for antialiasing. Where a table is short, in Ben's order: the dice shrink (five always in one row), then the number drops to 40 (`DIE_FLOOR`, 40): the die is the largest that keeps PURGATORY 8 clear of the Purgatory line and of the dice (`PURG_GAP_PT`; Ben's figure since his card after 11d2b) and a choice card clear of them. Since Stage 11d3 the windows give a 2- or 3-player table the height the 4-player board needs (`_room_need`, the same sums solved for the table's height), so on the iPhones the number is 56 and the dice 49 at 2, 3 and 4 players (the test checks it); until then the 2- and 3-player table was 245.5 and the number 40, the dice 31 (iPhone) or 32 (iPhone Max). PURGATORY's capitals and the Purgatory line are placed by their ink from the glyphs' outlines (`_purg_cap_ink`, `_purg_line_ink`; Stage 11d3, the hand-measured `PURG_CAP_INK` and `PURG_LINE_INK` left 7.3 where 8 was meant and are only the fallback), PURGATORY 8 clear of both plus two device pixels for antialiasing (Ben's card after 11d2b). The tight table (the SE) keeps 11d2's 4 inset (`INSET_TIGHT_PT`, `_tight_frames`). Even spacing (Stage 11g, Ben's card after 11f, "Even spacing (Rec.)"): the height a roomy table has past `_room_need` (the pieces at full size and every figure above) is shared in thirds: a third above the number and POT (on top of their 32), a third between the pill's row and the dice (on top of the least that gap may be, `_room_mid_need`: PURGATORY 8 clear of its line and the dice, or a choice card clear of the dice), a third below the dice (on top of their 32). The sizes stay (number 56, dice 49, POT 56); PURGATORY, a choice card and the Master's place follow the pieces. `lay.room_third`. On the iPhone the spare is 27 at 2 and 3 players and 28.3 at 4 (thirds of 9 and 9.4), on the Max 27 and 37.6 (9 and 12.5); `tests/stage11d2b_room_test.gd` checks each third within 1 pt, the top and bottom on the drawn pixels.
 - Roomy (a table 229.5 or taller, `ROOMY_MIN`; the window zone makes it 245.5 or taller in portrait): the cleaner board (Stage 11d2; Ben's cards "Big number, total, pot, dice (Rec.)", "Left (Rec.)", "Small pewter pill (Rec.)", "Points alone (Rec.)"; mock `build/main_screen/stage11c/mockups/`). At the left, the big number (Cinzel Bold 56 in a 60 row, warm bone): your points before the roll (nothing under it: the points alone), the turn's total change after it (+90 after the roll, +160 after Feast, +40 after a die bought; Stage 11a), 0 in Purgatory; its ink as The room says. 16 under its ink (`ROOM_PILL_GAP`), the total's row (`t_from`, 30 tall, `TOTAL_ROW`): after the roll the new total and a chevron ("830 ›", Garamond 20 bone, `TOTAL_TAP`) centered on a small pewter pill (`pill_pewter`, as wide as its words plus 12 each side, `TOTAL_PAD`), which shows that a tap opens the ledger card; in Purgatory "740, no score this turn" (Garamond 20, red) in its place, with no pill. No name line (the lit window and the strip's "Your turn" say whose turn it is) and no ledger on the felt (it is the ledger card). The pot at the top right (a round dish, 56), 32 in from the top and the right, its middle level with the number's, 16 clear of the number's row (`BLOCK_POT_GAP`). The band (44) is the pill's place (Stage 11d2b): a choice card takes it and the pill is hidden while the card is up; it stays at least 4 above the dice (`BAND_DICE_GAP`). The dice along the bottom, 32 from the left and the bottom (see Dice; a row of six or more smaller dice keeps the row's foot).
 - Tight (under 230, the SE only, a size not designed for): the score (40, 120 wide), its digits' top on the inset, with the total's row beside it (the pill or Purgatory's line, centered on the score's row); the pot 48, its top on the same line as the score's digits; the band 2 under the pot; the dice 48 or larger.
@@ -203,9 +203,9 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | tokens | 16, 693.9, 361 x 56 |
 | bottom button | 16, 757.9, 361 x 52 |
 | table: score bar | 37, 354, 319 x 90 |
-| table: bar, POT | 37, 354, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 378, 157 x 60 |
-| table: bar, TOTAL | 258, 354, 98 x 90 |
+| table: bar, POT | 37, 354, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 378, 159 x 60 |
+| table: bar, TOTAL | 276, 354, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 464.4, 311 x 44 |
 | table: dice (die 49) | 57.7, 528.8, 277.5 x 49 |
 
@@ -225,9 +225,9 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | tokens | 16, 693.9, 361 x 56 |
 | bottom button | 16, 757.9, 361 x 52 |
 | table: score bar | 37, 354, 319 x 90 |
-| table: bar, POT | 37, 354, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 378, 157 x 60 |
-| table: bar, TOTAL | 258, 354, 98 x 90 |
+| table: bar, POT | 37, 354, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 378, 159 x 60 |
+| table: bar, TOTAL | 276, 354, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 464.4, 311 x 44 |
 | table: dice (die 49) | 57.7, 528.8, 277.5 x 49 |
 
@@ -248,9 +248,9 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | tokens | 16, 693.9, 361 x 56 |
 | bottom button | 16, 757.9, 361 x 52 |
 | table: score bar | 37, 354, 319 x 90 |
-| table: bar, POT | 37, 354, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 378, 157 x 60 |
-| table: bar, TOTAL | 258, 354, 98 x 90 |
+| table: bar, POT | 37, 354, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 378, 159 x 60 |
+| table: bar, TOTAL | 276, 354, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 464.4, 311 x 44 |
 | table: dice (die 49) | 57.7, 528.8, 277.5 x 49 |
 
@@ -276,9 +276,9 @@ Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real point
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
 | table: score bar | 26, 310, 323 x 66 |
-| table: bar, POT | 26, 310, 64 x 66 |
-| table: bar, THIS TURN (number) | 90, 330, 161 x 44 |
-| table: bar, TOTAL | 251, 310, 98 x 66 |
+| table: bar, POT | 26, 310, 80 x 66 |
+| table: bar, THIS TURN (number) | 106, 330, 163 x 44 |
+| table: bar, TOTAL | 269, 310, 80 x 66 |
 | table: band (card, PURGATORY) | 26, 380, 323 x 44 |
 | table: dice (die 45) | 26, 428, 323 x 45 |
 
@@ -298,9 +298,9 @@ Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real point
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
 | table: score bar | 26, 310, 323 x 66 |
-| table: bar, POT | 26, 310, 64 x 66 |
-| table: bar, THIS TURN (number) | 90, 330, 161 x 44 |
-| table: bar, TOTAL | 251, 310, 98 x 66 |
+| table: bar, POT | 26, 310, 80 x 66 |
+| table: bar, THIS TURN (number) | 106, 330, 163 x 44 |
+| table: bar, TOTAL | 269, 310, 80 x 66 |
 | table: band (card, PURGATORY) | 26, 380, 323 x 44 |
 | table: dice (die 45) | 26, 428, 323 x 45 |
 
@@ -321,9 +321,9 @@ Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real point
 | tokens | 16, 551, 343 x 52 |
 | bottom button | 16, 611, 343 x 48 |
 | table: score bar | 26, 306.2, 323 x 66 |
-| table: bar, POT | 26, 306.2, 64 x 66 |
-| table: bar, THIS TURN (number) | 90, 326.2, 161 x 44 |
-| table: bar, TOTAL | 251, 306.2, 98 x 66 |
+| table: bar, POT | 26, 306.2, 80 x 66 |
+| table: bar, THIS TURN (number) | 106, 326.2, 163 x 44 |
+| table: bar, TOTAL | 269, 306.2, 80 x 66 |
 | table: band (card, PURGATORY) | 26, 376.6, 323 x 44 |
 | table: dice (die 48) | 26, 425, 323 x 48 |
 
@@ -349,9 +349,9 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | tokens | 16, 699.7, 361 x 56 |
 | bottom button | 16, 763.7, 361 x 52 |
 | table: score bar | 37, 357.9, 319 x 90 |
-| table: bar, POT | 37, 357.9, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 381.9, 157 x 60 |
-| table: bar, TOTAL | 258, 357.9, 98 x 90 |
+| table: bar, POT | 37, 357.9, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 381.9, 159 x 60 |
+| table: bar, TOTAL | 276, 357.9, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 468.9, 311 x 44 |
 | table: dice (die 49) | 57.7, 534, 277.5 x 49 |
 
@@ -371,9 +371,9 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | tokens | 16, 699.7, 361 x 56 |
 | bottom button | 16, 763.7, 361 x 52 |
 | table: score bar | 37, 357.9, 319 x 90 |
-| table: bar, POT | 37, 357.9, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 381.9, 157 x 60 |
-| table: bar, TOTAL | 258, 357.9, 98 x 90 |
+| table: bar, POT | 37, 357.9, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 381.9, 159 x 60 |
+| table: bar, TOTAL | 276, 357.9, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 468.9, 311 x 44 |
 | table: dice (die 49) | 57.7, 534, 277.5 x 49 |
 
@@ -394,9 +394,9 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | tokens | 16, 699.7, 361 x 56 |
 | bottom button | 16, 763.7, 361 x 52 |
 | table: score bar | 37, 357.9, 319 x 90 |
-| table: bar, POT | 37, 357.9, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 381.9, 157 x 60 |
-| table: bar, TOTAL | 258, 357.9, 98 x 90 |
+| table: bar, POT | 37, 357.9, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 381.9, 159 x 60 |
+| table: bar, TOTAL | 276, 357.9, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 468.9, 311 x 44 |
 | table: dice (die 49) | 57.7, 534, 277.5 x 49 |
 
@@ -422,9 +422,9 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
 | table: score bar | 37, 355.6, 319 x 90 |
-| table: bar, POT | 37, 355.6, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 379.6, 157 x 60 |
-| table: bar, TOTAL | 258, 355.6, 98 x 90 |
+| table: bar, POT | 37, 355.6, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 379.6, 159 x 60 |
+| table: bar, TOTAL | 276, 355.6, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 466.6, 311 x 44 |
 | table: dice (die 49) | 57.7, 531.5, 277.5 x 49 |
 
@@ -444,9 +444,9 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
 | table: score bar | 37, 355.6, 319 x 90 |
-| table: bar, POT | 37, 355.6, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 379.6, 157 x 60 |
-| table: bar, TOTAL | 258, 355.6, 98 x 90 |
+| table: bar, POT | 37, 355.6, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 379.6, 159 x 60 |
+| table: bar, TOTAL | 276, 355.6, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 466.6, 311 x 44 |
 | table: dice (die 49) | 57.7, 531.5, 277.5 x 49 |
 
@@ -467,9 +467,9 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | tokens | 16, 697.2, 361 x 56 |
 | bottom button | 16, 761.2, 361 x 52 |
 | table: score bar | 37, 355.6, 319 x 90 |
-| table: bar, POT | 37, 355.6, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 379.6, 157 x 60 |
-| table: bar, TOTAL | 258, 355.6, 98 x 90 |
+| table: bar, POT | 37, 355.6, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 379.6, 159 x 60 |
+| table: bar, TOTAL | 276, 355.6, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 466.6, 311 x 44 |
 | table: dice (die 49) | 57.7, 531.5, 277.5 x 49 |
 
@@ -495,9 +495,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real poin
 | tokens | 63.2, 713.3, 430 x 56 |
 | bottom button | 63.2, 777.3, 430 x 52 |
 | table: score bar | 37, 348.2, 482.3 x 90 |
-| table: bar, POT | 37, 348.2, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 372.2, 320.3 x 60 |
-| table: bar, TOTAL | 421.3, 348.2, 98 x 90 |
+| table: bar, POT | 37, 348.2, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 372.2, 322.3 x 60 |
+| table: bar, TOTAL | 439.3, 348.2, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 459.2, 474.3 x 44 |
 | table: dice (die 72) | 58, 524.3, 440.3 x 72 |
 
@@ -517,9 +517,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real poin
 | tokens | 63.2, 713.3, 430 x 56 |
 | bottom button | 63.2, 777.3, 430 x 52 |
 | table: score bar | 37, 348.2, 482.3 x 90 |
-| table: bar, POT | 37, 348.2, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 372.2, 320.3 x 60 |
-| table: bar, TOTAL | 421.3, 348.2, 98 x 90 |
+| table: bar, POT | 37, 348.2, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 372.2, 322.3 x 60 |
+| table: bar, TOTAL | 439.3, 348.2, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 459.2, 474.3 x 44 |
 | table: dice (die 72) | 58, 524.3, 440.3 x 72 |
 
@@ -540,9 +540,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real poin
 | tokens | 63.2, 713.3, 430 x 56 |
 | bottom button | 63.2, 777.3, 430 x 52 |
 | table: score bar | 37, 348.2, 482.3 x 90 |
-| table: bar, POT | 37, 348.2, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 372.2, 320.3 x 60 |
-| table: bar, TOTAL | 421.3, 348.2, 98 x 90 |
+| table: bar, POT | 37, 348.2, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 372.2, 322.3 x 60 |
+| table: bar, TOTAL | 439.3, 348.2, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 459.2, 474.3 x 44 |
 | table: dice (die 72) | 58, 524.3, 440.3 x 72 |
 
@@ -568,9 +568,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
 | table: score bar | 37, 350.4, 565 x 90 |
-| table: bar, POT | 37, 350.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 374.4, 403 x 60 |
-| table: bar, TOTAL | 504, 350.4, 98 x 90 |
+| table: bar, POT | 37, 350.4, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 374.4, 405 x 60 |
+| table: bar, TOTAL | 522, 350.4, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 461.4, 557 x 44 |
 | table: dice (die 72) | 58.2, 526.4, 522.6 x 72 |
 
@@ -590,9 +590,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
 | table: score bar | 37, 350.4, 565 x 90 |
-| table: bar, POT | 37, 350.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 374.4, 403 x 60 |
-| table: bar, TOTAL | 504, 350.4, 98 x 90 |
+| table: bar, POT | 37, 350.4, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 374.4, 405 x 60 |
+| table: bar, TOTAL | 522, 350.4, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 461.4, 557 x 44 |
 | table: dice (die 72) | 58.2, 526.4, 522.6 x 72 |
 
@@ -613,9 +613,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | tokens | 104.5, 715.6, 430 x 56 |
 | bottom button | 104.5, 779.6, 430 x 52 |
 | table: score bar | 37, 350.4, 565 x 90 |
-| table: bar, POT | 37, 350.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 374.4, 403 x 60 |
-| table: bar, TOTAL | 504, 350.4, 98 x 90 |
+| table: bar, POT | 37, 350.4, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 374.4, 405 x 60 |
+| table: bar, TOTAL | 522, 350.4, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 461.4, 557 x 44 |
 | table: dice (die 72) | 58.2, 526.4, 522.6 x 72 |
 
@@ -641,9 +641,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
 | table: score bar | 37, 346.4, 494 x 90 |
-| table: bar, POT | 37, 346.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 370.4, 332 x 60 |
-| table: bar, TOTAL | 433, 346.4, 98 x 90 |
+| table: bar, POT | 37, 346.4, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 370.4, 334 x 60 |
+| table: bar, TOTAL | 451, 346.4, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 457.4, 486 x 44 |
 | table: dice (die 72) | 58.1, 522.4, 451.9 x 72 |
 
@@ -663,9 +663,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
 | table: score bar | 37, 346.4, 494 x 90 |
-| table: bar, POT | 37, 346.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 370.4, 332 x 60 |
-| table: bar, TOTAL | 433, 346.4, 98 x 90 |
+| table: bar, POT | 37, 346.4, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 370.4, 334 x 60 |
+| table: bar, TOTAL | 451, 346.4, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 457.4, 486 x 44 |
 | table: dice (die 72) | 58.1, 522.4, 451.9 x 72 |
 
@@ -686,9 +686,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | tokens | 69, 711.5, 430 x 56 |
 | bottom button | 69, 775.5, 430 x 52 |
 | table: score bar | 37, 346.4, 494 x 90 |
-| table: bar, POT | 37, 346.4, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 370.4, 332 x 60 |
-| table: bar, TOTAL | 433, 346.4, 98 x 90 |
+| table: bar, POT | 37, 346.4, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 370.4, 334 x 60 |
+| table: bar, TOTAL | 451, 346.4, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 457.4, 486 x 44 |
 | table: dice (die 72) | 58.1, 522.4, 451.9 x 72 |
 
@@ -714,9 +714,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | tokens | 16, 742.4, 361 x 56 |
 | bottom button | 16, 806.4, 361 x 52 |
 | table: score bar | 37, 365.5, 319 x 90 |
-| table: bar, POT | 37, 365.5, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 389.5, 157 x 60 |
-| table: bar, TOTAL | 258, 365.5, 98 x 90 |
+| table: bar, POT | 37, 365.5, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 389.5, 159 x 60 |
+| table: bar, TOTAL | 276, 365.5, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 488.3, 311 x 44 |
 | table: dice (die 49) | 57.7, 565, 277.5 x 49 |
 
@@ -736,9 +736,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | tokens | 16, 742.4, 361 x 56 |
 | bottom button | 16, 806.4, 361 x 52 |
 | table: score bar | 37, 363, 319 x 90 |
-| table: bar, POT | 37, 363, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 387, 157 x 60 |
-| table: bar, TOTAL | 258, 363, 98 x 90 |
+| table: bar, POT | 37, 363, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 387, 159 x 60 |
+| table: bar, TOTAL | 276, 363, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 486.5, 311 x 44 |
 | table: dice (die 49) | 57.7, 564.1, 277.5 x 49 |
 
@@ -759,9 +759,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | tokens | 16, 742.4, 361 x 56 |
 | bottom button | 16, 806.4, 361 x 52 |
 | table: score bar | 37, 323.6, 319 x 90 |
-| table: bar, POT | 37, 323.6, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 347.6, 157 x 60 |
-| table: bar, TOTAL | 258, 323.6, 98 x 90 |
+| table: bar, POT | 37, 323.6, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 347.6, 159 x 60 |
+| table: bar, TOTAL | 276, 323.6, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 456.3, 311 x 44 |
 | table: dice (die 49) | 57.7, 543.1, 277.5 x 49 |
 
@@ -787,9 +787,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | tokens | 16, 1014.1, 346 x 56 |
 | bottom button | 16, 1078.2, 346 x 52 |
 | table: score bar | 37, 369, 304 x 90 |
-| table: bar, POT | 37, 369, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 393, 142 x 60 |
-| table: bar, TOTAL | 243, 369, 98 x 90 |
+| table: bar, POT | 37, 369, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 393, 144 x 60 |
+| table: bar, TOTAL | 261, 369, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 502.8, 296 x 44 |
 | table: dice (die 46) | 57.7, 590.5, 262.6 x 46 |
 
@@ -809,9 +809,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | tokens | 16, 1014.1, 346 x 56 |
 | bottom button | 16, 1078.2, 346 x 52 |
 | table: score bar | 37, 360, 304 x 90 |
-| table: bar, POT | 37, 360, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 384, 142 x 60 |
-| table: bar, TOTAL | 243, 360, 98 x 90 |
+| table: bar, POT | 37, 360, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 384, 144 x 60 |
+| table: bar, TOTAL | 261, 360, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 493.8, 296 x 44 |
 | table: dice (die 46) | 57.7, 581.6, 262.6 x 46 |
 
@@ -832,9 +832,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | tokens | 16, 1014.1, 346 x 56 |
 | bottom button | 16, 1078.2, 346 x 52 |
 | table: score bar | 37, 322.2, 304 x 90 |
-| table: bar, POT | 37, 322.2, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 346.2, 142 x 60 |
-| table: bar, TOTAL | 243, 322.2, 98 x 90 |
+| table: bar, POT | 37, 322.2, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 346.2, 144 x 60 |
+| table: bar, TOTAL | 261, 322.2, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 456, 296 x 44 |
 | table: dice (die 46) | 57.7, 543.7, 262.6 x 46 |
 
@@ -847,7 +847,7 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 
 ### iPhone Duo, folded (outer screen), 466 x 678 (`duo_folded`)
 
-Out of date: these frames came from the old faked insets below; the test size now uses Ben's readings (0 top, 34 bottom, 0 left, 84 right). They are redone after the layout steps.
+Out of date: these frames came from the old faked insets below; the test size now uses Ben's readings (0 top, 34 bottom, 0 left, 84 right), and upright the 84 on the right is used, not kept clear (table 16 to 450; the outer player panels meet its edges at 2, 3 and 4 players: on a short, wide screen a panel fills its column); Menu is at the left margin and the round's plate centered, clear of the camera (the Top bar row below is the old one), and the dice sit 30 above the hint so a tag under one shows whole (the windows gave the height, `DIE_TAG_UNDER`). Of the rows below only the score bar's sections have been changed since. They are redone after the layout steps.
 
 Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real points a layout point, so the layout is 466 x 678 points; portrait.
 
@@ -862,9 +862,9 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 | tokens | 16, 561.9, 350 x 52 |
 | bottom button | 16, 621.9, 350 x 48 |
 | table: score bar | 26, 302, 330 x 66 |
-| table: bar, POT | 26, 302, 64 x 66 |
-| table: bar, THIS TURN (number) | 90, 322, 168 x 44 |
-| table: bar, TOTAL | 258, 302, 98 x 66 |
+| table: bar, POT | 26, 302, 80 x 66 |
+| table: bar, THIS TURN (number) | 106, 322, 170 x 44 |
+| table: bar, TOTAL | 276, 302, 80 x 66 |
 | table: band (card, PURGATORY) | 26, 374.4, 330 x 44 |
 | table: dice (die 59) | 26, 424.9, 330 x 59 |
 
@@ -884,9 +884,9 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 | tokens | 16, 561.9, 350 x 52 |
 | bottom button | 16, 621.9, 350 x 48 |
 | table: score bar | 26, 302, 330 x 66 |
-| table: bar, POT | 26, 302, 64 x 66 |
-| table: bar, THIS TURN (number) | 90, 322, 168 x 44 |
-| table: bar, TOTAL | 258, 302, 98 x 66 |
+| table: bar, POT | 26, 302, 80 x 66 |
+| table: bar, THIS TURN (number) | 106, 322, 170 x 44 |
+| table: bar, TOTAL | 276, 302, 80 x 66 |
 | table: band (card, PURGATORY) | 26, 374.4, 330 x 44 |
 | table: dice (die 59) | 26, 424.9, 330 x 59 |
 
@@ -907,9 +907,9 @@ Insets used: 0 top, 0 bottom, 0 left, 84 right (points). Scale: 1.000 real point
 | tokens | 16, 561.9, 350 x 52 |
 | bottom button | 16, 621.9, 350 x 48 |
 | table: score bar | 26, 288.5, 330 x 66 |
-| table: bar, POT | 26, 288.5, 64 x 66 |
-| table: bar, THIS TURN (number) | 90, 308.5, 168 x 44 |
-| table: bar, TOTAL | 258, 288.5, 98 x 66 |
+| table: bar, POT | 26, 288.5, 80 x 66 |
+| table: bar, THIS TURN (number) | 106, 308.5, 170 x 44 |
+| table: bar, TOTAL | 276, 288.5, 80 x 66 |
 | table: band (card, PURGATORY) | 26, 367.7, 330 x 44 |
 | table: dice (die 59) | 26, 424.9, 330 x 59 |
 
@@ -937,9 +937,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
 | table: score bar | 37, 345, 525.5 x 90 |
-| table: bar, POT | 37, 345, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 369, 363.5 x 60 |
-| table: bar, TOTAL | 464.5, 345, 98 x 90 |
+| table: bar, POT | 37, 345, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 369, 365.5 x 60 |
+| table: bar, TOTAL | 482.5, 345, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 456, 517.5 x 44 |
 | table: dice (die 72) | 58.1, 521, 483.2 x 72 |
 
@@ -959,9 +959,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
 | table: score bar | 37, 345, 525.5 x 90 |
-| table: bar, POT | 37, 345, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 369, 363.5 x 60 |
-| table: bar, TOTAL | 464.5, 345, 98 x 90 |
+| table: bar, POT | 37, 345, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 369, 365.5 x 60 |
+| table: bar, TOTAL | 482.5, 345, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 456, 517.5 x 44 |
 | table: dice (die 72) | 58.1, 521, 483.2 x 72 |
 
@@ -982,9 +982,9 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 | tokens | 84.7, 710.1, 430 x 56 |
 | bottom button | 84.7, 774.1, 430 x 52 |
 | table: score bar | 37, 345, 525.5 x 90 |
-| table: bar, POT | 37, 345, 64 x 90 |
-| table: bar, THIS TURN (number) | 101, 369, 363.5 x 60 |
-| table: bar, TOTAL | 464.5, 345, 98 x 90 |
+| table: bar, POT | 37, 345, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 369, 365.5 x 60 |
+| table: bar, TOTAL | 482.5, 345, 80 x 90 |
 | table: band (card, PURGATORY) | 41, 456, 517.5 x 44 |
 | table: dice (die 72) | 58.1, 521, 483.2 x 72 |
 

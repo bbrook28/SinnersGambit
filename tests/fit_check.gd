@@ -5,7 +5,8 @@
 ##     the safe area (layout_problems says "off screen" for outside the safe area), no words cut off, nothing clipped by
 ##     its box, buttons 44 pt or more each way, text 13 pt or more, sentences 16 pt or more, at most 5 sizes, one plate form
 ##     (type_problems);
-##   - one new rule: no picture drawn with unequal width and height scale (stretch_problems below).
+##   - one new rule: no picture drawn with unequal width and height scale (stretch_problems below);
+##   - #66: nothing in the folded Duo's camera corner, no die's tag under the hint (table_base.gd corner_problems, tag_problems).
 ## A report only for now (Ben's card, 2026-12-21, "tests/fit_check.gd (Recommended)"): the name keeps it out of
 ## tests/run_all.sh, which runs tests/*_test.gd; plan step 6 renames it to fit_test.gd when it is all green.
 ## Exit 1 when anything is listed. The list: build/fit/fit_report.txt (build/ is git-ignored).
@@ -271,7 +272,9 @@ func look(name: String) -> void:
 	await frames()
 	screens[dev] += 1
 	looked[dev].append(name)
-	var p: Array = layout_problems() + _inside_bleeds() + _type_problems_shown() + stretch_problems()
+	var p: Array = layout_problems() + _inside_bleeds() + _type_problems_shown() + stretch_problems() + corner_problems(dev)
+	if turn_look:   # the hint is on show there
+		p += tag_problems()
 	if turn_look and not h.v2_on:
 		p.append("not the v2 turn screen")
 	if not p.is_empty():

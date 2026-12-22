@@ -223,6 +223,8 @@ func _frames() -> Dictionary:
 	var sy: float
 	var win: float
 	var seats_h: float
+	f.short_wide = not land and tight and pts.y < 1.7 * pts.x   # the folded Duo
+	f.tag_lift = 0.0   # how much higher the dice sit in a tight table, for the tags under them
 	if not land:
 		win = 118.0 if tight else 150.0
 		bw = ws - 32.0
@@ -248,6 +250,11 @@ func _frames() -> Dictionary:
 		if minf(t0 + (SEAT_UNDER_WIN - SEAT_UNDER), TABLE_MAX) >= ROOMY_MIN and t0 < room_need:
 			fit -= room_need - t0
 		win = maxf(100.0, fit)
+		if f.short_wide:
+			# room for a tag between the dice and the hint (Ben's card "Show tags in full (Recommended)", 2026-12-22): from the
+			# windows, as a short table's height is ("Shorter windows (Rec.)"); the table grows by it, the dice keep their size
+			f.tag_lift = maxf(0.0, DIE_TAG_UNDER - (RIM_TIGHT_PT + INSET_TIGHT_PT + 8.0))
+			win -= f.tag_lift
 		# the windows are settled (with the two rows' 129, SEAT_UNDER_WIN); the row under them is SEAT_UNDER, and the
 		# height that frees goes to the table
 		seats_h = win + SEAT_UNDER
@@ -257,7 +264,7 @@ func _frames() -> Dictionary:
 		var cw: float = minf(bw, CONTROLS_MAX)
 		var cx: float = 16.0 + (bw - cw) / 2.0
 		var y := y0
-		f.bar = Rect2(16, y, bw, 44)
+		f.bar = Rect2(16, y, ws - 16.0 - _top_right_in(), 44)
 		y += 52.0
 		f.seats = Rect2(16, y, bw, seats_h)
 		sy = y
@@ -284,12 +291,25 @@ func _frames() -> Dictionary:
 		f.bottom = Rect2(cx2, y1 - btn_h, ctl, btn_h)
 		f.tokens = Rect2(cx2, y1 - btn_h - 8.0 - tok, ctl, tok)
 		f.hint = Rect2(cx2, y1 - btn_h - 8.0 - tok - 8.0 - HINT_H, ctl, HINT_H)
+	# the top bar: Menu at its right end, the round (or FINAL ROUND) in the rest
+	f.menu_left = corner_r > 0.0
+	f.menu = Rect2(f.bar.end.x - MENU_W, f.bar.position.y, MENU_W, 44)
+	f.round = Rect2(f.bar.position, Vector2(f.bar.size.x - MENU_W - 8.0, 44))
+	if f.menu_left:
+		# a camera in the top right corner (the folded Duo): Menu at the left margin, the round centered on the page between
+		# the Menu and the camera's area (Ben, 2026-12-22: "Can we move it to the left side of the screen?"; his cards
+		# "Centered (Recommended)", "Build it (Recommended)")
+		var in_x: float = maxf(16.0 + MENU_W + 8.0, _top_right_in())
+		f.menu = Rect2(16, f.bar.position.y, MENU_W, 44)
+		f.round = Rect2(in_x, f.bar.position.y, ws - 2.0 * in_x, 44)
 	f.win = win
 	var n: int = s.seats.size()
 	var colw: float = (bw - (n - 1) * 8.0) / n
 	var ww: float = minf(colw, win * WINDOW_RATIO)
 	var wh: float = ww / WINDOW_RATIO
 	var sw: float = minf(colw, ww + 40.0)
+	if f.short_wide:
+		sw = colw   # short and wide (the folded Duo): the height caps the windows, so the panels fill their columns and the outer two meet the table's edges
 	f.cols = []
 	for i in n:
 		var c: float = bx + i * (colw + 8.0)
@@ -457,9 +477,10 @@ func _tight_frames(f: Dictionary, tw: float, th: float) -> void:
 	_bar_frames(f, bar, BAR_LABEL_TOP_TIGHT, BAR_VALUE_TIGHT)
 	# the dice: the largest that leaves the band its least and keeps five across, at most DIE_MAX
 	var across: float = floorf((iw - 4.0 * 8.0) / 5.0)
-	var room: float = th - pad - bar.end.y - (CARD_H + 2.0 * BAND_DICE_GAP)
+	var foot: float = th - pad - float(f.tag_lift)   # the dice's foot
+	var room: float = foot - bar.end.y - (CARD_H + 2.0 * BAND_DICE_GAP)
 	f.die = floorf(minf(minf(across, DIE_MAX), room))
-	f.t_dice = Rect2(pad, th - pad - f.die, iw, f.die)
+	f.t_dice = Rect2(pad, foot - f.die, iw, f.die)
 	_band_frames(f, tw, pad)
 	if f.die < 24.0:
 		push_error("layout: a tight table of %.1f leaves dice of %.0f under the score bar" % [th, f.die])
@@ -763,7 +784,7 @@ func _final_banner() -> void:
 			if fl == s.turn and not Rules.final_tied(s):
 				tail = "YOU LEAD" if not s.seats[fl].cpu else "%s LEADS" % seat_tag(fl).to_upper()
 			words = "FINAL ROUND · " + tail
-			if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x > px(lay.bar.size.x - 72 - 20):
+			if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x > px(lay.round.size.x - 20):
 				words = "FINAL · " + tail
 		final_shown = words
 	final_box.visible = words != ""
@@ -838,20 +859,21 @@ func _reveal_now(gen: int) -> void:
 	_cue_update()   # the roll has landed: what to tap next can be shown
 
 
-## The top bar: ROUND 4 · TO 1000, or FINAL ROUND · BEAT 1040 in its place; Menu on the right.
+## The top bar: ROUND 4 · TO 1000, or FINAL ROUND · BEAT 1040 in its place; Menu on the right (on the folded Duo on the left, the
+## round centered: _frames).
 func _top_bar(ui: Control) -> void:
-	var bar: Rect2 = lay.bar
+	var bar: Rect2 = lay.round
 	header = _cinzel_label("ROUND %d · TO %d" % [s.round_number, int(s.cfg.win)], 13, Kit.ink("label"), true)
 	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# Stage 12g (Ben's card after the board mockup, "Adopt, all four": "the round on a plaque"): the round line on the
 	# kit's wood in a thin rim, PLAQUE_PAD past its words each side, PLAQUE_H tall, centered in the bar's height
-	var pw: float = minf(_cinzel_w(header.text, 13) / pt_k + 2.0 * PLAQUE_PAD, bar.size.x - 72)
+	var pw: float = minf(_cinzel_w(header.text, 13) / pt_k + 2.0 * PLAQUE_PAD, bar.size.x)
 	round_plaque = Panel.new()
 	round_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.panel(round_plaque, "inset_wood", Vector2.ZERO, Kit.BONE.darkened(0.25), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 	round_plaque.set_meta("plaque", true)
-	var plr := Rect2(bar.position + Vector2(0, (bar.size.y - PLAQUE_H) / 2.0), Vector2(pw, PLAQUE_H))
+	var plr := Rect2(bar.position + Vector2((bar.size.x - pw) / 2.0 if lay.menu_left else 0.0, (bar.size.y - PLAQUE_H) / 2.0), Vector2(pw, PLAQUE_H))
 	_put(ui, round_plaque, plr)
 	_put(ui, header, plr)
 	var fl := Rules.final_leader(s)
@@ -863,12 +885,12 @@ func _top_bar(ui: Control) -> void:
 	Kit.gilt(final_label)   # FINAL ROUND · BEAT n: gold leaf
 	final_box.add_child(final_label)
 	_final_banner()
-	_put(ui, final_box, Rect2(bar.position + Vector2(0, 6), Vector2(bar.size.x - 72, bar.size.y - 12)))   # always in the tree (hidden when not the final round): nothing built is left over
+	_put(ui, final_box, Rect2(bar.position + Vector2(0, 6), Vector2(bar.size.x, bar.size.y - 12)))   # always in the tree (hidden when not the final round): nothing built is left over
 	help_btn = _outline_button("menu", "Menu", _on_menu)
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
 	help_btn.add_theme_font_override("font", cinzel_bold)
 	Kit.button(help_btn, "pill_pewter", 44.0 * pt_k)
-	_put(ui, help_btn, Rect2(Vector2(bar.end.x - 64, bar.position.y), Vector2(64, 44)))
+	_put(ui, help_btn, lay.menu)
 
 
 func _seat_v2(i: int, focus: int) -> Control:

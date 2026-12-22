@@ -576,6 +576,7 @@ var buttons: Control         # the page's buttons at the bottom
 var safe_l := 0.0              # the safe area's insets, in viewport units (_apply_safe): this whole screen sits inside them,
 var safe_t := 0.0              # ... and only the backgrounds and dimmers (bleeds) reach out under the status bar and home bar
 var safe_r := 0.0
+var corner_r := 0.0            # upright, the right inset the system reports though the pages use the full width: a camera is in the top right corner (_top_right_in)
 var safe_b := 0.0
 var safe_set := false          # the insets have been applied once (a screen with none is never moved)
 var bleeds: Array = []         # the fills that reach the screen's edges
@@ -724,6 +725,7 @@ var tight_fonts := {}   # [font, size, trims] -> the font with the empty line he
 const TAG_PAD_Y := 2.0
 
 
+const DIE_TAG_UNDER := 30.0  # points under a die a tag needs (GONE +n, a lender's), with a little air: on a short and wide screen the dice sit this far over the hint (_frames; tests/duo_test.gd)
 const LOAN_TAG_GAP := 3.0   # points between a borrowed die and its loan tag under it
 
 
@@ -812,8 +814,8 @@ const BAR_LABEL_H := 16.0
 const BAR_VALUE_H := 60.0         # the values' row under it (the number at 56 in it)
 const BAR_FOOT := 6.0             # under the values' row
 const BAR_H := BAR_LABEL_TOP + BAR_LABEL_H + BAR_VALUE_H + BAR_FOOT   # 90
-const BAR_POT_W := 64.0           # POT's section; TOTAL's is BAR_TOTAL_W; THIS TURN has the rest
-const BAR_TOTAL_W := 98.0
+const BAR_TOTAL_W := 80.0         # the widest total and its › need 72 (measured at every DEVICES size, 2026-12-22); at 80 a side the iPhones' THIS TURN fits a four-digit score at 56
+const BAR_POT_W := BAR_TOTAL_W    # POT's section, as wide as TOTAL's: THIS TURN, the rest, is centered on the table (Ben's card "Center it (Recommended)", 2026-12-22)
 const BAR_LABEL_PT := 13.0        # the labels, Cinzel Bold in label ink
 const BAR_SIDE_PT := 20.0         # POT's and TOTAL's values, Cinzel Bold
 const BAR_ARROW_GAP := 4.0        # the › at least this far from the total's ink and from the section's right edge
@@ -1119,6 +1121,7 @@ var win_master: Control   # the Master on the Draw screen (the tests read it)
 ## standing in the middle of a band art_h high, and the tied players' windows at its two sides on the band's foot (half
 ## of them, rounded up, on the left; more than one a side stack upward). He rises, laughs once and stays up, his eye
 ## sockets left lit; still or headless he is simply up, eyes lit.
+const DRAW_GLOW_PT := 3.0         # a tied window's glow past its frame (_Arch: 1.3 of its 2 pt edge)
 const DRAW_SCROLL_GAP_PT := 6.0   # the violin scroll's end to the right-hand tied window (the windows' own stacking gap)
 
 
@@ -1192,6 +1195,7 @@ var sin_sheet_fit := {}   # Stage 12j: the last Sin sheet's numbers, points: {"n
 const PICK_RULES_SHADE := 1.0   # Stage 12j: the Sin pick under its rules sheet (the sheet has no panel of its own now); 0.38.0d (D34): covered fully (0.94 let it show through)
 const SEAT_CARD_ART := 100.0   # Stage 12j: the seat card's portrait, points wide (the 12e mockup's)
 const SIN_ART_K := 0.62     # Stage 12j: the Sin sheet's portrait, its width as a share of the column (the 12e mockup's)
+const SIN_ART_ROOM := 0.52  # ... and at most this share of the height between the title and Close: on a short, wide screen (the folded Duo) the column's width alone made it so tall that the abilities ran off the foot
 const SIN_SHEET_CLOSE := 52.0   # ... its Close, the gold frame
 
 

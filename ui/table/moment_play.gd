@@ -316,7 +316,8 @@ func _awaken_card(fade: bool) -> void:
 	holder.add_child(pc)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.custom_minimum_size = Vector2((lay.table.size.x - 12.0 - 2.0 * Kit.PANEL_PAD.x) * pt_k, 0)
+	var inset: float = 0.0 if lay.get("short_wide", false) else 12.0   # the folded Duo's cards meet the table's edges
+	v.custom_minimum_size = Vector2((lay.table.size.x - inset - 2.0 * Kit.PANEL_PAD.x) * pt_k, 0)
 	v.add_theme_constant_override("separation", px(4))
 	pc.add_child(v)
 	var head := _cinzel_label("%s AWAKENS" % sin_name(s.turn).to_upper(), 20, Kit.ink("title"), true)

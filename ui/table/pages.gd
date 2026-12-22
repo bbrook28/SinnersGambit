@@ -7,6 +7,8 @@ extends "res://ui/table/master.gd"
 # the Sin pick, the log, the confirm, the Menu, Test notes and the title. Each is built again at
 # every redraw, in layout points, in one column at most 430 wide; buttons 52 tall (44 for small ones).
 
+const MENU_W := 64.0   # the Menu button in the top row, 44 tall (the turn page and the pass page)
+
 
 ## Stage 12f (Ben's decision for 12f: every card holds its own buttons; while a card is up everything under it dims and
 ## takes no tap, the Menu stays live, and a tap outside the card does nothing): the blocker, under the card on its layer.
@@ -281,7 +283,10 @@ func _pb_compact(parent: Control) -> VBoxContainer:
 	pc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER   # in the win page's column (D28): centered across
 	holder.add_child(pc)
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(minf(lay.w - 72.0, 360.0) * pt_k, 0)
+	var words_w: float = minf(lay.w - 72.0, 360.0)
+	if lay.get("short_wide", false):
+		words_w = (lay.table as Rect2).size.x - 2.0 * Kit.PANEL_PAD.x   # the folded Duo: the card's frame meets the table's edges, as its other cards' do
+	v.custom_minimum_size = Vector2(words_w * pt_k, 0)
 	v.add_theme_constant_override("separation", px(10))
 	if on_felt:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -316,7 +321,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	page = root
 	help_btn = _pb_button("menu", "Menu", _on_menu, "outline", 44)
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
-	_put(root, help_btn, Rect2(lay.w - 16.0 - 64.0, 6, 64, 44))   # 0.38.0d (D26): the table's Menu size (it was 72 wide)
+	_put(root, help_btn, Rect2(lay.menu.position, lay.menu.size) if lay.menu_left else Rect2(lay.w - 16.0 - MENU_W, 6, MENU_W, 44))   # 0.38.0d (D26): the table's Menu size (it was 72 wide)
 	# Stage 12j (Ben's cards after 12e, set A; the mockup is scratch/stage12e/mock.gd _mock_pass): PASS THE PHONE TO in
 	# gold leaf over a short gold rule, the big arched portrait in a gold edge with its glow, PLAYER n engraved in the
 	# seat's color, "Sin · n points", then up to three since-your-last-turn lines in a framed panel; centered in the
@@ -714,6 +719,11 @@ func _draw_master_row(pw: float, art_h: float) -> Control:
 	if row:
 		ww = minf(62.0, art_h * 0.3 * WINDOW_RATIO)
 	var wh: float = ww / WINDOW_RATIO
+	# both sides' windows in by the same, so the right one (its glow too) is clear of a camera in the corner
+	var side: float = (lay.w - pw) / 2.0
+	var inward: float = _top_right_in(side) - side
+	if inward > 0.0:
+		inward += DRAW_GLOW_PT
 	var bw: float = _MasterRise.BUST.get_width()
 	var bh: float = _MasterRise.BUST.get_height()
 	var m_h: float = art_h - (wh + DRAW_ROW_GAP_PT if row else 0.0)   # his height: over the row, or the band's
@@ -723,7 +733,7 @@ func _draw_master_row(pw: float, art_h: float) -> Control:
 		# He stays centered (the page's balance) and is only as wide as keeps the scroll's right end DRAW_SCROLL_GAP_PT
 		# left of the right-hand windows; with two or four tied it had run under the right window
 		var reach: float = _MasterRise.SCROLL.end.x / bw - 0.5   # the scroll's end from his middle, in his widths
-		mw = minf(mw, (pw / 2.0 - ww - DRAW_SCROLL_GAP_PT) / reach)
+		mw = minf(mw, (pw / 2.0 - inward - ww - DRAW_SCROLL_GAP_PT) / reach)
 	var mh: float = mw * bh / bw
 	var m: Control = _master_node("draw")
 	m.position = Vector2((pw - mw) / 2.0, m_h - mh) * pt_k
@@ -744,7 +754,7 @@ func _draw_master_row(pw: float, art_h: float) -> Control:
 		a.set_meta("draw_window", i)
 		var left: bool = k < left_n
 		var slot: int = k if left else k - left_n
-		var x: float = 0.0 if left else pw - ww
+		var x: float = inward if left else pw - ww - inward
 		var y: float = art_h - wh - slot * (wh + 6.0)
 		if row:
 			x = pw / 2.0 + (k - 1) * (ww + DRAW_ROW_GAP_PT * 2.0) - ww / 2.0
@@ -952,6 +962,13 @@ func _fill_rules() -> void:
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	rules_count = count
 	head.add_child(count)
+	var side: float = (lay.w - _pb_width()) / 2.0
+	var clear: float = _top_right_in(side) - side   # the column's right end to the camera's area
+	if clear > 0.0:
+		var gap := Control.new()
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gap.custom_minimum_size.x = maxf(0.0, px(clear) - px(8))   # the row's own separation is the rest
+		head.add_child(gap)
 	v.add_child(head)
 	var card := PanelContainer.new()
 	Kit.panel(card, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
@@ -1316,15 +1333,16 @@ func _fill_pick() -> void:
 	_put(pick_card, pips, Rect2(0, pips_y, W, 10))
 	# top: whose pick, Back on the frame (its ends kept, so the title has the width left of it)
 	var back_w := 124.0
+	var back_x: float = W - _top_right_in() - back_w
 	# Stage 13d2 (chat's call): one person at setup is "YOU" here (the setup table has no CPUs yet, so lone_human
 	# does not apply); two or more people keep the seat names
 	pick_title = _cinzel_label("YOU" if people == 1 else seat_name(picks.size()).to_upper(), 16, BONE, true)
 	pick_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pick_title.clip_text = true
-	_fit_name(pick_title, 16, (W - 16.0 - back_w - 8.0 - 16.0) * pt_k)
-	_put(pick_card, pick_title, Rect2(16, top, W - 16.0 - back_w - 8.0 - 16.0, 44))
+	_fit_name(pick_title, 16, (back_x - 8.0 - 16.0) * pt_k)
+	_put(pick_card, pick_title, Rect2(16, top, back_x - 8.0 - 16.0, 44))
 	pick_texts["PLAYER N (Cinzel Bold 16)"] = pick_title
-	pick_back_btn = _frame_button(pick_card, "pick_back", "BACK", _on_pick_back, Rect2(W - 16.0 - back_w, top, back_w, 44), true, "pill_pewter")
+	pick_back_btn = _frame_button(pick_card, "pick_back", "BACK", _on_pick_back, Rect2(back_x, top, back_w, 44), true, "pill_pewter")
 	pick_texts["Back (Cinzel Bold 18)"] = pick_back_btn.get_meta("label")
 	# Rules: the word, and the menu's rule and fleur under it
 	var rb := _pb_button("pick_rules", "", _on_pick_rules)
@@ -1515,7 +1533,9 @@ func sin_badge(key: String) -> String:
 ## Garamond 16); Close on the gold frame, fixed at the foot. Where the portrait and the panels do not fit between the two
 ## they scroll (the portrait and the type are never made smaller); sin_sheet_fit says which. Returns the column (the
 ## ScrollContainer's content) and the Close button.
-func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, close_key: String, close_then: Callable) -> Dictionary:
+## pin: 0 or more puts the sheet that far under r's top instead of centering it in its height (the title on the Menu's
+## line, where the Menu is on the left).
+func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, close_key: String, close_then: Callable, pin := -1.0) -> Dictionary:
 	var cw: float = r.size.x
 	var title := _centered(_pb_title(head.to_upper()))
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line: wrapped before it has a width, it took a word a line and its centered words fell behind the portrait
@@ -1535,8 +1555,9 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.custom_minimum_size = Vector2(cw * pt_k, 0)
 	sc.add_child(v)
-	var aw: float = cw * SIN_ART_K
+	var aw: float = minf(cw * SIN_ART_K, room * SIN_ART_ROOM * WINDOW_RATIO)
 	var ah: float = aw / WINDOW_RATIO
+	room -= maxf(0.0, pin)   # after the portrait's width: a pinned sheet's portrait keeps its size
 	var art_row := Control.new()
 	art_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_row.custom_minimum_size = Vector2(cw, ah + 4.0) * pt_k
@@ -1607,7 +1628,7 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	# 0.38.0d (D34): the sheet fits its words: the column takes what it needs (up to the room), Close follows 12 under it,
 	# and the whole sheet is centered in its height (it left about 150 pt empty above Close, a21 and b04)
 	var used: float = minf(need, room)
-	var shift: float = maxf(0.0, room - used) / 2.0
+	var shift: float = pin if pin >= 0.0 else maxf(0.0, room - used) / 2.0
 	var title_y: float = title.position.y
 	title.position.y = title_y + shift * pt_k
 	_put(parent, sc, Rect2(r.position.x, top + shift, cw, used))
@@ -1626,7 +1647,7 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 			return
 		var real: float = v.get_combined_minimum_size().y / pt_k
 		var u: float = minf(real, room)
-		var sh: float = maxf(0.0, room - u) / 2.0
+		var sh: float = pin if pin >= 0.0 else maxf(0.0, room - u) / 2.0
 		if is_instance_valid(title):
 			title.position.y = title_y + sh * pt_k
 		sc.custom_minimum_size.y = u * pt_k
@@ -1647,10 +1668,15 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 func _fill_sin_card() -> void:
 	var cw: float = _pb_width()
 	var r := Rect2((lay.w - cw) / 2.0, 6.0, cw, lay.h - 6.0 - 8.0)
-	var got := _sin_sheet(sin_card, r, str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", s.seats.size(), "close", _on_close)
+	# the Menu on the left (the folded Duo): the title on its line, centered on the page as the match log's is (Ben's card
+	# "Yes, same line (Recommended)", 2026-12-22), a long name's letters smaller so they end clear of it
+	var pin: float = lay.menu.get_center().y - 15.0 - r.position.y if lay.menu_left else -1.0
+	var got := _sin_sheet(sin_card, r, str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", s.seats.size(), "close", _on_close, pin)
+	if lay.menu_left:
+		_fit_name(got.title, 20, lay.round.size.x * pt_k)
 	close_btn = got.close
 	sin_title = got.title
 	sin_text = got.texts[-1] if not got.texts.is_empty() else null
 	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)") on the portrait
 	got.scroll.set_meta("subject", true)
-	_page_bg(sin_card, Rect2(r.position.x, r.position.y + 36.0, cw, float(sin_sheet_fit.art_h)))
+	_page_bg(sin_card, Rect2(r.position.x, r.position.y + 36.0 + maxf(0.0, pin), cw, float(sin_sheet_fit.art_h)))

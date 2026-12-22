@@ -812,7 +812,7 @@ func _card_on() -> void:
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * k, null, k)
-	var w_pt: float = size.x / k - 2.0 * CARD_SIDE_PT
+	var w_pt: float = t.size.x / k - 2.0 * CARD_SIDE_PT   # the table screen's width (inside the safe area), as _place_card's left edge
 	pc.custom_minimum_size.x = w_pt * k
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -205,8 +205,20 @@ func safe_insets() -> Array:
 
 ## The one place the safe area is applied: this screen (every page, card and overlay in it) is inset by it, and the
 ## fills in bleeds reach back out to the screen's edges. Again at every resize and rotation.
+## Upright, the side insets are not kept clear: every page uses the screen's full width, centered (Ben's card "Widen every
+## page (Recommended)", 2026-12-22). Of the supported sizes only the folded Duo has one upright (84 pt on the right), and
+## taps there reach the game (docs/RECEIPTS.md "#51"). Sideways they stay clear (a notch or an island is at the side).
+## The folded Duo's camera is in the top right corner of that strip: what sits in the top row stays left of the inset the
+## system reports (corner_r, _top_right_in; Ben, 2026-12-22: "It's only on the top right"). Godot 4.7 gives no camera rect
+## on iOS (DisplayServer.get_display_cutouts is Android only).
 func _apply_safe() -> void:
 	var ins := safe_insets()
+	var area := get_parent_area_size()
+	corner_r = 0.0
+	if area.y >= area.x:
+		corner_r = ins[2]
+		ins[0] = 0.0
+		ins[2] = 0.0
 	if not safe_set and ins == [0.0, 0.0, 0.0, 0.0]:
 		return   # nothing to keep clear: the screen stays exactly as it is laid out
 	if safe_set and ins == [safe_l, safe_t, safe_r, safe_b]:
@@ -228,6 +240,11 @@ func _apply_safe() -> void:
 		_set_bleed(n)
 	_room_sync()
 	_place_bars()
+
+
+## How far in from the right edge the top row ends, in layout points: the pages' margin, or clear of a camera in the corner.
+func _top_right_in(margin := 16.0) -> float:
+	return maxf(margin, corner_r / pt_k)
 
 
 ## A fill that reaches the screen's edges from inside the safe area.

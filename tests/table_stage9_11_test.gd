@@ -217,11 +217,12 @@ func test_stage10a() -> void:
 	check("10a readout: a real load is noted with its cost, a cached one is not (%d, then %d: %s)" % [first, PR.load_count, str(PR.loads)],
 		held != null and held2 == held and first == 1 and PR.load_count == 1 and str(PR.loads[0].what) == "probe" and float(PR.loads[0].ms) >= 0.0)
 	PR.clear_loads()
-	# Duo diagnostics (#49; Ben's card "Add it (Recommended)"): on the folded Duo stand-in the PAD line gives the applied
-	# right padding in screen pixels and points as the device list has it (84 pt, 3 px a point: "right 252 px = 84.0 pt")
+	# Duo diagnostics (#49; Ben's card "Add it (Recommended)"): the PAD line gives the applied right padding in screen
+	# pixels and points as the device list has it (84 pt, 3 px a point: "right 252 px = 84.0 pt"). On a sideways screen:
+	# upright the pages use the full width (Ben's card "Widen every page (Recommended)", 2026-12-22), checked at the end
 	TableScreen.fake_device = "duo_folded"
 	var dd: Dictionary = TableScreen.DEVICES["duo_folded"]
-	await screen([4, 5, 6], 1, false, ["wrath", "pride", "gluttony", "envy"], int(dd.h * 3.0), int(dd.w * 3.0))
+	await screen([4, 5, 6], 1, false, ["wrath", "pride", "gluttony", "envy"], int(dd.w * 3.0), int(dd.h * 3.0))
 	var pad_line: String = h.perf.words().split("\n")[6]
 	var pad_want := "right %d px = %s pt" % [roundi(float(dd.r) * 3.0), String.num(float(dd.r), 1)]
 	check("Duo diagnostics: the folded Duo's PAD line ends \"%s\" (%s)" % [pad_want, pad_line],
@@ -279,6 +280,13 @@ func test_stage10a() -> void:
 		and edge_line == "EDGE starts 2  taps 1  swipes out 1  nearest %d px" % want_near)
 	pr.set_on(false)
 	var off_hidden: bool = not pr.strip.visible
+	await screen([4, 5, 6], 1, false, ["wrath", "pride", "gluttony", "envy"], int(dd.h * 3.0), int(dd.w * 3.0))
+	h.perf.set_on(true)
+	await frames(2)
+	var up_line: String = h.perf.words().split("\n")[6]
+	check("Duo diagnostics: upright, the folded Duo keeps no right padding and shows no edge strip (%s)" % up_line,
+		h.safe_r == 0.0 and up_line.ends_with("right 0 px = 0.0 pt") and not h.perf.strip.visible)
+	h.perf.set_on(false)
 	var od: Dictionary = TableScreen.DEVICES["duo_open"]
 	TableScreen.fake_device = "duo_open"
 	await screen([4, 5, 6], 1, false, ["wrath", "pride", "gluttony", "envy"], int(od.h * 3.0), int(od.w * 3.0))

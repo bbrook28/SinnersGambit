@@ -626,6 +626,55 @@ func type_problems(root: Node = null) -> Array:
 	return bad
 
 
+const ArtPieces = preload("res://ui/table/pieces.gd")
+
+
+## The buttons, words and windows shown in the top right corner of an upright device with a right inset (the folded Duo:
+## its camera is there, and iOS reports the strip it is in): that inset wide, the top row (50 points) tall.
+func corner_problems(device: String) -> Array:
+	var d: Dictionary = TableScreen.DEVICES[device]
+	if d.w > d.h or d.r <= 0:
+		return []
+	var full := Rect2(h.global_position - Vector2(h.safe_l, h.safe_t), h.size + Vector2(h.safe_l + h.safe_r, h.safe_t + h.safe_b))
+	var k: float = full.size.x / float(d.w)
+	var corner := Rect2(full.end.x - d.r * k, full.position.y, d.r * k, 50.0 * k)
+	var out := []
+	for c in h.find_children("*", "Control", true, false):
+		if not c.is_visible_in_tree() or c.get_viewport() != h.get_viewport():
+			continue
+		var r := Rect2()
+		if c is Label:   # the words, not the label's box (a centered title's box is the page wide)
+			for i in c.get_total_character_count():
+				var b: Rect2 = c.get_character_bounds(i)
+				if b.has_area():
+					r = b if not r.has_area() else r.merge(b)
+			r = c.get_global_transform() * r
+		elif c is Button or c is ArtPieces._Arch:
+			r = c.get_global_rect()
+		if r.encloses(corner):
+			continue   # a tap area over the whole page (practice: tap to go on), not a thing in the corner
+		if r.has_area() and r.grow(-0.5).intersects(corner):
+			out.append("in the camera's corner: %s ‘%s’ %s in %s" % [c.get_class(), str(c.get("text")).left(20), str(r), str(corner)])
+	return out
+
+
+## The tags under dice (GONE +n, a lender's) that reach the hint's box: [problems]; tags_seen counts the tags looked at.
+var tags_seen := 0
+
+
+func tag_problems() -> Array:
+	var out := []
+	if not h.v2_on:
+		return out
+	var hint_top: float = h.global_position.y + h.lay.hint.position.y * h.pt_k
+	for c in h.find_children("*", "PanelContainer", true, false):
+		if c.has_meta("die_tag") and c.is_visible_in_tree():
+			tags_seen += 1
+			if c.get_global_rect().end.y > hint_top:
+				out.append("a die's tag runs %.1f pt under the hint" % ((c.get_global_rect().end.y - hint_top) / h.pt_k))
+	return out
+
+
 var v2_probs := {}
 
 
