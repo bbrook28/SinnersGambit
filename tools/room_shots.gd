@@ -593,7 +593,7 @@ func _clip(kind: String) -> void:
 			t += 1.9
 	plan.append([t, "down", "play"])
 	plan.append([t + 0.15, "tap_up", "play"])
-	var frames: int = int(round((t + 0.15 + (0.0 if reduce else Room.PUSH_S) + 1.5) * 60.0))
+	var frames: int = int(round((t + 0.15 + (0.0 if reduce else Room.RELEASE_S + Room.PUSH_S) + 1.5) * 60.0))
 	var notes: Array = []
 	var hooked := false
 	for i in frames:

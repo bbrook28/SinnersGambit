@@ -2012,15 +2012,15 @@ func test_room() -> void:
 	check("room: the glow switch turns HDR 2D and glow on for the room’s viewport only, and off again", glow_on and not room.vp.use_hdr_2d and room.env_node == null and not root.use_hdr_2d)
 	# Play: at once while nothing may move; with motion on, after the camera's push-in
 	tap("play")
-	check("room, nothing may move: Play opens Sin selection at once", not h.main_menu.visible and can_tap("deal") and room.push_at < 0.0)
+	check("room, nothing may move: Play opens Sin selection at once", not h.main_menu.visible and can_tap("deal") and room.conjure_at < 0.0)
 	h.main_menu.visible = true
 	h.animate = true
 	h.reduce_motion = false
 	h._refresh()
 	await create_timer(0.05).timeout
 	tap("play")
-	check("room, motion on: Play starts the push-in and the menu stays for it", h.main_menu.visible and room.push_at >= 0.0 and not can_tap("deal"))
-	await create_timer(Room.PUSH_S + 0.2).timeout
+	check("room, motion on: Play starts the Master's conjure and the menu stays for it", h.main_menu.visible and room.conjure_at >= 0.0 and not can_tap("deal"))
+	await create_timer(Room.RELEASE_S + Room.PUSH_S + 0.2).timeout
 	check("room: after the push-in the menu is gone, Sin selection is up, and the room is neither drawn nor moved", not h.main_menu.visible and can_tap("deal") and not room.active and not room.running and room.clock == 0.0
 		and room.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	h.animate = false
@@ -2186,7 +2186,7 @@ func test_press() -> void:
 	touch(centre("play"), false)
 	h.fed.disconnect(on_fed)
 	check("press, Reduce Motion on: a tap on Play asks for the press’s sound and 10 ms haptic, then at the release the throw’s 25 ms haptic and the roll’s sound, with no throw: the menu goes at once (%s)" % str(fed_seen),
-		held_room and fed_seen == [["press", 10, 0.0], ["", 25, 0.0], ["dice_roll", 0, 0.0]] and not h.main_menu.visible and room.push_at == -1.0 and h.menu_block == null)
+		held_room and fed_seen == [["press", 10, 0.0], ["", 25, 0.0], ["dice_roll", 0, 0.0]] and not h.main_menu.visible and room.conjure_at == -1.0 and room.push_at == -1.0 and h.menu_block == null)
 	h.reduce_motion = false
 	h.animate = false
 	h._refresh()
@@ -2194,6 +2194,7 @@ func test_press() -> void:
 
 
 func test_motion() -> void:
+	const MasterThrow = preload("res://ui/master_throw.gd")
 	var Room = preload("res://ui/room.gd")
 	TableScreen.fake_device = "iphone"   # 786 x 1704: the whole screen inside the test window, so a pushed touch reaches it
 	await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
@@ -2230,7 +2231,7 @@ func test_motion() -> void:
 	# no entrance is playing and what it brings up is all the way up (the candles' own levels go on flickering with the flames)
 	var settled := func() -> bool:
 		var now: Dictionary = room.enter_now()
-		return not room.entering() and now.flame == [1.0, 1.0] and now.lit == [1.0, 1.0] and now.master == 1.0 and now.ambient == 1.0 and now.pool == 1.0 and all_one.call(lights.call().slice(6)) and pool_on.call() == 0.0 and (room.push_at >= 0.0 or dice_hidden.call())   # the throw shows them
+		return not room.entering() and now.flame == [1.0, 1.0] and now.lit == [1.0, 1.0] and now.master == 1.0 and now.ambient == 1.0 and now.pool == 1.0 and all_one.call(lights.call().slice(6)) and pool_on.call() == 0.0 and dice_hidden.call()
 	check("motion, held (headless, as with Reduce Motion or still): the clock at zero, the entrance skipped and used up, every light level at its end (%s), no dice and no dice pool (#59; pool %.2f), the lettering there (%s), the flames their size, no shine, no sound asked for" % [str(lights.call()), pool_on.call(), str(lettering.call())],
 		room.hold and not room.running and room.clock == 0.0 and room.enter_at == -1.0 and not room.entering() and all_one.call(lights.call()) and all_one.call(lettering.call()) and pool_on.call() == 0.0 and dice_hidden.call()
 		and en.flame == [1.0, 1.0] and en.pool == 1.0 and room.nodes.candle_left_flame.scale == Vector2.ONE and room.nodes.candle_right_flame.scale == Vector2.ONE and room.table_pic.modulate == Color(1, 1, 1, 1)
@@ -2381,43 +2382,69 @@ func test_motion() -> void:
 	idle.append(absf(room.shine_pos() - 0.5) < 0.0001 and dice_at_rest() and cues.is_empty())
 	check("idle, from the entrance’s end (%.2f): 45 s looked at every 1/30 s, a touch half way: no dice and no dice pool on every frame (#59; %d frames showed them or moved them), no sound asked for (%s); the shine crosses PLAY every 5.5 s (%s)" % [e, moved, str(cues), str(idle)],
 		not idle.has(false) and idle.size() == 3 and Room.IDLE_S == 5.5)
-	# the throw: Play, with motion on
+	# the conjure and the throw: Play, with motion on (the dice plan's step 3; Ben's card "He conjures, then throws")
 	var thrown := []
 	var n0: int = h.fx_n
 	tap("play")
-	var t0: float = room.push_at
-	# #59: until step 3's conjure the throw is as before, the dice shown from Play's release (and the pool still off). The
-	# release only marks the throw's start; the room's next update (the same frame, before it is drawn) shows them
-	var shown_all := func() -> bool: return Room.DICE.all(func(d): return room.nodes[d[0]].visible)
+	var t0: float = room.conjure_at
+	var release: float = t0 + Room.RELEASE_S
+	var him: AtlasTexture = room.nodes.master.get_child(0).texture
+	# the picture is mixed by the shader: how far, and into which cell of the throw's file
+	var blend := func() -> float: return room.master_mat.get_shader_parameter("blend")
+	# where his palm is drawn, on the Master's own node (its sway, breath, rise and the camera at his depth), in the dice's rig
+	var palm := func(fr: int) -> Vector2:
+		var on_him: Vector2 = MasterThrow.HAND[fr] * Room.MASTER_PT / MasterThrow.FRAME_PX
+		return (room.rigs.dice_five.get_global_transform().affine_inverse() * room.nodes.master.get_global_transform()) * on_him
+	var dice_middle := func() -> Vector2:   # of the three, by the way they stand to each other
+		var g: Vector2 = room.dice_mid()
+		var c: Vector2 = Room.slot_of(room.table, "dice_five").rect.get_center()
+		return die_drawn("dice_five") - (c - g) * room.dice_pics.dice_five.scale.x
+	var shades_off := func() -> bool: return Room.DICE.all(func(d): return room.nodes[d[0]].get_child(0).modulate.a == 0.0)
 	go.call(t0)
-	thrown.append(h.main_menu.visible and t0 == room.clock and h.fx_n == n0 + 1 and h.fx_last == ["", 25] and h.menu_block != null and dice_at_rest() and shown_all.call() and pool_on.call() == 0.0)
-	var g: Vector2 = room.dice_mid()
-	go.call(t0 + 0.0999)   # the lift's end, a hair before the roll's sound is due
-	var lifted := true
-	for d in Room.DICE:
-		var c: Vector2 = Room.slot_of(room.table, d[0]).rect.get_center()
-		lifted = lifted and absf(room.dice_pics[d[0]].scale.x - 1.18) < 0.001 and (die_drawn(d[0]) - (g + (c - g) * 1.18)).length() < 0.05 and room.nodes[d[0]].get_child(0).scale.x > 1.3
-	thrown.append(lifted and room.text_alpha() == 1.0 and h.fx_n == n0 + 1 and shown_all.call())
-	go.call(t0 + 0.101)
-	thrown.append(h.fx_n == n0 + 2 and h.fx_last == ["dice_roll", 0] and cues[-1] == ["dice_roll", 0.0])
-	go.call(t0 + 0.25)
-	thrown.append(room.text_alpha() == 1.0 and die_drawn("dice_five").y < Room.slot_of(room.table, "dice_five").rect.get_center().y - 20.0)
-	go.call(t0 + 0.325)
-	thrown.append(absf(room.text_alpha() - 0.5) < 0.0001 and absf(lettering.call()[0] - 0.5) < 0.0001 and absf(lettering.call()[6] - 0.5) < 0.0001)
-	go.call(t0 + 0.3999)
-	var mid_now := Vector2.ZERO
-	for d in Room.DICE:
-		mid_now += die_drawn(d[0]) / 3.0
-	var mid_rest := Vector2.ZERO
-	for d in Room.DICE:
-		mid_rest += Room.slot_of(room.table, d[0]).rect.get_center() / 3.0
-	thrown.append(absf(room.dice_pics.dice_five.scale.x - 2.2) < 0.01 and absf(rad_to_deg(room.dice_pics.dice_five.rotation) - 360.0) < 0.5 and (mid_now - (room.throw_to() + (mid_rest - g) * 2.2)).length() < 0.5
+	thrown.append(h.main_menu.visible and t0 == room.clock and h.fx_n == n0 + 1 and h.fx_last == ["", 25] and h.menu_block != null and dice_hidden.call() and pool_on.call() == 0.0 and room.push_at == -1.0)
+	go.call(t0 + 0.05)   # half way out of his bowing
+	thrown.append(absf(blend.call() - 0.5) < 0.001 and him.atlas == room.bow_tex and room.master_mat.get_shader_parameter("next_cell") == Vector4(0.0, 0.0, 1.0 / 7.0, 0.5))
+	go.call(t0 + 0.151)   # his own frames alone; PLAY, the links and the version gone, the title still there
+	thrown.append(h.menu_version.modulate.a == 0.0 and blend.call() == 0.0 and him.atlas == room.throw_tex and him.region == Rect2(2 * 640, 0, 640, 640) and room.play_alpha() == 0.0 and room.links_alpha() == 0.0 and room.text_alpha() == 1.0 and dice_hidden.call())
+	var in_hand := true
+	for fr in range(MasterThrow.OPEN, MasterThrow.RELEASE):
+		go.call(t0 + (fr + 0.5) / Room.BOW_FPS)
+		in_hand = in_hand and room.throw_frame() == fr and not dice_hidden.call() and room.push == 0.0 and shades_off.call()
+		in_hand = in_hand and (dice_middle.call() - palm.call(fr)).length() < 0.05 and absf(room.dice_pics.dice_five.scale.x * 72.0 - 18.0) < 0.001
+		in_hand = in_hand and room.flares.size() == 3 and room.flares.all(func(f): return f.visible and f.t == room.formed()) and (room.flares[0].position + room.flares[0].core.get_center() - die_drawn("dice_five")).length() < 0.05
+	thrown.append(in_hand and room.dice_pics.dice_five.material.get_shader_parameter("alpha") == 1.0 and h.fx_n == n0 + 1)
+	go.call(release + 0.0001)   # the dice leave his hand: the roll's sound, and the push-in starts
+	thrown.append(room.push_at == release and room.throw_frame() == MasterThrow.RELEASE and h.fx_n == n0 + 2 and h.fx_last == ["dice_roll", 0] and cues[-1] == ["dice_roll", 0.0]
+		and (dice_middle.call() - palm.call(MasterThrow.RELEASE)).length() < 0.5 and room.flares.all(func(f): return not f.visible))
+	go.call(release + 0.325)
+	thrown.append(absf(room.text_alpha() - 0.5) < 0.0001 and absf(lettering.call()[0] - 0.5) < 0.0001 and room.play_alpha() == 0.0 and room.throw_frame() == 13)
+	go.call(release + 0.3999)
+	thrown.append(absf(room.dice_pics.dice_five.scale.x - 2.2) < 0.01 and absf(rad_to_deg(room.dice_pics.dice_five.rotation) - 360.0) < 0.5 and (dice_middle.call() - room.throw_to()).length() < 0.5
 		and room.throw_to() == Vector2(Room.W / 2.0, room.size.y / room.k / 2.0)   # the screen's middle
-		and room.text_alpha() < 0.001 and room.nodes.dice_five.get_child(0).modulate.a < 0.01 and room.push > 0.99 and h.main_menu.visible)
-	go.call(t0 + 0.401)
-	thrown.append(not h.main_menu.visible and can_tap("deal") and not room.active and room.push_at == -1.0 and room.clock == 0.0)
-	check("the throw: Play’s release is a 25 ms haptic and holds touches off, and shows the dice where they rest (#59: hidden until then); 0.00 to 0.10 the dice lift to 1.18 times and their shadows spread; the roll’s sound at 0.10; they fly up the screen to 2.2 times with one turn as the camera pushes in; the lettering fades out from 0.25; at 0.40 the menu goes (%s)" % str(thrown),
-		not thrown.has(false) and thrown.size() == 7 and Room.PUSH_S == 0.4 and Room.LIFT_SCALE == 1.18 and Room.THROW_SCALE == 2.2)
+		and room.text_alpha() < 0.001 and shades_off.call() and room.push > 0.99 and h.main_menu.visible)
+	go.call(release + 0.401)
+	thrown.append(not h.main_menu.visible and can_tap("deal") and not room.active and room.push_at == -1.0 and room.conjure_at == -1.0 and room.clock == 0.0 and him.atlas == room.bow_tex)
+	check("the conjure and the throw: Play's release is a 25 ms haptic and holds touches off; he goes over from his bowing in 0.10 s, PLAY, the links and the version fade in 0.15; the dice form in his open palm at 18 pt in their flares, no shadow on the table, and stay on it frame by frame; at %.2f they leave it with the roll's sound and fly to the screen's middle at 2.2 times with one turn as the camera pushes in; the title fades from 0.25 of that; at %.2f the menu goes and he is back to his bowing file (%s)" % [Room.RELEASE_S, Room.RELEASE_S + Room.PUSH_S, str(thrown)],
+		not thrown.has(false) and thrown.size() == 8 and Room.PUSH_S == 0.4 and Room.THROW_SCALE == 2.2 and Room.HAND_DIE_PT == 18.0)
+	# cut short, in his hand and in the air: Reduce Motion comes on. Touches are let through again, he bows, no dice are
+	# left, nothing goes on by itself, and Play works
+	var cuts := []
+	for at in [0.5, Room.RELEASE_S + 0.2]:
+		h.main_menu.visible = true
+		h._refresh()
+		tap("play")
+		go.call(room.conjure_at + Room.RELEASE_S * 0.5)
+		go.call(room.conjure_at + at)
+		var under_way: bool = h.menu_block != null and not dice_hidden.call() and (room.push_at >= 0.0) == (at > Room.RELEASE_S)
+		h.reduce_motion = true
+		h._refresh()
+		cuts.append(under_way and h.menu_block == null and h.main_menu.visible and room.conjure_at == -1.0 and room.push_at == -1.0 and dice_hidden.call() and dice_at_rest()
+			and room.flares.all(func(f): return not f.visible) and room.nodes.master.get_child(0).texture.atlas == room.bow_tex and blend.call() == 0.0 and room.play_alpha() == 1.0)
+		tap("play")
+		cuts.append(not h.main_menu.visible and can_tap("deal"))
+		h.reduce_motion = false
+		h._refresh()
+	check("the conjure and the throw, cut short by Reduce Motion: touches come back, he bows, no dice are left, and Play then opens setup (%s)" % str(cuts), not cuts.has(false) and cuts.size() == 4)
 	# back on the menu: no entrance, the dice at rest
 	h.main_menu.visible = true
 	h._refresh()
@@ -2455,7 +2482,7 @@ func test_motion() -> void:
 	slide(centre("play") + Vector2(3, 3))
 	touch(centre("play"), false)
 	await frames(1)
-	var skip_up: bool = h.fx_n == n0 and room.push_at == -1.0 and h.menu_block == null and h.main_menu.visible and not h.skip_tap and can_tap("play") and press_seen("play") == [1.0, 1.0, 0.0]
+	var skip_up: bool = h.fx_n == n0 and room.conjure_at == -1.0 and h.menu_block == null and h.main_menu.visible and not h.skip_tap and can_tap("play") and press_seen("play") == [1.0, 1.0, 0.0]
 	var f0: int = room.master_frame()
 	go.call(room.clock + 0.25)
 	var bowing: bool = room.master_frame() == f0 + int(0.25 * room.bow_fps)
@@ -2464,8 +2491,9 @@ func test_motion() -> void:
 	touch(centre("play"), true)
 	var press_ok: bool = h.fx_n == n0 + 1 and h.fx_last == ["press", 10] and absf(room.letters.ui_play_label.look.scale.x - Room.PRESS_SCALE) < 0.0001 and room.dice_pics.dice_five.scale.x == 1.0
 	touch(centre("play"), false)
-	check("then the next touch on Play is a press, and its release throws the dice from where they rest", press_ok and room.push_at >= 0.0 and h.fx_last == ["", 25]
-		and room.die_pose(0).ground == Vector2.ZERO and room.die_pose(0).turn == 0.0 and settled.call() and skips[0] == 2)
+	check("then the next touch on Play is a press, and its release starts the Master's conjure", press_ok and room.conjure_at >= 0.0 and h.fx_last == ["", 25]
+		and room.throw_frame() == 0 and settled.call() and skips[0] == 2)
+	go.call(room.clock + Room.RELEASE_S + 0.01)
 	go.call(room.clock + 0.5)
 	# the skip touch on a link: How to play does not open; the next tap on it does
 	h.main_menu.visible = true
@@ -2517,7 +2545,7 @@ func test_motion() -> void:
 		else:
 			touch(at_play, ev[1])
 	await frames(1)
-	var phone_skip: bool = h.fx_n == n0 and not h.skip_tap and h.skip_downs == 0 and room.push_at == -1.0 and h.main_menu.visible and skips[0] == 5
+	var phone_skip: bool = h.fx_n == n0 and not h.skip_tap and h.skip_downs == 0 and room.conjure_at == -1.0 and h.main_menu.visible and skips[0] == 5
 	touch(at_play, true)
 	var phone_next: bool = h.fx_n == n0 + 1 and h.fx_last == ["press", 10]
 	slide(h.global_position + Vector2(8, 8))

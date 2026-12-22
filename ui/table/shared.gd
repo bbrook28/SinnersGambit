@@ -1296,6 +1296,44 @@ func _garamond_label(t: String, pts: float, color: Color) -> Label:
 
 # ---- building
 
+## An ember effect takes this screen's tuning (Stage 8f's): the match's dice (_ember) and the main menu's (_room_flare).
+func _ember_look(e: _Ember) -> void:
+	e.embers = EMBER_COUNT
+	e.puffs = SMOKE_PUFFS
+	e.rise = SMOKE_RISE
+	e.flare = FLARE_SIZE
+	e.spread = EMBER_SPREAD
+	e.ember_r = EMBER_SIZE
+	e.glow = FLARE_GLOW
+	e.form_part = DIE_FORM_PART
+	e.cast_scale = DIE_CAST_SCALE
+	e.squash = DIE_SQUASH
+	e.rebound = DIE_REBOUND
+	e.candle = BOARD_POOL_COL
+
+
+## The flare a die forms in, in the Master's palm on Play (Ben's card "Match the match's flare (Recommended)"): the match's
+## own, for a die side points across. The room places it and sets its t from its clock (ui/room.gd, flares).
+func _room_flare(side: float) -> Control:
+	var e := _Ember.new()
+	_ember_look(e)
+	e.seed = 1 + room.flares.size()   # each die's embers its own
+	var r: Array = e.reach(side)
+	e.core = Rect2(r[0], r[1], side, side)
+	e.size = Vector2(side + r[0] + r[2], side + r[1] + r[3])
+	e.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return e
+
+
+## The room stopped the conjure or the throw before its end (Reduce Motion switched on, or the menu left another way):
+## touches are let through again, and Play, if the menu is still there, starts over.
+func _on_throw_cut() -> void:
+	if menu_block != null and is_instance_valid(menu_block):
+		menu_block.queue_free()
+		menu_block = null
+		play_then = ""
+
+
 func _build() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var th := Theme.new()
@@ -1338,8 +1376,10 @@ func _build() -> void:
 	room = Room.new()
 	room.name = "room"
 	room.active = false
+	room.flare_maker = _room_flare   # before it is in the tree: it is built there
 	main_menu.add_child(_bleed(room))
 	room.pushed.connect(_play_now)
+	room.cut.connect(_on_throw_cut)
 	room.applied.connect(_menu_look)
 	room.cue.connect(_on_room_cue)
 	main_menu.visible = false

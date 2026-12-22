@@ -31,33 +31,38 @@
 ## - Motion (Ben, 2026-11-30; the timings are build/table_blockout/paper_round.md's, "Timing of every motion"), all of it
 ##   a function of the clock and a start mark: the entrance (enter_at: once, at the first showing; used up even when the
 ##   room is held, so it never plays again and a held frame is the settled one), the idle (the shine crosses "PLAY"),
-##   and the throw on Play (push_at: the dice lift and fly up the screen as the camera pushes in). The Master bows (from
+##   and the Master's conjure and throw on Play (conjure_at: he blends out of his bowing, the dice form in his palm;
+##   push_at, at his release: they fly from his hand to the viewer as the camera pushes in). The Master bows (from
 ##   BOW_AT in the entrance, else from when the clock starts; master_frame), sways and breathes, and the flames, their
 ##   glows and pools and their light on him go on as before. The room only says when a sound is due (cue); the owner
 ##   plays it. While hold is set none of this happens.
 ## - Since #59 (the dice conjure plan's step 1, docs/RECEIPTS.md "#58: dice conjure plan"; Ben, 2026-12-21: "im leaning
 ##   towards removing the dice everywhere so the buttons have more room to breathe", card "Yes, remove them
 ##   (Recommended)") the main menu's table has no dice and no dice pool, at rest and in the entrance: the dice are shown
-##   only in the throw after Play. The Sin pick's room too (Ben's card "Remove the pool too"). The lines below about
-##   the dice at rest describe where the throw starts from.
+##   only in his hand and in the throw after Play. The Sin pick's room too (Ben's card "Remove the pool too"). The dice's
+##   slots (DICE) are how the three stand to each other in his palm and in the air; none lies on the table any more.
+## - Play (the dice plan's step 3, docs/RECEIPTS.md "#61: dice plan steps 2-3 rewritten"; Ben's card "He conjures, then
+##   throws"): PLAY and the links fade, his picture blends into ui/master_throw.gd's frames, the dice form in his open palm
+##   in the match's flare, and leave it on the frames' release. A conjure cut short (_sync) says so (cut).
 ## - The dice are still until Play is pressed (Ben, 2026-12-10, Stage 11a: "the issue is the dice are animated with it,
 ##   when they should only do their roll animation after play is pressed"). Since Stage 11b only the word PLAY is the
 ##   button (Ben's card after 0.35.1, "Separate them (Rec.)", which replaces 11a's "One button, dice still"): the word sits
 ##   on the kit's gold frame (Kit's frame_gold, the one control to press now; PLAY_FRAME), which is Play's tap area, and
 ##   the dice are decoration that no touch reaches or moves. At rest the dice do not move (only the candlelight on
-##   them does). In the entrance they come out of the dark with their pool where they rest; nothing rolls in, rocks or
-##   rattles, and the menu makes no dice sound before Play. Their one motion is the throw after Play's release, and the
-##   match opens when it ends (pushed). Held, the throw is not shown; its haptic and sound are still asked for (the
-##   owner, _throw).
+##   them does); nothing rolls in, rocks or rattles, and the menu makes no dice sound before Play. Their one motion is the
+##   Master's throw after Play's release, and the match opens when it ends (pushed). Held, it is not shown; its haptic
+##   and sound are still asked for (the owner, _throw).
 extends Control
 
 signal pushed   # the push-in on Play has ended
+signal cut      # the conjure or the throw was stopped before its end (the room held or off screen): pushed will not come
 signal applied  # everything is where the clock says: the owner sets its lettering from the same values
 signal cue(sound: String, db: float)   # a sound is due now: the dice thrown (Play)
 signal skipped  # a touch ended the entrance
 
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: main-thread loads are timed for the readout
 const Kit = preload("res://ui/kit.gd")   # Stage 11b: PLAY's gold frame is the kit's
+const MasterThrow = preload("res://ui/master_throw.gd")   # his conjure-and-throw frames and where his palm is on each
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
 const ART := "res://assets/art/room/"
 const SIN_ART := "res://assets/art/runtime/sins/%s.png"
@@ -213,13 +218,14 @@ const DIE_SHADER := "shader_type canvas_item;
 uniform float light = 1.0;
 uniform float full = 1.25;
 uniform float lean = 0.25;
+uniform float alpha = 1.0;   // under 1 while it forms in the Master's palm
 uniform vec3 warm : source_color = vec3(1.0, 0.78, 0.5);
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	float m = max(c.r, max(c.g, c.b));
 	float k = min(light, 1.0 / max(m, 0.0001));
 	float a = clamp((k - 1.0) / max(full - 1.0, 0.0001), 0.0, 1.0);
-	COLOR = vec4(c.rgb * k * mix(vec3(1.0), warm, lean * a), c.a);
+	COLOR = vec4(c.rgb * k * mix(vec3(1.0), warm, lean * a), c.a * alpha);
 }"
 ## A painted piece of lettering. Its level, the glint and the press go by the dice's headroom rule (DIE_SHADER): a pixel
 ## takes as much as it has room for with its three channels in step, so gold stays gold at the screen's limit. The shine
@@ -310,13 +316,20 @@ const IDLE_S := 5.5          # the shine crosses "PLAY" every 5.5 s
 const SHINE_S := 1.1        # the shine: a band SHINE_BAND of the word wide crosses it left to right in this long,
 const SHINE_BAND := 0.30
 const SHINE_LIGHT := 0.18    # ... its faces' values times 1 plus this at its middle, past the headroom rule (LETTER_SHADER). Set so the faces there are about 30% lighter in relative luminance (Ben, 2026-12-01; measured by build/room_tools/pressed_letters.py: shine.txt)
-## The throw, on Play's release: over PUSH_S, with the camera's push-in.
-const LIFT_S := 0.10         # the dice lift to LIFT_SCALE and their shadows spread
-const LIFT_SCALE := 1.18
-const THROW_SCALE := 2.2     # ... then fly up the screen toward the viewer, to this size, one turn
+## The conjure, from Play's release (conjure_at), in seconds from it. His frames play at BOW_FPS from the start, the blend
+## out of his bowing over the first BLEND_S of them (Ben's cards, #61: "Quick blend (Recommended)", "About 1 s
+## (Recommended)").
+const BLEND_S := 0.10
+const MENU_OUT := [0.0, 0.15]   # PLAY, the links and the version fade out (#58, "Above the table (Recommended)": as the conjure starts)
+const FORM_AT := MasterThrow.OPEN / BOW_FPS        # the dice form in his palm from here (0.38) ...
+const RELEASE_S := MasterThrow.RELEASE / BOW_FPS   # ... to here (0.69), where they leave it: push_at
+const FORM_PART := 0.42      # of that stretch a die takes to come in under its flare (the match's DIE_FORM_PART)
+const HAND_DIE_PT := 18.0    # a die in his palm (Ben's card, #63: "18 pt (Recommended)")
+## The throw, from his release: over PUSH_S, with the camera's push-in. The roll's sound is at the release ("At his throw
+## (Recommended)"). No shadows on the table: the dice do not come off it.
+const THROW_SCALE := 2.2     # the dice fly toward the viewer, from their size in his hand to this, one turn
 const THROW_TURNS := 1.0
-const THROW_SOUND_AT := 0.10
-const TEXT_OUT_AT := 0.25    # the lettering fades out from here to the throw's end
+const TEXT_OUT_AT := 0.25    # the title fades out from here to the throw's end
 ## The throw carries the dice's middle to the "Screen's middle" (Ben's card answer, 2026-11-30): throw_to.
 
 const NOISE := """
@@ -382,7 +395,13 @@ void fragment() {
 ##   is stronger near a candle and on undersides: where the picture above a place is lighter than the place itself (the
 ##   shade under the jaw, the fiddle, a sleeve, a hand), which is where light from below would fall.
 ## lp is the place on him in points, so a frame strip works as one picture.
+## blend: how far his picture has gone over into the frame next_cell of the file next (the conjure's start, BLEND_S). The
+## two are mixed as one picture before the light, so nothing of him is see-through on the way.
 const MASTER_SHADER := "shader_type canvas_item;
+uniform sampler2D next : source_color, filter_linear;
+uniform vec4 next_cell = vec4(0.0, 0.0, 1.0, 1.0);   // the frame's left, top, width, height, in shares of the file
+uniform vec2 next_px = vec2(0.001);                  // a pixel of the file, as TEXTURE_PIXEL_SIZE
+uniform float blend = 0.0;
 uniform vec2 size_pt;
 uniform vec2 c0;
 uniform vec2 c1;
@@ -403,21 +422,27 @@ float luma(vec3 c) {
 void vertex() {
 	lp = VERTEX;
 }
+vec4 mixed(vec4 a, vec4 b) {
+	float al = mix(a.a, b.a, blend);
+	return vec4(mix(a.rgb * a.a, b.rgb * b.a, blend) / max(al, 0.0001), al);
+}
+// his picture px pixels from here
+#define HIM(px) (blend > 0.0 ? mixed(texture(TEXTURE, UV + (px) * TEXTURE_PIXEL_SIZE), texture(next, next_cell.xy + lp / size_pt * next_cell.zw + (px) * next_px)) : texture(TEXTURE, UV + (px) * TEXTURE_PIXEL_SIZE))
 void fragment() {
-	vec4 c = texture(TEXTURE, UV);
+	vec4 c = HIM(vec2(0.0));
 	float rise = smoothstep(rise_from, rise_to, lp.y / size_pt.y);
-	vec2 up = vec2(0.0, -TEXTURE_PIXEL_SIZE.y * texel_pt);
-	vec4 a1 = texture(TEXTURE, UV + up * 5.0);
-	vec4 a2 = texture(TEXTURE, UV + up * 12.0);
+	vec2 up = vec2(0.0, -texel_pt);
+	vec4 a1 = HIM(up * 5.0);
+	vec4 a2 = HIM(up * 12.0);
 	float under = clamp((max(luma(a1.rgb) * a1.a, luma(a2.rgb) * a2.a) - luma(c.rgb)) * 3.0, 0.0, 1.0);
 	float light = 0.0;
 	float near = 0.0;
 	for (int i = 0; i < 2; i++) {
 		vec2 d = (i == 0 ? c0 : c1) - lp;
 		float dist = length(d);
-		vec2 dir = d / max(dist, 0.001) * TEXTURE_PIXEL_SIZE * texel_pt;
-		float near_edge = clamp(c.a - texture(TEXTURE, UV + dir * 6.0).a, 0.0, 1.0);
-		float wide_edge = clamp(c.a - texture(TEXTURE, UV + dir * 17.0).a, 0.0, 1.0);
+		vec2 dir = d / max(dist, 0.001) * texel_pt;
+		float near_edge = clamp(c.a - HIM(dir * 6.0).a, 0.0, 1.0);
+		float wide_edge = clamp(c.a - HIM(dir * 17.0).a, 0.0, 1.0);
 		float g = (i == 0 ? level0 : level1) * exp(-dist * dist / (2.0 * reach * reach));
 		light += g * (0.35 + near_edge + 0.6 * wide_edge);
 		near += g;
@@ -529,7 +554,8 @@ var marks := {}              # anchor name -> its node (it moves with what it is
 var cam := Vector2.ZERO      # the camera's drift now, points at depth 1
 var jolt := Vector2.ZERO     # the shake's offset now, points at every depth
 var push := 0.0              # the push-in now, 0 to 1
-var push_at := -1.0          # the clock when Play was tapped (-1: none)
+var conjure_at := -1.0       # the clock when Play was tapped: his conjure starts (-1: none); it stays set through the throw
+var push_at := -1.0          # the clock when the dice leave his hand: the throw and the push-in (-1: not yet)
 var trauma := 0.0            # a shake, 1 to 0
 var vp: SubViewport
 var stage: Control
@@ -552,6 +578,12 @@ var built := ""              # the screen the slots were built for
 
 
 var candle_mats: Array = []      # the materials that take the flames' brightness (level0, level1)
+## Makes one die's forming flare for a die this many points across: the owner's, so it is the match's own look and tuning
+## (_room_flare in ui/table/shared.gd). Set before the room is built. The flare: core (the die's square in it), t (0 to 1).
+var flare_maker := Callable()
+var flares: Array = []           # one a die, in DICE's order (none without a maker: a room that never throws)
+var bow_tex: Texture2D           # the Master's bowing file
+var throw_tex: Texture2D         # ... and his conjure-and-throw file
 var dice_pics := {}              # a die's slot name -> its picture (what moves; the slot node stays at its rect)
 var pressed := {}                # a tappable thing's slot name (ui_play, a link's) -> {on, off_at: the clock when let go}
 var redraws := 0                 # new draws asked for while held (the test reads it)
@@ -785,6 +817,18 @@ func _tex(path: String) -> Texture2D:
 	return t
 
 
+## The frame size of a file that is a grid (columns, rows) of square frames; a file of another shape is an error, not a
+## stretched picture.
+func _square_grid(tex: Texture2D, src: String, grid: Vector2i) -> Vector2:
+	if tex == null:
+		return Vector2.ZERO
+	var cell := tex.get_size() / Vector2(grid)
+	if absf(cell.x - cell.y) > 0.5:
+		missing.append(src)
+		push_error("room: %s is not a %d x %d grid of square frames (%s)" % [src, grid.x, grid.y, str(tex.get_size())])
+	return cell
+
+
 func _fill(parent: Control, n: Control, grow := 0.0) -> Control:
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(n)
@@ -823,6 +867,7 @@ func _build() -> void:
 	letters = {}
 	letter_mats = []
 	dice_pics = {}
+	flares = []
 	missing = []
 	dust = null
 	var H: float = size.y / k
@@ -977,13 +1022,12 @@ func _build() -> void:
 				_picture(n, _tex(sl.src)).material = m
 			"master":
 				var tex := _tex(sl.src)
+				bow_tex = tex
+				throw_tex = _tex(MasterThrow.THROW_ART)
+				_square_grid(throw_tex, MasterThrow.THROW_ART, MasterThrow.THROW_GRID)
 				master_frames = 1
 				if tex != null:
-					# a MASTER_GRID grid of square frames; a file of another shape is an error, not a stretched picture
-					var cell := Vector2(tex.get_width() / float(MASTER_GRID.x), tex.get_height() / float(MASTER_GRID.y))
-					if absf(cell.x - cell.y) > 0.5:
-						missing.append(sl.src)
-						push_error("room: %s is not a %d x %d grid of square frames (%s)" % [sl.src, MASTER_GRID.x, MASTER_GRID.y, str(tex.get_size())])
+					var cell := _square_grid(tex, sl.src, MASTER_GRID)
 					master_frames = MASTER_GRID.x * MASTER_GRID.y
 					var at := AtlasTexture.new()
 					at.atlas = tex
@@ -1001,6 +1045,9 @@ func _build() -> void:
 				mm.set_shader_parameter("rise_from", MARKS["eye socket L"].y / 998.0)
 				mm.set_shader_parameter("rise_to", (table.table_y - sl.rect.position.y) / sl.rect.size.y)
 				mm.set_shader_parameter("boost", MASTER_BOOST)
+				if throw_tex != null:
+					mm.set_shader_parameter("next", throw_tex)
+					mm.set_shader_parameter("next_px", Vector2.ONE / throw_tex.get_size())
 				_picture(n, tex).material = mm
 				candle_mats.append(mm)
 				master_mat = mm
@@ -1091,6 +1138,12 @@ func _build() -> void:
 					art.name = "vignette"
 					art.material = vm
 					_fill(n, art, over)
+				if sl.name == "fx_front" and flare_maker.is_valid():   # over the dice, at their depth: the flares they form in
+					for d in DICE:
+						var fl: Control = flare_maker.call(HAND_DIE_PT)
+						fl.visible = false
+						n.add_child(fl)
+						flares.append(fl)
 		if sl.pivot == "center":
 			n.pivot_offset = sl.rect.size / 2.0
 		elif sl.pivot.begins_with("top center"):
@@ -1125,6 +1178,7 @@ func _sync() -> void:
 	if vp == null:
 		return
 	var was := running
+	var stopped := false   # a conjure or a throw under way is cut short here
 	running = active and not hold and is_inside_tree()
 	if not active:
 		pressed = {}
@@ -1132,6 +1186,8 @@ func _sync() -> void:
 		# off screen, the bow keeps its place and carries on from it when shown again; held, it is on frame 0
 		bow_carry = 0.0 if hold else bow_pos()
 		clock = 0.0
+		stopped = conjure_at >= 0.0 or push_at >= 0.0
+		conjure_at = -1.0
 		push_at = -1.0
 		trauma = 0.0
 		fade_at = -1.0
@@ -1166,6 +1222,8 @@ func _sync() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE   # a still room is drawn once, and again when something changes
 	else:
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if stopped:
+		cut.emit()
 
 
 func _process(delta: float) -> void:
@@ -1174,6 +1232,8 @@ func _process(delta: float) -> void:
 	var before := clock
 	clock += delta
 	trauma = maxf(0.0, trauma - delta * 1.5)
+	if conjure_at >= 0.0 and push_at < 0.0 and clock >= conjure_at + RELEASE_S:
+		push_at = conjure_at + RELEASE_S   # the moment itself, not this frame's clock: a late frame does not lengthen it
 	_cues(before, clock)
 	if enter_at >= 0.0 and clock - enter_at >= ENTER_S:
 		enter_at = -1.0
@@ -1185,7 +1245,7 @@ func _process(delta: float) -> void:
 ## The sound whose moment lies between two readings of the clock: the dice thrown (Play). The menu has no other dice
 ## sound (Stage 11a: the dice are still until Play).
 func _cues(before: float, now: float) -> void:
-	if push_at >= 0.0 and before < push_at + THROW_SOUND_AT and push_at + THROW_SOUND_AT <= now:
+	if push_at >= 0.0 and before < push_at and push_at <= now:
 		cue.emit("dice_roll", 0.0)
 
 
@@ -1217,6 +1277,20 @@ func master_frame() -> int:
 	if master_frames <= 1:
 		return 0
 	return int(bow_pos() * bow_fps) % master_frames
+
+
+## Seconds into his conjure and throw now (-1: none). A throw marked without a conjure (the evidence tool sets push_at) is
+## taken as one whose release is at push_at.
+func throw_age() -> float:
+	if conjure_at >= 0.0:
+		return clock - conjure_at
+	return clock - push_at + RELEASE_S if push_at >= 0.0 else -1.0
+
+
+## His conjure-and-throw frame now (-1: he bows). The last one stays until the room is left.
+func throw_frame() -> int:
+	var age := throw_age()
+	return mini(int(age * BOW_FPS + 0.0001), MasterThrow.THROW_GRID.x * MasterThrow.THROW_GRID.y - 1) if age >= 0.0 else -1
 
 
 ## The bow's position now, seconds of bowing: what it carried, plus the clock since bow_at while it is not paused.
@@ -1284,11 +1358,17 @@ func enter_now() -> Dictionary:
 		"text": _sine(_span(e, ENTER_TEXT)), "play": _sine(_span(e, ENTER_PLAY))}
 
 
-## The lettering fading out in the throw: 1 to 0 from TEXT_OUT_AT to its end.
+## The title fading out in the throw: 1 to 0 from TEXT_OUT_AT to its end.
 func _text_out() -> float:
 	if push_at < 0.0:
 		return 1.0
 	return 1.0 - _sine(_span(clock - push_at, [TEXT_OUT_AT, PUSH_S]))
+
+
+## PLAY, the links and the version fading out as the conjure starts: 1 to 0 over MENU_OUT.
+func _menu_out() -> float:
+	var age := throw_age()
+	return 1.0 - _sine(_span(age, MENU_OUT)) if age >= 0.0 else 1.0
 
 
 ## The menu is shown again (the owner says so, not at the app's first showing): the lettering fades in over MENU_IN.
@@ -1309,15 +1389,20 @@ func _menu_fade() -> float:
 	return _sine(_span(clock - fade_at, MENU_IN))
 
 
-## How much of the title, the links and the version shows now (0 to 1): the entrance's fade, the throw's fade, and the
-## fade of a menu shown again.
+## How much of the title shows now (0 to 1): the entrance's fade, the throw's fade, and the fade of a
+## menu shown again.
 func text_alpha() -> float:
 	return float(enter_now().text) * _text_out() * _menu_fade()
 
 
+## ... and of the links and the version (the owner's line).
+func links_alpha() -> float:
+	return float(enter_now().text) * _menu_out() * _menu_fade()
+
+
 ## ... and of "PLAY".
 func play_alpha() -> float:
-	return float(enter_now().play) * _text_out() * _menu_fade()
+	return float(enter_now().play) * _menu_out() * _menu_fade()
 
 
 ## A link's piece is on (it can be tapped) or off: off, it is dimmed and has no rule and ornament. name: its slot (LABELS).
@@ -1359,15 +1444,18 @@ func shake(amount := 1.0) -> void:
 		trauma = minf(1.0, trauma + amount)
 
 
-## Play was tapped: the dice are thrown and the camera pushes in over PUSH_S, then pushed is emitted. The owner asks only
-## while running.
+## Play was tapped: the Master conjures the dice and throws them (RELEASE_S), the camera pushes in with their flight
+## (PUSH_S), then pushed is emitted. The owner asks only while running.
 func push_in() -> void:
-	if running and push_at < 0.0:
+	if running and conjure_at < 0.0:
+		if flares.is_empty():
+			push_error("room: Play with no flares for the dice to form in (flare_maker)")
 		end_entrance()
-		push_at = clock
+		conjure_at = clock
 
 
 func end_push() -> void:
+	conjure_at = -1.0
 	push_at = -1.0
 	_apply()
 
@@ -1419,33 +1507,48 @@ func _redraw() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## A die now, about its rest: {offset: its picture, points in the room; turn: degrees; scale: Vector2; light; ground:
-## where its shadow lies on the table, points; shade: the shadow's size; shade_a: its strength}. i: its place in DICE.
-## At rest it does not move (Stage 11a: the dice are still until Play); since Stage 11b a press on Play (the word alone)
-## does not move it either: what moves it is the throw after Play's release. In the entrance it comes out of the dark where it rests (_apply,
-## by the entrance's pool), never from elsewhere.
+## The camera's drift at time t, points at depth 1.
+static func _cam_at(t: float) -> Vector2:
+	return Vector2(DRIFT * sin(TAU * t / DRIFT_X_S), DRIFT * sin(TAU * t / DRIFT_Y_S))
+
+
+## The Master's pose at time t: {turn: radians, scale: his breath, rise: points up}, about his bottom center.
+static func _master_pose(t: float) -> Dictionary:
+	return {"turn": deg_to_rad(SWAY * sin(TAU * t / SWAY_S)), "scale": Vector2(1.0, 1.0 + BREATH * (0.5 - 0.5 * cos(TAU * t / BREATH_S))),
+		"rise": RISE * (0.5 - 0.5 * cos(TAU * t / RISE_S))}
+
+
+## The middle of his palm at time t on one of his throw frames, in the room's points, before the push-in and any shake:
+## it goes with his sway, breath and rise, and with the camera's drift at his depth.
+func hand_at(t: float, frame: int) -> Vector2:
+	var sl: Dictionary = slot_of(table, "master")
+	var foot := Vector2(sl.rect.size.x / 2.0, sl.rect.size.y)
+	var p: Vector2 = MasterThrow.HAND[clampi(frame, 0, MasterThrow.HAND.size() - 1)] * sl.rect.size.x / MasterThrow.FRAME_PX
+	var pose := _master_pose(t)
+	return sl.rect.position + foot - Vector2(0.0, pose.rise) + ((p - foot) * Vector2(pose.scale)).rotated(pose.turn) + _cam_at(t) * float(sl.depth)
+
+
+## How far the dice have formed in his palm, 0 to 1 (0 before FORM_AT, 1 from the release).
+func formed() -> float:
+	var age := throw_age()
+	return _span(age, [FORM_AT, RELEASE_S]) if age >= 0.0 else 0.0
+
+
+## A die now, about its rest: {offset: its picture, points in the room; turn: degrees; scale: Vector2; light; alpha;
+## shade_a: its table shadow's strength}. i: its place in DICE. At rest it does not move (Stage 11a). After Play the three
+## stand about his palm as they do in DICE, small (HAND_DIE_PT), then fly from there to throw_to, growing, with one turn.
 func die_pose(i: int) -> Dictionary:
-	var sl: Dictionary = slot_of(table, DICE[i][0])
-	var c: Vector2 = sl.rect.get_center()
-	var offset := Vector2.ZERO
-	var ground := Vector2.ZERO
-	var turn := 0.0
-	var grow := Vector2.ONE
-	var shade := 1.0
-	var shade_a := 1.0
-	if push_at >= 0.0:
-		# the throw: a lift, the shadows spreading; then up the screen toward the viewer, one turn, the shadows left behind
-		var u: float = clock - push_at
-		var lift: float = 1.0 - pow(1.0 - clampf(u / LIFT_S, 0.0, 1.0), 2.0)
-		var v: float = clampf((u - LIFT_S) / (PUSH_S - LIFT_S), 0.0, 1.0)
-		var z: float = lerpf(lerpf(1.0, LIFT_SCALE, lift), THROW_SCALE, v)
-		var g: Vector2 = dice_mid()
-		offset += (c - g) * (z - 1.0) + (throw_to() - g) * (1.0 - pow(1.0 - v, 2.0))
-		grow *= z
-		turn += 360.0 * THROW_TURNS * v
-		shade = 1.0 + 0.35 * lift + 0.4 * v
-		shade_a = (1.0 - 0.4 * lift) * (1.0 - v)
-	return {"offset": offset + ground, "turn": turn, "scale": grow, "light": 1.0, "ground": ground, "shade": shade, "shade_a": shade_a}
+	var age := throw_age()
+	if age < 0.0:
+		return {"offset": Vector2.ZERO, "turn": 0.0, "scale": Vector2.ONE, "light": 1.0, "alpha": 1.0, "shade_a": 1.0}
+	var c: Vector2 = slot_of(table, DICE[i][0]).rect.get_center()
+	var small: float = HAND_DIE_PT / float(DICE[i][2])
+	var v: float = clampf((clock - push_at) / PUSH_S, 0.0, 1.0) if push_at >= 0.0 else 0.0
+	var from: Vector2 = hand_at(push_at, MasterThrow.RELEASE) if push_at >= 0.0 else hand_at(clock, throw_frame())
+	var z: float = lerpf(small, THROW_SCALE, v)
+	var mid: Vector2 = from.lerp(throw_to(), 1.0 - pow(1.0 - v, 2.0))
+	return {"offset": mid + (c - dice_mid()) * z - c, "turn": 360.0 * THROW_TURNS * v, "scale": Vector2.ONE * z, "light": 1.0,
+		"alpha": smoothstep(0.0, FORM_PART, formed()), "shade_a": 0.0}
 
 
 ## A flame at the clock: [turn in degrees, taller by, brightness]. The slow waver (7.3, 11.9, 17.1 s) and a small quick
@@ -1463,6 +1566,12 @@ static func flicker(i: int, t: float) -> float:
 	return 0.5 * sin(TAU * t / q[0]) + 0.3 * sin(TAU * t / q[1]) + 0.2 * sin(TAU * t / q[2])
 
 
+## Frame i of a file that is a grid of frames, in its pixels.
+static func _frame_rect(tex: Texture2D, grid: Vector2i, i: int) -> Rect2:
+	var cell := tex.get_size() / Vector2(grid)
+	return Rect2(Vector2(i % grid.x, floori(i / float(grid.x))) * cell, cell)
+
+
 ## Puts everything where the clock says: the camera on every slot, the Master, the flames, and the clock in the shaders.
 func _apply() -> void:
 	if nodes.is_empty():
@@ -1472,7 +1581,7 @@ func _apply() -> void:
 	var en := enter_now()
 	# the camera: the drift moves a slot by its depth (the table, depth 0, not at all); the push-in grows it by 1 minus
 	# its depth about the screen's center (the table most, the arcade not at all); a shake moves every slot alike
-	cam = Vector2(DRIFT * sin(TAU * t / DRIFT_X_S), DRIFT * sin(TAU * t / DRIFT_Y_S))
+	cam = _cam_at(t)
 	jolt = SHAKE * trauma * trauma * Vector2(sin(t * 47.0), sin(t * 61.0 + 1.3))
 	var u: float = clampf((t - push_at) / PUSH_S, 0.0, 1.0) if push_at >= 0.0 else 0.0
 	push = u * u * (3.0 - 2.0 * u)
@@ -1486,13 +1595,23 @@ func _apply() -> void:
 		m.set_shader_parameter("t", t)
 	var ms: Control = nodes.master
 	var rest: Rect2 = slot_of(table, "master").rect
-	ms.rotation = deg_to_rad(SWAY * sin(TAU * t / SWAY_S))
-	ms.scale = Vector2(1.0, 1.0 + BREATH * (0.5 - 0.5 * cos(TAU * t / BREATH_S)))
-	ms.position.y = rest.position.y - RISE * (0.5 - 0.5 * cos(TAU * t / RISE_S))
+	var him := _master_pose(t)
+	ms.rotation = him.turn
+	ms.scale = him.scale
+	ms.position.y = rest.position.y - float(him.rise)
 	if master_frames > 1:
+		# his picture: bowing; on Play the bowing frame goes over into the throw's frames (blend), then they play alone
 		var at: AtlasTexture = ms.get_child(0).texture
-		var fi := master_frame()
-		at.region.position = Vector2((fi % MASTER_GRID.x) * at.region.size.x, floori(fi / float(MASTER_GRID.x)) * at.region.size.y)
+		var tf: int = throw_frame() if throw_tex != null else -1
+		var blend: float = _span(throw_age(), [0.0, BLEND_S]) if tf >= 0 else 0.0
+		var alone: bool = blend >= 1.0
+		at.atlas = throw_tex if alone else bow_tex
+		at.region = _frame_rect(at.atlas, MasterThrow.THROW_GRID if alone else MASTER_GRID, tf if alone else master_frame())
+		if tf >= 0 and not alone:
+			var next := _frame_rect(throw_tex, MasterThrow.THROW_GRID, tf)
+			var file: Vector2 = throw_tex.get_size()
+			master_mat.set_shader_parameter("next_cell", Vector4(next.position.x / file.x, next.position.y / file.y, next.size.x / file.x, next.size.y / file.y))
+		master_mat.set_shader_parameter("blend", 0.0 if alone else blend)
 	var energy: float = 1.6 if glow else 1.0   # over 1 only in HDR: what glow picks up
 	for i in 2:
 		var side: String = ["left", "right"][i]
@@ -1520,27 +1639,32 @@ func _apply() -> void:
 	for wm in window_mats:
 		wm.set_shader_parameter("shown", float(en.glass))
 	# the dice: each picture about its rest (its slot node keeps its rect and rest turn). A die is not drawn at all until
-	# the throw (#59; its light at 0 would be a black die, not none), at its full light
-	var throwing := push_at >= 0.0
-	var up := 1.0
+	# it forms in the Master's palm (#59; its light at 0 would be a black die, not none), at its full light
+	var form := formed()
+	var showing := form > 0.0
 	for i in DICE.size():
 		var pic: Control = dice_pics.get(DICE[i][0])
 		if pic == null:
 			continue
-		nodes[DICE[i][0]].visible = throwing
+		nodes[DICE[i][0]].visible = showing
 		var pose := die_pose(i)
 		var back: float = -deg_to_rad(DICE[i][3])   # the slot node is turned: the offsets are the room's
 		pic.position = Vector2(pose.offset).rotated(back)
 		pic.rotation = deg_to_rad(pose.turn)
 		pic.scale = pose.scale
-		pic.material.set_shader_parameter("light", float(pose.light) * up)   # not modulate: a plain multiply clips the channels unevenly (DIE_SHADER)
-		var shade: Control = nodes[DICE[i][0]].get_child(0)   # its shadow stays on the table
-		shade.position = Vector2(shade.get_meta("rest")) + Vector2(pose.ground).rotated(back)
-		shade.scale = Vector2.ONE * float(pose.shade)
-		shade.modulate.a = pose.shade_a * up
+		pic.material.set_shader_parameter("light", float(pose.light))   # not modulate: a plain multiply clips the channels unevenly (DIE_SHADER)
+		pic.material.set_shader_parameter("alpha", float(pose.alpha))
+		nodes[DICE[i][0]].get_child(0).modulate.a = pose.shade_a   # its shadow on the table: none in his hand or in the air
+		if i < flares.size():
+			var fl: Control = flares[i]
+			fl.visible = showing and form < 1.0
+			if fl.visible:
+				fl.position = slot_of(table, DICE[i][0]).rect.get_center() + Vector2(pose.offset) - fl.core.get_center()
+				fl.t = form
 	# the lettering: the press (the piece dips, shrinks about its tap area's center and is brighter), a link's off state,
 	# the entrance's and the throw's fades, and the shine on "PLAY"
 	var text_a := text_alpha()
+	var links_a := links_alpha()
 	for name in letters:
 		var lt: Dictionary = letters[name]
 		var look := {"dip": 0.0, "scale": 1.0, "light": 1.0} if lt.tap == "" else press_look(lt.tap)
@@ -1550,7 +1674,7 @@ func _apply() -> void:
 		var m: ShaderMaterial = lt.mat
 		m.set_shader_parameter("light", float(look.light))
 		m.set_shader_parameter("dim", LINK_OFF_DIM if off else 1.0)
-		m.set_shader_parameter("alpha", play_alpha() if name == "ui_play_label" else text_a)
+		m.set_shader_parameter("alpha", play_alpha() if name == "ui_play_label" else (links_a if lt.rule != null else text_a))
 		if name == "ui_play_label":
 			m.set_shader_parameter("shine_at", shine_pos())
 			# the frame: the kit's pressed look (15% darker, Kit.PRESSED) as the press goes in, and the word's fades
@@ -1559,7 +1683,7 @@ func _apply() -> void:
 		if lt.rule != null:
 			var rl: float = RULE_TINT * float(look.light)   # under 1 when held too: a plain multiply never clips it
 			lt.rule.visible = not off
-			lt.rule.modulate = Color(rl, rl, rl, text_a)
+			lt.rule.modulate = Color(rl, rl, rl, links_a)
 	applied.emit()
 
 

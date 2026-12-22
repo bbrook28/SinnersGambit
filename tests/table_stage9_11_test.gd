@@ -1144,13 +1144,13 @@ func test_stage11a_play() -> void:
 			var pressed: bool = room.press_amount("ui_play") > 0.0
 			touch(at, false)
 			await frames(1)
-			var thrown: bool = room.push_at >= 0.0 and h.main_menu.visible and not can_tap("deal")
-			room._process(Room.LIFT_S + 0.05)
+			var thrown: bool = room.conjure_at >= 0.0 and h.main_menu.visible and not can_tap("deal")
+			room._process(Room.RELEASE_S + 0.05)
 			var moving: bool = not dice_at_rest()
 			room._process(Room.PUSH_S)
 			await frames(2)
 			if target.begins_with("dice"):
-				if in_play or pressed or thrown or moving or h.fx_n != n0 or not h.main_menu.visible or room.push_at >= 0.0:
+				if in_play or pressed or thrown or moving or h.fx_n != n0 or not h.main_menu.visible or room.conjure_at >= 0.0:
 					bad.append("%s %s: in Play’s area %s, pressed %s, thrown %s, moving %s, feedback %d, menu %s" % [device, target, in_play, pressed, thrown, moving, h.fx_n - n0, h.main_menu.visible])
 			elif not (in_play and pressed and still_before and thrown and moving and not h.main_menu.visible and can_tap("deal")):
 				bad.append("%s PLAY: in its area %s, pressed %s, still before %s, thrown %s, dice moving %s, setup %s" % [device, in_play, pressed, still_before, thrown, moving, can_tap("deal")])

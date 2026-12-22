@@ -405,7 +405,7 @@ func _dice_fx(sound: String, ms := 0, vary := 0.05, db := 0.0) -> AudioStreamPla
 func _menu_look() -> void:
 	if room == null or menu_version == null or not is_instance_valid(menu_version):
 		return
-	menu_version.modulate.a = room.text_alpha()
+	menu_version.modulate.a = room.links_alpha()   # on Play it goes with the links (Ben's card, #64: "With the links (Recommended)")
 	# 0.38.0c: the Settings sheet stands SETTINGS_FOOT over the safe bottom (fault 15), so the version line, at the
 	# screen's foot, would show half cut under its rim: it is hidden while the sheet is up (requirement 149)
 	menu_version.visible = settings_card == null or not settings_card.visible
@@ -418,8 +418,8 @@ func _on_room_cue(sound: String, db: float) -> void:
 		_feedback(sound, 0, 0.05, db)
 
 
-## Play: with motion on the dice are thrown first (they lift, with a haptic, and fly up the screen as the room's camera
-## pushes in, Room.PUSH_S; the room ends its entrance first), then the menu goes; else at once. Touches are held off
+## Play: with motion on the Master first conjures the dice and throws them (a haptic at the release of the touch; Room's
+## RELEASE_S, then PUSH_S as its camera pushes in; the room ends its entrance first), then the menu goes; else at once. Touches are held off
 ## for the throw. When nothing may move (Reduce Motion, still, headless) there is no throw to see, but its haptic and
 ## the roll's sound are asked for all the same, at the release (Ben, 2026-12-01: "Reduce Motion should only remove
 ## movement, never sound or haptics").

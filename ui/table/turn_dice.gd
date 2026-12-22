@@ -1672,18 +1672,7 @@ func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control 
 	e.dim = POT_DIE_LIGHT if in_dish else 1.0
 	e.light_k = POT_FLARE_LIGHT if in_dish else 1.0
 	e.plain = reduce_motion
-	e.embers = EMBER_COUNT
-	e.puffs = SMOKE_PUFFS
-	e.rise = SMOKE_RISE
-	e.flare = FLARE_SIZE
-	e.spread = EMBER_SPREAD
-	e.ember_r = EMBER_SIZE
-	e.glow = FLARE_GLOW
-	e.form_part = DIE_FORM_PART
-	e.cast_scale = DIE_CAST_SCALE
-	e.squash = DIE_SQUASH
-	e.rebound = DIE_REBOUND
-	e.candle = BOARD_POOL_COL
+	_ember_look(e)
 	e.seed = int(absf(core.position.x) * 7.0 + absf(core.position.y) * 13.0) + (1 if mode == "burn" else 0)
 	var box: Rect2 = core if reduce_motion else _ember_box(core, e.reach(minf(core.size.x, core.size.y)))
 	var parent: Control = host if host != null else fx_layer

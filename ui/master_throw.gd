@@ -18,16 +18,19 @@ const FRAME_PX := 640.0              # each frame's side in the file
 ## for the toss), to find them again.
 const SOURCE_FRAMES := ["run 3 #1", "run 3 #2", "run 3 #3", "run 3 #4", "run 3 #5", "run 3 #6",
 	"toss #1", "toss #2", "toss #3", "toss #4", "toss #5", "toss #6", "toss #7", "toss #8"]
+## The first grid frame (from 0) with his palm open and up (6, the toss's first): the dice form in it from here.
+const OPEN := 6
 ## The grid frame (from 0) on which the dice leave his hand: the toss's frame 6, its first open-hand frame (Ben's card
 ## "Build on them (Recommended)"). At Room.BOW_FPS (16) it starts 11 / 16 = 0.69 s in (Ben's card "About 1 s
 ## (Recommended)": about 0.6 s of his move, then the 0.4 s flight; "Drop old frame 7 (Recommended)" keeps it inside).
 const RELEASE := 11
 ## The middle of his bow hand's palm in each grid frame up to RELEASE, in FRAME_PX pixels of the frame (scaled by
 ## Room.MASTER_PT / FRAME_PX into the Master's square). Read by eye off 1:1 crops (#62) and 2x crops (#63) with a 20 px
-## grid, about +-10 px. Frames 0-5 hold or hand over the bow (no dice shown yet); 6 the open palm up at his chest; 7-9 the
+## grid, about +-10 px; 10 again off a 4x crop (#64: 275 was toward his wrist; Ben's card "Move to mid-palm
+## (Recommended)"). Frames 0-5 hold or hand over the bow (no dice shown yet); 6 the open palm up at his chest; 7-9 the
 ## dip toward his waist; 10 rising; 11 the open hand, palm to the player.
 const HAND := [Vector2(185, 375), Vector2(190, 375), Vector2(195, 385), Vector2(215, 365), Vector2(245, 345),
-	Vector2(265, 315), Vector2(260, 330), Vector2(258, 388), Vector2(262, 428), Vector2(268, 430), Vector2(275, 378),
+	Vector2(265, 315), Vector2(260, 330), Vector2(258, 388), Vector2(262, 428), Vector2(268, 430), Vector2(289, 380),
 	Vector2(290, 305)]
 ## His palm across, in FRAME_PX pixels: about 40-50 in run 3's frames 7-9 at 3x (#62), about 45-55 in the toss's frames
 ## 1-6 at 2x (#63; foreshortened). The dice's size in his hand is set from it in step 3 (plan #61: "dice hand-sized in
