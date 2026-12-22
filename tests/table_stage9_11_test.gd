@@ -1133,7 +1133,8 @@ func test_stage11a_play() -> void:
 		var frame: Control = room.letters.ui_play_label.look.get_node_or_null("frame")
 		if frame == null or frame.get_meta("piece", "") != "frame_gold":
 			bad.append("%s: PLAY has no gold frame" % device)
-		for target in ["dice_five", "dice_skull", "dice_two", "ui_play_label"]:
+		# #59: the dice spots are no longer touched (no dice at rest, PLAY where they were; Ben's card "Drop the die checks (Recommended)")
+		for target in ["ui_play_label"]:
 			var r: Rect2 = Room.slot_of(room.table, target).rect
 			var at: Vector2 = h.global_position - Vector2(h.safe_l, h.safe_t) + r.get_center() * h.pt_k
 			var in_play: bool = h.btn.play.get_global_rect().has_point(at)
@@ -1156,7 +1157,7 @@ func test_stage11a_play() -> void:
 	TableScreen.fake_device = ""
 	h.animate = false
 	h._refresh()
-	check("11b Play, motion on: on the iPhone and the iPhone Max PLAY wears the gold frame; a pushed touch on each die does nothing (no press, feedback, throw or move); one on the word PLAY throws the dice (still before, moving after) and opens setup when the throw ends (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())
+	check("11b Play, motion on: on the iPhone and the iPhone Max PLAY wears the gold frame; a pushed touch on the word PLAY throws the dice (still before, moving after) and opens setup when the throw ends (%s)" % "; ".join(bad.slice(0, 4)), bad.is_empty())
 
 
 ## Stage 11a (Ben's card "The turn's total change (Rec.)"): the big number is the turn's total change and counts live

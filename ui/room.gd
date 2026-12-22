@@ -35,6 +35,11 @@
 ##   BOW_AT in the entrance, else from when the clock starts; master_frame), sways and breathes, and the flames, their
 ##   glows and pools and their light on him go on as before. The room only says when a sound is due (cue); the owner
 ##   plays it. While hold is set none of this happens.
+## - Since #59 (the dice conjure plan's step 1, docs/RECEIPTS.md "#58: dice conjure plan"; Ben, 2026-12-21: "im leaning
+##   towards removing the dice everywhere so the buttons have more room to breathe", card "Yes, remove them
+##   (Recommended)") the main menu's table has no dice and no dice pool, at rest and in the entrance: the dice are shown
+##   only in the throw after Play. The Sin pick's room too (Ben's card "Remove the pool too"). The lines below about
+##   the dice at rest describe where the throw starts from.
 ## - The dice are still until Play is pressed (Ben, 2026-12-10, Stage 11a: "the issue is the dice are animated with it,
 ##   when they should only do their roll animation after play is pressed"). Since Stage 11b only the word PLAY is the
 ##   button (Ben's card after 0.35.1, "Separate them (Rec.)", which replaces 11a's "One button, dice still"): the word sits
@@ -102,11 +107,17 @@ const DICE_ART := "res://assets/art/runtime/dice/%s.png"
 const TITLE_PT := [53.5, 70.5]   # the title's two lines ("GAMBIT" 300 pt wide, "SINNERS'" at 0.76 of its size)
 const TITLE_GAP := 8.0     # between the first line's foot and the second line's capitals
 const PLAY_PT := 34.0      # "PLAY" under the dice
-## Stage 11b: PLAY's button, the kit's gold frame under the word, and Play's tap area: x and width, and its top and height
-## from the safe bottom. Centered on the word (its slot, bot - 110, 40 tall); 48 tall so its foot meets the links' row
-## (bot - 66) with no overlap and the word's capitals (27 pt) clear its rim; 180 wide so the fleur ends (Kit.FRAME_WOOD
-## of its height each) leave the word's 90 pt on the wood.
-const PLAY_FRAME := Rect2(106.5, -114.0, 180.0, 48.0)
+## Stage 11b: PLAY's button, the kit's gold frame under the word, and Play's tap area: x and width, and its top and height.
+## Centered on the word (its slot, 4 under the frame's top, 40 tall); 48 tall so the word's capitals (27 pt) clear its
+## rim; 180 wide so the fleur ends (Kit.FRAME_WOOD of its height each) leave the word's 90 pt on the wood. Since #59
+## (Ben's cards "Up to where the dice were (Recommended)", "Move everything up but ensure they have enough padding
+## between them", "From the table's edge (Recommended)", "20 pt each (Recommended)") its top is measured down from the
+## table's far edge, so its middle is where the dice's middle was at rest (it was 114 above the safe bottom), and the
+## links' row and the version line follow it MENU_GAP apart; never lower than the safe bottom allows (layout).
+const PLAY_FRAME := Rect2(106.5, 48.0, 180.0, 48.0)
+const MENU_GAP := 20.0     # between PLAY's frame, the links' row and the version line (#59; they touched before)
+const LINK_ROW_H := 44.0   # the links' tap row
+const VERSION_H := 22.0    # the version line
 const LINK_PT := 13.0      # the three links' words
 const LINK_WORD := Rect2(0, 4, 0, 20)     # a link's word in its tap area: from its top, and its height (centered on the anchor's x)
 const LINK_RULE := Rect2(-36, 25, 72, 72.0 * 109.0 / 464.0)   # ... and its rule and ornament (divider_fleur.png, 464 x 109), from the anchor's x and the tap area's top
@@ -266,8 +277,8 @@ void fragment() {
 }"
 ## The entrance: once, at the room's first showing with motion on. Seconds from its start. The arcade is there, dim, and
 ## everything else comes out of the dark. One thing at a time (Ben, 2026-12-01): the lights fade up, the Master bowing
-## from their start; the lights reach full; a beat; the dice come out of the dark where they rest, with their pool (since
-## Stage 11a they do not roll in: the room's header); then the lettering. A tap anywhere skips to the end (touched).
+## from their start; the lights reach full; a beat; then the lettering (#59: no dice, and no dice pool).
+## A tap anywhere skips to the end (touched).
 ## Every time of the entrance is its first paced time (lights full 1.20, the dice up 2.34) times INTRO_K, so the dice
 ## are up at 1.15 s (Ben, 2026-12-01: faster, the dice almost finished landing at about 1.15 s, when they still rolled
 ## in). The bow is not scaled: it starts at 0 and plays at BOW_FPS.
@@ -283,14 +294,17 @@ const ENTER_GLASS := [ENTER_FLAMES[0][0], LIGHTS_FULL]
 ## paused before he began when the bowing waited for his own light to reach a quarter, at 0.73 s).
 const BOW_AT := 0.0
 const BEAT_S := 0.50 * INTRO_K   # after the lights are full, nothing new for this long (0.25)
-const DICE_AT := LIGHTS_FULL + BEAT_S   # the dice and their pool come out of the dark where they rest, sine (0.84) ...
+const DICE_AT := LIGHTS_FULL + BEAT_S   # the lettering's start (0.84); before #59 the dice and their pool came up from here ...
 const DICE_IN := DICE_AT + 0.64 * INTRO_K   # ... to here (1.15), where the last die used to land when they rolled in
-const ENTER_TEXT := [DICE_IN + 0.01 * INTRO_K, DICE_IN + 0.41 * INTRO_K]   # the title, links and version fade in, sine (1.15 to 1.35)
-const ENTER_PLAY := [DICE_IN + 0.21 * INTRO_K, DICE_IN + 0.56 * INTRO_K]   # "PLAY" fades in, sine (1.25 to 1.43)
-const ENTER_S := ENTER_PLAY[1]   # the entrance's end (1.43): the first shine starts here
+## The lettering comes right after the beat (#59, Ben's cards "Bring lettering forward (Recommended)" and "After the
+## pause (Recommended)"): the same fades as before, which began 0.01 after DICE_IN, now begin at DICE_AT, so the
+## entrance ends 0.32 s sooner (1.43 before).
+const ENTER_TEXT := [DICE_AT, DICE_AT + 0.40 * INTRO_K]   # the title, links and version fade in, sine (0.84 to 1.04)
+const ENTER_PLAY := [DICE_AT + 0.20 * INTRO_K, DICE_AT + 0.55 * INTRO_K]   # "PLAY" fades in, sine (0.94 to 1.11)
+const ENTER_S := ENTER_PLAY[1]   # the entrance's end (1.11) the first shine starts here
 ## What the timing table does not list at the entrance's start comes out of the dark "With the flames" (Ben's card
 ## answer, 2026-11-30): each candle's body with its own flame, the table's surface and the haze and dust with the two
-## flames together. The dice and their pool come up together (DICE_AT to DICE_IN).
+## flames together.
 ## The idle: the dice are still (Stage 11a); only the shine moves on the table.
 const IDLE_S := 5.5          # the shine crosses "PLAY" every 5.5 s
 const SHINE_S := 1.1        # the shine: a band SHINE_BAND of the word wide crosses it left to right in this long,
@@ -584,7 +598,11 @@ static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
 	add.call("master", Rect2(mx, mt, ms, ms), "bottom center", 0.4, "mix", "master", MASTER_ART)
 	add.call("table_top", Rect2(0, ty, W, H - ty), "top center", 0.0, "mix", "table", ART + "table_top.png", true, true)
 	# "PLAY" on the table: gilding on the wood, under the pools, the candles and the dice
-	add.call("ui_play_label", Rect2(86.5, bot - 110.0, 220, 40), "center", 0.0, "mix", "lettering", ART + "ui_play_label.png")
+	# the menu's column (#59): PLAY's frame from the table's far edge, then the links' row and the version line, MENU_GAP apart
+	var play_y := minf(ty + PLAY_FRAME.position.y, bot - (PLAY_FRAME.size.y + MENU_GAP + LINK_ROW_H + MENU_GAP + VERSION_H))
+	var link_y := play_y + PLAY_FRAME.size.y + MENU_GAP
+	var ver_y := link_y + LINK_ROW_H + MENU_GAP
+	add.call("ui_play_label", Rect2(86.5, play_y + 4.0, 220, 40), "center", 0.0, "mix", "lettering", ART + "ui_play_label.png")
 	var edges: Array = LINK_EDGES
 	var mids: Array = LINK_MID
 	add.call("table_light", Rect2(0, ty, W, H - ty), "top center", 0.0, "add", "table_light", "", true, true)
@@ -611,13 +629,13 @@ static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
 	# 2026-12-01: "Lift edge darkening"). Nothing else in the room reaches their rows: they are at the table's depth, and
 	# the dice, their pool and the candles are further up it.
 	for i in mids.size():
-		add.call(LABELS[i], Rect2(mids[i] - LINK_LABEL_W / 2.0, bot - 66.0 + LINK_WORD.position.y, LINK_LABEL_W, LINK_WORD.size.y), "center", 0.0, "mix", "lettering", ART + LABELS[i] + ".png")
+		add.call(LABELS[i], Rect2(mids[i] - LINK_LABEL_W / 2.0, link_y + LINK_WORD.position.y, LINK_LABEL_W, LINK_WORD.size.y), "center", 0.0, "mix", "lettering", ART + LABELS[i] + ".png")
 	# Play's tap area: the word's gold frame alone (Stage 11b, Ben's card "Separate them (Rec.)"); the dice are not in it
-	add.call("ui_play", Rect2(PLAY_FRAME.position.x, bot + PLAY_FRAME.position.y, PLAY_FRAME.size.x, PLAY_FRAME.size.y), "center", 0.0, "mix", "ui", "", false)
+	add.call("ui_play", Rect2(PLAY_FRAME.position.x, play_y, PLAY_FRAME.size.x, PLAY_FRAME.size.y), "center", 0.0, "mix", "ui", "", false)
 	for i in mids.size():
-		add.call(LINKS[i], Rect2(edges[i], bot - 66.0, edges[i + 1] - edges[i], 44), "center", 0.0, "mix", "ui", "", false)
-		a["link %d" % i] = Vector2(mids[i], bot - 44.0)
-	add.call("ui_version", Rect2(96.5, bot - 22.0, 200, 22), "center", 0.0, "mix", "ui", "", false)
+		add.call(LINKS[i], Rect2(edges[i], link_y, edges[i + 1] - edges[i], LINK_ROW_H), "center", 0.0, "mix", "ui", "", false)
+		a["link %d" % i] = Vector2(mids[i], link_y + LINK_ROW_H / 2.0)
+	add.call("ui_version", Rect2(96.5, ver_y, 200, VERSION_H), "center", 0.0, "mix", "ui", "", false)
 	var mk := ms / 998.0
 	for n in MARKS:
 		a[n] = Vector2(mx, mt) + MARKS[n] * mk
@@ -1246,7 +1264,8 @@ static func _span(t: float, stretch: Array) -> float:
 
 ## The entrance's values now. flame: each flame's size (0 to 1, with its overshoot); lit: each candle's light (its glow,
 ## its pool, its light on the Master, and its body); master: his own light; ambient: the table's surface and the haze
-## and dust (the two flames together); glass: the stained glass; pool: the dice and their pool; text, play: the lettering. All 1
+## and dust (the two flames together); glass: the stained glass; pool: the old dice pool's rise (no longer
+## shown since #59, _apply); text, play: the lettering. All 1
 ## when no entrance is playing.
 func enter_now() -> Dictionary:
 	if enter_at < 0.0:
@@ -1492,20 +1511,23 @@ func _apply() -> void:
 	var amb: float = en.ambient
 	if master_mat != null:
 		master_mat.set_shader_parameter("own", float(en.master))
+	# no dice pool on the table, at rest or in the entrance (#59)
 	if table_mat != null:
-		table_mat.set_shader_parameter("dice_on", float(en.pool))
+		table_mat.set_shader_parameter("dice_on", 0.0)
 	if table_pic != null:
 		table_pic.modulate = Color(amb, amb, amb, 1.0)   # out of the dark with the flames; at rest the file's own colors
 	nodes.haze_dust.modulate.a = amb
 	for wm in window_mats:
 		wm.set_shader_parameter("shown", float(en.glass))
-	# the dice: each picture about its rest (its slot node keeps its rect and rest turn). In the entrance each comes out of
-	# the dark with its pool (the light is DIE_SHADER's, a plain darkening under 1); its shadow with it
-	var up: float = en.pool
+	# the dice: each picture about its rest (its slot node keeps its rect and rest turn). A die is not drawn at all until
+	# the throw (#59; its light at 0 would be a black die, not none), at its full light
+	var throwing := push_at >= 0.0
+	var up := 1.0
 	for i in DICE.size():
 		var pic: Control = dice_pics.get(DICE[i][0])
 		if pic == null:
 			continue
+		nodes[DICE[i][0]].visible = throwing
 		var pose := die_pose(i)
 		var back: float = -deg_to_rad(DICE[i][3])   # the slot node is turned: the offsets are the room's
 		pic.position = Vector2(pose.offset).rotated(back)

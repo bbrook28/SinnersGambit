@@ -1588,15 +1588,15 @@ func test_room() -> void:
 		"window_lust_front": [360.5, 96, 62, 212.252, 1, "add"], "chandelier": [136.5, 109, 120, 36, 0.8, "mix"], "fx_back": [0, 0, 393, 852, 0.7, "per effect"],
 		"ui_title": [16, 91, 361, 104.72, 1, "mix"],
 		"master": [-89, 170, 546, 546, 0.4, "mix"], "table_top": [0, 572, 393, 280, 0, "mix"], "table_light": [0, 572, 393, 280, 0, "add"],
-		"ui_play_label": [86.5, 708, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 756, 104, 20, 0, "mix"], "ui_last_match_label": [144.5, 756, 104, 20, 0, "mix"], "ui_settings_label": [276.55, 756, 104, 20, 0, "mix"],
+		"ui_play_label": [86.5, 624, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 692, 104, 20, 0, "mix"], "ui_last_match_label": [144.5, 692, 104, 20, 0, "mix"], "ui_settings_label": [276.55, 692, 104, 20, 0, "mix"],   # #59: PLAY, the links and the version moved up, 20 apart
 		"candle_left_body": [18.651, 412, 66.699, 190, 0, "mix"], "candle_left_flame": [36.702, 363.353, 30.29, 51.401, 0, "add"], "candle_left_glow": [7.33, 357.233, 91.787, 91.787, 0, "add"],
 		"candle_right_body": [330.549, 473, 50.902, 145, 0, "mix"], "candle_right_flame": [342.457, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.042, 431.205, 70.048, 70.048, 0, "add"],
 		"dice_five": [110, 612, 72, 72, 0, "mix"], "dice_two": [226, 630, 72, 72, 0, "mix"], "dice_skull": [172, 586, 72, 72, 0, "mix"],
 		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
-		"ui_play": [106.5, 704, 180, 48, 0, "mix"],   # Stage 11b: PLAY's gold frame alone (Room.PLAY_FRAME); until then the dice and the word
-		"ui_how_to_play": [16, 752, 116.67, 44, 0, "mix"], "ui_last_match_log": [132.67, 752, 134.78, 44, 0, "mix"], "ui_settings": [267.45, 752, 109.55, 44, 0, "mix"],   # Stage 12h: LAST MATCH centered; Stage 12i: SETTINGS in TEST NOTES' place; 0.38.0b: SETTINGS mirrors HOW TO PLAY
-		"ui_version": [96.5, 796, 200, 22, 0, "mix"]}
-	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 774), "link 1": Vector2(196.5, 774), "link 2": Vector2(328.55, 774), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
+		"ui_play": [106.5, 620, 180, 48, 0, "mix"],   # Stage 11b: PLAY's gold frame alone (Room.PLAY_FRAME); until then the dice and the word
+		"ui_how_to_play": [16, 688, 116.67, 44, 0, "mix"], "ui_last_match_log": [132.67, 688, 134.78, 44, 0, "mix"], "ui_settings": [267.45, 688, 109.55, 44, 0, "mix"],   # Stage 12h: LAST MATCH centered; Stage 12i: SETTINGS in TEST NOTES' place; 0.38.0b: SETTINGS mirrors HOW TO PLAY
+		"ui_version": [96.5, 752, 200, 22, 0, "mix"]}
+	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 710), "link 1": Vector2(196.5, 710), "link 2": Vector2(328.55, 710), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
 	var t0: Dictionary = Room.layout(59.0, 34.0, 852.0)
 	var off := []
 	for name in sheet:
@@ -1617,8 +1617,8 @@ func test_room() -> void:
 	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top: grown
 	# past the sheet's to take in the dice at rest, turned, since 2026-12-03), the
 	# three links (w, w, w, h, top; 0.38.0b fault 7: SETTINGS mirrors HOW TO PLAY, so the last two widths moved 3.3 pt), the wicks (left, right), the crown, the title's bottom
-	var lines := {"iphone": [572, 180, 48, 704, 116.7, 134.8, 109.6, 44, 752, 412, 473, 202, 196], "iphone17": [588, 184, 49, 723, 119.3, 137.9, 112.1, 45, 772, 425, 487, 210, 202],
-		"iphone_max": [647, 202, 54, 794, 130.6, 150.9, 122.7, 49, 848, 468, 536, 233, 215]}
+	var lines := {"iphone": [572, 180, 48, 620, 116.7, 134.8, 109.6, 44, 688, 412, 473, 202, 196], "iphone17": [588, 184, 49, 637.5, 119.3, 137.9, 112.1, 45, 707, 425, 487, 210, 202],
+		"iphone_max": [647, 202, 54, 700.3, 130.6, 150.9, 122.7, 49, 776.5, 468, 536, 233, 215]}
 	for device in TableScreen.SUPPORTED:
 		var d: Dictionary = TableScreen.DEVICES[device]
 		var u: float = d.w / 393.0
@@ -1643,15 +1643,13 @@ func test_room() -> void:
 				rules.append("%s %s" % [nm, str(r)])
 		if tb.anchors["wick left"].y >= tb.mid:
 			rules.append("the left wick below the middle")
-		# Stage 11b (Ben's card "Separate them (Rec.)"): no die's middle is in Play's tap area, which is PLAY's frame alone
-		for dd in Room.DICE:
-			if play.has_point(Room.die_bounds(dd, tb.table_y).get_center()):
-				rules.append("%s in Play’s tap area" % dd[0])
+		# Stage 11b's check that no resting die's middle is in Play's tap area is gone: since #59 no dice rest on the table and
+		# PLAY sits where they were (Ben's card "Drop the die checks (Recommended)")
 		if absf(l0.end.x - l1.position.x) > 0.001 or absf(l1.end.x - l2.position.x) > 0.001:
 			rules.append("the links do not meet")
 		if Room.slot_of(tb, "ui_title").rect.position.y < d.t / u or Room.slot_of(tb, "ui_version").rect.end.y > d.h / u - d.b / u + 0.001:
 			rules.append("the title or the version outside the safe area")
-		check("room at %s: the sheet’s numbers for this size (%s), every tap area 44 points or more, below the middle, in the safe area, every die inside Play’s (%s)" % [device, "; ".join(diff), "; ".join(rules)], diff.is_empty() and rules.is_empty())
+		check("room at %s: the sheet’s numbers for this size (%s), every tap area 44 points or more, below the middle, in the safe area (%s)" % [device, "; ".join(diff), "; ".join(rules)], diff.is_empty() and rules.is_empty())
 	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
 		var d: Dictionary = TableScreen.DEVICES[device]
@@ -2212,8 +2210,13 @@ func test_motion() -> void:
 			room.letters.ui_settings_label.mat.get_shader_parameter("alpha"), room.letters.ui_how_to_play_label.rule.modulate.a, h.menu_version.modulate.a, room.letters.ui_play_label.mat.get_shader_parameter("alpha")]
 	var lights := func() -> Array:
 		return [room.glow_mats[0].get_shader_parameter("level"), room.glow_mats[1].get_shader_parameter("level"), room.table_mat.get_shader_parameter("level0"), room.table_mat.get_shader_parameter("level1"),
-			room.master_mat.get_shader_parameter("level0"), room.master_mat.get_shader_parameter("level1"), room.master_mat.get_shader_parameter("own"), room.table_mat.get_shader_parameter("dice_on"),
+			room.master_mat.get_shader_parameter("level0"), room.master_mat.get_shader_parameter("level1"), room.master_mat.get_shader_parameter("own"),
 			room.nodes.candle_left_body.modulate.r, room.nodes.candle_right_body.modulate.r, room.table_pic.modulate.r, room.nodes.haze_dust.modulate.a] + room.window_mats.map(func(m): return m.get_shader_parameter("shown"))
+	# #59 (Ben: "Yes, remove them (Recommended)"): the main menu's table has no dice and no dice pool at rest or in the
+	# entrance; the dice are shown only in the throw. The pool's light is read on its own (0 here), and a hidden die is its
+	# slot node not shown (the die shader at light 0 draws black, not see-through)
+	var pool_on := func() -> float: return float(room.table_mat.get_shader_parameter("dice_on"))
+	var dice_hidden := func() -> bool: return Room.DICE.all(func(d): return not room.nodes[d[0]].visible)
 	var all_one := func(a: Array) -> bool:
 		for v in a:
 			if absf(float(v) - 1.0) > 0.000001:
@@ -2227,9 +2230,9 @@ func test_motion() -> void:
 	# no entrance is playing and what it brings up is all the way up (the candles' own levels go on flickering with the flames)
 	var settled := func() -> bool:
 		var now: Dictionary = room.enter_now()
-		return not room.entering() and now.flame == [1.0, 1.0] and now.lit == [1.0, 1.0] and now.master == 1.0 and now.ambient == 1.0 and now.pool == 1.0 and all_one.call(lights.call().slice(6))
-	check("motion, held (headless, as with Reduce Motion or still): the clock at zero, the entrance skipped and used up, every light level at its end (%s), the lettering there (%s), the flames their size, the dice at rest, no shine, no sound asked for" % [str(lights.call()), str(lettering.call())],
-		room.hold and not room.running and room.clock == 0.0 and room.enter_at == -1.0 and not room.entering() and all_one.call(lights.call()) and all_one.call(lettering.call())
+		return not room.entering() and now.flame == [1.0, 1.0] and now.lit == [1.0, 1.0] and now.master == 1.0 and now.ambient == 1.0 and now.pool == 1.0 and all_one.call(lights.call().slice(6)) and pool_on.call() == 0.0 and (room.push_at >= 0.0 or dice_hidden.call())   # the throw shows them
+	check("motion, held (headless, as with Reduce Motion or still): the clock at zero, the entrance skipped and used up, every light level at its end (%s), no dice and no dice pool (#59; pool %.2f), the lettering there (%s), the flames their size, no shine, no sound asked for" % [str(lights.call()), pool_on.call(), str(lettering.call())],
+		room.hold and not room.running and room.clock == 0.0 and room.enter_at == -1.0 and not room.entering() and all_one.call(lights.call()) and all_one.call(lettering.call()) and pool_on.call() == 0.0 and dice_hidden.call()
 		and en.flame == [1.0, 1.0] and en.pool == 1.0 and room.nodes.candle_left_flame.scale == Vector2.ONE and room.nodes.candle_right_flame.scale == Vector2.ONE and room.table_pic.modulate == Color(1, 1, 1, 1)
 		and dice_at_rest() and room.shine_pos() == -1.0 and room.letters.ui_play_label.mat.get_shader_parameter("shine_at") == -1.0
 		and room.text_alpha() == 1.0 and room.play_alpha() == 1.0 and cues.is_empty() and h.fx_n == 0 and room.fade_at == -1.0
@@ -2252,12 +2255,11 @@ func test_motion() -> void:
 	var go := func(to: float) -> void: room._process(to - room.clock)
 	cold.call()
 	var start: Array = lights.call()
-	var dark_dice: bool = dice_placed() and dice_up().all(func(a): return a == [0.0, 0.0])
-	check("entrance, 0.00: everything is dark, the stained glass masked out (its glass and the light behind it): no flame, glow, pool or candle light, the Master’s own light at 0, the candles’ bodies, the table’s surface and the haze and dust dark with the flames, the dice dark where they rest (their light and shadows at 0), no lettering (%s; %s; %s)" % [str(start), str(dice_up()), str(lettering.call())],
+	check("entrance, 0.00: everything is dark, the stained glass masked out (its glass and the light behind it): no flame, glow or candle light, the Master’s own light at 0, the candles’ bodies, the table’s surface and the haze and dust dark with the flames, no dice and no dice pool (#59), no lettering (%s; %s)" % [str(start), str(lettering.call())],
 		room.entering() and room.enter_at == 0.0 and room.clock == 0.0 and room.enter_now().flame == [0.0, 0.0]
 		and room.nodes.candle_left_flame.scale.length() < 0.001 and room.nodes.candle_right_flame.scale.length() < 0.001   # a Control's scale is never exactly zero (the engine keeps it a hair over)
-		and all_zero.call(start.slice(0, 8)) and dark_dice and all_zero.call(lettering.call())
-		and all_zero.call(start.slice(8)) and room.fade_at == -1.0
+		and all_zero.call(start.slice(0, 7)) and dice_hidden.call() and pool_on.call() == 0.0 and all_zero.call(lettering.call())
+		and all_zero.call(start.slice(7)) and room.fade_at == -1.0
 		and room.nodes.window_pride_glass.get_child(0).material.get_shader_parameter("dim") == Room.WINDOW_DIM and room.nodes.window_pride_glass.modulate == Color.WHITE)
 	var fl: Array = Room.ENTER_FLAMES
 	go.call(lerpf(fl[0][0], fl[0][1], 0.8))   # four fifths through the left flame's rise: past its top, the overshoot
@@ -2312,8 +2314,19 @@ func test_motion() -> void:
 		not bow.has(false) and room.master_frames == 24 and Room.MASTER_GRID == Vector2i(6, 4) and bow_tex.region.size.x == bow_tex.region.size.y
 		and bow_tex.atlas.get_width() == bow_tex.region.size.x * 6 and bow_tex.atlas.get_height() == bow_tex.region.size.y * 4
 		and Room.BOW_AT == 0.0 and Room.BOW_AT < Room.ENTER_FLAMES[0][0] and Room.BOW_FPS == 16.0 and absf(24.0 / Room.BOW_FPS - 1.5) < 0.000001 and room.bow_fps == Room.BOW_FPS)
-	# the lights full at LIGHTS_FULL, a beat (BEAT_S) with nothing coming in, then the dice come out of the dark where they
-	# rest, with their pool, DICE_AT to DICE_IN, sine; nothing rolls in and no sound is asked for (Stage 11a)
+	# #59: no dice and no dice pool anywhere in the entrance: every 0.01 s of a fresh one, to past its end, the three dice
+	# hidden where they rest (never moved), the pool at 0, and no sound asked for
+	cold.call()
+	var hidden_all := true
+	var t_up := 0.0
+	while t_up < Room.ENTER_S + 0.2:
+		go.call(t_up)
+		hidden_all = hidden_all and dice_hidden.call() and dice_placed() and pool_on.call() == 0.0
+		t_up += 0.01
+	check("entrance, every 0.01 s from 0.00 to %.2f: no dice and no dice pool on the main menu’s table (#59), the dice never moved, no sound (%s)" % [Room.ENTER_S + 0.2, str(cues)],
+		hidden_all and cues.is_empty())
+	# the lights full at LIGHTS_FULL, then a beat (BEAT_S) with nothing coming in; the lettering starts as it ends (#59)
+	cold.call()
 	var beat := []
 	go.call(Room.LIGHTS_FULL - 0.01)
 	beat.append(room.master_mat.get_shader_parameter("own") < 1.0 and cues.is_empty())
@@ -2321,18 +2334,8 @@ func test_motion() -> void:
 	var lit_now: Dictionary = room.enter_now()
 	beat.append(room.master_mat.get_shader_parameter("own") == 1.0 and lit_now.flame == [1.0, 1.0] and lit_now.lit == [1.0, 1.0] and lit_now.master == 1.0 and lit_now.ambient == 1.0 and cues.is_empty())
 	go.call(Room.DICE_AT - 0.001)
-	beat.append(dice_placed() and dice_up().all(func(a): return a[0] < 0.001 and a[1] < 0.001) and cues.is_empty() and room.enter_now().pool < 0.001 and lettering.call()[0] == 0.0)
-	go.call((Room.DICE_AT + Room.DICE_IN) / 2.0)
-	beat.append(dice_placed() and dice_up().all(func(a): return absf(a[0] - 0.5) < 0.0001 and absf(a[1] - 0.5) < 0.0001) and absf(room.table_mat.get_shader_parameter("dice_on") - 0.5) < 0.0001 and cues.is_empty())
-	var placed_all := true
-	var t_up: float = Room.DICE_AT
-	while t_up < Room.DICE_IN + 0.2:   # every step of their coming up: never anywhere but at rest
-		go.call(t_up)
-		placed_all = placed_all and dice_placed()
-		t_up += 0.01
-	go.call(Room.DICE_IN + 0.001)
-	beat.append(dice_at_rest() and room.table_mat.get_shader_parameter("dice_on") == 1.0 and cues.is_empty() and placed_all)
-	check("entrance, the lights full at %.2f, a beat of %.2f s, then %.2f to %.2f the dice come out of the dark where they rest with their pool (half way at the middle, sine), never moving, and no sound (%s)" % [Room.LIGHTS_FULL, Room.BEAT_S, Room.DICE_AT, Room.DICE_IN, str(beat)],
+	beat.append(dice_hidden.call() and cues.is_empty() and pool_on.call() == 0.0 and lettering.call()[0] == 0.0)
+	check("entrance, the lights full at %.2f, then a beat of %.2f s with nothing coming in: no lettering yet, no dice, no pool, no sound (%s)" % [Room.LIGHTS_FULL, Room.BEAT_S, str(beat)],
 		not beat.has(false) and absf(Room.DICE_AT - Room.LIGHTS_FULL - Room.BEAT_S) < 0.000001 and Room.BEAT_S > 0.0 and absf(Room.DICE_IN - 1.15) < 0.001)
 	var text := []
 	go.call(Room.ENTER_TEXT[0])
@@ -2350,8 +2353,11 @@ func test_motion() -> void:
 	var s1_drawn: float = room.letters.ui_play_label.mat.get_shader_parameter("shine_at")
 	go.call(e + 1.11)
 	text.append(absf(s0 - (-Room.SHINE_BAND / 2.0)) < 0.01 and absf(s1 - 0.5) < 0.0001 and absf(s1_drawn - s1) < 0.000001 and room.shine_pos() == -1.0 and room.letters.ui_play_label.mat.get_shader_parameter("shine_at") == -1.0)
-	check("entrance, %.2f to %.2f the title, links and version fade in, %.2f to %.2f PLAY, the last thing; at %.2f it is over and every level is at its end; then the first shine crosses PLAY (%s)" % [Room.ENTER_TEXT[0], Room.ENTER_TEXT[1], Room.ENTER_PLAY[0], Room.ENTER_PLAY[1], e, str(text)],
-		not text.has(false) and text.size() == 5 and cues.is_empty() and absf(Room.ENTER_PLAY[0] - (Room.ENTER_TEXT[0] + Room.ENTER_TEXT[1]) / 2.0) < 0.000001 and Room.ENTER_TEXT[0] > Room.DICE_IN
+	# #59 (Ben's card "After the pause (Recommended)"): the lettering starts right after the beat, LIGHTS_FULL + BEAT_S (0.84),
+	# and the entrance ends at 1.11 (1.43 before)
+	check("entrance, %.2f to %.2f (right after the pause, #59) the title, links and version fade in, %.2f to %.2f PLAY, the last thing; at %.2f it is over and every level is at its end; then the first shine crosses PLAY (%s)" % [Room.ENTER_TEXT[0], Room.ENTER_TEXT[1], Room.ENTER_PLAY[0], Room.ENTER_PLAY[1], e, str(text)],
+		not text.has(false) and text.size() == 5 and cues.is_empty() and absf(Room.ENTER_PLAY[0] - (Room.ENTER_TEXT[0] + Room.ENTER_TEXT[1]) / 2.0) < 0.000001
+		and absf(Room.ENTER_TEXT[0] - (Room.LIGHTS_FULL + Room.BEAT_S)) < 0.000001 and absf(e - 1.11) < 0.005
 		and room.letters.ui_play_label.mat.get_shader_parameter("shine_band") == Room.SHINE_BAND and room.letters.ui_play_label.mat.get_shader_parameter("shine_gain") == Room.SHINE_LIGHT)
 	go.call(Room.BOW_AT + 49.0 / room.bow_fps + 0.001)   # twice round the 24 frames: frame 49 is frame 1
 	check("the bowing goes on round its loop after the entrance (frame %d at %.2f s)" % [room.master_frame(), room.clock], room.master_frame() == 1 and at_grid.call(1) and absf(room.bow_at - Room.BOW_AT) < 0.000001)
@@ -2363,7 +2369,7 @@ func test_motion() -> void:
 	var t_idle: float = e
 	while t_idle < e + 45.0:
 		go.call(t_idle)
-		if not dice_at_rest():
+		if not dice_at_rest() or not dice_hidden.call() or pool_on.call() != 0.0:
 			moved += 1
 		if absf(t_idle - (e + 22.5)) < 0.017:
 			room.touched()
@@ -2373,21 +2379,25 @@ func test_motion() -> void:
 	idle.append(absf(room.shine_pos() - 0.5) < 0.0001 and dice_at_rest())
 	go.call(e + 11.00 + 0.55)
 	idle.append(absf(room.shine_pos() - 0.5) < 0.0001 and dice_at_rest() and cues.is_empty())
-	check("idle, from the entrance’s end (%.2f): 45 s looked at every 1/30 s, a touch half way: the dice still and lit at rest on every frame (%d moved), no sound asked for (%s); the shine crosses PLAY every 5.5 s (%s)" % [e, moved, str(cues), str(idle)],
+	check("idle, from the entrance’s end (%.2f): 45 s looked at every 1/30 s, a touch half way: no dice and no dice pool on every frame (#59; %d frames showed them or moved them), no sound asked for (%s); the shine crosses PLAY every 5.5 s (%s)" % [e, moved, str(cues), str(idle)],
 		not idle.has(false) and idle.size() == 3 and Room.IDLE_S == 5.5)
 	# the throw: Play, with motion on
 	var thrown := []
 	var n0: int = h.fx_n
 	tap("play")
 	var t0: float = room.push_at
-	thrown.append(h.main_menu.visible and t0 == room.clock and h.fx_n == n0 + 1 and h.fx_last == ["", 25] and h.menu_block != null and dice_at_rest())
+	# #59: until step 3's conjure the throw is as before, the dice shown from Play's release (and the pool still off). The
+	# release only marks the throw's start; the room's next update (the same frame, before it is drawn) shows them
+	var shown_all := func() -> bool: return Room.DICE.all(func(d): return room.nodes[d[0]].visible)
+	go.call(t0)
+	thrown.append(h.main_menu.visible and t0 == room.clock and h.fx_n == n0 + 1 and h.fx_last == ["", 25] and h.menu_block != null and dice_at_rest() and shown_all.call() and pool_on.call() == 0.0)
 	var g: Vector2 = room.dice_mid()
 	go.call(t0 + 0.0999)   # the lift's end, a hair before the roll's sound is due
 	var lifted := true
 	for d in Room.DICE:
 		var c: Vector2 = Room.slot_of(room.table, d[0]).rect.get_center()
 		lifted = lifted and absf(room.dice_pics[d[0]].scale.x - 1.18) < 0.001 and (die_drawn(d[0]) - (g + (c - g) * 1.18)).length() < 0.05 and room.nodes[d[0]].get_child(0).scale.x > 1.3
-	thrown.append(lifted and room.text_alpha() == 1.0 and h.fx_n == n0 + 1)
+	thrown.append(lifted and room.text_alpha() == 1.0 and h.fx_n == n0 + 1 and shown_all.call())
 	go.call(t0 + 0.101)
 	thrown.append(h.fx_n == n0 + 2 and h.fx_last == ["dice_roll", 0] and cues[-1] == ["dice_roll", 0.0])
 	go.call(t0 + 0.25)
@@ -2406,12 +2416,12 @@ func test_motion() -> void:
 		and room.text_alpha() < 0.001 and room.nodes.dice_five.get_child(0).modulate.a < 0.01 and room.push > 0.99 and h.main_menu.visible)
 	go.call(t0 + 0.401)
 	thrown.append(not h.main_menu.visible and can_tap("deal") and not room.active and room.push_at == -1.0 and room.clock == 0.0)
-	check("the throw: Play’s release is a 25 ms haptic and holds touches off; 0.00 to 0.10 the dice lift to 1.18 times and their shadows spread; the roll’s sound at 0.10; they fly up the screen to 2.2 times with one turn as the camera pushes in; the lettering fades out from 0.25; at 0.40 the menu goes (%s)" % str(thrown),
+	check("the throw: Play’s release is a 25 ms haptic and holds touches off, and shows the dice where they rest (#59: hidden until then); 0.00 to 0.10 the dice lift to 1.18 times and their shadows spread; the roll’s sound at 0.10; they fly up the screen to 2.2 times with one turn as the camera pushes in; the lettering fades out from 0.25; at 0.40 the menu goes (%s)" % str(thrown),
 		not thrown.has(false) and thrown.size() == 7 and Room.PUSH_S == 0.4 and Room.LIFT_SCALE == 1.18 and Room.THROW_SCALE == 2.2)
 	# back on the menu: no entrance, the dice at rest
 	h.main_menu.visible = true
 	h._refresh()
-	var back: Array = [room.running and room.enter_at == -1.0 and dice_at_rest() and all_one.call(lights.call()) and all_zero.call(lettering.call()) and room.fade_at == room.clock]
+	var back: Array = [room.running and room.enter_at == -1.0 and dice_at_rest() and dice_hidden.call() and pool_on.call() == 0.0 and all_one.call(lights.call()) and all_zero.call(lettering.call()) and room.fade_at == room.clock]
 	var back_at: float = room.fade_at
 	go.call(back_at + 0.25)
 	back.append(all_zero.call(lettering.call()))
@@ -2419,7 +2429,7 @@ func test_motion() -> void:
 	back.append(absf(room.text_alpha() - 0.5) < 0.0001 and absf(lettering.call()[0] - 0.5) < 0.0001 and absf(lettering.call()[5] - 0.5) < 0.0001 and absf(lettering.call()[6] - 0.5) < 0.0001)
 	go.call(back_at + 0.851)
 	back.append(all_one.call(lettering.call()) and dice_at_rest())
-	check("back on the menu from a match or a card: no entrance, the dice exactly at rest, and the lettering’s 0.6 s fade as before, now on the room’s clock: nothing until 0.25 s, half at 0.55, there at 0.85 (%s)" % str(back), not back.has(false) and back.size() == 4)
+	check("back on the menu from a match or a card: no entrance, no dice and no dice pool (#59; the dice back at rest under it), and the lettering’s 0.6 s fade as before, now on the room’s clock: nothing until 0.25 s, half at 0.55, there at 0.85 (%s)" % str(back), not back.has(false) and back.size() == 4)
 	# the skip (Ben, 2026-12-01): "a tap anywhere during the intro jumps straight to the finished menu: lights full, the
 	# Master bowing, the dice in place, and any intro sounds stopped or skipped. The skip tap must not also press PLAY or a
 	# link; buttons only respond once the intro is finished or skipped." (This replaces the tap areas working from 0.00.)
@@ -2433,7 +2443,7 @@ func test_motion() -> void:
 	var ended: bool = settled.call() and dice_at_rest() and all_one.call(lettering.call()) and room.nodes.candle_right_flame.scale.x == 1.0
 	var bow_from: float = room.bow_at
 	go.call(room.clock + 3.0)
-	check("a touch anywhere during the entrance sets it to its end at once (lights full, the dice in place, the lettering there), the Master goes on bowing from the entrance’s start, no jump back to frame 0 (from %.2f; frame %d 3 s on), and none of its sounds follow" % [bow_from, room.master_frame()],
+	check("a touch anywhere during the entrance sets it to its end at once (lights full, no dice or dice pool (#59), the lettering there), the Master goes on bowing from the entrance’s start, no jump back to frame 0 (from %.2f; frame %d 3 s on), and none of its sounds follow" % [bow_from, room.master_frame()],
 		mid_dark and ended and cues.is_empty() and absf(bow_from - Room.BOW_AT) < 0.0001 and room.master_frame() == int(3.6 * room.bow_fps) % room.master_frames and skips[0] == 1)
 	# the skip touch on Play: it skips and does nothing else; the next touch is a press
 	cold.call()
@@ -2538,7 +2548,7 @@ func test_motion() -> void:
 	cold_held.call()
 	n0 = h.fx_n
 	var held := []
-	held.append(room.hold and not room.running and room.enter_at == -1.0 and room.clock == 0.0 and dice_at_rest() and all_one.call(lettering.call()) and cues.is_empty())
+	held.append(room.hold and not room.running and room.enter_at == -1.0 and room.clock == 0.0 and dice_at_rest() and dice_hidden.call() and pool_on.call() == 0.0 and all_one.call(lettering.call()) and cues.is_empty())
 	room._process(30.0)
 	touch(h.global_position + Vector2(8, 8), true)
 	touch(h.global_position + Vector2(8, 8), false)
@@ -2595,6 +2605,11 @@ func test_master_pause() -> void:
 	var cell: Vector2 = pr.nodes.master.get_child(0).texture.region.size
 	check("pause: 2.2 s on, the Sin pick’s Master holds his frame (%s) and the atlas shows it, while its clock and candles go on (%.2f s)" % [str(held), pr.clock - c0],
 		held.all(func(f): return f == f_home) and region == Vector2((f_home % 6) * cell.x, floori(f_home / 6.0) * cell.y) and pr.clock - c0 > 2.2 and room.master_frame() == f_home)
+	# #59: no dice pool on the Sin pick's table either (Ben's card "Remove the pool too"); its dice stay hidden
+	var pick_hidden: bool = h.Room.DICE.all(func(d): return not pr.nodes[d[0]].visible)
+	var pick_pool: float = float(pr.table_mat.get_shader_parameter("dice_on"))
+	check("the Sin pick’s room has no dice pool (#59, Ben’s card “Remove the pool too”): the pool %.2f, its dice hidden (%s)" % [pick_pool, str(pick_hidden)],
+		pick_hidden and pick_pool == 0.0)
 	tap("pick_back")
 	h.to_main_menu()
 	await frames(1)
