@@ -137,13 +137,15 @@ func _awaken_on() -> bool:
 
 
 ## The board under the awakening (Stage 11d3c, Ben's card "Fix all three (Rec.)"): the big number, the line under it,
-## POT and the dice slots. num: how far the number and its line are out; rest: how far POT and the slots are out. All of
-## it is out before the card comes in and comes back only once the card has gone, so no frame shows the board under it.
+## POT and the dice slots, and the score bar they sit in (Ben's card, 2026-12-22: "iPhone proportions (Recommended)": the card
+## no longer covers it on the iPad and the open Duo). num: how far the number and its line are out; rest: how far the
+## others are out. All of it is out before the card comes in and comes back only once the card has gone, so no frame
+## shows the board under it.
 func _awaken_board(num: float, rest: float) -> void:
 	for n in [score_label, total_box]:
 		if n != null and is_instance_valid(n):
 			n.modulate.a = 1.0 - num
-	for n in [pot_chip, tray]:
+	for n in [score_bar, pot_chip, tray]:
 		if n != null and is_instance_valid(n):
 			n.modulate.a = 1.0 - rest
 
@@ -302,10 +304,18 @@ func _on_awaken_tap() -> void:
 			_refresh())
 
 
+## The awakening card's widest, in layout points: what the iPhone's 393 pt page gives it (its table less 6 each side), so a
+## wide table (the iPad, the open Duo) shows the iPhone's card, not one stretched across the felt (Ben's cards, 2026-12-22:
+## "iPhone proportions (Recommended)", "Right size (Recommended)").
+const AWAKEN_MOST_W := 349.0
+
+
 ## Card A (the 11c mock): "WRATH AWAKENS" in gold leaf 20, each ability's name and price (Cinzel Bold 13, the ability
 ## ink) over its short line (pick_short), then "One ability a turn." (warm muted) and Continue (Stage 12f), on the pewter panel,
 ## over the felt. A key that worked in round 1 (Tribute) says ALREADY WORKING in place of its price.
 func _awaken_card(fade: bool) -> void:
+	var was_on := pt_on
+	pt_on = true   # sizes in layout points, as the page it lies on: this runs after the page is drawn, or from a tween
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(moment_layer, holder, Rect2(lay.table.position.x, lay.table.position.y, lay.table.size.x, lay.table.size.y))
@@ -316,8 +326,9 @@ func _awaken_card(fade: bool) -> void:
 	holder.add_child(pc)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var inset: float = 0.0 if lay.get("short_wide", false) else 12.0   # the folded Duo's cards meet the table's edges
-	v.custom_minimum_size = Vector2((lay.table.size.x - inset - 2.0 * Kit.PANEL_PAD.x) * pt_k, 0)
+	# the folded Duo's cards meet the table's edges
+	var wide: float = lay.table.size.x if lay.get("short_wide", false) else minf(AWAKEN_MOST_W, lay.table.size.x - 12.0)
+	v.custom_minimum_size = Vector2((wide - 2.0 * Kit.PANEL_PAD.x) * pt_k, 0)
 	v.add_theme_constant_override("separation", px(4))
 	pc.add_child(v)
 	var head := _cinzel_label("%s AWAKENS" % sin_name(s.turn).to_upper(), 20, Kit.ink("title"), true)
@@ -371,6 +382,7 @@ func _awaken_card(fade: bool) -> void:
 	go.set_meta("words", "Continue")
 	v.add_child(go)
 	words.append(go.text)
+	pt_on = was_on
 	pc.set_meta("words", "\n".join(words))
 	awaken_card = pc
 	if fade:
@@ -748,7 +760,10 @@ func _free_glow(tok: Button) -> void:
 ## Puts "FREE ATTACKS" (Cinzel Bold 13, gold) over the hint's line, which says why (the mock's two lines).
 func _free_head() -> void:
 	var r: Rect2 = lay.hint
+	var was_on := pt_on
+	pt_on = true   # its size in layout points, as the line's under it: the page is drawn by now (pt_on is off)
 	var hd := _cinzel_label("FREE ATTACKS", 13, GOLD, true)
+	pt_on = was_on
 	hd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hd.set_meta("free_head", true)

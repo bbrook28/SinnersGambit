@@ -46,6 +46,7 @@ const LIT_PAD_PT := 5.0        # a lit control's ring stands this far out from i
 const LIT_RADIUS_PT := 14.0    # at most (a pill's ends: half its height)
 const PULSE_S := 0.5           # the ring's one pulse on a tap off target
 const CARD_SIDE_PT := 16.0
+const SKIP_H := 44.0           # the Skip pill (Ben's card, #55: "Make it 44 pt (Recommended)"; 36 before)
 ## A rival's turn (Ben's card "On their own, about 1.5 s each, a tap to speed up (Rec.)", again after the 10e build:
 ## "1.5 s as approved (Rec.)"): this long after the turn opens it rolls, and this long after the roll has landed (about
 ## 0.7 s of the table's own landing) it ends (or it arms an ability, and picks): about 1.5 s for a plain turn, measured
@@ -853,9 +854,10 @@ func _card_on() -> void:
 	sk.text = "Skip"
 	sk.add_theme_font_override("font", t.cinzel_bold)
 	sk.add_theme_font_size_override("font_size", t.fpx(16))
-	Kit.button(sk, "pill_pewter", 36.0 * k)
+	var sk_h: float = SKIP_H * maxf(k, t.real_k)   # never under it in the phone's own points, on a short screen too
+	Kit.button(sk, "pill_pewter", sk_h)
 	t._kit_ink(sk, Kit.BONE)
-	sk.custom_minimum_size = Vector2(76.0 * k, 36.0 * k)
+	sk.custom_minimum_size = Vector2(76.0 * k, sk_h)
 	sk.set_meta("key", "practice_skip")
 	sk.pressed.connect(ask_leave)
 	foot.add_child(sk)

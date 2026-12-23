@@ -45,10 +45,10 @@ func _board_rects() -> Array:
 
 ## A table at round 2 (abilities open there, as built), seat's first turn of it, motion on, after "I'm Player n".
 ## How far the board under the awakening shows (Stage 11d3c): the most of the big number, the line under it, POT and the
-## dice slots, by their modulate (the awakening's fade) and, for the number, its self_modulate (the Master's hides).
+## dice slots, and the score bar (2026-12-22), by their modulate (the awakening's fade) and, for the number, its self_modulate (the Master's hides).
 func _board_a() -> float:
 	var a := 0.0
-	for n in [h.score_label, h.total_box, h.pot_chip, h.tray]:
+	for n in [h.score_bar, h.score_label, h.total_box, h.pot_chip, h.tray]:
 		if n != null and is_instance_valid(n):
 			var m: float = n.modulate.a * (n.self_modulate.a if n is Label else 1.0)
 			a = maxf(a, m)

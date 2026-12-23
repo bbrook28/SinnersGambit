@@ -267,12 +267,18 @@ func _under_h(n: Node) -> Node:
 	return n
 
 
+## Left as it is by Ben's card (#55, on the hit badges: "Leave it, exempt (Recommended)"): the words on a window a hit can
+## land on ("You +50, P1 −50") reach a little past the window's sides. Every other line about a badge still counts.
+func _exempt(p: String) -> bool:
+	return p.begins_with("badge ") and p.contains(" wider than its window ")
+
+
 ## Records every problem of the screen now under this name.
 func look(name: String) -> void:
 	await frames()
 	screens[dev] += 1
 	looked[dev].append(name)
-	var p: Array = layout_problems() + _inside_bleeds() + _type_problems_shown() + stretch_problems() + corner_problems(dev)
+	var p: Array = (layout_problems() + _inside_bleeds()).filter(func(q): return not _exempt(q)) + _type_problems_shown() + stretch_problems() + corner_problems(dev)
 	if turn_look:   # the hint is on show there
 		p += tag_problems()
 	if turn_look and not h.v2_on:
