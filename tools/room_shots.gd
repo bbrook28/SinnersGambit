@@ -762,7 +762,7 @@ func _snap() -> void:
 	probe.color = Color(1, 0, 1)
 	probe.position = Vector2(100, 130)
 	probe.size = Vector2(6, 6)
-	var rig: Control = room.rigs.window_pride_glass
+	var rig: Control = room.rigs.back
 	room.rigs.fx_room_top.add_sibling(probe)   # drawn over everything
 	var px_pt: float = room.stage.scale.x
 	say("room viewport %s, %.3f pixels a point; the probe follows a window's rig (depth 1) at x 100 pt" % [str(room.vp.size), px_pt])

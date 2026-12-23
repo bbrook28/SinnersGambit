@@ -105,10 +105,11 @@ func _refs() -> void:
 	var was_k: float = h.pt_k
 	var was_on: bool = h.pt_on
 	h.pt_on = true
-	h.pt_k = (h.size.x + h.safe_l + h.safe_r) / Room.W
+	var full: Vector2 = h.size + Vector2(h.safe_l + h.safe_r, h.safe_t + h.safe_b)
+	var tbl: Dictionary = Room.layout_for(full, h.safe_t, h.safe_b, full.x / h.screen_points(full).x)
+	h.pt_k = tbl.k
 	var k: float = h.pt_k
-	var tbl: Dictionary = Room.layout(h.safe_t / k, h.safe_b / k, (h.size.y + h.safe_t + h.safe_b) / k)
-	var o: Vector2 = Vector2(h.safe_l, h.safe_t) / k
+	var o: Vector2 = Vector2(h.safe_l, h.safe_t) / k + Vector2(tbl.left, 0.0)
 	var at := func(name: String) -> Rect2:
 		var r: Rect2 = Room.slot_of(tbl, name).rect
 		return Rect2(r.position - o, r.size)

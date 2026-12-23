@@ -425,7 +425,8 @@ func _menu_look() -> void:
 	menu_version.modulate.a = room.links_alpha()   # on Play it goes with the links (Ben's card, #64: "With the links (Recommended)")
 	# 0.38.0c: the Settings sheet stands SETTINGS_FOOT over the safe bottom (fault 15), so the version line, at the
 	# screen's foot, would show half cut under its rim: it is hidden while the sheet is up (requirement 149)
-	menu_version.visible = settings_card == null or not settings_card.visible
+	# ... and there is none on a screen with no strip for it (Room.layout)
+	menu_version.visible = (settings_card == null or not settings_card.visible) and bool(room.table.get("version", true))
 
 
 ## A sound the room says is due (the dice thrown on Play: since Stage 11a the menu's dice make no sound before Play):
@@ -567,7 +568,9 @@ func _room_sync() -> void:
 	if room == null:
 		_table_live_sync()
 		return
-	room.set_safe(safe_t, safe_b)
+	var full := size + Vector2(safe_l + safe_r, safe_t + safe_b)
+	var real: float = full.x / screen_points(full).x   # as _fill_main: a unit of the phone's own points
+	room.set_safe(safe_t, safe_b, real)
 	room.set_hold(not animate or reduce_motion)
 	# off while the Sin pick covers it (its own room fills the screen): nothing of it would show, so it is not drawn or
 	# moved, and its bow keeps its place for when it is shown again (Room.bow_pos)
@@ -577,7 +580,7 @@ func _room_sync() -> void:
 	# master's animation should be paused when the sin selection screen is open"): he holds the home room's frame, where
 	# he was when the menu was left; the candles, glass and haze go on.
 	if pick_room != null:
-		pick_room.set_safe(safe_t, safe_b)
+		pick_room.set_safe(safe_t, safe_b, real)
 		pick_room.set_hold(not animate or reduce_motion)
 		var was: bool = pick_room.active
 		pick_room.set_active(picking and pick_card.visible)

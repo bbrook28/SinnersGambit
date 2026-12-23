@@ -1367,6 +1367,7 @@ func _build() -> void:
 	pick_room = Room.new()   # picker v2: the candlelit room behind the Sin pick, its lettering and dice hidden
 	pick_room.name = "pick_room"
 	pick_room.active = false
+	pick_room.plain_wall = true   # #71, Ben: "No windows there"
 	pick_card.add_child(_bleed(pick_room))
 	pick_room.applied.connect(_pick_room_bare)
 	# the main menu: the room (ui/room.gd) reaching the screen's edges, and over it the title and buttons, in the safe area

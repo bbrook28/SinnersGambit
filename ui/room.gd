@@ -9,16 +9,19 @@
 ##   them: each link has its own gain (LINK_GAIN), a link that is off is dimmed and has no rule and ornament, the
 ##   edges that face a candle take a glint that follows its flame, a held piece is brighter; every one of these by the
 ##   dice's headroom rule, so the gold keeps its color. The shine that crosses "PLAY" is the one light let past that rule.
-## - layout(t, b, H) is the one slot table: every number is points of a 393-wide screen, scaled by width. The arcade and
-##   the title hang from the safe top; the table, the Master, the candles, the dice and everything tapped stand on the
-##   safe bottom. Every room slot is built as a node of that name at that rect, with its depth and blend as meta; a
+## - layout_for(screen, safe zones) is the one place the picture's scale is worked out, for the drawing (fit) and for the
+##   owner's tap areas alike: one even scale (k) for every size, by the screen's width, or by its safe height where that is
+##   less (#66, Ben's card "Yes, build it (Recommended)"). layout() is the slot table in the design's points: 393 wide in
+##   the middle, and as much more on each side as the screen has (full-screen slots, the windows' row and the candles use
+##   it). The back wall's windows and the title hang from the safe top; the table, the Master, the candles, the dice and everything
+##   tapped stand on the safe bottom, but never higher than TABLE_UNDER_TOP. Every room slot is built as a node of that name at that rect, with its depth and blend as meta; a
 ##   slot's picture is swapped by replacing its file (the path is in the table).
 ## - The table is the fixed plane (depth 0), where the player sits; the back wall is depth 1. One camera moves every
 ##   slot: the drift by its depth, the push-in on Play by 1 minus its depth (the table grows most), a shake the same at
 ##   every depth. Full-screen slots carry overscan for that travel.
 ## - The light is drawn here, over the one light that is painted: the Master's picture has candle light from below
-##   painted in (Ben, 2026-12-01), and MASTER_SHADER's light sits on top of it. The arcade is dim and each window sinks to black toward its
-##   lower end; the Master is dimmed and lit warm where a candle is near; three warm pools lie on the table, the dice's the
+##   painted in (Ben, 2026-12-01), and MASTER_SHADER's light sits on top of it. The windows are dim and sink to black
+##   at the table; the Master is dimmed and lit warm where a candle is near; three warm pools lie on the table, the dice's the
 ##   strongest; a soft shadow under each die; a vignette over all. The candles' pools and the light on the Master follow
 ##   the flames; the dice's pool is steady.
 ## - One clock (clock) feeds every shader and motion function: no tweens, no shader TIME. While hold is set (Reduce Motion,
@@ -65,7 +68,35 @@ const Kit = preload("res://ui/kit.gd")   # Stage 11b: PLAY's gold frame is the k
 const MasterThrow = preload("res://ui/master_throw.gd")   # his conjure-and-throw frames and where his palm is on each
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
 const ART := "res://assets/art/room/"
-const SIN_ART := "res://assets/art/runtime/sins/%s.png"
+## The back wall: seven floor-to-ceiling windows, one a Sin, in a carved stone frame (#69 and #70; Ben's cards "Carved stone
+## frame (Recommended)", "Version A (Recommended)", "Make it only 12 percent brighter"; "Seen. Looks good!" on the calm
+## light). tools/menu_wall.py makes the two files, unlit: the stone's and the glass's own colors (opacity 0.5 stone, 1.0
+## glass), and the light the glass throws on the stone. WALL_SHADER lights them, by this screen's table and candles, so
+## the one pair serves every size. The picture is as wide as the screen and keeps its shape; its numbers are in points of
+## a W wide screen, and tools/menu_wall.py's must be the same (test_room checks the files' shape against them).
+const WALL_ART := ART + "sin_wall.png"
+const WALL_SPILL_ART := ART + "sin_wall_spill.png"
+const WALL_PLAIN_ART := ART + "sin_wall_plain.png"   # no windows: the Sin pick's (plain_wall)
+const WALL_PAD := 14.0       # stone past the screen on the left, the right and the top, for the camera's travel
+const WALL_LOW := 640.0      # the picture's foot
+const WALL_TOP := 17.0       # the windows' tops in the picture
+const WALL_SPILL := 0.4      # the spill's file holds this much of it
+## The windows' tops on the screen: WALL_TOP on a phone with a deep safe top, higher where the title stands higher, but never under WALL_TOP_MIN
+## (the folded Duo's, as in Ben's pictures).
+const WALL_TOP_MIN := 7.0
+const WALL_UNDER_SAFE := 38.0   # ... else this far above the safe top
+## The windows' light: each wavers on its own, so faintly that it is barely noticed (Ben's card "Nearly still, each its
+## own"): the table candles' flicker (flicker) at WALL_PACE of its speed, WALL_SWING each way, WALL_APART seconds from one window to the next.
+const WALL_SWING := 0.05
+const WALL_PACE := 0.35
+const WALL_APART := 7.3
+## The wall is darker right behind the title where the title lies on the faces, the windows' brightest part (#71, Ben's card
+## "Darken behind it (Recommended)", for the small iPhone and the Duo). How much goes by how far under the windows' tops
+## the title starts, in the wall picture's points: at TITLE_CLEAR or more (the taller iPhones: 69 and up) not at all, at
+## TITLE_ON_FACES or less all of TITLE_SHADE. TITLE_SHADE is measured, as TITLE_GAIN is.
+const TITLE_CLEAR := 68.0
+const TITLE_ON_FACES := 43.0
+const TITLE_SHADE := 0.24
 ## The Master bowing (Ben, 2026-12-01): a 24-frame loop holding one bow cycle, out and back, a MASTER_GRID grid of square
 ## frames in one file (the frames of the relit picture, SpriteCook 2d872987, their outline taken in by one pixel). A grid,
 ## not a strip: 24 frames of 640 px side by side are 15,360 px wide, over the 8,192 px a texture may be on older iPhones' GPUs.
@@ -87,7 +118,6 @@ const BREATH := 0.015      # ... taller by this much
 const BREATH_S := 8.0
 const RISE := 6.0          # ... and up by this many points
 const RISE_S := 16.0
-const WINDOW_S := [9.0, 11.7, 10.3, 13.0, 9.7, 12.3, 11.0]   # each window's backing: seconds a brightness cycle
 const BODY_CUT := Rect2(0, 159, 218, 621)   # the part of candle_body.png the slot shows (the file keeps the flame's room above it)
 const BODY_WICK := Vector2(113, 160)        # the wick in candle_body.png
 const FLAME_WICK := Vector2(54, 160)        # ... and in candle_flame.png (99 x 168)
@@ -99,9 +129,15 @@ const MARKS := {"crown": Vector2(500, 59), "eye socket L": Vector2(468, 183), "e
 	"fiddle": Vector2(600, 357), "bow hand": Vector2(331, 604)}
 const MASTER_PT := 546.0   # the Master's square
 const TABLE_DROP := 246.0  # the table's far edge, above the safe bottom
-## The candles: center x, height, and how far below the table's far edge the foot stands. The right one is smaller and
-## stands further onto the table: its flame is below the Master's fiddle hand and right of his wrist.
-const CANDLES := {"left": [52.0, 190.0, 30.0], "right": [356.0, 145.0, 46.0]}
+## ... and never less than this under the safe top: what it is on the iPhone (393 x 852), so on every screen the wreath
+## laps the title as little as it does there (#66, Ben's card "Same as iPhone today (Recommended)").
+const TABLE_UNDER_TOP := 513.0
+const LAST_GAP := 10.0     # under the links where there is no version line
+## The candles: center x, height, and how far below the table's far edge the foot stands. A mirrored pair of one size
+## (#57, "Every screen (Recommended)"; #58, "Mirror both, farther out (Recommended)"; #66, "Small on every screen
+## (Recommended)"). On a wider screen each stands farther out by what the screen has past W on its side, up to CANDLE_OUT.
+const CANDLES := {"left": [W / 2.0 - 160.0, 145.0, 46.0], "right": [W / 2.0 + 160.0, 145.0, 46.0]}
+const CANDLE_OUT := 133.0
 ## The dice: face file, size, turn at rest (degrees), center x, center below the table's far edge. In drawing order.
 ## All three 72 points (Ben, 2026-12-03: the art pass's pip dice, take 2, with the red skull, take 1, "all three at 72 pt";
 ## before, 78, 74 and 58 for the old ivory set). Laid out as option D of build/art_pass/dice/wired/options/options_sheet.png
@@ -123,6 +159,7 @@ const PLAY_FRAME := Rect2(106.5, 48.0, 180.0, 48.0)
 const MENU_GAP := 20.0     # between PLAY's frame, the links' row and the version line (#59; they touched before)
 const LINK_ROW_H := 44.0   # the links' tap row
 const VERSION_H := 22.0    # the version line
+const TAP_MIN := 44.0      # a tap area is this tall at least, in the phone's own points (layout's real)
 const LINK_PT := 13.0      # the three links' words
 const LINK_WORD := Rect2(0, 4, 0, 20)     # a link's word in its tap area: from its top, and its height (centered on the anchor's x)
 const LINK_RULE := Rect2(-36, 25, 72, 72.0 * 109.0 / 464.0)   # ... and its rule and ornament (divider_fleur.png, 464 x 109), from the anchor's x and the tap area's top
@@ -156,7 +193,7 @@ const LABELS := ["ui_how_to_play_label", "ui_last_match_label", "ui_settings_lab
 const LINK_LABEL_W := 104.0   # a link's piece: this wide, centered on the link's anchor, LINK_WORD's rows of its tap area
 ## What a press on a tap area moves: the piece under it (the title is not tapped).
 const LETTER_TAP := {"ui_play_label": "ui_play", "ui_how_to_play_label": "ui_how_to_play", "ui_last_match_label": "ui_last_match_log", "ui_settings_label": "ui_settings"}
-## The title's depth: with the arcade it hangs in front of, so it does not slide against the windows and the push-in on
+## The title's depth: with the back wall it hangs in front of, so it does not slide against the windows and the push-in on
 ## Play (which grows what is near) leaves it be, as it left the live title. It is drawn behind the Master.
 const TITLE_DEPTH := 1.0
 const RULE_ART := "res://assets/art/ui/divider_fleur.png"   # under each link that is on: a thin rule with a fleur
@@ -184,10 +221,12 @@ const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "u
 const LINK_GAIN_MOST := 1.3
 ## The title's own gain, by the same rule (Ben, 2026-12-01: "a brightness gain for the title only in the lettering shader
 ## to reach 4.5 : 1"). The title is worn gold leaf (t3 of the art pass), darker than the first title: at its file's own
-## light it is 4.1 : 1 against the mean under it. This is the lowest gain, in steps of 0.01, at which menu_contrast.py
+## light it was 4.1 : 1 against the mean under it then. This is the lowest gain, in steps of 0.01, at which menu_contrast.py
 ## says the title is 4.5 : 1 or more on the ring mean and the under mean at all four sizes. It is a measured number: a
-## new title piece or a new arcade behind it needs it measured again. PLAY has no gain of its own (1).
-const TITLE_GAIN := 1.07
+## new title piece or a new wall behind it needs it measured again. PLAY has no gain of its own (1).
+## #71, over the floor-to-ceiling windows: 1.07 gave 4.2, 1.13 gives 4.5 or more on the taller iPhones. On the small iPhone
+## and the Duo the wall behind the title is darker as well (TITLE_SHADE): 4.8 or more.
+const TITLE_GAIN := 1.13
 ## A link that is off (LAST MATCH with no last match): the same file at this much of its light, and no rule and ornament.
 ## 3.0 : 1 to 3.5 : 1 against the mean under it at the four sizes (same measure). This is under requirement 136's
 ## 4.5 : 1 on purpose: Ben's exception for a link that is off (2026-12-01: "Dim to about 3:1";
@@ -281,7 +320,7 @@ void fragment() {
 	vec3 lit = c.rgb * k * dim * mix(vec3(1.0), warm, lean * took);
 	COLOR = vec4(min(lit * (1.0 + shine_gain * band * face), vec3(1.0)), c.a * alpha);
 }"
-## The entrance: once, at the room's first showing with motion on. Seconds from its start. The arcade is there, dim, and
+## The entrance: once, at the room's first showing with motion on. Seconds from its start. The back wall is there, dark, and
 ## everything else comes out of the dark. One thing at a time (Ben, 2026-12-01): the lights fade up, the Master bowing
 ## from their start; the lights reach full; a beat; then the lettering (#59: no dice, and no dice pool).
 ## A tap anywhere skips to the end (touched).
@@ -346,46 +385,51 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 """
-## A window's backing: light added behind the glass, only where the glass art is (its alpha), brighter and dimmer over
-## its own period.
-const BACKING_SHADER := "shader_type canvas_item;
-render_mode blend_add;
-uniform sampler2D glass : filter_linear;
-uniform float t = 0.0;
-uniform float period = 11.0;
-uniform vec3 light : source_color = vec3(1.0, 0.82, 0.55);
-uniform float dim = 1.0;
-uniform float fade_from = 0.42;
-uniform float shown = 1.0;   // the entrance: 0 masks it out, 1 is at rest (ENTER_GLASS)
-void fragment() {
-	float level = (0.42 + 0.12 * sin(6.28318 * t / period)) * dim;
-	float sink = 1.0 - smoothstep(fade_from, 1.0, UV.y);
-	COLOR = vec4(light, texture(glass, UV).a * level * mix(1.0, 0.7, UV.y) * sink * shown);
-}"
-## A window's glass: dim, and sinking into the dark toward its lower end (darker and clearer together, so the arcade has
-## no lower edge and does not read as a strip behind the Master).
-const GLASS_SHADER := "shader_type canvas_item;
-uniform float dim = 0.45;
-uniform float fade_from = 0.42;
-uniform float shown = 1.0;   // the entrance: 0 masks it out (the dark behind shows), 1 is at rest (ENTER_GLASS)
-void fragment() {
-	vec4 c = texture(TEXTURE, UV);
-	float sink = 1.0 - smoothstep(fade_from, 1.0, UV.y);
-	COLOR = vec4(c.rgb * dim * sink, c.a * sink * shown);
-}"
-## The dark behind the arcade: near-black, a few percent lighter around the windows, with a grain of one step so the slow
-## gradient shows no bands.
-const BACK_SHADER := "shader_type canvas_item;
-uniform vec2 origin;
+## The back wall, lit. p is the place in the room's points; the picture is sampled past its edges as its last pixels (a
+## screen taller than any phone: the dark at the windows' feet goes on).
+## - the glass: brightest at the faces, sinking to black at the table's far edge (table_y), times its window's light.
+## - the stone: a dim light that weakens downward, the candles' warmth round their flames (steady: the wall does not
+##   flicker with them), and the glass's own color thrown on it, which wavers with the window.
+## A grain of one step keeps the slow gradients from showing bands.
+const WALL_SHADER := "shader_type canvas_item;
+uniform sampler2D wall : source_color, filter_linear_mipmap;
+uniform sampler2D spill : source_color, filter_linear;
+uniform vec2 origin;       // this rect's top left, and its size
 uniform vec2 size_pt;
-uniform float win_y = 202.0;
+uniform vec2 pic_at;       // the picture's top left, and its size
+uniform vec2 pic_size;
+uniform float left;        // the screen's left edge, and a window's share of its width
+uniform float step_pt;
+uniform float top;         // the windows' tops
+uniform float table_y;
+uniform float spill_scale = 0.4;
+uniform vec2 c0;           // the wicks
+uniform vec2 c1;
+uniform float level[7];    // each window's light, 1 at rest
+uniform vec3 dark : source_color;
+uniform float shown = 1.0;   // the entrance: 0 is the dark alone, 1 is at rest (ENTER_GLASS)
+uniform float windows = 1.0;   // 0: the picture has none, so none of their light is on the stone
+uniform vec2 title_at;       // the title's middle, and half its size
+uniform vec2 title_half;
+uniform float shade = 0.0;   // how much darker the wall is behind it (title_shade)
 " + NOISE + "
 void fragment() {
 	vec2 p = origin + UV * size_pt;
-	float near = exp(-pow((p.y - win_y) / 120.0, 2.0));
-	vec3 c = vec3(0.018, 0.016, 0.024) + vec3(0.03, 0.027, 0.036) * near;
+	vec2 at = clamp((p - pic_at) / pic_size, vec2(0.0), vec2(1.0));
+	vec4 w = texture(wall, at);
+	float glass = clamp(w.a * 2.0 - 1.0, 0.0, 1.0);
+	float lv = level[clamp(int(floor((p.x - left) / step_pt)), 0, 6)];
+	float q = (p.y - top) / (table_y - top);
+	float fall = (1.0 - 0.8 * pow(clamp((q - 0.14) / 0.75, 0.0, 1.0), 0.8)) * clamp((1.0 - q) / 0.10, 0.0, 1.0);
+	vec2 a = (p - c0 + vec2(0.0, 31.0)) / vec2(60.0, 95.0);
+	vec2 b = (p - c1 + vec2(0.0, 31.0)) / vec2(60.0, 95.0);
+	vec3 lit = vec3(0.286, 0.260, 0.273) * (1.0 - 0.35 * clamp(p.y / table_y, 0.0, 1.0));
+	lit += (exp(-dot(a, a)) + exp(-dot(b, b))) * vec3(0.34, 0.20, 0.10);
+	lit += texture(spill, at).rgb / spill_scale * fall * lv * windows;
+	vec3 c = w.rgb * mix(lit, vec3(0.66 * fall * lv), glass);
+	c *= 1.0 - shade * (1.0 - smoothstep(0.0, 30.0, length(max(abs(p - title_at) - title_half, vec2(0.0)))));
 	c += (hash(FRAGCOORD.xy) - 0.5) / 255.0;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(mix(dark, c, shown), 1.0);
 }"
 ## The Master by candle light, lit from below. Two parts:
 ## - light: dimmed, and brought back toward his painted colors where a candle is near: all of him a little, more on the
@@ -401,6 +445,7 @@ const MASTER_SHADER := "shader_type canvas_item;
 uniform sampler2D next : source_color, filter_linear;
 uniform vec4 next_cell = vec4(0.0, 0.0, 1.0, 1.0);   // the frame's left, top, width, height, in shares of the file
 uniform vec2 next_px = vec2(0.001);                  // a pixel of the file, as TEXTURE_PIXEL_SIZE
+uniform vec4 cell = vec4(0.0, 0.0, 1.0, 1.0);        // the frame shown now, as next_cell
 uniform float blend = 0.0;
 uniform vec2 size_pt;
 uniform vec2 c0;
@@ -426,10 +471,20 @@ vec4 mixed(vec4 a, vec4 b) {
 	float al = mix(a.a, b.a, blend);
 	return vec4(mix(a.rgb * a.a, b.rgb * b.a, blend) / max(al, 0.0001), al);
 }
+// a place in a frame of a file, never past the middle of the frame's outermost pixels: past them lies the next frame
+vec2 inside(vec2 uv, vec4 frame, vec2 px) {
+	return clamp(uv, frame.xy + 0.5 * px, frame.xy + frame.zw - 0.5 * px);
+}
 // his picture px pixels from here
-#define HIM(px) (blend > 0.0 ? mixed(texture(TEXTURE, UV + (px) * TEXTURE_PIXEL_SIZE), texture(next, next_cell.xy + lp / size_pt * next_cell.zw + (px) * next_px)) : texture(TEXTURE, UV + (px) * TEXTURE_PIXEL_SIZE))
+#define NOW(px) texture(TEXTURE, inside(UV + (px) * TEXTURE_PIXEL_SIZE, cell, TEXTURE_PIXEL_SIZE))
+#define HIM(px) (blend > 0.0 ? mixed(NOW(px), texture(next, inside(next_cell.xy + lp / size_pt * next_cell.zw + (px) * next_px, next_cell, next_px))) : NOW(px))
 void fragment() {
 	vec4 c = HIM(vec2(0.0));
+	// he is drawn larger than his files. Their edges are cleaned (tools/master_edge.py), but thin pieces, the bow's hair
+	// above all, stay hard there, and their steps would show against the lit wall.
+	// His outline is taken from the mean of the pixels round here instead, over about a pixel and a half of the file.
+	float soft_a = 0.25 * (HIM(vec2(-0.8, -0.8)).a + HIM(vec2(0.8, -0.8)).a + HIM(vec2(-0.8, 0.8)).a + HIM(vec2(0.8, 0.8)).a);
+	c.a = smoothstep(0.2, 0.8, soft_a);
 	float rise = smoothstep(rise_from, rise_to, lp.y / size_pt.y);
 	vec2 up = vec2(0.0, -texel_pt);
 	vec4 a1 = HIM(up * 5.0);
@@ -484,17 +539,19 @@ void fragment() {
 	vec2 q = (UV - vec2(0.5)) * 2.0;
 	COLOR = vec4(0.02, 0.012, 0.01, strength * exp(-dot(q, q) * 2.6) * (1.0 - smoothstep(0.75, 1.0, length(q))));
 }"
-## The vignette: dark toward the screen's corners and above the arcade.
+## The vignette: dark toward the screen's corners. Not over the windows' upper part (down to win_foot), or the outer ones are
+## darker than the rest (#66, Ben's card "Light all seven evenly (Recommended)"). Its shape is as wide as the screen.
+const VIGNETTE_FROM := 330.0   # it begins here, under the windows' faces and what they hold, and is whole 40 points lower
 const VIGNETTE_SHADER := "shader_type canvas_item;
 uniform vec2 origin;
 uniform vec2 size_pt;
 uniform float tall;
-uniform float win_top;
+uniform float win_foot;
 void fragment() {
 	vec2 p = origin + UV * size_pt;
 	vec2 c = (p - vec2(196.5, tall * 0.56)) / vec2(196.5 * 1.25, tall * 0.62);
 	float a = smoothstep(0.35, 1.25, dot(c, c));
-	a = max(a, (1.0 - smoothstep(0.0, win_top * 0.9, p.y)) * 0.9);
+	a *= smoothstep(win_foot, win_foot + 40.0, p.y);
 	COLOR = vec4(0.0, 0.0, 0.0, clamp(a, 0.0, 1.0));
 }"
 ## The room's haze: a thin veil that drifts (40 s).
@@ -521,10 +578,7 @@ void fragment() {
 ## With glow on (HDR 2D) the room's viewport holds linear light, and a TextureRect shows it as it is: this puts it back
 ## in sRGB for the screen (measured: without it every plain picture in the room came out dark). Every color a room shader
 ## reads is marked source_color, so it is in the same light as the plain pictures either way.
-const BACK_COLOR := Color(0.018, 0.016, 0.024)   # the dark behind the arcade, past the overscan
-const WINDOW_DIM := 0.45   # the arcade: this much of the glass's own light
-const BACKING_DIM := 0.4   # ... and of the light behind it
-const WINDOW_FADE := 0.42  # a window keeps that level down to this share of its height, then sinks to black at its lower end
+const BACK_COLOR := Color(0.018, 0.016, 0.024)   # the dark the back wall comes out of (ENTER_GLASS), and what lies past the overscan
 const MASTER_DIM := 0.5    # the Master away from the candles: this much of his picture's light
 const MASTER_REACH := 120.0  # a candle's light on him falls off over this many points
 const MASTER_BOOST := 0.15   # the light from below at its most: this much over his picture's own level. 0.45 with the old, evenly lit
@@ -546,7 +600,8 @@ var running := false         # the clock is running
 var glow := false            # switch (off by default): HDR 2D and glow on the room's viewport
 var safe_top := 0.0          # the screen's unsafe zones, in this node's units (the owner sets them)
 var safe_bottom := 0.0
-var k := 1.0                 # this node's units a point
+var real_pt := 0.0           # this node's units in one of the phone's own points (the owner sets it; 0: the screen is W of them wide)
+var k := 1.0                 # this node's units a point of the design (layout_for)
 var table := {}              # layout() for this screen
 var nodes := {}              # slot name -> its node
 var rigs := {}               # slot name -> the node the camera moves (the slot's parent)
@@ -565,7 +620,8 @@ var dust: CPUParticles2D
 var timed: Array = []        # the materials that read the clock
 var missing: Array = []      # the pictures a slot named that are not there (the test fails on any)
 var glow_mats: Array = []
-var window_mats: Array = []      # each window's glass and backing (their shown: the entrance's glass)
+var plain_wall := false   # no windows on the back wall; set before the room is in the tree (the Sin pick's)
+var wall_mat: ShaderMaterial     # the back wall (shown: the entrance's glass; level: each window's light)
 var master_frames := 1
 var bow_fps := BOW_FPS           # the bowing's speed now (the evidence tool may set another)
 var bow_at := -1.0               # the clock when the bowing started, on frame 0 (-1: not yet; frame 0 shows)
@@ -600,49 +656,44 @@ var fade_due := false            # ... asked for while the room was not running 
 
 
 ## The slot table (ported from build/room_tools/blockout_table.py, the script behind the slot sheet). t, b: the safe top
-## and bottom; H: the screen's height; all in points of a 393-wide screen. Returns {slots, anchors, motion, table_y, mid}.
+## and bottom; H and wide: the screen's height and width; all in the design's points: W of them are the middle of the
+## screen, so its left edge is at (W - wide) / 2. real: one of the phone's own points, in these (over 1 where the picture is
+## drawn small: the links' words and the tap areas then keep their size on the phone, #56, Ben's card "Held at 13 pt
+## (Recommended)"). Returns {slots, anchors, motion, table_y, mid, left, version}; version: there is room for the version
+## line, the home bar's strip (#57, Ben's card "Hide it there (Recommended)").
 ## A slot: name, rect, pivot, depth, blend, kind, src, room (false: UI), full (it fills the screen and carries overscan),
-## turn (degrees at rest).
-static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
+## turn (degrees at rest), zoom (a link's piece: how much larger than its rect it is drawn, about its center).
+static func layout(t := 59.0, b := 34.0, H := 852.0, wide := W, real := 1.0) -> Dictionary:
 	var s: Array = []
 	var a := {}
 	var add := func(name: String, rect: Rect2, pivot: String, depth: float, blend: String, kind: String, src := "", room := true, full := false, turn := 0.0) -> void:
-		s.append({"name": name, "rect": rect, "pivot": pivot, "depth": depth, "blend": blend, "kind": kind, "src": src, "room": room, "full": full, "turn": turn})
-	var bot := H - b
-	var ty := bot - TABLE_DROP   # the table's far edge
-	var wy := t + 37.0
-	var ww := 62.0
-	var wh := ww * 760.0 / 222.0
-	add.call("back", Rect2(0, 0, W, H), "center", 1.0, "opaque", "back", "", true, true)
-	for i in SINS.size():
-		var r := Rect2(-29.5 + i * 65.0, wy, ww, wh)   # seven, the outer two half cut by the screen
-		add.call("window_%s_backing" % SINS[i], r, "center", 1.0, "add", "backing", SIN_ART % SINS[i])
-		add.call("window_%s_glass" % SINS[i], r, "center", 1.0, "mix", "glass", SIN_ART % SINS[i])
-		add.call("window_%s_front" % SINS[i], r, "center", 1.0, "add", "empty")
-		a["window %s" % SINS[i]] = r.get_center()
+		s.append({"name": name, "rect": rect, "pivot": pivot, "depth": depth, "blend": blend, "kind": kind, "src": src, "room": room, "full": full, "turn": turn, "zoom": 1.0})
+	var left := (W - wide) / 2.0
+	var ty := maxf(H - b - TABLE_DROP, t + TABLE_UNDER_TOP)   # the table's far edge
+	add.call("back", Rect2(left, 0, wide, H), "center", 1.0, "opaque", "back", WALL_ART, true, true)
 	add.call("chandelier", Rect2(136.5, t + 50.0, 120, 36), "top center", 0.8, "mix", "empty")
 	a["chandelier hang"] = Vector2(196.5, t + 50.0)
-	add.call("fx_back", Rect2(0, 0, W, H), "center", 0.7, "per effect", "empty", "", true, true)
+	add.call("fx_back", Rect2(left, 0, wide, H), "center", 0.7, "per effect", "empty", "", true, true)
 	add.call("ui_title", Rect2(16, t + 32.0, 361, (TITLE_PT[0] + TITLE_PT[1]) * 0.78 + 8.0), "center", TITLE_DEPTH, "mix", "lettering", ART + "ui_title.png")   # behind the Master
 	var ms := MASTER_PT
 	var mx := -89.0
 	var mt := ty - 402.0
 	add.call("master", Rect2(mx, mt, ms, ms), "bottom center", 0.4, "mix", "master", MASTER_ART)
-	add.call("table_top", Rect2(0, ty, W, H - ty), "top center", 0.0, "mix", "table", ART + "table_top.png", true, true)
+	add.call("table_top", Rect2(left, ty, wide, H - ty), "top center", 0.0, "mix", "table", ART + "table_top.png", true, true)
 	# "PLAY" on the table: gilding on the wood, under the pools, the candles and the dice
 	# the menu's column (#59): PLAY's frame from the table's far edge, then the links' row and the version line, MENU_GAP apart
-	var play_y := minf(ty + PLAY_FRAME.position.y, bot - (PLAY_FRAME.size.y + MENU_GAP + LINK_ROW_H + MENU_GAP + VERSION_H))
+	var play_y := ty + PLAY_FRAME.position.y
 	var link_y := play_y + PLAY_FRAME.size.y + MENU_GAP
 	var ver_y := link_y + LINK_ROW_H + MENU_GAP
 	add.call("ui_play_label", Rect2(86.5, play_y + 4.0, 220, 40), "center", 0.0, "mix", "lettering", ART + "ui_play_label.png")
 	var edges: Array = LINK_EDGES
 	var mids: Array = LINK_MID
-	add.call("table_light", Rect2(0, ty, W, H - ty), "top center", 0.0, "add", "table_light", "", true, true)
+	add.call("table_light", Rect2(left, ty, wide, H - ty), "top center", 0.0, "add", "table_light", "", true, true)
 	for side in CANDLES:
 		var c: Array = CANDLES[side]
 		var ck: float = c[1] / BODY_CUT.size.y
 		var cw: float = BODY_CUT.size.x * ck
-		var x: float = c[0] - cw / 2.0
+		var x: float = c[0] + (-1.0 if side == "left" else 1.0) * clampf(-left, 0.0, CANDLE_OUT) - cw / 2.0
 		var by: float = ty + c[2]
 		add.call("candle_%s_body" % side, Rect2(x, by - c[1], cw, c[1]), "bottom center", 0.0, "mix", "candle_body", ART + "candle_body.png")
 		var wx: float = x + (BODY_WICK.x * ck if side == "left" else cw - BODY_WICK.x * ck)
@@ -654,18 +705,22 @@ static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
 	for d in DICE:
 		add.call(d[0], Rect2(d[4] - d[2] / 2.0, ty + d[5] - d[2] / 2.0, d[2], d[2]), "center", 0.0, "mix", "die", DICE_ART % d[1], true, false, d[3])
 		a[str(d[0]).replace("_", " ")] = Vector2(d[4], ty + d[5])
-	add.call("fx_front", Rect2(0, 0, W, H), "center", 0.0, "per effect", "empty", "", true, true)
-	add.call("haze_dust", Rect2(0, 0, W, ty), "center", 0.2, "mix", "haze_dust", "", true, true)   # above the table's far edge only
-	add.call("fx_room_top", Rect2(0, 0, W, H), "center", 0.0, "mix", "empty", "", true, true)   # the vignette
+	add.call("fx_front", Rect2(left, 0, wide, H), "center", 0.0, "per effect", "empty", "", true, true)
+	add.call("haze_dust", Rect2(left, 0, wide, ty), "center", 0.2, "mix", "haze_dust", "", true, true)   # above the table's far edge only
+	add.call("fx_room_top", Rect2(left, 0, wide, H), "center", 0.0, "mix", "empty", "", true, true)   # the vignette
 	# the three links, each with its rule and ornament: after the vignette, which would darken the outer two (Ben,
 	# 2026-12-01: "Lift edge darkening"). Nothing else in the room reaches their rows: they are at the table's depth, and
 	# the dice, their pool and the candles are further up it.
 	for i in mids.size():
 		add.call(LABELS[i], Rect2(mids[i] - LINK_LABEL_W / 2.0, link_y + LINK_WORD.position.y, LINK_LABEL_W, LINK_WORD.size.y), "center", 0.0, "mix", "lettering", ART + LABELS[i] + ".png")
+		s[-1].zoom = maxf(1.0, real)
 	# Play's tap area: the word's gold frame alone (Stage 11b, Ben's card "Separate them (Rec.)"); the dice are not in it
-	add.call("ui_play", Rect2(PLAY_FRAME.position.x, play_y, PLAY_FRAME.size.x, PLAY_FRAME.size.y), "center", 0.0, "mix", "ui", "", false)
+	# (a tap area too low for TAP_MIN of the phone's points grows about its middle, into the gaps beside it)
+	var play_h := maxf(PLAY_FRAME.size.y, TAP_MIN * real)
+	var link_h := maxf(LINK_ROW_H, TAP_MIN * real)
+	add.call("ui_play", Rect2(PLAY_FRAME.position.x, play_y + (PLAY_FRAME.size.y - play_h) / 2.0, PLAY_FRAME.size.x, play_h), "center", 0.0, "mix", "ui", "", false)
 	for i in mids.size():
-		add.call(LINKS[i], Rect2(edges[i], link_y, edges[i + 1] - edges[i], LINK_ROW_H), "center", 0.0, "mix", "ui", "", false)
+		add.call(LINKS[i], Rect2(edges[i], link_y + (LINK_ROW_H - link_h) / 2.0, edges[i + 1] - edges[i], link_h), "center", 0.0, "mix", "ui", "", false)
 		a["link %d" % i] = Vector2(mids[i], link_y + LINK_ROW_H / 2.0)
 	add.call("ui_version", Rect2(96.5, ver_y, 200, VERSION_H), "center", 0.0, "mix", "ui", "", false)
 	var mk := ms / 998.0
@@ -676,7 +731,32 @@ static func layout(t := 59.0, b := 34.0, H := 852.0) -> Dictionary:
 	var dip := ms / 2.0 * sin(deg_to_rad(SWAY))
 	var up := RISE + ms * BREATH + dip
 	var motion := Rect2(mx - lean, mt - up, ms + 2.0 * lean, ms + up + dip)
-	return {"slots": s, "anchors": a, "motion": motion, "table_y": ty, "mid": H / 2.0}
+	return {"slots": s, "anchors": a, "motion": motion, "table_y": ty, "mid": H / 2.0, "left": left, "version": b > 0.0}
+
+
+## Where the back wall's picture lies on a layout: as wide as the screen with WALL_PAD past it (in its own points), its
+## windows' tops at `top`. t: the safe top. Returns {rect, top}.
+static func wall_at(t: float, left: float, wide: float) -> Dictionary:
+	var q := wide / W   # the picture's points, in the room's
+	var top := clampf(t - WALL_UNDER_SAFE, WALL_TOP_MIN, WALL_TOP)
+	return {"rect": Rect2(left - WALL_PAD * q, top - (WALL_TOP + WALL_PAD) * q, wide + 2.0 * WALL_PAD * q, (WALL_LOW + WALL_PAD) * q), "top": top}
+
+
+## How much darker the wall is behind the title, 0 to TITLE_SHADE. title_y: the title's top on the screen; at: wall_at's.
+static func title_shade(title_y: float, at: Dictionary) -> float:
+	var under: float = (title_y - at.top) * (WALL_LOW + WALL_PAD) / at.rect.size.y
+	return TITLE_SHADE * clampf((TITLE_CLEAR - under) / (TITLE_CLEAR - TITLE_ON_FACES), 0.0, 1.0)
+
+
+## The slot table for a screen: full: its size; top, bottom: its safe zones; pt: one of the phone's own points; all in the
+## caller's units. The scale is the screen's width over W, or less where the safe height is too short for the picture from
+## the title to its last line. Returns layout()'s table with k, the caller's units a point.
+static func layout_for(full: Vector2, top: float, bottom: float, pt: float) -> Dictionary:
+	var tall := TABLE_UNDER_TOP + PLAY_FRAME.end.y + MENU_GAP + LINK_ROW_H + (MENU_GAP + VERSION_H if bottom > 0.0 else LAST_GAP)
+	var kk := minf(full.x / W, (full.y - top - bottom) / tall)
+	var tbl := layout(top / kk, bottom / kk, full.y / kk, full.x / kk, pt / kk)
+	tbl["k"] = kk
+	return tbl
 
 
 ## A die of DICE at rest on a table whose far edge is at ty: the upright box round it, turned.
@@ -722,10 +802,11 @@ func _ready() -> void:
 
 
 ## The owner's switches. Each takes effect at once.
-func set_safe(top: float, bottom: float) -> void:
-	if top != safe_top or bottom != safe_bottom:
+func set_safe(top: float, bottom: float, pt := 0.0) -> void:
+	if top != safe_top or bottom != safe_bottom or pt != real_pt:
 		safe_top = top
 		safe_bottom = bottom
+		real_pt = pt
 		fit()
 
 
@@ -774,16 +855,17 @@ var builds := 0   # how many times the room has been built (_build), for the tes
 func fit() -> void:
 	if vp == null or size.x <= 0.0 or size.y <= 0.0:
 		return
-	k = size.x / W
 	# the room's own pixels: this node's size on the screen (the window's stretch), so the art is not drawn soft
 	var px: Vector2 = size * get_viewport().get_stretch_transform().get_scale()
-	var key := "%s %s %.3f %.3f" % [str(size), str(px), safe_top, safe_bottom]
+	var key := "%s %s %.3f %.3f %.4f" % [str(size), str(px), safe_top, safe_bottom, real_pt]
 	if key == built:
 		return
 	built = key
 	vp.size = Vector2i(maxi(1, int(round(px.x))), maxi(1, int(round(px.y))))
-	stage.scale = Vector2.ONE * (px.x / W)
-	table = layout(safe_top / k, safe_bottom / k, size.y / k)
+	table = layout_for(size, safe_top, safe_bottom, real_pt if real_pt > 0.0 else size.x / W)
+	k = table.k
+	stage.scale = Vector2.ONE * (px.x / size.x * k)
+	stage.position = Vector2(-float(table.left), 0.0) * stage.scale   # the design's W points in the middle of the screen
 	_build()
 	_sync()
 
@@ -862,7 +944,7 @@ func _build() -> void:
 	marks = {}
 	timed = []
 	glow_mats = []
-	window_mats = []
+	wall_mat = null
 	candle_mats = []
 	letters = {}
 	letter_mats = []
@@ -873,8 +955,8 @@ func _build() -> void:
 	var H: float = size.y / k
 	var far := ColorRect.new()   # behind everything, past the overscan
 	far.color = BACK_COLOR
-	far.position = -Vector2.ONE * (DRIFT + SHAKE) * 2.0
-	far.size = Vector2(W, H) + Vector2.ONE * (DRIFT + SHAKE) * 4.0
+	far.position = Vector2(table.left, 0.0) - Vector2.ONE * (DRIFT + SHAKE) * 2.0
+	far.size = Vector2(size.x / k, H) + Vector2.ONE * (DRIFT + SHAKE) * 4.0
 	far.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(far)
 	for sl in table.slots:
@@ -898,10 +980,28 @@ func _build() -> void:
 		var over: float = over_of(sl)   # past its rect on every side, for the camera's travel
 		match sl.kind:
 			"back":
-				var m := _mat(BACK_SHADER)
+				var m := _mat(WALL_SHADER)
+				var at := wall_at(safe_top / k, table.left, sl.rect.size.x)
+				m.set_shader_parameter("wall", _tex(WALL_PLAIN_ART if plain_wall else sl.src))
+				m.set_shader_parameter("windows", 0.0 if plain_wall else 1.0)
+				var tr: Rect2 = slot_of(table, "ui_title").rect
+				m.set_shader_parameter("title_at", tr.get_center())
+				m.set_shader_parameter("title_half", tr.size / 2.0)
+				m.set_shader_parameter("shade", 0.0 if plain_wall else title_shade(tr.position.y, at))
+				m.set_shader_parameter("spill", _tex(WALL_SPILL_ART))
 				m.set_shader_parameter("origin", sl.rect.position - Vector2(over, over))
 				m.set_shader_parameter("size_pt", sl.rect.size + Vector2(over, over) * 2.0)
-				m.set_shader_parameter("win_y", table.anchors["window pride"].y)
+				m.set_shader_parameter("pic_at", at.rect.position)
+				m.set_shader_parameter("pic_size", at.rect.size)
+				m.set_shader_parameter("left", table.left)
+				m.set_shader_parameter("step_pt", sl.rect.size.x / SINS.size())
+				m.set_shader_parameter("top", at.top)
+				m.set_shader_parameter("table_y", table.table_y)
+				m.set_shader_parameter("spill_scale", WALL_SPILL)
+				m.set_shader_parameter("c0", table.anchors["wick left"])
+				m.set_shader_parameter("c1", table.anchors["wick right"])
+				m.set_shader_parameter("dark", BACK_COLOR)
+				wall_mat = m
 				var art := ColorRect.new()
 				art.material = m
 				_fill(n, art, over)
@@ -990,7 +1090,7 @@ func _build() -> void:
 				letters[sl.name] = {"look": look, "pic": pic, "mat": lm, "rule": rule, "tap": tap, "gain": gain}
 			"table_light":
 				var m := _mat(TABLE_LIGHT_SHADER)
-				m.set_shader_parameter("origin", Vector2(-over, 0.0))
+				m.set_shader_parameter("origin", Vector2(sl.rect.position.x - over, 0.0))
 				m.set_shader_parameter("size_pt", sl.rect.size + Vector2(over * 2.0, over))
 				m.set_shader_parameter("dice_at", DICE_POOL)
 				for i in 2:
@@ -1004,22 +1104,6 @@ func _build() -> void:
 				_fill(n, art, over)
 				art.position.y = 0.0
 				art.size.y = n.size.y + over
-			"backing":
-				var m := _mat(BACKING_SHADER, true)
-				m.set_shader_parameter("glass", _tex(sl.src))
-				m.set_shader_parameter("period", WINDOW_S[SINS.find(sl.name.get_slice("_", 1))])
-				m.set_shader_parameter("dim", BACKING_DIM)
-				m.set_shader_parameter("fade_from", WINDOW_FADE)
-				window_mats.append(m)
-				var art := ColorRect.new()
-				art.material = m
-				_fill(n, art)
-			"glass":
-				var m := _mat(GLASS_SHADER)
-				m.set_shader_parameter("dim", WINDOW_DIM)
-				m.set_shader_parameter("fade_from", WINDOW_FADE)
-				window_mats.append(m)
-				_picture(n, _tex(sl.src)).material = m
 			"master":
 				var tex := _tex(sl.src)
 				bow_tex = tex
@@ -1130,10 +1214,11 @@ func _build() -> void:
 					n.material = _add_mat()
 				if sl.name == "fx_room_top":   # the vignette, over everything in the room
 					var vm := _mat(VIGNETTE_SHADER)
-					vm.set_shader_parameter("origin", -Vector2(over, over))
-					vm.set_shader_parameter("size_pt", sl.rect.size + Vector2(over, over) * 2.0)
+					var thin: float = W / sl.rect.size.x   # its shape is drawn for W across: stretched to the screen's width
+					vm.set_shader_parameter("origin", Vector2(-over * thin, -over))
+					vm.set_shader_parameter("size_pt", (sl.rect.size + Vector2(over, over) * 2.0) * Vector2(thin, 1.0))
 					vm.set_shader_parameter("tall", H)
-					vm.set_shader_parameter("win_top", slot_of(table, "window_envy_glass").rect.position.y)
+					vm.set_shader_parameter("win_foot", VIGNETTE_FROM)
 					var art := ColorRect.new()
 					art.name = "vignette"
 					art.material = vm
@@ -1144,6 +1229,7 @@ func _build() -> void:
 						fl.visible = false
 						n.add_child(fl)
 						flares.append(fl)
+		n.scale = Vector2.ONE * float(sl.zoom)
 		if sl.pivot == "center":
 			n.pivot_offset = sl.rect.size / 2.0
 		elif sl.pivot.begins_with("top center"):
@@ -1155,9 +1241,7 @@ func _build() -> void:
 		var on := "master"
 		if name.begins_with("link "):
 			continue
-		if name.begins_with("window "):
-			on = "window_%s_glass" % name.get_slice(" ", 1)
-		elif name == "chandelier hang":
+		if name == "chandelier hang":
 			on = "chandelier"
 		elif name.begins_with("wick "):
 			on = "candle_%s_flame" % name.get_slice(" ", 1)
@@ -1566,6 +1650,14 @@ static func flicker(i: int, t: float) -> float:
 	return 0.5 * sin(TAU * t / q[0]) + 0.3 * sin(TAU * t / q[1]) + 0.2 * sin(TAU * t / q[2])
 
 
+## Each window's light at time t, 1 at rest: WALL_SWING each way. While the room is held (Reduce Motion) every one is at rest.
+func window_light(t: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in SINS.size():
+		out.append(1.0 + WALL_SWING * flicker(i + 2, t * WALL_PACE + WALL_APART * i) if running else 1.0)
+	return out
+
+
 ## Frame i of a file that is a grid of frames, in its pixels.
 static func _frame_rect(tex: Texture2D, grid: Vector2i, i: int) -> Rect2:
 	var cell := tex.get_size() / Vector2(grid)
@@ -1580,7 +1672,7 @@ func _apply() -> void:
 	var t := clock
 	var en := enter_now()
 	# the camera: the drift moves a slot by its depth (the table, depth 0, not at all); the push-in grows it by 1 minus
-	# its depth about the screen's center (the table most, the arcade not at all); a shake moves every slot alike
+	# its depth about the screen's center (the table most, the back wall not at all); a shake moves every slot alike
 	cam = _cam_at(t)
 	jolt = SHAKE * trauma * trauma * Vector2(sin(t * 47.0), sin(t * 61.0 + 1.3))
 	var u: float = clampf((t - push_at) / PUSH_S, 0.0, 1.0) if push_at >= 0.0 else 0.0
@@ -1607,6 +1699,8 @@ func _apply() -> void:
 		var alone: bool = blend >= 1.0
 		at.atlas = throw_tex if alone else bow_tex
 		at.region = _frame_rect(at.atlas, MasterThrow.THROW_GRID if alone else MASTER_GRID, tf if alone else master_frame())
+		var sheet: Vector2 = at.atlas.get_size()
+		master_mat.set_shader_parameter("cell", Vector4(at.region.position.x / sheet.x, at.region.position.y / sheet.y, at.region.size.x / sheet.x, at.region.size.y / sheet.y))
 		if tf >= 0 and not alone:
 			var next := _frame_rect(throw_tex, MasterThrow.THROW_GRID, tf)
 			var file: Vector2 = throw_tex.get_size()
@@ -1636,8 +1730,9 @@ func _apply() -> void:
 	if table_pic != null:
 		table_pic.modulate = Color(amb, amb, amb, 1.0)   # out of the dark with the flames; at rest the file's own colors
 	nodes.haze_dust.modulate.a = amb
-	for wm in window_mats:
-		wm.set_shader_parameter("shown", float(en.glass))
+	if wall_mat != null:
+		wall_mat.set_shader_parameter("shown", float(en.glass))
+		wall_mat.set_shader_parameter("level", window_light(t))
 	# the dice: each picture about its rest (its slot node keeps its rect and rest turn). A die is not drawn at all until
 	# it forms in the Master's palm (#59; its light at 0 would be a black die, not none), at its full light
 	var form := formed()

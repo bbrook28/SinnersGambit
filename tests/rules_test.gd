@@ -73,7 +73,7 @@ const LUST := {
 ## [the numbers, where they are, the re-measure tool, {file: sha256}]
 const MEASURED := [
 	["Room.MARKS (ui/room.gd)", "build/art_pass/master_check.py", {
-		"res://assets/art/master/master_fiddle_bow_24f.png": "fe5a805a6d5e8e36d826a768bd057ebf6fbb326df45e52b4c512bf9c5811166d",
+		"res://assets/art/master/master_fiddle_bow_24f.png": "91d6fdbd22788d0849c79d8f94cc18f39c4c0a95112450cf3800606360230e0f",
 	}],
 	["Room.LINK_GAIN, Room.TITLE_GAIN, Room.LINK_OFF_DIM (ui/room.gd) and TableScreen.VERSION_INK (ui/table_screen.gd)",
 		"tools/room_shots.gd, then build/room_tools/menu_contrast.py", {
@@ -86,13 +86,8 @@ const MEASURED := [
 		"res://assets/art/room/ui_title.png": "05e6eaf2778bf65410ab864728fe6bde7a067532624c72ab592b559c292141c7",
 		"res://assets/art/room/ui_title_mask.png": "4444a03ade542270464bc66769ce49123db3946508af7c627d703fe21999e774",
 		"res://assets/art/room/table_top.png": "dbb2f0dfd2c534dd0e0b30ea59c80525d5eb965afa3c95cc21f56ecc2a9de42e",
-		"res://assets/art/runtime/sins/wrath.png": "dc846610d353b04c773afb91573421093f8b1286e360d5ab71abc1819f80af5e",
-		"res://assets/art/runtime/sins/pride.png": "7898b4fb79d0e4bd9576c5dcc91905c10f6f8ecc6642f02e0b227f78d2ffc164",
-		"res://assets/art/runtime/sins/greed.png": "34a10ba270adf34c6902b9f87f9701abe56dd6096d819aa48fe8cbed2b735419",
-		"res://assets/art/runtime/sins/lust.png": "f10cfe0c9a2b8e14bef1509427937e18e4923ee2c31f97440267ebb3fef4001c",
-		"res://assets/art/runtime/sins/envy.png": "29e55148d845268f17a0ca6cd2588bba802ceea30789f3796fad4289912beafa",
-		"res://assets/art/runtime/sins/gluttony.png": "3ba1a163b72ed5918c013f09f695f532e3831c7dfe054419139248cafea4ed51",
-		"res://assets/art/runtime/sins/sloth.png": "b9073175e2508ffb10c36a8f7b2a0255ebf38641ec504ad20a1316eaa9860627",
+		"res://assets/art/room/sin_wall.png": "f00343d86acec0d91785f884be258669efc4c46602145866de13bdf2825f3983",
+		"res://assets/art/room/sin_wall_spill.png": "58bdb5726baaf633ae0ca66e733fea4b3ff14d5d8bafd1a166220bd965419c01",
 		"res://assets/fonts/EBGaramond.ttf": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
 	}],
 	["TableScreen.SCORE_INK (ui/table_screen.gd)", "tools/header_shots.gd, then tools/header_boxes.py", {

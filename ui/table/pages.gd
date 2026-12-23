@@ -814,7 +814,7 @@ func _draw_master_laugh(m: Control) -> void:
 ##   the frame). Since Stage 11b the dice are not in it (Ben's card "Separate them (Rec.)"): a touch on them does nothing.
 ## - The links: each a tap area that draws nothing, over its piece in the room. A link that is off (Last match with no
 ##   last match) is told to the room, which dims its piece and leaves out its rule and ornament.
-## - The version beneath, above the home bar: live text.
+## - The version beneath, above the home bar: live text; none on a screen with no home bar's strip (Room.layout's version).
 ## Nothing moves between states: every tap area has the same rect with or without a last match.
 ## Test notes is a switch of the build, never changed while the app runs: on, three links across the row; off (the
 ## released game), HOW TO PLAY and LAST MATCH centered as a pair (Room.layout's notes; Ben, 2026-11-30).
@@ -824,10 +824,11 @@ func _fill_main() -> void:
 	room.press_clear()
 	var was_k := pt_k
 	var was_real := real_k
-	pt_k = (size.x + safe_l + safe_r) / Room.W   # this fill is in the room's points
-	real_k = (size.x + safe_l + safe_r) / screen_points(size + Vector2(safe_l + safe_r, safe_t + safe_b)).x
-	var tbl: Dictionary = Room.layout(safe_t / pt_k, safe_b / pt_k, (size.y + safe_t + safe_b) / pt_k)
-	var o: Vector2 = Vector2(safe_l, safe_t) / pt_k   # this screen sits inside the safe area
+	var full := size + Vector2(safe_l + safe_r, safe_t + safe_b)
+	real_k = full.x / screen_points(full).x
+	var tbl: Dictionary = Room.layout_for(full, safe_t, safe_b, real_k)   # the room's own (Room.fit): the same rule
+	pt_k = tbl.k   # this fill is in the room's points
+	var o: Vector2 = Vector2(safe_l, safe_t) / pt_k + Vector2(tbl.left, 0.0)   # this screen sits inside the safe area
 	var at := func(name: String) -> Rect2:
 		var r: Rect2 = Room.slot_of(tbl, name).rect
 		return Rect2(r.position - o, r.size)

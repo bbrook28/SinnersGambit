@@ -1167,7 +1167,7 @@ var rules_count: Label
 ## config), Rules, and Take on the painted frame. A taken Sin is dimmed with TAKEN BY Pn on it and Take is off. A tap on
 ## the window or Rules opens the full rules (sin_card_words) on the painted panel. Every Sin's window is a living
 ## portrait (ui/sin_live.gd, 0.33.0); only the one in view moves, the others show their idle frame 0.
-const PICK_VEIL := 0.30     # the room behind, darkened by this much
+const PICK_VEIL := 0.65     # the room behind, darkened by this much (0.30 until #72; Ben: "darker to hide the master more. The sins should be the focal point", card "Half as bright (Recommended)")
 const PICK_SCRIM := 0.80    # ... and under the words, to this
 const PICK_SLIDE_S := 0.30  # a swipe or an arrow: the slide to the next Sin
 const PICK_SWIPE := 0.15    # a drag past this share of a page goes on to the next Sin

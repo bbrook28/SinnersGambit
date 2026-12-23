@@ -31,6 +31,7 @@ func _initialize() -> void:
 		test_free,
 		test_menus,
 		test_room,
+		test_room_every_size,
 		test_press,
 		test_motion,
 		test_master_pause,
@@ -1575,28 +1576,117 @@ func test_menus() -> void:
 ## slot's shape with the bleed, and the version is live text at its place; the camera drifts a slot by its depth, pushes in by 1 minus its depth and shakes every depth alike; the Master's
 ## motion stays inside his motion box and his foot under the table's far edge; the clock stays at zero and no particle
 ## emits with Reduce Motion on, while still and headless (animate off); with motion on the clock runs.
+## The main menu's picture and tap areas on every kind of screen, upright (#68; Ben's cards: "Yes, build it
+## (Recommended)", "Same as iPhone today (Recommended)", "Small on every screen (Recommended)", "Light all seven evenly
+## (Recommended)", "Held at 13 pt (Recommended)", "Hide it there (Recommended)"; "Everything must be centered and
+## aligned properly across all display orientations and sizes").
+func test_room_every_size() -> void:
+	var Room = preload("res://ui/room.gd")
+	for device in ["iphone", "iphone17", "iphone15_max", "iphone_max", "se", "duo_folded", "duo_open", "ipad"]:
+		TableScreen.fake_device = device
+		var d: Dictionary = TableScreen.DEVICES[device]
+		await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
+		h.main_menu.visible = true
+		h._refresh()
+		await frames()
+		var room = h.room
+		var tb: Dictionary = room.table
+		var u: float = room.size.x / d.w   # a point of the phone, in the frame's units
+		var at: Vector2 = room.get_global_rect().position
+		var px: float = room.vp.size.x / room.size.x   # the room's pixels a unit
+		var bad := []
+		# one even scale: the screen's width, or less where its safe height is short; the picture in the middle of the screen
+		var wide: float = room.size.x / room.k
+		if room.k > room.size.x / Room.W + 0.0001 or absf(float(tb.left) - (Room.W - wide) / 2.0) > 0.001 or room.stage.scale.x != room.stage.scale.y:
+			bad.append("scale %.4f, left %.2f" % [room.k, tb.left])
+		if absf(Room.slot_of(tb, "ui_title").rect.get_center().x - Room.W / 2.0) > 0.001 or absf((room.stage.position.x + Room.W / 2.0 * room.stage.scale.x) / px - room.size.x / 2.0) > 0.5:
+			bad.append("not in the middle")
+		# the wreath laps the title no more than on the iPhone (his crown 6.6 under the title box's foot there)
+		var lap: float = tb.anchors["crown"].y - Room.slot_of(tb, "ui_title").rect.end.y
+		if lap < 6.5:
+			bad.append("the crown %.1f under the title's foot" % lap)
+		# what fills the screen reaches its edges; the candles one size, mirrored
+		for sl in tb.slots:
+			if sl.full and (absf(sl.rect.position.x - float(tb.left)) > 0.001 or absf(sl.rect.size.x - wide) > 0.01):
+				bad.append("%s does not reach both edges" % sl.name)
+		# #71 ("Darken behind it (Recommended)", the small iPhone and the Duo): the wall behind the title darkens there, not on
+		# the taller iPhones
+		var shade: float = room.wall_mat.get_shader_parameter("shade")
+		if (device.begins_with("iphone") and shade != 0.0) or (device in ["se", "duo_folded", "duo_open"] and shade < Room.TITLE_SHADE * 0.8):
+			bad.append("the wall behind the title darkened by %.3f" % shade)
+		# the back wall's picture: the files' own shape, never stretched, reaching past the screen for the camera's travel; the
+		# windows' tops on the screen, and its light laid out by this screen's table and candles
+		var wl: Dictionary = Room.wall_at(float(d.t) * u / room.k, tb.left, wide)
+		var wm: ShaderMaterial = room.wall_mat
+		var wt: Vector2 = (wm.get_shader_parameter("wall") as Texture2D).get_size()
+		var over: float = Room.over_of(Room.slot_of(tb, "back"))
+		if absf(wl.rect.size.x / wl.rect.size.y / (wt.x / wt.y) - 1.0) > 0.002:
+			bad.append("the wall %s for a file of %s" % [str(wl.rect), str(wt)])
+		if wl.rect.position.x > float(tb.left) - over or wl.rect.end.x < float(tb.left) + wide + over or wl.rect.position.y > -over or wl.rect.end.y < tb.table_y + over or wl.top < Room.WALL_TOP_MIN:
+			bad.append("the wall %s does not cover the back" % str(wl.rect))
+		var lit: Array = [(wm.get_shader_parameter("pic_at") - wl.rect.position).length(), (wm.get_shader_parameter("pic_size") - wl.rect.size).length(), wm.get_shader_parameter("top") - wl.top, wm.get_shader_parameter("table_y") - tb.table_y,
+			(wm.get_shader_parameter("c0") - tb.anchors["wick left"]).length(), (wm.get_shader_parameter("c1") - tb.anchors["wick right"]).length(), wm.get_shader_parameter("step_pt") * 7.0 - wide]
+		if lit.any(func(x): return absf(x) > 0.01):
+			bad.append("the wall's light is not this screen's %s" % str(lit))
+		var cl: Rect2 = Room.slot_of(tb, "candle_left_body").rect
+		var cr: Rect2 = Room.slot_of(tb, "candle_right_body").rect
+		if (cl.size - cr.size).length() > 0.001 or absf(cl.position.y - cr.position.y) > 0.001 or absf(cl.get_center().x + cr.get_center().x - Room.W) > 0.001 or cl.position.x < float(tb.left):
+			bad.append("candles %s %s" % [str(cl), str(cr)])
+		# the tap areas: over their drawn pieces, 44 of the phone's points or more, on the safe area, none over another
+		var taps := []
+		for pair in [["play", "ui_play", "ui_play_label"], ["main_rules", "ui_how_to_play", "ui_how_to_play_label"], ["last_log", "ui_last_match_log", "ui_last_match_label"], ["settings", "ui_settings", "ui_settings_label"]]:
+			var g: Rect2 = h.btn[pair[0]].get_global_rect()
+			var pic: Rect2 = room.nodes[pair[2]].get_global_rect()   # in the room's own pixels
+			var drawn := Rect2(at + pic.position / px, pic.size / px)
+			if g.size.x < 44.0 * u - 0.5 or g.size.y < 44.0 * u - 0.5:
+				bad.append("%s %s pt" % [pair[0], str(g.size / u)])
+			if absf(g.get_center().y - drawn.get_center().y) > 8.1 * room.k or not g.grow(1.0).has_point(drawn.get_center()):
+				bad.append("%s: its tap area %s is not over its piece %s" % [pair[0], str(g), str(drawn)])
+			if g.position.y < at.y + float(d.t) * u or g.end.y > at.y + room.size.y - float(d.b) * u + 1.0:
+				bad.append("%s outside the safe area" % pair[0])
+			for other in taps:
+				if g.grow(-1.0).intersects(other):
+					bad.append("%s over another tap area" % pair[0])
+			taps.append(g)
+		# the links' words: never under 13 of the phone's points (they are 13 of the design's in a piece 20 tall)
+		for nm in Room.LABELS:
+			var word: float = Room.LINK_PT * room.nodes[nm].get_global_transform().get_scale().y / px / u
+			if word < Room.LINK_PT - 0.01:
+				bad.append("%s %.2f pt" % [nm, word])
+		# the version line: where there is a home bar's strip only, and then on the safe area
+		if h.menu_version.visible != (d.b > 0.0) or (d.b > 0.0 and h.menu_version.get_global_rect().end.y > at.y + room.size.y - float(d.b) * u + 1.0):
+			bad.append("the version line")
+		check("main menu on %s: scale %.3f of the phone’s points, centered, the wreath over the title as on the iPhone, the wall whole behind it, the candles even, every tap area 44 pt over its piece, words 13 pt (%s)" % [device, room.k / u, "; ".join(bad.slice(0, 4))], bad.is_empty())
+	TableScreen.fake_device = ""
+	# the Sin pick's room has the wall with no windows (#71, "No windows there"), at the same shape; the menu's has them
+	var pw: ShaderMaterial = h.pick_room.wall_mat
+	check("Sin pick: its back wall is plain stone, no window and no window light; the main menu's has the windows",
+		(pw.get_shader_parameter("wall") as Texture2D).resource_path == Room.WALL_PLAIN_ART and pw.get_shader_parameter("windows") == 0.0
+		and (h.room.wall_mat.get_shader_parameter("wall") as Texture2D).resource_path == Room.WALL_ART and h.room.wall_mat.get_shader_parameter("windows") == 1.0
+		and absf((load(Room.WALL_PLAIN_ART) as Texture2D).get_size().aspect() / (load(Room.WALL_ART) as Texture2D).get_size().aspect() - 1.0) < 0.002)
+	# the files are at tools/menu_wall.py's shape and have room for the drawing (mipmaps: they are drawn smaller than they are)
+	var pic: Texture2D = load(Room.WALL_ART)
+	var spill: Texture2D = load(Room.WALL_SPILL_ART)
+	var want: float = (Room.W + 2.0 * Room.WALL_PAD) / (Room.WALL_LOW + Room.WALL_PAD)
+	check("main menu: the wall's files %s and %s have the shape ui/room.gd gives them (%.4f), the wall's with mipmaps" % [str(pic.get_size()), str(spill.get_size()), want],
+		absf(pic.get_size().aspect() / want - 1.0) < 0.002 and absf(spill.get_size().aspect() / want - 1.0) < 0.004 and pic.get_image().has_mipmaps())
+
+
 func test_room() -> void:
 	var Room = preload("res://ui/room.gd")
 	# name -> x, y, w, h, depth, blend, at 393 x 852: from build/room_tools/blockout_table.py, which wrote the sheet
-	var sheet := {"back": [0, 0, 393, 852, 1, "opaque"], "window_envy_backing": [-29.5, 96, 62, 212.252, 1, "add"], "window_envy_glass": [-29.5, 96, 62, 212.252, 1, "mix"],
-		"window_envy_front": [-29.5, 96, 62, 212.252, 1, "add"], "window_gluttony_backing": [35.5, 96, 62, 212.252, 1, "add"], "window_gluttony_glass": [35.5, 96, 62, 212.252, 1, "mix"],
-		"window_gluttony_front": [35.5, 96, 62, 212.252, 1, "add"], "window_greed_backing": [100.5, 96, 62, 212.252, 1, "add"], "window_greed_glass": [100.5, 96, 62, 212.252, 1, "mix"],
-		"window_greed_front": [100.5, 96, 62, 212.252, 1, "add"], "window_pride_backing": [165.5, 96, 62, 212.252, 1, "add"], "window_pride_glass": [165.5, 96, 62, 212.252, 1, "mix"],
-		"window_pride_front": [165.5, 96, 62, 212.252, 1, "add"], "window_wrath_backing": [230.5, 96, 62, 212.252, 1, "add"], "window_wrath_glass": [230.5, 96, 62, 212.252, 1, "mix"],
-		"window_wrath_front": [230.5, 96, 62, 212.252, 1, "add"], "window_sloth_backing": [295.5, 96, 62, 212.252, 1, "add"], "window_sloth_glass": [295.5, 96, 62, 212.252, 1, "mix"],
-		"window_sloth_front": [295.5, 96, 62, 212.252, 1, "add"], "window_lust_backing": [360.5, 96, 62, 212.252, 1, "add"], "window_lust_glass": [360.5, 96, 62, 212.252, 1, "mix"],
-		"window_lust_front": [360.5, 96, 62, 212.252, 1, "add"], "chandelier": [136.5, 109, 120, 36, 0.8, "mix"], "fx_back": [0, 0, 393, 852, 0.7, "per effect"],
+	var sheet := {"back": [0, 0, 393, 852, 1, "opaque"], "chandelier": [136.5, 109, 120, 36, 0.8, "mix"], "fx_back": [0, 0, 393, 852, 0.7, "per effect"],
 		"ui_title": [16, 91, 361, 104.72, 1, "mix"],
 		"master": [-89, 170, 546, 546, 0.4, "mix"], "table_top": [0, 572, 393, 280, 0, "mix"], "table_light": [0, 572, 393, 280, 0, "add"],
 		"ui_play_label": [86.5, 624, 220, 40, 0, "mix"], "ui_how_to_play_label": [12.45, 692, 104, 20, 0, "mix"], "ui_last_match_label": [144.5, 692, 104, 20, 0, "mix"], "ui_settings_label": [276.55, 692, 104, 20, 0, "mix"],   # #59: PLAY, the links and the version moved up, 20 apart
-		"candle_left_body": [18.651, 412, 66.699, 190, 0, "mix"], "candle_left_flame": [36.702, 363.353, 30.29, 51.401, 0, "add"], "candle_left_glow": [7.33, 357.233, 91.787, 91.787, 0, "add"],
-		"candle_right_body": [330.549, 473, 50.902, 145, 0, "mix"], "candle_right_flame": [342.457, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.042, 431.205, 70.048, 70.048, 0, "add"],
+		"candle_left_body": [11.049, 473.000, 50.902, 145.000, 0, "mix"], "candle_left_flame": [24.825, 435.874, 23.116, 39.227, 0, "add"], "candle_left_glow": [2.410, 431.205, 70.048, 70.048, 0, "add"],
+		"candle_right_body": [331.049, 473.000, 50.902, 145.000, 0, "mix"], "candle_right_flame": [342.957, 435.874, 23.116, 39.227, 0, "add"], "candle_right_glow": [320.542, 431.205, 70.048, 70.048, 0, "add"],
 		"dice_five": [110, 612, 72, 72, 0, "mix"], "dice_two": [226, 630, 72, 72, 0, "mix"], "dice_skull": [172, 586, 72, 72, 0, "mix"],
 		"fx_front": [0, 0, 393, 852, 0, "per effect"], "haze_dust": [0, 0, 393, 572, 0.2, "mix"], "fx_room_top": [0, 0, 393, 852, 0, "mix"],
 		"ui_play": [106.5, 620, 180, 48, 0, "mix"],   # Stage 11b: PLAY's gold frame alone (Room.PLAY_FRAME); until then the dice and the word
 		"ui_how_to_play": [16, 688, 116.67, 44, 0, "mix"], "ui_last_match_log": [132.67, 688, 134.78, 44, 0, "mix"], "ui_settings": [267.45, 688, 109.55, 44, 0, "mix"],   # Stage 12h: LAST MATCH centered; Stage 12i: SETTINGS in TEST NOTES' place; 0.38.0b: SETTINGS mirrors HOW TO PLAY
 		"ui_version": [96.5, 752, 200, 22, 0, "mix"]}
-	var anchors := {"window envy": Vector2(1.5, 202.126), "window gluttony": Vector2(66.5, 202.126), "window greed": Vector2(131.5, 202.126), "window pride": Vector2(196.5, 202.126), "window wrath": Vector2(261.5, 202.126), "window sloth": Vector2(326.5, 202.126), "window lust": Vector2(391.5, 202.126), "chandelier hang": Vector2(196.5, 109), "wick left": Vector2(53.224, 412.306), "wick right": Vector2(355.066, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 710), "link 1": Vector2(196.5, 710), "link 2": Vector2(328.55, 710), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
+	var anchors := {"chandelier hang": Vector2(196.5, 109), "wick left": Vector2(37.434, 473.233), "wick right": Vector2(355.566, 473.233), "dice five": Vector2(146, 648), "dice two": Vector2(262, 666), "dice skull": Vector2(208, 622), "link 0": Vector2(64.45, 710), "link 1": Vector2(196.5, 710), "link 2": Vector2(328.55, 710), "crown": Vector2(184.547, 202.279), "eye socket L": Vector2(167.04, 270.118), "eye socket R": Vector2(203.695, 270.118), "fiddle": Vector2(239.257, 365.313), "bow hand": Vector2(92.088, 500.445)}
 	var t0: Dictionary = Room.layout(59.0, 34.0, 852.0)
 	var off := []
 	for name in sheet:
@@ -1610,15 +1700,15 @@ func test_room() -> void:
 		if not t0.anchors.has(name) or (t0.anchors[name] - anchors[name]).length() > 0.01:
 			off.append("anchor %s %s" % [name, str(t0.anchors.get(name, "missing"))])
 	var mo: Rect2 = Rect2(-94.718, 155.81, 557.435, 560.19)   # the sheet's motion box (it leaves out what his corners rise and dip as he sways)
-	check("room: the slot table gives the sheet’s rects, depths and blends at 393 x 852 (49 slots, 21 anchors; %s)" % "; ".join(off.slice(0, 5)), off.is_empty() and t0.slots.size() == 49 and sheet.size() == 49
-		and t0.anchors.size() == 21 and anchors.size() == 21 and t0.motion.grow(0.01).encloses(mo) and t0.motion.size.x - mo.size.x < 1.0 and t0.motion.size.y - mo.size.y < 6.0
+	check("room: the slot table gives the sheet’s rects, depths and blends at 393 x 852 (28 slots, 14 anchors; %s)" % "; ".join(off.slice(0, 5)), off.is_empty() and t0.slots.size() == 28 and sheet.size() == 28
+		and t0.anchors.size() == 14 and anchors.size() == 14 and t0.motion.grow(0.01).encloses(mo) and t0.motion.size.x - mo.size.x < 1.0 and t0.motion.size.y - mo.size.y < 6.0
 		and t0.table_y == 572.0 and t0.mid == 426.0 and Room.slot_of(t0, "table_top").src == Room.ART + "table_top.png" and Room.slot_of(t0, "dice_five").turn == -14.0)
 	# Stage 12i: every build has the same three links (the release build's pair is gone): layout() has no switch for it
 	# the sheet's lines for each size, in that device's own points: the table's far edge, Play's tap area (w, h, top: grown
 	# past the sheet's to take in the dice at rest, turned, since 2026-12-03), the
 	# three links (w, w, w, h, top; 0.38.0b fault 7: SETTINGS mirrors HOW TO PLAY, so the last two widths moved 3.3 pt), the wicks (left, right), the crown, the title's bottom
-	var lines := {"iphone": [572, 180, 48, 620, 116.7, 134.8, 109.6, 44, 688, 412, 473, 202, 196], "iphone17": [588, 184, 49, 637.5, 119.3, 137.9, 112.1, 45, 707, 425, 487, 210, 202],
-		"iphone_max": [647, 202, 54, 700.3, 130.6, 150.9, 122.7, 49, 776.5, 468, 536, 233, 215]}
+	var lines := {"iphone": [572, 180, 48, 620, 116.7, 134.8, 109.6, 44, 688, 473, 473, 202, 196], "iphone17": [588, 184, 49, 637.5, 119.3, 137.9, 112.1, 45, 707, 487, 487, 210, 202],
+		"iphone_max": [647, 202, 54, 700.3, 130.6, 150.9, 122.7, 49, 776.5, 536, 536, 233, 215]}
 	for device in TableScreen.SUPPORTED:
 		var d: Dictionary = TableScreen.DEVICES[device]
 		var u: float = d.w / 393.0
@@ -1634,15 +1724,16 @@ func test_room() -> void:
 			if absf(got[i] - lines[device][i]) > 0.5001:
 				diff.append("%d: %.1f, sheet %s" % [i, got[i], str(lines[device][i])])
 		# what the layout must hold at every supported size: everything tapped is 44 points or more each way, below the
-		# screen's middle and above the safe bottom; the left flame is above the middle (the right one may be below: Ben,
-		# 2026-11-30); the title ends above the Master's eyes; the links meet without a gap or an overlap
+		# screen's middle and above the safe bottom; the title ends above the Master's eyes; the links meet without a gap or an overlap
 		var rules := []
 		for nm in ["ui_play", "ui_how_to_play", "ui_last_match_log", "ui_settings"]:
 			var r: Rect2 = Room.slot_of(tb, nm).rect
 			if r.size.x * u < 44.0 or r.size.y * u < 44.0 or r.position.y < tb.mid or r.end.y > d.h / u - d.b / u + 0.001 or r.position.x < 0.0 or r.end.x > 393.0:
 				rules.append("%s %s" % [nm, str(r)])
-		if tb.anchors["wick left"].y >= tb.mid:
-			rules.append("the left wick below the middle")
+		# the flames: one height, a mirrored pair (#66, Ben's card "Small on every screen (Recommended)"; until then the left
+		# candle was the taller one and its flame had to stand above the screen's middle)
+		if absf(tb.anchors["wick left"].y - tb.anchors["wick right"].y) > 0.001 or absf(tb.anchors["wick left"].x + tb.anchors["wick right"].x - Room.W) > 0.001:
+			rules.append("the candles are not a mirrored pair")
 		# Stage 11b's check that no resting die's middle is in Play's tap area is gone: since #59 no dice rest on the table and
 		# PLAY sits where they were (Ben's card "Drop the die checks (Recommended)")
 		if absf(l0.end.x - l1.position.x) > 0.001 or absf(l1.end.x - l2.position.x) > 0.001:
@@ -1689,7 +1780,7 @@ func test_room() -> void:
 		var sorted := order.duplicate()
 		sorted.sort()
 		check("room at %s: every room slot is a node of its name at its rect, with its depth, blend and turn, drawn in the table’s order, and no picture is missing (%d slots; %s; missing %s)" % [device, n_room, "; ".join(bad.slice(0, 4)), str(room.missing)],
-			bad.is_empty() and n_room == 44 and order == sorted and room.missing.is_empty() and room.rigs.table_top.get_index() > room.rigs.master.get_index()
+			bad.is_empty() and n_room == 23 and order == sorted and room.missing.is_empty() and room.rigs.table_top.get_index() > room.rigs.master.get_index()
 			# the title behind the Master; PLAY on the table, under its pools, the candles and the dice; the three links after
 			# the vignette, so it does not darken them (Ben, 2026-12-01: "Lift edge darkening"), and nothing after them
 			and room.rigs.ui_title.get_index() < room.rigs.master.get_index() and room.rigs.ui_play_label.get_index() > room.rigs.table_top.get_index()
@@ -1852,7 +1943,7 @@ func test_room() -> void:
 		for name in room.marks:
 			if (room.anchor_at(name) - room.table.anchors[name] * room.k).length() > 0.5:
 				marks_bad.append(name)
-		check("room at %s: the 18 room anchors are nodes at their places (%s)" % [device, ", ".join(marks_bad)], marks_bad.is_empty() and room.marks.size() == 18 and room.marks.has("dice skull") and not room.marks.has("link 0"))
+		check("room at %s: the 11 room anchors are nodes at their places (%s)" % [device, ", ".join(marks_bad)], marks_bad.is_empty() and room.marks.size() == 11 and room.marks.has("dice skull") and not room.marks.has("link 0"))
 	TableScreen.fake_device = ""
 	# the clock: at zero and no particle while nothing may move; running with motion on
 	await screen([], 1, true)
@@ -1867,8 +1958,7 @@ func test_room() -> void:
 	# by the two candles, three pools on the table with the dice's the strongest, a shadow under each die, the vignette
 	var tl: ShaderMaterial = room.nodes.table_light.get_child(0).material
 	var mm: ShaderMaterial = room.nodes.master.get_child(0).material
-	var gm: ShaderMaterial = room.nodes.window_pride_glass.get_child(0).material
-	var bm: ShaderMaterial = room.nodes.window_pride_backing.get_child(0).material
+	var bw: ShaderMaterial = room.wall_mat
 	var shadows := true
 	for nm in ["dice_five", "dice_two", "dice_skull"]:
 		shadows = shadows and room.nodes[nm].get_child(0).name == "shadow" and room.nodes[nm].get_child(1) is TextureRect
@@ -1880,9 +1970,8 @@ func test_room() -> void:
 		contact = contact and sh.name == "shadow" and cn.get_child(1) is TextureRect and sh.material.get_shader_parameter("strength") == Room.CANDLE_SHADOW
 		contact = contact and sh.size.x > cn.size.x and absf(sh.position.x + sh.size.x / 2.0 - cn.size.x / 2.0) < 0.001 and cn.position.y + sh.position.y > room.table.table_y and sh.position.y + sh.size.y > cn.size.y
 	var pool_code: String = tl.shader.code
-	check("room, the light: the glass at %.2f of its light and the backing at %.2f, both sinking to black from %.2f of the window’s height; the Master at %.2f away from the candles, and lit from below over his picture’s level from his eyes (none) down to the table’s far edge (the most); a contact shadow under each candle’s base; the table’s pools, the dice’s (0.5) over the candles’ (0.2), added; a shadow under each die; the vignette; the two candle-lit materials at level 1 in the still frame" % [Room.WINDOW_DIM, Room.BACKING_DIM, Room.WINDOW_FADE, Room.MASTER_DIM],
-		gm.get_shader_parameter("dim") == Room.WINDOW_DIM and Room.WINDOW_DIM < 1.0 and gm.get_shader_parameter("fade_from") == Room.WINDOW_FADE and bm.get_shader_parameter("fade_from") == Room.WINDOW_FADE
-		and bm.get_shader_parameter("dim") == Room.BACKING_DIM and mm.get_shader_parameter("dim") == Room.MASTER_DIM and Room.MASTER_DIM < 1.0
+	check("room, the light: the back wall shown whole; the Master at %.2f away from the candles, and lit from below over his picture’s level from his eyes (none) down to the table’s far edge (the most); a contact shadow under each candle’s base; the table’s pools, the dice’s (0.5) over the candles’ (0.2), added; a shadow under each die; the vignette; the two candle-lit materials at level 1 in the still frame" % [Room.MASTER_DIM],
+		bw.get_shader_parameter("shown") == 1.0 and mm.get_shader_parameter("dim") == Room.MASTER_DIM and Room.MASTER_DIM < 1.0
 		and mm.get_shader_parameter("boost") == Room.MASTER_BOOST and Room.MASTER_BOOST > 0.0 and absf(mm.get_shader_parameter("rise_from") - Room.MARKS["eye socket L"].y / 998.0) < 0.0001
 		and absf(mm.get_shader_parameter("rise_to") - (room.table.table_y - Room.slot_of(room.table, "master").rect.position.y) / Room.MASTER_PT) < 0.0001 and contact
 		and (mm.get_shader_parameter("c0") - (room.table.anchors["wick left"] - Room.slot_of(room.table, "master").rect.position)).length() < 0.001
@@ -1913,8 +2002,7 @@ func test_room() -> void:
 	for nm in ["table_top", "table_light", "ui_play_label", "ui_how_to_play_label", "ui_last_match_label", "ui_settings_label", "candle_left_body", "candle_right_flame", "dice_five", "dice_two", "dice_skull", "fx_front", "fx_room_top"]:
 		still_rigs = still_rigs and room.rigs[nm].position == Vector2.ZERO and room.rigs[nm].scale == Vector2.ONE
 	check("room, the drift: a depth 0 slot does not move (the table, and PLAY and the links on it), a depth 1 slot moves by the whole drift %s (the arcade, and the title with it), the Master by 0.4 of it" % str(room.cam),
-		still_rigs and room.cam.length() > 1.0 and (room.rigs.back.position - room.cam).length() < 0.0001 and (room.rigs.window_pride_glass.position - room.cam).length() < 0.0001
-		and (room.rigs.ui_title.position - room.cam).length() < 0.0001 and Room.TITLE_DEPTH == 1.0)
+		still_rigs and room.cam.length() > 1.0 and (room.rigs.back.position - room.cam).length() < 0.0001 and (room.rigs.ui_title.position - room.cam).length() < 0.0001 and Room.TITLE_DEPTH == 1.0)
 	# ... the push-in at its full: by 1 minus depth, about the screen's center
 	room.push_at = room.clock - Room.PUSH_S
 	room._apply()
@@ -1926,6 +2014,24 @@ func test_room() -> void:
 		and room.rigs.ui_title.scale == Vector2.ONE and room.rigs.ui_play_label.scale == room.rigs.table_top.scale and room.rigs.ui_play_label.position == room.rigs.table_top.position
 		and absf(zm - (1.0 + Room.PUSH * 0.6)) < 0.00001 and (room.rigs.master.position - (c_mid * (1.0 - zm) + room.cam * 0.4)).length() < 0.0001)
 	room.push_at = -1.0
+	# the windows' light (#70, "Nearly still, each its own"): held (Reduce Motion, still, headless) every window is at rest;
+	# with the clock running each wavers by itself, never by more than WALL_SWING
+	var at_rest: bool = Array(room.window_light(5.0)) == [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+	room.running = true
+	var most := 0.0
+	var alike := false
+	for i in 200:
+		var lv: Array = Array(room.window_light(i * 0.31))
+		for x in lv:
+			most = maxf(most, absf(x - 1.0))
+		alike = alike or lv.all(func(x): return absf(x - lv[0]) < 0.0001)
+	room.running = false
+	check("room, the windows’ light: at rest while held (Reduce Motion); running, each of the seven on its own, at most %.3f from its rest (%.3f)" % [Room.WALL_SWING, most], at_rest and most > Room.WALL_SWING * 0.5 and most <= Room.WALL_SWING + 0.0001 and not alike)
+	# the Master is read from his own frame only: past its edge lies the frame above, which drew a line over the title
+	var cell: Vector4 = mm.get_shader_parameter("cell")
+	var him: AtlasTexture = room.nodes.master.get_child(0).texture
+	check("room: the Master’s shader is told the frame he shows (%s), so nothing of the next frame is drawn" % str(cell),
+		(Vector2(cell.x, cell.y) * him.atlas.get_size() - him.region.position).length() < 0.01 and (Vector2(cell.z, cell.w) * him.atlas.get_size() - him.region.size).length() < 0.01 and mm.shader.code.contains("inside(UV"))
 	# ... a shake: the same at every depth
 	room.trauma = 1.0
 	room._apply()
@@ -2212,7 +2318,7 @@ func test_motion() -> void:
 	var lights := func() -> Array:
 		return [room.glow_mats[0].get_shader_parameter("level"), room.glow_mats[1].get_shader_parameter("level"), room.table_mat.get_shader_parameter("level0"), room.table_mat.get_shader_parameter("level1"),
 			room.master_mat.get_shader_parameter("level0"), room.master_mat.get_shader_parameter("level1"), room.master_mat.get_shader_parameter("own"),
-			room.nodes.candle_left_body.modulate.r, room.nodes.candle_right_body.modulate.r, room.table_pic.modulate.r, room.nodes.haze_dust.modulate.a] + room.window_mats.map(func(m): return m.get_shader_parameter("shown"))
+			room.nodes.candle_left_body.modulate.r, room.nodes.candle_right_body.modulate.r, room.table_pic.modulate.r, room.nodes.haze_dust.modulate.a] + [room.wall_mat.get_shader_parameter("shown")]
 	# #59 (Ben: "Yes, remove them (Recommended)"): the main menu's table has no dice and no dice pool at rest or in the
 	# entrance; the dice are shown only in the throw. The pool's light is read on its own (0 here), and a hidden die is its
 	# slot node not shown (the die shader at light 0 draws black, not see-through)
@@ -2261,7 +2367,7 @@ func test_motion() -> void:
 		and room.nodes.candle_left_flame.scale.length() < 0.001 and room.nodes.candle_right_flame.scale.length() < 0.001   # a Control's scale is never exactly zero (the engine keeps it a hair over)
 		and all_zero.call(start.slice(0, 7)) and dice_hidden.call() and pool_on.call() == 0.0 and all_zero.call(lettering.call())
 		and all_zero.call(start.slice(7)) and room.fade_at == -1.0
-		and room.nodes.window_pride_glass.get_child(0).material.get_shader_parameter("dim") == Room.WINDOW_DIM and room.nodes.window_pride_glass.modulate == Color.WHITE)
+		and room.nodes.back.modulate == Color.WHITE)
 	var fl: Array = Room.ENTER_FLAMES
 	go.call(lerpf(fl[0][0], fl[0][1], 0.8))   # four fifths through the left flame's rise: past its top, the overshoot
 	var over: float = room.enter_now().flame[0]
@@ -2286,8 +2392,8 @@ func test_motion() -> void:
 		var at: AtlasTexture = room.nodes.master.get_child(0).texture
 		return at.region.position == Vector2((fi % Room.MASTER_GRID.x) * at.region.size.x, floori(fi / float(Room.MASTER_GRID.x)) * at.region.size.y)
 	# the stained glass (Ben, 2026-12-01: "dark until the candles light"): masked out until the left flame starts, then up
-	# with the other lights to its rest at LIGHTS_FULL, sine; every window's glass and backing alike
-	var shown := func() -> Array: return room.window_mats.map(func(m): return m.get_shader_parameter("shown"))
+	# with the other lights to its rest at LIGHTS_FULL, sine; the whole back wall, glass and stone
+	var shown := func() -> Array: return [room.wall_mat.get_shader_parameter("shown")]
 	var same := func(a: Array, v: float) -> bool: return a.all(func(x): return absf(float(x) - v) < 0.0001)
 	var glass := []
 	var eg: Array = Room.ENTER_GLASS
@@ -2299,8 +2405,8 @@ func test_motion() -> void:
 	glass.append(same.call(shown.call(), 0.5))
 	go.call(eg[1])
 	glass.append(same.call(shown.call(), 1.0))
-	check("entrance, the stained glass masked out until %.2f (the left flame’s start), then up to its rest by %.2f (the lights full), sine; all %d of the windows’ glass and backing (%s)" % [eg[0], eg[1], room.window_mats.size(), str(glass)],
-		not glass.has(false) and room.window_mats.size() == Room.SINS.size() * 2 and eg[0] == Room.ENTER_FLAMES[0][0] and eg[1] == Room.LIGHTS_FULL and eg[0] > 0.0)
+	check("entrance, the stained glass masked out until %.2f (the left flame’s start), then up to its rest by %.2f (the lights full), sine; the whole back wall (%s)" % [eg[0], eg[1], str(glass)],
+		not glass.has(false) and eg[0] == Room.ENTER_FLAMES[0][0] and eg[1] == Room.LIGHTS_FULL and eg[0] > 0.0)
 	cold.call()   # the entrance again from 0.00, to see the bowing's start
 	bow.append(room.clock == 0.0 and room.enter_at == 0.0 and absf(room.bow_at - Room.BOW_AT) < 0.000001 and room.master_frame() == 0 and at_grid.call(0))
 	go.call(Room.BOW_AT + 1.0 / room.bow_fps + 0.001)
