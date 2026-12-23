@@ -2509,9 +2509,9 @@ func test_motion() -> void:
 	go.call(t0)
 	thrown.append(h.main_menu.visible and t0 == room.clock and h.fx_n == n0 + 1 and h.fx_last == ["", 25] and h.menu_block != null and dice_hidden.call() and pool_on.call() == 0.0 and room.push_at == -1.0)
 	go.call(t0 + 0.05)   # half way out of his bowing
-	thrown.append(absf(blend.call() - 0.5) < 0.001 and him.atlas == room.bow_tex and room.master_mat.get_shader_parameter("next_cell") == Vector4(0.0, 0.0, 1.0 / 7.0, 0.5))
+	thrown.append(absf(blend.call() - 0.5) < 0.001 and him.atlas == room.bow_tex and room.master_mat.get_shader_parameter("next_cell") == Vector4(0.0, 0.0, 1.0 / MasterThrow.THROW_GRID.x, 1.0 / MasterThrow.THROW_GRID.y))
 	go.call(t0 + 0.151)   # his own frames alone; PLAY, the links and the version gone, the title still there
-	thrown.append(h.menu_version.modulate.a == 0.0 and blend.call() == 0.0 and him.atlas == room.throw_tex and him.region == Rect2(2 * 640, 0, 640, 640) and room.play_alpha() == 0.0 and room.links_alpha() == 0.0 and room.text_alpha() == 1.0 and dice_hidden.call())
+	thrown.append(h.menu_version.modulate.a == 0.0 and blend.call() == 0.0 and him.atlas == room.throw_tex and him.region == Rect2(2 * MasterThrow.FILE_PX, 0, MasterThrow.FILE_PX, MasterThrow.FILE_PX) and room.play_alpha() == 0.0 and room.links_alpha() == 0.0 and room.text_alpha() == 1.0 and dice_hidden.call())
 	var in_hand := true
 	for fr in range(MasterThrow.OPEN, MasterThrow.RELEASE):
 		go.call(t0 + (fr + 0.5) / Room.BOW_FPS)

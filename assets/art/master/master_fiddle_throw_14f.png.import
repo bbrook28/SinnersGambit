@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpn3eytgitvjt"
-path="res://.godot/imported/master_fiddle_throw_14f.png-a69bcb5446ffd7ccdf510a85314b6f9c.ctex"
+path.bptc="res://.godot/imported/master_fiddle_throw_14f.png-a69bcb5446ffd7ccdf510a85314b6f9c.bptc.ctex"
+path.astc="res://.godot/imported/master_fiddle_throw_14f.png-a69bcb5446ffd7ccdf510a85314b6f9c.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/master/master_fiddle_throw_14f.png"
-dest_files=["res://.godot/imported/master_fiddle_throw_14f.png-a69bcb5446ffd7ccdf510a85314b6f9c.ctex"]
+dest_files=["res://.godot/imported/master_fiddle_throw_14f.png-a69bcb5446ffd7ccdf510a85314b6f9c.bptc.ctex", "res://.godot/imported/master_fiddle_throw_14f.png-a69bcb5446ffd7ccdf510a85314b6f9c.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,7 +3,7 @@
 his outline showed as steps against the lit wall.
 Run from the project folder: python tools/master_edge.py
 Reads  assets/art/master/raw/<name>_hard.png, the files before this (their making: assets/art/master/README.md).
-Writes assets/art/master/<name>.png: the same frames; only pixels within REACH of the outline change.
+Writes assets/art/master/raw/<name>_640.png, which tools/master_sharp.py enlarges: the same frames; only pixels within REACH of the outline change.
 Each frame is done alone, so nothing crosses from one to the next.
 """
 import numpy as np
@@ -38,7 +38,7 @@ def clean(f, thin):
 
 
 def sheet(name, thin):
-    out = DIR + name + '.png'
+    out = DIR + 'raw/' + name + '_640.png'
     im = np.asarray(Image.open(DIR + 'raw/' + name + '_hard.png').convert('RGBA')).copy()
     for y in range(0, im.shape[0], CELL):
         for x in range(0, im.shape[1], CELL):

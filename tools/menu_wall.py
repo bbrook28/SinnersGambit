@@ -1,7 +1,8 @@
 """The main menu's wall: seven floor-to-ceiling Sin windows held by a carved stone frame, UNLIT. ui/room.gd's WALL_SHADER
 lights it (the stone's own light, the candles, the windows' backlight and its spill), so one pair of files serves every
 screen. The look is Ben's, #69 and #70 (docs/RECEIPTS.md): window art version A, "Carved stone frame (Recommended)",
-"Make it only 12 percent brighter".
+"Make it only 12 percent brighter". #78, "A, whole figures (Recommended)": the art came with its figures drawn too narrow, so each
+is shortened to natural proportions (NAT), and dark patterned glass of its own window goes on below its feet.
 Run from the project folder: python tools/menu_wall.py
 Reads  assets/art/sins/raw/menu_windows_a.png (SpriteCook 4ce4ee80, 1530 x 2720).
 Writes assets/art/room/sin_wall.png       color: the stone's own color, or the glass's; opacity: 0.5 stone, 1.0 glass
@@ -26,8 +27,16 @@ K = 1530 / 1449.0           # the art's numbers below were read off a 1449 px wi
 GLASS = [(50, 210), (247, 409), (446, 607), (645, 805), (843, 1003), (1042, 1201), (1238, 1398)]  # each window's left and right
 FACE = [715, 700, 740, 645, 690, 700, 680]   # the middle of each face, down
 SPILL = 0.4                 # the spill's file holds this much of it (its brightest place is 2.3); ui/room.gd's WALL_SPILL
-ABOVE = 190                 # this much art is kept over a face's middle
-FOOT = 2440                 # where the figures' floor begins
+ABOVE = 256                 # this much art is kept over a face's middle
+FOOT = 2484                 # the end of the floor the figures stand on
+# How wide a figure is drawn for its height, against a natural one: Envy, Gluttony and Wrath from their round brooches
+# (152 x 286, 232 x 382 and 240 x 358 at four times the art); the rest from their eyes and mouths against
+# assets/art/sins/portrait_raw, by eye.
+NAT = [.53, .61, .68, .58, .67, .60, .61]
+OVER = [510, 520, 505, 450, 520, 520, 515]   # where each figure begins, down: from PLAIN to here is bare glass
+PLAIN = 395
+FADE = 16.0                 # points over which the floor goes over into the glass below it
+DIM = .4                    # that glass, against the same glass over the figure's head
 
 
 def noise(rng, shape, s):
@@ -74,10 +83,26 @@ def main():
         inside = (dx <= WIN / 2) & (Y >= TOP) & ((Y >= spring) | (np.hypot(dx + (R - WIN / 2), Y - spring) <= R))
         l, r = (v * K for v in GLASS[i])
         k = WIN * S / (r - l - 4)
-        y1 = (FACE[i] - ABOVE) * K
-        tall = min((LOW - TOP) * S / k, FOOT * K - y1)
-        a = art.crop((int(l + 2), int(y1), int(r - 2), int(y1 + tall))).resize((int(np.ceil(WIN * S)) + 2, int(tall * k)), Image.LANCZOS)
-        a = np.asarray(a, np.float32) / 255
+        wide = int(np.ceil(WIN * S)) + 2
+
+        def part(top, end):   # rows of this window's art, at natural proportions
+            c = art.crop((int(l + 2), int(top * K), int(r - 2), int(end * K)))
+            return np.asarray(c.resize((wide, int(round(c.height * k * NAT[i]))), Image.LANCZOS), np.float32) / 255
+
+        full = int(np.ceil((LOW - TOP) * S))
+        man = part(FACE[i] - ABOVE, FOOT)[:full]
+        bare = part(PLAIN, OVER[i]) * DIM
+        n, f = len(man), int(FADE * S)
+        assert n > f and n < full, 'window %d: the figure does not fit' % i
+        rows = np.arange(full - n + f)   # the bare glass, there and back again, so its rows always meet
+        q = rows % (2 * len(bare))
+        below = bare[np.where(q < len(bare), q, 2 * len(bare) - 1 - q)]
+        a = np.zeros((full, wide, 3), np.float32)
+        a[:n] = man
+        t = np.linspace(0, 1, f)[:, None, None]
+        a[n - f:n] = man[n - f:] * (1 - t) + below[:f] * t
+        a[n:] = below[f:]
+        print('window %d: feet at %.0f pt' % (i, TOP + n / S))
         u = np.clip(((X - (x - WIN / 2)) * S).astype(int), 0, a.shape[1] - 1)
         v = np.clip(((Y - TOP) * S).astype(int), 0, a.shape[0] - 1)
         glass = np.where(inside[..., None], a[v, u], glass)

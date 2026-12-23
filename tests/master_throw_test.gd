@@ -17,19 +17,23 @@ func _initialize() -> void:
 	])
 
 
-## As ui/room.gd does for the bowing file: a THROW_GRID grid of square FRAME_PX frames, none of them empty.
+## As ui/room.gd does for the bowing file: a THROW_GRID grid of square FILE_PX frames, none of them empty,
+## and no side over the 8,192 px older iPhones can draw.
 func test_grid_of_square_frames() -> void:
 	var tex: Texture2D = load(Throw.THROW_ART)
 	check("frames file loads (%s)" % Throw.THROW_ART, tex != null)
 	if tex == null:
 		return
-	var want := Vector2(Throw.THROW_GRID) * Throw.FRAME_PX
+	var want := Vector2(Throw.THROW_GRID) * Throw.FILE_PX
 	check("file is %s (is %s)" % [str(want), str(tex.get_size())], tex.get_size() == want)
-	check("one source frame named per grid frame (%d)" % Throw.SOURCE_FRAMES.size(), Throw.SOURCE_FRAMES.size() == Throw.THROW_GRID.x * Throw.THROW_GRID.y)
+	check("no side over 8192 px", maxf(want.x, want.y) <= 8192.0)
+	check("the grid holds the %d frames" % Throw.SOURCE_FRAMES.size(), Throw.SOURCE_FRAMES.size() <= Throw.THROW_GRID.x * Throw.THROW_GRID.y)
 	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
 	var empty := []
-	for k in Throw.THROW_GRID.x * Throw.THROW_GRID.y:
-		var cell := Rect2i(Vector2i(k % Throw.THROW_GRID.x, k / Throw.THROW_GRID.x) * int(Throw.FRAME_PX), Vector2i(int(Throw.FRAME_PX), int(Throw.FRAME_PX)))
+	for k in Throw.SOURCE_FRAMES.size():
+		var cell := Rect2i(Vector2i(k % Throw.THROW_GRID.x, k / Throw.THROW_GRID.x) * int(Throw.FILE_PX), Vector2i(int(Throw.FILE_PX), int(Throw.FILE_PX)))
 		if img.get_region(cell).is_invisible():
 			empty.append(k)
 	check("no empty frame (empty: %s)" % str(empty), empty.is_empty())

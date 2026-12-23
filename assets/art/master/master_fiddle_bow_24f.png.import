@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brjf5uy1hjrhh"
-path="res://.godot/imported/master_fiddle_bow_24f.png-442e31d0fc96c2de10c56288d23d4aa1.ctex"
+path.bptc="res://.godot/imported/master_fiddle_bow_24f.png-442e31d0fc96c2de10c56288d23d4aa1.bptc.ctex"
+path.astc="res://.godot/imported/master_fiddle_bow_24f.png-442e31d0fc96c2de10c56288d23d4aa1.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/master/master_fiddle_bow_24f.png"
-dest_files=["res://.godot/imported/master_fiddle_bow_24f.png-442e31d0fc96c2de10c56288d23d4aa1.ctex"]
+dest_files=["res://.godot/imported/master_fiddle_bow_24f.png-442e31d0fc96c2de10c56288d23d4aa1.bptc.ctex", "res://.godot/imported/master_fiddle_bow_24f.png-442e31d0fc96c2de10c56288d23d4aa1.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

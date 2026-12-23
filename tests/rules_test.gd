@@ -73,7 +73,7 @@ const LUST := {
 ## [the numbers, where they are, the re-measure tool, {file: sha256}]
 const MEASURED := [
 	["Room.MARKS (ui/room.gd)", "build/art_pass/master_check.py", {
-		"res://assets/art/master/master_fiddle_bow_24f.png": "91d6fdbd22788d0849c79d8f94cc18f39c4c0a95112450cf3800606360230e0f",
+		"res://assets/art/master/master_fiddle_bow_24f.png": "c56fe2f36865e44acb65c4860c6f86deff832dd7ac9f9346e18752a211d56659",
 	}],
 	["Room.LINK_GAIN, Room.TITLE_GAIN, Room.LINK_OFF_DIM (ui/room.gd) and TableScreen.VERSION_INK (ui/table_screen.gd)",
 		"tools/room_shots.gd, then build/room_tools/menu_contrast.py", {
@@ -86,8 +86,8 @@ const MEASURED := [
 		"res://assets/art/room/ui_title.png": "05e6eaf2778bf65410ab864728fe6bde7a067532624c72ab592b559c292141c7",
 		"res://assets/art/room/ui_title_mask.png": "4444a03ade542270464bc66769ce49123db3946508af7c627d703fe21999e774",
 		"res://assets/art/room/table_top.png": "dbb2f0dfd2c534dd0e0b30ea59c80525d5eb965afa3c95cc21f56ecc2a9de42e",
-		"res://assets/art/room/sin_wall.png": "f00343d86acec0d91785f884be258669efc4c46602145866de13bdf2825f3983",
-		"res://assets/art/room/sin_wall_spill.png": "58bdb5726baaf633ae0ca66e733fea4b3ff14d5d8bafd1a166220bd965419c01",
+		"res://assets/art/room/sin_wall.png": "2a6c5d69c95c8ad9e3e738c92b6129360afa9f6a160cdd1a7d4c911c18b20953",
+		"res://assets/art/room/sin_wall_spill.png": "fd5e23c897b26d836611cbfabb28d8aa6ebf59d8947da60101734b29239e63f8",
 		"res://assets/fonts/EBGaramond.ttf": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
 	}],
 	["TableScreen.SCORE_INK (ui/table_screen.gd)", "tools/header_shots.gd, then tools/header_boxes.py", {

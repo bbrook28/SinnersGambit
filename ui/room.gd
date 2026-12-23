@@ -99,7 +99,7 @@ const TITLE_ON_FACES := 43.0
 const TITLE_SHADE := 0.24
 ## The Master bowing (Ben, 2026-12-01): a 24-frame loop holding one bow cycle, out and back, a MASTER_GRID grid of square
 ## frames in one file (the frames of the relit picture, SpriteCook 2d872987, their outline taken in by one pixel). A grid,
-## not a strip: 24 frames of 640 px side by side are 15,360 px wide, over the 8,192 px a texture may be on older iPhones' GPUs.
+## not a strip: 24 frames of 1280 px side by side are 30,720 px wide, over the 8,192 px a texture may be on older iPhones' GPUs.
 const MASTER_ART := "res://assets/art/master/master_fiddle_bow_24f.png"
 const MASTER_GRID := Vector2i(6, 4)   # columns and rows of frames, read left to right, top to bottom
 ## The bowing's speed, frames a second: one cycle in 1.5 s, the cycle Ben picked (the old two-cycle loop at 8 a second;
@@ -1374,7 +1374,7 @@ func throw_age() -> float:
 ## His conjure-and-throw frame now (-1: he bows). The last one stays until the room is left.
 func throw_frame() -> int:
 	var age := throw_age()
-	return mini(int(age * BOW_FPS + 0.0001), MasterThrow.THROW_GRID.x * MasterThrow.THROW_GRID.y - 1) if age >= 0.0 else -1
+	return mini(int(age * BOW_FPS + 0.0001), MasterThrow.SOURCE_FRAMES.size() - 1) if age >= 0.0 else -1
 
 
 ## The bow's position now, seconds of bowing: what it carried, plus the clock since bow_at while it is not paused.

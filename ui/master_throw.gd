@@ -7,13 +7,14 @@
 ## (#63) "Build on them (Recommended)" and "Drop old frame 7 (Recommended)" (the toss's first frame is that frame
 ## repainted). The hand changes from curled to open between grid frames 5 and 6: Ben's card "Leave the cut, judge in play
 ## (Recommended)".
-## Laid as a THROW_GRID grid of square 640 px frames, read left to right, top to bottom, the outline taken in by one pixel
-## as the bowing file's (assets/art/master/README.md). A new file needs HAND measured again (tests/master_throw_test.gd).
+## Laid as a THROW_GRID grid of square frames, read left to right, top to bottom, its last cells empty, the outline taken in
+## by one pixel and enlarged as the bowing file's (assets/art/master/README.md). A new file needs HAND measured again (tests/master_throw_test.gd).
 extends RefCounted
 
 const THROW_ART := "res://assets/art/master/master_fiddle_throw_14f.png"
-const THROW_GRID := Vector2i(7, 2)   # columns and rows of frames
-const FRAME_PX := 640.0              # each frame's side in the file
+const THROW_GRID := Vector2i(4, 4)   # columns and rows of cells: 14 frames, then two empty ones
+const FRAME_PX := 640.0              # each frame's side as first made: HAND and PALM_PX are measured on it
+const FILE_PX := 1280.0              # each frame's side in the file (#78: tools/master_sharp.py)
 ## Where each grid frame comes from (build/master_throw/raw_v3/sheet.png for run 3, build/master_throw/v4/toss_sheet.png
 ## for the toss), to find them again.
 const SOURCE_FRAMES := ["run 3 #1", "run 3 #2", "run 3 #3", "run 3 #4", "run 3 #5", "run 3 #6",
