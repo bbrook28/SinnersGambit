@@ -448,7 +448,7 @@ func _table_v2(i: int) -> Control:
 	master_rise = null
 	var mk := _master_kind(i)
 	if mk != "":
-		master_rise = _master_node(mk)   # put into the score bar once it is made (_put_master)
+		master_rise = _master_node(mk)   # put on the table right after the score bar (_put_master, below)
 	# no name line since Stage 11d2 (the lit window and the strip's "Your turn" say whose turn it is)
 	# Stage 12g: the score bar (_score_bar): POT, THIS TURN (the turn's total change after the roll, Stage 11a's "The
 	# turn's total change (Rec.)"; before it, POINTS and the player's points) and TOTAL with its › (it opens the ledger
@@ -472,8 +472,15 @@ func _table_v2(i: int) -> Control:
 	var with_total: bool = rolled and not p.purgatory
 	var tappable: bool = with_total and i == s.turn and act.is_empty() and not felt_target
 	var score: Label = _score_bar(t, big, line, rolled, p.purgatory, tappable)
+	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and the total fade as he rises and come
+	# back as he sinks (_MasterRise.hides follows his rise), and since #77 (Ben's card "Fade it out (Recommended)") so does
+	# the number's label THIS TURN, which his crown half covers. Under Reduce Motion too (Ben's card "Fade header, keep glow
+	# (Rec.)": it is a fade, not a move); still and headless he is not on the table at all. POT, TOTAL and PURGATORY do not
+	# fade. Right after the bar and before PURGATORY: he is over the bar's words and PURGATORY is over him.
 	if master_rise != null:
 		_put_master(master_rise)
+		master_rise.hides = [score, score_bar.get_meta("turn_label")] + _total_words()
+		master_rise.pose()
 	if with_total and i == s.turn:
 		# a change after the roll (Feast, a die bought, an ability's cost or gain) counts from what was shown to the new
 		# total change, as it happens (Stage 11a); the roll's own count is _count_score's (the turn's first showing here)
@@ -510,14 +517,6 @@ func _table_v2(i: int) -> Control:
 		var cap_ink: Array = _purg_cap_ink()
 		br.position.y = (lay.t_mid as Rect2).get_center().y - float(cap_ink[1]) / 2.0 - float(cap_ink[0])
 		_put(t, banner, br)
-	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and the line under it fade as he rises
-	# and come back as he sinks (_MasterRise.hides follows his rise; PURGATORY is not among them and stays in front of
-	# him). Under Reduce Motion too (Ben's card "Fade header, keep glow (Rec.)": it is a fade, not a move); still and
-	# headless he is not on the table at all. Stage 12g: the number and the total are the bar's; since Stage 12h he stands
-	# behind them again, over the bar's wood (_master_rect, _put_master), and POT stays.
-	if master_rise != null:
-		master_rise.hides = [score] + _total_words()
-		master_rise.pose()
 	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
 	var faces: Array = []
 	var empty := 0
@@ -750,6 +749,8 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 		var lab := _cinzel_label(sec[1], BAR_LABEL_PT, Kit.ink("label"), true)
 		lab.set_meta("bar_label", sec[1])
 		_bar_text(host, lab, Rect2(0.0, label_y, r.size.x, BAR_LABEL_H))
+		if sec[1] == "THIS TURN":
+			bar.set_meta("turn_label", lab)   # it fades with its number while the Master is up (_table_v2)
 		hosts.append(host)
 	var vy: float = (lay.t_score as Rect2).position.y - b0.y
 	var vh: float = (lay.t_score as Rect2).size.y

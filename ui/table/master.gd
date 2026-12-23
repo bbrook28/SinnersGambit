@@ -29,9 +29,8 @@ func _master_kind(i: int) -> String:
 
 
 ## His rect on the table (points, from the table's top-left): standing on the floor at the dice's top (MASTER_GAP_PT
-## clear), as wide as MASTER_W of the felt at most, at his cut's shape, centered on the felt. Stage 12h (Ben's card after
-## 12g, "Behind the bar (Rec.)"): in Purgatory he stands from the score bar's top down to the dice, about his size before
-## the bar came (12f), drawn over the bar's wood and under its words (_put_master); PURGATORY stays in front of him.
+## clear), as wide as MASTER_W of the felt at most, at his cut's shape, centered on the felt. In Purgatory he stands from
+## the score bar's top down to the dice (Stage 12h), over the bar and its words and behind PURGATORY (#77: _put_master).
 ## Where MASTER_W of the felt is reached before the bar's top (the iPhone and the Max), he is that wide and his top is
 ## lower: he stands on the floor, never higher than the bar's top.
 ## over_bar false (crossing 1000, which is drawn under the bar): he stands in the band, his head MASTER_GAP_PT under the
@@ -51,18 +50,12 @@ func _master_rect(over_bar := true) -> Rect2:
 	return Rect2(x0 + (iw - w) / 2.0, floor_y - h, w, h)
 
 
-## Stage 12h: the Purgatory Master goes into the score bar as its first child, so the bar's wood is under him and its
-## words (POT, and THIS TURN and TOTAL, which fade while he is up: _MasterRise.hides) and hairlines are over him; every
-## node put on the table after the bar (PURGATORY, the dice, the cards) is over him too.
+## #77 (Ben: "The purgatory master art should draw on top of the text in that row", then, on PURGATORY behind him: "I just
+## meant the normal board text"; it replaces Stage 12h's "Behind the bar"): the Purgatory Master is over the score bar and
+## its words, and under PURGATORY. _table_v2 calls this right after it makes the bar, so he is the bar's next sibling:
+## tree order, not z_index, which would also put him over PURGATORY and the pages and cards above the table.
 func _put_master(m: Control) -> void:
-	var bar: Control = score_bar
-	if bar == null or not is_instance_valid(bar):
-		push_error("the Master: no score bar to stand behind; he is put on the felt")
-		_put(table_node, m, _master_rect())
-		return
-	var r: Rect2 = _master_rect()
-	_put(bar, m, Rect2(r.position - (lay.t_bar as Rect2).position, r.size))
-	bar.move_child(m, 0)
+	_put(table_node, m, _master_rect())
 
 
 func _master_node(kind: String) -> Control:

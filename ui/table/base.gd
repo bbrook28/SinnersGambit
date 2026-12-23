@@ -260,7 +260,7 @@ const HOWTO := [
 @export var BUST_DB := -4.0         # the hit's sound (bust.wav, a placeholder)
 @export var BUST_BUZZ_MS := 40      # its haptic
 ## Stage 8b, the Master owns Purgatory (build/main_screen/master_purgatory.md with Ben's cards after Stage 6b): he rises
-## behind PURGATORY across the empty felt (card "Much bigger (Rec.)"), head and shoulders, laughs (the free hand cut of
+## behind PURGATORY across the felt, over the score bar and its words since #77 (_put_master; card "Much bigger (Rec.)"), head and shoulders, laughs (the free hand cut of
 ## the relit Master, tools/master_cut.py, moved in code: card "Free hand cut (Rec.)") and goes back into the dark; he
 ## watches the escape roll, starts at the die that frees the player (a 1, 2 or 3: the rules as built) and lets go. His
 ## rect is the felt between the pot's foot and the dice's top (MASTER_GAP_PT clear of each), as wide as MASTER_W of the

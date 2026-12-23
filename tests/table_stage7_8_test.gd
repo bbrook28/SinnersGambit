@@ -1024,6 +1024,17 @@ func test_stage8i() -> void:
 	TableScreen.fake_device = ""
 
 
+## #77: is the Master over the score bar and its words, and under PURGATORY where it is up?
+func _master_over_bar(m: Control) -> bool:
+	return m.get_parent() == h.table_node and h.score_bar.get_parent() == h.table_node and m.get_index() > h.score_bar.get_index() \
+		and (h.banner == null or (h.banner.get_parent() == h.table_node and m.get_index() < h.banner.get_index()))
+
+
+## #77: a label of the score bar ("POT", "THIS TURN" or "TOTAL").
+func _bar_label(words: String) -> Label:
+	return h.score_bar.find_children("*", "Label", true, false).filter(func(l): return l.get_meta("bar_label", "") == words)[0]
+
+
 func test_stage8b() -> void:
 	# --- the fall
 	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
@@ -1032,10 +1043,11 @@ func test_stage8b() -> void:
 	tap("ready")
 	tap("roll")
 	var m: Control = h.master_rise
-	# Stage 12h (Ben's card after 12g, "Behind the bar (Rec.)"): he is the score bar's first child: over its wood, under its
-	# words; PURGATORY (the banner, put on the table after the bar) is over him
-	check("8b fall: he is on the table for the fall, in the score bar under its words, not yet out of the dark (%s, rise %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), m.rise if m != null else -1.0],
-		m != null and m.get_meta("kind", "") == "fall" and m.rise == 0.0 and m.get_parent() == h.score_bar and m.get_index() == 0 and h.score_bar.get_index() < h.banner.get_index())
+	# #77 (Ben: "I just meant the normal board text"): he is over the score bar and its words, PURGATORY is over him
+	# (until then he was the bar's first child, under its words)
+	check("8b fall: he is on the table for the fall, over the score bar's words and under PURGATORY, not yet out of the dark (%s, rise %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), m.rise if m != null else -1.0],
+		m != null and m.get_meta("kind", "") == "fall" and m.rise == 0.0 and h.banner != null and _master_over_bar(m))
+	var turn_label: Label = _bar_label("THIS TURN")
 	# his rect: on the floor MASTER_GAP_PT above the dice, his rect's top at the score bar's top or, where
 	# MASTER_W of the felt is reached first (the iPhone: 255 of 278 wide, 158 of 213 tall), lower; centered on the felt
 	var r: Rect2 = h._master_rect()
@@ -1074,6 +1086,10 @@ func test_stage8b() -> void:
 	var banner_ok := smp.filter(func(q): return q.rise >= 0.999 and q.laugh > 0.5 and q.banner >= 0.99).size() > 0
 	check("8b the header fades while he is up (the big number and the line at %.2f / %.2f at most), back at the end (%.2f, %.2f), PURGATORY in front at full (%s)" % [up.map(func(q): return q.score).max() if not up.is_empty() else -1.0, up.map(func(q): return q.line).max() if not up.is_empty() else -1.0, smp[-1].score, smp[-1].line, str(banner_ok)],
 		words_ok and smp[-1].score == 1.0 and smp[-1].line == 1.0 and banner_ok and not m.hides.has(h.banner))
+	# #77 (Ben's card "Fade it out (Recommended)"): the label THIS TURN, where his crown comes up, goes with its number
+	# (its alpha while he is up is read in the watch, below)
+	check("8b the label THIS TURN is among the words that fade while he is up, back at the end (%.2f); POT and TOTAL stay" % turn_label.self_modulate.a,
+		turn_label.self_modulate.a == 1.0 and m.hides.has(turn_label) and not m.hides.has(_bar_label("POT")) and not m.hides.has(_bar_label("TOTAL")))
 	var lows: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face)
 	check("8b the fall: his look in the window (%.2f) and every low die his carved die (%s)" % [held.modulate.a if held != null else -1.0, str(lows.map(func(c): return c.get_meta("pips").carved))],
 		held != null and held.modulate.a == 1.0 and lows.size() == 3 and lows.all(func(c): return c.get_meta("pips").carved == 1.0))
@@ -1088,10 +1104,12 @@ func test_stage8b() -> void:
 	await _game_wait(2 / 60.0)
 	m = h.master_rise
 	smp = await _sample_master(m, h.ANIM_VIEW + h.MASTER_RISE_S + 0.2)
-	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0],
-		m != null and m.get_meta("kind", "") == "watch" and smp[-1].rise >= 0.999 and smp[-1].score < 0.01)
+	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f), the label THIS TURN too (%.2f), POT and TOTAL not (%.2f, %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0, _bar_label("THIS TURN").self_modulate.a, _bar_label("POT").self_modulate.a, _bar_label("TOTAL").self_modulate.a],
+		m != null and m.get_meta("kind", "") == "watch" and smp[-1].rise >= 0.999 and smp[-1].score < 0.01 and _bar_label("THIS TURN").self_modulate.a < 0.01
+		and _bar_label("POT").self_modulate.a == 1.0 and _bar_label("TOTAL").self_modulate.a == 1.0 and _master_over_bar(m))
 	tap("roll")
 	m = h.master_rise
+	check("8b failed escape: he is over the score bar's words and under PURGATORY", m != null and h.banner != null and _master_over_bar(m))
 	smp = await _sample_master(m, h.reveal_at + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)
 	check("8b failed escape: he is up from the start, laughs once (%d peak) and recedes (rise %.2f at the end), the words back (%.2f)" % [_peaks(smp.map(func(q): return q.laugh)), smp[-1].rise, smp[-1].score],
 		m != null and m.get_meta("kind", "") == "fail" and smp[0].rise == 1.0 and _peaks(smp.map(func(q): return q.laugh)) == 1 and smp[-1].rise == 0.0 and smp[-1].score == 1.0)
@@ -1106,6 +1124,10 @@ func test_stage8b() -> void:
 	await _game_wait(2 / 60.0)
 	tap("roll")
 	m = h.master_rise
+	# #77: FREE comes in on the moments' layer while he is still sinking: it is over him, he stays on the table
+	var word: Array = h.moment_layer.find_children("*", "Label", true, false).filter(func(c): return c.has_meta("escape_word"))
+	check("8b release: he is over the score bar's words, and FREE is over him (%d word)" % word.size(),
+		word.size() == 1 and _master_over_bar(m) and h.moment_layer.is_greater_than(m))
 	var freeing: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face and c.get_meta("pips").face == 2)
 	var landed_carved: bool = freeing.size() == 1 and freeing[0].get_meta("pips").carved == 1.0
 	held = h.own_win.get_meta("held") if h.own_win.has_meta("held") else null
