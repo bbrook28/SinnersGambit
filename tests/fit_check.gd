@@ -10,8 +10,9 @@
 ##   - a list, never a failure: every picture drawn over SOFT_AT times its own pixels at a size (soft_look below; plan
 ##     "#56" step 2b, Ben's card, 2026-12-21, "Add it (Recommended)"), in build/fit/soft_report.txt; what to do about each
 ##     is Ben's (step 3b).
-## A report only for now (Ben's card, 2026-12-21, "tests/fit_check.gd (Recommended)"): the name keeps it out of
-## tests/run_all.sh, which runs tests/*_test.gd; plan step 6 renames it to fit_test.gd when it is all green.
+## In the normal run since #80 (Ben's card, 2026-12-23, "Add it (Recommended)"): tests/fit_*_test.gd walk the supported
+## sizes, a few each so no file runs long. Left out: the 500 x 500 iPad
+## window. The SE is no longer a test size (Ben, 2026-12-23: "Drop it (Recommended)"). This file by itself walks every size and stays a report.
 ## Exit 1 when anything is listed. The list: build/fit/fit_report.txt (build/ is git-ignored).
 ## godot --headless --path . --script res://tests/fit_check.gd [-- size=<device>] [plant=1]
 ##   size=: one size only. plant=1: puts a 30 pt button in the safe area's right edge strip, a stretched picture and a
@@ -37,9 +38,10 @@ const PAINTERS := 13
 ## A picture drawn over this many times its own pixels goes on the soft list (plan "#56" step 2b).
 const SOFT_AT := 1.25
 ## The device's own pixels a point: 3 on the iPhones and the Duo (Ben's reading, docs/RECEIPTS.md "#51"), these at 2.
-const PX_PT := {"se": 2.0, "mini_p": 2.0, "mini_half": 2.0, "pro_p": 2.0, "pro_half": 2.0, "pro_third": 2.0, "ipad": 2.0}
+const PX_PT := {"mini_p": 2.0, "mini_half": 2.0, "pro_p": 2.0, "pro_half": 2.0, "pro_third": 2.0, "ipad": 2.0}
 
 var only_size := ""
+var file_as := ""       # a tests/fit_*_test.gd: its own name, for its settings, saves and report
 var plant := false
 var report := {}        # device -> {screen name: [problems]}
 var screens := {}       # device -> screens looked at
@@ -51,9 +53,10 @@ var turn_look := false  # the screen looked at is a turn-screen state (v2_states
 
 func _initialize() -> void:
 	TableScreen.still = true
-	TableScreen.settings_path = "user://fit_check_settings.cfg"
-	MatchSave.path = "user://fit_check_match.json"
-	Practice.practice_path = "user://fit_check_practice.json"
+	file_as = own_name()
+	TableScreen.settings_path = "user://fit_check%s_settings.cfg" % file_as
+	MatchSave.path = "user://fit_check%s_match.json" % file_as
+	Practice.practice_path = "user://fit_check%s_practice.json" % file_as
 	TableScreen.rules_over = {"abilities_round": 1}   # as run() sets it for the table tests
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("size="):
@@ -66,10 +69,15 @@ func _initialize() -> void:
 		await _plant_proof()
 	else:
 		var static_probs := _static_problems()
-		var sizes: Array = TableScreen.DEVICES.keys() if only_size == "" else [only_size]
+		var sizes: Array = own_sizes() if only_size == "" else [only_size]
 		for d in sizes:
 			var t1 := Time.get_ticks_msec()
 			await walk(d)
+			print("fit_check: %s: the Sin pick's portrait is at least %.0f points wide" % [d, pick_w.get(d, 0.0)])
+			print("fit_check: %s: %d plates, %d ribbons, %d band cards measured" % [d, parts_seen.plates, parts_seen.ribbons, parts_seen.bands])
+			if parts_seen.values().has(0):
+				check("fit check: %s shows plates, ribbons and band cards to measure %s" % [d, str(parts_seen)], false)
+			parts_seen = {"plates": 0, "ribbons": 0, "bands": 0}
 			print("fit_check: %s done, %d screens, %d with problems, %.0f s" % [d, screens[d], report[d].size(), (Time.get_ticks_msec() - t1) / 1000.0])
 		_write(static_probs, (Time.get_ticks_msec() - t0) / 1000.0)
 		_write_soft()
@@ -81,6 +89,18 @@ func _initialize() -> void:
 	_wipe()
 	print("fit_check: %d failure(s)" % _fails)
 	quit(1 if _fails > 0 else 0)
+
+
+var pick_w := {}   # size -> the narrowest Sin pick portrait seen, points
+
+
+## What a tests/fit_*_test.gd sets for itself: the sizes it walks and its files' name (the whole list and none here).
+func own_sizes() -> Array:
+	return TableScreen.DEVICES.keys()
+
+
+func own_name() -> String:
+	return ""
 
 
 func _wipe() -> void:
@@ -205,13 +225,18 @@ func _practice(d: String) -> void:
 func _inside_bleeds() -> Array:
 	var out := []
 	var whole: Rect2 = (h.get_parent() as Control).get_global_rect() if h.get_parent() is Control else Rect2(Vector2.ZERO, h.get_viewport_rect().size)
-	var fill_line := " off screen %s" % str(whole)
 	for c in h.find_children("*", "Control", true, false):
 		if c.has_meta("bleed") and c.is_visible_in_tree() and c.get_child_count() > 0:
 			var got := []
 			_walk(c, Rect2(h.global_position, h.size), h.pt(44) - 1.0, got)
+			# the lines of the pieces that cover the whole screen, to the hundredth (#80: 751.0001 for 751 on the sideways iPad)
+			var fill_lines := []
+			for f in c.find_children("*", "Control", true, false):
+				var fr: Rect2 = f.get_global_rect()
+				if (fr.position - whole.position).abs() <= Vector2.ONE * 0.01 and (fr.end - whole.end).abs() <= Vector2.ONE * 0.01:
+					fill_lines.append(" off screen %s" % str(fr))
 			for p in got:
-				if not p.ends_with(fill_line):
+				if not fill_lines.any(func(l): return p.ends_with(l)):
 					out.append(p)
 	return out
 
@@ -295,8 +320,109 @@ func look(name: String) -> void:
 		p += tag_problems()
 	if turn_look and not h.v2_on:
 		p.append("not the v2 turn screen")
+	# #80: a card that must show whole does not scroll (its last lines would be cut with nothing said)
+	if h.seat_card.visible and h.seat_fit.get("scrolls", false):
+		p.append("the seat card scrolls: %.0f of %.0f pt" % [h.seat_fit.need, h.seat_fit.room])
+	if h.sin_card.visible and h.sin_sheet_fit.get("scrolls", false):
+		p.append("the Sin card scrolls: %.0f of %.0f pt" % [h.sin_sheet_fit.need, h.sin_sheet_fit.room])
+	p += _menu_and_pick() + _seats_and_band()
 	if not p.is_empty():
 		report[dev][name] = p
+
+
+## #80: the main menu's links are three taps side by side, none over another; the Sin pick's portrait is the page's
+## subject and keeps a least width (the words' column must not squeeze it).
+const PICK_LEAST := 120.0
+const LINK_KEYS := ["main_rules", "last_log", "settings"]
+
+
+func _menu_and_pick() -> Array:
+	var out := _token_words()
+	if h.main_menu.visible and LINK_KEYS.all(func(k): return h.btn.has(k)):   # an over-card on the menu may take its buttons out
+		for i in LINK_KEYS.size():
+			for j in range(i + 1, LINK_KEYS.size()):
+				var both: Rect2 = h.btn[LINK_KEYS[i]].get_global_rect().intersection(h.btn[LINK_KEYS[j]].get_global_rect())
+				if both.size.x > 0.5 and both.size.y > 0.5:
+					out.append("the menu's links %s and %s lie over each other by %.0f px" % [LINK_KEYS[i], LINK_KEYS[j], both.size.x])
+	if h.pick_card.visible:
+		var w := pick_width()
+		pick_w[dev] = minf(w, pick_w.get(dev, w))
+		if w < PICK_LEAST:
+			out.append("the Sin pick's portrait is %.0f points wide, under %.0f" % [w, PICK_LEAST])
+	return out
+
+
+## #83: three faults the folded Duo sideways showed and nothing listed (docs/RECEIPTS.md "#81"): a seat's plate that shows
+## less than its whole tag, a ribbon wider than its seat's column, and a band card's tiles wider than the band.
+var parts_seen := {"plates": 0, "ribbons": 0, "bands": 0}
+
+
+func _seats_and_band() -> Array:
+	var out := []
+	if not h.v2_on or h.view_root == null or not h.view_root.is_visible_in_tree():
+		return out
+	for i in mini(h.panels.size(), h.s.seats.size()):
+		var plate = h.panels[i].get("plate")
+		if is_instance_valid(plate) and plate.is_visible_in_tree():
+			for l in plate.find_children("*", "Label", true, false):
+				if l == plate.get_meta("points"):
+					continue
+				parts_seen.plates += 1
+				var words: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+				if not [h.seat_tag(i), h.seat_name(i).to_upper()].has(l.text) or words > l.size.x + 1.0:
+					out.append("seat %d's plate cuts its name: ‘%s’ for ‘%s’, %.1f px of words in %.1f" % [i + 1, l.text, h.seat_tag(i), words, l.size.x])
+	for rb in h.view_root.find_children("*", "PanelContainer", true, false):
+		if rb.has_meta("ribbon") and rb.has_meta("label") and not rb.has_meta("strip") and rb.is_visible_in_tree():   # the ribbon itself (its strip carries the words too)
+			parts_seen.ribbons += 1
+			var col_w: float = h.lay.cols[0].column.size.x   # one width for every seat
+			if rb.size.x > col_w * h.pt_k + 1.0:
+				out.append("the ribbon ‘%s’ is %.1f points wide in a %.1f column" % [rb.get_meta("ribbon"), rb.size.x / h.pt_k, col_w])
+	for card in h.view_root.find_children("*", "VBoxContainer", true, false):
+		if not card.has_meta("band_card") or not card.is_visible_in_tree():
+			continue
+		parts_seen.bands += 1
+		var tiles: Control = card.get_child(card.get_child_count() - 1)
+		var need: float = tiles.get_combined_minimum_size().x
+		var room: float = h._band_rect().size.x * h.pt_k
+		if need > room + 2.0 * tiles.get_child_count():   # each tile and each gap is rounded up to a whole pixel
+			out.append("the band card's tiles are %.1f points wide in a %.1f band" % [need / h.pt_k, room / h.pt_k])
+	return out
+
+
+## #80: a token's words stay on its wood, clear of the rim at each end ("Superiority" ran over it sideways).
+const WOOD_CLEAR := 1.5
+
+
+func _token_words() -> Array:
+	var out := []
+	for b in h.find_children("*", "Button", true, false):   # a button with its own words on a pill (Cancel, Menu, Pick)
+		if b.is_visible_in_tree() and b.text != "" and str(b.get_meta("piece", "")).begins_with("pill_"):
+			var ww: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+			# (a button is never narrower than its words and its rims, so the words need clear wood too: they touched the rim)
+			var past: float = ww + 2.0 * (TableScreen.Kit.wood(b.get_meta("piece"), b.size.y) + WOOD_CLEAR * h.pt_k) - b.size.x
+			if past > 1.0:
+				out.append("the button ‘%s’ is %.1f points too narrow for clear wood beside its words" % [b.text, past / h.pt_k])
+	if h.token_row == null or not is_instance_valid(h.token_row) or not h.token_row.is_visible_in_tree():
+		return out
+	for b in h.token_row.get_children():
+		if b.has_meta("lettering"):
+			var over: float = b.get_meta("lettering").get_combined_minimum_size().x + 2.0 * h.token_wood(b) - b.size.x
+			if over > 1.0:
+				out.append("the token %s's words run %.1f points over its rim" % [b.get_meta("key", "?"), over / h.pt_k])
+	return out
+
+
+## The width in points of the portrait on the Sin pick's page now (0: none found, which the rule lists).
+func pick_width() -> float:
+	var a := _pick_art()
+	return a.size.x / h.pt_k if a != null else 0.0
+
+
+func _pick_art() -> Control:
+	for c in h.pick_pages[h._pick_i()].get_children():
+		if "live_sin" in c and c.live_sin != "":
+			return c
+	return null
 
 
 # ---- the new rule: no picture drawn with unequal width and height scale
@@ -485,7 +611,7 @@ func _write_soft() -> void:
 			lines.append("  %s %-12s %.2f  %d x %d  %s; %s" % ["*" if e.x > SOFT_AT else " ", d, e.x, int(e.px.x), int(e.px.y), e.at, e.who])
 	lines.append("")
 	lines.append("Not over it, the softest drawing of each: " + "; ".join(names.filter(func(q): return worst[q] <= SOFT_AT).map(func(q): return "%s %.2f" % [q, worst[q]])))
-	var fname := "soft_report.txt" if only_size == "" else "soft_report_%s.txt" % only_size
+	var fname := "soft_report%s.txt" % file_as if only_size == "" else "soft_report_%s.txt" % only_size
 	var f := FileAccess.open(ProjectSettings.globalize_path("res://build/fit/" + fname), FileAccess.WRITE)
 	f.store_string("\n".join(lines) + "\n")
 	f.close()
@@ -531,7 +657,10 @@ func _measure(out: Array, c: Node, tex: Texture2D, box: Vector2, scale: Vector2,
 	if sy <= 0.0:
 		return
 	var r: float = sx / sy
-	if absf(r - 1.0) > STRETCH_TOL:
+	var tol: float = STRETCH_TOL
+	if tex is ViewportTexture:
+		tol += 1.0 / minf(ts.x, ts.y)   # #80: its size is whole pixels (36 x 17 under the tests): half a pixel each way is not a stretch
+	if absf(r - 1.0) > tol:
 		# no drawn size in points: inside the room's sub-viewport the global scale leaves out the view's own scale, so it
 		# would not be a screen size (review #54); the ratio holds either way
 		out.append("%s stretched: %s %.1f%% as wide for its height (%s, %d x %d)" % [_who(c), "drawn" if r > 1.0 else "drawn only", r * 100.0, _tex_name(tex), int(ts.x), int(ts.y)])
@@ -660,7 +789,7 @@ func _write(static_probs: Array, secs: float) -> void:
 			for p in report[d][nm]:
 				lines.append("    [%s] %s" % [_kind(p), p])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/fit"))
-	var fname := "fit_report.txt" if only_size == "" else "fit_report_%s.txt" % only_size
+	var fname := "fit_report%s.txt" % file_as if only_size == "" else "fit_report_%s.txt" % only_size
 	var f := FileAccess.open(ProjectSettings.globalize_path("res://build/fit/" + fname), FileAccess.WRITE)
 	f.store_string("\n".join(lines) + "\n")
 	f.close()
@@ -708,7 +837,7 @@ func _plant_proof() -> void:
 		var pl := TextureRect.new()
 		pl.texture = ImageTexture.create_from_image(Image.create_empty(px, px, false, Image.FORMAT_RGBA8))
 		pl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pl.size = Vector2(h.pt(80), h.pt(80))
+		pl.size = Vector2.ONE * 80.0 * h.real_k   # the device's own points, whatever size the page is drawn at
 		pl.position = Vector2(h.pt(20), h.pt(450))
 		fl.add_child(pl)
 	await look("setup with planted faults")
@@ -730,3 +859,59 @@ func _plant_proof() -> void:
 	b.queue_free()
 	tr.queue_free()
 	fl.queue_free()
+	# #80's rules, each with its fault: a small portrait, a link pushed over its neighbor, a card that scrolls
+	tap("pick")
+	await look("pick before")
+	check("plant: the Sin pick's portrait as it is is not listed (%.0f points)" % pick_width(), pick_width() > PICK_LEAST and not str(report[dev].get("pick before", [])).contains("portrait is"))
+	_pick_art().custom_minimum_size.x = 0.0
+	_pick_art().size.x = h.pt(60)
+	await look("pick planted")
+	check("plant: a 60 point portrait is listed", str(report[dev].get("pick planted", [])).contains("portrait is"))
+	tap("pick_back")
+	h.main_menu.visible = true
+	h._refresh()
+	await look("menu before")
+	check("plant: the menu's links as they are are not listed", not str(report[dev].get("menu before", [])).contains("lie over each other"))
+	h.btn["last_log"].position.x = h.btn["main_rules"].position.x + 10.0
+	await look("menu planted")
+	check("plant: a link pushed over its neighbor is listed", str(report[dev].get("menu planted", [])).contains("lie over each other"))
+	await table_at(dev, 0, [6, 5, 4, 2, 1])
+	tap("sin1")
+	await look("seat card before")
+	check("plant: the seat card as it is is not listed", h.seat_card.visible and not str(report[dev].get("seat card before", [])).contains("the seat card scrolls"))
+	h.seat_fit.scrolls = true
+	await look("seat card planted")
+	check("plant: a seat card that scrolls is listed", str(report[dev].get("seat card planted", [])).contains("the seat card scrolls"))
+	tap("seat_close")
+	await look("tokens before")
+	check("plant: the tokens' words as they are are not listed", h.token_row.is_visible_in_tree() and not str(report[dev].get("tokens before", [])).contains("over its rim"))
+	h.token_row.get_child(0).get_meta("lettering").custom_minimum_size.x = h.token_row.get_child(0).size.x
+	await look("tokens planted")
+	check("plant: a token whose words reach its edges is listed", str(report[dev].get("tokens planted", [])).contains("over its rim"))
+	check("plant: the buttons' words as they are are not listed", not str(report[dev].get("tokens before", [])).contains("clear wood"))
+	h.help_btn.text = "Menu Menu Menu"
+	await look("button planted")
+	check("plant: a button filled by its words, rim to rim, is listed", str(report[dev].get("button planted", [])).contains("clear wood"))
+	# #83: a cut name, a wide ribbon, wide tiles: each clean as it is, then listed
+	await table_at(dev, 2, [6, 6, 5])
+	tap("roll")
+	tap("strike")
+	tap("target1")
+	await look("seats before")
+	var was := str(report[dev].get("seats before", []))
+	check("plant: the plates, the ribbon and the band card as they are are measured and not listed %s" % str(parts_seen),
+		not parts_seen.values().has(0) and not was.contains("cuts its name") and not was.contains("ribbon ‘") and not was.contains("tiles are"))
+	for l in h.panels[0].plate.find_children("*", "Label", true, false):
+		if l != h.panels[0].plate.get_meta("points"):
+			l.text = "P"
+	for rb in h.view_root.find_children("*", "PanelContainer", true, false):
+		if rb.has_meta("ribbon") and rb.has_meta("label"):
+			rb.custom_minimum_size.x = h.pt(h.lay.cols[2].column.size.x + 3.0)
+	for card in h.view_root.find_children("*", "VBoxContainer", true, false):
+		if card.has_meta("band_card"):
+			card.get_child(card.get_child_count() - 1).get_child(0).custom_minimum_size.x = h.pt(h._band_rect().size.x)
+	await look("seats planted")
+	var now := str(report[dev].get("seats planted", []))
+	check("plant: a plate that shows P for P1 is listed", now.contains("cuts its name"))
+	check("plant: a ribbon 3 points wider than its column is listed", now.contains("ribbon ‘"))
+	check("plant: tiles wider than their band are listed", now.contains("tiles are"))

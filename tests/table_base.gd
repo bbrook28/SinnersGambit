@@ -46,6 +46,11 @@ func screen(faces = null, seed_value := 1, card := false, sins := ["wrath", "pri
 		h.rng = RandomNumberGenerator.new()
 		h.rng.seed = seed_value
 	h.sins = sins
+	if TableScreen.fake_device != "" and TableScreen.DEVICES[TableScreen.fake_device].w >= TableScreen.DEVICES[TableScreen.fake_device].h and tall < 1920:
+		# #80: sideways the project's stretch (1080 x 1920, expand) gives a canvas 1920 high, not 1080 wide: at 1080 wide
+		# whole-pixel rounding made words taller than they are on the device
+		wide = int(round(wide * 1920.0 / tall))
+		tall = 1920
 	h.size = Vector2(wide, tall)
 	if tall == 1920 and not TableScreen.fake_safe and TableScreen.fake_device == "":
 		root.add_child(h)
@@ -160,7 +165,7 @@ func _seen(n: Node) -> Array:
 
 ## The pass-the-phone page is up, for this player.
 func pass_to(n: int) -> bool:
-	return can_tap("ready") and shown().contains("Pass the phone to") and h.pass_name.text == "Player %d" % n
+	return can_tap("ready") and shown().contains("Pass the %s to" % h.device_word()) and h.pass_name.text == "Player %d" % n
 
 
 ## A seat's Sin, from its window.
@@ -387,6 +392,11 @@ func _texts(n: Node) -> Array:
 			out.append(c.text)
 		out.append_array(_texts(c))
 	return out
+
+
+## The words on screen without the breaks a narrow column puts in them (pages.gd _wrap_even).
+func _said(n: Node) -> Array:
+	return _texts(n).map(func(t): return t.replace("\n", " "))
 
 
 ## The log's lines as they are on screen, top first.
@@ -638,6 +648,7 @@ func corner_problems(device: String) -> Array:
 	var full := Rect2(h.global_position - Vector2(h.safe_l, h.safe_t), h.size + Vector2(h.safe_l + h.safe_r, h.safe_t + h.safe_b))
 	var k: float = full.size.x / float(d.w)
 	var corner := Rect2(full.end.x - d.r * k, full.position.y, d.r * k, 50.0 * k)
+	var page := Rect2(h.global_position, h.size)
 	var out := []
 	for c in h.find_children("*", "Control", true, false):
 		if not c.is_visible_in_tree() or c.get_viewport() != h.get_viewport():
@@ -651,8 +662,8 @@ func corner_problems(device: String) -> Array:
 			r = c.get_global_transform() * r
 		elif c is Button or c is ArtPieces._Arch:
 			r = c.get_global_rect()
-		if r.encloses(corner):
-			continue   # a tap area over the whole page (practice: tap to go on), not a thing in the corner
+		if r.encloses(corner) or r.grow(1.0).encloses(page):
+			continue   # a tap area over the whole page (practice: tap to go on), not a thing in the corner; #83: the page starts EDGE_TOP down
 		if r.has_area() and r.grow(-0.5).intersects(corner):
 			out.append("in the camera's corner: %s ‘%s’ %s in %s" % [c.get_class(), str(c.get("text")).left(20), str(r), str(corner)])
 	return out
@@ -667,10 +678,12 @@ func tag_problems() -> Array:
 	if not h.v2_on:
 		return out
 	var hint_top: float = h.global_position.y + h.lay.hint.position.y * h.pt_k
+	var hint_x: Vector2 = Vector2(h.lay.hint.position.x, h.lay.hint.end.x) * h.pt_k + Vector2.ONE * h.global_position.x
 	for c in h.find_children("*", "PanelContainer", true, false):
 		if c.has_meta("die_tag") and c.is_visible_in_tree():
 			tags_seen += 1
-			if c.get_global_rect().end.y > hint_top:
+			var tr: Rect2 = c.get_global_rect()
+			if tr.end.y > hint_top and tr.end.x > hint_x.x and tr.position.x < hint_x.y:   # #80: sideways the hint is beside the table
 				out.append("a die's tag runs %.1f pt under the hint" % ((c.get_global_rect().end.y - hint_top) / h.pt_k))
 	return out
 
@@ -953,7 +966,7 @@ func pb_pages(device: String) -> void:
 	if tied != 2:
 		pb_probs["win screen, a draw: scores"] = ["%d plates on 1040" % tied]
 	check("a draw: the title is Draw, the tied players share their score, the rule line says a tie is a draw, no window (%s)" % h.title.text,
-		h.title.text == "Draw" and _texts(h.page).has("Player 1 and Player 2 share 1040 points.") and _texts(h.page).has("A tie for the highest score of 1000 or more is a draw.")
+		h.title.text == "Draw" and _said(h.page).has("Player 1 and Player 2 share 1040 points.") and _said(h.page).has("A tie for the highest score of 1000 or more is a draw.")
 		and _meta_count(h.page, "subject") == 0)
 	await pb_at("win screen, a draw")
 	h.s.draw = []

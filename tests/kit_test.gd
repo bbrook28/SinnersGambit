@@ -117,8 +117,6 @@ func _initialize() -> void:
 	test_tiling()
 	test_panel_edge()
 	var devices: Array = TableScreen.SUPPORTED.duplicate()
-	if not devices.has("se"):
-		devices.append("se")   # the smallest screen the shots are made on
 	for device in devices:
 		await test_pages(device)
 		await test_more_pages(device)

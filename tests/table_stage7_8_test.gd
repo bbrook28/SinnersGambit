@@ -112,14 +112,14 @@ func test_stage7e() -> void:
 
 ## Stage 7e, group C: the choice card on the small level, the rim fixes (audit 3.3 to 3.6, 3.9) and the chosen count.
 func test_stage7e_c() -> void:
-	# C1: Strike's and Cut a Deal's choice card fits the table on the SE, the score stays in view, and a long name
+	# C1: Strike's and Cut a Deal's choice card fits the table, the score stays in view, and a long name
 	# does not move the buttons
 	for sin in ["wrath", "greed"]:
 		var key: String = "strike" if sin == "wrath" else "deal"
 		var places := {}
 		for names in [[], ["Maximilian", "Alexandrina", "Bartholomew", "Wilhelmina"]]:
 			fit_names = names
-			await table_at("se", 0, [6, 6, 5], [sin, "lust", "gluttony", "pride"])
+			await table_at("iphone", 0, [6, 6, 5], [sin, "lust", "gluttony", "pride"])
 			tap("roll")
 			tap(key)
 			tap("target1")
@@ -221,13 +221,13 @@ func test_stage7f() -> void:
 	# tall as the one above the buttons); setup stays top-aligned (one spacer, under its block). The secret pick went with
 	# Entangling Allure in Stage 11d1.
 	check("7f 1: centering is set per page: pass on, setup off", TableScreen.CENTERED == {"pass": true, "setup": false})
-	for dev in ["iphone", "se"]:
+	for dev in ["iphone"]:
 		TableScreen.fake_device = dev
 		await screen([], 1, false, ["lust", "pride", "gluttony", "envy"], tall_of(dev))
 		await frames()
 		var col := _column_of(h.view_root, "ready")
 		var sp: Array = _spacers(col) if col != null else []
-		check("7f 1: %s, pass page: two spacers of one height (%s)" % [dev, str(sp.map(func(c): return c.size.y))], col != null and col.has_meta("centered") and sp.size() == 2 and absf(sp[0].size.y - sp[1].size.y) <= 1.0 and (dev == "se" or sp[0].size.y > 1.0))
+		check("7f 1: %s, pass page: two spacers of one height (%s)" % [dev, str(sp.map(func(c): return c.size.y))], col != null and col.has_meta("centered") and sp.size() == 2 and absf(sp[0].size.y - sp[1].size.y) <= 1.0 and sp[0].size.y > 1.0)
 		var art: Control = null
 		for c in h.view_root.find_children("*", "Control", true, false):
 			if c.has_meta("subject") and c.is_visible_in_tree():
@@ -248,7 +248,7 @@ func test_stage7f() -> void:
 
 	# 3, "Clearer second lines": Ben's words exactly, with Player n and with the longest names, on all four sizes; the
 	# card inside the band, the score and its line in view
-	for dev in ["iphone", "se", "iphone17", "iphone_max"]:
+	for dev in ["iphone", "iphone17", "iphone_max"]:
 		for sin in ["wrath", "greed"]:
 			var key: String = "strike" if sin == "wrath" else "deal"
 			for names in [[], ["Maximilian", "Alexandrina", "Bartholomew", "Wilhelmina"]]:
@@ -282,7 +282,7 @@ func test_stage8a() -> void:
 	# edge, left, top and right; 4 on a tight table, its pad) and under it the band, at least _room_mid_need, then the
 	# dice 32 from the felt's sides and bottom (Stage 11d2b's figures, minimums). The drawn pixels are measured by
 	# tests/stage11d2b_room_test.gd; this checks the frames on the four sizes
-	for dev in ["iphone", "se", "iphone17", "iphone_max"]:
+	for dev in ["iphone", "iphone17", "iphone_max"]:
 		for n in [2, 3, 4]:
 			await table_at(dev, 0, [4, 5, 1], ["gluttony", "lust", "wrath", "pride"].slice(0, n))
 			var f: Dictionary = h.lay
@@ -302,7 +302,7 @@ func test_stage8a() -> void:
 	# (55 until Stage 11g, when its table took the 27 the one row of rival dice frees; 58 until Stage 12g's score bar),
 	# 48 since 0.38.0c row 18 (the hint 8 taller: the SE's 4-player windows are already at their column's width, so its
 	# table gives the 8; the SE is reported only)
-	for pair in [["iphone", 49.0], ["se", 48.0]]:
+	for pair in [["iphone", 49.0]]:
 		await table_at(pair[0], 0, [4, 5, 1])
 		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
 

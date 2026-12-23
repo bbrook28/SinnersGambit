@@ -760,7 +760,7 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 	pot.set_meta("key", "pot")
 	pot_label = _cinzel_label(str(s.supply), BAR_SIDE_PT, Kit.ink("plate"), true)
 	pot_label.set_meta("pot_value", true)
-	_bar_text(pot, pot_label, Rect2(0.0, vy, BAR_POT_W, vh))
+	_bar_text(pot, pot_label, Rect2(0.0, vy, lay.t_pot.size.x, vh))
 	pot_chip = pot
 	# THIS TURN: the number
 	var mid: Control = hosts[1]
@@ -775,11 +775,11 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 	var tv := Control.new()   # the total's value row: the total and its ›
 	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tv.set_meta("total_value", true)
-	_put(tot, tv, Rect2(0.0, vy, BAR_TOTAL_W, vh))
+	_put(tot, tv, Rect2(0.0, vy, lay.t_total.size.x, vh))
 	# 0.38.0c (audit rows 4 and 15): the banked score at every phase, never red (red is for a loss; Purgatory loses nothing)
 	text = _cinzel_label(line, BAR_SIDE_PT, Kit.ink("plate"), true)
 	text.set_meta("from_line", true)
-	_bar_text(tv, text, Rect2(0.0, 0.0, BAR_TOTAL_W, vh))
+	_bar_text(tv, text, Rect2(0.0, 0.0, lay.t_total.size.x, vh))
 	total_box = tv
 	total_arrow = null
 	if rolled and not purg:
@@ -789,14 +789,14 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 		arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var span: Vector3 = _ink_span(text.get_theme_font("font"), text.text, fpx(BAR_SIDE_PT))
 		var aspan: Vector3 = _ink_span(arrow.get_theme_font("font"), arrow.text, fpx(BAR_SIDE_PT))
-		var ink_right: float = (px(BAR_TOTAL_W) + (span.y - span.x)) / 2.0   # the total's ink is centered: its right edge
+		var ink_right: float = (px(lay.t_total.size.x) + (span.y - span.x)) / 2.0   # the total's ink is centered: its right edge
 		# the › centered in the room from the total's ink to BAR_ARROW_GAP short of the section's right edge
-		var room_mid: float = (ink_right + px(BAR_TOTAL_W - BAR_ARROW_GAP)) / 2.0
+		var room_mid: float = (ink_right + px(lay.t_total.size.x - BAR_ARROW_GAP)) / 2.0
 		var ax: float = room_mid - (aspan.x + aspan.y) / 2.0   # the label's left, so its ink's middle is there
 		_put(tv, arrow, Rect2(Vector2(ax / pt_k, 0.0), Vector2(aspan.z / pt_k + 1.0, vh)))
 		arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if ax + aspan.x < ink_right + px(BAR_ARROW_GAP) - 0.5:
-			push_error("the table: the total ‘%s’ and its › are wider than TOTAL’s %.0f pt section" % [text.text, BAR_TOTAL_W])
+			push_error("the table: the total ‘%s’ and its › are wider than TOTAL’s %.0f pt section" % [text.text, lay.t_total.size.x])
 		if not tappable:
 			arrow.modulate.a = Kit.OFF   # an ability armed or a card up: the › is off (the ledger takes no tap meanwhile)
 	return score
@@ -1038,7 +1038,26 @@ func _tokens() -> bool:
 		any = any or not off
 	for b in slots:
 		token_row.add_child(b)
+		if (lay.land or lay.zoom < 1.0) and b.has_meta("lettering"):
+			# #80: sideways, and in a narrow iPad window, the row is narrower than the widest word needs ("Superiority"): a token is never narrower than
+			# its words on the wood, and its neighbors give the room (measured on the page: before that a label's width is not
+			# the drawn one)
+			b.custom_minimum_size.x = ceilf(b.get_meta("lettering").get_combined_minimum_size().x + 2.0 * token_wood(b))
 	return any
+
+
+## A token's rim at each end, viewport units: its words stay between (tests/fit_check.gd reads it too). A pill's ends are
+## half circles, so its rim comes in further at the name's capitals, above the middle, than at the middle.
+const TOKEN_CAPS_UP := 12.0   # the name's capitals' top over the token's middle, points (two lines of 13)
+func token_wood(b: Control) -> float:
+	var piece := str(b.get_meta("piece", "pill_pewter"))
+	var tall: float = lay.tokens.size.y * pt_k
+	var rim: float = Kit.wood(piece, tall)
+	if piece == "inset_wood":
+		return rim
+	var r: float = tall / 2.0 - rim   # the wood's own half circle
+	var up: float = minf(TOKEN_CAPS_UP * pt_k, r)
+	return rim + r - sqrt(r * r - up * up)
 
 
 ## Round 1 (Stage 11d2; Ben's card "Round 1: B, one plate across both ability slots ("Wrath awakens in round 2"), with
@@ -1436,6 +1455,7 @@ func _table_card() -> Control:
 	card.add_child(row)
 	var tiles: Array = items.filter(func(it): return str(it[0]) != "gold")
 	var cancel_w: float = _band_cancel_w()
+	var tile_give: float = 0.0
 	# a choice's and a copy's tiles are as wide as their words: where they, Cancel and the 8 pt gaps are wider than the
 	# band (Strike's choice on the SE: 333 of 323), the gaps close to 4 and Cancel keeps 12 pt around its word
 	if k != "bite" and not tiles.is_empty():
@@ -1445,6 +1465,16 @@ func _table_card() -> Control:
 		if tw_px + cancel_w + px(8.0 * tiles.size()) > px(band.size.x):
 			row.add_theme_constant_override("separation", px(4))
 			cancel_w = ceilf(_cinzel_w("Cancel", 13) + px(12))
+			if lay.land or lay.zoom < 1.0:
+				# #80: Cancel's word keeps clear wood beside it; the tiles give what is missing from their 10 pt each side,
+				# never more than 3 of it
+				var clear_w: float = ceilf(_cinzel_w("Cancel", 13) + 2.0 * (Kit.wood("pill_pewter", CARD_H * pt_k) + px(2)))
+				tile_give = maxf(0.0, tw_px + clear_w + px(4.0 * tiles.size()) - px(band.size.x)) / tiles.size()
+				if tile_give <= px(6):
+					cancel_w = clear_w
+					tw_px -= tile_give * tiles.size()
+				else:
+					tile_give = 0.0
 			if tw_px + cancel_w + px(4.0 * tiles.size()) > px(band.size.x) + 0.5:
 				push_error("the band card’s tiles and Cancel are wider than the band (%.1f pt of %.1f)" % [(tw_px + cancel_w) / pt_k + 4.0 * tiles.size(), band.size.x])
 	# 0.38.0d (D25): one size for the tiles and Cancel where the band holds them all at the widest one's width
@@ -1480,7 +1510,7 @@ func _table_card() -> Control:
 		b.disabled = it[3]
 		var tcol: Color = SEAT_COLORS[int(it[7])] if it.size() > 7 else col
 		var w: float = px(even_w) if even_w > 0.0 else (same_w if same_w > 0.0 else _card_button_w(it[1], it[6] if it.size() > 6 and str(it[6]) != "" else it[2]))
-		b.custom_minimum_size = Vector2(w, CARD_H * pt_k)
+		b.custom_minimum_size = Vector2(w - tile_give, CARD_H * pt_k)
 		Kit.button(b, "inset_wood", CARD_H * pt_k, LINE2 if it[3] else tcol, false, true, Kit.SLIM_STRIP * pt_k)   # a thin rim in the seat's color
 		if it[3]:
 			b.modulate = Color(1, 1, 1, 0.45)

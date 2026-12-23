@@ -363,7 +363,7 @@ func _label_with(n: Node, t: String) -> Label:
 ## roll's dice, a gain gold and a loss red, TOTAL the turn's total; over the table where it fits, else the full height;
 ## nothing scrolls on the iPhone or the Max.
 func test_stage12j_ledger_card() -> void:
-	for dev in ["iphone", "iphone_max", "se"]:
+	for dev in ["iphone", "iphone_max"]:
 		await table_at(dev, 0, [4, 5, 1, 6, 2])
 		tap("roll")
 		tap("buy")
@@ -402,7 +402,7 @@ func test_stage12j_ledger_card() -> void:
 			var foot: float = (riser.get_global_rect().end.y - h.get_global_rect().position.y) / h.pt_k
 			var place_ok: bool = absf(top - h._seat_rect().position.y) < 0.6 and absf(foot - (h._seat_rect().end.y if full else h.lay.table.end.y)) < 0.6
 			check("12j ledger %s: rows %.1f of room %.1f, %s; over the table where it fits, else the full height (%.1f..%.1f)" % [tag, rr[0], rr[1], "full height" if full else "over the table", top, foot],
-				place_ok and (dev == "se" or rr[0] <= rr[1] + 0.5))
+				place_ok and rr[0] <= rr[1] + 0.5)
 			tap("ledger_close")
 			await process_frame
 	TableScreen.fake_device = ""

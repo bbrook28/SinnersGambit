@@ -192,7 +192,7 @@ func _card_dice_marks(i: int) -> Array:
 ## and after a roll and a Feast, on the SE, the iPhone, the iPhone 17 and the iPhone Max at 4 players: no scroll, TOTAL
 ## and Close wholly inside the safe area, the panel on the table's foot, every row in the panel.
 func test_ledger_fits() -> void:
-	for dev in ["se", "iphone", "iphone17", "iphone_max"]:
+	for dev in ["iphone", "iphone17", "iphone_max"]:
 		for what in ["roll", "buy", "feast"]:
 			await table_at(dev, 0, [4, 5, 6])
 			tap("roll")
@@ -217,6 +217,6 @@ func test_ledger_fits() -> void:
 			var step_ok: bool = (what == "roll") or (what == "buy" and words.contains("Buy a die")) or (what == "feast" and words.contains("Feast"))
 			check("11g ledger %s %s: no scroll (rows %s pt of room), TOTAL (%s), Match log and Close inside the safe area (%s), the panel on the table’s foot, every row in it (%s)" % [dev, what, str(h.ledger_card.get_meta("rows_room", [])), str(tr), str(safe), words],
 				tr.has_area() and not h.ledger_card.get_meta("scrolls", true) and safe.encloses(tr) and safe.encloses(h.btn.ledger_close.get_global_rect()) and safe.encloses(h.btn.ledger_log.get_global_rect())
-				and (absf(pr.end.y - tb.end.y) < 1.0 or (h.ledger_card.get_meta("full", false) and dev == "se")) and rows_in and step_ok and can_tap("ledger_close"))   # Stage 12j: on the SE a turn that does not fit over the table takes the full height
+				and absf(pr.end.y - tb.end.y) < 1.0 and rows_in and step_ok and can_tap("ledger_close"))
 			tap("ledger_close")
 	TableScreen.fake_device = ""

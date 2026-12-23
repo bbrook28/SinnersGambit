@@ -249,7 +249,7 @@ func _pb_compact(parent: Control) -> VBoxContainer:
 	# 0.38.0d part 4 (D28): the win and Draw page has no felt (its lay keeps the turn page's table rect, which put the
 	# card across the win title)
 	var won: bool = s != null and (s.winner >= 0 or not s.draw.is_empty())
-	var on_felt: bool = view == "turn" and s != null and not won and page != null and is_instance_valid(page) and not main_menu.visible and lay.has("table")
+	var on_felt: bool = view == "turn" and s != null and not won and page != null and is_instance_valid(page) and not main_menu.visible and lay.has("table") and not lay.land   # #80: sideways the table is off center, so the card is centered on the page
 	var tbl: Rect2 = lay.table if on_felt else Rect2()
 	var over_win: bool = not on_felt and s != null and (s.winner >= 0 or not s.draw.is_empty()) and title != null and is_instance_valid(title) \
 			and title.is_visible_in_tree() and page != null and is_instance_valid(page) and page.is_ancestor_of(title) and not main_menu.visible
@@ -321,13 +321,18 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	page = root
 	help_btn = _pb_button("menu", "Menu", _on_menu, "outline", 44)
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
-	_put(root, help_btn, Rect2(lay.menu.position, lay.menu.size) if lay.menu_left else Rect2(lay.w - 16.0 - MENU_W, 6, MENU_W, 44))   # 0.38.0d (D26): the table's Menu size (it was 72 wide)
+	_put_menu(root, Rect2(lay.menu.position, lay.menu.size) if lay.menu_left else Rect2(lay.w - 16.0 - MENU_W, 6, MENU_W, 44))   # 0.38.0d (D26): the table's Menu size (it was 72 wide)
 	# Stage 12j (Ben's cards after 12e, set A; the mockup is scratch/stage12e/mock.gd _mock_pass): PASS THE PHONE TO in
 	# gold leaf over a short gold rule, the big arched portrait in a gold edge with its glow, PLAYER n engraved in the
 	# seat's color, "Sin · n points", then up to three since-your-last-turn lines in a framed panel; centered in the
 	# free height (even_gaps), I'm Player n at the foot.
-	var v := _pb_col(root, 58.0)
-	title = _pb_title("Pass the phone to")
+	# #80: on a short sideways screen in two halves: the portrait left, the words, the news and the button right
+	var ss: bool = lay.side_short
+	var v := _pb_col(root, 58.0) if not ss else _side_col(root, true)
+	var pw: float = _pb_width() if not ss else _side_w(true)
+	if ss:
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+	title = _pb_title("Pass the %s to" % device_word())
 	title.uppercase = true
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -344,17 +349,24 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	v.add_child(head)
 	var news_h: float = _pass_news_h(lines)
 	var fixed: float = 28.0 + 10.0 + 1.0 + 48.0 + 26.0 + (news_h + 12.0 if not lines.is_empty() else 0.0) + 52.0 + 12.0 * 5 + 2.0 * PASS_EDGE
-	var art_h: float = clampf(lay.h - 66.0 - fixed - 20.0, 80.0, PASS_ART_MAX_H)
-	var art_w: float = minf(art_h * WINDOW_RATIO, _pb_width() - 2.0 * PASS_EDGE)
+	if not ss:
+		fixed /= minf(1.0, lay.zoom)   # #80: in a small iPad window, drawn under 1:1, the words take more of the page: the portrait gives it
+	var art_h: float = clampf(lay.h - 66.0 - fixed - 20.0, 80.0, PASS_ART_MAX_H) if not ss else lay.h - 14.0 - 2.0 * PASS_EDGE
+	var art_w: float = minf(art_h * WINDOW_RATIO, (pw if not ss else _side_w(false)) - 2.0 * PASS_EDGE)
 	var art := _pass_portrait(s.seats[seat].sin, art_w)
 	art.set_meta("subject", true)
-	v.add_child(art)
-	_page_bg(root, Rect2((lay.w - art_w) / 2.0, 58.0 + 40.0 + 12.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the window
+	var bg := Rect2((lay.w - art_w) / 2.0, 58.0 + 40.0 + 12.0, art_w, art_w / WINDOW_RATIO)
+	if ss:
+		_put(root, art, Rect2(_side_x(false), 6.0, _side_w(false), lay.h - 14.0))
+		bg.position = Vector2(_side_x(false) + (_side_w(false) - art_w) / 2.0, (lay.h - bg.size.y) / 2.0)
+	else:
+		v.add_child(art)
+	_page_bg(root, bg)   # the candlelight, on the window
 	var nm := _cinzel_label(seat_name(seat), 40, SEAT_COLORS[seat], true)
 	nm.uppercase = true
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.gilt(nm, true)   # the player's name, engraved in their seat color
-	_fit_name(nm, 40, _pb_width() * pt_k)
+	_fit_name(nm, 40, pw * pt_k)
 	v.add_child(nm)
 	pass_name = nm
 	text = _garamond_label(sub, 20, MUTED)
@@ -363,10 +375,11 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	v.add_child(text)
 	if not lines.is_empty():
 		v.add_child(_pass_news(lines))
-	_pb_spacer(v)
-	_even_gaps(root, v, 0, art, "pass")
+	if not ss:
+		_pb_spacer(v)
+		_even_gaps(root, v, 0, art, "pass")
 	buttons = _pb_button(key, label, then, "main")
-	_fit_name(buttons, 16, frame_words_px(_pb_width() * pt_k, 52.0 * pt_k), true)   # "I'm <name>" on the wood, between the fleur ends
+	_fit_name(buttons, 16, frame_words_px(pw * pt_k, 52.0 * pt_k), true)   # "I'm <name>" on the wood, between the fleur ends
 	v.add_child(buttons)
 	pt_on = false
 
@@ -406,7 +419,7 @@ func _pass_portrait(sin: String, w: float) -> Control:
 ## change at the right (danger red for a loss, else bone). The column is as wide as the page's at most 300.
 func _pass_news(lines: Array) -> Control:
 	# Stage 12j: in a framed panel (the seat card's), each line in Garamond 16 ("you")
-	var cw: float = minf(_pb_width(), PASS_NEWS_W)
+	var cw: float = minf(_pb_width() if not lay.side_short else _side_w(true), PASS_NEWS_W)
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pc := PanelContainer.new()
@@ -448,6 +461,14 @@ func _pass_news(lines: Array) -> Control:
 			cl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			row.add_child(cl)
+		elif lay.side_short:
+			# #84 (Ben's card "Even it out (Recommended)", the folded Duo sideways): the words keep the dot's room on the
+			# right too, so a long line ends as far from the box's side as it starts. Upright is as he approved it.
+			var even := Control.new()
+			even.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			even.custom_minimum_size.x = garamond.get_string_size(dot.text, HORIZONTAL_ALIGNMENT_LEFT, -1, dot.get_theme_font_size("font_size")).x   # not its minimum: that is not known before it is on the page
+			row.add_child(even)
+			_wrap_even(wl, true)   # no lone last word ("+10.")
 		v.add_child(row)
 	return holder
 
@@ -457,6 +478,17 @@ func _pass_news_h(lines: Array) -> float:
 	if lines.is_empty():
 		return 0.0
 	return 16.0 + 16.0 + 2.0 + (PASS_ROW + 2.0) * lines.size()
+
+
+## Puts the Menu in its slot; where its words need more (#80: a small iPad window, drawn under 1:1) it is wider to the
+## left, so it still ends at the right margin. On the folded Duo it is at the left margin and grows to the right.
+## Measured once it is on the page: before that its minimum is not the drawn one.
+func _put_menu(parent: Control, r: Rect2) -> void:
+	_put(parent, help_btn, r)
+	var more: float = help_btn.get_combined_minimum_size().x - r.size.x * pt_k
+	if more > 0.5 and not lay.menu_left:
+		help_btn.position.x -= more
+		help_btn.size.x = r.size.x * pt_k + more
 
 
 ## The win screen (Phase B, on the pass page's layout; Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c, the
@@ -477,18 +509,20 @@ func _page_win() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view_root.add_child(root)
 	page = root
-	var v := _pb_col(root, 6.0)
+	var v := _pb_col(root, 6.0) if not lay.side_short else _side_col(root, true)
+	var vl := v if not lay.side_short else _side_col(root, false)
 	var n: int = s.seats.size()
-	var pw: float = _pb_width()
+	var pw: float = _pb_width() if not lay.side_short else _side_w(true)
+	var lw: float = _pb_width() if not lay.side_short else _side_w(false)
 	# the sums of the page's fixed parts, points: title 46, one line of words (two on a draw), THE MATCH's label and a row
 	# a player, the line under them (room for two lines), the two rows of buttons, the column's gaps
 	# 0.38.0c (audit row 20): and the key's line under the table
 	var fixed: float = 46.0 + PB_LINE * (2.0 if drawn else 1.0) + WIN_HEAD_PT + WIN_ROW_PT * n + PB_LINE + PB_LINE * 2.0 + 52.0 * 2.0 + 12.0 * (9.0 if drawn else 8.0)
-	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, 300.0)
-	var art_w: float = minf(art_h * WINDOW_RATIO, pw)
+	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, 300.0) if not lay.side_short else lay.h - 14.0 - 46.0 - PB_LINE * 3.0 - 36.0
+	var art_w: float = minf(art_h * WINDOW_RATIO, lw)
 	if drawn:
-		var top := _draw_master_row(pw, art_h)
-		v.add_child(top)
+		var top := _draw_master_row(lw, art_h)
+		vl.add_child(top)
 		_page_bg(root, Rect2((lay.w - pw) / 2.0, 6.0, pw, art_h))   # the candlelight, on the Master
 	else:
 		var art := _pb_art(s.seats[w].sin, art_w)
@@ -499,8 +533,8 @@ func _page_win() -> void:
 		arch.glow = true   # lit: a thin edge in the seat's color with its glow, not pulsing
 		arch.set_meta("win_lit", true)
 		win_window = arch
-		v.add_child(art)
-		_page_bg(root, Rect2((lay.w - art_w) / 2.0, 6.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the winner's window
+		vl.add_child(art)
+		_page_bg(root, Rect2((lay.w - art_w) / 2.0 if not lay.side_short else 16.0 + (lw - art_w) / 2.0, 6.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the winner's window
 		var wkey := "%d:%d" % [w, s.turn_count]
 		if animate and win_seen != wkey:
 			# once a match's end: a redraw of the page (the Menu opened and closed) does not light it again
@@ -513,17 +547,19 @@ func _page_win() -> void:
 	title = _cinzel_label("Draw" if drawn else ("You win" if w == lone_human() else "%s wins" % seat_name(w)), 40, Kit.ink("title"), true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Kit.gilt(title)   # the win title: gold leaf (Ben, 2026-12-06); the winner's window and the standings carry the seat color
-	_fit_name(title, 40, pw * pt_k)
-	v.add_child(title)
+	_fit_name(title, 40, lw * pt_k)
+	vl.add_child(title)
 	if drawn:
 		var tied := _pb_text("%s share %d points." % [_and_list(s.draw.map(func(i): return seat_name(i))), s.seats[s.draw[0]].points])
 		tied.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(tied)
+		vl.add_child(tied)
 	var said: String = ("A tie for the highest score of %d or more is a draw." % int(s.cfg.win)) if drawn else ("%d points. The highest score of %d or more wins." % [s.seats[w].points, int(s.cfg.win)])
 	var rule := _pb_text(said, MUTED)
 	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rule.set_meta("win_rule", true)
-	v.add_child(rule)
+	vl.add_child(rule)
+	if lay.side_short:
+		vl.alignment = BoxContainer.ALIGNMENT_CENTER
 	var order: Array = range(n)
 	order.sort_custom(func(a, b): return s.seats[a].points > s.seats[b].points or (s.seats[a].points == s.seats[b].points and a < b))
 	var st: Array = win_stats()
@@ -878,7 +914,9 @@ func _flat(b: Button) -> void:
 ## the sentence on the two ways to start, Deal them out and Pick Sins, then How to play and Main menu side by side. The
 ## rules are their own page (_fill_rules), so nothing here scrolls.
 func _fill_howto() -> void:
-	var v := _pb_col(howto)
+	var ss: bool = lay.side_short
+	var v := _pb_col(howto) if not ss else _side_col(howto, false)
+	var vr := v if not ss else _side_col(howto, true)
 	v.add_child(_pb_title("New match"))
 	v.add_child(_pb_text(SETUP_LINE, MUTED))
 	var how := _pb_text(START_LINE, MUTED)
@@ -896,24 +934,38 @@ func _fill_howto() -> void:
 	block.add_child(_pb_gap(SETUP_TOP_GAP))
 	block.add_child(label.call("PEOPLE"))
 	count_row = HBoxContainer.new()
-	count_row.add_theme_constant_override("separation", px(SETUP_COUNT_GAP))
+	count_row.add_theme_constant_override("separation", 0)
 	for n in PEOPLE_CHOICES:
-		# Stage 13d2 (option A, the 13d mock): each count SETUP_COUNT_W wide, centered in its quarter of the column
-		var cell := CenterContainer.new()
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# each count SETUP_COUNT_W wide, the free width shared between them: the first starts at PEOPLE's left edge and
+		# the last ends at the column's right edge (#83; until then each was centered in its quarter of the column)
+		if count_row.get_child_count() > 0:
+			var between := Control.new()
+			between.custom_minimum_size.x = px(SETUP_COUNT_GAP)
+			between.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			between.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			count_row.add_child(between)
 		var cb := _pb_button("people%d" % n, str(n), _on_people.bind(n), "chosen" if n == setup_people() else "outline")
-		cb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		cb.custom_minimum_size.x = px(SETUP_COUNT_W)
-		cell.add_child(cb)
-		count_row.add_child(cell)
+		cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		cb.custom_minimum_size.x = px(SETUP_COUNT_W if not ss else minf(SETUP_COUNT_W, (_side_w(false) - 3.0 * SETUP_COUNT_GAP) / 4.0))
+		count_row.add_child(cb)
 	block.add_child(count_row)
-	block.add_child(_pb_gap(SETUP_SECTION_GAP))
-	block.add_child(label.call("NAMES (OPTIONAL)"))
-	block.add_child(_name_fields())
+	var names_block := block
+	if ss:
+		names_cols = 1 if NAME_H * seats + NAME_GAP * (seats - 1) + SETUP_LABEL_ROW + 52.0 * 2.0 + 60.0 + 36.0 <= lay.h - 14.0 else 2
+		names_block = VBoxContainer.new()
+		names_block.add_theme_constant_override("separation", 0)
+	else:
+		block.add_child(_pb_gap(SETUP_SECTION_GAP))
+	names_block.add_child(label.call("NAMES (OPTIONAL)"))
+	names_block.add_child(_name_fields())
 	v.add_child(block)
-	_pb_spacer(v)
-	_even_gaps(howto, v, 2, block, "setup")
+	if ss:
+		vr.add_child(names_block)
+		_pb_spacer(vr)
+		v = vr
+	else:
+		_pb_spacer(v)
+		_even_gaps(howto, v, 2, block, "setup")
 	if last_log != null:
 		# not in the mock (it had no finished match): Last match on a row of its own above the two ways to start (a
 		# question for Ben in build/main_screen/handoff_stage_11d2.md)
@@ -931,6 +983,9 @@ func _fill_howto() -> void:
 	v.add_child(side_row)
 	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)"), on the block: placed now from its rows' own sums, and moved
 	# onto the block where the column lays it out (its rect-changed signal; no timing)
+	if ss:
+		_page_bg(howto, Rect2(16.0, 60.0, _side_w(false), lay.h - 120.0))
+		return
 	var head: Label = v.get_child(0)
 	var line: Label = v.get_child(1)
 	var line_h: float = line.get_theme_font("font").get_multiline_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, _pb_width() * pt_k, line.get_theme_font_size("font_size")).y
@@ -1005,7 +1060,7 @@ func _fill_rules() -> void:
 			row.add_child(cell)
 		row.set_meta("rules_dice", RULES_DICE[rules_i])
 		col.add_child(row)
-	var words := _garamond_label(HOWTO[rules_i], 20, BONE)
+	var words := _garamond_label(HOWTO[rules_i].replace("pass the phone", "pass the " + device_word()), 20, BONE)
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wrap_even(words)   # 0.38.0b: the same lines on every phone, no lone last word ("roll.")
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1197,6 +1252,9 @@ func _fill_pick() -> void:
 	var sin: String = Config.SINS[i]
 	var by: int = picks.find(sin)
 	var top := 6.0
+	var ss: bool = lay.side_short
+	var tx: float = _side_x(true) if ss else 16.0   # the words' column
+	var tw: float = _side_w(true) if ss else W - 32.0
 	var take_h := 64.0
 	var take_y: float = H - 8.0 - take_h
 	var rules_y: float = take_y - 6.0 - 44.0
@@ -1209,18 +1267,22 @@ func _fill_pick() -> void:
 		var bh := 44.0 + 8.0
 		for t0 in ["t1", "t2"]:
 			var key0: String = str(Sins.INFO[sn0][t0].key)
-			var lh: float = maxf(22.0, _text_h(_garamond_label(pick_short(key0, s.cfg), 16, BONE), W - 32.0))
+			var lh: float = maxf(22.0, _text_h(_garamond_label(pick_short(key0, s.cfg), 16, BONE), tw))
 			line_h["%s_%s" % [sn0, t0]] = lh
 			bh += 24.0 + lh
 		text_h = maxf(text_h, bh + 12.0)
 	var text_y: float = rules_y - 6.0 - text_h
+	if ss:
+		text_y = top + 44.0 + 8.0 + 18.0 + maxf(0.0, rules_y - 6.0 - text_h - (top + 44.0 + 26.0)) / 2.0
 	var pips_y: float = text_y - 8.0 - 10.0
 	var strip_top: float = top + 44.0 + 8.0
-	var avail: float = pips_y - 8.0 - strip_top
-	var pw: float = minf(W - 24.0, avail * WINDOW_RATIO)
+	var avail: float = pips_y - 8.0 - strip_top if not ss else H - 8.0 - strip_top
+	var pw: float = minf(W - 24.0 if not ss else _side_w(false), avail * WINDOW_RATIO)
+	var por_x: float = (W - pw) / 2.0 if not ss else _side_x(false) + (_side_w(false) - pw) / 2.0
+	var strip_h: float = text_y + text_h - strip_top if not ss else H - strip_top
 	var ph: float = pw / WINDOW_RATIO
 	var por_y: float = strip_top + (avail - ph) / 2.0
-	var full := Rect2(0, -safe_t / pt_k, W, H + (safe_t + safe_b) / pt_k)
+	var full := Rect2(-safe_l / pt_k, -safe_t / pt_k, W + (safe_l + safe_r) / pt_k, H + (safe_t + safe_b) / pt_k)
 	# the room darker, and darker still under the words
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, PICK_VEIL)
@@ -1242,12 +1304,19 @@ func _fill_pick() -> void:
 	scrim.stretch_mode = TextureRect.STRETCH_SCALE
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sc_top: float = por_y + ph - 150.0
-	_pick_bleed(scrim, Rect2(0, sc_top, W, H - sc_top + safe_b / pt_k))
+	if ss:
+		gt.fill_from = Vector2(0, 0)
+		gt.fill_to = Vector2(1, 0)
+		gt.width = 256
+		gt.height = 4
+		_pick_bleed(scrim, Rect2(tx - 120.0, -safe_t / pt_k, W + safe_r / pt_k - tx + 120.0, H + (safe_t + safe_b) / pt_k))
+	else:
+		_pick_bleed(scrim, Rect2(0, sc_top, W, H - sc_top + safe_b / pt_k))
 	# the carousel: seven pages side by side, a screen wide each, slid by pick_x
 	var clip := Control.new()
 	clip.clip_contents = true
 	clip.mouse_filter = Control.MOUSE_FILTER_STOP
-	_put(pick_card, clip, Rect2(0, strip_top, W, text_y + text_h - strip_top))
+	_put(pick_card, clip, Rect2(0, strip_top, W, strip_h))
 	clip.gui_input.connect(_on_pick_input)
 	pick_strip = Control.new()
 	pick_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1258,12 +1327,12 @@ func _fill_pick() -> void:
 		var sn: String = Config.SINS[k]
 		var page := Control.new()
 		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_put(pick_strip, page, Rect2(W * k, 0, W, text_y + text_h - strip_top))
+		_put(pick_strip, page, Rect2(W * k, 0, W, strip_h))
 		pick_pages.append(page)
 		var art := _Arch.new()
 		art.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sn)
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_put(page, art, Rect2((W - pw) / 2.0, por_y - strip_top, pw, ph))
+		_put(page, art, Rect2(por_x, por_y - strip_top, pw, ph))
 		art.live_sin = sn
 		art.live_hold = not animate or reduce_motion
 		art.live = true
@@ -1277,7 +1346,7 @@ func _fill_pick() -> void:
 			var tl := _cinzel_label("TAKEN BY %s" % seat_tag(tk), 18, BONE, true)
 			tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			plate.add_child(tl)
-			_put(page, plate, Rect2((W - 220.0) / 2.0, por_y - strip_top + ph * 0.62, 220.0, 48.0))
+			_put(page, plate, Rect2(por_x + (pw - 220.0) / 2.0, por_y - strip_top + ph * 0.62, 220.0, 48.0))
 			if k == i:
 				pick_texts["taken plate (Cinzel Bold 18)"] = tl
 		var y: float = text_y - strip_top
@@ -1285,7 +1354,7 @@ func _fill_pick() -> void:
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		Kit.gilt(nm)   # the Sin's name, the page's heading: gold leaf
-		_put(page, nm, Rect2(60, y, W - 120, 44))
+		_put(page, nm, Rect2(tx + 44.0, y, tw - 88.0, 44))
 		if k == i:
 			pick_texts["Sin name (Cinzel Bold 30)"] = nm
 		y += 44.0 + 8.0
@@ -1293,14 +1362,14 @@ func _fill_pick() -> void:
 			var ab: Dictionary = Sins.INFO[sn][t]
 			var an := _cinzel_label(str(ab.name).to_upper(), 16, Kit.ink("ability"), true)   # 0.38.0d (D22): all caps, as on the sheets
 			an.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			_put(page, an, Rect2(16, y, W - 32, 20))
+			_put(page, an, Rect2(tx, y, tw, 20))
 			var al := _garamond_label(pick_short(ab.key, s.cfg), 16, BONE)
 			al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			al.set_meta("short", ab.key)
 			var lh2: float = float(line_h["%s_%s" % [sn, t]])
 			if lh2 > 22.0:
 				al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # only a line that needs two (0.38.0d part 4), as the awaken card's
-			_put(page, al, Rect2(16, y + 24, W - 32, lh2))
+			_put(page, al, Rect2(tx, y + 24, tw, lh2))
 			if k == i:
 				pick_texts["power name %s (Cinzel Bold 16)" % t] = an
 				pick_texts["power line %s (Garamond 16)" % t] = al
@@ -1322,7 +1391,7 @@ func _fill_pick() -> void:
 		ab.add_child(ch)
 		pick_arrows.append(ab)
 		ab.visible = to >= 0 and to < Config.SINS.size()
-		_put(pick_card, ab, Rect2(12.0 if d < 0 else W - 12.0 - 44.0, text_y, 44, 44))
+		_put(pick_card, ab, Rect2(tx - 4.0 if d < 0 else tx + tw + 4.0 - 44.0, text_y, 44, 44))
 	# where in the seven: a dot each, a taken one hollow
 	var pips := _PickPips.new()
 	pips.cur = i
@@ -1331,28 +1400,29 @@ func _fill_pick() -> void:
 		pips.taken.append(picks.has(sn))
 	pips.k = pt_k
 	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(pick_card, pips, Rect2(0, pips_y, W, 10))
+	_put(pick_card, pips, Rect2(tx, pips_y, tw, 10))
 	# top: whose pick, Back on the frame (its ends kept, so the title has the width left of it)
 	var back_w := 124.0
-	var back_x: float = W - _top_right_in() - back_w
+	var back_x: float = W - _top_right_in() - back_w if not ss else tx + tw - back_w
+	var ttx: float = _side_x(false) if ss else 16.0
 	# Stage 13d2 (chat's call): one person at setup is "YOU" here (the setup table has no CPUs yet, so lone_human
 	# does not apply); two or more people keep the seat names
 	pick_title = _cinzel_label("YOU" if people == 1 else seat_name(picks.size()).to_upper(), 16, BONE, true)
 	pick_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pick_title.clip_text = true
-	_fit_name(pick_title, 16, (back_x - 8.0 - 16.0) * pt_k)
-	_put(pick_card, pick_title, Rect2(16, top, back_x - 8.0 - 16.0, 44))
+	_fit_name(pick_title, 16, (back_x - 8.0 - ttx) * pt_k)
+	_put(pick_card, pick_title, Rect2(ttx, top, back_x - 8.0 - ttx, 44))
 	pick_texts["PLAYER N (Cinzel Bold 16)"] = pick_title
 	pick_back_btn = _frame_button(pick_card, "pick_back", "BACK", _on_pick_back, Rect2(back_x, top, back_w, 44), true, "pill_pewter")
 	pick_texts["Back (Cinzel Bold 18)"] = pick_back_btn.get_meta("label")
 	# Rules: the word, and the menu's rule and fleur under it
 	var rb := _pb_button("pick_rules", "", _on_pick_rules)
 	_flat(rb)
-	_put(pick_card, rb, Rect2((W - 140.0) / 2.0, rules_y, 140, 44))
+	_put(pick_card, rb, Rect2(tx + (tw - 140.0) / 2.0, rules_y, 140, 44))
 	var rl := _cinzel_label("RULES", 15, BONE, true)   # bone (Ben, Stage 7e A4)
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(pick_card, rl, Rect2((W - 140.0) / 2.0, rules_y + 6, 140, 20))
+	_put(pick_card, rl, Rect2(tx + (tw - 140.0) / 2.0, rules_y + 6, 140, 20))
 	pick_texts["Rules (Cinzel Bold 15)"] = rl
 	var fl := TextureRect.new()
 	fl.texture = PerfReadout.load_timed("res://assets/art/ui/divider_fleur.png")
@@ -1360,10 +1430,10 @@ func _fill_pick() -> void:
 	fl.stretch_mode = TextureRect.STRETCH_SCALE
 	fl.modulate = Color(0.75, 0.75, 0.75)
 	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(pick_card, fl, Rect2((W - 72.0) / 2.0, rules_y + 28, 72, 72.0 * 109.0 / 464.0))
+	_put(pick_card, fl, Rect2(tx + (tw - 72.0) / 2.0, rules_y + 28, 72, 72.0 * 109.0 / 464.0))
 	# Take, on the painted frame
 	# taken: TAKEN on the pewter pill, dimmed, not a dimmed gold frame (Ben, Stage 7e C3: pewter or a plain label)
-	take_btn = _frame_button(pick_card, "take", "TAKE %s" % sin.to_upper() if by < 0 else "TAKEN", _on_take_sin, Rect2(16, take_y, W - 32, take_h), by < 0, "frame_gold" if by < 0 else "pill_pewter")
+	take_btn = _frame_button(pick_card, "take", "TAKE %s" % sin.to_upper() if by < 0 else "TAKEN", _on_take_sin, Rect2(tx, take_y, tw, take_h), by < 0, "frame_gold" if by < 0 else "pill_pewter")
 	pick_texts["Take label (Cinzel Bold 18)"] = take_btn.get_meta("label")
 	sin_words = ""
 	if pick_rules:
@@ -1388,7 +1458,7 @@ func _fill_pick_rules(sin: String) -> void:
 		# showed as an empty ghost pill through the shade, and TAKE's gold frame went under Close
 		if b.has_meta("frame") and is_instance_valid(b.get_meta("frame")):
 			b.get_meta("frame").visible = false
-	var full := Rect2(0, -safe_t / pt_k, W, H + (safe_t + safe_b) / pt_k)
+	var full := Rect2(-safe_l / pt_k, -safe_t / pt_k, W + (safe_l + safe_r) / pt_k, H + (safe_t + safe_b) / pt_k)
 	var dim := _pb_button("pick_rules_close_bg", "", _on_pick_rules_close)   # a tap outside the sheet closes it, as before 12j
 	_flat(dim)
 	_pick_bleed(dim, full)
@@ -1537,6 +1607,10 @@ func sin_badge(key: String) -> String:
 ## pin: 0 or more puts the sheet that far under r's top instead of centering it in its height (the title on the Menu's
 ## line, where the Menu is on the left).
 func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, close_key: String, close_then: Callable, pin := -1.0) -> Dictionary:
+	var ss: bool = lay.side_short
+	var whole := Rect2(_side_x(false), r.position.y, _side_x(true) + _side_w(true) - _side_x(false), r.size.y)
+	if ss:
+		r = Rect2(_side_x(true), r.position.y, _side_w(true), r.size.y)
 	var cw: float = r.size.x
 	var title := _centered(_pb_title(head.to_upper()))
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line: wrapped before it has a width, it took a word a line and its centered words fell behind the portrait
@@ -1557,19 +1631,24 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	v.custom_minimum_size = Vector2(cw * pt_k, 0)
 	sc.add_child(v)
 	var aw: float = minf(cw * SIN_ART_K, room * SIN_ART_ROOM * WINDOW_RATIO)
+	if ss:
+		aw = minf(_side_w(false), (whole.size.y - 4.0) * WINDOW_RATIO)
 	var ah: float = aw / WINDOW_RATIO
 	room -= maxf(0.0, pin)   # after the portrait's width: a pinned sheet's portrait keeps its size
 	var art_row := Control.new()
 	art_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_row.custom_minimum_size = Vector2(cw, ah + 4.0) * pt_k
-	v.add_child(art_row)
+	if ss:
+		_put(parent, art_row, Rect2(whole.position.x, whole.position.y + (whole.size.y - ah) / 2.0, _side_w(false), ah))
+	else:
+		art_row.custom_minimum_size = Vector2(cw, ah + 4.0) * pt_k
+		v.add_child(art_row)
 	var art := _Arch.new()
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if real_art and sin != "":
 		art.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sin)
 	else:
 		art.fill = Color("2b2230")
-	art.position = Vector2((cw - aw) / 2.0, 0.0) * pt_k
+	art.position = Vector2(((_side_w(false) if ss else cw) - aw) / 2.0, 0.0) * pt_k
 	art.size = Vector2(aw, ah) * pt_k
 	art_row.add_child(art)
 	var edge := _Arch.new()
@@ -1580,7 +1659,7 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	edge.position = art.position
 	edge.size = art.size
 	art_row.add_child(edge)
-	var need: float = ah + 4.0
+	var need: float = 0.0 if ss else ah + 4.0
 	var all: Array = [head]
 	var t1: Dictionary = Sins.INFO[sin].t1 if Sins.INFO.has(sin) else {}
 	var t2: Dictionary = Sins.INFO[sin].t2 if Sins.INFO.has(sin) else {}
@@ -1680,4 +1759,34 @@ func _fill_sin_card() -> void:
 	sin_text = got.texts[-1] if not got.texts.is_empty() else null
 	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)") on the portrait
 	got.scroll.set_meta("subject", true)
+	if lay.side_short:
+		_page_bg(sin_card, Rect2(_side_x(false), 6.0, _side_w(false), float(sin_sheet_fit.art_h)))
+		return
 	_page_bg(sin_card, Rect2(r.position.x, r.position.y + 36.0 + maxf(0.0, pin), cw, float(sin_sheet_fit.art_h)))
+
+
+## #80 (Ben's card "Build this look (Recommended)"): a short sideways page in two halves, centered: their widths and lefts.
+func _side_w(right: bool) -> float:
+	var all: float = minf(lay.w - 32.0, SIDE_PAGE_W) - _side_gap()
+	return all * (1.0 - _side_left() if right else _side_left())
+
+
+## The room between a two-half page's halves, and the left one's share: equal halves where the match has them.
+func _side_gap() -> float:
+	return SIDE_MID if lay.side_even else SIDE_GAP
+
+
+func _side_left() -> float:
+	return 0.5 if lay.side_even else SIDE_LEFT
+
+
+func _side_x(right: bool) -> float:
+	var x: float = (lay.w - minf(lay.w - 32.0, SIDE_PAGE_W)) / 2.0
+	return x + (_side_w(false) + _side_gap() if right else 0.0)
+
+
+func _side_col(parent: Control, right: bool) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", px(12))
+	_put(parent, v, Rect2(_side_x(right), 6.0, _side_w(right), lay.h - 14.0))
+	return v

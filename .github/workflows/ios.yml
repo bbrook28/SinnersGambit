@@ -123,6 +123,14 @@ jobs:
           echo "Version $VERSION, build $BUILD, commit $COMMIT"
           echo "BUILD=$BUILD" >> $GITHUB_ENV
 
+      - name: Allow all four orientations
+        run: |
+          # project.godot is never committed with a change, so the build sets this in its own copy: 1 (portrait) to
+          # 6 (sensor: all four). The line missing or changed stops the build.
+          grep -q '^window/handheld/orientation=1$' project.godot || { echo "::error::project.godot has no window/handheld/orientation=1 line"; exit 1; }
+          sed -i '' 's/^window\/handheld\/orientation=1$/window\/handheld\/orientation=6/' project.godot
+          grep -q '^window/handheld/orientation=6$' project.godot || { echo "::error::the orientation was not set"; exit 1; }
+
       - name: Export Xcode project
         run: |
           mkdir -p build/ios
@@ -154,6 +162,19 @@ jobs:
             -archivePath "$RUNNER_TEMP/SinnersGambit.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      - name: Check the app runs on iPhone and iPad, turned any way
+        run: |
+          # Read from the built app, before the upload: device families 1 (iPhone) and 2 (iPad), and four orientations each.
+          PLIST=$(ls "$RUNNER_TEMP"/SinnersGambit.xcarchive/Products/Applications/*.app/Info.plist)
+          FAMILY=$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$PLIST" | grep -Eo '[0-9]+' | sort | tr '\n' ' ')
+          [ "$FAMILY" = "1 2 " ] || { echo "::error::device families are '$FAMILY', not iPhone and iPad"; exit 1; }
+          for KEY in UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad"; do
+            LIST=$(/usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST")
+            for O in Portrait PortraitUpsideDown LandscapeLeft LandscapeRight; do
+              echo "$LIST" | grep -Eq "UIInterfaceOrientation$O\$" || { echo "::error::$KEY has no $O"; exit 1; }
+            done
+          done
 
       - name: Upload to TestFlight
         env:

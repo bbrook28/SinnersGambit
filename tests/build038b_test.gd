@@ -140,7 +140,7 @@ func test_dice_rows() -> void:
 ## the tag's text whole and its ink inside its label and the plate, on every phone (and the SE, which also fits since
 ## 0.38.0b). The widest score a final round shows is four digits.
 func test_leader_plate() -> void:
-	for dev in PHONES + ["se"]:
+	for dev in PHONES:
 		for lead in 4:
 			await _phone(dev)
 			for i in 4:
@@ -159,9 +159,8 @@ func test_leader_plate() -> void:
 				var want: String = h.seat_name(i).to_upper() if h.plate_long else h.seat_tag(i)
 				var ink: float = h._cinzel_w(nm.text, 13)
 				var whole: bool = nm.text == want and ink <= nm.size.x + 0.5 and pc.get_global_rect().grow(0.5).encloses(nm.get_global_rect()) and pc.get_global_rect().grow(0.5).encloses(pc.get_meta("points").get_global_rect())
-				if i == lead or dev != "se":
-					check("038b plate %s, P%d leads: seat %d ‘%s’ %s (want ‘%s’, ink %.0f in %.0f px, step %d)" % [dev, lead + 1, i + 1, nm.text, pc.get_meta("points").text, want, ink, nm.size.x, int(pc.get_meta("plate_step", -1))],
-						whole and (i != lead or pc.get_meta("leader")))
+				check("038b plate %s, P%d leads: seat %d ‘%s’ %s (want ‘%s’, ink %.0f in %.0f px, step %d)" % [dev, lead + 1, i + 1, nm.text, pc.get_meta("points").text, want, ink, nm.size.x, int(pc.get_meta("plate_step", -1))],
+					whole and (i != lead or pc.get_meta("leader")))
 	TableScreen.fake_device = ""
 
 

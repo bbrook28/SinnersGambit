@@ -67,6 +67,8 @@ var t                          # the table screen
 var steps: Array = []          # the script (_script)
 var at := -1                   # the step now
 var card: Control              # the coach card up now, or null
+var panel_off := false         # the abilities beside the table are hidden under it (_side_panel)
+var panel_seen := [0, 0]       # that panel (its id) and the frame it was first seen on
 var dimmer: ColorRect
 var rings: Control
 var pulse := 0.0               # the ring's pulse (0 to 1)
@@ -680,6 +682,27 @@ func _rect_of(nodes: Array, union := true) -> Array:
 
 
 func _place() -> void:
+	_place_now()
+	_side_panel()
+
+
+## Sideways, the turn player's abilities beside the table are not drawn while the coach card lies over any of them (Ben's
+## card, #84: "Hide the panel (Recommended)"). Its opacity, not visible: that is the awakening card's (moment_play.gd), and
+## a hidden panel would not be laid out, so there would be no rect to look at.
+func _side_panel() -> void:
+	if t.side_panel == null or not is_instance_valid(t.side_panel) or t.side_panel.is_queued_for_deletion():
+		return
+	var panel: Control = t.side_panel.get_child(0)
+	if panel_seen[0] != panel.get_instance_id():
+		panel_seen = [panel.get_instance_id(), Engine.get_process_frames()]
+	if card == null or not is_instance_valid(card):
+		panel_off = false
+	elif Engine.get_process_frames() > panel_seen[1]:   # built by a redraw this frame it is not laid out yet: as it was, until the next
+		panel_off = card.get_global_rect().intersects(panel.get_global_rect())
+	panel.modulate.a = 0.0 if panel_off else 1.0
+
+
+func _place_now() -> void:
 	lit_rects = []
 	hole_rects = []
 	var k: float = t.pt_k
@@ -898,6 +921,9 @@ func _place_card() -> void:
 		if clear:
 			pick = p
 			break
-	card.position = Vector2(off.x + CARD_SIDE_PT * k, ys[pick])
+	var y_at: float = ys[pick]
+	if t.lay.land:
+		y_at = minf(y_at, ys.low)   # #80: sideways the table is low on the screen: never under the safe bottom
+	card.position = Vector2(off.x + CARD_SIDE_PT * k, y_at)
 	card.size = Vector2(card.custom_minimum_size.x, h)
 	card.set_meta("place", pick)

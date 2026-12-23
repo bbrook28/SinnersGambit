@@ -204,10 +204,15 @@ func _frames() -> Dictionary:
 	var T: float = safe_t / real_k
 	var B: float = safe_b / real_k
 	var zoom: float = maxf(1.0, minf(pts.x / 393.0, pts.y / 852.0))
-	var land: bool = pts.x > pts.y
-	var need: float = (6.0 + 118.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0) if land else (6.0 + 44.0 + 8.0 + 100.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0 + HINT_H + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
+	# sideways: wider than tall, and (#80) wide enough at the size it is drawn for the table and the controls side by side;
+	# a small, nearly square iPad window keeps the upright layout
+	var need_side: float = 6.0 + 118.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0
+	var land: bool = pts.x > pts.y + 0.5 and pts.x / minf(zoom, (pts.y - T - B) / need_side) >= SIDE_LEAST
+	var need: float = need_side if land else (6.0 + 44.0 + 8.0 + 100.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0 + HINT_H + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
 	if (pts.y - T - B) / zoom < need:
 		zoom = (pts.y - T - B) / need
+	if not land and pts.x < NARROW_W and pts.y >= 800.0:
+		zoom = minf(zoom, pts.x / NARROW_W)   # #80: an iPad window narrower than any phone laid out for
 	pt_k = real_k * zoom
 	var H: float = pts.y / zoom
 	var ws: float = size.x / pt_k   # the safe area, in layout points
@@ -224,6 +229,8 @@ func _frames() -> Dictionary:
 	var win: float
 	var seats_h: float
 	f.short_wide = not land and tight and pts.y < 1.7 * pts.x   # the folded Duo
+	f.side_even = false   # #81: sideways and wide enough for two equal halves
+	f.side_short = land and hs < SIDE_SHORT   # #80: sideways and too low for a page in one column
 	f.tag_lift = 0.0   # how much higher the dice sit in a tight table, for the tags under them
 	if not land:
 		win = 118.0 if tight else 150.0
@@ -277,11 +284,24 @@ func _frames() -> Dictionary:
 		y += tok + 8.0
 		f.bottom = Rect2(cx, y, cw, btn_h)
 	else:
-		var ctl: float = clampf(ws * 0.3, 320.0, 400.0)
-		bw = ws - 32.0 - 8.0 - ctl
-		var cx2: float = 16.0 + bw + 8.0
+		# two equal halves with room in the center, where four players fit in a half (Ben's cards, 2026-12-23)
+		var ctl: float = (ws - 32.0 - SIDE_MID) / 2.0
+		var mid := SIDE_MID
+		var half: float = SIDE_HALF / minf(1.0, zoom)
+		f.side_even = ctl >= half
+		if not f.side_even:
+			# the table keeps that width; past the center's most, the spare goes to the controls (the SE's tokens need it)
+			ctl = maxf(SIDE_CTL, ws - 32.0 - SIDE_MID - half)
+			mid = clampf(ws - 32.0 - ctl - half, 8.0, SIDE_MID)
+		bw = ws - 32.0 - mid - ctl
+		var cx2: float = 16.0 + bw + mid
 		var avail: float = y1 - y0
 		win = minf(minf(220.0, maxf(118.0, avail - SEAT_UNDER_WIN - 8.0 - 260.0)), (bw - 8.0) / 2.0 / WINDOW_RATIO)
+		if f.side_short:
+			# #80: room for a die's tag over the home bar, from the windows as on the folded Duo upright (Ben's cards "Show tags
+			# in full (Recommended)", "Shorter windows (Rec.)"); a tag's words round up where the board is drawn under 1:1
+			f.tag_lift = maxf(0.0, DIE_TAG_UNDER / minf(1.0, zoom) - (RIM_TIGHT_PT + INSET_TIGHT_PT + 8.0))
+			win -= f.tag_lift
 		seats_h = win + SEAT_UNDER
 		var rest2: float = avail - seats_h - 8.0
 		sy = y0
@@ -371,15 +391,16 @@ func _room_frames(f: Dictionary, tw: float, th: float) -> void:
 ## the label's row and the value's row (t_*_label, t_score is the number's row). t_from is the total's value row (the
 ## name the 11d2 pill's row had: the reveal and the moments read it).
 func _bar_frames(f: Dictionary, bar: Rect2, label_top: float, value_h: float) -> void:
-	var mid_w: float = bar.size.x - BAR_POT_W - BAR_TOTAL_W
+	var side_w: float = BAR_TOTAL_SHORT if f.side_short or f.zoom < 1.0 else BAR_TOTAL_W   # POT's section is TOTAL's width
+	var mid_w: float = bar.size.x - 2.0 * side_w
 	var vy: float = bar.position.y + label_top + BAR_LABEL_H
 	f.t_bar = bar
-	f.t_pot = Rect2(bar.position.x, bar.position.y, BAR_POT_W, bar.size.y)
-	f.t_mid_sec = Rect2(bar.position.x + BAR_POT_W, bar.position.y, mid_w, bar.size.y)
-	f.t_total = Rect2(bar.end.x - BAR_TOTAL_W, bar.position.y, BAR_TOTAL_W, bar.size.y)
+	f.t_pot = Rect2(bar.position.x, bar.position.y, side_w, bar.size.y)
+	f.t_mid_sec = Rect2(bar.position.x + side_w, bar.position.y, mid_w, bar.size.y)
+	f.t_total = Rect2(bar.end.x - side_w, bar.position.y, side_w, bar.size.y)
 	f.t_score = Rect2(f.t_mid_sec.position.x, vy, mid_w, value_h)
-	f.t_from = Rect2(f.t_total.position.x, vy, BAR_TOTAL_W, value_h)
-	f.t_pot_value = Rect2(bar.position.x, vy, BAR_POT_W, value_h)
+	f.t_from = Rect2(f.t_total.position.x, vy, side_w, value_h)
+	f.t_pot_value = Rect2(bar.position.x, vy, side_w, value_h)
 	f.t_label_y = bar.position.y + label_top
 
 
@@ -600,6 +621,9 @@ func _page_turn() -> void:
 	# Stage 10d: the target card or the Hubris card on the felt, down over the hint's place (its sentence says it)
 	_felt_cards(card_layer, target_in)
 	card_up = felt_card != null or card != null
+	side_panel = null
+	if lay.land and felt_card == null:   # a band card (a Confirm, Strike's choice) is on the table: the panel stays
+		_side_abilities(ui)
 	if card_up:
 		_card_block()
 	if cpu_turn() and not person_acting():
@@ -633,6 +657,8 @@ func _page_turn() -> void:
 				if b.modulate.a > 0.5 and not lit:
 					b.modulate.a = CARD_UNDER_DIM
 				b.set_meta("under_card", true)
+	if lay.side_short and felt_card != null:
+		token_row.visible = false   # #80: the card covers them; the armed one's gold rim showed beside it
 	if bottom != null:
 		_put(buttons, bottom, Rect2(lay.bottom.position - ctl.position, lay.bottom.size))
 	title.text = _hint_now(any)
@@ -890,7 +916,7 @@ func _top_bar(ui: Control) -> void:
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
 	help_btn.add_theme_font_override("font", cinzel_bold)
 	Kit.button(help_btn, "pill_pewter", 44.0 * pt_k)
-	_put(ui, help_btn, lay.menu)
+	_put_menu(ui, lay.menu)
 
 
 func _seat_v2(i: int, focus: int) -> Control:

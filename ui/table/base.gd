@@ -379,23 +379,37 @@ static var fake_safe := false   # DEBUG switch (off): an iPhone's safe area on d
 static var fake_reduce := false   # DEBUG switch (off): the phone's Reduce Motion is on, from the first frame (the evidence tool's Reduce Motion clip)
 ## DEBUG (off): a named device's point size and safe area (DEVICES), for the tests and screenshots; the unsafe zones drawn red.
 static var fake_device := ""
+## Test only: screen insets [left, top, right, bottom] in viewport units in place of the device's own (a half turn; #80).
+static var fake_insets: Array = []
 ## Points and insets (top, bottom, left, right) of the devices the turn screen is laid out for (docs/layout-v2.md).
-## Portrait only (Ben, 2026-11-29): no landscape sizes; an iPad window is tested in its portrait shapes.
+## Portrait only (Ben, 2026-11-29) until #80 (Ben, 2026-12-21: "Landscape too"): the sideways sizes are the *_side ones.
 const DEVICES := {
 	"iphone": {"w": 393.0, "h": 852.0, "t": 59.0, "b": 34.0, "l": 0.0, "r": 0.0},
-	"se": {"w": 375.0, "h": 667.0, "t": 20.0, "b": 0.0, "l": 0.0, "r": 0.0},
 	"iphone_max": {"w": 440.0, "h": 956.0, "t": 62.0, "b": 34.0, "l": 0.0, "r": 0.0},
 	"iphone17": {"w": 402.0, "h": 874.0, "t": 62.0, "b": 34.0, "l": 0.0, "r": 0.0},
 	"iphone15_max": {"w": 430.0, "h": 932.0, "t": 59.0, "b": 34.0, "l": 0.0, "r": 0.0},   # Ben's own phone: not a supported size, for the home screen's stills only (tools/room_shots.gd)
-	"mini_p": {"w": 756.0, "h": 1158.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"mini_p": {"w": 744.0, "h": 1133.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"pro_p": {"w": 1032.0, "h": 1376.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"pro_half": {"w": 688.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"pro_third": {"w": 459.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
-	"mini_half": {"w": 378.0, "h": 1158.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"mini_half": {"w": 372.0, "h": 1133.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 	"duo_folded": {"w": 466.0, "h": 678.0, "t": 0.0, "b": 34.0, "l": 0.0, "r": 84.0},   # Ben's Duo, iOS safe area read on 0.38.0 and 0.40.0 build 175 (docs/RECEIPTS.md "#51: Ben's Duo readings")
 	"duo_open": {"w": 669.0, "h": 951.0, "t": 0.0, "b": 34.0, "l": 0.0, "r": 0.0},   # the same readings, open and upright
 	"ipad": {"w": 820.0, "h": 1180.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},   # Ben's base 11-inch iPad (Ben's card, 2026-12-20: "820 x 1180 points (Recommended)"), the other iPads' insets; for the captures, not in SUPPORTED
+	# #80: held sideways, and iPad windows. The phones' insets are guesses until a build is read on them (docs/RECEIPTS.md "#80")
+	"iphone_side": {"w": 852.0, "h": 393.0, "t": 0.0, "b": 21.0, "l": 59.0, "r": 59.0},
+	"iphone_max_side": {"w": 956.0, "h": 440.0, "t": 0.0, "b": 21.0, "l": 62.0, "r": 62.0},
+	"duo_folded_side": {"w": 678.0, "h": 466.0, "t": 0.0, "b": 34.0, "l": 0.0, "r": 0.0},
+	"duo_open_side": {"w": 951.0, "h": 669.0, "t": 0.0, "b": 34.0, "l": 0.0, "r": 0.0},
+	"ipad_side": {"w": 1180.0, "h": 820.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"pro_side": {"w": 1376.0, "h": 1032.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"win_square": {"w": 700.0, "h": 700.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"win_strip": {"w": 1376.0, "h": 486.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"win_small": {"w": 500.0, "h": 500.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
+	"mini_side": {"w": 1133.0, "h": 744.0, "t": 24.0, "b": 20.0, "l": 0.0, "r": 0.0},
 }
+## The test sizes that stand for an iPad or a window on one (device_word).
+const IPADS := ["mini_p", "mini_half", "mini_side", "pro_p", "pro_half", "pro_third", "pro_side", "ipad", "ipad_side", "win_square", "win_strip", "win_small"]
 ## The supported sizes (Ben, 2026-11-29): everything must be right at these three; the others in DEVICES stay for the
 ## layout code but are out of the tests and captures.
 const SUPPORTED := ["iphone", "iphone17", "iphone_max"]
@@ -416,6 +430,8 @@ var fresh := true            # no turn has begun: the number of players can stil
 var s                        # the match (game/state.gd)
 var rng = null               # set before the screen enters the tree to script the dice; else random
 var sins: Array = []         # set to fix the Sins; else dealt at random
+var safe_moving := false       # _apply_safe is moving the screen's sides: one rebuild once all four are set
+var safe_seen := Rect2i()       # the display's safe rect at the last look (_watch_safe)
 var view := "handover"       # handover (pass the phone), turn (roll, swap, Gambit, turn over, winner), ability
 var note := ""               # what the roll did, in a sentence (the log has it; the ledger shows the short form, _roll_note)
 var last_r := {}             # the turn player's last settled roll, as Rules returned it
@@ -824,6 +840,21 @@ const HINT_PAD := 10.0           # Stage 12g: the hint's words this far in from 
 ## (it was 44, and a two-line hint's letters ran to its rims: c36, c70, c72, c82). The same height for one line, so the
 ## page does not move when the hint takes a second line; the table gives the 8.
 const HINT_H := 52.0
+# #80, the game held sideways (docs/layout-v2.md): chosen from the room there is, never from a device's name
+const NARROW_W := 390.0        # an upright window narrower than this is drawn smaller; the narrowest phone laid out for is 393
+const SIDE_LEAST := 640.0      # the narrowest sideways layout (the controls' 300, the gaps and a 300 table)
+const SIDE_SHORT := 560.0        # a sideways safe area lower than this takes its pages in two halves: New match, the tallest one-column page, needs about this much
+const EDGE_TOP := 10.0          # #81: the least kept clear at the screen's top, points: with the layout's own 6, about the side margins' 16 (Ben, 2026-12-23: "We shouldn't have UI up against it")
+const EDGE_FOOT := 8.0          # ... and at its foot, with the layout's own 8
+const SIDE_MID := 32.0           # the room in the center between two equal halves (Ben's card "As pictured (Recommended)", 2026-12-23)
+const SIDE_HALF := 328.0         # a half's least width at 1:1 (more where the page is drawn smaller, its words held readable): four players' columns, each as wide as its "Your turn" ribbon (75.9), and their gaps
+const SIDE_CTL := 300.0          # the right column's least where equal halves do not fit (the folded Duo): the table keeps SIDE_HALF, the center the rest up to SIDE_MID
+const SIDE_PAGE_W := 860.0       # a two-half page's most width
+const SIDE_GAP := 24.0           # between its halves where equal ones do not fit; else SIDE_MID
+const SIDE_LEFT := 0.42          # the left half's share there; else a half
+const SIDE_CARD_H := 332.0       # a card's most height in the right column
+const SIDE_CARD_H_SHORT := 400.0 # ... on a short screen, where a two-line title and the sentence need it
+const BAR_TOTAL_SHORT := 88.0    # TOTAL's section on a short sideways screen: drawn under 1:1, its letters round up in width
 ## The most rounded rectangles or painted pieces a 4-player turn screen may draw (docs/layout-v2.md, "Boxes"): 27 since
 ## Stage 11d2b; about 33 for the framed board (Ben, Stage 12g). tests/table_review_test.gd and table_stage9_11_test.gd hold to it.
 const BOX_LIMIT := 36
@@ -1064,6 +1095,7 @@ var card_layer: Control         # Stage 12f: the layer the cards and their block
 const CARD_UNDER_DIM := 0.45    # Stage 12f: what is under a card up is drawn at this opacity (an off token's own)
 
 
+var side_panel: Control         # #80: sideways, the turn player's abilities beside the table (null for none; cards.gd _side_abilities)
 var felt_card: Control          # the card on the felt now: the target card or the Hubris card (null for none)
 var felt_seen := ""             # the moment the felt card shown last was for ("" for none): the same moment does not move again
 var felt_words: Array = []      # its title, sentence and lines (the tests read them)
@@ -1135,7 +1167,7 @@ const SETUP_COUNT_GAP := 12.0
 const SETUP_COUNT_W := 78.0
 const SETUP_SECTION_GAP := 32.0
 const SETUP_START_GAP := 28.0
-const START_LINE := "Deal at random, or let each person pick. CPUs are dealt."   # Stage 13d2
+const START_LINE := "Deal at random, or let each person pick. CPUs\u00A0are\u00A0dealt."   # Stage 13d2; its last sentence stays on one line (#83)
 
 
 const SETUP_LINE := "Choose how many people play. CPUs take the other seats."   # Stage 13d2

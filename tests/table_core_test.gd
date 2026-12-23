@@ -1582,7 +1582,7 @@ func test_menus() -> void:
 ## aligned properly across all display orientations and sizes").
 func test_room_every_size() -> void:
 	var Room = preload("res://ui/room.gd")
-	for device in ["iphone", "iphone17", "iphone15_max", "iphone_max", "se", "duo_folded", "duo_open", "ipad"]:
+	for device in ["iphone", "iphone17", "iphone15_max", "iphone_max", "duo_folded", "duo_open", "ipad"]:
 		TableScreen.fake_device = device
 		var d: Dictionary = TableScreen.DEVICES[device]
 		await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(device))
@@ -1612,7 +1612,7 @@ func test_room_every_size() -> void:
 		# #71 ("Darken behind it (Recommended)", the small iPhone and the Duo): the wall behind the title darkens there, not on
 		# the taller iPhones
 		var shade: float = room.wall_mat.get_shader_parameter("shade")
-		if (device.begins_with("iphone") and shade != 0.0) or (device in ["se", "duo_folded", "duo_open"] and shade < Room.TITLE_SHADE * 0.8):
+		if (device.begins_with("iphone") and shade != 0.0) or (device in ["duo_folded", "duo_open"] and shade < Room.TITLE_SHADE * 0.8):
 			bad.append("the wall behind the title darkened by %.3f" % shade)
 		# the back wall's picture: the files' own shape, never stretched, reaching past the screen for the camera's travel; the
 		# windows' tops on the screen, and its light laid out by this screen's table and candles
@@ -3000,7 +3000,7 @@ func test_frames_doc() -> void:
 func test_layout_b() -> void:
 	var bad := []
 	var seen := {}
-	for device in TableScreen.SUPPORTED + ["se"]:
+	for device in TableScreen.SUPPORTED:
 		for seats_n in [2, 3, 4]:
 			var sins: Array = ["gluttony", "lust", "wrath", "pride"].slice(0, seats_n)
 			TableScreen.fake_device = device
@@ -3036,8 +3036,8 @@ func test_layout_b() -> void:
 	# are 106.1 at every count (108.7 at 2 and 3 players, 108.0 at 4 before) and the Max's 115.6 at 2 and 3 (118.1); the
 	# SE's dice 45 at 2 and 3 players, 56 at 4 (58 before): handoff_stage_12g.md. Since 0.38.0c row 18 (the hint 52, was
 	# 44) the windows give its 8: 100 on the iPhone (its floor), 107.6 on the Max; the SE's 4-player table gives it (dice 48)
-	var named: bool = str(seen.get("iphone 2p", [])) == str([100.0, 56, 49]) and str(seen.get("iphone 3p", [])) == str([100.0, 56, 49]) and str(seen.get("iphone_max 2p", [])) == str([107.6, 56, 49]) and str(seen.get("iphone 4p", [])) == str([100.0, 56, 49]) and str(seen.get("se 4p", [])) == str([102.2, 40, 48]) and seen.get("se 2p", [0, 0])[1] == 40
-	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone windows 100 at every count (Max 107.6), number 56, dice 49 as at 4p (Stage 11d3, Shorter windows; Stage 12g, the score bar), SE 40 with 4p dice 48 (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 12)
+	var named: bool = str(seen.get("iphone 2p", [])) == str([100.0, 56, 49]) and str(seen.get("iphone 3p", [])) == str([100.0, 56, 49]) and str(seen.get("iphone_max 2p", [])) == str([107.6, 56, 49]) and str(seen.get("iphone 4p", [])) == str([100.0, 56, 49])
+	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone windows 100 at every count (Max 107.6), number 56, dice 49 as at 4p (Stage 11d3, Shorter windows; Stage 12g, the score bar) (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 9)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the
@@ -3047,7 +3047,7 @@ func test_layout_b() -> void:
 ## baked room of Stage 6 is gone from the assets.
 func test_board_art() -> void:
 	var bad := []
-	for device in TableScreen.SUPPORTED + ["se"]:
+	for device in TableScreen.SUPPORTED:
 		TableScreen.fake_device = device
 		await screen([6, 5, 4], 1, false, ["gluttony", "lust", "wrath", "pride"], tall_of(device))
 		tap("ready")

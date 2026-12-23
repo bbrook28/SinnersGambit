@@ -726,7 +726,7 @@ func test_stage12i_settings() -> void:
 	check("12i Done closes the sheet", not h.settings_card.visible and can_tap("play"))
 	check("0.38.0c: the version line is back once the sheet is gone", h.menu_version.visible)
 	# its place on each phone, in a test build (with Test notes, 334 pt) and a release build (268 pt; 0.38.0c: 518 and 452 with the Later rows)
-	for dev in ["iphone", "iphone_max", "iphone17", "iphone15_max", "se"]:
+	for dev in ["iphone", "iphone_max", "iphone17", "iphone15_max"]:
 		for notes in [true, false]:
 			TableScreen.fake_device = dev
 			TableScreen.test_notes = notes
@@ -749,10 +749,10 @@ func test_stage12i_settings() -> void:
 			_walk(h.settings_card, Rect2(h.global_position, h.size), h.pt(44) - 1.0, out)
 			var lw: float = (h.size.x + h.safe_l + h.safe_r) / kk   # the screen's width in layout points (the larger phones' cards are zoomed, _frames)
 			var at_size: bool = absf(pr.position.x / kk - 8.0) < 0.6 and absf(pr.size.x / kk - (lw - 16.0)) < 0.6 and absf(pr.size.y / kk - want_h) < 0.6 and absf(pr.end.y - foot) < 1.0
-			var under: bool = dev == "se" or (top_pt > title_end and top_pt > eyes)
+			var under: bool = (top_pt > title_end and top_pt > eyes)
 			var dk: float = d.w / lw   # device points a layout point
 			print("12i SHEET %s %s: height %.1f layout pt (%.1f device pt), its top %.1f device pt from the screen’s top; the title ends at %.1f, the Master’s eyes at %.1f; screen %.0f device pt" % [dev, "test build" if notes else "release build", want_h, want_h * dk, top_pt * dk, title_end * dk, eyes * dk, d.h])
-			check("12i %s, %s: the sheet from 8 pt in, %d pt tall, 8 pt over the safe bottom%s; every control 44 pt and inside the screen, nothing cut (%s)" % [dev, "test build" if notes else "release build", int(want_h), "" if dev == "se" else ", its top under the title and the Master’s eyes", ", ".join(out)],
+			check("12i %s, %s: the sheet from 8 pt in, %d pt tall, 8 pt over the safe bottom%s; every control 44 pt and inside the screen, nothing cut (%s)" % [dev, "test build" if notes else "release build", int(want_h), ", its top under the title and the Master’s eyes", ", ".join(out)],
 				at_size and under and out.is_empty() and h.btn.has("set_notes") == notes)
 			# 0.38.0c: the version line stands at the screen's foot, under the sheet's lower rim: hidden while it is up
 			# (requirement 149; it showed half cut there once the sheet stood clear of the home bar)

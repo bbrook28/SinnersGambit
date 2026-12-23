@@ -157,7 +157,7 @@ func _seen(n: Node) -> Array:
 
 ## The pass page is up, for this player (1-based).
 func pass_to(n: int) -> bool:
-	return can_tap("ready") and shown().contains("Pass the phone to") and h.pass_name.text == "Player %d" % n
+	return can_tap("ready") and shown().contains("Pass the %s to" % h.device_word()) and h.pass_name.text == "Player %d" % n
 
 
 ## Everything a resumed match must have the same: the rules' state, the log, and the screen's match variables.

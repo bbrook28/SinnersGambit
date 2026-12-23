@@ -158,6 +158,7 @@ const PLAY_PT := 34.0      # "PLAY" under the dice
 const PLAY_FRAME := Rect2(106.5, 48.0, 180.0, 48.0)
 const MENU_GAP := 20.0     # between PLAY's frame, the links' row and the version line (#59; they touched before)
 const LINK_ROW_H := 44.0   # the links' tap row
+const PLAY_LABEL_H := 40.0 # PLAY's painted word, its slot's height drawn 1:1
 const VERSION_H := 22.0    # the version line
 const TAP_MIN := 44.0      # a tap area is this tall at least, in the phone's own points (layout's real)
 const LINK_PT := 13.0      # the three links' words
@@ -660,7 +661,7 @@ var fade_due := false            # ... asked for while the room was not running 
 ## screen, so its left edge is at (W - wide) / 2. real: one of the phone's own points, in these (over 1 where the picture is
 ## drawn small: the links' words and the tap areas then keep their size on the phone, #56, Ben's card "Held at 13 pt
 ## (Recommended)"). Returns {slots, anchors, motion, table_y, mid, left, version}; version: there is room for the version
-## line, the home bar's strip (#57, Ben's card "Hide it there (Recommended)").
+## line: upright, over the home bar's strip (#57, Ben's card "Hide it there (Recommended)"; #84, "Hide it sideways (Recommended)").
 ## A slot: name, rect, pivot, depth, blend, kind, src, room (false: UI), full (it fills the screen and carries overscan),
 ## turn (degrees at rest), zoom (a link's piece: how much larger than its rect it is drawn, about its center).
 static func layout(t := 59.0, b := 34.0, H := 852.0, wide := W, real := 1.0) -> Dictionary:
@@ -669,7 +670,9 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, wide := W, real := 1.0) -> 
 	var add := func(name: String, rect: Rect2, pivot: String, depth: float, blend: String, kind: String, src := "", room := true, full := false, turn := 0.0) -> void:
 		s.append({"name": name, "rect": rect, "pivot": pivot, "depth": depth, "blend": blend, "kind": kind, "src": src, "room": room, "full": full, "turn": turn, "zoom": 1.0})
 	var left := (W - wide) / 2.0
-	var ty := maxf(H - b - TABLE_DROP, t + TABLE_UNDER_TOP)   # the table's far edge
+	var play_k := maxf(1.0, TAP_MIN * real / PLAY_FRAME.size.y) if is_side(wide, H) else 1.0   # #80, sideways: PLAY held to a finger's height, growing down from its top
+	var held := PLAY_FRAME.size.y * (play_k - 1.0)   # ... the table stands higher by what it grows
+	var ty := maxf(H - b - TABLE_DROP - held, t + TABLE_UNDER_TOP)   # the table's far edge
 	add.call("back", Rect2(left, 0, wide, H), "center", 1.0, "opaque", "back", WALL_ART, true, true)
 	add.call("chandelier", Rect2(136.5, t + 50.0, 120, 36), "top center", 0.8, "mix", "empty")
 	a["chandelier hang"] = Vector2(196.5, t + 50.0)
@@ -684,10 +687,15 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, wide := W, real := 1.0) -> 
 	# the menu's column (#59): PLAY's frame from the table's far edge, then the links' row and the version line, MENU_GAP apart
 	var play_y := ty + PLAY_FRAME.position.y
 	var link_y := play_y + PLAY_FRAME.size.y + MENU_GAP
+	var grow := PLAY_FRAME.size.y * (play_k - 1.0)
+	play_y += grow / 2.0
+	link_y += grow
 	var ver_y := link_y + LINK_ROW_H + MENU_GAP
-	add.call("ui_play_label", Rect2(86.5, play_y + 4.0, 220, 40), "center", 0.0, "mix", "lettering", ART + "ui_play_label.png")
-	var edges: Array = LINK_EDGES
-	var mids: Array = LINK_MID
+	add.call("ui_play_label", Rect2(W / 2.0 - 110.0 * play_k, play_y + 24.0 - 20.0 * play_k, 220.0 * play_k, PLAY_LABEL_H * play_k), "center", 0.0, "mix", "lettering", ART + "ui_play_label.png")
+	# #80, sideways: drawn small on a wide screen, the links spread by as much as their words are held larger
+	var sp: float = clampf(real, 1.0, maxf(1.0, (wide - 32.0) / (LINK_EDGES[3] - LINK_EDGES[0]))) if is_side(wide, H) else 1.0
+	var edges: Array = LINK_EDGES.map(func(e): return W / 2.0 + (e - W / 2.0) * sp)
+	var mids: Array = LINK_MID.map(func(e): return W / 2.0 + (e - W / 2.0) * sp)
 	add.call("table_light", Rect2(left, ty, wide, H - ty), "top center", 0.0, "add", "table_light", "", true, true)
 	for side in CANDLES:
 		var c: Array = CANDLES[side]
@@ -718,7 +726,8 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, wide := W, real := 1.0) -> 
 	# (a tap area too low for TAP_MIN of the phone's points grows about its middle, into the gaps beside it)
 	var play_h := maxf(PLAY_FRAME.size.y, TAP_MIN * real)
 	var link_h := maxf(LINK_ROW_H, TAP_MIN * real)
-	add.call("ui_play", Rect2(PLAY_FRAME.position.x, play_y + (PLAY_FRAME.size.y - play_h) / 2.0, PLAY_FRAME.size.x, play_h), "center", 0.0, "mix", "ui", "", false)
+	var play_w := PLAY_FRAME.size.x * play_k
+	add.call("ui_play", Rect2(W / 2.0 - play_w / 2.0, play_y + (PLAY_FRAME.size.y - play_h) / 2.0, play_w, play_h), "center", 0.0, "mix", "ui", "", false)
 	for i in mids.size():
 		add.call(LINKS[i], Rect2(edges[i], link_y + (LINK_ROW_H - link_h) / 2.0, edges[i + 1] - edges[i], link_h), "center", 0.0, "mix", "ui", "", false)
 		a["link %d" % i] = Vector2(mids[i], link_y + LINK_ROW_H / 2.0)
@@ -731,7 +740,18 @@ static func layout(t := 59.0, b := 34.0, H := 852.0, wide := W, real := 1.0) -> 
 	var dip := ms / 2.0 * sin(deg_to_rad(SWAY))
 	var up := RISE + ms * BREATH + dip
 	var motion := Rect2(mx - lean, mt - up, ms + 2.0 * lean, ms + up + dip)
-	return {"slots": s, "anchors": a, "motion": motion, "table_y": ty, "mid": H / 2.0, "left": left, "version": b > 0.0}
+	return {"slots": s, "anchors": a, "motion": motion, "table_y": ty, "mid": H / 2.0, "left": left, "version": has_version(b, wide, H)}
+
+
+## Is there a version line: upright, on a screen with a home bar's strip under it (layout's version).
+static func has_version(bottom: float, wide: float, tall: float) -> bool:
+	return bottom > 0.0 and not is_side(wide, tall)
+
+
+## Wider than tall, by more than rounding: a square iPad window comes as 1920 x 1919.99992 from the screen, which adds its
+## insets back up, and as 1920 x 1920 from the room (#84). A square is upright, as the table's (turn_board.gd's land).
+static func is_side(wide: float, tall: float) -> bool:
+	return wide > tall * 1.001
 
 
 ## Where the back wall's picture lies on a layout: as wide as the screen with WALL_PAD past it (in its own points), its
@@ -752,8 +772,21 @@ static func title_shade(title_y: float, at: Dictionary) -> float:
 ## caller's units. The scale is the screen's width over W, or less where the safe height is too short for the picture from
 ## the title to its last line. Returns layout()'s table with k, the caller's units a point.
 static func layout_for(full: Vector2, top: float, bottom: float, pt: float) -> Dictionary:
-	var tall := TABLE_UNDER_TOP + PLAY_FRAME.end.y + MENU_GAP + LINK_ROW_H + (MENU_GAP + VERSION_H if bottom > 0.0 else LAST_GAP)
+	var tall := TABLE_UNDER_TOP + PLAY_FRAME.end.y + MENU_GAP + LINK_ROW_H + (MENU_GAP + VERSION_H if has_version(bottom, full.x, full.y) else LAST_GAP)
 	var kk := minf(full.x / W, (full.y - top - bottom) / tall)
+	if is_side(full.x, full.y):
+		# #80, sideways: what is held to a finger's height in the phone's own points as the rest shrinks is counted at that
+		# size: PLAY, then the links' tap areas, whose lower half reaches past their row and the gap under it (#84)
+		var rest := tall
+		var held := 0.0
+		if PLAY_FRAME.size.y * kk < TAP_MIN * pt:
+			rest -= PLAY_FRAME.size.y
+			held += TAP_MIN * pt
+			kk = minf(full.x / W, (full.y - top - bottom - held) / rest)
+		if (LINK_ROW_H / 2.0 + LAST_GAP) * kk < TAP_MIN / 2.0 * pt:
+			rest -= LINK_ROW_H / 2.0 + LAST_GAP
+			held += TAP_MIN / 2.0 * pt
+			kk = minf(full.x / W, (full.y - top - bottom - held) / rest)
 	var tbl := layout(top / kk, bottom / kk, full.y / kk, full.x / kk, pt / kk)
 	tbl["k"] = kk
 	return tbl
@@ -1042,8 +1075,10 @@ func _build() -> void:
 					frame.size = fr.size
 				var pic := _picture(look, tex)
 				pic.name = "picture"
-				pic.position = -Vector2.ONE * LETTER_BLEED
-				pic.size = sl.rect.size + Vector2.ONE * LETTER_BLEED * 2.0
+				# #80: PLAY drawn larger than its slot's own size takes its see-through margin with it, or the word is stretched
+				var bleed: float = LETTER_BLEED * (sl.rect.size.y / PLAY_LABEL_H if sl.name == "ui_play_label" else 1.0)
+				pic.position = -Vector2.ONE * bleed
+				pic.size = sl.rect.size + Vector2.ONE * bleed * 2.0
 				var lm := _mat(LETTER_SHADER)
 				lm.set_shader_parameter("mask", mask)
 				lm.set_shader_parameter("size_pt", pic.size)

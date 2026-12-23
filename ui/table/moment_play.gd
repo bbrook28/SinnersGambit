@@ -318,16 +318,19 @@ func _awaken_card(fade: bool) -> void:
 	pt_on = true   # sizes in layout points, as the page it lies on: this runs after the page is drawn, or from a tween
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(moment_layer, holder, Rect2(lay.table.position.x, lay.table.position.y, lay.table.size.x, lay.table.size.y))
+	var at := Rect2(lay.bar.position.x, lay.bar.end.y + 8.0, lay.bar.size.x, (lay.h - 8.0 if lay.side_short else lay.hint.position.y - 8.0) - lay.bar.end.y - 8.0) if lay.land else (lay.table as Rect2)
+	_put(moment_layer, holder, at)
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
 	pc.set_meta("awaken_card", true)
+	if side_panel != null and is_instance_valid(side_panel):
+		side_panel.visible = false   # #80: the card says the same words, in its place
 	holder.add_child(pc)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# the folded Duo's cards meet the table's edges
-	var wide: float = lay.table.size.x if lay.get("short_wide", false) else minf(AWAKEN_MOST_W, lay.table.size.x - 12.0)
+	var wide: float = lay.table.size.x if lay.get("short_wide", false) else minf(AWAKEN_MOST_W, at.size.x if lay.land else at.size.x - 12.0)
 	v.custom_minimum_size = Vector2((wide - 2.0 * Kit.PANEL_PAD.x) * pt_k, 0)
 	v.add_theme_constant_override("separation", px(4))
 	pc.add_child(v)

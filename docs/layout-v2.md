@@ -86,12 +86,21 @@ Every size on this page is in layout points. The game reads the screen's size in
 Every resize (a fold or unfold, a rotation, an iPad window changing size) reads the size and the safe area again and draws the turn screen at the new size. The match is not touched by a resize.
 
 ## Zones, portrait
-Page: 16 pt sides; 6 pt below the top safe area, 8 pt above the bottom one; 8 pt between zones. Top to bottom: top bar 44, seat row, table, hint 44 (two lines of 16), tokens 56 (52 tight), bottom button 52 (48 tight). The seat row is the window zone (as tall as this player count's windows, at most 150, or 118 tight) plus plate 22, rival dice 24 (one row), strip 44, with 4 pt between them (102 in all under the windows, 108 since Stage 12g's seat panels, the table giving the 6; Stage 11g, Ben's card after 11f, "A (Rec.)": until then the rival dice held two rows, 51, and 129 in all). The windows are sized as they were with 129 under them (`SEAT_UNDER_WIN`), so the 27 the one row frees goes to the table on every screen and player count. The table takes what is left, up to 360; on a screen taller than that needs, the spare height sits between the table and the hint, so the controls stay at the bottom.
+Page: 16 pt sides; 6 pt below the top safe area, 8 pt above the bottom one; 8 pt between zones. The safe area is at least 10 pt in from the screen's top and 8 from its foot, upright and sideways, whatever the device reports (`EDGE_TOP`, `EDGE_FOOT`, `_apply_safe`; #83, Ben, 2026-12-23: "We shouldn't have UI up against it", cards "Enough room (Recommended)" and "Yes, upright too (Recommended)"): of the upright sizes this moves the Duo, folded and open, at the top. Top to bottom: top bar 44, seat row, table, hint 44 (two lines of 16), tokens 56 (52 tight), bottom button 52 (48 tight). The seat row is the window zone (as tall as this player count's windows, at most 150, or 118 tight) plus plate 22, rival dice 24 (one row), strip 44, with 4 pt between them (102 in all under the windows, 108 since Stage 12g's seat panels, the table giving the 6; Stage 11g, Ben's card after 11f, "A (Rec.)": until then the rival dice held two rows, 51, and 129 in all). The windows are sized as they were with 129 under them (`SEAT_UNDER_WIN`), so the 27 the one row frees goes to the table on every screen and player count. The table takes what is left, up to 360; on a screen taller than that needs, the spare height sits between the table and the hint, so the controls stay at the bottom.
 
 The top bar, the seat row and the table use the whole width. The controls (hint, tokens, bottom button) are at most 430 wide and centered.
 
-## Portrait only
-Portrait only (Ben, 2026-11-29). The game is locked to portrait, so no landscape size is laid out, captured or tested; an iPad is tested in portrait and in its portrait-shaped split windows (half and third). The code still has the landscape arrangement (controls in a column on the right) for a screen wider than tall; nothing reaches it on a device.
+## Sideways
+Since #80 (Ben, 2026-12-21: "Landscape too"; his cards of 2026-12-23) the game turns with the device: iPhones, the Duo folded and open, and iPads with their windows. A screen wider than tall takes this arrangement when it is at least 640 layout points wide (`SIDE_LEAST`: the table and the controls side by side); a small, nearly square iPad window keeps the upright one. An upright window under 390 points wide is drawn smaller (`NARROW_W`).
+
+- The match: two equal halves with 32 points between them (`SIDE_MID`; #83, Ben's card "As pictured (Recommended)", 2026-12-23): the windows and the table on the left, the top bar, the hint, the tokens and the bottom button on the right. A half holds four players from 328 points (`SIDE_HALF`, more where the page is drawn under 1:1). Where two such halves do not fit (the folded Duo, the SE; `lay.side_even` is false) the table keeps that width, the right column is at least 300 (`SIDE_CTL`) and the center gets what is left, 8 to 32, anything past that going to the right column: 25 layout points on the folded Duo, about 27 between the drawn edges ("About 27, as pictured (Recommended)"). Between the top bar and the hint, that column shows the current player's abilities ("Current player's abilities (Recommended)"); a card takes their place. A token is never narrower than its words.
+- A low screen (`side_short`: a safe area under 560 layout points, the iPhones and the folded Duo) shows its pages in two halves ("Build this look (Recommended)"): New match, the Sin pick, a Sin card, the win page, the pass page and the player card. The picture is on the left and the words and buttons on the right, of at most 860 points: equal halves with 32 between them where the match has them, else 42% on the left and 24 between (`_side_left`, `_side_gap`).
+- A card's title too long for the column goes on two lines ("Title on two lines (Recommended)"); Hubris's Roll goes above Cancel where the two do not fit side by side ("Build both (Recommended)").
+- The main menu: PLAY keeps its place, 48 below the table's far edge ("48 pt, as pictured (Recommended)"); where the menu is drawn small, PLAY's button is never under 44 of the phone's own points high, the links are spread, and there is no version line (Ben's cards, #84: "Hide it sideways (Recommended)", "Hide it there too (Recommended)").
+- Sideways, the abilities beside the table are not drawn while a practice lesson card lies over any of them ("Hide the panel (Recommended)", #84).
+- Short sideways screens (the iPhones, the folded Duo): a line in the pass page's news box has the same room on both sides ("Even it out (Recommended)", #84).
+- Turning: the insets are set first and the page is built once for the new shape; a half turn is caught by the display's safe area changing. tests/rotate_test.gd turns it while the dice roll, with a card up, in a name and in the practice, and measures the halves, the center and the edge room.
+- tests/fit_*_test.gd hold every supported size, both ways round, to the fit check's rules. The sideways sizes are the `*_side` and `win_*` entries of `TableScreen.DEVICES`; the phones' sideways insets are guesses until read on a device.
 
 ## Seats
 Equal columns, 8 pt apart, across the board. Each window is as wide as its column allows, capped by the window zone's height (shape 0.78, the art's), centered and standing on the plate line; so windows grow at 2 and 3 players; the window zone is as tall as the windows, so at 4 players on a phone the zone is 108 and the table takes the rest. At 2 and 3 players the windows are shorter than their columns allow, so the table is as tall as the 4-player board needs (Zones, portrait; Stage 11d3). The plate, the rival dice and the strip are as wide as the window plus 40, at most the column.
@@ -162,13 +171,13 @@ Every page is one column at most 430 points wide, centered, from 6 points under 
 - Free height, set per page (`TableScreen.CENTERED`; Stage 7f, Ben's card 1, "Pass + secret pick"; the secret pick was removed in Stage 11d1): on the pass page the height the page does not use is shared above and below its words and picture, so they sit centered, the candlelight following them. Setup stays top-aligned: what it does not use sits between its block and its buttons (centered, its players block came away from its title). The gaps are the same on the iPhone, the iPhone 17 and the iPhone Max (all three lay out at about 393 by 853 points).
 - Win screen: the pass page's layout (Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c; designs `build/main_screen/stage10c/mockups/<device>/win.png` and `draw.png`). The winner's window, lit: a 2-point edge in their seat color with its glow (`WIN_EDGE_PT`), lighting up from 0.45 of its light over 0.3 s as the page comes in; "Player n wins" (gold leaf, 40); their points and the rule in one line ("1040 points. The highest score of 1000 or more wins."); then THE MATCH: a label row (THE MATCH, BEST, TOOK, LOST, FALLS; Cinzel Bold 13, gold ink) and a row a player, highest first: "Pn · SIN" in the seat's color and their points (Cinzel Bold 16, bone), then best roll, points taken from others ("+260", "0" when none: Stage 10d3), points lost to others ("−60" in danger red, "0" plain) and falls into Purgatory (Garamond 18), each number column as wide as its widest word, right-aligned; the rows take the Notice motion (0.22 s fade, 0.04 s apart). The numbers are read from the match log (`MatchLog.stats`: a roll's entry gives best and falls, the other players' losses in a move's bracket give taken and lost), so the save file keeps its shape. Under it one line: "Most taken from others: Player 2. Most falls: Player 3." (each part only when someone has more than 0; a tie names them all). A draw (Stage 10b: shared, no winner): in place of the window, the Master (the Purgatory cut, `_MasterRise`) in a band as tall as the window would be, with the tied players' windows placed evenly (2-point edges in their colors; Stage 10d2 3b, Ben's card "Balance them (Rec.)": two tied, one at each side of him on the band's foot; three, a row under him, one under his middle and one each side, 16 points apart, with 8 points over the row (`DRAW_ROW_GAP_PT`), at most 62 wide and 0.3 of the band tall, and he stands over the row at the height left; four, two on each side, stacked upward from the band's foot); he comes up out of the dark with his breath of smoke and embers, laughs once as in Purgatory and stays up, his eye sockets lit (Reduce Motion: he fades in, the eyes glow, nothing moves; still and headless: up, eyes lit); then "Draw", "Player 1 and Player 2 share 1040 points.", the rule "A tie for the highest score of 1000 or more is a draw." and the same summary. Then Match log, Change Sins (it opens the Sin pick; 0.38.0e item 14, Ben's card "'Change Sins' + no Restart there (Recommended)") and Menu in a row (all three at 13 where any word would come within 6 points of its pill's rim at 16, as "Match log" did; Stage 7e, audit 3.4) and Rematch (the gold frame, the one control to press: a new match with the same players and Sins; Stage 10b4, quick win 8). Menu opens the game's Menu without Restart match (Rematch is on the page; mid-match the Menu keeps Restart match, red, with its confirm). No round, pot or Armed.
 - Sin card: one card, with the same words, for the Sin pick and a tapped window: the window art in its arch, the name, then each ability's name (Cinzel Bold 16) over one Garamond line: what it costs and when (Free.; Costs n. Opens when you reach 350 points., and for Strike, Aura, Superiority and Bite: Free in the final round, or when you trail the leader by 150 or less.), then the card's own words. A tapped window shows it with Close.
-- Setup, option B (Stage 11d2; Ben's card "Setup screen: B"; mock `build/main_screen/stage11c/mockups/setup_*.png`, `src/mock.html` "setup_B"): New match and one line on what to do; then at the top PEOPLE and the four counts, 1 to 4 (78 wide, each centered in a quarter of the column; the chosen count on the lit pewter pill in a bone rim), and NAMES (OPTIONAL) with one row a seat, 44 tall and 12 apart: a person's name field, or a CPU's seat as plain words, "Player 3 · CPU", warm muted, no pill; the free height under them; then at the bottom, in reach of the thumb, "Deal at random, or let each person pick. CPUs are dealt." centered, 28 over Deal them out and Pick Sins (gold), and How to play and Main menu side by side, 12 apart (`SETUP_*`). With a finished match's log, Last match is a full-width row above that sentence (not in the mock). Where one name a row would not fit the page (worked out from the rows' own heights, `_setup_h`; on the SE at 3 or 4 players with Last match, none of the supported phones), the names go two a row, 8 apart, as before (`names_cols`; a question for Ben in `build/main_screen/handoff_stage_11d2.md`). Since Stage 13d2 (option A; Ben's card after 13d, "A: People 1-4 (Recommended)") the table always has 4 seats: the counts are of people, who take the first seats, CPUs the rest; the line under the title is "Choose how many people play. CPUs take the other seats."; setup opens at 1 person in the game (`people_default`, set by `ui/main.gd`). Until Stage 13d2 the counts were PLAYERS 2, 3 or 4 (88 wide, in thirds). Until Stage 11d2 the count row had PLAYERS beside it, Deal and Pick came before the names (two a row, 8 apart) and How to play and Main menu were full-width rows. How to play opens the rules as their own page (`rules_page`: one page at a time, Next and Done), not on setup's card (Stage 7e, audit 9.6: this line said "on the same card").
+- Setup, option B (Stage 11d2; Ben's card "Setup screen: B"; mock `build/main_screen/stage11c/mockups/setup_*.png`, `src/mock.html` "setup_B"): New match and one line on what to do; then at the top PEOPLE and the four counts, 1 to 4 (78 wide, the free width shared between them, so 1 starts at PEOPLE's left edge and 4 ends at the column's right edge: #83, until then each was centered in a quarter of the column; the chosen count on the lit pewter pill in a bone rim), and NAMES (OPTIONAL) with one row a seat, 44 tall and 12 apart: a person's name field, or a CPU's seat as plain words, "Player 3 · CPU", warm muted, no pill; the free height under them; then at the bottom, in reach of the thumb, "Deal at random, or let each person pick. CPUs are dealt." centered (its last sentence never breaks: #83), 28 over Deal them out and Pick Sins (gold), and How to play and Main menu side by side, 12 apart (`SETUP_*`). With a finished match's log, Last match is a full-width row above that sentence (not in the mock). Where one name a row would not fit the page (worked out from the rows' own heights, `_setup_h`; on the SE at 3 or 4 players with Last match, none of the supported phones), the names go two a row, 8 apart, as before (`names_cols`; a question for Ben in `build/main_screen/handoff_stage_11d2.md`). Since Stage 13d2 (option A; Ben's card after 13d, "A: People 1-4 (Recommended)") the table always has 4 seats: the counts are of people, who take the first seats, CPUs the rest; the line under the title is "Choose how many people play. CPUs take the other seats."; setup opens at 1 person in the game (`people_default`, set by `ui/main.gd`). Until Stage 13d2 the counts were PLAYERS 2, 3 or 4 (88 wide, in thirds). Until Stage 11d2 the count row had PLAYERS beside it, Deal and Pick came before the names (two a row, 8 apart) and How to play and Main menu were full-width rows. How to play opens the rules as their own page (`rules_page`: one page at a time, Next and Done), not on setup's card (Stage 7e, audit 9.6: this line said "on the same card").
 - Sin pick (picker v2, 2026-12-03; Stage 7e, audit 9.6: this line described the seven windows in two rows of before): one Sin at a time in the room (a second `Room`, `pick_room`, its lettering and dice hidden), its living window (`ui/sin_live.gd`; Wrath a puppet), swipe or the arrows (bone) to the next, the dots under it, the Sin's name in gold leaf and its two short power lines (`TableScreen.pick_short`), TAKEN BY Pn on a taken Sin (on the pewter pill, dimmed), Take on the gold frame, Back and Close pewter; RULES (bone) opens the Sin's rules sheet on the painted panel. Reduce Motion: the next Sin shows with no slide, and the window holds its still.
 - Seat card (Stage 10d, Ben's card "Seat card on a portrait (Rec.)"): a tap on a window with nothing armed on the turn screen puts the kit's pewter panel over the table, standing on the table's foot and as tall as its words: the window (64), the name engraved in the seat color at 24, "Gluttony · 610 points · 3 dice" (warm muted), then LAST ROLL (a 13 label in gold ink) with every die of their last roll and a lent die waiting for them, as their row draws them at 24, wrapping (Stage 11g: the row shows at most what fits, then "+N"), then NOW (a 13 label in gold ink) with the seat's state in sentences (In Purgatory, Slowed with whose Aura, Superiority armed, a die lent or held, Spark used this round) and SINCE THEIR LAST TURN with what happened to that player, in the third person (Stage 10d2, Ben's card "Third person on the seat card (Rec.)": "Player 1 struck them: -50.", "Their die came back from Player 3."; the pass page says the same to the player in the second person); a section with nothing in it is left out. Sin card (pewter) opens the Sin's card; Close (gold) goes back to the table.
 - Ledger card (Stage 10d, Ben's card "Ledger card on TOTAL (Rec.)"): the same panel: THIS TURN, From, the roll with its faces and amount and under it how each die scored ("The 4 scores 40, the 5 scores 50; the 1 scores nothing.", the same faces together) with the roll's notes as sentences, each later change with what it was ("You roll it from your next turn.", an ability's result line), the rule and TOTAL, then Close (gold). Rows Garamond 20, notes 16 warm muted, TOTAL Cinzel Bold 16 in gold label ink and the total Cinzel Bold 24 in warm bone (as Stage 8g's ledger column had them). Since Stage 11g (Ben's card after 11e, "Fit to its rows (Rec.)"; it replaces 10d2's "Ledger card stays in the felt (Rec.)", under which the panel was never taller than the table and its rows scrolled after a roll and a die bought on every iPhone): the panel stands on the table's foot, as wide as the table, and grows upward as tall as every row, TOTAL and Close need, up to the page's top margin (6 under the safe area's top, `LEDGER_TOP_PT`), over the seat row where it must; only rows that would pass that scroll by drag inside it, and Close stays under them. `tests/stage11g_test.gd` (`test_ledger_fits`) checks TOTAL and Close wholly on screen with no scroll after a roll, a die bought and a Feast on the SE, the iPhone, the iPhone 17 and the Max. The cue (Ben's card "Add a fade cue (Rec.)", asked during 10d2): an edge of the rows with more beyond it fades the text out over 28 points (`LEDGER_FADE_PT`, a shader on the rows by their place on the screen), and a thin bar (3 points, `LEDGER_BAR_PT`, warm muted at 80%) in the panel's right margin, as long as the part in view is of the whole, shows only while they are dragged (a Quiet fade in, and out 0.3 s after the drag ends). The engine's own bar stays hidden: it would widen the card past the felt.
 - Match log: the title, one line on how to read it, the moves newest first in a scrolling list at 16, Copy log and Close.
 - Confirm, Menu and Test notes: a card (the kit's pewter panel) in the middle of the screen, its words at most 360 wide: the title at 20, the words at 16, the buttons (the confirm's go-on button on red wood). The Menu and the confirm sit over the dimmed screen; Test notes sits over the candlelight. The notes card draws `docs/what-to-test.md` by the shape of its lines (Stage 7c, Ben, 2026-12-06: "better formatting for the test notes. It's a big wall of text right now"; `TableScreen.notes_items`): the file's first line is the heading (gold Cinzel Bold 16); a line ending in ":" is a section label (gold Cinzel Bold 16 since Stage 7c step 4, more room above it); a line starting "- " is a bullet with a hanging indent and room between items, and a phrase of up to 28 characters before its first ": " is its lead, drawn on its own line in gold Cinzel Bold 13 above the sentence; every sentence is cream Garamond 16; the list scrolls. The file itself stays plain text, because it is also TestFlight's What to Test. With a match saved (Stage 10b3; Ben's cards, 2026-12-08), Play on the main menu first puts up the confirm card as a choice: Saved match, "A match is under way on this phone.", Continue match (gold) and New match (pewter); New match asks "Start a new match?" / "The saved one ends." with New match (red) and Back (pewter, back to the choice), and the save goes only on that New match.
-- Title (the home screen, 2026-11-30; Stage 7e, audit 9.6: this line described the old picture with a gold Play): the room, "you sit at the Master's table" (`ui/room.gd`): the back wall (#69 to #71: seven floor-to-ceiling Sin windows in a carved stone frame, as wide as the screen, their light barely wavering, still with Reduce Motion; on the small iPhone and the Duo the wall is darker right behind the title; the Sin pick has the same room behind it with a plain stone wall, no windows, Ben's card "No windows there"), the title as painted gold leaf, the Master, the candles, and PLAY and the three links (How to play, Last match, Settings) as painted lettering on the table, with tap areas over them; the version line in Garamond 13 under them. Since #59 (Ben's cards "Yes, remove them (Recommended)", "Remove the pool too", "Up to where the dice were (Recommended)", "Move everything up but ensure they have enough padding between them", "20 pt each (Recommended)"): no dice and no dice pool at rest or in the opening, on the home screen and the Sin pick (the dice appear only in the throw after Play); PLAY's gold frame starts 48 below the table's far edge (where the dice's middle was), then the links' row and the version line, 20 apart (`Room.PLAY_FRAME`, `MENU_GAP`), never past the safe bottom; the lettering fades in from 0.84 s and the opening ends at 1.11 s.
+- Title (the home screen, 2026-11-30; Stage 7e, audit 9.6: this line described the old picture with a gold Play): the room, "you sit at the Master's table" (`ui/room.gd`): the back wall (#69 to #71: seven floor-to-ceiling Sin windows in a carved stone frame, as wide as the screen, their light barely wavering, still with Reduce Motion; on the small iPhone and the Duo the wall is darker right behind the title; the Sin pick has the same room behind it with a plain stone wall, no windows, Ben's card "No windows there"), the title as painted gold leaf, the Master, the candles, and PLAY and the three links (How to play, Last match, Settings) as painted lettering on the table, with tap areas over them; the version line in Garamond 13 under them, upright only. Since #59 (Ben's cards "Yes, remove them (Recommended)", "Remove the pool too", "Up to where the dice were (Recommended)", "Move everything up but ensure they have enough padding between them", "20 pt each (Recommended)"): no dice and no dice pool at rest or in the opening, on the home screen and the Sin pick (the dice appear only in the throw after Play); PLAY's gold frame starts 48 below the table's far edge (where the dice's middle was), then the links' row and the version line, 20 apart (`Room.PLAY_FRAME`, `MENU_GAP`), never past the safe bottom; the lettering fades in from 0.84 s and the opening ends at 1.11 s.
 - Secret pick (Entangling Allure): removed in Stage 11d1 with Allure (Charm, which replaced it, is a plain target ability on the turn screen), and with it the PICKED frame rule (the kit's thin rim in bone around the chosen die).
 
 ### Phase B review
@@ -262,6 +271,8 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | P4 | 295.9, 117, 78 x 100 | 295.8, 223, 78.3 x 22 | 295.8, 247, 78.3 x 24 | 292.8, 281, 84.3 x 44 |
 
 ### iPhone SE, 375 x 667 (`se`)
+
+Dropped in #83 (Ben's card "Drop it (Recommended)", 2026-12-23): the SE is no longer designed for, tested or pictured, upright or sideways. The game still runs on it; these numbers and every SE figure on this page are history.
 
 Insets used: 20 top, 0 bottom, 0 left, 0 right (points). Scale: 1.000 real points a layout point, so the layout is 375 x 667 points; portrait.
 
@@ -480,78 +491,78 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | P3 | 203.6, 118.6, 78 x 100 | 203.5, 224.6, 78.3 x 22 | 203.5, 248.6, 78.3 x 24 | 200.5, 282.6, 84.3 x 44 |
 | P4 | 295.9, 118.6, 78 x 100 | 295.8, 224.6, 78.3 x 22 | 295.8, 248.6, 78.3 x 24 | 292.8, 282.6, 84.3 x 44 |
 
-### iPad mini, portrait, 756 x 1158 (`mini_p`)
+### iPad mini, portrait, 744 x 1133 (`mini_p`)
 
-Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.359 real points a layout point, so the layout is 556.2 x 852 points (insets 17.7, 14.7, 0, 0); portrait.
+Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.330 real points a layout point, so the layout is 559.5 x 852 points (insets 18, 15, 0, 0)
 
-2 players: window zone 135.6 tall; the table roomy (score 56, die 72).
-
-| Zone | x, y, w x h |
-|---|---|
-| top bar | 16, 23.7, 524.3 x 44 |
-| seat row | 16, 75.7, 524.3 x 243.6 |
-| table | 16, 327.2, 524.3 x 318 |
-| hint | 63.2, 653.3, 430 x 52 |
-| tokens | 63.2, 713.3, 430 x 56 |
-| bottom button | 63.2, 777.3, 430 x 52 |
-| table: score bar | 37, 348.2, 482.3 x 90 |
-| table: bar, POT | 37, 348.2, 80 x 90 |
-| table: bar, THIS TURN (number) | 117, 372.2, 322.3 x 60 |
-| table: bar, TOTAL | 439.3, 348.2, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 459.2, 474.3 x 44 |
-| table: dice (die 72) | 58, 524.3, 440.3 x 72 |
-
-| Seat | window | plate | rival dice | strip |
-|---|---|---|---|---|
-| P1 | 92.2, 75.7, 105.8 x 135.6 | 75.2, 217.2, 139.8 x 22 | 75.2, 241.2, 139.8 x 24 | 72.2, 275.2, 145.8 x 44 |
-| P2 | 358.4, 75.7, 105.8 x 135.6 | 341.4, 217.2, 139.8 x 22 | 341.4, 241.2, 139.8 x 24 | 338.4, 275.2, 145.8 x 44 |
-
-3 players: window zone 135.6 tall; the table roomy (score 56, die 72).
+2 players: window zone 134.9 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
-| top bar | 16, 23.7, 524.3 x 44 |
-| seat row | 16, 75.7, 524.3 x 243.6 |
-| table | 16, 327.2, 524.3 x 318 |
-| hint | 63.2, 653.3, 430 x 52 |
-| tokens | 63.2, 713.3, 430 x 56 |
-| bottom button | 63.2, 777.3, 430 x 52 |
-| table: score bar | 37, 348.2, 482.3 x 90 |
-| table: bar, POT | 37, 348.2, 80 x 90 |
-| table: bar, THIS TURN (number) | 117, 372.2, 322.3 x 60 |
-| table: bar, TOTAL | 439.3, 348.2, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 459.2, 474.3 x 44 |
-| table: dice (die 72) | 58, 524.3, 440.3 x 72 |
+| top bar | 16, 24, 527.4 x 44 |
+| seat row | 16, 76, 527.4 x 242.9 |
+| table | 16, 326.9, 527.4 x 318 |
+| hint | 64.7, 653, 430 x 52 |
+| tokens | 64.7, 713, 430 x 56 |
+| bottom button | 64.7, 777, 430 x 52 |
+| table: score bar | 37, 347.9, 485.4 x 90 |
+| table: bar, POT | 37, 347.9, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 371.9, 325.4 x 60 |
+| table: bar, TOTAL | 442.4, 347.9, 80 x 90 |
+| table: band (card, PURGATORY) | 41, 458.9, 477.4 x 44 |
+| table: dice (die 72) | 58, 523.9, 443.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 47.8, 75.7, 105.8 x 135.6 | 30.8, 217.2, 139.8 x 22 | 30.8, 241.2, 139.8 x 24 | 27.8, 275.2, 145.8 x 44 |
-| P2 | 225.3, 75.7, 105.8 x 135.6 | 208.3, 217.2, 139.8 x 22 | 208.3, 241.2, 139.8 x 24 | 205.3, 275.2, 145.8 x 44 |
-| P3 | 402.7, 75.7, 105.8 x 135.6 | 385.7, 217.2, 139.8 x 22 | 385.7, 241.2, 139.8 x 24 | 382.7, 275.2, 145.8 x 44 |
+| P1 | 93.2, 76, 105.2 x 134.9 | 76.2, 216.9, 139.2 x 22 | 76.2, 240.9, 139.2 x 24 | 73.2, 274.9, 145.2 x 44 |
+| P2 | 360.9, 76, 105.2 x 134.9 | 343.9, 216.9, 139.2 x 22 | 343.9, 240.9, 139.2 x 24 | 340.9, 274.9, 145.2 x 44 |
 
-4 players: window zone 135.6 tall; the table roomy (score 56, die 72).
+3 players: window zone 134.9 tall; the table roomy (score 56, die 72).
 
 | Zone | x, y, w x h |
 |---|---|
-| top bar | 16, 23.7, 524.3 x 44 |
-| seat row | 16, 75.7, 524.3 x 243.6 |
-| table | 16, 327.2, 524.3 x 318 |
-| hint | 63.2, 653.3, 430 x 52 |
-| tokens | 63.2, 713.3, 430 x 56 |
-| bottom button | 63.2, 777.3, 430 x 52 |
-| table: score bar | 37, 348.2, 482.3 x 90 |
-| table: bar, POT | 37, 348.2, 80 x 90 |
-| table: bar, THIS TURN (number) | 117, 372.2, 322.3 x 60 |
-| table: bar, TOTAL | 439.3, 348.2, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 459.2, 474.3 x 44 |
-| table: dice (die 72) | 58, 524.3, 440.3 x 72 |
+| top bar | 16, 24, 527.4 x 44 |
+| seat row | 16, 76, 527.4 x 242.9 |
+| table | 16, 326.9, 527.4 x 318 |
+| hint | 64.7, 653, 430 x 52 |
+| tokens | 64.7, 713, 430 x 56 |
+| bottom button | 64.7, 777, 430 x 52 |
+| table: score bar | 37, 347.9, 485.4 x 90 |
+| table: bar, POT | 37, 347.9, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 371.9, 325.4 x 60 |
+| table: bar, TOTAL | 442.4, 347.9, 80 x 90 |
+| table: band (card, PURGATORY) | 41, 458.9, 477.4 x 44 |
+| table: dice (die 72) | 58, 523.9, 443.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 25.7, 75.7, 105.8 x 135.6 | 19, 217.2, 119.1 x 22 | 19, 241.2, 119.1 x 24 | 16, 275.2, 125.1 x 44 |
-| P2 | 158.7, 75.7, 105.8 x 135.6 | 152.1, 217.2, 119.1 x 22 | 152.1, 241.2, 119.1 x 24 | 149.1, 275.2, 125.1 x 44 |
-| P3 | 291.8, 75.7, 105.8 x 135.6 | 285.2, 217.2, 119.1 x 22 | 285.2, 241.2, 119.1 x 24 | 282.2, 275.2, 125.1 x 44 |
-| P4 | 424.9, 75.7, 105.8 x 135.6 | 418.2, 217.2, 119.1 x 22 | 418.2, 241.2, 119.1 x 24 | 415.2, 275.2, 125.1 x 44 |
+| P1 | 48.6, 76, 105.2 x 134.9 | 31.6, 216.9, 139.2 x 22 | 31.6, 240.9, 139.2 x 24 | 28.6, 274.9, 145.2 x 44 |
+| P2 | 227.1, 76, 105.2 x 134.9 | 210.1, 216.9, 139.2 x 22 | 210.1, 240.9, 139.2 x 24 | 207.1, 274.9, 145.2 x 44 |
+| P3 | 405.5, 76, 105.2 x 134.9 | 388.5, 216.9, 139.2 x 22 | 388.5, 240.9, 139.2 x 24 | 385.5, 274.9, 145.2 x 44 |
+
+4 players: window zone 134.9 tall; the table roomy (score 56, die 72).
+
+| Zone | x, y, w x h |
+|---|---|
+| top bar | 16, 24, 527.4 x 44 |
+| seat row | 16, 76, 527.4 x 242.9 |
+| table | 16, 326.9, 527.4 x 318 |
+| hint | 64.7, 653, 430 x 52 |
+| tokens | 64.7, 713, 430 x 56 |
+| bottom button | 64.7, 777, 430 x 52 |
+| table: score bar | 37, 347.9, 485.4 x 90 |
+| table: bar, POT | 37, 347.9, 80 x 90 |
+| table: bar, THIS TURN (number) | 117, 371.9, 325.4 x 60 |
+| table: bar, TOTAL | 442.4, 347.9, 80 x 90 |
+| table: band (card, PURGATORY) | 41, 458.9, 477.4 x 44 |
+| table: dice (die 72) | 58, 523.9, 443.3 x 72 |
+
+| Seat | window | plate | rival dice | strip |
+|---|---|---|---|---|
+| P1 | 26.3, 76, 105.2 x 134.9 | 19, 216.9, 119.8 x 22 | 19, 240.9, 119.8 x 24 | 16, 274.9, 125.8 x 44 |
+| P2 | 160.2, 76, 105.2 x 134.9 | 152.8, 216.9, 119.8 x 22 | 152.8, 240.9, 119.8 x 24 | 149.8, 274.9, 125.8 x 44 |
+| P3 | 294, 76, 105.2 x 134.9 | 286.7, 216.9, 119.8 x 22 | 286.7, 240.9, 119.8 x 24 | 283.7, 274.9, 125.8 x 44 |
+| P4 | 427.8, 76, 105.2 x 134.9 | 420.5, 216.9, 119.8 x 22 | 420.5, 240.9, 119.8 x 24 | 417.5, 274.9, 125.8 x 44 |
 
 ### iPad Pro 13", portrait, 1032 x 1376 (`pro_p`)
 
@@ -772,78 +783,78 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | P3 | 200.5, 78.5, 84.3 x 108 | 203.5, 192.6, 78.3 x 22 | 203.5, 216.6, 78.3 x 24 | 200.5, 250.6, 84.3 x 44 |
 | P4 | 292.8, 78.5, 84.3 x 108 | 295.8, 192.6, 78.3 x 22 | 295.8, 216.6, 78.3 x 24 | 292.8, 250.6, 84.3 x 44 |
 
-### iPad mini portrait, half window, 378 x 1158 (`mini_half`)
+### iPad mini portrait, half window, 372 x 1133 (`mini_half`)
 
-Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.000 real points a layout point, so the layout is 378 x 1158 points; portrait.
+Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 0.954 real points a layout point, so the layout is 390 x 1187.8 points (insets 25.2, 21, 0, 0)
 
-2 players: window zone 150 tall; the table roomy (score 56, die 46).
-
-| Zone | x, y, w x h |
-|---|---|
-| top bar | 16, 30, 346 x 44 |
-| seat row | 16, 82, 346 x 258 |
-| table | 16, 348, 346 x 360 |
-| hint | 16, 954.1, 346 x 52 |
-| tokens | 16, 1014.1, 346 x 56 |
-| bottom button | 16, 1078.2, 346 x 52 |
-| table: score bar | 37, 369, 304 x 90 |
-| table: bar, POT | 37, 369, 80 x 90 |
-| table: bar, THIS TURN (number) | 117, 393, 144 x 60 |
-| table: bar, TOTAL | 261, 369, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 502.8, 296 x 44 |
-| table: dice (die 46) | 57.7, 590.5, 262.6 x 46 |
-
-| Seat | window | plate | rival dice | strip |
-|---|---|---|---|---|
-| P1 | 42, 82, 117 x 150 | 25, 238, 151 x 22 | 25, 262, 151 x 24 | 22, 296, 157 x 44 |
-| P2 | 219, 82, 117 x 150 | 202, 238, 151 x 22 | 202, 262, 151 x 24 | 199, 296, 157 x 44 |
-
-3 players: window zone 141 tall; the table roomy (score 56, die 46).
+2 players: window zone 150 tall; the table roomy (score 56, die 48).
 
 | Zone | x, y, w x h |
 |---|---|
-| top bar | 16, 30, 346 x 44 |
-| seat row | 16, 82, 346 x 249 |
-| table | 16, 339, 346 x 360 |
-| hint | 16, 954.1, 346 x 52 |
-| tokens | 16, 1014.1, 346 x 56 |
-| bottom button | 16, 1078.2, 346 x 52 |
-| table: score bar | 37, 360, 304 x 90 |
-| table: bar, POT | 37, 360, 80 x 90 |
-| table: bar, THIS TURN (number) | 117, 384, 144 x 60 |
-| table: bar, TOTAL | 261, 360, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 493.8, 296 x 44 |
-| table: dice (die 46) | 57.7, 581.6, 262.6 x 46 |
+| top bar | 16, 31.2, 358 x 44 |
+| seat row | 16, 83.2, 358 x 258 |
+| table | 16, 349.2, 358 x 360 |
+| hint | 16, 982.7, 358 x 52 |
+| tokens | 16, 1042.7, 358 x 56 |
+| bottom button | 16, 1106.7, 358 x 52 |
+| table: score bar | 37, 370.2, 316 x 90 |
+| table: bar, POT | 37, 370.2, 88 x 90 |
+| table: bar, THIS TURN (number) | 125, 394.2, 140 x 60 |
+| table: bar, TOTAL | 265, 370.2, 88 x 90 |
+| table: band (card, PURGATORY) | 41, 503.3, 308 x 44 |
+| table: dice (die 48) | 57.7, 590.3, 274.6 x 48 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 16, 82, 110 x 141 | 19, 229, 104 x 22 | 19, 253, 104 x 24 | 16, 287, 110 x 44 |
-| P2 | 134, 82, 110 x 141 | 137, 229, 104 x 22 | 137, 253, 104 x 24 | 134, 287, 110 x 44 |
-| P3 | 252, 82, 110 x 141 | 255, 229, 104 x 22 | 255, 253, 104 x 24 | 252, 287, 110 x 44 |
+| P1 | 45, 83.2, 117 x 150 | 28, 239.2, 151 x 22 | 28, 263.2, 151 x 24 | 25, 297.2, 157 x 44 |
+| P2 | 228, 83.2, 117 x 150 | 211, 239.2, 151 x 22 | 211, 263.2, 151 x 24 | 208, 297.2, 157 x 44 |
 
-4 players: window zone 103.2 tall; the table roomy (score 56, die 46).
+3 players: window zone 146.2 tall; the table roomy (score 56, die 48).
 
 | Zone | x, y, w x h |
 |---|---|
-| top bar | 16, 30, 346 x 44 |
-| seat row | 16, 82, 346 x 211.2 |
-| table | 16, 301.2, 346 x 360 |
-| hint | 16, 954.1, 346 x 52 |
-| tokens | 16, 1014.1, 346 x 56 |
-| bottom button | 16, 1078.2, 346 x 52 |
-| table: score bar | 37, 322.2, 304 x 90 |
-| table: bar, POT | 37, 322.2, 80 x 90 |
-| table: bar, THIS TURN (number) | 117, 346.2, 144 x 60 |
-| table: bar, TOTAL | 261, 322.2, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 456, 296 x 44 |
-| table: dice (die 46) | 57.7, 543.7, 262.6 x 46 |
+| top bar | 16, 31.2, 358 x 44 |
+| seat row | 16, 83.2, 358 x 254.2 |
+| table | 16, 345.3, 358 x 360 |
+| hint | 16, 982.7, 358 x 52 |
+| tokens | 16, 1042.7, 358 x 56 |
+| bottom button | 16, 1106.7, 358 x 52 |
+| table: score bar | 37, 366.3, 316 x 90 |
+| table: bar, POT | 37, 366.3, 88 x 90 |
+| table: bar, THIS TURN (number) | 125, 390.3, 140 x 60 |
+| table: bar, TOTAL | 265, 366.3, 88 x 90 |
+| table: band (card, PURGATORY) | 41, 499.4, 308 x 44 |
+| table: dice (die 48) | 57.7, 586.5, 274.6 x 48 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
-| P1 | 16, 82, 80.5 x 103.2 | 19, 191.2, 74.5 x 22 | 19, 215.2, 74.5 x 24 | 16, 249.2, 80.5 x 44 |
-| P2 | 104.5, 82, 80.5 x 103.2 | 107.5, 191.2, 74.5 x 22 | 107.5, 215.2, 74.5 x 24 | 104.5, 249.2, 80.5 x 44 |
-| P3 | 193, 82, 80.5 x 103.2 | 196, 191.2, 74.5 x 22 | 196, 215.2, 74.5 x 24 | 193, 249.2, 80.5 x 44 |
-| P4 | 281.5, 82, 80.5 x 103.2 | 284.5, 191.2, 74.5 x 22 | 284.5, 215.2, 74.5 x 24 | 281.5, 249.2, 80.5 x 44 |
+| P1 | 16, 83.2, 114 x 146.2 | 19, 235.3, 108 x 22 | 19, 259.3, 108 x 24 | 16, 293.3, 114 x 44 |
+| P2 | 138, 83.2, 114 x 146.2 | 141, 235.3, 108 x 22 | 141, 259.3, 108 x 24 | 138, 293.3, 114 x 44 |
+| P3 | 260, 83.2, 114 x 146.2 | 263, 235.3, 108 x 22 | 263, 259.3, 108 x 24 | 260, 293.3, 114 x 44 |
+
+4 players: window zone 107.1 tall; the table roomy (score 56, die 48).
+
+| Zone | x, y, w x h |
+|---|---|
+| top bar | 16, 31.2, 358 x 44 |
+| seat row | 16, 83.2, 358 x 215.1 |
+| table | 16, 306.2, 358 x 360 |
+| hint | 16, 982.7, 358 x 52 |
+| tokens | 16, 1042.7, 358 x 56 |
+| bottom button | 16, 1106.7, 358 x 52 |
+| table: score bar | 37, 327.2, 316 x 90 |
+| table: bar, POT | 37, 327.2, 88 x 90 |
+| table: bar, THIS TURN (number) | 125, 351.2, 140 x 60 |
+| table: bar, TOTAL | 265, 327.2, 88 x 90 |
+| table: band (card, PURGATORY) | 41, 460.3, 308 x 44 |
+| table: dice (die 48) | 57.7, 547.4, 274.6 x 48 |
+
+| Seat | window | plate | rival dice | strip |
+|---|---|---|---|---|
+| P1 | 16, 83.2, 83.5 x 107.1 | 19, 196.2, 77.5 x 22 | 19, 220.2, 77.5 x 24 | 16, 254.2, 83.5 x 44 |
+| P2 | 107.5, 83.2, 83.5 x 107.1 | 110.5, 196.2, 77.5 x 22 | 110.5, 220.2, 77.5 x 24 | 107.5, 254.2, 83.5 x 44 |
+| P3 | 199, 83.2, 83.5 x 107.1 | 202, 196.2, 77.5 x 22 | 202, 220.2, 77.5 x 24 | 199, 254.2, 83.5 x 44 |
+| P4 | 290.5, 83.2, 83.5 x 107.1 | 293.5, 196.2, 77.5 x 22 | 293.5, 220.2, 77.5 x 24 | 290.5, 254.2, 83.5 x 44 |
 
 ### iPhone Duo, folded (outer screen), 466 x 678 (`duo_folded`)
 

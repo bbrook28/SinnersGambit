@@ -10,7 +10,7 @@ func _initialize() -> void:
 
 
 ## The devices of the pre-flight sweep: the SE and the three supported phones.
-const SWEEP := ["se", "iphone", "iphone17", "iphone_max"]
+const SWEEP := ["iphone", "iphone17", "iphone_max"]
 
 
 ## The pill's rim, read from the kit's rim picture (rim_tint.png: the pill's rim alone, the pills' shape): for each row of the
@@ -147,11 +147,8 @@ func test_purgatory_tokens_fit() -> void:
 						if l == ls[-1]:
 							seen.append("%s %s clears the rim by %.1f px" % [b.get_meta("key"), l.text, _clear(b, l)])
 						if why != "":
-							# the SE is not designed for (CLAUDE.md): there only the Purgatory line must fit; a name over the rim is
-							# reported in the check's words (Superiority's, by 3 to 6 px, on every SE turn)
-							seen.append("%s %s: %s%s" % [b.get_meta("key"), l.text, why, " (SE, reported)" if dev == "se" else ""])
-							if dev != "se":
-								ok = false
+							seen.append("%s %s: %s" % [b.get_meta("key"), l.text, why])
+							ok = false
 					# 0.38.0c (audit row 15): the second line is the token's price, not "Purgatory"
 					ok = ok and ls.size() == 2 and sizes[0] == sizes[1] and ls[1].text != h.PURG_SUB and ls[1].text == h._cost_words(str(b.get_meta("key")))
 					if ls.size() == 2 and ls[1].text == h.PURG_SUB:

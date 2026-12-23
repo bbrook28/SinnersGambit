@@ -179,6 +179,8 @@ func _on_main_rules() -> void:
 ## display's safe rect in screen pixels, scaled by the stretch. Only on a phone or tablet: a desktop's "safe area" is
 ## its work area, so a desktop gets none (or fake_safe's iPhone).
 func safe_insets() -> Array:
+	if not fake_insets.is_empty():
+		return fake_insets.duplicate()
 	if fake_device != "" and DEVICES.has(fake_device):
 		var d: Dictionary = DEVICES[fake_device]
 		var kd: float = get_parent_area_size().x / float(d.w)   # viewport units a point of this device
@@ -214,20 +216,29 @@ func safe_insets() -> Array:
 func _apply_safe() -> void:
 	var ins := safe_insets()
 	var area := get_parent_area_size()
+	var was_corner := corner_r
 	corner_r = 0.0
 	if area.y >= area.x:
 		corner_r = ins[2]
 		ins[0] = 0.0
 		ins[2] = 0.0
+	if fake_device != "" or OS.has_feature("mobile"):
+		var pt: float = area.x / screen_points(area).x
+		ins[1] = maxf(ins[1], EDGE_TOP * pt)
+		ins[3] = maxf(ins[3], EDGE_FOOT * pt)
 	if not safe_set and ins == [0.0, 0.0, 0.0, 0.0]:
 		return   # nothing to keep clear: the screen stays exactly as it is laid out
 	if safe_set and ins == [safe_l, safe_t, safe_r, safe_b]:
+		if corner_r != was_corner and s != null:
+			_refresh()   # only the camera's corner moved: the top row is placed by it
 		return
 	safe_set = true
 	safe_l = ins[0]
 	safe_t = ins[1]
 	safe_r = ins[2]
 	safe_b = ins[3]
+	var was := size
+	safe_moving = true
 	anchor_left = 0.0
 	anchor_top = 0.0
 	anchor_right = 1.0
@@ -236,10 +247,29 @@ func _apply_safe() -> void:
 	offset_top = safe_t
 	offset_right = -safe_r
 	offset_bottom = -safe_b
+	safe_moving = false
 	for n in bleeds:
 		_set_bleed(n)
+	if size != was:
+		_on_resized()
 	_room_sync()
 	_place_bars()
+
+
+## #80: turned end for end (sideways left to sideways right) the window keeps its size, so no resize says the camera is on
+## the other side now, and a phone may report its safe rect after the resize: looked at every frame, applied when it moves.
+func _watch_safe() -> void:
+	var now := DisplayServer.get_display_safe_area()
+	if now != safe_seen:
+		safe_seen = now
+		_apply_safe()
+
+
+## #80 (Ben's card ""Pass the iPad to" on iPad (Recommended)"): what this device is called where the game says to pass it.
+## On iOS the model name is the hardware's ("iPad14,1", "iPhone18,3": drivers/apple_embedded/apple_embedded.mm, get_model).
+func device_word() -> String:
+	var ipad: bool = IPADS.has(fake_device) if fake_device != "" else OS.get_name() == "iOS" and OS.get_model_name().begins_with("iPad")
+	return "iPad" if ipad else "phone"
 
 
 ## How far in from the right edge the top row ends, in layout points: the pages' margin, or clear of a camera in the corner.
@@ -501,7 +531,7 @@ func _set_setting(section: String, key: String, v) -> void:
 
 ## The saved match's choice card: Continue match (gold, the one thing to press) or New match.
 func _ask_saved() -> void:
-	_ask("Saved match", "A match is under way on this phone.", "Continue match", _on_continue_saved, "New match", _ask_new_match, "main")
+	_ask("Saved match", "A match is under way on this %s." % device_word(), "Continue match", _on_continue_saved, "New match", _ask_new_match, "main")
 
 
 func _on_continue_saved() -> void:

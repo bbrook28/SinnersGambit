@@ -189,6 +189,8 @@ func _on_tips_again() -> void:
 
 
 func _process(delta: float) -> void:
+	if OS.has_feature("mobile"):
+		_watch_safe()
 	_tick_clock(delta)
 	if tips and s != null and practice == null and tips_seen.size() < TIPS.size():
 		_tip_check()

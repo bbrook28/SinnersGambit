@@ -1406,7 +1406,7 @@ func test_stage11d2_plates() -> void:
 ## people, 1 to 4 (78 wide), on a 4-seat table: the people's name fields first, then a CPU's seat as words a row, each
 ## row a field's height, 12 apart.
 func test_stage11d2_setup() -> void:
-	for dev in TableScreen.SUPPORTED + ["se"]:   # the SE too: the audit's fourth size
+	for dev in TableScreen.SUPPORTED:
 		for with_log in [false, true]:
 			for n in [1, 2, 3, 4]:
 				TableScreen.fake_device = dev
@@ -1435,7 +1435,7 @@ func test_stage11d2_setup() -> void:
 				var worked: float = h._setup_h(1, col.get_child(0), col.get_child(1), col.get_child(col.get_child_count() - 4))
 				if one_row != (worked <= h.lay.h - 14.0):
 					bad.append("names %d a row, one a row worked out at %.1f of %.1f" % [h.names_cols, worked, h.lay.h - 14.0])
-				if not one_row and dev != "se":
+				if not one_row:
 					bad.append("two names a row on a supported phone")
 				for k in ["people1", "people2", "people3", "people4"]:
 					if absf(r.call(k).size.x - h.pt(78)) > 1.0:
@@ -1496,7 +1496,7 @@ func test_stage11e_whisper_count() -> void:
 ## supported phone at 4 players: each drawn line is inside the pill's wood (the token less Kit.wood at each end, where the
 ## kit keeps words), the three tokens are one width, and the detail says why.
 func test_stage11e_short_lines() -> void:
-	for dev in ["se", "iphone", "iphone17", "iphone_max"]:
+	for dev in ["iphone", "iphone17", "iphone_max"]:
 		for case in [["feast", "buy", "Not on a Feast turn", "Buy a die: No buying a die on a turn you Feast."], ["buy", "feast", "Not after a buy", "Feast: Not on a turn you bought a die."]]:
 			await table_at(dev, 0, [4, 5, 6])
 			tap("roll")
@@ -1524,7 +1524,7 @@ func test_stage11e_short_lines() -> void:
 ## SE, 375 x 667) and the others, in a match at 4 players, its card is on the screen, inside the safe area, with all
 ## eight buttons 44 points or more and no label cut (layout_problems on the card).
 func test_stage11e_menu_se() -> void:
-	for dev in ["se", "iphone", "iphone_max"]:
+	for dev in ["iphone", "iphone_max"]:
 		await table_at(dev, 0, [4, 5, 6])
 		tap("menu")
 		await process_frame

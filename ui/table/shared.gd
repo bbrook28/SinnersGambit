@@ -33,7 +33,7 @@ func _ready() -> void:
 	perf.host = self
 	add_child(perf)
 	perf.set_on(perf_setting)
-	resized.connect(func(): if s != null: _refresh())
+	resized.connect(_on_resized)
 	resized.connect(_place_bars)
 	get_viewport().size_changed.connect(_apply_safe)
 	if get_parent() is Control:
@@ -44,6 +44,30 @@ func _ready() -> void:
 	if menu_first:
 		main_menu.visible = true
 		_refresh()
+
+
+## The page is built again at the new size. A name being typed keeps its field, its caret and the keyboard (#80: a rotation
+## builds setup's fields anew).
+func _on_resized() -> void:
+	if s == null or safe_moving:
+		return
+	# #80: the new shape's insets first, so the page is never built on the old ones (a rotation: 118 points of side insets
+	# on an upright phone); if they moved, _apply_safe has built it
+	var was := size
+	_apply_safe()
+	if size != was:
+		return
+	var typing := -1
+	var caret := 0
+	for i in name_fields:
+		if is_instance_valid(name_fields[i]) and name_fields[i].has_focus():
+			typing = i
+			caret = name_fields[i].caret_column
+	_refresh()
+	if typing >= 0 and name_fields.has(typing) and is_instance_valid(name_fields[typing]) and name_fields[typing].is_visible_in_tree():
+		name_fields[typing].grab_focus()
+		name_fields[typing].deselect()
+		name_fields[typing].caret_column = caret
 
 
 func new_match(chosen: Array = [], card := true, was_picked := false) -> void:

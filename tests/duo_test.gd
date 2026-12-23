@@ -217,6 +217,12 @@ func test_folded_camera_and_tags() -> void:
 	b.position = Vector2(h.size.x - 80.0 * h.pt_k, 6.0 * h.pt_k)
 	h.add_child(b)
 	check("a button put in the corner is listed", corner_problems("duo_folded").size() == 1)
+	# #83: a blank tap area over the whole page is not a thing in the corner; one that leaves a strip of the page free is
+	b.position = Vector2.ZERO
+	b.size = h.size
+	check("a tap area over the whole page is not listed %s" % str(corner_problems("duo_folded")), corner_problems("duo_folded").is_empty())
+	b.size = h.size - Vector2(0, 100.0 * h.pt_k)
+	check("a big button that is not the whole page is listed", corner_problems("duo_folded").size() == 1)
 	b.free()
 	# the Menu is at the left margin on the folded Duo only (Ben's card "Build it (Recommended)", 2026-12-22, after "Can we
 	# move it to the left side of the screen?"); everywhere else it ends at the page's right margin

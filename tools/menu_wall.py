@@ -3,9 +3,10 @@ lights it (the stone's own light, the candles, the windows' backlight and its sp
 screen. The look is Ben's, #69 and #70 (docs/RECEIPTS.md): window art version A, "Carved stone frame (Recommended)",
 "Make it only 12 percent brighter". #78, "A, whole figures (Recommended)": the art came with its figures drawn too narrow, so each
 is shortened to natural proportions (NAT), and dark patterned glass of its own window goes on below its feet.
-Run from the project folder: python tools/menu_wall.py
+Run from the project folder: python tools/menu_wall.py, then tools/room_sharp.py, which makes the game's sin_wall.png from this
+one's color file (#80)
 Reads  assets/art/sins/raw/menu_windows_a.png (SpriteCook 4ce4ee80, 1530 x 2720).
-Writes assets/art/room/sin_wall.png       color: the stone's own color, or the glass's; opacity: 0.5 stone, 1.0 glass
+Writes assets/art/room/raw/sin_wall_1x.png color: the stone's own color, or the glass's; opacity: 0.5 stone, 1.0 glass
        assets/art/room/sin_wall_spill.png the light the glass throws on the stone near it, a quarter of the size
        assets/art/room/sin_wall_plain.png the wall with no windows, behind the Sin pick (Ben, #71: "No windows there"),
                                           the same shape at half the size: plain stone under the same
@@ -146,7 +147,7 @@ def main():
     lead = np.clip(di / 1.5, 0, 1)[..., None]
     rgb = stone * (1 - soft[..., None]) + glass * lead * soft[..., None]
     out = np.dstack([np.clip(rgb, 0, 1), .5 + .5 * soft])
-    Image.fromarray((out * 255 + .5).astype(np.uint8), 'RGBA').save('assets/art/room/sin_wall.png', optimize=True)
+    Image.fromarray((out * 255 + .5).astype(np.uint8), 'RGBA').save('assets/art/room/raw/sin_wall_1x.png', optimize=True)
     src = glass * m[..., None]
     spill = sum(q * np.stack([nd.gaussian_filter(np.roll(src[..., c], int(o * S), 0), s * S) for c in range(3)], -1) for s, q, o in ((5, 1.1, 1), (14, .9, 5), (34, .55, 14)))
     spill = spill * 1.25 * np.exp(-np.clip(d - 3, 0, None) / 15.0)[..., None]

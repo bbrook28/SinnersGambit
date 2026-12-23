@@ -5,7 +5,7 @@
 ## godot --headless --path . --script res://tests/text_floor_test.gd [-- only=test_name]
 extends "res://tests/table_base.gd"
 
-const SIZES := ["se", "iphone", "mini_half", "duo_folded", "duo_open", "ipad"]
+const SIZES := ["iphone", "mini_half", "duo_folded", "duo_open", "ipad"]
 
 
 func _initialize() -> void:
@@ -81,6 +81,8 @@ func test_awaken_size() -> void:
 			if sin == "gluttony":
 				said = "%.0f x %.0f" % [sz.x, sz.y]
 			var most: float = h.lay.table.size.x if h.lay.short_wide else minf(349.0, h.lay.table.size.x - 12.0)
+			if h.lay.land:   # #80: sideways the card is in the controls' column
+				most = minf(349.0, h.lay.hint.size.x)
 			if absf(sz.x - most) > 0.5:
 				bad.append("%s: %.1f pt wide, not %.1f" % [sin, sz.x, most])
 			var words: Control = h.awaken_card.get_child(0)

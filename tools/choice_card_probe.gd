@@ -3,11 +3,11 @@ extends SceneTree
 const TableScreen = preload("res://ui/table_screen.gd")
 
 func _initialize() -> void:
-	for dev in ["iphone", "se"]:
+	for dev in ["iphone"]:
 		TableScreen.fake_device = dev
 		TableScreen.still = true
 		var h = TableScreen.new()
-		h.size = Vector2(1080, 2340 if dev == "iphone" else 1920)
+		h.size = Vector2(1080, 2340)
 		var f := Control.new()
 		f.size = h.size
 		root.add_child(f)
