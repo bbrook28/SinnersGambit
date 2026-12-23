@@ -7,6 +7,9 @@
 ##     (type_problems);
 ##   - one new rule: no picture drawn with unequal width and height scale (stretch_problems below);
 ##   - #66: nothing in the folded Duo's camera corner, no die's tag under the hint (table_base.gd corner_problems, tag_problems).
+##   - a list, never a failure: every picture drawn over SOFT_AT times its own pixels at a size (soft_look below; plan
+##     "#56" step 2b, Ben's card, 2026-12-21, "Add it (Recommended)"), in build/fit/soft_report.txt; what to do about each
+##     is Ben's (step 3b).
 ## A report only for now (Ben's card, 2026-12-21, "tests/fit_check.gd (Recommended)"): the name keeps it out of
 ## tests/run_all.sh, which runs tests/*_test.gd; plan step 6 renames it to fit_test.gd when it is all green.
 ## Exit 1 when anything is listed. The list: build/fit/fit_report.txt (build/ is git-ignored).
@@ -14,11 +17,13 @@
 ##   size=: one size only. plant=1: puts a 30 pt button in the safe area's right edge strip, a stretched picture and a
 ##   screen-edge fill over the page holding 10 pt words (as the practice coach card sits) on the first page, at one size,
 ##   and fails unless the check lists each one under its rule (4 lines: the button twice; proof that the check can fail).
+##   For the soft list: a 20 px picture drawn 80 pt wide must be listed at 12 times its pixels, one drawn at its own must not.
 extends "res://tests/table_base.gd"
 
 const Pieces = preload("res://ui/table/pieces.gd")
 const SinLive = preload("res://ui/sin_live.gd")
 const Practice = preload("res://ui/practice.gd")
+const Room = preload("res://ui/room.gd")
 const MatchSave = preload("res://ui/match_save.gd")
 
 ## Width scale over height scale may differ from 1 by this much before a picture counts as stretched: 1%, about 3 px
@@ -29,12 +34,17 @@ const STRETCH_TOL := 0.01
 ## each one by its class (_Arch, _Held, the dice, Kit.Shine, Kit.Piece). A new one is not measured until it is added
 ## below, so the check fails until this count is brought up to date.
 const PAINTERS := 13
+## A picture drawn over this many times its own pixels goes on the soft list (plan "#56" step 2b).
+const SOFT_AT := 1.25
+## The device's own pixels a point: 3 on the iPhones and the Duo (Ben's reading, docs/RECEIPTS.md "#51"), these at 2.
+const PX_PT := {"se": 2.0, "mini_p": 2.0, "mini_half": 2.0, "pro_p": 2.0, "pro_half": 2.0, "pro_third": 2.0, "ipad": 2.0}
 
 var only_size := ""
 var plant := false
 var report := {}        # device -> {screen name: [problems]}
 var screens := {}       # device -> screens looked at
 var looked := {}        # device -> the names of the screens looked at, in order
+var soft := {}          # picture -> device -> its softest drawing: {x: times its own pixels, px: drawn size, own: its size, who, at: screen}
 var dev := ""
 var turn_look := false  # the screen looked at is a turn-screen state (v2_states): it must be the v2 turn screen
 
@@ -62,6 +72,7 @@ func _initialize() -> void:
 			await walk(d)
 			print("fit_check: %s done, %d screens, %d with problems, %.0f s" % [d, screens[d], report[d].size(), (Time.get_ticks_msec() - t1) / 1000.0])
 		_write(static_probs, (Time.get_ticks_msec() - t0) / 1000.0)
+		_write_soft()
 		var listed := static_probs.size()
 		for d in report:
 			listed += report[d].size()
@@ -278,6 +289,7 @@ func look(name: String) -> void:
 	await frames()
 	screens[dev] += 1
 	looked[dev].append(name)
+	soft_look(name)
 	var p: Array = (layout_problems() + _inside_bleeds()).filter(func(q): return not _exempt(q)) + _type_problems_shown() + stretch_problems() + corner_problems(dev)
 	if turn_look:   # the hint is on show there
 		p += tag_problems()
@@ -322,6 +334,162 @@ func stretch_problems() -> Array:
 				if sb is Kit.Piece and sb.tex != null and sb.panel_k <= 0.0 and sb.slim <= 0.0:
 					_ends(out, c, sb.tex, c.size, minf(sb.cap_px, sb.tex.get_size().x * 0.5), sb.inner)
 	return out
+
+
+# ---- the soft list: pictures drawn larger than their own pixels
+
+## Every picture drawn on the screen now, in the device's own pixels against the picture's. The screen under test is 1080
+## units wide whatever the device, so a unit is w * PX_PT / 1080 of its pixels; inside the room's viewport a unit is one
+## of the viewport's pixels, brought to the screen by the room's own width over the viewport's. Where a picture's two
+## ways are scaled differently the larger counts. Sliced art counts by its corners or ends and its wood (what stretches
+## along its length by design does not). Gradients, and a viewport's picture (drawn at the screen's pixels, Room.fit),
+## are left out.
+func soft_look(at: String) -> void:
+	for c in h.find_children("*", "", true, false):
+		if not _shown(c):
+			continue
+		var u: float = _device_px(c)
+		if u <= 0.0:
+			continue
+		if c is Room:
+			_soft_room(c, at)
+		if c is TextureRect:
+			_soft(c, c.texture, _drawn(c), u, at)
+		elif c is TextureButton:
+			_soft(c, c.texture_normal, c.size, u, at)
+		elif c is Sprite2D:
+			_soft(c, c.texture, c.get_rect().size, u, at)
+		elif c is Pieces._Arch:
+			if not c.outline_only and c.puppet == null:
+				_soft(c, _arch_tex(c), c.size, u, at)
+		elif c is Pieces._Held:
+			_soft(c, c.tex, c.size, u, at)
+		elif c is Pieces._Face:
+			_soft(c, h.PLAYER_DICE[c.face - 1], c.face_rect().size, u, at)
+		elif c is Pieces._Carved:
+			var f = c.get_parent()
+			if f is Pieces._Face:
+				_soft(c, c.tex(f.face), f.face_rect().size, u, at, "dice/%d.png (the Master's)" % f.face)
+		elif c is Pieces._Ember:
+			if c.core.size.x > 0.0:
+				_soft(c, h.PLAYER_DICE[0], c.core.size, u, at)
+		if c is Kit.Shine and c.tex != null:
+			_soft_k(c, c.tex, c.size.y / c.tex.get_size().y * u, at)
+		if c is Control and (c is Button or c is Panel or c is PanelContainer):
+			var sb: StyleBox = c.get_theme_stylebox("normal" if c is Button else "panel")
+			if sb is Kit.Piece and sb.tex != null:
+				_soft_piece(c, sb, c.size, u, at)
+
+
+## The device's pixels in one of this node's own units.
+func _device_px(c: Node) -> float:
+	var sc: Vector2 = c.get_global_transform().get_scale() if c is CanvasItem else Vector2.ZERO
+	var u: float = maxf(absf(sc.x), absf(sc.y))
+	var p: Node = c.get_parent()
+	while p != null and p != h:
+		if p is SubViewport:
+			var holder: Control = p.get_parent()
+			return u * holder.size.x / float(p.size.x) * _device_px(holder)
+		p = p.get_parent()
+	var d: Dictionary = TableScreen.DEVICES[dev]
+	return u * float(d.w) * float(PX_PT.get(dev, 3.0)) / 1080.0
+
+
+## The box a TextureRect's picture fills, by its stretch mode (over the node's own size when it covers it).
+func _drawn(c: TextureRect) -> Vector2:
+	if c.texture == null:
+		return Vector2.ZERO
+	var ts: Vector2 = c.texture.get_size()
+	match c.stretch_mode:
+		TextureRect.STRETCH_SCALE:
+			return c.size
+		TextureRect.STRETCH_KEEP_ASPECT, TextureRect.STRETCH_KEEP_ASPECT_CENTERED:
+			return ts * minf(c.size.x / ts.x, c.size.y / ts.y)
+		TextureRect.STRETCH_KEEP_ASPECT_COVERED:
+			return ts * maxf(c.size.x / ts.x, c.size.y / ts.y)
+	return ts   # tiled or kept: drawn at its own pixels
+
+
+## The room's pictures that reach the screen through a shader, not as a node's texture: the wall and the light its windows
+## throw on it (WALL_SHADER), and the throw's frames, drawn in the bowing frame's place (MASTER_SHADER). A frame of the
+## throw is measured whether or not it is on show.
+func _soft_room(r: Room, at: String) -> void:
+	if r.wall_mat != null and r.nodes.has("back"):
+		var u: float = _device_px(r.nodes.back)
+		var box: Vector2 = r.wall_mat.get_shader_parameter("pic_size")
+		for k in (["wall"] if r.plain_wall else ["wall", "spill"]):
+			_soft(r, r.wall_mat.get_shader_parameter(k), box, u, at)
+	if r.throw_tex != null and r.nodes.has("master"):
+		var cell: Vector2 = r.throw_tex.get_size() / Vector2(Room.MasterThrow.THROW_GRID)
+		var m: Control = r.nodes.master
+		_soft_k(m, r.throw_tex, m.size.x / cell.x * _device_px(m), at)
+
+
+## Sliced art, at the scales Kit.Piece draws it: its corners (or ends), and its wood where that repeats at its own scale.
+func _soft_piece(c: Control, sb, box: Vector2, u: float, at: String) -> void:
+	var k: float
+	if sb.panel_k > 0.0 or sb.slim > 0.0:
+		var corner: float = sb.panel_k if sb.panel_k > 0.0 else sb.slim
+		var rows: float = sb.cap_px if sb.panel_k > 0.0 else sb.row_px
+		var wood: float = sb.panel_k if sb.panel_k > 0.0 else sb.slim * Kit.SLIM_GRAIN
+		k = maxf(corner * minf(1.0, minf(box.x * 0.5 / (sb.cap_px * corner), box.y * 0.5 / (rows * corner))), wood)
+	else:
+		k = box.y / (sb.tex.get_size().y - 2.0 * sb.inner)
+	_soft_k(c, sb.tex, k * u, at)
+	if sb.rim != null:
+		_soft_k(c, sb.rim, k * u, at)
+
+
+func _soft(c: Node, tex: Texture2D, box: Vector2, u: float, at: String, called := "") -> void:
+	if tex == null or tex is GradientTexture1D or tex is GradientTexture2D or tex is ViewportTexture:
+		return
+	var ts: Vector2 = tex.get_size()
+	if ts.x > 0.0 and ts.y > 0.0:
+		_soft_k(c, tex, maxf(box.x / ts.x, box.y / ts.y) * u, at, called)
+
+
+## x: the device's pixels one of the picture's pixels is drawn across. The softest drawing of each picture at each size
+## is kept, sharp ones too (the list is cut at SOFT_AT when it is written).
+func _soft_k(c: Node, tex: Texture2D, x: float, at: String, called := "") -> void:
+	var nm := called if called != "" else _soft_name(tex)
+	if not soft.has(nm):
+		soft[nm] = {}
+	if not soft[nm].has(dev) or x > float(soft[nm][dev].x):
+		soft[nm][dev] = {"x": x, "px": tex.get_size() * x, "own": tex.get_size(), "who": _who(c), "at": at}
+
+
+func _soft_name(tex: Texture2D) -> String:
+	if tex is AtlasTexture and tex.atlas != null:
+		return _soft_name(tex.atlas)
+	return tex.resource_path.trim_prefix("res://assets/art/") if tex.resource_path != "" else "%s %s" % [tex.get_class(), str(tex.get_size())]
+
+
+func _write_soft() -> void:
+	var lines := ["Pictures drawn over %.2f times their own pixels, softest first (tests/fit_check.gd soft_look), %s, sizes: %s" % [SOFT_AT, Time.get_datetime_string_from_system(), ", ".join(report.keys())],
+		"Of %d pictures measured. Per size: times its own pixels, the size drawn in the device's pixels (whole picture), where." % soft.size(), ""]
+	var worst := {}
+	for nm in soft:
+		for d in soft[nm]:
+			worst[nm] = maxf(float(worst.get(nm, 0.0)), float(soft[nm][d].x))
+	var names: Array = worst.keys()
+	names.sort_custom(func(a, b): return worst[a] > worst[b])
+	var n := 0
+	for nm in names:
+		if worst[nm] <= SOFT_AT:
+			continue
+		n += 1
+		var own: Vector2 = soft[nm].values()[0].own
+		lines.append("%s (%d x %d)" % [nm, int(own.x), int(own.y)])
+		for d in soft[nm]:
+			var e: Dictionary = soft[nm][d]
+			lines.append("  %s %-12s %.2f  %d x %d  %s; %s" % ["*" if e.x > SOFT_AT else " ", d, e.x, int(e.px.x), int(e.px.y), e.at, e.who])
+	lines.append("")
+	lines.append("Not over it, the softest drawing of each: " + "; ".join(names.filter(func(q): return worst[q] <= SOFT_AT).map(func(q): return "%s %.2f" % [q, worst[q]])))
+	var fname := "soft_report.txt" if only_size == "" else "soft_report_%s.txt" % only_size
+	var f := FileAccess.open(ProjectSettings.globalize_path("res://build/fit/" + fname), FileAccess.WRITE)
+	f.store_string("\n".join(lines) + "\n")
+	f.close()
+	print("fit_check: %d of %d pictures drawn over %.2f times their own pixels (a list, not a failure): build/fit/%s" % [n, soft.size(), SOFT_AT, fname])
 
 
 ## Is this node drawn on screen now? is_visible_in_tree stops at a SubViewport (the room draws its stage into one, shown
@@ -535,7 +703,20 @@ func _plant_proof() -> void:
 	lb.add_theme_font_size_override("font_size", int(round(h.pt(10) / float(h.lay.zoom))))
 	lb.position = Vector2(h.pt(20), h.pt(400))
 	fl.add_child(lb)
+	# a 20 px picture 80 pt wide (240 of the folded Duo's pixels: 12 times its own), and a 300 px one at the same width
+	for px in [20, 300]:
+		var pl := TextureRect.new()
+		pl.texture = ImageTexture.create_from_image(Image.create_empty(px, px, false, Image.FORMAT_RGBA8))
+		pl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pl.size = Vector2(h.pt(80), h.pt(80))
+		pl.position = Vector2(h.pt(20), h.pt(450))
+		fl.add_child(pl)
 	await look("setup with planted faults")
+	var small: Dictionary = soft.get("ImageTexture (20.0, 20.0)", {}).get(dev, {})
+	var large: Dictionary = soft.get("ImageTexture (300.0, 300.0)", {}).get(dev, {})
+	print("planted soft pictures: ", small.get("x"), " ", large.get("x"))
+	check("plant: the 20 px picture drawn 240 pixels wide is measured at 12 times its own", absf(float(small.get("x", 0.0)) - 12.0) < 0.05)
+	check("plant: the 300 px picture in the same box is measured, and under the soft mark", float(large.get("x", 99.0)) < SOFT_AT)
 	var got: Array = report[dev].get("setup with planted faults", [])
 	var kinds := {}
 	for p in got:
