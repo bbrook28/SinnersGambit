@@ -1,13 +1,16 @@
-0.40.0, iPhone only, upright only
+0.41.0, iPhone only, upright only
 
-Measuring the Duo:
-- Turn it on: Main menu, SETTINGS, Open beside Test notes, then Performance readout: On.
-- OS SAFE: The safe area iOS gives, window and screen size, and pixels per point.
-- PAD: The empty space the game leaves at each edge; the right also in pixels and points.
-- The strip: A faint pink strip covers empty space at the right edge. It flashes when touched; touches still reach the game.
-- EDGE: Touches started in the strip, taps, swipes out of it, and the closest touch to the right edge.
-- IOS: Whether the build holds back edge gestures and hides the home indicator.
-- Try it: Folded and open, tap and swipe the strip on a table page.
+Main menu:
+- PLAY: The Master conjures the dice in his bow hand and tosses them toward you. The next page opens about a second later.
+- Windows: The seven Sins stand in tall windows in a stone wall, with a faint flicker of light behind them.
+- Table: It has no dice until you tap PLAY, and both candles are the same size.
+- Sin pick: The room behind the Sin is darker.
+
+Screen sizes:
+- Folded Duo: Pages use the full width, and Menu is at the top left, clear of the camera.
+- Open Duo: The card that says a Sin awakens is now as wide as on an iPhone.
+- Awakening: The score board fades out while that card is up and comes back after Continue.
+- Practice: The Skip button is taller.
 
 Setup:
 - Solo: Setup opens on PEOPLE 1, and the other three seats are CPUs, listed as Player N · CPU. Deal them out or Pick Sins, then play a whole match against 3 CPUs.
