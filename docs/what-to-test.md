@@ -53,7 +53,7 @@ First match tips:
 
 Saving:
 - Continue: Go back to the main menu on a CPU’s turn, then Continue. The CPU should pick up where it stood.
-- Old saves: A match in progress from 0.37.0 is not kept. Start a new one.
+- Old saves: A match in progress from 0.37.0 is not kept.
 
 Match log:
 - Times: Each move shows its time into the match, on the log card and in Copy log.
