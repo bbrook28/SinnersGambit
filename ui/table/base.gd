@@ -15,6 +15,7 @@ const CINZEL_FILE := preload("res://assets/fonts/Cinzel-Flag1.ttf")    # titles,
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
 const Kit = preload("res://ui/kit.gd")     # the painted kit: the one set of pieces every control, strip, plate and card is drawn from
+const SoftLight = preload("res://ui/soft_light.gd")   # #86: the soft light the glows, embers and smoke are drawn with
 const Moments = preload("res://ui/moments.gd")   # Stage 11d3: the moments' drawn light (washes, bands, flares, embers, glows)
 const SinLive = preload("res://ui/sin_live.gd")   # the Sins' windows as living portraits (the Sin pick)
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: the hidden performance readout (Test notes)
@@ -142,6 +143,11 @@ const HOWTO := [
 ## scale back to 1, which is why the old pop never showed).
 @export_subgroup("Roll")
 @export var DIE_FORM_PART := 0.42   # of ANIM_DIE the face takes to form in the flare; the rest is the settle
+## #86 (Ben's cards "Thrown onto the table (Recommended)", "Reroll thrown, swap not (Recommended)"): the turn player's
+## rolled dice fly in from under the table's near rim for THROW_PART of ANIM_DIE, then land with one small hop over the
+## rest. Its own share: DIE_FORM_PART also times the reveal's start, the pot's dice and the Master's release.
+@export var THROW_PART := 0.6
+@export var THROW_HOP := 0.13       # the hop after it lands, in die heights
 @export var DIE_CAST_SCALE := 1.05  # its size as it starts to form, coming down to 1 as it meets the felt
 @export var DIE_TILT_DEG := 5.0     # its tilt as it starts to form (alternating left and right), overshooting by DIE_TILT_BACK
 @export var DIE_TILT_BACK := 0.3
@@ -182,6 +188,14 @@ const HOWTO := [
 @export var POP_SCALE := 1.18
 @export var POP_FLOAT_S := 0.55
 @export var POP_FLOAT_PT := 22.0
+## #86 (Ben's card "Fly into THIS TURN (Recommended)"): a number leaves its die at its pop and lands in THIS TURN this
+## much later, which steps and jumps LAND_JUMP as it lands. The last landing and the punch fit in the time the reveal
+## had (POP_S, PUNCH_S and AFTER_FADE after the last pop): the tokens light while the punch ends.
+@export var POINT_FLY_S := 0.3
+@export var POINT_SCALE := 0.8      # its size against a later pop's (POP_TEXT_PT)
+@export var COST_READ_S := 0.12    # #86: the roll's own score stands this long before a paid Whisper's 50 comes off it
+@export var LAND_JUMP := 1.08
+@export var LAND_JUMP_S := 0.12
 @export var DIM_S := 0.1
 @export var PUNCH_SCALE := 1.15
 @export var PUNCH_S := 0.2
@@ -284,7 +298,7 @@ const HOWTO := [
 @export var MASTER_EYE_GLOW := 1.0   # his eye sockets' glow at its top (added light, 0 to 1; 0.85 with the candle color)
 @export var MASTER_EYE_COL := Color(0.92, 0.19, 0.04)   # Ben's card "Ember red (Rec.)": the mean color of Wrath's painted eyes (head.png through eyes_glow.png, assets/art/runtime/sins/live/wrath/: 234, 49, 11)
 @export var MASTER_HOLD_S := 0.15   # Stage 12c (was 0.455); after the laugh, before he recedes (0.35 until Stage 9, x 1.3)
-@export var MASTER_SINK_S := 0.45    # Stage 12c (was 0.65); he recedes into the dark (0.5 until Stage 9, x 1.3)
+@export var MASTER_SINK_S := 1.0     # he recedes into the dark, on every exit (Ben, 2026-12-23: "the master fade needs to be 1 second", card "Every exit"; 0.45 since Stage 12c)
 @export var MASTER_EXIT_SCALE := 0.95    # ... drawing back to this share of his size
 @export var MASTER_FLINCH := Vector2(1.05, 0.96)   # the start (dice poker's _flinch()): squashed, then back
 @export var MASTER_FLINCH_IN := 0.08
@@ -421,6 +435,7 @@ var seen_menu := false       # the main menu was up at the last redraw
 var menu_back := false       # Stage 12j: the main menu is being shown again from a match (the quick fade, no entrance)
 var menu_cover: ColorRect    # ... its black, over the main menu, fading out over MENU_BACK_S (takes no taps)
 var seen_points := []        # a seat: the points shown at the last redraw
+var dice_swapped := false    # #86: the last ability used swapped or copied a die (_step); a roll clears it: such a die is not thrown (_pop_dice)
 var seen_rolls := []         # a seat: the last roll shown at the last redraw (null: that seat's dice not drawn yet)
 var counting := {}           # a seat: its points still counting to the new total (a Tween)
 var seats := 4               # players in the next match: chosen on the How to play card before the first turn

@@ -41,7 +41,7 @@ class _PopDrawer extends Control:
 				var c: Vector2 = (t.src as Vector2).lerp(t.dst, w * w)
 				var col: Color = Kit.GILT_TOP.lerp(candle, 1.0 - fade)
 				col.a = 0.85 * fade
-				draw_circle(c + Vector2(sin(float(j) * 2.1) * 2.0, 0.0), 2.0 + 1.5 * fade, col)
+				SoftLight.ember(self, c + Vector2(sin(float(j) * 2.1) * 2.0, 0.0), 2.0 + 1.5 * fade, col)
 
 
 
@@ -456,6 +456,31 @@ class _Ember extends Control:
 		var r := Rect2(c - Vector2(rad, rad), Vector2(rad, rad) * 2.0)
 		drawn = r if drawn.size == Vector2.ZERO else drawn.merge(r)
 
+	## #86: a soft light (or puff, tex) of this reach at c, kept inside this node's rect as dot does.
+	func soft(on: CanvasItem, c: Vector2, reach_px: float, col: Color, tex: Texture2D = null) -> void:
+		if col.a <= 0.003 or reach_px <= 0.2:
+			return
+		reach_px = minf(reach_px, minf(size.x, size.y) * 0.5)
+		c = Vector2(clampf(c.x, reach_px, size.x - reach_px), clampf(c.y, reach_px, size.y - reach_px))
+		SoftLight.glow(on, c, reach_px, col, tex)
+		var r := Rect2(c - Vector2(reach_px, reach_px), Vector2(reach_px, reach_px) * 2.0)
+		drawn = r if drawn.size == Vector2.ZERO else drawn.merge(r)
+
+	## #86: an ember of radius rad at c, its halo inside this node's rect, with its tail unless the tail would leave it.
+	func spark(on: CanvasItem, c: Vector2, rad: float, col: Color, tail: Vector2) -> void:
+		if col.a <= 0.003 or rad <= 0.2:
+			return
+		var h: float = minf(rad * SoftLight.EMBER_HALO, minf(size.x, size.y) * 0.5)
+		c = Vector2(clampf(c.x, h, size.x - h), clampf(c.y, h, size.y - h))
+		var r := Rect2(c - Vector2(h, h), Vector2(h, h) * 2.0)
+		var far := Rect2(c + tail - Vector2(h, h), Vector2(h, h) * 2.0)
+		if Rect2(Vector2.ZERO, size).encloses(far):
+			r = r.merge(far)
+		else:
+			tail = Vector2.ZERO
+		SoftLight.ember(on, c, rad, col, tail)
+		drawn = r if drawn.size == Vector2.ZERO else drawn.merge(r)
+
 	func _face_draw(alpha: float, sc: Vector2, warm: float) -> void:
 		if face < 1 or face > 6 or alpha <= 0.003:
 			return
@@ -488,10 +513,15 @@ class _Ember extends Control:
 				var u: float = clampf((t - t0) / (1.0 - t0), 0.0, 1.0)
 				if u <= 0.0 or u >= 1.0:
 					continue
-				var c: Vector2 = core.get_center() + Vector2(dx + sin(u * 3.0 + ph) * 0.06 * side, -0.1 * side - rise * side * u)
+				var c: Vector2 = core.get_center() + Vector2(dx * (0.5 + 0.9 * u) + sin(u * 5.0 + ph) * (0.03 + 0.1 * u) * side, -0.1 * side - rise * side * u)
 				var col: Color = Kit.MUTED
-				col.a = 0.22 * sin(PI * u)
-				dot(self, c, side * (0.12 + 0.16 * u), col)
+				col.a = 0.56 * sin(PI * u)
+				var reach_px: float = minf(side * (0.16 + 0.16 * u), minf(size.x, size.y) / 3.0)
+				var box := Vector2(reach_px, reach_px) * 1.5   # a leaning wisp stays inside this
+				c = c.clamp(box, size - box)
+				SoftLight.wisp(self, c, reach_px, sin(u * 5.0 + ph + 0.8) * 0.45, col)
+				var wr := Rect2(c - box, box * 2.0)
+				drawn = wr if drawn.size == Vector2.ZERO else drawn.merge(wr)
 		elif face > 0:
 			var f: float = clampf(form_part, 0.05, 0.95)
 			if plain:
@@ -516,11 +546,9 @@ class _Ember extends Control:
 		elif mode == "form":
 			# the flare: up to its brightest at 0.35 of the way, gone by 0.9
 			var g: float = glow * (smoothstep(0.0, 0.35, t) if t < 0.35 else 1.0 - smoothstep(0.35, 0.9, t))
-			for k in 5:
-				var rr: float = flare * side * 0.5 * (1.0 - float(k) / 5.0)
-				var col: Color = candle.lerp(Kit.GILT_TOP, float(k) / 5.0)
-				col.a = g * 0.22
-				dot(on, mid, rr, col)
+			# #86: a wide candlelit light and a smaller pale gold one, together as strong as the five discs they replace
+			soft(on, mid, flare * side * 0.5, Color(candle, g * 0.8))
+			soft(on, mid, flare * side * 0.4, Color(Kit.GILT_TOP, g * 0.45))
 			for i in embers:
 				var t0: float = rng.randf() * 0.15
 				var ang: float = rng.randf() * TAU
@@ -533,7 +561,7 @@ class _Ember extends Control:
 				var c: Vector2 = mid + Vector2(cos(ang), sin(ang)) * out + Vector2(0, -0.15 * side * u)
 				var col: Color = Kit.GILT_TOP.lerp(Kit.GOLD, u).lerp(candle, u * u)
 				col.a = (1.0 - u) * 0.9
-				dot(on, c, sz * (1.0 - 0.5 * u), col)
+				spark(on, c, sz * (1.0 - 0.5 * u), col, -Vector2(cos(ang), sin(ang)) * spread * side * 0.35 * (1.0 - u))
 		else:
 			# the burn's embers: from the die's face, rising and flickering out
 			for i in embers:
@@ -548,7 +576,7 @@ class _Ember extends Control:
 				var c: Vector2 = start + Vector2(sin(u * TAU + ph) * 0.08 * side, -up * u)
 				var col: Color = Kit.GILT_TOP.lerp(candle, u)
 				col.a = (1.0 - u) * (0.75 + 0.25 * sin(u * 40.0 + ph))
-				dot(on, c, sz * (1.0 - 0.6 * u), col)
+				spark(on, c, sz * (1.0 - 0.6 * u), col, Vector2(0.0, minf(up * u, sz * 5.0)))
 
 
 	## Stage 11e: the pill flare (a token forging in): the round flare's five layers and timing, each a pill the token's
@@ -561,18 +589,13 @@ class _Ember extends Control:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed * 31 + 7
 		var g: float = glow * (smoothstep(0.0, 0.35, t) if t < 0.35 else 1.0 - smoothstep(0.35, 0.9, t))
-		var sb := StyleBoxFlat.new()
-		sb.anti_aliasing = true
-		for k in 5:
-			var grow: float = (flare * (1.0 - float(k) / 5.0) - 1.0) * h * 0.5
+		# #86: the round flare's two soft lights, each drawn out to the token's shape
+		for part in [[1.0, Color(candle, g * 0.7)], [0.8, Color(Kit.GILT_TOP, g * 0.55)]]:
+			var grow: float = (flare * float(part[0]) - 1.0) * h * 0.5
 			var r: Rect2 = core.grow(grow).intersection(Rect2(Vector2.ZERO, size))
 			if r.size.x <= 0.5 or r.size.y <= 0.5 or g <= 0.003:
 				continue
-			var col: Color = candle.lerp(Kit.GILT_TOP, float(k) / 5.0)
-			col.a = g * 0.22
-			sb.bg_color = col
-			sb.set_corner_radius_all(int(r.size.y * 0.5))
-			on.draw_style_box(sb, r)
+			SoftLight.pill(on, r, part[1])
 			drawn = r if drawn.size == Vector2.ZERO else drawn.merge(r)
 		var run: float = maxf(0.0, core.size.x - h)   # the pill's straight length, between its round ends
 		for i in embers:
@@ -588,7 +611,7 @@ class _Ember extends Control:
 			var c: Vector2 = mid + Vector2(along, 0.0) + dir * out + Vector2(0, -0.15 * h * u)
 			var col: Color = Kit.GILT_TOP.lerp(Kit.GOLD, u).lerp(candle, u * u)
 			col.a = (1.0 - u) * 0.9
-			dot(on, c, sz * (1.0 - 0.5 * u), col)
+			spark(on, c, sz * (1.0 - 0.5 * u), col, -dir * spread * h * 0.35 * (1.0 - u))
 
 
 class _EmberLight extends Control:
@@ -711,7 +734,76 @@ class _SparkGlow extends Control:
 			var ph: float = fmod(t * 0.3 + e / 7.0, 1.0) if moving else fmod(e * 0.37, 1.0)
 			var x: float = size.x * (0.15 + 0.7 * fmod(e * 0.618, 1.0))
 			var y: float = size.x * 0.22 - ph * size.x * 0.32
-			draw_circle(Vector2(x, y), 1.6 * k, Color(col.lightened(0.35), 0.85 * sin(ph * PI)))
+			SoftLight.ember(self, Vector2(x, y), 1.6 * k, Color(col.lightened(0.35), 0.85 * sin(ph * PI)), Vector2(0.0, 6.0 * k * ph))
+
+
+## #86, thrown onto the table (Ben's card): the rolled dice in the air. Each die is a small solid die (six painted faces,
+## turned in code) that comes up from under the table's near rim, arcs over the open felt and drops into its place, where
+## its own face takes over (_die_land). This node is the felt's open part (_throw_box) and cuts off what leaves it, so a
+## die never crosses the score bar or the rim. Drawn only while a die is in the air; takes no taps.
+class _Throw extends Control:
+	const SPIN := 4.7          # radians a die turns through on its way, on top of a quarter turn each way
+	const FACE_CUT := 0.16     # a face's corners, cut as the painted dice are rounded
+	const BONE_COL := Color(0.80, 0.70, 0.54)
+	var dice: Array = []       # {die: the die in the row, face, carved, dim, u: 0 to 1 in the air (below 0: not yet), side, hand: 0..1 across, turn: -1 or 1}
+	func _init() -> void:
+		clip_contents = true
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	func _draw() -> void:
+		for pass_n in 2:   # every shadow, then every die
+			for q in dice:
+				var u: float = q.u
+				if u <= 0.0 or u >= 1.0 or not is_instance_valid(q.die):
+					continue
+				var side: float = q.side
+				var to: Vector2 = get_global_transform().affine_inverse() * (q.die.get_global_rect().get_center())
+				var from := Vector2(lerpf(size.x * 0.5, to.x, 0.45) + float(q.turn) * side * 0.4, size.y + side * 0.8)
+				var ground: Vector2 = from.lerp(to, u)
+				var up: float = 4.0 * u * (1.0 - u)
+				var lift: float = side * 1.5 * up
+				if pass_n == 0:
+					var reach: float = side * (0.75 + 0.35 * up)
+					SoftLight.glow(self, ground + Vector2(0.0, side * 0.06), reach, Color(0, 0, 0, 0.75 * (1.0 - 0.55 * up)))
+				else:
+					_cube(ground - Vector2(0.0, lift), side * lerpf(1.3, 1.0, u * u), q)
+	## The die turned: at u 1 its face is square to the table, exactly the painted face's place and size.
+	func _cube(at: Vector2, side: float, q: Dictionary) -> void:
+		var left: float = 1.0 - float(q.u)
+		var b := Basis(Vector3(1.0, 0.35 * float(q.turn), 0.0).normalized(), -SPIN * left) * Basis(Vector3(0, 0, 1), 0.9 * float(q.turn) * left)
+		var f: int = q.face
+		var rest: Array = [1, 2, 3, 4, 5, 6].filter(func(n): return n != f and n != 7 - f)
+		var sides := [[f, Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)], [7 - f, Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)],
+			[rest[0], Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)], [7 - rest[0], Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)],
+			[rest[1], Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)], [7 - rest[1], Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)]]
+		var h: float = side * 0.5
+		var quads: Array = []
+		var all := PackedVector2Array()
+		for s6 in sides:
+			var n: Vector3 = b * (s6[1] as Vector3)
+			if n.z <= 0.01:
+				continue
+			var ax: Vector3 = b * (s6[2] as Vector3)
+			var ay: Vector3 = b * (s6[3] as Vector3)
+			var pts := PackedVector2Array()
+			var uvs := PackedVector2Array()
+			for e in [[-1, -1, 1, 0], [1, -1, 0, 1], [1, 1, -1, 0], [-1, 1, 0, -1]]:
+				var corner := Vector2(e[0], e[1])
+				var along := Vector2(e[2], e[3]) * FACE_CUT * 2.0
+				var before := Vector2(-e[3], e[2]) * FACE_CUT * 2.0
+				for p in [corner + before, corner + along]:
+					var v: Vector3 = (n + ax * p.x + ay * p.y) * h
+					pts.append(at + Vector2(v.x, v.y))
+					uvs.append((p + Vector2.ONE) * 0.5)
+			var lit: float = clampf(0.45 + 0.55 * n.z - 0.12 * n.y, 0.3, 1.0)
+			quads.append([pts, Color(lit, lit, lit), uvs, int(s6[0])])
+			all.append_array(pts)
+		# the body behind the faces, so no felt shows where their cut corners meet, with a smooth outer edge
+		var body: PackedVector2Array = Geometry2D.convex_hull(all)
+		draw_colored_polygon(body, BONE_COL * Color(0.5, 0.5, 0.5))
+		draw_polyline(body, BONE_COL * Color(0.5, 0.5, 0.5), 2.0, true)
+		for w in quads:
+			draw_polygon(w[0], PackedColorArray([w[1]]), w[2], _Carved.tex(w[3]) if q.carved else PLAYER_DICE[w[3] - 1])
 
 
 ## A Button that takes no tap over its hole (the Menu): the engine asks _has_point before it gives a Control a tap.
@@ -840,12 +932,6 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 	## self_modulate's alpha is 1 - rise, so they go as he rises and come back as he sinks. self_modulate, not modulate:
 	## the page's reveal fades the same labels in by their modulate (_refresh), and the two multiply.
 	var hides: Array = []
-	## Stage 11e (POLISH.md, 11d3c): the escape keeps the words he hid down while FREE is up, as the mock shows: they
-	## come back by 1 - max(rise, hold), and _master_free lets hold go once FREE has gone.
-	var hold := 0.0:
-		set(v):
-			hold = v
-			_apply()
 	func pose() -> void:
 		_apply()
 	func _init() -> void:
@@ -940,4 +1026,4 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 		fig.visible = rise > 0.0 and fade > 0.0
 		for n in hides:
 			if n != null and is_instance_valid(n):
-				n.self_modulate.a = 1.0 - maxf(rise, hold)
+				n.self_modulate.a = 1.0 - rise

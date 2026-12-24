@@ -24,6 +24,7 @@ extends "res://tests/table_base.gd"
 const Pieces = preload("res://ui/table/pieces.gd")
 const SinLive = preload("res://ui/sin_live.gd")
 const Practice = preload("res://ui/practice.gd")
+const SoftLight = preload("res://ui/soft_light.gd")
 const Room = preload("res://ui/room.gd")
 const MatchSave = preload("res://ui/match_save.gd")
 
@@ -34,7 +35,13 @@ const STRETCH_TOL := 0.01
 ## The places in ui/ (the unused dice screen apart) that paint a picture from code, by count: the stretch rule measures
 ## each one by its class (_Arch, _Held, the dice, Kit.Shine, Kit.Piece). A new one is not measured until it is added
 ## below, so the check fails until this count is brought up to date.
-const PAINTERS := 13
+## #87: 13 became 22. Six are ui/soft_light.gd's: lights made in code, not pictures (as gradients are not), and its wisp,
+## tail and pill middle are drawn long on purpose; _static_problems holds that they are made in code and square. Three
+## are painted polygons, not counted before: the kit's tiled wood, a moment's gradient band (no picture) and the thrown
+## die (_Throw), whose pictures turn in space on its faces and are square to the table when it lands. Not measured: the
+## Master's carved dice (art/runtime/dice/1-6.png), 2 to 3% wider than tall and painted into a square since Stage 8b
+## (HANDOFF.md, Open work, #87).
+const PAINTERS := 22
 ## A picture drawn over this many times its own pixels goes on the soft list (plan "#56" step 2b).
 const SOFT_AT := 1.25
 ## The device's own pixels a point: 3 on the iPhones and the Duo (Ben's reading, docs/RECEIPTS.md "#51"), these at 2.
@@ -701,13 +708,18 @@ func _static_problems() -> Array:
 		var ts: Vector2 = t.get_size()
 		if absf(ts.x - ts.y) > 0.5:
 			out.append("die picture %s is %d x %d, painted into a square" % [_tex_name(t), int(ts.x), int(ts.y)])
+	# #87: the soft lights stay lights: made in code (no picture file) and square
+	for t in [SoftLight.soft_tex(), SoftLight.wisp_tex(), SoftLight.rim_tex(0.5)]:
+		if t.resource_path != "" or t.get_size() != Vector2.ONE * SoftLight.SOFT_PX:
+			out.append("a soft light (ui/soft_light.gd) is %s, %s: a picture or not square, so measure it in stretch_problems" % [_tex_name(t), str(t.get_size())])
 	var n := 0
 	for f in _gd_files("res://ui"):
 		if f.get_file() == "dice_screen.gd":   # the unused dice screen (out of scope, plan "#52")
 			continue
 		var src := FileAccess.get_file_as_string(f)
 		for line in src.split("\n"):
-			if line.contains("draw_texture") or line.contains("canvas_item_add_texture") or line.contains("canvas_item_add_nine_patch"):
+			if line.contains("draw_texture") or line.contains("canvas_item_add_texture") or line.contains("canvas_item_add_nine_patch") \
+					or line.contains("draw_polygon(") or line.contains("canvas_item_add_polygon("):
 				n += 1
 	if n != PAINTERS:
 		out.append("ui/ paints a picture from code in %d places, the stretch rule knows %d: measure the new one in stretch_problems, then set PAINTERS" % [n, PAINTERS])

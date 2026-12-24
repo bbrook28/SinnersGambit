@@ -179,13 +179,8 @@ func _master_smoke_at(m: Control, at: float, embers: bool, puffs := true) -> voi
 ## window loses his look over HELD_FADE_S, and the freeing dice, which landed as his, turn back to the player's, one by
 ## one (ANIM_PURG_STEP) in small flares. Reduce Motion: no squash and no flares; he and the look fade.
 func _master_free(m: Control) -> void:
-	var faces: Array = last_r.get("faces", [])
-	var j := 0
-	for k in faces.size():
-		if int(faces[k]) <= int(s.cfg.low_max):
-			j = k
-			break
-	var land: float = j * _die_step(faces.size()) + ANIM_DIE * DIE_FORM_PART
+	var release: float = _release_at()
+	var land: float = release - MASTER_FLINCH_IN - 0.1
 	var gen := page_gen
 	_skippable(_after(land, func():
 		if gen == page_gen:
@@ -202,17 +197,14 @@ func _master_free(m: Control) -> void:
 		tw.parallel().tween_property(m, "flash", 0.0, 0.45)
 	else:
 		tw.tween_property(m, "flash", 0.0, 0.45)
-	var release: float = land + MASTER_FLINCH_IN + 0.1
-	escape_end = release + ESCAPE_S   # Stage 11d3: crossing 1000 on this roll waits for the escape
-	_escape_start(release)
-	# Stage 11e (POLISH.md, 11d3c): the big number and the total stay down while FREE is up (gone ESCAPE_S after the
-	# release), then fade in over NOTICE_IN; before, they came back as he sank, under FREE
-	m.hold = 1.0
-	var twn := m.create_tween()
-	moment_tweens.append(twn)   # the practice waits for it too (moment_busy)
-	_skippable(twn)
-	twn.tween_interval(release + ESCAPE_S)
-	twn.tween_property(m, "hold", 0.0, NOTICE_IN)
+	# #86 (Ben's card "Points before FREE (Recommended)"): THIS TURN comes back as he sinks, the points land in it
+	# (_reveal_start waits for him), and FREE comes in once they are counted. It replaces Stage 11e's order, FREE first
+	# with the big number held down under it. A roll that scores nothing has no points to wait for.
+	var wait := 0.0
+	if holding and is_instance_valid(score_label) and score_label.has_meta("counting_to"):
+		wait = maxf(0.0, rev_count_at + (AFTER_FADE if not rev.is_empty() else 0.0) - ESCAPE_WORD_AT - release)
+	escape_end = release + wait + ESCAPE_S   # Stage 11d3: crossing 1000 on this roll waits for the escape
+	_escape_start(release, wait)
 	var tw2 := m.create_tween()
 	moment_tweens.append(tw2)   # Stage 10e: the practice waits for the Master (moment_busy)
 	_skippable(tw2)

@@ -806,7 +806,9 @@ func free_fits(words: String, w_pt: float) -> bool:
 ## From the release (_master_free): a pale flare on the window (0.1 to 1.2 s) with embers, FREE in gold leaf over a dark
 ## band on the felt where PURGATORY stood, rising 10 pt, in 0.3 to 0.6 s, out 1.3 to 1.8 s. The window's held look
 ## fades as _master_free has it.
-func _escape_start(at: float) -> void:
+## #86: wait: FREE, its band and its embers come this much later, once the roll's points have landed; the window's flare
+## stays with the release.
+func _escape_start(at: float, wait: float) -> void:
 	var moves: bool = not reduce_motion
 	var gen := page_gen
 	var win: Rect2 = lay.cols[s.turn].window
@@ -845,17 +847,18 @@ func _escape_start(at: float) -> void:
 			wsp.a = a
 			wsp.t = T / fs
 		# Stage 12c: FREE in from ESCAPE_WORD_AT over ESCAPE_WORD_IN, its punch as it lands, out from ESCAPE_OUT_AT
-		var k: float = clampf((T - ESCAPE_WORD_AT) / ESCAPE_WORD_IN, 0.0, 1.0)
-		var o: float = _inout(T, ESCAPE_WORD_AT, ESCAPE_WORD_IN, ESCAPE_OUT_AT, maxf(0.01, ESCAPE_S - ESCAPE_OUT_AT))
+		var W: float = T - wait if T < wait + ESCAPE_S else ESCAPE_S   # exactly gone at the end
+		var k: float = clampf((W - ESCAPE_WORD_AT) / ESCAPE_WORD_IN, 0.0, 1.0)
+		var o: float = _inout(W, ESCAPE_WORD_AT, ESCAPE_WORD_IN, ESCAPE_OUT_AT, maxf(0.01, ESCAPE_S - ESCAPE_OUT_AT))
 		band.a = o
 		word.modulate.a = o
 		if moves:
 			word.position.y = (top + ESCAPE_RISE_PT * (1.0 - k)) * pt_k
 			word.pivot_offset = word.size / 2.0
-			var pk: float = _punch_at(T, ESCAPE_WORD_AT + ESCAPE_WORD_IN)
+			var pk: float = _punch_at(W, ESCAPE_WORD_AT + ESCAPE_WORD_IN)
 			word.scale = Vector2(pk, pk)
 			sp.a = o
-			sp.t = T / ESCAPE_S
+			sp.t = maxf(0.0, W) / ESCAPE_S
 	update.call(0.0)
 	_moment()
-	_drive(moment_layer, ESCAPE_S, update, at)
+	_drive(moment_layer, wait + ESCAPE_S, update, at)

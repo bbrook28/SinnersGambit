@@ -1478,11 +1478,11 @@ func test_stage11e_whisper_count() -> void:
 		return
 	var start: float = float(h.rev.start)
 	var last_at: float = float(pops[-1].at)
-	await _game_step(start + last_at + 0.03)
+	await _game_step(start + last_at + h.POINT_FLY_S + 0.03)   # #86: as the last number lands
 	var popped: String = _score_text()
-	await _game_step(float(cost.at) - last_at)
+	await _game_step(float(cost.at) + h.AFTER_FADE - last_at - h.POINT_FLY_S)
 	var stepped: String = _score_text()
-	await _game_step(float(h.rev.span) - float(cost.at) + h.AFTER_FADE + 0.05)
+	await _game_step(float(h.rev.span) - float(cost.at) + 0.05)
 	_game_release()
 	check("11e Whisper on a falling roll, motion on: the number pops up to the roll’s own score, then steps down by the 50 (%s after the pops, %s after the step, then %s; want +%d, %d ticks; ledger %s)" % [popped, stepped, _score_text(), want, h.ticks - ticks0, ledger_text()],
 		want > 0 and int(cost.n) == 50 and popped == "+%d" % (want + 50) and stepped == "+%d" % want and _score_text() == "+%d" % want

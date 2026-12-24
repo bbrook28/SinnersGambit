@@ -524,8 +524,12 @@ func test_stage8_motion() -> void:
 		var boxes_one: bool = h.tray.get_children().all(func(c): return c.scale == Vector2.ONE)
 		var shadows: bool = faces.size() == 3 and faces.all(func(a): return a.shadow == h.SHADOW_ALPHA)
 		var flares: int = embers.call("form").size()
-		check("8 motion, %s: the roll %s; none raised (%d), every die’s box unscaled, every face with its shadow (%d of %d moving, %d flares)" % [tag, "fades in place, no face moves, no flare" if reduce else "is cast: the faces form and settle in place, the first in its flare", risen, moving, faces.size(), flares],
-			(moving == 0 and flares == 0 if reduce else moving == 3 and flares >= 1) and risen == 0 and boxes_one and shadows)
+		# #86 (Ben's card "Thrown onto the table (Recommended)"): with motion on the dice are in the air, drawn by _Throw
+		var thrown: int = 0
+		for t in h.table_node.get_children().filter(func(c): return c.has_meta("throw")):
+			thrown += t.dice.size()
+		check("8 motion, %s: the roll %s; none raised (%d), every die’s box unscaled, every face with its shadow (%d of %d thrown, %d flares)" % [tag, "fades in place, no face moves, no flare" if reduce else "is thrown: every die in the air, no flare", risen, thrown, faces.size(), flares],
+			(moving == 0 and thrown == 0 if reduce else thrown == 3) and flares == 0 and risen == 0 and boxes_one and shadows)
 		var want: float = 2.0 * h.ANIM_DIE_STEP + h.ANIM_DIE
 		check("8 motion, %s: the score, tokens and button wait for the last die to form and settle (%.2f s, want %.2f)" % [tag, h.reveal_at, want],
 			is_equal_approx(h.reveal_at, want) and h.score_label.modulate.a == 0.0 and h.btn.pass.disabled)
@@ -539,8 +543,8 @@ func test_stage8_motion() -> void:
 		var rolls: int = fed.filter(func(x): return x[0] == "dice_roll").size()
 		var tk: int = h.ticks - ticks0
 		var most: int = int(ceil(h.SCORE_COUNT / h.TICK_GAP)) + 1
-		check("8 motion, %s: the faces settle exactly at rest, %s; the roll’s sound once, a sound and haptic for each die (%d, %d)" % [tag, "no flare at all" if reduce else "a flare for each die as it comes (%d at once part way)" % flares_mid, rolls, lands],
-			faces_of.call().all(func(a): return a.at_rest()) and rolls == 1 and lands == 3 and fed.has(["die_land", h.LAND_BUZZ_MS]) and ((flares_mid == 0) if reduce else flares_mid >= 1))
+		check("8 motion, %s: the faces settle exactly at rest, %s; the roll’s sound once, a sound and haptic for each die (%d, %d)" % [tag, "no flare at all (%d)" % flares_mid, rolls, lands],
+			faces_of.call().all(func(a): return a.at_rest()) and rolls == 1 and lands == 3 and fed.has(["die_land", h.LAND_BUZZ_MS]) and flares_mid == 0)
 		check("8 motion, %s: the +100 counts up (%s half way), %d ticks (at most %d, rate-limited; 10 steps), a haptic at the end, then +100" % [tag, mid, tk, most],
 			mid_n > 0 and mid_n < 100 and tk >= 2 and tk <= mini(most, 10) and fed.has(["", h.SCORE_BUZZ_MS]) and _score_text() == "+100" and not h.btn.pass.disabled)
 		# Feast's die leaves the game (Stage 11d1): it burns away in its place and forms nowhere, and the dish does not
@@ -738,8 +742,8 @@ func test_stage8f() -> void:
 		tap("ready")
 		tap("roll")
 		var w: Dictionary = await _watch_embers(2.0 * h.ANIM_DIE_STEP * 2.0 + h.ANIM_DIE + 0.2)
-		check("8f roll, %s: %s (%s)" % [tag, "no particles, no flare" if reduce else "each die cast in its own flare, staying put, inside its rect, clear of the score, line and buttons", _watch_words(w)],
-			w.forms == (0 if reduce else 5) and w.burns == 0 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == (0 if reduce else 5))
+		check("8f roll, %s: %s (%s)" % [tag, "no particles, no flare" if reduce else "the dice are thrown (tests/table_throw_test.gd), no flare", _watch_words(w)],
+			w.forms == 0 and w.burns == 0 and w.moved < 0.5 and w.outside.is_empty() and w.over.is_empty() and w.lit == 0)
 		await create_timer(h.reveal_after() + 0.3).timeout
 		tap("feast")
 		tap("confirm")

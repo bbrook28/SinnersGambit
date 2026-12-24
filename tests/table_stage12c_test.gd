@@ -219,7 +219,8 @@ func _until_quiet(limit: float) -> float:
 
 
 ## Each moment's length, from its start (the tap that starts it) to its last change, against Stage 12c's numbers. A
-## guard: a change to an export that makes a moment drag again fails here.
+## guard: a change to an export that makes a moment drag again fails here. #87: Purgatory's and the crossing's limits are
+## 0.55 and 0.5 over Stage 12c's 3.2 and 2.0, for the Master's 1 s fade (Ben's card "Every exit", 2026-12-23).
 func test_stage12c_lengths() -> void:
 	var out := {}
 	# Purgatory: from the roll's tap to the Master gone
@@ -272,7 +273,7 @@ func test_stage12c_lengths() -> void:
 	tap("ready")
 	out.final_open = await _until_quiet(5.0)
 	_game_release()
-	# the escape: from the release (the Master's start) to the end
+	# the escape: from its last point's landing (rev_count_at) to the end (#86: FREE waits for the points)
 	await screen([5, 2, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	h.s.seats[0].purgatory = true
 	h.s.seats[0].last_roll = [1, 2, 3]
@@ -281,15 +282,15 @@ func test_stage12c_lengths() -> void:
 	tap("ready")
 	await _game_wait(2 / 60.0)
 	tap("roll")
-	var rel: float = h.escape_end - h.ESCAPE_S
-	out.escape = await _until_quiet(8.0) - rel
+	var counted: float = h.rev_count_at
+	out.escape = await _until_quiet(8.0) - counted
 	_game_release()
 	var lines := []
 	for k in out:
 		lines.append("%s %.2f s" % [k, out[k]])
 	print("12c lengths: " + ", ".join(lines))
-	check("12c lengths: Purgatory (roll’s tap to the Master gone) %.2f s (at most 3.2), the awakening’s card at %.2f s (at most 1.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank faded in, %.2f s (at most 2.0), the final-round opener %.2f s (at most 1.4), the escape after the release, the number back, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
-		out.purgatory <= 3.2 and out.awaken_card <= 1.6 and out.hit <= 1.1 and out.cross <= 2.0 and out.final_open <= 1.4 and out.escape <= 1.5)
+	check("12c lengths: Purgatory (roll’s tap to the Master gone) %.2f s (at most 3.75), the awakening’s card at %.2f s (at most 1.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank in and the Master gone, %.2f s (at most 2.5), the final-round opener %.2f s (at most 1.4), the escape after its last point lands, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
+		out.purgatory <= 3.75 and out.awaken_card <= 1.6 and out.hit <= 1.1 and out.cross <= 2.5 and out.final_open <= 1.4 and out.escape <= 1.5)
 
 
 ## A Lust Whisper swap that saves a falling roll (6, 2, 3 after the swap, 50 paid): the 6 pops (+60), then the −50 is its
@@ -311,14 +312,14 @@ func test_stage12c_whisper() -> void:
 		_game_release()
 		return
 	var start: float = float(h.rev.start)
-	await _game_step(start + float(pops[0].at) + 0.03)
+	await _game_step(start + float(pops[0].at) + h.POINT_FLY_S + 0.03)   # #86: as its number lands
 	var after_pop: String = _score_text()
 	var ticks0: int = h.ticks
-	await _game_step(float(cost.at) - float(pops[0].at))
+	await _game_step(float(cost.at) + h.AFTER_FADE - float(pops[0].at) - h.POINT_FLY_S)
 	var red: Color = h.score_label.modulate
 	check("12c Whisper: +60 with the pop (%s), then the −50 step: +10 in red (%s, %s), with a tick (%d more)" % [after_pop, _score_text(), str(red), h.ticks - ticks0],
 		after_pop == "+60" and _score_text() == "+10" and red.g < 0.5 and red.r > 0.9 and h.ticks - ticks0 == 1)
-	await _game_step(float(h.rev.span) - float(cost.at) + h.AFTER_FADE + 0.05)
+	await _game_step(float(h.rev.span) - float(cost.at) + 0.05)
 	_game_release()
 	check("12c Whisper: then the punch, and +10 at rest in its own ink (%s, %s), End turn taps" % [_score_text(), str(h.score_label.modulate)],
 		_score_text() == "+10" and h.score_label.modulate == Color.WHITE and h.score_label.scale == Vector2.ONE and can_tap("pass") and h.panels[1].points.text == "110")

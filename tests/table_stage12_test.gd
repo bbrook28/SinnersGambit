@@ -43,16 +43,19 @@ func test_stage12b_reveal() -> void:
 	var floats: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("pop_float"))
 	var shown_float: int = floats.filter(func(f): return f.modulate.a > 0.0).size()
 	var light: float = float(low.material.get_shader_parameter("light")) if low.material is ShaderMaterial else -1.0
-	check("12b: just after the landing the first die has popped: +60 (%s), its +60 floats over it (%d shown), the 2 dims (light %.2f), the tokens, the bottom button and the hint dark (%.2f, %.2f, %.2f), End turn off" % [_score_text(), shown_float, light, h.token_row.modulate.a, h.btn.pass.modulate.a, h.title.modulate.a],
-		_score_text() == "+60" and shown_float == 1 and light < 1.0 and light > 0.55 and h.token_row.modulate.a == 0.0 and h.btn.pass.modulate.a == 0.0 and h.title.modulate.a == 0.0 and not can_tap("pass"))
+	check("12b: just after the landing the first die has popped: its +60 is on its way (%d shown), THIS TURN still %s, the 2 dims (light %.2f), the tokens, the bottom button and the hint dark (%.2f, %.2f, %.2f), End turn off" % [shown_float, _score_text(), light, h.token_row.modulate.a, h.btn.pass.modulate.a, h.title.modulate.a],
+		_score_text() == "+0" and shown_float == 1 and light < 1.0 and light > 0.55 and h.token_row.modulate.a == 0.0 and h.btn.pass.modulate.a == 0.0 and h.title.modulate.a == 0.0 and not can_tap("pass"))
+	# #86 (Ben's card "Fly into THIS TURN (Recommended)"): the number counts as each die's points land in it
+	await _game_step(want0 + h.POINT_FLY_S + 0.02 - 0.06)
+	check("12b: the first number has landed: +60 (%s)" % _score_text(), _score_text() == "+60")
 	await _game_step(want1 - want0)
 	check("12b: the second pop brings the number to +100 (%s)" % _score_text(), _score_text() == "+100")
-	await _game_step(span - want1 - h.PUNCH_S * 0.5 - 0.06 + want0)
+	await _game_step(span + h.AFTER_FADE - h.PUNCH_S * 0.5 - (want1 + h.POINT_FLY_S + 0.02))   # #86: the punch ends with the closing fade
 	var punch: float = h.score_label.scale.x
 	var flash: float = h.total_box.modulate.r
-	check("12b: half way through the punch the number is larger (%.3f) and the pill flashes (%.2f), still nothing to tap" % [punch, flash],
-		punch > 1.08 and flash > 1.2 and not can_tap("pass"))
-	await _game_step(h.PUNCH_S * 0.5 + h.AFTER_FADE + 0.05)
+	check("12b: half way through the punch the number is larger (%.3f) and the pill flashes (%.2f)" % [punch, flash],
+		punch > 1.08 and flash > 1.2)
+	await _game_step(h.PUNCH_S * 0.5 + 0.05)
 	_game_release()
 	floats = h.fx_layer.get_children().filter(func(c): return c.has_meta("pop_float") and not c.is_queued_for_deletion())
 	check("12b: then the tokens, End turn and the hint are lit (%.2f, %.2f, %.2f), End turn taps, the number at rest on +100, the 2 on the shared dim, no float left (%d)" % [h.token_row.modulate.a, h.btn.pass.modulate.a, h.title.modulate.a, floats.size()],

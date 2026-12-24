@@ -375,7 +375,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 
 
 @warning_ignore("unused_parameter")
-func _escape_start(at: float) -> void:
+func _escape_start(at: float, wait: float) -> void:
 	push_error("ui/table/hooks.gd: _escape_start() is a placeholder; ui/table/moment_play.gd must override it (called from master)")
 	assert(false, "ui/table/hooks.gd: _escape_start() is a placeholder; ui/table/moment_play.gd must override it (called from master)")
 

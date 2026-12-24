@@ -7,6 +7,7 @@ extends "res://ui/table/hooks.gd"
 
 func _init() -> void:
 	animate = not still and DisplayServer.get_name() != "headless"
+	SoftLight.warm_up()   # #86
 	cinzel = FontVariation.new()
 	cinzel.base_font = CINZEL_FILE
 	# the weight axis by its tag number: Godot ignores the "wght" name as a key, and the font then draws at 400

@@ -827,6 +827,7 @@ func _on_roll() -> void:
 		_log_roll(r)
 		flash_line = roll_line(r)
 	turn_steps = []
+	dice_swapped = false   # these are rolled
 	roll_after = s.seats[s.turn].points
 	_refresh()
 
@@ -1169,6 +1170,7 @@ func _step() -> void:
 		event = "Nothing happened: %s" % why
 		_log(by, "tried %s: refused. %s" % [Sins.ability_name(act.key), why], pts[by])
 	else:
+		dice_swapped = ["whisper", "glance"].has(str(r.get("copied", act.key)))   # by the ability used, a Grasp copy's too
 		event = event_line(r)
 		if r.get("free", false):
 			event = event.replace(Sins.ability_name(act.key), Sins.ability_name(act.key) + " (free)")

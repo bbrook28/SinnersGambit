@@ -104,6 +104,10 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 		if not (j0 < was.size() and j0 < roll.size() and was[j0] == roll[j0] and was.size() == roll.size()):
 			moving += 1
 	var step: float = _die_step(moving)
+	# #86: rolled dice on the table are thrown; a die an ability swapped or copied changes where it lies (Ben's card)
+	var thrower: _Throw = null
+	if on_table and not reduce_motion and not dice_swapped:
+		thrower = _throw_box()
 	for jd in dice.size():
 		var d: Control = dice[jd]
 		var j: int = int(d.get_meta("fi", jd))   # a crowded rival row skips some of the roll's dice (Stage 11h)
@@ -116,13 +120,20 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 		var t := d.create_tween().set_parallel(true)
 		if on_table:
 			land_tweens.append(t)   # Stage 12b: a tap on the table ends the reveal, the landing included
-		t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * DIE_FORM_PART).set_delay(delay)
 		var art = d.get_meta("pips") if d.has_meta("pips") else null
-		if art is _Face and not reduce_motion:
+		var thrown: bool = thrower != null and art is _Face
+		if not thrown:
+			t.tween_property(d, "modulate:a", 1.0, ANIM_DIE * DIE_FORM_PART).set_delay(delay)
+		if thrown:
+			var q := {"die": d, "face": int(d.get_meta("face")), "carved": art.carved > 0.5, "u": 0.0, "side": art.face_rect().size.x if art.size.x > 0.0 else d.custom_minimum_size.x,
+				"turn": 1.0 if k % 2 == 0 else -1.0}
+			thrower.dice.append(q)
+			t.tween_method(_throw_pose.bind(weakref(thrower), q, weakref(d), weakref(art)), 0.0, 1.0, ANIM_DIE).set_delay(delay)
+		elif art is _Face and not reduce_motion:
 			var tilt0: float = deg_to_rad(DIE_TILT_DEG) * (1.0 if k % 2 == 0 else -1.0)
 			_die_pose(0.0, art, tilt0)
 			t.tween_method(_die_pose.bind(art, tilt0), 0.0, 1.0, ANIM_DIE).set_delay(delay)
-		if not reduce_motion:
+		if not reduce_motion and not thrown:
 			# the flare where it lands, read from the die's place when it starts (the row is laid out by then)
 			t.tween_callback(_flare_at.bind(weakref(d), page_gen)).set_delay(delay)
 		if on_table and delay - last_land >= LAND_GAP - 0.0001:
@@ -130,12 +141,61 @@ func _pop_dice(i: int, roll: Array, holder: Control) -> void:
 			# LAND_GAP, decided here on the dice's own schedule (game time, so a recording at a fixed rate keeps it)
 			last_land = delay
 			var gen := page_gen
-			_after(delay + ANIM_DIE * DIE_FORM_PART, func(): if gen == page_gen: _land_fx())
+			_after(delay + ANIM_DIE * (THROW_PART if thrown else DIE_FORM_PART), func(): if gen == page_gen: _land_fx())
 		d.set_meta("settle_at", delay + ANIM_DIE)   # Stage 12b: no pop on this die before it has settled
+		if thrown:
+			d.set_meta("land_at", delay + ANIM_DIE * THROW_PART)   # #86: it is dimmed only once it is down
 		k += 1
 	if k > 0:
 		_moment()   # dice cast in their flares
 	last_land = -INF
+
+
+## #86: the felt's open part, where thrown dice may be drawn: inside the rim, and under the score bar's foot.
+func _throw_box() -> _Throw:
+	if table_node == null or not is_instance_valid(table_node) or not table_node.is_ancestor_of(tray):
+		return null
+	var r: Rect2 = Rect2(Vector2.ZERO, table_node.size).grow(-(RIM_PT if lay.roomy else RIM_TIGHT_PT) * pt_k)
+	if score_bar != null and is_instance_valid(score_bar) and table_node.is_ancestor_of(score_bar):
+		var bar: Rect2 = table_node.get_global_transform().affine_inverse() * score_bar.get_global_rect()
+		var row: Rect2 = table_node.get_global_transform().affine_inverse() * tray.get_global_rect()
+		if bar.end.y <= row.position.y + 1.0:
+			r = Rect2(r.position.x, bar.end.y, r.size.x, r.end.y - bar.end.y)
+		elif bar.end.x <= row.position.x + 1.0:
+			r = Rect2(bar.end.x, r.position.y, r.end.x - bar.end.x, r.size.y)
+		elif bar.position.x >= row.end.x - 1.0:
+			r.size.x = bar.position.x - r.position.x
+	var th := _Throw.new()
+	th.position = r.position
+	th.size = r.size
+	th.set_meta("throw", true)
+	table_node.add_child(th)
+	table_node.move_child(th, tray.get_index() + 1)
+	return th
+
+
+## #86: a thrown die at v (0 to 1 of ANIM_DIE): in the air (_Throw draws it) for THROW_PART, then its own face, squashed
+## as it lands, up in one small hop and down to rest. Ends exactly at rest.
+func _throw_pose(v: float, box: WeakRef, q: Dictionary, wd: WeakRef, wa: WeakRef) -> void:
+	var th = box.get_ref()
+	var d = wd.get_ref()
+	var art = wa.get_ref()
+	if d == null or art == null:
+		return
+	q.u = v / THROW_PART
+	if th != null:
+		th.queue_redraw()
+	d.modulate.a = 1.0 if v >= THROW_PART else 0.0
+	if v < THROW_PART:
+		return
+	if v >= 1.0:
+		art.pose(0.0, 0.0, Vector2.ONE, 0.0)
+		return
+	var w: float = (v - THROW_PART) / (1.0 - THROW_PART)
+	var x: float = clampf((w - 0.12) / 0.63, 0.0, 1.0)   # down, squashed; then the hop; then a last small squash
+	var hop: float = 4.0 * x * (1.0 - x)
+	var flat: float = maxf(0.0, 1.0 - absf(w - 0.06) / 0.12) + 0.45 * maxf(0.0, 1.0 - absf(w - 0.82) / 0.16)
+	art.pose(art.face_rect().size.y * THROW_HOP * hop, deg_to_rad(DIE_TILT_DEG) * -float(q.turn) * hop, Vector2.ONE + (DIE_SQUASH - Vector2.ONE) * flat * 1.6, 0.5 * hop)
 
 
 ## Stage 12b: the gap between one die's landing and the next: ANIM_DIE_STEP, closer for a big roll so the landing is
@@ -257,14 +317,33 @@ func _pop_plan(i: int, big: int) -> Array:
 		var last: Array = turn_steps[-1] if not turn_steps.is_empty() else []
 		if last.size() < 2 or str(last[0]) != SHORT.whisper or int(last[1]) != big - sum:
 			return []
+		if not reduce_motion:   # the last number is in and has been read (_reveal_pose adds AFTER_FADE)
+			at = maxf(at, float(out[-1].at) + POINT_FLY_S + COST_READ_S - AFTER_FADE)
 		pop_cost = {"n": sum - big, "at": at}   # the next beat after the last pop
 	return out
 
 
 ## When the reveal starts, from the roll's tap: as the last die to come touches the table (its settle after that is
 ## its own; _pop_plan keeps a die from popping before it has settled).
+## #86 (Ben's card "Points before FREE (Recommended)"): on the roll that frees a player the first number leaves once the
+## Master has gone, so none crosses him and THIS TURN, which he hid, is back.
 func _reveal_start() -> float:
-	return maxf(0.0, reveal_at - ANIM_DIE * (1.0 - DIE_FORM_PART))
+	var start: float = maxf(0.0, reveal_at - ANIM_DIE * (1.0 - DIE_FORM_PART))
+	if master_rise != null and is_instance_valid(master_rise) and str(master_rise.get_meta("kind", "")) == "free":
+		start = maxf(start, _release_at() + MASTER_SINK_S)
+	return start
+
+
+## When the Master lets go on an escape roll, from the roll's tap: just after the first die that freed the player (a 1,
+## 2 or 3, the rules as built) has landed (_master_free).
+func _release_at() -> float:
+	var faces: Array = last_r.get("faces", [])
+	var j := 0
+	for k in faces.size():
+		if int(faces[k]) <= int(s.cfg.low_max):
+			j = k
+			break
+	return j * _die_step(faces.size()) + ANIM_DIE * DIE_FORM_PART + MASTER_FLINCH_IN + 0.1
 
 
 ## Starts the reveal (the dice are landing; reveal_at is when the last one has settled).
@@ -279,16 +358,27 @@ func _score_reveal(i: int, big: int, pops: Array, bottom: Control) -> void:
 				m.set_shader_parameter("light", 1.0)
 				m.set_shader_parameter("gray", 0.0)
 				art.material = m   # its own, to dim over DIM_S; the shared one again at the end
+				art.set_meta("dim_from", maxf(0.0, float(d.get_meta("land_at", 0.0)) - _reveal_start()))
 				lows.append(art)
 	var sum := 0
 	for p in pops:
 		sum += int(p.pts)
-		var f := _cinzel_label("+%d" % int(p.pts), 15, Kit.ink("title"), true)
+		var f: Label = _cinzel_label("+%d" % int(p.pts), 15, Kit.ink("title"), true) if reduce_motion else _pop_label("+%d" % int(p.pts), BONE)
 		f.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		f.modulate.a = 0.0
 		f.set_meta("pop_float", true)
 		fx_layer.add_child(f)
 		p["float"] = f
+	var trail: _PopDrawer = null
+	if not reduce_motion:
+		trail = _PopDrawer.new()
+		trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		trail.set_anchors_preset(Control.PRESET_FULL_RECT)
+		trail.trail_n = POP_TRAIL_N
+		trail.trail_s = POP_TRAIL_S
+		trail.set_meta("pop_trail", true)
+		fx_layer.add_child(trail)
+		fx_layer.move_child(trail, pops[0]["float"].get_index())   # under the numbers
 	var span: float = float(pops[-1].at) + POP_S + PUNCH_S
 	var cost: Dictionary = pop_cost
 	if not cost.is_empty():
@@ -297,7 +387,7 @@ func _score_reveal(i: int, big: int, pops: Array, bottom: Control) -> void:
 	rev_after = start + span + AFTER_FADE - reveal_at
 	rev_now_at = start + span
 	rev_count_at = start + span
-	rev = {"pops": pops, "lows": lows, "span": span, "big": big, "sum": sum, "shown": 0, "seat": i, "gen": page_gen, "start": start, "bottom": bottom, "cost": cost}
+	rev = {"pops": pops, "lows": lows, "span": span, "big": big, "sum": sum, "shown": 0, "seat": i, "gen": page_gen, "start": start, "bottom": bottom, "cost": cost, "trail": trail}
 	score_label.text = "+0"
 	score_label.set_meta("counting_to", big)
 	var tw := score_label.create_tween()
@@ -314,18 +404,27 @@ func _reveal_pose(t: float) -> void:
 	if rev.is_empty() or int(rev.gen) != page_gen:
 		return
 	var span: float = rev.span
-	var punch: float = span - PUNCH_S
+	# #86: with motion on the punch ends with the closing fade, not before it: the numbers' flight takes that time
+	var fly: float = 0.0 if reduce_motion else POINT_FLY_S
+	var punch: float = span - PUNCH_S if reduce_motion else span + AFTER_FADE - PUNCH_S
 	var shown := 0
+	var jump := 0.0
+	var trails: Array = []
 	for p in rev.pops:
 		var u: float = (t - float(p.at)) / POP_S
 		var art = p.die.get_meta("pips") if is_instance_valid(p.die) and p.die.has_meta("pips") else null
 		if art is _Face and not reduce_motion and u >= 0.0:   # before its pop the die is its landing's (still settling)
 			var k: float = 1.0 + (POP_SCALE - 1.0) * sin(PI * u) if u < 1.0 else 1.0
 			art.pose(0.0, 0.0, Vector2(k, k), 0.0)
-		if t >= float(p.at):
+		if t >= float(p.at) + fly:
 			shown += int(p.pts)
+		var ju: float = (t - float(p.at) - fly) / LAND_JUMP_S
+		if ju > 0.0 and ju < 1.0:
+			jump = maxf(jump, sin(PI * ju))
 		var f: Label = p.float
-		if is_instance_valid(f) and is_instance_valid(p.die):
+		if not reduce_motion:
+			_point_fly(p, t - float(p.at), trails)
+		elif is_instance_valid(f) and is_instance_valid(p.die):
 			var v: float = (t - float(p.at)) / POP_FLOAT_S
 			var a := 0.0
 			if v >= 0.0 and v < 1.0:
@@ -337,8 +436,12 @@ func _reveal_pose(t: float) -> void:
 			var rise: float = 0.0 if reduce_motion else px(POP_FLOAT_PT) * (1.0 - pow(1.0 - clampf(v, 0.0, 1.0), 2.0))
 			f.size = Vector2(r.size.x * 2.0, f.get_minimum_size().y)
 			f.position = top - Vector2(f.size.x / 2.0, f.size.y + rise)
+	if rev.trail != null and is_instance_valid(rev.trail):
+		rev.trail.trails = trails
+		rev.trail.queue_redraw()
 	var cost: Dictionary = rev.get("cost", {})
-	var paying: bool = not cost.is_empty() and t >= float(cost.at) and t < punch
+	# the cost comes as long after its beat as the punch does (above), once the last number is in and read (_pop_plan)
+	var paying: bool = not cost.is_empty() and t >= float(cost.at) + (0.0 if reduce_motion else AFTER_FADE) and t < punch
 	if paying:
 		shown -= int(cost.n)   # Stage 12c: the Whisper's cost, its own step (red until the punch)
 	if t >= punch:
@@ -354,10 +457,12 @@ func _reveal_pose(t: float) -> void:
 		score_label.pivot_offset = score_label.size / 2.0
 		var pu: float = (t - punch) / PUNCH_S
 		var k2: float = 1.0 + (PUNCH_SCALE - 1.0) * sin(PI * pu) if pu > 0.0 and pu < 1.0 and not reduce_motion else 1.0
+		if not reduce_motion:
+			k2 = maxf(k2, 1.0 + (LAND_JUMP - 1.0) * jump)
 		score_label.scale = Vector2(k2, k2)
 	for art in rev.lows:
 		if is_instance_valid(art) and art.material is ShaderMaterial:
-			var d: float = clampf(t / DIM_S, 0.0, 1.0)
+			var d: float = clampf((t - float(art.get_meta("dim_from", 0.0))) / DIM_S, 0.0, 1.0)
 			art.material.set_shader_parameter("light", lerpf(1.0, _Face.DIM_LIGHT, d))
 			art.material.set_shader_parameter("gray", lerpf(0.0, _Face.DIM_GRAY, d))
 	if total_box != null and is_instance_valid(total_box):
@@ -370,6 +475,26 @@ func _reveal_pose(t: float) -> void:
 			n.modulate.a = lit * _rest_a(n)
 
 
+## #86: pop p's number u seconds after its pop: from its die's top into THIS TURN, easing in, with the later pops' trail.
+func _point_fly(p: Dictionary, u: float, trails: Array) -> void:
+	var f: Label = p.float
+	if not is_instance_valid(f) or not is_instance_valid(p.die) or not is_instance_valid(score_label):
+		return
+	if u < 0.0:
+		f.modulate.a = 0.0
+		return
+	var inv: Transform2D = fx_layer.get_global_transform().affine_inverse()
+	var r: Rect2 = p.die.get_global_rect()
+	var src: Vector2 = inv * Vector2(r.get_center().x, r.position.y - _pop_reach(f).y * POINT_SCALE)
+	var dst: Vector2 = inv * score_label.get_global_rect().get_center()
+	var v: float = clampf(u / POINT_FLY_S, 0.0, 1.0)
+	var e: float = v * v   # it leaves slowly, readable, and arrives fast
+	var pop: float = 1.0 + (POP_SCALE - 1.0) * sin(PI * clampf(u / POP_S, 0.0, 1.0))
+	_pop_place(f, src.lerp(dst, e), POINT_SCALE * pop * lerpf(1.0, 0.75, e))
+	f.modulate.a = clampf(u / 0.05, 0.0, 1.0) if u < POINT_FLY_S else 0.0
+	trails.append({"src": src, "dst": dst, "v": v, "after": maxf(0.0, u - POINT_FLY_S)})
+
+
 ## The reveal has ended (or was skipped): every piece at rest, the dim dice on the shared dim again.
 func _reveal_end() -> void:
 	if rev.is_empty():
@@ -378,6 +503,8 @@ func _reveal_end() -> void:
 	for p in rev.pops:
 		if is_instance_valid(p.float):
 			p.float.queue_free()
+			if rev.trail != null and is_instance_valid(rev.trail):
+				rev.trail.queue_free()
 		var art = p.die.get_meta("pips") if is_instance_valid(p.die) and p.die.has_meta("pips") else null
 		if art is _Face:
 			art.pose(0.0, 0.0, Vector2.ONE, 0.0)

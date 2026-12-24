@@ -6,6 +6,8 @@
 ## Preloaded as Moments by ui/table_screen.gd.
 extends RefCounted
 
+const Soft = preload("res://ui/soft_light.gd")   # #86: the soft light every glow and ember is drawn with
+
 
 ## A dark wash over the felt (the mock's rgba(30,8,10,a) rounded box over the table's inside), so a title reads.
 class Wash extends Control:
@@ -79,11 +81,7 @@ class Flare extends Control:
 			return
 		var c: Vector2 = size / 2.0
 		var r: float = minf(size.x, size.y) / 2.0
-		# rings from the edge in: each adds a little, so the middle is the brightest (a radial falloff)
-		var n := 14
-		for k in n:
-			var f: float = 1.0 - float(k) / n
-			draw_circle(c, r * f, Color(col, a * 0.09 * (1.0 - f * 0.5)))
+		Soft.glow(self, c, r, Color(col, a * 0.82))   # #86: one soft light, as much light in all as the 14 discs it replaces
 
 
 ## Embers drifting up in a band (the mock's sparks(x, y, n, spread, a, seed, rise)): n small gold dots spread across the
@@ -118,7 +116,7 @@ class Sparks extends Control:
 			var x: float = size.x * _h(i, 2)
 			var y: float = size.y * (0.35 + 0.65 * _h(i, 3)) - rise * ph
 			var r: float = dot * (0.6 + 0.8 * _h(i, 4))
-			draw_circle(Vector2(x, y), r, Color(col, a * sin(ph * PI)))
+			Soft.ember(self, Vector2(x, y), r, Color(col, a * sin(ph * PI)), Vector2(0.0, minf(rise * ph, r * 5.0)))
 
 
 ## A window's rim lit in a color (the hit's red: the mock's box-shadow of 2 px and a 14 px glow on the arch).
@@ -149,8 +147,11 @@ class RimGlow extends Control:
 		if a <= 0.0:
 			return
 		draw_polyline(_arch(0.0), Color(col, a), 2.0 * k, true)
-		for n in 4:
-			draw_polyline(_arch(-(2.0 + 3.0 * n) * k), Color(col, 0.8 * a * (0.32 - 0.07 * n)), 3.0 * k, true)
+		# #86: thin outlines close together, fading smoothly to nothing at the reach the four bands had (12.5 points)
+		var step := 0.75
+		for n in int(ceil(12.5 / step)):
+			var d: float = (n + 0.5) * step
+			draw_polyline(_arch(-d * k), Color(col, 0.26 * a * Soft.soft_at(d / 12.5)), step * k * 1.15, true)
 
 
 ## A pill's glow (a plate's red, a token's gold): a soft rounded light around and over a rect, added to what is under it.
@@ -177,16 +178,8 @@ class PillGlow extends Control:
 			return
 		var g: float = reach * k
 		var body := Rect2(Vector2(g, g), size - Vector2(2.0 * g, 2.0 * g))
-		var n := 8
-		for i in n:
-			var f: float = float(i + 1) / n
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(0, 0, 0, 0)
-			sb.border_color = Color(col, a * 0.10 * (1.0 - f))
-			sb.set_border_width_all(int(maxf(1.0, g / n)))
-			var r: Rect2 = body.grow(g * f)
-			sb.set_corner_radius_all(int(r.size.y / 2.0))
-			draw_style_box(sb, r)
+		var whole := Rect2(Vector2.ZERO, size)   # #86: one soft light round the pill, from its edge out to the reach
+		Soft.pill(self, whole, Color(col, a * 0.10), Soft.rim_tex(body.size.y / maxf(1.0, whole.size.y)))
 		if inner > 0.0:
 			var sb2 := StyleBoxFlat.new()
 			sb2.bg_color = Color(col, a * inner * 0.25)

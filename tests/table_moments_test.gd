@@ -89,6 +89,8 @@ func _over_number(seconds: float) -> Array:
 		for c in h.fx_layer.find_children("*", "Control", true, false):
 			if not c.is_visible_in_tree():
 				continue
+			if c.has_meta("pop_float") or c.get_parent().has_meta("pop_float") or c.has_meta("pop_trail"):
+				continue   # #86: the roll's own points, which land in the number (Ben's card "Fly into THIS TURN (Recommended)")
 			if c.has_meta("master_smoke") and int(c.puffs) > 0:
 				bad.append("%d: the Master’s smoke" % k)
 			elif c.get_global_rect().intersects(r):
@@ -458,24 +460,28 @@ func test_escape() -> void:
 	tap("ready")
 	await _game_wait(2 / 60.0)
 	tap("roll")
-	var release: float = h.escape_end - h.ESCAPE_S
+	# #86 (Ben's card "Points before FREE (Recommended)"): the window flares as he lets go, the points land, then FREE
 	var word: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("escape_word"))
-	await _game_step(release)
-	var over: Array = await _over_number(0.32)
+	var release: float = h._release_at()
+	await _game_step(release + 0.35)
+	var flare_a: float = _pieces("Flare")[0].a if not _pieces("Flare").is_empty() else -1.0
+	var free_from: float = h.escape_end - h.ESCAPE_S
+	var over: Array = await _over_number(free_from - release - 0.35)
+	check("#86 escape: the points are counted (%s) before FREE shows (%.2f)" % [_score_text(), word[0].modulate.a], _score_text() == "+110" and word[0].modulate.a == 0.0)
+	over += await _over_number(0.32)
 	var y_in: float = word[0].position.y
 	over += await _over_number(0.3)
-	check("11d3 escape: FREE in gold leaf comes in and rises (%.1f px, %.2f), a pale flare on the window (%.2f), over a band (%.2f)" % [y_in - word[0].position.y, word[0].modulate.a, _pieces("Flare")[0].a if not _pieces("Flare").is_empty() else -1.0, _pieces("Band")[0].a if not _pieces("Band").is_empty() else -1.0],
-		word.size() == 1 and word[0].has_meta("gilt") and word[0].position.y < y_in and word[0].modulate.a == 1.0 and _pieces("Flare")[0].a > 0.2 and _pieces("Band")[0].a == 1.0)
+	check("11d3 escape: FREE in gold leaf comes in and rises (%.1f px, %.2f), a pale flare on the window (%.2f), over a band (%.2f)" % [y_in - word[0].position.y, word[0].modulate.a, flare_a, _pieces("Band")[0].a if not _pieces("Band").is_empty() else -1.0],
+		word.size() == 1 and word[0].has_meta("gilt") and word[0].position.y < y_in and word[0].modulate.a == 1.0 and flare_a > 0.2 and _pieces("Band")[0].a == 1.0)
 	var r: Rect2 = word[0].get_global_rect()
 	check("11d3 escape: FREE sits between the total’s row and the dice (%s, dice at %.0f)" % [str(r), h.tray.get_global_rect().position.y], r.end.y <= h.tray.get_global_rect().position.y + 1.0)
-	# Stage 11e (POLISH.md, 11d3c): the big number stays hidden while FREE is up, as the mock shows (the Master sinking
-	# brought it back under FREE before)
+	# #86: the big number stays up under FREE, with the points in it (it replaces Stage 11e's order: hidden until FREE went)
 	var seen_num: Array = []
-	for f in 72:   # 0.62 s to 1.82 s after the release, a frame at a time
+	for f in 72:   # 0.62 s to 1.82 s after FREE's start, a frame at a time
 		over += await _over_number(1.0 / 60.0)
 		if word[0].modulate.a > 0.0:
 			seen_num.append(h.score_label.self_modulate.a)
-	check("11e escape: the big number hidden while FREE is up (most %.2f)" % (seen_num.max() if not seen_num.is_empty() else -1.0), not seen_num.is_empty() and seen_num.max() == 0.0)
+	check("#86 escape: the big number up while FREE is (least %.2f)" % (seen_num.min() if not seen_num.is_empty() else -1.0), not seen_num.is_empty() and seen_num.min() == 1.0)
 	check("11d3 escape: gone by 1.8 s after the release (%.2f)" % word[0].modulate.a, word[0].modulate.a == 0.0)
 	await _game_step(0.5)
 	check("11e escape: then the big number and the total come back (%.2f, %.2f)" % [h.score_label.self_modulate.a, h.total_box.self_modulate.a], h.score_label.self_modulate.a == 1.0 and h.total_box.self_modulate.a == 1.0)
