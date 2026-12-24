@@ -94,7 +94,7 @@ func keep_face(face: int) -> void:
 func test_lessons() -> void:
 	# lesson 1: the row
 	check("ui: a first launch opens lesson 1, with a way to skip", h.tut != null and h.tut.lesson == 0 and h.overlay.visible
-		and h.card_title.text == "The Master's dice" and h.card_alt.visible and h.card_alt.text == "Skip the lessons")
+		and h.card_title.text == "The Master’s dice" and h.card_alt.visible and h.card_alt.text == "Skip the lessons")
 	h._on_card_btn()
 	check("ui: only the 2 button works on the first roll", h.seals[0].btn.disabled and not h.seals[1].btn.disabled and h.seals[2].btn.disabled
 		and h.msg.text.begins_with("Tap the 2 button"))
@@ -148,7 +148,7 @@ func test_lessons() -> void:
 	again.size = Vector2(1080, 1920)
 	root.add_child(again)
 	await process_frame
-	check("ui: a relaunch in the middle starts lesson 1 again", again.tut != null and again.tut.lesson == 0 and again.card_title.text == "The Master's dice")
+	check("ui: a relaunch in the middle starts lesson 1 again", again.tut != null and again.tut.lesson == 0 and again.card_title.text == "The Master’s dice")
 	again.queue_free()
 	await process_frame
 	h._on_card_btn()
@@ -192,7 +192,7 @@ func test_lessons() -> void:
 	h._on_seal(2)
 	await settle()
 	check("ui: the second 6 wears −4", tag_of(0) == "−4" and tag_of(1) == "")
-	check("ui: lesson 3's hint does not contradict the lesson (%s)" % h.hint.text, not h.hint.text.begins_with("One more 6"))
+	check("ui: lesson 3’s hint does not contradict the lesson (%s)" % h.hint.text, not h.hint.text.begins_with("One more 6"))
 	h._on_die(0)
 	check("ui: the second 6 is refused by the lesson", h.selected == -1)
 	await keep_face(4)
@@ -228,7 +228,7 @@ func play_out() -> void:
 
 func test_free_hands() -> void:
 	await play_out()
-	check("ui: the last lesson's hand ends with the result banner and Next hand", h.s.over and h.banner.visible and h.next_box.visible
+	check("ui: the last lesson’s hand ends with the result banner and Next hand", h.s.over and h.banner.visible and h.next_box.visible
 		and not h.seal_box.visible and h.banner_title.text != "" and not h.banner_title.text.contains(h.ribbon_label.text.get_slice(" · ", 0)))
 	check("ui: the counter shows the new total", h.marks_label.text == str(h.total))
 	h._on_next()
@@ -270,11 +270,11 @@ func test_help() -> void:
 		and cells[9].get_child(0).text == "Run" and cells[11].text == "5")
 	check("ui: each hand says what makes it", cells[9].get_child(1).text == "2, 3, 4, 5, 6" and cells[18].get_child(1).text == "two dice the same")
 	var t: String = h.card_text.text
-	check("ui: ? holds all the rules in the lessons' words", t.contains("counts as any number") and t.contains("puts out a candle")
+	check("ui: ? holds all the rules in the lessons’ words", t.contains("counts as any number") and t.contains("puts out a candle")
 		and t.contains("A full row always makes at least a Pair") and t.contains("The number above a die") and t.contains(h.Version.VERSION)
 		and banned_in(t).is_empty())
 	check("ui: ? says a single die is kept for you", t.contains("it is kept for you"))
-	check("ui: ? says the last die's number counts the Sin's marks", t.contains("the Sin's marks included"))
+	check("ui: ? says the last die’s number counts the Sin’s marks", t.contains("the Sin’s marks included"))
 	check("ui: ? says a hand never pays less than 0", t.contains("never pays less than 0"))
 	var any_time := false
 	for lesson in h.Tutorial.LESSONS:
@@ -307,10 +307,10 @@ func test_labels() -> void:
 	check("ui: three different dice: the hint names the straight, not a pair", h.hint.text == "Needs 5 and 6: Run · 5, Pride +4")
 	h.s.row = [2, 3, 3]
 	h._refresh()
-	check("ui: a pair in the row: no straight to name; Pride's 6 beats a third 3", h.hint.text == "One more 6: Pride +4")
+	check("ui: a pair in the row: no straight to name; Pride’s 6 beats a third 3", h.hint.text == "One more 6: Pride +4")
 	h.s.row = [2, 3]
 	h._refresh()
-	check("ui: two dice: Pride's 6 beats a pair", h.hint.text == "One more 6: Pride +4")
+	check("ui: two dice: Pride’s 6 beats a pair", h.hint.text == "One more 6: Pride +4")
 	h.s.busted = false
 	h.s.row = [6, 6, 6, 6, 2]
 	check("ui: four of a kind gets the grand card", h._big(h.s) == 2)
@@ -330,16 +330,16 @@ func test_labels() -> void:
 	h.phase = "keep"
 	h.selected = 0
 	h._refresh()
-	check("ui: the preview reads in ink with 'if kept' over it", h.ribbon_label.get_theme_color("font_color") == h.INK
+	check("ui: the preview reads in ink with ‘if kept’ over it", h.ribbon_label.get_theme_color("font_color") == h.INK
 		and h.ribbon_if.visible and h.ribbon_label.text == "Three of a kind · 3")
 	check("ui: the hint counts the picked die", h.hint.text == "One more 4: Four of a kind · 7")
 	h.selected = -1
 	h._refresh()
-	check("ui: no 'if kept' without a pick", not h.ribbon_if.visible)
+	check("ui: no ‘if kept’ without a pick", not h.ribbon_if.visible)
 	h.s.busted = true
 	h.phase = "over"
 	h._refresh()
-	check("ui: a bust's ribbon says nothing was paid", h.ribbon_label.text == "Nothing paid")
+	check("ui: a bust’s ribbon says nothing was paid", h.ribbon_label.text == "Nothing paid")
 	h.s.busted = false
 	h.s.bag = 7
 	h.phase = "throw"
@@ -405,7 +405,7 @@ func test_demand() -> void:
 	h.selected = -1
 	h.s.row = [3]
 	h._refresh()
-	check("hint: Pride's 6 beats a pair (%s)" % h.hint.text, h.hint.text == "One more 6: Pride +4")
+	check("hint: Pride’s 6 beats a pair (%s)" % h.hint.text, h.hint.text == "One more 6: Pride +4")
 	h.s.row = [2, 2, 2, 2]
 	h._refresh()
 	check("hint: hand and Sin together (%s)" % h.hint.text, h.hint.text == "One more 2: Five of a kind · %d, Pride −1" % h.Rules.pay(h.cfg, 7))
@@ -543,7 +543,7 @@ func test_words() -> void:
 	h._on_card_btn()
 	h._on_next()
 	check("ui: no jargon is shown %s" % str(bad), bad.is_empty())
-	check("ui: the Sin's line is 30 px or more", h.demand_label.get_theme_font_size("font_size") >= 30
+	check("ui: the Sin’s line is 30 px or more", h.demand_label.get_theme_font_size("font_size") >= 30
 		and h.demand_label.position.x + h.demand_width() < h.candles[0].get_meta("x") - 60)
 	# the widest hand name beside the Sin's marks stays on the ribbon's paper
 	hosted([4, 4, 4, 6, 6])
@@ -554,7 +554,7 @@ func test_words() -> void:
 	var w := 36.0
 	for l in [h.ribbon_label, h.sin_plus, h.sin_label]:
 		w += l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
-	check("ui: 'Three and a pair' and the Sin's marks fit the ribbon (%d px of 540)" % w, h.ribbon_label.text == "Three and a pair · 5"
+	check("ui: ‘Three and a pair’ and the Sin’s marks fit the ribbon (%d px of 540)" % w, h.ribbon_label.text == "Three and a pair · 5"
 		and h.sin_label.visible and w <= 540.0)
 	await await_result()
 	h._on_next()
@@ -568,7 +568,7 @@ func test_lesson_edges() -> void:
 	await settle()
 	h._on_help()
 	h._on_card_alt()
-	check("ui: Replay starts lesson 1 clean: no Sin's line, an empty row", h.tut != null and h.tut.lesson == 0 and h.card_title.text == "The Master's dice"
+	check("ui: Replay starts lesson 1 clean: no Sin’s line, an empty row", h.tut != null and h.tut.lesson == 0 and h.card_title.text == "The Master’s dice"
 		and h.demand_label.text == "" and h.s.row.is_empty() and not h.sin_label.visible)
 	# Skip the lessons on lesson 2: free play, and Pride's one-time card still comes
 	h.seen.erase("demand: Exactly one 6 pays 4. Each 2 costs 1.")
@@ -577,7 +577,7 @@ func test_lesson_edges() -> void:
 	h._start_lesson()
 	check("ui: lesson 2 offers the skip", h.card_title.text == "Skulls" and h.card_alt.visible)
 	h._on_card_alt()
-	check("ui: Skip ends the lessons and Pride's card still comes", h.tut == null and h.seen.get("tutorial", false) and h.cfg.demand == "pride"
+	check("ui: Skip ends the lessons and Pride’s card still comes", h.tut == null and h.seen.get("tutorial", false) and h.cfg.demand == "pride"
 		and h.overlay.visible and h.card_title.text == "The Sin" and not h.card_alt.visible)
 	h._on_card_btn()
 	check("ui: after it the dice are free", not h.overlay.visible and not h.seals[0].btn.disabled and not h.seals[2].btn.disabled)
@@ -716,7 +716,7 @@ func test_replay() -> void:
 	old.size = Vector2(1080, 1920)
 	root.add_child(old)
 	await process_frame
-	check("replay: an older save's lessons count as paid", old.lessons_paid == 3 and old.total == 40)
+	check("replay: an older save’s lessons count as paid", old.lessons_paid == 3 and old.total == 40)
 	old.queue_free()
 	await process_frame
 	DirAccess.remove_absolute("user://ui_test_old.cfg")

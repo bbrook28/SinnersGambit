@@ -5,12 +5,10 @@ name: iOS TestFlight
 # Run it from the Actions tab ("Run workflow"). Same pipeline as Sumo Scuffle (its docs/IOS.md covers setup).
 
 on:
+  # Every run tests: the skip_tests switch (0.38.0's one untested build) was removed after run 50714231197 passed with
+  # tests on (the test clock fix, 5fa0bae). Ben's cards "Remove after a green run (Recommended)" and, session #44,
+  # "Remove skip + raise limit (Recommended)".
   workflow_dispatch:
-    inputs:
-      notes:
-        description: "TestFlight What to Test text (empty: leave it)"
-        type: string
-        default: ""
   push:
     tags: ["v*"]
 
@@ -22,7 +20,12 @@ jobs:
     # Apple requires the iOS 27 SDK for uploads (email to Ben, 2026-11-21). GitHub has Xcode 27 only on its
     # public-preview image xcode-27 (actions/runner-images#14404; macos-26 tops out at Xcode 26.6); it may queue.
     runs-on: xcode-27
-    timeout-minutes: 60
+    # 90 (was 60; Ben's card, session #44, "Remove skip + raise limit (Recommended)"): run 50714231197 took 57 min
+    # (tests 44 min, the What to Test step about 3 min, and that step alone may wait up to 45 min for App Store Connect).
+    # The limit is there to stop a hung run, not to time a normal one.
+    # 120 (was 90; Ben's card, session #93, "Raise it to 120 min (Recommended)"): the job of run 51247314715 took 63 min (tests 47;
+    # 10 more were spent waiting for a machine) and the tests have grown about 1.4 times since: about 82 min, an estimate.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
 
@@ -89,6 +92,16 @@ jobs:
           ~/godot/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tests/load_check.gd
 
       - name: Tests (the rules and the screen; a failure stops the build before the export)
+        # 600 s for each test file (tests/run_all.sh's default is 300): table_test took about 340 s on this runner in
+        # run 65; run 66 timed it out at 300 once the image had a timeout command. The limit is there to catch a hung test.
+        # Since Stage 11b table_test is four files (tests/table_*_test.gd), about 45 to 65 s each on a PC.
+        # The windowed pixel test (stage11d2b_room_test.gd) is skipped here (Ben's card after 11d2b, "Skip it on CI");
+        # it starts a second Godot with a window, not tried on this runner. It runs in every local full run.
+        # 0.38.0c: the screen standards' guard tests (screen_standards_test.gd, requirements 159 to 164, the four phones)
+        # run here since the audit's SEV 1 and SEV 2 rows they listed were fixed (0 failures on each phone), and must pass.
+        env:
+          TEST_TIMEOUT: 600
+          SKIP_TESTS: stage11d2b_room_test.gd
         run: |
           GODOT=~/godot/Godot.app/Contents/MacOS/Godot bash tests/run_all.sh
 
@@ -111,6 +124,14 @@ jobs:
           grep -q '^const COMMIT := "[0-9a-f]\{7,\}"' ui/version.gd || { echo "::error::ui/version.gd: COMMIT is empty after the stamp"; exit 1; }
           echo "Version $VERSION, build $BUILD, commit $COMMIT"
           echo "BUILD=$BUILD" >> $GITHUB_ENV
+
+      - name: Allow all four orientations
+        run: |
+          # project.godot is never committed with a change, so the build sets this in its own copy: 1 (portrait) to
+          # 6 (sensor: all four). The line missing or changed stops the build.
+          grep -q '^window/handheld/orientation=1$' project.godot || { echo "::error::project.godot has no window/handheld/orientation=1 line"; exit 1; }
+          sed -i '' 's/^window\/handheld\/orientation=1$/window\/handheld\/orientation=6/' project.godot
+          grep -q '^window/handheld/orientation=6$' project.godot || { echo "::error::the orientation was not set"; exit 1; }
 
       - name: Export Xcode project
         run: |
@@ -144,6 +165,19 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
 
+      - name: Check the app runs on iPhone and iPad, turned any way
+        run: |
+          # Read from the built app, before the upload: device families 1 (iPhone) and 2 (iPad), and four orientations each.
+          PLIST=$(ls "$RUNNER_TEMP"/SinnersGambit.xcarchive/Products/Applications/*.app/Info.plist)
+          FAMILY=$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$PLIST" | grep -Eo '[0-9]+' | sort | tr '\n' ' ')
+          [ "$FAMILY" = "1 2 " ] || { echo "::error::device families are '$FAMILY', not iPhone and iPad"; exit 1; }
+          for KEY in UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad"; do
+            LIST=$(/usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST")
+            for O in Portrait PortraitUpsideDown LandscapeLeft LandscapeRight; do
+              echo "$LIST" | grep -Eq "UIInterfaceOrientation$O\$" || { echo "::error::$KEY has no $O"; exit 1; }
+            done
+          done
+
       - name: Upload to TestFlight
         env:
           TEAM: ${{ env.APPLE_TEAM }}
@@ -174,29 +208,40 @@ jobs:
             -authenticationKeyIssuerID "$ISSUER"
 
       - name: TestFlight notes (What to Test)
-        if: inputs.notes != ''
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-          NOTES: ${{ inputs.notes }}
         run: |
           # Waits for App Store Connect to list the uploaded build, then sets its
-          # "What to Test" text (en-US). Internal testing only: nothing is sent
+          # "What to Test" text (en-US), always from docs/what-to-test.md (Ben, 2026-11-29;
+          # the same file the game shows under Test notes). No file or an empty one fails the step. Internal testing only: nothing is sent
           # for beta or App Store review.
           python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" -q install pyjwt cryptography requests
           "$RUNNER_TEMP/asc/bin/python" - <<'PY'
           import os, time, jwt, requests
+          notes = open("docs/what-to-test.md", encoding="utf-8").read().strip()
+          if not notes:
+              raise SystemExit("docs/what-to-test.md is empty")
           key = open(os.environ["ASC_KEY_PATH"]).read()
           def token():
               now = int(time.time())
               return jwt.encode({"iss": os.environ["ISSUER"], "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"},
                                 key, algorithm="ES256", headers={"kid": os.environ["KEY_ID"], "typ": "JWT"})
           api = "https://api.appstoreconnect.apple.com/v1"
+          # App Store Connect now and then answers 5xx for a moment (run 62: one 500 on GET /builds), so a 5xx is tried
+          # again after a wait, up to 5 tries in all (15, 30, 60, 120 s apart); any other error (4xx, a timeout, no
+          # connection) fails the step at once.
+          WAITS = [15, 30, 60, 120]
           def call(method, path, **kw):
-              r = requests.request(method, api + path, headers={"Authorization": "Bearer " + token()}, timeout=60, **kw)
-              if r.status_code >= 400:
-                  raise SystemExit(f"{method} {path}: {r.status_code} {r.text[:500]}")
-              return r.json() if r.text else {}
+              for attempt in range(len(WAITS) + 1):
+                  r = requests.request(method, api + path, headers={"Authorization": "Bearer " + token()}, timeout=60, **kw)
+                  if 500 <= r.status_code < 600 and attempt < len(WAITS):
+                      print(f"{method} {path}: {r.status_code}, trying again in {WAITS[attempt]} s ({attempt + 1} of {len(WAITS)} retries)", flush=True)
+                      time.sleep(WAITS[attempt])
+                      continue
+                  if r.status_code >= 400:
+                      raise SystemExit(f"{method} {path}: {r.status_code} {r.text[:500]}")
+                  return r.json() if r.text else {}
           app = call("GET", "/apps", params={"filter[bundleId]": "com.benbrook.sinnersgambit"})["data"][0]["id"]
           build = None
           for _ in range(90):  # up to 45 min for the build to appear
@@ -211,10 +256,10 @@ jobs:
           en = [l for l in locs if l["attributes"]["locale"] == "en-US"]
           if en:
               call("PATCH", f"/betaBuildLocalizations/{en[0]['id']}", json={"data": {"type": "betaBuildLocalizations",
-                   "id": en[0]["id"], "attributes": {"whatsNew": os.environ["NOTES"]}}})
+                   "id": en[0]["id"], "attributes": {"whatsNew": notes}}})
           else:
               call("POST", "/betaBuildLocalizations", json={"data": {"type": "betaBuildLocalizations",
-                   "attributes": {"locale": "en-US", "whatsNew": os.environ["NOTES"]},
+                   "attributes": {"locale": "en-US", "whatsNew": notes},
                    "relationships": {"build": {"data": {"type": "builds", "id": build}}}}})
           print("Notes set on build", os.environ["BUILD"])
           PY

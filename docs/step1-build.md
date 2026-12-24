@@ -34,7 +34,7 @@ From the old game, tag `archive/sinners-gambit-v1`. Read with `git show archive/
 Small steps. After each: tests, commit, and stop for Ben when there is something to play or look at.
 1. **Rules core, with tests first.** A new folder with no UI: setup (4 seats, 27 dice, Sins dealt at random), the Fate Phase, Purgatory in and out (including the 2-dice case), buying dice, the 0 floor on points, the win check. A seeded random source, so a test can script every roll. A headless test that plays a whole match to a winner.
 2. **Pass-and-play blockout screen.** Whose turn it is, four scores and dice counts, each player's last roll left on screen, Roll, Buy, Pass, the Purgatory state, the winner. `ui/main.tscn` opens it. A full match can be played with no gifts or abilities.
-3. **The three gifts.** Rules and tests first, then the buttons: pick a player, the other player taps to agree.
+3. Cut (Ben, 2026-11-26, in 0.22.0): the three gifts were cut and are not built. The step as first planned: **The three gifts.** Rules and tests first, then the buttons: pick a player, the other player taps to agree.
 4. **Abilities, with a target picker.** Tier 1 for all seven Sins first, then Tier 2 with the 350 unlock. One Sin at a time, each with tests. The four that need care on one phone are spelled out in the rules doc (Spark of Rage, Hubris, Superiority, Entangling Allure).
 
 ## Limits

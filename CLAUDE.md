@@ -1,37 +1,49 @@
-# Sinners' Gambit (mobile), restarted
-A clean slate (2026-11-20): still a dice game with the Seven Sins in stained glass; everything else is open.
-The old game (table game, sims, docs, duel greybox) is at the tag `archive/sinners-gambit-v1`; read it with `git show archive/sinners-gambit-v1:<path>`, never restore it wholesale.
+# Working on Sinners' Gambit
 
-## Step 1 (from 2026-11-24): 4 players, one phone
-The work now. Why: `docs/fun-brief.md`. Rules, approved: `docs/step1-rules.md` (build exactly what it says; ask Ben about any gap). Build order, limits and gotchas: `docs/step1-build.md`.
-- Built: the rules, `game/` (no UI; `rules.gd` static functions over `state.gd`, every number in `config.gd`, the Sin cards' words in `sins.gd`), tested by `tests/game_test.gd`. A turn is `roll` (Lust then `use` whisper or `settle`), then `buy`, `gift` and `use(key, choices)` as allowed, then `pass_turn`; `block(key, choices)` gives the reason an ability cannot be used. All 14 Tier 1 and Tier 2 abilities are in; the readings the cards do not spell out are listed at the top of `rules.gd`.
-- Built: the pass-and-play screen, `ui/table_screen.gd` (flat blockout; `ui/main.tscn` opens it): the How to play card (`HOWTO`), a Sin card behind each Sin's name, the ability buttons, and one line saying who did what to whom. Driven as taps by `tests/table_test.gd`. Screenshots: `godot --path . --resolution 1080x2340 --script res://tools/table_shots.gd` -> `build/table_shots/`.
-- Ben's rulings since the rules doc was approved are in `docs/step1-rules.md`: no win while in Purgatory; 6 spare dice at any table size; each ability at most once a turn; at most one die bought for yourself a turn (a die bought for another player is extra); first to 1000 (not 3000), Cut a Deal costs 70 and a won Hubris scores the roll plus 50 instead of double (2026-11-26, not in a build yet), all starting values under test.
-- Not built: Tier 3, bots, art.
-- Dice poker (everything under "Kept" and "Design" below) stays in the repo, unused. `dice/` is a different game: nothing in it applies to step 1.
+A dice game for 2 to 4 players on one phone, with the Seven Sins in stained glass, made in Godot for iOS.
 
-## Kept
-- `assets/art/` (the glass windows are `assets/art/runtime/sins/<sin>.png`; the Master of the Dance, the Danse Macabre Reaper, is in `assets/art/master/`), `assets/fonts/` (Pirata One, IM Fell English, Cinzel), `assets/icons/`.
-- Godot 4.7 stable (standard build, GDScript), 2D, Mobile renderer, portrait 1080x1920 stretched to fit phone and iPad. Targets Android and iOS.
-- iOS builds on GitHub Actions (`.github/workflows/ios.yml`, `export_presets.cfg`). The workflow reads `VERSION` from `ui/version.gd` (bump the minor for each build Ben plays) and runs `tests/load_check.gd` and `tests/run_all.sh` before the export.
-- `ui/main.tscn` opens dice poker (`ui/dice_screen.gd`, dressed with the kept art), with the tutorial: three scripted lessons (the row, skulls, the Sin) in `ui/dice_tutorial.gd`, design `docs/superpowers/specs/2026-11-21-tutorial-design.md` (0.14.0). Shown words are plain: roll, Run, Three and a pair, "counts as any number", "exactly one 6", button; `tests/ui_test.gd` (`BANNED`) fails on draw, throw, wild, lone, hosts, Straight, Full house, high die, seal, snuff. Code names keep the old words. Screenshots: `godot --path . --resolution 1080x2340 --script res://tools/shots.gd` -> `build/shots/`.
+Start by reading HANDOFF.md (untracked, never committed): build state, open work and Ben's decisions since the 2026-12-20 reset.
+Sessions: named `Sinners' Gambit #n – topic`, filed in the sidebar section "Sinners' Gambit"; numbering goes on from the highest number in that section.
+Ben's test devices: an iPhone Duo and a base iPad (the standard 11-inch).
 
-## Design
-- The rules as built, and nothing else: `docs/rules.md` (keep it true when a rule changes). Latest build: 0.18.0 (step 1: at most one die bought a turn), sent to TestFlight 2026-11-25; before it 0.17.0 (each ability once a turn, first to 1000, Cut a Deal costs 70), sent to TestFlight 2026-11-25, 0.16.0 (the 14 abilities and 6 spare dice) and 0.15.0, the first pass-and-play build. Dice poker's last was 0.14.1 (never on TestFlight; 0.14.0 was).
-- The hand: dice poker against the Master, `docs/superpowers/specs/2026-11-20-dice-poker-pitch.md` (approved), changed by Ben on 2026-11-20: no cash out (a hand plays to a full row or a bust), bag 7, and each throw you choose to draw 1, 2 or 3 dice (core B, from `sim/cores_sim.gd`). Rules: `dice/` (no UI; `rules.gd` static functions over `state.gd`, every number in `config.gd`; `policies.gd` has the exact solver). The bag hand is in git up to 4cb86d0.
+Nothing written before the 2026-12-20 reset binds. Old rules, card answers and audits are in docs/archive/ (not in git) and docs/HISTORY.md: read them for facts when a step needs one, never as rules. Anything not in this file, HANDOFF.md or Ben's global rules gets asked on a card.
 
-- The Sin's demand: the hosting Sin pays marks on top of the hand for what it wants. Pride alone hosts (`HOSTS` in `ui/dice_screen.gd`), with "Exactly one 6 pays 4. Each 2 costs 1." (0.13.0; plan `docs/superpowers/plans/2026-11-21-lone-six.md`, approved). 0.12.0's three demands failed review: they break ties, they do not ask a question; Envy and Wrath stay in `dice/demands.gd`, tested, and do not host. The pitch `docs/superpowers/specs/2026-11-21-sin-demand-pitch.md` was not rewritten (its status line says so). Still a draft, not approved: `2026-11-21-the-refusal-pitch.md` (the hand itself). Sim: add `demand=pride|envy|wrath`. Which face a Sin names is only paint: a new Sin needs a new shape.
+## Questions
 
-## Commands (godot = the Godot 4.7.2 console exe; `tests/run_all.sh` has the path)
-- Tests: `bash tests/run_all.sh`.
-- Sim: `godot --headless --path . --script res://sim/dice_sim.gd -- [hands=20000] [seed=4] [key=value ...]` (any `dice/config.gd` key). Report: stdout and `build/sim/dice_<seed>.txt`, with PASS/MISS against the plan's pass marks.
+- Ask Ben every question as question cards (clear and concise, one recommendation marked); never guess what he means.
 
-## Working
-- The concept comes first: interview Ben and get a one-page pitch approved before any game code.
-- Plan first and get Ben's OK; small steps, then stop for Ben to play. Short replies, one recommendation.
-- Commit locally; push only when Ben says (the repo is public). Never commit `project.godot`.
-- Never grade your own visual work: send evidence (screenshots at device size, clips) without a verdict. Nothing is done without evidence.
-- The UI does all the work: every rule the player meets is shown and explained on screen.
+## The game in code
 
-## About Ben
-Game/level designer, expert in UE5/Blueprint/combat design. Reads code; Claude writes it, Ben reviews. Judges feel himself.
+- Rules: docs/step1-rules.md describes how the game plays now. Code: `game/` (no UI; `rules.gd` over `state.gd`, every number in `config.gd`, the Sin cards' words in `sins.gd`), tested by `tests/game_test.gd`.
+- Screens: `ui/main.tscn` -> `ui/main.gd` -> `ui/table_screen.gd` (about 750 KB; read the part you need with offsets).
+- Layout: docs/layout-v2.md describes the current layout; `tests/table_core_test.gd` reads its frames.
+- Godot 4.7.2 stable, GDScript, 2D, Mobile renderer, portrait 1080x1920.
+
+## Commits and repo
+
+- Public repo bbrook28/SinnersGambit. Commit locally; push only when Ben says.
+- Never commit `project.godot`.
+
+## Builds
+
+- `.github/workflows/ios.yml` builds for TestFlight. It reads `VERSION` from `ui/version.gd` (minor for each build Ben plays, patch for fixes), runs `tests/load_check.gd` and `tests/run_all.sh` before the export, and sets TestFlight's What to Test text from docs/what-to-test.md (also bundled in the game).
+- Before a build, check every request Ben has made since the last one is done; batch them into one build.
+
+## Checks before pushing
+
+- Tests: `bash tests/run_all.sh` (Godot path at the top of the file; `JOBS=<n>` files at a time). Ben's global rule: don't run suites with expected failures unless he OK'd it.
+- Sim: `godot --headless --path . --script res://sim/table_sim.gd -- [options]` (options at the top of the file) -> `build/sim_step1/`. Trust only effects over about 10 points of win rate.
+
+## Skills
+
+- Godot code and GDScript errors: godot:godot-gdscript.
+- Mechanics, scoring, "it feels wrong": game-design-framework:game-design-framework.
+- Menus, HUD, layout: godot:godot-ui-control with disciplines:game-ui-ux.
+- Pops, motion, juice: disciplines:game-feel.
+- CPU players: disciplines:game-ai.
+- iOS builds: godot:godot-export.
+- Anything Ben publishes: human-writing.
+
+## Gotchas (facts, not rules)
+
+- A headless Godot import rewrites tracked `.import` files; leave them out of commits.

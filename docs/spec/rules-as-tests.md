@@ -1,0 +1,30 @@
+# Rules as tests (plan in docs/RECEIPTS.md, section #42: rules as tests)
+
+Ben's own words and card answers only, each with its date, copied word for word from HANDOFF.md and
+docs/RECEIPTS.md (#43, plan step 6). tools/plan_sources.py reads only the quoted text here and in HANDOFF.md's decisions.
+
+- 2026-12-20: "Bro I'm so sick of editing these fucking rule docs. There has to be a better way"
+- 2026-12-20: "I just don't think this is conducive to good game development. I need you to find successful skills or frameworks I can use since I've wasted months on fixing this stuff"
+- 2026-12-20: "Not sure. I keep hitting massive failure points and have to do multi day audits. I need agents that make good decisions and don't go rogue"
+- 2026-12-20: "I was doing that before and it really didn't catch everything. I'd like to avoid it but I'm open to it"
+- 2026-12-20: "Adds its own ideas, Breaks your rules, Breaks things quietly"
+- 2026-12-20: "Yes, Sinners' Gambit"
+- 2026-12-20: "After #41's compare (Recommended)"
+- 2026-12-20: "Suggestion?"
+- 2026-12-20: "Those two (Recommended)"
+- 2026-12-20: "Yes, add the hooks (Recommended)"
+- 2026-12-20: "Try it on 3 plans (Recommended)"
+- 2026-12-20: "Keep curly quotes (Recommended)"
+- 2026-12-20: "Remove after a green run (Recommended)"
+- 2026-12-20: "41 should be archived and 42 should commence"
+- 2026-12-20: "Commit fix, then 42"
+- 2026-12-20: "Commit (Recommended)"
+- 2026-12-20: "Start rules test (Recommended)"
+- 2026-12-20: "Today's, neck edit (Recommended)"
+- 2026-12-20: "Start git hooks (Recommended)"
+- 2026-12-20: "Turn it on (Recommended)"
+- 2026-12-20: "Lust frames line (Rec.)"
+- 2026-12-20: "Measured numbers (Rec.)"
+- 2026-12-20: "Test-notes clause (Rec.)"
+- 2026-12-21: "Commit both (Recommended)"
+- 2026-12-21: "Start step 6 (Recommended)"

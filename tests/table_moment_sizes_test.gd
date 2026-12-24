@@ -1,0 +1,192 @@
+## Table screen tests: the moments at every test device (round 2 of the effects, #89): the awakening's large window, the
+## line after FINAL ROUND and the Master's smoke.
+## godot --headless --path . --script res://tests/table_moment_sizes_test.gd [-- devs=iphone,ipad]
+extends "res://tests/table_base.gd"
+
+var devs: Array = TableScreen.DEVICES.keys()
+
+
+func _initialize() -> void:
+	var name := "table_moment_sizes_test"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("devs="):
+			devs = Array(a.substr(5).split(","))
+			name += "_" + devs[0]   # its own files, so several can run side by side
+	await run(name, [
+		test_round2_sizes,
+		test_final_words_off_dice,
+	])
+
+
+## A fresh screen at one of the test devices, its real points and insets.
+func _at(dev: String, faces: Array) -> void:
+	TableScreen.fake_insets = []
+	TableScreen.fake_device = dev
+	var d: Dictionary = TableScreen.DEVICES[dev]
+	var k: float = minf(d.w / 1080.0, d.h / 1920.0)
+	await screen(faces, 1, false, ["wrath", "pride", "gluttony", "envy"], int(round(d.h / k)), int(round(d.w / k)))
+
+
+## Round 2 at every test device (Ben's card "Looks right (Recommended)": "Keep the line centered, on every screen size."):
+## the awakening's large window is AWAKEN_BIG_MIN times its own or more and on the screen, the line after FREE ATTACKS and FINAL ROUND is in
+## the middle of its box, and the smoke in a fall stays under the big number once that is back.
+func test_round2_sizes() -> void:
+	for dev in devs:
+		TableScreen.rules_over = {}
+		await _at(dev, [6, 6, 5])
+		for i in 4:
+			Rules.add_points(h.s, i, [600, 640, 610, 630][i])
+		h.s.round_number = 2
+		h.s.turn_count = 4
+		h.animate = true
+		h._refresh()
+		tap("ready")
+		await _game_step(0.8)
+		var bigs: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("awaken_window"))
+		var home: Rect2 = h.lay.cols[0].window
+		var big := Rect2(bigs[0].position / h.pt_k, bigs[0].size / h.pt_k) if bigs.size() == 1 else Rect2()
+		check("r2 %s: the awakening's window is at least AWAKEN_BIG_MIN times its own, on the screen, its foot on the table (%s from %s, table %s)" % [dev, str(big), str(home.size), str(h.lay.table)],
+			big.size.y >= home.size.y * h.AWAKEN_BIG_MIN - 0.1 and big.end.y < h.lay.table.end.y and Rect2(0, 0, h.lay.w, h.lay.h).encloses(big))
+		print("    %s: %.2f times its own, %.0f pt over the table's top" % [dev, big.size.y / home.size.y, maxf(0.0, h.lay.table.position.y - big.position.y)])
+		var words: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text in ["WRATH", "awakens"])
+		_words_fit(dev, words, [40.0, 20.0])
+		_game_release()
+		TableScreen.rules_over = {"abilities_round": 1}
+		await _at(dev, [6, 1, 1])
+		h.s.seats[0].points = 940
+		h.animate = true
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		_words_fit(dev, await _title_up("FINAL ROUND"), [40.0, 16.0])
+		await _game_wait(h.CROSS_WORDS_S + h.MASTER_SINK_S + 0.4)
+		await process_frame
+		var l: Label = h.title
+		var sb: StyleBox = l.get_theme_stylebox("normal")
+		var off: float = (sb.get_content_margin(SIDE_TOP) - sb.get_content_margin(SIDE_BOTTOM)) / 2.0 / h.pt_k
+		check("r2 %s: the line after FINAL ROUND is centered in its box (%.1f pt off, lines %d): %s" % [dev, off, l.get_line_count(), l.text],
+			l.vertical_alignment == VERTICAL_ALIGNMENT_CENTER and absf(off) <= 0.5 and l.text.contains("last turn"))
+		_game_release()
+		await _at(dev, [1, 2, 3])
+		h.animate = true
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		var over: Array = []
+		var seen := 0
+		for f in 300:
+			await _game_step(1.0 / 60.0)
+			if f > 10 and (h.master_rise == null or not is_instance_valid(h.master_rise)):
+				break
+			for sm in h.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("wisps")):
+				seen += 1
+				var num: Label = h.score_label
+				if num.modulate.a * num.self_modulate.a > 0.5 and sm.get_global_rect().intersects(num.get_global_rect()):
+					over.append("%d: %s on %s" % [f, str(sm.get_global_rect()), str(num.get_global_rect())])
+		check("r2 %s: the Master's smoke (%d frames) never lies over the big number while that shows (%d: %s)" % [dev, seen, over.size(), str(over.slice(0, 1))], seen > 0 and over.is_empty())
+		_game_release()
+		await _at(dev, [5, 2, 6])
+		h.s.seats[0].purgatory = true
+		h.s.seats[0].last_roll = [1, 2, 3]
+		h.s.round_number = 2
+		h.s.turn_count = 4
+		h.animate = true
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		var free: Array = await _title_up("FREE")
+		_words_fit(dev, free, [40.0])
+		var dice: float = h.tray.get_children().filter(func(c): return c is Control and c.has_meta("face")).map(func(c): return c.get_global_rect().position.y).min()
+		check("r2 %s: FREE is clear of the dice (its foot %.0f, their top %.0f)" % [dev, _foot(free[0]) + h.moment_layer.global_position.y if not free.is_empty() else -1.0, dice],
+			not free.is_empty() and _foot(free[0]) + h.moment_layer.global_position.y < dice)
+		_game_release()
+	TableScreen.fake_device = ""
+
+
+## FINAL ROUND and its line stay off the dice, in every wording, at every test device, long typed names too (Ben's cards,
+## 2026-12-23: "Correct them (Recommended)", "Same words, higher (Recommended)", "Raise it too (Recommended)"): when
+## someone crosses 1000, over the rolled dice, and as a last turn opens, over the empty slots.
+func test_final_words_off_dice() -> void:
+	for dev in devs:
+		for long in [false, true]:
+			TableScreen.rules_over = {"abilities_round": 1}
+			await _final_screen(dev, long, [6, 1, 1])
+			tap("ready")
+			tap("roll")
+			await _game_wait(3.0)
+			for w in 4:
+				h.s.turn = w
+				_clear_words()
+				h._cross_start(w, 1040, 0.0)
+				_words_off_dice(dev, "crossing 1000", "cross_line")
+			h.s.turn = 0
+			for pts in [[500, 1040], [1060, 1040], [1040, 1040]]:
+				h.s.seats[0].points = pts[0]
+				h.s.seats[1].points = pts[1]
+				_clear_words()
+				h._final_open_start()
+				_words_off_dice(dev, "a last turn opening", "final_open_line")
+			_game_release()
+	TableScreen.fake_device = ""
+
+
+func _final_screen(dev: String, long: bool, faces: Array) -> void:
+	await _at(dev, faces)
+	h.player_names = ["M".repeat(h.NAME_MAX), "W".repeat(h.NAME_MAX), "M".repeat(h.NAME_MAX), "W".repeat(h.NAME_MAX)] if long else ["", "", "", ""]
+	h.animate = true
+	h._refresh()
+
+
+func _clear_words() -> void:
+	for c in h.moment_layer.get_children():
+		h.moment_layer.remove_child(c)
+		c.queue_free()
+
+
+## The words just started: the foot of the line's last row over the top of the dice row, the title's capitals
+## inside the table's metal frame (6 points on a small table).
+func _words_off_dice(dev: String, what: String, key: String) -> void:
+	var line: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta(key))
+	var title: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
+	var rows: Array = h.table_node.find_children("*", "HBoxContainer", true, false).filter(func(c): return c.has_meta("dice_row"))
+	if line.size() != 1 or title.size() != 1 or rows.size() != 1:
+		check("r2 %s, %s: its words and the dice row are there (%d, %d, %d)" % [dev, what, title.size(), line.size(), rows.size()], false)
+		return
+	var l: Label = line[0]
+	var top: float = h.moment_layer.global_position.y
+	var foot: float = top + l.position.y + l.get_character_bounds(l.text.length() - 1).end.y
+	var gap: float = (rows[0].global_position.y - foot) / h.pt_k
+	var fs: int = title[0].get_theme_font_size("font_size")
+	var head: float = (_foot(title[0]) - 0.72 * fs + top - h.table_node.global_position.y) / h.pt_k
+	check("r2 %s, %s: the line's %d rows end over the dice (%.1f pt), FINAL ROUND is inside the table (%.1f pt under its top): %s" % [dev, what, l.get_line_count(), gap, head, l.text.c_escape()],
+		gap >= 5.5 and head >= 6.0)
+
+
+## Steps the game until a moment's title is up; it and its line (every label on the moments' layer that shows).
+func _title_up(words: String) -> Array:
+	for f in 480:
+		await _game_step(1.0 / 60.0)
+		if h.moment_layer == null or not is_instance_valid(h.moment_layer):
+			continue
+		var ls: Array = h.moment_layer.get_children().filter(func(c): return c is Label)
+		if ls.any(func(l): return l.text == words and l.modulate.a > 0.95):
+			await _game_step(h.MOMENT_PUNCH_S)
+			return ls.filter(func(l): return l.text == words) + ls.filter(func(l): return l.text != words and l.modulate.a > 0.5)
+	return []
+
+
+## Where a title's capitals end, in its layer's pixels.
+func _foot(l: Label) -> float:
+	return l.position.y + l.size.y / 2.0 + l.get_theme_font_size("font_size") * 0.36
+
+
+## A moment's title and its line at the turn screen's own size rule (fpx: their share of the layout, never under their size
+## in real points), the title inside the table and clear of its line.
+func _words_fit(dev: String, words: Array, pts: Array) -> void:
+	var want: Array = pts.map(func(n): return maxi(int(ceil(n * h.real_k - 0.001)), int(round(n * h.pt_k))))
+	var got: Array = words.map(func(w): return w.get_theme_font_size("font_size"))
+	var wide := INF
+	if not words.is_empty():
+		wide = words[0].get_theme_font("font").get_string_size(words[0].text, HORIZONTAL_ALIGNMENT_LEFT, -1, got[0]).x
+	check("r2 %s: ‘%s’ and its line at their layout sizes (%s of %s), inside the table (%.0f of %.0f px), clear of its line" % [dev, words[0].text if not words.is_empty() else "none", str(got), str(want), wide, h.lay.table.size.x * h.pt_k],
+		got == want and wide < h.lay.table.size.x * h.pt_k and (words.size() < 2 or _foot(words[0]) < words[1].position.y))
