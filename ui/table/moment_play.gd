@@ -185,21 +185,36 @@ func _awaken_start() -> void:
 		return
 	awaken_state = "play"
 	var moves: bool = not reduce_motion
-	var win: Rect2 = lay.cols[s.turn].window
+	var home: Rect2 = lay.cols[s.turn].window
+	var tb: Rect2 = lay.table
+	var wash: Control = _moment_piece(Moments.Wash.new(), tb.grow(-8.0))
+	wash.most = 0.8
+	wash.radius = 12.0 * pt_k
+	# the name and its line at the table's foot, the Sin's window over them, as tall as the table leaves
+	var top: float = tb.end.y - 14.0 - (40.0 * 1.2 + 6.0 + 24.0)
+	var big_h: float = minf(top + 6.0 - (tb.position.y + 14.0), (tb.size.x * 0.7) * home.size.y / home.size.x)
+	big_h = maxf(big_h, home.size.y * AWAKEN_BIG_MIN)
+	var big_w: float = big_h * home.size.x / home.size.y
+	var big := Rect2(tb.get_center().x - big_w / 2.0, top + 6.0 - big_h, big_w, big_h)
 	var flare: Control = null
+	if moves:
+		flare = _moment_piece(Moments.Flare.new(), Rect2(big.get_center() - Vector2(big_h, big_h) * 0.85, Vector2(big_h, big_h) * 1.7))
+	var was_on := pt_on
+	pt_on = true   # the window's edge in layout points: the page is drawn by now (pt_on is off)
+	var big_win := _awaken_window()
+	pt_on = was_on
+	_put(moment_layer, big_win, big)
+	big_win.custom_minimum_size = Vector2.ZERO   # it shrinks back to its own place (_put holds a node at its rect's size)
+	var own: Control = panels[s.turn].get("window") if s.turn < panels.size() else null
+	if moves and own != null:
+		own.visible = false   # the window itself comes out to the middle; its place is empty meanwhile
 	var wsp: Control = null
 	if moves:
-		var fr: float = win.size.x * 1.1
-		var wc := Vector2(win.get_center().x, win.position.y + win.size.y * 0.45)
-		flare = _moment_piece(Moments.Flare.new(), Rect2(wc - Vector2(fr, fr), Vector2(fr, fr) * 2.0))
-		wsp = _moment_piece(Moments.Sparks.new(), Rect2(wc - Vector2(win.size.x * 0.7, win.size.x * 0.6), Vector2(win.size.x * 1.4, win.size.x)))
-		wsp.count = 16
+		wsp = _moment_piece(Moments.Sparks.new(), Rect2(big.position.x - big_w * 0.2, big.get_center().y, big_w * 1.4, big_h * 0.5))
+		wsp.count = 22
 		wsp.dot = 1.8 * pt_k
-		wsp.rise = 30.0 * pt_k
+		wsp.rise = 60.0 * pt_k
 		wsp.seed = 4
-	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
-	wash.radius = 12.0 * pt_k
-	var top: float = _block_top(40.0 * 1.2 + 6.0 + 24.0)
 	var name := _moment_title(sin_name(s.turn).to_upper(), 40.0, top)
 	var under := _moment_line("awakens", 20.0, MUTED, top + 40.0 * 1.2 + 6.0, 28.0)
 	var nsp: Control = null
@@ -222,12 +237,23 @@ func _awaken_start() -> void:
 	var update := func(T: float) -> void:
 		if gen != page_gen:
 			return
-		if flare != null:
-			# Stage 12c: in over the first 0.28 of AWAKEN_FLARE_S, out over the rest (the 11d3 curve, 0.25 and 0.65 of 0.9)
-			var fs: float = maxf(0.01, AWAKEN_FLARE_S)
-			flare.a = 0.0 if T >= fs else (T / (fs * 0.28) if T < fs * 0.28 else maxf(0.0, 1.0 - (T - fs * 0.28) / (fs * 0.72)))
-			wsp.a = flare.a
-			wsp.t = T / fs
+		# out to the middle easing out, back to its place easing in and out; its light comes and goes with it
+		var up: float = ease(clampf(T / AWAKEN_BIG_IN, 0.0, 1.0), 0.35)
+		var back: float = smoothstep(0.0, 1.0, clampf((T - AWAKEN_BIG_OUT_AT) / AWAKEN_BIG_OUT, 0.0, 1.0))
+		var out: float = up * (1.0 - back)
+		var at_home: bool = T >= AWAKEN_BIG_OUT_AT + AWAKEN_BIG_OUT
+		big_win.modulate = Color(1.0 + 0.18 * out, 1.0 + 0.15 * out, 1.0 + 0.1 * out, 1.0 if moves else out)
+		if moves:
+			flare.a = out
+			var pose := Rect2(home.position.lerp(big.position, out), home.size.lerp(big.size, out))
+			big_win.position = pose.position * pt_k
+			big_win.size = pose.size * pt_k
+			big_win._sync_puppet(big_win.puppet != null)   # its moving picture keeps to its frame on this very frame
+			big_win.visible = not at_home
+			if own != null and is_instance_valid(own):
+				own.visible = at_home
+			wsp.a = out
+			wsp.t = T / (AWAKEN_BIG_OUT_AT + AWAKEN_BIG_OUT)
 		# the name rises AWAKEN_RISE_PT from AWAKEN_NAME_AT over AWAKEN_NAME_IN, lands with the punch, and goes from
 		# AWAKEN_NAME_OUT_AT over AWAKEN_NAME_OUT (the mock: by = top + 14 - 14 k)
 		var k: float = clampf((T - AWAKEN_NAME_AT) / AWAKEN_NAME_IN, 0.0, 1.0)
@@ -235,8 +261,10 @@ func _awaken_start() -> void:
 		wash.a = o
 		name.modulate.a = o
 		under.modulate.a = o
-		# the number and its line go as the name comes; POT and the slots as it goes: all out before the card
-		_awaken_board(k, clampf((T - AWAKEN_NAME_OUT_AT) / AWAKEN_NAME_OUT, 0.0, 1.0))
+		# the number and its line go as the name comes; POT and the slots last: all out before the card
+		_awaken_board(k, clampf((T - AWAKEN_BOARD_AT) / AWAKEN_BOARD_OUT, 0.0, 1.0))
+		if tray != null and is_instance_valid(tray):
+			tray.modulate.a = 1.0 - k   # the empty dice slots lie under the name: out as it comes, and they stay out
 		if moves:
 			var dy: float = (AWAKEN_RISE_PT * (1.0 - k)) * pt_k
 			name.position.y = top * pt_k + dy
@@ -269,6 +297,29 @@ func _awaken_start() -> void:
 		if gen == page_gen and awaken_state == "play":
 			awaken_state = "card"
 			_awaken_card(true))
+
+
+## The turn player's window for the awakening's large picture: what its own window shows (the Sin moving as it does there,
+## or its Purgatory window while the Master holds the seat), with the seat's lit edge.
+func _awaken_window() -> Control:
+	var sin: String = s.seats[s.turn].sin
+	var a := _Arch.new()
+	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	a.set_meta("awaken_window", true)
+	if s.seats[s.turn].purgatory:
+		a.tex = PerfReadout.load_timed(purgatory_path(sin))
+	elif real_art:
+		a.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sin)
+		a.hold_tex = true
+		a.live_sin = sin
+		a.live_hold = reduce_motion
+		a.live = true
+	else:
+		a.fill = Color("2b2230")
+	a.edge = DANGER if s.seats[s.turn].purgatory else SEAT_COLORS[s.turn]
+	a.width = px(3)
+	a.glow = true
+	return a
 
 
 ## A tap while the awakening is up: during its sequence the card comes at once; on the card, the turn goes on: the card
@@ -565,7 +616,7 @@ func hint_fits(words: String) -> bool:
 ## front of him in gold leaf over a dark band with its line and embers; all of it goes together on his fade's curve; then
 ## the top bar's FINAL ROUND plank comes in and the hint says who still plays (cross_hold kept the plank back until then).
 ## Each time starts from the end of the one before, so a change to his rise or fade keeps the order. Reduce Motion: no
-## laugh, so no wait for it.
+## laugh, so no wait for it. The words stay clear of the dice (_lift_off_dice).
 func _cross_start(w: int, pts: int, at: float) -> void:
 	_moment()
 	var moves: bool = not reduce_motion
@@ -605,6 +656,8 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 		sp.dot = 1.8 * pt_k
 		sp.rise = 30.0 * pt_k
 		sp.seed = 11
+	_row_a_sentence(line_l)
+	_lift_off_dice(line_l, [band, title_l, line_l] + ([sp] if sp != null else []))
 	var update := func(T: float) -> void:
 		if gen != page_gen:
 			return
@@ -638,10 +691,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 		var h := cross_hint(pts, hint_fits)
 		if h != "" and title != null and is_instance_valid(title) and act.is_empty():
 			# the hint says who still plays; a FREE ATTACKS head from this draw goes (its why is replaced)
-			for c in title.get_parent().get_children():
-				if c.has_meta("free_head"):
-					c.queue_free()
-			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_free_head_off()
 			title.text = h
 			if title.get_line_count() > 1:
 				push_error("the hint: ‘%s’ wraps after crossing 1000" % h))
@@ -669,7 +719,7 @@ func _final_open_on() -> bool:
 
 
 ## The felt darkened (0.9), FINAL ROUND in gold leaf 40 and its line (Garamond 20) in over 0.25 s, held to 1.0 s, then
-## out by 1.3 s shrinking to 0.6 (Reduce Motion: no shrink); embers.
+## out by 1.3 s shrinking to 0.6 (Reduce Motion: no shrink); embers. Lifted off the dice slots where they are near.
 func _final_open_start() -> void:
 	final_open_seen = s.turn_count
 	_moment()
@@ -681,6 +731,9 @@ func _final_open_start() -> void:
 	var top: float = _block_top(40.0 * 1.2 + 8.0 + 56.0)
 	var title_l := _moment_title("FINAL ROUND", 40.0, top)
 	var line_l := _moment_line(final_open_line(), 20.0, BONE, top + 40.0 * 1.2 + 8.0, 56.0)
+	if line_l.get_line_count() > 2:   # a tie with a wide typed name, sideways: at the crossing's size it takes two rows
+		line_l.free()
+		line_l = _moment_line(final_open_line(), 16.0, BONE, top + 40.0 * 1.2 + 8.0, 56.0)
 	line_l.set_meta("final_open_line", true)
 	var sp: Control = null
 	if moves:
@@ -689,6 +742,7 @@ func _final_open_start() -> void:
 		sp.dot = 1.8 * pt_k
 		sp.rise = 26.0 * pt_k
 		sp.seed = 5
+	_lift_off_dice(line_l, [title_l, line_l] + ([sp] if sp != null else []))
 	var holds_header: bool = master_rise == null or not is_instance_valid(master_rise)
 	var update := func(T: float) -> void:
 		if gen != page_gen:
@@ -793,10 +847,26 @@ func _free_head() -> void:
 	title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	var sb := title.get_theme_stylebox("normal")
 	if sb != null:
+		title.set_meta("free_margins", [sb.get_content_margin(SIDE_TOP), sb.get_content_margin(SIDE_BOTTOM)])   # for _free_head_off
 		sb.set_content_margin(SIDE_TOP, (head_ink + hi.y / pt_k + gap - r.position.y) * pt_k - li.x)
 		sb.set_content_margin(SIDE_BOTTOM, 0.0)
 	if gap < 2.0 or title.get_line_count() > 1:
 		push_error("the hint: ‘%s’ under FREE ATTACKS: %d line(s), gaps of %.1f pt" % [title.text, title.get_line_count(), gap])
+
+
+## Takes FREE ATTACKS off the hint and gives its box back what _free_head changed: the line in the middle, the box's own
+## margins (Ben's card "Center it (Recommended)": the margins stayed, so the line after FINAL ROUND sat low).
+func _free_head_off() -> void:
+	for c in title.get_parent().get_children():
+		if c.has_meta("free_head"):
+			c.queue_free()
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if title.has_meta("free_margins"):
+		var was: Array = title.get_meta("free_margins")
+		title.remove_meta("free_margins")
+		var sb := title.get_theme_stylebox("normal")
+		sb.set_content_margin(SIDE_TOP, was[0])
+		sb.set_content_margin(SIDE_BOTTOM, was[1])
 
 
 func free_fits(words: String, w_pt: float) -> bool:

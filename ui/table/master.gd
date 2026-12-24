@@ -162,12 +162,31 @@ func _master_smoke_at(m: Control, at: float, embers: bool, puffs := true) -> voi
 		var side: float = g.size.x / 3.0
 		for k in 3:
 			var core := Rect2(g.position.x + side * k, g.end.y - side * 1.15, side, side)
-			var e := _ember(core, "burn", 0)
+			# behind him, never over his face (Ben's card "Smoke behind him (Recommended)"): on the table, right before him
+			var e := _ember(core, "burn", 0, false, n.get_parent())
+			n.get_parent().move_child(e, n.get_index())
 			e.set_meta("master_smoke", true)
+			e.puffs = 0   # the smoke is his own (below), not a burning die's puffs
 			if not embers:
 				e.embers = 0
-			if not puffs:
-				e.puffs = 0
+		if puffs:
+			var sm := Moments.Smoke.new()
+			sm.set_meta("master_smoke", true)
+			sm.set_meta("wisps", true)
+			var par: Control = n.get_parent()
+			par.add_child(sm)
+			par.move_child(sm, n.get_index())
+			# under the big number, which comes back while the smoke he leaves still hangs
+			var h: float = g.size.y * 0.5
+			if score_label != null and is_instance_valid(score_label):
+				h = minf(h, g.end.y - score_label.get_global_rect().end.y)
+			sm.position = par.get_global_transform().affine_inverse() * Vector2(g.position.x - g.size.x * 0.22, g.end.y - h)
+			sm.size = Vector2(g.size.x * 1.44, h)
+			var tw := sm.create_tween()
+			tw.tween_property(sm, "t", 1.0, MASTER_SMOKE_S)
+			tw.tween_callback(sm.queue_free)
+			if skipping:
+				tw.custom_step(100.0)
 	if at <= 0.0:
 		go.call()
 	else:

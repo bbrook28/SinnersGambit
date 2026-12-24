@@ -1972,6 +1972,12 @@ func _purgatory_sequence(after := 0.0) -> void:
 			_master_rise(master_rise, rise_at)
 			# Stage 12c: never before he is fully up (Stage 8b: he rises, PURGATORY comes in over him, then he laughs)
 			_master_laugh(master_rise, maxf(t + PURG_LAUGH_AT, rise_at + MASTER_RISE_S))
+			# the hint says the fall only once he is fully up (Ben's card "Hint waits (Recommended)")
+			if title != null and is_instance_valid(title):
+				_hint_ink(0.0)
+				var twt := _skippable(title.create_tween())
+				twt.tween_interval(rise_at + MASTER_RISE_S)
+				twt.tween_method(_hint_ink, 0.0, 1.0, 0.15)
 		elif kind == "fail":
 			# he was watching: he laughs as the last die lands (PURGATORY comes in over him as before)
 			seen_escape = s.turn_count
@@ -1995,6 +2001,12 @@ func _purgatory_sequence(after := 0.0) -> void:
 		_dice_fx("bust", BUST_BUZZ_MS, 0.03, BUST_DB)
 		if not reduce_motion and tbl.get_ref() != null:
 			_shake(tbl.get_ref())))
+
+
+## How far the hint's words are in (0 to 1); its wooden bar stays.
+func _hint_ink(a: float) -> void:
+	if title != null and is_instance_valid(title):
+		title.add_theme_color_override("font_color", Color(title.get_theme_color("font_color"), a))
 
 
 ## The table shakes (Purgatory's hit): SHAKE_PT points at first, dying away over SHAKE_S, SHAKE_HZ times a second, then

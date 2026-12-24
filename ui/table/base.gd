@@ -326,16 +326,25 @@ const HOWTO := [
 @export var CPU_MOMENT_SPEED := 1.0
 @export var MOMENT_PUNCH_SCALE := 1.15   # a moment's one punch: its word (or the hit's amount) lands this much larger and comes back
 @export var MOMENT_PUNCH_S := 0.2        # ... over this long (Reduce Motion: none)
-@export var AWAKEN_NAME_AT := 0.15    # the awakening: the Sin's name starts to come in (was 0.3) ...
-@export var AWAKEN_NAME_IN := 0.3     # ... rising AWAKEN_RISE_PT over this long, then its punch (was 0.4, no punch)
+@export var MASTER_SMOKE_S := 1.2     # the smoke at the Master's foot, as he comes and as he goes
+# the awakening (Ben's card "Big window first (Recommended)"): the Sin's window grows from its place to the middle of the
+# table over AWAKEN_BIG_IN, stays lit until AWAKEN_BIG_OUT_AT and is back in its place AWAKEN_BIG_OUT later; then the
+# ability tokens forge, then the card
+@export var AWAKEN_BIG_IN := 0.3
+@export var AWAKEN_BIG_MIN := 1.5     # at least this many times its own size: on a short table it rises past the table's top
+@export var AWAKEN_BIG_OUT_AT := 1.25
+@export var AWAKEN_BIG_OUT := 0.3
+@export var AWAKEN_NAME_AT := 0.2     # the Sin's name starts to come in, under its window ...
+@export var AWAKEN_NAME_IN := 0.3     # ... rising AWAKEN_RISE_PT over this long, then its punch
 @export var AWAKEN_RISE_PT := 14.0    # the Sin's name rises this far as it comes in
-@export var AWAKEN_FLARE_S := 0.6     # the window's flare and embers, gone by this (was 0.9)
-@export var AWAKEN_FORGE_AT := 0.6    # the first ability token forges in at this time (was 1.0) ...
-@export var AWAKEN_FORGE_GAP := 0.18  # ... the second this much later, a beat (was 0.35)
-@export var AWAKEN_FORGE_S := 0.3     # each over this long (was 0.35)
-@export var AWAKEN_NAME_OUT_AT := 1.15   # the name, the wash, POT and the dice slots go from this time (was 1.9) ...
-@export var AWAKEN_NAME_OUT := 0.3    # ... over this long (was 0.4)
-@export var AWAKEN_CARD_AT := 1.45    # the awakening's card comes up this long after the turn page (was 2.4)
+@export var AWAKEN_NAME_OUT_AT := 1.25   # the name and the wash go as the window goes back ...
+@export var AWAKEN_NAME_OUT := 0.3    # ... over this long
+@export var AWAKEN_FORGE_AT := 1.55   # the first ability token forges in once the window is back ...
+@export var AWAKEN_FORGE_GAP := 0.18  # ... the second this much later, a beat
+@export var AWAKEN_FORGE_S := 0.3     # each over this long
+@export var AWAKEN_BOARD_AT := 2.05   # POT and the dice slots go from this time ...
+@export var AWAKEN_BOARD_OUT := 0.3   # ... over this long, gone before the card comes
+@export var AWAKEN_CARD_AT := 2.4     # the awakening's card comes up this long after the turn page (was 1.45)
 @export var HIT_GLOW_S := 0.5         # the hit: the window's rim and the plate glow red at 0, fading over this long
 @export var HIT_FLOAT_AT := 0.15      # ... the change pops in over the plate (the punch) and floats up from this time (was 0)
 @export var HIT_FLOAT_S := 0.75       # ... over this long (was 0.9)

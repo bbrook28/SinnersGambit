@@ -365,9 +365,14 @@ func _block_top(block_h: float) -> float:
 	return lay.table.position.y + (lay.t_mid as Rect2).get_center().y - block_h / 2.0
 
 
-## A gold-leaf title (Cinzel Bold, gilt) across the table, centered, at page points y.
+## A gold-leaf title (Cinzel Bold, gilt) across the table, centered, at page points y. Its size is in layout points (pt_on):
+## a moment starts once the page is drawn and pt_on is off, and px() then sizes by the screen's width, which sideways and
+## on an iPad drew the words far over their size (Ben's cards "Correct them (Recommended)", "Layout size (Recommended)").
 func _moment_title(words: String, size_pt: float, y: float) -> Label:
+	var was_on := pt_on
+	pt_on = true
 	var l := _cinzel_label(words, size_pt, Kit.ink("title"), true)
+	pt_on = was_on
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -376,15 +381,45 @@ func _moment_title(words: String, size_pt: float, y: float) -> Label:
 	return l
 
 
-## A Garamond line across the table (16 pt in from its sides), centered, wrapping, at page points y, h tall.
+## A Garamond line across the table (16 pt in from its sides), centered, wrapping, at page points y, h tall;
+## its size in layout points, as the title's.
 func _moment_line(words: String, size_pt: float, col: Color, y: float, h: float) -> Label:
+	var was_on := pt_on
+	pt_on = true
 	var l := _garamond_label(words, size_pt, col)
+	pt_on = was_on
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(moment_layer, l, Rect2(lay.table.position.x + 16.0, y, lay.table.size.x - 32.0, h))
 	return l
+
+
+const WORDS_OVER_DICE := 6.0   # a moment's last row ends this far over the dice or more, in layout points
+
+
+## Two sentences that do not fit one row get a row each, where that takes no more rows than the wrap does ("Player 1 has
+## 1040." over "Everyone else gets one last turn."; Ben's card, 2026-12-23: "Same words, higher (Recommended)").
+func _row_a_sentence(l: Label) -> void:
+	var rows: int = l.get_line_count()
+	var cut: int = l.text.find(". ")
+	if rows < 2 or cut < 0:
+		return
+	var own: String = l.text
+	l.text = own.substr(0, cut + 1) + "\n" + own.substr(cut + 2)
+	if l.get_line_count() > rows:
+		l.text = own
+
+
+## A moment's words lifted off the dice: when the line's last row, measured as it wraps on this screen, would end less than
+## WORDS_OVER_DICE above them, every piece of the moment goes up by what is missing (Ben's cards, 2026-12-23: "Same words,
+## higher (Recommended)", "Raise it too (Recommended)"). tests/table_moment_sizes_test.gd holds it on every test device.
+func _lift_off_dice(l: Label, pieces: Array) -> void:
+	var foot: float = l.position.y + l.get_character_bounds(l.text.length() - 1).end.y
+	var most: float = (lay.table.position.y + lay.t_dice.position.y - WORDS_OVER_DICE) * pt_k
+	for n in pieces:
+		n.position.y -= maxf(0.0, foot - most)
 
 
 func _moment_piece(n: Control, r: Rect2) -> Control:

@@ -17,6 +17,8 @@ func _initialize() -> void:
 		test_final_open,
 		test_free,
 		test_escape,
+		test_fall_smoke_hint,
+		test_cross_after_free,
 	])
 
 
@@ -129,8 +131,19 @@ func test_awaken() -> void:
 	var name_a: float = name_l[0].modulate.a if not name_l.is_empty() else -1.0
 	check("11d3 awakening at 0.35 s: the window flares (%.2f), the felt washed (%.2f), WRATH in gold leaf over awakens coming in (%.2f) and rising (%.1f px), the big number fading (%.2f)" % [flare_a, wash_a, name_a, y0 - (name_l[0].position.y if not name_l.is_empty() else 0.0), h.score_label.modulate.a],
 		flare_a > 0.3 and wash_a > 0.2 and name_a > 0.4 and under.size() == 1 and name_l[0].has_meta("gilt") and name_l[0].position.y < y0 and h.score_label.modulate.a < 0.6)
-	await _game_step(0.35)   # 0.7 s (Stage 12c: Spark forges from 0.6 s, Strike from 0.78 s)
-	check("11d3 awakening at 0.7 s: Spark of Rage forging in (%.2f), Vengeful Strike not yet (%.2f), an ember flare under it (%d)" % [forge[0].modulate.a, forge[1].modulate.a, h.embers_now().size()],
+	# round 2 (Ben's card "Big window first (Recommended)"): the Sin's window large in the middle of the table, its own
+	# place empty meanwhile; back home before the tokens forge
+	var bigs: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("awaken_window"))
+	var tb: Rect2 = Rect2(h.lay.table.position * h.pt_k, h.lay.table.size * h.pt_k)
+	var br: Rect2 = Rect2(bigs[0].position, bigs[0].size) if bigs.size() == 1 else Rect2()
+	var home: Rect2 = Rect2(h.lay.cols[0].window.position * h.pt_k, h.lay.cols[0].window.size * h.pt_k)
+	check("r2 awakening at 0.35 s: the Sin’s window is up large (%s, its own %s), on the table (%s), centered, its own place empty (%s)" % [str(br.size.round()), str(home.size.round()), str(tb.encloses(br)), str(not h.panels[0].window.visible)],
+		br.size.y > home.size.y * 1.4 and tb.encloses(br) and absf(br.get_center().x - tb.get_center().x) < 1.0 and not h.panels[0].window.visible)
+	await _game_step(h.AWAKEN_BIG_OUT_AT + h.AWAKEN_BIG_OUT - 0.35 - 1.0 / 60.0)
+	check("r2 awakening: it settles back into its own place (%s of %s)" % [str(Rect2(bigs[0].position, bigs[0].size)), str(home)], bigs[0].position.distance_to(home.position) < 3.0 * h.pt_k and absf(bigs[0].size.x - home.size.x) < 3.0 * h.pt_k)
+	await _game_step(h.AWAKEN_FORGE_AT + 0.1 + 1.0 / 60.0 - h.AWAKEN_BIG_OUT_AT - h.AWAKEN_BIG_OUT)   # 0.1 s into the first forge
+	check("r2 awakening: the window is its own again (%s), the large one gone (%s)" % [str(h.panels[0].window.visible), str(not bigs[0].visible)], h.panels[0].window.visible and not bigs[0].visible)
+	check("11d3 awakening, 0.1 s into the forge: Spark of Rage forging in (%.2f), Vengeful Strike not yet (%.2f), an ember flare under it (%d)" % [forge[0].modulate.a, forge[1].modulate.a, h.embers_now().size()],
 		forge[0].modulate.a > 0.1 and forge[0].modulate.a < 0.45 and forge[1].modulate.a == 0.0 and h.embers_now().size() >= 1)
 	# Stage 11e: the flare is the token's own pill, round its whole rect (it was the dice's round flare, a disc at its middle)
 	var pills: Array = h.embers_now().filter(func(e): return e.pill)
@@ -139,15 +152,15 @@ func test_awaken() -> void:
 	var pe = pills[0] if not pills.is_empty() else null
 	var pcore: Rect2 = Rect2(pe.get_meta("box").position + pe.core.position, pe.core.size) if pe != null else Rect2()
 	var pdrawn: Rect2 = pe.drawn if pe != null else Rect2()
-	check("11e awakening at 0.7 s: Spark’s flare is a pill on the token’s whole rect at its resting size (core %s, token %s), its light drawn across the token’s width (%.0f of %.0f)" % [str(pcore), str(tok), pdrawn.size.x, tok.size.x],
+	check("11e awakening, 0.1 s into the forge: Spark’s flare is a pill on the token’s whole rect at its resting size (core %s, token %s), its light drawn across the token’s width (%.0f of %.0f)" % [str(pcore), str(tok), pdrawn.size.x, tok.size.x],
 		pills.size() == 1 and pcore.position.distance_to(tok.position) < 1.0 and pcore.size.distance_to(tok.size) < 1.0 and pdrawn.size.x >= tok.size.x * 0.9)
-	await _game_step(0.55)   # 1.25 s
-	var bad: Array = await _card_over_board(0.4)   # 1.25 to 1.65 s, every frame: the card comes in at 1.45 s (Stage 12c)
+	await _game_step(h.AWAKEN_CARD_AT - 0.2 - (h.AWAKEN_FORGE_AT + 0.1))
+	var bad: Array = await _card_over_board(0.4)   # from 0.2 s before the card to 0.2 s after, every frame
 	var card_words: String = str(h.awaken_card.get_meta("words", "")) if h.awaken_card != null and is_instance_valid(h.awaken_card) else ""
 	# Ben's card "Today's price (Rec.)": at 600 to 640 everyone is within 150 of the leader, so Strike's token reads Free
 	var want: String = "WRATH AWAKENS\nSPARK OF RAGE · FREE\n%s\nVENGEFUL STRIKE · FREE\n%s\nOne ability a turn.\nContinue" % [TableScreen.pick_short("spark", h.s.cfg), TableScreen.pick_short("strike", h.s.cfg)]
-	check("11d3c awakening, 1.25 to 1.65 s frame by frame: no frame shows the card over the board (%s)" % ", ".join(bad), bad.is_empty() and _card_a() > 0.0)
-	check("11d3 awakening at 1.65 s: card A is up (%s), both tokens in (%s), the name gone (%.2f), the board out (%.2f), Strike’s price now %d" % [card_words.replace("\n", " / "), str(forge.map(func(b): return b.modulate.a)), name_l[0].modulate.a, _board_a(), Rules.cost_now(h.s, 0, "strike")],
+	check("11d3c awakening, 0.2 s before the card to 0.2 s after, frame by frame: no frame shows the card over the board (%s)" % ", ".join(bad), bad.is_empty() and _card_a() > 0.0)
+	check("11d3 awakening 0.2 s after the card: card A is up (%s), both tokens in (%s), the name gone (%.2f), the board out (%.2f), Strike’s price now %d" % [card_words.replace("\n", " / "), str(forge.map(func(b): return b.modulate.a)), name_l[0].modulate.a, _board_a(), Rules.cost_now(h.s, 0, "strike")],
 		h.awaken_state == "card" and card_words == want and Rules.cost_now(h.s, 0, "strike") == 0 and forge.all(func(b): return absf(b.modulate.a - 0.45) < 0.001 and b.scale == Vector2.ONE) and name_l[0].modulate.a == 0.0 and _board_a() == 0.0)
 	var after := _board_rects()
 	check("11d3 awakening: no board piece moved (%d rects the same)" % before.size(), before == after)
@@ -538,4 +551,57 @@ func test_escape() -> void:
 	await _game_step(0.5)
 	check("11e escape: then the big number and the total come back (%.2f, %.2f)" % [h.score_label.self_modulate.a, h.total_box.self_modulate.a], h.score_label.self_modulate.a == 1.0 and h.total_box.self_modulate.a == 1.0)
 	check("11d3c escape, frame by frame from the release to 1.8 s: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
+	_game_release()
+
+
+## Round 2 (Ben's cards "Smoke behind him (Recommended)", "Hint waits (Recommended)"): a fall, frame by frame.
+func test_fall_smoke_hint() -> void:
+	await screen([1, 2, 3], 1, false, ["gluttony", "pride", "wrath", "envy"])
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	var smoke := 0
+	var over_him: Array = []
+	var early := -1.0
+	var hint_at := -1.0
+	for f in 300:
+		await _game_step(1.0 / 60.0)
+		var m = h.master_rise
+		if m == null or not is_instance_valid(m):
+			break
+		for e in h.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("master_smoke")):
+			smoke += 1
+			if e.get_parent() != m.get_parent() or e.get_index() > m.get_index():
+				over_him.append(f)
+		if hint_at < 0.0:
+			if h.title.get_theme_color("font_color").a > 0.0:
+				hint_at = f / 60.0
+				early = m.rise
+	check("r2 fall: smoke is drawn (%d) and always behind him (over him on frames %s)" % [smoke, str(over_him.slice(0, 4))], smoke > 0 and over_him.is_empty())
+	check("r2 fall: the hint shows only once he is up (at %.2f s, rise %.3f): %s" % [hint_at, early, h.title.text], hint_at > 0.0 and early >= 0.999 and h.title.get_theme_color("font_color").a == 1.0 and h.title.text.begins_with("You fell into"))
+	_game_release()
+
+
+## Round 2 (Ben's card "Center it (Recommended)"): crossing 1000 on a roll that also set an attack free (FREE ATTACKS was
+## over the hint): the line that follows has its ink in the middle of its box.
+func test_cross_after_free() -> void:
+	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.s.seats[0].points = 940
+	h.animate = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	var had: bool = h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head"))
+	await _game_wait(h.rev_count_at + h.CROSS_MASTER_AT + h.MASTER_RISE_S + h.CROSS_LAUGH_S + h.CROSS_WORDS_S + h.MASTER_SINK_S + 0.4)
+	await process_frame
+	var l: Label = h.title
+	var sb: StyleBox = l.get_theme_stylebox("normal")
+	var top: float = sb.get_content_margin(SIDE_TOP)
+	var room: float = l.size.y - top - sb.get_content_margin(SIDE_BOTTOM)
+	var line_h: float = l.get_line_height() * l.get_line_count()
+	var mid: float = top + room / 2.0 if l.vertical_alignment == VERTICAL_ALIGNMENT_CENTER else top + line_h / 2.0
+	var off: float = (mid - l.size.y / 2.0) / h.pt_k
+	check("r2 crossing: FREE ATTACKS was over the hint before it", had)
+	check("r2 crossing after FREE ATTACKS: the line is in the middle of its box (%.1f pt off, one line %s): %s" % [off, str(l.get_line_count() == 1), l.text], absf(off) <= 0.5 and l.text.contains("last turn") and not l.get_parent().get_children().any(func(c): return c.has_meta("free_head")))
 	_game_release()

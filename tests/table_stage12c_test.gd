@@ -290,8 +290,8 @@ func test_stage12c_lengths() -> void:
 	for k in out:
 		lines.append("%s %.2f s" % [k, out[k]])
 	print("12c lengths: " + ", ".join(lines))
-	check("12c lengths: Purgatory (roll’s tap to the Master gone) %.2f s (at most 4.45), the awakening’s card at %.2f s (at most 1.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank in and the Master gone, %.2f s (at most 3.95), the final-round opener %.2f s (at most 1.4), the escape after its last point lands, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
-		out.purgatory <= 4.45 and out.awaken_card <= 1.6 and out.hit <= 1.1 and out.cross <= 3.95 and out.final_open <= 1.4 and out.escape <= 1.5)
+	check("12c lengths: Purgatory (roll’s tap to the Master gone) %.2f s (at most 4.45), the awakening’s card at %.2f s (at most 2.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank in and the Master gone, %.2f s (at most 3.95), the final-round opener %.2f s (at most 1.4), the escape after its last point lands, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
+		out.purgatory <= 4.45 and out.awaken_card <= 2.6 and out.hit <= 1.1 and out.cross <= 3.95 and out.final_open <= 1.4 and out.escape <= 1.5)
 
 
 ## A Lust Whisper swap that saves a falling roll (6, 2, 3 after the swap, 50 paid): the 6 pops (+60), then the −50 is its

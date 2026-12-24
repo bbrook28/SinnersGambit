@@ -119,6 +119,35 @@ class Sparks extends Control:
 			Soft.ember(self, Vector2(x, y), r, Color(col, a * sin(ph * PI)), Vector2(0.0, minf(rise * ph, r * 5.0)))
 
 
+## The Master's smoke (Ben's card "Smoke behind him (Recommended)"): soft wisps along his foot, rising a little way and
+## thinning out; drawn behind him, so it shows round his edges and never over his face. t runs 0 to 1 over its time.
+class Smoke extends Control:
+	const WISPS := 30
+	var col := Color(0.72, 0.66, 0.60)
+	var most := 0.62       # a wisp's strength at its thickest
+	var t := 0.0:
+		set(v):
+			t = v
+			queue_redraw()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		for i in WISPS:
+			var t0: float = rng.randf() * 0.4
+			var x: float = size.x * (0.1 + 0.8 * (i + rng.randf()) / WISPS)
+			var big: float = size.y * (0.24 + 0.14 * rng.randf())
+			var ph: float = rng.randf() * TAU
+			var u: float = clampf((t - t0) / 0.6, 0.0, 1.0)
+			if u <= 0.0 or u >= 1.0:
+				continue
+			var c := Vector2(x + sin(u * 3.0 + ph) * size.y * 0.06, size.y * (0.72 - 0.38 * u))
+			Soft.wisp(self, c, big * (0.7 + 0.5 * u), sin(u * 2.5 + ph) * 0.5, Color(col, most * sin(PI * u)))
+
+
 ## A window's rim lit in a color (the hit's red: the mock's box-shadow of 2 px and a 14 px glow on the arch).
 class RimGlow extends Control:
 	var col := Color(1.0, 0.36, 0.34)
