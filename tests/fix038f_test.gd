@@ -80,8 +80,9 @@ func _check_plain(where: String, n: Node, dev: String, texts: Array) -> int:
 ## Ben's card "Fix now (Recommended)" (session #14): a last line held together by U+00A0 (no_widow's join, a joined
 ## phrase) is not a lone word, so no word of the line above comes down to it. (a) TableScreen.wrap_lines at the
 ## reference scale: a first line exactly as wide as the room, then "choice card." joined: the lines stay as filled.
-## (b) the three texts that broke early on every phone ("brings up / your choice card.", "or / let it pass." on Test
-## notes, "left in / it." on How to play 4) are set as plain fill on the four phones.
+## (b) the text that broke early on every phone ("left in / it." on How to play 4) is set as plain fill on the four
+## phones. Two more were on Test notes ("your choice card.", "let it pass."); 0.42.0's text no longer has them (#94), and
+## that text is rewritten for each build, so nothing here depends on its words: (a) holds the rule itself.
 func test_nbsp_last_line() -> void:
 	await _at("iphone", ["wrath", "lust"])
 	var f: Font = h.garamond
@@ -89,14 +90,9 @@ func test_nbsp_last_line() -> void:
 	var wpt: float = (f.get_string_size(first, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x + 1.0) / 3.0
 	var a: String = TableScreen.wrap_lines(first + " choice\u00A0card.", f, 16.0, wpt)
 	check("nbsp (a) a joined last line keeps the line above whole: ‘%s’" % a.c_escape(), a == first + "\nchoice\u00A0card.")
-	var texts := ["your choice card.", "let it pass.", "left in it."]
+	var texts := ["left in it."]
 	for dev in PHONES:
 		var found := 0
-		await _at(dev, [], true)
-		tap("settings")
-		tap("set_notes")
-		await frames()
-		found += _check_plain("Test notes", h.notes_card, dev, texts)
 		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
 		tap("setup_rules")
 		await frames()
@@ -106,7 +102,7 @@ func test_nbsp_last_line() -> void:
 				break
 			tap("rules_next")
 			await frames()
-		check("nbsp (b) %s: the three texts found (%d labels)" % [dev, found], found >= 3)
+		check("nbsp (b) %s: the text found (%d labels)" % [dev, found], found >= 1)
 	TableScreen.fake_device = ""
 
 

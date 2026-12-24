@@ -185,7 +185,10 @@ func _practice(d: String) -> void:
 				if not seen.has(id + " awaken"):
 					seen[id + " awaken"] = true
 					await look("practice, %s (the awakening card)" % id)
-				tap("awaken_ok")
+				# #94: the practice taps a rival's card away itself (ui/practice.gd), on a slow machine while it is looked at;
+				# the learner's stays up until Continue, so one that has gone still fails here
+				if can_tap("awaken_ok") or h.s.turn == Practice.ME:
+					tap("awaken_ok")
 			await _game_wait(0.1)   # a rival's turn plays on the game's clock
 			continue
 		if not seen.has(id):
