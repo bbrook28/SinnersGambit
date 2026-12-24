@@ -288,9 +288,9 @@ const HOWTO := [
 @export var MASTER_LIGHT := 1.0      # his light (6b had 0.72; Ben's card "A bit brighter (Rec.)": 0.85; then "1.0 (Rec.)": PURGATORY 3.53 : 1 at its worst frame over him, his brightest 5% darker than PURGATORY's ink and the dice: build/main_screen/stage8b/light/)
 @export var MASTER_W := 0.92         # his width at most, a share of the felt's inner width
 @export var MASTER_GAP_PT := 6.0     # clear of the pot's dish above and the dice below
-@export var MASTER_RISE_S := 0.52    # he comes up out of the dark as the window takes his look (0.4 until Stage 9: Ben's card after 8b, "About 1.3x (Rec.)", scaled the four timings)
+@export var MASTER_RISE_S := 0.78    # (0.52 until 2026-12-23; Ben's card "As in the 1.5 clip (Recommended)": his moves 1.5 times as long, his fade 1 s) he comes up out of the dark as the window takes his look (0.4 until Stage 9: Ben's card after 8b, "About 1.3x (Rec.)", scaled the four timings)
 @export var MASTER_ENTER_SCALE := 0.94   # ... from this share of his size, up to his size (toward the viewer)
-@export var MASTER_LAUGH_S := 0.9    # Stage 12c (was 1.43; 1.1 until Stage 9, x 1.3) the laugh: his head goes back and comes forward again over this long, once
+@export var MASTER_LAUGH_S := 1.35   # x 1.5 with the rise, 2026-12-23 (0.9 since Stage 12c, 1.43 before; 1.1 until Stage 9, x 1.3) the laugh: his head goes back and comes forward again over this long, once
 @export var MASTER_HEAVE_PT := 2.5   # his shoulders heave up this far at its top, once
 @export var MASTER_JAW_DEG := 4.0    # the jaw opens this far about its hinge at its top
 @export var MASTER_JAW_DROP := 5.0   # and drops this far (the cut's pixels)
@@ -301,8 +301,10 @@ const HOWTO := [
 @export var MASTER_SINK_S := 1.0     # he recedes into the dark, on every exit (Ben, 2026-12-23: "the master fade needs to be 1 second", card "Every exit"; 0.45 since Stage 12c)
 @export var MASTER_EXIT_SCALE := 0.95    # ... drawing back to this share of his size
 @export var MASTER_FLINCH := Vector2(1.05, 0.96)   # the start (dice poker's _flinch()): squashed, then back
-@export var MASTER_FLINCH_IN := 0.08
-@export var MASTER_FLINCH_OUT := 0.4
+@export var MASTER_FLINCH_IN := 0.12   # x 1.5 with the rise, 2026-12-23 (was 0.08)
+@export var MASTER_FLINCH_OUT := 0.6   # ... (was 0.4)
+@export var DRAW_RISE_S := 0.52      # the Draw page's Master: his rise and his laugh, on their own since 2026-12-23 (Ben's card "Back to the old speed"; they were MASTER_RISE_S and MASTER_LAUGH_S)
+@export var DRAW_LAUGH_S := 0.9
 @export var HELD_FADE_S := 0.4       # a window takes or loses his look (the old darkening's 0.4 s)
 ## Stage 10d2: the ember burst around the winner's window as it lights (_win_burst): how many flares round the arch, and
 ## each one's size as a share of the window's width
@@ -342,12 +344,12 @@ const HOWTO := [
 @export var HIT_COUNT_S := 0.45       # ... over this long (was 0.6)
 @export var HIT_STRIP_AT := 0.75      # ... and the strip's words come in at this time (was 0.95)
 @export var CROSS_MASTER_AT := 0.1    # crossing 1000, from the count's landing: the Master rises with gold eyes (was 0.35)
-@export var CROSS_TITLE_AT := 0.45    # ... FINAL ROUND comes in with its punch (was 0.9)
-@export var CROSS_LINE_AT := 0.6      # ... its line, a beat after (was with the title)
-@export var CROSS_LAUGH_AT := 0.7     # ... his small laugh, over 0.5 s (was 0.9, over 0.7)
-@export var CROSS_OUT_AT := 1.4       # ... all of it goes from this time (was 1.8) ...
-@export var CROSS_OUT_S := 0.3        # ... over this long (was 0.4)
-@export var CROSS_S := 1.7            # ... the whole moment, before the top bar's plank comes in (was 2.2)
+## ... then in order, each from the end of the one before (_cross_start; Ben's cards, 2026-12-23: "Laugh, then words
+## (Recommended)", "Words first, then gone (Recommended)"): his rise (MASTER_RISE_S), his laugh in full view, FINAL ROUND
+## in front of him, and he and the words go together over MASTER_SINK_S; then the top bar's plank.
+@export var CROSS_LAUGH_S := 0.75     # his laugh, once he is fully up (Ben's card "B, 0.75 seconds"; 0.5 until 2026-12-23, behind the words)
+@export var CROSS_LINE_GAP := 0.15    # FINAL ROUND's line, a beat after it
+@export var CROSS_WORDS_S := 0.95     # FINAL ROUND stands this long before it goes with him
 @export var CROSS_EYE_COL := Color(1.0, 214.0 / 255.0, 120.0 / 255.0)   # the Master's eyes as the final round starts (the mock's gold)
 @export var FINAL_LINE_AT := 0.15     # FINAL ROUND opening a turn: the title in with its punch at 0, its line a beat later (was with the title)
 @export var FINAL_OUT_AT := 1.0       # ... held to this, then out by FINAL_OPEN_S

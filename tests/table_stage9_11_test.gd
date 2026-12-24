@@ -944,21 +944,22 @@ func test_stage10d2_win() -> void:
 	h._refresh()
 	m = h.win_master
 	# animated: he rises, laughs once and stays up, eyes lit
+	# (at the Draw page's own lengths, not Purgatory's: Ben's card "Back to the old speed", 2026-12-23)
 	h.animate = true
 	h.reduce_motion = false
 	h._refresh()
 	m = h.win_master
 	check("10d2 draw, animated: he starts in the dark (rise %.2f)" % m.rise, m.rise == 0.0)
-	await _game_wait(0.1 + h.MASTER_RISE_S + h.MASTER_LAUGH_S * 0.25)
+	await _game_wait(0.1 + h.DRAW_RISE_S + h.DRAW_LAUGH_S * 0.25)
 	check("10d2 draw, animated: he is up and laughing (rise %.2f, laugh %.2f)" % [m.rise, m.laugh], m.rise == 1.0 and m.laugh > 0.3)
-	await _game_wait(h.MASTER_LAUGH_S)
+	await _game_wait(h.DRAW_LAUGH_S)
 	check("10d2 draw, animated: the laugh is over and he stays, eyes lit (rise %.2f, laugh %.2f, glow %.2f)" % [m.rise, m.laugh, m.glow], m.rise == 1.0 and m.laugh == 0.0 and m.glow == 1.0)
 	h.reduce_motion = true
 	h._refresh()
 	m = h.win_master
-	await _game_wait(0.1 + h.MASTER_RISE_S + h.MASTER_LAUGH_S * 0.25)
+	await _game_wait(0.1 + h.DRAW_RISE_S + h.DRAW_LAUGH_S * 0.25)
 	check("10d2 draw under Reduce Motion: no laugh’s movement, the eyes glow (laugh %.2f, glow %.2f)" % [m.laugh, m.glow], m.laugh == 0.0 and m.glow > 0.3)
-	await _game_wait(h.MASTER_LAUGH_S)
+	await _game_wait(h.DRAW_LAUGH_S)
 	h.animate = false
 	h.reduce_motion = false
 

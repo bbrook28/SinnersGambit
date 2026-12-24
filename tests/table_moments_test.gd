@@ -343,14 +343,40 @@ func test_cross() -> void:
 	var felt_i: int = h._felt_fill_index()
 	check("11d3c crossing at 0.6 s: the Master rising (%.2f) on the felt, drawn over its fill and under the score bar (his place %d, the fill’s %d), seen (%s)" % [h.cross_node.rise, h.cross_node.get_index(), felt_i, str(h.cross_node.is_visible_in_tree())],
 		h.cross_node.rise > 0.3 and h.cross_node.rise < 1.0 and felt_i >= 0 and h.cross_node.get_parent() == h.table_node and h.cross_node.get_index() > felt_i and h.cross_node.get_index() < h.score_bar.get_index() and h.cross_node.is_visible_in_tree() and h.cross_node.modulate.a == 1.0)
-	over += await _over_number(0.6)   # 1.2 s into it
 	var title_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
-	var line_l: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("cross_line"))
-	check("11d3 crossing at 1.2 s: he is up (%.2f), FINAL ROUND in gold leaf with its line (%s, %.2f), the big number faded (%.2f)" % [h.cross_node.rise, line_l[0].text if not line_l.is_empty() else "-", title_l[0].modulate.a if not title_l.is_empty() else -1.0, h.score_label.self_modulate.a],
-		h.cross_node.rise >= 0.999 and title_l.size() == 1 and title_l[0].has_meta("gilt") and title_l[0].modulate.a == 1.0 and line_l[0].text == "Player 1 has 1000. Everyone else gets one last turn." and h.score_label.self_modulate.a < 0.01)
-	over += await _over_number(1.4)   # 2.6 s
-	check("11d3c crossing, frame by frame to 2.6 s: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
-	check("11d3 crossing at 2.6 s: the words gone (%.2f), the plank in (%s), the hint (%s), no FREE ATTACKS head under it" % [title_l[0].modulate.a, h.final_label.text, h.title.text],
+	# Ben's cards, 2026-12-23: "Laugh, then words (Recommended)", "Words first, then gone (Recommended)". From here a frame
+	# at a time to the plank: his laugh with nothing over him, the words only once it is over, and he and they gone together
+	var laughs := 0
+	var covered: Array = []
+	var words_up := 0.0
+	var mixed: Array = []
+	var spent := 0.0
+	var falling := false
+	while spent < 8.0 and not h.final_box.visible:
+		over += await _over_number(1.0 / 60.0)
+		spent += 1.0 / 60.0
+		var ta: float = title_l[0].modulate.a
+		var veil: float = maxf(ta, maxf(_pieces("Wash")[0].a, _pieces("Band")[0].a))
+		if h.cross_node.laugh > 0.02:
+			laughs += 1
+			if veil > 0.0 or h.cross_node.rise < 0.999:
+				covered.append("%.2f: over him %.2f, rise %.2f" % [spent, veil, h.cross_node.rise])
+		if ta == 1.0 and h.cross_node.rise >= 0.999 and not falling:
+			words_up += 1.0 / 60.0
+			if absf(words_up - 0.5) < 1.0 / 120.0:
+				var line_now: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("cross_line"))
+				check("11d3 crossing, the words up: he is up (%.2f), FINAL ROUND in gold leaf with its line (%s), the big number faded (%.2f)" % [h.cross_node.rise, line_now[0].text if not line_now.is_empty() else "-", h.score_label.self_modulate.a],
+					title_l.size() == 1 and title_l[0].has_meta("gilt") and line_now[0].modulate.a == 1.0 and line_now[0].text == "Player 1 has 1000. Everyone else gets one last turn." and h.score_label.self_modulate.a < 0.01)
+		elif words_up > 0.0 and not h.final_box.visible:
+			falling = true
+			if absf(ta - h.cross_node.rise) > 0.06:   # a frame of his fade at its fastest is 0.05
+				mixed.append("%.2f: words %.2f, he %.2f" % [spent, ta, h.cross_node.rise])
+	check("#89 crossing: he laughs in full view for %.2f s (want %.2f), nothing over him (%s)" % [laughs / 60.0, h.CROSS_LAUGH_S, ", ".join(covered.slice(0, 4))],
+		covered.is_empty() and absf(laughs / 60.0 - h.CROSS_LAUGH_S) < 0.2)
+	check("#89 crossing: then FINAL ROUND stands %.2f s, and he and the words go together (%s)" % [words_up, ", ".join(mixed.slice(0, 4))],
+		falling and words_up > 0.6 and mixed.is_empty())
+	check("11d3c crossing, frame by frame to the plank: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
+	check("11d3 crossing, at the plank: the words gone (%.2f), the plank in (%s), the hint (%s), no FREE ATTACKS head under it" % [title_l[0].modulate.a, h.final_label.text, h.title.text],
 		title_l[0].modulate.a == 0.0 and h.final_box.visible and h.final_label.text.begins_with("FINAL") and h.title.text == "Players 2,\u00a03\u00a0and\u00a04 each get one last turn to beat 1000." and h.title.get_line_count() == 1
 		and not h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.visible))
 	await _game_step(0.6)
@@ -375,6 +401,32 @@ func test_cross() -> void:
 	check("11d3c crossing, long typed names: a shorter form on one line (%s, %d lines)" % [long_hint, h.title.get_line_count()],
 		h.title.get_line_count() == 1 and long_hint != h.cross_hint(1040))
 	h.player_names = was_names
+	# Reduce Motion (Ben's card "Skip the laugh (Recommended)", 2026-12-23): he fades in, no laugh and no wait for it
+	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
+	h.s.seats[0].points = 940
+	h.animate = true
+	h.reduce_motion = true
+	h._refresh()
+	tap("ready")
+	tap("roll")
+	await _game_step(h.rev_count_at)
+	var rm_title: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
+	var rm_laugh := 0.0
+	var rm_up := -1.0
+	var rm_words := -1.0
+	for f in 240:
+		await _game_step(1.0 / 60.0)
+		if h.final_box.visible:
+			break
+		rm_laugh = maxf(rm_laugh, absf(h.cross_node.laugh))
+		if rm_up < 0.0 and h.cross_node.rise >= 0.999:
+			rm_up = f / 60.0
+		if rm_words < 0.0 and rm_title[0].modulate.a > 0.0:
+			rm_words = f / 60.0
+	check("#89 crossing under Reduce Motion: no laugh (%.2f), FINAL ROUND as soon as he is up (up at %.2f s, words at %.2f s), then the plank (%s)" % [rm_laugh, rm_up, rm_words, str(h.final_box.visible)],
+		rm_laugh == 0.0 and rm_up >= 0.0 and rm_words >= 0.0 and absf(rm_words - rm_up) < h.CROSS_LAUGH_S * 0.5 and h.final_box.visible)
+	_game_release()
+	h.reduce_motion = false
 	# still: no moment, the plank at once
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940
@@ -402,9 +454,9 @@ func test_cross_escape() -> void:
 	var word: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("escape_word"))
 	check("11d3 escape over 1000 (%s, %d): FREE has played (%d), FINAL ROUND not yet (%.2f), no plank" % [str(escaped), h.s.seats[0].points, word.size(), title_l[0].modulate.a if not title_l.is_empty() else -1.0],
 		escaped and end > 0.0 and word.size() == 1 and title_l.size() == 1 and title_l[0].modulate.a == 0.0 and not h.final_box.visible)
-	await _game_step(1.2)
+	await _game_step(0.05 + h.CROSS_MASTER_AT + h.MASTER_RISE_S + h.CROSS_LAUGH_S + 0.3)
 	check("11d3 escape over 1000: then FINAL ROUND (%.2f)" % title_l[0].modulate.a, title_l[0].modulate.a == 1.0)
-	await _game_step(1.4)
+	await _game_step(h.CROSS_WORDS_S + h.MASTER_SINK_S)
 	check("11d3 escape over 1000: then the plank (%s)" % h.final_label.text, h.final_box.visible and h.final_label.text.begins_with("FINAL"))
 	_game_release()
 

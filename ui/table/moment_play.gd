@@ -561,13 +561,19 @@ func hint_fits(words: String) -> bool:
 
 
 ## When the count has landed (or, on an escape roll, when the escape has played: Ben's card "FREE, then FINAL (Rec.)"):
-## the Master rises on the felt with gold eyes (0.35 to 0.85 s), the felt washed; at 0.9 s FINAL ROUND in gold leaf over
-## a dark band with its line and embers; out from 1.8 to 2.2 s; then the top bar's FINAL ROUND plank comes in and the
-## hint says who still plays (cross_hold kept the plank back until then).
+## the Master rises on the felt with gold eyes and laughs in full view; then the felt is washed and FINAL ROUND comes in
+## front of him in gold leaf over a dark band with its line and embers; all of it goes together on his fade's curve; then
+## the top bar's FINAL ROUND plank comes in and the hint says who still plays (cross_hold kept the plank back until then).
+## Each time starts from the end of the one before, so a change to his rise or fade keeps the order. Reduce Motion: no
+## laugh, so no wait for it.
 func _cross_start(w: int, pts: int, at: float) -> void:
 	_moment()
 	var moves: bool = not reduce_motion
 	var gen := page_gen
+	var laugh_at: float = CROSS_MASTER_AT + MASTER_RISE_S
+	var title_at: float = laugh_at + (CROSS_LAUGH_S if moves else 0.0)
+	var out_at: float = title_at + CROSS_WORDS_S
+	var secs: float = out_at + MASTER_SINK_S
 	var m: Control = _master_node("cross")
 	m.eye_col = CROSS_EYE_COL
 	m.rise = 0.0
@@ -581,7 +587,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	var tws := m.create_tween()
 	moment_tweens.append(tws)   # Stage 10e: the practice waits for the Master (moment_busy)
 	_skippable(tws)
-	tws.tween_interval(at + CROSS_OUT_AT)
+	tws.tween_interval(at + out_at)
 	_master_sink_on(tws, m, false)
 	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
 	wash.most = 0.55
@@ -602,26 +608,25 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	var update := func(T: float) -> void:
 		if gen != page_gen:
 			return
-		var up: float = clampf((T - CROSS_MASTER_AT) / 0.5, 0.0, 1.0)
-		var down: float = 1.0 if T <= CROSS_OUT_AT else maxf(0.0, 1.0 - (T - CROSS_OUT_AT) / CROSS_OUT_S)
-		wash.a = up * down
+		var up: float = clampf((T - CROSS_MASTER_AT) / MASTER_RISE_S, 0.0, 1.0)
+		var down: float = 1.0 - pow(clampf((T - out_at) / MASTER_SINK_S, 0.0, 1.0), 3.0)   # his own fade's curve (_master_sink_on: cubic, easing in)
 		m.glow = up * down
 		if moves:
-			# a small laugh while FINAL ROUND is up (the mock's tilt), over 0.5 s from CROSS_LAUGH_AT
-			m.laugh = 0.5 - 0.5 * cos(TAU * clampf((T - CROSS_LAUGH_AT) / 0.5, 0.0, 1.0)) if T > CROSS_LAUGH_AT and T < CROSS_LAUGH_AT + 0.5 else 0.0
+			m.laugh = 0.5 - 0.5 * cos(TAU * clampf((T - laugh_at) / CROSS_LAUGH_S, 0.0, 1.0))   # the laugh's curve (_master_laugh)
 			title_l.pivot_offset = title_l.size / 2.0
-			var pk: float = _punch_at(T, CROSS_TITLE_AT)
+			var pk: float = _punch_at(T, title_at)
 			title_l.scale = Vector2(pk, pk)
 		# Stage 12c: FINAL ROUND in over 0.15 with its punch, its line a beat later
-		var b: float = clampf((T - CROSS_TITLE_AT) / 0.15, 0.0, 1.0) * down
+		var b: float = clampf((T - title_at) / 0.15, 0.0, 1.0) * down
+		wash.a = b
 		band.a = b
 		title_l.modulate.a = b
-		line_l.modulate.a = clampf((T - CROSS_LINE_AT) / 0.2, 0.0, 1.0) * down
+		line_l.modulate.a = clampf((T - title_at - CROSS_LINE_GAP) / 0.2, 0.0, 1.0) * down
 		if sp != null:
 			sp.a = b
-			sp.t = T / CROSS_S
+			sp.t = maxf(0.0, T - title_at) / (secs - title_at)
 	update.call(0.0)
-	var tw := _drive(moment_layer, CROSS_S, update, at)
+	var tw := _drive(moment_layer, secs, update, at)
 	tw.tween_callback(func():
 		if gen != page_gen:
 			return

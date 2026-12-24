@@ -802,8 +802,9 @@ func _draw_master_row(pw: float, art_h: float) -> Control:
 	return box
 
 
-## The Draw's Master: up out of the dark (_master_rise: Reduce Motion fades him only), then one laugh as in Purgatory
-## (Reduce Motion: the eyes glow, nothing moves), and he stays, his eyes lit. Not animated: up, eyes lit.
+## The Draw's Master: up out of the dark (_master_rise: Reduce Motion fades him only), then one laugh with
+## Purgatory's movement (Reduce Motion: the eyes glow, nothing moves), and he stays, his eyes lit. Not animated: up, eyes
+## lit. Its lengths are its own: DRAW_RISE_S, DRAW_LAUGH_S.
 func _draw_master_laugh(m: Control) -> void:
 	if not animate:
 		m.rise = 1.0
@@ -815,7 +816,7 @@ func _draw_master_laugh(m: Control) -> void:
 	m.back = 0.0 if reduce_motion else 1.0 - MASTER_ENTER_SCALE
 	var rt := m.create_tween()
 	rt.tween_interval(0.1)
-	rt.tween_property(m, "rise", 1.0, MASTER_RISE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	rt.tween_property(m, "rise", 1.0, DRAW_RISE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if not reduce_motion:
 		var gen0 := page_gen
 		var mw: WeakRef = weakref(m)
@@ -829,7 +830,7 @@ func _draw_master_laugh(m: Control) -> void:
 				var e := _ember(Rect2(g.position.x + side * k, g.end.y - side * 1.15, side, side), "burn", 0, false, n.get_parent())
 				n.get_parent().move_child(e, -1)   # in front of him
 				e.set_meta("master_smoke", true))
-	var at: float = 0.1 + MASTER_RISE_S
+	var at: float = 0.1 + DRAW_RISE_S
 	var gen := page_gen
 	_after(at, func(): if gen == page_gen: _dice_fx("bust", 0, 0.05, LAUGH_DB))
 	var tw := m.create_tween()
@@ -839,7 +840,7 @@ func _draw_master_laugh(m: Control) -> void:
 		var c: float = 0.5 - 0.5 * cos(TAU * v)
 		m.glow = c if v < 0.5 else 1.0   # the eyes come up with the laugh and stay lit
 		if moves:
-			m.laugh = c, 0.0, 1.0, MASTER_LAUGH_S)
+			m.laugh = c, 0.0, 1.0, DRAW_LAUGH_S)
 	tw.tween_callback(func(): m.laugh = 0.0; m.glow = 1.0)
 
 

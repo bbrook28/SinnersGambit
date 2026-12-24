@@ -219,8 +219,9 @@ func _until_quiet(limit: float) -> float:
 
 
 ## Each moment's length, from its start (the tap that starts it) to its last change, against Stage 12c's numbers. A
-## guard: a change to an export that makes a moment drag again fails here. #87: Purgatory's and the crossing's limits are
-## 0.55 and 0.5 over Stage 12c's 3.2 and 2.0, for the Master's 1 s fade (Ben's card "Every exit", 2026-12-23).
+## guard: a change to an export that makes a moment drag again fails here. Purgatory's and the crossing's
+## limits were 3.2 and 2.0 then; raised for the Master's 1 s fade (Ben's card "Every exit", 2026-12-23), then for his moves
+## 1.5 times as long ("As in the 1.5 clip (Recommended)") and his laugh before the words ("Laugh, then words (Recommended)", "B, 0.75 seconds").
 func test_stage12c_lengths() -> void:
 	var out := {}
 	# Purgatory: from the roll's tap to the Master gone
@@ -289,8 +290,8 @@ func test_stage12c_lengths() -> void:
 	for k in out:
 		lines.append("%s %.2f s" % [k, out[k]])
 	print("12c lengths: " + ", ".join(lines))
-	check("12c lengths: Purgatory (roll’s tap to the Master gone) %.2f s (at most 3.75), the awakening’s card at %.2f s (at most 1.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank in and the Master gone, %.2f s (at most 2.5), the final-round opener %.2f s (at most 1.4), the escape after its last point lands, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
-		out.purgatory <= 3.75 and out.awaken_card <= 1.6 and out.hit <= 1.1 and out.cross <= 2.5 and out.final_open <= 1.4 and out.escape <= 1.5)
+	check("12c lengths: Purgatory (roll’s tap to the Master gone) %.2f s (at most 4.45), the awakening’s card at %.2f s (at most 1.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank in and the Master gone, %.2f s (at most 3.95), the final-round opener %.2f s (at most 1.4), the escape after its last point lands, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
+		out.purgatory <= 4.45 and out.awaken_card <= 1.6 and out.hit <= 1.1 and out.cross <= 3.95 and out.final_open <= 1.4 and out.escape <= 1.5)
 
 
 ## A Lust Whisper swap that saves a falling roll (6, 2, 3 after the swap, 50 paid): the 6 pops (+60), then the −50 is its
