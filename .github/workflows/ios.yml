@@ -23,7 +23,9 @@ jobs:
     # 90 (was 60; Ben's card, session #44, "Remove skip + raise limit (Recommended)"): run 50714231197 took 57 min
     # (tests 44 min, the What to Test step about 3 min, and that step alone may wait up to 45 min for App Store Connect).
     # The limit is there to stop a hung run, not to time a normal one.
-    timeout-minutes: 90
+    # 120 (was 90; Ben's card, session #93, "Raise it to 120 min (Recommended)"): the job of run 51247314715 took 63 min (tests 47;
+    # 10 more were spent waiting for a machine) and the tests have grown about 1.4 times since: about 82 min, an estimate.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
 
