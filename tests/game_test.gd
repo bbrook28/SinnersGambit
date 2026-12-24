@@ -1053,6 +1053,16 @@ func test_hubris() -> void:
 	Rules.use(s, "hubris")
 	r = Rules.roll(s)
 	check("50 does not beat 50: the roll scores 0, and it is not Purgatory", r.hubris == "lost" and s.seats[0].points == 0 and not s.seats[0].purgatory and s.phase == Rules.GAMBIT)
+	# #99: a declared roll that falls says so ("fell"), so the match log can count and name the call; a plain fall does not
+	s = sg(["pride", "", "", ""], [1, 2, 3])
+	s.seats[3].last_score = 50
+	Rules.use(s, "hubris")
+	r = Rules.roll(s)
+	check("Hubris declared, then a fall: the result says fell, with the 50 to beat, and no points change (%s)" % r.hubris,
+		r.hubris == "fell" and r.beat == 50 and r.purgatory and r.scored == 0 and s.seats[0].points == 0 and not s.seats[0].hubris)
+	s = sg(["pride", "", "", ""], [1, 2, 3])
+	r = Rules.roll(s)
+	check("a fall with no Hubris declared says nothing of it", r.hubris == "" and r.purgatory)
 	# the player before Pride scored 150
 	s = sg(["", "", "", "pride"], [4, 4, 4,  4, 4, 4,  6, 5, 4,  6, 6, 4,  4, 4, 4,  4, 4, 4,  1, 1, 1,  4, 1, 1])
 	play(s, 3)

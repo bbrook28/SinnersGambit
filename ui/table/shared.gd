@@ -271,6 +271,11 @@ func _log_roll(r: Dictionary, whisper = null) -> void:
 	elif r.get("hubris", "") == "lost":
 		_share(seat, "hubris", -Rules.score(cfg, r.faces))
 		words += ", Hubris failed: %d to beat" % int(r.beat)
+	elif r.get("hubris", "") == "fell":
+		# #99: a call whose roll fell into Purgatory is a use too. The fall took the points, not Hubris: +0. Not _share, whose
+		# words the ledger would show as "Hubris added 0."
+		log.count(seat, Sins.ability_name("hubris"), 0)
+		words += ", Hubris failed: %d to beat" % int(r.beat)
 	if r.get("drip", false):
 		words += _share(seat, "drip", int(cfg.drip_gain), int(cfg.drip_gain))
 	# Stage 12j (POLISH.md, 0.36.0 play): a die Charm took scores for Charm in the totals, as Glance's and Whisper's

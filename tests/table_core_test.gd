@@ -924,6 +924,21 @@ func test_log() -> void:
 	h._on_die(h.s.turn, 0)
 	check("a refused attempt is logged with the reason (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 2 (Pride): tried Feast: refused. Not this Sin’s ability. [+0, total 260]")
 
+	# #99: a declared Hubris whose roll falls into Purgatory is named on the roll's line and counted in the totals (it was
+	# neither). It took no points (the fall did), and the ledger's Roll row says nothing new
+	await screen([4, 5, 1,  1, 2, 3])
+	tap("ready")
+	tap("roll")
+	tap("pass")
+	tap("ready")
+	tap("hubris")
+	tap("roll")
+	check("a Hubris roll that falls into Purgatory names Hubris (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 2 (Pride): rolled 1, 2, 3, scored 0, Hubris failed: 90 to beat, 3 of 3 low, into Purgatory [+0, total 0]")
+	var fell_totals: Array = h.log.totals(["Player 1", "Player 2"], [90, 0])
+	check("and the totals count the call (%s)" % fell_totals[1], fell_totals[1] == "Player 2, 0 points: Hubris x1 +0")
+	check("the fall still counts as one for the win page, and the ledger adds no Hubris note (%s)" % h._roll_note(1),
+		h.log.stats([h.who(0), h.who(1)], ["", ""])[1].falls == 1 and h._roll_note(1) == "")
+
 	# into Purgatory, and the win
 	await screen([1, 2, 3,  6, 1, 1])
 	h.s.seats[1].points = 940

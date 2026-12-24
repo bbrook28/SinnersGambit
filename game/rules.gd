@@ -276,7 +276,7 @@ static func roll(s) -> Dictionary:
 
 ## Score the roll on the table and end the Fate Phase (after roll, or after Lust's swap or refusal).
 ## Returns {faces, scored, purgatory (in it after the roll), escaped (freed by this roll),
-## hubris ("" not declared, "won", "lost"), beat (what Hubris had to beat), drip (Slow Drip paid), aura, glance,
+## hubris ("" not declared, "won", "lost", "fell": declared, but the roll went into Purgatory), beat (what Hubris had to beat), drip (Slow Drip paid), aura, glance,
 ## tribute (what Tribute paid Greed for the roll's ability gains: {seat, gain}, or {})}.
 static func settle(s, extra := {}) -> Dictionary:
 	var p = s.seats[s.turn]
@@ -297,7 +297,9 @@ static func settle(s, extra := {}) -> Dictionary:
 	if p.hubris:
 		p.hubris = false
 		beat = hubris_target(s)
-		if not p.purgatory:
+		if p.purgatory:
+			hubris = "fell"   # #99: the fall scores 0 by itself; said only so the match log can count and name the call
+		else:
 			hubris = "won" if scored > beat else "lost"
 			if hubris == "won":
 				# As ruled (Ben, 2026-11-26; 80 since 0.26.0): 100 percent of the roll plus hubris_win_add (80). The 80 is for
