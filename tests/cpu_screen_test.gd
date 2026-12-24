@@ -693,7 +693,7 @@ func test_save_choice() -> void:
 	MatchSave.path = was
 
 
-## Two people (seats 1 and 3) and two CPUs: saved on Player 3's turn (after a CPU's, so with no pass page then);
+## Two people (seats 1 and 3) and two CPUs: saved on Player 3's turn (after a CPU's, opened from their pass page: #98);
 ## Continue keeps the kinds and shows Player 3's pass page (the pass page is between two people); the seat names stay.
 func test_save_two_people() -> void:
 	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [100, 100, 100, 100], 0, [4, 4, 1])
@@ -705,7 +705,10 @@ func test_save_two_people() -> void:
 	if can_tap("settle"):
 		tap("settle")
 	tap("pass")
-	await _until(func(): return h.s.turn == 2 and h.view == "turn" and not h.moment_busy(), 15.0)
+	await _until(func(): return h.s.turn == 2 and h.view == "handover", 15.0)
+	check("#98 save, two people: Player 3’s pass page after the CPU’s turn", pass_to(3))
+	tap("ready")
+	await _until(func(): return h.view == "turn" and not h.moment_busy(), 15.0)
 	var o: Dictionary = await _save_and_continue()
 	check("13d save, two people: Continue (%s) on Player 3’s turn shows their pass page (view %s), kinds %s, no lone human (%d)" % [str(o.continued), o.view, str(o.kinds), h.lone_human()],
 		o.saved and o.continued and o.view == "handover" and o.kinds == [false, true, false, true] and h.lone_human() == -1)

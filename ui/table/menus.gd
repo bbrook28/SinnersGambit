@@ -887,7 +887,6 @@ func _on_pass() -> void:
 	act = {}
 	arrivals = []
 	var loans_before: Array = s.loans.duplicate()
-	var was: int = s.turn
 	if Rules.pass_turn(s):
 		returned = ""
 		for l in loans_before:
@@ -911,8 +910,10 @@ func _on_pass() -> void:
 	if practice != null and view == "handover":
 		_on_ready()   # Stage 10e: the practice has no pass page: the next turn opens at once
 		return
-	if view == "handover" and (s.seats[was].cpu or s.seats[s.turn].cpu):
-		_on_ready()   # Stage 13b: the pass page only between two people; into or out of a CPU's turn the turn opens at once
+	if view == "handover" and (s.seats[s.turn].cpu or lone_human() == s.turn):
+		# a CPU's turn, or the only person's: the phone stays where it is and the turn opens at once (Stage 13b). A person's
+		# turn after a CPU's has the page when two or more play: someone else held the phone last (#98; continue_match too)
+		_on_ready()
 		save_now()
 		return
 	_refresh()

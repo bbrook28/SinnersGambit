@@ -12,6 +12,7 @@ func _initialize() -> void:
 		test_pick_one,
 		test_pick_two,
 		test_two_people_pass,
+		test_people_apart_pass,
 		test_solo_restart,
 		test_default_one,
 		test_back_to_setup,
@@ -105,7 +106,8 @@ func test_pick_two() -> void:
 
 
 ## Two people and two CPUs: Player 1's turn ends on Player 2's pass page (between two people); Player 2's turn goes to
-## the CPUs with no pass page, and their turns come back to Player 1 with none.
+## the CPUs with no pass page, and their turns end on Player 1's: Player 2 held the phone last (#98, Ben: "I also noticed
+## a bug where the pass to player screen stops showing when it goes from the last player in the rotation to the first").
 func test_two_people_pass() -> void:
 	await screen([4, 4, 1], 1, true)
 	tap("people2")
@@ -118,9 +120,30 @@ func test_two_people_pass() -> void:
 	tap("roll")
 	tap("pass")
 	views = []
-	var took: float = await _until(func(): return h.s.turn == 0 and h.view == "turn" and h.s.turn_count >= 4, 40.0)
-	check("13d2 two people: the CPUs play and Player 1’s turn comes back (%.1f s) with no pass page (views %s)" % [took, views],
-		took >= 0.0 and not views.has("handover") and can_tap("roll"))
+	var took: float = await _until(func(): return h.s.turn == 3, 40.0)
+	check("13d2 two people: no pass page into the CPUs’ turns or between them (%.1f s, views %s)" % [took, views],
+		took >= 0.0 and not views.has("handover"))
+	took = await _until(func(): return h.s.turn == 0, 40.0)
+	check("#98 two people: the last CPU’s turn ends on Player 1’s pass page (%.1f s, view %s)" % [took, h.view], took >= 0.0 and pass_to(1))
+	tap("ready")
+	check("#98 two people: Player 1’s turn opens from it", h.s.turn == 0 and h.view == "turn" and can_tap("roll"))
+
+
+## #98: the page is for the person before in the turn order, whoever sits between: people in seats 1 and 3.
+func test_people_apart_pass() -> void:
+	await screen([4, 4, 1], 1, true)
+	h.start_cpu_match([0, 2])
+	if h.view == "handover":
+		tap("ready")
+	for who in [2, 0]:
+		tap("roll")
+		tap("pass")
+		check("#98 people in seats 1 and 3: the CPU after a person’s turn opens with no pass page (view %s)" % h.view, h.cpu_turn() and h.view == "turn")
+		var took: float = await _until(func(): return h.s.turn == who, 40.0)
+		check("#98 people in seats 1 and 3: then Player %d’s pass page (%.1f s, view %s)" % [who + 1, took, h.view], took >= 0.0 and pass_to(who + 1))
+		tap("ready")
+		if h._awaken_on():
+			h._on_awaken_tap()
 
 
 ## Solo: Restart keeps the person and the three CPUs and their Sins, and opens on the turn (no pass page).
