@@ -81,6 +81,7 @@ func set_seats(n: int) -> void:
 ## Taps a button; a tap on one that is missing or switched off fails the test.
 ## 0.30.0: each ability's result line is kept in results (there is no result card to tap away).
 func tap(key: String) -> void:
+	lit()
 	if not can_tap(key):
 		check("tap ‘%s’ (on screen: %s)" % [key, ", ".join(h.btn.keys().filter(func(k): return can_tap(k)))], false)
 		return
@@ -984,6 +985,17 @@ class WarnCount extends Logger:
 				seen.append(code + " " + rationale)
 	func _log_message(_message: String, _error: bool) -> void:
 		pass
+
+
+## Ends the dark between two pages at once (#92, ui/table/page_change.gd): no finger can press anything during it, so a
+## test's tap() comes after it, and what the new page opens with is timed from here. How long it lasts and that it takes
+## no taps are checked in tests/page_change_test.gd.
+func lit() -> void:
+	if not h.change_dark:
+		return
+	h.change_tw.custom_step(h.PAGE_DARK_S + 0.001)
+	if h.change_dark:
+		check("the dark between two pages ends after %.2f s" % h.PAGE_DARK_S, false)
 
 
 ## A finger's tap at the middle of a button's place on screen (a press and a release through the viewport), wherever

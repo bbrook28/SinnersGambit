@@ -6,4 +6,4 @@
 ## card, How to play). Every control is a piece of the painted kit (ui/kit.gd). The 0.28.0 pieces (_sin_window, _plate,
 ## _action_button, _primary, the result card) were deleted in Stage 7e; the levels (LEVELS) still size the pages drawn
 ## outside layout points. The match log (ui/match_log.gd) lists every move, newest first.
-extends "res://ui/table/turn_board.gd"
+extends "res://ui/table/page_change.gd"

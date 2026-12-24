@@ -2358,6 +2358,7 @@ func test_motion() -> void:
 		cues.clear()
 		h.main_menu.visible = true
 		h._refresh()
+		lit()   # a launch has no page before it to dim
 		room.set_process(false)   # the test moves the clock itself, through the room's own _process
 	var go := func(to: float) -> void: room._process(to - room.clock)
 	cold.call()
@@ -2522,16 +2523,17 @@ func test_motion() -> void:
 	go.call(release + 0.0001)   # the dice leave his hand: the roll's sound, and the push-in starts
 	thrown.append(room.push_at == release and room.throw_frame() == MasterThrow.RELEASE and h.fx_n == n0 + 2 and h.fx_last == ["dice_roll", 0] and cues[-1] == ["dice_roll", 0.0]
 		and (dice_middle.call() - palm.call(MasterThrow.RELEASE)).length() < 0.5 and room.flares.all(func(f): return not f.visible))
-	go.call(release + 0.325)
+	go.call(release + (Room.TEXT_OUT_AT + Room.PUSH_S) / 2.0)   # the title half out
 	thrown.append(absf(room.text_alpha() - 0.5) < 0.0001 and absf(lettering.call()[0] - 0.5) < 0.0001 and room.play_alpha() == 0.0 and room.throw_frame() == 13)
-	go.call(release + 0.3999)
-	thrown.append(absf(room.dice_pics.dice_five.scale.x - 2.2) < 0.01 and absf(rad_to_deg(room.dice_pics.dice_five.rotation) - 360.0) < 0.5 and (dice_middle.call() - room.throw_to()).length() < 0.5
+	go.call(release + 0.6999)
+	thrown.append(absf(room.dice_pics.dice_five.scale.x - 16.0) < 0.05 and absf(rad_to_deg(room.dice_pics.dice_five.rotation) - 360.0) < 0.5 and (dice_middle.call() - room.throw_to()).length() < 0.5
 		and room.throw_to() == Vector2(Room.W / 2.0, room.size.y / room.k / 2.0)   # the screen's middle
+		and room.throw_dark.visible and room.throw_dark.modulate.a > 0.99 and room.dice_pics.dice_five.material.get_shader_parameter("light") < 0.01 and room.trail.visible
 		and room.text_alpha() < 0.001 and shades_off.call() and room.push > 0.99 and h.main_menu.visible)
-	go.call(release + 0.401)
+	go.call(release + 0.701)
 	thrown.append(not h.main_menu.visible and can_tap("deal") and not room.active and room.push_at == -1.0 and room.conjure_at == -1.0 and room.clock == 0.0 and him.atlas == room.bow_tex)
-	check("the conjure and the throw: Play's release is a 25 ms haptic and holds touches off; he goes over from his bowing in 0.10 s, PLAY, the links and the version fade in 0.15; the dice form in his open palm at 18 pt in their flares, no shadow on the table, and stay on it frame by frame; at %.2f they leave it with the roll's sound and fly to the screen's middle at 2.2 times with one turn as the camera pushes in; the title fades from 0.25 of that; at %.2f the menu goes and he is back to his bowing file (%s)" % [Room.RELEASE_S, Room.RELEASE_S + Room.PUSH_S, str(thrown)],
-		not thrown.has(false) and thrown.size() == 8 and Room.PUSH_S == 0.4 and Room.THROW_SCALE == 2.2 and Room.HAND_DIE_PT == 18.0)
+	check("the conjure and the throw: Play's release is a 25 ms haptic and holds touches off; he goes over from his bowing in 0.10 s, PLAY, the links and the version fade in 0.15; the dice form in his open palm at 18 pt in their flares, no shadow on the table, and stay on it frame by frame; at %.2f they leave it with the roll's sound and fly past the camera, to 16 times about the screen's middle, with one turn and their warm trail, the room going dark behind them (#92, Ben's card \"Dice fly past you (Recommended)\"); the title fades from 0.25 of that; at %.2f the menu goes and he is back to his bowing file (%s)" % [Room.RELEASE_S, Room.RELEASE_S + Room.PUSH_S, str(thrown)],
+		not thrown.has(false) and thrown.size() == 8 and Room.PUSH_S == 0.7 and Room.THROW_SCALE == 16.0 and Room.HAND_DIE_PT == 18.0)
 	# cut short, in his hand and in the air: Reduce Motion comes on. Touches are let through again, he bows, no dice are
 	# left, nothing goes on by itself, and Play works
 	var cuts := []

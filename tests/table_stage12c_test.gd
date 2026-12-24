@@ -25,6 +25,7 @@ func _round2(sins: Array, seat := 0, faces := [6, 6, 5]) -> void:
 	h.animate = true
 	h._refresh()
 	tap("ready")
+	lit()
 	TableScreen.rules_over = {"abilities_round": 1}   # the table tests' rule (tests/table_base.gd run), for what follows
 
 
@@ -161,6 +162,7 @@ func test_stage12c_skip() -> void:
 	h.animate = true
 	h._refresh()
 	tap("ready")
+	lit()
 	await _game_step(0.3)
 	mid_playing = h.moment_playing()
 	await _tap_felt()
@@ -272,6 +274,7 @@ func test_stage12c_lengths() -> void:
 	h.animate = true
 	h._refresh()
 	tap("ready")
+	lit()
 	out.final_open = await _until_quiet(5.0)
 	_game_release()
 	# the escape: from its last point's landing (rev_count_at) to the end (#86: FREE waits for the points)

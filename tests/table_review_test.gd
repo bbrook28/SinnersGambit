@@ -329,6 +329,7 @@ func test_roll_reveal() -> void:
 	h.animate = true
 	give(1, 100)   # Player 2 leads before the roll; Player 1's roll takes the lead
 	tap("ready")
+	lit()
 	await _game_wait(3 / 60.0)
 	var roll_at := centre("roll")
 	var buy_at := centre("buy")

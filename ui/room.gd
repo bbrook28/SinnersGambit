@@ -65,6 +65,7 @@ signal skipped  # a touch ended the entrance
 
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: main-thread loads are timed for the readout
 const Kit = preload("res://ui/kit.gd")   # Stage 11b: PLAY's gold frame is the kit's
+const SoftLight = preload("res://ui/soft_light.gd")
 const MasterThrow = preload("res://ui/master_throw.gd")   # his conjure-and-throw frames and where his palm is on each
 const SINS := ["envy", "gluttony", "greed", "pride", "wrath", "sloth", "lust"]   # the back wall, left to right
 const ART := "res://assets/art/room/"
@@ -111,7 +112,7 @@ const DRIFT_X_S := 24.0    # ... across
 const DRIFT_Y_S := 31.0    # ... up and down
 const SHAKE := 4.0         # the most a shake moves it
 const PUSH := 0.06         # the push-in on Play, at depth 0 (the table)
-const PUSH_S := 0.4        # ... and how long it takes
+const PUSH_S := 0.7        # ... and how long it takes (0.4 before #92, Ben's card "Dice fly past you (Recommended)")
 const SWAY := 0.6          # the Master: degrees each way, about his bottom center (under the table)
 const SWAY_S := 12.0
 const BREATH := 0.015      # ... taller by this much
@@ -367,8 +368,12 @@ const FORM_PART := 0.42      # of that stretch a die takes to come in under its 
 const HAND_DIE_PT := 18.0    # a die in his palm (Ben's card, #63: "18 pt (Recommended)")
 ## The throw, from his release: over PUSH_S, with the camera's push-in. The roll's sound is at the release ("At his throw
 ## (Recommended)"). No shadows on the table: the dice do not come off it.
-const THROW_SCALE := 2.2     # the dice fly toward the viewer, from their size in his hand to this, one turn
+const THROW_SCALE := 16.0     # the dice fly toward the viewer and past the camera, from their size in his hand to this, one turn
 const THROW_TURNS := 1.0
+const THROW_GONE := 0.88     # ... passing it, they go dark from this share of the throw to its end (not see-through: they lie over each other)
+const THROW_TRAIL := 9       # soft warm lights behind each die, THROW_TRAIL_GAP of the throw apart
+const THROW_TRAIL_GAP := 0.03
+const THROW_DARK := [0.25, 0.92]   # the room behind them goes dark over this share of the throw
 const TEXT_OUT_AT := 0.25    # the title fades out from here to the throw's end
 ## The throw carries the dice's middle to the "Screen's middle" (Ben's card answer, 2026-11-30): throw_to.
 
@@ -638,6 +643,8 @@ var candle_mats: Array = []      # the materials that take the flames' brightnes
 ## Makes one die's forming flare for a die this many points across: the owner's, so it is the match's own look and tuning
 ## (_room_flare in ui/table/shared.gd). Set before the room is built. The flare: core (the die's square in it), t (0 to 1).
 var flare_maker := Callable()
+var throw_dark: ColorRect        # over the room, under the dice: the throw's dark
+var trail: Trail                 # the dice's warm light behind them
 var flares: Array = []           # one a die, in DICE's order (none without a maker: a room that never throws)
 var bow_tex: Texture2D           # the Master's bowing file
 var throw_tex: Texture2D         # ... and his conjure-and-throw file
@@ -995,6 +1002,19 @@ func _build() -> void:
 	for sl in table.slots:
 		if not sl.room:
 			continue
+		if sl.name == DICE[0][0]:
+			throw_dark = ColorRect.new()
+			throw_dark.name = "throw_dark"
+			throw_dark.color = BACK_COLOR
+			throw_dark.position = far.position
+			throw_dark.size = far.size
+			throw_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			throw_dark.visible = false
+			stage.add_child(throw_dark)
+			trail = Trail.new()
+			trail.name = "throw_trail"
+			trail.visible = false
+			stage.add_child(trail)
 		var rig := Control.new()
 		rig.name = "rig_" + sl.name
 		rig.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1660,14 +1680,22 @@ func die_pose(i: int) -> Dictionary:
 	var age := throw_age()
 	if age < 0.0:
 		return {"offset": Vector2.ZERO, "turn": 0.0, "scale": Vector2.ONE, "light": 1.0, "alpha": 1.0, "shade_a": 1.0}
+	var v: float = clampf((clock - push_at) / PUSH_S, 0.0, 1.0) if push_at >= 0.0 else 0.0
+	var f := _flight(i, v)
+	var c: Vector2 = slot_of(table, DICE[i][0]).rect.get_center()
+	return {"offset": f.at - c, "turn": 360.0 * THROW_TURNS * v, "scale": Vector2.ONE * f.scale, "light": 1.0 - smoothstep(THROW_GONE, 1.0, v),
+		"alpha": smoothstep(0.0, FORM_PART, formed()), "shade_a": 0.0}
+
+
+## Where a die is at this share of the throw, points in the room, and its picture's scale. It grows by the same factor in
+## every equal stretch of time, as a thing coming straight at the viewer seems to.
+func _flight(i: int, v: float) -> Dictionary:
 	var c: Vector2 = slot_of(table, DICE[i][0]).rect.get_center()
 	var small: float = HAND_DIE_PT / float(DICE[i][2])
-	var v: float = clampf((clock - push_at) / PUSH_S, 0.0, 1.0) if push_at >= 0.0 else 0.0
 	var from: Vector2 = hand_at(push_at, MasterThrow.RELEASE) if push_at >= 0.0 else hand_at(clock, throw_frame())
-	var z: float = lerpf(small, THROW_SCALE, v)
+	var z: float = small * pow(THROW_SCALE / small, v)
 	var mid: Vector2 = from.lerp(throw_to(), 1.0 - pow(1.0 - v, 2.0))
-	return {"offset": mid + (c - dice_mid()) * z - c, "turn": 360.0 * THROW_TURNS * v, "scale": Vector2.ONE * z, "light": 1.0,
-		"alpha": smoothstep(0.0, FORM_PART, formed()), "shade_a": 0.0}
+	return {"at": mid + (c - dice_mid()) * z, "scale": z}
 
 
 ## A flame at the clock: [turn in degrees, taller by, brightness]. The slow waver (7.3, 11.9, 17.1 s) and a small quick
@@ -1791,6 +1819,21 @@ func _apply() -> void:
 			if fl.visible:
 				fl.position = slot_of(table, DICE[i][0]).rect.get_center() + Vector2(pose.offset) - fl.core.get_center()
 				fl.t = form
+	# the throw's dark, over all but the dice, and the warm light behind them
+	var dark: float = smoothstep(THROW_DARK[0], THROW_DARK[1], u)
+	throw_dark.visible = dark > 0.0
+	throw_dark.modulate.a = dark
+	nodes.haze_dust.modulate.a = amb * (1.0 - dark)
+	trail.visible = u > 0.0
+	if trail.visible:
+		trail.spots = []
+		for i in DICE.size():
+			for n in range(THROW_TRAIL, 0, -1):
+				var back_v: float = u - n * THROW_TRAIL_GAP
+				if back_v >= 0.0:
+					var f := _flight(i, back_v)
+					trail.spots.append([f.at, float(DICE[i][2]) * f.scale * 1.25, (1.0 - float(n) / (THROW_TRAIL + 1)) * (1.0 - smoothstep(THROW_GONE, 1.0, u))])
+		trail.queue_redraw()
 	# the lettering: the press (the piece dips, shrinks about its tap area's center and is brighter), a link's off state,
 	# the entrance's and the throw's fades, and the shine on "PLAY"
 	var text_a := text_alpha()
@@ -1822,3 +1865,17 @@ func anchor_at(name: String) -> Vector2:
 	if not marks.has(name):
 		return Vector2.ZERO
 	return marks[name].get_global_transform() * Vector2.ZERO / stage.scale.x * k
+
+
+## The dice's warm light behind them in the throw. spots: [place, reach, strength], farthest first.
+class Trail extends Control:
+	var spots: Array = []
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		material = CanvasItemMaterial.new()
+		material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+	func _draw() -> void:
+		for q in spots:
+			SoftLight.glow(self, q[0], q[1], Color(1.0, 0.62, 0.28, 0.20 * float(q[2])))

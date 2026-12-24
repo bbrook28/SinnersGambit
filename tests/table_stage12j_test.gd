@@ -75,8 +75,9 @@ func _rolled_and_returned() -> String:
 	return sig
 
 
-## Step 1, fix 1 (Ben's card after 12i, "Quick fade (Rec.)"): the app's launch plays the room's entrance; Return to main
-## menu gives the 0.3 s fade from black with no entrance, and Play takes a real tap within 0.35 s.
+## Step 1, fix 1: the app's launch plays the room's entrance; Return to main menu has none: the match dims to near black in
+## 0.2 s and the menu lights up in 0.2 (#92, Ben's card "Candlelight dims (Recommended)"; before, 12i's 0.3 s fade from
+## black), and Play takes a real tap within 0.35 s, once the menu lights up.
 func test_stage12j_menu_back() -> void:
 	# the launch: the menu first, motion on, the entrance plays
 	TableScreen.fake_device = "iphone"
@@ -96,14 +97,13 @@ func test_stage12j_menu_back() -> void:
 	await process_frame
 	# Return: the fade, no entrance
 	await _rolled_and_returned()
-	var cover_at0: float = h.menu_cover.modulate.a if h.menu_cover != null and h.menu_cover.visible else -1.0
-	check("12j Return: the main menu is up, no entrance (entering %s), the black cover at %.2f" % [str(h.room.entering()), cover_at0],
-		h.main_menu.visible and not h.room.entering() and cover_at0 > 0.9)
-	await _game_wait(0.15)
-	var mid: float = h.menu_cover.modulate.a if h.menu_cover.visible else 0.0
-	await _game_wait(0.2)
-	check("12j Return: the fade is half way at 0.15 s (%.2f) and gone by 0.35 s (visible %s)" % [mid, str(h.menu_cover.visible)],
-		mid > 0.2 and mid < 0.8 and not h.menu_cover.visible)
+	check("12j Return: the main menu is up, no entrance (entering %s), going dark (%s), no second black over it" % [str(h.room.entering()), str(h.change_dark)],
+		h.main_menu.visible and not h.room.entering() and h.change_dark and (h.menu_cover == null or not h.menu_cover.visible))
+	await _game_wait(0.18)
+	var mid: float = h.change_cover.modulate.a if h.change_cover.visible else 0.0
+	await _game_wait(0.27)
+	check("12j Return: near black at 0.18 s (%.2f) and all lit by 0.45 s (cover visible %s)" % [mid, str(h.change_cover.visible)],
+		mid > 0.9 and not h.change_cover.visible and not h.change_dark)
 	check("12j Return: the room’s lettering is there at once (%.2f)" % h.room.text_alpha(), h.room.text_alpha() > 0.99)
 	# Play within 0.35 s of a fresh Return (a second time, the fade's first frames)
 	h.animate = false
@@ -113,13 +113,14 @@ func test_stage12j_menu_back() -> void:
 	h._refresh()
 	await _tap_at(_mid(h.btn.ready))
 	await held_frames(1)   # session #39: held, as in _rolled_and_returned
+	lit()
 	await _tap_at(_mid(h.btn.menu))
 	await held_frames(1)
 	await _tap_at(_mid(h.btn.menu_main))
-	await _game_wait(0.1)
+	await _game_wait(0.25)
 	await _tap_at(_mid(h.btn.play))
 	await held_frames(1)
-	check("12j Return: Play takes a tap 0.1 s into the fade (the Saved match card: %s)" % str(h.confirm_card.visible), h.confirm_card.visible and h.confirm_yes_btn.text == "Continue match")
+	check("12j Return: Play takes a tap 0.25 s after the Return, as the menu lights up (the Saved match card: %s)" % str(h.confirm_card.visible), h.confirm_card.visible and h.confirm_yes_btn.text == "Continue match")
 	h.animate = false
 	MatchSave.clear()
 
@@ -128,6 +129,7 @@ func test_stage12j_menu_back() -> void:
 ## was in the first frame after I'm Player n: dice in place, the turn's number, no reveal, pops, count or punch.
 func test_stage12j_resume_rolled() -> void:
 	var sig := await _rolled_and_returned()
+	lit()
 	h.animate = false
 	h._refresh()
 	await _play_then(true)
@@ -173,6 +175,7 @@ func test_stage12j_resume_unrolled() -> void:
 	await process_frame
 	await _tap_at(_mid(h.btn.menu_main))
 	await process_frame
+	lit()
 	h.animate = false
 	h._refresh()
 	await _play_then(true)

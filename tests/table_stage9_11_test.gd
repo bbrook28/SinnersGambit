@@ -762,6 +762,7 @@ func test_stage10d2_turnstart() -> void:
 	h.animate = true
 	h.reduce_motion = false
 	tap("ready")
+	lit()   # #92: the turn start plays once the page lights up
 	var w: Control = h.own_win
 	var lift: float = h.TURN_LIFT_PT * h.pt_k
 	var y0: float = w.position.y   # where the turn start put it, TURN_LIFT_PT under its place
@@ -776,7 +777,7 @@ func test_stage10d2_turnstart() -> void:
 	check("10d2 turn start: the tokens, the bottom button, the score and the hint start clear (%.2f, %.2f, %.2f, %.2f)" % [tok.modulate.a, bottom.modulate.a if bottom != null else -1.0, h.score_label.modulate.a, h.title.modulate.a],
 		bottom != null and tok.modulate.a < 0.05 and bottom.modulate.a < 0.05 and h.score_label.modulate.a < 0.05 and h.title.modulate.a < 0.05)
 	check("10d2 turn start: no large name since Stage 11d2 (the felt has no name line)", not ("turn_ghost" in h) and not ("turn_name" in h))
-	check("10d2 turn start: taps never wait: Roll is live from the first frame", can_tap("roll"))
+	check("10d2 turn start: taps do not wait for it: Roll is live from its first frame, once the page lights up (#92)", can_tap("roll"))
 	# sampled in whole 1/60 s steps of the game's clock, one step either side of each boundary (the tokens' end is the
 	# bottom button's start, its end the score's start), so no sample sits on one
 	var tok_end: int = roundi((h.TURN_TOKENS_AT + 0.15) * 60.0)
@@ -813,6 +814,7 @@ func test_stage10d2_turnstart() -> void:
 	h.animate = true
 	h.reduce_motion = true
 	tap("ready")
+	lit()
 	w = h.own_win
 	await process_frame
 	var y_rm: float = w.position.y
@@ -1134,6 +1136,7 @@ func test_stage11a_play() -> void:
 		h.main_menu.visible = true
 		h._refresh()
 		await frames(2)
+		lit()
 		var room = h.room
 		room._process(Room.ENTER_S + 0.1)   # past the entrance (or none): a touch now is a press, not a skip
 		if room.entering() or not room.running:

@@ -113,6 +113,7 @@ func _round2(sins: Array, seat := 0, faces := [6, 6, 5], more := Callable()) -> 
 	h.animate = true
 	h._refresh()
 	tap("ready")
+	lit()
 
 
 func test_awaken() -> void:
@@ -483,6 +484,7 @@ func test_final_open() -> void:
 		h.animate = true
 		h._refresh()
 		tap("ready")
+		lit()
 		var line_l: Array = h.moment_layer.get_children().filter(func(x): return x.has_meta("final_open_line"))
 		await _game_step(0.5)
 		var a_mid: float = line_l[0].modulate.a if not line_l.is_empty() else -1.0
