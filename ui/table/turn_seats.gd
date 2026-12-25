@@ -56,7 +56,7 @@ func _plate_v2(i: int) -> Control:
 		cr.custom_minimum_size = Vector2(px(11), px(8))
 		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		who.add_child(cr)
-	var nm := _cinzel_label(tag_words, 13, LEADER if rimmed else (Kit.SEATS_ON_RED[i] if purg else SEAT_COLORS[i]), true)   # 0.38.0e item 11: the seat's color on red
+	var nm := _cinzel_label(tag_words, 13, Kit.SEATS_ON_RED[i] if purg and not rimmed else SEAT_COLORS[i], true)   # the leader's too (#112, Ben's card "Player's color (Recommended)"); 0.38.0e item 11: lighter on the red plate, which a rimmed one is not
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
 	# what the plate leaves the name: its width less the margins, the gap, the score and the crown. A tag that does not
