@@ -171,9 +171,10 @@ func test_ipad_words() -> void:
 
 ## #83 (Ben's cards, 2026-12-23: "As pictured (Recommended)", "About 27, as pictured (Recommended)"): held sideways the
 ## table and the controls are equal halves with 32 points between; the folded Duo, too narrow for that, keeps the table's
-## width and gives the center what is left.
+## width and gives the center what is left. The unfolded Duo has the table in the middle since #106
+## (tests/duo_around_test.gd).
 func test_center_gap() -> void:
-	for dev in ["iphone_side", "iphone_max_side", "duo_open_side", "ipad_side", "mini_side", "pro_side", "duo_folded_side"]:
+	for dev in ["iphone_side", "iphone_max_side", "ipad_side", "mini_side", "pro_side", "duo_folded_side"]:
 		await _open(dev, [6, 5, 1])
 		tap("deal")
 		tap("ready")

@@ -1117,7 +1117,7 @@ func _hubris_card(r: Rect2) -> Control:
 	Kit.panel(pc, "panel_pewter", pad * pt_k, null, pt_k)
 	pc.set_meta("felt_card", "hubris")
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", px(HUBRIS_GAP))
+	v.add_theme_constant_override("separation", 0)   # the room between its lines: _hubris_gap
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	pc.add_child(v)
 	var t := _wpt(_pb_title("HUBRIS"), inner_w)
@@ -1146,6 +1146,12 @@ func _hubris_card(r: Rect2) -> Control:
 	# the emphasis as mocked (Stage 10d2): the chance to win in bold gold, the 80 in bold, the 0 red
 	var win_bb := "%s[b][color=#%s]%s[/color][/b]: the roll scores [b]%d more[/b]." % [ow[0].trim_suffix(chance), GOLD.to_html(false), chance, int(s.cfg.hubris_win_add)]
 	var lose_bb := "%s: it scores [color=#%s]0[/color]." % [ow[1], DANGER.to_html(false)]
+	# #109 (Ben's card "Break after the colon (Recommended)"): where it is too long for one line; no word is left alone
+	var win_drawn := win
+	var tail: Array = [[": the roll scores ", false], ["%d more" % int(s.cfg.hubris_win_add), true], [".", false]]
+	if _parts_w([[ow[0].trim_suffix(chance), false], [chance, true]] + tail) > px(inner_w):
+		win_drawn = win.replace(": ", ":\n")
+		win_bb = win_bb.replace(": the", ":\nthe")
 	felt_rich = []
 	for bb in [win_bb, lose_bb]:
 		var l := _rich_text(bb, 16, BONE, inner_w)
@@ -1188,13 +1194,79 @@ func _hubris_card(r: Rect2) -> Control:
 	if stack:
 		row.move_child(roll, 0)
 	v.add_child(edge)
-	var need: float = _text_h(_pb_title("HUBRIS"), inner_w) + HUBRIS_BEAT_H + _text_h(_pb_text(sentence), inner_w) + HUBRIS_METER + _text_h(_pb_text(win), inner_w) + _text_h(_pb_text(lose), inner_w) + 44.0 + 6.0 * HUBRIS_GAP
+	# its real line, not a set height: the text is larger on a small window
+	var beat_h: float = beat.get_theme_font("font").get_height(beat.get_theme_font_size("font_size")) / pt_k
+	var need: float = _text_h(_pb_title("HUBRIS"), inner_w) + beat_h + _text_h(_pb_text(sentence), inner_w) + HUBRIS_METER + _text_h(_pb_text(win_drawn), inner_w) + _text_h(_pb_text(lose), inner_w) + 44.0
 	if stack:
 		need += 44.0 + 8.0
+	var rows: Array = v.get_children()
+	var air: Array = range(rows.size() - 1).map(func(i): return _line_air(rows[i]).y + _line_air(rows[i + 1]).x)
+	# the room is the same at every chance to win: where the longest outcome takes two lines, a shorter one leaves its second
+	var line: float = _text_h(_pb_text("A\nA"), inner_w) - _text_h(_pb_text("A"), inner_w)
+	var kept: float = line if win_drawn == win and _parts_w([["Under 1 in 10", true]] + tail) > px(inner_w) else 0.0
+	var free: float = r.size.y - 2.0 * pad.y - need - kept
+	var rooms: Array = _hubris_rooms(air, _hubris_gap(air, free))
+	for i in range(rooms.size() - 1, -1, -1):
+		var room := Control.new()
+		room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		room.custom_minimum_size.y = rooms[i] * pt_k
+		room.set_meta("room", true)
+		v.add_child(room)
+		v.move_child(room, i + 1)
+		need += rooms[i]
 	pc.set_meta("need_pt", need)
 	if need > r.size.y - 2.0 * pad.y:
 		push_error("the Hubris card does not fit the felt (%.0f of %.0f pt)" % [need, r.size.y - 2.0 * pad.y])
 	return pc
+
+
+## The Hubris card's place, points: beside the table sideways, under the score bar where the players sit round the table;
+## upright from the table's top to the hint's foot, over the score bar (#109, Ben's cards "Cover it (Recommended)", "Cover it
+## here too (Recommended)"), and never higher: the tags under the players stay whole (#111, his card "Tighter card").
+func _hubris_place(foot: float) -> Rect2:
+	if lay.side_col:
+		return _side_card_rect()
+	var tbl: Rect2 = lay.table
+	var top: float = tbl.position.y
+	if lay.around:
+		top = _under_bar()
+	return Rect2(tbl.position.x, top, tbl.size.x, foot - top)
+
+
+## The room between the Hubris card's lines on this screen, from letters to letters (points): what Ben picked for it, or
+## the most whole points that fit. air: each gap's empty height inside the lines themselves; free: the height the lines leave.
+## Lines whose type rounds up may miss by up to HUBRIS_OVER in all: each gap then gives its share, not a whole point.
+func _hubris_gap(air: Array, free: float) -> float:
+	var over := func(g: float) -> float: return _hubris_rooms(air, g).reduce(func(a, b): return a + b, 0.0) - free
+	var gap: float = HUBRIS_ROOM_AROUND if lay.around else HUBRIS_ROOM
+	while gap > 0.0 and over.call(gap) > HUBRIS_OVER:
+		gap -= 1.0
+	var open: int = air.filter(func(a): return a < gap).size()
+	return gap - maxf(0.0, over.call(gap)) / maxi(1, open)
+
+
+## The height to put between each two lines so their letters are gap apart.
+func _hubris_rooms(air: Array, gap: float) -> Array:
+	return air.map(func(a): return maxf(0.0, gap - a))
+
+
+## The width of a sentence of [words, bold] parts in Garamond 16, pixels, as _rich_text sets them.
+func _parts_w(parts: Array) -> float:
+	var w := 0.0
+	for p in parts:
+		w += (garamond_bold if p[1] else garamond).get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x
+	return w
+
+
+## The empty height inside a line of text over its letters (x) and under them (y), points; none on anything else.
+func _line_air(c: Control) -> Vector2:
+	if not (c is Label or c is RichTextLabel):
+		return Vector2.ZERO
+	var rich: bool = c is RichTextLabel
+	var f: Font = c.get_theme_font("normal_font" if rich else "font")
+	var fs: int = c.get_theme_font_size("normal_font_size" if rich else "font_size")
+	var ink: Vector2 = _ink_rows(f, fs, c.get_parsed_text() if rich else c.text)
+	return Vector2(ink.x, f.get_height(fs) - ink.x - ink.y) / pt_k
 
 
 ## The felt's card for this build of the turn screen, placed on the controls layer, and its Notice motion: it rises in
@@ -1214,13 +1286,12 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 		# under the score (Ben's card "Start under the score (Rec.)", after 10d's first half): Stage 12g, under the score
 		# bar (_under_bar), so the bar stays in view
 		var top: float = _under_bar()
-		var r := _side_card_rect() if lay.land else Rect2(tbl.position.x, top, tbl.size.x, foot - top)
+		var r := _side_card_rect() if lay.side_col else Rect2(tbl.position.x, top, tbl.size.x, foot - top)
 		felt_card = _target_card(seats_in, r)
 		_put(ui, felt_card, r)
 		key = "target:%s:%d:%d" % [act.key, int(act.by), s.turn_count]
 	elif s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and act_key() == "hubris":
-		var top2: float = _under_bar()   # Stage 12g: under the score bar, as the target card
-		var r2 := _side_card_rect() if lay.land else Rect2(tbl.position.x, top2, tbl.size.x, foot - top2)
+		var r2 := _hubris_place(foot)
 		felt_card = _hubris_card(r2)
 		_put(ui, felt_card, r2)
 		key = "hubris:%d" % s.turn_count

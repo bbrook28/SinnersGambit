@@ -81,7 +81,7 @@ func test_awaken_size() -> void:
 			if sin == "gluttony":
 				said = "%.0f x %.0f" % [sz.x, sz.y]
 			var most: float = h.lay.table.size.x if h.lay.short_wide else minf(349.0, h.lay.table.size.x - 12.0)
-			if h.lay.land:   # #80: sideways the card is in the controls' column
+			if h.lay.side_col:   # #80: sideways the card is in the controls' column, where there is one
 				most = minf(349.0, h.lay.hint.size.x)
 			if absf(sz.x - most) > 0.5:
 				bad.append("%s: %.1f pt wide, not %.1f" % [sin, sz.x, most])

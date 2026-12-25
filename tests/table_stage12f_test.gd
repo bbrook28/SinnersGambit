@@ -87,11 +87,11 @@ func test_stage12f_hubris() -> void:
 	await _hubris_up()
 	var c: Control = h.felt_card
 	var tbl: Rect2 = h.lay.table
-	var top: float = h._under_bar() * h.pt_k   # Stage 12g: 4 under the score bar, which stays in view
+	var top: float = tbl.position.y * h.pt_k   # #109 (Ben's card "Cover it (Recommended)"): from the table's top, over the score bar
 	var foot: float = h.lay.hint.end.y * h.pt_k
 	var r: Rect2 = c.get_global_rect()
-	check("the card is from 4 under the score bar to the hint’s foot (%.1f to %.1f; card %.1f to %.1f), the bar in view and clear of it" % [top, foot, r.position.y, r.end.y], absf(r.position.y - top) < 1.0 and r.end.y <= foot + 1.0
-		and h.score_bar.is_visible_in_tree() and not r.intersects(h.score_bar.get_global_rect()))
+	check("the card is from the table’s top to the hint’s foot (%.1f to %.1f; card %.1f to %.1f), over the score bar" % [top, foot, r.position.y, r.end.y], absf(r.position.y - top) < 1.0 and r.end.y <= foot + 1.0
+		and r.encloses(h.score_bar.get_global_rect()))
 	check("its words: HUBRIS, BEAT 50, the sentence, the two outcomes (%s)" % str(h.felt_words), h.felt_words == ["HUBRIS", "BEAT 50", "With your 3 dice.", "About 6 in 10: the roll scores 80 more.", "About 4 in 10: it scores 0."])
 	var rb: Rect2 = h.btn.roll.get_global_rect()
 	var cb: Rect2 = h.btn.back.get_global_rect()

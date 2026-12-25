@@ -157,6 +157,15 @@ func _awaken_keys() -> Array:
 	return [str(Sins.INFO[sin].t1.key), str(Sins.INFO[sin].t2.key)]
 
 
+const AWAKEN_RIM_PT := 3.0   # the large window's lit edge
+
+
+## The room from the large window's lit rim to the name's letters, points: on a short table (the folded Duo either way, an
+## iPhone sideways) the window cannot shrink for more, it would rise over the players' plates and the Spark button.
+func _awaken_room() -> float:
+	return TEXT_ROOM if lay.short_wide or lay.side_short else TEXT_ROOM_WIDE
+
+
 ## Starts the awakening on the page just built, or shows its card at once when the page was built again while it played.
 ## A catcher over the whole page takes every tap while it is up: during the sequence a tap brings the card at once; on
 ## the card its Continue ends it (Stage 12f; a tap there did before), and a player the Master holds sees him rise after it (Ben's card "Awakening
@@ -192,10 +201,18 @@ func _awaken_start() -> void:
 	wash.radius = 12.0 * pt_k
 	# the name and its line at the table's foot, the Sin's window over them, as tall as the table leaves
 	var top: float = tb.end.y - 14.0 - (40.0 * 1.2 + 6.0 + 24.0)
-	var big_h: float = minf(top + 6.0 - (tb.position.y + 14.0), (tb.size.x * 0.7) * home.size.y / home.size.x)
+	# #108: its foot is _awaken_room over the name's letters, from the lit rim it draws outside itself (it was 6 into the
+	# name's line, and the rim touched the letters)
+	var sin_words: String = sin_name(s.turn).to_upper()
+	var ink: Array = _text_ink(cinzel_bold, [0.2, 0.25], 40.0, 40.0 * 1.2, sin_words)
+	if ink.is_empty():
+		push_error("the awakening: no outlines for ‘%s’; its letters are taken as its line" % sin_words)
+		ink = [0.0, 40.0 * 1.2]
+	var foot: float = top + float(ink[0]) - _awaken_room() - AWAKEN_RIM_PT * _Arch.GLOW_OUT
+	var big_h: float = minf(foot - (tb.position.y + 14.0), (tb.size.x * 0.7) * home.size.y / home.size.x)
 	big_h = maxf(big_h, home.size.y * AWAKEN_BIG_MIN)
 	var big_w: float = big_h * home.size.x / home.size.y
-	var big := Rect2(tb.get_center().x - big_w / 2.0, top + 6.0 - big_h, big_w, big_h)
+	var big := Rect2(tb.get_center().x - big_w / 2.0, foot - big_h, big_w, big_h)
 	var flare: Control = null
 	if moves:
 		flare = _moment_piece(Moments.Flare.new(), Rect2(big.get_center() - Vector2(big_h, big_h) * 0.85, Vector2(big_h, big_h) * 1.7))
@@ -215,7 +232,7 @@ func _awaken_start() -> void:
 		wsp.dot = 1.8 * pt_k
 		wsp.rise = 60.0 * pt_k
 		wsp.seed = 4
-	var name := _moment_title(sin_name(s.turn).to_upper(), 40.0, top)
+	var name := _moment_title(sin_words, 40.0, top)
 	var under := _moment_line("awakens", 20.0, MUTED, top + 40.0 * 1.2 + 6.0, 28.0)
 	var nsp: Control = null
 	if moves:
@@ -317,7 +334,7 @@ func _awaken_window() -> Control:
 	else:
 		a.fill = Color("2b2230")
 	a.edge = DANGER if s.seats[s.turn].purgatory else SEAT_COLORS[s.turn]
-	a.width = px(3)
+	a.width = px(AWAKEN_RIM_PT)
 	a.glow = true
 	return a
 
@@ -369,7 +386,7 @@ func _awaken_card(fade: bool) -> void:
 	pt_on = true   # sizes in layout points, as the page it lies on: this runs after the page is drawn, or from a tween
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var at := Rect2(lay.bar.position.x, lay.bar.end.y + 8.0, lay.bar.size.x, (lay.h - 8.0 if lay.side_short else lay.hint.position.y - 8.0) - lay.bar.end.y - 8.0) if lay.land else (lay.table as Rect2)
+	var at := Rect2(lay.bar.position.x, lay.bar.end.y + 8.0, lay.bar.size.x, (lay.h - 8.0 if lay.side_short else lay.hint.position.y - 8.0) - lay.bar.end.y - 8.0) if lay.side_col else (lay.table as Rect2)
 	_put(moment_layer, holder, at)
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -381,7 +398,7 @@ func _awaken_card(fade: bool) -> void:
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# the folded Duo's cards meet the table's edges
-	var wide: float = lay.table.size.x if lay.get("short_wide", false) else minf(AWAKEN_MOST_W, at.size.x if lay.land else at.size.x - 12.0)
+	var wide: float = lay.table.size.x if lay.get("short_wide", false) else minf(AWAKEN_MOST_W, at.size.x if lay.side_col else at.size.x - 12.0)
 	v.custom_minimum_size = Vector2((wide - 2.0 * Kit.PANEL_PAD.x) * pt_k, 0)
 	v.add_theme_constant_override("separation", px(4))
 	pc.add_child(v)
@@ -594,7 +611,13 @@ func cross_hint(pts: int, fits := Callable()) -> String:
 
 ## Stage 12g: the hint's strip holds two lines of its words (HINT_H tall, 52 since 0.38.0c); a third would cross its
 ## rim. Loud, not hidden.
+## #106, the table in the middle (Ben's card "Break after sentence (Recommended)", 2026-12-24): the Purgatory line breaks
+## after its first sentence, where that is still two lines at most (Glance's or Hubris's sentence may come before it).
 func _hint_two_lines() -> void:
+	if lay.get("around", false) and title != null and is_instance_valid(title) and title.text.ends_with(PURG_NEXT):
+		var two: String = title.text.trim_suffix(PURG_NEXT) + "\n" + PURG_NEXT.strip_edges()
+		if hint_lines(two) in [1, 2]:
+			title.text = two
 	if title != null and is_instance_valid(title) and title.text != "" and title.get_line_count() > 2:
 		push_error("the hint: ‘%s’ takes %d lines in its strip" % [title.text, title.get_line_count()])
 

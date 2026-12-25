@@ -230,9 +230,16 @@ func _total_words() -> Array:
 
 
 @warning_ignore("unused_parameter")
+func _text_ink(base: Font, trims: Array, size_pt: float, row_pt: float, chars: String) -> Array:
+	push_error("ui/table/hooks.gd: _text_ink() is a placeholder; ui/table/turn_board.gd must override it (called from moment_play)")
+	assert(false, "ui/table/hooks.gd: _text_ink() is a placeholder; ui/table/turn_board.gd must override it (called from moment_play)")
+	return []
+
+
+@warning_ignore("unused_parameter")
 func _ink_rows(font: Font, size_px: int, txt: String) -> Vector2:
-	push_error("ui/table/hooks.gd: _ink_rows() is a placeholder; ui/table/turn_seats.gd must override it (called from moment_play)")
-	assert(false, "ui/table/hooks.gd: _ink_rows() is a placeholder; ui/table/turn_seats.gd must override it (called from moment_play)")
+	push_error("ui/table/hooks.gd: _ink_rows() is a placeholder; ui/table/turn_seats.gd must override it (called from cards, moment_play)")
+	assert(false, "ui/table/hooks.gd: _ink_rows() is a placeholder; ui/table/turn_seats.gd must override it (called from cards, moment_play)")
 	return Vector2.ZERO
 
 

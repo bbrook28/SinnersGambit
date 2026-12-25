@@ -196,7 +196,7 @@ func screen_points(full: Vector2) -> Vector2:
 
 
 ## The frames of docs/layout-v2.md for this screen and table size, in layout points from the safe area's top-left.
-## Sets pt_k. The model is the doc's, line for line.
+## Sets pt_k and band_gap. The model is the doc's, line for line.
 func _frames() -> Dictionary:
 	var full: Vector2 = size + Vector2(safe_l + safe_r, safe_t + safe_b)
 	var pts := screen_points(full)
@@ -228,9 +228,17 @@ func _frames() -> Dictionary:
 	var sy: float
 	var win: float
 	var seats_h: float
+	var around_at: Array = []   # the players' columns' top left corners round the table (f.around)
 	f.short_wide = not land and tight and pts.y < 1.7 * pts.x   # the folded Duo
 	f.side_even = false   # #81: sideways and wide enough for two equal halves
 	f.side_short = land and hs < SIDE_SHORT   # #80: sideways and too low for a page in one column
+	# #106 (Ben's cards, 2026-12-24: "Around the table (Recommended)", "Looks right (Recommended)"): the unfolded Duo held
+	# sideways: the table and its controls in the middle, the players at its two sides. Any phone's sideways screen with
+	# room for that takes it (a plain desktop window too); an iPad never does (base.gd, at NARROW_W, says why).
+	var seat_w: float = (ws - 32.0 - AROUND_MID - 2.0 * AROUND_GAP) / 2.0
+	f.around = land and not f.side_short and device_word() == "phone" and seat_w >= AROUND_SEAT
+	f.side_col = land and not f.around   # sideways, the controls in a column beside the table
+	band_gap = BAND_GAP_WIDE if land and not f.side_short else BAND_GAP
 	f.tag_lift = 0.0   # how much higher the dice sit in a tight table, for the tags under them
 	if not land:
 		win = 118.0 if tight else 150.0
@@ -250,7 +258,9 @@ func _frames() -> Dictionary:
 		# number at 56 and five full dice inside the 11d2b figures, PURGATORY and a choice card clear (_room_need).
 		# Where it is short (the iPhones at 2 and 3 players), the windows give it, so at every count the board is the same.
 		var t0: float = minf(rest + (win - fit), TABLE_MAX)
-		var room_need: float = _room_need(bw)
+		# #108: the band card's BAND_GAP_MORE is not asked of the windows: the table gets more than that from the row under
+		# them below (SEAT_UNDER_WIN - SEAT_UNDER), so the windows stay as tall as they were
+		var room_need: float = _room_need(bw) - minf(BAND_GAP_MORE, SEAT_UNDER_WIN - SEAT_UNDER)
 		# Whether the table can be roomy is judged on the height it will have: under the windows the row is SEAT_UNDER,
 		# not the SEAT_UNDER_WIN that `rest` was counted with (0.38.0c: judged on t0, the iPhone at 2 and 3 players
 		# passed by 0.3 pt, and the hint's 8 pt more (HINT_H 52) tipped it to the tight board under 150 pt windows).
@@ -283,6 +293,33 @@ func _frames() -> Dictionary:
 		f.tokens = Rect2(cx, y, cw, tok)
 		y += tok + 8.0
 		f.bottom = Rect2(cx, y, cw, btn_h)
+	elif f.around:
+		var mx: float = 16.0 + seat_w + AROUND_GAP
+		f.bar = Rect2(16, y0, ws - 32.0, 44)
+		sy = y0 + 52.0
+		f.bottom = Rect2(mx, y1 - btn_h, AROUND_MID, btn_h)
+		f.tokens = Rect2(mx, f.bottom.position.y - 8.0 - tok, AROUND_MID, tok)
+		f.hint = Rect2(mx, f.tokens.position.y - 8.0 - HINT_H, AROUND_MID, HINT_H)
+		f.table = Rect2(mx, sy, AROUND_MID, minf(f.hint.position.y - 8.0 - sy, TABLE_MAX))
+		# a player on each side, or two, one over the other 12 apart; in turn order clockwise round the table
+		var tall: float = y1 - sy
+		var n1: int = s.seats.size()
+		win = minf(((tall - 12.0) / 2.0 if n1 > 2 else tall) - SEAT_UNDER, seat_w / WINDOW_RATIO)
+		seats_h = win + SEAT_UNDER
+		bw = ws - 32.0
+		var rx: float = ws - 16.0 - seat_w
+		var half_way: float = sy + (tall - seats_h) / 2.0
+		var low: float = y1 - seats_h
+		match n1:
+			2:
+				around_at = [Vector2(bx, half_way), Vector2(rx, half_way)]
+			3:
+				around_at = [Vector2(bx, half_way), Vector2(rx, sy), Vector2(rx, low)]
+			4:
+				around_at = [Vector2(bx, sy), Vector2(rx, sy), Vector2(rx, low), Vector2(bx, low)]
+			_:
+				push_error("layout: no places round the table for %d players" % n1)
+		f.seats = Rect2(bx, sy, bw, tall)
 	else:
 		# two equal halves with room in the center, where four players fit in a half (Ben's cards, 2026-12-23)
 		var ctl: float = (ws - 32.0 - SIDE_MID) / 2.0
@@ -313,6 +350,7 @@ func _frames() -> Dictionary:
 		f.hint = Rect2(cx2, y1 - btn_h - 8.0 - tok - 8.0 - HINT_H, ctl, HINT_H)
 	# the top bar: Menu at its right end, the round (or FINAL ROUND) in the rest
 	f.menu_left = corner_r > 0.0
+	f.round_mid = f.menu_left or f.around   # the round centered at the top
 	f.menu = Rect2(f.bar.end.x - MENU_W, f.bar.position.y, MENU_W, 44)
 	f.round = Rect2(f.bar.position, Vector2(f.bar.size.x - MENU_W - 8.0, 44))
 	if f.menu_left:
@@ -322,20 +360,23 @@ func _frames() -> Dictionary:
 		var in_x: float = maxf(16.0 + MENU_W + 8.0, _top_right_in())
 		f.menu = Rect2(16, f.bar.position.y, MENU_W, 44)
 		f.round = Rect2(in_x, f.bar.position.y, ws - 2.0 * in_x, 44)
+	elif f.around:
+		f.round = Rect2(16.0 + MENU_W + 8.0, f.bar.position.y, ws - 2.0 * (16.0 + MENU_W + 8.0), 44)   # Ben's card "Yes, there (Recommended)", 2026-12-24
 	f.win = win
 	var n: int = s.seats.size()
-	var colw: float = (bw - (n - 1) * 8.0) / n
+	var colw: float = seat_w if f.around else (bw - (n - 1) * 8.0) / n
 	var ww: float = minf(colw, win * WINDOW_RATIO)
 	var wh: float = ww / WINDOW_RATIO
-	var sw: float = minf(colw, ww + 40.0)
+	var sw: float = minf(colw, maxf(ww + 40.0, AROUND_SEAT if f.around else 0.0))
 	if f.short_wide:
 		sw = colw   # short and wide (the folded Duo): the height caps the windows, so the panels fill their columns and the outer two meet the table's edges
 	f.cols = []
 	for i in n:
-		var c: float = bx + i * (colw + 8.0)
+		var c: float = around_at[i].x if f.around else bx + i * (colw + 8.0)
+		var cy: float = around_at[i].y if f.around else sy
 		var sx: float = c + (colw - sw) / 2.0
-		var py: float = sy + win + SEAT_PANEL_TOP
-		f.cols.append({"column": Rect2(c, sy, colw, seats_h), "window": Rect2(c + (colw - ww) / 2.0, sy + win - wh, ww, wh),
+		var py: float = cy + win + SEAT_PANEL_TOP
+		f.cols.append({"column": Rect2(c, cy, colw, seats_h), "window": Rect2(c + (colw - ww) / 2.0, cy + win - wh, ww, wh),
 			"panel": Rect2(sx, py, sw, SEAT_PANEL),
 			"panel_active": Rect2(sx, py, sw, SEAT_PAD + 22.0 + SEAT_PAD),
 			"plate": Rect2(sx + SEAT_PANEL_IN, py + SEAT_PAD, sw - 2.0 * SEAT_PANEL_IN, 22),
@@ -431,7 +472,7 @@ func _room_need(tw: float) -> float:
 func _room_mid_need() -> float:
 	var aa: float = 2.0 / pt_k
 	var by_purg: float = 2.0 * (PURG_GAP_PT + aa) + float(_purg_cap_ink()[1])
-	var by_card: float = BAND_LABEL_H + BAND_GAP + CARD_H + 2.0 * BAND_DICE_GAP
+	var by_card: float = BAND_LABEL_H + band_gap + CARD_H + 2.0 * BAND_DICE_GAP
 	return maxf(by_purg, by_card)
 
 
@@ -622,7 +663,7 @@ func _page_turn() -> void:
 	_felt_cards(card_layer, target_in)
 	card_up = felt_card != null or card != null
 	side_panel = null
-	if lay.land and felt_card == null:   # a band card (a Confirm, Strike's choice) is on the table: the panel stays
+	if lay.side_col and felt_card == null:   # a band card (a Confirm, Strike's choice) is on the table: the panel stays
 		_side_abilities(ui)
 	if card_up:
 		_card_block()
@@ -810,7 +851,7 @@ func _final_banner() -> void:
 			if fl == s.turn and not Rules.final_tied(s):
 				tail = "YOU LEAD" if not s.seats[fl].cpu else "%s LEADS" % seat_tag(fl).to_upper()
 			words = "FINAL ROUND · " + tail
-			if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x > px(lay.round.size.x - 20):
+			if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x > px(_final_rect().size.x - 20):
 				words = "FINAL · " + tail
 		final_shown = words
 	final_box.visible = words != ""
@@ -885,8 +926,16 @@ func _reveal_now(gen: int) -> void:
 	_cue_update()   # the roll has landed: what to tap next can be shown
 
 
+## FINAL ROUND's bar: the round's place, 6 in from its top and foot; with the table in the middle as wide as the table
+## (#108, Ben's card "As wide as table (Recommended)").
+func _final_rect() -> Rect2:
+	var bar: Rect2 = lay.round
+	var across: Rect2 = lay.table if lay.around else bar
+	return Rect2(across.position.x, bar.position.y + 6.0, across.size.x, bar.size.y - 12.0)
+
+
 ## The top bar: ROUND 4 · FIRST TO 1000 (#102: "Round 1 to 1000 implies there are 1000 rounds"), or FINAL ROUND · BEAT 1040 in its place; Menu on the right (on the folded Duo on the left, the
-## round centered: _frames).
+## round centered; with the table in the middle, #106, the round centered too: _frames).
 func _top_bar(ui: Control) -> void:
 	var bar: Rect2 = lay.round
 	header = _cinzel_label("ROUND %d · FIRST TO %d" % [s.round_number, int(s.cfg.win)], 13, Kit.ink("label"), true)
@@ -899,7 +948,7 @@ func _top_bar(ui: Control) -> void:
 	round_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.panel(round_plaque, "inset_wood", Vector2.ZERO, Kit.BONE.darkened(0.25), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 	round_plaque.set_meta("plaque", true)
-	var plr := Rect2(bar.position + Vector2((bar.size.x - pw) / 2.0 if lay.menu_left else 0.0, (bar.size.y - PLAQUE_H) / 2.0), Vector2(pw, PLAQUE_H))
+	var plr := Rect2(bar.position + Vector2((bar.size.x - pw) / 2.0 if lay.round_mid else 0.0, (bar.size.y - PLAQUE_H) / 2.0), Vector2(pw, PLAQUE_H))
 	_put(ui, round_plaque, plr)
 	_put(ui, header, plr)
 	var fl := Rules.final_leader(s)
@@ -911,7 +960,7 @@ func _top_bar(ui: Control) -> void:
 	Kit.gilt(final_label)   # FINAL ROUND · BEAT n: gold leaf
 	final_box.add_child(final_label)
 	_final_banner()
-	_put(ui, final_box, Rect2(bar.position + Vector2(0, 6), Vector2(bar.size.x, bar.size.y - 12)))   # always in the tree (hidden when not the final round): nothing built is left over
+	_put(ui, final_box, _final_rect())   # always in the tree (hidden when not the final round): nothing built is left over
 	help_btn = _outline_button("menu", "Menu", _on_menu)
 	help_btn.add_theme_font_size_override("font_size", fpx(13))
 	help_btn.add_theme_font_override("font", cinzel_bold)
@@ -1047,7 +1096,12 @@ func _seat_v2(i: int, focus: int) -> Control:
 	# the strip: Spark, a preview, a reason, a result or the seat's status; never on the art
 	var strip := _strip(i, info, focus)
 	var grow: float = float(strip.get_meta("grow_pt", 0.0))   # 0.38.0e item 7: a tag widened to keep its words on one line
-	_put(col, strip, Rect2(c.strip.position - o - Vector2(grow, 0), c.strip.size + Vector2(2.0 * grow, 0)))
+	var sr: Rect2 = c.strip
+	if lay.around and strip.has_meta("turn_words"):
+		# #108 (Ben's card "Right under its plate (Recommended)"): with the table in the middle, who plays is where a
+		# person's "Your turn" is; in the strip it was halfway to the player below
+		sr = Rect2(sr.position.x, c.panel_active.end.y + RIBBON_GAP, sr.size.x, RIBBON_H)
+	_put(col, strip, Rect2(sr.position - o - Vector2(grow, 0), sr.size + Vector2(2.0 * grow, 0)))
 	if strip.has_meta("ribbon"):
 		var rw: String = str(strip.get_meta("ribbon"))
 		var rr := _ribbon_rect(i, rw)

@@ -111,11 +111,12 @@ func _plate_room(i: int, leader: bool, sp: Array) -> float:
 
 
 ## How far a seat's strip may widen on each side, points: its column's spare width, then half the gap to the next
-## column less half of TAG_APART_PT (every seat's tag may grow, so each takes half the gap).
+## column less half of TAG_APART_PT (every seat's tag may grow, so each takes half the gap). With the table between the
+## players (#106) the next column is across it: the column's own width alone.
 func _strip_grow_room(i: int) -> float:
 	var c: Dictionary = lay.cols[i]
 	var spare: float = (c.column.size.x - c.strip.size.x) / 2.0
-	if lay.cols.size() < 2:
+	if lay.cols.size() < 2 or lay.around:
 		return spare
 	var gap: float = lay.cols[1].column.position.x - lay.cols[0].column.end.x
 	return spare + maxf(0.0, (gap - TAG_APART_PT) / 2.0)
@@ -277,6 +278,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 					status = true   # 0.38.0e item 2 (Ben's card "Framed tag in red (Recommended)"): a second tag under the ribbon
 			elif words == "":
 				words = turn_words
+				box.set_meta("turn_words", true)   # who plays, and nothing else: _seat_v2 places it
 		elif p.purgatory:
 			words = "In Purgatory" if words == "" else "In Purgatory · " + words
 			col = Kit.DANGER_ON_WOOD
@@ -1434,7 +1436,7 @@ func _table_card() -> Control:
 	var card := VBoxContainer.new()
 	card.set_meta("table_card", true)
 	card.set_meta("band_card", k)
-	card.add_theme_constant_override("separation", px(BAND_GAP))
+	card.add_theme_constant_override("separation", px(band_gap))
 	card.alignment = BoxContainer.ALIGNMENT_BEGIN
 	# the label line: who chooses, in their seat color, or the ability's name in gold label ink (Cinzel Bold 13)
 	var label: String = ("You are choosing" if who_i == lone_human() else "%s is choosing" % head) if who_i >= 0 else head   # Stage 13b: the one human is "you"
@@ -1445,10 +1447,12 @@ func _table_card() -> Control:
 	hl.clip_text = true
 	hl.set_meta("band_label", true)
 	_fit_name(hl, 13, px(band.size.x))
-	if band.size.y >= BAND_LABEL_H + BAND_GAP + CARD_H:
+	if band.size.y >= BAND_LABEL_H + band_gap + CARD_H:
 		card.add_child(hl)
-	elif lay.roomy:   # a tight table (the SE's, not a supported size) drops it: its band is the tiles' row (_tight_frames)
-		push_error("the band card’s label line does not fit above its tiles (%.1f pt of %.1f)" % [band.size.y, BAND_LABEL_H + BAND_GAP + CARD_H])
+	else:
+		hl.free()   # a tight table drops it: its band is the tiles' row (_tight_frames)
+		if lay.roomy:
+			push_error("the band card’s label line does not fit above its tiles (%.1f pt of %.1f)" % [band.size.y, BAND_LABEL_H + band_gap + CARD_H])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", px(8))
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1556,11 +1560,11 @@ func _band_rect() -> Rect2:
 	var x0: float = RIM_PT + BAND_CARD_IN if lay.roomy else lay.t_band.position.x   # a tight table: its band as it is
 	var mid: Rect2 = lay.t_mid
 	var room: float = mid.size.y - 2.0 * BAND_DICE_GAP
-	var h: float = maxf(minf(BAND_LABEL_H + BAND_GAP + CARD_H, room), CARD_H)
+	var h: float = maxf(minf(BAND_LABEL_H + band_gap + CARD_H, room), CARD_H)
 	return Rect2(tbl.position + Vector2(x0, mid.get_center().y - h / 2.0), Vector2(tbl.size.x - 2.0 * x0, h))
 
 
-## Stage 12g: where Hubris's card and the target cards start (page points): BAND_DICE_GAP under the score bar, so the bar
+## Stage 12g: where the target cards start (Hubris's too until #109: _hubris_place) (page points): BAND_DICE_GAP under the score bar, so the bar
 ## stays in view over them. On a tight table (the SE's, not a supported size) the bar's own top: under it a target card of
 ## three rows does not fit (188 pt of 147), and the call after 12f was that the SE's big card may start higher.
 func _under_bar() -> float:

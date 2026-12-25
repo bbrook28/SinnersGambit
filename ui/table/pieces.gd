@@ -158,6 +158,7 @@ class _Ring extends Control:
 
 
 class _Arch extends Control:
+	const GLOW_OUT := 1.3   # how far outside its rect the lit edge (glow) is drawn, in widths: _draw's 0.5 + 1.6 / 2
 	var tex: Texture2D
 	var fill := Color(0, 0, 0, 0)
 	var edge := Color(0, 0, 0, 0)

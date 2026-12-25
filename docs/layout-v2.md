@@ -93,7 +93,7 @@ The top bar, the seat row and the table use the whole width. The controls (hint,
 ## Sideways
 Since #80 (Ben, 2026-12-21: "Landscape too"; his cards of 2026-12-23) the game turns with the device: iPhones, the Duo folded and open, and iPads with their windows. A screen wider than tall takes this arrangement when it is at least 640 layout points wide (`SIDE_LEAST`: the table and the controls side by side); a small, nearly square iPad window keeps the upright one. An upright window under 390 points wide is drawn smaller (`NARROW_W`).
 
-- The match: two equal halves with 32 points between them (`SIDE_MID`; #83, Ben's card "As pictured (Recommended)", 2026-12-23): the windows and the table on the left, the top bar, the hint, the tokens and the bottom button on the right. A half holds four players from 328 points (`SIDE_HALF`, more where the page is drawn under 1:1). Where two such halves do not fit (the folded Duo, the SE; `lay.side_even` is false) the table keeps that width, the right column is at least 300 (`SIDE_CTL`) and the center gets what is left, 8 to 32, anything past that going to the right column: 25 layout points on the folded Duo, about 27 between the drawn edges ("About 27, as pictured (Recommended)"). Between the top bar and the hint, that column shows the current player's abilities ("Current player's abilities (Recommended)"); a card takes their place. A token is never narrower than its words.
+- The match, on every sideways screen but the unfolded Duo (below): two equal halves with 32 points between them (`SIDE_MID`; #83, Ben's card "As pictured (Recommended)", 2026-12-23): the windows and the table on the left, the top bar, the hint, the tokens and the bottom button on the right. A half holds four players from 328 points (`SIDE_HALF`, more where the page is drawn under 1:1). Where two such halves do not fit (the folded Duo, the SE; `lay.side_even` is false) the table keeps that width, the right column is at least 300 (`SIDE_CTL`) and the center gets what is left, 8 to 32, anything past that going to the right column: 25 layout points on the folded Duo, about 27 between the drawn edges ("About 27, as pictured (Recommended)"). Between the top bar and the hint, that column shows the current player's abilities ("Current player's abilities (Recommended)"); a card takes their place. A token is never narrower than its words.
 - A low screen (`side_short`: a safe area under 560 layout points, the iPhones and the folded Duo) shows its pages in two halves ("Build this look (Recommended)"): New match, the Sin pick, a Sin card, the win page, the pass page and the player card. The picture is on the left and the words and buttons on the right, of at most 860 points: equal halves with 32 between them where the match has them, else 42% on the left and 24 between (`_side_left`, `_side_gap`).
 - A card's title too long for the column goes on two lines ("Title on two lines (Recommended)"); Hubris's Roll goes above Cancel where the two do not fit side by side ("Build both (Recommended)").
 - The main menu: PLAY keeps its place, 48 below the table's far edge ("48 pt, as pictured (Recommended)"); where the menu is drawn small, PLAY's button is never under 44 of the phone's own points high, the links are spread, and there is no version line (Ben's cards, #84: "Hide it sideways (Recommended)", "Hide it there too (Recommended)").
@@ -101,6 +101,18 @@ Since #80 (Ben, 2026-12-21: "Landscape too"; his cards of 2026-12-23) the game t
 - Short sideways screens (the iPhones, the folded Duo): a line in the pass page's news box has the same room on both sides ("Even it out (Recommended)", #84).
 - Turning: the insets are set first and the page is built once for the new shape; a half turn is caught by the display's safe area changing. tests/rotate_test.gd turns it while the dice roll, with a card up, in a name and in the practice, and measures the halves, the center and the edge room.
 - tests/fit_*_test.gd hold every supported size, both ways round, to the fit check's rules. The sideways sizes are the `*_side` and `win_*` entries of `TableScreen.DEVICES`; the phones' sideways insets are guesses until read on a device.
+
+### The unfolded Duo sideways: the table in the middle
+Since #106 (Ben's cards, 2026-12-24: "Around the table (Recommended)", "Looks right (Recommended)"; `lay.around`). A phone's sideways screen that is not low (`side_short`) and has room for a 430-wide table with a player's column at each side takes it: of the devices below only `duo_open_side`, and a wide desktop window with no device faked. An iPad never does, though it has the room (`device_word`): Ben asked for it on the Duo only. `lay.side_col` is true on the other sideways screens, the ones with a controls' column. tests/duo_around_test.gd holds all of this.
+
+- The middle, 430 wide (`AROUND_MID`): the table from 58 down, at most 360 tall, and under it the hint, the tokens and the bottom button. The sides start 24 from it (`AROUND_GAP`).
+- The players, in turn order clockwise: 2, one on each side at half height; 3, the first on the left at half height, the other two on the right; 4, two on each side, 12 apart. A seat's panel is at least 150 wide (`AROUND_SEAT`), and its tag widens only inside its own column.
+- The round's badge, and FINAL ROUND in its place, are centered at the top ("Yes, there (Recommended)"; `lay.round_mid`); the Menu stays at the right. FINAL ROUND's bar is as wide as the table (#108, "As wide as table (Recommended)"; `_final_rect`).
+- No abilities panel ("Drop it there (Recommended)"). A choice card, Hubris, the awakening and the Menu's card open over the table, as upright.
+- The Purgatory hint breaks after its first sentence ("Break after sentence (Recommended)"), where that is two lines at most.
+- The practice's lesson cards and the first-match tips are as wide as the table, in the middle of the screen both ways ("Middle of screen (Recommended)", "As wide as table (Recommended)"). A lesson card moves up or down only as far as clears the control it lights by 6 ("Move it aside (Recommended)"). With rolled dice on the table a tip does the same for them, 6 clear (#108, "Move it off dice (Recommended)"; `_off_dice`). The tip after a fall leaves out how to get out here, because the message bar under it says so ("Short on Duo sideways (Recommended)", #111); on every other screen the tip covers the bar and says both. The pick tip stays in the bottom button's place ("Keep it low (Recommended)").
+- On a rival's turn in the practice the buttons themselves are dimmed, with no dark rectangle round them (#108, "Remove the box (Recommended)"; `_dim_buttons`, `DIM_BUTTONS`).
+- The Sin's name of a player the game plays is where a person's "Your turn" is, 4 under the plate (#108, "Right under its plate (Recommended)"); on the other screens it stays in the strip.
 
 ## Seats
 Equal columns, 8 pt apart, across the board. Each window is as wide as its column allows, capped by the window zone's height (shape 0.78, the art's), centered and standing on the plate line; so windows grow at 2 and 3 players; the window zone is as tall as the windows, so at 4 players on a phone the zone is 108 and the table takes the rest. At 2 and 3 players the windows are shorter than their columns allow, so the table is as tall as the 4-player board needs (Zones, portrait; Stage 11d3). The plate, the rival dice and the strip are as wide as the window plus 40, at most the column.
@@ -123,7 +135,7 @@ The same candlelight is behind pass the phone, the win screen, How to play, the 
 - The room (Stage 11d2b; Ben, after 11d2: "do you not feel that this is far too cramped?"; the figures in `build/main_screen/MAIN_SCREEN_STAGES.md`, "After 11d2"; they replace 11d2's 16 inset on a roomy table): fixed figures, minimums, measured on the drawn ink of the iPhone and the iPhone Max at 2, 3 and 4 players, before the roll, after it, with nine dice and in Purgatory (`tests/stage11d2b_room_test.gd`, which fails under any of them). 32 from the felt's inner edge (the rim's inner edge) to the big number's ink, left and top; 16 from the foot of its ink to the top of the total's pill (in Purgatory, to the line's ink); POT's ring 32 in from the top and the right, its middle level with the number's; the dice 32 from the left and the bottom (a die's soft shadow below it is not its ink). `ROOM_PT`, `ROOM_PILL_GAP`, `_room_frames`. The pot keeps its 56, so the number's ink starts (56 - its height) / 2 under the 32 (38.7 for the 56 number, 45 for the 40): its middle is the pot's. The number's ink box is the box of every digit and sign from the glyphs' outlines (`_number_ink`), and its left edge is the first glyph's ink (`_ink_left`), so any number starts on the figure; each figure keeps two device pixels clear for antialiasing. Where a table is short, in Ben's order: the dice shrink (five always in one row), then the number drops to 40 (`DIE_FLOOR`, 40): the die is the largest that keeps PURGATORY 8 clear of the Purgatory line and of the dice (`PURG_GAP_PT`; Ben's figure since his card after 11d2b) and a choice card clear of them. Since Stage 11d3 the windows give a 2- or 3-player table the height the 4-player board needs (`_room_need`, the same sums solved for the table's height), so on the iPhones the number is 56 and the dice 49 at 2, 3 and 4 players (the test checks it); until then the 2- and 3-player table was 245.5 and the number 40, the dice 31 (iPhone) or 32 (iPhone Max). PURGATORY's capitals and the Purgatory line are placed by their ink from the glyphs' outlines (`_purg_cap_ink`, `_purg_line_ink`; Stage 11d3, the hand-measured `PURG_CAP_INK` and `PURG_LINE_INK` left 7.3 where 8 was meant and are only the fallback), PURGATORY 8 clear of both plus two device pixels for antialiasing (Ben's card after 11d2b). The tight table (the SE) keeps 11d2's 4 inset (`INSET_TIGHT_PT`, `_tight_frames`). Even spacing (Stage 11g, Ben's card after 11f, "Even spacing (Rec.)"): the height a roomy table has past `_room_need` (the pieces at full size and every figure above) is shared in thirds: a third above the number and POT (on top of their 32), a third between the pill's row and the dice (on top of the least that gap may be, `_room_mid_need`: PURGATORY 8 clear of its line and the dice, or a choice card clear of the dice), a third below the dice (on top of their 32). The sizes stay (number 56, dice 49, POT 56); PURGATORY, a choice card and the Master's place follow the pieces. `lay.room_third`. On the iPhone the spare is 27 at 2 and 3 players and 28.3 at 4 (thirds of 9 and 9.4), on the Max 27 and 37.6 (9 and 12.5); `tests/stage11d2b_room_test.gd` checks each third within 1 pt, the top and bottom on the drawn pixels.
 - Roomy (a table 229.5 or taller, `ROOMY_MIN`; the window zone makes it 245.5 or taller in portrait): the cleaner board (Stage 11d2; Ben's cards "Big number, total, pot, dice (Rec.)", "Left (Rec.)", "Small pewter pill (Rec.)", "Points alone (Rec.)"; mock `build/main_screen/stage11c/mockups/`). At the left, the big number (Cinzel Bold 56 in a 60 row, warm bone): your points before the roll (nothing under it: the points alone), the turn's total change after it (+90 after the roll, +160 after Feast, +40 after a die bought; Stage 11a), 0 in Purgatory; its ink as The room says. 16 under its ink (`ROOM_PILL_GAP`), the total's row (`t_from`, 30 tall, `TOTAL_ROW`): after the roll the new total and a chevron ("830 ›", Garamond 20 bone, `TOTAL_TAP`) centered on a small pewter pill (`pill_pewter`, as wide as its words plus 12 each side, `TOTAL_PAD`), which shows that a tap opens the ledger card; in Purgatory "740, no score this turn" (Garamond 20, red) in its place, with no pill. No name line (the lit window and the strip's "Your turn" say whose turn it is) and no ledger on the felt (it is the ledger card). The pot at the top right (a round dish, 56), 32 in from the top and the right, its middle level with the number's, 16 clear of the number's row (`BLOCK_POT_GAP`). The band (44) is the pill's place (Stage 11d2b): a choice card takes it and the pill is hidden while the card is up; it stays at least 4 above the dice (`BAND_DICE_GAP`). The dice along the bottom, 32 from the left and the bottom (see Dice; a row of six or more smaller dice keeps the row's foot).
 - Tight (under 230, the SE only, a size not designed for): the score (40, 120 wide), its digits' top on the inset, with the total's row beside it (the pill or Purgatory's line, centered on the score's row); the pot 48, its top on the same line as the score's digits; the band 2 under the pot; the dice 48 or larger.
-- The band is the only place a card or PURGATORY goes, so nothing ever covers the pot, the score, the total's pill or the rolled dice. Empty, it is part of the table. One exception (Stage 8b, Ben's card "Much bigger (Rec.)"): the Master, head and shoulders, stands on the felt behind PURGATORY, across the band and the words above it, on the fall, while he watches the escape roll, and on its end. His rect is MASTER_W (0.92) of the felt's width at most, standing MASTER_GAP_PT (6) above the dice's row, his top at the score bar's top at most (`_master_rect`); he never covers the dice. He is over the score bar and its words (#77, Ben: "I just meant the normal board text"): the bar's next sibling on the table (`_put_master`); PURGATORY, and FREE on the escape that frees the player, are over him. The big number, its label THIS TURN (#77, Ben's card "Fade it out (Recommended)") and the total fade while he is up (Ben's card "Fade the header while he's up (Rec.)": their alpha is 1 minus his presence) and come back as he goes; POT and TOTAL's label do not fade; PURGATORY stays in front at full. Contrast over him (`tools/master_contrast.py`, every frame of the fall, the iPhone, measured in Stage 8b): PURGATORY 3.35 : 1 at its worst frame against the brightest 5% under it (mark 3), 6.0 against the mean. The hint is under the table and he never reaches it.
+- The band is the only place a card or PURGATORY goes, so nothing ever covers the pot, the score, the total's pill or the rolled dice, but for the Hubris card on upright screens, which covers the score bar while it is open (#109, Ben's cards "Cover it (Recommended)", "Cover it here too (Recommended)", 2026-12-24; it is up before the roll, so no dice are under it). Empty, it is part of the table. One exception (Stage 8b, Ben's card "Much bigger (Rec.)"): the Master, head and shoulders, stands on the felt behind PURGATORY, across the band and the words above it, on the fall, while he watches the escape roll, and on its end. His rect is MASTER_W (0.92) of the felt's width at most, standing MASTER_GAP_PT (6) above the dice's row, his top at the score bar's top at most (`_master_rect`); he never covers the dice. He is over the score bar and its words (#77, Ben: "I just meant the normal board text"): the bar's next sibling on the table (`_put_master`); PURGATORY, and FREE on the escape that frees the player, are over him. The big number, its label THIS TURN (#77, Ben's card "Fade it out (Recommended)") and the total fade while he is up (Ben's card "Fade the header while he's up (Rec.)": their alpha is 1 minus his presence) and come back as he goes; POT and TOTAL's label do not fade; PURGATORY stays in front at full. Contrast over him (`tools/master_contrast.py`, every frame of the fall, the iPhone, measured in Stage 8b): PURGATORY 3.35 : 1 at its worst frame against the brightest 5% under it (mark 3), 6.0 against the mean. The hint is under the table and he never reaches it.
 - Dice: on a roomy table (Stage 11d2b, The room) the largest that keeps five across with 8 between them inside the 32 figures, PURGATORY 8 clear and a choice card clear, never over 72: 49 at 2, 3 and 4 players on the iPhones (Stage 11d3; 31 and 32 at 2 and 3 players in Stage 11d2b). On a tight table the base (48) grown into the table's free height under the band (4 of it kept), never over 72, and never wider than five across (55 on the SE at 4). Before: 55 on the iPhones at 2, 3 and 4 players (Stage 11d2), 59 at 4 players on the iPhone from Stage 7c to 11d1. 1 to 5 at full size, left to right from the same place; 6 or more in the same row, smaller. The look (Stage 8; Ben's cards "Painted ivory, SpriteCook", then "Use, light evened (Rec.)" and "Keep it (Rec.)", then after Stage 8c "Yes, cool ivory a touch (Rec.)", "Dim less, gray it (Rec.)" and "Keep squared (Rec.)"): a rolled die is its painted face, aged ivory with a silver edge, inked pips and a thin dark rim (`TableScreen.PLAYER_DICE`, `assets/art/runtime/dice/player/`, cut from SpriteCook sheet 2bb095a0 by `tools/player_dice_cut.py`, each face brought to the six's mean light, the ivory cooled a touch (Stage 8d: its yellow, b*, kept at 0.75 and its red, a*, at 0.5, the lightness unchanged; about Lab 82, 1, 22, where 8c's was 82, 2, 29), squared to the die's square); a 4, 5 or 6 at full light, a 1, 2 or 3, which scores nothing, the same face opaque at 0.6 of its light and half way to gray (`_Face.DIM_LIGHT`, `DIM_GRAY`, a shader; Stage 8d; in Stage 8c it was the face at 45% opacity over the felt, `Kit.OFF`); an unrolled die an empty outline; the die's own box has no fill, so a ring (Purgatory's red, the escape's bone, a borrowed die's orange) is drawn over the face's edge. Until Stage 8 a scoring die was a flat bone square with dark pips and a low one an outline with muted pips. Dice taken or lent this turn wait as dashed slots marked FROM P2 (the fallback NEXT TURN, which no legal move reached, was deleted after Stage 8b; a die with no label logs an error); a die held from another player and not yet rolled waits the same way before the roll (Stage 7e B2); a die bought waits dashed, marked NEW. A borrowed die has an orange outline and a tag (P2 · turns left) along its foot, its face drawn smaller above the tag; the tag is the kit's wood in a thin orange rim with bone words, and Feast's tag (POT +90 on one line, above the die it will give up, at least as wide as the die; until Stage 7e it lay across the die's top and hid its upper pips, audit 3.3) the same in a bone rim (Stage 7c; they were flat orange and bone boxes with dark words). A tag's words sit 2 points inside its rim at top and bottom (`TAG_PAD_Y`; Stage 7e, audit 3.3: they sat on the rim). The words and dashes of a slot (NEW, FROM P2) are warm muted; FROM P2 turns orange while its die flies in and back once it lands (Stage 7e, Ben's card A4; before, they were orange the whole time).
 - Choice card (Strike, Deal, Grasp copies): in the band on every table, roomy and tight (on a roomy table the band is the total's pill's place since Stage 11d2b, and the pill hides while the card is up) (Stage 7e, Ben's card C1: on the SE it ran off the screen's right edge; it no longer covers the score or its line, Ben's card C3), its buttons the kit's wood in a thin rim of the chooser's seat color, as wide as what is on it and centered: who chooses (or Copy) then two or three 44 pt buttons. The card has no wood strip of its own behind them (Stage 7e, audit 3.7: its buttons sat on its edge). It is written for the player who chooses, in Ben's words (Stage 7f, card 3, "Clearer second lines"): Strike, Lose 50 with no second line, and Lend a die over for P3's next 2 turns; Cut a Deal, Pay 50 with no second line, and Lend a die over for P1's next turn. The seat named is the one whose turns the die is lent for, the player using the ability, by its tag (Pn, or a typed name's 3 letters). The chooser's name heads the card, else its tag, and a button's width is set by the widest tag (3 letters), so a long name never moves a button (`_table_card`). It fits the band on all four sizes with the longest names (`test_stage7f`); if it ever does not, the game logs an error. While it is up the hint says what happened (Player 1 used Vengeful Strike on Player 2.), not the choice again. Since Stage 12f (Ben's cards "Card holds its buttons (Rec.)", "Big card for these (Rec.)" and "18 pt, band cards, 'Continue' (Rec.)") the band card is a card up (Controls): a label line (Cinzel Bold 13, 16 tall, `BAND_LABEL_H`) over one row of 44-tall tiles, 4 apart (`BAND_GAP`), across the felt 6 in from its inner edge (`BAND_CARD_IN`, `_band_rect`), from the band's top, at most 4 above the dice. Strike's and Cut a Deal's choice: "Player 2 is choosing" in the chooser's seat color over Lose 50 (Pay 50), Lend a die and Cancel. Grasp's copies: JEALOUS GRASP · COPY over the copies and Cancel. Voracious Bite (the only target card on the band): its name and cost or FREE over a tile for each player it can take from, the whole tile the Pick (Pn · points in their seat color, Cinzel Bold 13, over "Take n", Garamond 16; the tag alone where both do not fit), and Cancel; a player it cannot reach has no tile, the reason stays on their strip. Feast, Superiority, a Grasp copy of Feast or Slow Drip, and Glance before the roll: the ability's name over its gold confirm (the bottom button's words: "Feast: lose the 4, +70", "Roll with Glance", Cinzel Bold 16 stepped down to fit) and Cancel (pewter, Cinzel Bold 13, `_band_cancel_w`). No panel under it, as before. The head beside the buttons (366 of 331 wide) and two rows of 44 (92 of 77) did not fit. Since Stage 12f its tiles sit 8 apart with Cancel last on the row; where they and Cancel are wider than the band (Strike's choice on the SE: 333 of 323 pt) the gaps close to 4 and Cancel keeps 12 pt around its word.
 
@@ -135,7 +147,7 @@ The same candlelight is behind pass the phone, the win screen, How to play, the 
 - Bottom button: the turn's action (Roll, Roll to escape, Score the roll, End turn, Roll with Hubris, Roll with Glance). While an armed ability waits for a tap on a window, a choice or a confirm, it is not shown; its space is kept.
 - Spark of Rage on another's turn is a pewter button in Wrath's strip; armed, it says Cancel. Since Stage 10d (Ben's card "All of it (Rec.)"), when the turn player's roll of this turn is its one target, the button names the die ("Spark P1's 6", Cinzel Bold 13, on two lines where one does not fit) with a pulsing ember glow round it, and a tap Sparks that die at once; the die is ringed in the ember color (`SPARK_EMBER`), Wrath's window has an ember glow with a few rising embers (`_SparkGlow`, held while motion is held), and the hint says "Wrath may Spark your 6 before you end your turn." With another player's roll open to it too, it arms and a player is picked as before, so no target is hidden (`spark_named`).
 - The target card (Stage 10d, Ben's card "Target card from the button (Rec.)"): (since Stage 11d2b it starts at the band, the total's pill's place on a roomy table, and the pill is hidden while it is up: started under the pill it was too short for its rows at 4 players) while an ability that picks a player is armed on the turn screen, the kit's pewter panel covers the felt from the band's top down over the hint's place to above the tokens (since Stage 10d2, Ben's card "Start under the score (Rec.)": the big number and the total's pill stay in view above it; since Stage 11d2 the pill is off meanwhile, as under a choice card). Where the heavy frame leaves its rows no room (the iPhone at 3 and 4 players, the iPhone Max at 4), it is the kit's slim strip edge instead (inset wood in a 2.5 pt warm muted rim, the words 12 in from the sides and 10 from the top and foot; Ben's card "Slim rim at 4 players (Rec.)"): the ability's name in gold leaf at 20 and its cost (or FREE) in gold Cinzel Bold 13, beside the name where both fit beside Cancel, else under it with 4 pt between their ink (0.38.0e step 8, Ben's card "Build 4 pt (Recommended)", 2026-12-19; `_under_gap`), what it does in a Garamond 16 sentence, then a row per other player: their window (34 wide, where the row's words leave room), Pn · points in their seat color (Cinzel Bold 16), what picking them does or why not (Garamond 16: Lose 50 or lend a die, Superiority: you lose 20 too, Reroll 6, No roll yet) and PICK (pewter, 44; off at 45% with a reason, lit "Picked" once picked). Since Stage 12f (Ben's card "In the header (Rec.)") Cancel (pewter, 84 x 44, `CARD_CANCEL_W`) sits in the header beside the title, which takes the rest of the width and may wrap, and the windows no longer take the tap (the card's blocker is over them). Rows are 52 tall; where the card is short they are 44, then the sentence goes, then (the SE) they sit 4 apart, and if they still do not fit the game logs an error. The windows still take the tap. The rows' words are the windows' badges', so nothing is decided on the card (`_target_card`, `_target_row_words`).
-- The Hubris card (Stage 10d, Ben's card "Marks + words (Rec.)"): while Hubris is armed before the roll, the same panel from the line under the score down over the hint's place: HUBRIS in gold leaf, "Beat 90 (Player 4's last roll) with your 3 dice.", ten marks drawn in a row (gold filled for the chance to win, in tenths, the rest outlined in warm muted), then "About 4 in 10: the roll scores 80 more." and "About 6 in 10: it scores 0." (Garamond 16; "Under 1 in 10" and "Over 9 in 10" at the ends, so the two lines always add up to the marks; `odds_words`). Since Stage 12f (Ben's cards "Card holds its buttons (Rec.)" and "18 pt, band cards, 'Continue' (Rec.)"): from the band's top to the hint's foot, padding 18 top and bottom (`HUBRIS_PAD_Y`; the kit's 30 at the sides), lines 4 apart: HUBRIS, BEAT n (Cinzel Bold 40, warm bone), "With your 3 dice." or "(Player 4's last roll) with your 3 dice." (the seat's tag where the name would wrap), the ten marks 16 tall, the two outcomes, then Cancel (pewter) and Roll with Hubris (the gold frame, Cinzel Bold 16 stepped down to fit), 44 tall, 30 in from the panel's sides (`HUBRIS_BTN_IN`). The number to beat is no longer bold in the sentence: it is BEAT n.
+- The Hubris card (Stage 10d, Ben's card "Marks + words (Rec.)"): while Hubris is armed before the roll, the same panel from the line under the score down over the hint's place: HUBRIS in gold leaf, "Beat 90 (Player 4's last roll) with your 3 dice.", ten marks drawn in a row (gold filled for the chance to win, in tenths, the rest outlined in warm muted), then "About 4 in 10: the roll scores 80 more." and "About 6 in 10: it scores 0." (Garamond 16; "Under 1 in 10" and "Over 9 in 10" at the ends, so the two lines always add up to the marks; `odds_words`). Since Stage 12f (Ben's cards "Card holds its buttons (Rec.)" and "18 pt, band cards, 'Continue' (Rec.)"): from the table's top to the hint's foot upright (#109; never higher, so the tags under the players stay whole: #111), from the band's top where the players sit round the table, in the right column on the other sideways screens (`_hubris_place`), padding 18 top and bottom (`HUBRIS_PAD_Y`; the kit's 30 at the sides), its lines 24 apart from letters to letters (#109, below): HUBRIS, BEAT n (Cinzel Bold 40, warm bone), "With your 3 dice." or "(Player 4's last roll) with your 3 dice." (the seat's tag where the name would wrap), the ten marks 16 tall, the two outcomes, then Cancel (pewter) and Roll with Hubris (the gold frame, Cinzel Bold 16 stepped down to fit), 44 tall, 30 in from the panel's sides (`HUBRIS_BTN_IN`). The number to beat is no longer bold in the sentence: it is BEAT n.
 - The number and the total's pill take a tap (Stage 10d; since Stage 11d2 the pill is the cue): while nothing is armed and the band holds no card, one tap area over the number and the pill (44 or more each way, `ledger_open`) opens the ledger card (Phase B). Otherwise the pill takes the kit's off look (`Kit.OFF`) and no tap.
 - A window takes a tap: a target while an ability is armed; with nothing armed on the turn screen the seat card (Phase B, Stage 10d); else the Sin's card.
 - Gold has one job as metal and one as ink (Stage 7c; Ben, 2026-12-06: "Gold for labels only (Rec.)"). Gold metal (the frame with fleur ends and the shine, and the armed token's pill) is only on the one control to press now and the armed token; the frame's and the armed token's own words are gold. Gold ink names things and is never pressed: a heading in gold leaf, the round line, a section label, an ability's name on a card. Every other button and token (pewter, red) has bone words, as do the plates' scores and POT. The score is warm bone. What changed from the rule as Ben approved it before ("gold, ink or metal, is only on the one thing to press and the armed token"): gold words no longer mark the thing to press by themselves; the gold frame, its fleur ends and the shine do.
@@ -159,6 +171,7 @@ The same candlelight is behind pass the phone, the win screen, How to play, the 
 - The turn start (Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c; the storyboard `build/main_screen/stage10c/mockups/storyboard_turnstart_iphone.png`): after "I'm Player n", over 0.6 s (`TURN_START_S`): the player's window rises 8 points into its place (`TURN_LIFT_PT`) and lights from 0.45 of its light (0 to 0.3 s, easing out); the tokens and the bottom button fade in (0 to 0.15 s); then the score, the total's row and the hint fade in (0.45 to 0.6 s). Until Stage 11d2 their name also came up large in the middle of the felt and settled into the name line; with the name line gone, that part is gone (a question for Ben in `build/main_screen/handoff_stage_11d2.md`). Nothing is locked: every button takes its tap from the first frame. It plays once a turn (a redraw does not play it again). Reduce Motion: the fades alone. Still and headless: nothing.
 - An escape since #86 (Ben's card "Points before FREE (Recommended)"; it replaces Stage 11e's order, FREE first with the big number hidden): he sinks at the release and THIS TURN comes back with it; the first point leaves its die once he has gone; FREE comes in when the points are counted, under THIS TURN, and crossing 1000 waits for it as before. A roll that scores nothing has FREE at the release as before.
 - The awakening since 2026-12-23 (Ben's cards "Big window first (Recommended)", "Looks right (Recommended)", "Larger, 1.5 times (Recommended)"): the Sin's window grows out of its place to the middle of the table over 0.3 s (`AWAKEN_BIG_IN`), as tall as the table leaves over the name, never under 1.5 times its own size (`AWAKEN_BIG_MIN`; on a short table it rises past the table's top), its place empty meanwhile; the name rises in under it from 0.2 s; the empty dice slots fade out as it comes. From 1.25 s (`AWAKEN_BIG_OUT_AT`) window, name and wash go, the window back into its place by 1.55 s; then the tokens forge (`AWAKEN_FORGE_AT`), POT and the slots are out by 2.35 s and the card comes at 2.4 s (`AWAKEN_CARD_AT`). Reduce Motion: the large window fades in and out in the middle, and nothing travels.
+- Room round text (#108, Ben's cards, 2026-12-24: "Every screen (Recommended)", "About 12 points (Recommended)"; wider since #109, Ben: "24 looks the best in terms of text spacing"), from the drawn letters. The awakening's name: 24 under its window's lit rim ("24 where it fits (Recommended)"; `TEXT_ROOM_WIDE`), 12 on the folded Duo either way and the sideways iPhones (`TEXT_ROOM`, `_awaken_room`), where the window would rise over the Spark button. A band card's title: 12 to 13 over its buttons (`BAND_GAP`; the height is the table's own spare, the windows keep theirs), 24 on the unfolded Duo and iPads sideways ("24 sideways only (Recommended)"; `BAND_GAP_WIDE`). The Hubris card: 24 between all its lines (`HUBRIS_ROOM`), 21 on the unfolded Duo sideways ("21 points here"), 12 on the folded Duo upright ("12 points (Recommended)", #111, after "Tighter card": "The tags stay visible"; 17 before), and in whole points what fits where its place is too low (18 on the folded Duo sideways; `_hubris_gap`), the same at every chance to win. An outcome too long for one line breaks after its colon ("Break after the colon (Recommended)"). A tight table shows no band title. `tests/text_room_test.gd` and `tests/table_moment_sizes_test.gd` measure it at every test device.
 - A moment's words (the awakening's name, FINAL ROUND, FREE and their lines) are in layout points on every device (`_moment_title`, `_moment_line`; Ben's cards, 2026-12-23: "Correct them (Recommended)", "Layout size (Recommended)"): before, sideways and on the iPad they were sized by the screen's width. `tests/table_moment_sizes_test.gd` checks them at every test device. FINAL ROUND's words end 6 points over the dice or more (`WORDS_OVER_DICE`, `_lift_off_dice`; cards "Same words, higher (Recommended)", "Raise it too (Recommended)"): where the line's last row would come closer, the title, line, band and embers all go up; at crossing 1000 a line that needs two rows breaks after its first sentence (`_row_a_sentence`); a last turn's line that would take three rows (a tie with a wide name) is 16 points, not 20.
 - Purgatory since 2026-12-23 (Ben's cards "Smoke behind him (Recommended)", "Hint waits (Recommended)", "Looks right (Recommended)" for both): the Master's smoke is his own (`Moments.Smoke`, `MASTER_SMOKE_S` 1.2), soft wisps along his foot as he comes and as he goes, drawn behind him and under the big number; the embers stay. The hint's words wait until he is fully up, its bar staying in place. It replaces the smoke in the next line.
 - Purgatory: each low die turns into the Master's carved die (the home menu's bone-and-gold dice, `assets/art/runtime/dice/1-6.png`, with a dim red edge, `PURG_EDGE`, no glow; Ben's card "His carved dice (Rec.)") one after another (`CARVE_S` 0.12 each, `ANIM_PURG_STEP` 0.15 apart) in a small ember flare, then the window darkens and takes his look (the Master in the glass, `_Held`, 0.4 s; card "A: Master in glass (Rec.)") while he comes up out of the felt's darkness where he stands (`MASTER_RISE_S` 0.78, from `MASTER_ENTER_SCALE` 0.94 of his size: a small drift toward the viewer, with a breath of Stage 8f's smoke and embers at his foot; nothing slides in or out of frame; cards "Out of the dark (Rec.)"), then PURGATORY fades in on the band over him, with the hit's sound and a haptic, and the table (felt and rim) shakes for 0.32 s, 5 points at most, dying away. 0.3 s later he laughs once, slowly (card "Slow and small (Rec.)"; `MASTER_LAUGH_S` 1.43): his head tilts back 6 degrees with the jaw opening a little (4 degrees, 5 px of the cut), his shoulders heave 2.5 points, and his eye sockets glow ember red, the mean color of Wrath's painted eyes (`MASTER_EYE_COL`, at `MASTER_EYE_GLOW` 1.0; Ben's card after 8b "Ember red (Rec.)"; it was the embers' candle color at 0.85), then all of it eases back; no shake, no repeat. After `MASTER_HOLD_S` (0.455) he recedes into the dark where he is (`MASTER_SINK_S` 0.65, to `MASTER_EXIT_SCALE` 0.95 of his size), leaving a wisp of smoke (card "Recede into the dark (Rec.)"). His light is `MASTER_LIGHT` 1.0 (card after 8b "1.0 (Rec.)"; 0.85 after "A bit brighter (Rec.)", 0.72 in 6b's storyboard): his brightest 5% (luminance 0.32 at 1.0) stays under PURGATORY's ink (0.35) and the dice (0.51). The held window and the carved dice show on every turn while the player is held (a rival row's low dice too). On the held player's next turn he comes up and watches before the roll; an escape roll with no 1, 2 or 3: he laughs at the last die's landing and recedes; a 1, 2 or 3 frees them: the freeing dice land carved, he starts at the first one's landing (a squash and a red flash, dice poker's `_flinch()`), then recedes, the window loses his look and the freeing dice turn back to the player's in small flares. The laugh's and the start's sounds (`bust.wav`; `skull.wav` with `snuff.wav`) are placeholders behind `SOUND_ON`; the release is silent. Each moment plays once a turn; a redraw after it shows the table without him. Nothing else on the screen moves. His values are exported (Motion, subgroup Master). Since Stage 9 (Ben's card after 8b, "About 1.3x (Rec.)") his four timings, the rise, the laugh, the hold and the recede, are 1.3 times Stage 8b's (0.4, 1.1, 0.35, 0.5 s); the 0.3 s from PURGATORY to the laugh is not an export and is unchanged, and the header's fade follows him (it is 1 minus his presence). Stage 12c shortened the laugh, the hold and the recede. Since 2026-12-23 his rise (0.78 s), laugh (1.35 s) and start (0.12 s, then 0.6 s) are 1.5 times what they were, and he recedes over 1 s (Ben: "the fade should be 1s and everything else at 1.5s"; card "As in the 1.5 clip (Recommended)").
@@ -226,8 +239,8 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | table: bar, POT | 37, 354, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 378, 159 x 60 |
 | table: bar, TOTAL | 276, 354, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 464.4, 311 x 44 |
-| table: dice (die 49) | 57.7, 528.8, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 465.2, 311 x 44 |
+| table: dice (die 49) | 57.7, 530.4, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -248,8 +261,8 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | table: bar, POT | 37, 354, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 378, 159 x 60 |
 | table: bar, TOTAL | 276, 354, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 464.4, 311 x 44 |
-| table: dice (die 49) | 57.7, 528.8, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 465.2, 311 x 44 |
+| table: dice (die 49) | 57.7, 530.4, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -271,8 +284,8 @@ Insets used: 59 top, 34 bottom, 0 left, 0 right (points). Scale: 1.000 real poin
 | table: bar, POT | 37, 354, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 378, 159 x 60 |
 | table: bar, TOTAL | 276, 354, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 464.4, 311 x 44 |
-| table: dice (die 49) | 57.7, 528.8, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 465.2, 311 x 44 |
+| table: dice (die 49) | 57.7, 530.4, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -374,8 +387,8 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | table: bar, POT | 37, 357.9, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 381.9, 159 x 60 |
 | table: bar, TOTAL | 276, 357.9, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 468.9, 311 x 44 |
-| table: dice (die 49) | 57.7, 534, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 469.8, 311 x 44 |
+| table: dice (die 49) | 57.7, 535.6, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -396,8 +409,8 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | table: bar, POT | 37, 357.9, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 381.9, 159 x 60 |
 | table: bar, TOTAL | 276, 357.9, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 468.9, 311 x 44 |
-| table: dice (die 49) | 57.7, 534, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 469.8, 311 x 44 |
+| table: dice (die 49) | 57.7, 535.6, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -419,8 +432,8 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.120 real poin
 | table: bar, POT | 37, 357.9, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 381.9, 159 x 60 |
 | table: bar, TOTAL | 276, 357.9, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 468.9, 311 x 44 |
-| table: dice (die 49) | 57.7, 534, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 469.8, 311 x 44 |
+| table: dice (die 49) | 57.7, 535.6, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -447,8 +460,8 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | table: bar, POT | 37, 355.6, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 379.6, 159 x 60 |
 | table: bar, TOTAL | 276, 355.6, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 466.6, 311 x 44 |
-| table: dice (die 49) | 57.7, 531.5, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 467.4, 311 x 44 |
+| table: dice (die 49) | 57.7, 533.2, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -469,8 +482,8 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | table: bar, POT | 37, 355.6, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 379.6, 159 x 60 |
 | table: bar, TOTAL | 276, 355.6, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 466.6, 311 x 44 |
-| table: dice (die 49) | 57.7, 531.5, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 467.4, 311 x 44 |
+| table: dice (die 49) | 57.7, 533.2, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -492,8 +505,8 @@ Insets used: 62 top, 34 bottom, 0 left, 0 right (points). Scale: 1.023 real poin
 | table: bar, POT | 37, 355.6, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 379.6, 159 x 60 |
 | table: bar, TOTAL | 276, 355.6, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 466.6, 311 x 44 |
-| table: dice (die 49) | 57.7, 531.5, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 467.4, 311 x 44 |
+| table: dice (die 49) | 57.7, 533.2, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -520,8 +533,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.330 real poin
 | table: bar, POT | 37, 347.9, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 371.9, 325.4 x 60 |
 | table: bar, TOTAL | 442.4, 347.9, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 458.9, 477.4 x 44 |
-| table: dice (die 72) | 58, 523.9, 443.3 x 72 |
+| table: band (card, PURGATORY) | 41, 459.8, 477.4 x 44 |
+| table: dice (die 72) | 58, 525.6, 443.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -542,8 +555,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.330 real poin
 | table: bar, POT | 37, 347.9, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 371.9, 325.4 x 60 |
 | table: bar, TOTAL | 442.4, 347.9, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 458.9, 477.4 x 44 |
-| table: dice (die 72) | 58, 523.9, 443.3 x 72 |
+| table: band (card, PURGATORY) | 41, 459.8, 477.4 x 44 |
+| table: dice (die 72) | 58, 525.6, 443.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -565,8 +578,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.330 real poin
 | table: bar, POT | 37, 347.9, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 371.9, 325.4 x 60 |
 | table: bar, TOTAL | 442.4, 347.9, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 458.9, 477.4 x 44 |
-| table: dice (die 72) | 58, 523.9, 443.3 x 72 |
+| table: band (card, PURGATORY) | 41, 459.8, 477.4 x 44 |
+| table: dice (die 72) | 58, 525.6, 443.3 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -593,8 +606,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | table: bar, POT | 37, 350.4, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 374.4, 405 x 60 |
 | table: bar, TOTAL | 522, 350.4, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 461.4, 557 x 44 |
-| table: dice (die 72) | 58.2, 526.4, 522.6 x 72 |
+| table: band (card, PURGATORY) | 41, 462.3, 557 x 44 |
+| table: dice (die 72) | 58.2, 528.1, 522.6 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -615,8 +628,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | table: bar, POT | 37, 350.4, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 374.4, 405 x 60 |
 | table: bar, TOTAL | 522, 350.4, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 461.4, 557 x 44 |
-| table: dice (die 72) | 58.2, 526.4, 522.6 x 72 |
+| table: band (card, PURGATORY) | 41, 462.3, 557 x 44 |
+| table: dice (die 72) | 58.2, 528.1, 522.6 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -638,8 +651,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.615 real poin
 | table: bar, POT | 37, 350.4, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 374.4, 405 x 60 |
 | table: bar, TOTAL | 522, 350.4, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 461.4, 557 x 44 |
-| table: dice (die 72) | 58.2, 526.4, 522.6 x 72 |
+| table: band (card, PURGATORY) | 41, 462.3, 557 x 44 |
+| table: dice (die 72) | 58.2, 528.1, 522.6 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -666,8 +679,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | table: bar, POT | 37, 346.4, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 370.4, 334 x 60 |
 | table: bar, TOTAL | 451, 346.4, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 457.4, 486 x 44 |
-| table: dice (die 72) | 58.1, 522.4, 451.9 x 72 |
+| table: band (card, PURGATORY) | 41, 458.3, 486 x 44 |
+| table: dice (die 72) | 58.1, 524.1, 451.9 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -688,8 +701,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | table: bar, POT | 37, 346.4, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 370.4, 334 x 60 |
 | table: bar, TOTAL | 451, 346.4, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 457.4, 486 x 44 |
-| table: dice (die 72) | 58.1, 522.4, 451.9 x 72 |
+| table: band (card, PURGATORY) | 41, 458.3, 486 x 44 |
+| table: dice (die 72) | 58.1, 524.1, 451.9 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -711,8 +724,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.211 real poin
 | table: bar, POT | 37, 346.4, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 370.4, 334 x 60 |
 | table: bar, TOTAL | 451, 346.4, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 457.4, 486 x 44 |
-| table: dice (die 72) | 58.1, 522.4, 451.9 x 72 |
+| table: band (card, PURGATORY) | 41, 458.3, 486 x 44 |
+| table: dice (die 72) | 58.1, 524.1, 451.9 x 72 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -739,8 +752,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | table: bar, POT | 37, 365.5, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 389.5, 159 x 60 |
 | table: bar, TOTAL | 276, 365.5, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 488.3, 311 x 44 |
-| table: dice (die 49) | 57.7, 565, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 489.1, 311 x 44 |
+| table: dice (die 49) | 57.7, 566.6, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -761,8 +774,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | table: bar, POT | 37, 363, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 387, 159 x 60 |
 | table: bar, TOTAL | 276, 363, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 486.5, 311 x 44 |
-| table: dice (die 49) | 57.7, 564.1, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 487.4, 311 x 44 |
+| table: dice (die 49) | 57.7, 565.8, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -784,8 +797,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.168 real poin
 | table: bar, POT | 37, 323.6, 80 x 90 |
 | table: bar, THIS TURN (number) | 117, 347.6, 159 x 60 |
 | table: bar, TOTAL | 276, 323.6, 80 x 90 |
-| table: band (card, PURGATORY) | 41, 456.3, 311 x 44 |
-| table: dice (die 49) | 57.7, 543.1, 277.5 x 49 |
+| table: band (card, PURGATORY) | 41, 457.2, 311 x 44 |
+| table: dice (die 49) | 57.7, 544.7, 277.5 x 49 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -812,8 +825,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 0.954 real poin
 | table: bar, POT | 37, 370.2, 88 x 90 |
 | table: bar, THIS TURN (number) | 125, 394.2, 140 x 60 |
 | table: bar, TOTAL | 265, 370.2, 88 x 90 |
-| table: band (card, PURGATORY) | 41, 503.3, 308 x 44 |
-| table: dice (die 48) | 57.7, 590.3, 274.6 x 48 |
+| table: band (card, PURGATORY) | 41, 504.1, 308 x 44 |
+| table: dice (die 48) | 57.7, 592, 274.6 x 48 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -834,8 +847,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 0.954 real poin
 | table: bar, POT | 37, 366.3, 88 x 90 |
 | table: bar, THIS TURN (number) | 125, 390.3, 140 x 60 |
 | table: bar, TOTAL | 265, 366.3, 88 x 90 |
-| table: band (card, PURGATORY) | 41, 499.4, 308 x 44 |
-| table: dice (die 48) | 57.7, 586.5, 274.6 x 48 |
+| table: band (card, PURGATORY) | 41, 500.2, 308 x 44 |
+| table: dice (die 48) | 57.7, 588.2, 274.6 x 48 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|
@@ -857,8 +870,8 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 0.954 real poin
 | table: bar, POT | 37, 327.2, 88 x 90 |
 | table: bar, THIS TURN (number) | 125, 351.2, 140 x 60 |
 | table: bar, TOTAL | 265, 327.2, 88 x 90 |
-| table: band (card, PURGATORY) | 41, 460.3, 308 x 44 |
-| table: dice (die 48) | 57.7, 547.4, 274.6 x 48 |
+| table: band (card, PURGATORY) | 41, 461.1, 308 x 44 |
+| table: dice (die 48) | 57.7, 549.1, 274.6 x 48 |
 
 | Seat | window | plate | rival dice | strip |
 |---|---|---|---|---|

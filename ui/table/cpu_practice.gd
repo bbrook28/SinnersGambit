@@ -255,7 +255,11 @@ func _tip_check() -> void:
 					words = "Pick a player, or tap Cancel."
 			"fall":
 				if me.purgatory and s.phase != Rules.FATE:
-					words = "Purgatory: %d%% or more of the dice showed 1,\u00a02\u00a0or\u00a03. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out." % int(s.cfg.fall_pct)
+					words = "Purgatory: %d%% or more of the dice showed 1,\u00a02\u00a0or\u00a03." % int(s.cfg.fall_pct)
+					# #111 (Ben's card "Short on Duo sideways (Recommended)"): with the table in the middle the tip is clear of
+					# the message bar, which says how to get out; elsewhere it covers the bar, so it says it too
+					if not lay.around:
+						words += PURG_NEXT
 			"hit":
 				if not tip_hit.is_empty():
 					# seats named as the result lines name them, never by Sin (Ben's card "Your Strike took 50 (Rec.)",
@@ -274,6 +278,9 @@ func _tip_check() -> void:
 	tip_hit = []
 
 
+const TIP_OFF_DICE := 6.0   # a tip this far from the rolled dice, as a lesson card from what it lights (practice.gd)
+
+
 ## The tip strip (the storyboard's p1 to p7, and the window tip): the tip's words on the kit's pewter panel (0.38.0d part
 ## 8: no "i" coin; the words take its room, TIP_GAP from the ornaments on both sides), over the hint line (the ability tip in the main button's frame under the ability buttons, empty while a player is picked and clear of the target card: Ben's cards "In the empty space (Rec.)", session #15, and "Shorter, one line (Recommended)", session #17). It takes no taps; the next tap anywhere closes it.
 func _tip_show(k: String, words: String) -> void:
@@ -289,7 +296,7 @@ func _tip_show(k: String, words: String) -> void:
 	pt_on = true
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var w_pt: float = lay.w - 2.0 * 16.0
+	var w_pt: float = lay.table.size.x if lay.around else lay.w - 2.0 * 16.0
 	var l := _garamond_label(words, 16, BONE)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -315,6 +322,14 @@ func _tip_show(k: String, words: String) -> void:
 		h = pc.get_combined_minimum_size().y
 	var y: float = (lay.hint.end.y * pt_k - h) if k != "ability" else lay.bottom.position.y * pt_k
 	pc.position = Vector2(16.0 * pt_k, maxf(0.0, y))
+	if lay.around:
+		# #106, the table in the middle (Ben's cards "Middle of screen (Recommended)", "As wide as table (Recommended)",
+		# "Keep it low (Recommended)", 2026-12-24): in the middle of the whole screen, safe areas included; the pick tip
+		# stays in the bottom button's place, clear of the target card it opens with
+		pc.position = Vector2(size.x + safe_r - safe_l, size.y + safe_b - safe_t) / 2.0 - Vector2(w_pt * pt_k, h) / 2.0
+		pc.position.y = _off_dice(pc.position.y, h)
+		if k == "ability":
+			pc.position = lay.bottom.position * pt_k
 	pc.size = Vector2(w_pt * pt_k, h)
 	tip_strip = pc
 	if k == "ability" and not act.is_empty():
@@ -330,6 +345,29 @@ func _tip_show(k: String, words: String) -> void:
 	if animate:
 		pc.modulate.a = 0.0
 		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
+
+
+## #108 (Ben's card "Move it off dice (Recommended)"): where a tip h tall (pixels) goes instead of y: up or down only as far as
+## it takes to be TIP_OFF_DICE clear of the rolled dice, on the screen; y itself with none on the table.
+func _off_dice(y: float, h: float) -> float:
+	if tray == null or not is_instance_valid(tray) or not tray.is_visible_in_tree():
+		return y
+	var dice := Rect2()
+	for d in tray.get_children():
+		if d is Control and d.has_meta("face") and int(d.get_meta("face")) > 0:
+			var r := Rect2(d.global_position - global_position, d.size)
+			dice = r if dice.size == Vector2.ZERO else dice.merge(r)
+	var gap: float = TIP_OFF_DICE * pt_k
+	if dice.size == Vector2.ZERO or y + h + gap <= dice.position.y or y >= dice.end.y + gap:
+		return y
+	var up: float = dice.position.y - gap - h
+	var down: float = dice.end.y + gap
+	if up < 0.0 and down + h > size.y:
+		push_error("the tip: no place clear of the rolled dice")
+		return y
+	if up < 0.0 or (down + h <= size.y and down - y < y - up):
+		return down
+	return up
 
 
 func _tip_close() -> void:

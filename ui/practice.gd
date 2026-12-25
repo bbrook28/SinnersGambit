@@ -39,6 +39,7 @@ static var practice_path := "user://practice_save.json"   # the tests point it e
 ## The look (the storyboard's mock.html): the dim and the gold ring.
 const DIM := 0.6               # a step with a lit control
 const DIM_READ := 0.55         # a card with nothing lit (the first card)
+const DIM_BUTTONS := 0.45      # #106's screen, a rival's turn: the buttons' own light (_dim_buttons)
 const DIM_JUMP := 0.85         # "Some rounds later"
 const RING := Color(1.0, 214.0 / 255.0, 120.0 / 255.0, 0.95)
 const GLOW := Color(1.0, 190.0 / 255.0, 90.0 / 255.0, 0.55)
@@ -71,6 +72,7 @@ var card: Control              # the coach card up now, or null
 var panel_off := false         # the abilities beside the table are hidden under it (_side_panel)
 var panel_seen := [0, 0]       # that panel (its id) and the frame it was first seen on
 var dimmer: ColorRect
+var dimmed                     # the controls drawn dimmed now, or null (_dim_buttons); untyped: a redraw frees them
 var rings: Control
 var pulse := 0.0               # the ring's pulse (0 to 1)
 var pulses := 0                # taps off target answered with a pulse (the tests count them)
@@ -702,6 +704,7 @@ func _place_now() -> void:
 	var k: float = t.pt_k
 	var st: Dictionary = steps[at] if at >= 0 and at < steps.size() else {}
 	var dim := 0.0
+	_dim_buttons(null)
 	if t.view == "turn" and not done and not st.is_empty():
 		match str(st.kind):
 			"card":
@@ -719,8 +722,15 @@ func _place_now() -> void:
 				var tok: Array = _rect_of([t.buttons]) if t.buttons != null and is_instance_valid(t.buttons) else []
 				if not tok.is_empty():
 					lit_rects = []
-					dim = DIM
-					_set_dim([Rect2(Vector2(-10, -10), Vector2(size.x + 20, tok[0].position.y - 8.0 * k + 10))], [0.0], dim)
+					if t.lay.around:
+						# #106: the players stand beside the controls. #108 (Ben's card "Remove the box (Recommended)"): the
+						# buttons themselves are dimmed, with no dark rectangle round them
+						_dim_buttons(t.buttons)
+						_set_dim([], [], 0.0)
+					else:
+						dim = DIM
+						var top: float = tok[0].position.y - 8.0 * k
+						_set_dim([Rect2(Vector2(-10, -10), Vector2(size.x + 20, top + 10))], [0.0], dim)
 					_menu_hole()
 					rings.queue_redraw()
 					return
@@ -731,6 +741,16 @@ func _place_now() -> void:
 	_set_dim(lit_rects, radii, dim)
 	rings.queue_redraw()
 	_place_card()
+
+
+## Draws these controls dimmed (opaque: at a lower opacity the page would show through), and the ones before at full light
+## again; null: none.
+func _dim_buttons(n: Control) -> void:
+	if dimmed != null and is_instance_valid(dimmed) and dimmed != n:
+		dimmed.modulate = Color.WHITE
+	dimmed = n
+	if n != null:
+		n.modulate = Color(DIM_BUTTONS, DIM_BUTTONS, DIM_BUTTONS)
 
 
 func _menu_hole() -> void:
@@ -831,6 +851,8 @@ func _card_on() -> void:
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * k, null, k)
 	var w_pt: float = t.size.x / k - 2.0 * CARD_SIDE_PT   # the table screen's width (inside the safe area), as _place_card's left edge
+	if t.lay.get("around", false):
+		w_pt = t.lay.table.size.x   # Ben's card "As wide as table (Recommended)", 2026-12-24
 	pc.custom_minimum_size.x = w_pt * k
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -892,6 +914,35 @@ func _card_on() -> void:
 		pc.create_tween().tween_property(pc, "modulate:a", 1.0, t.NOTICE_IN)
 
 
+## #106, the table in the middle: the card in the middle of the screen both ways (Ben's card "Middle of screen
+## (Recommended)", 2026-12-24); where it would cover a control it lights, up or down only as far as clears it ("Move it
+## aside (Recommended)").
+func _place_card_mid(h: float) -> void:
+	var k: float = t.pt_k
+	var gap: float = 6.0 * k
+	var w: float = card.custom_minimum_size.x
+	var x: float = (size.x - w) / 2.0
+	var mid: float = (size.y - h) / 2.0
+	var near: Array = lit_rects.filter(func(r): return r.position.x < x + w and r.end.x > x)   # what is over or under it
+	var ys: Array = [mid]
+	for r in near:
+		ys.append(r.position.y - gap - h)
+		ys.append(r.end.y + gap)
+	var top: float = t.safe_t
+	var low: float = t.safe_t + t.size.y - 8.0 * k - h
+	var best := INF
+	for y in ys:
+		var fits: bool = y >= top and y <= low and not near.any(func(r): return r.position.y < y + h + gap - 0.5 and r.end.y > y - gap + 0.5)
+		if fits and absf(y - mid) < absf(best - mid):
+			best = y
+	if best == INF:
+		push_error("the lesson card %s: no place clear of what it lights" % str(steps[at].id))
+		best = mid
+	card.position = Vector2(x, best)
+	card.size = Vector2(w, h)
+	card.set_meta("place", "mid" if best == mid else "aside")
+
+
 ## The card's place (the storyboard's): its own (felt, felt0, top, low or mid), else the first of felt, top, low and mid
 ## where it is clear of every lit control.
 func _place_card() -> void:
@@ -900,6 +951,9 @@ func _place_card() -> void:
 	var k: float = t.pt_k
 	var off := Vector2(t.safe_l, t.safe_t)   # this node reaches the screen's edges; the table's points start inside the safe area
 	var h: float = card.get_combined_minimum_size().y
+	if t.lay.around:
+		_place_card_mid(h)
+		return
 	var tbl: Rect2 = t.lay.table
 	var win_top: float = t.lay.cols[0].window.position.y if t.lay.has("cols") else tbl.position.y
 	var ys := {"felt": off.y + (tbl.position.y + 4.0) * k, "felt0": off.y + (tbl.position.y - 2.0) * k,

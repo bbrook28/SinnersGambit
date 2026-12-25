@@ -645,7 +645,7 @@ func purg_line(i: int, still: bool) -> String:
 	var head: String = ("%s still in Purgatory." % _is_to(i)) if still else ("%s into Purgatory." % (name_to(i, true) + " fell"))
 	if name_to(i, true) != "You":
 		return head
-	return head + " Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out."   # "1, 2 or 3" kept on one line (D4)
+	return head + PURG_NEXT
 
 
 ## Who did what to whom, from what Rules.use returned. key: the ability (a copy passes the copied one).

@@ -249,7 +249,7 @@ func _pb_compact(parent: Control) -> VBoxContainer:
 	# 0.38.0d part 4 (D28): the win and Draw page has no felt (its lay keeps the turn page's table rect, which put the
 	# card across the win title)
 	var won: bool = s != null and (s.winner >= 0 or not s.draw.is_empty())
-	var on_felt: bool = view == "turn" and s != null and not won and page != null and is_instance_valid(page) and not main_menu.visible and lay.has("table") and not lay.land   # #80: sideways the table is off center, so the card is centered on the page
+	var on_felt: bool = view == "turn" and s != null and not won and page != null and is_instance_valid(page) and not main_menu.visible and lay.has("table") and not lay.side_col   # #80: beside a controls' column the table is off center, so the card is centered on the page
 	var tbl: Rect2 = lay.table if on_felt else Rect2()
 	var over_win: bool = not on_felt and s != null and (s.winner >= 0 or not s.draw.is_empty()) and title != null and is_instance_valid(title) \
 			and title.is_visible_in_tree() and page != null and is_instance_valid(page) and page.is_ancestor_of(title) and not main_menu.visible

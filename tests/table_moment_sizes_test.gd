@@ -50,6 +50,15 @@ func test_round2_sizes() -> void:
 		print("    %s: %.2f times its own, %.0f pt over the table's top" % [dev, big.size.y / home.size.y, maxf(0.0, h.lay.table.position.y - big.position.y)])
 		var words: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text in ["WRATH", "awakens"])
 		_words_fit(dev, words, [40.0, 20.0])
+		# #108 (Ben's card "About 12 points (Recommended)"): from the lit rim the window draws outside itself to the name's letters
+		var nl: Label = words.filter(func(c): return c.text == "WRATH")[0]
+		var nf: Font = nl.get_theme_font("font")
+		var nfs: int = nl.get_theme_font_size("font_size")
+		var letters: float = nl.position.y + (nl.size.y - nf.get_height(nfs)) / 2.0 + h._ink_rows(nf, nfs, nl.text).x
+		var room: float = (letters - (bigs[0].position.y + bigs[0].size.y + 1.3 * bigs[0].width)) / h.pt_k
+		# #109 (Ben's card "24 where it fits (Recommended)"): 24, and 12 on the folded Duo, the sideways iPhones and windows as short
+		var want: float = 12.0 if dev in ["duo_folded", "duo_folded_side", "iphone_side", "iphone_max_side", "win_square", "win_small", "win_strip"] else 24.0
+		check("#109 %s: the awakening's name is about %.0f points under its window's rim (%.1f)" % [dev, want, room], room >= want - 0.5 and room < want + 2.0)
 		_game_release()
 		TableScreen.rules_over = {"abilities_round": 1}
 		await _at(dev, [6, 1, 1])

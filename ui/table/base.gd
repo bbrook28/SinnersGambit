@@ -866,7 +866,9 @@ const HINT_PAD := 10.0           # Stage 12g: the hint's words this far in from 
 ## (it was 44, and a two-line hint's letters ran to its rims: c36, c70, c72, c82). The same height for one line, so the
 ## page does not move when the hint takes a second line; the table gives the 8.
 const HINT_H := 52.0
-# #80, the game held sideways (docs/layout-v2.md): chosen from the room there is, never from a device's name
+# #80, the game held sideways (docs/layout-v2.md): chosen from the room there is, never from a device's name; but one
+# (#106): the table in the middle with the players around it is for a phone (the unfolded Duo), and an iPad with as much
+# room keeps its own layout, because Ben asked for it on the Duo and for no other screen (device_word tells the two apart)
 const NARROW_W := 390.0        # an upright window narrower than this is drawn smaller; the narrowest phone laid out for is 393
 const SIDE_LEAST := 640.0      # the narrowest sideways layout (the controls' 300, the gaps and a 300 table)
 const SIDE_SHORT := 560.0        # a sideways safe area lower than this takes its pages in two halves: New match, the tallest one-column page, needs about this much
@@ -875,6 +877,9 @@ const EDGE_FOOT := 8.0          # ... and at its foot, with the layout's own 8
 const SIDE_MID := 32.0           # the room in the center between two equal halves (Ben's card "As pictured (Recommended)", 2026-12-23)
 const SIDE_HALF := 328.0         # a half's least width at 1:1 (more where the page is drawn smaller, its words held readable): four players' columns, each as wide as its "Your turn" ribbon (75.9), and their gaps
 const SIDE_CTL := 300.0          # the right column's least where equal halves do not fit (the folded Duo): the table keeps SIDE_HALF, the center the rest up to SIDE_MID
+const AROUND_MID := 430.0       # #106, the table in the middle: its width and its controls' (Ben's card "Looks right (Recommended)", 2026-12-24)
+const AROUND_GAP := 24.0        # ... from it to the players at its sides
+const AROUND_SEAT := 150.0      # ... and a player's panel's least width
 const SIDE_PAGE_W := 860.0       # a two-half page's most width
 const SIDE_GAP := 24.0           # between its halves where equal ones do not fit; else SIDE_MID
 const SIDE_LEFT := 0.42          # the left half's share there; else a half
@@ -1079,6 +1084,8 @@ const PLAYER_DICE := [preload("res://assets/art/runtime/dice/player/1.png"), pre
 const BLANK_DIE := preload("res://assets/art/runtime/dice/player/blank.png")
 
 
+## What gets a player out of Purgatory, the hint's second sentence (purg_line; _hint_two_lines breaks before it).
+const PURG_NEXT := " Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out."   # "1, 2 or 3" kept on one line (D4)
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
 ## 0.38.0c (audit row 15; this replaces Ben's card after 11h, "'Purgatory' (Rec.)"): an off token in Purgatory keeps its
 ## price line, dimmed as any off token; Purgatory is not a price. The hint says Purgatory (purg_line) and a tap on the
@@ -1101,7 +1108,10 @@ var card_hint := ""
 
 const BAND_CARD_IN := 6.0    # Stage 12f: a band card's sides this far in from the felt's inner edge
 const BAND_LABEL_H := 16.0   # its label line (Cinzel Bold 13)
-const BAND_GAP := 4.0        # between the label line and the tiles
+const BAND_GAP_MORE := 5.0   # #108 (Ben's card "About 12 points (Recommended)"): what brings its letters to about 12 from the tiles
+const BAND_GAP := 4.0 + BAND_GAP_MORE   # between the label line and the tiles (tests/text_room_test.gd measures it)
+const BAND_GAP_WIDE := BAND_GAP + 12.0   # #109 (Ben's card "24 sideways only (Recommended)"): its letters 24 from the tiles, sideways where the table has the height
+var band_gap := BAND_GAP      # this screen's, set by _frames
 
 
 
@@ -1278,9 +1288,15 @@ const TARGET_UNDER_INK := 4.0   # 0.38.0e step 8 (Ben's card "4 pt between ink (
 
 
 const HUBRIS_PAD_Y := 18.0    # Stage 12f: the Hubris card's padding top and bottom, points (the kit's panel has 30)
-const HUBRIS_GAP := 4.0       # between its lines
+## #109: between its lines, from letters to letters, points (Ben: "24 looks the best in terms of text spacing"); less where
+## the card's place is too low for it, in whole points (_hubris_gap: 18 on the folded Duo sideways, 12 on it upright, Ben's
+## card "12 points (Recommended)", 2026-12-25).
+const HUBRIS_ROOM := 24.0
+const HUBRIS_ROOM_AROUND := 21.0   # the unfolded Duo sideways ("21 points here": about the same room at the frame)
+const HUBRIS_OVER := 0.5   # points its lines may miss a whole gap by, shared between the gaps (0.3 on the folded Duo upright)
+const TEXT_ROOM := 12.0       # #108 (Ben's cards "Every screen (Recommended)", "About 12 points (Recommended)"): from a text's letters to what is over or under it
+const TEXT_ROOM_WIDE := 24.0   # #109 (Ben's card "24 where it fits (Recommended)"): the awakening's name (_awaken_room)
 const HUBRIS_METER := 16.0    # the ten marks' height
-const HUBRIS_BEAT_H := 36.0   # BEAT n's line (Cinzel Bold 40)
 const HUBRIS_BTN_IN := 30.0   # its buttons this far in from the panel's sides, clear of the corner ornaments
 const HUBRIS_FLEUR_CLEAR := 6.0   # Stage 12h: Roll with Hubris's right fleur at least this far from the corner ornament's metal
 const CARD_CANCEL_W := 84.0   # Cancel on a card (a PICK's width)
