@@ -9,16 +9,18 @@
 ## or Confirm, AFTER_S after the roll has landed and after an ability's moment (session #36: slower than the practice's
 ## rivals now, and a line in the hint bar held LINE_MIN_S, _line_hold). A step waits while the table is not quiet: a moment playing (moment_busy), a card up (cards_up: the
 ## Menu, a seat's card ...), a person's Spark armed, a person choosing their answer to the CPU's Strike or Cut a Deal.
-## A tap anywhere but the holes (the Menu, the seat windows, a person's Spark button) speeds the turn up and skips a
-## moment playing; this node also takes the taps meant for the dimmed buttons (TableScreen.cpu_turn locks them too).
+## A tap skips the moment playing and nothing else (#101, Ben's card "Skip one at a time (Recommended)"): the pauses and
+## the line's LINE_MIN_S always run, so mashing cannot rush a turn past the person. This node takes every tap but those on
+## the holes (the Menu, the seat windows, a person's Spark button), so also the ones meant for the dimmed buttons
+## (TableScreen.cpu_turn locks them too).
 ## Stage 13c, Spark of Rage out of turn after the roll (Cpu.play_turn's order: the roll, Lust's swap or settle, the Spark,
 ## the ability): a CPU Wrath Sparks another CPU's roll in this turn's "spark" step (its moment at a CPU's half length), and
 ## the person's roll once a turn, once it has landed and Lust's swap or settle is done (_person_turn; full length, the
 ## person's own turn). A person's Wrath gets the beat instead (Ben's decision before 13a, "the fixed 2 s Spark beat"):
 ## on a CPU's turn whose roll shows a 5 or 6 the person's Spark could take, and the person can spend Spark, the CPU holds
 ## BEAT_S with Go on in the bottom button's place (TableScreen.spark_beat); Go on ends it early, arming Spark ends it and
-## the CPU waits (_quiet) until it is aimed or dropped. A tap elsewhere is taken and does not end it, and it runs after an
-## earlier speed-up tap in the turn too: the choice is the person's.
+## the CPU waits (_quiet) until it is aimed or dropped. A tap elsewhere is taken and does not end it: the choice is the
+## person's.
 extends Control
 
 const Rules = preload("res://game/rules.gd")
@@ -35,7 +37,7 @@ const LINE_MIN_S := 2.0
 const BEAT_S := 2.0      # the Spark beat (decided before 13a: "the fixed 2 s Spark beat")
 ## Stage 13e: a CPU's awakening card stays up this long once fully in (faded in), before the CPU taps its Continue. Above
 ## the brief's floor, the person's sequence over the CPU's moment speed (1.47 / 2 = 0.735 s, stage13b/frames/awaken*),
-## and long enough to read "<SIN> AWAKENS" and the two ability names. A tap (fast) still takes it away at once.
+## and long enough to read "<SIN> AWAKENS" and the two ability names. A tap still takes it away at once (tapped).
 const AWAKEN_HOLD_S := 1.2
 
 var t                    # the table screen
@@ -46,11 +48,10 @@ var due := false       # the step's beat has passed
 var wait := 0.0          # the step's beat, not started yet: it starts once the table is still (_next, _still)
 var step_sec := 0.0      # the beat of the step waited for (0: none, or the step was reached at once)
 var wait_id := 0         # the beat now running (an interrupted one is dropped)
-var fast := false        # tapped: no beats for the rest of the turn
 var plan := []           # the move about to be made: [key, args]
 var steps := 0           # moves made (the tests read it)
 var turns := 0           # CPU turns played to their end
-var taps := 0            # taps taken to speed up
+var taps := 0            # taps this node took
 var beat_id := 0         # the beat now (its timer ends only its own beat)
 var beat_done := false   # the beat's BEAT_S has passed, or Go on was tapped
 var beats := 0           # beats held (the tests read it)
@@ -83,7 +84,6 @@ func _process(_delta: float) -> void:
 		return
 	if t.s.turn_count != turn_id:
 		turn_id = t.s.turn_count
-		fast = false
 		plan = []
 		if t.spark_beat:
 			_end_beat()
@@ -99,7 +99,7 @@ func _process(_delta: float) -> void:
 ## Session #36: the line saying what just happened (flash_line, the only words in the hint bar on a CPU's turn) is held
 ## LINE_MIN_S on the game's own clock from the first frame it shows with no moment playing (a moment hides the strip);
 ## _quiet lets no step be taken before. It runs alongside the step's own beat (AFTER_S), so the next step comes at the
-## later of the two. A new line starts its own hold; no line, nothing to hold. A speed-up tap skips it (_quiet: fast).
+## later of the two. A new line starts its own hold; no line, nothing to hold. No tap skips it (#101).
 func _line_hold() -> void:
 	var words: String = t.flash_line
 	if words == "":
@@ -146,9 +146,9 @@ func _quiet() -> bool:
 		return false
 	if t._awaken_on():
 		# Stage 13e: the sequence plays out (a step is never due while it plays: moment_busy); the card is tapped away once
-		# held AWAKEN_HOLD_S (_awaken_hold), at once if the person tapped to speed the turn up or with the motion off
+		# held AWAKEN_HOLD_S (_awaken_hold; a person's tap takes it away sooner: tapped), at once with the motion off
 		# (still, headless: the card shows at once and nobody watches)
-		if t.awaken_state == "play" or (t.awaken_state == "card" and (fast or not t.animate or (awaken_turn == t.s.turn_count and awaken_held))):
+		if t.awaken_state == "play" or (t.awaken_state == "card" and (not t.animate or (awaken_turn == t.s.turn_count and awaken_held))):
 			# Stage 13e trim 1: the step is due, so its beat (the open step's BEFORE_S) has run, under the card. The card
 			# leaving is a moment (moment_busy), which would make _tick start that beat again once it has gone: 0.35 s more
 			# of nothing before the roll. The beat is spent, so the step is taken as soon as the table is quiet.
@@ -157,7 +157,7 @@ func _quiet() -> bool:
 		return false
 	if not t.act.is_empty() and int(t.act.by) != t.s.turn:
 		return false   # a person's Spark of Rage armed out of turn: the CPU waits for it
-	if not line_ok and not fast:
+	if not line_ok:
 		return false   # session #36: the last line has not shown LINE_MIN_S yet (_line_hold)
 	return not t.moment_busy()
 
@@ -240,7 +240,7 @@ func _tick() -> void:
 			# ends on its timer or Go on; a Spark the person fired at once (named) has used it, so there is nothing to wait for
 			if beat_done or Rules.block(s, "spark", {"by": Cpu.spark_spot(s)[0]}) != "":
 				_end_beat()
-				_next("ability", AFTER_S if not fast else 0.0)
+				_next("ability", AFTER_S)
 		"ability":
 			if s.phase == Rules.OVER:
 				return
@@ -280,7 +280,7 @@ func _tick() -> void:
 				_next("buy", AFTER_S)
 		"wait_choice":
 			if t.act.is_empty():
-				_next("buy", AFTER_S if not fast else 0.0)
+				_next("buy", AFTER_S)
 		"buy":
 			if Cpu.wants_buy(s, bot):
 				steps += 1
@@ -338,7 +338,6 @@ const BEFORE_SPARK := ["hubris", "glance", "whisper"]
 func resume() -> void:
 	var s = t.s
 	turn_id = s.turn_count
-	fast = false
 	plan = []
 	_end_beat()
 	if t.person_choosing():
@@ -388,7 +387,7 @@ func _person_turn() -> void:
 	_cpu_spark()
 
 
-## The next step after sec on the game's clock; at once when tapped to speed up. Stage 13d: the sec starts once the
+## The next step after sec on the game's clock. Stage 13d: the sec starts once the
 ## table is still (_still: no moment playing, no card up, no person's Spark armed), so AFTER_S is "after an ability's
 ## moment" as the header says, and a moment, a card or a person's armed Spark that comes up while it runs starts it
 ## again once the table is still (_tick). Started at once and never restarted, it ran out inside a full-length moment
@@ -398,7 +397,7 @@ func _person_turn() -> void:
 func _next(p: String, sec: float) -> void:
 	phase = p
 	wait_id += 1
-	step_sec = 0.0 if fast else maxf(sec, 0.0)
+	step_sec = maxf(sec, 0.0)
 	wait = step_sec
 	due = step_sec <= 0.0
 
@@ -459,14 +458,12 @@ func _gui_input(ev: InputEvent) -> void:
 	tapped()
 
 
-## A tap while a CPU plays: the moment playing is skipped and the rest of the turn has no pauses. The Spark beat is not
-## one of them: it ends only on its timer, Go on or the person's Spark (the choice is the person's).
+## A tap while a CPU plays: the moment playing is skipped, or the CPU's awakening card is taken away. In a pause it does
+## nothing (#101: one tap used to drop every pause of the rest of the turn). The Spark beat ends only on its timer, Go on
+## or the person's Spark (the choice is the person's).
 func tapped() -> void:
 	taps += 1
-	if t.moment_busy():
+	if t.awaken_state == "card":
+		t._on_awaken_tap()
+	elif t.moment_busy():
 		t.skip_moments()
-	fast = true
-	due = true
-	wait = 0.0
-	step_sec = 0.0
-	wait_id += 1

@@ -33,7 +33,7 @@ func person_acting() -> bool:
 
 
 ## Stage 13b: while a CPU plays, the person's buttons under n are drawn dimmed (as under a card, CARD_UNDER_DIM) and
-## switched off; ui/cpu_play.gd also takes the taps there (to speed the turn up). opaque (a CPU's own card): darkened
+## switched off; ui/cpu_play.gd also takes the taps there (to skip the moment playing (#101)). opaque (a CPU's own card): darkened
 ## by the same amount and kept opaque, as a card faded by its opacity let the felt's dice show through its rows.
 func _cpu_dim(n: Node, opaque := false) -> void:
 	var all: Array = n.find_children("*", "BaseButton", true, false)

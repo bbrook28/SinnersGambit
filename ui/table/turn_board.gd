@@ -1410,25 +1410,76 @@ func _input(ev: InputEvent) -> void:
 		_tip_close()   # Stage 10e: the next tap anywhere closes a tip; the tap itself goes on to what it was on
 	if not cue_tweens.is_empty():
 		_cue_stop()
+	var early: bool = _big_early(ev)   # before the tap changes anything
 	var landed: bool = pops_land()   # 0.38.0d: a tap lands every pop playing, and still goes on to what it touched
 	if master_skip():   # Stage 10b4: after his first fall in a match, a tap sends the Master back early
+		if early:
+			_take_touch()
 		return          # ... and the touch still does what it touched (his own skip, as before Stage 12c)
 	# Stage 12c: a tap skips every moment playing on the turn page; that tap does nothing else (as the reveal's skip)
 	if view == "turn" and not cards_up() and (main_menu == null or not main_menu.visible) and skip_moments():
 		if landed:
+			if early:
+				_take_touch()
 			return   # the pops' own moments (a seat's matching pop) land with them; nothing waits on a pop, so the tap goes on
 		skips += 1
-		skip_tap = true
-		skip_downs = 1
-		get_viewport().set_input_as_handled()
+		_take_touch()
+		return
+	if early:
+		_take_touch()
 		return
 	if room != null and main_menu != null and main_menu.visible:
 		var skipping: bool = room.entering()
 		room.touched()
 		if skipping:
-			skip_tap = true
-			skip_downs = 1
-			get_viewport().set_input_as_handled()
+			_take_touch()
+
+
+## This touch goes no further, to its release (skip_tap, above).
+func _take_touch() -> void:
+	skip_tap = true
+	skip_downs = 1
+	get_viewport().set_input_as_handled()
+
+
+## #101: the button live in the bottom button's place (null: none, a computer player's turn, or the dice still landing,
+## when a tap skips the landing and does not reach the button).
+func _big_live() -> Button:
+	if view != "turn" or holding or not rev.is_empty() or awaken_state == "play" or awaken_state == "card":
+		return null
+	for k in BIG_KEYS:
+		var b = btn.get(k)
+		if b != null and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled:
+			return b
+	return null
+
+
+## #101: once another button is live in the bottom button's place, it takes no tap for BIG_HOLD_S, so tapping fast at one
+## place does not press one button after the other. The same button drawn again (a redraw, a moment over) starts nothing.
+func _big_watch() -> void:
+	var b := _big_live()
+	if b == null:
+		return
+	var key := "%s:%d" % [str(b.get_meta("key")), s.turn_count]
+	if key == big_key:
+		return
+	big_key = key
+	big_held = animate   # still and headless: nothing moves, nobody mashes
+	big_id += 1
+	if big_held:
+		var id := big_id
+		_after(BIG_HOLD_S, func():
+			if big_id == id:
+				big_held = false)
+
+
+## #101: is this touch on the bottom button too soon after it came?
+func _big_early(ev: InputEvent) -> bool:
+	_big_watch()   # a button that came since the last frame
+	var b := _big_live()
+	if cards_up() or (main_menu != null and main_menu.visible):
+		return false   # the tap is on what lies over the table
+	return big_held and b != null and Rect2(Vector2.ZERO, b.size).has_point(b.make_input_local(ev).position)
 
 
 func _notification(what: int) -> void:

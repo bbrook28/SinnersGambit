@@ -165,6 +165,8 @@ func _process(d: float) -> void:
 	super._process(d)
 	if change_dark:
 		_hold_new()   # what starts a frame after the redraw, once the page is laid out
+	else:
+		_big_watch()   # #101: a big button in the dark has not come yet
 
 
 ## At its end at once: a turned screen, or another change on top of this one.

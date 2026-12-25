@@ -998,6 +998,11 @@ func lit() -> void:
 		check("the dark between two pages ends after %.2f s" % h.PAGE_DARK_S, false)
 
 
+## #101: waits until the bottom button that has just come takes a tap (BIG_HOLD_S, ui/table/turn_board.gd _big_watch).
+func big_ready() -> void:
+	await _game_wait(h.BIG_HOLD_S + 0.05)
+
+
 ## A finger's tap at the middle of a button's place on screen (a press and a release through the viewport), wherever
 ## the button now is: what is under the finger gets it, as on a phone.
 func finger(at: Vector2) -> void:

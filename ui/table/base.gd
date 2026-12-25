@@ -1341,6 +1341,14 @@ var moment_tweens: Array = []   # Stage 10e: the tweens of the moments and the M
 var skip_tweens: Array = []     # Stage 12c: every tween a tap skips (skip_moments): the moments', the Master's, Purgatory's
 var skipping := false           # Stage 12c: skip_moments is ending them: a shake or an ember started now ends at once
 var skips := 0                  # Stage 12c: taps that skipped a moment (the tests read it)
+## #101 (Ben on 0.42.0: "I can mash the screen to essentially skip the whole game"; card "Skip one at a time
+## (Recommended)": "make the big button ignore taps for a moment after it changes"): how long the bottom button takes no
+## tap once it has become another button. A starting value: Ben judges it on the phone.
+@export var BIG_HOLD_S := 0.4
+const BIG_KEYS := ["go_on", "confirm", "roll", "settle", "pass"]   # what can stand in the bottom button's place
+var big_key := ""               # the bottom button last seen live, and its turn (_big_watch)
+var big_held := false           # it came less than BIG_HOLD_S ago
+var big_id := 0                 # the hold now running (an older one's timer ends nothing)
 
 
 ## Stage 12c (Ben's decision for 12c: a tap skips every moment, not only the roll's reveal): every moment playing jumps to

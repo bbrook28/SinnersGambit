@@ -87,7 +87,7 @@ func _master_up() -> bool:
 
 
 ## Each moment, mid-way: one tap on the felt ends it in its end state (nothing of it still playing or showing, the Master
-## gone), that tap does nothing else, and the next tap acts.
+## gone), that tap does nothing else, and the next tap acts (on the bottom button once its short hold is over: #101).
 func test_stage12c_skip() -> void:
 	# Purgatory, his first fall of the match (his own skip only takes later ones)
 	await screen([1, 2, 3], 1, false, ["wrath", "pride", "gluttony", "envy"])
@@ -103,6 +103,7 @@ func test_stage12c_skip() -> void:
 	check("12c skip, Purgatory: a tap 0.9 s in (playing %s) ends it: the Master gone (%s), PURGATORY up at rest (%.2f, scale %.2f), the low dice carved, nothing playing (%s), the turn still Player 1’s (%s)" % [str(mid_playing), str(_master_up()), bn.modulate.a if bn != null else -1.0, bn.scale.x if bn != null else -1.0, str(h.moment_playing()), h.view],
 		mid_playing and not _master_up() and bn != null and bn.modulate.a == 1.0 and bn.scale == Vector2.ONE and not h.moment_playing() and h.view == "turn" and h.s.turn == 0
 		and h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips").carved > 0.0).all(func(c): return c.get_meta("pips").carved == 1.0))
+	await big_ready()
 	await _tap_key("pass")
 	check("12c skip, Purgatory: the next tap acts (End turn: %s, seat %d)" % [h.view, h.s.turn], h.view == "handover" or h.s.turn == 1)
 	_game_release()
@@ -136,6 +137,7 @@ func test_stage12c_skip() -> void:
 	var strip: Control = h.panels[1].strip
 	check("12c skip, the hit: a tap 0.2 s in (playing %s) ends it: the plate on 450 in its own ink (%s, %s), the strip’s words in (%.2f), nothing showing (%s) or playing (%s)" % [str(mid_playing), h.panels[1].points.text, str(h.panels[1].points.modulate), strip.modulate.a, str(_showing()), str(h.moment_playing())],
 		mid_playing and h.panels[1].points.text == "450" and h.panels[1].points.modulate == Color.WHITE and strip.modulate.a == 1.0 and _showing().is_empty() and not h.moment_playing())
+	await big_ready()
 	await _tap_key("pass")
 	check("12c skip, the hit: the next tap acts (End turn: %s)" % h.view, h.view == "handover" or h.s.turn == 1)
 	_game_release()
@@ -151,6 +153,7 @@ func test_stage12c_skip() -> void:
 	await _tap_felt()
 	check("12c skip, crossing 1000: a tap during the reveal ends the reveal and the crossing: the plank in (%s, %.2f), the Master gone (%s), nothing showing (%s) or playing (%s), the number +60 (%s)" % [str(h.final_box.visible), h.final_box.modulate.a, str(_master_up()), str(_showing()), str(h.moment_playing()), h.score_label.text],
 		h.final_box.visible and h.final_box.modulate.a == 1.0 and not _master_up() and _showing().is_empty() and not h.moment_playing() and h.score_label.text == "+60")
+	await big_ready()
 	await _tap_key("pass")
 	check("12c skip, crossing 1000: the next tap acts (End turn: %s)" % h.view, h.view == "handover" or h.s.turn == 1)
 	_game_release()
@@ -169,6 +172,7 @@ func test_stage12c_skip() -> void:
 	check("12c skip, the final-round opener: a tap 0.3 s in (playing %s) ends it: nothing showing (%s) or playing (%s), the plank in (%s)" % [str(mid_playing), str(_showing()), str(h.moment_playing()), str(h.final_box.visible)],
 		mid_playing and _showing().is_empty() and not h.moment_playing() and h.final_box.visible and h.score_label.self_modulate.a == 1.0)
 	var rolled: int = h.s.turn_count
+	await big_ready()
 	await _tap_key("roll")
 	check("12c skip, the final-round opener: the next tap acts (Roll: %s)" % str(h.reveal_at > 0.0), h.reveal_at > 0.0 and h.holding)
 	_game_release()
@@ -206,6 +210,7 @@ func test_stage12c_skip() -> void:
 	await _tap_felt()
 	check("12c skip, the escape: a tap as FREE is up (playing %s) ends it: the Master gone (%s), nothing showing (%s) or playing (%s), the number back (%.2f)" % [str(mid_playing), str(_master_up()), str(_showing()), str(h.moment_playing()), h.score_label.self_modulate.a],
 		mid_playing and not _master_up() and _showing().is_empty() and not h.moment_playing())
+	await big_ready()
 	await _tap_key("pass")
 	check("12c skip, the escape: the next tap acts (End turn: %s)" % h.view, h.view == "handover" or h.s.turn == 1)
 	_game_release()

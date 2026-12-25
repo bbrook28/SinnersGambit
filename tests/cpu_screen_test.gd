@@ -45,7 +45,7 @@ func _initialize() -> void:
 		test_beat_slow_frames,
 		test_beat_go_on,
 		test_beat_arm,
-		test_beat_after_speed_up,
+		test_beat_after_tap,
 		test_no_beat,
 		test_go_on_size,
 		test_person_deals_cpu,
@@ -60,6 +60,9 @@ func _initialize() -> void:
 		test_cpu_awaken_hold,
 		test_cpu_pace,
 		test_cpu_line_min,
+		test_mash_cpu_turn,
+		test_mash_big_button,
+		test_mash_go_on,
 	])
 
 
@@ -1108,7 +1111,7 @@ func test_beat_go_on() -> void:
 		ended and not h.title.text.contains("Go on"))
 	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, 3.0)
 	check("Beat: a real tap on Go on ended it at once (%s) and the CPU went on (%.2f s)" % [str(ended), moved],
-		ended and moved >= 0.0 and moved < 1.0)
+		ended and moved >= 0.0 and moved <= 1.0 + 3.0 / 60.0)   # #101: its usual 1.0 s; the tap above no longer drops the pauses
 
 
 ## Arming the person's Spark in the beat (a second roll open to it, so the button arms): the beat ends, the CPU waits
@@ -1135,16 +1138,16 @@ func test_beat_arm() -> void:
 		took >= 0.0 and h.cpu_play.beats == 1)
 
 
-## A speed-up tap before the CPU's roll: the beat still comes and still lasts 2 s.
-func test_beat_after_speed_up() -> void:
+## A tap before the CPU's roll: the beat still comes and still lasts 2 s.
+func test_beat_after_tap() -> void:
 	await _beat_table([6, 4, 1])
 	await _until(func(): return false, 0.1)
 	await finger(h.title.get_global_rect().get_center())
-	var fast: bool = h.cpu_play.fast
+	var taken: int = h.cpu_play.taps
 	await _until(func(): return h.spark_beat, 6.0, 1.0 / 60.0)
 	var held: float = await _until(func(): return not h.spark_beat, 5.0, 1.0 / 60.0)
-	check("Beat after a speed-up tap: the turn was sped up (%s) and the beat still held %.2f s" % [str(fast), held],
-		fast and absf(held - 2.0) < 0.05 and h.cpu_play.beats == 1)
+	check("Beat after a tap: the tap was taken (%d) and the beat still held %.2f s" % [taken, held],
+		taken == 1 and absf(held - 2.0) < 0.05 and h.cpu_play.beats == 1)
 
 
 ## No beat: the CPU's roll has no 5 or 6 Spark could take; nor when the person has used Spark this turn already.
@@ -1358,3 +1361,80 @@ func test_spark_line_shows() -> void:
 	await _until(func(): return h.s.turn == 1, 10.0)
 	check("13d Person’s Spark: the CPU’s turn then went on to its end", h.s.turn == 1)
 	TableScreen.fake_device = ""
+
+
+## #101 (Ben on 0.42.0: "I can mash the screen to essentially skip the whole game"; his card "Skip one at a time
+## (Recommended)"): the screen tapped ten times a second at `at` until done() or for secs. The game seconds it took (-1: not done).
+func _mash(at: Vector2, done: Callable, secs: float) -> float:
+	var t := 0.0
+	while t < secs:
+		await finger(at)
+		for i in 6:
+			if done.call():
+				return t
+			await _game_step(1.0 / 60.0)
+			t += 1.0 / 60.0
+	return t if done.call() else -1.0
+
+
+## Mashed all through a computer player's turn (Sloth's roll, then its Aura on the person), a tap ends only what is
+## moving: the pause before the roll (0.6 s) and the 2.0 s its line shows both stay.
+func test_mash_cpu_turn() -> void:
+	await _cpu_table(["sloth", "pride", "gluttony", "envy"], [200, 250, 250, 400], 3, [5, 4, 1])
+	h.animate = true
+	h._refresh()
+	var at: Vector2 = h.title.get_global_rect().get_center()
+	var skips0: int = h.skips
+	var to_roll: float = await _mash(at, func(): return h.cpu_play.steps >= 1, 5.0)
+	check("#101 mashing: the computer player still waits before its roll (%.2f s, at least 0.6)" % to_roll, to_roll >= 0.6 - 0.02)
+	var up: float = await _mash(at, func(): return h.flash_line != "" and h.s.seats[3].lethargic and not h.moment_busy(), 10.0)
+	var steps_then: int = h.cpu_play.steps
+	var held: float = await _mash(at, func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, 10.0)
+	check("#101 mashing: the Aura's line (up after %.2f s) still shows its 2.0 s (%.2f s)" % [up, held], up >= 0.0 and held >= 2.0 - 0.05)
+	check("#101 mashing: taps did skip what was moving (%d)" % (h.skips - skips0), h.skips > skips0)
+
+
+## The big button takes no tap for 0.4 s after it turns into another button, then works: Roll into End turn on a person's
+## turn, mashed at its place. A tap elsewhere is not held up.
+func test_mash_big_button() -> void:
+	TableScreen.rules_over = {"abilities_round": 9}   # roll and buy only, on the person's second turn too
+	TableScreen.fake_device = "iphone"   # the whole screen inside the test window (as _beat_table)
+	await screen([5, 4, 1, 5, 4, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], 1704, 786)
+	h.start_cpu_match([0])
+	h.animate = true
+	h._refresh()
+	await _until(func(): return false, 1.0, 1.0 / 60.0)
+	var at: Vector2 = centre("roll")
+	await finger(at)
+	check("#101 big button: Roll, up for a second, takes the tap (%s)" % h.s.phase, h.s.phase != Rules.FATE)
+	var live := func(): return h.btn.has("pass") and not h.holding and h.rev.is_empty()
+	await _mash(at, live, 5.0)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = at
+	var bare: bool = h._big_early(ev)
+	h.game_menu.visible = true
+	var under: bool = h._big_early(ev)
+	h.game_menu.visible = false
+	check("#101 big button: a tap on the Menu lying over it is not held up (with the Menu %s, without %s)" % [str(under), str(bare)], bare and not under)
+	var held: float = await _mash(at, func(): return h.s.turn != 0, 5.0)
+	check("#101 big button: mashed, End turn takes no tap for 0.4 s after the dice are down, then ends the turn (%.2f s)" % held,
+		held >= 0.4 - 0.02 and held <= 0.6)
+	# the same place on the next turn of the person: Roll has just come
+	var back: float = await _until(func(): return h.s.turn == 0, 60.0)
+	var rolled: float = await _mash(at, func(): return h.s.phase != Rules.FATE, 5.0)
+	check("#101 big button: Roll, just come (after %.1f s), takes no tap for 0.4 s, then rolls (%.2f s)" % [back, rolled], back > 0.0 and rolled >= 0.4 - 0.02 and rolled <= 0.6)
+	TableScreen.fake_device = ""
+	TableScreen.rules_over = {"abilities_round": 1}
+
+
+## Go on comes in the big button's place during the Spark beat: mashing there does not end the beat before it is seen.
+func test_mash_go_on() -> void:
+	await _beat_table([6, 4, 1])
+	h.animate = true
+	h._refresh()
+	var place: Rect2 = h.btn[h.btn.keys().filter(func(k): return ["roll", "pass"].has(k))[0]].get_global_rect()
+	await _mash(place.get_center(), func(): return h.spark_beat, 10.0)
+	var held: float = await _mash(place.get_center(), func(): return not h.spark_beat, 5.0)
+	check("#101 big button: mashed, Go on takes no tap for 0.4 s after it comes, then ends the beat (%.2f s)" % held, held >= 0.4 - 0.02 and held <= 0.6)

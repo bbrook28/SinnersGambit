@@ -330,7 +330,7 @@ func test_roll_reveal() -> void:
 	give(1, 100)   # Player 2 leads before the roll; Player 1's roll takes the lead
 	tap("ready")
 	lit()
-	await _game_wait(3 / 60.0)
+	await big_ready()   # #101: Roll has just come
 	var roll_at := centre("roll")
 	var buy_at := centre("buy")
 	var leader_before: bool = h.panels[1].plate.get_meta("leader")
