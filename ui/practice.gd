@@ -13,7 +13,7 @@
 ## control the screen dims except that control, which a gold ring circles, and every other tap does nothing but pulse
 ## the ring once (Ben's card "Nothing; the gold ring pulses once (Rec.)"): this node takes every tap but the lit
 ## controls' and the Menu's (_has_point). A read step goes on with a tap anywhere. A rival's turn plays on its own
-## (about 1.5 s; a tap speeds it up). A card waits until the table is quiet (TableScreen.moment_busy), so it never sits
+## (about 1.5 s; taps do not rush it: #101). A card waits until the table is quiet (TableScreen.moment_busy), so it never sits
 ## over a moment.
 ##
 ## Saved at each lesson's first turn (practice_path: the lesson's step and the match, in ui/match_save.gd's format, with
@@ -47,7 +47,8 @@ const LIT_RADIUS_PT := 14.0    # at most (a pill's ends: half its height)
 const PULSE_S := 0.5           # the ring's one pulse on a tap off target
 const CARD_SIDE_PT := 16.0
 const SKIP_H := 44.0           # the Skip pill (Ben's card, #55: "Make it 44 pt (Recommended)"; 36 before)
-## A rival's turn (Ben's card "On their own, about 1.5 s each, a tap to speed up (Rec.)", again after the 10e build:
+## A rival's turn (Ben's card "On their own, about 1.5 s each, a tap to speed up (Rec.)", the speed-up replaced in #101 by
+## his "Same as the match": a tap skips the animation playing and nothing else; the length again after the 10e build:
 ## "1.5 s as approved (Rec.)"): this long after the turn opens it rolls, and this long after the roll has landed (about
 ## 0.7 s of the table's own landing) it ends (or it arms an ability, and picks): about 1.5 s for a plain turn, measured
 ## with scratch/stage11e/rival_time.gd. A moment on the turn (the awakening, a hit) plays out on top.
@@ -76,7 +77,7 @@ var pulses := 0                # taps off target answered with a pulse (the test
 var reads := 0                 # read steps gone on from
 var lit_rects: Array = []      # the lit controls now, in this node's pixels
 var hole_rects: Array = []     # where a tap reaches the table: the controls a step waits for, and the Menu
-var rival := {}                # a rival's turn under way: {seat, faces, phase, ready, fast}
+var rival := {}                # a rival's turn under way: {seat, faces, phase, ready}
 var done := false              # the match is over: the win page's own buttons (TableScreen._page_win)
 var kept_names: Array = []     # the table's player names and size, put back when the practice ends
 var kept_seats := 4
@@ -426,7 +427,7 @@ func _go(i: int) -> void:
 			_go(at + 1)
 			return
 		"rival":
-			rival = {"seat": int(st.seat), "phase": "open", "ready": true, "fast": false}
+			rival = {"seat": int(st.seat), "phase": "open", "ready": true}
 	if str(st.kind) == "card" and st.id == "s27":
 		bite_before = t.s.seats[0].points
 	t._refresh()
@@ -527,12 +528,9 @@ func _rival_tick() -> void:
 			_go(at + 1)
 
 
-## A rival's next move after sec (on the game's own clock, TableScreen._after), at once when the learner has tapped to
-## speed it up.
+## A rival's next move after sec (on the game's own clock, TableScreen._after).
 func _rival_next(phase: String, sec: float) -> void:
 	rival.phase = phase
-	if rival.get("fast", false):
-		return
 	rival.ready = false
 	var r := rival
 	t._after(sec, func(): r.ready = true)
@@ -557,11 +555,9 @@ func turn_words(i: int) -> String:
 	return "Your turn" if i == ME else t.cpu_words(i)
 
 
-## The hint while a rival plays.
-func hint() -> String:
-	if at >= 0 and at < steps.size() and str(steps[at].kind) == "rival" and t.s.turn != ME:
-		return "Tap to speed up."
-	return ""
+## Is a rival playing its turn now? The hint bar then says only what just happened, as on a CPU's turn (turn_board.gd).
+func rival_playing() -> bool:
+	return at >= 0 and at < steps.size() and str(steps[at].kind) == "rival" and t.s.turn != ME
 
 
 # ---- taps
@@ -588,8 +584,9 @@ func _gui_input(ev: InputEvent) -> void:
 	tapped()
 
 
-## A tap this node took: a read card goes on; a do card's ring pulses once (the tap does nothing to the match); a rival's
-## turn speeds up.
+## A tap this node took: a read card goes on; a do card's ring pulses once (the tap does nothing to the match). On a
+## rival's turn it does nothing: a tap while an animation plays skips that one before it gets here (turn_board.gd _input),
+## and the pauses always run (#101, Ben's card "Same as the match").
 func tapped() -> void:
 	if at < 0 or at >= steps.size():
 		return
@@ -603,9 +600,6 @@ func tapped() -> void:
 				_go(at + 1)
 			else:
 				_pulse()
-		"rival":
-			rival.fast = true
-			rival.ready = true
 
 
 func _pulse() -> void:

@@ -385,7 +385,7 @@ func test_leave() -> void:
 
 ## A rival's turn (Ben's card "1.5 s as approved (Rec.)"): it rolls RIVAL_BEFORE_S after it opens and ends RIVAL_AFTER_S
 ## after the roll has landed (a still table lands at once; with motion on the landing adds about 0.7 s, measured by
-## scratch/stage11e/rival_time.gd), and a tap speeds it up.
+## scratch/stage11e/rival_time.gd), and taps do not rush it (#101).
 func test_rival_pace() -> void:
 	_wipe()
 	await practice_screen()
@@ -424,12 +424,18 @@ func test_rival_pace() -> void:
 	await process_frame
 	await process_frame
 	check("... Wrath’s turn next", pr.step_id() == "r2w")
-	pr.tapped()   # a tap speeds it up
-	frames = 0
-	while pr.step_id() == "r2w" and frames < 30:
+	# #101 (Ben's card "Same as the match"): a tap skips one animation there too, and the "Tap to speed up." hint goes
+	var hint: String = h.title.text
+	for i in 5:
+		pr.tapped()
 		await process_frame
-		frames += 1
-	check("a tap ends a rival’s turn at once (%d frames, no game time)" % frames, pr.step_id() != "r2w")
+	check("#101: taps in a rival’s pause do not rush it (still %s, %s)" % [pr.step_id(), str(pr.rival.get("phase", ""))], pr.step_id() == "r2w" and str(pr.rival.get("phase", "")) == "roll")
+	check("#101: the hint bar no longer offers a speed-up, nor asks for a tap on a rival’s turn (‘%s’)" % hint, hint == "")
+	waited = 0.0
+	while pr.step_id() == "r2w" and waited < 6.0:
+		await _game_wait(0.1)
+		waited += 0.1
+	check("... and it ends on its own (%.1f s)" % waited, pr.step_id() != "r2w" and waited >= Practice.RIVAL_BEFORE_S + Practice.RIVAL_AFTER_S - 0.05)
 
 
 ## Stage 12b, item 1 (Ben after 0.36.0: "Certain cards are persisting between turns and only go away once dismissed"):
@@ -445,7 +451,7 @@ func test_rival_waits_for_cards() -> void:
 	var seat: int = h.s.turn
 	tap("menu")
 	check("12b: the Menu opens on a rival’s turn (%s)" % pr.step_id(), h.game_menu.visible and pr.step_id() == "r1s")
-	pr.tapped()   # a tap to speed the rival up does not get past the Menu either
+	pr.tapped()   # a tap does not get past the Menu either
 	await _game_wait(3.0)
 	await process_frame
 	check("12b: with the Menu up the rival waits: still their turn (seat %d, step %s), not rolled (%s)" % [h.s.turn, pr.step_id(), str(h.s.seats[seat].last_roll)],

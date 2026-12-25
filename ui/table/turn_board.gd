@@ -676,8 +676,8 @@ func _page_turn() -> void:
 	if hint_override != "":
 		title.text = hint_override
 		hint_override = ""
-	if practice != null and practice.hint() != "":
-		title.text = practice.hint()   # Stage 10e: "Tap to speed up." while a rival plays
+	if practice != null and practice.rival_playing():
+		title.text = flash_line   # #101: only what just happened, as on a CPU's turn below
 	if cpu_turn() and flash_line == "" and not person_acting():
 		# Stage 13b (Ben, 2026-12-13: "The hint bar on a CPU's turn shows only what just happened and is empty
 		# otherwise"; "<Sin> is playing" stays under the portrait only). The bar keeps its frame, empty, so nothing moves.
