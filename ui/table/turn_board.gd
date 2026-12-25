@@ -885,11 +885,11 @@ func _reveal_now(gen: int) -> void:
 	_cue_update()   # the roll has landed: what to tap next can be shown
 
 
-## The top bar: ROUND 4 · TO 1000, or FINAL ROUND · BEAT 1040 in its place; Menu on the right (on the folded Duo on the left, the
+## The top bar: ROUND 4 · FIRST TO 1000 (#102: "Round 1 to 1000 implies there are 1000 rounds"), or FINAL ROUND · BEAT 1040 in its place; Menu on the right (on the folded Duo on the left, the
 ## round centered: _frames).
 func _top_bar(ui: Control) -> void:
 	var bar: Rect2 = lay.round
-	header = _cinzel_label("ROUND %d · TO %d" % [s.round_number, int(s.cfg.win)], 13, Kit.ink("label"), true)
+	header = _cinzel_label("ROUND %d · FIRST TO %d" % [s.round_number, int(s.cfg.win)], 13, Kit.ink("label"), true)
 	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# Stage 12g (Ben's card after the board mockup, "Adopt, all four": "the round on a plaque"): the round line on the

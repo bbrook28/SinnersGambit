@@ -54,7 +54,7 @@ This replaced one rule Ben approved before and changed colors. Named here so the
 | title | Cinzel Bold 20 (22 and 30 on the Sin pick), 13 (FINAL ROUND), 40 (the win title) | gold leaf (`Kit.gilt`), on gold `#d8b15a` | a page's or a card's title (New match, How to play, Menu, Match log, Test notes, Restart the match? and the other confirms, a Sin's card, the Sin's name and its rules sheet's title on the Sin pick), FINAL ROUND · BEAT n, Player n wins |
 | a name as a heading | Cinzel Bold 40 (the pass page) | engraved in the seat's color (`Kit.gilt(label, true)`) | the player's name on the pass page (and on the secret pick until Stage 11d1 removed it) |
 | PURGATORY | Cinzel Bold 40 | engraved in danger red | the band on the table |
-| label | Cinzel Bold 13 (16 on Test notes) | gold `#d8b15a`, flat | ROUND 4 · TO 1000, PLAYERS, ENTANGLING ALLURE, the Test notes heading, section labels and lead phrases |
+| label | Cinzel Bold 13 (16 on Test notes) | gold `#d8b15a`, flat | ROUND 4 · FIRST TO 1000, PLAYERS, ENTANGLING ALLURE, the Test notes heading, section labels and lead phrases |
 | ability | Cinzel Bold 13 (a choice card), 16 (a Sin's card, the Sin pick) | gold, flat | an ability's or a choice's name on a card: a Sin's card, the choice buttons on the table (Lose 50, Lend a die, a copy's name), the Sin pick |
 | frame | Cinzel Bold 20 or 16 (stepped down to fit), 13 (the armed token) | gold | the gold frame's own words, the armed token's |
 | button | Cinzel Bold 13 (tokens, Menu, Spark), 16 (page buttons) | bone `#efe6d2` | words on a pewter or red button and on a token; a die's tag |

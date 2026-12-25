@@ -15,6 +15,7 @@ func _initialize() -> void:
 		test_folded_full_width,
 		test_folded_camera_and_tags,
 		test_folded_menu_left,
+		test_round_badge_fits,
 	])
 
 
@@ -304,4 +305,21 @@ func test_folded_menu_left() -> void:
 	var fr: Rect2 = h.final_box.get_global_rect()
 	check("the final round's banner is centered (%.2f off), 8 or more from the Menu, clear of the camera's area" % ((fr.get_center().x - mid) / h.pt_k),
 		absf(fr.get_center().x - mid) < 0.5 and fr.position.x >= h.help_btn.get_global_rect().end.x + 7.99 * h.pt_k and fr.end.x <= h.get_global_rect().end.x - h.corner_r + 0.5)
+	TableScreen.fake_device = ""
+
+
+## #102 (Ben, 2026-12-24: "Round 1 to 1000 implies there are 1000 rounds rather than a point limit."; his card "ROUND 4 ·
+## FIRST TO 1000 (Recommended)"): the words whole in the badge at a two-digit round, clear of the Menu, on every test screen.
+func test_round_badge_fits() -> void:
+	var bad := []
+	for dev in TableScreen.DEVICES:
+		await table_at(dev, 0, [6, 5, 4])
+		h.s.round_number = 12
+		h._refresh()
+		await frames(2)
+		var room: float = h.round_plaque.size.x - 2.0 * h.PLAQUE_PAD * h.pt_k
+		var need: float = _words_rect(h.header).size.x
+		if h.header.text != "ROUND 12 · FIRST TO 1000" or need > room + 1.0 or h.round_plaque.get_global_rect().intersects(h.help_btn.get_global_rect()):
+			bad.append("%s: %s, words %.0f in %.0f" % [dev, h.header.text, need / h.pt_k, room / h.pt_k])
+	check("#102: ROUND 12 · FIRST TO 1000 whole in its badge, clear of the Menu, on %d screens (%s)" % [TableScreen.DEVICES.size(), str(bad)], bad.is_empty())
 	TableScreen.fake_device = ""
