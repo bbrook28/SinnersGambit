@@ -1277,7 +1277,9 @@ var frame_ms := 0
 
 func _game_release() -> void:
 	for tw in _stepped:
-		if tw != null and tw.is_valid():
+		# custom_step says false for a tween that has ended (it says so only once asked again after its last step): an ended
+		# one has nothing left to play, and play() on it prints an error
+		if tw != null and tw.is_valid() and tw.custom_step(0.0):
 			tw.play()
 	_stepped.clear()
 

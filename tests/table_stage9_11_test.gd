@@ -723,7 +723,7 @@ func test_stage10d2_cards() -> void:
 	tap("ledger_close")
 	for k in 24:   # 8 until Stage 11g; the card now grows to the page's top first
 		Rules.add_points(h.s, 0, -1)
-		h._turn_step("Test row %d" % k, -1, "A line to make the card long.")
+		h._turn_step("Test row %d" % k, -1, "A line to make the card long.", false, [["button", "", -1]])
 	h._refresh()
 	tap("ledger_open")
 	await process_frame

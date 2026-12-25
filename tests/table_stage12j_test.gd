@@ -374,7 +374,7 @@ func test_stage12j_ledger_card() -> void:
 			if crowded:
 				for st in [["Feast", 70, "Your die goes to the pot; you gain 70."], ["Bite", 40, "Player 2 loses 40; you gain 40."], ["Superiority", -30, "Player 4 was armed: you lose 30."]]:
 					Rules.add_points(h.s, 0, st[1])
-					h._turn_step(st[0], st[1], st[2])
+					h._turn_step(st[0], st[1], st[2], false, [["button", "", st[1]]])
 				h._refresh()
 				await process_frame
 			tap("ledger_open")   # table_at's page is taller than the test's window: taps by key here
