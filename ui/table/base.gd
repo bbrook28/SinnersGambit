@@ -1190,6 +1190,11 @@ const WIN_EDGE_PT := 2.0    # the winner's window's lit edge
 const WIN_COLS := ["SCORE", "BEST", "TOOK", "LOST", "FALLS"]
 const WIN_KEY := "The table shows each player’s best roll, points taken and lost, and falls into Purgatory."
 
+## #117 (Ben's card "Build it (Recommended)", 2026-12-25): where the win page's sums leave the winner's window shorter than
+## this (points: the folded Duo, the unfolded Duo sideways), it takes the height the page leaves empty (_win_grow), up to
+## WIN_ART_MOST; so do small and square iPad windows. The other screens' windows are 182 or taller already.
+const WIN_ART_SMALL := 160.0
+const WIN_ART_MOST := 300.0
 var win_window: Control   # the winner's lit window (the tests read it)
 var win_master: Control   # the Master on the Draw screen (the tests read it)
 

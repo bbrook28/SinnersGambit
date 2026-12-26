@@ -518,8 +518,9 @@ func _page_win() -> void:
 	# a player, the line under them (room for two lines), the two rows of buttons, the column's gaps
 	# 0.38.0c (audit row 20): and the key's line under the table
 	var fixed: float = 46.0 + PB_LINE * (2.0 if drawn else 1.0) + WIN_HEAD_PT + WIN_ROW_PT * n + PB_LINE + PB_LINE * 2.0 + 52.0 * 2.0 + 12.0 * (9.0 if drawn else 8.0)
-	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, 300.0) if not lay.side_short else lay.h - 14.0 - 46.0 - PB_LINE * 3.0 - 36.0
+	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, WIN_ART_MOST) if not lay.side_short else lay.h - 14.0 - 46.0 - PB_LINE * 3.0 - 36.0
 	var art_w: float = minf(art_h * WINDOW_RATIO, lw)
+	var grows: bool = not drawn and not lay.side_short and art_h < WIN_ART_SMALL
 	if drawn:
 		var top := _draw_master_row(lw, art_h)
 		vl.add_child(top)
@@ -534,6 +535,8 @@ func _page_win() -> void:
 		arch.set_meta("win_lit", true)
 		win_window = arch
 		vl.add_child(art)
+		if grows:
+			_win_grow(root, art, arch, lw)
 		_page_bg(root, Rect2((lay.w - art_w) / 2.0 if not lay.side_short else 16.0 + (lw - art_w) / 2.0, 6.0, art_w, art_w / WINDOW_RATIO))   # the candlelight, on the winner's window
 		var wkey := "%d:%d" % [w, s.turn_count]
 		if animate and win_seen != wkey:
@@ -577,7 +580,8 @@ func _page_win() -> void:
 		foot.text = "Practice done. Tips will help in your first real match."   # Stage 10e (s34)
 	foot.visible = foot.text != ""
 	v.add_child(foot)
-	_pb_spacer(v)
+	if not grows:
+		_pb_spacer(v)
 	if practice != null:
 		# Stage 10e (s34): Play a real match (the one gold control), Practice again and Main menu
 		buttons = _pb_button("practice_real", "Play a real match", end_practice.bind("setup"), "main")
@@ -600,6 +604,24 @@ func _page_win() -> void:
 	buttons = _pb_button("end_rematch", "Rematch", restart_match, "main")
 	v.add_child(buttons)
 	pt_on = false
+
+
+## #116: the winner's window takes the column's free height in place of the spacer over the buttons (the caller leaves it
+## out): its box expands and the window fills it, in its own shape, at most WIN_ART_MOST tall and most_w wide (points).
+## The column lays it out, so it follows the lines and names that are there. The candlelight goes with it.
+func _win_grow(root: Control, box: Control, arch: Control, most_w: float) -> void:
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size = arch.custom_minimum_size
+	arch.custom_minimum_size = Vector2.ZERO   # the box holds the least size; the window's own would keep it from shrinking
+	arch.set_meta("grows", true)
+	var fit := func():
+		if not is_instance_valid(arch) or not is_instance_valid(root):
+			return
+		var hh: float = minf(minf(box.size.y, WIN_ART_MOST * pt_k), most_w * pt_k / WINDOW_RATIO)
+		arch.size = Vector2(hh * WINDOW_RATIO, hh)
+		arch.position = (box.size - arch.size) / 2.0
+		_move_light(root, Rect2((arch.global_position - root.global_position) / pt_k, arch.size / pt_k))
+	box.sort_children.connect(fit)
 
 
 ## Stage 10d2 (Ben's card "Add it (Rec.)", after step 3; the mock build/main_screen/stage10c/mockups/<device>/win_t0300.png):
