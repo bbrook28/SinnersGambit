@@ -60,6 +60,170 @@ func _put_master(m: Control) -> void:
 	_put(table_node, m, _master_rect())
 
 
+## #119: is he up at full screen on this page (a fall, or a failed escape once its dice are down)?
+func purg_full() -> bool:
+	return master_rise != null and is_instance_valid(master_rise) and str(master_rise.get_meta("kind", "")) in ["fall", "fail"]
+
+
+## The whole screen, past the safe area, in the turn page's own pixels.
+func _whole_screen() -> Rect2:
+	return Rect2(-safe_l, -safe_t, size.x + safe_l + safe_r, size.y + safe_t + safe_b)
+
+
+## His rect over the whole screen (pixels): his picture PURG_FULL_* tall with its foot there, in the middle. Upright his
+## arms run past the sides (Ben, #110: known). word_top: PURGATORY's ink; he stands higher where it would cross his teeth
+## (the Duos, a narrow iPad window), so it always lies on his chin and collar, as in the clips Ben approved.
+func _full_rect(word_top: float) -> Rect2:
+	var scr := _whole_screen()
+	var part: Vector2 = PURG_FULL_UP if scr.size.y > scr.size.x else PURG_FULL_SIDE
+	var h: float = scr.size.y * part.x
+	var w: float = h * _MasterRise.BUST.get_width() / float(_MasterRise.BUST.get_height())
+	var top: float = minf(scr.position.y + scr.size.y * part.y - h, word_top - h * _MasterRise.TEETH)
+	return Rect2(scr.get_center().x - w / 2.0, top, w, h)
+
+
+func _set_master_rect(m: Control, r: Rect2) -> void:
+	m.custom_minimum_size = Vector2.ZERO
+	m.position = r.position
+	m.size = r.size
+
+
+## Puts him, his veil and PURGATORY on their own layer, over the board and the controls and under every card (tree order,
+## not z_index, which would put them over the cards and the Menu). at: PURGATORY's place on the table, points. A fall: he
+## is at full from the start (still unseen); a failed escape: he stays where he watched until _master_grow.
+func _purg_stage(at: Rect2) -> void:
+	var m := master_rise
+	var scr := _whole_screen()
+	var veil := ColorRect.new()
+	veil.color = Color(0.02, 0.01, 0.02, PURG_VEIL)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.set_meta("purg_veil", true)
+	veil.position = scr.position
+	veil.size = scr.size
+	purg_layer.add_child(veil)
+	var small := _master_rect()
+	small.position += (lay.table as Rect2).position
+	_put(purg_layer, m, small)
+	var word := Rect2((lay.table as Rect2).position + at.position, at.size)
+	# PURGATORY (Ben's card "Larger (Recommended)"): larger and in the middle while he is up, and back to its size and place
+	# on the table as he sinks. purg_word carries it; the jolt inside takes the hit's shake, the label its punch.
+	purg_word = Control.new()
+	purg_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var jolt := Control.new()
+	jolt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	purg_word.add_child(jolt)
+	purg_layer.add_child(purg_word)
+	_put(jolt, banner, word)
+	var ink: Array = _purg_cap_ink()
+	var fs := fpx(40.0)
+	var wide: float = _tight(cinzel_bold, fs, 0.2, 0.25).get_string_size("PURGATORY", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var k: float = clampf(PURG_BIG_SHARE * scr.size.x / wide, 1.0, maxf(1.0, PURG_BIG_PT * pt_k / fs))
+	var mid: float = (word.position.y + float(ink[0]) + float(ink[1]) / 2.0) * pt_k   # its capitals' middle
+	purg_word.set_meta("home", Vector2(word.get_center().x * pt_k, mid))
+	purg_word.set_meta("up", Vector2(scr.get_center().x, mid))
+	purg_word.set_meta("fs", fs)   # kept: fpx has the page's scale only while the page is laid out (pt_on)
+	purg_word.set_meta("big", roundf(fs * k) / fs)
+	purg_word.set_meta("size", word.size * pt_k)
+	purg_word.set_meta("ink", (float(ink[0]) + float(ink[1]) / 2.0) * pt_k)
+	# the dark band behind PURGATORY, in front of him: it fades at its top and foot, and comes in with the word
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.28, 0.72, 1.0])
+	g.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, PURG_BAND), Color(0, 0, 0, PURG_BAND), Color(0, 0, 0, 0)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2.ZERO
+	gt.fill_to = Vector2(0, 1)
+	var band := TextureRect.new()
+	band.texture = gt
+	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.show_behind_parent = true
+	band.set_meta("purg_band", true)
+	banner.add_child(band)
+	purg_word.set_meta("band", band)
+	m.veils = [veil, band]
+	m.set_meta("full", _full_rect(mid - float(ink[1]) / 2.0 * pt_k * float(purg_word.get_meta("big"))))
+	m.on_rise = _purg_at
+	_purg_at(m.rise)
+	m.grown = 1.0 if str(m.get_meta("kind", "")) == "fall" else 0.0
+	if m.grown == 1.0:
+		_set_master_rect(m, m.get_meta("full"))
+
+
+## PURGATORY at u: 1 larger and in the middle under him, 0 its size and place on the table; between them on the way, with
+## his rise. Its letters are set at the larger size and drawn smaller on the way, so they are never a stretched small
+## word; at 0 they are the table's own. Reduce Motion: it does not travel, it fades out there and in here.
+func _purg_at(u: float) -> void:
+	if purg_word == null or not is_instance_valid(purg_word) or banner == null or not is_instance_valid(banner):
+		return
+	purg_word.modulate.a = absf(2.0 * u - 1.0) if reduce_motion else 1.0
+	if reduce_motion:
+		u = 1.0 if u >= 0.5 else 0.0
+	var big: float = purg_word.get_meta("big")
+	var k: float = big if u > 0.0 else 1.0
+	var fs: int = roundi(int(purg_word.get_meta("fs")) * k)
+	if banner.get_theme_font_size("font_size") != fs or not purg_word.has_meta("laid"):
+		purg_word.set_meta("laid", true)
+		banner.add_theme_font_override("font", _tight(cinzel_bold, fs, 0.2, 0.25))
+		banner.add_theme_font_size_override("font_size", fs)
+		banner.custom_minimum_size = (purg_word.get_meta("size") as Vector2) * k
+		banner.size = banner.custom_minimum_size
+		banner.position = -Vector2(banner.size.x / 2.0, float(purg_word.get_meta("ink")) * k)   # its capitals' middle on purg_word
+		# the band: over the whole screen from wherever the word is, past the sides by the shake and the punch
+		var band: Control = purg_word.get_meta("band")
+		var half: float = _whole_screen().size.x * MOMENT_PUNCH_SCALE + 2.0 * SHAKE_PT * pt_k
+		band.size = Vector2(2.0 * half, PURG_BAND_PT * pt_k * k)
+		band.position = banner.size / 2.0 - band.size / 2.0
+	purg_word.position = (purg_word.get_meta("home") as Vector2).lerp(purg_word.get_meta("up"), u)
+	purg_word.scale = Vector2.ONE * lerpf(1.0, big, u) / k
+
+
+## A failed escape: the dice are down, so he grows from where he watched to the whole screen as his laugh starts, over
+## PURG_GROW_S. Reduce Motion (Ben's card "Keep fades, drop moves"): he fades out there and in at full.
+func _master_grow(m: Control, at: float) -> void:
+	var from := Rect2(m.position, m.size)
+	var to: Rect2 = m.get_meta("full")
+	var tw := m.create_tween()
+	moment_tweens.append(tw)
+	_skippable(tw)
+	tw.tween_interval(at)
+	if reduce_motion:
+		tw.tween_property(m, "fade", 0.0, PURG_GROW_S / 2.0)
+		tw.parallel().tween_property(m, "grown", 0.5, PURG_GROW_S / 2.0)
+		tw.tween_callback(_set_master_rect.bind(m, to))
+		tw.tween_property(m, "fade", 1.0, PURG_GROW_S / 2.0)
+		tw.parallel().tween_property(m, "grown", 1.0, PURG_GROW_S / 2.0)
+		return
+	tw.tween_callback(func(): _screen_smoke(m))
+	tw.tween_method(func(u: float):
+		m.grown = u
+		_set_master_rect(m, Rect2(from.position.lerp(to.position, u), from.size.lerp(to.size, u))), 0.0, 1.0, PURG_GROW_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## Smoke along the whole width of the screen: a bank behind him, never over his face (Ben's card "Smoke behind him
+## (Recommended)"), and a thinner one low before his foot. thin: over the escape, whose dice and points show through it.
+func _screen_smoke(m: Control, thin := false) -> void:
+	var scr := _whole_screen()
+	var here: bool = m.get_parent() == purg_layer
+	for k in 2:
+		var sm := Moments.Smoke.new()
+		sm.set_meta("purg_smoke", true)
+		if k == 0:
+			sm.set_meta("master_smoke", true)
+		sm.most = (0.34 if k == 0 else 0.26) * (0.6 if thin else 1.0)
+		var h: float = scr.size.y * (0.95 if k == 0 else 0.3)
+		sm.position = Vector2(scr.position.x - scr.size.x * 0.15, scr.end.y - h * 0.85)
+		sm.size = Vector2(scr.size.x * 1.3, h)
+		purg_layer.add_child(sm)
+		if here:
+			purg_layer.move_child(sm, m.get_index() + k)
+		var tw := sm.create_tween()
+		tw.tween_property(sm, "t", 1.0, MASTER_SMOKE_S)
+		tw.tween_callback(sm.queue_free)
+		if skipping:
+			tw.custom_step(100.0)
+
+
 func _master_node(kind: String) -> Control:
 	var m := _MasterRise.new()
 	m.set_meta("kind", kind)
@@ -135,6 +299,12 @@ func master_skip() -> bool:
 		if n != null and is_instance_valid(n):
 			n.self_modulate.a = 1.0
 	m.hides = []
+	for n in m.veils:
+		if n != null and is_instance_valid(n):
+			n.self_modulate.a = 0.0
+	m.veils = []
+	if purg_full():
+		_purg_at(0.0)
 	master_rise = null
 	m.get_parent().remove_child(m)
 	m.queue_free()   # the tweens bound to him stop with him
@@ -159,6 +329,10 @@ func _master_smoke_at(m: Control, at: float, embers: bool, puffs := true) -> voi
 	var go := func():
 		var n = mw.get_ref()
 		if gen != page_gen or n == null:
+			return
+		if str(n.get_meta("kind", "")) in ["fall", "fail"]:
+			if puffs:
+				_screen_smoke(n)   # #119: at full screen his smoke is as wide as the screen
 			return
 		var g: Rect2 = n.get_global_rect()
 		var side: float = g.size.x / 3.0
@@ -231,6 +405,11 @@ func _master_free(m: Control) -> void:
 	_skippable(tw2)
 	tw2.tween_interval(release)
 	_master_sink_on(tw2, m, false)   # Stage 11d3c: no wisp over the escape's FREE and the number
+	if not reduce_motion:
+		# #119: his smoke leaves across the whole screen, thin, under FREE (in the clip Ben approved)
+		_skippable(_after(release, func():
+			if gen == page_gen and is_instance_valid(m):
+				_screen_smoke(m, true)))
 	var held: Control = own_win.get_meta("held") if own_win != null and own_win.has_meta("held") else null
 	if held != null:
 		var twh := _skippable(held.create_tween())

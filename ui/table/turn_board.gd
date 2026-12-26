@@ -622,6 +622,9 @@ func _page_turn() -> void:
 	_board_bg(root)   # the background layer, first: under the board, the effects and the controls
 	fx_layer = _layer(root, "effects")
 	var ui := _layer(root, "controls")
+	purg_layer = _layer(root, "purgatory")   # #119: the Master at full screen, under every card
+	purg_lifted = null
+	purg_word = null
 	# Stage 12f: a card up (the target card, Hubris's, a band card) sits on its own layer over a blocker, so everything
 	# under it takes no tap but the Menu (_CardBlock)
 	card_layer = _layer(root, "cards")
@@ -729,7 +732,14 @@ func _page_turn() -> void:
 	if lay.side_short and felt_card != null:
 		token_row.visible = false   # #80: the card covers them; the armed one's gold rim showed beside it
 	if bottom != null:
-		_put(buttons, bottom, Rect2(lay.bottom.position - ctl.position, lay.bottom.size))
+		if purg_full() and not cpu_lock:
+			# Ben's card "Full screen, End turn on top (Recommended)": in front of him, "so nobody taps an invisible button"
+			_put(purg_layer, bottom, lay.bottom)
+			if holding:
+				bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE   # until the dice land a tap goes to the reveal's cover under it
+				purg_lifted = bottom
+		else:
+			_put(buttons, bottom, Rect2(lay.bottom.position - ctl.position, lay.bottom.size))
 	title.text = _hint_now(any)
 	if s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and ["hubris", "glance"].has(act_key()):
 		title.text = _armed_hint()
@@ -792,7 +802,7 @@ func _page_turn() -> void:
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
 		# the table, so a second tap on Roll lands on nothing
 		locked = []
-		for b in _buttons_in(buttons):
+		for b in _buttons_in(buttons) + ([purg_lifted] if purg_lifted != null else []):
 			if not b.disabled:
 				b.disabled = true
 				locked.append(b)
@@ -959,6 +969,9 @@ func _reveal_now(gen: int) -> void:
 		if is_instance_valid(b):
 			b.disabled = false
 	locked = []
+	if purg_lifted != null and is_instance_valid(purg_lifted):
+		purg_lifted.mouse_filter = Control.MOUSE_FILTER_STOP
+	purg_lifted = null
 	if reveal_block != null and is_instance_valid(reveal_block):
 		reveal_block.queue_free()
 	reveal_block = null

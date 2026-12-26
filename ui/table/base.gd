@@ -287,6 +287,17 @@ const HOWTO := [
 @export_subgroup("Master")
 @export var MASTER_LIGHT := 1.0      # his light (6b had 0.72; Ben's card "A bit brighter (Rec.)": 0.85; then "1.0 (Rec.)": PURGATORY 3.53 : 1 at its worst frame over him, his brightest 5% darker than PURGATORY's ink and the dice: build/main_screen/stage8b/light/)
 @export var MASTER_W := 0.92         # his width at most, a share of the felt's inner width
+## Purgatory across the whole screen (#119; Ben's cards "Full screen, End turn on top (Recommended)", #110, "Start it
+## (Recommended)", #118; the figures are the approved clips', #109): his picture's height and its foot as shares of the
+## screen's height, upright and sideways. Where PURGATORY would cross his teeth he stands higher (_full_rect).
+@export var PURG_FULL_UP := Vector2(0.82, 1.0)
+@export var PURG_FULL_SIDE := Vector2(1.06, 0.95)
+@export var PURG_VEIL := 0.72        # the dark over the table behind him
+@export var PURG_BAND := 0.8         # the dark band behind PURGATORY, in front of him, at its middle
+@export var PURG_BAND_PT := 68.0     # ... and its height
+@export var PURG_BIG_SHARE := 0.66   # Ben's card "Larger (Recommended)": PURGATORY's width while he is up, a share of the screen's (never smaller than on the table)
+@export var PURG_BIG_PT := 72.0      # ... and its letters at most (40 on the table)
+@export var PURG_GROW_S := 0.45      # a failed escape: from where he watched to the whole screen, as his laugh starts
 @export var MASTER_GAP_PT := 6.0     # clear of the pot's dish above and the dice below
 @export var MASTER_RISE_S := 0.78    # (0.52 until 2026-12-23; Ben's card "As in the 1.5 clip (Recommended)": his moves 1.5 times as long, his fade 1 s) he comes up out of the dark as the window takes his look (0.4 until Stage 9: Ben's card after 8b, "About 1.3x (Rec.)", scaled the four timings)
 @export var MASTER_ENTER_SCALE := 0.94   # ... from this share of his size, up to his size (toward the viewer)
@@ -606,6 +617,9 @@ var arrivals: Array = []        # round 4: dice taken this turn that the taker r
 var returned := ""              # the pass page's line when a lent die went back at the end of the turn
 var take_btn: Button
 var final_seen := ""            # the final round's leader and score last written in the match log
+var purg_layer: Control         # #119: the Master over the whole screen with his veil, PURGATORY and End turn: over the board and the controls, under every card
+var purg_word: Control          # #119: what carries PURGATORY from its larger place under him to its place on the table (_purg_at)
+var purg_lifted: Control        # End turn while it is on that layer and the dice still land (it takes no tap until _reveal_now), or null
 var moment_layer: Control       # Stage 11d3: the turn page's moments, over the board and the controls
 var awaken_seen := -1           # Stage 11d3: the turn whose awakening has started
 var awaken_state := ""          # ... "play" (its sequence), "card" (its card up), "leaving" (the card fading out), "done"

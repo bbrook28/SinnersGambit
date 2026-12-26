@@ -878,17 +878,68 @@ class _MasterRise extends Control:
 	const SCROLL := Rect2(800, 372, 124, 120)
 	const SKULL := preload("res://assets/art/master/purgatory/skull.png")
 	const JAW := preload("res://assets/art/master/purgatory/jaw.png")
+	const TEETH := 0.45   # the foot of his upper teeth, a share of BUST's height (skull.png's teeth end there; a new cut means measuring again)
 	# in the bust's pixels (tools/master_cut.py prints them; keep in step)
 	const SKULL_AT := Vector2(377, 132)
 	const JAW_AT := Vector2(376, 250)
 	const NECK := Vector2(438, 300)
 	const HINGE := Vector2(487, 256)
+	## The hood and the roses turn with the skull (#119, Ben's card "Hood moves too (Recommended)"): bust.png is drawn on a
+	## grid whose corners carry their share of the skull's turn about NECK (hood_share) as custom data, never in their color:
+	## COLOR arrives with his light and fade in it, and must leave as it came. The figures are places on bust.png (tools/master_cut.py); a new cut means measuring again.
+	const HOOD_CELL := 10            # the grid's step, in the bust's pixels
+	const HOOD_LEFT := Vector2(230, 390)    # left of NECK: all of the turn above the first height, none under the second (the shoulder)
+	const HOOD_RIGHT := Vector2(200, 262)   # right of it: the violin starts there
+	const HOOD_SIDES := Vector2(390, 500)   # from the left side's heights to the right side's
+	const BOW := [Vector2(655, 165), Vector2(555, 310)]   # the bow stick's upper edge
+	const BOW_CLEAR := Vector2(8, 40)       # how far from it: none of the turn, all of it
 	const FOOT_SHADER := "shader_type canvas_item;
 uniform float from = 0.78;
+uniform float turn = 0.0;
+uniform vec2 neck = vec2(0.0);
+void vertex() {
+	float a = turn * CUSTOM0.r;
+	vec2 d = VERTEX - neck;
+	VERTEX = neck + vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a));
+}
 void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 "
+	static var _grid: ArrayMesh
+	## How much of the skull's turn the picture takes at p (bust.png's pixels), 0 to 1.
+	static func hood_share(p: Vector2) -> float:
+		var side: Vector2 = HOOD_LEFT.lerp(HOOD_RIGHT, smoothstep(HOOD_SIDES.x, HOOD_SIDES.y, p.x))
+		var along: Vector2 = (BOW[1] - BOW[0]).normalized()
+		var off: float = along.cross(p - BOW[0])   # over 0: on his side of the bow
+		return (1.0 - smoothstep(side.x, side.y, p.y)) * smoothstep(BOW_CLEAR.x, BOW_CLEAR.y, off)
+	## Where p goes at this laugh, the skull's turn being deg at its height (as the shader has it; the tests read it).
+	static func hood_bend(p: Vector2, at_laugh: float, deg: float) -> Vector2:
+		return NECK + (p - NECK).rotated(deg_to_rad(-deg * at_laugh) * hood_share(p))
+	static func grid() -> ArrayMesh:
+		if _grid == null:
+			var W := Vector2(BUST.get_width(), BUST.get_height())
+			var nx := int(ceil(W.x / HOOD_CELL))
+			var ny := int(ceil(W.y / HOOD_CELL))
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
+			for j in ny + 1:
+				for i in nx + 1:
+					var p := Vector2(minf(i * HOOD_CELL, W.x), minf(j * HOOD_CELL, W.y))
+					st.set_custom(0, Color(hood_share(p), 0.0, 0.0))
+					st.set_uv(p / W)
+					st.add_vertex(Vector3(p.x - W.x / 2.0, p.y - W.y, 0.0))   # the bust's origin: the middle of its foot
+			for j in ny:
+				for i in nx:
+					var a: int = j * (nx + 1) + i
+					for n in [a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1]:
+						st.add_index(n)
+			_grid = st.commit()
+		return _grid
+	## The hood's turn now, degrees.
+	func hood_deg() -> float:
+		return rad_to_deg(float((bust.material as ShaderMaterial).get_shader_parameter("turn")))
 	var fig := Node2D.new()
-	var bust := Sprite2D.new()
+	var bust := MeshInstance2D.new()
 	var skull := Sprite2D.new()
 	var jaw := Sprite2D.new()
 	# his eye sockets in the skull piece's pixels (centers and half sizes, read from skull.png on a 10 px grid,
@@ -933,19 +984,28 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 	## self_modulate's alpha is 1 - rise, so they go as he rises and come back as he sinks. self_modulate, not modulate:
 	## the page's reveal fades the same labels in by their modulate (_refresh), and the two multiply.
 	var hides: Array = []
+	## #119: what comes and goes with him when he fills the screen (his veil, the band behind PURGATORY): their
+	## self_modulate's alpha is his rise times grown (0 while he still stands small on the felt, 1 at full).
+	var veils: Array = []
+	var on_rise := Callable()   # #119: called with his rise at every pose (PURGATORY goes back to its place as he sinks)
+	var grown := 1.0:
+		set(v):
+			grown = v
+			_apply()
 	func pose() -> void:
 		_apply()
 	func _init() -> void:
-		clip_contents = true
+		clip_contents = false   # #119: his laugh lifts him past his rect by a few pixels; cropped, his top leaf was cut flat
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		var W := Vector2(BUST.get_width(), BUST.get_height())
 		bust.texture = BUST
-		bust.centered = false
-		bust.offset = -Vector2(W.x / 2.0, W.y)   # the bust's origin: the middle of its foot
+		bust.mesh = grid()
 		var mat := ShaderMaterial.new()
 		mat.shader = Shader.new()
 		mat.shader.code = FOOT_SHADER
+		mat.set_shader_parameter("neck", NECK - Vector2(W.x / 2.0, W.y))
+		mat.set_shader_parameter("turn", 0.0)
 		bust.material = mat
 		skull.texture = SKULL
 		skull.centered = false
@@ -1017,6 +1077,7 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 		fig.scale = Vector2(k, k) * sq * lerpf(1.0 - back, 1.0, rise)
 		bust.position = Vector2(0.0, -laugh * heave_px * pt / k)
 		skull.rotation = deg_to_rad(-head_deg * laugh)
+		(bust.material as ShaderMaterial).set_shader_parameter("turn", skull.rotation)
 		jaw.position = HINGE - NECK + Vector2(0.0, jaw_drop * laugh)
 		jaw.rotation = deg_to_rad(jaw_deg * laugh)
 		for e in eyes:
@@ -1028,3 +1089,8 @@ void fragment() { COLOR.a *= 1.0 - smoothstep(from, 1.0, UV.y); }
 		for n in hides:
 			if n != null and is_instance_valid(n):
 				n.self_modulate.a = 1.0 - rise
+		for n in veils:
+			if n != null and is_instance_valid(n):
+				n.self_modulate.a = rise * grown
+		if on_rise.is_valid():
+			on_rise.call(rise)

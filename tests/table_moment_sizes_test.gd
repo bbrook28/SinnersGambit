@@ -27,6 +27,41 @@ func _at(dev: String, faces: Array) -> void:
 	await screen(faces, 1, false, ["wrath", "pride", "gluttony", "envy"], int(round(d.h / k)), int(round(d.w / k)))
 
 
+## The Master's smoke across the whole screen (#119, Ben's cards "Whole screen (Recommended)", "The number is hazy for
+## about a fifth of a second", and "Smoke, as in the clip (Recommended)", 2026-12-26; before that it stayed under the
+## number). Steps until he has gone and his smoke with him, or until the word shows: frames with smoke, wide (each past
+## both sides of the screen), behind (under PURGATORY), hazy (seconds with smoke while the number shows, the longest
+## run), at_word (smoke still there as the word starts).
+const HAZE_S := 0.4   # 0.38 measured on all 22 screens after a fall, to the last trace of the last wisp
+
+func _smoke_seen(word := "") -> Dictionary:
+	var out := {"frames": 0, "wide": true, "behind": true, "hazy": 0.0, "at_word": false}
+	var run_s := 0.0
+	var scr := Rect2(h.global_position - Vector2(h.safe_l, h.safe_t), h.size + Vector2(h.safe_l + h.safe_r, h.safe_t + h.safe_b))
+	for f in 420:
+		await _game_step(1.0 / 60.0)
+		var all: Array = h.purg_layer.get_children().filter(func(c): return c.has_meta("purg_smoke") and not c.is_queued_for_deletion())
+		if word != "" and h.moment_layer != null and is_instance_valid(h.moment_layer) and not h.moment_layer.get_children().filter(func(l): return l is Label and l.text == word and l.modulate.a > 0.01).is_empty():
+			out.at_word = not all.is_empty()
+			break
+		if word == "" and f > 60 and all.is_empty() and (h.master_rise == null or not is_instance_valid(h.master_rise)):
+			break
+		if all.is_empty():
+			run_s = 0.0
+			continue
+		out.frames += 1
+		var num: Label = h.score_label
+		var over := false
+		for c in all:
+			var r: Rect2 = c.get_global_rect()
+			out.wide = out.wide and r.position.x <= scr.position.x and r.end.x >= scr.end.x
+			out.behind = out.behind and (h.banner == null or not is_instance_valid(h.banner) or h.banner.get_parent() != h.purg_layer or c.get_index() < h.banner.get_index())
+			over = over or r.intersects(num.get_global_rect())
+		run_s = run_s + 1.0 / 60.0 if over and num.is_visible_in_tree() and num.text != "" and num.modulate.a * num.self_modulate.a > 0.5 else 0.0
+		out.hazy = maxf(out.hazy, run_s)
+	return out
+
+
 ## Round 2 at every test device (Ben's card "Looks right (Recommended)": "Keep the line centered, on every screen size."):
 ## the awakening's large window is AWAKEN_BIG_MIN times its own or more and on the screen, the line after FREE ATTACKS and FINAL ROUND is in
 ## the middle of its box, and the smoke in a fall stays under the big number once that is back.
@@ -81,18 +116,9 @@ func test_round2_sizes() -> void:
 		h._refresh()
 		tap("ready")
 		tap("roll")
-		var over: Array = []
-		var seen := 0
-		for f in 300:
-			await _game_step(1.0 / 60.0)
-			if f > 10 and (h.master_rise == null or not is_instance_valid(h.master_rise)):
-				break
-			for sm in h.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("wisps")):
-				seen += 1
-				var num: Label = h.score_label
-				if num.modulate.a * num.self_modulate.a > 0.5 and sm.get_global_rect().intersects(num.get_global_rect()):
-					over.append("%d: %s on %s" % [f, str(sm.get_global_rect()), str(num.get_global_rect())])
-		check("r2 %s: the Master's smoke (%d frames) never lies over the big number while that shows (%d: %s)" % [dev, seen, over.size(), str(over.slice(0, 1))], seen > 0 and over.is_empty())
+		var sm: Dictionary = await _smoke_seen()
+		check("r2 %s: the Master's smoke after a fall spans the screen (%d frames), behind PURGATORY, and clears the big number %.2f s after it is back" % [dev, sm.frames, sm.hazy],
+			sm.frames > 0 and sm.wide and sm.behind and sm.hazy <= HAZE_S)
 		_game_release()
 		await _at(dev, [5, 2, 6])
 		h.s.seats[0].purgatory = true
@@ -103,6 +129,9 @@ func test_round2_sizes() -> void:
 		h._refresh()
 		tap("ready")
 		tap("roll")
+		sm = await _smoke_seen("FREE")
+		check("r2 %s: the smoke of an escape spans the screen (%d frames), clears the big number %.2f s after it is back, and is gone at FREE" % [dev, sm.frames, sm.hazy],
+			sm.frames > 0 and sm.wide and sm.hazy <= HAZE_S and not sm.at_word)
 		var free: Array = await _title_up("FREE")
 		_words_fit(dev, free, [40.0])
 		var dice: float = h.tray.get_children().filter(func(c): return c is Control and c.has_meta("face")).map(func(c): return c.get_global_rect().position.y).min()

@@ -1982,6 +1982,7 @@ func _purgatory_sequence(after := 0.0) -> void:
 			# he was watching: he laughs as the last die lands (PURGATORY comes in over him as before)
 			seen_escape = s.turn_count
 			_master_laugh(master_rise, maxf(0.0, reveal_at))
+			_master_grow(master_rise, maxf(0.0, reveal_at))   # #119: the dice are down, so he takes the whole screen
 	if banner != null:
 		banner.modulate.a = 0.0
 		var bn: Label = banner
@@ -2000,7 +2001,9 @@ func _purgatory_sequence(after := 0.0) -> void:
 			return
 		_dice_fx("bust", BUST_BUZZ_MS, 0.03, BUST_DB)
 		if not reduce_motion and tbl.get_ref() != null:
-			_shake(tbl.get_ref())))
+			_shake(tbl.get_ref())
+			if purg_full() and purg_word != null and is_instance_valid(purg_word):
+				_shake(purg_word.get_child(0))))   # #119: it is off the table while he fills the screen, and shakes with it as before
 
 
 ## How far the hint's words are in (0 to 1); its wooden bar stays.

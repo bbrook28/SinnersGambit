@@ -1030,9 +1030,14 @@ func test_stage8i() -> void:
 
 
 ## #77: is the Master over the score bar and its words, and under PURGATORY where it is up?
+## #119: on a fall and a failed escape he fills the screen on his own layer, over the board, with PURGATORY over him
+## (tests/purgatory_full_test.gd looks at the rest).
 func _master_over_bar(m: Control) -> bool:
+	if h.purg_full():
+		return m.get_parent() == h.purg_layer and h.banner != null and h.purg_layer.is_ancestor_of(h.banner) and m.get_index() < (h.purg_word if h.purg_layer.is_ancestor_of(h.banner) else h.banner).get_index() \
+			and h.purg_layer.is_greater_than(h.score_bar)
 	return m.get_parent() == h.table_node and h.score_bar.get_parent() == h.table_node and m.get_index() > h.score_bar.get_index() \
-		and (h.banner == null or (h.banner.get_parent() == h.table_node and m.get_index() < h.banner.get_index()))
+		and (h.banner == null or (h.banner.get_parent() == h.table_node and m.get_index() < (h.purg_word if h.purg_layer.is_ancestor_of(h.banner) else h.banner).get_index()))
 
 
 ## #77: a label of the score bar ("DICE LEFT", "THIS TURN" or "TOTAL").
@@ -1060,11 +1065,13 @@ func test_stage8b() -> void:
 	var bar: Rect2 = h.lay.t_bar
 	# #116: his width is a share of the felt less ROOM_PT each side (it was the dice row's, now wider): he keeps his size
 	var his_most: float = (h.lay.table.size.x - 2.0 * (h.RIM_PT + h.ROOM_PT + 2.0 / h.pt_k)) * h.MASTER_W
-	var drawn: Rect2 = Rect2(m.get_global_rect().position / h.pt_k - h.table_node.get_global_rect().position / h.pt_k, m.size / h.pt_k)
-	check("8b his rect (%s pt): standing %.1f pt above the dice’s row, his top at or under the bar’s top (%.1f, bar %.1f), centered on the felt (%.2f), at most MASTER_W of it (%.0f of %.0f), drawn where it says (%s)" % [str(r), h.lay.t_dice.position.y - r.end.y, r.position.y, bar.position.y, r.get_center().x - h.lay.t_dice.get_center().x, r.size.x, h.lay.t_dice.size.x, str(drawn)],
+	# #119: that is where he watches the escape roll; on the fall he is drawn over the whole screen
+	var full: Rect2 = m.get_meta("full")
+	var drawn: Rect2 = Rect2(m.position, m.size)
+	check("8b his rect (%s pt): standing %.1f pt above the dice’s row, his top at or under the bar’s top (%.1f, bar %.1f), centered on the felt (%.2f), at most MASTER_W of it (%.0f of %.0f), on the fall drawn over the whole screen (%s)" % [str(r), h.lay.t_dice.position.y - r.end.y, r.position.y, bar.position.y, r.get_center().x - h.lay.t_dice.get_center().x, r.size.x, h.lay.t_dice.size.x, str(drawn)],
 		absf(h.lay.t_dice.position.y - r.end.y - gap) < 0.01 and r.position.y >= bar.position.y - 0.01
 		and (absf(r.position.y - bar.position.y) < 0.01 or absf(r.size.x - his_most) < 0.01) and absf(r.get_center().x - h.lay.t_dice.get_center().x) < 0.01
-		and r.size.x <= his_most + 0.01 and drawn.position.distance_to(r.position) < 0.5)
+		and r.size.x <= his_most + 0.01 and drawn.position.distance_to(full.position) < 0.5 and drawn.size.is_equal_approx(full.size))
 	var held: Control = h.own_win.get_meta("held") if h.own_win.has_meta("held") else null
 	var smp := await _sample_master(m, h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.3 + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)
 	var pos_same := true

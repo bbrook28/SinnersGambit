@@ -521,7 +521,10 @@ func _table_v2(i: int) -> Control:
 		var br: Rect2 = lay.t_band
 		var cap_ink: Array = _purg_cap_ink()
 		br.position.y = (lay.t_mid as Rect2).get_center().y - float(cap_ink[1]) / 2.0 - float(cap_ink[0])
-		_put(t, banner, br)
+		if purg_full():
+			_purg_stage(br)   # #119: he, his veil and PURGATORY over the whole screen
+		else:
+			_put(t, banner, br)
 	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
 	var faces: Array = []
 	var empty := 0

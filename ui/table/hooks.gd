@@ -412,3 +412,13 @@ func _held_alpha(i: int) -> float:
 	return 0.0
 
 
+func purg_full() -> bool:
+	push_error("ui/table/hooks.gd: purg_full() is a placeholder; ui/table/master.gd must override it (called from turn_dice)")
+	assert(false, "ui/table/hooks.gd: purg_full() is a placeholder; ui/table/master.gd must override it (called from turn_dice)")
+	return false
+
+
+@warning_ignore("unused_parameter")
+func _master_grow(m: Control, at: float) -> void:
+	push_error("ui/table/hooks.gd: _master_grow() is a placeholder; ui/table/master.gd must override it (called from turn_dice)")
+	assert(false, "ui/table/hooks.gd: _master_grow() is a placeholder; ui/table/master.gd must override it (called from turn_dice)")
