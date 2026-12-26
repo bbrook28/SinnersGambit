@@ -435,6 +435,7 @@ func _pass_news(lines: Array) -> Control:
 	var head := _cinzel_label("SINCE YOUR LAST TURN", 13, Kit.ink("label"), true)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
+	v.add_child(_pb_gap(PASS_HEAD))
 	for e in lines:
 		var d: Dictionary = e if e is Dictionary else {"by": -1, "you": str(e), "they": str(e), "change": ""}
 		var row := HBoxContainer.new()
@@ -477,7 +478,7 @@ func _pass_news(lines: Array) -> Control:
 func _pass_news_h(lines: Array) -> float:
 	if lines.is_empty():
 		return 0.0
-	return 16.0 + 16.0 + 2.0 + (PASS_ROW + 2.0) * lines.size()
+	return 16.0 + 16.0 + 2.0 + PASS_HEAD + 2.0 + (PASS_ROW + 2.0) * lines.size()
 
 
 ## Puts the Menu in its slot; where its words need more (#80: a small iPad window, drawn under 1:1) it is wider to the
@@ -1698,7 +1699,7 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 		pc.set_meta("ability_panel", str(ab[0]))
 		v.add_child(pc)
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", px(6))
+		col.add_theme_constant_override("separation", px(PAGE_TITLE))
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pc.add_child(col)
 		var row := HBoxContainer.new()
@@ -1723,7 +1724,7 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 		names.append(nm)
 		texts.append(tl)
 		var name_h: float = _text_h(_cinzel_label(str(ab[0]).to_upper(), 16.0, GOLD, true), cw - 24.0 - _cinzel_w(badge, 13) / pt_k - 8.0)
-		need += 8.0 + 10.0 + maxf(name_h, 18.0) + 6.0 + _text_h(_pb_text(str(ab[2])), cw - 24.0) + 10.0
+		need += 8.0 + 10.0 + maxf(name_h, 18.0) + PAGE_TITLE + _text_h(_pb_text(str(ab[2])), cw - 24.0) + 10.0
 		all.append(ab[0])
 		all.append(badge)
 		all.append(ab[2])

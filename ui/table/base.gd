@@ -1180,6 +1180,9 @@ const PASS_EDGE := 4.0         # the portrait's gold edge stands this far outsid
 const PASS_ART_MAX_H := 300.0  # the portrait's tallest
 
 
+const PAGE_LINES := 8.0   # #117 (Ben's card "Pages outside the match (Recommended)"): between a match log entry's lines, about 12 from letters to letters (2 before)
+const PAGE_TITLE := 12.0   # ... an ability's name to its words on a Sin card and the pick page's rules sheet (6 before)
+const PASS_HEAD := 4.0   # ... and the gap under SINCE YOUR LAST TURN: 6 more in all, with the 2 the column puts around it
 const PASS_ROW := 26.0   # a "since your last turn" row on the pass page, points (Garamond 16 since Stage 12j)
 
 

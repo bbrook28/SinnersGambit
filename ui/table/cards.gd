@@ -1435,7 +1435,7 @@ func _log_entry(head: String, move: String, change: String, line: String, iw: fl
 	Kit.panel(pc, "inset_wood", Vector2(10.0, 8.0) * pt_k, Color(Kit.MUTED, 0.6), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 	pc.set_meta("line", line)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", px(2))
+	v.add_theme_constant_override("separation", px(PAGE_LINES))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(v)
 	var h := _cinzel_label(head, 13.0, Kit.ink("label"), true)
@@ -1537,10 +1537,10 @@ func _fill_settings() -> void:
 			_settings_hair(sheet, px0, cy, inner)
 		var name := _garamond_label(r[1], 17, BONE)
 		name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_put(sheet, name, Rect2(px0, cy + 6.0, inner - 100.0, 26.0))
+		_put(sheet, name, Rect2(px0, cy + 4.0, inner - 100.0, 26.0))
 		var sub := _garamond_label(r[2], 16, MUTED)
 		sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_put(sheet, sub, Rect2(px0, cy + 34.0, inner - 100.0, 24.0))
+		_put(sheet, sub, Rect2(px0, cy + 37.0, inner - 100.0, 24.0))
 		var b := _pb_button(r[0], r[3], r[4], r[6], SETTINGS_CTRL_H)
 		b.disabled = r[7]
 		b.set_meta("row", r[1])
