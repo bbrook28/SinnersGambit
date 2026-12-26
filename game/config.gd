@@ -23,6 +23,7 @@ const DEFAULTS := {
 	"strike_cost": 50,        # Vengeful Strike
 	"strike_loss": 50,
 	"strike_rounds": 2,
+	"strike_lend": 40,        # Ben's card "40% of the time (Recommended)", 2026-12-25: how often in 100 a computer player struck with 150 points or more and a die to spare lends the die (never until then; game/cpu.gd strike_open)
 	"tribute_part": 6,        # Tribute (Ben's card "A fifth of others' ability gains (Rec.)", 2026-12-10; it replaced The Vig in Stage 11d1): Greed gains the points another player gains from an ability divided by this, rounded down to the nearest 10 (Ben's card "Both (Rec.)", Stage 11d1c; it was to the nearest 10), from nowhere. A sixth since Ben's card "Build the recommended row (Rec.)", Stage 11d2 (a fifth before; Rules.part_word names it on screen)
 	"deal_cost": 30,          # Ben, 2026-11-29, after the 0.30.0 playtests: 30 (Greed won both matches; 6 Deals, Greed +190, the others -250). In 0.29.0: 10 (it was 50 from 0.26.0, 70 from 2026-11-25; the audit: the target hands over a die for one round, worth about 25). Cut a Deal (Ben, 2026-11-25: a starting value under test; the card says 50)
 	"deal_pay": 50,

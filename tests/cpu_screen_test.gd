@@ -357,16 +357,21 @@ func test_person_locked() -> void:
 
 
 ## A person's Strike on a CPU: the CPU answers at once (game/cpu.gd's choice), no choice card.
+## On 400 points with a die to spare it lends the die 40 times in 100 (cfg.strike_lend), else it loses the points.
 func test_person_strikes_cpu() -> void:
-	await _cpu_table(["wrath", "pride", "gluttony", "envy"], [300, 400, 200, 100], 0, [4, 4, 1])
-	tap("roll")
-	if can_tap("settle"):
-		tap("settle")
-	var want: String = Cpu.choice(h.s, 1, "strike", Cpu.bot())
-	h._on_ability("strike", 0)
-	h._on_target(1)
-	check("Person’s Strike on a CPU: answered at once (%s, as game/cpu.gd chooses: %s), no choice card (%s)" % [str(h.log.entries[-1].get("text", "")), want, str(h.person_choosing())],
-		h.act.is_empty() and not h.person_choosing() and str(h.log.entries[-1].get("text", "")).contains("lose" if want == "points" else "lent"))
+	for pair in [[0.39, "die"], [0.41, "points"]]:
+		await _cpu_table(["wrath", "pride", "gluttony", "envy"], [300, 400, 200, 100], 0, [4, 4, 1])
+		h.s.seats[1].dice = 4
+		tap("roll")
+		if can_tap("settle"):
+			tap("settle")
+		h.s.rng = Faces.new([], [pair[0]])
+		h._on_ability("strike", 0)
+		h._on_target(1)
+		var line := str(h.log.entries[-1].get("text", ""))
+		check("Person’s Strike on a CPU, a draw of %.2f: it gives the %s at once (%s; points %d, loans %d), no choice card (%s)" % [pair[0], pair[1], line, h.s.seats[1].points, h.s.loans.size(), str(h.person_choosing())],
+			h.act.is_empty() and not h.person_choosing() and h.s.loans.size() == (1 if pair[1] == "die" else 0)
+			and h.s.seats[1].points == (400 if pair[1] == "die" else 400 - int(h.s.cfg.strike_loss)))
 
 
 ## A person's Wrath (Player 4) on a CPU's turn: the CPU (Pride, Player 1) rolls a 6, the only 5 or 6 open to Wrath, so

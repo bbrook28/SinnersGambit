@@ -19,8 +19,13 @@ const TALL := 2341    # the default screen: 1080 wide at the 393 x 852 iPhone's 
 
 class Faces:
 	var queue: Array = []
-	func _init(f: Array) -> void:
+	var fracs: Array = []
+	func _init(f: Array, r := []) -> void:
 		queue = f.duplicate()
+		fracs = r.duplicate()
+	## A chance drawn (game/cpu.gd choice): the script's, then 0.99, so a computer player struck on 150 or more gives its points.
+	func randf() -> float:
+		return 0.99 if fracs.is_empty() else fracs.pop_front()
 	func randi_range(_a: int, _b: int) -> int:
 		return 4 if queue.is_empty() else queue.pop_front()   # past the script every die shows 4
 

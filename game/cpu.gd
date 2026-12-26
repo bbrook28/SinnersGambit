@@ -20,7 +20,7 @@
 ## - A target of Vengeful Strike or Cut a Deal answers with choice(s, t, key, b).
 ## - The attack cap (Stage 13b): a CPU aims no attack at a player a CPU's attack already hit this round (capped, targets;
 ##   the hits are s.cpu_hits, noted by Rules.use for seats with Seat.cpu set).
-## Randomness: only choice() draws, one s.rng.randf() when a Deal's target could pay or lend (as Ben's players chose: pay
+## Randomness: only choice() draws, one s.rng.randf() when a Strike's target answers either way (strike_open) or a Deal's target could pay or lend (as Ben's players chose: pay
 ## 3 times in 5). The rules' own dice draw from s.rng as always.
 ##
 ## The bot fixes on, as in every sim since Stage 10b3 and Stage 11d1b (the sim's switches for them, fixsets= and r27=,
@@ -234,8 +234,9 @@ static func spark_out_of_turn(s, b: Dictionary) -> void:
 # ---- a target's answer
 
 ## What a target of Vengeful Strike or Cut a Deal chooses: "points" or "die". A Deal's target that can pay and lend pays
-## LOG_PAY of the time (one s.rng.randf()); else it pays if it can. A Strike's target (and a Deal's with tchoice "bot")
-## loses the points with 150 or more or no die to spare, else lends a die.
+## LOG_PAY of the time (one s.rng.randf()); else it pays if it can. A Strike's target with 150 points or more and a die
+## to spare (strike_open) lends the die cfg.strike_lend times in 100 (one s.rng.randf()). Else a Strike's target (and a
+## Deal's with tchoice "bot") loses the points with 150 or more or no die to spare, else lends a die.
 static func choice(s, t: int, key: String, b: Dictionary) -> String:
 	var tp = s.seats[t]
 	if key == "deal":
@@ -248,10 +249,17 @@ static func choice(s, t: int, key: String, b: Dictionary) -> String:
 			return "points" if pays else "die"
 	if key == "strike":
 		b.prep.call(s, "strike", s.turn, t)
+		if strike_open(s, t):
+			return "die" if s.rng.randf() * 100.0 < float(s.cfg.strike_lend) else "points"
 	var cost: int = int(s.cfg.strike_loss) if key == "strike" else int(s.cfg.deal_pay)
 	if tp.points >= 150 or not Rules.spare(s, t):
 		return "points" if tp.points >= cost or key == "strike" else "die"
 	return "die"
+
+
+## A Strike's target that answers either way (choice): 150 points or more and a die to spare.
+static func strike_open(s, t: int) -> bool:
+	return s.seats[t].points >= 150 and Rules.spare(s, t)
 
 
 # ---- the turn's ability
@@ -303,15 +311,18 @@ static func weigh_turn(s, me: int, b: Dictionary) -> void:
 					if j < 0:
 						continue
 					a["index"] = j
-				else:
+				elif not strike_open(s, t):
 					ch = _choose(s, t, key, b)
 					a["choice"] = ch
-				var v := value(s, me, t, key, b, ch)
+				# a target that answers either way is weighed at its mix; it answers only when the Strike is made (the sim's too)
+				var v := strike_mix(s, me, t, b) if key == "strike" and ch == "" else value(s, me, t, key, b, ch)
 				if v > bv and Rules.block(s, key, a) == "":
 					bk = key
 					bv = v
 					ba = a
 		if bk != "":
+			if bk == "strike" and not ba.has("choice"):
+				ba["choice"] = _choose(s, int(ba.target), "strike", b)
 			b.use.call(s, bk, ba)
 		return
 	if p.sin == "lust":
@@ -400,6 +411,12 @@ static func value(s, me: int, t: int, key: String, b: Dictionary, ch := "") -> f
 	if tp.sin == "pride" and tp.armed:
 		v -= int(cfg.superiority_loss)
 	return v
+
+
+## What a Strike on t is worth to me when it answers either way (strike_open): the die strike_lend times in 100.
+static func strike_mix(s, me: int, t: int, b: Dictionary) -> float:
+	var q: float = float(s.cfg.strike_lend) / 100.0
+	return q * value(s, me, t, "strike", b, "die") + (1.0 - q) * value(s, me, t, "strike", b, "points")
 
 
 ## What a Cut a Deal on t is worth to me with the targets choosing as in Ben's logs (pay LOG_PAY of the time when they

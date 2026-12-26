@@ -52,6 +52,8 @@ func _init() -> void:
 	test_buy()
 	test_spark_out_of_turn()
 	test_answers()
+	test_strike_draws_once()
+	test_strike_asks_once()
 	test_cap()
 	test_cap_two()
 	test_cap_old_save()
@@ -377,7 +379,15 @@ func test_answers() -> void:
 	var s = table(["wrath", "lust", "envy", "greed"], [300, 200, 100, 100], Rules.GAMBIT)
 	s.seats[2].dice = 4
 	s.seats[3].dice = int(s.cfg.min_dice)
-	check("Strike answer: 200 points, loses the points", Cpu.choice(s, 1, "strike", b) == "points")
+	# Ben's card "40% of the time (Recommended)" (2026-12-25): 150 points or more and a die to spare, a die 40 times in 100
+	s.seats[1].dice = 4
+	s.rng = Faces.new([], [0.39, 0.41])
+	var lent: String = Cpu.choice(s, 1, "strike", b)
+	var lost: String = Cpu.choice(s, 1, "strike", b)
+	check("Strike answer: 200 points and a die to spare: a die on a draw of 0.39, the points on 0.41 (%s, %s)" % [lent, lost], lent == "die" and lost == "points")
+	s.seats[1].dice = int(s.cfg.min_dice)
+	s.rng = Faces.new([], [0.0])
+	check("Strike answer: 200 points and no die to spare, loses the points", Cpu.choice(s, 1, "strike", b) == "points")
 	check("Strike answer: 100 points and a die to spare, lends the die", Cpu.choice(s, 2, "strike", b) == "die")
 	check("Strike answer: 100 points and no die to spare, loses the points", Cpu.choice(s, 3, "strike", b) == "points")
 	s = table(["greed", "lust", "envy", "wrath"], [300, 200, 200, 20], Rules.GAMBIT, [], [0.3, 0.9])
@@ -389,6 +399,37 @@ func test_answers() -> void:
 	check("Deal answer: can pay and lend: points on a draw of 0.3, a die on 0.9 (%s, %s)" % [first, second], first == "points" and second == "die")
 	check("Deal answer: can pay, no die to spare: the points", Cpu.choice(s, 2, "deal", b) == "points")
 	check("Deal answer: 20 points, cannot pay: a die", Cpu.choice(s, 3, "deal", b) == "die")
+
+
+## A Wrath bot weighs a Strike at the target's mix and the target answers once, when the Strike is made: weighing never
+## draws, so Wrath cannot shop for a player who already said "a die".
+func test_strike_draws_once() -> void:
+	for pair in [[0.1, "die"], [0.9, "points"]]:
+		var s = table(["wrath", "lust", "envy", "greed"], [300, 400, 380, 360], Rules.GAMBIT, [], [pair[0], 0.5, 0.5, 0.5])
+		for i in 4:
+			s.seats[i].dice = 4
+			s.seats[i].last_roll = [1, 2, 3, 2]   # nothing to Spark
+		var before: Array = s.seats.map(func(p): return p.points)
+		Cpu.gambit(s, Cpu.bot())
+		var got := "die" if s.loans.size() == 1 else "points"
+		check("Wrath strikes, a draw of %.1f: the target gives the %s (%s), one draw used (%d left of 4)" % [pair[0], pair[1], got, s.rng.fracs.size()],
+			s.seats[0].used.has("strike") and got == pair[1] and s.rng.fracs.size() == 3 and (got == "die" or s.seats[1].points == before[1] - int(s.cfg.strike_loss)))
+
+
+## The sim gives the bot its own way to ask a target (bot's "choice"); it too asks once, when the Strike is made, and
+## strikes whom the game's bot strikes, whatever that player then answers.
+func test_strike_asks_once() -> void:
+	for says in ["die", "points"]:
+		var s = table(["wrath", "lust", "envy", "greed"], [300, 400, 380, 360], Rules.GAMBIT)
+		for i in 4:
+			s.seats[i].dice = 4
+			s.seats[i].last_roll = [1, 2, 3, 2]   # nothing to Spark
+		var asked := []
+		# Player 2, the best target at the mix, says `says`; the others say the opposite
+		Cpu.gambit(s, Cpu.bot({"choice": func(_s, t: int, _k: String) -> String:
+			asked.append(t)
+			return says if t == 1 else ("points" if says == "die" else "die")}))
+		check("A bot with its own way to ask: one player asked, the one struck (%s; Player 2 says %s)" % [str(asked), says], asked == [1] and s.seats[0].used.has("strike"))
 
 
 ## One whole match by game/cpu.gd alone. Returns {moves, end, problems}: every move made (by whom, what, with what) and
