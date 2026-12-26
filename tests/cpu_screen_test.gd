@@ -1,5 +1,6 @@
 ## Stage 13b: a CPU's turn on the table screen (ui/cpu_play.gd plays it through the screen's own handlers; game/cpu.gd
 ## decides). Driven on the game's own clock (_game_step), with real taps (pushed input) where a person would tap.
+## The Spark beat and the long matches (functions here too) run from tests/cpu_beat_test.gd.
 ## godot --headless --path . --script res://tests/cpu_screen_test.gd [-- only=test_name]
 extends "res://tests/table_base.gd"
 
@@ -17,7 +18,6 @@ func _initialize() -> void:
 		test_you_two_humans,
 		test_you_win,
 		test_you_from,
-		test_three_cpu_turns,
 		test_person_locked,
 		test_person_strikes_cpu,
 		test_person_spark_named,
@@ -31,7 +31,6 @@ func _initialize() -> void:
 		test_save_choice,
 		test_save_two_people,
 		test_save_old_version,
-		test_whole_match,
 		test_tray_one_row,
 		test_chip_clear,
 		test_cpu_words_one_line,
@@ -41,19 +40,10 @@ func _initialize() -> void:
 		test_cpu_spark_on_person,
 		test_cpu_spark_capped,
 		test_practice_rival_words,
-		test_beat_times_out,
-		test_beat_slow_frames,
-		test_beat_go_on,
-		test_beat_arm,
-		test_beat_after_tap,
-		test_no_beat,
 		test_go_on_size,
 		test_person_deals_cpu,
 		test_two_people_card,
-		test_never_wait,
 		test_person_hit_full,
-		test_beat_hint_five_six,
-		test_beat_hint_one_line,
 		test_spark_button_fits,
 		test_two_people_spark_line,
 		test_spark_line_shows,
@@ -64,6 +54,45 @@ func _initialize() -> void:
 		test_mash_big_button,
 		test_mash_go_on,
 	])
+
+
+## The line of what happened, "" while there is none or a CPU still says what it is about to do (its reason, #117).
+func _result() -> String:
+	return "" if h.flash_line == h.cpu_play.said else h.flash_line
+
+
+## The seats whose windows are lit as a target.
+func _lit() -> Array:
+	return range(h.s.seats.size()).filter(func(i): return str(h.panels[i].window.get_meta("state", "")) == "target")
+
+
+## A CPU (seat i) answers a Strike or a Cut a Deal in view (Ben's cards "Put it in (Recommended)", "Show it for both
+## (Recommended)", "Bright too (Recommended)"): the bright card says it is choosing, a tap on it does nothing, after 0.9 s
+## the card says it chose, with that answer's button the brightest, and 0.9 s later the answer counts. want: the answer ("die"
+## or "points"), "" for either.
+func _answer_shown(tag: String, i: int, want: String) -> void:
+	var dt := 1.0 / 60.0
+	var pts: int = h.s.seats[i].points
+	var words := " ".join(_seen(h.card_layer))
+	check("%s: the card is up, bright (%s): %s" % [tag, str(h.card_layer.modulate), words],
+		words.contains("%s is choosing" % h.seat_name(i)) and h.card_layer.modulate == Color.WHITE and not can_tap("back"))
+	var bar: String = h.title.text.replace("\u00A0", " ").replace("\n", " ")
+	check("%s: the hint bar says who used what and that they choose (‘%s’)" % [tag, bar], bar.contains(" used ") and bar.ends_with("They choose."))
+	if not h.btn.has("choose_die"):
+		return
+	await finger(centre("choose_die"))
+	check("%s: a tap on the card does nothing" % tag, not h.act.is_empty() and not h.act.args.has("choice") and h.s.seats[i].points == pts)
+	var a: float = await _until(func(): return h.cpu_pick != "", 4.0, dt)
+	var pick: String = h.cpu_pick
+	words = " ".join(_seen(h.card_layer))
+	var other: String = "points" if pick == "die" else "die"
+	bar = h.title.text.replace("\u00A0", " ").replace("\n", " ")
+	check("%s: then the bar says what they chose (‘%s’)" % [tag, bar], bar.contains(" used ") and (bar.ends_with("They lend a die.") if pick == "die" else (bar.contains("They lose ") or bar.contains("They pay "))))
+	check("%s: after %.2f s the card says it chose (%s: %s), that button brighter than the other, still bright (%s)" % [tag, a, pick, words, str(h.card_layer.modulate)],
+		absf(a - 0.9) < 0.1 and (want == "" or pick == want) and words.contains("%s chose" % h.seat_name(i)) and not words.contains("is choosing")
+		and h.btn["choose_" + pick].modulate == Color.WHITE and h.btn["choose_" + other].modulate.r < 0.5 and h.card_layer.modulate == Color.WHITE)
+	var b: float = await _until(func(): return h.act.is_empty(), 4.0, dt)
+	check("%s: %.2f s later the answer counted and the card is gone" % [tag, b], absf(b - 0.9) < 0.1 and h.cpu_pick == "" and not h.btn.has("choose_die"))
 
 
 ## Session #36 (Ben's cards "0.6 s (Recommended)" and "1.0 s (Recommended)"): a CPU waits BEFORE_S 0.6 s from its
@@ -100,14 +129,14 @@ func test_cpu_line_min() -> void:
 	h.animate = true
 	h._refresh()
 	var dt := 1.0 / 60.0
-	var up: float = await _until(func(): return h.flash_line.contains("Lethargic") or h.flash_line.contains("slowed") or (h.flash_line != "" and h.cpu_play.steps >= 2 and not h.moment_busy()), 10.0, dt)
-	await _until(func(): return not h.moment_busy() and h.flash_line != "", 10.0, dt)
+	var up: float = await _until(func(): return _result() != "", 10.0, dt)
+	await _until(func(): return not h.moment_busy() and _result() != "", 10.0, dt)
 	var line: String = h.flash_line
 	var steps_then: int = h.cpu_play.steps
 	var tc: int = h.s.turn_count
 	var seen := {"kept": true}
 	var held: float = await _until(func():
-		var moved: bool = h.cpu_play.steps != steps_then or h.s.turn_count != tc
+		var moved: bool = h.cpu_play.steps != steps_then or h.s.turn_count != tc or h.cpu_play.said_buy == tc   # #117: a buy is announced first, in this line's place
 		if not moved:   # the step that ends the wait clears the line in its own frame
 			seen.kept = seen.kept and h.title.text.replace("\u00A0", " ") == line.replace("\u00A0", " ") and h.title.is_visible_in_tree()
 		return moved, 10.0, dt)
@@ -192,7 +221,7 @@ func test_cpu_attack_on_person() -> void:
 	await _cpu_table(["sloth", "pride", "gluttony", "envy"], [200, 250, 250, 400], 3, [5, 4, 1])
 	var seen := {"hint": ""}   # a lambda keeps its own copy of a local: the hint goes in a Dictionary
 	var took: float = await _until(func():
-		if h.flash_line != "" and seen.hint == "":
+		if _result() != "" and seen.hint == "":
 			seen.hint = h.title.text.replace("\u00A0", " ")   # 0.38.0b: a two-line hint keeps its last line's words together with U+00A0
 		return h.s.turn == 1, 10.0)
 	var hint_after: String = seen.hint
@@ -211,9 +240,7 @@ func test_cpu_strike_waits() -> void:
 	for i in [1, 2, 3]:
 		h.s.seats[i].last_roll = [4, 2, 1]
 	await _until(func(): return h.cpu_play.phase == "aim" and not h.act.is_empty(), 10.0)
-	var m: Color = h.card_layer.modulate
-	check("CPU Strike: the CPU’s own target card is dimmed and opaque, so the felt does not show through it (%s)" % str(m),
-		m.a == 1.0 and m.r < 0.5 and h.card_layer.get_child_count() > 0)
+	check("CPU Strike: no target card while the CPU aims, only its target’s window is lit (%s)" % str(_lit()), h.felt_card == null and _lit() == [3])
 	var waited: float = await _until(func(): return h.person_choosing(), 10.0)
 	var turn_then: int = h.s.turn
 	await _until(func(): return false, 3.0)
@@ -356,7 +383,7 @@ func test_person_locked() -> void:
 	check("Locked: the CPU’s turn went on once the cards closed (%.2f s)" % took, took >= 0.0)
 
 
-## A person's Strike on a CPU: the CPU answers at once (game/cpu.gd's choice), no choice card.
+## A person's Strike on a CPU: its choice card shows it choosing, then what it chose, 0.9 s each (_answer_shown).
 ## On 400 points with a die to spare it lends the die 40 times in 100 (cfg.strike_lend), else it loses the points.
 func test_person_strikes_cpu() -> void:
 	for pair in [[0.39, "die"], [0.41, "points"]]:
@@ -368,8 +395,9 @@ func test_person_strikes_cpu() -> void:
 		h.s.rng = Faces.new([], [pair[0]])
 		h._on_ability("strike", 0)
 		h._on_target(1)
+		await _answer_shown("Person’s Strike on a CPU, a draw of %.2f" % pair[0], 1, pair[1])
 		var line := str(h.log.entries[-1].get("text", ""))
-		check("Person’s Strike on a CPU, a draw of %.2f: it gives the %s at once (%s; points %d, loans %d), no choice card (%s)" % [pair[0], pair[1], line, h.s.seats[1].points, h.s.loans.size(), str(h.person_choosing())],
+		check("Person’s Strike on a CPU, a draw of %.2f: it gives the %s (%s; points %d, loans %d)" % [pair[0], pair[1], line, h.s.seats[1].points, h.s.loans.size()],
 			h.act.is_empty() and not h.person_choosing() and h.s.loans.size() == (1 if pair[1] == "die" else 0)
 			and h.s.seats[1].points == (400 if pair[1] == "die" else 400 - int(h.s.cfg.strike_loss)))
 
@@ -430,7 +458,7 @@ func test_person_spark_armed() -> void:
 	# roll) and AFTER_S again (to its ability): 4.0 s now, 2.9 s with the old 0.45 s pauses, which this window's fixed
 	# 3.0 s had fitted. The window follows the CPU's own values, with half a second over.
 	var limit: float = 2.0 * h.cpu_play.AFTER_S + h.cpu_play.BEAT_S + 0.5
-	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, limit)
+	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.cpu_play.said_buy == h.s.turn_count or h.s.turn != 0, limit)   # #117: a buy is announced first
 	check("Person’s Spark, armed: a real tap on %s dropped it (%s) and the CPU went on (%.2f s)" % [cancel, str(dropped), moved],
 		cancel_ok and dropped and moved >= 0.0)
 	# armed again (if the CPU's turn is still on and the button up), then aimed with a real tap on the CPU's window
@@ -463,7 +491,7 @@ func test_cpu_moments() -> void:
 		await _cpu_table(["gluttony", "pride", "sloth", "envy"], pts, 3, [5, 4, 1])
 		h.animate = true
 		h._refresh()
-		await _until(func(): return h.flash_line != "", 10.0)
+		await _until(func(): return _result() != "", 10.0)
 		var speeds := {}
 		for tw in h.skip_tweens:
 			if tw != null and tw.is_valid():
@@ -579,7 +607,8 @@ func test_stale_reveal() -> void:
 ## Stage 13d: a match with CPU seats saves (after a turn, on the background save, on Return to main menu) and Continue
 ## puts it back as it was: each seat's kind, no pass page into a CPU's turn or with one person, the CPU's turn picked up
 ## where it stood. The tests' own save file; MatchSave.path is put back after each.
-const SAVE_AT := "user://cpu_screen_test_match.json"
+## Each file built on this one (cpu_beat_test, cpu_shows_test) has its own save: run_all.sh runs them side by side.
+var SAVE_AT: String = "user://%s_match.json" % (get_script() as Script).resource_path.get_file().get_basename()
 
 
 func _save_on() -> String:
@@ -808,7 +837,7 @@ func _person_turn() -> void:
 				h._on_target(int(g[1].target))
 			else:
 				h._on_confirm()
-		await _until(func(): return not h.moment_busy(), 10.0)
+		await _until(func(): return h.act.is_empty() and not h.moment_busy(), 10.0)   # a CPU struck answers on its card first
 	if Cpu.wants_buy(s, Cpu.bot()):
 		h._on_buy()
 	tap("pass")
@@ -1114,7 +1143,7 @@ func test_beat_go_on() -> void:
 	var ended: bool = not h.spark_beat
 	check("13d beat hint, Go on: cleared when Go on ended the beat (‘%s’)" % h.title.text,
 		ended and not h.title.text.contains("Go on"))
-	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.s.turn != 0, 3.0)
+	var moved: float = await _until(func(): return h.cpu_play.steps != steps_then or h.cpu_play.said_buy == h.s.turn_count or h.s.turn != 0, 3.0)   # #117: a buy is announced first
 	check("Beat: a real tap on Go on ended it at once (%s) and the CPU went on (%.2f s)" % [str(ended), moved],
 		ended and moved >= 0.0 and moved <= 1.0 + 3.0 / 60.0)   # #101: its usual 1.0 s; the tap above no longer drops the pauses
 
@@ -1187,7 +1216,8 @@ func test_go_on_size() -> void:
 
 # ---- Stage 13c, step 4: choice cards
 
-## A person's Cut a Deal on a CPU: the CPU answers at once (Cpu.choice), no card; the result line shows.
+## A person's Cut a Deal on a CPU: the same card as a Strike's (Ben's card "Show it for both (Recommended)"); the result
+## line shows.
 func test_person_deals_cpu() -> void:
 	await _cpu_table(["greed", "pride", "gluttony", "envy"], [300, 400, 200, 100], 0)   # a seeded rng: Cpu.choice draws randf
 	tap("roll")
@@ -1197,9 +1227,10 @@ func test_person_deals_cpu() -> void:
 	h._on_ability("deal", 0)
 	var blocked: String = Rules.block(h.s, "deal", {"by": 0, "target": 1})
 	h._on_target(1)
+	await _answer_shown("Person’s Deal on a CPU", 1, "")
 	var line: String = h.title.text
 	var last: String = str(h.log.entries[-1].get("text", ""))
-	check("Person’s Deal on a CPU: answered at once (log ‘%s’, blocked ‘%s’), no card (%s), the result line ‘%s’" % [last, blocked, str(h.person_choosing()), line],
+	check("Person’s Deal on a CPU: answered (log ‘%s’, blocked ‘%s’), no card (%s), the result line ‘%s’" % [last, blocked, str(h.person_choosing()), line],
 		blocked == "" and h.act.is_empty() and not h.person_choosing() and last.contains("Player 2, who chose to") and line != "")
 
 

@@ -581,6 +581,8 @@ var notes_list: VBoxContainer   # the notes as drawn: one child a heading, a lab
 var notes_shown: Array = []     # the items drawn, as notes_items gives them (the tests join them back into the file)
 var notes_close_btn: Button
 var flash := {}                 # 0.30.0: seat -> what the last ability did to them, shown on their window until the next tap
+var cpu_aim := -1               # the seat a CPU is about to act on, its window lit (ui/cpu_play.gd _say); -1 for none
+var cpu_pick := ""              # what a CPU chose on its Strike or Cut a Deal card ("points", "die"), shown before it counts
 var flash_line := ""            # ... and its sentence, in the hint space over the rows
 var result_seq := 0             # results shown so far (the tests read last_result)
 var last_result := ""
@@ -1047,6 +1049,8 @@ var plate_long := false   # this row's plates say PLAYER n (every one fits), els
 const PLATE_RIM := 6.0   # the leader's plate: its words start this far in, points (on the wood, inside the rim)
 
 
+const CPU_ASKED := 0.8   # a CPU's choice card (#117, as in the clip Ben approved): both answers while it chooses
+const CPU_NOT := 0.4     # ... and the one it did not choose
 const PLATE_GAP := 8.0   # Stage 11d2: a plate's name and score, centered under the window, this far apart (points)
 ## A plate's spacing in points, [name to score, crown to name, words' inset from the rim]: the widest (a plain plate's
 ## inset is at most 5) and the tightest. The tightest leaves 2 pt between the leader's 2 pt rim and its words (0.38.0b).

@@ -247,7 +247,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		# Stage 13b: the one human is "you". 0.38.0b fault 12: "P2 is choosing" (87 to 88 pt in Garamond 16) broke into
 		# two lines in the 84 pt strip on every phone; "P2 chooses" (67) and "You choose" (69) take one. The choice card's
 		# label keeps "Player 2 is choosing" / "You are choosing" (the test notes quote it)
-		words = "You choose" if i == lone_human() else "%s chooses" % seat_tag(i)
+		words = "You choose" if i == lone_human() else ("%s chooses" if cpu_pick == "" else "%s chose") % seat_tag(i)
 		col = SEAT_COLORS[i]
 		status = true   # 0.38.0e item 13 (Ben's card "Framed tag like 'Your turn' (Recommended)"): the framed status tag
 	elif flash.has(i) and (i != focus or hit_by != focus):
@@ -1416,6 +1416,10 @@ func _table_card() -> Control:
 		items.append(["choose_points", pn, ps, no_points != "", _on_choice.bind("points"), pn + (" · " + ps if ps != "" else "")])
 		items.append(["choose_die", "Lend a die", ds[0], no_die != "", _on_choice.bind("die"), "Lend a die · " + ds[0], ds[1]])
 		card_hint = "%s used %s on %s." % [name_to(act.by, true), Sins.ability_name(act.key), name_to(who_i)]
+		if cpu_choosing():
+			card_hint += " They choose." if cpu_pick == "" else (" They %s %d." % ["lose" if k == "strike" else "pay", loss] if cpu_pick == "points" else " They lend a die.")
+	elif k == "bite" and cpu_turn() and not person_acting():
+		return null   # a CPU aims with no card, its target alone lit (#117)
 	elif k == "bite" and act.by == s.turn and not a.has("target"):
 		# Stage 12f (Ben's card "Big card for these (Rec.)": only Bite uses band tiles): one tile a player it can take
 		# from, the whole tile the Pick (tag and points over "Take n"); a player it cannot reach has no tile
@@ -1442,7 +1446,7 @@ func _table_card() -> Control:
 	card.add_theme_constant_override("separation", px(band_gap))
 	card.alignment = BoxContainer.ALIGNMENT_BEGIN
 	# the label line: who chooses, in their seat color, or the ability's name in gold label ink (Cinzel Bold 13)
-	var label: String = ("You are choosing" if who_i == lone_human() else "%s is choosing" % head) if who_i >= 0 else head   # Stage 13b: the one human is "you"
+	var label: String = ("You are choosing" if who_i == lone_human() else ("%s is choosing" if cpu_pick == "" else "%s chose") % head) if who_i >= 0 else head   # Stage 13b: the one human is "you"
 	var hl := _cinzel_label(label, 13, col, true)
 	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1541,7 +1545,17 @@ func _table_card() -> Control:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bv.add_child(l)
-		b.pressed.connect(it[4])
+		if choosing and cpu_choosing():
+			# #117: a CPU's own choice, only to be read: no tap; once it has chosen, that answer's rim is lit and the other dims
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if cpu_pick == "":
+				b.modulate = Color(CPU_ASKED, CPU_ASKED, CPU_ASKED, b.modulate.a)
+			elif str(it[0]) == "choose_" + cpu_pick:
+				Kit.button(b, "inset_wood", CARD_H * pt_k, Kit.ink("score"), false, true, Kit.SLIM_STRIP * pt_k)
+			else:
+				b.modulate = Color(CPU_NOT, CPU_NOT, CPU_NOT, b.modulate.a)
+		else:
+			b.pressed.connect(it[4])
 		b.set_meta("key", it[0])
 		b.set_meta("words", it[5])
 		btn[it[0]] = b

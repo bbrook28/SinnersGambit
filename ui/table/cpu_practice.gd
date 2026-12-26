@@ -26,6 +26,14 @@ func person_choosing() -> bool:
 	return not s.seats[int(act.args.target)].cpu and not act.args.has("choice")
 
 
+## A CPU is choosing its answer to a Strike or a Cut a Deal: its card is up, bright and not to be tapped, and
+## ui/cpu_play.gd answers (_answer; Ben's cards "Put it in (Recommended)" and "Show it for both (Recommended)", #110, #117).
+func cpu_choosing() -> bool:
+	if s == null or act.is_empty() or not (act.key == "strike" or act.key == "deal") or not act.args.has("target"):
+		return false
+	return s.seats[int(act.args.target)].cpu and not act.args.has("choice")
+
+
 ## A person acts on a CPU's turn: they choose their answer to its Strike or Cut a Deal, or their Wrath's Spark of Rage
 ## is armed out of turn (the only move armed by a seat not the turn's). Their card and taps are theirs, not the CPU's.
 func person_acting() -> bool:

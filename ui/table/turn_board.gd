@@ -691,8 +691,8 @@ func _page_turn() -> void:
 		_side_abilities(ui)
 	if card_up:
 		_card_block()
-	if cpu_turn() and not person_acting():
-		_cpu_dim(card_layer, true)   # Stage 13b: a CPU's target card, Hubris card or Confirm is its own: dimmed, off
+	if cpu_turn() and not person_acting() and not cpu_choosing():
+		_cpu_dim(card_layer, true)   # Stage 13b: a CPU's Hubris card or Confirm is its own: dimmed, off; its answer to a Strike is read, so bright (#117, Ben's card "Bright too (Recommended)")
 	# the tokens and the bottom button
 	buttons = Control.new()
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -743,10 +743,11 @@ func _page_turn() -> void:
 		hint_override = ""
 	if practice != null and practice.rival_playing():
 		title.text = flash_line   # #101: only what just happened, as on a CPU's turn below
-	if cpu_turn() and flash_line == "" and not person_acting():
+	if cpu_turn() and flash_line == "" and not person_acting() and not cpu_choosing():
 		# Stage 13b (Ben, 2026-12-13: "The hint bar on a CPU's turn shows only what just happened and is empty
 		# otherwise"; "<Sin> is playing" stays under the portrait only). The bar keeps its frame, empty, so nothing moves.
 		# A person acting on the CPU's turn (their choice card, their Spark armed) keeps their own line.
+		# #117: so does a CPU's choice card: the Strike it answers has just happened.
 		title.text = ""
 	if cpu_turn() and spark_beat and not person_acting():
 		title.text = beat_hint()   # Stage 13d: the beat says what it is for, only while it lasts (_end_beat redraws)
@@ -1026,13 +1027,16 @@ func _seat_v2(i: int, focus: int) -> Control:
 		state = "purgatory" if i != focus else "active_purgatory"
 	if info.has("why"):
 		state = "dimmed"
-	elif info.get("target", false):
+	elif info.get("target", false) and not (cpu_turn() and not person_acting()):
 		state = "target"
 	elif info.get("choose", false):
 		state = "choose"
+	elif cpu_aim == i:
+		state = "target"   # #117: the one a CPU is about to act on
 	elif flash.has(i) and is_loss(str(flash[i])) and i != focus:
 		state = "hit"
 	var win := _arch_window(i, c.window.size, state)
+	win.set_meta("state", state)
 	_put(col, win, Rect2(c.window.position - o, c.window.size))
 	if spark_named(i) >= 0:
 		# Stage 10d: Wrath's window glows while its Spark is named in its strip

@@ -98,7 +98,7 @@ func _cpu_charm(pts: Array) -> String:
 	h._refresh()
 	for i in 1200:
 		await _game_step(0.05)
-		if h.flash_line != "":
+		if h.flash_line != "" and h.flash_line != h.cpu_play.said:   # the result, not the reason said before it (#117)
 			return h.flash_line
 	return ""
 

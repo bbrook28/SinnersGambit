@@ -232,6 +232,10 @@ func _person_turn() -> void:
 			var t: int = int(h.act.args.target)
 			_tap_or_stuck("choose_points" if Cpu.choice(s, t, h.act.key, Cpu.bot()) == "points" else "choose_die")
 			await _until(func(): return not h.moment_busy() and h.act.is_empty(), STEP_LIMIT)
+		# #117: on a CPU: it answers on its own card
+		elif h.cpu_choosing() and await _until(func(): return not h.moment_busy() and h.act.is_empty(), STEP_LIMIT) < 0.0:
+			stuck = "the CPU never answered the person’s %s: round %d, Player %d" % [g[0], s.round_number, me + 1]
+			return
 	if Cpu.wants_buy(s, Cpu.bot()):
 		h._on_buy()
 	_sample()

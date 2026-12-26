@@ -8,7 +8,8 @@
 ## Pacing, on the game's own clock (TableScreen._after): BEFORE_S after the turn opens and between arming and its target
 ## or Confirm, AFTER_S after the roll has landed and after an ability's moment (session #36: slower than the practice's
 ## rivals now, and a line in the hint bar held LINE_MIN_S, _line_hold). A step waits while the table is not quiet: a moment playing (moment_busy), a card up (cards_up: the
-## Menu, a seat's card ...), a person's Spark armed, a person choosing their answer to the CPU's Strike or Cut a Deal.
+## Menu, a seat's card ...), a person's Spark armed, a person choosing their answer to the CPU's Strike or Cut a Deal,
+## or a CPU choosing its own (_answer).
 ## A tap skips the moment playing and nothing else (#101, Ben's card "Skip one at a time (Recommended)"): the pauses and
 ## the line's LINE_MIN_S always run, so mashing cannot rush a turn past the person. This node takes every tap but those on
 ## the holes (the Menu, the seat windows, a person's Spark button), so also the ones meant for the dimmed buttons
@@ -34,6 +35,12 @@ const Cpu = preload("res://game/cpu.gd")
 const BEFORE_S := 0.6
 const AFTER_S := 1.0
 const LINE_MIN_S := 2.0
+## #117 (Ben's cards "Reason, but quicker (Recommended)" and "Build all four (Recommended)", after the clip): before a move
+## a CPU says what it does and why (_say) for REASON_S; answering a Strike or a Cut a Deal, its card says it is choosing
+## for CHOICE_S, then what it chose for CHOICE_S more (_answer). Results keep LINE_MIN_S. Its Spark says no reason (Ben's
+## card "Leave it out (Recommended)").
+const REASON_S := 1.0
+const CHOICE_S := 0.9
 const BEAT_S := 2.0      # the Spark beat (decided before 13a: "the fixed 2 s Spark beat")
 ## Stage 13e: a CPU's awakening card stays up this long once fully in (faded in), before the CPU taps its Continue. Above
 ## the brief's floor, the person's sequence over the CPU's moment speed (1.47 / 2 = 0.735 s, stage13b/frames/awaken*),
@@ -61,6 +68,11 @@ var awaken_turn := -1    # s.turn_count of the CPU turn whose awakening card's h
 var awaken_held := false # that hold has run: the CPU may tap the card's Continue (_quiet)
 var line_seen := ""      # the hint line (TableScreen.flash_line) whose LINE_MIN_S has started (_line_hold)
 var line_id := 0         # the line hold now running (a replaced line's timer ends nothing)
+var said := ""           # the reason line last said (_say): held REASON_S, not LINE_MIN_S
+var said_buy := -1       # s.turn_count of the turn whose buy was announced
+var answer_step := 0     # a CPU's answer to a Strike or a Cut a Deal: 0 none, 1 choosing, 2 chosen (_answer)
+var answer_id := 0       # the answer's timer now running (a dropped one ends nothing)
+var answer_due := false  # its CHOICE_S has passed
 var line_ok := true      # no line, or the line has shown LINE_MIN_S: the CPU may take its next step (_quiet)
 
 
@@ -77,6 +89,7 @@ func active() -> bool:
 
 
 func _process(_delta: float) -> void:
+	_answer()
 	if not active():
 		if t.spark_beat:
 			_end_beat()   # the turn left the CPU (the match ended, the menu came up)
@@ -116,9 +129,85 @@ func _line_hold() -> void:
 	line_id += 1
 	var me := self
 	var id := line_id
-	t._after(LINE_MIN_S, func():
+	t._after(REASON_S if words == said else LINE_MIN_S, func():
 		if is_instance_valid(me) and me.line_id == id:
 			me.line_ok = true)
+
+
+## #117: a CPU hit by a Strike or a Cut a Deal, by a person or by a CPU, answers on its card: CHOICE_S choosing, CHOICE_S
+## with its choice shown, then the choice counts. Its answer to a CPU was decided with the move (plan), else Cpu.choice.
+## Runs on any turn, so a match continued while the card was up answers too; it waits while a card is over the table.
+func _answer() -> void:
+	if not t.cpu_choosing():
+		if answer_step > 0:
+			answer_step = 0
+			answer_id += 1
+			t.cpu_pick = ""
+		return
+	if t.view != "turn" or t.cards_up() or t.moment_busy() or (t.main_menu != null and t.main_menu.visible):
+		return
+	if answer_step == 0:
+		t.cpu_pick = ""
+		_answer_next(1)
+	elif not answer_due:
+		return
+	elif answer_step == 1:
+		var i: int = int(t.act.args.target)
+		var planned: bool = t.cpu_turn() and plan.size() == 2 and plan[0] == t.act.key and plan[1].has("choice")
+		t.cpu_pick = str(plan[1].choice) if planned else Cpu.choice(t.s, i, t.act.key, bot)
+		_answer_next(2)
+		t._refresh()
+	else:
+		var c: String = t.cpu_pick
+		t.cpu_pick = ""
+		answer_step = 0
+		t._on_choice(c)
+
+
+func _answer_next(step: int) -> void:
+	answer_step = step
+	answer_due = false
+	answer_id += 1
+	var me := self
+	var id := answer_id
+	t._after(CHOICE_S, func():
+		if is_instance_valid(me) and me.answer_id == id:
+			me.answer_due = true)
+
+
+## #117: what the CPU is about to do, to whom and why, in the hint bar, its target's window lit. The reasons are read from
+## the numbers game/cpu.gd weighs: the leader first, the best die for a Spark, else the most gained.
+func _say(key: String, a: Dictionary) -> void:
+	said = _why(key, a) if key != "spark" else ""   # Ben's card "Leave it out (Recommended)": its target is lit, no words
+	t.flash_line = said
+	t.cpu_aim = int(a.get("target", -1))
+	t._refresh()
+
+
+func _why(key: String, a: Dictionary) -> String:
+	var s = t.s
+	var me: int = s.turn
+	var head: String = "%s: %s" % [t.seat_name(me), t.Sins.ability_name(key) if key != "buy" else ""]
+	if a.has("target"):
+		var o: int = int(a.target)
+		var you: bool = o == t.lone_human()
+		head += " on %s." % ("you" if you else t.seat_name(o))
+		var top: int = Cpu.leader(s, me)
+		if key == "whisper":
+			return head + " It is the swap that gains the most."
+		if o == top:
+			if s.seats[me].points > s.seats[o].points:   # the CPU itself leads: nobody else has the most
+				return head + (" You are the closest behind." if you else " They are the closest behind.")
+			return head + (" You have the most points." if you else " They have the most points.")
+		if Rules.block(s, key, {"target": top}) != "":
+			return head + " The leader can’t be picked now."
+		return head + (" It gains the most from you." if you else " It gains the most there.")
+	match key:
+		"feast": return head + ". %d points now are worth more than the die." % int(s.cfg.feast_gain)
+		"superiority": return head + (". In the lead, so an attack is likely." if Cpu.leader(s, -1) == me else ". An attack may come.")
+		"hubris": return head + ". The odds to beat %d are good." % Rules.hubris_target(s)
+		"buy": return "%s buys a die. It should earn back its %d." % [t.seat_name(me), int(s.cfg.die_cost)]
+	return head + "."
 
 
 ## Stage 13e: the CPU's awakening card is held AWAKEN_HOLD_S from the first frame it is fully in (its fade-in done), once
@@ -188,6 +277,7 @@ func _tick() -> void:
 			if not plan.is_empty():
 				steps += 1
 				t._on_ability(plan[0], seat)   # Hubris or Glance armed; the roll uses it
+				_say(plan[0], plan[1])
 			_next("roll", BEFORE_S if not plan.is_empty() else 0.0)
 		"roll":
 			steps += 1
@@ -204,12 +294,14 @@ func _tick() -> void:
 					_next("spark", AFTER_S)
 				else:
 					t._on_ability("whisper", seat)
+					_say("whisper", plan[1])
 					_next("swap_target", BEFORE_S)
 			else:
 				phase = "spark"
 				_tick()
 		"swap_target":
 			steps += 1
+			t._clear_flash()   # the reason and its light end with the move, as in "aim"
 			t._on_target(int(plan[1].target))
 			_next("spark", AFTER_S)
 		"spark":
@@ -251,11 +343,9 @@ func _tick() -> void:
 				return
 			var key: String = plan[0]
 			var a: Dictionary = plan[1]
-			var preset := {}
-			if (key == "strike" or key == "deal") and s.seats[int(a.target)].cpu:
-				preset["choice"] = a.choice   # a CPU target's answer, decided with the move (Cpu.choice)
 			steps += 1
-			t._on_ability(key, seat, preset)
+			t._on_ability(key, seat)
+			_say(key, a)
 			if key == "grasp" and not t.act.get("args", {}).has("key"):
 				_next("grasp_key", BEFORE_S)
 			else:
@@ -266,6 +356,7 @@ func _tick() -> void:
 			_next("aim", BEFORE_S)
 		"aim":
 			steps += 1
+			t._clear_flash()   # the reason has been read: a person asked to answer sees what was done (the card's hint)
 			var a: Dictionary = plan[1]
 			if t.act.is_empty():
 				pass   # used already (a Grasp copy taken with its key)
@@ -274,7 +365,7 @@ func _tick() -> void:
 			else:
 				t._on_confirm()
 			if not t.act.is_empty():
-				phase = "wait_choice"   # a person is choosing their answer to the CPU's Strike or Cut a Deal
+				phase = "wait_choice"   # a person or a CPU (_answer) is choosing the answer to the CPU's Strike or Cut a Deal
 				due = true
 			else:
 				_next("buy", AFTER_S)
@@ -283,6 +374,11 @@ func _tick() -> void:
 				_next("buy", AFTER_S)
 		"buy":
 			if Cpu.wants_buy(s, bot):
+				if said_buy != s.turn_count:
+					said_buy = s.turn_count
+					_say("buy", {})
+					_next("buy", BEFORE_S)
+					return
 				steps += 1
 				t._on_buy()
 				_next("pass", AFTER_S)
@@ -435,7 +531,7 @@ func _plan(f: Callable) -> Array:
 ## button; nowhere while a person must answer the CPU's Strike or Cut a Deal or has their Spark armed, or when no CPU
 ## is playing.
 func _has_point(p: Vector2) -> bool:
-	if not active() or phase == "wait_choice" or t.person_acting():
+	if not active() or (phase == "wait_choice" and not t.cpu_choosing()) or t.person_acting():
 		return false   # a person answering the CPU or aiming their Spark: their taps go to the table
 	var b: Dictionary = t.btn
 	var keys := ["menu", "spark_out", "go_on"]

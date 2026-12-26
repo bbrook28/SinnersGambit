@@ -1088,6 +1088,7 @@ func ledger(i: int) -> Dictionary:
 
 
 func _clear_flash() -> void:
+	cpu_aim = -1
 	flash = {}
 	flash_line = ""
 
@@ -1111,9 +1112,7 @@ func _on_target(i: int) -> void:
 		act.args["theirs"] = best[1]
 	elif k == "spark":
 		act.args["index"] = _spark_die(i)
-	elif (k == "strike" or k == "deal") and act.key == k and s.seats[i].cpu and not act.args.has("choice"):
-		act.args["choice"] = Cpu.choice(s, i, k, Cpu.bot())   # Stage 13b: a CPU answers a Strike or a Cut a Deal at once
-	_step()
+	_step()   # a CPU hit by a Strike or a Cut a Deal answers on its card (cpu_choosing; ui/cpu_play.gd _answer)
 
 
 func _on_choice(c: String) -> void:

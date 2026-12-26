@@ -1292,7 +1292,7 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 	var tbl: Rect2 = lay.table
 	# the foot: the hint's foot where the hint is under the table (every layout today), else the table's
 	var foot: float = lay.hint.end.y if lay.hint.position.y >= tbl.end.y - 0.5 else tbl.end.y
-	if not seats_in.is_empty():
+	if not seats_in.is_empty() and not (cpu_turn() and not person_acting()):   # a CPU aims with no card, its target alone lit (#117)
 		# under the score (Ben's card "Start under the score (Rec.)", after 10d's first half): Stage 12g, under the score
 		# bar (_under_bar), so the bar stays in view
 		var top: float = _under_bar()
