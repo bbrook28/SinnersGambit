@@ -2799,7 +2799,7 @@ func test_result_card() -> void:
 	tap("spark_out")
 	spark_pick(1)
 	check("Spark of Rage out of turn: the die that changed and the points on the window, and the line names Wrath (%s / %s)" % [str(h.flash), h.flash_line],
-		str(h.flash.get(1, "")).begins_with("−70") and str(h.flash.get(1, "")).contains("6 → 2") and h.flash_line == "Player 1 rerolled your 6: it came up 2. You lose 70.")
+		h.flash.get(1, "") == "−70 points" and h.flash_line == "Player 1 rerolled your 6: it came up 2. You lose 70.")
 
 
 ## 0.27.0: a die bought shows at once, dashed and marked New next turn, until that turn.

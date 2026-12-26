@@ -1247,6 +1247,7 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 	flash = {}
 	hit_due = {}
 	hit_by = by
+	var told := {}   # the pass page's news of each hit: the tag's words, and the die a Spark rerolled (pages.gd _news_hit)
 	for i in s.seats.size():
 		if i == by and by == s.turn:
 			continue
@@ -1274,9 +1275,14 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 			elif k == "whisper":
 				bits.append("swapped")
 		if not bits.is_empty():
-			flash[i] = " · ".join(bits)
-	for i in flash:
-		_news(i, news_hit(by, k, r, i, str(flash[i])))
+			told[i] = " · ".join(bits)
+			flash[i] = told[i]
+			if k == "spark" and r.get("target", -1) == i:
+				# #113 (Ben's cards: "−20 points" only; a gain "+10 points", the same number again "No change"): it was
+				# "−20 · 6 → 4"; the hint and the news name the die
+				flash[i] = "%s points" % MatchLog.signed(d) if d != 0 else SPARK_SAME
+	for i in told:
+		_news(i, news_hit(by, k, r, i, str(told[i])))
 	for i in keep_flash:
 		flash[i] = keep_flash[i] if not flash.has(i) else str(flash[i]) + " · " + str(keep_flash[i])
 	var line: String = paid_line(r, k, key) if not r.is_empty() else event
@@ -1337,7 +1343,9 @@ func line_parts(r: Dictionary, k: String, key: String) -> Array:
 		parts.append([sup_clause(by, int(q)), 2])   # 0.38.0c: short, so Aura's line keeps it in two lines (Stage 12h)
 	# Stage 12h: Aura on an armed Pride never shows its cost (Ben's card; it was three lines in every case then)
 	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
-	if Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride:
+	# #113 (Ben's card "Drop the cost (Recommended)"): a computer player's Charm never names its cost; the ledger and log do
+	var cpu_charm: bool = k == "charm" and by >= 0 and by < s.seats.size() and s.seats[by].cpu
+	if Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride and not cpu_charm:
 		parts.append([paid_cost(by, Sins.cost(s.cfg, key)), 1])
 	return parts
 
@@ -1406,7 +1414,12 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 			if whole and int(r.get("paid", 0)) > 0:
 				out += paid_cost(by, int(r.paid))
 		"charm":
-			out = "%s lent %s a die %s." % [tc, you, loan_words(int(s.cfg.charm_rounds), mine)]   # 0.38.0d (c61): past tense, as c14
+			if cpu:
+				# #113 (Ben's cards): who acted comes first, "Player 3 charmed a die from you for their next turn." (from
+				# "Player 1" when it is not the one person's); the hint leaves out the cost (line_parts)
+				out = "%s charmed a die from %s %s." % [you, "you" if tyou else t, loan_words(int(s.cfg.charm_rounds), "their")]
+			else:
+				out = "%s lent %s a die %s." % [tc, you, loan_words(int(s.cfg.charm_rounds), mine)]   # 0.38.0d (c61): past tense, as c14
 		"glance":
 			out = "%s next roll: one die shows %d, copied from %s." % [your.capitalize() if not cpu else your, r.face, t]
 		"hubris":

@@ -155,7 +155,7 @@ func test_tags() -> void:
 		await _table(n)
 		var bad := []
 		var widest := 0.0
-		for words in ["Superiority armed · Lent to P4", "In Purgatory · Lent to P3 · Lent to P4", "−20 · 6 → 4 · Tribute +10"]:
+		for words in ["Superiority armed · Lent to P4", "In Purgatory · Lent to P3 · Lent to P4", "−20 points · Tribute +10"]:
 			for i in n:
 				h.flash[i] = words
 			h._refresh()

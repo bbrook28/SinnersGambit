@@ -1055,6 +1055,7 @@ const TAG_ROOM_PT := 4.0
 ## sit from its own rim. Test: fix038e_test test_tag_grow ("You choose" grown on the 15 Pro Max, within its column and
 ## the reach this leaves, on the four phones). If two tags read as one, raise it.
 const TAG_APART_PT := 4.0
+const SPARK_SAME := "No change"   # #113 (Ben's card): the tag when a Spark lands the die on the same number
 
 
 var score_bar: Control   # Stage 12g: the score bar (the tests read it)

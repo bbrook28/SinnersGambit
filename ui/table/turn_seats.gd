@@ -112,14 +112,16 @@ func _plate_room(i: int, leader: bool, sp: Array) -> float:
 
 ## How far a seat's strip may widen on each side, points: its column's spare width, then half the gap to the next
 ## column less half of TAG_APART_PT (every seat's tag may grow, so each takes half the gap). With the table between the
-## players (#106) the next column is across it: the column's own width alone.
-func _strip_grow_room(i: int) -> float:
+## players (#106) the next column is across it: the column's own width alone. lone: a tag only one seat can wear at a
+## time (a Spark's result, #113) takes the gap up to TAG_APART_PT from the next column's own width. A neighbor's tag that has grown too
+## ("Lent to P4" on the folded Duo held sideways) leaves a little less: 3.6 pt measured, no overlap.
+func _strip_grow_room(i: int, lone := false) -> float:
 	var c: Dictionary = lay.cols[i]
 	var spare: float = (c.column.size.x - c.strip.size.x) / 2.0
 	if lay.cols.size() < 2 or lay.around:
 		return spare
 	var gap: float = lay.cols[1].column.position.x - lay.cols[0].column.end.x
-	return spare + maxf(0.0, (gap - TAG_APART_PT) / 2.0)
+	return spare + maxf(0.0, (gap - TAG_APART_PT) / (1.0 if lone else 2.0))
 
 
 ## The ink of one line of text above and below its baseline, pixels (x up, y down), from its glyphs' own drawn boxes
@@ -249,7 +251,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		status = true   # 0.38.0e item 13 (Ben's card "Framed tag like 'Your turn' (Recommended)"): the framed status tag
 	elif flash.has(i) and (i != focus or hit_by != focus):
 		# 0.38.0c (audit row 6): the turn player's own strip shows what another player did to them (a Spark out of turn:
-		# "−20 · 6 → 4"), as any other seat's does
+		# "−20 points"), as any other seat's does
 		words = str(flash[i])
 		col = DANGER if is_loss(words) else BONE
 		status = true   # 0.38.0c (audit row 13): a result on a seat ("−50", "Swapped", "Lent to P3") wears the one seat tag
@@ -298,7 +300,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		# grow_pt); else they wrap inside the tag as before (item 2: "it wraps to two inside the tag")
 		var need: float = garamond.get_string_size(words.left(1).to_upper() + words.substr(1), HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x / pt_k
 		var grow: float = (need - room_pt) / 2.0 + 0.1
-		if words != "" and not words.contains("\n") and need > room_pt and grow <= _strip_grow_room(i):
+		if words != "" and not words.contains("\n") and need > room_pt and grow <= _strip_grow_room(i, words.ends_with(" points") or words == SPARK_SAME):
 			box.set_meta("grow_pt", grow)
 			room_pt += 2.0 * grow
 		if status:

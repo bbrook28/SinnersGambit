@@ -777,7 +777,7 @@ func test_loan_tag_gap() -> void:
 
 ## Fault 10: a paid ability's line says who paid: "It cost you N." on a person's turn, "It cost Player 1 N." on a
 ## CPU's, and the hint stays within two lines with Superiority's words added (Aura on an armed Pride drops the cost,
-## Stage 12h), on the four phones. The line is the game's own (paid_line), shown in the hint as the game shows it.
+## Stage 12h; a CPU's Charm never names it, #113, Ben's card "Drop the cost (Recommended)"), on the four phones. The line is the game's own (paid_line), shown in the hint as the game shows it.
 func test_paid_cost() -> void:
 	var rs := {
 		"strike": {"target": 3, "choice": "pay", "paid": 50},
@@ -803,7 +803,7 @@ func test_paid_cost() -> void:
 					var line: String = h.paid_line(r, k, k)
 					var n: int = int(r.paid) if k == "whisper" else Sins.cost(h.s.cfg, k)
 					var want: String = "It cost %s %d." % ["Player 1" if cpu else "you", n]
-					var bare: bool = (k == "aura" and not sup.is_empty()) or n == 0 or (k != "whisper" and h.hint_lines(h.result_line(r, k) + " " + want) > 2)
+					var bare: bool = (k == "aura" and not sup.is_empty()) or n == 0 or (k == "charm" and cpu) or (k != "whisper" and h.hint_lines(h.result_line(r, k) + " " + want) > 2)
 					h.flash_line = line
 					h._refresh()
 					await frames()
