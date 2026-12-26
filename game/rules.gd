@@ -154,6 +154,11 @@ static func min_dice_text(cfg: Dictionary) -> String:
 	return "Every player has to keep at least %d dice." % int(cfg.min_dice)
 
 
+## Why a player cannot choose to pay for Cut a Deal.
+static func cannot_pay_text(cfg: Dictionary) -> String:
+	return "They don’t have %d points." % int(cfg.deal_pay)
+
+
 ## Why Cut a Deal cannot pick a player who can neither pay nor lend.
 static func no_deal_text(cfg: Dictionary) -> String:
 	return "They don’t have %d points or a spare die." % int(cfg.deal_pay)
@@ -830,7 +835,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 				if not can_pay and not spare(s, t):
 					return no_deal_text(cfg)
 				if a.get("choice", "") == "points" and not can_pay:
-					return "They do not have %d points." % int(cfg.deal_pay)
+					return cannot_pay_text(cfg)
 				if a.get("choice", "") == "die" and not spare(s, t):
 					return min_dice_text(cfg)
 		"whisper":

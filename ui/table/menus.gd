@@ -1313,7 +1313,8 @@ func _show_result(key: String, pts: Array, rolls_before: Array, dice_before: Arr
 ## built from parts, and where the whole would take the hint's strip past two lines the parts give way in this order:
 ## first every cost clause ("It cost you 30.", a Whisper's 50 on a falling roll included), then Superiority's clause
 ## (what the one who acted lost for targeting an armed Pride: a cost too). The result itself never goes. The THIS TURN
-## ledger card and the log keep what the line leaves out.
+## ledger card and the log keep what the line leaves out. A part goes only where the line is still too long with the short
+## names (hint_holds; Ben's card "Short name first (Recommended)", 2026-12-26, #118).
 func paid_line(r: Dictionary, k: String, key: String) -> String:
 	var parts: Array = line_parts(r, k, key)
 	for drop in [0, 1, 2]:
@@ -1321,7 +1322,7 @@ func paid_line(r: Dictionary, k: String, key: String) -> String:
 		for p in parts:
 			if int(p[1]) == 0 or int(p[1]) > drop:
 				line += str(p[0])
-		if drop == 2 or hint_lines(line) <= 2:   # 0 (the strip not laid out yet) keeps the whole line
+		if drop == 2 or hint_holds(line):
 			return line
 	return ""
 
@@ -1347,6 +1348,12 @@ func line_parts(r: Dictionary, k: String, key: String) -> Array:
 	if Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride and not cpu_charm:
 		parts.append([paid_cost(by, Sins.cost(s.cfg, key)), 1])
 	return parts
+
+
+## Whether the hint's strip holds words in its two lines, with the short names if the full ones need a third (_hint_two_lines
+## puts them in). A strip not laid out yet (0 lines) holds anything.
+func hint_holds(words: String) -> bool:
+	return hint_lines(words) <= 2 or hint_lines(short_names(words)) <= 2
 
 
 ## How many lines the hint's strip draws words in; 0 before it is laid out. The words are set as _rebreak sets them

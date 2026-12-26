@@ -9,6 +9,8 @@ func _initialize() -> void:
 	await run("hint_names_test", [
 		test_short_only_when_needed,
 		test_names_swapped_whole,
+		test_short_before_dropping,
+		test_free_lines,
 		test_real_names_reasons,
 		test_real_names_others,
 		test_widest_names_reasons,
@@ -35,6 +37,54 @@ func test_short_only_when_needed() -> void:
 		check("%s: a die copied from Mohammed: ‘%s’" % [row[0], got], got == die % row[1])
 		h.flash_line = ""
 	fit_names = []
+	TableScreen.fake_device = ""
+
+
+## A result drops its cost or Superiority sentence only where the line is still too long with the short names (Ben's card
+## "Short name first (Recommended)", 2026-12-26, #118).
+func test_short_before_dropping() -> void:
+	for nm in ["Mohammed", "WWWWWWWW"]:
+		fit_names = ["Matthew", nm, "", ""]
+		for dev in TableScreen.DEVICES:
+			await table_at(dev, 0, [6, 5, 4], ["gluttony", "pride", "greed", "lust"])
+			var bad := []
+			for r in [{"key": "bite", "gross": 50, "stolen": 50}, {"key": "aura", "gross": 10}, {"key": "charm"}, {"key": "strike", "gross": 0, "choice": "die"}, {"key": "whisper", "gave": 1, "got": 6, "gross": 60, "paid": 0}]:
+				r.merge({"by": 0, "target": 1, "superiority": [1]})
+				var parts: Array = h.line_parts(r, r.key, r.key)
+				var got: String = await _bar_says(h.paid_line(r, r.key, r.key))
+				var want := ""
+				for drop in [0, 1, 2]:
+					want = "".join(parts.filter(func(p): return int(p[1]) == 0 or int(p[1]) > drop).map(func(p): return str(p[0])))
+					if h.hint_lines(want) <= 2:
+						break
+					want = h.short_names(want)
+					if h.hint_lines(want) <= 2:
+						break
+				if got != want.replace("\u00A0", " ") or h.title.get_line_count() > 2:
+					bad.append([got, want])
+				if dev == "duo_folded_side" and nm == "Mohammed" and r.key == "bite" and got != "You stole 50 from MOH. You lose 20 to MOH’s Superiority. It cost you 20.":
+					bad.append(got)
+			h.flash_line = ""
+			check("%s, %s: the short name before a dropped sentence %s" % [dev, nm, str(bad)], bad.is_empty())
+	fit_names = []
+	TableScreen.fake_device = ""
+
+
+## The free attacks' reasons (Ben's card "Use all five (Recommended)", 2026-12-26, #118), whole on every screen.
+func test_free_lines() -> void:
+	for dev in TableScreen.DEVICES:
+		await table_at(dev, 0, [6, 5, 4], ["gluttony", "pride", "greed", "lust"])
+		for i in 4:
+			h.s.seats[i].points = [500, 600, 400, 300][i]
+		var why: String = h.free_why("bite")
+		var off := ""
+		await _bar_says(why)
+		off = _hint_off(why)
+		h.flash_line = ""
+		check("%s: ‘%s’, ‘%s’ %s" % [dev, why, h.free_reason("bite"), off], why == "Bite is free because you’re within 150 points of the leader." and h.free_reason("bite") == "Free: you’re within 150 points of the leader." and off == "")
+	var c: Dictionary = h.s.cfg
+	h.s.seats[1].points = 10
+	check("A player who can’t pay: ‘%s’" % Rules.block(h.s, "deal", {"target": 1, "choice": "points"}), Rules.cannot_pay_text(c) == "They don’t have 50 points." and h._short("deal", Rules.cannot_pay_text(c)) == "Can’t pay")
 	TableScreen.fake_device = ""
 
 

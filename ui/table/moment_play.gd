@@ -626,33 +626,6 @@ func _hint_two_lines() -> void:
 		push_error("the hint: ‘%s’ takes %d lines in its strip" % [title.text, title.get_line_count()])
 
 
-## A sentence with the typed names in it as the plates' short names (seat_tag: "Benjamin" is "BEN"), for the hint alone and
-## only where the full names need a third line (Ben's card "Only when needed (Recommended)", 2026-12-26). The sentences come
-## here finished, so the names are found in them: whole words only, and never inside an ability's name (a player may be
-## called Strike). Players with the same typed name cannot be told apart in the sentence, so they share its first letters.
-func short_names(words: String) -> String:
-	var short := {}
-	for i in player_names.size():
-		var n: String = str(player_names[i]).strip_edges()
-		if n != "":
-			short[n] = _tag3(i) if short.has(n) else seat_tag(i)
-	if short.is_empty():
-		return words
-	var kept: Array = []
-	for sin in Sins.INFO:
-		kept.append_array([Sins.INFO[sin].t1.name, Sins.INFO[sin].t2.name])
-	var any: Array = kept + short.keys()
-	any.sort_custom(func(a, b): return a.length() > b.length())
-	var quoted: Array = any.map(func(n): return "\\Q" + n.replace("\\E", "\\E\\\\E\\Q") + "\\E")
-	var re := RegEx.create_from_string("(?<![\\p{L}\\p{N}])(?:" + "|".join(quoted) + ")(?![\\p{L}\\p{N}])")
-	var out := ""
-	var at := 0
-	for m in re.search_all(words):
-		out += words.substr(at, m.get_start() - at) + str(short.get(m.get_string(), m.get_string()))
-		at = m.get_end()
-	return out + words.substr(at)
-
-
 ## Whether words fit the hint's one line (its own font, size and width).
 func hint_fits(words: String) -> bool:
 	if title == null or not is_instance_valid(title):

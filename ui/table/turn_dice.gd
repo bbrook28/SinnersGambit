@@ -1281,7 +1281,7 @@ func _hint_now(any_ability: bool) -> String:
 			# then FREE with no reason when tapped at once: the cost line only shows while nothing is armed), where the
 			# two lines hold it
 			var why := free_reason(act_key())
-			if why != "" and not cpu_turn() and hint_lines(ah + " " + why) in [1, 2]:
+			if why != "" and not cpu_turn() and hint_lines(ah) > 0 and hint_holds(ah + " " + why):
 				ah += " " + why
 			return ah
 	if act.is_empty():

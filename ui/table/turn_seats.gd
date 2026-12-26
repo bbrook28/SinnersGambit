@@ -1154,7 +1154,7 @@ func free_why(key: String) -> String:
 	if Rules.free_attack(s, s.turn, key):
 		if Rules.final_leader(s) >= 0:
 			return "%s is free in the final round." % name
-		return "%s is free: you are within %d of the leader." % [name, int(s.cfg.get("free_gap", 150))]
+		return "%s is free because you’re within %d points of the leader." % [name, int(s.cfg.get("free_gap", 150))]
 	var top := 0
 	var at_top := 0
 	for q in s.seats:
@@ -1172,8 +1172,8 @@ func free_reason(key: String) -> String:
 	if not Rules.FREE_KEYS.has(key) or not Rules.free_attack(s, s.turn, key):
 		return ""
 	if Rules.final_leader(s) >= 0:
-		return "Free: it is the final round."
-	return "Free: you are within %d of the leader." % int(s.cfg.get("free_gap", 150))
+		return "Free: it’s the final round."
+	return "Free: you’re within %d points of the leader." % int(s.cfg.get("free_gap", 150))
 
 
 ## A token's cost: Free, or its points now.

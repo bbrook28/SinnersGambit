@@ -276,11 +276,11 @@ static func _count_word(n: int) -> String:
 	return ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][clampi(n, 0, 9)]
 
 
-## " Free now: you are within 150 of the leader." while the attack is free, else "" (and an error: the script expects it
+## " Free now: you’re within 150 points of the leader." while the attack is free, else "" (and an error: the script expects it
 ## free there).
 func _free_now(key: String) -> String:
 	if Rules.free_attack(t.s, ME, key):
-		return " Free now: you are within %d of the leader." % int(t.s.cfg.get("free_gap", 150))
+		return " Free now: you’re within %d points of the leader." % int(t.s.cfg.get("free_gap", 150))
 	push_error("practice: %s is not free at step %s (the script expects it free)" % [key, steps[at].id])
 	return ""
 
