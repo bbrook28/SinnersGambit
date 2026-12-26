@@ -1077,10 +1077,11 @@ func _fill_rules() -> void:
 	v.add_child(card)
 	var back := _pb_button("rules_back", "Back", _on_rules_step.bind(-1))
 	back.disabled = rules_i == 0
-	var next := _pb_button("rules_next", "Next", _on_rules_step.bind(1))
-	next.disabled = rules_i == HOWTO.size() - 1
+	var last: bool = rules_i == HOWTO.size() - 1   # gold is the way on: Next, and Done on the last card (#113)
+	var next := _pb_button("rules_next", "Next", _on_rules_step.bind(1), "outline" if last else "main")
+	next.disabled = last
 	v.add_child(_pb_row([back, next]))
-	v.add_child(_pb_button("rules_done", "Done", _on_rules_done, "main"))
+	v.add_child(_pb_button("rules_done", "Done", _on_rules_done, "main" if last else "outline"))
 	card.set_meta("subject", true)
 	var top: float = 6.0 + 26.0 + 12.0   # the candlelight, on the rule's card: under the title, over the two rows of buttons
 	_page_bg(rules_page, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), lay.h - 8.0 - 2.0 * (52.0 + 12.0) - top))

@@ -80,8 +80,8 @@ func _check_plain(where: String, n: Node, dev: String, texts: Array) -> int:
 ## Ben's card "Fix now (Recommended)" (session #14): a last line held together by U+00A0 (no_widow's join, a joined
 ## phrase) is not a lone word, so no word of the line above comes down to it. (a) TableScreen.wrap_lines at the
 ## reference scale: a first line exactly as wide as the room, then "choice card." joined: the lines stay as filled.
-## (b) the text that broke early on every phone ("left in / it." on How to play 4) is set as plain fill on the four
-## phones. Two more were on Test notes ("your choice card.", "let it pass."); 0.42.0's text no longer has them (#94), and
+## (b) the text that broke early on every phone ("left in / it." on How to play 4; since #113 that card ends "left to
+## buy.", joined the same way) is set as plain fill on the four phones. Two more were on Test notes ("your choice card.", "let it pass."); 0.42.0's text no longer has them (#94), and
 ## that text is rewritten for each build, so nothing here depends on its words: (a) holds the rule itself.
 func test_nbsp_last_line() -> void:
 	await _at("iphone", ["wrath", "lust"])
@@ -90,7 +90,7 @@ func test_nbsp_last_line() -> void:
 	var wpt: float = (f.get_string_size(first, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x + 1.0) / 3.0
 	var a: String = TableScreen.wrap_lines(first + " choice\u00A0card.", f, 16.0, wpt)
 	check("nbsp (a) a joined last line keeps the line above whole: ‘%s’" % a.c_escape(), a == first + "\nchoice\u00A0card.")
-	var texts := ["left in it."]
+	var texts := ["left to buy."]
 	for dev in PHONES:
 		var found := 0
 		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
@@ -313,7 +313,7 @@ func test_header_ink_gap() -> void:
 			if title == null or badge == null or head == null:
 				check("header %s: the title, the cost and the header found" % tag, false)
 				continue
-			check("header %s: the cost ‘%s’ under the name ‘%s’" % [tag, badge.text, title.text], badge.text.ends_with(" POINTS") and not bool(title.get_parent().get_meta("badge_beside", true)))
+			check("header %s: the cost ‘%s’ under the name ‘%s’" % [tag, badge.text, title.text], badge.text == {"strike": "50 POINTS", "aura": "30 POINTS · YOU GAIN 10"}[pair[1]] and not bool(title.get_parent().get_meta("badge_beside", true)))
 			var k: float = h.pt_k
 			var ti: Rect2 = h._ink_rect(title)
 			var bi: Rect2 = h._ink_rect(badge)

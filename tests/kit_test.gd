@@ -350,7 +350,7 @@ func test_pages(device: String) -> void:
 		await tap("menu")
 	await tap("menu_rules")
 	why = light_on_subject(h.rules_page)
-	if why != "" or piece("rules_done") != "frame_gold" or piece("rules_next") != "pill_pewter" or golds(h.rules_page).size() != 1:
+	if why != "" or piece("rules_next") != "frame_gold" or piece("rules_done") != "pill_pewter" or golds(h.rules_page).size() != 1:
 		bad.append("how to play: light: %s, Done %s, Next %s" % [why, piece("rules_done"), piece("rules_next")])
 	await tap("rules_done")
 	h.game_menu.visible = false

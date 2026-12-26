@@ -333,7 +333,7 @@ func _awaken_window() -> Control:
 		a.live = true
 	else:
 		a.fill = Color("2b2230")
-	a.edge = DANGER if s.seats[s.turn].purgatory else SEAT_COLORS[s.turn]
+	a.edge = SEAT_COLORS[s.turn]   # in Purgatory too (#116), as its window's own outline
 	a.width = px(AWAKEN_RIM_PT)
 	a.glow = true
 	return a

@@ -394,7 +394,7 @@ func test_buy() -> void:
 	check("with 0 points the Buy button is off and says Need 50", h.panels[0].points.text == "0" and not can_tap("buy") and words("buy") == "Buy a die · Need 50")
 	h.s.supply = 0
 	give(0, 100 - h.s.seats[0].points)
-	check("with an empty pot the Buy button is off and says so", not can_tap("buy") and words("buy") == "Buy a die · The pot is empty" and h.pot_label.text == "0")
+	check("with an empty pot the Buy button is off and says so", not can_tap("buy") and words("buy") == "Buy a die · No dice left" and h.pot_label.text == "0")
 
 
 func test_win() -> void:
@@ -737,8 +737,8 @@ func test_abilities() -> void:
 	tap("strike")
 	tap("target2")
 	await frames()
-	# Stage 12f: Cancel is on the band card; the armed token is under it, off
-	check("the target’s two choices are on a card on the table, each 44 points or taller; the striker can still cancel, with Cancel on the card (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and can_tap("back") and _on_card(h.btn.back) and not can_tap("strike") and acts() == 3
+	# #113 (Ben's card "Remove it (Recommended)"): no Cancel beside the target's choices; the armed token is under the card, off
+	check("the target’s two choices are on a card on the table, each 44 points or taller, with no Cancel (%s; %s; %d)" % [", ".join(h.btn.keys().filter(func(k): return can_tap(k))), words("choose_die"), acts()], can_tap("choose_points") and can_tap("choose_die") and not can_tap("back") and _on_card(h.btn.choose_die) and not can_tap("strike") and acts() == 2
 		and h.btn.choose_points.size.y >= h.pt(44) - 0.5 and words("choose_die") == "Lend a die · for P1’s next 2 turns" and h.lay.table.grow(0.5).encloses(Rect2(h.btn.choose_points.get_global_rect().position / h.pt_k - h.global_position / h.pt_k, h.btn.choose_points.size / h.pt_k)))
 	tap("choose_die")
 	check("they lent a die: Wrath holds 4 dice, the lender’s strip says Lent to P1 (0.38.0d B1, one tag; %s / %s)" % [seat_text(2).replace(char(10), ' '), str(h.flash)], h.s.seats[0].dice == 4 and h.s.seats[0].held == 1 and h.s.seats[2].dice == 2 and seat_text(2).replace("\n", " ").contains("Lent to P1")
@@ -835,9 +835,8 @@ func test_two_players() -> void:
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
 	check("2 players: Gluttony’s card says not two turns in a row", h.sin_words.contains("Not two turns in a row") and not h.sin_words.contains("same player"))
 	tap("close")
-	# Stage 11d2: at 2 players a Spark reroll on 1 to 3 costs nothing, and the target card says so (3 and 4: they lose 10)
-	check("2 players: Spark’s target sentence has no loss (%s)" % h._target_sentence("spark"),
-		h._target_sentence("spark") == "They reroll their 6, or their 5 if they have no 6. On a 1,\u00a02\u00a0or\u00a03 it scores 0.")
+	# Stage 11d2: at 2 players a Spark reroll on 1 to 3 costs nothing more than the die: portrait_edges_test
+	# test_spark_card_two_players (#116; until then the target card's sentence said it)
 	give(0, 400)
 	give(1, 400)
 	tap("roll")
@@ -1160,7 +1159,7 @@ func test_layout(height: int) -> void:
 	await at("Spark out of turn")
 	# Stage 10d: two players are open to it, so it arms; the target card's rows say it
 	check("at %d Spark on another’s turn: no you or their, Wrath’s loss to the armed Pride on its row, no +0 (%s / %s)" % [height, row_words(1), row_words(3)],
-		row_words(1) == "Rerolls their 6" and row_words(3) == "Costs Wrath 20 too (Superiority)")
+		row_words(1) == ("Rerolls their 6" if h.felt_words[1] != "" else "Rerolls their 6; 1 to 3 costs 70") and row_words(3) == "Costs Wrath 20 too (Superiority)")
 	# the result on the window and the confirm card
 	await screen([4, 1, 1,  6, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"], height)
 	give(0, 360)
@@ -2983,7 +2982,7 @@ func test_frames_doc() -> void:
 				got[k] = f[names[k]]
 			var tp: Vector2 = f.table.position
 			# Stage 12g: the score bar and its three sections (the number, POT and the total; the pill row is gone)
-			for k in [["score bar", "t_bar"], ["bar, POT", "t_pot"], ["bar, THIS TURN (number)", "t_score"], ["bar, TOTAL", "t_total"]]:
+			for k in [["score bar", "t_bar"], ["bar, DICE LEFT", "t_pot"], ["bar, THIS TURN (number)", "t_score"], ["bar, TOTAL", "t_total"]]:
 				got["table: " + k[0]] = Rect2(tp + f[k[1]].position, f[k[1]].size)
 			got["table: band (card, PURGATORY)"] = f.card
 			got["table: dice (die %d)" % int(f.die)] = Rect2(tp + f.t_dice.position, f.t_dice.size)

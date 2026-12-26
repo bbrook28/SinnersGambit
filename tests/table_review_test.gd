@@ -570,7 +570,7 @@ func test_names() -> void:
 	tap("strike")
 	tap("target1")
 	check("the choice card names who chooses (%s)" % shown().substr(0, 0), shown().contains("Alexandr"))
-	tap("back")
+	tap("choose_points")   # #113: no Cancel on the choice (Ben's card "Remove it (Recommended)")
 	h._on_copy_log()
 	check("Copy log names the players", h.copied.contains("Benjamin (Wrath)") and h.copied.contains("Alexandr") and h.copied.contains("Player 3"))
 	tap("menu")

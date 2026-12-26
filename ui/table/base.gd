@@ -55,7 +55,7 @@ const TABLE_FILL := Color("241b22")   # the table surface placeholder
 const TABLE_RIM := Color("3b2c35")    # the table's edge
 const LINE2 := Color("6b5e68")        # outlines of tokens, Menu, Cancel; a non-scoring die's edge
 const LEADER := Color("c9cfdb")       # the leader's crown, score and plate rim, nothing else (the name keeps its seat color: #112)
-const TARGETABLE := Color("3fd6c1")   # a seat you can fire on
+const TARGETABLE := Color("3fd6c1")   # the rim of a strip that says what firing would do (the window's outline is its seat's color, #116)
 const BORROWED := Kit.BORROWED        # a borrowed or arriving die
 const DANGER := Kit.DANGER            # Purgatory, a loss, an off-limits reason
 ## The main menu's lettering is painted pieces in the room (ui/room.gd, the ui_title, ui_play_label and link label
@@ -88,7 +88,7 @@ const HOWTO := [
 	"Roll dice for points. Reach 1000 and that round is the last: then the highest score of 1000 or more wins. A tie is a draw.",
 	"On your turn, roll all your dice once. A 4,\u00a05\u00a0or\u00a06 scores 40,\u00a050\u00a0or\u00a060. A 1,\u00a02\u00a0or\u00a03 scores nothing.",
 	"If 70% or more of your dice show 1,\u00a02\u00a0or\u00a03, you fall into Purgatory: no score, and your turn ends. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out.",
-	"After rolling you can buy one die a turn for 50, from the pot. POT shows how many dice are left in it. Not\u00a0on\u00a0a\u00a0turn\u00a0you\u00a0Feast.",
+	"After rolling you can buy one die a turn for 50, but not\u00a0on\u00a0a\u00a0turn\u00a0you\u00a0Feast. DICE LEFT shows how many are left to\u00a0buy.",
 	"Each Sin has two abilities. Tap a Sin’s window to read them. Both open in round 2.",
 	"Use one ability a turn, before or after you roll.",
 	"Talk and make deals. Promises are not\u00a0binding.",
@@ -858,6 +858,8 @@ const BAR_FOOT := 6.0             # under the values' row
 const BAR_H := BAR_LABEL_TOP + BAR_LABEL_H + BAR_VALUE_H + BAR_FOOT   # 90
 const BAR_TOTAL_W := 80.0         # the widest total and its › need 72 (measured at every DEVICES size, 2026-12-22); at 80 a side the iPhones' THIS TURN fits a four-digit score at 56
 const BAR_POT_W := BAR_TOTAL_W    # POT's section, as wide as TOTAL's: THIS TURN, the rest, is centered on the table (Ben's card "Center it (Recommended)", 2026-12-22)
+const DICE_LEFT := "DICE LEFT"   # the spare dice's label (#113, Ben's card "DICE LEFT (Recommended)"; it was POT, which reads as points to win)
+const BAR_LABEL_CLEAR := 8.0     # the bar's labels keep this much each side in their sections, at least (its wood rim is 4 of it)
 const BAR_LABEL_PT := 13.0        # the labels, Cinzel Bold in label ink
 const BAR_SIDE_PT := 20.0         # POT's and TOTAL's values, Cinzel Bold
 const BAR_ARROW_GAP := 4.0        # the › at least this far from the total's ink and from the section's right edge

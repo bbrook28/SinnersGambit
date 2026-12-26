@@ -574,7 +574,8 @@ func _fill_ledger_card() -> void:
 	rows.append(["From", str(lg.from), [], []])
 	var faces: Array = last_r.get("faces", s.seats[i].last_roll)
 	var note := _roll_note(i)
-	var notes := [roll_words(faces)]
+	# #115 (Ben's card "Gray dice, drop that line (Recommended)"): a failed Hubris scores 0, so nothing says its dice score
+	var notes := [] if last_r.get("hubris", "") == "lost" else [roll_words(faces)]
 	if note != "":
 		notes.append_array(note.split(" · ", false))   # 0.38.0d: each a whole sentence (_roll_note)
 	rows.append(["Roll", _signed_line(int(lg.rows[0][1])), notes, faces])
@@ -598,7 +599,7 @@ func _fill_ledger_card() -> void:
 		gap.add_theme_constant_override("v_separation", px(3))
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		for f in row[3]:
-			var dd := _die(int(f), px(LEDGER_DIE_PT), "")
+			var dd := _die(_die_look(i, int(f)), px(LEDGER_DIE_PT), "")
 			dd.custom_minimum_size = Vector2.ONE * px(LEDGER_DIE_PT)
 			dd.set_meta("ledger_die", true)
 			gap.add_child(dd)
@@ -821,7 +822,9 @@ func _target_seats() -> Array:
 	return out if any else []
 
 
-## The target card's sentence: what the ability does, in full.
+## The target card's sentence: what the ability does, in full. "" for Spark: its rows say it, each with that player's own
+## loss (#116, Ben's card "Same lines as iPhone (Recommended)"; the sentence said only the penalty), and out of turn its
+## title says whose Spark it is.
 func _target_sentence(k: String) -> String:
 	var cfg: Dictionary = s.cfg
 	match k:
@@ -833,13 +836,6 @@ func _target_sentence(k: String) -> String:
 			return "Steal %d of their points, plus a fifth of their lead over you, %d\u00a0at\u00a0most." % [int(cfg.bite_steal), int(cfg.bite_max)]
 		"aura":
 			return "Next turn they roll one die twice and keep the lower. You gain %d." % int(cfg.aura_gain)
-		"spark":
-			# 0.38.0d (c41): out of turn the sheet says whose Spark it is (the turn player's ribbon stays theirs)
-			var by_w: int = int(act.get("by", s.turn))   # an act armed on its own turn has no "by"
-			var who_w: String = ("%s Spark. " % poss_to(by_w, true)) if by_w != s.turn else ""
-			if Rules.spark_loss(cfg) <= 0:
-				return who_w + "They reroll their 6, or their 5 if they have no 6. On a 1,\u00a02\u00a0or\u00a03 it scores 0."
-			return who_w + "They reroll their 6, or their 5 if they have no 6. On a 1,\u00a02\u00a0or\u00a03 they lose %d." % Rules.spark_loss(cfg)
 		"whisper":
 			if Rules.whisper_costs(s, act.by, act.key == "grasp"):
 				return "Your lowest die swaps for their highest before your roll is scored. Your roll would fall: it costs %d." % int(cfg.whisper_save_cost)
@@ -850,7 +846,8 @@ func _target_sentence(k: String) -> String:
 
 
 ## A target card row's words: what picking this player does, or why they cannot be picked.
-func _target_row_words(k: String, i: int, info: Dictionary) -> String:
+## full: the card has no room for its sentence, so Aura's and Spark's rows say what the ability does (#113).
+func _target_row_words(k: String, i: int, info: Dictionary, full := false) -> String:
 	if info.has("why"):
 		return str(info.why)
 	var q = s.seats[i]
@@ -866,12 +863,15 @@ func _target_row_words(k: String, i: int, info: Dictionary) -> String:
 		"bite":
 			return "Steals %d" % Rules.bite_steal_for(s, act.by, i)
 		"aura":
-			return "Slows their next roll"
+			return "One die rolls twice, keeps the lower" if full else "Slows their next roll"
 		"charm":
 			return "Lends you a die"
 		"spark":
 			var sd: int = _spark_die(i)
-			return "Rerolls their %d" % s.seats[i].last_roll[sd] if sd >= 0 else ""
+			if sd < 0:
+				return ""
+			var cost: int = _spark_cost(i, sd)
+			return "Rerolls their %d%s" % [s.seats[i].last_roll[sd], "; 1 to 3 costs %d" % cost if full and cost > 0 else ""]
 		"whisper":
 			var best := Rules.whisper_best(s, act.by, i, act.key == "grasp")
 			if not best.is_empty():
@@ -887,6 +887,13 @@ func _target_row_words(k: String, i: int, info: Dictionary) -> String:
 	# capitalized
 	var bw := str(info.get("badge", ""))
 	return bw.left(1).to_upper() + bw.substr(1)
+
+
+## What Spark of Rage takes from seat i if their die j lands 1, 2 or 3: what the die scored and the penalty, at most the
+## points they have (#115, Ben's card "Show the full loss (Recommended)"). As Rules.use does it, step by step.
+func _spark_cost(i: int, j: int) -> int:
+	var q = s.seats[i]
+	return mini(q.points, Rules.face_score(s.cfg, q.last_roll[j]) * q.last_mult + Rules.spark_loss(s.cfg))
 
 
 ## The target card (Ben's card "Target card from the button (Rec.)"): on the felt, under the name line, while an ability that
@@ -916,8 +923,6 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	# Hubris's 18 (HUBRIS_PAD_Y).
 	var head_w := func(iw: float) -> float:   # the room left of Cancel
 		return iw - _cancel_w() - 10.0
-	var title_one := func(iw: float) -> bool:
-		return _cinzel_w(name_w, 20) + (px(TARGET_BADGE_GAP) + _cinzel_w(badge_w, 13) if badge_w != "" else 0.0) <= px(head_w.call(iw))
 	var plan := func(pad: Vector2) -> Dictionary:
 		var iw: float = r.size.x - 2.0 * pad.x
 		var ih: float = r.size.y - 2.0 * pad.y
@@ -949,6 +954,8 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	var row_h: float = pl.row_h
 	var gap: float = pl.gap
 	var with_sentence: bool = pl.with_s
+	if k == "aura" and not with_sentence:
+		badge_w += " · YOU GAIN %d" % int(s.cfg.aura_gain)   # #115 (Ben's card "Add it under the title (Recommended)"): the sentence says it where it fits
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", px(gap))
 	pc.add_child(v)
@@ -961,7 +968,8 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	# header's 44 (Strike, Aura: 273 and 267 of 215 pt on the iPhone; the type is not shrunk: the brief's rule)
 	var name_one: bool = _cinzel_w(name_w, 20) <= px(head_w.call(inner_w))
 	if name_one:
-		var beside: bool = title_one.call(inner_w)
+		# measured here, with the badge as it is drawn: Aura's is longer where its sentence goes
+		var beside: bool = _cinzel_w(name_w, 20) + (px(TARGET_BADGE_GAP) + _cinzel_w(badge_w, 13) if badge_w != "" else 0.0) <= px(head_w.call(inner_w))
 		var tb: BoxContainer = HBoxContainer.new() if beside else VBoxContainer.new()
 		tb.alignment = BoxContainer.ALIGNMENT_CENTER
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1027,7 +1035,7 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	var pick_w := 84.0
 	for i in seats_in:
 		var info := _arm_info(i)
-		var words := _target_row_words(k, i, info)
+		var words := _target_row_words(k, i, info, not with_sentence)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", px(10))
 		row.custom_minimum_size = Vector2(0, row_h * pt_k)
@@ -1048,7 +1056,9 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 		col.add_theme_constant_override("separation", 0)
 		var nm := _cinzel_label("%s · %d" % [seat_tag(i), s.seats[i].points], 16, SEAT_COLORS[i], true)
 		col.add_child(nm)
-		var wl := _wpt(_garamond_label(words, 16, MUTED if info.has("why") else BONE), words_w)
+		# Spark's words where they do not fit one line (the folded Duo held sideways): "1 to 3 costs 70" stays whole
+		var one: bool = garamond.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x <= px(words_w)
+		var wl := _wpt(_garamond_label(words if one else words.replace("; ", ";\n"), 16, MUTED if info.has("why") else BONE), words_w)
 		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(wl)
 		row.add_child(col)

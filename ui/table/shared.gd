@@ -1148,6 +1148,14 @@ func _view_handover() -> void:
 # ---- the shared pieces (each built once, used everywhere)
 
 
+## The face _die draws for a rolled die of seat i. #113 (Ben's cards, after the audit): a failed Hubris scores 0, so its
+## 4s, 5s and 6s are gray like dice that score nothing (_die's face below -1). In Purgatory the dice have their own look.
+func _die_look(i: int, face: int) -> int:
+	var p = s.seats[i]
+	var failed: bool = p.last_mult == 0 and not p.purgatory and not p.last_roll.is_empty()
+	return -2 - face if failed and face > 0 else face
+
+
 ## Die: scoring (bone fill, dark number), non-scoring (outline, muted number), unrolled (face 0: an empty outline),
 ## bought (face -1: dashed outline, "New next turn", or "New" when small). A face below -1 is a non-scoring look for the
 ## face -2 - face (a die that cannot make a pair).

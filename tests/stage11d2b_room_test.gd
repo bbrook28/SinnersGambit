@@ -238,7 +238,7 @@ func _measure(dev: String, n: int, st: String) -> void:
 	# the bar's words: each label and value against its section's middle, pixels (the total's › separately)
 	var words := {}
 	var labels: Array = h.score_bar.find_children("*", "Label", true, false)
-	var secs := {"POT": h.lay.t_pot, "THIS TURN": h.lay.t_mid_sec, "POINTS": h.lay.t_mid_sec, "TOTAL": h.lay.t_total}
+	var secs := {"DICE LEFT": h.lay.t_pot, "THIS TURN": h.lay.t_mid_sec, "POINTS": h.lay.t_mid_sec, "TOTAL": h.lay.t_total}
 	var arrow: Label = null
 	for l in labels:
 		if l.has_meta("total_arrow"):

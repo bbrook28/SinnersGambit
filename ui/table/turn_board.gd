@@ -432,7 +432,9 @@ func _room_frames(f: Dictionary, tw: float, th: float) -> void:
 ## the label's row and the value's row (t_*_label, t_score is the number's row). t_from is the total's value row (the
 ## name the 11d2 pill's row had: the reveal and the moments read it).
 func _bar_frames(f: Dictionary, bar: Rect2, label_top: float, value_h: float) -> void:
-	var side_w: float = BAR_TOTAL_SHORT if f.side_short or f.zoom < 1.0 else BAR_TOTAL_W   # POT's section is TOTAL's width
+	var side_w: float = BAR_TOTAL_SHORT if f.side_short or f.zoom < 1.0 else BAR_TOTAL_W   # DICE LEFT's section is TOTAL's width
+	# #113: on a small window the label's letters stay 13 real points, so DICE LEFT can need more than the figure
+	side_w = maxf(side_w, ceilf(_bar_label_w(DICE_LEFT) + 2.0 * BAR_LABEL_CLEAR))
 	var mid_w: float = bar.size.x - 2.0 * side_w
 	var vy: float = bar.position.y + label_top + BAR_LABEL_H
 	f.t_bar = bar
@@ -443,6 +445,12 @@ func _bar_frames(f: Dictionary, bar: Rect2, label_top: float, value_h: float) ->
 	f.t_from = Rect2(f.t_total.position.x, vy, side_w, value_h)
 	f.t_pot_value = Rect2(bar.position.x, vy, side_w, value_h)
 	f.t_label_y = bar.position.y + label_top
+
+
+## A score bar label's width (layout points) at the size it is drawn (fpx, which needs the page's drawing to be on).
+func _bar_label_w(words: String) -> float:
+	var fs: int = maxi(int(ceil(BAR_LABEL_PT * real_k - 0.001)), int(round(BAR_LABEL_PT * pt_k)))
+	return cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / pt_k
 
 
 ## The band (table points): t_mid, everything between the bar's foot and the dice's top across the felt; t_band, a
@@ -1156,7 +1164,7 @@ func _chosen_glow(b: Button) -> void:
 ## Die j of seat i's last roll (faces) at dpt points, as its row shows it: the last rolled_in dice ringed as borrowed, a
 ## held player's low dice carved with the Purgatory edge (Stage 8b). The seat row and the seat's card both use it.
 func _rival_die(i: int, faces: Array, j: int, rolled_in: int, dpt: float, dpx := -1) -> Control:
-	var dd := _die(faces[j], dpx if dpx > 0 else px(dpt))
+	var dd := _die(_die_look(i, int(faces[j])), dpx if dpx > 0 else px(dpt))
 	if j >= faces.size() - rolled_in:
 		_ring(dd, BORROWED, maxi(1, px(1.5)))
 	elif _shown_purg(i) and int(faces[j]) <= int(s.cfg.low_max) and int(faces[j]) > 0:
@@ -1219,7 +1227,9 @@ func _more_tag(n: int) -> Control:
 
 
 ## The Sin window (v2): the art masked to its arch, no square frame; the state is drawn as an arch outline.
-## States: normal, active (its seat colour), active_purgatory, purgatory, target, choose, dimmed, hit.
+## States: normal, active, active_purgatory, purgatory, target, choose, dimmed, hit. The outline is the seat's own color
+## (#116, Ben: "Sin portraits should never share outline colors"; until then a target's was TARGETABLE and a Purgatory
+## window's DANGER, the same on every seat), except a hit's, which is DANGER.
 func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 	var sn: String = s.seats[i].sin
 	var b := Button.new()
@@ -1264,14 +1274,14 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 			edge.width = px(3)
 			edge.glow = true
 		"active_purgatory":
-			edge.edge = DANGER
+			edge.edge = SEAT_COLORS[i]
 			edge.width = px(3)
 			edge.glow = true
 		"purgatory":
-			edge.edge = DANGER
+			edge.edge = SEAT_COLORS[i]
 			edge.width = px(1.5)
 		"target":
-			edge.edge = TARGETABLE
+			edge.edge = SEAT_COLORS[i]
 			edge.width = px(3)
 		"choose":
 			edge.edge = SEAT_COLORS[i]

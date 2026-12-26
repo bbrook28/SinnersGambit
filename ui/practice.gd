@@ -123,14 +123,14 @@ func _script() -> Array:
 		{"id": "s03", "lesson": 1, "kind": "card", "place": "low", "title": "SCORING", "read": true, "lit": ["big", "dice"],
 			"body": func(): return "4,\u00a05\u00a0and\u00a06 score 40,\u00a050\u00a0and\u00a060. 1,\u00a02\u00a0and\u00a03 score nothing. %s" % _made(me.call().last_roll)},
 		{"id": "s04", "lesson": 1, "kind": "card", "place": "low", "title": "YOUR POINTS", "read": true, "lit": ["total"],
-			"body": func(): return "Your total is under the number. Tap it any time to see how the turn added up."},
+			"body": func(): return "TOTAL is your score so far. Tap it any time to see how the turn added up."},
 		# ---- 2. buying a die
 		{"id": "s05", "lesson": 2, "kind": "card", "place": "felt", "title": "BUY A DIE", "lit": ["buy"],
 			"body": func(): return "A die costs %d. You roll it from your next turn. One a turn. Tap Buy a die." % int(t.s.cfg.die_cost),
 			"done": func(): return me.call().bought > 0},
 		{"id": "s06", "lesson": 2, "kind": "card", "place": "low", "read": true, "lit": ["newdie"],
 			"title": func(): return "%d DICE NEXT TURN" % t.next_dice(ME),
-			"body": func(): return "More dice, bigger rolls. The supply has %d left for everyone." % t.s.supply},
+			"body": func(): return "More dice, bigger rolls. %s shows how many are left to buy: %d." % [t.DICE_LEFT, t.s.supply]},
 		# ---- 3. round 1 and the awakening
 		{"id": "s07", "lesson": 3, "kind": "card", "place": "felt", "title": "ROUND 1", "read": true, "lit": ["plate"],
 			"body": func(): return "Round 1 is roll and buy only. Your Sin’s two abilities open in round %d." % int(t.s.cfg.abilities_round)},
@@ -632,7 +632,8 @@ func _nodes(n: String) -> Array:
 					return [b[k]]
 			return []
 		"big":
-			return [t.score_label, t.total_box].filter(func(c): return c != null and is_instance_valid(c) and c.is_visible_in_tree())
+			# THIS TURN's and TOTAL's whole sections, their labels included (#113: the ring cut through the labels)
+			return [t.score_label, t.total_box].filter(func(c): return c != null and is_instance_valid(c) and c.is_visible_in_tree()).map(func(c): return c.get_parent())
 		"dice":
 			return [t.tray] if t.tray != null and is_instance_valid(t.tray) else []
 		"total":
@@ -711,7 +712,10 @@ func _place_now() -> void:
 				if card != null:
 					for n in st.get("lit", []):
 						for r in _rect_of(_nodes(n), n != "picks"):
-							lit_rects.append(r.grow(LIT_PAD_PT * k))
+							r = r.grow(LIT_PAD_PT * k)
+							if n == "big":
+								r = r.grow_side(SIDE_LEFT, -2.0 * LIT_PAD_PT * k)   # inside its section: clear of DICE LEFT's label
+							lit_rects.append(r)
 					dim = DIM if not lit_rects.is_empty() else float(st.get("scrim", DIM_READ))
 					if not st.get("read", false):
 						for n in st.get("tap", st.get("lit", [])):

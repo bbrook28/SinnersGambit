@@ -1034,7 +1034,7 @@ func _master_over_bar(m: Control) -> bool:
 		and (h.banner == null or (h.banner.get_parent() == h.table_node and m.get_index() < h.banner.get_index()))
 
 
-## #77: a label of the score bar ("POT", "THIS TURN" or "TOTAL").
+## #77: a label of the score bar ("DICE LEFT", "THIS TURN" or "TOTAL").
 func _bar_label(words: String) -> Label:
 	return h.score_bar.find_children("*", "Label", true, false).filter(func(l): return l.get_meta("bar_label", "") == words)[0]
 
@@ -1092,8 +1092,8 @@ func test_stage8b() -> void:
 		words_ok and smp[-1].score == 1.0 and smp[-1].line == 1.0 and banner_ok and not m.hides.has(h.banner))
 	# #77 (Ben's card "Fade it out (Recommended)"): the label THIS TURN, where his crown comes up, goes with its number
 	# (its alpha while he is up is read in the watch, below)
-	check("8b the label THIS TURN is among the words that fade while he is up, back at the end (%.2f); POT and TOTAL stay" % turn_label.self_modulate.a,
-		turn_label.self_modulate.a == 1.0 and m.hides.has(turn_label) and not m.hides.has(_bar_label("POT")) and not m.hides.has(_bar_label("TOTAL")))
+	check("8b the label THIS TURN is among the words that fade while he is up, back at the end (%.2f); DICE LEFT and TOTAL stay" % turn_label.self_modulate.a,
+		turn_label.self_modulate.a == 1.0 and m.hides.has(turn_label) and not m.hides.has(_bar_label(h.DICE_LEFT)) and not m.hides.has(_bar_label("TOTAL")))
 	var lows: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face)
 	check("8b the fall: his look in the window (%.2f) and every low die his carved die (%s)" % [held.modulate.a if held != null else -1.0, str(lows.map(func(c): return c.get_meta("pips").carved))],
 		held != null and held.modulate.a == 1.0 and lows.size() == 3 and lows.all(func(c): return c.get_meta("pips").carved == 1.0))
@@ -1108,9 +1108,9 @@ func test_stage8b() -> void:
 	await _game_wait(2 / 60.0)
 	m = h.master_rise
 	smp = await _sample_master(m, h.ANIM_VIEW + h.MASTER_RISE_S + 0.2)
-	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f), the label THIS TURN too (%.2f), POT and TOTAL not (%.2f, %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0, _bar_label("THIS TURN").self_modulate.a, _bar_label("POT").self_modulate.a, _bar_label("TOTAL").self_modulate.a],
+	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f), the label THIS TURN too (%.2f), DICE LEFT and TOTAL not (%.2f, %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0, _bar_label("THIS TURN").self_modulate.a, _bar_label(h.DICE_LEFT).self_modulate.a, _bar_label("TOTAL").self_modulate.a],
 		m != null and m.get_meta("kind", "") == "watch" and smp[-1].rise >= 0.999 and smp[-1].score < 0.01 and _bar_label("THIS TURN").self_modulate.a < 0.01
-		and _bar_label("POT").self_modulate.a == 1.0 and _bar_label("TOTAL").self_modulate.a == 1.0 and _master_over_bar(m))
+		and _bar_label(h.DICE_LEFT).self_modulate.a == 1.0 and _bar_label("TOTAL").self_modulate.a == 1.0 and _master_over_bar(m))
 	tap("roll")
 	m = h.master_rise
 	check("8b failed escape: he is over the score bar's words and under PURGATORY", m != null and h.banner != null and _master_over_bar(m))

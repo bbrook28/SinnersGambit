@@ -444,8 +444,8 @@ func test_group_b() -> void:
 		if can_tap("spark_out"):
 			tap("spark_out")
 			await frames()
-			var sent: String = h._target_sentence("spark")
-			check("B3 %s: the Spark sheet out of turn opens with whose Spark it is (‘%s’)" % [dev, sent], sent.begins_with("Player 3’s Spark. "))
+			var title: String = h.felt_words[0]   # #116: its title says it, its sentence is gone
+			check("B3 %s: the Spark sheet out of turn opens with whose Spark it is (‘%s’)" % [dev, title], title.begins_with("PLAYER 3’S SPARK"))
 			var tgt: int = 0 if h.btn.has("target0") else 3
 			spark_pick(tgt)
 			await frames()
@@ -504,7 +504,7 @@ func test_group_d_strings() -> void:
 				bad.append("D2 %s %s" % [sn, t])
 	# D4 and D5: "roll at least one 1, 2 or 3", number groups kept with no-break spaces
 	var how: String = "\n".join(TableScreen.HOWTO.map(func(x): return str(x)))
-	for want in ["roll at least one 1,\u00a02\u00a0or\u00a03 to get out", "4,\u00a05\u00a0or\u00a06", "Not\u00a0on\u00a0a\u00a0turn\u00a0you\u00a0Feast", "Use one ability a turn"]:
+	for want in ["roll at least one 1,\u00a02\u00a0or\u00a03 to get out", "4,\u00a05\u00a0or\u00a06", "not\u00a0on\u00a0a\u00a0turn\u00a0you\u00a0Feast", "Use one ability a turn"]:
 		if not how.contains(want):
 			bad.append("D4/5/19 How to play lacks ‘%s’" % want.replace("\u00a0", "~"))
 	# D8 Bite's verb, D9 Pride's rule

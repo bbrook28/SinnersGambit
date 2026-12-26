@@ -110,8 +110,9 @@ func test_stage12f_hubris() -> void:
 
 
 ## A band card's checks: on the cards layer, inside the felt from the band's top, its tiles 44 tall, clear of the dice
-## by BAND_DICE_GAP, Cancel on it.
-func _band_ok(name: String) -> bool:
+## by BAND_DICE_GAP, Cancel on it; or none (cancel false): the choice of the player hit (#113, Ben's card "Remove it
+## (Recommended)": Cancel would be the attacker's).
+func _band_ok(name: String, cancel := true) -> bool:
 	var cards: Array = h.card_layer.get_children().filter(func(c): return c.has_meta("band_card"))
 	if cards.size() != 1:
 		check("%s: one band card up (%d)" % [name, cards.size()], false)
@@ -120,15 +121,16 @@ func _band_ok(name: String) -> bool:
 	var r: Rect2 = c.get_global_rect()
 	var felt: Rect2 = Rect2((h.lay.table.position + Vector2(h.RIM_PT, h.RIM_PT)) * h.pt_k, (h.lay.table.size - 2.0 * Vector2(h.RIM_PT, h.RIM_PT)) * h.pt_k)
 	var dice_top: float = (h.lay.table.position.y + h.lay.t_dice.position.y) * h.pt_k
-	var ok: bool = felt.encloses(r) and r.end.y <= dice_top - h.BAND_DICE_GAP * h.pt_k + 1.0 and _on_card(h.btn.back) and c.is_ancestor_of(h.btn.back)
+	var cancel_ok: bool = (h.btn.has("back") and _on_card(h.btn.back) and c.is_ancestor_of(h.btn.back)) if cancel else not h.btn.has("back")
+	var ok: bool = felt.encloses(r) and r.end.y <= dice_top - h.BAND_DICE_GAP * h.pt_k + 1.0 and cancel_ok
 	var tiles_ok := true
 	for b in h._buttons_in(c):
 		tiles_ok = tiles_ok and absf(b.size.y - 44.0 * h.pt_k) < 1.0 and r.encloses(b.get_global_rect())
-	check("%s: the band card is in the felt, clear of the dice, its buttons 44 tall inside it, Cancel on it (card %s, dice top %.0f)" % [name, str(r), dice_top], ok and tiles_ok and h.card_up)
+	check("%s: the band card is in the felt, clear of the dice, its buttons 44 tall inside it, %s (card %s, dice top %.0f)" % [name, "Cancel on it" if cancel else "no Cancel", str(r), dice_top], ok and tiles_ok and h.card_up)
 	return ok and tiles_ok
 
 
-## The band cards: Strike's choice (a label line over Lose 50, Lend a die and Cancel), Bite's tiles (the whole tile the
+## The band cards: Strike's choice (a label line over Lose 50 and Lend a die, no Cancel), Bite's tiles (the whole tile the
 ## Pick), Feast's, Superiority's and Glance's confirm with Cancel; real taps on them do what the bottom row did.
 func test_stage12f_band() -> void:
 	# Strike's choice, Player 2 choosing
@@ -141,7 +143,7 @@ func test_stage12f_band() -> void:
 	tap("strike")
 	tap("pick1")
 	await process_frame
-	if _band_ok("Strike’s choice"):
+	if _band_ok("Strike’s choice", false):
 		var lab: Array = h.card_layer.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("band_label"))
 		check("its label says who chooses (%s)" % (lab[0].text if not lab.is_empty() else "none"), not lab.is_empty() and lab[0].text == "Player 2 is choosing")
 		await _tap_at(_mid(h.panels[1].window))
@@ -444,8 +446,8 @@ func test_stage12h_save() -> void:
 	var act_was: Dictionary = h.act.duplicate(true)
 	await _resume_from_save()
 	var lab: Array = h.card_layer.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("band_label"))
-	check("12h resume with Strike’s choice up: the same choice card is up (%s), its buttons live (%s)" % [lab[0].text if not lab.is_empty() else "none", str(h.btn.has("choose_points"))],
-		h.act == act_was and h.card_up and not lab.is_empty() and lab[0].text == "Player 2 is choosing" and h.btn.has("choose_points") and _on_card(h.btn.choose_points) and _on_card(h.btn.back))
+	check("12h resume with Strike’s choice up: the same choice card is up (%s), its buttons live (%s), no Cancel" % [lab[0].text if not lab.is_empty() else "none", str(h.btn.has("choose_points"))],
+		h.act == act_was and h.card_up and not lab.is_empty() and lab[0].text == "Player 2 is choosing" and h.btn.has("choose_points") and _on_card(h.btn.choose_points) and not h.btn.has("back"))
 	var pts: int = h.s.seats[1].points
 	await _tap_at(_mid(h.btn.choose_points))
 	await process_frame

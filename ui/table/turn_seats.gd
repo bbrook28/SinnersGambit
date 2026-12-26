@@ -454,7 +454,7 @@ func _table_v2(i: int) -> Control:
 	if mk != "":
 		master_rise = _master_node(mk)   # put on the table right after the score bar (_put_master, below)
 	# no name line since Stage 11d2 (the lit window and the strip's "Your turn" say whose turn it is)
-	# Stage 12g: the score bar (_score_bar): POT, THIS TURN (the turn's total change after the roll, Stage 11a's "The
+	# Stage 12g: the score bar (_score_bar): DICE LEFT, THIS TURN (the turn's total change after the roll, Stage 11a's "The
 	# turn's total change (Rec.)"; before it, POINTS and the player's points) and TOTAL with its › (it opens the ledger
 	# card). In Purgatory THIS TURN is 0 and the total is red, with no › (nothing changes a player's points after a roll in
 	# Purgatory, so there is no ledger); before the roll TOTAL shows a dash.
@@ -641,7 +641,7 @@ func _table_v2(i: int) -> Control:
 				hole.add_child(ghost)
 			flow.add_child(hole)
 		fi += 1
-		var dd := _die(f, d)
+		var dd := _die(_die_look(i, f), d)
 		if dd.has_meta("pips") and dd.get_meta("pips") is _Face:
 			var art: _Face = dd.get_meta("pips")   # the die's shadow on the felt (Stage 8; the table's dice only)
 			art.shadow = SHADOW_ALPHA
@@ -743,7 +743,7 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 		rule.set_meta("bar_rule", true)
 		_put(bar, rule, Rect2(Vector2(x - b0.x, 10.0), Vector2(maxf(1.0, pt_k * 0.5) / pt_k, bh - 20.0)))
 	var label_y: float = float(lay.t_label_y) - b0.y
-	var sections := [[lay.t_pot, "POT"], [lay.t_mid_sec, "THIS TURN"], [lay.t_total, "TOTAL"]]
+	var sections := [[lay.t_pot, DICE_LEFT], [lay.t_mid_sec, "THIS TURN"], [lay.t_total, "TOTAL"]]
 	var hosts: Array = []
 	for sec in sections:
 		var r: Rect2 = sec[0]
@@ -1032,7 +1032,7 @@ func _tokens() -> bool:
 		elif p.bought >= int(s.cfg.buys_a_turn):
 			line = "Bought this turn"
 		elif s.supply < 1:
-			line = "The pot is empty"
+			line = "No dice left"
 		elif p.points < int(s.cfg.die_cost):
 			line = "Need %d" % int(s.cfg.die_cost)
 		detail = "Buy a die: %s." % (line if off else "%d points, and you roll %s from your next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)])
@@ -1460,7 +1460,8 @@ func _table_card() -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(row)
 	var tiles: Array = items.filter(func(it): return str(it[0]) != "gold")
-	var cancel_w: float = _band_cancel_w()
+	var choosing: bool = ["strike", "deal"].has(k) and who_i >= 0   # the player hit picks: their two choices, no Cancel
+	var cancel_w: float = _band_cancel_w() if not choosing else 0.0
 	var tile_give: float = 0.0
 	# a choice's and a copy's tiles are as wide as their words: where they, Cancel and the 8 pt gaps are wider than the
 	# band (Strike's choice on the SE: 333 of 323), the gaps close to 4 and Cancel keeps 12 pt around its word
@@ -1468,7 +1469,7 @@ func _table_card() -> Control:
 		var tw_px: float = 0.0
 		for it in tiles:
 			tw_px += _card_button_w(it[1], it[6] if it.size() > 6 and str(it[6]) != "" else it[2])
-		if tw_px + cancel_w + px(8.0 * tiles.size()) > px(band.size.x):
+		if not choosing and tw_px + cancel_w + px(8.0 * tiles.size()) > px(band.size.x):
 			row.add_theme_constant_override("separation", px(4))
 			cancel_w = ceilf(_cinzel_w("Cancel", 13) + px(12))
 			if lay.land or lay.zoom < 1.0:
@@ -1489,7 +1490,8 @@ func _table_card() -> Control:
 		var widest: float = cancel_w
 		for it in tiles:
 			widest = maxf(widest, _card_button_w(it[1], it[6] if it.size() > 6 and str(it[6]) != "" else it[2]))
-		if widest * (tiles.size() + 1) + float(row.get_theme_constant("separation")) * tiles.size() <= px(band.size.x):
+		var places: int = tiles.size() + (0 if choosing else 1)
+		if widest * places + float(row.get_theme_constant("separation")) * (places - 1) <= px(band.size.x):
 			same_w = widest
 			cancel_w = widest
 	card.set_meta("same_w", same_w)
@@ -1543,8 +1545,8 @@ func _table_card() -> Control:
 		b.set_meta("words", it[5])
 		btn[it[0]] = b
 		row.add_child(b)
-	if cpu_turn() and person_choosing():
-		return card   # Stage 13b: the CPU's Strike or Cut a Deal: Cancel is the attacker's, not the person's who answers
+	if choosing:
+		return card   # the player hit answers; Cancel would be the attacker's (a CPU's since Stage 13b, a person's since #113, Ben's card "Remove it (Recommended)")
 	var cancel := _pb_button("back", "Cancel", _on_back, "outline", CARD_H)
 	cancel.add_theme_font_size_override("font_size", fpx(13))
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
