@@ -170,15 +170,15 @@ func test_result_lines() -> void:
 		# c43: Wrath's own Spark on Player 2's 6 (change −n, nothing lost to the 1 to 3 rule)
 		var r := {"ok": true, "key": "spark", "by": 0, "superiority": [], "target": 1, "was": 6, "face": 4, "change": -n, "lost": 0}
 		var l1: String = h.paid_line(r, "spark", "spark")
-		check("c43 own Spark %d: \"%s\"" % [n, l1], l1 == "You rerolled Player 2’s 6: it came up 4. They lose %d." % n)
+		check("c43 own Spark %d: \"%s\"" % [n, l1], l1 == "You rerolled Player 2’s 6 and it came up 4. They lose %d." % n)
 		# a Spark that lands 1 to 3 loses its spark_loss on top of the die's change
 		r = {"ok": true, "key": "spark", "by": 0, "superiority": [], "target": 1, "was": 6, "face": 2, "change": -n, "lost": 10}
 		var l1b: String = h.paid_line(r, "spark", "spark")
-		check("c43 own Spark landing low %d: \"%s\"" % [n, l1b], l1b == "You rerolled Player 2’s 6: it came up 2. They lose %d." % (n + 10))
+		check("c43 own Spark landing low %d: \"%s\"" % [n, l1b], l1b == "You rerolled Player 2’s 6 and it came up 2. They lose %d." % (n + 10))
 		# c52: Lust's swap (its gain is the use's gross)
 		r = {"ok": true, "key": "whisper", "by": 0, "superiority": [], "target": 3, "gave": 1, "got": 6, "saved": false, "paid": 0, "gross": n * 3}
 		var l2: String = h.paid_line(r, "whisper", "whisper")
-		check("c52 swap %d: \"%s\"" % [n, l2], l2 == "You swapped your 1 for Player 4’s 6: +%d." % (n * 3))
+		check("c52 swap %d: \"%s\"" % [n, l2], l2 == "You swapped your 1 for Player 4’s 6 and gained %d." % (n * 3))
 		# c74: Envy's Grasp copying Feast (the cost clause stays where it fits)
 		r = {"ok": true, "key": "grasp", "by": 0, "superiority": [], "copied": "feast", "face": 4, "gain": 70 + n - 20, "gross": 70 + n - 20}
 		var l3: String = h.paid_line(r, "feast", "grasp")
@@ -203,7 +203,7 @@ func test_result_lines() -> void:
 	var ro := {"ok": true, "key": "spark", "by": 2, "superiority": [], "target": 0, "was": 6, "face": 4, "change": -20, "lost": 0}
 	h._show_result("spark", pts, rolls, dice, ro)
 	await frames()
-	check("c42 Spark out of turn: \"%s\"" % h.flash_line, h.flash_line == "Player 3 rerolled your 6: it came up 4. You lose 20.")
+	check("c42 Spark out of turn: \"%s\"" % h.flash_line, h.flash_line == "Player 3 rerolled your 6 and it came up 4. You lose 20.")
 	h.animate = false
 
 
@@ -245,7 +245,7 @@ func test_hubris_line() -> void:
 	await _at("iphone", ["pride", "lust", "gluttony", "wrath"])
 	await _mock(0, [6, 5, 4, 2, 1])
 	var t: String = TableScreen.pick_short("hubris", h.s.cfg)
-	check("Hubris pick line: \"%s\"" % t, t == "Beat the roll before yours: +%d. Miss: your roll scores 0." % int(h.s.cfg.hubris_win_add))
+	check("Hubris pick line: \"%s\"" % t, t == "Beat the roll before yours for %d more points, or score 0." % int(h.s.cfg.hubris_win_add))
 
 
 ## Item 14 (Ben's card "'Change Sins' + no Restart there (Recommended)"): the win page's Sins button says Change Sins (it
@@ -550,7 +550,7 @@ func test_loan_die() -> void:
 					await frames()
 					tap("sin1")
 					await frames()
-					var want := "Borrowing Player 1’s die: it goes back after their next turn."
+					var want := "Borrowing Player 1’s die. It goes back after their next turn."
 					check("loan die %s: P2's seat card says ‘%s’ (%s)" % [dev, want, h.seat_words.substr(0, 160)], h.seat_words.contains(want))
 	TableScreen.fake_device = ""
 

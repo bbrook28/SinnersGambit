@@ -481,8 +481,8 @@ func test_group_c() -> void:
 		check("d24 %s: Bite used, its token says Used (%s)" % [dev, str(sub)], sub.has("Used") and not sub.any(func(t): return t.contains("points")))
 	var r := {"target": 1, "gross": 10}
 	var line: String = h.result_line(r, "aura")
-	check("c82: Aura's result ‘%s’" % line, line.begins_with("Player 2 is slowed: on their next roll, one die rolls twice and keeps the lower. ") and line.ends_with(" 10."))
-	check("c82: the Sin pick's line ‘%s’" % TableScreen.pick_short("aura", h.s.cfg), TableScreen.pick_short("aura", h.s.cfg) == "Slow a player: on their next roll, one die rolls twice and keeps the lower.")
+	check("c82: Aura's result ‘%s’" % line, line.begins_with("Next turn, Player 2 rolls one die twice and keeps the lower. ") and line.ends_with(" 10."))
+	check("c82: the Sin pick's line ‘%s’" % TableScreen.pick_short("aura", h.s.cfg), TableScreen.pick_short("aura", h.s.cfg) == "Next turn, a player rolls one die twice and keeps the lower.")
 	var tw: String = h.tribute_words({"tribute": {"seat": 1, "gain": 10}})
 	check("c24: Tribute's words ‘%s’; none for no gain (‘%s’)" % [tw, h.tribute_words({})], tw == " Player 2 gained 10 from Tribute. It cost you nothing." and h.tribute_words({}) == "")
 	TableScreen.fake_device = ""
@@ -648,7 +648,7 @@ func test_group_d_layout() -> void:
 				one_h = l.size.y if one_h < 0.0 else one_h
 		var aura: Array = h.find_children("*", "Label", true, false).filter(func(x): return x.has_meta("short") and str(x.get_meta("short")) == "aura")
 		check("card 3 %s: every pick line whole on its page (%s); Aura's on %d lines" % [dev, str(bad), aura[0].get_line_count() if not aura.is_empty() else 0],
-			bad.is_empty() and not aura.is_empty() and aura[0].get_line_count() >= 2)
+			bad.is_empty() and not aura.is_empty() and aura[0].get_line_count() >= 1)   # one line since #118's shorter words
 	TableScreen.fake_device = ""
 
 
@@ -1056,7 +1056,7 @@ func test_window_tip() -> void:
 		if h.tip_key == "awaken":
 			break
 		await process_frame
-	check("awaken tip: its words (%s; awaken %s, view %s, phase %s, round %s)" % [str(h.tip_strip.get_meta("words")) if h.tip_strip != null else h.tip_key, h.awaken_state, h.view, h.s.phase, h.s.round_number], h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "Abilities are open: one a turn. Tap an ability to arm it, or a Sin’s window to read it.")
+	check("awaken tip: its words (%s; awaken %s, view %s, phase %s, round %s)" % [str(h.tip_strip.get_meta("words")) if h.tip_strip != null else h.tip_key, h.awaken_state, h.view, h.s.phase, h.s.round_number], h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "You can now use one ability a turn. Tap an ability to arm it, or tap a Sin’s window to read about that Sin.")
 	h._tip_close()
 	h.tips = false
 	TableScreen.rules_over = was_over
@@ -1067,7 +1067,7 @@ func test_window_tip() -> void:
 ## ('lowest-scoring')"): Feast's Sin pick line.
 func test_pick_hyphen() -> void:
 	var line: String = TableScreen.pick_short("feast", Config.merged({}))
-	check("Feast's pick line: %s" % line, line == "Lose your lowest-scoring die, gain 70.")
+	check("Feast's pick line: %s" % line, line == "Trade your lowest 4,\u00a05\u00a0or\u00a06 for 70.")
 
 
 ## 0.38.0d part 8, session 10 (chat, after step 3: "D5's rule is that number groups stay whole"): a group of numbers
@@ -1129,7 +1129,7 @@ func test_number_groups_text() -> void:
 	check("number groups: no shown string splits a group with plain spaces (%s)" % ", ".join(bad_lines), bad_lines.is_empty())
 
 
-## Session 11 (review_s10, b02: "Vengeful Strike costs 50 again: you lead." with P1 and P2 both on 830 and no crown): the
+## Session 11 (review_s10, b02: "Vengeful Strike costs 50 again because you lead." with P1 and P2 both on 830 and no crown): the
 ## hint that says why an attack costs again names it as the hint's other lines do (its short name, checklist section 2
 ## "Names") and says a tie for the most points as a tie (a tied player is a leader in the rules, step1-rules.md "The 0.26.0
 ## set", while no plate wears the crown on a tie, layout-v2 "Plate").
@@ -1138,10 +1138,10 @@ func test_cost_again_tie() -> void:
 	await _mock(0, [6, 5, 4, 2, 1])
 	Rules.add_points(h.s, 0, 200)   # 830, tied with Player 2
 	var tie: String = h.free_why("strike")
-	check("cost again on a tie: \"%s\"" % tie, tie == "Strike costs 50 again: you are tied for the lead.")
+	check("cost again on a tie: \"%s\"" % tie, tie == "Strike costs 50 again because you are tied for the lead.")
 	Rules.add_points(h.s, 0, 50)    # 880, alone in the lead
 	var lead: String = h.free_why("strike")
-	check("cost again in the lead: \"%s\"" % lead, lead == "Strike costs 50 again: you lead.")
+	check("cost again in the lead: \"%s\"" % lead, lead == "Strike costs 50 again because you lead.")
 
 
 ## Session 11 (review_s10, c16: the borrowed die's face cut flat at its top by its orange ring); since 0.38.0e item 3 the face is whole and its ring outside it (below). Was: the face sits inside the

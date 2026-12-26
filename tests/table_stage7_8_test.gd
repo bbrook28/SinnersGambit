@@ -310,7 +310,7 @@ func test_stage8a() -> void:
 	# 4: the roll's own bonus, a note under the Roll row since Stage 8g (it was a bracket on the line, Stage 8): the Roll
 	# row is the big number, bonus included, and the rows add up to TOTAL
 	var cases := [
-		["hubris won", ["wrath", "lust", "gluttony", "pride"], 3, [6, 6, 6], "hubris", "Hubris won: the roll scores 80 more."],
+		["hubris won", ["wrath", "lust", "gluttony", "pride"], 3, [6, 6, 6], "hubris", "Hubris won, so the roll scores 80 more."],
 		["hubris lost", ["wrath", "lust", "gluttony", "pride"], 3, [4, 1, 1], "hubris", "Hubris lost: you needed to beat 100 and rolled 40.", func(): h.s.seats[2].last_score = 100],   # Hubris must beat the player before (the helper leaves 0): 40 against 100 loses
 		["slow drip", ["sloth", "wrath", "gluttony", "envy"], 0, [4, 1, 1], "", "Slow Drip added 40."],
 	]

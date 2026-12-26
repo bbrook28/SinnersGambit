@@ -578,7 +578,7 @@ func _page_win() -> void:
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.set_meta("win_foot", true)
 	if practice != null:
-		foot.text = "Practice done. Tips will help in your first real match."   # Stage 10e (s34)
+		foot.text = "You’ve finished the practice."   # Stage 10e (s34)
 	foot.visible = foot.text != ""
 	v.add_child(foot)
 	if not grows:
@@ -1650,8 +1650,16 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER   # it scrolls by drag; no bar on a phone
 	sc.set_meta("sin_scroll", true)
 	_put(parent, sc, Rect2(r.position.x, top, cw, room))
+	# #118 (Ben, 2026-12-26: "You don't need my approval for these spacing changes for text. Just do them"): Wrath's and
+	# Gluttony's words are a few points too tall for the Duo's sheets. The room comes from the gaps, never from the type,
+	# the portrait or the words' room in their panels (SIN_PAD): folded (the picker's sheet too) from all of them,
+	# unfolded and sideways from the one under each name. duo_test and cpu_shows_test hold it.
+	var folded: bool = lay.get("short_wide", false)
+	var gap: float = 6.0 if folded else 8.0
+	var art_foot: float = 0.0 if folded else 4.0
+	var under_name: float = PAGE_TITLE_SHORT if folded or lay.get("around", false) else PAGE_TITLE
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", px(8))
+	v.add_theme_constant_override("separation", px(gap))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.custom_minimum_size = Vector2(cw * pt_k, 0)
 	sc.add_child(v)
@@ -1665,7 +1673,7 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	if ss:
 		_put(parent, art_row, Rect2(whole.position.x, whole.position.y + (whole.size.y - ah) / 2.0, _side_w(false), ah))
 	else:
-		art_row.custom_minimum_size = Vector2(cw, ah + 4.0) * pt_k
+		art_row.custom_minimum_size = Vector2(cw, ah + art_foot) * pt_k
 		v.add_child(art_row)
 	var art := _Arch.new()
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1684,7 +1692,7 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	edge.position = art.position
 	edge.size = art.size
 	art_row.add_child(edge)
-	var need: float = 0.0 if ss else ah + 4.0
+	var need: float = 0.0 if ss else ah + art_foot
 	var all: Array = [head]
 	var t1: Dictionary = Sins.INFO[sin].t1 if Sins.INFO.has(sin) else {}
 	var t2: Dictionary = Sins.INFO[sin].t2 if Sins.INFO.has(sin) else {}
@@ -1695,11 +1703,11 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	for ab in sin_card_words(sin, n):
 		var pc := PanelContainer.new()
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		Kit.panel(pc, "inset_wood", Vector2(12.0, 10.0) * pt_k, Color(Kit.MUTED, 0.7), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+		Kit.panel(pc, "inset_wood", SIN_PAD * pt_k, Color(Kit.MUTED, 0.7), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 		pc.set_meta("ability_panel", str(ab[0]))
 		v.add_child(pc)
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", px(PAGE_TITLE))
+		col.add_theme_constant_override("separation", px(under_name))
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pc.add_child(col)
 		var row := HBoxContainer.new()
@@ -1718,13 +1726,13 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bl.set_meta("cost_badge", true)
 		row.add_child(bl)
-		var tl := _wpt(_pb_text(str(ab[2])), cw - 24.0)
+		var tl := _wpt(_pb_text(str(ab[2])), cw - 2.0 * SIN_PAD.x)
 		tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(tl)
 		names.append(nm)
 		texts.append(tl)
-		var name_h: float = _text_h(_cinzel_label(str(ab[0]).to_upper(), 16.0, GOLD, true), cw - 24.0 - _cinzel_w(badge, 13) / pt_k - 8.0)
-		need += 8.0 + 10.0 + maxf(name_h, 18.0) + PAGE_TITLE + _text_h(_pb_text(str(ab[2])), cw - 24.0) + 10.0
+		var name_h: float = _text_h(_cinzel_label(str(ab[0]).to_upper(), 16.0, GOLD, true), cw - 2.0 * SIN_PAD.x - _cinzel_w(badge, 13) / pt_k - 8.0)
+		need += gap + maxf(name_h, 18.0) + under_name + _text_h(_pb_text(str(ab[2])), cw - 2.0 * SIN_PAD.x) + 2.0 * SIN_PAD.y
 		all.append(ab[0])
 		all.append(badge)
 		all.append(ab[2])

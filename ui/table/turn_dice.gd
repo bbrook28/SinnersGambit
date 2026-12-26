@@ -1195,7 +1195,7 @@ func _armed_hint() -> String:
 	var turns := func(n: int) -> String: return loan_words(n, "your")
 	if act.key == "grasp" and not a.has("key"):
 		var c: int = Rules.cost_now(s, s.turn, "grasp")
-		return "Pick a copy%s: it works as it does for its owner." % ((", for %d" % c) if c > 0 else "")
+		return "Pick an ability to copy%s." % ((" for %d" % c) if c > 0 else "")
 	match k:
 		"feast":
 			var j := _feast_die(s.turn)
@@ -1208,23 +1208,23 @@ func _armed_hint() -> String:
 		"bite":
 			return "Tap a player to steal %d, plus a fifth of their lead (%d\u00a0at\u00a0most)." % [int(s.cfg.bite_steal), int(s.cfg.bite_max)]
 		"aura":
-			return "Tap a player: next turn they roll one die twice and keep the lower, and you gain %d." % int(s.cfg.aura_gain)
+			return "Tap a player. You gain %d, and next turn they roll one die twice and keep the lower." % int(s.cfg.aura_gain)
 		"whisper":
 			if Rules.whisper_costs(s, s.turn, act.key == "grasp"):
-				return "Tap a player: your lowest die for their highest. On a falling roll it costs %d." % int(s.cfg.whisper_save_cost)
-			return "Tap a player: your lowest die swaps for their highest one before your roll is scored."
+				return "Tap a player to swap dice. It costs %d because your roll would fall into Purgatory." % int(s.cfg.whisper_save_cost)
+			return "Tap a player to swap your lowest die for their highest before your roll scores."
 		"spark":
-			return "Tap a player with a 5 or 6: they reroll it."
+			return "Tap a player with a 5 or 6 to make them reroll it."
 		"strike", "deal":
 			var lose := ("lose %d" if k == "strike" else "pay you %d") % int(s.cfg.strike_loss if k == "strike" else s.cfg.deal_pay)
 			if a.has("target"):
 				return "%s chooses on the table: %s, or lend you a die %s." % [seat_name(a.target), lose, turns.call(int(s.cfg[k + "_rounds"]))]
 			var n_turns: int = int(s.cfg[k + "_rounds"])
-			return "Tap a player: they %s or lend you a die for %s." % [lose, "1 turn" if n_turns == 1 else "%d turns" % n_turns]
+			return "Tap a player. They %s or lend you a die for %s." % [lose, "1 turn" if n_turns == 1 else "%d turns" % n_turns]
 		"charm":
-			return "Tap a player: they lend you a die %s." % turns.call(int(s.cfg.charm_rounds))
+			return "Tap a player to borrow a die %s." % turns.call(int(s.cfg.charm_rounds))
 		"hubris":
-			return "Beat %d and the roll scores %d more; fail and it scores 0." % [Rules.hubris_target(s), int(s.cfg.hubris_win_add)]
+			return "Beat %d and your roll scores %d more. If you don’t, it scores 0." % [Rules.hubris_target(s), int(s.cfg.hubris_win_add)]
 		"glance":
 			var gp := Rules.glance_pick(s, s.turn)
 			if gp.is_empty():
@@ -1233,7 +1233,7 @@ func _armed_hint() -> String:
 			var face := Rules.glance_face(s, s.turn, seen)
 			# 0.38.0c (audit row 5): the one-pip-less rule said where it applies (not in Purgatory: Rules.glance_face)
 			if face < seen:
-				return "Your die copies %s %d, one pip less: %d." % [poss_to(gp[0]), seen, face]
+				return "Your die copies %s %d as a %d." % [poss_to(gp[0]), seen, face]
 			return "Your die copies %s %d." % [poss_to(gp[0]), seen]
 	return ""
 

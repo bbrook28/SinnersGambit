@@ -288,7 +288,10 @@ func _frames() -> Dictionary:
 		y += seats_h + 8.0
 		f.table = Rect2(16, y, bw, table)
 		y += table + 8.0 + spare
-		f.hint = Rect2(cx, y, cw, HINT_H)
+		# where the page is drawn under 1:1 its words are held larger than it, so the hint takes the width they need (#118: a
+		# small iPad window's longest hint; it was as narrow as the buttons, with the page free beside it)
+		var hint_w: float = minf(bw, cw / minf(1.0, zoom))
+		f.hint = Rect2(16.0 + (bw - hint_w) / 2.0, y, hint_w, HINT_H)
 		y += HINT_H + 8.0
 		f.tokens = Rect2(cx, y, cw, tok)
 		y += tok + 8.0
@@ -347,7 +350,8 @@ func _frames() -> Dictionary:
 		f.table = Rect2(bx, y0 + seats_h + 8.0, bw, minf(rest2, TABLE_MAX))
 		f.bottom = Rect2(cx2, y1 - btn_h, ctl, btn_h)
 		f.tokens = Rect2(cx2, y1 - btn_h - 8.0 - tok, ctl, tok)
-		f.hint = Rect2(cx2, y1 - btn_h - 8.0 - tok - 8.0 - HINT_H, ctl, HINT_H)
+		var hint_h: float = HINT_H / minf(1.0, zoom)   # words held larger than the page (an iPhone sideways) keep their room above and below (#118)
+		f.hint = Rect2(cx2, y1 - btn_h - 8.0 - tok - 8.0 - hint_h, ctl, hint_h)
 	# the top bar: Menu at its right end, the round (or FINAL ROUND) in the rest
 	f.menu_left = corner_r > 0.0
 	f.round_mid = f.menu_left or f.around   # the round centered at the top

@@ -808,7 +808,7 @@ func test_tribute_purgatory() -> void:
 		check("%s: Greed in Purgatory: the token says Off in Purgatory (%s / %s)" % [device, str(_texts(h.btn.tribute)), words("tribute")], h.s.seats[1].purgatory and _texts(h.btn.tribute) == ["Tribute", "Off in\nPurgatory"]
 			and words("tribute") == "Tribute · Off in Purgatory" and not can_tap("tribute"))
 		await press("tribute")
-		check("%s: a tap on it says why (%s)" % [device, h.title.text], h.title.text == "Tribute: pays nothing while you are in Purgatory.")
+		check("%s: a tap on it says why (%s)" % [device, h.title.text], h.title.text == "Tribute pays nothing while you’re in Purgatory.")
 		await frames()
 		var lp := layout_problems() + type_problems()
 		var moved := _same(free, sig())
@@ -829,4 +829,4 @@ func test_tribute_purgatory() -> void:
 	await screen([4, 4, 4])
 	tap("ready")
 	for seats_n in [4, 2]:
-		check("the Sin card has Tribute’s words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."))
+		check("the Sin card has Tribute’s words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a sixth as much, rounded down to the nearest 10. They keep their points. You gain nothing while you’re in Purgatory."))

@@ -218,21 +218,21 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"charm":
 			return "Borrow a player’s die for your next turn."
 		"glance":
-			return "Copy the highest die shown, one pip less."
+			return "Copy the highest die shown, one pip lower."
 		"grasp":
 			return "Copy a player’s Spark, Whisper, Feast or Drip."
 		"hubris":
-			return "Beat the roll before yours: +%d. Miss: your roll scores 0." % int(cfg.hubris_win_add)   # 0.38.0e item 12
+			return "Beat the roll before yours for %d more points, or score 0." % int(cfg.hubris_win_add)   # 0.38.0e item 12
 		"superiority":
 			return "The first player who uses an ability on you loses %d." % int(cfg.superiority_loss)
 		"feast":
-			return "Lose your lowest-scoring die, gain %d." % int(cfg.feast_gain)
+			return "Trade your lowest 4,\u00a05\u00a0or\u00a06 for %d." % int(cfg.feast_gain)
 		"bite":
 			return "Steal %d plus a fifth of their lead." % int(cfg.bite_steal)
 		"drip":
 			return "Rolls under %d gain %d more." % [int(cfg.drip_under), int(cfg.drip_gain)]
 		"aura":
-			return "Slow a player: on their next roll, one die rolls twice and keeps the lower."
+			return "Next turn, a player rolls one die twice and keeps the lower."
 	push_error("pick_short: no short line for %s" % key)   # loud: a new ability needs its line
 	return ""
 

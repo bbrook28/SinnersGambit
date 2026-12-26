@@ -977,7 +977,7 @@ func _tokens() -> bool:
 			if Sins.PASSIVE.has(key):
 				if p.purgatory:
 					# neither pays in Purgatory (game/rules.gd: tribute_seat, settle): the token says so in place of "Always on"
-					slots.append(_token(key, short, PASSIVE_OFF.replace(" in ", " in\n"), "passive", Callable(), name + " · " + PASSIVE_OFF, "%s: pays nothing while you are in Purgatory." % name))
+					slots.append(_token(key, short, PASSIVE_OFF.replace(" in ", " in\n"), "passive", Callable(), name + " · " + PASSIVE_OFF, "%s pays nothing while you’re in Purgatory." % name))
 					continue
 				if _sleeps(key) and not Rules.awake(s):
 					# Stage 11d1: round 1 is roll and buy only; Slow Drip sleeps with the rest (Tribute counts from round 1)
@@ -1153,7 +1153,7 @@ func free_why(key: String) -> String:
 	var name: String = SHORT.get(key, Sins.ability_name(key))
 	if Rules.free_attack(s, s.turn, key):
 		if Rules.final_leader(s) >= 0:
-			return "%s is free: it is the final round." % name
+			return "%s is free in the final round." % name
 		return "%s is free: you are within %d of the leader." % [name, int(s.cfg.get("free_gap", 150))]
 	var top := 0
 	var at_top := 0
@@ -1164,7 +1164,7 @@ func free_why(key: String) -> String:
 	var why := "you are more than %d behind the leader" % int(s.cfg.get("free_gap", 150))
 	if s.seats[s.turn].points >= top:
 		why = "you are tied for the lead" if at_top > 1 else "you lead"
-	return "%s costs %d again: %s." % [name, Sins.cost(s.cfg, key), why]
+	return "%s costs %d again because %s." % [name, Sins.cost(s.cfg, key), why]
 
 
 ## 0.38.0c (audit row 19): why an attack is free now, for the turn player ("" when it is not): the armed hint's tail.

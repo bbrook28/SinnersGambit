@@ -444,7 +444,7 @@ func test_stage10d1() -> void:
 		fc != null and fc.is_visible_in_tree() and fc.get_meta("felt_card") == "target" and rows.map(func(r): return r.seat) == [1, 2, 3])
 	check("10d target: its title and sentence (%s / %s)" % [h.felt_words[0] if h.felt_words.size() > 0 else "", h.felt_words[1] if h.felt_words.size() > 1 else ""],
 		# Stage 12f: Cancel shares the header (44 tall), so on a short card the sentence goes, as the card's plan says
-		h.felt_words.size() >= 2 and h.felt_words[0] == "VENGEFUL STRIKE · 50" and (h.felt_words[1] == "They choose: lose 50, or lend you a die for your next 2 turns." or (h.felt_words[1] == "" and h.target_rows.size() == 3))
+		h.felt_words.size() >= 2 and h.felt_words[0] == "VENGEFUL STRIKE · 50" and (h.felt_words[1] == "They choose to lose 50 or lend you a die for your next 2 turns." or (h.felt_words[1] == "" and h.target_rows.size() == 3))
 		and can_tap("back") and fc.is_ancestor_of(h.btn.back))
 	var w1: String = rows[0].words if rows.size() > 0 else ""
 	var w2: String = rows[1].words if rows.size() > 1 else ""
@@ -500,7 +500,7 @@ func test_stage10d1() -> void:
 	tap("sin2")
 	check("10d seat card: a portrait opens the seat card, not the Sin card (%s)" % h.seat_words, h.seat_card.visible and not h.sin_card.visible)
 	check("10d seat card: the name, their Sin, points and dice (%s)" % h.seat_words, h.seat_words.contains("PLAYER 3") and h.seat_words.contains("Gluttony 610 POINTS 3 DICE"))   # Stage 12j: the Sin, then the points and dice tiles
-	check("10d seat card: now, Slowed with its source (%s)" % h.seat_words, h.seat_words.contains("NOW") and h.seat_words.contains("Slowed: on their next turn one die is rolled twice and the lower kept (Player 4’s Lethargic Aura)."))
+	check("10d seat card: now, Slowed with its source (%s)" % h.seat_words, h.seat_words.contains("NOW") and h.seat_words.contains("Slowed by Player 4’s Lethargic Aura. On their next turn, they roll one die twice and keep the lower."))
 	check("10d seat card: since their last turn (%s)" % h.seat_words, h.seat_words.contains("SINCE THEIR LAST TURN") and h.seat_words.contains("Player 4’s Aura: slowed."))
 	check("10d seat card: Sin card and Close are its only buttons (%s)" % ", ".join(h.btn.keys().filter(func(k): return can_tap(k))), can_tap("seat_sin") and can_tap("seat_close") and acts() == 2)
 	tap("seat_sin")
@@ -1501,7 +1501,7 @@ func test_stage11e_whisper_count() -> void:
 ## kit keeps words), the three tokens are one width, and the detail says why.
 func test_stage11e_short_lines() -> void:
 	for dev in ["iphone", "iphone17", "iphone_max"]:
-		for case in [["feast", "buy", "Not on a Feast turn", "Buy a die: No buying a die on a turn you Feast."], ["buy", "feast", "Not after a buy", "Feast: Not on a turn you bought a die."]]:
+		for case in [["feast", "buy", "Not on a Feast turn", "Buy a die: You can’t buy a die on a turn you Feast."], ["buy", "feast", "Not after a buy", "Feast: You can’t Feast on a turn you bought a die."]]:
 			await table_at(dev, 0, [4, 5, 6])
 			tap("roll")
 			tap(case[0])

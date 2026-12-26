@@ -106,7 +106,7 @@ func test_stage12f_hubris() -> void:
 	check("as drawn, its lines are inside the padding (first %.1f, last’s foot %.1f; inside %.1f to %.1f)" % [first.position.y, last.end.y, inner.position.y, inner.end.y], first.position.y >= inner.position.y - 0.5 and last.end.y <= inner.end.y + 0.5)
 	await _tap_at(_mid(h.btn.roll))
 	await process_frame
-	check("Roll with Hubris on the card rolls with Hubris: 60 beats 50, +140 (%s)" % ledger_text(), h.act.is_empty() and ledger_text().begins_with("Roll +140 Hubris won: the roll scores 80 more. ") and h.log.lines()[0].contains("declared Hubris"))
+	check("Roll with Hubris on the card rolls with Hubris: 60 beats 50, +140 (%s)" % ledger_text(), h.act.is_empty() and ledger_text().begins_with("Roll +140 Hubris won, so the roll scores 80 more. ") and h.log.lines()[0].contains("called Hubris"))
 
 
 ## A band card's checks: on the cards layer, inside the felt from the band's top, its tiles 44 tall, clear of the dice
@@ -557,7 +557,7 @@ func test_stage12i_return() -> void:
 	await _tap_at(_mid(h.btn.menu_main))
 	await process_frame
 	await _play_then(false)
-	check("12i New match asks first: Start a new match? The saved one ends.", h.confirm_card.visible and h.confirm_title.text == "Start a new match?" and h.confirm_text.text == "The saved one ends." and h.confirm_yes_btn.text == "New match" and h.confirm_no_btn.text == "Back")
+	check("12i New match asks first: Start a new match? This ends your saved match.", h.confirm_card.visible and h.confirm_title.text == "Start a new match?" and h.confirm_text.text.replace("\n", " ").replace("\u00a0", " ") == "This ends your saved match." and h.confirm_yes_btn.text == "New match" and h.confirm_no_btn.text == "Back")
 	await _tap_at(_mid(h.btn.confirm_no))
 	await process_frame
 	check("12i Back: the save stays, the choice card is back", MatchSave.exists() and h.confirm_card.visible and h.confirm_yes_btn.text == "Continue match")

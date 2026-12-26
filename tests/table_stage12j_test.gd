@@ -421,7 +421,7 @@ func test_stage12j_log() -> void:
 	h._on_log()
 	var none: Label = _label_with(h.log_card, "Nothing has happened yet.")
 	check("12j log: Nothing has happened yet., centered", none != null and none.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER)
-	check("12j log: the explaining line drops the brackets clause", _label_with(h.log_card, "Every move, newest first. R is the round.") != null)
+	check("12j log: the explaining line drops the brackets clause", _label_with(h.log_card, "Every move, newest first. R1 means round 1.") != null)
 	tap("close_log")
 	tap("roll")
 	tap("buy")

@@ -140,7 +140,7 @@ func test_fall_hint() -> void:
 		h._refresh()
 		await frames(2)
 		var said := " ".join(_hint_lines())
-		check("a fall with Glance (%d copied as 2): %s" % [seen, str(_hint_lines())], _hint_lines().size() == 2 and said.contains("copied") and said.ends_with("You fell into Purgatory. " + next))
+		check("a fall with Glance (%d copied as 2): %s" % [seen, str(_hint_lines())], _hint_lines().size() == 2 and said.contains("copied") and said.ends_with("You’re in Purgatory. Roll a 1, 2 or 3 to get out."))
 	# elsewhere it wraps as it did
 	await table_at("iphone", 0, [1, 2, 3], SINS4)
 	tap("roll")
@@ -306,12 +306,12 @@ func test_lessons() -> void:
 
 func test_tips() -> void:
 	var tips := {"roll": "Roll your dice. 4,\u00a05\u00a0and\u00a06 score 40,\u00a050\u00a0and\u00a060; 1,\u00a02\u00a0and\u00a03 score nothing.",
-		"buy": "A die costs 50 and rolls from your next turn. One a turn.", "window": "Tap a Sin’s window to see their card.",
-		"awaken": "Abilities are open: one a turn. Tap an ability to arm it, or a Sin’s window to read it.",
+		"buy": "A die costs 50, and you roll it from your next turn on. You can buy one a turn.", "window": "Tap a Sin’s window to see their card.",
+		"awaken": "You can now use one ability a turn. Tap an ability to arm it, or tap a Sin’s window to read about that Sin.",
 		"ability": "Pick a player, or tap Cancel.",
 		"fall": "Purgatory: 70% or more of the dice showed 1, 2 or 3.",
 		"hit": "Player 4’s Strike took 50 from Player 2. A hit flashes the window and the score.",
-		"final": "Final round: everyone after Player 4 gets one last turn. Beat 1040 to win."}
+		"final": "This is the final round. Everyone after Player 4 gets one last turn. The score to beat is 1040."}
 	check("every tip is here", TableScreen.TIPS.all(func(k): return tips.has(k)) and tips.size() == TableScreen.TIPS.size())
 	await _table(4)
 	var full: Rect2 = Rect2(Vector2.ZERO, frame.size)
@@ -332,8 +332,8 @@ func test_tips() -> void:
 ## clears them; the pick tip stays low.
 func test_tips_off_dice() -> void:
 	var tips := {"fall": "Purgatory: 70% or more of the dice showed 1, 2 or 3.",
-		"buy": "A die costs 50 and rolls from your next turn. One a turn.",
-		"final": "Final round: everyone after Player 4 gets one last turn. Beat 1040 to win."}
+		"buy": "A die costs 50, and you roll it from your next turn on. You can buy one a turn.",
+		"final": "This is the final round. Everyone after Player 4 gets one last turn. The score to beat is 1040."}
 	for faces in [[1, 2, 3], [6, 5, 4], [6, 5, 4, 6, 5, 4, 6, 5]]:
 		await _table(4, faces)
 		tap("roll")

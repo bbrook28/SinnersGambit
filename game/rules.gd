@@ -104,11 +104,11 @@ const OVER := "over"      # the match is over: someone has won, or a draw (s.dra
 
 ## Why an ability is refused at a two-player table the turn after it was used ("twice running" with one opponent),
 ## and Feast and Whisper of Desire at any table (Green-Eyed Glance too while cfg.glance_rest is on).
-const TWO_RUNNING := "Not on two turns running: open again next turn."
+const TWO_RUNNING := "You used it last turn. You can use it again next turn."
 ## Why Spark of Rage cannot be used when no other player's last roll has a die it could reroll.
 const NO_SPARK := "No die showing 5 or 6."
 const FREE_KEYS := ["strike", "aura", "superiority", "bite"]   # free in the final round and close behind the leader
-const ONE_A_TURN := "One ability a turn: you have used yours."
+const ONE_A_TURN := "You’ve already used your one ability this turn."
 ## Why every ability is refused in round 1 (Stage 11d1: abilities open in round 2, cfg.abilities_round).
 static func asleep_text(cfg: Dictionary) -> String:
 	return "Abilities open in round %d." % int(cfg.abilities_round)
@@ -123,19 +123,41 @@ const ONE_TARGET_RUNNING := ["strike", "deal", "bite", "charm"]
 
 ## Why a Whisper of Desire swap is refused when it is what would take the player to the goal.
 static func whisper_cross_text(cfg: Dictionary) -> String:
-	return "A swap cannot be what takes you to %d." % int(cfg.win)
+	return "A swap can’t take you to %d." % int(cfg.win)
 
 
 ## Why a Whisper of Desire swap on a roll that would fall is refused: its cost is more than Lust has.
 static func whisper_save_text(cfg: Dictionary) -> String:
-	return "A swap on a falling roll costs %d: not enough points." % int(cfg.whisper_save_cost)
+	return "You need %d points to swap when your roll would fall." % int(cfg.whisper_save_cost)
 
 
 ## Why Charm cannot pick a player in Purgatory (Ben, 2026-12-11).
-const NO_CHARM_PURGATORY := "Not a player in Purgatory."
+const NO_CHARM_PURGATORY := "You can’t pick a player in Purgatory."
 ## Why no die can be bought after a Feast this turn, and why Feast is refused after a die was bought (Stage 11d1c).
-const FED_NO_BUY := "No buying a die on a turn you Feast."
-const BOUGHT_NO_FEAST := "Not on a turn you bought a die."
+const FED_NO_BUY := "You can’t buy a die on a turn you Feast."
+const BOUGHT_NO_FEAST := "You can’t Feast on a turn you bought a die."
+## The other refusals a button's short line is made from (ui/table/shared.gd _short compares with these, never with words
+## of its own, so a reworded reason keeps its short line).
+const SAME_PLAYER := "You can’t pick the same player twice in a row."
+const SAME_COPY := "You can’t copy the same ability twice in a row."
+const NO_HIGHER_DIE := "No other player shows a die higher than your lowest."
+const NO_COPY := "There’s no ability to copy this round."
+
+
+## Why an ability is refused when its player has too few points for it.
+static func cost_text(cfg: Dictionary, key: String) -> String:
+	return "You need %d points to use it." % Sins.cost(cfg, key)
+
+
+## Why a die cannot leave a player who has only the least number of dice.
+static func min_dice_text(cfg: Dictionary) -> String:
+	return "Every player has to keep at least %d dice." % int(cfg.min_dice)
+
+
+## Why Cut a Deal cannot pick a player who can neither pay nor lend.
+static func no_deal_text(cfg: Dictionary) -> String:
+	return "They don’t have %d points or a spare die." % int(cfg.deal_pay)
+
 
 ## The choices every use(s, key, args) needs.
 const NEEDS := {"spark": ["target", "index"], "strike": ["target", "choice"], "deal": ["target", "choice"],
@@ -757,14 +779,14 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 			if p.used_t2:
 				return "One Tier 2 a turn."
 			if p.points < cost_now(s, seat, key):
-				return "Costs %d: not enough points." % Sins.cost(cfg, key)
+				return cost_text(cfg, key)
 	# the target
 	var t: int = a.get("target", -1)
 	if a.has("target"):
 		if t == seat or t < 0 or t >= s.seats.size():
 			return "Choose another player."
 		if ONE_TARGET_RUNNING.has(key) and p.last_target.get(key, -1) == t and _running(s, p, key):
-			return TWO_RUNNING if s.seats.size() == 2 else "Not the same target twice running."
+			return TWO_RUNNING if s.seats.size() == 2 else SAME_PLAYER
 	elif NO_TARGET_YET.has(key):
 		# No player chosen yet: open only if at least one can be picked, else the reason the first one cannot. At two
 		# players that is TWO_RUNNING on the turn after a use; without this the screen armed it with no one to tap.
@@ -796,26 +818,26 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 					return "Choose a die showing 5 or 6."
 		"strike":
 			if tp != null and a.get("choice", "") == "die" and not spare(s, t):
-				return "No one can go below %d dice." % int(cfg.min_dice)
+				return min_dice_text(cfg)
 		"charm":
 			if tp != null and tp.purgatory:
 				return NO_CHARM_PURGATORY
 			if tp != null and not spare(s, t):
-				return "No one can go below %d dice." % int(cfg.min_dice)
+				return min_dice_text(cfg)
 		"deal":
 			if tp != null:
 				var can_pay: bool = tp.points >= int(cfg.deal_pay)
 				if not can_pay and not spare(s, t):
-					return "They have neither %d points nor a spare die." % int(cfg.deal_pay)
+					return no_deal_text(cfg)
 				if a.get("choice", "") == "points" and not can_pay:
 					return "They do not have %d points." % int(cfg.deal_pay)
 				if a.get("choice", "") == "die" and not spare(s, t):
-					return "No one can go below %d dice." % int(cfg.min_dice)
+					return min_dice_text(cfg)
 		"whisper":
 			if s.turn_count - int(p.last_used.get(key, -99)) <= s.seats.size():
 				return TWO_RUNNING
 			if whisper_pairs(s, seat).is_empty():
-				return "No other player shows a die higher than one of yours."
+				return NO_HIGHER_DIE
 			var why_w := whisper_why(s, seat, copy)
 			if why_w != "":
 				return why_w
@@ -855,7 +877,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 				if not grasp_seen(s).has(a.key):
 					return "Not used this round."
 				if p.last_grasp == a.key and _running(s, p, "grasp"):
-					return TWO_RUNNING if s.seats.size() == 2 else "Not the same one twice running."
+					return TWO_RUNNING if s.seats.size() == 2 else SAME_COPY
 				var sub: Dictionary = a.duplicate()
 				sub.erase("key")
 				sub["copy"] = true
@@ -871,7 +893,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 						return ""
 					if first == "" and Sins.GRASP_OK.has(k):
 						first = w
-				return first if first != "" else "No Tier 1 ability to copy this round."
+				return first if first != "" else NO_COPY
 		"superiority":
 			if p.armed:
 				return "Already armed."
@@ -881,7 +903,7 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 			if p.bought > 0:
 				return BOUGHT_NO_FEAST   # Stage 11d1c: no die bought on a turn you Feast
 			if not spare(s, seat):
-				return "No one can go below %d dice." % int(cfg.min_dice)
+				return min_dice_text(cfg)
 			if score(cfg, p.last_roll) == 0:
 				return "No die showing 4,\u00a05\u00a0or\u00a06 in your roll."
 			if a.has("index") and (a.index < 0 or a.index >= p.last_roll.size() or face_score(cfg, p.last_roll[a.index]) == 0):

@@ -616,21 +616,22 @@ func roll_note(r: Dictionary) -> String:
 func roll_line(r: Dictionary) -> String:
 	var t: int = s.turn
 	var bits: Array = []
+	var stuck: bool = r.get("purgatory", false) and name_to(t, true) == "You"
 	if int(r.get("glance", 0)) > 0 and not glance_from.is_empty():
 		# Glance's result line went with the roll's tap (_on_roll clears the flash): the roll's line says it, past tense
 		var seen: int = int(glance_from[1])
 		if int(r.glance) < seen:
-			bits.append("%s die copied %s %d, one pip less: %d." % [poss_to(t, true), poss_to(int(glance_from[0])), seen, int(r.glance)])
+			bits.append("%s die copied %s %d as a %d." % [poss_to(t, true), poss_to(int(glance_from[0])), seen, int(r.glance)])
 		else:
 			bits.append("%s die copied %s %d." % [poss_to(t, true), poss_to(int(glance_from[0])), seen])
 	if r.get("hubris", "") == "won":
 		bits.append("%s Hubris beat %d: %s." % [poss_to(t, true), int(r.beat), _signed_line(int(s.cfg.hubris_win_add))])
 	elif r.get("hubris", "") == "lost":
-		bits.append("%s Hubris failed: %d to beat. This roll scores 0." % [poss_to(t, true), int(r.beat)])
+		bits.append(("%s roll didn’t beat %d." if stuck else "%s roll didn’t beat %d, so with Hubris it scores 0.") % [poss_to(t, true), int(r.beat)])
 	if r.get("escaped", false):
 		bits.append("%s out of Purgatory." % _is_to(t))
 	elif r.get("purgatory", false):
-		bits.append(purg_line(t, not Rules.falls(s.cfg, r.faces)))
+		bits.append(PURG_SHORT if stuck and not bits.is_empty() else purg_line(t, not Rules.falls(s.cfg, r.faces)))
 	return " ".join(bits)
 
 
@@ -668,7 +669,7 @@ func event_line(r: Dictionary, key := "") -> String:
 			if r.choice == "die":
 				out = "%s used %s on %s, who chose to lend a die %s." % [me, ab, t, loan_words(int(s.cfg.strike_rounds), "their")]
 			else:
-				out = "%s used %s on %s, who chose to lose points: %d lost." % [me, ab, t, r.paid]
+				out = "%s used %s on %s, who chose to lose points and lost %d." % [me, ab, t, r.paid]
 		"deal":
 			if r.choice == "die":
 				out = "%s used %s on %s, who chose to lend a die %s." % [me, ab, t, loan_words(int(s.cfg.deal_rounds), "their")]
@@ -681,11 +682,11 @@ func event_line(r: Dictionary, key := "") -> String:
 		"charm":
 			out = "%s used %s on %s, who lends a die %s." % [me, ab, t, loan_words(int(s.cfg.charm_rounds), "their")]
 		"glance":
-			out = "%s used %s: one die of the next roll is not rolled and shows %d, copied from %s." % [me, ab, r.face, t]
+			out = "%s used %s. One die in the next roll will be a %d, copied from %s." % [me, ab, r.face, t]
 		"grasp":
 			out = "%s paid for %s. %s" % [me, ab, event_line(r, r.copied)]
 		"hubris":
-			out = "%s declared %s: beat %d and the roll scores %d more; fail and it is 0." % [me, ab, r.beat, int(s.cfg.hubris_win_add)]
+			out = "%s called %s. If the roll beats %d, it scores %d more. If not, it scores 0." % [me, ab, r.beat, int(s.cfg.hubris_win_add)]
 		"superiority":
 			out = "%s armed %s: the first player to target them before their next turn loses %d." % [me, ab, int(s.cfg.superiority_loss)]
 		"feast":
@@ -693,7 +694,7 @@ func event_line(r: Dictionary, key := "") -> String:
 		"bite":
 			out = "%s used %s on %s: stole %d." % [me, ab, t, r.stolen]
 		"aura":
-			out = "%s used %s on %s: on their next roll one die is rolled twice and the lower kept." % [me, ab, t]
+			out = "%s used %s on %s. On their next turn, they roll one die twice and keep the lower." % [me, ab, t]
 		"drip":
 			out = "%s copied %s: %d more." % [me, ab, r.gain]
 	for p in r.get("superiority", []):
@@ -1031,7 +1032,7 @@ func _roll_note(i: int) -> String:
 	var bits := []
 	# 0.38.0d: whole sentences, for the ledger card under its Roll row (the breakdown line's "(incl. Hubris +80)" is gone)
 	if r.get("hubris", "") == "won":
-		bits.append("Hubris won: the roll scores %d more." % int(s.cfg.hubris_win_add))
+		bits.append("Hubris won, so the roll scores %d more." % int(s.cfg.hubris_win_add))
 	elif r.get("hubris", "") == "lost":
 		# Stage 10b4, quick win 5: by how much; the words since Stage 10c (Ben, 2026-12-08, card "\"needed to beat 100\" (Rec.)"):
 		# the number to beat itself, not the lowest score that beats it
@@ -1101,27 +1102,27 @@ func _short(key: String, why: String) -> String:
 		return "Not after a buy"   # Stage 11d1c: no die bought on a turn you Feast
 	if why == Rules.OWN_TURN_TWO:
 		return "Your turn only"
-	if why.begins_with("Costs "):
+	if why == Rules.cost_text(s.cfg, key):
 		return "Need %d" % Sins.cost(s.cfg, key)
 	if why == Rules.whisper_cross_text(s.cfg):
 		return "To %d" % int(s.cfg.win)
-	if why.begins_with("No other player shows") or why.begins_with("No die higher than"):
+	if why == Rules.NO_HIGHER_DIE or why.begins_with("No die higher than"):
 		return "No higher die"
-	if why.begins_with("No Tier 1"):
+	if why == Rules.NO_COPY:
 		return "Nothing to copy"
 	if why.begins_with("No die showing 1,\u00a02\u00a0or\u00a03"):
 		return "No low die"
 	if why.begins_with("No die showing 4,\u00a05\u00a0or\u00a06"):
 		return "No 4,\u00a05\u00a0or\u00a06"
-	if why.begins_with("No one can go below"):
+	if why == Rules.min_dice_text(s.cfg):
 		return "2 dice left"
-	if why == "Not the same target twice running.":
+	if why == Rules.SAME_PLAYER or why == Rules.SAME_COPY:
 		return "Not twice in a row"   # 0.38.0c (audit row 16: "the last target twice" misread)
 	if why == "Wait for the roll to be scored.":
 		return "After scoring"
 	if why == "One Tier 1 a turn." or why == "One Tier 2 a turn.":
 		return "one ability a turn"
-	if why.begins_with("They do not have") or why.begins_with("They have neither"):
+	if why.begins_with("They do not have") or why == Rules.no_deal_text(s.cfg):
 		return "Can’t pay"
 	if why == "They have not rolled yet.":
 		return "No roll yet"

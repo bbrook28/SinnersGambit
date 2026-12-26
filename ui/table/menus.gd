@@ -486,7 +486,7 @@ func _on_play() -> void:
 			_ask_practice_back(int(pg.lesson))
 			return
 		if not practice_offered():
-			_ask("New here?", "A practice match teaches the game in about 4 minutes, against three rivals the game plays.", "Practice match", _on_new_here.bind(true), "Not now", _on_new_here.bind(false), "main")
+			_ask("New here?", "Learn the game in a practice match against three CPU players. It takes about 4 minutes.", "Practice match", _on_new_here.bind(true), "Not now", _on_new_here.bind(false), "main")
 			return
 	_throw()
 
@@ -542,7 +542,7 @@ func _on_continue_saved() -> void:
 ## New match (Ben's card, 2026-12-08: "Ask first (Rec.)"): the save goes only once this is confirmed; Back returns to the
 ## choice card.
 func _ask_new_match() -> void:
-	_ask("Start a new match?", "The saved one ends.", "New match", _on_new_match, "Back", _ask_saved)
+	_ask("Start a new match?", "This ends your saved match.", "New match", _on_new_match, "Back", _ask_saved)
 
 
 func _on_new_match() -> void:
@@ -673,7 +673,7 @@ func _on_confirm_no() -> void:
 	_refresh()
 
 func _ask_restart() -> void:
-	_ask("Restart the match?", "Same players, same Sins, everyone back to the start. " + LEAVE, "Restart", restart_match)
+	_ask("Restart the match?", "The players and Sins stay the same, and everyone starts over. " + LEAVE, "Restart", restart_match)
 
 
 ## The Menu's Return to main menu (Stage 12i; Ben's card after 12h, "Save it, Continue (Rec.)"): no confirm. A match
@@ -1398,7 +1398,7 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 		"spark":
 			# 0.38.0e item 4 (c43, c42/c44): who rerolled whose die, and what the target lost ("They lose 20.", the one
 			# reading "You lose 20."); the loss is the die's change and the low-landing loss on top (r.lost)
-			out = "%s rerolled %s %d: it came up %d." % [name_to(by, true), poss_to(int(r.target)), int(r.was), int(r.face)]
+			out = "%s rerolled %s %d and it came up %d." % [name_to(by, true), poss_to(int(r.target)), int(r.was), int(r.face)]
 			var net: int = int(r.get("change", 0)) - int(r.get("lost", 0))
 			if net != 0:
 				out += " %s %s %d." % ["You" if tyou else "They", "lose" if net < 0 else "gain", absi(net)]
@@ -1409,7 +1409,7 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 				out = "%s chose to %s %d." % [tc, "lose" if k == "strike" else "pay", r.paid]
 		"whisper":
 			# 0.38.0c (audit row 16): a verb ("Your 1 for Player 4's 6." had none)
-			out = "%s swapped %s %d for %s %d: +%d." % [you.capitalize(), "their" if cpu else "your", r.gave, poss_to(int(r.target)), r.got, int(r.get("gross", 0))]   # 0.38.0e item 4 (c52): the gain
+			out = "%s swapped %s %d for %s %d%s." % [you.capitalize(), "their" if cpu else "your", r.gave, poss_to(int(r.target)), r.got, (" and gained %d" % int(r.gross)) if int(r.get("gross", 0)) > 0 else ""]   # 0.38.0e item 4 (c52): the gain
 			if whole and int(r.get("paid", 0)) > 0:
 				out += paid_cost(by, int(r.paid))
 		"charm":
@@ -1420,9 +1420,9 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 			else:
 				out = "%s lent %s a die %s." % [tc, you, loan_words(int(s.cfg.charm_rounds), mine)]   # 0.38.0d (c61): past tense, as c14
 		"glance":
-			out = "%s next roll: one die shows %d, copied from %s." % [your.capitalize() if not cpu else your, r.face, t]
+			out = "One die in %s next roll will be a %d, copied from %s." % [your, r.face, t]
 		"hubris":
-			out = "Beat %d and the roll scores %d more. Fail and it is 0." % [r.beat, int(s.cfg.hubris_win_add)]
+			out = "Beat %d and the roll scores %d more. If not, it scores 0." % [r.beat, int(s.cfg.hubris_win_add)]
 		"superiority":
 			out = "The first player who uses an ability on %s loses %d." % [you, int(s.cfg.superiority_loss)]
 		"feast":
@@ -1433,9 +1433,9 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 		"aura":
 			# Stage 11h part 3 (Ben's card "Name it (Rec.)"): its own gain named, as the card says ("You gain 10")
 			# 0.38.0d (c82, D3): one wording with the Sin pick's line
-			# the one human slowed reads "You are slowed: on your next roll" (it read "You is slowed", cpu_screen_test)
-			var slowed: String = "You are slowed: on your next roll" if int(r.target) == you_seat() else "%s is slowed: on their next roll" % seat_name(int(r.target))
-			out = "%s, one die rolls twice and keeps the lower. %s %d." % [slowed, (you + " gained") if cpu else "You gained", int(r.gross)]   # 0.38.0e item 4: past tense
+			# the one human slowed reads "Next turn, you roll ..." (cpu_screen_test); shorter since #118, for two lines
+			var slowed: String = "Next turn, you roll one die twice and keep the lower." if int(r.target) == you_seat() else "Next turn, %s rolls one die twice and keeps the lower." % seat_name(int(r.target))
+			out = "%s %s %d." % [slowed, (you + " gained") if cpu else "You gained", int(r.gross)]   # 0.38.0e item 4: past tense
 		"drip":
 			out = "%d more." % r.gain
 	if whole:   # the whole line (the ledger's step); the hint's is put together by paid_line from line_parts

@@ -442,7 +442,7 @@ func launch() -> void:
 
 
 ## Stage 10b3 (Ben's cards, 2026-12-08: "Play opens a choice card (Rec.)", "Ask first (Rec.)"): with a match saved, Play
-## asks Continue match or New match; New match asks "Start a new match? The saved one ends." before the save goes.
+## asks Continue match or New match; New match asks "Start a new match? This ends your saved match." before the save goes.
 func test_continue_card() -> void:
 	MatchSave.clear()
 	await launch()
@@ -463,7 +463,7 @@ func test_continue_card() -> void:
 	tap("play")
 	tap("confirm_no")
 	check("new match: asks first, with the words of Ben’s card", h.confirm_card.visible and h.confirm_title.text == "Start a new match?"
-		and h.confirm_text.text == "The saved one ends." and h.confirm_yes_btn.text == "New match" and h.confirm_no_btn.text == "Back")
+		and h.confirm_text.text == "This ends your saved match." and h.confirm_yes_btn.text == "New match" and h.confirm_no_btn.text == "Back")
 	check("new match: the save is still there while it asks", MatchSave.exists())
 	tap("confirm_no")
 	check("new match: Back returns to the choice card", h.confirm_card.visible and h.confirm_yes_btn.text == "Continue match" and MatchSave.exists())

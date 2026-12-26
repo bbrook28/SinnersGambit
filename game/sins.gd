@@ -1,35 +1,35 @@
 ## The Sin cards: each Sin's two abilities, in the words of docs/step1-rules.md. Since Stage 11d1 the words are Stage
-## 11c's rewrite (build/main_screen/handoff_stage_11c.md, section 3; Ben's card "Ability text: section 3's proposed
+## 11c's rewrite, reworded in #118 (Ben, 2026-12-26: "Read and approved"); 11c's were (build/main_screen/handoff_stage_11c.md, section 3; Ben's card "Ability text: section 3's proposed
 ## words for all seven Sins"), with "Free in the final round, or within 150 of the leader." on the four attacks.
 ## The numbers that the rules use are in game/config.gd; what each ability does is in game/rules.gd. "t1" and "t2" are
 ## the card's first and second ability (the second has a cost); both open in round 2 (cfg.abilities_round).
 extends RefCounted
 
 ## The line on the four abilities that go free late (Rules.FREE_KEYS; the 150 is cfg.free_gap).
-const FREE_LINE := "Free in the final round, or within 150 of the leader."
+const FREE_LINE := "Free in the final round, or when you’re within 150 points of the leader."
 
 const INFO := {
 	"wrath": {
-		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Once a round, on any turn: a player rerolls their 6, or their 5. If it lands 1,\u00a02\u00a0or\u00a03, it scores 0 and they lose 10."},
-		"t2": {"key": "strike", "name": "Vengeful Strike", "text": "A player loses 50, or lends you a die for your next 2 turns. They choose. Not the same player twice in a row. " + FREE_LINE}},
+		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Once a round, on any player’s turn, make a player reroll a 6, or a 5 if they have no 6. If it lands on 1,\u00a02\u00a0or\u00a03, it scores 0 and they lose 10 points."},
+		"t2": {"key": "strike", "name": "Vengeful Strike", "text": "Pick a player. They choose to lose 50 points or lend you a die for your next 2 turns. You can’t pick the same player twice in a row. " + FREE_LINE}},
 	"greed": {
-		"t1": {"key": "tribute", "name": "Tribute", "text": "When another player gains points from an ability, you gain a sixth as much, rounded down to the nearest 10. They keep theirs. Not while you are in Purgatory."},
-		"t2": {"key": "deal", "name": "Cut a Deal", "text": "A player pays you 50, or lends you a die for your next turn. They choose. Not the same player twice in a row."}},
+		"t1": {"key": "tribute", "name": "Tribute", "text": "When another player gains points from an ability, you gain a sixth as much, rounded down to the nearest 10. They keep their points. You gain nothing while you’re in Purgatory."},
+		"t2": {"key": "deal", "name": "Cut a Deal", "text": "Pick a player. They choose to pay you 50 points or lend you a die for your next turn. You can’t pick the same player twice in a row."}},
 	"lust": {
-		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll scores, swap your lowest die for a player’s highest. A swap on a roll that would fall into Purgatory costs 50. A swap can’t take you to 1000 or more. Not two turns in a row."},
-		"t2": {"key": "charm", "name": "Charm", "text": "A player lends you one of their dice for your next turn. Not the same player twice in a row. Not a player in Purgatory."}},
+		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll scores, swap your lowest die for a player’s highest. It costs 50 points if your roll would fall into Purgatory. A swap can’t take you to 1000 or more, and you can’t swap two turns in a row."},
+		"t2": {"key": "charm", "name": "Charm", "text": "Borrow a die from a player for your next turn. You can’t pick a player in Purgatory, or the same player twice in a row."}},
 	"envy": {
-		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll, one of your dice copies the highest die another player shows, one pip less: a 6 becomes a 5. In Purgatory it copies a 1,\u00a02\u00a0or\u00a03 as it is."},
-		"t2": {"key": "grasp", "name": "Jealous Grasp", "text": "Use Spark of Rage, Whisper of Desire or Feast if another player used it since your last turn, or Slow Drip if it paid out. Not the same one twice in a row."}},
+		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll, one of your dice copies the highest die another player shows, but one pip lower, so a 6 becomes a 5. In Purgatory, it copies a 1,\u00a02\u00a0or\u00a03 as it is."},
+		"t2": {"key": "grasp", "name": "Jealous Grasp", "text": "Copy Spark of Rage, Whisper of Desire or Feast if another player has used it since your last turn. You can also copy Slow Drip if it paid out. You can’t copy the same one twice in a row."}},
 	"pride": {
-		"t1": {"key": "hubris", "name": "Hubris", "text": "Call it before you roll. Beat the last roll of the player before you: your roll scores 80 more. Miss: it scores 0."},
-		"t2": {"key": "superiority", "name": "Superiority", "text": "Until your next turn, the first player to use an ability on you loses 20. " + FREE_LINE}},
+		"t1": {"key": "hubris", "name": "Hubris", "text": "Call it before you roll. If you beat the last roll of the player before you, your roll scores 80 more. If you don’t, it scores 0."},
+		"t2": {"key": "superiority", "name": "Superiority", "text": "Until your next turn, the first player to use an ability on you loses 20 points. " + FREE_LINE}},
 	"gluttony": {
-		"t1": {"key": "feast", "name": "Feast", "text": "Your lowest 4,\u00a05\u00a0or\u00a06 leaves the game and you gain 70. No buying a die that turn. Not two turns in a row."},
-		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 from a player, plus a fifth of their lead over you, to the nearest 10. 50 at most. Not the same player twice in a row. " + FREE_LINE}},
+		"t1": {"key": "feast", "name": "Feast", "text": "Your lowest 4,\u00a05\u00a0or\u00a06 leaves the game and you gain 70 points. You can’t buy a die that turn, and you can’t Feast two turns in a row."},
+		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 points from a player, plus a fifth of their lead over you, rounded to the nearest 10. You can steal 50 at most. You can’t pick the same player twice in a row. " + FREE_LINE}},
 	"sloth": {
-		"t1": {"key": "drip", "name": "Slow Drip", "text": "A roll that scores under 150 gains 40 more. Not in Purgatory."},
-		"t2": {"key": "aura", "name": "Lethargic Aura", "text": "On their next turn, a player rolls one of their dice twice and keeps the lower. You gain 10. " + FREE_LINE}},
+		"t1": {"key": "drip", "name": "Slow Drip", "text": "When your roll scores under 150, you gain 40 more points. This doesn’t work in Purgatory."},
+		"t2": {"key": "aura", "name": "Lethargic Aura", "text": "On their next turn, a player rolls one of their dice twice and keeps the lower result. You gain 10 points. " + FREE_LINE}},
 }
 
 ## The cards whose words change at a two-player table (Ben, 2026-11-26; Stage 11c's 2-player column since Stage 11d1).

@@ -281,10 +281,10 @@ func _press(down: bool) -> InputEventMouseButton:
 ## (MAIN_SCREEN_STAGES.md, "0.38.0d part 3 open points answered"): the Sin pick shows Aura's and Pride's one agreed
 ## wording (D3, D9), whole. Each is held to its exact line instead; every other line keeps the 8-word mark.
 const WORDY := {
-	"aura": "Slow a player: on their next roll, one die rolls twice and keeps the lower.",
+	"aura": "Next turn, a player rolls one die twice and keeps the lower.",
 	"superiority": "The first player who uses an ability on you loses 20.",
 	# 0.38.0e item 12, Ben's card 2026-12-17 "'Miss: your roll scores 0.' (Recommended)": the Hubris pick line as he chose it
-	"hubris": "Beat the roll before yours: +80. Miss: your roll scores 0.",
+	"hubris": "Beat the roll before yours for 80 more points, or score 0.",
 }
 
 

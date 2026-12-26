@@ -308,15 +308,15 @@ func _seat_now(i: int) -> Array:
 	var p = s.seats[i]
 	var out := []
 	if p.purgatory:
-		out.append("In Purgatory: they roll at least one 1,\u00a02\u00a0or\u00a03 on their next roll to get out.")
+		out.append("In Purgatory. They need at least one 1,\u00a02\u00a0or\u00a03 on their next roll to get out.")
 	if p.lethargic:
 		var by := ""
 		for j in s.seats.size():
 			if j != i and s.seats[j].sin == "sloth":
-				by = " (%s Lethargic Aura)" % poss_to(j)
-		out.append("Slowed: on their next turn one die is rolled twice and the lower kept%s." % by)
+				by = " by %s Lethargic Aura" % poss_to(j)
+		out.append("Slowed%s. On their next turn, they roll one die twice and keep the lower." % by)
 	if p.sin == "pride" and p.armed and not p.purgatory:
-		out.append("Superiority armed: the first player to use an ability on them loses %d." % int(s.cfg.superiority_loss))
+		out.append("Superiority is armed. The first player to use an ability on them loses %d." % int(s.cfg.superiority_loss))
 	for l in s.loans:
 		if l.owner == i:
 			out.append("Lent a die to %s." % name_to(l.taker))
@@ -329,9 +329,9 @@ func _seat_now(i: int) -> Array:
 			if i == s.turn and not l.fresh:
 				var more: int = int(l.left) - 1
 				when = "after this turn" if more <= 0 else ("after their next turn" if more == 1 else "after %d more turns" % more)
-			out.append("Borrowing %s die: it goes back %s." % [poss_to(l.owner), when])
+			out.append("Borrowing %s die. It goes back %s." % [poss_to(l.owner), when])
 	if p.sin == "wrath" and p.spark_used:
-		out.append("Spark of Rage is used this round.")
+		out.append("Spark of Rage has been used this round.")
 	return out
 
 
@@ -829,17 +829,17 @@ func _target_sentence(k: String) -> String:
 	var cfg: Dictionary = s.cfg
 	match k:
 		"strike":
-			return "They choose: lose %d, or lend you a die %s." % [int(cfg.strike_loss), loan_words(int(cfg.strike_rounds))]
+			return "They choose to lose %d or lend you a die %s." % [int(cfg.strike_loss), loan_words(int(cfg.strike_rounds))]
 		"deal":
-			return "They choose: pay you %d, or lend you a die %s." % [int(cfg.deal_pay), loan_words(int(cfg.deal_rounds))]
+			return "They choose to pay you %d or lend you a die %s." % [int(cfg.deal_pay), loan_words(int(cfg.deal_rounds))]
 		"bite":
 			return "Steal %d of their points, plus a fifth of their lead over you, %d\u00a0at\u00a0most." % [int(cfg.bite_steal), int(cfg.bite_max)]
 		"aura":
-			return "Next turn they roll one die twice and keep the lower. You gain %d." % int(cfg.aura_gain)
+			return "On their next turn, they roll one die twice and keep the lower. You gain %d." % int(cfg.aura_gain)
 		"whisper":
 			if Rules.whisper_costs(s, act.by, act.key == "grasp"):
-				return "Your lowest die swaps for their highest before your roll is scored. Your roll would fall: it costs %d." % int(cfg.whisper_save_cost)
-			return "Your lowest die swaps for their highest before your roll is scored."
+				return "Swap your lowest die for their highest before your roll scores. It costs %d because your roll would fall into Purgatory." % int(cfg.whisper_save_cost)
+			return "Swap your lowest die for their highest before your roll scores."
 		"charm":
 			return "They lend you one of their dice %s." % loan_words(int(cfg.charm_rounds))
 	return ""
@@ -1371,7 +1371,7 @@ func _fill_log_card() -> void:
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(log_card, title, Rect2(x0, 6.0, cw, 44.0))
-	var sub_words := "Every move, newest first. R is the round."   # Stage 12j (Ben's card after 12j steps 2b-4, "Drop 'in brackets' (Rec.)")
+	var sub_words := "Every move, newest first. R1 means round 1."   # Stage 12j (Ben's card after 12j steps 2b-4, "Drop 'in brackets' (Rec.)")
 	var sub := _wpt(_centered(_pb_text(sub_words, MUTED)), cw)
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh: float = _text_h(_pb_text(sub_words, MUTED), cw)
@@ -1527,8 +1527,8 @@ func _fill_settings() -> void:
 	# on and cannot be turned off here.
 	var sys: bool = reduce_from(DisplayServer.accessibility_should_reduce_animation())
 	var on: bool = reduce_setting or sys
-	var rows: Array = [["set_motion", "Reduce motion", "Fewer moving pictures. Fades stay.", "On" if on else "Off", _on_menu_motion, SETTINGS_SWITCH_W, "chosen" if on else "outline", sys],
-		["set_tips", "Show tips again", "Every tip shows once more.", "Show", _on_tips_again, SETTINGS_ACTION_W, "outline", false]]
+	var rows: Array = [["set_motion", "Reduce motion", "Shows less movement but keeps the fades.", "On" if on else "Off", _on_menu_motion, SETTINGS_SWITCH_W, "chosen" if on else "outline", sys],
+		["set_tips", "Show tips again", "Shows every tip one more time.", "Show", _on_tips_again, SETTINGS_ACTION_W, "outline", false]]
 	if test_notes:
 		rows.append(["set_notes", "Test notes", "What to check in this build.", "Open", _on_notes, SETTINGS_ACTION_W, "outline", false])
 	for i in rows.size():

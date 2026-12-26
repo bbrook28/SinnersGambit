@@ -226,9 +226,9 @@ func test_cpu_attack_on_person() -> void:
 		return h.s.turn == 1, 10.0)
 	var hint_after: String = seen.hint
 	check("CPU attack: Sloth’s turn ended in %.2f s with Lethargic Aura on the person (slowed: %s); the hint showed ‘%s’" % [took, str(h.s.seats[3].lethargic), hint_after],
-		took > 0.0 and h.s.seats[3].lethargic and hint_after.contains("next roll"))
+		took > 0.0 and h.s.seats[3].lethargic and hint_after.contains("Next turn"))
 	check("CPU attack: the CPU’s line names its seat, and the one human is ‘you’ (%s)" % hint_after,
-		hint_after.begins_with("You are slowed: on your next roll") and hint_after.contains("Player 1 gained") and not hint_after.contains("Player 4"))
+		hint_after.begins_with("Next turn, you roll one die twice and keep the lower.") and hint_after.contains("Player 1 gained") and not hint_after.contains("Player 4"))
 	check("CPU attack: the log has it (%s); the cap noted the person as hit this round (%s)" % [str(_log_lines()), str(h.s.cpu_hits)],
 		_log_lines().any(func(l): return l.contains("Lethargic Aura")) and h.s.cpu_hits == [3])
 
@@ -421,8 +421,8 @@ func test_person_spark_named() -> void:
 	var new_lines: Array = _log_lines().slice(log_before)
 	check("Person’s Spark, named: a real tap fired it at once (%s), nothing left armed (%s)" % [str(new_lines), str(h.act)],
 		new_lines.any(func(l): return l.contains("Spark of Rage")) and h.act.is_empty())
-	check("13d Person’s Spark, named: the line reads ‘You rerolled Player 1’s 6: it came up N.’ (%s)" % h.flash_line,
-		h.flash_line.begins_with("You rerolled Player 1’s 6: it came up ") and h.flash_line.ends_with("."))
+	check("13d Person’s Spark, named: the line reads ‘You rerolled Player 1’s 6 and it came up N.’ (%s)" % h.flash_line,
+		h.flash_line.begins_with("You rerolled Player 1’s 6 and it came up ") and h.flash_line.ends_with("."))
 	check("Person’s Spark, named: not noted by the cap (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
 	var took: float = await _until(func(): return h.s.turn == 1, 10.0)
 	check("Person’s Spark, named: the CPU’s turn went on to its end (%.2f s)" % took, took >= 0.0)
@@ -1009,8 +1009,8 @@ func test_cpu_spark_on_cpu() -> void:
 		h.cpu_play.cpu_sparks == 1 and lines.size() == 1 and lines[0].begins_with("Player 2") and took > 0.0)
 	check("CPU Spark on a CPU: its moment ran at the CPU’s speed %s; the hint said ‘%s’" % [str(speeds.keys()), seen.line],
 		speeds.keys() == [1.0] and seen.line.contains("Player 2") and seen.line.contains("Player 1"))   # session #36: normal speed
-	check("13d CPU Spark on a CPU: the line reads ‘Player 2 rerolled Player 1’s 6: it came up N.’ (%s)" % seen.line,
-		seen.line.begins_with("Player 2 rerolled Player 1’s 6: it came up ") and seen.line.ends_with(".") and not seen.line.contains("was rerolled"))
+	check("13d CPU Spark on a CPU: the line reads ‘Player 2 rerolled Player 1’s 6 and it came up N.’ (%s)" % seen.line,
+		seen.line.begins_with("Player 2 rerolled Player 1’s 6 and it came up ") and seen.line.ends_with(".") and not seen.line.contains("was rerolled"))
 	check("CPU Spark on a CPU: the cap is not noted for a CPU target (cpu_hits %s)" % str(h.s.cpu_hits), not h.s.cpu_hits.has(0))
 
 
@@ -1048,8 +1048,8 @@ func test_cpu_spark_on_person() -> void:
 	check("CPU Spark on you: its moment at full length (speeds %s)" % str(o.speeds.keys()), o.speeds.keys() == [1.0])
 	check("CPU Spark on you: the result line names the CPU and says you (%s)" % o.line,
 		o.line.contains("Player 2") and (o.line.contains("you") or o.line.contains("Your")) and not o.line.contains("Player 1"))
-	check("13d CPU Spark on you: the line reads ‘Player 2 rerolled your 6: it came up N.’ (%s)" % o.line,
-		o.line.begins_with("Player 2 rerolled your 6: it came up ") and o.line.ends_with(".") and not o.line.contains("was rerolled"))
+	check("13d CPU Spark on you: the line reads ‘Player 2 rerolled your 6 and it came up N.’ (%s)" % o.line,
+		o.line.begins_with("Player 2 rerolled your 6 and it came up ") and o.line.ends_with(".") and not o.line.contains("was rerolled"))
 	check("CPU Spark on you: the cap noted the person as hit (cpu_hits %s); End turn is live after it (%s)" % [str(h.s.cpu_hits), str(o.pass)],
 		h.s.cpu_hits == [0] and o.pass)
 
@@ -1376,8 +1376,8 @@ func test_two_people_spark_line() -> void:
 	if up < 0.0:
 		return
 	await finger(centre("spark_out"))
-	check("13d two people: the line reads ‘Player 3 rerolled Player 1’s 6: it came up N.’ (%s)" % h.flash_line,
-		h.flash_line.begins_with("Player 3 rerolled Player 1’s 6: it came up ") and h.flash_line.ends_with("."))
+	check("13d two people: the line reads ‘Player 3 rerolled Player 1’s 6 and it came up N.’ (%s)" % h.flash_line,
+		h.flash_line.begins_with("Player 3 rerolled Player 1’s 6 and it came up ") and h.flash_line.ends_with("."))
 	await _until(func(): return h.s.turn == 1, 10.0)
 
 

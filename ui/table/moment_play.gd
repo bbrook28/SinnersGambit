@@ -613,13 +613,44 @@ func cross_hint(pts: int, fits := Callable()) -> String:
 ## rim. Loud, not hidden.
 ## #106, the table in the middle (Ben's card "Break after sentence (Recommended)", 2026-12-24): the Purgatory line breaks
 ## after its first sentence, where that is still two lines at most (Glance's or Hubris's sentence may come before it).
+## #118: two lines at most, 16 from the sides (Ben, 2026-12-26: "Capping the smaller bases to 2 lines may be best", his card
+## "Message bar only (Recommended)"): tests/cpu_shows_test.gd (_hint_off) holds the hints to it on every screen.
 func _hint_two_lines() -> void:
+	if title != null and is_instance_valid(title) and hint_lines(title.text) > 2:
+		title.text = short_names(title.text)
 	if lay.get("around", false) and title != null and is_instance_valid(title) and title.text.ends_with(PURG_NEXT):
 		var two: String = title.text.trim_suffix(PURG_NEXT) + "\n" + PURG_NEXT.strip_edges()
 		if hint_lines(two) in [1, 2]:
 			title.text = two
 	if title != null and is_instance_valid(title) and title.text != "" and title.get_line_count() > 2:
 		push_error("the hint: ‘%s’ takes %d lines in its strip" % [title.text, title.get_line_count()])
+
+
+## A sentence with the typed names in it as the plates' short names (seat_tag: "Benjamin" is "BEN"), for the hint alone and
+## only where the full names need a third line (Ben's card "Only when needed (Recommended)", 2026-12-26). The sentences come
+## here finished, so the names are found in them: whole words only, and never inside an ability's name (a player may be
+## called Strike). Players with the same typed name cannot be told apart in the sentence, so they share its first letters.
+func short_names(words: String) -> String:
+	var short := {}
+	for i in player_names.size():
+		var n: String = str(player_names[i]).strip_edges()
+		if n != "":
+			short[n] = _tag3(i) if short.has(n) else seat_tag(i)
+	if short.is_empty():
+		return words
+	var kept: Array = []
+	for sin in Sins.INFO:
+		kept.append_array([Sins.INFO[sin].t1.name, Sins.INFO[sin].t2.name])
+	var any: Array = kept + short.keys()
+	any.sort_custom(func(a, b): return a.length() > b.length())
+	var quoted: Array = any.map(func(n): return "\\Q" + n.replace("\\E", "\\E\\\\E\\Q") + "\\E")
+	var re := RegEx.create_from_string("(?<![\\p{L}\\p{N}])(?:" + "|".join(quoted) + ")(?![\\p{L}\\p{N}])")
+	var out := ""
+	var at := 0
+	for m in re.search_all(words):
+		out += words.substr(at, m.get_start() - at) + str(short.get(m.get_string(), m.get_string()))
+		at = m.get_end()
+	return out + words.substr(at)
 
 
 ## Whether words fit the hint's one line (its own font, size and width).
@@ -732,7 +763,7 @@ func final_open_line() -> String:
 		for j in s.seats.size():
 			var q = s.seats[j]
 			if j != s.turn and not q.purgatory and q.points == top:
-				return "Your last turn. Level with %s at %d. Beat it to win." % [seat_name(j), top]
+				return "Your last turn. You’re level with %s at %d. Beat that to win." % [seat_name(j), top]
 		return "Your last turn. You lead with %d. Hold on." % top
 	return "Your last turn. Beat %d (%s) to win." % [top, seat_name(w)]
 

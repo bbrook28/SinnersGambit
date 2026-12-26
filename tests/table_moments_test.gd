@@ -406,9 +406,11 @@ func test_cross() -> void:
 	h.s.turn = 0
 	# typed names: listed, and shortened where the hint's one line would wrap (Ben's card "Fix all three (Rec.)")
 	var was_names: Array = h.player_names.duplicate()
+	h.player_names = ["Ann", "Bo", "Di", "Cy"]
+	check("11d3c crossing, short typed names: the whole sentence (%s)" % h.cross_hint(1040, h.hint_fits), h.cross_hint(1040, h.hint_fits) == "Bo, Di and Cy each get one last turn to beat 1040.")
 	h.player_names = ["Ann", "Bo", "", "Cy"]
 	check("11d3c crossing, typed names: the line and the hint name them (%s / %s)" % [h.cross_line(0, 1040), h.cross_hint(1040, h.hint_fits)],
-		h.cross_line(0, 1040) == "Ann has 1040. Everyone else gets one last turn." and h.cross_hint(1040, h.hint_fits) == "Bo, Player 3 and Cy each get one last turn to beat 1040.")
+		h.cross_line(0, 1040) == "Ann has 1040. Everyone else gets one last turn." and h.cross_hint(1040, h.hint_fits) == "Bo, Player 3 and Cy: one last turn to beat 1040.")   # the first shorter form, since the words sit 16 from the sides (#118)
 	h.player_names = ["Ann", "Bartholomew", "Maximiliana", "Konstantin"]
 	var long_hint: String = h.cross_hint(1040, h.hint_fits)
 	h.title.text = long_hint
@@ -477,7 +479,7 @@ func test_cross_escape() -> void:
 
 ## FINAL ROUND opening each remaining turn, with the lead and tie lines (Ben's card "Lead / tie lines (Rec.)").
 func test_final_open() -> void:
-	for c in [[500, 1040, "Your last turn. Beat 1040 (Player 2) to win."], [1060, 1040, "Your last turn. You lead with 1060. Hold on."], [1040, 1040, "Your last turn. Level with Player 2 at 1040. Beat it to win."]]:
+	for c in [[500, 1040, "Your last turn. Beat 1040 (Player 2) to win."], [1060, 1040, "Your last turn. You lead with 1060. Hold on."], [1040, 1040, "Your last turn. You’re level with Player 2 at 1040. Beat that to win."]]:
 		await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
 		h.s.seats[0].points = c[0]
 		h.s.seats[1].points = c[1]

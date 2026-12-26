@@ -187,35 +187,38 @@ func _say(key: String, a: Dictionary) -> void:
 func _why(key: String, a: Dictionary) -> String:
 	var s = t.s
 	var me: int = s.turn
-	var head: String = "%s: %s" % [t.seat_name(me), t.Sins.ability_name(key) if key != "buy" else ""]
+	if key == "buy":
+		return "%s buys a die, which should earn back the %d points it costs." % [t.seat_name(me), int(s.cfg.die_cost)]
+	var head: String = "%s %s %s" % [t.seat_name(me), "calls" if key == "hubris" else "uses", t.Sins.ability_name(key)]
 	if a.has("target"):
 		var o: int = int(a.target)
 		var you: bool = o == t.lone_human()
-		head += " on %s." % ("you" if you else t.seat_name(o))
-		var top: int = Cpu.leader(s, me)
+		head += " on %s" % ("you" if you else t.seat_name(o))
+		var top: int = Cpu.leader(s, me)   # the strongest other player
+		var ahead: bool = s.seats[me].points > s.seats[top].points   # the CPU itself leads: that player is second
 		if key == "whisper":
-			return head + " It is the swap that gains the most."
+			return head + " for the swap that gains the most."
 		if o == top:
-			if s.seats[me].points > s.seats[o].points:   # the CPU itself leads: nobody else has the most
-				return head + (" You are the closest behind." if you else " They are the closest behind.")
-			return head + (" You have the most points." if you else " They have the most points.")
+			if ahead:
+				return head + (" because you’re in second place." if you else ", who is in second place.")
+			return head + (" because you have the most points." if you else ", who has the most points.")
 		if Rules.block(s, key, {"target": top}) != "":
-			return head + " The leader can’t be picked now."
-		return head + (" It gains the most from you." if you else " It gains the most there.")
+			return head + " because %s can’t be picked." % ("second place" if ahead else "the leader")
+		return head + (" because you’re the best target this turn." if you else ", the best target this turn.")
 	match key:
-		"feast": return head + ". %d points now are worth more than the die." % int(s.cfg.feast_gain)
-		"superiority": return head + (". In the lead, so an attack is likely." if Cpu.leader(s, -1) == me else ". An attack may come.")
-		"hubris": return head + ". The odds to beat %d are good." % Rules.hubris_target(s)
+		"feast": return head + " because %d points now are worth more than the die." % int(s.cfg.feast_gain)
+		"superiority": return head + (" because they’re in the lead and likely to be attacked." if Cpu.leader(s, -1) == me else " in case someone attacks.")
+		"hubris": return head + " because the odds of beating %d are good." % Rules.hubris_target(s)
 		"glance":
 			var pick: Array = Rules.glance_pick(s, me)   # the die the rules will copy, so the line and the roll agree
 			if pick.is_empty():
 				return head + "."
 			if s.seats[me].purgatory:
-				return head + ". It copies a low die to get out."
+				return head + " to copy a low die and get out of Purgatory."
 			var shown: int = s.seats[pick[0]].last_roll[pick[1]]
-			return head + ". A player shows a %d, so one die will\u00A0be\u00A0a\u00A0%d." % [shown, Rules.glance_face(s, me, shown)]
-		"grasp": return head + ". It is the copy that gains the most."   # Feast or Slow Drip: no target
-		"buy": return "%s buys a die. It should earn back its %d." % [t.seat_name(me), int(s.cfg.die_cost)]
+			var face: int = Rules.glance_face(s, me, shown)
+			return head + " to\u00A0copy\u00A0a\u00A0%d%s." % [shown, "\u00A0as\u00A0a\u00A0%d" % face if face != shown else ""]
+		"grasp": return head + " to copy %s, which is worth the most right now." % t.Sins.ability_name(str(a.key))   # Feast or Slow Drip: no target
 	return head + "."
 
 

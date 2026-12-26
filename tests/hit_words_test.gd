@@ -36,7 +36,7 @@ func test_spark_tag() -> void:
 		h.flash.get(1, "") == "−20 points" and h.panels[1].strip.get_meta("badge", "") == "−20 points")
 	check("Spark: the tag is still a loss, in the danger red", h.is_loss(str(h.flash.get(1, "")))
 		and h.panels[1].strip.get_meta("label").get_theme_color("font_color") == h.DANGER)
-	check("Spark: the hint still says which die and what it became (%s)" % h.flash_line, h.flash_line == "Player 1 rerolled your 6: it came up 4. You lose 20.")
+	check("Spark: the hint still says which die and what it became (%s)" % h.flash_line, h.flash_line == "Player 1 rerolled your 6 and it came up 4. You lose 20.")
 	var e: Dictionary = h.news[1][-1]
 	check("Spark: the pass page’s news keeps its words (%s)" % str(e), e.you == "Player 1 sparked your 6" and e.change == "−20 · rerolled a 4")
 

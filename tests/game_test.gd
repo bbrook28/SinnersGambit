@@ -458,7 +458,7 @@ func test_whisper_rest() -> void:
 	play(s, 3)
 	Rules.roll(s)
 	check("and on the turn after it is open again", s.phase == Rules.SWAP and Rules.block(s, "whisper", {"mine": 0, "target": 1, "theirs": 0}) == "")
-	check("the card says so", Sins.card("whisper").text.contains("Not two turns in a row"))
+	check("the card says so", Sins.card("whisper").text.contains("you can’t swap two turns in a row"))
 
 
 func test_win_only_on_your_own_fate_phase() -> void:
@@ -546,7 +546,7 @@ func test_round_two() -> void:
 	Rules.add_points(s, 0, -1000)
 	Rules.add_points(s, 0, 10)
 	Rules.add_points(s, 1, 500)   # more than 150 behind the leader: Voracious Bite is not free (0.26.0)
-	check("you cannot pay a cost you do not have", Rules.block(s, "bite", {"target": 2}).contains("not enough points") and Rules.use(s, "bite", {"target": 2}).is_empty() and s.seats[0].points == 10)
+	check("you cannot pay a cost you do not have", Rules.block(s, "bite", {"target": 2}).contains("You need 20 points") and Rules.use(s, "bite", {"target": 2}).is_empty() and s.seats[0].points == 10)
 	check("another Sin’s ability is refused", Rules.use(s, "aura", {"target": 1}).is_empty() and Rules.use(s, "nonsense").is_empty())
 
 
@@ -617,7 +617,7 @@ func test_once_a_turn() -> void:
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
-	check("not the same target twice running still holds", Rules.block(s, "bite", {"target": 1}) == "Not the same target twice running." and Rules.block(s, "bite", {"target": 2}) == "")
+	check("not the same target twice running still holds", Rules.block(s, "bite", {"target": 1}) == "You can’t pick the same player twice in a row." and Rules.block(s, "bite", {"target": 2}) == "")
 
 
 func test_spark() -> void:
@@ -663,7 +663,7 @@ func test_strike() -> void:
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
-	check("not the same target twice running", Rules.block(s, "strike", {"target": 1}) == "Not the same target twice running.")
+	check("not the same target twice running", Rules.block(s, "strike", {"target": 1}) == "You can’t pick the same player twice in a row.")
 	r = Rules.use(s, "strike", {"target": 2, "choice": "die"})
 	check("the target chose to give a die: Wrath holds 4, the target 2", r.get("ok", false) and s.seats[0].dice == 4 and s.seats[0].held == 1 and s.seats[2].dice == 2 and Rules.total_dice(s) == 18)
 	Rules.pass_turn(s)
@@ -674,7 +674,7 @@ func test_strike() -> void:
 	check("the same target can be struck after another was", Rules.block(s, "strike", {"target": 1}) == "")
 	s.seats[3].dice = 2
 	s.supply += 1
-	check("a target on 2 dice cannot choose to give a die", Rules.block(s, "strike", {"target": 3, "choice": "die"}).contains("below 2") and Rules.block(s, "strike", {"target": 3, "choice": "points"}) == "")
+	check("a target on 2 dice cannot choose to give a die", Rules.block(s, "strike", {"target": 3, "choice": "die"}).contains("at least 2 dice") and Rules.block(s, "strike", {"target": 3, "choice": "points"}) == "")
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
@@ -759,13 +759,13 @@ func test_deal() -> void:
 	s.supply += 1
 	rolled(s)
 	check("a target with under 50 points cannot choose to pay", Rules.block(s, "deal", {"target": 2, "choice": "points"}).contains("50"))
-	check("a target with neither 50 points nor a spare die cannot be chosen", Rules.block(s, "deal", {"target": 3}).contains("neither"))
+	check("a target with neither 50 points nor a spare die cannot be chosen", Rules.block(s, "deal", {"target": 3}).contains("They don’t have 50 points or a spare die."))
 	var r: Dictionary = Rules.use(s, "deal", {"target": 1, "choice": "points"})
 	check("Cut a Deal costs 30 (Ben, 2026-11-29); the target chose to pay Greed 50", r.get("ok", false) and s.seats[0].points == 540 and s.seats[1].points == 30)
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
-	check("not the same target twice running", Rules.block(s, "deal", {"target": 1}) == "Not the same target twice running.")
+	check("not the same target twice running", Rules.block(s, "deal", {"target": 1}) == "You can’t pick the same player twice in a row.")
 	r = Rules.use(s, "deal", {"target": 2, "choice": "die"})
 	check("the target chose to give a die", r.get("ok", false) and s.seats[0].dice == 4 and s.seats[2].dice == 2)
 	Rules.pass_turn(s)
@@ -891,7 +891,7 @@ func test_charm() -> void:
 	play(s, 3)
 	Rules.roll(s)
 	check("she rolls it on her next turn", s.seats[0].last_roll.size() == 4)
-	check("not the same player twice running", Rules.block(s, "charm", {"target": 1}) == "Not the same target twice running.")
+	check("not the same player twice running", Rules.block(s, "charm", {"target": 1}) == "You can’t pick the same player twice in a row.")
 	check("not from a player on 2 dice (Player 2 is on 2 until it comes back)", s.seats[1].dice == 2 and Rules.block(s, "charm", {"target": 2}) == "")
 	Rules.pass_turn(s)
 	check("it goes back at the end of that turn", s.seats[0].dice == 3 and s.seats[1].dice == 3 and s.loans.is_empty())
@@ -899,7 +899,7 @@ func test_charm() -> void:
 	Rules.add_points(s, 0, 200)
 	s.seats[2].dice = 2
 	rolled(s)
-	check("a player on 2 dice cannot lend one", Rules.block(s, "charm", {"target": 2}).contains("below 2"))
+	check("a player on 2 dice cannot lend one", Rules.block(s, "charm", {"target": 2}).contains("at least 2 dice"))
 	s.seats[1].sin = "pride"
 	s.seats[1].armed = true
 	s.seats[3].purgatory = true
@@ -994,7 +994,7 @@ func test_grasp() -> void:
 	s.seats[2].dice = 3
 	s.supply -= 1
 	rolled(s)
-	check("not the same one twice running", Rules.block(s, "grasp", {"key": "feast"}) == "Not the same one twice running." and Rules.block(s, "grasp") != "")
+	check("not the same one twice running", Rules.block(s, "grasp", {"key": "feast"}) == "You can’t copy the same ability twice in a row." and Rules.block(s, "grasp") != "")
 	# a copied Feast follows Feast's own rest: with another ability copied in between it would still be two turns running
 	s.seats[2].last_grasp = "drip"
 	check("a copied Feast rests too: refused on Envy’s next turn, with the reason", Rules.block(s, "grasp", {"key": "feast", "index": 0}) == Rules.TWO_RUNNING and Rules.use(s, "grasp", {"key": "feast", "index": 0}).is_empty())
@@ -1136,7 +1136,7 @@ func test_feast() -> void:
 	check("the die must show 4, 5 or 6", Rules.use(s, "feast", {"index": 2}).is_empty())
 	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
 	check("Feast: the 6 leaves the game for 70 (Stage 11d1: not to the supply; 70 since Stage 11d1c)", r.get("ok", false) and r.gain == 70 and s.seats[0].points == 170 and s.seats[0].dice == 2 and s.supply == 6 and s.gone == 1 and s.seats[0].last_roll == [4, 1])
-	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("gain %d." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("Not two turns in a row"))
+	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("gain %d points." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("you can’t Feast two turns in a row"))
 	check("still 18 dice in all", Rules.total_dice(s) == 18)
 	check("once a turn", Rules.block(s, "feast") == "Already used this turn.")
 	check("and no die bought that turn (Stage 11d1c)", not Rules.buy(s, 1) and s.seats[0].dice == 2)
@@ -1153,7 +1153,7 @@ func test_feast() -> void:
 	Rules.pass_turn(s)
 	play(s, 7)
 	rolled(s)
-	check("no one goes below 2 dice", Rules.block(s, "feast").contains("below 2") and Rules.use(s, "feast", {"index": 0}).is_empty())
+	check("no one goes below 2 dice", Rules.block(s, "feast").contains("at least 2 dice") and Rules.use(s, "feast", {"index": 0}).is_empty())
 	# two players: the same rest, two of your own turns
 	s = Rules.new_match(Config.merged({"abilities_round": 1, "seats": 2}), Faces.new([]), ["gluttony", ""])
 	var got := []
@@ -1182,7 +1182,7 @@ func test_bite() -> void:
 	Rules.pass_turn(s)
 	play(s, 3)
 	rolled(s)
-	check("not the same target twice running", Rules.block(s, "bite", {"target": 1}) == "Not the same target twice running.")
+	check("not the same target twice running", Rules.block(s, "bite", {"target": 1}) == "You can’t pick the same player twice in a row.")
 	var mine: int = s.seats[0].points
 	var theirs: int = s.seats[2].points
 	r = Rules.use(s, "bite", {"target": 2})
@@ -1260,7 +1260,7 @@ func test_two_players() -> void:
 		if got != ["", Rules.TWO_RUNNING, "", Rules.TWO_RUNNING]:
 			bad.append("%s: %s" % [c[1], got])
 	check("2 players: Strike, Deal and Bite are refused on the turn after a use, and open again on the one after (wrong: %s)" % ", ".join(bad), bad.is_empty())
-	check("2 players: the reason says when it opens again", Rules.TWO_RUNNING.contains("two turns running") and Rules.TWO_RUNNING.contains("next turn"))
+	check("2 players: the reason says when it opens again", Rules.TWO_RUNNING.contains("last turn") and Rules.TWO_RUNNING.contains("next turn"))
 	# Jealous Grasp: there is only ever one ability to copy, so the same reading
 	s = Rules.new_match(two, Faces.new([]), ["gluttony", "envy"])
 	Rules.add_points(s, 1, 400)
@@ -1325,7 +1325,7 @@ func test_grasp_dead_end() -> void:
 	play(s)
 	Rules.add_points(s, 1, 400)
 	rolled(s)
-	check("nothing seen this round: the reason is unchanged", Rules.block(s, "grasp") == "No Tier 1 ability to copy this round.")
+	check("nothing seen this round: the reason is unchanged", Rules.block(s, "grasp") == "There’s no ability to copy this round.")
 
 
 ## An ability that needs a target, asked with no target yet, is open only if at least one player can be picked
@@ -1371,7 +1371,7 @@ func test_no_target_dead_end() -> void:
 		s.seats[i].dice = 2
 		s.supply += 1
 	rolled(s)
-	check("4 players: no one has 50 points or a spare die, so Cut a Deal is refused with that reason (%s)" % Rules.block(s, "deal"), Rules.block(s, "deal").contains("neither"))
+	check("4 players: no one has 50 points or a spare die, so Cut a Deal is refused with that reason (%s)" % Rules.block(s, "deal"), Rules.block(s, "deal").contains("They don’t have 50 points or a spare die."))
 	Rules.add_points(s, 2, 50)
 	check("one player who can pay opens it", Rules.block(s, "deal") == "")
 
@@ -1635,4 +1635,4 @@ func test_spark_two() -> void:
 	check("Rules.spark_loss: 0 at 2 players, 10 at 3 and 4", Rules.spark_loss(s.cfg) == 0 and Rules.spark_loss(Config.merged({"seats": 3})) == 10
 		and Rules.spark_loss(Config.merged({"seats": 4})) == 10)
 	check("the 2-player card says so", Sins.text("spark", 2) == "On your turn only: the other player rerolls their 6, or their 5. If it lands 1,\u00a02\u00a0or\u00a03, it scores 0. It is your ability that turn."
-		and Sins.text("spark", 3).ends_with("it scores 0 and they lose 10."))
+		and Sins.text("spark", 3).ends_with("it scores 0 and they lose 10 points."))

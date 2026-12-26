@@ -85,10 +85,10 @@ const WINDOW_RATIO := 0.78   # width / height of the Sin window art (assets/art/
 const HOWTO := [
 	# 0.38.0c (audit row 10): the goal first, the Purgatory rule without its fractions (the card's dice show one), POT
 	# explained (audit row 4), and the last card a sentence ("Then pass the phone." was a fragment)
-	"Roll dice for points. Reach 1000 and that round is the last: then the highest score of 1000 or more wins. A tie is a draw.",
+	"Roll dice for points. When a player reaches 1000, that round is the last, and the highest score of 1000 or more wins. A tie is a draw.",
 	"On your turn, roll all your dice once. A 4,\u00a05\u00a0or\u00a06 scores 40,\u00a050\u00a0or\u00a060. A 1,\u00a02\u00a0or\u00a03 scores nothing.",
-	"If 70% or more of your dice show 1,\u00a02\u00a0or\u00a03, you fall into Purgatory: no score, and your turn ends. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out.",
-	"After rolling you can buy one die a turn for 50, but not\u00a0on\u00a0a\u00a0turn\u00a0you\u00a0Feast. DICE LEFT shows how many are left to\u00a0buy.",
+	"If 70% or more of your dice show 1,\u00a02\u00a0or\u00a03, you fall into Purgatory. You score nothing and your turn ends. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out.",
+	"After you roll, you can buy one die a turn for 50 points, but not\u00a0on\u00a0a\u00a0turn\u00a0you\u00a0Feast. DICE LEFT shows how many are left to\u00a0buy.",
 	"Each Sin has two abilities. Tap a Sin’s window to read them. Both open in round 2.",
 	"Use one ability a turn, before or after you roll.",
 	"Talk and make deals. Promises are not\u00a0binding.",
@@ -664,7 +664,7 @@ var rules_press := Vector2.INF
 const NOTES_LEAD_MAX := 28   # an item's lead phrase (the words before its first ": ") is at most this long, else it has none
 
 
-const LEAVE := "The match so far ends here. Its log stays under LAST\u00a0MATCH on the main menu until the next match’s first roll."   # 0.38.0d (D14)
+const LEAVE := "The current match ends here. You can read its log under LAST\u00a0MATCH on the main menu until the first roll of the next match."   # 0.38.0d (D14)
 
 
 const SUPERIORITY_ROW := "Superiority"   # F3: the loss's row label (the tests read it)
@@ -878,7 +878,8 @@ const BAR_LABEL_CLEAR := 8.0     # the bar's labels keep this much each side in 
 const BAR_LABEL_PT := 13.0        # the labels, Cinzel Bold in label ink
 const BAR_SIDE_PT := 20.0         # POT's and TOTAL's values, Cinzel Bold
 const BAR_ARROW_GAP := 4.0        # the › at least this far from the total's ink and from the section's right edge
-const HINT_PAD := 10.0           # Stage 12g: the hint's words this far in from its strip's sides (12e option B)
+const HINT_PAD := 16.0           # the hint's words this far in from its strip's sides (Ben, 2026-12-26, #118: "New text is really tight against the edges of the badges"; 10 before)
+const SIN_PAD := Vector2(16.0, 12.0)   # the Sin card's words from their panel's sides, and its top and foot (the same words of Ben's; 12, 10 before)
 ## 0.38.0c (audit row 18): the hint's strip is as tall as two lines of its words need with room above and below them
 ## (it was 44, and a two-line hint's letters ran to its rims: c36, c70, c72, c82). The same height for one line, so the
 ## page does not move when the hint takes a second line; the table gives the 8.
@@ -1109,6 +1110,7 @@ const BLANK_DIE := preload("res://assets/art/runtime/dice/player/blank.png")
 
 
 ## What gets a player out of Purgatory, the hint's second sentence (purg_line; _hint_two_lines breaks before it).
+const PURG_SHORT := "You’re in Purgatory. Roll a 1,\u00a02\u00a0or\u00a03 to get out."   # after Glance's or Hubris's sentence, so the hint keeps to two lines (Ben's card "Use both (Recommended)", 2026-12-26, #118)
 const PURG_NEXT := " Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out."   # "1, 2 or 3" kept on one line (D4)
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
 ## 0.38.0c (audit row 15; this replaces Ben's card after 11h, "'Purgatory' (Rec.)"): an off token in Purgatory keeps its
@@ -1190,6 +1192,7 @@ const PASS_ART_MAX_H := 300.0  # the portrait's tallest
 
 const PAGE_LINES := 8.0   # #117 (Ben's card "Pages outside the match (Recommended)"): between a match log entry's lines, about 12 from letters to letters (2 before)
 const PAGE_TITLE := 12.0   # ... an ability's name to its words on a Sin card and the pick page's rules sheet (6 before)
+const PAGE_TITLE_SHORT := 8.0   # ... and on the Duo's Sin cards, folded or sideways (_sin_sheet, #118)
 const PASS_HEAD := 4.0   # ... and the gap under SINCE YOUR LAST TURN: 6 more in all, with the 2 the column puts around it
 const PASS_ROW := 26.0   # a "since your last turn" row on the pass page, points (Garamond 16 since Stage 12j)
 
@@ -1235,7 +1238,7 @@ const SETUP_COUNT_GAP := 12.0
 const SETUP_COUNT_W := 78.0
 const SETUP_SECTION_GAP := 32.0
 const SETUP_START_GAP := 28.0
-const START_LINE := "Deal at random, or let each person pick. CPUs\u00A0are\u00A0dealt."   # Stage 13d2; its last sentence stays on one line (#83)
+const START_LINE := "Deal the Sins at random, or let each person pick. CPUs\u00A0are\u00A0always\u00A0dealt\u00A0theirs."   # Stage 13d2; its last sentence stays on one line (#83)
 
 
 const SETUP_LINE := "Choose how many people play. CPUs take the other seats."   # Stage 13d2

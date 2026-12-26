@@ -215,7 +215,7 @@ func test_new_match_lines() -> void:
 		var r: Array = [1, 2, 3, 4].map(func(n): return h.btn["people%d" % n].get_global_rect())
 		var row: Rect2 = label.get_global_rect()
 		var gaps: Array = [0, 1, 2].map(func(i): return (r[i + 1].position.x - r[i].end.x) / h.pt_k)
-		var how: Label = h.howto.find_children("*", "Label", true, false).filter(func(l): return l.text.begins_with("Deal at random"))[0]
+		var how: Label = h.howto.find_children("*", "Label", true, false).filter(func(l): return l.text.begins_with("Deal the Sins at random"))[0]
 		var last: String = how.text.replace("\n", "|")
 		var at: int = how.text.find("CPUs")
 		var y0: float = how.get_character_bounds(at).position.y
