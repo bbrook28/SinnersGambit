@@ -13,6 +13,8 @@ func _initialize() -> void:
 		test_reason_words,
 		test_spark_no_reason,
 		test_whisper_light_ends,
+		test_envy_reasons,
+		test_bite_tags,
 		test_reason_fits,
 	])
 
@@ -96,6 +98,45 @@ func test_whisper_light_ends() -> void:
 	check("Whisper: nobody lit once it is made (%s)" % str(_lit()), h.act.is_empty() and _lit() == [])
 
 
+## Envy's moves say why too (Ben's card "Add reasons (Recommended)"): Glance with the die shown and the die it makes,
+## which is the die then rolled; in Purgatory that it is for getting out; a Grasp of Feast or Slow Drip.
+func test_envy_reasons() -> void:
+	await _cpu_table(["envy", "pride", "gluttony", "sloth"], [200, 250, 250, 400], 3, [4, 4, 1])
+	h.s.seats[1].last_roll = [6, 2, 1]
+	h.s.seats[2].last_roll = [5, 2, 1]
+	h.s.seats[3].last_roll = [4, 2, 1]
+	var dt := 1.0 / 60.0
+	await _until(func(): return h.flash_line != "", 5.0, dt)
+	var line: String = h.title.text.replace("\u00A0", " ").replace("\n", " ")
+	check("Glance: ‘%s’" % line, line == "Player 1: Green-Eyed Glance. A player shows a 6, so one die will be a 5.")
+	await _until(func(): return not h.s.seats[0].last_roll.is_empty(), 10.0, dt)
+	check("Glance: a die is that 5 (%s)" % str(h.s.seats[0].last_roll), h.s.seats[0].last_roll.has(5))
+	h.cpu_play.set_process(false)
+	h.s.seats[0].purgatory = true
+	var w: String = h.cpu_play._why("glance", {})
+	check("Glance in Purgatory: ‘%s’" % w, w == "Player 1: Green-Eyed Glance. It copies a low die to get out.")
+	h.s.seats[0].purgatory = false
+	for k in ["feast", "drip"]:
+		w = h.cpu_play._why("grasp", {"key": k})
+		check("Grasp of %s: ‘%s’" % [k, w], w == "Player 1: Jealous Grasp. It is the copy that gains the most.")
+
+
+## The tags with what a Bite would bring ("You +30, P2 −50") are for the person choosing: not on a CPU's turn (Ben's card
+## "Hide them (Recommended)"), still on a person's.
+func test_bite_tags() -> void:
+	for person in [false, true]:
+		await _cpu_table(["gluttony", "pride", "wrath", "envy"], [200, 400, 250, 250], 0 if person else 3, [5, 4, 1])
+		if person:
+			tap("roll")
+			await _until(func(): return not h.moment_busy(), 10.0)
+			h._on_ability("bite", 0)
+		else:
+			await _until(func(): return not h.act.is_empty(), 10.0, 1.0 / 60.0)
+		var tags: Array = h.find_children("*", "Control", true, false).filter(func(c): return c.has_meta("badge") and c.is_visible_in_tree()).map(func(c): return str(c.get_meta("badge"))).filter(func(x): return x.to_lower().begins_with("you"))
+		check("Bite, %s: tags %s, lit %s" % ["a person choosing" if person else "a CPU choosing", str(tags), str(_lit())],
+			str(h.act.get("key", "")) == "bite" and (tags.size() == 3 if person else tags.is_empty() and _lit() == [1]))
+
+
 ## The reason says "the most points" only of a player who has them: not when the CPU itself leads.
 func test_reason_words() -> void:
 	await _cpu_table(["sloth", "pride", "gluttony", "envy"], [400, 250, 200, 300], 3, [5, 4, 1])
@@ -105,6 +146,10 @@ func test_reason_words() -> void:
 	h.s.seats[0].points = 200
 	w = h.cpu_play._why("aura", {"target": 1})
 	check("Reason, not on the leader: ‘%s’" % w, not w.contains("most points"))
+
+
+func _why_of(key: String, a: Dictionary) -> String:
+	return h.cpu_play._why(key, a) if h.cpu_play != null else preload("res://ui/cpu_play.gd").new(h)._why(key, a)
 
 
 ## Every reason a CPU can give is whole in the hint's two lines, on every screen.
@@ -120,17 +165,23 @@ func test_reason_fits() -> void:
 				for k in ["strike", "deal", "bite", "aura", "charm", "whisper", "grasp"]:
 					for o in 4:
 						if o != me:
-							said[h.cpu_play._why(k, {"target": o}) if h.cpu_play != null else preload("res://ui/cpu_play.gd").new(h)._why(k, {"target": o})] = true
-				for k in ["feast", "superiority", "hubris", "glance", "buy"]:
-					said[h.cpu_play._why(k, {}) if h.cpu_play != null else preload("res://ui/cpu_play.gd").new(h)._why(k, {})] = true
+							said[_why_of(k, {"target": o})] = true
+				h.s.seats[1].last_roll = [6, 2, 1]   # a die for Glance to copy, high and low
+				for k in ["feast", "drip"]:
+					said[_why_of("grasp", {"key": k})] = true
+				for low in [true, false]:
+					h.s.seats[me].purgatory = low
+					said[_why_of("glance", {})] = true
+				for k in ["feast", "superiority", "hubris", "buy"]:
+					said[_why_of(k, {})] = true
 		h.s.turn = 0
 		var bad := []
 		for w in said:
 			h.flash_line = w
 			h._refresh()
 			await process_frame
-			if h.title.text.replace("\u00A0", " ").replace("\n", " ") != w or h.title.get_line_count() > 2 or h.title.get_visible_line_count() < h.title.get_line_count():
+			if h.title.text.replace("\u00A0", " ").replace("\n", " ") != w.replace("\u00A0", " ") or h.title.get_line_count() > 2 or h.title.get_visible_line_count() < h.title.get_line_count():
 				bad.append([w, h.title.text, h.title.get_line_count()])
 		h.flash_line = ""
-		check("%s: all %d reasons whole in two lines %s" % [dev, said.size(), str(bad.slice(0, 3))], bad.is_empty() and said.size() > 10)
+		check("%s: all %d reasons whole in two lines %s" % [dev, said.size(), str(bad.slice(0, 3))], bad.is_empty() and said.keys().any(func(x): return x.contains("so one die will")) and said.keys().any(func(x): return x.contains("to get out")))
 	TableScreen.fake_device = ""

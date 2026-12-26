@@ -206,6 +206,15 @@ func _why(key: String, a: Dictionary) -> String:
 		"feast": return head + ". %d points now are worth more than the die." % int(s.cfg.feast_gain)
 		"superiority": return head + (". In the lead, so an attack is likely." if Cpu.leader(s, -1) == me else ". An attack may come.")
 		"hubris": return head + ". The odds to beat %d are good." % Rules.hubris_target(s)
+		"glance":
+			var pick: Array = Rules.glance_pick(s, me)   # the die the rules will copy, so the line and the roll agree
+			if pick.is_empty():
+				return head + "."
+			if s.seats[me].purgatory:
+				return head + ". It copies a low die to get out."
+			var shown: int = s.seats[pick[0]].last_roll[pick[1]]
+			return head + ". A player shows a %d, so one die will\u00A0be\u00A0a\u00A0%d." % [shown, Rules.glance_face(s, me, shown)]
+		"grasp": return head + ". It is the copy that gains the most."   # Feast or Slow Drip: no target
 		"buy": return "%s buys a die. It should earn back its %d." % [t.seat_name(me), int(s.cfg.die_cost)]
 	return head + "."
 

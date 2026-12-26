@@ -237,7 +237,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 				btn["back"] = b
 			box.add_child(b)
 			return box
-	if info.has("badge") and str(info.badge) != "":
+	if info.has("badge") and str(info.badge) != "" and not (cpu_turn() and not person_acting()):   # what a pick brings is for the person choosing (#117, Ben's card "Hide them (Recommended)")
 		words = str(info.badge)
 		frame = TARGETABLE
 	elif info.has("why"):
