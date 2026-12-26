@@ -1418,7 +1418,8 @@ const AWAKEN_GO_W := 160.0   # Stage 12f: the awakening card's Continue (the gol
 
 
 ## Whether the long free-attack line keeps FREE_LINE_CLEAR from the hint strip's wood each side in a strip w_pt wide,
-## its ink measured at the reference scale (WRAP_REF_K, as wrap_lines decides lines: phones of one width agree).
+## its ink measured at the reference scale (WRAP_REF_K, as wrap_lines decides lines: phones of one width agree), and fits
+## the line at the size it is drawn (hint_fits: a page drawn under 1:1 holds its words larger).
 const FREE_LINE_CLEAR := 12.0
 
 

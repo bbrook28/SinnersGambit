@@ -796,10 +796,11 @@ func _final_open_start() -> void:
 # ---- 5. Free attacks (Ben's card "Only on a change (Rec.)": when a token goes from paid to free, never at the awakening)
 
 ## The hint's second line when an attack has just gone free (the mock's "Final round: Strike costs nothing this turn.").
-## short: the same in fewer words ("Final round: Superiority is free."), where the mock's do not fit the hint's one line.
+## "Within 150 points of the leader: Bite is free." (Ben's card 'Add "points" (Recommended)', 2026-12-26, #119); short:
+## without "points", where that does not fit the hint's one line.
 func free_line(key: String, short := false) -> String:
 	var name: String = SHORT.get(key, Sins.ability_name(key))
-	var why: String = "Final round" if Rules.final_leader(s) >= 0 else "Within %d of the leader" % int(s.cfg.get("free_gap", 150))
+	var why: String = "Final round" if Rules.final_leader(s) >= 0 else ("Within %d of the leader" if short else "Within %d points of the leader") % int(s.cfg.get("free_gap", 150))
 	return "%s: %s is free." % [why, name]   # 0.38.0d (D1): one wording everywhere ("costs nothing this turn" is gone)
 
 
@@ -861,6 +862,15 @@ func _free_head() -> void:
 	var key := str(title.get_meta("free_key", ""))
 	if key != "" and not free_fits(free_line(key), r.size.x):
 		title.text = free_line(key, true)
+	var sb := title.get_theme_stylebox("normal")
+	var sides := [sb.content_margin_left, sb.content_margin_right] if sb != null else []
+	if sb != null and not hint_fits(title.text):
+		# the short words a little too wide ("Superiority" on the folded Duo held sideways): the room at their sides gives
+		# way by what is missing, the same on both (Ben: "You don't need my approval for these spacing changes for text")
+		var w: float = title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+		var side: float = maxf(0.0, floorf((title.size.x - w) / 2.0) - 1.0)
+		sb.content_margin_left = side
+		sb.content_margin_right = side
 	# the hint keeps its rect (no board piece moves); the head's ink and the line's share the wood's height in three even
 	# gaps (above the head, between, under the line), placed by their ink from the glyphs' outlines (_ink_rows)
 	var hi: Vector2 = _ink_rows(hd.get_theme_font("font"), hd.get_theme_font_size("font_size"), hd.text.to_upper())
@@ -872,9 +882,8 @@ func _free_head() -> void:
 	_put(title.get_parent(), hd, Rect2(r.position.x, head_ink - hi.x / pt_k, r.size.x, 18.0))
 	hd.set_meta("free_gap", gap)
 	title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	var sb := title.get_theme_stylebox("normal")
 	if sb != null:
-		title.set_meta("free_margins", [sb.get_content_margin(SIDE_TOP), sb.get_content_margin(SIDE_BOTTOM)])   # for _free_head_off
+		title.set_meta("free_margins", [sb.get_content_margin(SIDE_TOP), sb.get_content_margin(SIDE_BOTTOM)] + sides)   # for _free_head_off
 		sb.set_content_margin(SIDE_TOP, (head_ink + hi.y / pt_k + gap - r.position.y) * pt_k - li.x)
 		sb.set_content_margin(SIDE_BOTTOM, 0.0)
 	if gap < 2.0 or title.get_line_count() > 1:
@@ -894,13 +903,15 @@ func _free_head_off() -> void:
 		var sb := title.get_theme_stylebox("normal")
 		sb.set_content_margin(SIDE_TOP, was[0])
 		sb.set_content_margin(SIDE_BOTTOM, was[1])
+		sb.content_margin_left = was[2]
+		sb.content_margin_right = was[3]
 
 
 func free_fits(words: String, w_pt: float) -> bool:
 	var fs: int = int(round(16.0 * WRAP_REF_K))
 	var sp: Vector3 = _ink_span(title.get_theme_font("font") if is_instance_valid(title) else garamond, words, fs)
 	var wood_in: float = Kit.SLIM_WOOD * Kit.SLIM_STRIP
-	return (sp.y - sp.x) / WRAP_REF_K <= w_pt - 2.0 * (wood_in + FREE_LINE_CLEAR)
+	return (sp.y - sp.x) / WRAP_REF_K <= w_pt - 2.0 * (wood_in + FREE_LINE_CLEAR) and hint_fits(words)
 
 
 # ---- 6. The escape
