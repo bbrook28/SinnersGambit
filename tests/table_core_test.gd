@@ -1238,8 +1238,16 @@ func test_safe() -> void:
 func test_still(tall: int, device := "") -> void:
 	TableScreen.fake_safe = true
 	TableScreen.fake_device = device
+	# #116: the dice are sized for how many the turn is rolled with, so their size changes from turn to turn and never
+	# within one: `base` holds everything else (and the dice's foot), `mine` the dice of the turn
 	var base := {}
 	var moved := []
+	var but_dice := func(m: Dictionary) -> Dictionary:
+		var out: Dictionary = m.duplicate()
+		out.erase("die")
+		var foot: float = m.die[0].end.y
+		out.foot = [Rect2(m.die[0].get_center().x, foot, 0.0, 0.0)]
+		return out
 	# 1 to 5 dice after the roll
 	for n in [1, 2, 3, 4, 5]:
 		await screen([], 1, false, ["gluttony", "wrath", "pride", "envy"], tall)
@@ -1247,7 +1255,7 @@ func test_still(tall: int, device := "") -> void:
 		tap("ready")
 		tap("roll")
 		await frames()
-		var m := sig()
+		var m: Dictionary = but_dice.call(sig())
 		if base.is_empty():
 			base = m
 		var w := _same(base, m)
@@ -1260,28 +1268,34 @@ func test_still(tall: int, device := "") -> void:
 	h.s.seats[0].dice = 5
 	tap("ready")
 	await frames()
-	var w0 := _same(base, sig())
+	var mine := sig()
+	var w0 := _same(base, but_dice.call(mine))
 	if w0 != "":
 		moved.append("before the roll: " + w0)
 	tap("roll")
 	tap("feast")
 	await frames()
-	var w1 := _same(base, sig())
+	var w1 := _same(mine, sig())
 	if w1 != "":
 		moved.append("Feast armed: " + w1)
 	tap("confirm")
 	await frames()
-	var w2 := _same(base, sig())
+	var w2 := _same(mine, sig())
 	if w2 != "":
 		moved.append("Feast result: " + w2)
 	# Strike: the target chooses on its window, then lends a die; the loan on Wrath's next turn (a die joins)
 	tap("pass")
 	tap("ready")
 	tap("roll")
+	await frames()
+	mine = sig()
+	var w_turn := _same(base, but_dice.call(mine))
+	if w_turn != "":
+		moved.append("the next turn: " + w_turn)
 	tap("strike")
 	tap("target0")
 	await frames()
-	var w3 := _same(base, sig())
+	var w3 := _same(mine, sig())
 	if w3 != "":
 		moved.append("Strike, the target chooses: " + w3)
 	tap("choose_die")
@@ -1289,7 +1303,7 @@ func test_still(tall: int, device := "") -> void:
 	var slot: Array = h.tray.get_children().filter(func(d): return d.has_meta("arriving"))
 	check("at %d the die lent by the Strike waits on Wrath’s row as a dashed slot, labelled FROM P1 (%d)" % [tall, slot.size()],
 		slot.size() == 1 and int(slot[0].get_meta("arriving")) == 0 and slot[0].find_children("*", "Label", true, false)[0].text == "FROM\nP1")
-	var w4 := _same(base, sig())
+	var w4 := _same(mine, sig())
 	if w4 != "":
 		moved.append("Strike result: " + w4)
 	for i in 3:
@@ -1301,11 +1315,11 @@ func test_still(tall: int, device := "") -> void:
 	tap("roll")
 	await frames()
 	var loaned: bool = h.s.turn == 1 and h.s.loans.size() == 1
-	var w5 := _same(base, sig())
+	var w5 := _same(base, but_dice.call(sig()))
 	if w5 != "":
 		moved.append("with a borrowed die: " + w5)
 	var k: float = h.pt_k
-	check("at %d %s nothing moves: seats, strips, table, dice size and place, tokens, hint and the bottom button the same for 1 to 5 dice, before the roll, Feast armed and done, Strike’s choice and result, and a borrowed die (die %.0f pt; %s)" % [tall, device, base.die[0].size.x / k, " | ".join(moved)],
+	check("at %d %s nothing moves: seats, strips, table, the dice’s foot, tokens, hint and the bottom button the same for 1 to 5 dice, and the dice’s size and place all turn: before the roll, Feast armed and done, Strike’s choice and result, and a borrowed die (die %.0f pt; %s)" % [tall, device, mine.die[0].size.x / k, " | ".join(moved)],
 		moved.is_empty() and loaned)
 	TableScreen.fake_safe = false
 	TableScreen.fake_device = ""
@@ -3008,7 +3022,7 @@ func test_frames_doc() -> void:
 
 ## Layout B (Stage 4; Ben, 2026-12-05: "B, Score up"): the window zone is as tall as this player count's windows; a roomy
 ## table has the 56 score and room for its rows (245.5 or taller), a tight one keeps 40; the dice never cover the band,
-## never pass five across or 72, and the table keeps its 360 cap. The numbers Ben's card named: on the iPhone the score
+## never pass their row or DIE_PART of the table (#116; five across and 72 until then), and the table keeps its 360 cap. The numbers Ben's card named: on the iPhone the score
 ## 56, the windows 134 tall at 2 and 3, and the SE keeps 40. Since Stage 11d2 (Ben's card "Line them up at 16 (Rec.)")
 ## five dice fit inside the 16 inset on every table, so the iPhones' dice are 55 (311 pt for five; 56 needed 312).
 ## Since Stage 11d3 (Ben's card after 11d2b, "Shorter windows (Rec.)") the windows give a 2- or 3-player table what the
@@ -3038,7 +3052,7 @@ func test_layout_b() -> void:
 				bad.append("%s: roomy table %.1f, score %d" % [tag, th, int(f.score_pt)])
 			if not f.roomy and int(f.score_pt) != 40:
 				bad.append("%s: tight table, score %d" % [tag, int(f.score_pt)])
-			if f.t_dice.position.y < f.t_band.end.y - 0.01 or f.die > 72.0 or 5.0 * f.die + 32.0 > f.t_dice.size.x + 0.01 or th > 360.01:
+			if f.t_dice.position.y < f.t_band.end.y - 0.01 or f.die > f.table.size.x * h.DIE_PART + 0.01 or 3.0 * f.die + 16.0 > f.t_dice.size.x + 0.01 or th > 360.01:
 				bad.append("%s: dice %d at %.1f under a band ending %.1f, table %.1f" % [tag, int(f.die), f.t_dice.position.y, f.t_band.end.y, th])
 			var big: Label = null
 			for c in h.table_node.find_children("*", "Label", true, false):   # Stage 12g: in the score bar
@@ -3052,8 +3066,8 @@ func test_layout_b() -> void:
 	# are 106.1 at every count (108.7 at 2 and 3 players, 108.0 at 4 before) and the Max's 115.6 at 2 and 3 (118.1); the
 	# SE's dice 45 at 2 and 3 players, 56 at 4 (58 before): handoff_stage_12g.md. Since 0.38.0c row 18 (the hint 52, was
 	# 44) the windows give its 8: 100 on the iPhone (its floor), 107.6 on the Max; the SE's 4-player table gives it (dice 48)
-	var named: bool = str(seen.get("iphone 2p", [])) == str([100.0, 56, 49]) and str(seen.get("iphone 3p", [])) == str([100.0, 56, 49]) and str(seen.get("iphone_max 2p", [])) == str([107.6, 56, 49]) and str(seen.get("iphone 4p", [])) == str([100.0, 56, 49])
-	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, five across, 72 and 360 caps; iPhone windows 100 at every count (Max 107.6), number 56, dice 49 as at 4p (Stage 11d3, Shorter windows; Stage 12g, the score bar) (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 9)
+	var named: bool = str(seen.get("iphone 2p", [])) == str([100.0, 56, 65]) and str(seen.get("iphone 3p", [])) == str([100.0, 56, 65]) and str(seen.get("iphone_max 2p", [])) == str([107.6, 56, 67]) and str(seen.get("iphone 4p", [])) == str([100.0, 56, 65])
+	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, inside their row, a fifth of the table and 360 caps; iPhone windows 100 at every count (Max 107.6), number 56, three dice of 65 as at 4p (#116) (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 9)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the

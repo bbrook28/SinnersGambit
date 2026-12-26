@@ -22,7 +22,8 @@ extends SceneTree
 
 const TableScreen = preload("res://ui/table_screen.gd")
 const Rules = preload("res://game/rules.gd")
-const ROOM := 32.0       # the felt's inner edge to the dice
+const SIDE := 12.0       # the felt's inner edge to the dice row, the score bar's width (#116; 32 until then)
+const FOOT := 30.0       # the felt's bottom to the dice (#116, room for a borrowed die's tag; 32 until then)
 const BAR := 12.0        # the felt's inner edge to the score bar (12e's mockup)
 const PX := 1.0          # centering: a value's ink middle from its section's middle, at most this many pixels
 ## ... and a label's (Cinzel Bold 13): their glyphs are drawn on whole pixels, so a label whose ink the outlines put 0.2 px
@@ -288,24 +289,17 @@ func _measure(dev: String, n: int, st: String) -> void:
 	var row_l: float = (faces[0] as Control).get_global_rect().position.x
 	var row_r: float = (faces[-1] as Control).get_global_rect().end.x
 	g.dice_off = ((row_l + row_r) / 2.0 - inner.get_center().x) / k
-	check("%s: the dice %.1f and %.1f pt from the felt’s sides (32), centered (their frames’ middle %.2f px off the felt’s)" % [tag, g.dice_left, g.dice_right, g.dice_off * k],
-		g.dice_left >= ROOM - 0.05 and g.dice_right >= ROOM - 0.05 and absf(g.dice_off * k) <= PX)
-	check("%s: the dice %.1f pt from the felt’s bottom (32)" % [tag, g.dice_bottom], g.dice_bottom >= ROOM - 0.05)
+	check("%s: the dice %.1f and %.1f pt from the felt’s sides (12), centered (their frames’ middle %.2f px off the felt’s)" % [tag, g.dice_left, g.dice_right, g.dice_off * k],
+		g.dice_left >= SIDE - 0.05 and g.dice_right >= SIDE - 0.05 and absf(g.dice_off * k) <= PX)
+	check("%s: the dice %.1f pt from the felt’s bottom (30)" % [tag, g.dice_bottom], g.dice_bottom >= FOOT - 0.05)
 	var least: float = h._room_mid_need()
 	check("%s: the band %.1f pt from the bar’s ink to the dice’s ink (at least %.1f)" % [tag, g.band, least], g.band >= least - 0.05)
 	if st == "purg":
 		check("%s: PURGATORY %.1f clear of the bar and %.1f of the dice (8)" % [tag, g.bar_banner, g.banner_dice], g.bar_banner >= PURG_GAP - 0.05 and g.banner_dice >= PURG_GAP - 0.05)
-	# the felt's spare height, past what the bar, the band's least and the dice need (_room_need): two thirds to the band
-	# (from the frames: the dice's top less the bar's foot, less the band's least), one third under the dice (the dice past
-	# their 32, on the pixels); each within 1 pt, and the frames' share (lay.room_third) checked against the table's height
-	var spare: float = h.lay.table.size.y - (h._room_need(h.lay.table.size.x) - 0.01)
-	var third: float = spare / 3.0
-	g.third = snappedf(third, 0.1)
-	g.band_spare = snappedf(h.lay.t_dice.position.y - (h.lay.t_bar as Rect2).end.y - least, 0.1)
-	g.bottom_third = snappedf(g.dice_bottom - ROOM, 0.1)
-	check("%s: the spare %.1f pt: %.1f to the band (two thirds, %.1f), %.1f under the dice (a third, %.1f; each within 1)" % [tag, spare, g.band_spare, 2.0 * third, g.bottom_third, third],
-		spare > 1.0 and absf(h.lay.room_third - third) < 0.05 and absf(g.band_spare - 2.0 * third) <= 1.0 and absf(g.bottom_third - third) <= 1.0)
-	check("%s: the number %d and the dice %d (56 and 49 at every player count)" % [tag, h.lay.score_pt, h.lay.die], is_equal_approx(h.lay.score_pt, 56.0) and is_equal_approx(h.lay.die, 49.0))
+	# #116: the dice take the spare height, which was shared in thirds; sized for how many the turn is rolled with, the same
+	# at every player count
+	var want_die: float = {3: 67.0 if dev == "iphone_max" else 65.0, 9: 30.0}.get(faces.size(), -1.0)
+	check("%s: the number %d and %d dice of %d (56, and %d at every player count)" % [tag, h.lay.score_pt, faces.size(), h.lay.die, want_die], is_equal_approx(h.lay.score_pt, 56.0) and is_equal_approx(h.lay.die, want_die))
 	# Stage 11d3 (Ben's card after 11d2b, "Shorter windows (Rec.)"): the windows give the table what the board needs.
 	# Stage 12g: with the bar and the band card's room the iPhone's windows are 106.3 at every count (108 at 4 players
 	# before; taller than 108 at 2 and 3 players was checked here until then: handoff_stage_12g.md, open question)

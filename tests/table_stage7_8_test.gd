@@ -280,7 +280,7 @@ func test_stage7f() -> void:
 func test_stage8a() -> void:
 	# 1: the gaps, from the frames, on every size and player count. Since Stage 12g the score bar (12 from the felt's inner
 	# edge, left, top and right; 4 on a tight table, its pad) and under it the band, at least _room_mid_need, then the
-	# dice 32 from the felt's sides and bottom (Stage 11d2b's figures, minimums). The drawn pixels are measured by
+	# dice row, since #116 as wide as the bar (12) and 30 from the felt's bottom (DICE_FOOT_PT; until then 32 all round). The drawn pixels are measured by
 	# tests/stage11d2b_room_test.gd; this checks the frames on the four sizes
 	for dev in ["iphone", "iphone17", "iphone_max"]:
 		for n in [2, 3, 4]:
@@ -296,13 +296,14 @@ func test_stage8a() -> void:
 				continue
 			var rim: float = h.RIM_PT
 			var g := [bar.position.x - rim, bar.position.y - rim, tw - rim - bar.end.x, f.t_dice.position.y - bar.end.y, f.t_dice.position.x - rim, tw - rim - f.t_dice.end.x, th - rim - f.t_dice.end.y]
-			check("12g frames: %s at %d players: the score bar %.1f, %.1f, %.1f from the felt’s left, top and right (12), the band %.1f (at least %.1f), the dice row %.1f and %.1f from the sides and %.1f from the bottom (32)" % [dev, n, g[0], g[1], g[2], g[3], h._room_mid_need(), g[4], g[5], g[6]],
-				absf(g[0] - 12.0) < 0.01 and absf(g[1] - 12.0) < 0.01 and absf(g[2] - 12.0) < 0.01 and g[3] >= h._room_mid_need() - 0.01 and g[4] >= 31.99 and g[5] >= 31.99 and g[6] >= 31.99)
+			check("12g frames: %s at %d players: the score bar %.1f, %.1f, %.1f from the felt’s left, top and right (12), the band %.1f (at least %.1f), the dice row %.1f and %.1f from the sides (12) and %.1f from the bottom (30)" % [dev, n, g[0], g[1], g[2], g[3], h._room_mid_need(), g[4], g[5], g[6]],
+				absf(g[0] - 12.0) < 0.01 and absf(g[1] - 12.0) < 0.01 and absf(g[2] - 12.0) < 0.01 and g[3] >= h._room_mid_need() - 0.01 and g[4] >= 11.99 and g[5] >= 11.99 and g[6] >= 29.99)
 	# five dice in one row inside the figures: 49 on the iPhone at 4 players (Stage 11d2b; 55 in 11d2), the SE's tight table 56
 	# (55 until Stage 11g, when its table took the 27 the one row of rival dice frees; 58 until Stage 12g's score bar),
 	# 48 since 0.38.0c row 18 (the hint 8 taller: the SE's 4-player windows are already at their column's width, so its
 	# table gives the 8; the SE is reported only)
-	for pair in [["iphone", 49.0]]:
+	# Since #116 the die is sized for the turn's count: three are 65 on the iPhone (tests/dice_size_test.gd)
+	for pair in [["iphone", 65.0]]:
 		await table_at(pair[0], 0, [4, 5, 1])
 		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
 
@@ -1057,11 +1058,13 @@ func test_stage8b() -> void:
 	var r: Rect2 = h._master_rect()
 	var gap: float = h.MASTER_GAP_PT
 	var bar: Rect2 = h.lay.t_bar
+	# #116: his width is a share of the felt less ROOM_PT each side (it was the dice row's, now wider): he keeps his size
+	var his_most: float = (h.lay.table.size.x - 2.0 * (h.RIM_PT + h.ROOM_PT + 2.0 / h.pt_k)) * h.MASTER_W
 	var drawn: Rect2 = Rect2(m.get_global_rect().position / h.pt_k - h.table_node.get_global_rect().position / h.pt_k, m.size / h.pt_k)
 	check("8b his rect (%s pt): standing %.1f pt above the dice’s row, his top at or under the bar’s top (%.1f, bar %.1f), centered on the felt (%.2f), at most MASTER_W of it (%.0f of %.0f), drawn where it says (%s)" % [str(r), h.lay.t_dice.position.y - r.end.y, r.position.y, bar.position.y, r.get_center().x - h.lay.t_dice.get_center().x, r.size.x, h.lay.t_dice.size.x, str(drawn)],
 		absf(h.lay.t_dice.position.y - r.end.y - gap) < 0.01 and r.position.y >= bar.position.y - 0.01
-		and (absf(r.position.y - bar.position.y) < 0.01 or absf(r.size.x - h.lay.t_dice.size.x * h.MASTER_W) < 0.01) and absf(r.get_center().x - h.lay.t_dice.get_center().x) < 0.01
-		and r.size.x <= h.lay.t_dice.size.x * h.MASTER_W + 0.01 and drawn.position.distance_to(r.position) < 0.5)
+		and (absf(r.position.y - bar.position.y) < 0.01 or absf(r.size.x - his_most) < 0.01) and absf(r.get_center().x - h.lay.t_dice.get_center().x) < 0.01
+		and r.size.x <= his_most + 0.01 and drawn.position.distance_to(r.position) < 0.5)
 	var held: Control = h.own_win.get_meta("held") if h.own_win.has_meta("held") else null
 	var smp := await _sample_master(m, h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.3 + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)
 	var pos_same := true

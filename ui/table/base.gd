@@ -782,6 +782,12 @@ const CONTROLS_MAX := 430.0  # the controls column is at most this wide (portrai
 const ROOMY_MIN := 229.5     # a table this tall or taller uses the roomy layout (name line, score row, line, band, dice)
 const SCORE_ROOMY := 56.0    # the score on a roomy table (Stage 4, layout B; Ben, 2026-12-05); the turn screen's fifth size
 const SCORE_TIGHT := 40.0    # the score on a tight table (beside its line in a 120-wide box)
+## #116 (Ben's card "Build it (Recommended)", 2026-12-25, after the trial pictures): on a roomy table the dice are sized for
+## how many the turn is rolled with (_room_die), at most this share of the table's width (72 on the iPhone),
+## and stand this far from the felt's foot: a borrowed die's tag needs it, 2 clear of the rim (22 in the trial, where the tag cut into the rim;
+## so three or four dice are 65 on the iPhone, not the trial's 72).
+const DIE_PART := 0.2
+const DICE_FOOT_PT := 30.0
 const DIE_MAX := 72.0        # the table's dice are never bigger than this (layout B's cap; on an iPad they would reach 109)
 ## The seat row under the windows (Stage 11g; Ben's card after 11f, "A (Rec.)": "rival dice in one row, no reserved second
 ## row; the table takes the 27 pt. The strip, the art and Spark's 44 pt tap stay"): plate 22, one row of rival dice

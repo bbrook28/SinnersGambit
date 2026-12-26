@@ -39,8 +39,10 @@ func _master_rect(over_bar := true) -> Rect2:
 	var bw: float = float(_MasterRise.BUST.get_width())
 	var aspect: float = bw / float(_MasterRise.BUST.get_height())
 	var floor_y: float = lay.t_dice.position.y - MASTER_GAP_PT
-	var x0: float = lay.t_dice.position.x
-	var iw: float = lay.t_dice.size.x
+	# #116: the dice row is as wide as the score bar now; on a roomy table he keeps the width he had, ROOM_PT in from the
+	# felt's sides
+	var x0: float = RIM_PT + ROOM_PT + 2.0 / pt_k if lay.roomy else float(lay.t_dice.position.x)
+	var iw: float = lay.table.size.x - 2.0 * x0 if lay.roomy else float(lay.t_dice.size.x)
 	var top: float = (lay.t_bar as Rect2).position.y if over_bar else (lay.t_mid as Rect2).position.y + MASTER_GAP_PT
 	var w: float = minf(iw * MASTER_W, (floor_y - top) * aspect)
 	if w <= 20.0:

@@ -222,7 +222,7 @@ func _frames() -> Dictionary:
 	var btn_h: float = 48.0 if tight else 52.0
 	var y0 := 6.0
 	var y1: float = hs - 8.0
-	var f := {"room_third": 0.0, "land": land, "tight": tight, "zoom": zoom, "w": ws, "h": hs}
+	var f := {"land": land, "tight": tight, "zoom": zoom, "w": ws, "h": hs}
 	var bw: float
 	var bx := 16.0
 	var sy: float
@@ -400,32 +400,48 @@ func _frames() -> Dictionary:
 
 ## The roomy table. Stage 11d2b's figures (Ben, after 11d2: "do you not feel that this is far too cramped?"; the
 ## figures in build/main_screen/MAIN_SCREEN_STAGES.md, "After 11d2"), minimums measured on the drawn ink by
-## tests/stage11d2b_room_test.gd: the dice 32 from the felt's inner edge (left and right: the row is centered, Stage 12g)
-## and from its bottom. Since Stage 12g the number, its total and POT are in the score bar (BAR_*), BAR_PAD in from the
+## tests/stage11d2b_room_test.gd. The dice were 32 from the felt's inner edge until #116: now they are sized for the turn's
+## count (_room_die), as wide as the score bar at most, DICE_FOOT_PT from the felt's foot. Since Stage 12g the number, its total and POT are in the score bar (BAR_*), BAR_PAD in from the
 ## felt's inner edge at its top; under it the band (a choice card, PURGATORY, FINAL ROUND, the Master) down to the dice.
-## The height past what the bar, the band's least (_room_mid_need) and the dice need (_room_need) is shared as the 12e
-## mockup shared it: two thirds to the band, one third under the dice.
-## What gives way where a table is short: the die (the largest that keeps five across, at most DIE_MAX, and the band's
-## least above it). The bar keeps its size.
+## What gives way where a table is short: the die (the band's least stays above it). The bar keeps its size.
 func _room_frames(f: Dictionary, tw: float, th: float) -> void:
 	# antialiasing lights a pixel past an outline (a glyph's, a die face's filtered edge), and where a frame falls between
 	# pixels (the Max: 3.36 pixels a point) that pixel is one further out: every figure is kept two pixels clear, so the
 	# drawn ink meets the figure on every screen scale (tests/stage11d2b_room_test.gd measures it)
 	var aa: float = 2.0 / pt_k
 	var e: float = RIM_PT + ROOM_PT + aa   # the figure's 32 from the felt's inner edge, from the table's own edge
-	var spare: float = maxf(0.0, th - _room_need(tw))
-	f.room_third = spare / 3.0
 	var bar := Rect2(RIM_PT + BAR_PAD, RIM_PT + BAR_PAD, tw - 2.0 * (RIM_PT + BAR_PAD), BAR_H)
-	var bottom: float = th - e - spare / 3.0   # the dice's foot
-	var across: float = floorf((tw - 2.0 * e - 4.0 * 8.0) / 5.0)
-	var die: float = floorf(minf(minf(across, DIE_MAX), bottom - bar.end.y - _room_mid_need()))
+	# #116: the dice along the foot, sized for the turn's count, across the score bar's width
+	var bottom: float = th - RIM_PT - DICE_FOOT_PT - aa   # the dice's foot
+	var most_h: float = bottom - bar.end.y - _room_mid_need()
+	var die: float = _room_die(tw, bar.size.x, most_h)
 	f.score_pt = SCORE_ROOMY
 	f.die = die
 	_bar_frames(f, bar, BAR_LABEL_TOP, BAR_VALUE_H)
-	f.t_dice = Rect2(e, bottom - die, tw - 2.0 * e, die)
+	f.t_dice = Rect2(bar.position.x, bottom - die, bar.size.x, die)
 	_band_frames(f, tw, RIM_PT + CARD_INSET_PT)
-	if f.die < 24.0:
-		push_error("layout: a roomy table of %.1f leaves dice of %.0f under the score bar" % [th, f.die])
+	if most_h < 24.0:
+		push_error("layout: a roomy table of %.1f leaves dice of %.0f under the score bar" % [th, most_h])
+
+
+## #116: a roomy table's die (layout points): as many across as the turn is rolled with (_turn_dice) in a row this wide, at
+## most DIE_PART of the table's width and what the height leaves under the band. The gaps are the row's own (_table_v2).
+func _room_die(tw: float, row_w: float, most_h: float) -> float:
+	var n: int = maxi(1, _turn_dice())
+	var gap: float = 8.0 if n <= 5 else 6.0
+	return floorf(minf(minf(tw * DIE_PART, most_h), (row_w - (n - 1) * gap) / n))
+
+
+## The dice the turn player's turn is rolled with: before the roll the dice they hold, after it the dice of that roll. A
+## die given to Feast (or to a Grasp copy of it) since still counts, so the row keeps its size to the turn's end.
+func _turn_dice() -> int:
+	if s == null or s.seats.is_empty():
+		return 5
+	var p = s.seats[s.turn]
+	if s.phase == Rules.FATE:
+		return p.dice
+	var fed: bool = p.used.has("feast") or (p.used.has("grasp") and p.last_grasp == "feast")
+	return p.last_roll.size() + (1 if fed else 0)
 
 
 ## The score bar's frames (table points): the bar, its three sections (t_pot, t_score: THIS TURN, t_total), and in each
