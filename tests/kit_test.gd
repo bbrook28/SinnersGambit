@@ -467,7 +467,7 @@ func test_type(device: String) -> void:
 	why = leaf(h.final_label, "gold")
 	if why != "" or not h.final_label.is_visible_in_tree() or not h.final_label.text.begins_with("FINAL ROUND"):
 		bad.append("FINAL ROUND: %s (‘%s’)" % [why, h.final_label.text])
-	h.final_label.text = "FINAL ROUND · BEAT 9999"
+	h.final_label.text = "FINAL"
 	await frames()
 	why = leaf(h.final_label, "gold")
 	if why != "":

@@ -859,8 +859,8 @@ func _turn_start(ui: Control) -> void:
 		fade_in.call(n, 0.45, 0.15)
 
 
-## FINAL ROUND · BEAT n in the top bar (FINAL · BEAT n where that does not fit), or the round; while a roll is still
-## landing, what it said before the roll.
+## FINAL ROUND · BEAT n in the top bar (where that does not fit, BEAT n goes smaller first, and only then FINAL · BEAT n), or
+## the round; while a roll is still landing, what it said before the roll.
 func _final_banner() -> void:
 	var words := ""
 	if holding:
@@ -875,14 +875,25 @@ func _final_banner() -> void:
 			if fl == s.turn and not Rules.final_tied(s):
 				tail = "YOU LEAD" if not s.seats[fl].cpu else "%s LEADS" % seat_tag(fl).to_upper()
 			words = "FINAL ROUND · " + tail
-			if cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x > px(_final_rect().size.x - 20):
+			if _final_w("FINAL ROUND", tail, FINAL_BEAT_LEAST) > px(_final_rect().size.x - 20):
 				words = "FINAL · " + tail
 		final_shown = words
 	final_box.visible = words != ""
 	header.visible = words == ""
 	if round_plaque != null and is_instance_valid(round_plaque):
 		round_plaque.visible = header.visible
-	final_label.text = words
+	var parts: PackedStringArray = words.split(" · ")
+	final_label.text = parts[0]
+	final_beat.text = parts[1] if parts.size() > 1 else ""
+	var pt_size := FINAL_BEAT_PT
+	while pt_size > FINAL_BEAT_LEAST and _final_w(final_label.text, final_beat.text, pt_size) > px(_final_rect().size.x - 20):
+		pt_size -= 1.0
+	final_beat.add_theme_font_size_override("font_size", fpx(pt_size))
+
+
+## How wide the final round's bar needs to be for its words (viewport units), the last ones at beat_pt.
+func _final_w(first: String, last: String, beat_pt: float) -> float:
+	return _cinzel_w(first, FINAL_PT) + px(FINAL_GAP) + _cinzel_w(last, beat_pt)
 
 
 ## Seconds until the last die of a new roll of this seat has landed (0 when nothing is landing).
@@ -950,12 +961,12 @@ func _reveal_now(gen: int) -> void:
 	_cue_update()   # the roll has landed: what to tap next can be shown
 
 
-## FINAL ROUND's bar: the round's place, 6 in from its top and foot; with the table in the middle as wide as the table
+## FINAL ROUND's bar: the round's place, as tall as the Menu beside it (#116; 6 in from its top and foot until then); with the table in the middle as wide as the table
 ## (#108, Ben's card "As wide as table (Recommended)").
 func _final_rect() -> Rect2:
 	var bar: Rect2 = lay.round
 	var across: Rect2 = lay.table if lay.around else bar
-	return Rect2(across.position.x, bar.position.y + 6.0, across.size.x, bar.size.y - 12.0)
+	return Rect2(across.position.x, bar.position.y, across.size.x, bar.size.y)
 
 
 ## The top bar: ROUND 4 · FIRST TO 1000 (#102: "Round 1 to 1000 implies there are 1000 rounds"), or FINAL ROUND · BEAT 1040 in its place; Menu on the right (on the folded Duo on the left, the
@@ -977,12 +988,19 @@ func _top_bar(ui: Control) -> void:
 	_put(ui, header, plr)
 	var fl := Rules.final_leader(s)
 	final_box = PanelContainer.new()
-	Kit.panel(final_box, "inset_wood", Vector2(px(8), 0), BONE, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)   # the kit: wood in a thin bone rim
-	final_label = _cinzel_label("", 13, Kit.ink("title"), true)
-	final_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	final_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	Kit.gilt(final_label)   # FINAL ROUND · BEAT n: gold leaf
-	final_box.add_child(final_label)
+	# the kit: red wood in the round plaque's metal rim (#116, Ben's cards "Red (Recommended)": "with a metal rim to match
+	# the other signs"; bone-rimmed brown wood until then)
+	Kit.panel(final_box, "inset_danger", Vector2(px(8), 0), Kit.BONE.darkened(0.25), 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	var final_row := HBoxContainer.new()
+	final_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	final_row.add_theme_constant_override("separation", px(FINAL_GAP))
+	final_label = _cinzel_label("", FINAL_PT, Kit.ink("title"), true)
+	Kit.gilt(final_label)   # FINAL ROUND: gold leaf
+	final_beat = _cinzel_label("", FINAL_BEAT_PT, Kit.ink("score"), true)
+	for l in [final_label, final_beat]:
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		final_row.add_child(l)
+	final_box.add_child(final_row)
 	_final_banner()
 	_put(ui, final_box, _final_rect())   # always in the tree (hidden when not the final round): nothing built is left over
 	help_btn = _outline_button("menu", "Menu", _on_menu)

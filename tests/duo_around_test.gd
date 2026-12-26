@@ -84,15 +84,15 @@ func test_badge() -> void:
 		clear = clear and not badge.intersects(h.panels[i].window.get_global_rect())
 	check("the round badge is centered at the top (%.2f points off), clear of the Menu, the windows and the table" % off, absf(off) < 0.5 and clear)
 	await _table(4, [6, 5, 4], func(): Rules.add_points(h.s, 1, 400))
-	var fin: Rect2 = h.final_label.get_global_rect()
+	var fin: Rect2 = h.final_label.get_global_rect().merge(h.final_beat.get_global_rect())
 	off = (fin.get_center().x - h.get_global_rect().get_center().x) / h.pt_k
-	check("‘%s’ is centered there too (%.2f points off), clear of the Menu" % [h.final_label.text, off],
+	check("‘%s’ is centered there too (%.2f points off), clear of the Menu" % [h.final_shown, off],
 		h.final_box.visible and absf(off) < 0.5 and not h.final_box.get_global_rect().intersects(h.help_btn.get_global_rect()))
 	# #108 (Ben's card "As wide as table (Recommended)")
 	var tbl: Rect2 = h.table_node.get_global_rect()
 	fin = h.final_box.get_global_rect()
 	check("it is as wide as the table (%.1f of %.1f points)" % [fin.size.x / h.pt_k, tbl.size.x / h.pt_k], absf(fin.size.x - tbl.size.x) < 1.5 and absf(fin.position.x - tbl.position.x) < 1.5)
-	var words_w: float = h.final_label.get_minimum_size().x
+	var words_w: float = h.final_label.get_parent().get_combined_minimum_size().x
 	check("its words fit inside it (%.1f of %.1f points)" % [words_w / h.pt_k, fin.size.x / h.pt_k], words_w <= fin.size.x - 16.0 * h.pt_k)
 	TableScreen.fake_device = ""
 

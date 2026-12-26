@@ -510,7 +510,14 @@ var pick_card: Control       # the Sin picker, over everything
 var pick_title: Label
 var pick_back_btn: Button
 var final_box: Control       # FINAL ROUND · BEAT 1040, under the top bar
-var final_label: Label
+var final_label: Label      # its first words, FINAL ROUND, small in gold leaf
+var final_beat: Label       # ... and its last, BEAT 1040 or YOU LEAD, large (#116)
+## #116 (Ben's card "Red (Recommended)", 2026-12-25): the bar's sizes, points: its first words, its last, the least the last
+## go down to where a long name does not fit, and the gap between the two.
+const FINAL_PT := 13.0
+const FINAL_BEAT_PT := 20.0
+const FINAL_BEAT_LEAST := 13.0
+const FINAL_GAP := 10.0
 # Menus (0.27.0): the main menu the app opens on, the Menu in a match, and a confirm before leaving a match.
 var menu_first := false         # open on the main menu (ui/main.gd sets it; the tests start on the table)
 var saves := false              # Stage 10b part 2: this screen saves its match (MatchSave): ui/main.gd and the save tests set it, so no other test or tool writes the file

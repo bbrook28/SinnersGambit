@@ -555,7 +555,7 @@ func test_group_d_strings() -> void:
 	await _mock(1, [4, 4, 4], func(): Rules.add_points(h.s, 1, 1000 - h.s.seats[1].points))
 	tap("ready")
 	await frames()
-	check("D18 the leader's own turn ‘%s’" % h.final_label.text, h.final_label.text.ends_with("YOU LEAD") and not h.final_label.text.contains("BEAT"))
+	check("D18 the leader's own turn ‘%s’" % h.final_shown, h.final_beat.text == "YOU LEAD" and not h.final_shown.contains("BEAT"))
 	# D22 the Sin pick's ability names in all caps, as the sheets and the target card
 	await screen(null, 1, true)
 	tap("pick")

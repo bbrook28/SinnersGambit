@@ -403,8 +403,8 @@ func test_win() -> void:
 	h._refresh()
 	tap("ready")
 	tap("roll")
-	check("1000 is no win on the spot (0.25.0): the gold banner FINAL ROUND · YOU LEAD on the leader’s own turn (0.38.0d D18), and the turn goes on (%s / %s)" % [h.final_label.text, h.title.text],
-		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_label.text.ends_with("YOU LEAD") and h.final_label.text.begins_with("FINAL") and h.title.text == "Final round: Strike is free." and h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
+	check("1000 is no win on the spot (0.25.0): the gold banner FINAL ROUND · YOU LEAD on the leader’s own turn (0.38.0d D18), and the turn goes on (%s / %s)" % [h.final_shown, h.title.text],
+		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_beat.text == "YOU LEAD" and h.final_label.text.begins_with("FINAL") and h.title.text == "Final round: Strike is free." and h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
 	h._refresh()
 	check("Stage 10b4, quick win 3: the cost line is said once; the next redraw says the hint again (%s)" % h.title.text, h.title.text == "You hold the score to beat.")
 	tap("pass")
@@ -438,7 +438,7 @@ func test_win() -> void:
 	h.s.seats[1].points = 900
 	h._refresh()
 	tap("ready")
-	check("Player 1, before the leader (Player 3 on 1040): You need 1041 more to win. (%s)" % h.title.text, h.title.text == "You need 1041 more to win." and h.final_label.text.ends_with("BEAT 1040"))
+	check("Player 1, before the leader (Player 3 on 1040): You need 1041 more to win. (%s)" % h.title.text, h.title.text == "You need 1041 more to win." and h.final_beat.text == "BEAT 1040")
 	tap("roll")
 	tap("pass")
 	tap("ready")
