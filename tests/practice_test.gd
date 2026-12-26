@@ -10,11 +10,13 @@ const Practice = preload("res://ui/practice.gd")
 const MatchSave = preload("res://ui/match_save.gd")
 
 ## The steps a learner meets, in order, when End turn is tapped at the last turn (no Bite there).
-const ORDER := ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08", "r1s", "r2w", "s10", "s12", "s13", "s14", "s15",
-	"r2s", "r3w", "s16", "s18", "s19", "r3s", "r4w", "s20", "s22", "s22b", "r4s", "s23", "s24", "s25", "r5w", "s26a",
-	"s26", "s27", "s28", "s29", "r8w", "s32", "s33", "r8s"]   # then "end", a wait for the match to end
+const ORDER := ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08", "r1s", "r1p", "r2w", "s10", "s12", "s13", "s14", "s15",
+	"r2s", "r2p", "r3w", "s16", "s18", "s19", "r3s", "r3p", "r4w", "s20", "s22", "s22b", "r4s", "r4p", "s23", "s24", "s25", "r5w", "s26a",
+	"s26", "s27", "s28", "s29", "r8w", "s32", "s33", "r8s", "r8p"]   # then "end", a wait for the match to end
 
 var only := ""
+var at_bite: Array = []   # everyone's points as the Bite is offered (s26)
+var at_jump := {}         # the dice held, in the pot and gone, and the card's words, some rounds later (s29)
 var stolen := -1   # the Bite lesson's "STOLE n", read at s28 by play()
 
 
@@ -29,7 +31,7 @@ func _initialize() -> void:
 			only = a.substr(5)
 	_wipe()
 	for t in ["test_order_and_win", "test_off_target", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
-			"test_resume", "test_leave", "test_rival_pace", "test_tip_fit", "test_rival_waits_for_cards"]:
+			"test_resume", "test_old_save", "test_leave", "test_rival_pace", "test_tip_fit", "test_rival_waits_for_cards"]:
 		if only == "" or only == t:
 			print("-- " + t)
 			await call(t)
@@ -82,6 +84,13 @@ func play(strike := "points", bite := false, stop := "") -> Array:
 		if str(st.kind) != "card" or pr.card == null:
 			await _game_wait(0.1)   # a rival's turn plays on the game's clock
 			continue
+		if id == "s26":
+			at_bite = h.s.seats.map(func(q): return q.points)
+		if id == "s29":
+			var dice := 0
+			for q in h.s.seats:
+				dice += q.dice
+			at_jump = {"dice": dice + h.s.supply + h.s.gone, "words": str(pr.card.get_meta("words")), "round": h.s.round_number, "turns": h.s.turn_count}
 		if id == "s28":
 			stolen = pr._stolen()
 		if st.get("read", false):
@@ -122,12 +131,17 @@ func test_order_and_win() -> void:
 	h.start_practice()
 	await process_frame
 	check("the practice starts on the learner’s turn, Wrath has rolled", h.practice != null and h.s.turn == Practice.ME and h.view == "turn" and h.s.seats[0].last_roll == [5, 5, 3])
-	check("three players: Wrath, Gluttony, Sloth", h.s.seats.map(func(q): return q.sin) == Practice.SINS)
+	check("four players: Wrath, Gluttony, Sloth, Pride", h.s.seats.map(func(q): return q.sin) == ["wrath", "gluttony", "sloth", "pride"])
+	check("the first card names the three others (%s)" % str(h.practice.steps[0].body.call()), str(h.practice.steps[0].body.call()).contains("Wrath, Sloth and Pride play their own turns."))
 	check("the main menu is down", not h.main_menu.visible)
 	var met := await play()
 	check("the steps in the storyboard’s order (met %s)" % str(met), met == ORDER)
 	check("the match is over, the learner wins", h.s.phase == Rules.OVER and h.s.winner == Practice.ME)
 	check("1070 against 1040 (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.seats[1].points == 1070 and h.s.seats[0].points == 1040)
+	check("at the Bite lesson Wrath leads, then you, and Pride is behind you (%s)" % str(at_bite), at_bite.size() == 4 and at_bite[0] == at_bite.max() and at_bite[3] < at_bite[1])
+	check("some rounds later: round 8, 28 turns played, all 18 dice accounted for (%s)" % str(at_jump), at_jump.get("dice", 0) == 4 * 3 + int(h.s.cfg.spare_dice) and at_jump.get("round", 0) == 8 and at_jump.get("turns", 0) >= 28)
+	check("... its card names all four", str(at_jump.get("words", "")).contains("Wrath 930, you 860, Sloth 700, Pride 620."))
+	check("Pride ends behind you, on 710 (%d), and never fell" % h.s.seats[3].points, h.s.seats[3].points == 710 and int(h.win_stats()[3].falls) == 0)
 	check("the win page has Play a real match (gold), Practice again, Main menu", can_tap("practice_real") and can_tap("practice_again") and can_tap("practice_main"))
 	check("... and the practice’s line", _texts(h).has("Practice done. Tips will help in your first real match."))
 	# Stage 11e (Ben's card "Fix it (Rec.)"): TOOK and LOST count the Bite and the Strike as in a real match, the jump to
@@ -360,6 +374,23 @@ func test_resume() -> void:
 	check("... and on to the end", h.s.phase == Rules.OVER and h.s.winner == Practice.ME and met[0] == "s16")
 
 
+## A practice saved with 3 players (version 1) is not taken up; one saved now comes back with 4 at its lesson.
+func test_old_save() -> void:
+	_wipe()
+	await practice_screen(true)
+	h.start_practice()
+	await process_frame
+	await play("points", false, "s18")
+	var got := Practice.saved(h)
+	check("a practice saved now comes back at its lesson with 4 players", got.get("step", "") == "s16" and got.match.state.seats.size() == 4)
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Practice.practice_path))
+	d.practice_version = 1
+	var f := FileAccess.open(Practice.practice_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	check("a version 1 file is ignored", Practice.saved(h).is_empty())
+
+
 func test_leave() -> void:
 	_wipe()
 	await practice_screen(true)
@@ -423,19 +454,19 @@ func test_rival_pace() -> void:
 		waited >= Practice.RIVAL_AFTER_S - 0.001 and waited <= Practice.RIVAL_AFTER_S + step + 0.001)
 	await process_frame
 	await process_frame
-	check("... Wrath’s turn next", pr.step_id() == "r2w")
+	check("... Pride’s turn next", pr.step_id() == "r1p")
 	# #101 (Ben's card "Same as the match"): a tap skips one animation there too, and the "Tap to speed up." hint goes
 	var hint: String = h.title.text
 	for i in 5:
 		pr.tapped()
 		await process_frame
-	check("#101: taps in a rival’s pause do not rush it (still %s, %s)" % [pr.step_id(), str(pr.rival.get("phase", ""))], pr.step_id() == "r2w" and str(pr.rival.get("phase", "")) == "roll")
+	check("#101: taps in a rival’s pause do not rush it (still %s, %s)" % [pr.step_id(), str(pr.rival.get("phase", ""))], pr.step_id() == "r1p" and str(pr.rival.get("phase", "")) == "roll")
 	check("#101: the hint bar no longer offers a speed-up, nor asks for a tap on a rival’s turn (‘%s’)" % hint, hint == "")
 	waited = 0.0
-	while pr.step_id() == "r2w" and waited < 6.0:
+	while pr.step_id() == "r1p" and waited < 6.0:
 		await _game_wait(0.1)
 		waited += 0.1
-	check("... and it ends on its own (%.1f s)" % waited, pr.step_id() != "r2w" and waited >= Practice.RIVAL_BEFORE_S + Practice.RIVAL_AFTER_S - 0.05)
+	check("... and it ends on its own (%.1f s)" % waited, pr.step_id() != "r1p" and waited >= Practice.RIVAL_BEFORE_S + Practice.RIVAL_AFTER_S - 0.05)
 
 
 ## Stage 12b, item 1 (Ben after 0.36.0: "Certain cards are persisting between turns and only go away once dismissed"):

@@ -194,6 +194,7 @@ func _practice(d: String) -> void:
 		if not seen.has(id):
 			seen[id] = true
 			await look("practice, %s" % id)
+			_card_clear(d, id)
 		if st.get("read", false):
 			pr.tapped()
 		else:
@@ -223,6 +224,17 @@ func _practice(d: String) -> void:
 		await process_frame
 	if h.s != null and h.s.phase == Rules.OVER:
 		await look("practice, the win page")
+
+
+## #117: the coach card covers nothing it lights. win_small (a 500 x 500 iPad window) has no room for two of them.
+func _card_clear(d: String, id: String) -> void:
+	var pr = h.practice
+	if pr == null or pr.card == null or d == "win_small" and id in ["s03", "s22"]:
+		return
+	for r in pr.lit_rects:
+		var over: Rect2 = pr.card.get_rect().intersection(r)
+		if over.size.x > 1.0 and over.size.y > 1.0:
+			check("fit check %s, practice %s: the card covers %.0f points of what it lights" % [d, id, over.size.y / h.pt_k], false)
 
 
 ## layout_problems skips a screen-edge fill (meta "bleed", menus.gd _bleed) and everything in it, since the fill reaches

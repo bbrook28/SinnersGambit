@@ -3,7 +3,7 @@
 ## "10e storyboard decided": card 15 reads "One ability a turn, and no buying on a Feast turn. Tap End turn." and every
 ## Feast amount is the rules' own (70).
 ##
-## The learner plays Gluttony (Player 2) against Wrath (Player 1) and Sloth (Player 3), which the practice plays itself:
+## The learner plays Gluttony (Player 2) against Wrath (Player 1), Sloth (Player 3) and Pride (Player 4), which the practice plays itself:
 ## every die of the match is scripted (Faces), so no bots are needed. The match is a real one on the rules as built
 ## (Config, never the tests' rules_over), so every number on a card is read from it, never written in.
 ## Seven lessons: rolling, buying, round 1 and the awakening, an ability (Feast), Purgatory and the escape, another
@@ -27,13 +27,13 @@ const Kit = preload("res://ui/kit.gd")
 const MatchSave = preload("res://ui/match_save.gd")
 const Version = preload("res://ui/version.gd")
 
-const SINS := ["wrath", "gluttony", "sloth"]
+const SINS := ["wrath", "gluttony", "sloth", "pride"]   # Pride: Ben's card "Pride, build it (Recommended)", #117; they roll and pass, always behind Wrath and you
 const ME := 1                  # the learner's seat (Player 2, Gluttony)
 const LESSONS := 7
 const SHORT := ["", "ROLLING", "BUYING", "ROUND 1", "ABILITIES", "PURGATORY", "HITS", "FINAL ROUND"]   # the storyboard's (mock.html)
 const NAMES := ["", "Rolling and scoring", "Buying a die", "Round 1 and the awakening", "Using an ability",
 	"Purgatory and the escape", "Another player’s ability", "The final round"]
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2   # 2: four players (#117)
 static var practice_path := "user://practice_save.json"   # the tests point it elsewhere
 
 ## The look (the storyboard's mock.html): the dim and the gold ring.
@@ -115,7 +115,7 @@ func _script() -> Array:
 	return [
 		# ---- start (the card after "New here?"): Wrath has rolled already
 		{"id": "s01", "lesson": 0, "kind": "card", "save": 1, "place": "felt", "title": "PRACTICE MATCH", "read": true, "scrim": DIM_READ,
-			"body": func(): return "You are %s, %s. %s and %s play their own turns. First to %d wins." % [t.sin_name(ME), t.seat_name(ME), t.sin_name(0), t.sin_name(2), int(t.s.cfg.win)]},
+			"body": func(): return "You are %s, %s. %s play their own turns. First to %d wins." % [t.sin_name(ME), t.seat_name(ME), _and(_rivals().map(func(i): return t.sin_name(i))), int(t.s.cfg.win)]},
 		# ---- 1. rolling and scoring
 		{"id": "s02", "lesson": 1, "kind": "card", "place": "felt", "title": "ROLL", "faces": [5, 4, 2], "lit": ["primary"],
 			"body": func(): return "Tap Roll to throw your %d dice." % me.call().dice,
@@ -138,6 +138,7 @@ func _script() -> Array:
 			"body": func(): return "Tap End turn. %s plays next." % t.sin_name(2),
 			"done": func(): return t.s.turn != ME},
 		{"id": "r1s", "lesson": 3, "kind": "rival", "seat": 2, "faces": [4, 4, 1]},
+		{"id": "r1p", "lesson": 3, "kind": "rival", "seat": 3, "faces": [5, 4, 1]},
 		{"id": "r2w", "lesson": 3, "kind": "rival", "seat": 0, "faces": [6, 5, 2]},
 		# the awakening's own card is the lesson (s10, s11): no coach card on top; a tap on it goes on
 		{"id": "s10", "lesson": 3, "kind": "wait", "save": 1, "pass": true,
@@ -157,6 +158,7 @@ func _script() -> Array:
 			"body": func(): return "One ability a turn, and no buying on a Feast turn. Tap End turn.",
 			"done": func(): return t.s.turn != ME},
 		{"id": "r2s", "lesson": 4, "kind": "rival", "seat": 2, "faces": [5, 2, 1]},
+		{"id": "r2p", "lesson": 4, "kind": "rival", "seat": 3, "faces": [4, 4, 2]},
 		{"id": "r3w", "lesson": 4, "kind": "rival", "seat": 0, "faces": [6, 6, 4]},
 		# ---- 5. Purgatory and the escape
 		{"id": "s16", "lesson": 5, "kind": "card", "save": 1, "place": "felt", "faces": [2, 1, 3], "lit": ["primary"],
@@ -169,6 +171,7 @@ func _script() -> Array:
 			"body": func(): return "Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 and you are free. Until then, no buying and no abilities. Tap End turn.",
 			"done": func(): return t.s.turn != ME},
 		{"id": "r3s", "lesson": 5, "kind": "rival", "seat": 2, "faces": [5, 4, 1]},
+		{"id": "r3p", "lesson": 5, "kind": "rival", "seat": 3, "faces": [5, 4, 3]},
 		{"id": "r4w", "lesson": 5, "kind": "rival", "seat": 0, "faces": [5, 5, 1]},
 		{"id": "s20", "lesson": 5, "kind": "card", "place": "felt", "title": "ROLL TO ESCAPE", "faces": [2, 6, 6], "lit": ["primary"],
 			"body": func(): return "One 1,\u00a02\u00a0or\u00a03 frees you. Tap Roll to escape.",
@@ -180,6 +183,7 @@ func _script() -> Array:
 			"body": func(): return "Tap End turn.",
 			"done": func(): return t.s.turn != ME},
 		{"id": "r4s", "lesson": 5, "kind": "rival", "seat": 2, "faces": [6, 4, 1]},
+		{"id": "r4p", "lesson": 5, "kind": "rival", "seat": 3, "faces": [6, 4, 2]},
 		# ---- 6. another player's ability: Wrath's turn plays up to Strike on you, then you choose
 		{"id": "s23", "lesson": 6, "kind": "rival", "save": 1, "seat": 0, "faces": [6, 6, 4], "strike": ME},
 		{"id": "s24", "lesson": 6, "kind": "card", "place": "top", "title": func(): return "%s STRIKES YOU" % t.sin_name(0).to_upper(), "lit": ["choice"], "tap": ["choose_points", "choose_die"],
@@ -204,7 +208,7 @@ func _script() -> Array:
 		# ---- 7. the final round: some rounds later (Ben's card "Jump to round 8 (Rec.)")
 		{"id": "jump", "lesson": 7, "kind": "fn", "save": 1, "run": _jump},
 		{"id": "s29", "lesson": 7, "kind": "card", "place": "mid", "title": "SOME ROUNDS LATER", "read": true, "scrim": DIM_JUMP,
-			"body": func(): return "The practice skips ahead to round %d. %s %d, you %d, %s %d." % [t.s.round_number, t.sin_name(0), t.s.seats[0].points, me.call().points, t.sin_name(2), t.s.seats[2].points]},
+			"body": func(): return "The practice skips ahead to round %d. %s." % [t.s.round_number, ", ".join(range(SINS.size()).map(func(i): return "%s %d" % ["you" if i == ME else t.sin_name(i), t.s.seats[i].points]))]},
 		{"id": "r8w", "lesson": 7, "kind": "rival", "seat": 0, "faces": [6, 5, 2]},
 		{"id": "s32", "lesson": 7, "kind": "card", "place": "felt", "title": "YOUR LAST TURN", "faces": [6, 6, 5, 4, 2], "lit": ["topbar", "primary"], "tap": ["primary"],
 			"body": func(): return "Someone has %d or more, so everyone after them gets one last turn. Beat %d to win. Tap Roll." % [int(t.s.cfg.win), _to_beat()],
@@ -221,8 +225,14 @@ func _script() -> Array:
 			"body": func(): return "Tap End turn.",
 			"done": func(): return t.s.turn != ME or t.s.phase == Rules.OVER},
 		{"id": "r8s", "lesson": 7, "kind": "rival", "seat": 2, "faces": [5, 4, 1]},
+		{"id": "r8p", "lesson": 7, "kind": "rival", "seat": 3, "faces": [5, 4, 2]},
 		{"id": "end", "lesson": 7, "kind": "wait", "pass": true, "cond": func(): return t.s.phase == Rules.OVER},
 	]
+
+
+## The seats the practice plays.
+func _rivals() -> Array:
+	return range(SINS.size()).filter(func(i): return i != ME)
 
 
 ## "Your 5 and 4 make 90." from the roll: the scoring faces, largest first, and their score.
@@ -366,15 +376,15 @@ func _index(id: String) -> int:
 
 
 ## Some rounds later (Ben's card "Jump to round 8 (Rec.)"): round 8, Wrath to play, Wrath 930, you 860, Sloth 700 (the
-## storyboard's numbers), every seat out of Purgatory with no loans, the dice the storyboard drew (Wrath 3, you 5,
-## Sloth 3) and the supply what is left of the 15 dice of a 3-player table after the Feast's die left the game.
+## storyboard's numbers), Pride 620 (#117), every seat out of Purgatory with no loans, the dice the storyboard drew (Wrath
+## 3, you 5, Sloth 3, and Pride 3) and the supply what is left of the 18 dice of a 4-player table after the Feast's die left the game.
 func _jump() -> void:
 	var st = Rules.new_match(Config.merged({"seats": SINS.size()}), Faces.new([]), SINS)
-	var pts := [930, 860, 700]
-	var dice := [3, 5, 3]
-	var rolls := [[5, 4, 4], [6, 5, 4, 4, 2], [5, 4, 1]]
+	var pts := [930, 860, 700, 620]
+	var dice := [3, 5, 3, 3]
+	var rolls := [[5, 4, 4], [6, 5, 4, 4, 2], [5, 4, 1], [6, 4, 2]]
 	var held := 0
-	for i in 3:
+	for i in SINS.size():
 		var p = st.seats[i]
 		p.points = pts[i]
 		p.dice = dice[i]
@@ -385,7 +395,7 @@ func _jump() -> void:
 	st.supply = maxi(0, SINS.size() * 3 + int(st.cfg.spare_dice) - held - st.gone)
 	st.round_number = 8
 	st.turn = 0
-	st.turn_count = 7 * 3
+	st.turn_count = 7 * SINS.size()
 	st.seats[0].spark_used = false
 	# the match's log goes on through the jump (Stage 11e, Ben's card "Fix it (Rec.)"): the win page's TOOK, LOST and
 	# FALLS are read from it (TableScreen.win_stats), so the lessons' Strike, Bite and fall count as in a real match
@@ -963,7 +973,7 @@ func _place_card() -> void:
 	var ys := {"felt": off.y + (tbl.position.y + 4.0) * k, "felt0": off.y + (tbl.position.y - 2.0) * k,
 		"top": off.y + (win_top - 4.0) * k, "low": off.y + t.size.y - 8.0 * k - h, "mid": (size.y - h) / 2.0}
 	var want: String = str(steps[at].get("place", "felt"))
-	var pick := want
+	var pick := ""
 	for p in [want, "felt", "top", "low", "mid"]:
 		var y: float = ys[p]
 		var clear := true
@@ -973,6 +983,9 @@ func _place_card() -> void:
 		if clear:
 			pick = p
 			break
+	if pick == "":
+		push_error("the lesson card %s: no place clear of what it lights" % str(steps[at].id))
+		pick = want
 	var y_at: float = ys[pick]
 	if t.lay.land:
 		y_at = minf(y_at, ys.low)   # #80: sideways the table is low on the screen: never under the safe bottom

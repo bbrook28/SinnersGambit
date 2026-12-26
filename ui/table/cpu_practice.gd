@@ -89,7 +89,7 @@ func _ensure_cpu_play() -> void:
 
 # ---- Stage 10e: the practice match (ui/practice.gd) and the tips
 
-## The practice's table: a 3-player match on st (the practice built it), dealt, on the turn player's page next.
+## The practice's table: a 4-player match on st (the practice built it), dealt, on the turn player's page next.
 func practice_table(st) -> void:
 	seats = st.seats.size()
 	player_names = ["", "", "", ""]

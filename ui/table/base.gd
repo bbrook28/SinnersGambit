@@ -1052,6 +1052,10 @@ const PLATE_GAP := 8.0   # Stage 11d2: a plate's name and score, centered under 
 ## inset is at most 5) and the tightest. The tightest leaves 2 pt between the leader's 2 pt rim and its words (0.38.0b).
 const PLATE_WIDE := [PLATE_GAP, 3.0, PLATE_RIM]
 const PLATE_TIGHT := [4.0, 2.0, 4.0]
+## Only for a plate whose name is still cut at PLATE_TIGHT (#117, Ben's card "Close the gaps (Recommended)"): the folded
+## Duo held sideways showed "P" for "P2" beside a leader's four-figure score. Every other plate keeps the gaps above.
+## Guard: tests/plate_name_test.gd, every screen, scores to 1995.
+const PLATE_LAST := [3.0, 1.0, 3.5]
 
 
 ## The strip under a window (v2): one thing at a time, in this order. Spark of Rage on another's turn (a button);

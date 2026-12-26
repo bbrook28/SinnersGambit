@@ -203,5 +203,5 @@ func test_practice_untouched() -> void:
 	tap("rules_practice")
 	await _game_step(0.5)
 	check("13d2 the practice from setup at 1 person: %d seats, none a CPU, no CPU player (%s)" % [h.s.seats.size(), _kinds()],
-		h.practice != null and h.s.seats.size() == 3 and not _kinds().has(true) and h.cpu_seats.is_empty() and h.cpu_play == null)
+		h.practice != null and h.s.seats.size() == 4 and not _kinds().has(true) and h.cpu_seats.is_empty() and h.cpu_play == null)
 	h.practice.queue_free()

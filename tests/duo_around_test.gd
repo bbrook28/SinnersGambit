@@ -210,7 +210,7 @@ func test_rival_dim() -> void:
 	# #108 (Ben's card "Remove the box (Recommended)"): the buttons are dimmed themselves, with no dark rectangle round them
 	var dim: Color = h.buttons.modulate
 	var bad := []
-	for i in 3:
+	for i in 4:
 		for n in ["node", "window", "plate"]:
 			if h.panels[i][n] != null and h.panels[i][n].modulate != Color.WHITE and n != "window":
 				bad.append("seat %d's %s is dimmed" % [i + 1, n])

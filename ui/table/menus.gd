@@ -486,7 +486,7 @@ func _on_play() -> void:
 			_ask_practice_back(int(pg.lesson))
 			return
 		if not practice_offered():
-			_ask("New here?", "A practice match teaches the game in about 4 minutes, against two rivals the game plays.", "Practice match", _on_new_here.bind(true), "Not now", _on_new_here.bind(false), "main")
+			_ask("New here?", "A practice match teaches the game in about 4 minutes, against three rivals the game plays.", "Practice match", _on_new_here.bind(true), "Not now", _on_new_here.bind(false), "main")
 			return
 	_throw()
 

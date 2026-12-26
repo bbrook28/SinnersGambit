@@ -28,7 +28,7 @@ func _plate_v2(i: int) -> Control:
 	var tag_words: String = seat_name(i).to_upper() if wide else seat_tag(i)
 	var sp: Array = _plate_spacing(i, leader, tag_words)   # [name to score, crown to name, inset], pixels
 	var side: float = sp[2]
-	pc.set_meta("plate_step", 0 if sp[0] == px(PLATE_WIDE[0]) else (2 if sp == [px(PLATE_TIGHT[0]), px(PLATE_TIGHT[1]), px(PLATE_TIGHT[2])] else 1))   # 0 widest, 1 between, 2 tightest (tests' messages)
+	pc.set_meta("plate_step", 0 if sp[0] == px(PLATE_WIDE[0]) else (2 if sp[2] <= px(PLATE_TIGHT[2]) else 1))   # 0 widest, 1 between, 2 tightest or past it (tests' messages)
 	if rimmed:
 		Kit.panel(pc, "inset_wood", Vector2(side, 0), LEADER, 1.0, Color.WHITE, Kit.SLIM_PLATE * pt_k)   # the kit: wood in a thin rim of the leader's silver
 	elif purg:
@@ -85,22 +85,23 @@ func _plate_v2(i: int) -> Control:
 ## then a plate jumped whole steps, 8 then 5 then 4 pt, and a leader's "P2 1040" kept about 8 px unused): a plate's
 ## spacing in pixels, [name to score, crown to name, inset]. The widest where its tag fits whole; else each closes only by
 ## the pixels still short, name to score first, then the crown's gap (the leader's), then the inset (2 px a pixel of
-## inset), never under PLATE_TIGHT. Guard: fix038f_test test_crown_plate_gaps; a tag still short at the tightest is
-## shortened and logged by _plate_v2.
+## inset), never under PLATE_TIGHT. Only a tag still short there closes on, in the same order, to PLATE_LAST (#117).
+## Guards: fix038f_test test_crown_plate_gaps, plate_name_test; a tag still short at the last is shortened and logged by
+## _plate_v2.
 func _plate_spacing(i: int, leader: bool, words: String) -> Array:
 	var sp: Array = [px(PLATE_WIDE[0]), px(PLATE_WIDE[1]), px(float(PLATE_WIDE[2]) if leader else minf(5.0, PLATE_WIDE[2]))]
-	var lo: Array = [px(PLATE_TIGHT[0]), px(PLATE_TIGHT[1]), px(PLATE_TIGHT[2])]
 	var short: int = int(ceil(_cinzel_w(words, 13) - _plate_room(i, leader, sp)))
-	for k in [0, 1, 2]:
-		if short <= 0:
-			break
-		if k == 1 and not leader:
-			continue   # a plain plate has no crown
-		var per: int = 2 if k == 2 else 1   # an inset pixel is taken on both sides
-		var take: int = mini(int(ceil(float(short) / per)), sp[k] - lo[k])
-		if take > 0:
-			sp[k] -= take
-			short -= take * per
+	for step in [PLATE_TIGHT, PLATE_LAST]:
+		for k in [0, 1, 2]:
+			if short <= 0:
+				return sp
+			if k == 1 and not leader:
+				continue   # a plain plate has no crown
+			var per: int = 2 if k == 2 else 1   # an inset pixel is taken on both sides
+			var take: int = mini(int(ceil(float(short) / per)), sp[k] - px(step[k]))
+			if take > 0:
+				sp[k] -= take
+				short -= take * per
 	return sp
 
 
