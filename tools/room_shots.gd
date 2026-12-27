@@ -643,7 +643,22 @@ func _pressed() -> void:
 		var tb: Dictionary = h.room.table
 		var box: Rect2 = Room.slot_of(tb, "dice_five").rect.merge(Room.slot_of(tb, "dice_two").rect).merge(Room.slot_of(tb, "dice_skull").rect)
 		var areas := {"play": box, "main_rules": Room.slot_of(tb, "ui_how_to_play").rect, "last_log": Room.slot_of(tb, "ui_last_match_log").rect, "settings": Room.slot_of(tb, "ui_settings").rect}
+		await RenderingServer.frame_post_draw
 		var rest_img: Image = vp.get_texture().get_image()
+		if still:
+			# at rest: the picture has stopped changing (#126: 12 frames could fall in the menu's fade, the letters too dim)
+			var same := false
+			for i in 60:
+				for j in 5:
+					await process_frame
+				await RenderingServer.frame_post_draw
+				var next: Image = vp.get_texture().get_image()
+				same = next.get_data() == rest_img.get_data()
+				rest_img = next
+				if same:
+					break
+			if not same:
+				push_error("pressed: the still menu never came to rest, so the numbers at rest are wrong")
 		if still:
 			rest_img.save_png(ProjectSettings.globalize_path("%s/pressed_none_%dx%d_still.png" % [DIR, vp.size.x, vp.size.y]))
 			# where each painted piece is in the still frames, for build/room_tools/pressed_letters.py (pressed_letters.txt)

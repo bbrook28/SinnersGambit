@@ -99,7 +99,7 @@ func off_screen() -> Array:
 	var out := []
 	var scr := Rect2(h.global_position, h.size).grow(1.0)
 	for c in h.pick_card.find_children("*", "Control", true, false):
-		if not c.is_visible_in_tree() or c.has_meta("bleed") or c == h.pick_room or h.pick_room.is_ancestor_of(c):
+		if not c.is_visible_in_tree() or c.has_meta("bleed"):
 			continue
 		var r: Rect2 = c.get_global_rect()
 		if c is NinePatchRect:

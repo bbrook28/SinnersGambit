@@ -602,24 +602,12 @@ func _room_sync() -> void:
 	var real: float = full.x / screen_points(full).x   # as _fill_main: a unit of the phone's own points
 	room.set_safe(safe_t, safe_b, real)
 	room.set_hold(not animate or reduce_motion)
-	# off while the Sin pick covers it (its own room fills the screen): nothing of it would show, so it is not drawn or
-	# moved, and its bow keeps its place for when it is shown again (Room.bow_pos)
-	room.set_active(main_menu.visible and not (picking and pick_card.visible))
-	# the Sin pick's room (picker v2): the same room behind the picker, with no sounds of its own and no entrance (the
-	# candles are already lit: a touch skips it the moment it shows). Its Master does not bow (Ben, 2026-12-05: "the
-	# master's animation should be paused when the sin selection screen is open"): he holds the home room's frame, where
-	# he was when the menu was left; the candles, glass and haze go on.
-	if pick_room != null:
-		pick_room.set_safe(safe_t, safe_b, real)
-		pick_room.set_hold(not animate or reduce_motion)
-		var was: bool = pick_room.active
-		pick_room.set_active(picking and pick_card.visible)
-		if pick_room.active and (not animate or reduce_motion):
-			SinLive.focus("")   # the portraits' frames let go when nothing moves
-		if pick_room.active and not was:
-			pick_room.touched()
-			pick_room.hold_bow_at(room.bow_pos())
-		_pick_room_bare()
+	# off while the Sin pick covers it: nothing of it would show, so it is not drawn or moved, and its Master's bow keeps
+	# its place for when it is shown again (Room.bow_pos)
+	var choosing: bool = picking and pick_card.visible
+	room.set_active(main_menu.visible and not choosing)
+	if choosing and (not animate or reduce_motion):
+		SinLive.focus("")   # the portraits' frames let go when nothing moves
 	_table_live_sync()
 
 
@@ -628,7 +616,7 @@ func _room_sync() -> void:
 ## main menu), else none: only one Sin's frames are ever loaded (SinLive.focus). A flip of Reduce Motion (the Menu's
 ## switch) holds or frees the window on the page as it is, without a redraw.
 func _table_live_sync() -> void:
-	if pick_room != null and pick_room.active:
+	if picking and pick_card.visible:
 		return   # the Sin pick focuses the Sin in view itself
 	var moves: bool = table_live != "" and animate and not reduce_motion and not (main_menu != null and main_menu.visible)
 	SinLive.focus(table_live if moves else "")

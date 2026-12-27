@@ -303,11 +303,6 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	assert(false, "ui/table/hooks.gd: _page_pass() is a placeholder; ui/table/pages.gd must override it (called from shared)")
 
 
-func _pick_room_bare() -> void:
-	push_error("ui/table/hooks.gd: _pick_room_bare() is a placeholder; ui/table/pages.gd must override it (called from menus, shared)")
-	assert(false, "ui/table/hooks.gd: _pick_room_bare() is a placeholder; ui/table/pages.gd must override it (called from menus, shared)")
-
-
 @warning_ignore("unused_parameter")
 func _ledger_rule(col: Color, hpt: float) -> ColorRect:
 	push_error("ui/table/hooks.gd: _ledger_rule() is a placeholder; ui/table/cards.gd must override it (called from pages)")

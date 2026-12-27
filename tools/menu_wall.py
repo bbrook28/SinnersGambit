@@ -8,9 +8,6 @@ one's color file (#80)
 Reads  assets/art/sins/raw/menu_windows_a.png (SpriteCook 4ce4ee80, 1530 x 2720).
 Writes assets/art/room/raw/sin_wall_1x.png color: the stone's own color, or the glass's; opacity: 0.5 stone, 1.0 glass
        assets/art/room/sin_wall_spill.png the light the glass throws on the stone near it, a quarter of the size
-       assets/art/room/sin_wall_plain.png the wall with no windows, behind the Sin pick (Ben, #71: "No windows there"),
-                                          the same shape at half the size: plain stone under the same
-                                          cornice, no blocks or joints (Ben, #72: "Plain stone (Recommended)")
 Points here are the room's on a 393 pt wide screen, y from the screen's top with the windows' tops at TOP. The picture
 goes PAD past the screen on the left, right and top (the camera's travel shows it) and down to LOW. ui/room.gd's
 WALL_PAD, WALL_LOW and WALL_TOP must say the same: test_room checks the files' shape against them.
@@ -47,24 +44,6 @@ def noise(rng, shape, s):
 
 def dome(t):
     return np.sqrt(np.clip(1 - t * t, 0, 1))
-
-
-def plain():
-    s = 2
-    rng = np.random.default_rng(11)
-    shape = (int((LOW + PAD) * s), int((W + 2 * PAD) * s))
-    yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype(np.float32)
-    X, Y = (xx + .5) / s - PAD, (yy + .5) / s - PAD
-    corn = np.zeros_like(X)
-    for yc, hh, up in ((3.2, 1.6, 3.0), (7.6, 2.4, 4.2), (11.4, .8, 2.4)):
-        corn = np.maximum(corn, np.where(np.abs(Y - yc) < hh, up * dome((Y - yc) / hh), 0))
-    hgt = np.maximum(.06 * noise(rng, shape, 1.2 * s) + .16 * noise(rng, shape, 5 * s), corn)
-    gy, gx = np.gradient(nd.gaussian_filter(hgt * s, .7 * s / 3))
-    relief = np.clip(1 - gy * .45 + gx * .15, .3, 1.8)
-    grain = np.clip(1 + .10 * noise(rng, shape, 18 * s) + .05 * noise(rng, shape, 1.0 * s), .6, 1.4)
-    stone = np.array([.40, .37, .37], np.float32) * (grain * relief)[..., None]
-    out = np.dstack([np.clip(stone, 0, 1), np.full(shape, .5)])
-    Image.fromarray((out * 255 + .5).astype(np.uint8), 'RGBA').save('assets/art/room/sin_wall_plain.png', optimize=True)
 
 
 def main():
@@ -158,4 +137,3 @@ def main():
 
 
 main()
-plain()

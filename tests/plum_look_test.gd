@@ -5,11 +5,12 @@
 extends "res://tests/table_base.gd"
 
 const LOOK := "res://assets/art/look/"
+const Room = preload("res://ui/room.gd")
 const LETTERS := "res://assets/fonts/Cinzel-Rounded.ttf"
 
 
 func _initialize() -> void:
-	await run("plum_look_test", [test_imports, test_stone, test_repeats, test_board, test_curtains, test_pages, test_letters])
+	await run("plum_look_test", [test_imports, test_stone, test_repeats, test_board, test_curtains, test_pages, test_sin_pick, test_home, test_letters])
 	TableScreen.fake_device = ""
 
 
@@ -155,6 +156,57 @@ func test_pages() -> void:
 			check("a page's background (%s) is the plum wall with curtains" % str(c.get_parent().name),
 				c.material.get_shader_parameter("page") == wall and c.material.get_shader_parameter("curtain_left") != null)
 	check("setup has its background (%d seen)" % n, n >= 1)
+
+
+## The Sin pick and each Sin's rules page (Ben's cards, 2026-12-27: "New look, more room (Recommended)", "Use the new look
+## (Recommended)"): the plum wall and curtains, no second candlelit room behind them, whose pick it is clear of the
+## curtain, and nothing of the Sin pick left behind the rules.
+func test_sin_pick() -> void:
+	for dev in TableScreen.DEVICES:
+		TableScreen.fake_device = dev
+		await screen([], 1, true, [], tall_of(dev))
+		tap("pick")
+		await frames(2)
+		var rooms: int = h.find_children("*", "Control", true, false).filter(func(c): return c is Room).size()
+		check("%s: the home screen's room is the only one (%d), and it is off behind the Sin pick" % [dev, rooms], rooms == 1 and not h.room.active)
+		var bg: Control = _wall_of(h.pick_card)
+		check("%s: the Sin pick has the plum wall and curtains" % dev, bg != null)
+		if bg != null:
+			var clear: float = (h.pick_title.get_global_rect().position.x - bg.get_global_rect().position.x) / h.pt_k - h.CURTAIN_PT.x
+			check("%s: whose pick it is starts %.1f points clear of the curtain (12 or more)" % [dev, clear], clear > 11.9)
+			check("%s: whose pick it is keeps its room (%.0f points), clear of Back" % [dev, h.pick_title.size.x / h.pt_k],
+				h.pick_title.size.x / h.pt_k >= 80.0 and h.pick_title.get_global_rect().end.x <= h.pick_back_btn.get_global_rect().position.x)
+		tap("pick_rules")
+		await frames(2)
+		bg = _wall_of(h.pick_card)
+		var sheet: Array = h.pick_card.get_children().filter(func(c): return c.has_meta("rules_sheet"))
+		check("%s: the rules page has the plum wall and curtains" % dev, bg != null and sheet.size() == 1)
+		if sheet.size() == 1:
+			var left: Array = h.pick_card.get_children().slice(0, sheet[0].get_index()).filter(func(c): return c is CanvasItem and c.visible and not c is BaseButton and not c.has_meta("bleed") and c.size != Vector2.ZERO)
+			check("%s: nothing of the Sin pick shows behind the rules (%s)" % [dev, str(left)], left.is_empty())
+		tap("pick_rules_close")
+		await frames(2)
+		check("%s: the rules closed, the Sin pick is back on its wall" % dev, _wall_of(h.pick_card) != null and h.pick_strip.is_visible_in_tree())
+	TableScreen.fake_device = ""
+
+
+## A page's plum wall with its curtains, the only one on it and shown; null if it has none.
+func _wall_of(card: Control) -> Control:
+	var got: Array = card.get_children().filter(func(c): return c is ColorRect and c.is_visible_in_tree() and c.material is ShaderMaterial and c.material.get_shader_parameter("curtain_left") != null)
+	return got[0] if got.size() == 1 and got[0].material.get_shader_parameter("page") == h.WALL_EDGE else null
+
+
+## The home screen (Ben's card, 2026-12-27: "Black stone table and rounded letters, as in the pictures"): its table is
+## black stone, and each painted word has its light's mask at its own size. The words' files are held by rules_test.
+func test_home() -> void:
+	var img := _img("res://assets/art/room/table_top.png")
+	for at in [Vector2(0.5, 0.2), Vector2(0.25, 0.5), Vector2(0.75, 0.8)]:
+		var c := _at(img, at)
+		check("the home table is black stone at %s (%s)" % [str(at), c.to_html(false)], c.get_luminance() < 0.13 and maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) < 0.06)
+	for n in ["ui_title", "ui_play_label", "ui_how_to_play_label", "ui_last_match_label", "ui_settings_label"]:
+		var a := _img("res://assets/art/room/%s.png" % n)
+		var b := _img("res://assets/art/room/%s_mask.png" % n)
+		check("%s and its mask are one size" % n, a.get_size() == b.get_size())
 
 
 ## The rounded letters: every title and number is set in them, and they have every sign the old letters had, so no typed

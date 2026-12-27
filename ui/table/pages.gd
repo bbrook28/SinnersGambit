@@ -1209,16 +1209,6 @@ func _pick_bleed(n: Control, r: Rect2) -> void:
 	_put(holder, n, r)
 
 
-## The picker's room without the menu's lettering and dice (the room sets them again as it draws: hidden after each).
-func _pick_room_bare() -> void:
-	for nm in pick_room.nodes:
-		if nm.begins_with("ui_") or nm.begins_with("dice_"):
-			pick_room.nodes[nm].visible = false
-	for nm in pick_room.letters:
-		if pick_room.letters[nm].rule != null:
-			pick_room.letters[nm].rule.visible = false
-
-
 ## The Sin in view: the one chosen, else the first free one.
 func _pick_i() -> int:
 	if pick_sel == "" or not Config.SINS.has(pick_sel):
@@ -1306,36 +1296,7 @@ func _fill_pick() -> void:
 	var strip_h: float = text_y + text_h - strip_top if not ss else H - strip_top
 	var ph: float = pw / WINDOW_RATIO
 	var por_y: float = strip_top + (avail - ph) / 2.0
-	var full := Rect2(-safe_l / pt_k, -safe_t / pt_k, W + (safe_l + safe_r) / pt_k, H + (safe_t + safe_b) / pt_k)
-	# the room darker, and darker still under the words
-	var veil := ColorRect.new()
-	veil.color = Color(0, 0, 0, PICK_VEIL)
-	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pick_bleed(veil, full)
-	var g := Gradient.new()
-	g.set_color(0, Color(0, 0, 0, 0))
-	g.set_color(1, Color(0, 0, 0, PICK_SCRIM))
-	g.add_point(0.45, Color(0, 0, 0, PICK_SCRIM))
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill_from = Vector2(0, 0)
-	gt.fill_to = Vector2(0, 1)
-	gt.width = 4
-	gt.height = 256
-	var scrim := TextureRect.new()
-	scrim.texture = gt
-	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	scrim.stretch_mode = TextureRect.STRETCH_SCALE
-	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sc_top: float = por_y + ph - 150.0
-	if ss:
-		gt.fill_from = Vector2(0, 0)
-		gt.fill_to = Vector2(1, 0)
-		gt.width = 256
-		gt.height = 4
-		_pick_bleed(scrim, Rect2(tx - 120.0, -safe_t / pt_k, W + safe_r / pt_k - tx + 120.0, H + (safe_t + safe_b) / pt_k))
-	else:
-		_pick_bleed(scrim, Rect2(0, sc_top, W, H - sc_top + safe_b / pt_k))
+	_page_bg(pick_card, Rect2(por_x, por_y, pw, ph))   # the plum wall and curtains, its light on the window
 	# the carousel: seven pages side by side, a screen wide each, slid by pick_x
 	var clip := Control.new()
 	clip.clip_contents = true
@@ -1428,7 +1389,8 @@ func _fill_pick() -> void:
 	# top: whose pick, Back on the frame (its ends kept, so the title has the width left of it)
 	var back_w := 124.0
 	var back_x: float = W - _top_right_in() - back_w if not ss else tx + tw - back_w
-	var ttx: float = _side_x(false) if ss else 16.0
+	# clear of the curtain (Ben's card, 2026-12-27: "New look, more room (Recommended)"), which hangs at the screen's own edge
+	var ttx: float = maxf(_side_x(false) if ss else 16.0, CURTAIN_PT.x + PICK_TITLE_CLEAR - safe_l / pt_k)
 	# Stage 13d2 (chat's call): one person at setup is "YOU" here (the setup table has no CPUs yet, so lone_human
 	# does not apply); two or more people keep the seat names
 	pick_title = _cinzel_label("YOU" if people == 1 else seat_name(picks.size()).to_upper(), 16, BONE, true)
@@ -1469,27 +1431,19 @@ func _fill_pick() -> void:
 func _fill_pick_rules(sin: String) -> void:
 	var W: float = lay.w
 	var H: float = lay.h
-	# the Sin pick's own words go while the sheet is up (under its shade they were a ghost behind the sheet's own words);
-	# the room and the windows stay, shaded
-	for l in pick_card.find_children("*", "Label", true, false):
-		l.visible = false
+	# the Sin pick goes while the sheet is up: only the plum wall is behind it
+	for c in pick_card.get_children():
+		if c is CanvasItem and not c is BaseButton and not c.has_meta("bleed"):
+			c.visible = false
 	for b in _buttons_in(pick_card):
 		b.self_modulate.a = 0.0   # their words and pieces; still there for the next page, under the close catcher
 		for c in b.get_children():
 			if c is CanvasItem:
 				c.visible = false
-		# 0.38.0c (audit a21): a frame button's piece is its own Panel beside it (_frame_button): BACK's pewter pill
-		# showed as an empty ghost pill through the shade, and TAKE's gold frame went under Close
-		if b.has_meta("frame") and is_instance_valid(b.get_meta("frame")):
-			b.get_meta("frame").visible = false
 	var full := Rect2(-safe_l / pt_k, -safe_t / pt_k, W + (safe_l + safe_r) / pt_k, H + (safe_t + safe_b) / pt_k)
 	var dim := _pb_button("pick_rules_close_bg", "", _on_pick_rules_close)   # a tap outside the sheet closes it, as before 12j
 	_flat(dim)
 	_pick_bleed(dim, full)
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, PICK_RULES_SHADE)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pick_bleed(shade, full)
 	var cw: float = _pb_width()
 	var r := Rect2((W - cw) / 2.0, 6.0, cw, H - 6.0 - 8.0)
 	var hold := Control.new()   # a tap on the sheet itself (its title, portrait, panels, the gaps between) does not close it
@@ -1497,6 +1451,8 @@ func _fill_pick_rules(sin: String) -> void:
 	hold.set_meta("rules_sheet", true)
 	_put(pick_card, hold, r)
 	var got := _sin_sheet(pick_card, r, sin, sin.capitalize(), seats, "pick_rules_close", _on_pick_rules_close)
+	# the light on the portrait, as on a match's Sin sheet (_fill_sin_card)
+	_page_bg(pick_card, Rect2(_side_x(false), 6.0, _side_w(false), float(sin_sheet_fit.art_h)) if lay.side_short else Rect2(r.position.x, r.position.y + 36.0, cw, float(sin_sheet_fit.art_h)))
 	pick_texts["rules: Sin name (Cinzel Bold 20)"] = got.title
 	for n in got.names.size():
 		pick_texts["rules: power name %d (Cinzel Bold 16)" % (n + 1)] = got.names[n]

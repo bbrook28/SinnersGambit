@@ -570,12 +570,24 @@ func test_group_d_strings() -> void:
 
 
 ## Group D's layout, on the four phones: D20 the Settings switch as wide as Show and Open; D26 the pass page's Menu
-## 64 x 44 (the table's); D28 a Menu card on the win page hangs under the win title; D34 the Sin sheet covers the pick
-## fully and Close sits 12 under its column; D25 a band card whose tiles fit one width has them all that width.
+## 64 x 44 (the table's); D28 a Menu card on the win page hangs under the win title; D34 with the Sin sheet up the Sin
+## pick's pages are hidden (Close's 12 under its column is test_sheet_gap's); D25 a band card whose tiles fit one width
+## has them all that width.
 func test_group_d_layout() -> void:
 	check("D20 the Settings switch %.0f wide, Show and Open %.0f" % [TableScreen.SETTINGS_SWITCH_W, TableScreen.SETTINGS_ACTION_W], TableScreen.SETTINGS_SWITCH_W == TableScreen.SETTINGS_ACTION_W)
-	check("D34 the shade under the Sin sheet %.2f" % TableScreen.PICK_RULES_SHADE, TableScreen.PICK_RULES_SHADE == 1.0)
 	for dev in PHONES:
+		# D34: the sheet covers the pick fully, on a screen of its own (the pick's pages shown before, hidden under it)
+		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
+		tap("pick")
+		await frames()
+		var was_shown: bool = h.pick_strip.is_visible_in_tree()
+		tap("pick_rules")
+		await frames()
+		var still_shown: bool = h.pick_strip.is_visible_in_tree()
+		check("D34 %s: with the Sin's rules sheet up, the Sin pick's pages are hidden (shown before %s, under the sheet %s)" % [dev, str(was_shown), str(still_shown)],
+			was_shown and h.pick_rules and not still_shown)
+		tap("pick_rules_close")
+		await frames()
 		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
 		await _mock(0, [6, 5, 4, 2, 1])
 		tap("ready")

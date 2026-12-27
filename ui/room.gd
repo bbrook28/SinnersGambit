@@ -77,7 +77,6 @@ const ART := "res://assets/art/room/"
 ## a W wide screen, and tools/menu_wall.py's must be the same (test_room checks the files' shape against them).
 const WALL_ART := ART + "sin_wall.png"
 const WALL_SPILL_ART := ART + "sin_wall_spill.png"
-const WALL_PLAIN_ART := ART + "sin_wall_plain.png"   # no windows: the Sin pick's (plain_wall)
 const WALL_PAD := 14.0       # stone past the screen on the left, the right and the top, for the camera's travel
 const WALL_LOW := 640.0      # the picture's foot
 const WALL_TOP := 17.0       # the windows' tops in the picture
@@ -219,7 +218,10 @@ const RULE_TINT := 0.75      # ... at this much of the picture's own light
 ##   imported with mipmaps, and the table tests (tests/table_*_test.gd) fail if one is not.
 ## 0.38.0b fault 7: SETTINGS moved 6.675 pt left and its faces read 0.430 on the 15 Pro Max (5.9% under HOW TO PLAY):
 ## its gain went from 1.07 to 1.10, measured: the three within 3.9%, held +14.2%.
-const LINK_GAIN := {"ui_how_to_play_label": 1.0, "ui_last_match_label": 1.05, "ui_settings_label": 1.10}
+## #126, the rounded letters on black stone: at 1.05 and 1.10 LAST MATCH read 5% and SETTINGS 16% over HOW TO PLAY. The
+## three are compared over their whole letters now (menu_contrast.py): the rounded strokes are 4 to 5 pixels wide on a
+## phone, and their faces less the outermost pixel read up to 20% apart for the same word from one phone to the next.
+const LINK_GAIN := {"ui_how_to_play_label": 1.015, "ui_last_match_label": 1.01, "ui_settings_label": 1.0}
 const LINK_GAIN_MOST := 1.3
 ## The title's own gain, by the same rule (Ben, 2026-12-01: "a brightness gain for the title only in the lettering shader
 ## to reach 4.5 : 1"). The title is worn gold leaf (t3 of the art pass), darker than the first title: at its file's own
@@ -233,7 +235,7 @@ const TITLE_GAIN := 1.13
 ## 3.0 : 1 to 3.5 : 1 against the mean under it at the four sizes (same measure). This is under requirement 136's
 ## 4.5 : 1 on purpose: Ben's exception for a link that is off (2026-12-01: "Dim to about 3:1";
 ## docs/standing-requirements.md, 136).
-const LINK_OFF_DIM := 0.6
+const LINK_OFF_DIM := 0.59   # 0.6 until #126 (3.51 : 1 on the small iPhone with the rounded letters)
 ## The candles' glint on the gold: a face's edge that looks at a candle (no face GLINT_EDGE points toward it) is brighter
 ## by GLINT times that candle's flame, by the headroom rule, leaning toward the candles' color.
 const GLINT := 0.6
@@ -414,7 +416,6 @@ uniform vec2 c1;
 uniform float level[7];    // each window's light, 1 at rest
 uniform vec3 dark : source_color;
 uniform float shown = 1.0;   // the entrance: 0 is the dark alone, 1 is at rest (ENTER_GLASS)
-uniform float windows = 1.0;   // 0: the picture has none, so none of their light is on the stone
 uniform vec2 title_at;       // the title's middle, and half its size
 uniform vec2 title_half;
 uniform float shade = 0.0;   // how much darker the wall is behind it (title_shade)
@@ -431,7 +432,7 @@ void fragment() {
 	vec2 b = (p - c1 + vec2(0.0, 31.0)) / vec2(60.0, 95.0);
 	vec3 lit = vec3(0.286, 0.260, 0.273) * (1.0 - 0.35 * clamp(p.y / table_y, 0.0, 1.0));
 	lit += (exp(-dot(a, a)) + exp(-dot(b, b))) * vec3(0.34, 0.20, 0.10);
-	lit += texture(spill, at).rgb / spill_scale * fall * lv * windows;
+	lit += texture(spill, at).rgb / spill_scale * fall * lv;
 	vec3 c = w.rgb * mix(lit, vec3(0.66 * fall * lv), glass);
 	c *= 1.0 - shade * (1.0 - smoothstep(0.0, 30.0, length(max(abs(p - title_at) - title_half, vec2(0.0)))));
 	c += (hash(FRAGCOORD.xy) - 0.5) / 255.0;
@@ -626,16 +627,14 @@ var dust: CPUParticles2D
 var timed: Array = []        # the materials that read the clock
 var missing: Array = []      # the pictures a slot named that are not there (the test fails on any)
 var glow_mats: Array = []
-var plain_wall := false   # no windows on the back wall; set before the room is in the tree (the Sin pick's)
 var wall_mat: ShaderMaterial     # the back wall (shown: the entrance's glass; level: each window's light)
 var master_frames := 1
 var bow_fps := BOW_FPS           # the bowing's speed now (the evidence tool may set another)
 var bow_at := -1.0               # the clock when the bowing started, on frame 0 (-1: not yet; frame 0 shows)
-## The bow's position (bow_pos) is what the frame is read from, not the clock, so the bow can stop while the rest of the
-## room goes on (the Master paused behind the Sin pick; Ben, 2026-12-05). This is the place the menu music will drive
+## The bow's position (bow_pos) is what the frame is read from, not the clock, so the bow keeps its
+## place while the room is off (behind the Sin pick; Ben, 2026-12-05). This is the place the menu music will drive
 ## (CLAUDE.md, the menu music rule): its playback position replaces bow_pos, and a pause is the music stopping.
 var bow_carry := 0.0             # seconds of bowing from before bow_at (a pause, or the room off screen), carried on from
-var bow_paused := false          # the bow holds bow_carry: its frame does not change; the clock and the flames go on
 var built := ""              # the screen the slots were built for
 
 
@@ -1035,12 +1034,11 @@ func _build() -> void:
 			"back":
 				var m := _mat(WALL_SHADER)
 				var at := wall_at(safe_top / k, table.left, sl.rect.size.x)
-				m.set_shader_parameter("wall", _tex(WALL_PLAIN_ART if plain_wall else sl.src))
-				m.set_shader_parameter("windows", 0.0 if plain_wall else 1.0)
+				m.set_shader_parameter("wall", _tex(sl.src))
 				var tr: Rect2 = slot_of(table, "ui_title").rect
 				m.set_shader_parameter("title_at", tr.get_center())
 				m.set_shader_parameter("title_half", tr.size / 2.0)
-				m.set_shader_parameter("shade", 0.0 if plain_wall else title_shade(tr.position.y, at))
+				m.set_shader_parameter("shade", title_shade(tr.position.y, at))
 				m.set_shader_parameter("spill", _tex(WALL_SPILL_ART))
 				m.set_shader_parameter("origin", sl.rect.position - Vector2(over, over))
 				m.set_shader_parameter("size_pt", sl.rect.size + Vector2(over, over) * 2.0)
@@ -1432,20 +1430,11 @@ func throw_frame() -> int:
 	return mini(int(age * BOW_FPS + 0.0001), MasterThrow.SOURCE_FRAMES.size() - 1) if age >= 0.0 else -1
 
 
-## The bow's position now, seconds of bowing: what it carried, plus the clock since bow_at while it is not paused.
+## The bow's position now, seconds of bowing: what it carried, plus the clock since bow_at.
 func bow_pos() -> float:
-	if bow_paused or bow_at < 0.0 or clock < bow_at:
+	if bow_at < 0.0 or clock < bow_at:
 		return bow_carry
 	return bow_carry + clock - bow_at
-
-
-## The bow is paused at another room's place (the Sin pick's room takes the home room's frame, so the Master shown
-## behind the Sin pick is held where he was).
-func hold_bow_at(pos: float) -> void:
-	bow_paused = true
-	bow_carry = maxf(pos, 0.0)
-	_apply()
-	_redraw()
 
 
 ## Stage 12j: the room is shown again from a match (Return to main menu and the other ways back): no entrance. Not yet

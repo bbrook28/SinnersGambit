@@ -1284,17 +1284,15 @@ var rules_words: Label
 var rules_count: Label
 
 
-## The Sin pick (picker v2, Ben approved the mockup 2026-12-03): one Sin at a time, large, in the candlelit room (a
-## second Room, its lettering and dice hidden); a swipe or the arrows move between the seven, the dots say where. On
+## The Sin pick (picker v2, Ben approved the mockup 2026-12-03): one Sin at a time, large, on the plum wall
+## with its curtains (#126, Ben's card, 2026-12-27; a second candlelit room before); a swipe or the arrows move between the seven, the dots say where. On
 ## screen: whose pick, Back, the Sin's name, each power's name and one short line (pick_short, its numbers from the
 ## config), Rules, and Take on the painted frame. A taken Sin is dimmed with TAKEN BY Pn on it and Take is off. A tap on
 ## the window or Rules opens the full rules (sin_card_words) on the painted panel. Every Sin's window is a living
 ## portrait (ui/sin_live.gd, 0.33.0); only the one in view moves, the others show their idle frame 0.
-const PICK_VEIL := 0.65     # the room behind, darkened by this much (0.30 until #72; Ben: "darker to hide the master more. The sins should be the focal point", card "Half as bright (Recommended)")
-const PICK_SCRIM := 0.80    # ... and under the words, to this
+const PICK_TITLE_CLEAR := 12.0   # whose pick it is, clear of the curtain by this many points
 const PICK_SLIDE_S := 0.30  # a swipe or an arrow: the slide to the next Sin
 const PICK_SWIPE := 0.15    # a drag past this share of a page goes on to the next Sin
-var pick_room: Control
 var table_live := ""          # Stage 9: the Sin of the turn screen's moving window ("" for none)
 var table_live_win: WeakRef   # ... and that window (_Arch)
 var pick_x := 0.0           # the carousel's place, in Sins (0 to 6); between two while it slides
@@ -1315,7 +1313,6 @@ var seat_fit := {}         # Stage 12j: the seat card's numbers, points: {"need"
 var sin_sheet_fit := {}   # Stage 12j: the last Sin sheet's numbers, points: {"need", "room", "scrolls", "art_w", "art_h"}
 
 
-const PICK_RULES_SHADE := 1.0   # Stage 12j: the Sin pick under its rules sheet (the sheet has no panel of its own now); 0.38.0d (D34): covered fully (0.94 let it show through)
 const SEAT_CARD_ART := 100.0   # Stage 12j: the seat card's portrait, points wide (the 12e mockup's)
 const SIN_ART_K := 0.62     # Stage 12j: the Sin sheet's portrait, its width as a share of the column (the 12e mockup's)
 const SIN_ART_ROOM := 0.52  # ... and at most this share of the height between the title and Close: on a short, wide screen (the folded Duo) the column's width alone made it so tall that the abilities ran off the foot

@@ -564,7 +564,7 @@ func _soft_room(r: Room, at: String) -> void:
 	if r.wall_mat != null and r.nodes.has("back"):
 		var u: float = _device_px(r.nodes.back)
 		var box: Vector2 = r.wall_mat.get_shader_parameter("pic_size")
-		for k in (["wall"] if r.plain_wall else ["wall", "spill"]):
+		for k in ["wall", "spill"]:
 			_soft(r, r.wall_mat.get_shader_parameter(k), box, u, at)
 	if r.throw_tex != null and r.nodes.has("master"):
 		var cell: Vector2 = r.throw_tex.get_size() / Vector2(Room.MasterThrow.THROW_GRID)

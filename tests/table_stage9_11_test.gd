@@ -303,23 +303,26 @@ func test_stage10a() -> void:
 	check("Duo diagnostics: the edge strip is hidden with the readout off (%s) and on the open Duo, no right padding (%s)" % [str(off_hidden), str(open_hidden)],
 		off_hidden and open_hidden)
 
-	# the Sin pick opens with its card rising as one piece: its size never changes, so its room is not built again
+	# the Sin pick opens with its card rising as one piece: its size never changes, and its background (the plum wall)
+	# is not made again on the way
 	await screen([4, 5, 6], 1, true)
 	h.animate = true
 	h.reduce_motion = false
 	h._refresh()
 	await frames(2)
-	var b0: int = h.pick_room.builds
+	var walls := {}
 	var sizes := {}
 	tap("pick")
 	var rose := false
 	for step in int(ceil((h.ANIM_CARD + 0.1) * 60.0)):
 		await _game_step(1.0 / 60.0)
+		var wall: Node = h.pick_card.get_node_or_null("background")
+		walls[wall.get_instance_id() if wall is ColorRect and wall.material is ShaderMaterial else 0] = true
 		sizes[str(h.pick_card.size)] = true
 		rose = rose or h.pick_card.position.y > 0.5
 	_game_release()
-	check("10a: the Sin pick’s card rises (%s) at one size the whole way (%s), and its room is not built again (%d builds, was %d)" % [str(rose), str(sizes.keys()), h.pick_room.builds, b0],
-		rose and sizes.size() == 1 and h.pick_room.builds == b0 and h.pick_card.position.y == 0.0)
+	check("10a: the Sin pick’s card rises (%s) at one size the whole way (%s), over one plum wall from first to last (%s)" % [str(rose), str(sizes.keys()), str(walls.keys())],
+		rose and sizes.size() == 1 and walls.size() == 1 and not walls.has(0) and h.pick_card.position.y == 0.0)
 	h.animate = false
 
 

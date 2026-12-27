@@ -1688,12 +1688,9 @@ func test_room_every_size() -> void:
 			bad.append("the version line")
 		check("main menu on %s: scale %.3f of the phone’s points, centered, the wreath over the title as on the iPhone, the wall whole behind it, the candles even, every tap area 44 pt over its piece, words 13 pt (%s)" % [device, room.k / u, "; ".join(bad.slice(0, 4))], bad.is_empty())
 	TableScreen.fake_device = ""
-	# the Sin pick's room has the wall with no windows (#71, "No windows there"), at the same shape; the menu's has them
-	var pw: ShaderMaterial = h.pick_room.wall_mat
-	check("Sin pick: its back wall is plain stone, no window and no window light; the main menu's has the windows",
-		(pw.get_shader_parameter("wall") as Texture2D).resource_path == Room.WALL_PLAIN_ART and pw.get_shader_parameter("windows") == 0.0
-		and (h.room.wall_mat.get_shader_parameter("wall") as Texture2D).resource_path == Room.WALL_ART and h.room.wall_mat.get_shader_parameter("windows") == 1.0
-		and absf((load(Room.WALL_PLAIN_ART) as Texture2D).get_size().aspect() / (load(Room.WALL_ART) as Texture2D).get_size().aspect() - 1.0) < 0.002)
+	# the main menu's back wall has the windows (#126: the Sin pick has no room of its own now)
+	check("main menu: its back wall is the one with the windows",
+		(h.room.wall_mat.get_shader_parameter("wall") as Texture2D).resource_path == Room.WALL_ART)
 	# the files are at tools/menu_wall.py's shape and have room for the drawing (mipmaps: they are drawn smaller than they are)
 	var pic: Texture2D = load(Room.WALL_ART)
 	var spill: Texture2D = load(Room.WALL_SPILL_ART)
@@ -2739,9 +2736,9 @@ func test_motion() -> void:
 ## then its shine), the idle (the shine every 5.5 s; the dice still), and the throw on Play;
 ## the dice never move before Play (Ben, 2026-12-10, Stage 11a: "One button, dice still"); a touch ends the entrance at
 ## once; the throw's sound is asked for once, and a room sound is not played while a card is over the menu.
-## The Master is paused while the Sin pick is open (Ben, 2026-12-05; build/main_screen/MAIN_SCREEN_STAGES.md, Stage 1):
-## the Sin pick's room shows the home room's Master on the frame he was on and does not bow, while its clock (the
-## candles, the haze) goes on; the home room is off behind it. Closed, the home room's Master goes on from that frame.
+## The Master is paused while the Sin pick is open (Ben, 2026-12-05; build/main_screen/MAIN_SCREEN_STAGES.md, Stage 1).
+## #126: the Sin pick has no room of its own now, so the home room is the only one: it is off behind the Sin pick and its
+## Master holds the frame he was on. Closed, the home room's Master goes on from that frame.
 func test_master_pause() -> void:
 	await screen([], 1, true, [])
 	h.main_menu.visible = true
@@ -2749,33 +2746,23 @@ func test_master_pause() -> void:
 	h.reduce_motion = false   # motion on for this check
 	h._refresh()
 	var room = h.room
-	room.set_process(false)   # the test moves the clocks itself, through each room's own _process; from before any frame
+	room.set_process(false)   # the test moves the clock itself, through the room's own _process; from before any frame
 	# passes (Stage 10a: a slow frame in between moved the clock past the frame the check names)
 	await frames(2)
-	var pr = h.pick_room
 	room._process(2.0)
 	var f_home: int = room.master_frame()
 	check("pause: the home room’s Master is bowing before the Sin pick (frame %d at %.1f s)" % [f_home, room.clock], room.running and f_home == int(2.0 * room.bow_fps) % room.master_frames and f_home > 0)
 	h._play_now()
 	tap("pick")
-	pr.set_process(false)
-	var f_pick: int = pr.master_frame()
-	var c0: float = pr.clock
-	check("pause: the Sin pick open, its room shows the Master on the home room’s frame (%d, home %d), paused, and the home room is off behind it" % [f_pick, f_home],
-		h.pick_card.is_visible_in_tree() and pr.running and pr.bow_paused and f_pick == f_home and not room.active and not room.running)
+	var rooms: int = h.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == h.Room).size()
+	check("pause: the Sin pick open, the home room is off behind it and is the only room (%d)" % rooms,
+		h.pick_card.is_visible_in_tree() and not room.active and not room.running and rooms == 1)
 	var held := []
 	for i in 6:
-		pr._process(0.37)
-		held.append(pr.master_frame())
-	var region: Vector2 = pr.nodes.master.get_child(0).texture.region.position
-	var cell: Vector2 = pr.nodes.master.get_child(0).texture.region.size
-	check("pause: 2.2 s on, the Sin pick’s Master holds his frame (%s) and the atlas shows it, while its clock and candles go on (%.2f s)" % [str(held), pr.clock - c0],
-		held.all(func(f): return f == f_home) and region == Vector2((f_home % 6) * cell.x, floori(f_home / 6.0) * cell.y) and pr.clock - c0 > 2.2 and room.master_frame() == f_home)
-	# #59: no dice pool on the Sin pick's table either (Ben's card "Remove the pool too"); its dice stay hidden
-	var pick_hidden: bool = h.Room.DICE.all(func(d): return not pr.nodes[d[0]].visible)
-	var pick_pool: float = float(pr.table_mat.get_shader_parameter("dice_on"))
-	check("the Sin pick’s room has no dice pool (#59, Ben’s card “Remove the pool too”): the pool %.2f, its dice hidden (%s)" % [pick_pool, str(pick_hidden)],
-		pick_hidden and pick_pool == 0.0)
+		await process_frame
+		held.append(room.master_frame())
+	check("pause: the game goes on behind the Sin pick and the home room’s Master holds his frame (%s)" % str(held),
+		held.all(func(f): return f == f_home))
 	tap("pick_back")
 	h.to_main_menu()
 	await frames(1)
@@ -2784,7 +2771,7 @@ func test_master_pause() -> void:
 	room._process(0.5)
 	var on: int = room.master_frame()
 	check("pause: the Sin pick closed and the menu back, the home room’s Master goes on from the held frame (%d, then %d 0.5 s on), no entrance" % [back, on],
-		room.running and not pr.active and back == f_home and on == (f_home + int(0.5 * room.bow_fps)) % room.master_frames and not room.entering())
+		room.running and back == f_home and on == (f_home + int(0.5 * room.bow_fps)) % room.master_frames and not room.entering())
 	h.animate = false
 	h._refresh()
 
