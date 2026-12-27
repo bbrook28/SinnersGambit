@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# Two launch pictures, one upright and one sideways, where Godot's iOS export has room for one (Ben's card, 2026-12-27,
-# "Two pictures (Recommended)"). Run by .github/workflows/ios.yml. Works in the exported Xcode project, not in the game.
+# Three launch pictures (upright, sideways, and one for iPhones held sideways) where Godot's iOS export has room for one
+# (Ben's cards, 2026-12-27, "Two pictures (Recommended)" and "iPhone-only picture (Recommended)"). Run by .github/workflows/ios.yml. Works in the exported Xcode project, not in the game.
 #   bash tools/ios_launch.sh put <folder>    after the export; <folder> holds the exported "Launch Screen.storyboard"
-#   bash tools/ios_launch.sh check <app>     after the archive; the built .app must hold both pictures
+#   bash tools/ios_launch.sh check <app>     after the archive; the built .app must hold all three pictures
 # Written for Godot 4.7.2's launch screen (one picture, SplashImage, four constraints). A Godot update that changes it
 # stops the build here: compare the new one with ios_launch/Launch Screen.storyboard before changing the numbers below.
 set -eu
 cd "$(dirname "$0")/.."
 fail() { echo "::error::ios_launch: $1"; exit 1; }
 MINE="ios_launch/Launch Screen.storyboard"
-SIDE="ios_launch/splash_side.png"
 [ $# -eq 2 ] || fail "usage: ios_launch.sh put|check <path>"
 case "$1" in
 put)
@@ -25,27 +24,31 @@ put)
 		[ -s "$SETS/SplashImage.imageset/$F" ] || fail "no $F in SplashImage.imageset"
 	done
 	cp "$MINE" "$BOARD"
-	mkdir -p "$SETS/SplashSide.imageset"
-	cp "$SIDE" "$SETS/SplashSide.imageset/splash_side.png"
-	cat > "$SETS/SplashSide.imageset/Contents.json" <<-'EOF'
-	{
-	  "images" : [ { "idiom" : "universal", "filename" : "splash_side.png" } ],
-	  "info" : { "version" : 1, "author" : "xcode" }
-	}
-	EOF
 	cmp "$MINE" "$BOARD" || fail "the launch screen was not replaced"
-	cmp "$SIDE" "$SETS/SplashSide.imageset/splash_side.png" || fail "the sideways picture was not copied"
-	echo "Launch screen: two pictures put in $2"
+	for P in SplashSide:splash_side.png SplashWide:splash_wide.png; do
+		SET="$SETS/${P%%:*}.imageset"
+		F="${P#*:}"
+		mkdir -p "$SET"
+		cp "ios_launch/$F" "$SET/$F"
+		cat > "$SET/Contents.json" <<-EOF
+		{
+		  "images" : [ { "idiom" : "universal", "filename" : "$F" } ],
+		  "info" : { "version" : 1, "author" : "xcode" }
+		}
+		EOF
+		cmp "ios_launch/$F" "$SET/$F" || fail "$F was not copied"
+	done
+	echo "Launch screen: three pictures put in $2"
 	;;
 check)
 	[ -f "$2/Assets.car" ] || fail "no Assets.car in $2"
 	[ -d "$2/Launch Screen.storyboardc" ] || fail "no compiled launch screen in $2"
 	NAMES=$(xcrun assetutil --info "$2/Assets.car")
-	for N in SplashImage SplashSide; do
+	for N in SplashImage SplashSide SplashWide; do
 		echo "$NAMES" | grep -q "\"Name\" : \"$N\"" || fail "the built app has no picture $N"
 		grep -rqa "$N" "$2/Launch Screen.storyboardc" || fail "the built launch screen does not name $N"
 	done
-	echo "Launch screen: the built app has both pictures"
+	echo "Launch screen: the built app has all three pictures"
 	;;
 *) fail "usage: ios_launch.sh put|check <path>" ;;
 esac

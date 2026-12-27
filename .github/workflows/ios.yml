@@ -139,8 +139,8 @@ jobs:
           ~/godot/Godot.app/Contents/MacOS/Godot --headless --export-release "iOS" build/ios/SinnersGambit.ipa
           test -d build/ios/SinnersGambit.xcodeproj
 
-      - name: Two launch pictures (upright and sideways)
-        # Godot exports one; tools/ios_launch.sh puts in the second and stops the build if Godot's launch screen changed.
+      - name: Three launch pictures (upright, sideways, iPhone sideways)
+        # Godot exports one; tools/ios_launch.sh puts in the other two and stops the build if Godot's launch screen changed.
         run: bash tools/ios_launch.sh put build/ios/SinnersGambit
 
       - name: Write App Store Connect key
@@ -182,7 +182,7 @@ jobs:
             done
           done
 
-      - name: Check both launch pictures are in the built app
+      - name: Check all three launch pictures are in the built app
         run: bash tools/ios_launch.sh check "$(ls -d "$RUNNER_TEMP"/SinnersGambit.xcarchive/Products/Applications/*.app)"
 
       - name: Upload to TestFlight
