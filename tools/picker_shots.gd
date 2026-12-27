@@ -2,11 +2,11 @@
 ## contrast frames of every text (each text hidden in turn), and a 60 fps clip, drawn in an off-screen viewport.
 ## godot --path . --audio-driver Dummy --fixed-fps 60 --script res://tools/picker_shots.gd
 ##   -> build/art_pass/review/picker_v2_built/*.png and contrast/ (then: python tools/picker_contrast.py build/art_pass/review/picker_v2_built/contrast)
-## godot --path . --audio-driver Dummy --fixed-fps 60 --script res://tools/picker_shots.gd -- clip=blend   (or clip=step: the A10 tier)
-##   -> clip_<tier>/####.jpg and clip_<tier>.txt (each frame: the frame of the Sin in view, the next, the mix), then
-##   ffmpeg -y -framerate 60 -i build/art_pass/review/picker_v2_built/clip_blend/%04d.jpg -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -crf 18 build/art_pass/review/picker_v2_built/clip_blend.mp4
-## godot --path . --audio-driver Dummy --fixed-fps 60 --script res://tools/picker_shots.gd -- clip=wrath_blend   (or clip=wrath_step)
-##   -> clip_wrath_<tier>/####.jpg: 5 s of Wrath in view, his first roar from 1.5 s; ffmpeg as above
+## godot --path . --audio-driver Dummy --fixed-fps 60 --script res://tools/picker_shots.gd -- clip=lust
+##   -> clip_lust/####.jpg and clip_lust.txt (each frame: the frame of the Sin in view, the next, the mix), then
+##   ffmpeg -y -framerate 60 -i build/art_pass/review/picker_v2_built/clip_lust/%04d.jpg -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -crf 18 build/art_pass/review/picker_v2_built/clip_lust.mp4
+## godot --path . --audio-driver Dummy --fixed-fps 60 --script res://tools/picker_shots.gd -- clip=wrath
+##   -> clip_wrath/####.jpg: 5 s of Wrath in view, his first roar from 1.5 s; ffmpeg as above
 ## The touches in the clip are mouse events pushed into the viewport (what a phone makes from a touch), not calls.
 extends SceneTree
 
@@ -44,10 +44,12 @@ func _initialize() -> void:
 	show.stretch_mode = TextureRect.STRETCH_SCALE
 	show.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(show)
-	if clip.begins_with("wrath_"):
-		await _clip_wrath(clip.substr(6))
+	if clip == "wrath":
+		await _clip_wrath()
+	elif clip == "lust":
+		await _clip()
 	elif clip != "":
-		await _clip(clip)
+		_fail("no clip called %s (lust or wrath)" % clip)
 	else:
 		await _stills()
 	quit(1 if failed else 0)
@@ -179,14 +181,12 @@ func _shot(name: String, measure: bool) -> void:
 	f.close()
 
 
-## blend: 10.5 s, Lust living (her gesture from about 1.5 s), a swipe left to Envy at 4.5 s, a swipe right back at 6.0 s,
+## 10.5 s: Lust living (her gesture from about 1.5 s), a swipe left to Envy at 4.5 s, a swipe right back at 6.0 s,
 ## a tap on her window (the rules) at 7.0 s, Close at 8.5 s, the back arrow to Greed (taken) at 9.3 s.
-## step: 4 s of Lust on the A10 tier, her gesture from 0.5 s.
-func _clip(tier: String) -> void:
-	SinLive.tier = tier   # before the window is made: its material follows the tier
+func _clip() -> void:
 	var lp = SinLive.of("lust")
 	var g0: float = lp.starts[0] / lp.fps
-	var dir := "%s/clip_%s" % [OUT, tier]
+	var dir := OUT + "/clip_lust"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	for fl in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + "/" + fl))
@@ -198,31 +198,30 @@ func _clip(tier: String) -> void:
 	finger.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	finger.visible = false
 	layer.add_child(finger)
-	var secs := 10.5 if tier == "blend" else 4.0
+	var secs := 10.5
 	for i in 600:   # Lust in view: her frames in (loaded on a thread), then her clock set
 		await process_frame
 		if lp.ready():
 			break
-	lp.t = g0 - (1.5 if tier == "blend" else 0.5)
+	lp.t = g0 - 1.5
 	var clip_r: Rect2 = h.pick_strip.get_parent().get_global_rect()
 	var mid: Vector2 = clip_r.get_center() + Vector2(0, -clip_r.size.y * 0.1)
 	var w: float = clip_r.size.x
 	var plan := []   # [frame, what, at]
-	if tier == "blend":
-		for sw in [[4.5, -1], [6.0, 1]]:
-			var from: Vector2 = mid + Vector2(-sw[1] * w * 0.28, 0)
-			var to: Vector2 = from + Vector2(sw[1] * w * 0.56, 0)
-			var f0 := int(sw[0] * 60.0)
-			plan.append([f0, "down", from])
-			for k in 12:   # 12 frames of drag (0.2 s), eased out
-				plan.append([f0 + 1 + k, "move", from.lerp(to, 1.0 - pow(1.0 - (k + 1) / 12.0, 2.0))])
-			plan.append([f0 + 13, "up", to])
-		plan.append([int(7.0 * 60.0), "down", mid])
-		plan.append([int(7.0 * 60.0) + 8, "up", mid])
-		plan.append([int(8.5 * 60.0), "down", "pick_rules_close"])
-		plan.append([int(8.5 * 60.0) + 8, "up", "pick_rules_close"])
-		plan.append([int(9.3 * 60.0), "down", "pick_prev"])
-		plan.append([int(9.3 * 60.0) + 8, "up", "pick_prev"])
+	for sw in [[4.5, -1], [6.0, 1]]:
+		var from: Vector2 = mid + Vector2(-sw[1] * w * 0.28, 0)
+		var to: Vector2 = from + Vector2(sw[1] * w * 0.56, 0)
+		var f0 := int(sw[0] * 60.0)
+		plan.append([f0, "down", from])
+		for k in 12:   # 12 frames of drag (0.2 s), eased out
+			plan.append([f0 + 1 + k, "move", from.lerp(to, 1.0 - pow(1.0 - (k + 1) / 12.0, 2.0))])
+		plan.append([f0 + 13, "up", to])
+	plan.append([int(7.0 * 60.0), "down", mid])
+	plan.append([int(7.0 * 60.0) + 8, "up", mid])
+	plan.append([int(8.5 * 60.0), "down", "pick_rules_close"])
+	plan.append([int(8.5 * 60.0) + 8, "up", "pick_rules_close"])
+	plan.append([int(9.3 * 60.0), "down", "pick_prev"])
+	plan.append([int(9.3 * 60.0) + 8, "up", "pick_prev"])
 	var log := PackedStringArray(["frame\tseconds\tin view\tthe frame\tthe next\tmix\ttouch"])
 	var frames := int(secs * 60.0)
 	for i in frames:
@@ -239,19 +238,18 @@ func _clip(tier: String) -> void:
 		vp.get_texture().get_image().save_jpg(ProjectSettings.globalize_path("%s/%04d.jpg" % [dir, i + 1]), 0.92)
 		var fr: Array = SinLive.of(h.pick_sel).now()
 		log.append("%d\t%.3f\t%s\t%s\t%s\t%.3f\t%s" % [i + 1, (i + 1) / 60.0, h.pick_sel, fr[0].resource_path.get_file(), fr[1].resource_path.get_file(), fr[2], did])
-	var f := FileAccess.open(ProjectSettings.globalize_path("%s/clip_%s.txt" % [OUT, tier]), FileAccess.WRITE)
-	f.store_string("tier %s (SinLive.blend() %s), %d frames at 60 fps, Lust's first gesture at %.2f s\n" % [tier, str(SinLive.blend()), frames, g0] + "\n".join(log) + "\n")
+	var f := FileAccess.open(ProjectSettings.globalize_path(OUT + "/clip_lust.txt"), FileAccess.WRITE)
+	f.store_string("%d frames at 60 fps, Lust's first gesture at %.2f s\n" % [frames, g0] + "\n".join(log) + "\n")
 	f.close()
-	print("clip ", tier, ": ", frames, " frames; ends on ", h.pick_sel, " (blend ", SinLive.blend(), ")")
-	if tier == "blend" and h.pick_sel != "greed":
+	print("clip lust: ", frames, " frames; ends on ", h.pick_sel)
+	if h.pick_sel != "greed":
 		_fail("the clip did not end on Greed (on %s)" % h.pick_sel)
 
 
-## Wrath on the Sin pick: 5 s with him in view, his first roar from 1.5 s, on the given tier.
-func _clip_wrath(tier: String) -> void:
-	SinLive.tier = tier
+## Wrath on the Sin pick: 5 s with him in view, his first roar from 1.5 s.
+func _clip_wrath() -> void:
 	var lp = SinLive.of("wrath")
-	var dir := "%s/clip_wrath_%s" % [OUT, tier]
+	var dir := OUT + "/clip_wrath"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	for fl in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + "/" + fl))
@@ -270,13 +268,11 @@ func _clip_wrath(tier: String) -> void:
 		await RenderingServer.frame_post_draw
 		vp.get_texture().get_image().save_jpg(ProjectSettings.globalize_path("%s/%04d.jpg" % [dir, i + 1]), 0.92)
 		log.append("%d	%.3f	%.4f	%s" % [i + 1, (i + 1) / 60.0, lp.t, lp.name_at(int(floor(lp.t * lp.fps)))])
-	var f := FileAccess.open(ProjectSettings.globalize_path("%s/clip_wrath_%s.txt" % [OUT, tier]), FileAccess.WRITE)
-	f.store_string("tier %s, 300 frames at 60 fps
-" % tier + "
-".join(log) + "
+	var f := FileAccess.open(ProjectSettings.globalize_path(OUT + "/clip_wrath.txt"), FileAccess.WRITE)
+	f.store_string("300 frames at 60 fps\n" + "\n".join(log) + "
 ")
 	f.close()
-	print("clip wrath ", tier, ": 300 frames")
+	print("clip wrath: 300 frames")
 
 
 func _touch(at: Vector2, down: bool) -> void:

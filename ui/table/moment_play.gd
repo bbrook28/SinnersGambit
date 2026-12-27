@@ -265,7 +265,6 @@ func _awaken_start() -> void:
 			var pose := Rect2(home.position.lerp(big.position, out), home.size.lerp(big.size, out))
 			big_win.position = pose.position * pt_k
 			big_win.size = pose.size * pt_k
-			big_win._sync_puppet(big_win.puppet != null)   # its moving picture keeps to its frame on this very frame
 			big_win.visible = not at_home
 			if own != null and is_instance_valid(own):
 				own.visible = at_home

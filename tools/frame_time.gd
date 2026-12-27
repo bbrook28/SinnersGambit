@@ -5,10 +5,9 @@
 ## included) and the view's measured render time (CPU and GPU). Prints the mean, the 95th percentile and the worst of
 ## each, and how many frames took longer than 16.7 ms, over every frame from the first tap of a round
 ## to 1.6 s after its last.
-##   godot --path . --audio-driver Dummy --script res://tools/frame_time.gd -- [rounds=6] [out=PATH] [tier=step|blend]
+##   godot --path . --audio-driver Dummy --script res://tools/frame_time.gd -- [rounds=6] [out=PATH]
 ## Stage 9: since the active seat's window moves (Gluttony's frames, then Wrath's), each counted frame also reads
-## the texture memory in use and the static memory; the mean and the peak of each are printed. tier= sets the living
-## portraits' tier (SinLive.tier: step as on A10 and older phones, blend as on newer), else the PC's (blend).
+## the texture memory in use and the static memory; the mean and the peak of each are printed.
 ## A PC's numbers, not a phone's: compare one code against another on the same machine, never against a budget.
 extends SceneTree
 
@@ -43,8 +42,6 @@ func _initialize() -> void:
 			rounds = int(a.substr(7))
 		if a.begins_with("out="):
 			out = a.substr(4)
-		if a.begins_with("tier="):
-			TableScreen.SinLive.tier = a.substr(5)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	TableScreen.fake_device = "iphone"
@@ -76,7 +73,6 @@ func _initialize() -> void:
 		for x in mv:
 			mm += x
 		lines.append("%-10s mean %.1f MB  peak %.1f MB" % [["texture", "static"][k], mm / maxf(1.0, mv.size()), mv.max() if not mv.is_empty() else 0.0])
-	lines.append("tier: %s" % TableScreen.SinLive.tier)
 	for l in lines:
 		print("frame_time: ", l)
 	if out != "":

@@ -185,8 +185,7 @@ class _Arch extends Control:
 		return pts
 	## A Sin's living portrait (ui/sin_live.gd), on the Sin pick only: live_sin's frames drawn in place of tex, moving
 	## while it is the Sin in view (SinLive.focused) unless live_hold (still, headless, Reduce Motion), else its idle
-	## frame 0. Its still (tex) if the Sin's frames are missing. The frame due now alone (Stage 11a: no blend). A puppet Sin (Wrath from Stage 2 to 2026-12-26; none now) draws its puppet node (ui/sin_puppet.gd) while it moves, behind this
-	## window's own drawing (the edge); else its still. The node is made when its layers are in and freed when it stops.
+	## frame 0. Its still (tex) if the Sin's frames are missing. The frame due now alone (Stage 11a: no blend).
 	var live_sin := ""
 	var live := false:
 		set(v):
@@ -194,12 +193,10 @@ class _Arch extends Control:
 			set_process(v)
 	var live_hold := true
 	var hold_tex := false   # the table (Stage 9): held, it draws its still (tex), not the frames' rest frame
-	var puppet: Node2D
 	## Stage 10a (Ben, after 0.34.0: "portraits have a bit of fuzz when they animate"): a window is drawn smaller than its
 	## art (at 4 players on an iPhone about 255 px from a 640 x 820 frame), and without mipmaps each new frame aliased in
 	## its own way, so the picture crawled as it moved. The frames and the stills are imported with mipmaps and drawn with
-	## them; the puppet's layers (children, filter inherited) and the blend shader's next frame (filter_linear_mipmap)
-	## too. tests/table_stage9_11_test.gd's test_stage10a fails if a frame, a still or this filter loses them.
+	## them. tests/table_stage9_11_test.gd's test_stage10a fails if a frame, a still or this filter loses them.
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	func _process(d: float) -> void:
@@ -207,29 +204,10 @@ class _Arch extends Control:
 		if moving:
 			SinLive.advance(d)
 			queue_redraw()
-		_sync_puppet(moving)
-	func _sync_puppet(moving: bool) -> void:
-		var lp = SinLive.of(live_sin) if live and live_sin != "" else null
-		var show: bool = moving and lp != null and lp.puppet and not lp.broken and lp.ready()
-		if show and puppet == null:
-			puppet = lp.make_puppet()
-			if puppet != null:
-				puppet.show_behind_parent = true
-				add_child(puppet)
-			queue_redraw()
-		elif not show and puppet != null:
-			puppet.queue_free()
-			puppet = null
-			queue_redraw()
-		if puppet != null:
-			puppet.scale = size / Vector2(lp.spec.size[0], lp.spec.size[1])
-			puppet.pose(lp.puppet_t())
 	func _draw() -> void:
 		if not outline_only:
 			var lp = SinLive.of(live_sin) if live and live_sin != "" else null
-			if lp != null and not lp.broken and lp.puppet and puppet != null:
-				pass   # the puppet node draws the picture
-			elif lp != null and not lp.broken and not (hold_tex and live_hold and tex != null):
+			if lp != null and not lp.broken and not (hold_tex and live_hold and tex != null):
 				var f: Array = lp.now() if not live_hold and SinLive.focused == live_sin else lp.still()
 				draw_texture_rect(f[0], Rect2(Vector2.ZERO, size), false)
 			elif tex != null:

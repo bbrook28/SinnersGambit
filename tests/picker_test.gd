@@ -350,37 +350,23 @@ func test_power_lines() -> void:
 	check("a tuning change shows in the lines at once (%s)" % "; ".join(moved), moved.is_empty())
 
 
-## The living portraits (ui/sin_live.gd, 0.33.0): the tier by device (stepped frames on A10 and older, the shader blend on
-## newer phones and off iOS); for each of the seven, its play list and every frame it names load, the timeline plays the
+## The living portraits (ui/sin_live.gd, 0.33.0): for each of the seven, its play list and every frame it names load, the timeline plays the
 ## idle in its order and the gesture exactly as listed (none for Greed: his idle loops forever), no frame shows twice
 ## running in the idle or where a gesture starts, ends or the timeline repeats, and held it shows idle frame 0; every page
 ## of the Sin pick is live for its Sin; focus loads only the Sin in view (on a thread) and lets the others go; a Sin with
 ## no frames falls back to its still.
 func test_live() -> void:
-	var want := {"iPhone8,1": false, "iPhone9,3": false, "iPhone9,4": false, "iPhone10,1": true, "iPhone17,3": true,
-		"iPad6,11": false, "iPad7,6": false, "iPad8,1": true, "iPod9,1": false, "arm64": true}
-	var wrong := []
-	for m in want:
-		if SinLive.blend_for("iOS", m) != want[m]:
-			wrong.append(m)
-	if not SinLive.blend_for("Android", "Pixel 3") or not SinLive.blend_for("Windows", ""):
-		wrong.append("off iOS")
-	check("the portraits’ tier by device: step on A10 and older, blend on newer and off iOS (%s)" % ", ".join(wrong), wrong.is_empty())
 	var files := {"pride": 30, "gluttony": 30, "sloth": 48, "envy": 48, "lust": 51, "greed": 24, "wrath": 47}   # Wrath since 2026-12-26 (24 breathing, 23 roar); Lust has her old frames again since Stage 11a (24 idle, 27 gesture)
 	for sin in Config.SINS:
 		var p = SinLive.of(sin)
 		p.load_now()
 		var bad := []
 		# Stage 11a (Ben, after 0.35.0: "The sin animations are still blurry during movement"): the frame due now alone on
-		# every tier, never two frames mixed
-		var was_tier: String = SinLive.tier
-		for tr in ["blend", "step"]:
-			SinLive.tier = tr
-			p.t = (p.starts[0] if not p.starts.is_empty() else 0) / p.fps + 0.5 / p.fps   # half way between two frames
-			var f: Array = p.now()
-			if f[2] != 0.0 or f[0] != p.tex_at(int(floor(p.t * p.fps))):
-				bad.append("the %s tier mixes frames (%.2f)" % [tr, f[2]])
-		SinLive.tier = was_tier
+		# every phone, never two frames mixed
+		p.t = (p.starts[0] if not p.starts.is_empty() else 0) / p.fps + 0.5 / p.fps   # half way between two frames
+		var f: Array = p.now()
+		if f[2] != 0.0 or f[0] != p.tex_at(int(floor(p.t * p.fps))):
+			bad.append("two frames mixed (%.2f)" % f[2])
 		p.t = 0.0
 		if p.broken or not p.ready() or p.frames.size() != files[sin]:
 			bad.append("%d of %d frames loaded" % [p.frames.size(), files[sin]])
@@ -446,15 +432,16 @@ func test_live() -> void:
 
 
 ## Wrath's window since 2026-12-26 (Ben, #117: "Build all four (Recommended)"): drawn pictures like the other six Sins', in
-## place of the puppet of Stage 2 (ui/sin_puppet.gd, kept but without a Sin that uses it). His still (wrath_window.png,
+## place of the parts moved in code of Stage 2 (removed 2026-12-26, Ben: "Approved, remove it (Recommended)"). His still (wrath_window.png,
 ## what the table and the pass page draw) is his first breathing picture to the pixel, or his window would change its look
 ## when his turn starts; the roar follows breathing's last picture, and breathing goes on from that one, as in the clip Ben
 ## approved; on the Sin pick his window moves only while he is in view, and lets his pictures go after.
 func test_wrath() -> void:
 	var w = SinLive.of("wrath")
 	w.load_now()
-	check("Wrath plays pictures, not parts: %d of them, 8 a second" % w.frames.size(), not w.puppet and not w.broken and w.ready() and w.frames.size() == 47 and w.fps == 8.0)
-	if w.puppet or w.broken:
+	check("no Sin is moved in parts any more: that code is gone", not "puppet" in w and not ResourceLoader.exists("res://ui/sin_puppet.gd"))
+	check("Wrath plays pictures: %d of them, 8 a second" % w.frames.size(), not w.broken and w.ready() and w.frames.size() == 47 and w.fps == 8.0)
+	if w.broken:
 		return
 	var a := Image.load_from_file("res://assets/art/runtime/sins/wrath_window.png")
 	var b := Image.load_from_file(SinLive.ROOT + "wrath/" + w.idle[0])
@@ -478,7 +465,7 @@ func test_wrath() -> void:
 	w.t += 1.0 / w.fps
 	await frames(2)
 	var n1: String = w.name_at(int(floor(w.t * w.fps)))
-	check("Wrath in view: his window is live and his pictures change (%s to %s), no parts" % [n0, n1], art.live and not art.live_hold and w.ready() and n0 != n1 and art.puppet == null and w.now()[0] == w.frames[n1])
+	check("Wrath in view: his window is live and his pictures change (%s to %s)" % [n0, n1], art.live and not art.live_hold and w.ready() and n0 != n1 and w.now()[0] == w.frames[n1])
 	h._on_pick("greed")
 	await frames()
 	check("on to Greed: Wrath’s pictures let go", SinLive.focused == "greed" and w.frames.is_empty())

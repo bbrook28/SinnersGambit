@@ -29,8 +29,7 @@ const Room = preload("res://ui/room.gd")
 const MatchSave = preload("res://ui/match_save.gd")
 
 ## Width scale over height scale may differ from 1 by this much before a picture counts as stretched: 1%, about 3 px
-## across a full-width picture on a 1080 px wide screen; the Sin puppets' breathing (sin_puppet.gd breath_scale 0.008)
-## is under it, and still (TableScreen.still) holds it at 0 anyway.
+## across a full-width picture on a 1080 px wide screen.
 const STRETCH_TOL := 0.01
 ## The places in ui/ (the unused dice screen apart) that paint a picture from code, by count: the stretch rule measures
 ## each one by its class (_Arch, _Held, the dice, Kit.Shine, Kit.Piece). A new one is not measured until it is added
@@ -451,7 +450,7 @@ func _pick_art() -> Control:
 
 ## Every picture drawn on the screen now whose width and height are scaled by different amounts. Measured: picture
 ## nodes (TextureRect, TextureButton) by their stretch mode, size and global scale (a room view is measured against its
-## viewport's size); puppet layers (Sprite2D) by their global scale; the code that paints a picture into a box (the Sin
+## viewport's size); a Sprite2D by its global scale; the code that paints a picture into a box (the Sin
 ## window, the held Master, the dice) by the box against the picture. Sliced art (the kit's frames and pills, the
 ## shine) is stretched along its middle by design: only its ends are measured, which keep their shape unless the box is
 ## narrower than both ends. Gradients are not pictures.
@@ -468,7 +467,7 @@ func stretch_problems() -> Array:
 		elif c is Sprite2D:
 			_measure(out, c, c.texture, Vector2.ONE, c.get_global_transform().get_scale(), false)
 		elif c is Pieces._Arch:
-			if not c.outline_only and c.puppet == null:   # a moving puppet is measured by its Sprite2D layers
+			if not c.outline_only:
 				_measure(out, c, _arch_tex(c), c.size, c.get_global_transform().get_scale(), true)
 		elif c is Pieces._Held:
 			_measure(out, c, c.tex, c.size, c.get_global_transform().get_scale(), true)
@@ -508,7 +507,7 @@ func soft_look(at: String) -> void:
 		elif c is Sprite2D:
 			_soft(c, c.texture, c.get_rect().size, u, at)
 		elif c is Pieces._Arch:
-			if not c.outline_only and c.puppet == null:
+			if not c.outline_only:
 				_soft(c, _arch_tex(c), c.size, u, at)
 		elif c is Pieces._Held:
 			_soft(c, c.tex, c.size, u, at)
@@ -656,7 +655,7 @@ func _shown(c: Node) -> bool:
 ## The picture a Sin window draws now (pieces.gd _Arch._draw): its live frame on the Sin pick, else its still.
 func _arch_tex(c) -> Texture2D:
 	var lp = SinLive.of(c.live_sin) if c.live and c.live_sin != "" else null
-	if lp != null and not lp.broken and not lp.puppet and not (c.hold_tex and c.live_hold and c.tex != null):
+	if lp != null and not lp.broken and not (c.hold_tex and c.live_hold and c.tex != null):
 		var f: Array = lp.still()
 		if not f.is_empty() and f[0] is Texture2D:
 			return f[0]
