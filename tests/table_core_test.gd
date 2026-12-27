@@ -348,6 +348,7 @@ func test_first_turn() -> void:
 func test_purgatory() -> void:
 	# P1 into Purgatory; P2-P4 score; P1 no low die: stays; P2-P4; P1 one low: out (0.26.0: one low die frees you)
 	await screen([1, 2, 3,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  3, 4, 5])
+	h.s.cfg["last_die_every"] = 0   # the dice are scripted at 3 a player (tests/last_die_test.gd plays the last-place die)
 	tap("ready")
 	tap("roll")
 	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and h.text.get_theme_color("font_color") == Kit.ink("plate") and h.title.text == "You fell into Purgatory. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out."
@@ -710,12 +711,12 @@ func test_abilities() -> void:
 	tap("pass")
 	tap("ready")
 	check("Pride shows Armed under its window to the others (%s)" % seat_text(0), seat_text(0).to_lower().contains("armed"))
-	check("Slow Drip is always on: its row says so and cannot be tapped", not can_tap("drip") and words("drip") == "Slow Drip · Always on: +40 under 150")
+	check("Slow Drip is always on: its row says so and cannot be tapped", not can_tap("drip") and words("drip") == "Slow Drip · Always on: +40 under 180")
 	tap("roll")
 	tap("aura")
 	check("armed against an armed Pride: the badge counts the 20 Superiority takes (%s)" % words("target0"), words("target0") == "You −40, P1\u00a0slowed")
 	tap("target0")
-	check("the attacker loses 20, and the line says so", h.event.contains("Lethargic Aura on Player 1") and h.event.contains("Superiority: Player 2 lost 20") and h.panels[1].points.text == str(400 + 120 + 40 - 30 + 10 - 20))   # 120 is under 150: Slow Drip +40 (Stage 11d1d)
+	check("the attacker loses 20, and the line says so", h.event.contains("Lethargic Aura on Player 1") and h.event.contains("Superiority: Player 2 lost 20") and h.panels[1].points.text == str(400 + 120 + 40 - 30 + 10 - 20))   # 120 is under 180: Slow Drip +40
 	check("the strip under the target says what the Aura did (%s)" % seat_text(0), seat_text(0).contains("Slowed") and h.s.seats[0].lethargic)
 	# Stage 11h part 3 (Ben's card "Name it (Rec.)"): the result line names Aura's own gain, as the card says ("You gain 10")
 	# Stage 12h (Ben's card after 12g): no "It cost 30." here, so the hint keeps to two lines in its strip
@@ -962,6 +963,7 @@ func test_log() -> void:
 
 	# staying in Purgatory, and out of it
 	await screen([1, 2, 3,  4, 4, 4,  4, 4, 4,  4, 4, 4,  4, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  3, 3, 5])
+	h.s.cfg["last_die_every"] = 0   # the dice are scripted at 3 a player (tests/last_die_test.gd plays the last-place die)
 	turns(5)
 	check("a roll that stays in Purgatory is logged", h.log.lines()[-1] == "R2 Player 1 (Wrath): rolled 4, 6, 6, scored 0, stays in Purgatory [+0, total 0]")
 	turns(3)

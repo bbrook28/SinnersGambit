@@ -907,6 +907,8 @@ func _on_pass() -> void:
 				var w: int = s.winner
 				log.add(s.round_number, who(w), "wins at the end of round %d with %d points" % [s.round_number, s.seats[w].points], 0, s.seats[w].points)
 			_keep_log()
+		elif s.given_to >= 0:
+			_tell_last_die(s.given_to)
 	if practice != null and view == "handover":
 		_on_ready()   # Stage 10e: the practice has no pass page: the next turn opens at once
 		return
@@ -921,6 +923,17 @@ func _on_pass() -> void:
 		save_clear()
 	else:
 		save_now()   # after each turn (Ben's card, 2026-12-08)
+
+
+## The last-place die (Rules.last_place_die) as its round begins: "+1 die" on the player's window and the hint line, until
+## the next action, a line on their next pass page, and the match log.
+func _tell_last_die(i: int) -> void:
+	hit_by = -1   # no player's doing, so it shows on their own turn too
+	flash[i] = "+1 die"
+	if not (s.seats[s.turn].purgatory and not s.seats[s.turn].cpu):   # a person in Purgatory is told how to get out instead
+		flash_line = "The Master has gifted you a die." if i == lone_human() else "The Master has gifted %s a die." % seat_name(i)
+	_news(i, {"by": -1, "you": "The Master has gifted you", "they": "The Master has gifted them", "tag_you": "The Master has gifted you", "change": "+1 die"})
+	log.add(s.round_number, who(i), "the Master has gifted them a die", 0, s.seats[i].points)
 
 
 func _on_back() -> void:

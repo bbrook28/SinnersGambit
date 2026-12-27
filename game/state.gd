@@ -32,6 +32,8 @@ var rng                    # anything with randi_range(a, b)
 var seats: Array = []      # Seat, in turn order
 var supply := 0            # dice no one holds
 var gone := 0              # dice that left the game (Feast, since Stage 11d1)
+var given := 0             # dice given to the player with the fewest points, from outside the pot (Rules.last_place_die)
+var given_to := -1         # the seat that got one as this turn began, or -1
 var turn := 0              # the seat whose turn it is
 var round_number := 1      # goes up each time the turn comes back to seat 0
 var turn_count := 0        # turns passed so far

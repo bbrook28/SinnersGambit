@@ -18,7 +18,7 @@ var h
 
 ## The fields a save holds (game/state.gd's State and Seat variables, but cfg and rng), written out so dropping one from
 ## the save fails test_round_trip. A new field goes here as well as in game/state.gd.
-const SAVED_MATCH := ["seats", "supply", "gone", "turn", "round_number", "turn_count", "phase", "winner", "draw", "loans",
+const SAVED_MATCH := ["seats", "supply", "gone", "given", "given_to", "turn", "round_number", "turn_count", "phase", "winner", "draw", "loans",
 	"t1_log", "cpu_hits"]
 const SAVED_SEAT := ["sin", "cpu", "points", "dice", "held", "bought", "purgatory", "last_roll", "last_score", "last_mult",
 	"used_t1", "used_t2", "used", "spark_used", "hubris", "glance", "armed", "lethargic", "last_target", "last_grasp",

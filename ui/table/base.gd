@@ -88,7 +88,7 @@ const HOWTO := [
 	"Roll dice for points. When a player reaches 1000, that round is the last, and the highest score of 1000 or more wins. A tie is a draw.",
 	"On your turn, roll all your dice once. A 4,\u00a05\u00a0or\u00a06 scores 40,\u00a050\u00a0or\u00a060. A 1,\u00a02\u00a0or\u00a03 scores nothing.",
 	"If 70% or more of your dice show 1,\u00a02\u00a0or\u00a03, you fall into Purgatory. You score nothing and your turn ends. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out.",
-	"After you roll, you can buy one die a turn for 50 points, but not\u00a0on\u00a0a\u00a0turn\u00a0you\u00a0Feast. DICE LEFT shows how many are left to\u00a0buy.",
+	"After you roll, you can buy one die a turn for 50 points, unless\u00a0you\u00a0Feast. From round\u00a03, the Master gifts last place a\u00a0die every other\u00a0round.",
 	"Each Sin has two abilities. Tap a Sin’s window to read them. Both open in round 2.",
 	"Use one ability a turn, before or after you roll.",
 	"Talk and make deals. Promises are not\u00a0binding.",

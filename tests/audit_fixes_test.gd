@@ -260,7 +260,7 @@ func test_dice_left() -> void:
 		var w: float = first.get_theme_font("font").get_string_size(first.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / h.pt_k
 		check("%s: the spare dice are labeled DICE LEFT, 7 pt or more inside their column (%s, %.1f of %.1f pt)" % [dev, first.text, w, h.lay.t_pot.size.x],
 			first.text == "DICE LEFT" and w + 14.0 <= h.lay.t_pot.size.x and absf(h.lay.t_pot.size.x - h.lay.t_total.size.x) < 0.01)
-	check("How to play says DICE LEFT, not POT (%s)" % h.HOWTO[3], h.HOWTO[3].contains("DICE LEFT") and not h.HOWTO[3].to_lower().contains(" pot"))
+	check("How to play never says pot (Ben's card \"Without DICE LEFT (Recommended)\", 2026-12-26, took the label out of card 4)", not " ".join(h.HOWTO).to_lower().contains(" pot"))
 	await table_at("iphone", 0, [6, 5, 4], ["gluttony", "lust", "wrath", "pride"], func(): h.s.supply = 0)
 	tap("roll")
 	check("with none left, Buy a die says so (%s)" % h.btn.buy.get_meta("words"), h.btn.buy.get_meta("words") == "Buy a die · No dice left")

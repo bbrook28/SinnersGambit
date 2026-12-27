@@ -461,7 +461,7 @@ func _play(seed_value: int) -> Dictionary:
 			break
 		if uses.n > 1:
 			problems.append("turn %d: %d abilities by the turn player" % [turns, uses.n])
-		var dice: int = s.supply + s.gone
+		var dice: int = s.supply + s.gone - s.given   # less the last-place dice, which come from outside the match's own
 		for q in s.seats:
 			dice += q.dice
 			if q.points < 0:

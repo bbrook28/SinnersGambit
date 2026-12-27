@@ -28,7 +28,7 @@ const INFO := {
 		"t1": {"key": "feast", "name": "Feast", "text": "Your lowest 4,\u00a05\u00a0or\u00a06 leaves the game and you gain 70 points. You can’t buy a die that turn, and you can’t Feast two turns in a row."},
 		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 points from a player, plus a fifth of their lead over you, rounded to the nearest 10. You can steal 50 at most. You can’t pick the same player twice in a row. " + FREE_LINE}},
 	"sloth": {
-		"t1": {"key": "drip", "name": "Slow Drip", "text": "When your roll scores under 150, you gain 40 more points. This doesn’t work in Purgatory."},
+		"t1": {"key": "drip", "name": "Slow Drip", "text": "When your roll scores under 180, you gain 40 more points. This doesn’t work in Purgatory."},
 		"t2": {"key": "aura", "name": "Lethargic Aura", "text": "On their next turn, a player rolls one of their dice twice and keeps the lower result. You gain 10 points. " + FREE_LINE}},
 }
 

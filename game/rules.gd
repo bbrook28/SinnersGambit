@@ -203,9 +203,10 @@ static func deal_from(rng, sins: Array, n: int) -> Array:
 	return deck.slice(0, n)
 
 
-## Every die the match started with: the seats' dice, the supply, and the dice that left the game (s.gone).
+## Every die the match started with: the seats' dice, the supply, and the dice that left the game (s.gone), without the
+## ones given to the player with the fewest points (s.given).
 static func total_dice(s) -> int:
-	var n: int = s.supply + s.gone
+	var n: int = s.supply + s.gone - s.given
 	for p in s.seats:
 		n += p.dice
 	return n
@@ -340,7 +341,7 @@ static func settle(s, extra := {}) -> Dictionary:
 				add_points(s, s.turn, -int(s.cfg.hubris_fail_loss))
 	p.last_score = scored
 	add_points(s, s.turn, scored)
-	# Slow Drip: a free Sloth who scores under drip_under (150) gains drip_gain (40) more.
+	# Slow Drip: a free Sloth who scores under drip_under (180) gains drip_gain (40) more.
 	var drip := false
 	if p.sin == "sloth" and awake(s) and not p.purgatory and scored < int(s.cfg.drip_under):
 		drip = true
@@ -523,8 +524,10 @@ static func pass_turn(s) -> bool:
 			return true
 	s.turn = (s.turn + 1) % s.seats.size()
 	s.turn_count += 1
+	s.given_to = -1
 	if s.turn == 0:
 		s.round_number += 1
+		last_place_die(s)
 		s.cpu_hits = []   # the CPUs' attack cap is per round (Stage 13b)
 	s.phase = FATE
 	# A new round begins for this player.
@@ -538,6 +541,23 @@ static func pass_turn(s) -> bool:
 	p.hubris = false
 	p.glance = 0
 	return true
+
+
+## The last-place die (cfg.last_die_round, last_die_every): as such a round begins the player with the fewest points gets
+## one new die to keep, from outside the pot, in Purgatory or not; of tied players the one in the later seat (Ben's card
+## "The later player (Recommended)"). They roll it from their next turn. s.given_to says who got it.
+static func last_place_die(s) -> void:
+	var every: int = int(s.cfg.last_die_every)
+	var first: int = int(s.cfg.last_die_round)
+	if every <= 0 or s.round_number < first or (s.round_number - first) % every != 0:
+		return
+	var low := 0
+	for i in s.seats.size():
+		if s.seats[i].points <= s.seats[low].points:
+			low = i
+	s.seats[low].dice += 1
+	s.given += 1
+	s.given_to = low
 
 
 ## Change a seat's points; they never go below 0. Returns the change that happened.

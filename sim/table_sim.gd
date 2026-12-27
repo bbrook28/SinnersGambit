@@ -10,7 +10,7 @@
 ## steals 20 plus a fifth of the lead, at most 50; Tribute (Greed), a fifth rounded down to 10 since Stage 11d1c, is paid
 ## by the rules (r.tribute on a use or a settled roll, r.roll_tribute on a Whisper's settled roll); Charm (Lust) borrows a
 ## die for her next turn; a Whisper swap on a roll that would fall costs 50 (paid by the rules); Green-Eyed Glance copies
-## one pip less; at 2 players Spark of Rage only on Wrath's own turn; Slow Drip on a roll under 150 (Stage 11d1d). Before
+## one pip less; at 2 players Spark of Rage only on Wrath's own turn; Slow Drip on a roll under 180 (150 before the last-place die, #122). Before
 ## Stage 11d1 these were o11= options here.
 ##
 ## The bots, the same for every Sin. Since Stage 13a the full and lean bots' decisions are game/cpu.gd's (the CPU

@@ -103,6 +103,7 @@ func practice_table(st) -> void:
 	player_names = ["", "", "", ""]
 	new_match([], false)   # the screen's own state for a new match
 	s = st
+	s.cfg["last_die_every"] = 0   # its dice are scripted: no last-place die, in a new practice, one come back and after the jump
 	if s.rng == null:
 		s.rng = rng
 	log = MatchLog.new()

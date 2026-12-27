@@ -504,7 +504,7 @@ func test_group_d_strings() -> void:
 				bad.append("D2 %s %s" % [sn, t])
 	# D4 and D5: "roll at least one 1, 2 or 3", number groups kept with no-break spaces
 	var how: String = "\n".join(TableScreen.HOWTO.map(func(x): return str(x)))
-	for want in ["roll at least one 1,\u00a02\u00a0or\u00a03 to get out", "4,\u00a05\u00a0or\u00a06", "not\u00a0on\u00a0a\u00a0turn\u00a0you\u00a0Feast", "Use one ability a turn"]:
+	for want in ["roll at least one 1,\u00a02\u00a0or\u00a03 to get out", "4,\u00a05\u00a0or\u00a06", "unless\u00a0you\u00a0Feast", "Use one ability a turn"]:
 		if not how.contains(want):
 			bad.append("D4/5/19 How to play lacks ‘%s’" % want.replace("\u00a0", "~"))
 	# D8 Bite's verb, D9 Pride's rule
