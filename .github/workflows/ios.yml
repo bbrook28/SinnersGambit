@@ -139,6 +139,10 @@ jobs:
           ~/godot/Godot.app/Contents/MacOS/Godot --headless --export-release "iOS" build/ios/SinnersGambit.ipa
           test -d build/ios/SinnersGambit.xcodeproj
 
+      - name: Two launch pictures (upright and sideways)
+        # Godot exports one; tools/ios_launch.sh puts in the second and stops the build if Godot's launch screen changed.
+        run: bash tools/ios_launch.sh put build/ios/SinnersGambit
+
       - name: Write App Store Connect key
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -177,6 +181,9 @@ jobs:
               echo "$LIST" | grep -Eq "UIInterfaceOrientation$O\$" || { echo "::error::$KEY has no $O"; exit 1; }
             done
           done
+
+      - name: Check both launch pictures are in the built app
+        run: bash tools/ios_launch.sh check "$(ls -d "$RUNNER_TEMP"/SinnersGambit.xcarchive/Products/Applications/*.app)"
 
       - name: Upload to TestFlight
         env:
