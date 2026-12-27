@@ -155,44 +155,51 @@ func test_pieces() -> void:
 	for name in ["pill_danger", "inset_danger"]:
 		var w: Color = cols[name][1]
 		if w.r < 2.0 * w.g or absf(w.g - w.b) > 0.03:
-			off.append("%s’s wood is not red (%s)" % [name, str(w)])
-	var wood: Color = cols["inset_wood"][1]
-	if not (wood.r > wood.g and wood.g - wood.b > 0.03):
-		off.append("inset_wood is not brown (%s)" % str(wood))
-	check("each piece’s picture has its own colors: gold metal, gray pewter, red wood on the danger pieces, brown plain wood (%s)" % "; ".join(off), off.is_empty())
+			off.append("%s’s stone is not red (%s)" % [name, str(w)])
+	var stone: Color = cols["inset_wood"][1]   # #125: black stone in place of the brown wood
+	if stone.get_luminance() > 0.13 or maxf(stone.r, maxf(stone.g, stone.b)) - minf(stone.r, minf(stone.g, stone.b)) > 0.06:
+		off.append("inset_wood is not black stone (%s)" % str(stone))
+	check("each piece’s picture has its own colors: gold metal, gray pewter, red stone on the danger pieces, black stone on the plain one (%s)" % "; ".join(off), off.is_empty())
 
 
 ## Stage 11e: the panel's inner edge as Kit uses it (Kit.panel_reach, Kit.panel_rim: the tip strip keeps its words
-## inside them) is measured again on the picture: its top and bottom rim (the first and last row of wood down the
-## middle) and its corner ornaments' metal (gray, lit) on every row of wood, from either side. A new panel picture
-## that reaches further in fails here; one that reaches much less asks for the numbers to be measured again.
+## inside them) is measured again on the picture: its top and bottom rim (the first and last row of stone down the
+## middle; the metal's shadow lies on the stone's first rows, up to 9 more) and its corner ornaments' metal (lit) on every row of stone, from either side. The stone is where the metal's
+## own picture (panel_pewter_rim, the same panel without its fill) is clear: black stone and the metal's shadow are too
+## alike to tell by color (#125). A new panel picture that reaches further in fails here; one that reaches much less asks
+## for the numbers to be measured again.
 func test_panel_edge() -> void:
 	var img: Image = Kit.tex("panel_pewter").get_image()
 	if img.is_compressed():
 		img.decompress()
+	var rim: Image = Kit.tex("panel_pewter_rim").get_image()
+	if rim.is_compressed():
+		rim.decompress()
 	var w := img.get_width()
 	var hh := img.get_height()
-	var is_wood := func(c: Color) -> bool: return c.r - c.b > 25.0 / 255.0
+	check("the panel's metal alone is the same size as the panel", rim.get_size() == img.get_size())
+	var is_metal := func(x: int, y: int) -> bool: return rim.get_pixel(x, y).a > 0.5
+	var is_stone := func(y: int) -> bool: return img.get_pixel(w / 2, y).a > 0.95 and not is_metal.call(w / 2, y)
 	var top := 0
-	while top < hh and not is_wood.call(img.get_pixel(w / 2, top)):
+	while top < hh and not is_stone.call(top):
 		top += 1
 	var bottom := 0
-	while bottom < hh and not is_wood.call(img.get_pixel(w / 2, hh - 1 - bottom)):
+	while bottom < hh and not is_stone.call(hh - 1 - bottom):
 		bottom += 1
 	var reach := 0
-	for y in range(top, hh - bottom):
+	for y in range(top + 9, hh - bottom - 9):   # the rows clear of the metal's shadow
 		for x in range(250, -1, -1):
-			var l := img.get_pixel(x, y)
-			if maxf(l.r, maxf(l.g, l.b)) - minf(l.r, minf(l.g, l.b)) < 20.0 / 255.0 and (l.r + l.g + l.b) / 3.0 > 45.0 / 255.0:
+			var l := rim.get_pixel(x, y)
+			if is_metal.call(x, y) and maxf(l.r, maxf(l.g, l.b)) - minf(l.r, minf(l.g, l.b)) < 20.0 / 255.0 and (l.r + l.g + l.b) / 3.0 > 45.0 / 255.0:
 				reach = maxi(reach, x + 1)
 				break
 		for x in range(250, -1, -1):
-			var r := img.get_pixel(w - 1 - x, y)
-			if maxf(r.r, maxf(r.g, r.b)) - minf(r.r, minf(r.g, r.b)) < 20.0 / 255.0 and (r.r + r.g + r.b) / 3.0 > 45.0 / 255.0:
+			var r := rim.get_pixel(w - 1 - x, y)
+			if is_metal.call(w - 1 - x, y) and maxf(r.r, maxf(r.g, r.b)) - minf(r.r, minf(r.g, r.b)) < 20.0 / 255.0 and (r.r + r.g + r.b) / 3.0 > 45.0 / 255.0:
 				reach = maxi(reach, x + 1)
 				break
-	check("the panel’s rim: wood from row %d at the top and %d at the bottom, inside Kit.PANEL_RIM (%d)" % [top, bottom, int(Kit.PANEL_RIM)],
-		maxi(top, bottom) <= Kit.PANEL_RIM and maxi(top, bottom) >= Kit.PANEL_RIM - 8.0)
+	check("the panel’s rim: stone from row %d at the top and %d at the bottom, inside Kit.PANEL_RIM (%d)" % [top, bottom, int(Kit.PANEL_RIM)],
+		maxi(top, bottom) <= Kit.PANEL_RIM and maxi(top, bottom) >= Kit.PANEL_RIM - 12.0)
 	check("the panel’s corner ornaments reach %d px in, inside Kit.PANEL_REACH (%d)" % [reach, int(Kit.PANEL_REACH)],
 		reach <= Kit.PANEL_REACH and reach >= Kit.PANEL_REACH - 8.0)
 	# 0.38.0d part 8 (D28): the metal's first light row at the middle column, Kit.PANEL_METAL

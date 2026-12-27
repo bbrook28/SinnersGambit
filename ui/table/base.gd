@@ -11,7 +11,7 @@ const Sins = preload("res://game/sins.gd")
 const MatchLog = preload("res://ui/match_log.gd")
 const Version = preload("res://ui/version.gd")
 
-const CINZEL_FILE := preload("res://assets/fonts/Cinzel-Flag1.ttf")    # titles, names, scores, dice, short button labels (0.38.0e item 10: Cinzel with a flagged "1", tools/cinzel_flag1.py)
+const CINZEL_FILE := preload("res://assets/fonts/Cinzel-Rounded.ttf")    # titles, names, scores, dice, short button labels (#125: the rounded letters Ben picked, drawn over Cinzel, one weight; tools/rounded_font.py)
 const GARAMOND_FILE := preload("res://assets/fonts/EBGaramond.ttf")    # every sentence and hint (OFL, added in 0.28.0)
 const Room = preload("res://ui/room.gd")   # the main menu's picture: the room, drawn in its own viewport
 const Kit = preload("res://ui/kit.gd")     # the painted kit: the one set of pieces every control, strip, plate and card is drawn from
@@ -842,20 +842,26 @@ var token_row: HBoxContainer # the tokens
 var table_node: Control      # the table surface (one node: TableSurface)
 var hint_override := ""      # shown once in the hint, at the next redraw
 
-## Stage 6b (Ben, 2026-12-05, after Stage 6: the baked room was "too busy"; "Candlelight only"). Behind the board:
-## candlelight drawn in code, no pictures. The plain page's dark, a warm pool of light centered on the felt table and
-## spilling a little past its rim, and darker corners. The only motion is a very slow, small swell in the pool's
-## strength (_BoardLight), held while still, headless or with Reduce Motion on.
-const BOARD_POOL_COL := Color(1.0, 0.62, 0.30)   # the candlelight's color
-const BOARD_POOL_PEAK := 0.13      # the pool's light at its middle, added over the page (its brightest swell; 0.13 / 1.08 at rest)
-const BOARD_POOL_REACH := Vector2(1.08, 1.30)   # the pool's ellipse: the table's half size times this
+## Behind the board and the pages: a pool of light on the wall, centered on the felt table (Stage 6b, Ben, 2026-12-05,
+## "Candlelight only") or on the page's subject. The only motion is a very slow, small swell in the pool's strength
+## (_BoardLight), held while still, headless or with Reduce Motion on. Its colors and the curtains: the plum look, below.
+const BOARD_POOL_COL := Color(1.0, 0.62, 0.30)   # the candlelight's color, on what it lights over the table (dice, embers)
+const BOARD_POOL_REACH := Vector2(0.62 / 1.1, 0.62)   # the pool's ellipse: the whole screen times this (#125, as the approved picture; the table's size until then)
 const BOARD_POOL_SWELL := 0.08     # the swell: the pool's strength goes 8% up and down at most
-const BOARD_CORNER_DARK := 0.45    # the corners are this much darker than the page
-## The table (A): a dark oxblood baize, drawn, inside a code-drawn wood rim from the room's table top (mockup 2).
-const FELT_COL := Color(0.17, 0.055, 0.07)
-const WOOD_PIC := "res://assets/art/room/table_top.png"   # the home room's table: the rim's wood (shared with the room, loaded once)
-const WOOD_LIP := 60.0            # the picture's first rows are its far edge's lip: the wood starts under them
-const WOOD_PX_PT := 1152.0 / 393.0   # the room draws the picture across a 393 pt screen: its pixels a point
+## The plum look (#125; Ben, 2026-12-26: "Black stone for normal, plum for final round"; tools/plum_look.py makes the
+## pictures and prints the colors): a plum wall lit in its middle, a red curtain at each side of the screen, and a plum
+## board with a pair of roses in each lower corner.
+const WALL_COL := Color(0.2902, 0.1176, 0.1804)    # the wall at the pool's middle ...
+const WALL_EDGE := Color(0.1725, 0.0706, 0.1216)   # ... and past its reach
+const CURTAIN_PICS := ["res://assets/art/look/curtain_left.png", "res://assets/art/look/curtain_right.png"]
+const CURTAIN_PT := Vector2(46.0 / 3.0, 852.0)     # a curtain's strip on the screen; longer on a taller screen, cut at the foot of a shorter one
+const FELT_COL := Color(0.2255, 0.1054, 0.1666)
+const ROSE_PICS := ["res://assets/art/look/roses_left.png", "res://assets/art/look/roses_right.png"]
+## A pair of roses' width, a share of the board's: the approved pictures' two, on the iPhone's board (its sides 1.245 to
+## 1) and on the folded Duo's (2.326 to 1), and between them by the board's shape.
+const ROSE_SHARE := [[1.245, 0.1931], [2.326, 0.2495]]
+const ROSE_TALL := 0.456           # ... and no taller than this share of the board, as on the folded Duo (a wider board still: a strip of a window)
+const FRAME_GOLD := Color(1.75, 1.12, 0.46)        # the gold the board's pewter frame is lit with
 const RIM_PT := 9.0               # the rim's width on a roomy table (6 on a tight one)
 const RIM_TIGHT_PT := 6.0
 const FRAME_METAL_PX := 41.0      # Stage 12g: panel_pewter's metal rim, pixels of its picture (wood from about x 40, y 42; measured for the 12e mockup)
@@ -933,7 +939,7 @@ const CARD_INSET_PT := 16.0       # a choice card's band from the felt's sides (
 ## Where a text's ink sits in its row, layout points, so the felt's gaps are set between the letters and not between
 ## their line boxes. Measured on screen (tools/header_shots.gd, header_boxes.py): Cinzel Bold's and EB Garamond's own
 ## shapes at these sizes. A new font, or a new size for one of these rows, means measuring them again.
-const SCORE_INK := {56: [8.0, 42.7], 40: [6.4, 30.4]}   # the score (centered in its row, 4 taller than its size): [its digits' top from the row's top, their height]
+const SCORE_INK := {56: [7.2, 41.1], 40: [5.9, 29.3]}   # the score, used only if the font gives no outlines (_number_ink; #125: its figures for the rounded letters) (centered in its row, 4 taller than its size): [its digits' top from the row's top, their height]
 ## The cleaner board (Stage 11d2; Ben's cards after the 11c renders, build/main_screen/handoff_stage_11c.md section 8):
 ## under the big number the player's new total on a small pewter pill, "830 ›" (Garamond 20, bone; "Small pewter pill
 ## (Rec.)"): pewter means tappable, and a tap on the number or the pill opens the ledger card. Before the roll the

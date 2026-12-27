@@ -833,9 +833,36 @@ func _center_ink(l: Label) -> void:
 	var sp: Vector3 = _ink_span(l.get_theme_font("font"), l.text, l.get_theme_font_size("font_size"))
 	if sp.z <= 0.0:
 		return
-	var off: float = sp.z / 2.0 - (sp.x + sp.y) / 2.0   # the advance's middle less the ink's middle
+	var off: float = sp.z / 2.0 - _drawn_mid(l.get_theme_font("font"), l.text, l.get_theme_font_size("font_size"))   # the advance's middle less the ink's middle
+	# #125: Godot draws a centered line whole pixels in, rounded down (label.cpp), and each control at a whole pixel of its
+	# parent (control.cpp, snap_controls_to_pixels, the default): nested as deep as the total is, up to 2 pixels off
+	off += (l.size.x - sp.z) / 2.0 - float(int(l.size.x - sp.z) / 2)
+	var over: Node = l.get_parent()
+	while over is Control:
+		off += over.position.x - roundf(over.position.x)
+		over = over.get_parent()
 	l.position.x += off
 	l.set_meta("ink_off", off)
+
+
+## The middle of a text as it is drawn, pixels from the pen's start: each glyph is drawn as whole pixels, up to a pixel
+## wider than its outline (#125). From the glyphs' own pictures, which have the same clear edge on every side.
+func _drawn_mid(font: Font, txt: String, size_px: int) -> float:
+	var tl := TextLine.new()
+	tl.add_string(txt, font, size_px)
+	var ts := TextServerManager.get_primary_interface()
+	var x0 := INF
+	var x1 := -INF
+	var pen := 0.0
+	for g in ts.shaped_text_get_glyphs(tl.get_rid()):
+		var at := Vector2i(g.font_size, 0)
+		var wide: float = ts.font_get_glyph_size(g.font_rid, at, g.index).x
+		if wide > 0.0:   # not a space
+			var left: float = pen + float(g.offset.x) + ts.font_get_glyph_offset(g.font_rid, at, g.index).x
+			x0 = minf(x0, left)
+			x1 = maxf(x1, left + wide)
+		pen += float(g.advance) * int(g.repeat)
+	return (x0 + x1) / 2.0 if x0 < x1 else pen / 2.0
 
 
 ## A one-line text's ink down its line, pixels: x the ink's top from the line's top (the label draws its baseline the

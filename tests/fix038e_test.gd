@@ -621,7 +621,8 @@ func test_loan_row() -> void:
 ## screen's cinzel and cinzel_bold, which the plates, the win table, the pass page, the score bar and the pops use, and
 ## assets/fonts/cinzel_bold.tres) draws a "1" whose flag reaches at least FLAG_MORE font units (of 1000) further left
 ## than Cinzel's own "1" at the same weight, read from the glyph's outline as the text server draws it (its variation
-## applied). Every other glyph is Cinzel's: "I", "0" and "4" have the same outline as Cinzel's own.
+## applied). Since #125 the game's letters are the rounded ones, every one drawn anew; in cinzel_bold.tres (Cinzel with
+## the flagged "1", which the rounded letters are drawn over) "I", "0" and "4" have the same outline as Cinzel's own.
 const FLAG_MORE := 25.0
 func test_flag_one() -> void:
 	await screen(null, 1, true)
@@ -648,8 +649,9 @@ func test_flag_one() -> void:
 		for p in out["1"][1]:
 			own_x = minf(own_x, p.x)
 		var same := true
-		for ch in ["I", "0", "4"]:
-			same = same and out[ch][0] == out[ch][1]
+		if name == "cinzel_bold.tres":
+			for ch in ["I", "0", "4"]:
+				same = same and out[ch][0] == out[ch][1]
 		check("flagged 1, %s (%s): its tip at x %.0f, Cinzel's own at %.0f (at least %.0f further left), I 0 4 unchanged %s" % [name, str(fv.variation_opentype), game_x, own_x, FLAG_MORE, str(same)],
 			own_x - game_x >= FLAG_MORE and same)
 

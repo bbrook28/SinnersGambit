@@ -11,17 +11,22 @@ assets/art/ui/kit/ (ui/kit.gd draws them):
                      leader's silver) and drawn over inset_wood.png
   panel_pewter.png   the rules panel with its gold turned to pewter: every card
   panel_pewter_rim.png  its metal alone, the wood transparent: the felt's frame, over the felt (Stage 12g)
+Since #125 (Ben, 2026-12-26: "Black stone for normal, plum for final round") every piece's wood is black stone
+(assets/art/look/raw/black_stone.png), the last step here (stone); the metal is as it was. The pieces
+repeat part of their fill (ui/kit.gd, _nine and tiles), so a streak would break or show as a pattern (a mirrored zigzag
+down How to play's tall card): only the gold frame, drawn whole, keeps the stone's streaks.
 Every output's sha12 goes to assets/art/ui/kit/sha12.txt. After a first run Godot must import the files with mipmaps
 (mipmaps/generate=true in each .import; they are drawn far under their size). Run from the repo root:
 python tools/kit_pieces.py
 """
 import colorsys, hashlib, os
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "art", "ui", "picker")
 OUT = os.path.join(ROOT, "assets", "art", "ui", "kit")
+STONE = os.path.join(ROOT, "assets", "art", "look", "raw", "black_stone.png")
 
 # the pill inside the Take frame: a stadium of radius R whose end circles are centered CX from each side, at mid height
 R = 106.0
@@ -144,7 +149,6 @@ def panel_metal(panel):
     loose = smooth(12, 22, h) * (1 - smooth(60, 70, h)) * smooth(0.26, 0.40, v) * smooth(0.25, 0.40, s)
     corner = ((np.minimum(xs, W - xs) < PANEL_CORNER) & (np.minimum(ys, H - ys) < PANEL_CORNER)).astype(np.float32)
     # the ornaments' own dark edge has the wood's hue: what lies within 3 px of their metal counts as metal too
-    from PIL import ImageFilter
     orn = Image.fromarray((np.clip(loose * corner, 0, 1) * 255).astype(np.uint8))
     near = np.asarray(orn.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(1.0))).astype(np.float32) / 255.0
     return np.maximum(outside, np.clip(near * 1.6, 0, 1) * corner)
@@ -156,6 +160,51 @@ def metal_only(img, metal):
     a = np.asarray(img).astype(np.float32) / 255.0
     a[..., 3] = a[..., 3] * metal
     return Image.fromarray((a * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def stone_sheet():
+    """The black stone painting, its grain softened, a little darker and its streaks a little clearer."""
+    i = Image.open(STONE).convert("RGB")
+    i = i.resize((1500, round(i.height * 1500 / i.width)), Image.LANCZOS)
+    a = np.asarray(i.filter(ImageFilter.GaussianBlur(3))).astype(float)
+    mean = a.mean((0, 1))
+    return Image.fromarray(np.clip(mean * 0.92 + (a - mean) * 1.3, 0, 255).astype(np.uint8))
+
+
+def straight(soft):
+    """The panel's shading with its corner ornaments' shadow faded out before the corner ends. The game repeats the
+    sides between the corners (ui/kit.gd, _nine), and the shadow's last few pixels showed there as dark ticks. From the
+    corner's end on, the shade depends only on how far in from the rim a pixel is (tests/plum_look_test.gd)."""
+    h, w = soft.shape
+    ys, xs = np.mgrid[0:h, 0:w]
+    plain = np.minimum(soft[h // 2][None, :], soft[:, w // 2][:, None])   # the rim's shadow alone
+    in_x = np.minimum(xs, w - 1 - xs)
+    in_y = np.minimum(ys, h - 1 - ys)
+    t = smooth(PANEL_CORNER - 26, PANEL_CORNER - 1, np.maximum(in_x, in_y))
+    return soft * (1 - t) + plain * t
+
+
+def stone(name, piece, wood, sheet):
+    """The piece with its wood (its coverage, 0 to 1) turned to black stone, red stone on a danger piece. The shadow the
+    rim casts on the wood's edge is kept."""
+    a = np.asarray(piece).astype(float)
+    w, h = piece.size
+    x0, y0 = (430, 330) if name.startswith("panel") else (0, 600)
+    m = np.asarray(sheet.crop((x0, y0, x0 + w, y0 + h))).astype(float)
+    even = m.mean((0, 1))
+    if not name.startswith("frame"):   # the gold frame is drawn whole; every other piece repeats part of its fill
+        m[:] = even
+    if "danger" in name:
+        lum = m.mean(2, keepdims=True)
+        m = np.array([118, 14, 20.0]) * (lum / lum.mean()) ** 0.8
+    soft = np.asarray(Image.fromarray((wood * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(11))).astype(float) / 255
+    if name.startswith("panel"):
+        soft = straight(soft)
+    soft = soft[..., None]
+    m = m * (0.45 + 0.55 * np.clip((soft - 0.5) * 2.2, 0, 1))
+    c = wood[..., None]
+    a[..., :3] = a[..., :3] * (1 - c) + m * c
+    return Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8), "RGBA")
 
 
 def main():
@@ -177,7 +226,13 @@ def main():
         "panel_pewter.png": to_pewter(panel, panel_metal(panel)),
         "panel_pewter_rim.png": metal_only(to_pewter(panel, panel_metal(panel)), panel_metal(panel)),
     }
-    lines = []
+    sheet = stone_sheet()
+    whole = np.ones((pg.height, pg.width))
+    fills = {"panel_pewter.png": 1 - panel_metal(panel), "frame_gold.png": f_wood, "inset_wood.png": whole, "inset_danger.png": whole,
+        "pill_pewter.png": p_wood, "pill_gold.png": p_wood, "pill_danger.png": p_wood}
+    for n, wood in fills.items():
+        pieces[n] = stone(n, pieces[n], wood, sheet)
+    lines = ["input black_stone.png %s" % hashlib.sha256(open(STONE, "rb").read()).hexdigest()[:12]]
     for src in ("take_frame.png", "rules_panel.png"):
         lines.append("input %s %s" % (src, hashlib.sha256(open(os.path.join(SRC, src), "rb").read()).hexdigest()[:12]))
     for n, im in pieces.items():

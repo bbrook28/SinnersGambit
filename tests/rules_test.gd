@@ -90,8 +90,8 @@ const MEASURED := [
 		"res://assets/art/room/sin_wall_spill.png": "fd5e23c897b26d836611cbfabb28d8aa6ebf59d8947da60101734b29239e63f8",
 		"res://assets/fonts/EBGaramond.ttf": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
 	}],
-	["TableScreen.SCORE_INK (ui/table_screen.gd)", "tools/header_shots.gd, then tools/header_boxes.py", {
-		"res://assets/fonts/Cinzel-Flag1.ttf": "d40213362d39eaf0a62f15629528c072dfed22fd746eef84f16f83fd64174ab3",
+	["TableScreen.SCORE_INK (ui/table/base.gd)", "_number_ink(56) and (40) in ui/table/turn_board.gd", {
+		"res://assets/fonts/Cinzel-Rounded.ttf": "305045d7039fcc572cfa16abc0cff2c8897831fda6df34ed5ac6121919c73ae9",
 		"res://assets/fonts/EBGaramond.ttf": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
 	}],
 ]

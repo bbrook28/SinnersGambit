@@ -45,12 +45,13 @@ func _candlelight(root: Control, spot: Rect2) -> void:
 	var c_px: Vector2 = tbl.get_center() * pt_k + Vector2(safe_l, safe_t)
 	mat.set_shader_parameter("full_px", full)
 	mat.set_shader_parameter("center_px", c_px)
-	mat.set_shader_parameter("reach_px", tbl.size * 0.5 * pt_k * BOARD_POOL_REACH)
-	mat.set_shader_parameter("page", BG)
-	mat.set_shader_parameter("col", BOARD_POOL_COL)
-	mat.set_shader_parameter("peak", BOARD_POOL_PEAK / (1.0 + BOARD_POOL_SWELL))
+	mat.set_shader_parameter("reach_px", full * BOARD_POOL_REACH)
+	mat.set_shader_parameter("page", WALL_EDGE)
+	mat.set_shader_parameter("lit", WALL_COL)
 	mat.set_shader_parameter("swell", BOARD_POOL_SWELL)
-	mat.set_shader_parameter("corner", BOARD_CORNER_DARK)
+	mat.set_shader_parameter("curtain_px", Vector2(CURTAIN_PT.x * pt_k, maxf(CURTAIN_PT.y * pt_k, full.y)))
+	mat.set_shader_parameter("curtain_left", PerfReadout.load_timed(CURTAIN_PICS[0]))
+	mat.set_shader_parameter("curtain_right", PerfReadout.load_timed(CURTAIN_PICS[1]))
 	g.material = mat
 	g.held = motion_held()
 	g.still_at = board_flick_still
@@ -65,25 +66,30 @@ func _board_light_shader() -> Shader:
 uniform vec2 full_px;              // the layer's size, pixels (the whole screen)
 uniform vec2 center_px;            // the table's center, pixels
 uniform vec2 reach_px;             // the pool's ellipse, pixels
-uniform vec3 page : source_color;  // the plain page's dark
-uniform vec3 col : source_color;   // the candlelight
-uniform float peak = 0.12;         // the pool's light at its middle, at rest
+uniform vec3 page : source_color;  // the wall past the pool
+uniform vec3 lit : source_color;   // the wall at the pool's middle, at rest
 uniform float swell = 0.08;
 uniform float f = 0.0;             // the swell now, -1 to 1
-uniform float corner = 0.45;
+uniform vec2 curtain_px;           // a curtain's strip, pixels
+uniform sampler2D curtain_left : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D curtain_right : source_color, filter_linear_mipmap, repeat_disable;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void fragment() {
 	vec2 p = UV * full_px;
-	vec2 q = (p - center_px) / reach_px;
-	float pool = exp(-dot(q, q) * 1.05);                      // about a third of the middle at the ellipse's edge
-	vec2 v = (UV - 0.5) * 2.0;
-	float edge = clamp(dot(v * vec2(0.85, 0.7), v * vec2(0.85, 0.7)) - 0.25, 0.0, 1.0);
-	vec3 base = page * (1.0 - corner * smoothstep(0.0, 1.0, edge));   // the corners darker
-	COLOR = vec4(base + col * peak * (1.0 + swell * f) * pool, 1.0);
+	float pool = 1.0 - smoothstep(0.0, 1.0, length((p - center_px) / reach_px));
+	vec3 wall = page + (lit - page) * pool * (1.0 + swell * f);
+	wall += (hash(floor(p)) - 0.5) * 1.4 / 255.0;                 // a grain under one step of gray: no bands in the dark
+	float y = p.y / curtain_px.y;
+	vec4 l = textureLod(curtain_left, vec2(p.x / curtain_px.x, y), 0.0);
+	vec4 r = textureLod(curtain_right, vec2(1.0 - (full_px.x - p.x) / curtain_px.x, y), 0.0);
+	wall = mix(wall, l.rgb, l.a * step(p.x, curtain_px.x));
+	wall = mix(wall, r.rgb, r.a * step(full_px.x - p.x, curtain_px.x));
+	COLOR = vec4(wall, 1.0);
 }"
 	return _light_shader
 
 
-## The table's fill (A): the baize inside the wood rim, the rim's dark edge, the table's 18 pt corner. Drawn in its
+## The table's fill (A): plain plum with its roses (#125) inside the gold rim, the rim's dark edge, the table's 18 pt corner. Drawn in its
 ## node's own rect, so no frame moves; the table is still one rounded rectangle (shape_counts counts it).
 func _felt(t: Control) -> void:
 	t.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -104,6 +110,7 @@ func _felt(t: Control) -> void:
 	Kit.panel(frame, "panel_pewter_rim", Vector2.ZERO, null, pt_k)
 	var piece: Kit.Piece = frame.get_theme_stylebox("panel")
 	piece.panel_k = frame_k
+	frame.self_modulate = FRAME_GOLD
 	frame.set_meta("felt_frame", true)
 	var fill := ColorRect.new()
 	fill.name = "surface_art"
@@ -114,15 +121,16 @@ func _felt(t: Control) -> void:
 	fill.set_meta("surface_art", true)
 	var mat := ShaderMaterial.new()
 	mat.shader = _felt_shader()
-	var wood: Texture2D = PerfReadout.load_timed(WOOD_PIC)
-	mat.set_shader_parameter("wood", wood)
-	mat.set_shader_parameter("size_pt", lay.table.size - Vector2(2.0 * under, 2.0 * under))
+	var board: Vector2 = lay.table.size - Vector2(2.0 * under, 2.0 * under)
+	var left: Texture2D = PerfReadout.load_timed(ROSE_PICS[0])
+	var share: float = remap(clampf(board.x / board.y, ROSE_SHARE[0][0], ROSE_SHARE[1][0]), ROSE_SHARE[0][0], ROSE_SHARE[1][0], ROSE_SHARE[0][1], ROSE_SHARE[1][1])
+	var rose_w: float = minf(board.x * share, board.y * ROSE_TALL * left.get_width() / left.get_height())
+	mat.set_shader_parameter("size_pt", board)
 	mat.set_shader_parameter("radius_pt", FELT_RADIUS_PX * frame_k / pt_k)
-	mat.set_shader_parameter("rim_pt", 0.0)   # the frame is the rim
-	mat.set_shader_parameter("px_pt", WOOD_PX_PT)
-	mat.set_shader_parameter("wood_px", Vector2(wood.get_width(), wood.get_height()))
-	mat.set_shader_parameter("lip_px", WOOD_LIP)
 	mat.set_shader_parameter("felt_col", FELT_COL)
+	mat.set_shader_parameter("rose_pt", Vector2(rose_w, rose_w * left.get_height() / left.get_width()))
+	mat.set_shader_parameter("rose_left", left)
+	mat.set_shader_parameter("rose_right", PerfReadout.load_timed(ROSE_PICS[1]))
 	fill.material = mat
 	t.add_child(fill)
 	t.move_child(fill, 0)
@@ -132,47 +140,27 @@ func _felt_shader() -> Shader:
 	if _felt_sh == null:
 		_felt_sh = Shader.new()
 		_felt_sh.code = "shader_type canvas_item;
-uniform sampler2D wood : source_color, filter_linear_mipmap, repeat_enable;
-uniform vec2 size_pt;          // the table, points
+uniform vec2 size_pt;          // the board, points
 uniform float radius_pt = 18.0;
-uniform float rim_pt = 9.0;
-uniform float px_pt = 2.93;    // the wood picture's pixels a point
-uniform vec2 wood_px = vec2(1152.0, 2015.0);
-uniform float lip_px = 60.0;
-uniform vec3 felt_col : source_color = vec3(0.17, 0.055, 0.07);
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
+uniform vec3 felt_col : source_color;
+uniform vec2 rose_pt;          // a pair of roses, points, in each lower corner
+uniform sampler2D rose_left : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D rose_right : source_color, filter_linear_mipmap, repeat_disable;
 float sd_round(vec2 p, vec2 half_size, float r) {   // signed distance to a rounded rectangle (negative inside), points
 	vec2 q = abs(p) - half_size + vec2(r);
 	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
-vec3 wood_at(vec2 p_pt, vec2 shift) {
-	vec2 px = p_pt * px_pt + shift;
-	vec2 uv = vec2(px.x / wood_px.x, (lip_px + mod(px.y, wood_px.y - lip_px)) / wood_px.y);
-	return texture(wood, uv).rgb;
-}
 void fragment() {
 	vec2 p = UV * size_pt;
-	vec2 c = p - size_pt * 0.5;
-	float d = sd_round(c, size_pt * 0.5, radius_pt);            // the table's edge
+	float d = sd_round(p - size_pt * 0.5, size_pt * 0.5, radius_pt);
 	float aa = fwidth(d);
-	float inside = 1.0 - smoothstep(-aa, aa, d);
-	float d_in = sd_round(c, size_pt * 0.5 - vec2(rim_pt), max(radius_pt - rim_pt, 2.0));   // the rim's inner edge
-	float in_top = 1.0 - smoothstep(-aa, aa, d_in);
-	vec2 q = c / (size_pt * vec2(0.62, 0.70));
-	float pool = exp(-dot(q, q) * 1.1);                         // a soft pool of light over the middle
-	float n = vnoise(p * 3.1) * 0.6 + vnoise(p * 0.9) * 0.4;   // the baize's nap
-	vec3 top = felt_col * (0.82 + 0.36 * n);
-	top *= mix(0.45, 1.0, smoothstep(0.0, 7.0, -d_in));         // the rim's shadow along its inner edge
-	top *= mix(0.70, 1.25, pool);
-	vec3 rim = wood_at(p.yx, vec2(311.0, 97.0)) * 1.55;         // the same wood across the grain, beveled
-	float t = clamp((-d) / rim_pt, 0.0, 1.0);
-	rim *= mix(1.35, 0.75, t) * (c.y < 0.0 ? 1.12 : 0.88);
-	rim = mix(rim * 0.35, rim, smoothstep(0.0, 1.2, -d));        // a dark line at the very edge
-	COLOR = vec4(mix(rim, top, in_top), inside);
+	vec2 a = vec2(p.x, p.y - size_pt.y + rose_pt.y) / rose_pt;
+	vec2 b = vec2(p.x - size_pt.x + rose_pt.x, p.y - size_pt.y + rose_pt.y) / rose_pt;
+	vec4 l = texture(rose_left, a);
+	vec4 r = texture(rose_right, b);
+	vec3 top = mix(felt_col, l.rgb, l.a * step(a.x, 1.0) * step(0.0, a.y));
+	top = mix(top, r.rgb, r.a * step(0.0, b.x) * step(0.0, b.y));
+	COLOR = vec4(top, 1.0 - smoothstep(-aa, aa, d));
 }"
 	return _felt_sh
 

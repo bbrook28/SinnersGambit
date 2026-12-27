@@ -2,6 +2,8 @@
 ## control, strip, plate and card of the game is drawn from. Preloaded as Kit by ui/table_screen.gd; no screen has a
 ## look of its own. The pictures are made by tools/kit_pieces.py from the Sin pick's Take frame and rules panel
 ## (assets/art/ui/picker/), into assets/art/ui/kit/.
+## Since #125 (Ben, 2026-12-26: "Black stone for normal, plum for final round") "wood" here and in ui/table/ means the
+## pieces' fill: black stone, red stone on a danger piece. The names (inset_wood, SLIM_WOOD) stayed.
 ##
 ## The pieces:
 ## - frame_gold: wood in a gold rim with fleur ends. The one control to press now, on every page.
@@ -55,7 +57,9 @@ const SEATS := [Color("f08ba4"), Color("7fb5db"), Color("34c771"), Color("bb94ff
 ## more (sapphire 4.60, emerald 4.61), else the same hue lighter until 4.8 (rose 4.31 -> #f299af 4.80, amethyst 4.24 ->
 ## #c5a3ff 4.85) (item 11, Ben's card "Keep the seat color (Recommended)"); DANGER on the plain wood is 3.84 there, so a
 ## red status tag's words ("In Purgatory") are DANGER lighter until 4.8 on #61270d (item 2, #ff817d 4.82). New wood
-## pictures or seat colors mean measuring again.
+## pictures or seat colors mean measuring again. On the black and red stone of #125 (95th percentile #1b151b, #760e14):
+## the four seat colors on red 4.77 or more, these two lighter ones 5.40 and 5.46, DANGER_ON_WOOD on black 7.43 and on
+## red 4.71. All pass, so the colors stayed.
 const SEATS_ON_RED := [Color("f299af"), Color("7fb5db"), Color("34c771"), Color("c5a3ff")]
 const DANGER_ON_WOOD := Color("ff817d")
 const INK := {

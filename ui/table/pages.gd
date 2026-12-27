@@ -132,7 +132,6 @@ func _move_light(root: Control, spot: Rect2) -> void:
 		if c is _BoardLight and c.material is ShaderMaterial:
 			c.set_meta("spot", spot)
 			c.material.set_shader_parameter("center_px", spot.get_center() * pt_k + Vector2(safe_l, safe_t))
-			c.material.set_shader_parameter("reach_px", spot.size * 0.5 * pt_k * BOARD_POOL_REACH)
 			return
 	push_error("_move_light: no candlelight behind the page to move")
 

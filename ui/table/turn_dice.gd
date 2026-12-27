@@ -1475,7 +1475,7 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 	var ink: Vector2 = _ink_v(words, cinzel_bold, fs)
 	var edge: float = (rim_pt + TAG_ROOM_PT) * pt_k
 	var w: float = ceilf(cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0 * edge) + px(1)
-	var h: float = ceilf(ink.x + ink.y + 2.0 * edge) + px(1)
+	var h: float = ceilf(ink.x + ink.y - 2.0 + 2.0 * edge) + px(1)   # less the glyph pictures' clear pixel, top and bottom (#125)
 	pc.anchor_left = 0.5
 	pc.anchor_right = 0.5
 	pc.anchor_top = 1.0

@@ -1,11 +1,12 @@
+input black_stone.png 924306d0f731
 input take_frame.png dda064752812
 input rules_panel.png 46adb888ca70
-output frame_gold.png dda064752812 998x219
-output pill_gold.png fb873074848d 814x219
-output pill_pewter.png adbfce01c413 814x219
-output pill_danger.png 6e6fd4900900 814x219
-output inset_wood.png 7ddb45671c29 814x219
-output inset_danger.png 156669e1a9b3 814x219
+output frame_gold.png ada0d641d4ea 998x219
+output pill_gold.png ad49a42a3c39 814x219
+output pill_pewter.png 7a6565a30f86 814x219
+output pill_danger.png 98c920bd3493 814x219
+output inset_wood.png 9c77d9990672 814x219
+output inset_danger.png d5cf14f2e133 814x219
 output rim_tint.png c129d123dd16 814x219
-output panel_pewter.png c21f128c429e 952x562
+output panel_pewter.png 244aa26a3edb 952x562
 output panel_pewter_rim.png dd2e9ce25c12 952x562
