@@ -6,7 +6,7 @@
 ##   -> clip_<tier>/####.jpg and clip_<tier>.txt (each frame: the frame of the Sin in view, the next, the mix), then
 ##   ffmpeg -y -framerate 60 -i build/art_pass/review/picker_v2_built/clip_blend/%04d.jpg -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -crf 18 build/art_pass/review/picker_v2_built/clip_blend.mp4
 ## godot --path . --audio-driver Dummy --fixed-fps 60 --script res://tools/picker_shots.gd -- clip=wrath_blend   (or clip=wrath_step)
-##   -> clip_wrath_<tier>/####.jpg: 5 s of Wrath's puppet in view (Stage 2), his first gesture from 1.5 s; ffmpeg as above
+##   -> clip_wrath_<tier>/####.jpg: 5 s of Wrath in view, his first roar from 1.5 s; ffmpeg as above
 ## The touches in the clip are mouse events pushed into the viewport (what a phone makes from a touch), not calls.
 extends SceneTree
 
@@ -121,21 +121,19 @@ func _stills() -> void:
 	h._on_pick("lust")
 	h._on_pick_rules()
 	await _shot("11_iphone_2p_rules_lust", true)
-	# Wrath's puppet (Stage 2) in his window: posed at t = 0 (the step tier holds the pose at 0 for the shot's first
-	# 1/8 s), to compare with 01 (the still); then 1.0 s into his first gesture
+	# Wrath's window: his first breathing picture, to compare with 01 (the still); then 1.0 s into his first roar
 	await _picker("iphone", true, [], "")
 	var wp = SinLive.of("wrath")
 	wp.load_now()
 	var wart = h.pick_pages[0].get_child(0)
-	SinLive.tier = "step"
+	SinLive.focused = "wrath"
 	wart.live_hold = false
 	wp.t = 0.0
-	await _shot("12_iphone_p1_wrath_puppet_rest", false)
-	if wart.puppet == null:
-		_fail("Wrath's puppet is not shown")
-	SinLive.tier = "blend"
-	wp.t = wart.puppet.gestures[0] + 1.0 if wart.puppet else 0.0
-	await _shot("13_iphone_p1_wrath_puppet_gesture", false)
+	await _shot("12_iphone_p1_wrath_rest", false)
+	if not wp.ready():
+		_fail("Wrath's pictures are not loaded")
+	wp.t = wp.starts[0] / wp.fps + 1.0
+	await _shot("13_iphone_p1_wrath_gesture", false)
 	wart.live_hold = true
 	wp.frames.clear()
 	SinLive.focused = ""
@@ -249,7 +247,7 @@ func _clip(tier: String) -> void:
 		_fail("the clip did not end on Greed (on %s)" % h.pick_sel)
 
 
-## Wrath's puppet on the Sin pick (Stage 2): 5 s with him in view, his first gesture from 1.5 s, on the given tier.
+## Wrath on the Sin pick: 5 s with him in view, his first roar from 1.5 s, on the given tier.
 func _clip_wrath(tier: String) -> void:
 	SinLive.tier = tier
 	var lp = SinLive.of("wrath")
@@ -259,19 +257,19 @@ func _clip_wrath(tier: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + "/" + fl))
 	await _picker("iphone", false, [], "wrath")
 	var art = h.pick_pages[0].get_child(0)
-	for i in 600:   # his layers in (loaded on a thread) and his puppet made
+	for i in 600:   # his pictures in (loaded on a thread)
 		await process_frame
-		if art.puppet != null:
+		if lp.ready():
 			break
-	if art.puppet == null:
-		_fail("Wrath's puppet is not shown")
+	if not lp.ready() or art.live_hold:
+		_fail("Wrath's window does not move")
 		return
-	lp.t = art.puppet.gestures[0] - 1.5
-	var log := PackedStringArray(["frame	seconds	puppet clock	gesture"])
+	lp.t = lp.starts[0] / lp.fps - 1.5
+	var log := PackedStringArray(["frame	seconds	clock	picture"])
 	for i in 300:
 		await RenderingServer.frame_post_draw
 		vp.get_texture().get_image().save_jpg(ProjectSettings.globalize_path("%s/%04d.jpg" % [dir, i + 1]), 0.92)
-		log.append("%d	%.3f	%.4f	%.3f" % [i + 1, (i + 1) / 60.0, lp.puppet_t(), art.puppet.gesture_amount(fposmod(lp.puppet_t(), art.puppet.span)) if art.puppet else -1.0])
+		log.append("%d	%.3f	%.4f	%s" % [i + 1, (i + 1) / 60.0, lp.t, lp.name_at(int(floor(lp.t * lp.fps)))])
 	var f := FileAccess.open(ProjectSettings.globalize_path("%s/clip_wrath_%s.txt" % [OUT, tier]), FileAccess.WRITE)
 	f.store_string("tier %s, 300 frames at 60 fps
 " % tier + "

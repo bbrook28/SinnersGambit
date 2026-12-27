@@ -185,7 +185,7 @@ class _Arch extends Control:
 		return pts
 	## A Sin's living portrait (ui/sin_live.gd), on the Sin pick only: live_sin's frames drawn in place of tex, moving
 	## while it is the Sin in view (SinLive.focused) unless live_hold (still, headless, Reduce Motion), else its idle
-	## frame 0. Its still (tex) if the Sin's frames are missing. The frame due now alone (Stage 11a: no blend). A puppet Sin (Wrath, Stage 2) draws its puppet node (ui/sin_puppet.gd) while it moves, behind this
+	## frame 0. Its still (tex) if the Sin's frames are missing. The frame due now alone (Stage 11a: no blend). A puppet Sin (Wrath from Stage 2 to 2026-12-26; none now) draws its puppet node (ui/sin_puppet.gd) while it moves, behind this
 	## window's own drawing (the edge); else its still. The node is made when its layers are in and freed when it stops.
 	var live_sin := ""
 	var live := false:

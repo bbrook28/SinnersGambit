@@ -1299,7 +1299,7 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 	if real_art and sn != "":
 		art.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sn)
 		# Stage 9 (D, living portraits at the table): the window of the seat whose turn it is moves as on the Sin pick
-		# (ui/sin_live.gd: its frames, Wrath's puppet), with the Sin pick's tiers and holds; held (still, headless, Reduce
+		# (ui/sin_live.gd: its frames), with the Sin pick's tiers and holds; held (still, headless, Reduce
 		# Motion) it shows its still, as every other seat does (hold_tex). Not while the Master holds the seat: a held
 		# window is his (opaque once his look is in); on the fall itself it keeps moving under his look as it fades in.
 		if i == s.turn and view == "turn" and held_a < 1.0:

@@ -6,7 +6,7 @@
 ## each, and how many frames took longer than 16.7 ms, over every frame from the first tap of a round
 ## to 1.6 s after its last.
 ##   godot --path . --audio-driver Dummy --script res://tools/frame_time.gd -- [rounds=6] [out=PATH] [tier=step|blend]
-## Stage 9: since the active seat's window moves (Gluttony's frames, then Wrath's puppet), each counted frame also reads
+## Stage 9: since the active seat's window moves (Gluttony's frames, then Wrath's), each counted frame also reads
 ## the texture memory in use and the static memory; the mean and the peak of each are printed. tier= sets the living
 ## portraits' tier (SinLive.tier: step as on A10 and older phones, blend as on newer), else the PC's (blend).
 ## A PC's numbers, not a phone's: compare one code against another on the same machine, never against a budget.

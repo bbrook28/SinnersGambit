@@ -1,3 +1,5 @@
+# Not in use since 2026-12-26: Wrath's window is drawn pictures (tools/wrath_frames_copy.py). Running this would put the
+# puppet back in front of them (ui/sin_live.gd takes puppet.json first).
 # Stage 2 (2026-12-05): moves Wrath's puppet layers (Stage 1b's dark set, cut by build/art_pass/puppet/work/
 # make_layers_dark.py from build/art_pass/puppet/wrath_window_dark.png with outline v2) from scratch/puppet_wrath/
 # layers_dark/ into assets/art/runtime/sins/live/wrath/, and writes its puppet.json for ui/sin_puppet.gd.

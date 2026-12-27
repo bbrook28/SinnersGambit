@@ -31,7 +31,7 @@ func _initialize() -> void:
 
 
 ## Stage 9 (D, living portraits at the table): only the window of the seat whose turn it is moves, from its Sin's frames
-## (or Wrath's puppet), and only that Sin's frames are in memory; the others draw their stills. The holds are the Sin
+## and only that Sin's frames are in memory; the others draw their stills. The holds are the Sin
 ## pick's: Reduce Motion (the Menu's switch, flipped on the page as it is), motion off (still, headless) and the main menu
 ## over the table hold it on its still and let its frames go; the pass page has none; the next turn's seat takes over and
 ## the last one's frames let go; a seat the Master holds (Purgatory) does not move.
@@ -80,7 +80,7 @@ func test_stage9() -> void:
 	h.main_menu.visible = false
 	h._room_sync()
 	check("9: under the main menu nothing is loaded or moving; back at the table it moves (%s)" % SL.focused, menu_ok and SL.focused == "pride")
-	# the turn passes: the pass page draws no moving window but loads the next seat's (Stage 10a: Wrath's puppet layers,
+	# the turn passes: the pass page draws no moving window but loads the next seat's (Stage 10a: Wrath's pictures,
 	# on a thread, Pride's frames let go), so his window moves from the first frames of his turn screen
 	tap("roll")
 	await _game_wait(h.reveal_at + h.reveal_after() + 0.4)   # the score and End Turn wait for the last die
@@ -88,7 +88,7 @@ func test_stage9() -> void:
 	await frames(2)
 	var w = SL.of("wrath")
 	var pass_ok: bool = h.view == "handover" and h.table_live == "wrath" and SL.focused == "wrath" and lp.frames.is_empty() and _seat_arts().all(func(x): return x == null)
-	for f in 600:   # the phone being passed: until the thread has his layers (a wait for the loads, not a sample)
+	for f in 600:   # the phone being passed: until the thread has his pictures (a wait for the loads, not a sample)
 		SL.advance(0.0)
 		if w.pending.is_empty():
 			break
@@ -97,18 +97,23 @@ func test_stage9() -> void:
 	await frames(2)
 	arts = _seat_arts()
 	var a1 = arts[1]
-	var up_at_once: bool = a1.puppet != null   # no load left for his turn screen to wait on
-	var r0: float = a1.puppet.head.rotation if a1.puppet else 0.0
-	await real_frames(20)   # session #39: Wrath's puppet is posed on the frame's delta; a held frame stops it
-	check("9: the pass page draws no window and loads the next seat’s Sin (%s); on Player 2’s turn Wrath’s window moves as his puppet at once (%s, %s, head %.4f to %.4f rad) and Pride’s is a still again" % [str(pass_ok), SL.focused, str(up_at_once), r0, a1.puppet.head.rotation if a1.puppet else 0.0],
-		pass_ok and up_at_once and SL.focused == "wrath" and w.ready() and a1.live and a1.puppet != null and a1.puppet.head.rotation != r0 and not arts[0].live and pride_still(arts[0]))
-	# motion off (still, headless): held on the still, no puppet, nothing loaded
+	var up_at_once: bool = w.ready()   # no load left for his turn screen to wait on
+	var r0: String = w.name_at(int(floor(w.t * w.fps)))
+	var c0: float = w.t
+	for f in 600:   # until his next picture is due (1/8 s on his own clock, session #39): a wait, not a sample; a clock that stands still never gets there
+		await process_frame
+		if w.name_at(int(floor(w.t * w.fps))) != r0:
+			break
+	var r1: String = w.name_at(int(floor(w.t * w.fps)))
+	check("9: the pass page draws no window and loads the next seat’s Sin (%s); on Player 2’s turn Wrath’s window moves at once (%s, %s, %s to %s, clock %.3f to %.3f s) and Pride’s is a still again" % [str(pass_ok), SL.focused, str(up_at_once), r0, r1, c0, w.t],
+		pass_ok and up_at_once and SL.focused == "wrath" and w.ready() and a1.live and not a1.live_hold and r1 != r0 and not arts[0].live and pride_still(arts[0]))
+	# motion off (still, headless): held on the still, nothing loaded
 	h.animate = false
 	h._refresh()
 	await frames(2)
 	arts = _seat_arts()
-	check("9: with motion off the window holds its still: no puppet, nothing loaded (%s)" % SL.focused,
-		arts[1].live and arts[1].live_hold and arts[1].puppet == null and SL.focused == "" and w.frames.is_empty())
+	check("9: with motion off the window holds its still, nothing loaded (%s)" % SL.focused,
+		arts[1].live and arts[1].live_hold and arts[1].hold_tex and arts[1].tex.resource_path.ends_with("wrath_window.png") and SL.focused == "" and w.frames.is_empty())
 	# a seat the Master holds
 	h.animate = true
 	h.s.seats[1].purgatory = true

@@ -8,13 +8,14 @@
 ## resume_idle_at) and repeats at the end of a gesture, so its repeat is the same seam as any gesture's end.
 ## Frames: every phone draws the frame due now (Stage 11a: the blend tier, which mixed it with the next by how far the
 ## clock was between them, read as a double image while they moved; Ben, after 0.35.0: "The sin animations are still
-## blurry during movement"). The two tiers below are the puppet's only (Wrath).
+## blurry during movement"). The two tiers below are a puppet's only.
 ## Memory: a frame is 640 x 820 RGBA, 2.1 MB in memory, and a Sin has up to 48, so only the Sin in view has its frames in
 ## memory: focus(sin) loads that Sin's on a thread and lets every other Sin's go. Until they are all in, its window draws
 ## its rest frame (idle_00, which each Sin keeps loaded) and its clock waits, so it starts at the frame after idle_00.
 ## A frame that cannot be found is an error (push_error) and that Sin's window falls back to its still (<sin>_window.png).
-## A Sin whose folder has puppet.json in place of play.json is a puppet (ui/sin_puppet.gd; Wrath since Stage 2,
-## 2026-12-05): its files are the puppet's layers, loaded and let go by focus the same way, and its clock is the same t.
+## Wrath has frames too since 2026-12-26 (tools/wrath_frames_copy.py), so no Sin is a puppet now; the puppet's code is kept
+## until Ben has seen him in the game (his card "Keep for now (Recommended)").
+## A Sin whose folder has puppet.json is a puppet, play.json or not (ui/sin_puppet.gd; Wrath from Stage 2, 2026-12-05, to then): its files are the puppet's layers, loaded and let go by focus the same way, and its clock is the same t.
 ## The window draws the puppet posed at puppet_t() while it moves, else its still (rest is the still for a puppet). On the
 ## step tier the pose moves in steps of 1 / step_fps (as the frames did on those phones); on the blend tier every frame.
 extends RefCounted

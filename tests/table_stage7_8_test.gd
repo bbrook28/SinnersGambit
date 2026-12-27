@@ -424,7 +424,7 @@ func test_stage8d_dice() -> void:
 
 ## Stage 7e E1 (Ben: "Keep fades, drop moves"): with Reduce Motion on and motion otherwise on (a phone, not still or
 ## headless), a card fades in where it stands, dice appear where they go with no flight and no pop, the Sin pick changes
-## Sin with no slide, and the shine, the candlelight and Wrath's puppet are held. The same steps with motion on show the
+## Sin with no slide, and the shine, the candlelight and Wrath's window are held. The same steps with motion on show the
 ## moves, so each check can fail.
 func test_reduce_e1() -> void:
 	for reduce in [false, true]:
@@ -465,7 +465,7 @@ func test_reduce_e1() -> void:
 		await create_timer(h.ANIM_CARD + 0.2).timeout
 		check("E1, %s: and is whole once it has come in (alpha %.2f, offset %.0f)" % [tag, h.game_menu.modulate.a, h.game_menu.offset_top], h.game_menu.modulate.a == 1.0 and h.game_menu.offset_top == 0.0)
 		tap("menu_close")
-		# the Sin pick: the next Sin with no slide, and Wrath's puppet held
+		# the Sin pick: the next Sin with no slide, and Wrath's window held
 		await screen([], 1, true, [])
 		h.animate = true
 		h.reduce_motion = reduce
@@ -478,7 +478,7 @@ func test_reduce_e1() -> void:
 			h._on_pick("wrath")
 			await frames(30)
 			var art = h.pick_pages[h.Config.SINS.find("wrath")].get_child(0)
-			check("E1, Reduce Motion: Wrath’s window shows its still, no puppet, nothing loaded (%s)" % h.SinLive.focused, art.puppet == null and art.live_hold and h.SinLive.focused == "")
+			check("E1, Reduce Motion: Wrath’s window is held on its first picture, nothing loaded (%s)" % h.SinLive.focused, art.live and art.live_hold and h.SinLive.of("wrath").frames.is_empty() and h.SinLive.of("wrath").still()[0].resource_path.ends_with("idle_00.png") and h.SinLive.focused == "")
 	h.animate = false
 	h.reduce_motion = false
 

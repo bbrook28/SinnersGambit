@@ -21,7 +21,7 @@
 ## view's pixels (name: banner, score, line, name, hint, master; alpha: what the word is drawn at now, its modulate and
 ## self_modulate; the master's rect is what he covers now). inks=0 hides those words (not the Master), for the run that
 ## shows what is under them: tools/master_contrast.py compares the two runs.
-## Stage 9: clip=pass, four seats (Pride, Wrath's puppet, Lust, Greed), each takes a turn in seat order through the pass
+## Stage 9: clip=pass, four seats (Pride, Wrath, Lust, Greed), each takes a turn in seat order through the pass
 ## page: the window of the seat whose turn it is moves, and hands over to the next seat's.
 ## (Stage 10b4's tithe clips, tithe_in and tithe_free, went with the Master's tithe in Stage 11d1.)
 ## Stage 10d: clip=target, the strike clip through the target card: Strike armed puts the card on the felt (its Notice
@@ -129,7 +129,7 @@ func _initialize() -> void:
 			h.set(k, EMBERS_8F[k])
 	# the strike clip: Wrath (seat 1) on the leader's 830 is to play, and Gluttony (seat 2) lends a die
 	h.sins = ["wrath", "gluttony", "lust", "pride"] if ["strike", "target", "turn", "choice"].has(clip) else ["gluttony", "lust", "wrath", "pride"]
-	if clip == "pass":   # Stage 9: a frames Sin, Wrath's puppet, Lust (the most frames) and Greed (idle only)
+	if clip == "pass":   # Stage 9: Pride, Wrath, Lust (the most frames) and Greed (idle only)
 		h.sins = ["pride", "wrath", "lust", "greed"]
 	# the frame each die meets the felt, from the screen's own ask for its haptic (asked for with sound off too)
 	h.fed.connect(func(sound: String, _ms: int, _db: float): if sound == "die_land" and roll_frame >= 0: lands.append(Engine.get_process_frames()))
