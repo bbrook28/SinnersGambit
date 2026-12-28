@@ -348,6 +348,17 @@ func _on_awaken_catch() -> void:
 		_on_awaken_tap()
 
 
+## The turn page is about to be built again (a card opened or closed, the phone turned). The awakening card leaving and
+## the crossing of 1000 play on the page that goes, and their tweens, which end them, go with it; neither plays twice. So
+## they end here: else the computer waits for ever for the card to leave, and FINAL ROUND never comes into the top bar.
+## A crossing still due (cross_due) has not started: it plays on the page being built (_effects).
+func _moments_cut() -> void:
+	if awaken_state == "leaving":
+		awaken_state = "done"
+	if cross_hold and cross_due.is_empty():
+		cross_hold = false
+
+
 func _on_awaken_tap() -> void:
 	if awaken_state == "play":
 		awaken_state = "card"

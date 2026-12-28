@@ -622,6 +622,7 @@ func _page_turn() -> void:
 	free_head = false
 	var focus: int = s.turn
 	page_gen += 1
+	_moments_cut()
 	_pops_prepare()   # 0.38.0d: before the plates are drawn (a seat's matching pop waits for its own)
 	# Stage 13b, fourth session: a reveal from an earlier page that has already let the table go (_reveal_now ran, only
 	# _reveal_end was left) died with that page's score label, which owned its tween, if the page was rebuilt within

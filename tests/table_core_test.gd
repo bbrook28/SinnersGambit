@@ -631,7 +631,8 @@ func test_abilities() -> void:
 	tap("settle")
 	check("scored as it is, the log still says what was refused (%s)" % h.log.lines()[-2], h.log.lines()[-2] ==
 		"R1 Player 2 (Lust): Whisper of Desire refused: a 4 for a 6; a 2 for a 6 or 5; a 1 for a 6 or 5. A swap can’t take you to 1000. [+0, total 940]")
-	await screen([6, 5, 1,  1, 2, 3], 1, false, ["wrath", "lust", "gluttony", "pride"])
+	# on a falling roll the 50 it costs counts (Ben, 2026-12-27): from 990 a 6 ends on 1000 and is refused, a 5 would not be
+	await screen([6, 6, 1,  1, 2, 3], 1, false, ["wrath", "lust", "gluttony", "pride"])
 	turns(1)
 	give(1, 990)
 	tap("ready")
@@ -639,7 +640,7 @@ func test_abilities() -> void:
 	check("when every swap would reach 1000 the Whisper button is off and says To 1000, and the roll can be scored (%s)" % words("whisper"), not can_tap("whisper") and words("whisper") == "Whisper of Desire · To 1000" and can_tap("settle"))
 	tap("settle")
 	check("scored as it is: Purgatory, and the log says the swaps were refused", h.banner != null and h.log.lines()[-2] ==
-		"R1 Player 2 (Lust): Whisper of Desire refused: a 1 for a 6 or 5; a 2 for a 6 or 5; a 3 for a 6 or 5. A swap can’t take you to 1000. [+0, total 990]")
+		"R1 Player 2 (Lust): Whisper of Desire refused: a 1 for a 6; a 2 for a 6; a 3 for a 6. A swap can’t take you to 1000. [+0, total 990]")
 
 	# Feast, then Jealous Grasp copying it
 	await screen([6, 4, 1,  5, 4, 1], 1, false, ["gluttony", "envy", "wrath", "pride"])

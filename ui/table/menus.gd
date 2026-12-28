@@ -1180,13 +1180,15 @@ func _step() -> void:
 			# Lust's swap, then the roll it settled: what the swap added is the score less the unswapped roll's.
 			note = roll_note(r) + _log_refused(by, swap_refused, pts[by])
 			last_r = r
-			# the 50 a swap on a falling roll costs (Stage 11d1) is the swap's own line; the roll's line has the rest
-			log.add(s.round_number, who(by), words, -int(r.get("paid", 0)), pts[by] - int(r.get("paid", 0)))
+			# the 50 a swap on a falling roll costs (Stage 11d1) and what an armed Superiority took are the swap's own line;
+			# the roll's line has what the roll scored, which is what BEST on the win page reads
+			var lost_w: int = int(r.get("paid", 0)) + int(r.get("superiority_lost", 0))
+			log.add(s.round_number, who(by), words, -lost_w, pts[by] - lost_w)
 			var plain: Array = r.faces.duplicate()
 			plain[args.mine] = r.gave
 			var paid_w: int = int(r.get("paid", 0))
 			var keep_before: int = roll_before
-			roll_before = pts[by] - paid_w   # the roll's own log line counts from after the 50
+			roll_before = pts[by] - lost_w   # the roll's own log line counts from after them
 			var roll_r: Dictionary = r.duplicate()
 			roll_r["tribute"] = r.get("roll_tribute", {})
 			_log_roll(roll_r, r.scored - (0 if Rules.falls(s.cfg, plain) else Rules.score(s.cfg, plain)))

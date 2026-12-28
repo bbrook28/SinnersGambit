@@ -303,7 +303,7 @@ func test_cap_two() -> void:
 	Cpu.cap_hits = 1
 
 
-## Stage 13d (save version 4, which holds cpu and cpu_hits; State.ADDED is empty): a match without them is refused,
+## Stage 13d (save version 4, which holds cpu and cpu_hits; neither is in State.ADDED): a match without them is refused,
 ## as any missing field is (match_save.gd logs it and ignores the file). Before 13d such a save loaded with every seat a
 ## person and no hits. A save with them loads them back.
 func test_cap_old_save() -> void:

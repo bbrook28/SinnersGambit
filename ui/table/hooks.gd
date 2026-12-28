@@ -8,6 +8,11 @@ func _load_settings() -> void:
 	assert(false, "ui/table/hooks.gd: _load_settings() is a placeholder; ui/table/menus.gd must override it (called from shared)")
 
 
+func _clear_flash() -> void:
+	push_error("ui/table/hooks.gd: _clear_flash() is a placeholder; ui/table/menus.gd must override it (called from shared)")
+	assert(false, "ui/table/hooks.gd: _clear_flash() is a placeholder; ui/table/menus.gd must override it (called from shared)")
+
+
 func _apply_safe() -> void:
 	push_error("ui/table/hooks.gd: _apply_safe() is a placeholder; ui/table/menus.gd must override it (called from shared)")
 	assert(false, "ui/table/hooks.gd: _apply_safe() is a placeholder; ui/table/menus.gd must override it (called from shared)")

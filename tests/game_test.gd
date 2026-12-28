@@ -820,8 +820,18 @@ func test_whisper() -> void:
 	check("a roll that reaches 1000 as it is can still be swapped", s.phase == Rules.SWAP and Rules.block(s, "whisper", {"mine": 1, "target": 0, "theirs": 0}) == "")
 	r = Rules.use(s, "whisper", {"mine": 1, "target": 0, "theirs": 0})
 	check("and it takes the better die: 950 + 110, the final round’s score to beat", r.get("ok", false) and Rules.final_leader(s) == 1 and s.seats[1].points == 1060)
-	# Lust on 990 rolls 1,2,3: Purgatory as it is; either higher die would be a win
+	# Lust on 990 rolls 1,2,3: Purgatory as it is, and a swap costs 50 (Ben, 2026-12-27, "Count the 50 (Recommended)"):
+	# the 5 would end on 990, the 6 on 1000
 	s = sg(["", "lust", "", ""], [6, 5, 1,  1, 2, 3])
+	play(s)
+	Rules.add_points(s, 1, 990)
+	Rules.roll(s)
+	check("on a falling roll the 50 counts: from 990 the 6 (1000) is refused, the 5 (990) is not", Rules.block(s, "whisper", {"mine": 0, "target": 0, "theirs": 0}) == cross
+		and Rules.block(s, "whisper", {"mine": 0, "target": 0, "theirs": 1}) == "" and Rules.whisper_best(s, 1, 0) == [0, 1])
+	r = Rules.use(s, "whisper", {"mine": 0, "target": 0, "theirs": 1})
+	check("the 5 taken: 990 - 50 + 50 = 990, out of Purgatory, no final round", r.get("ok", false) and s.seats[1].points == 990 and not s.seats[1].purgatory and Rules.final_leader(s) == -1)
+	# the only higher dice are 6s: every swap would end on 1000
+	s = sg(["", "lust", "", ""], [6, 6, 1,  1, 2, 3])
 	play(s)
 	Rules.add_points(s, 1, 990)
 	Rules.roll(s)

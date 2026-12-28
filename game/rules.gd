@@ -25,7 +25,9 @@
 ##   turn, where it is that turn's one ability.
 ##
 ## Whisper of Desire's limit (Ben, 2026-11-26): a swap is refused if it is what takes the player to the goal (1000) or
-## more. A roll that reaches the goal without the swap can still be swapped. A Whisper copied by Jealous Grasp, after
+## more. What the swap costs counts, the 50 on a falling roll and the 20 an armed Superiority takes (Ben, 2026-12-27,
+## cards "Count the 50 (Recommended)" and "Count the 20 (Recommended)"): it is refused only if the player would really end
+## on the goal or more. A roll that reaches the goal without the swap can still be swapped. A Whisper copied by Jealous Grasp, after
 ## scoring, is refused the same way (below the goal before, on it or past it after): Ben confirmed, 2026-11-26.
 ##
 ## Green-Eyed Glance (Ben, 2026-11-26, after the 0.20.0 playtest): the copied face stands in for one of Envy's dice,
@@ -284,6 +286,7 @@ static func roll(s) -> Dictionary:
 			f = mini(f, s.rng.randi_range(1, 6))
 		faces.append(f)
 	p.lethargic = false
+	p.slowed = aura
 	if glanced > 0:
 		faces.append(glanced)
 		p.glance = 0
@@ -293,11 +296,11 @@ static func roll(s) -> Dictionary:
 	for l in s.loans:
 		if l.taker == s.turn and not l.fresh:
 			l.rolled = true
-	var extra := {"aura": aura, "glance": glanced}
+	var extra := {"glance": glanced}
 	if p.sin == "lust" and awake(s) and not p.purgatory and not p.used_t1 and p.used.is_empty() and not whisper_pairs(s, s.turn).is_empty() \
 			and s.turn_count - int(p.last_used.get("whisper", -99)) > s.seats.size():
 		s.phase = SWAP
-		extra.merge({"faces": faces, "pending": true})
+		extra.merge({"faces": faces, "pending": true, "aura": aura})
 		return extra
 	return settle(s, extra)
 
@@ -356,10 +359,12 @@ static func settle(s, extra := {}) -> Dictionary:
 	if int(extra.get("glance", 0)) > 0 and not p.purgatory:
 		gained += face_score(s.cfg, int(extra.glance))
 	var tribute := _tribute(s, s.turn, gained)
+	var slowed: bool = p.slowed   # from the match, not from roll(): Lust's swap or refusal settles a roll made before it
+	p.slowed = false
 	# No win here: the match ends at the end of a round (pass_turn, final_leader).
 	s.phase = END if p.purgatory else GAMBIT
 	var r := {"faces": faces.duplicate(), "scored": scored, "purgatory": p.purgatory, "escaped": escaped,
-		"hubris": hubris, "beat": beat, "drip": drip, "aura": false, "glance": 0, "tribute": tribute}
+		"hubris": hubris, "beat": beat, "drip": drip, "aura": slowed, "glance": 0, "tribute": tribute}
 	r.merge(extra, true)
 	return r
 
@@ -585,20 +590,25 @@ static func whisper_pairs(s, seat: int) -> Array:
 	return out
 
 
-## Would swapping this seat's die showing gave for a die showing got be what takes them to the goal (cfg.win)?
-## Before scoring (Lust): the roll with the swap reaches it and the roll without does not. copy (Jealous Grasp, after
-## scoring): they are below it now and the changed die puts them on it or past it.
-static func whisper_crosses(s, seat: int, gave: int, got: int, copy := false) -> bool:
+## Would swapping this seat's die showing gave for seat t's showing got be what takes them to the goal (cfg.win)? What t's
+## armed Superiority takes for it is off the total.
+## Before scoring (Lust): the roll with the swap, its cost paid (whisper_costs), reaches it and the roll without does
+## not. copy (Jealous Grasp, after scoring): with Grasp paid for they are below it, and the changed die puts them on it or
+## past it. Asked before Grasp is paid for (block) and after (use's copy), so its cost is taken off only while it is owed.
+static func whisper_crosses(s, seat: int, t: int, gave: int, got: int, copy := false) -> bool:
 	var p = s.seats[seat]
 	var cfg: Dictionary = s.cfg
 	var win := int(cfg.win)
 	var change: int = face_score(cfg, got) - face_score(cfg, gave)
+	var toll := superiority_toll(s, t)
 	if copy:
-		return p.points < win and p.points + change * p.last_mult >= win
+		var owed: int = 0 if p.used.has("grasp") else cost_now(s, seat, "grasp")
+		return p.points - owed < win and p.points - owed - toll + change * p.last_mult >= win
 	var roll: Array = p.last_roll
 	var plain: int = 0 if falls(cfg, roll) else score(cfg, roll)
 	var swapped: int = 0 if falls(cfg, _swapped(roll, gave, got)) else score(cfg, roll) + change
-	return p.points + plain < win and p.points + swapped >= win
+	var cost: int = int(cfg.whisper_save_cost) if whisper_costs(s, seat) else 0
+	return p.points + plain < win and p.points + swapped - cost - toll >= win
 
 
 ## The roll with one die showing gave turned to got.
@@ -635,8 +645,8 @@ static func whisper_costs(s, seat: int, copy := false) -> bool:
 
 ## Why this one swap is refused ("" if it is allowed): it takes the player to the goal, or it is on a falling roll and
 ## Lust cannot pay for it (whisper_costs).
-static func whisper_refused(s, seat: int, gave: int, got: int, copy := false) -> String:
-	if whisper_crosses(s, seat, gave, got, copy):
+static func whisper_refused(s, seat: int, t: int, gave: int, got: int, copy := false) -> String:
+	if whisper_crosses(s, seat, t, gave, got, copy):
 		return whisper_cross_text(s.cfg)
 	if whisper_costs(s, seat, copy) and s.seats[seat].points < int(s.cfg.whisper_save_cost):
 		return whisper_save_text(s.cfg)
@@ -652,7 +662,7 @@ static func whisper_open(s, seat: int, copy := false) -> bool:
 static func whisper_why(s, seat: int, copy := false) -> String:
 	var first := ""
 	for pr in whisper_pairs(s, seat):
-		var w := whisper_refused(s, seat, s.seats[seat].last_roll[pr[0]], s.seats[pr[1]].last_roll[pr[2]], copy)
+		var w := whisper_refused(s, seat, pr[1], s.seats[seat].last_roll[pr[0]], s.seats[pr[1]].last_roll[pr[2]], copy)
 		if w == "":
 			return ""
 		if first == "" or w == whisper_cross_text(s.cfg):
@@ -673,7 +683,7 @@ static func whisper_best(s, seat: int, t: int, copy := false) -> Array:
 	var key := []
 	for i in mine.size():
 		for j in theirs.size():
-			if theirs[j] <= mine[i] or whisper_refused(s, seat, mine[i], theirs[j], copy) != "":
+			if theirs[j] <= mine[i] or whisper_refused(s, seat, t, mine[i], theirs[j], copy) != "":
 				continue
 			var k := [whisper_result(s, seat, mine[i], theirs[j], copy), -mine[i], theirs[j]]
 			var better: bool = best.is_empty()
@@ -878,14 +888,14 @@ static func block(s, key: String, a: Dictionary = {}) -> String:
 					for j in tp.last_roll.size():
 						for i in p.last_roll.size():
 							if tp.last_roll[j] > p.last_roll[i] and first == "":
-								first = whisper_refused(s, seat, p.last_roll[i], tp.last_roll[j], copy)
+								first = whisper_refused(s, seat, t, p.last_roll[i], tp.last_roll[j], copy)
 					return first if first != "" else whisper_cross_text(cfg)
 			if tp != null and a.has("mine") and a.has("theirs"):
 				if a.mine < 0 or a.mine >= p.last_roll.size() or a.theirs < 0 or a.theirs >= tp.last_roll.size():
 					return "Choose a die."
 				if tp.last_roll[a.theirs] <= p.last_roll[a.mine]:
 					return "Their die must be higher than yours."
-				var why_s := whisper_refused(s, seat, p.last_roll[a.mine], tp.last_roll[a.theirs], copy)
+				var why_s := whisper_refused(s, seat, t, p.last_roll[a.mine], tp.last_roll[a.theirs], copy)
 				if why_s != "":
 					return why_s
 		"glance":
@@ -1008,9 +1018,9 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 			var gave: int = p.last_roll[a.mine]
 			var got: int = s.seats[t].last_roll[a.theirs]
 			var saved := whisper_saves(s, seat, gave, got, copy)
-			var paid_w: int = int(cfg.whisper_save_cost) if whisper_costs(s, seat, copy) else 0
-			if paid_w > 0:
-				add_points(s, seat, -paid_w)
+			var paid_w := 0   # what they really paid: Superiority may have taken some of the 50 first (points never go under 0)
+			if whisper_costs(s, seat, copy):
+				paid_w = -add_points(s, seat, -int(cfg.whisper_save_cost))
 			s.seats[t].last_roll[a.theirs] = gave
 			if copy:
 				gained = _change_die(s, seat, a.mine, got)   # already scored: the better die changes the score
@@ -1132,13 +1142,20 @@ static func _log(s, key: String) -> void:
 	s.t1_log.append({"turn": s.turn_count, "key": key})
 
 
+## What targeting this seat costs now: an armed Pride's Superiority (cfg.superiority_loss), else 0.
+static func superiority_toll(s, t: int) -> int:
+	var tp = s.seats[t]
+	return int(s.cfg.superiority_loss) if tp.sin == "pride" and tp.armed and not tp.purgatory else 0
+
+
 ## Someone is targeted: an armed, free Pride makes the attacker lose 20, once.
 static func _targeted(s, attacker: int, target: int, r: Dictionary) -> void:
 	var tp = s.seats[target]
-	if tp.sin == "pride" and tp.armed and not tp.purgatory:
+	var toll := superiority_toll(s, target)
+	if toll > 0:
 		tp.armed = false
 		# 0.38.0c fix round (F3): what the attacker really lost (points never go under 0), its own row of THIS TURN
-		r["superiority_lost"] = int(r.get("superiority_lost", 0)) - add_points(s, attacker, -int(s.cfg.superiority_loss))
+		r["superiority_lost"] = int(r.get("superiority_lost", 0)) - add_points(s, attacker, -toll)
 		r.superiority.append(target)
 
 

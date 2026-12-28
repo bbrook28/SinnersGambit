@@ -83,6 +83,32 @@ func _init(table) -> void:
 	bot = Cpu.bot()
 
 
+## A new match on the table (TableScreen.new_match): nothing noted on the last one's turns may stand, since turn numbers
+## start again from 0 and this node outlives a match. The ids go up, so a timer still running ends nothing. (steps, turns,
+## taps, beats and cpu_sparks only count, for the tests.)
+func reset() -> void:
+	turn_id = -1
+	phase = ""
+	due = false
+	wait = 0.0
+	step_sec = 0.0
+	wait_id += 1
+	plan = []
+	beat_id += 1
+	beat_done = false
+	sparked_turn = -1
+	awaken_turn = -1
+	awaken_held = false
+	line_seen = ""
+	line_id += 1
+	line_ok = true
+	said = ""
+	said_buy = -1
+	answer_step = 0
+	answer_id += 1
+	answer_due = false
+
+
 ## A CPU's turn is on the table and this node plays it.
 func active() -> bool:
 	return t.s != null and t.cpu_turn() and t.practice == null and not (t.main_menu != null and t.main_menu.visible)

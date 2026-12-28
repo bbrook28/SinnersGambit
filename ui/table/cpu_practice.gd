@@ -139,6 +139,8 @@ func start_practice(got := {}) -> void:
 
 ## The practice ends: to the main menu (Leave, Main menu), the setup page (Play a real match) or nowhere (Practice
 ## again starts it once more). Its save stays when it was left part way (Practice.finished deletes it at the end).
+## Play a real match with a match saved asks first, as Play does (Ben's card, 2026-12-27: "Ask, as Play does
+## (Recommended)"): dealt from the setup page, the new match would replace the saved one without a word.
 func end_practice(to := "main") -> void:
 	var pr = practice
 	if pr == null:
@@ -156,6 +158,8 @@ func end_practice(to := "main") -> void:
 	elif to == "setup":
 		main_menu.visible = false
 	_refresh()
+	if to == "setup" and saves and can_continue():
+		_ask_saved()
 
 
 func _on_practice_again() -> void:

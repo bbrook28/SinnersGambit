@@ -94,6 +94,44 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	cost_seen = {}
 	awaken_seen = -1
 	awaken_state = ""
+	# what the last match showed or was about to show: none of it may reach this one (tests/sweep_bugs_test.gd
+	# test_restart_like_fresh compares the screen with a fresh match's)
+	if cpu_play != null:
+		cpu_play.reset()
+	cpu_pick = ""
+	spark_beat = false
+	_clear_flash()
+	hint_override = ""
+	returned = ""
+	arrivals = []
+	flies = []
+	feast_index = -1
+	seen_supply = -1
+	seen_purg = -1
+	seen_watch = -1
+	seen_escape = -1
+	hit_by = -1
+	tip_hit = []
+	last_result = ""
+	roll_before = 0
+	roll_after = 0
+	roll_purg = false
+	turn_steps = []
+	pop_seen = 0
+	big_turn = -1
+	big_seen = 0
+	big_key = ""
+	dice_swapped = false
+	glance_from = []
+	rev = {}
+	holding = false
+	reveal_turn = -1
+	turn_start_due = false
+	resume_as_was = -1
+	final_shown = ""
+	felt_seen = ""
+	cue_key = ""
+	win_seen = ""
 	hit_due = {}
 	hit_reveal = {}
 	cross_due = {}
@@ -204,7 +242,6 @@ func continue_match() -> bool:
 	main_menu.visible = false
 	if not cpu_seats.is_empty():
 		_ensure_cpu_play()
-		cpu_play.sparked_turn = -1   # the node outlives a match: a turn number from an earlier one must not stand here
 		var people: int = s.seats.filter(func(q): return not q.cpu).size()
 		if s.seats[s.turn].cpu or people < 2:
 			_on_ready()
@@ -223,12 +260,12 @@ func _log(seat: int, words: String, before: int, snap := []) -> void:
 	log.add(s.round_number, who(seat), words, s.seats[seat].points - before, s.seats[seat].points, _others_changed(seat, snap))
 
 
-## [[name, change, total], ...] for each seat but this one whose points differ from snap.
+## [[name, change, total, seat], ...] for each seat but this one whose points differ from snap.
 func _others_changed(seat: int, snap: Array) -> Array:
 	var out := []
 	for i in snap.size():
 		if i != seat and s.seats[i].points != snap[i]:
-			out.append([seat_name(i), s.seats[i].points - snap[i], s.seats[i].points])
+			out.append([seat_name(i), s.seats[i].points - snap[i], s.seats[i].points, i])
 	return out
 
 
@@ -577,14 +614,18 @@ func dice_text(n: int) -> String:
 
 
 ## The swaps Whisper of Desire refuses this seat now because they would be what takes them to the goal, as [gave, got]
-## faces, each pair once. copy: through Jealous Grasp, after scoring.
+## faces, each pair once. copy: through Jealous Grasp, after scoring. A pair one player's die still allows (an armed Pride's
+## Superiority takes 20 off) is not listed: the log would call a swap refused and then show it.
 func refused_swaps(seat: int, copy: bool) -> Array:
 	var out := []
+	var allowed := []
 	for pr in Rules.whisper_pairs(s, seat):
 		var pair := [s.seats[seat].last_roll[pr[0]], s.seats[pr[1]].last_roll[pr[2]]]
-		if not out.has(pair) and Rules.whisper_crosses(s, seat, pair[0], pair[1], copy):
+		if not Rules.whisper_crosses(s, seat, pr[1], pair[0], pair[1], copy):
+			allowed.append(pair)
+		elif not out.has(pair):
 			out.append(pair)
-	return out
+	return out.filter(func(q): return not allowed.has(q))
 
 
 ## Refused swaps go in the match log, and come back as a sentence for the screen ("" if there were none).
@@ -800,7 +841,6 @@ func _open_cpu_match(open_now := false) -> void:
 	dealt = true
 	picking = false
 	_ensure_cpu_play()
-	cpu_play.sparked_turn = -1   # the node outlives a match: a turn number from an earlier one must not stand here
 	if open_now or people_now() < 2:
 		_on_ready()
 

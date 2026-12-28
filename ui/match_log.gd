@@ -15,7 +15,8 @@ var clock := 0.0
 
 
 ## One move. who: "Player 1 (Wrath)". delta: what it did to that player's points; total: their points after it.
-## others: [[name, delta, total], ...] for each other player whose points the move changed.
+## others: [[name, delta, total, seat], ...] for each other player whose points the move changed (seat since #132: two
+## players may have typed the same name).
 func add(round_number: int, who: String, text: String, delta: int, total: int, others := []) -> void:
 	entries.append({"round": round_number, "who": who, "text": text, "delta": delta, "total": total, "others": others, "at": snappedf(clock, 0.1)})
 
@@ -100,7 +101,8 @@ const FELL := "into Purgatory"
 ## took, the points other players lost to their moves (each other player's loss in the bracket of an entry of theirs:
 ## Strike, a paid Deal, Spark, Bite and the rest); lost, the points they lost to other players' moves (the same losses,
 ## counted on the loser); falls, their rolls that sent them into Purgatory. whos: who(i) for each
-## seat, as the entries name the mover; plain: seat_name(i), as the bracket names the others.
+## seat, as the entries name the mover; plain: seat_name(i), as the bracket names the others: read only for an entry
+## saved before the seat was kept with it.
 func stats(whos: Array, plain: Array) -> Array:
 	var out := []
 	for i in whos.size():
@@ -114,7 +116,10 @@ func stats(whos: Array, plain: Array) -> Array:
 			if str(e.text).contains(FELL):
 				out[by].falls += 1
 		for o in e.get("others", []):
-			var j: int = plain.find(o[0])
+			var j: int = int(o[3]) if o.size() > 3 else plain.find(o[0])
+			if j >= out.size():
+				push_error("the match log: no seat %d at this table (%s)" % [j, str(o)])
+				continue
 			var d: int = int(o[1])
 			if j >= 0 and j != by and d < 0:
 				out[by].took -= d

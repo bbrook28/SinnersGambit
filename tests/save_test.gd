@@ -21,7 +21,7 @@ var h
 const SAVED_MATCH := ["seats", "supply", "gone", "given", "given_to", "turn", "round_number", "turn_count", "phase", "winner", "draw", "loans",
 	"t1_log", "cpu_hits"]
 const SAVED_SEAT := ["sin", "cpu", "points", "dice", "held", "bought", "purgatory", "last_roll", "last_score", "last_mult",
-	"used_t1", "used_t2", "used", "spark_used", "hubris", "glance", "armed", "lethargic", "last_target", "last_grasp",
+	"used_t1", "used_t2", "used", "spark_used", "hubris", "glance", "armed", "lethargic", "slowed", "last_target", "last_grasp",
 	"last_used"]
 
 

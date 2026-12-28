@@ -22,6 +22,7 @@ class Seat:
 	var glance := 0            # Envy: the copied face that stands in for one die, not rolled, in the coming roll (0: none)
 	var armed := false         # Pride: Superiority is paid for, until it fires or their next turn
 	var lethargic := false     # Lethargic Aura: on their next roll one die is rolled twice and the lower kept
+	var slowed := false        # ... and it was, on the roll now on the table: kept until that roll is scored (Lust may swap, or the match be saved, in between)
 	var last_target := {}      # ability key -> the seat it last hit ("not the same target twice running")
 	var last_grasp := ""       # Envy: the ability Jealous Grasp copied last ("not the same one twice running")
 	var last_used := {}        # ability key -> turn_count at its last use (strike, deal, bite, grasp: at a two-player table "twice running" is two of your turns running; feast: never on two turns running; glance too while cfg.glance_rest is on)
@@ -51,9 +52,9 @@ var cpu_hits: Array = []   # the seats a CPU's attack hit this round, once a hit
 # refused by from_plain (the caller logs it and ignores the file).
 
 const NOT_SAVED := ["cfg", "rng"]
-## Fields added since the last save version without a new one: a file that lacks one keeps the field's default. None
-## since save version 4 (Stage 13d), which holds cpu and cpu_hits (Stage 13b's two); any missing field is refused.
-const ADDED := []
+## Fields added since the last save version without a new one: a file that lacks one keeps the field's default. Any other
+## missing field is refused. slowed (#132): a file without it only leaves Lethargic Aura out of one line of the log.
+const ADDED := ["slowed"]
 
 
 ## The names of an object's own script variables, in declaration order.
