@@ -133,7 +133,7 @@ func to_plain() -> Dictionary:
 ## Fills this (new) log from to_plain's data, numbers already ints. Returns "" or why the data is refused.
 func from_plain(d: Dictionary) -> String:
 	if not (d.get("header") is String and d.get("entries") is Array and d.get("tally") is Dictionary):
-		return "the log has no header, entries or tally"
+		return "the log has no header, entries, or tally"
 	for e in d.entries:
 		if not (e is Dictionary and e.get("round") is int and e.get("who") is String and e.get("text") is String
 				and e.get("delta") is int and e.get("total") is int and e.get("others", []) is Array

@@ -262,7 +262,7 @@ func test_other_lines_fit() -> void:
 			var gl: String = h.roll_line({"faces": low, "glance": 5, "purgatory": true})
 			h.glance_from = []
 			var hu: String = h.roll_line({"faces": low, "hubris": "lost", "beat": 120, "purgatory": true})
-			for pair in [[gl, "Your die copied Player 4’s 6 as a 5. You’re in Purgatory. Roll a 1, 2 or 3 to get out."], [hu, "Your roll didn’t beat 120. You’re in Purgatory. Roll a 1, 2 or 3 to get out."]]:
+			for pair in [[gl, "Your die copied Player 4’s 6 as a 5. You’re in Purgatory. Roll a 1, 2, or 3 to get out."], [hu, "Your roll didn’t beat 120. You’re in Purgatory. Roll a 1, 2, or 3 to get out."]]:
 				h.flash_line = pair[0]
 				h._refresh()
 				await process_frame

@@ -345,7 +345,7 @@ func test_power_lines() -> void:
 				moved.append("%s: ‘%s’ lacks %d" % [key, shown, n])
 			n += 1
 	h._on_pick("wrath")
-	if label("power line t1 (Garamond 16)") != "Force a player’s 4,\u00a05\u00a0or\u00a06 to reroll.":
+	if label("power line t1 (Garamond 16)") != "Force a player’s 4,\u00a05,\u00a0or\u00a06 to reroll.":
 		moved.append("spark: ‘%s’" % label("power line t1 (Garamond 16)"))
 	check("a tuning change shows in the lines at once (%s)" % "; ".join(moved), moved.is_empty())
 

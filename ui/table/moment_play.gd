@@ -560,12 +560,12 @@ func _turns_left() -> Array:
 	return out
 
 
-## Names joined as the cards join them: "Player 2", "Player 2 and Player 3", "Player 2, Player 3 and Player 4".
+## Names joined as the cards join them: "Player 2", "Player 2 and Player 3", "Player 2, Player 3, and Player 4".
 func _names_said(seats_in: Array) -> String:
 	var n: Array = seats_in.map(func(i): return seat_name(i))
 	if n.size() <= 1:
 		return "" if n.is_empty() else str(n[0])
-	return ", ".join(n.slice(0, -1)) + " and " + str(n[-1])
+	return _and_list(n)
 
 
 ## The line under FINAL ROUND when it starts: the mock's "Wrath has 1040. Everyone else gets one last turn." when every
@@ -580,14 +580,14 @@ func cross_line(w: int, pts: int) -> String:
 	return first + " %s %s one last turn." % [_names_said(left), "gets" if left.size() == 1 else "each get"]
 
 
-## Who still plays, for the hint: "Players 2, 3 and 4" when every one of them has the default name, else the names as
-## the cards join them ("Ann, Player 3 and Bo").
+## Who still plays, for the hint: "Players 2, 3, and 4" when every one of them has the default name, else the names as
+## the cards join them ("Ann, Player 3, and Bo").
 func _players_said(seats_in: Array) -> String:
 	var plain := seats_in.all(func(i): return str(player_names[i] if i < player_names.size() else "").strip_edges() == "")
 	if not plain or seats_in.size() <= 1:
 		return _names_said(seats_in)
 	var n: Array = seats_in.map(func(i): return str(i + 1))
-	return "Players " + ",\u00a0".join(n.slice(0, -1)) + "\u00a0and\u00a0" + str(n[-1])   # the group kept whole (D5)
+	return "Players " + ",\u00a0".join(n.slice(0, -1)) + (",\u00a0and\u00a0" if n.size() > 2 else "\u00a0and\u00a0") + str(n[-1])   # the group kept whole (D5)
 
 
 ## The hint after it, one line (Ben's card "Fix all three (Rec.)"): the mock's "Players 2, 3 and 4 each get one last turn

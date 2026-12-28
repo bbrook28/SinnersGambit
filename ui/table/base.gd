@@ -86,8 +86,8 @@ const HOWTO := [
 	# 0.38.0c (audit row 10): the goal first, the Purgatory rule without its fractions (the card's dice show one), POT
 	# explained (audit row 4), and the last card a sentence ("Then pass the phone." was a fragment)
 	"Roll dice for points. When a player reaches 1000, that round is the last, and the highest score of 1000 or more wins. A tie is a draw.",
-	"On your turn, roll all your dice once. A 4,\u00a05\u00a0or\u00a06 scores 40,\u00a050\u00a0or\u00a060. A 1,\u00a02\u00a0or\u00a03 scores nothing.",
-	"If 70% or more of your dice show 1,\u00a02\u00a0or\u00a03, you fall into Purgatory. You score nothing and your turn ends. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out.",
+	"On your turn, roll all your dice once. A 4,\u00a05,\u00a0or\u00a06 scores 40,\u00a050,\u00a0or\u00a060. A 1,\u00a02,\u00a0or\u00a03 scores nothing.",
+	"If 70% or more of your dice show 1,\u00a02,\u00a0or\u00a03, you fall into Purgatory. You score nothing and your turn ends. Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out.",
 	"After you roll, you can buy one die a turn for 50 points, unless\u00a0you\u00a0Feast. From round\u00a03, the Master gifts last place a\u00a0die every other\u00a0round.",
 	"Each Sin has two abilities. Tap a Sin’s window to read them. Both open in round 2.",
 	"Use one ability a turn, before or after you roll.",
@@ -1130,8 +1130,8 @@ const BLANK_DIE := preload("res://assets/art/runtime/dice/player/blank.png")
 
 
 ## What gets a player out of Purgatory, the hint's second sentence (purg_line; _hint_two_lines breaks before it).
-const PURG_SHORT := "You’re in Purgatory. Roll a 1,\u00a02\u00a0or\u00a03 to get out."   # after Glance's or Hubris's sentence, so the hint keeps to two lines (Ben's card "Use both (Recommended)", 2026-12-26, #118)
-const PURG_NEXT := " Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out."   # "1, 2 or 3" kept on one line (D4)
+const PURG_SHORT := "You’re in Purgatory. Roll a 1,\u00a02,\u00a0or\u00a03 to get out."   # after Glance's or Hubris's sentence, so the hint keeps to two lines (Ben's card "Use both (Recommended)", 2026-12-26, #118)
+const PURG_NEXT := " Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out."   # "1, 2 or 3" kept on one line (D4)
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
 ## 0.38.0c (audit row 15; this replaces Ben's card after 11h, "'Purgatory' (Rec.)"): an off token in Purgatory keeps its
 ## price line, dimmed as any off token; Purgatory is not a price. The hint says Purgatory (purg_line) and a tap on the

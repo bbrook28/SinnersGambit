@@ -121,7 +121,7 @@ func _script() -> Array:
 			"body": func(): return "Tap Roll to throw your %d dice." % me.call().dice,
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s03", "lesson": 1, "kind": "card", "place": "low", "title": "SCORING", "read": true, "lit": ["big", "dice"],
-			"body": func(): return "4,\u00a05\u00a0and\u00a06 score 40,\u00a050\u00a0and\u00a060. 1,\u00a02\u00a0and\u00a03 score nothing. %s" % _made(me.call().last_roll)},
+			"body": func(): return "4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060. 1,\u00a02,\u00a0and\u00a03 score nothing. %s" % _made(me.call().last_roll)},
 		{"id": "s04", "lesson": 1, "kind": "card", "place": "low", "title": "YOUR POINTS", "read": true, "lit": ["total"],
 			"body": func(): return "TOTAL is your score so far. Tap it any time to see how the turn added up."},
 		# ---- 2. buying a die
@@ -148,7 +148,7 @@ func _script() -> Array:
 			"body": func(): return "You have %s dice now. You can use an ability after you roll. Tap Roll." % _count_word(me.call().dice).to_lower(),
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s13", "lesson": 4, "kind": "card", "place": "low", "title": "FEAST", "lit": ["feast"],
-			"body": func(): return "Your lowest 4,\u00a05\u00a0or\u00a06 leaves the game for good, and you gain %d. Tap Feast." % int(t.s.cfg.feast_gain),
+			"body": func(): return "Your lowest 4,\u00a05,\u00a0or\u00a06 leaves the game for good, and you gain %d. Tap Feast." % int(t.s.cfg.feast_gain),
 			"done": func(): return not t.act.is_empty() and t.act.key == "feast"},
 		{"id": "s14", "lesson": 4, "kind": "card", "place": "top",   # the approved frame's place (the mock's felt0 fell back to it)
 			 "title": "CHECK, THEN CONFIRM", "lit": ["primary", "gone"], "tap": ["primary"],
@@ -166,15 +166,15 @@ func _script() -> Array:
 			"body": func(): return "Tap Roll.",
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s18", "lesson": 5, "kind": "card", "place": "top", "title": "PURGATORY", "read": true, "lit": ["dice"],
-			"body": func(): return "If %d%% or more of your dice show 1,\u00a02\u00a0or\u00a03, you fall into Purgatory. You score nothing and your turn ends. With 3 dice, that means all 3." % int(t.s.cfg.fall_pct)},
+			"body": func(): return "If %d%% or more of your dice show 1,\u00a02,\u00a0or\u00a03, you fall into Purgatory. You score nothing and your turn ends. With 3 dice, that means all 3." % int(t.s.cfg.fall_pct)},
 		{"id": "s19", "lesson": 5, "kind": "card", "place": "top", "title": "GETTING OUT", "lit": ["primary"],
-			"body": func(): return "Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out. Until then, you can’t buy dice or use abilities. Tap End turn.",
+			"body": func(): return "Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out. Until then, you can’t buy dice or use abilities. Tap End turn.",
 			"done": func(): return t.s.turn != ME},
 		{"id": "r3s", "lesson": 5, "kind": "rival", "seat": 2, "faces": [5, 4, 1]},
 		{"id": "r3p", "lesson": 5, "kind": "rival", "seat": 3, "faces": [5, 4, 3]},
 		{"id": "r4w", "lesson": 5, "kind": "rival", "seat": 0, "faces": [5, 5, 1]},
 		{"id": "s20", "lesson": 5, "kind": "card", "place": "felt", "title": "ROLL TO ESCAPE", "faces": [2, 6, 6], "lit": ["primary"],
-			"body": func(): return "One 1,\u00a02\u00a0or\u00a03 frees you. Tap Roll to escape.",
+			"body": func(): return "One 1,\u00a02,\u00a0or\u00a03 frees you. Tap Roll to escape.",
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s22", "lesson": 5, "kind": "card", "place": "low", "title": "FREE", "read": true, "lit": ["big", "dice"],
 			"body": func(): return _freed(me.call().last_roll)},
@@ -269,7 +269,7 @@ func _freed(roll: Array) -> String:
 static func _and(words: Array) -> String:
 	if words.size() <= 1:
 		return "".join(words)
-	return ", ".join(words.slice(0, words.size() - 1)) + " and " + str(words[-1])
+	return ", ".join(words.slice(0, words.size() - 1)) + ("," if words.size() > 2 else "") + " and " + str(words[-1])
 
 
 static func _count_word(n: int) -> String:

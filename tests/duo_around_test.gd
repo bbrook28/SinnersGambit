@@ -122,7 +122,7 @@ func _hint_lines() -> Array:
 
 
 func test_fall_hint() -> void:
-	var next := "Next turn, roll at least one 1, 2 or 3 to get out."
+	var next := "Next turn, roll at least one 1, 2, or 3 to get out."
 	await _table(4, [1, 2, 3])
 	tap("roll")
 	await frames(2)
@@ -140,7 +140,7 @@ func test_fall_hint() -> void:
 		h._refresh()
 		await frames(2)
 		var said := " ".join(_hint_lines())
-		check("a fall with Glance (%d copied as 2): %s" % [seen, str(_hint_lines())], _hint_lines().size() == 2 and said.contains("copied") and said.ends_with("You’re in Purgatory. Roll a 1, 2 or 3 to get out."))
+		check("a fall with Glance (%d copied as 2): %s" % [seen, str(_hint_lines())], _hint_lines().size() == 2 and said.contains("copied") and said.ends_with("You’re in Purgatory. Roll a 1, 2, or 3 to get out."))
 	# elsewhere it wraps as it did
 	await table_at("iphone", 0, [1, 2, 3], SINS4)
 	tap("roll")
@@ -305,11 +305,11 @@ func test_lessons() -> void:
 
 
 func test_tips() -> void:
-	var tips := {"roll": "Roll your dice. 4,\u00a05\u00a0and\u00a06 score 40,\u00a050\u00a0and\u00a060; 1,\u00a02\u00a0and\u00a03 score nothing.",
+	var tips := {"roll": "Roll your dice. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060; 1,\u00a02,\u00a0and\u00a03 score nothing.",
 		"buy": "A die costs 50, and you roll it from your next turn on. You can buy one a turn.", "window": "Tap a Sin’s window to see their card.",
 		"awaken": "You can now use one ability a turn. Tap an ability to arm it, or tap a Sin’s window to read about that Sin.",
 		"ability": "Pick a player, or tap Cancel.",
-		"fall": "Purgatory: 70% or more of the dice showed 1, 2 or 3.",
+		"fall": "Purgatory: 70% or more of the dice showed 1, 2, or 3.",
 		"hit": "Player 4’s Strike took 50 from Player 2. A hit flashes the window and the score.",
 		"final": "This is the final round. Everyone after Player 4 gets one last turn. The score to beat is 1040."}
 	check("every tip is here", TableScreen.TIPS.all(func(k): return tips.has(k)) and tips.size() == TableScreen.TIPS.size())
@@ -331,7 +331,7 @@ func test_tips() -> void:
 ## #108 (Ben's card "Move it off dice (Recommended)"): with rolled dice on the table a tip moves up or down only as far as
 ## clears them; the pick tip stays low.
 func test_tips_off_dice() -> void:
-	var tips := {"fall": "Purgatory: 70% or more of the dice showed 1, 2 or 3.",
+	var tips := {"fall": "Purgatory: 70% or more of the dice showed 1, 2, or 3.",
 		"buy": "A die costs 50, and you roll it from your next turn on. You can buy one a turn.",
 		"final": "This is the final round. Everyone after Player 4 gets one last turn. The score to beat is 1040."}
 	for faces in [[1, 2, 3], [6, 5, 4], [6, 5, 4, 6, 5, 4, 6, 5]]:
@@ -360,8 +360,8 @@ func test_tips_off_dice() -> void:
 ## #111 (Ben's card "Short on Duo sideways (Recommended)"): the tip after a fall leaves out how to get out only where the
 ## message bar, which says it, stays in view under the tip; everywhere else the tip covers the bar and says both.
 func test_fall_tip() -> void:
-	var why := "Purgatory: 70% or more of the dice showed 1, 2 or 3."
-	var next := "Next turn, roll at least one 1, 2 or 3 to get out."
+	var why := "Purgatory: 70% or more of the dice showed 1, 2, or 3."
+	var next := "Next turn, roll at least one 1, 2, or 3 to get out."
 	for dev in TableScreen.DEVICES:
 		await table_at(dev, 0, [1, 2, 3])
 		tap("roll")

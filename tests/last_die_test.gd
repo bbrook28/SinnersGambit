@@ -142,7 +142,7 @@ func test_purgatory() -> void:
 	await _pass_round([300, 100, 200, 400])
 	tap("ready")
 	await frames(2)
-	check("a person in Purgatory opens the round: the bar keeps the way out (%s)" % h.title.text, h.title.text.replace("\u00a0", " ").contains("1, 2 or 3") and not h.title.text.contains("gifted"))
+	check("a person in Purgatory opens the round: the bar keeps the way out (%s)" % h.title.text, h.title.text.replace("\u00a0", " ").contains("1, 2, or 3") and not h.title.text.contains("gifted"))
 	check("... the window still says +1 die, and the log has it", str(h.flash.get(1, "")) == "+1 die" and _lines().any(func(l): return l.contains("the Master has gifted")))
 
 

@@ -615,9 +615,9 @@ func roll_note(r: Dictionary) -> String:
 	var low := Rules.lows(s.cfg, r.faces)
 	var out := ""
 	if r.escaped:
-		out = "You rolled %s. %s showing 1,\u00a02\u00a0or\u00a03: you are out of Purgatory, and the roll scores %d." % [faces, dice_text(low).capitalize(), r.scored]
+		out = "You rolled %s. %s showing 1,\u00a02,\u00a0or\u00a03: you are out of Purgatory, and the roll scores %d." % [faces, dice_text(low).capitalize(), r.scored]
 	elif r.purgatory and not Rules.falls(s.cfg, r.faces):
-		out = "You rolled %s. No die showing 1,\u00a02\u00a0or\u00a03: you need one. You stay in Purgatory and score nothing." % faces
+		out = "You rolled %s. No die showing 1,\u00a02,\u00a0or\u00a03: you need one. You stay in Purgatory and score nothing." % faces
 	elif r.purgatory and s.seats[s.turn].points >= int(s.cfg.win):
 		out = "You rolled %s. %s: Purgatory. You score 0 and your turn ends. You cannot win while in Purgatory." % [faces, fall_words(low, r.faces.size())]
 	elif r.purgatory:
@@ -1137,10 +1137,10 @@ func _short(key: String, why: String) -> String:
 		return "No higher die"
 	if why == Rules.NO_COPY:
 		return "Nothing to copy"
-	if why.begins_with("No die showing 1,\u00a02\u00a0or\u00a03"):
+	if why.begins_with("No die showing 1,\u00a02,\u00a0or\u00a03"):
 		return "No low die"
-	if why.begins_with("No die showing 4,\u00a05\u00a0or\u00a06"):
-		return "No 4,\u00a05\u00a0or\u00a06"
+	if why.begins_with("No die showing 4,\u00a05,\u00a0or\u00a06"):
+		return "No 4,\u00a05,\u00a0or\u00a06"
 	if why == Rules.min_dice_text(s.cfg):
 		return "2 dice left"
 	if why == Rules.SAME_PLAYER or why == Rules.SAME_COPY:

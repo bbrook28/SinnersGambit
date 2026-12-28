@@ -1313,16 +1313,16 @@ func test_stage11d1_fall() -> void:
 	tap("roll")
 	check("11d1 fall: 3 of 4 dice on 1 to 3 is Purgatory: PURGATORY, no score, only End turn (%s / %s)" % [gold(), h.title.text], h.s.seats[0].purgatory and h.banner != null and h.banner.text == "PURGATORY"
 		and h.s.seats[0].points == 0 and can_tap("pass") and acts() == 1)
-	check("11d1 fall: the hint says the fall (%s)" % h.title.text, h.title.text == "You fell into Purgatory. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out.")
-	check("11d1 fall: the roll’s words say 3 of your 4 dice (%s)" % h.roll_note(h.last_r), h.roll_note(h.last_r) == "You rolled 1, 2, 3, 6. 3 of your 4 dice show 1,\u00a02\u00a0or\u00a03: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out.")
+	check("11d1 fall: the hint says the fall (%s)" % h.title.text, h.title.text == "You fell into Purgatory. Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out.")
+	check("11d1 fall: the roll’s words say 3 of your 4 dice (%s)" % h.roll_note(h.last_r), h.roll_note(h.last_r) == "You rolled 1, 2, 3, 6. 3 of your 4 dice show 1,\u00a02,\u00a0or\u00a03: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out.")
 	check("11d1 fall: the log says 3 of 4 low (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 1 (Wrath): rolled 1, 2, 3, 6, scored 0, 3 of 4 low, into Purgatory [+0, total 0]")
-	check("11d1 fall: fall_words for every die and for some (%s / %s)" % [TableScreen.fall_words(3, 3), TableScreen.fall_words(4, 5)], TableScreen.fall_words(3, 3) == "Every die shows 1,\u00a02\u00a0or\u00a03"
-		and TableScreen.fall_words(4, 5) == "4 of your 5 dice show 1,\u00a02\u00a0or\u00a03")
+	check("11d1 fall: fall_words for every die and for some (%s / %s)" % [TableScreen.fall_words(3, 3), TableScreen.fall_words(4, 5)], TableScreen.fall_words(3, 3) == "Every die shows 1,\u00a02,\u00a0or\u00a03"
+		and TableScreen.fall_words(4, 5) == "4 of your 5 dice show 1,\u00a02,\u00a0or\u00a03")
 	await screen([1, 2, 6], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	tap("ready")
 	tap("roll")
 	check("11d1 fall: 2 of 3 dice on 1 to 3 does not fall: the 6 scores 60 (%s)" % h.panels[0].points.text, not h.s.seats[0].purgatory and h.banner == null and h.panels[0].points.text == "60" and can_tap("buy"))
-	check("11d1: the HOWTO card says the 70% rule and that both abilities open in round 2", h.HOWTO[2].replace("\u00a0", " ").begins_with("If 70% or more of your dice show 1, 2 or 3, you fall into Purgatory")
+	check("11d1: the HOWTO card says the 70% rule and that both abilities open in round 2", h.HOWTO[2].replace("\u00a0", " ").begins_with("If 70% or more of your dice show 1, 2, or 3, you fall into Purgatory")
 		and h.HOWTO[4].ends_with("Both open in round 2."))
 
 

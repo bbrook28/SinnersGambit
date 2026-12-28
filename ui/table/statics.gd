@@ -9,8 +9,8 @@ extends "res://ui/table/pieces.gd"
 ## or 3".
 static func fall_words(low: int, n: int) -> String:
 	if low >= n:
-		return "Every die shows 1,\u00a02\u00a0or\u00a03"
-	return "%d of your %d dice show 1,\u00a02\u00a0or\u00a03" % [low, n]
+		return "Every die shows 1,\u00a02,\u00a0or\u00a03"
+	return "%d of your %d dice show 1,\u00a02,\u00a0or\u00a03" % [low, n]
 
 
 ## The notes as the build carries them.
@@ -189,11 +189,11 @@ static func _greedy(para: String, f: Font, fs: int, room: float, own_fs := 0, ow
 	return lines
 
 
-## "Player 1 and Player 2", "Player 1, Player 2 and Player 3".
+## "Player 1 and Player 2", "Player 1, Player 2, and Player 3".
 static func _and_list(names: Array) -> String:
 	if names.size() <= 1:
 		return "".join(names)
-	return ", ".join(names.slice(0, names.size() - 1)) + " and " + str(names[-1])
+	return ", ".join(names.slice(0, names.size() - 1)) + ("," if names.size() > 2 else "") + " and " + str(names[-1])
 
 
 ## A power's short line on the Sin pick, its numbers read from cfg (so a tuning change is shown), in the cards' word
@@ -205,7 +205,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 			var faces: Array = []
 			for f in range(int(cfg.spark_min), 7):
 				faces.append(str(f))
-			var said: String = faces[0] if faces.size() == 1 else ",\u00a0".join(faces.slice(0, -1)) + "\u00a0or\u00a0" + faces[-1]   # the group kept whole (D5)
+			var said: String = faces[0] if faces.size() == 1 else ",\u00a0".join(faces.slice(0, -1)) + (",\u00a0or\u00a0" if faces.size() > 2 else "\u00a0or\u00a0") + faces[-1]   # the group kept whole (D5)
 			return "Force a player’s %s to reroll." % said
 		"strike":
 			return "Player chooses: lose %d or lend a die." % int(cfg.strike_loss)
@@ -220,13 +220,13 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"glance":
 			return "Copy the highest die shown, one pip lower."
 		"grasp":
-			return "Copy a player’s Spark, Whisper, Feast or Drip."
+			return "Copy a player’s Spark, Whisper, Feast, or Drip."
 		"hubris":
 			return "Beat the roll before yours for %d more points, or score 0." % int(cfg.hubris_win_add)   # 0.38.0e item 12
 		"superiority":
 			return "The first player who uses an ability on you loses %d." % int(cfg.superiority_loss)
 		"feast":
-			return "Trade your lowest 4,\u00a05\u00a0or\u00a06 for %d." % int(cfg.feast_gain)
+			return "Trade your lowest 4,\u00a05,\u00a0or\u00a06 for %d." % int(cfg.feast_gain)
 		"bite":
 			return "Steal %d plus a fifth of their lead." % int(cfg.bite_steal)
 		"drip":

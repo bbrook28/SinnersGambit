@@ -132,7 +132,7 @@ func test_order_and_win() -> void:
 	await process_frame
 	check("the practice starts on the learner’s turn, Wrath has rolled", h.practice != null and h.s.turn == Practice.ME and h.view == "turn" and h.s.seats[0].last_roll == [5, 5, 3])
 	check("four players: Wrath, Gluttony, Sloth, Pride", h.s.seats.map(func(q): return q.sin) == ["wrath", "gluttony", "sloth", "pride"])
-	check("the first card names the three others (%s)" % str(h.practice.steps[0].body.call()), str(h.practice.steps[0].body.call()).contains("The CPU plays Wrath, Sloth and Pride."))
+	check("the first card names the three others (%s)" % str(h.practice.steps[0].body.call()), str(h.practice.steps[0].body.call()).contains("The CPU plays Wrath, Sloth, and Pride."))
 	check("the main menu is down", not h.main_menu.visible)
 	var met := await play()
 	check("the steps in the storyboard’s order (met %s)" % str(met), met == ORDER)
@@ -249,7 +249,7 @@ func test_tips() -> void:
 	tap("ready")
 	await process_frame
 	check("the roll tip on the first turn", h.tip_key == "roll" and h.tip_strip != null)
-	check("... in its words", str(h.tip_strip.get_meta("words")).begins_with("Roll your dice. 4,\u00a05\u00a0and\u00a06 score 40,\u00a050\u00a0and\u00a060"))
+	check("... in its words", str(h.tip_strip.get_meta("words")).begins_with("Roll your dice. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060"))
 	var c := ConfigFile.new()
 	c.load(TableScreen.settings_path)
 	check("... saved as seen", bool(c.get_value("prompts", "roll", false)))
@@ -291,12 +291,12 @@ func test_tips() -> void:
 ## with a short strip: Kit.panel_reach), the same distance from it on both sides, on every phone, the SE included, for
 ## the longest words each tip can have. (They ran under the right ornament in p1 and p2.)
 func test_tip_fit() -> void:
-	var tips := [["roll", "Roll your dice. 4,\u00a05\u00a0and\u00a06 score 40,\u00a050\u00a0and\u00a060; 1,\u00a02\u00a0and\u00a03 score nothing."],
+	var tips := [["roll", "Roll your dice. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060; 1,\u00a02,\u00a0and\u00a03 score nothing."],
 		["buy", "A die costs 50, and you roll it from your next turn on. You can buy one a turn."],
 		["window", "Tap a Sin’s window to see their card."],
 		["awaken", "You can now use one ability a turn. Tap an ability to arm it, or tap a Sin’s window to read about that Sin."],
 		["ability", "Pick a player, or tap Cancel."],
-		["fall", "Purgatory: 70% or more of the dice showed 1, 2 or 3. Next turn, one 1, 2 or 3 gets you out."],
+		["fall", "Purgatory: 70% or more of the dice showed 1, 2, or 3. Next turn, one 1, 2, or 3 gets you out."],
 		["hit", "Player 4’s Strike took 50 from Player 2. A hit flashes the window and the score."],
 		["final", "This is the final round. Everyone after Player 4 gets one last turn. The score to beat is 1040."]]
 	for dev in ["iphone", "iphone17", "iphone_max"]:

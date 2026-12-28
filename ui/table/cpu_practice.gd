@@ -236,7 +236,7 @@ func _tip_check() -> void:
 		match k:
 			"roll":
 				if s.phase == Rules.FATE and shown.call("roll") and not me.purgatory:
-					words = "Roll your dice. 4,\u00a05\u00a0and\u00a06 score %d,\u00a0%d\u00a0and\u00a0%d; 1,\u00a02\u00a0and\u00a03 score nothing." % [Rules.face_score(s.cfg, 4), Rules.face_score(s.cfg, 5), Rules.face_score(s.cfg, 6)]
+					words = "Roll your dice. 4,\u00a05,\u00a0and\u00a06 score %d,\u00a0%d,\u00a0and\u00a0%d; 1,\u00a02,\u00a0and\u00a03 score nothing." % [Rules.face_score(s.cfg, 4), Rules.face_score(s.cfg, 5), Rules.face_score(s.cfg, 6)]
 			"window":
 				# 0.38.0d part 8: a person's first turn after the roll tip was seen (any turn, if it was seen before this
 				# screen), nothing armed (no card is open: checked above)
@@ -264,7 +264,7 @@ func _tip_check() -> void:
 					words = "Pick a player, or tap Cancel."
 			"fall":
 				if me.purgatory and s.phase != Rules.FATE:
-					words = "Purgatory: %d%% or more of the dice showed 1,\u00a02\u00a0or\u00a03." % int(s.cfg.fall_pct)
+					words = "Purgatory: %d%% or more of the dice showed 1,\u00a02,\u00a0or\u00a03." % int(s.cfg.fall_pct)
 					# #111 (Ben's card "Short on Duo sideways (Recommended)"): with the table in the middle the tip is clear of
 					# the message bar, which says how to get out; elsewhere it covers the bar, so it says it too
 					if not lay.around:

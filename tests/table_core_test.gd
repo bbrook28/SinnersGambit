@@ -57,7 +57,7 @@ func test_howto() -> void:
 	check("Done goes back to setup", can_tap("setup_rules") and can_tap("deal") and not h.rules_page.visible)
 	var all := " ".join(h.HOWTO).replace("\u00a0", " ")   # 0.38.0d (D5): the card keeps number groups together with U+00A0
 	check("the card is at most eight lines", h.HOWTO.size() <= 8)
-	var facts := ["1000", "40, 50 or 60", "Purgatory", "roll at least one 1, 2 or 3", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "Use one ability a turn"]
+	var facts := ["1000", "40, 50, or 60", "Purgatory", "roll at least one 1, 2, or 3", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "Use one ability a turn"]
 	var missing := []
 	for f in facts:
 		if not all.contains(f):
@@ -351,7 +351,7 @@ func test_purgatory() -> void:
 	h.s.cfg["last_die_every"] = 0   # the dice are scripted at 3 a player (tests/last_die_test.gd plays the last-place die)
 	tap("ready")
 	tap("roll")
-	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and h.text.get_theme_color("font_color") == Kit.ink("plate") and h.title.text == "You fell into Purgatory. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out."
+	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and h.text.get_theme_color("font_color") == Kit.ink("plate") and h.title.text == "You fell into Purgatory. Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out."
 		and str(h.btn.sin0.get_meta("state")).ends_with("purgatory") and h.tray.get_children().filter(func(d): return d.has_meta("ringed")).size() == 3)
 	check("in Purgatory the only button is End turn; the abilities say No abilities in Purgatory", can_tap("pass") and acts() == 1 and words("strike") == "Vengeful Strike · No abilities in Purgatory" and words("buy") == "Buy a die · No buying in Purgatory")
 	tap("pass")
@@ -361,9 +361,9 @@ func test_purgatory() -> void:
 		tap("pass")
 	check("the handover says they are in Purgatory", shown().contains("in Purgatory"))
 	tap("ready")
-	check("the roll screen says how to get out, and the button is Roll to escape", h.title.text == "Roll at least one 1,\u00a02\u00a0or\u00a03 to get out." and h.btn.roll.text == "Roll to escape")
+	check("the roll screen says how to get out, and the button is Roll to escape", h.title.text == "Roll at least one 1,\u00a02,\u00a0or\u00a03 to get out." and h.btn.roll.text == "Roll to escape")
 	tap("roll")
-	check("no low die: stays in, scores nothing, and says why (%s)" % gold(), h.title.text == "You’re still in Purgatory. Next turn, roll at least one 1,\u00a02\u00a0or\u00a03 to get out." and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and acts() == 1 and can_tap("pass"))
+	check("no low die: stays in, scores nothing, and says why (%s)" % gold(), h.title.text == "You’re still in Purgatory. Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out." and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and acts() == 1 and can_tap("pass"))
 	tap("pass")
 	tap("ready")
 	check("Purgatory shows on other players’ turns: In Purgatory under the window, the plate dark red (%s)" % seat_text(0), seat_text(0).replace("\n", " ").contains("In Purgatory") and h.btn.sin0.get_meta("state") == "purgatory")

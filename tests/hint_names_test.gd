@@ -27,7 +27,7 @@ func _bar_says(w: String) -> String:
 
 func test_short_only_when_needed() -> void:
 	fit_names = ["Matthew", "Benjamin", "Mohammed", ""]
-	var die := "Your die copied %s 6 as a 5. You’re in Purgatory. Roll a 1, 2 or 3 to get out."
+	var die := "Your die copied %s 6 as a 5. You’re in Purgatory. Roll a 1, 2, or 3 to get out."
 	for row in [["duo_folded_side", "MOH’s"], ["ipad", "Mohammed’s"]]:
 		await table_at(row[0], 0, [6, 5, 4])
 		h.glance_from = [2, 6]

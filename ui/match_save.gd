@@ -112,7 +112,7 @@ static func from_dict(parsed: Dictionary, t, where: String) -> Dictionary:
 ## The checked pieces, or a String saying what is wrong.
 static func _check(d: Dictionary, t):
 	if not (d.get("state") is Dictionary and d.get("log") is Dictionary and d.get("screen") is Dictionary):
-		return "no state, log or screen"
+		return "no state, log, or screen"
 	var sc: Dictionary = d.screen
 	for k in SCREEN:
 		if not sc.has(k):

@@ -17,7 +17,7 @@ Between pages:
 Dice and points:
 - Rolls: Dice are thrown onto the table and land one after another. A rerolled die is thrown in too, but a swapped die changes in place.
 - Points: Each number flies from its die into THIS TURN.
-- Light: Glows, smoke and embers are softer, with no hard rings.
+- Light: Glows, smoke, and embers are softer, with no hard rings.
 
 Big moments:
 - Awakening: The Sin’s window lights up large before its card comes up. A tap skips it.

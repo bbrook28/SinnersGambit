@@ -308,7 +308,7 @@ func _seat_now(i: int) -> Array:
 	var p = s.seats[i]
 	var out := []
 	if p.purgatory:
-		out.append("In Purgatory. They need at least one 1,\u00a02\u00a0or\u00a03 on their next roll to get out.")
+		out.append("In Purgatory. They need at least one 1,\u00a02,\u00a0or\u00a03 on their next roll to get out.")
 	if p.lethargic:
 		var by := ""
 		for j in s.seats.size():
@@ -543,7 +543,7 @@ func roll_words(faces: Array) -> String:
 	var lo_s := ""
 	if not lo.is_empty():
 		var names: Array = lo.map(func(x): return x[0])
-		lo_s = names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1]
+		lo_s = _and_list(names)
 		lo_s += " scores nothing" if lo.size() == 1 and lo[0][1] == 1 else " score nothing"
 	var out: String = ", ".join(hi)
 	if lo_s != "":

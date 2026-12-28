@@ -1126,7 +1126,7 @@ func _row_out(key: String) -> String:
 			return pay + "first attacker loses %d" % int(cfg.superiority_loss)
 		"feast":
 			var j := _feast_die(by)
-			return "+%d, your %d leaves the game" % [int(cfg.feast_gain), p.last_roll[j]] if j >= 0 else "+%d for a 4,\u00a05\u00a0or\u00a06" % int(cfg.feast_gain)
+			return "+%d, your %d leaves the game" % [int(cfg.feast_gain), p.last_roll[j]] if j >= 0 else "+%d for a 4,\u00a05,\u00a0or\u00a06" % int(cfg.feast_gain)
 		"bite":
 			# Stage 11d1: the steal grows with the target's lead: the range over the players it could bite now
 			var take := bite_range(by)
@@ -1290,7 +1290,7 @@ func _hint_now(any_ability: bool) -> String:
 				# 0.38.0c (audit row 17): a seat is named, never by its Sin ("Wrath may Spark ...")
 				return "%s may Spark your %d before you end your turn." % [seat_name(w), p.last_roll[_spark_die(s.turn)]]
 	if s.phase == Rules.FATE and p.purgatory:
-		return "Roll at least one 1,\u00a02\u00a0or\u00a03 to get out."
+		return "Roll at least one 1,\u00a02,\u00a0or\u00a03 to get out."
 	if s.phase == Rules.SWAP and act.is_empty():
 		return "Swap a die before scoring, or score the roll."
 	for l in s.loans:
