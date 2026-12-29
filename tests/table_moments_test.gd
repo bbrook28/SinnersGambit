@@ -341,7 +341,7 @@ func test_hit_own() -> void:
 	check("11d3c hit: none on Wrath, who used it", amount.size() == 1)
 
 
-## Crossing 1000 on a roll: after the count, the Master with gold eyes, FINAL ROUND, then the plank and the hint.
+## Crossing 1000 on a roll: after the count, the Master with gold eyes, DANSE MACABRE, then the plank and the hint.
 func test_cross() -> void:
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940
@@ -351,66 +351,50 @@ func test_cross() -> void:
 	tap("roll")
 	var at: float = h.reveal_at + h.reveal_after()
 	await _game_step(h.rev_count_at + 0.05)   # Stage 12c: he starts up 0.1 s after the count lands (CROSS_MASTER_AT)
-	check("11d3 crossing: the count has landed, FINAL ROUND not in the top bar yet (%s), the Master in the dark with gold eyes (%s)" % [str(h.final_box.visible), str(h.cross_node.eye_col) if h.cross_node != null else "none"],
+	check("11d3 crossing: the count has landed, DANSE MACABRE not in the top bar yet (%s), the Master in the dark with gold eyes (%s)" % [str(h.final_box.visible), str(h.cross_node.eye_col) if h.cross_node != null else "none"],
 		not h.final_box.visible and h.cross_node != null and h.cross_node.eye_col == h.CROSS_EYE_COL and h.cross_node.rise < 0.1)
 	var over: Array = await _over_number(0.4)   # 0.6 s into it
 	var felt_i: int = h._felt_fill_index()
 	check("11d3c crossing at 0.6 s: the Master rising (%.2f) on the felt, drawn over its fill and under the score bar (his place %d, the fill’s %d), seen (%s)" % [h.cross_node.rise, h.cross_node.get_index(), felt_i, str(h.cross_node.is_visible_in_tree())],
 		h.cross_node.rise > 0.3 and h.cross_node.rise < 1.0 and felt_i >= 0 and h.cross_node.get_parent() == h.table_node and h.cross_node.get_index() > felt_i and h.cross_node.get_index() < h.score_bar.get_index() and h.cross_node.is_visible_in_tree() and h.cross_node.modulate.a == 1.0)
-	var title_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
-	# Ben's cards, 2026-12-23: "Laugh, then words (Recommended)", "Words first, then gone (Recommended)". From here a frame
-	# at a time to the plank: his laugh with nothing over him, the words only once it is over, and he and they gone together
+	# a frame at a time to the bar: his laugh with nothing over him, he goes, and only then DANSE MACABRE comes and the room dies (danse_test has
+	# that part; Ben's card "Laugh, then decay (Recommended)", 2026-12-26)
 	var laughs := 0
 	var covered: Array = []
-	var words_up := 0.0
-	var mixed: Array = []
+	var early := false
 	var spent := 0.0
-	var falling := false
-	while spent < 8.0 and not h.final_box.visible:
+	while spent < 11.0 and not (h.final_box.visible and h.dying == null):
 		over += await _over_number(1.0 / 60.0)
 		spent += 1.0 / 60.0
-		var ta: float = title_l[0].modulate.a
-		var veil: float = maxf(ta, maxf(_pieces("Wash")[0].a, _pieces("Band")[0].a))
 		if h.cross_node.laugh > 0.02:
 			laughs += 1
-			if veil > 0.0 or h.cross_node.rise < 0.999:
-				covered.append("%.2f: over him %.2f, rise %.2f" % [spent, veil, h.cross_node.rise])
-		if ta == 1.0 and h.cross_node.rise >= 0.999 and not falling:
-			words_up += 1.0 / 60.0
-			if absf(words_up - 0.5) < 1.0 / 120.0:
-				var line_now: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("cross_line"))
-				check("11d3 crossing, the words up: he is up (%.2f), FINAL ROUND in gold leaf with its line (%s), the big number faded (%.2f)" % [h.cross_node.rise, line_now[0].text if not line_now.is_empty() else "-", h.score_label.self_modulate.a],
-					title_l.size() == 1 and title_l[0].has_meta("gilt") and line_now[0].modulate.a == 1.0 and line_now[0].text == "Player 1 has 1000. Everyone else gets one last turn." and h.score_label.self_modulate.a < 0.01)
-		elif words_up > 0.0 and not h.final_box.visible:
-			falling = true
-			if absf(ta - h.cross_node.rise) > 0.06:   # a frame of his fade at its fastest is 0.05
-				mixed.append("%.2f: words %.2f, he %.2f" % [spent, ta, h.cross_node.rise])
-	check("#89 crossing: he laughs in full view for %.2f s (want %.2f), nothing over him (%s)" % [laughs / 60.0, h.CROSS_LAUGH_S, ", ".join(covered.slice(0, 4))],
-		covered.is_empty() and absf(laughs / 60.0 - h.CROSS_LAUGH_S) < 0.2)
-	check("#89 crossing: then FINAL ROUND stands %.2f s, and he and the words go together (%s)" % [words_up, ", ".join(mixed.slice(0, 4))],
-		falling and words_up > 0.6 and mixed.is_empty())
+			if h.dying != null or h.cross_node.rise < 0.999:
+				covered.append("%.2f: rise %.2f" % [spent, h.cross_node.rise])
+		if h.dying != null and h.cross_node.rise > 0.0:
+			early = true
+	check("#89 crossing: he laughs in full view for %.2f s (want %.2f), nothing over him (%s), and has gone before DANSE MACABRE comes" % [laughs / 60.0, h.CROSS_LAUGH_S, ", ".join(covered.slice(0, 4))],
+		covered.is_empty() and not early and absf(laughs / 60.0 - h.CROSS_LAUGH_S) < 0.2)
 	check("11d3c crossing, frame by frame to the plank: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
-	check("11d3 crossing, at the plank: the words gone (%.2f), the plank in (%s), the hint (%s), no FREE ATTACKS head under it" % [title_l[0].modulate.a, h.final_label.text, h.title.text],
-		title_l[0].modulate.a == 0.0 and h.final_box.visible and h.final_label.text.begins_with("FINAL") and h.title.text == "Players 2,\u00a03,\u00a0and\u00a04 each get one last turn to beat 1000." and h.title.get_line_count() == 1
+	check("11d3 crossing, at the end: the plank in (%s), the hint (%s), no FREE ATTACKS head under it" % [h.final_label.text, h.title.text],
+		h.final_box.visible and h.final_label.text.begins_with("DANSE") and h.title.text == "Players 2,\u00a03,\u00a0and\u00a04 each get one last turn to beat 1000." and h.title.get_line_count() == 1
 		and not h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.visible))
-	await _game_step(0.6)
 	check("11d3 crossing: he has gone back (%.2f), the big number back (%.2f)" % [h.cross_node.rise, h.score_label.self_modulate.a], h.cross_node.rise == 0.0 and h.score_label.self_modulate.a == 1.0)
 	_game_release()
-	check("11d3c crossing: the line names the player (Ben’s card “Player names (Rec.)”)", h.cross_line(0, 1000) == "Player 1 has 1000. Everyone else gets one last turn.")
+	check("crossing: the line names the player and the score (Ben’s card “Line under title (Recommended)”)", h.cross_words(0, 1000) == "Player 1 has 1000")
 	h.s.turn = 1
 	check("11d3c crossing: from the second seat (%s)" % h.cross_hint(1000), h.cross_hint(1000) == "Players 3\u00a0and\u00a04 each get one last turn to beat 1000.")
 	h.s.turn = 2
-	check("11d3 crossing: from the third seat (%s / %s)" % [h.cross_line(2, 1000), h.cross_hint(1000)], h.cross_line(2, 1000) == "Player 3 has 1000. Player 4 gets one last turn." and h.cross_hint(1000) == "Player 4 gets one last turn to beat 1000.")
+	check("11d3 crossing: from the third seat (%s)" % h.cross_hint(1000), h.cross_hint(1000) == "Player 4 gets one last turn to beat 1000.")
 	h.s.turn = 3
-	check("11d3 crossing: from the last seat (%s)" % h.cross_line(3, 1000), h.cross_line(3, 1000) == "Player 4 has 1000. The round ends with this turn." and h.cross_hint(1000) == "")
+	check("11d3 crossing: from the last seat", h.cross_hint(1000) == "")
 	h.s.turn = 0
 	# typed names: listed, and shortened where the hint's one line would wrap (Ben's card "Fix all three (Rec.)")
 	var was_names: Array = h.player_names.duplicate()
 	h.player_names = ["Ann", "Bo", "Di", "Cy"]
 	check("11d3c crossing, short typed names: the whole sentence (%s)" % h.cross_hint(1040, h.hint_fits), h.cross_hint(1040, h.hint_fits) == "Bo, Di, and Cy each get one last turn to beat 1040.")
 	h.player_names = ["Ann", "Bo", "", "Cy"]
-	check("11d3c crossing, typed names: the line and the hint name them (%s / %s)" % [h.cross_line(0, 1040), h.cross_hint(1040, h.hint_fits)],
-		h.cross_line(0, 1040) == "Ann has 1040. Everyone else gets one last turn." and h.cross_hint(1040, h.hint_fits) == "Bo, Player 3, and Cy: one last turn to beat 1040.")   # the first shorter form, since the words sit 16 from the sides (#118)
+	check("11d3c crossing, typed names: the line and the hint name them (%s / %s)" % [h.cross_words(0, 1040), h.cross_hint(1040, h.hint_fits)],
+		h.cross_words(0, 1040) == "Ann has 1040" and h.cross_hint(1040, h.hint_fits) == "Bo, Player 3, and Cy: one last turn to beat 1040.")   # the first shorter form, since the words sit 16 from the sides (#118)
 	h.player_names = ["Ann", "Bartholomew", "Maximiliana", "Konstantin"]
 	var long_hint: String = h.cross_hint(1040, h.hint_fits)
 	h.title.text = long_hint
@@ -426,21 +410,20 @@ func test_cross() -> void:
 	tap("ready")
 	tap("roll")
 	await _game_step(h.rev_count_at)
-	var rm_title: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
 	var rm_laugh := 0.0
 	var rm_up := -1.0
 	var rm_words := -1.0
-	for f in 240:
+	for f in 360:
 		await _game_step(1.0 / 60.0)
-		if h.final_box.visible:
+		if h.dying != null:
+			rm_words = f / 60.0
 			break
 		rm_laugh = maxf(rm_laugh, absf(h.cross_node.laugh))
 		if rm_up < 0.0 and h.cross_node.rise >= 0.999:
 			rm_up = f / 60.0
-		if rm_words < 0.0 and rm_title[0].modulate.a > 0.0:
-			rm_words = f / 60.0
-	check("#89 crossing under Reduce Motion: no laugh (%.2f), FINAL ROUND as soon as he is up (up at %.2f s, words at %.2f s), then the plank (%s)" % [rm_laugh, rm_up, rm_words, str(h.final_box.visible)],
-		rm_laugh == 0.0 and rm_up >= 0.0 and rm_words >= 0.0 and absf(rm_words - rm_up) < h.CROSS_LAUGH_S * 0.5 and h.final_box.visible)
+	await _game_step(h.NAME_STILL_END + h.CROSS_GONE_S + h.STILL_FADE_S + 0.2)
+	check("#89 crossing under Reduce Motion: no laugh (%.2f) and no wait for one: he is up at %.2f s and gone at %.2f s, then the plank (%s)" % [rm_laugh, rm_up, rm_words, str(h.final_box.visible)],
+		rm_laugh == 0.0 and rm_up >= 0.0 and rm_words >= 0.0 and absf(rm_words - rm_up - h.MASTER_SINK_S - h.CROSS_GONE_S) < h.CROSS_LAUGH_S * 0.5 and h.final_box.visible)
 	_game_release()
 	h.reduce_motion = false
 	# still: no moment, the plank at once
@@ -452,7 +435,7 @@ func test_cross() -> void:
 	check("11d3 crossing, motion off: the plank at once, no Master", h.final_box.visible and h.cross_node == null and not h.cross_hold)
 
 
-## Ben's card "FREE, then FINAL (Rec.)": an escape roll that crosses 1000 plays the escape, then FINAL ROUND.
+## Ben's card "FREE, then FINAL (Rec.)": an escape roll that crosses 1000 plays the escape, then DANSE MACABRE.
 func test_cross_escape() -> void:
 	await screen([5, 2, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	h.s.seats[0].points = 960
@@ -466,18 +449,17 @@ func test_cross_escape() -> void:
 	var escaped: bool = not h.s.seats[0].purgatory and h.s.seats[0].points >= 1000
 	var end: float = h.escape_end
 	await _game_step(end - 0.05)
-	var title_l: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
 	var word: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("escape_word"))
-	check("11d3 escape over 1000 (%s, %d): FREE has played (%d), FINAL ROUND not yet (%.2f), no plank" % [str(escaped), h.s.seats[0].points, word.size(), title_l[0].modulate.a if not title_l.is_empty() else -1.0],
-		escaped and end > 0.0 and word.size() == 1 and title_l.size() == 1 and title_l[0].modulate.a == 0.0 and not h.final_box.visible)
-	await _game_step(0.05 + h.CROSS_MASTER_AT + h.MASTER_RISE_S + h.CROSS_LAUGH_S + 0.3)
-	check("11d3 escape over 1000: then FINAL ROUND (%.2f)" % title_l[0].modulate.a, title_l[0].modulate.a == 1.0)
-	await _game_step(h.CROSS_WORDS_S + h.MASTER_SINK_S)
-	check("11d3 escape over 1000: then the plank (%s)" % h.final_label.text, h.final_box.visible and h.final_label.text.begins_with("FINAL"))
+	check("11d3 escape over 1000 (%s, %d): FREE has played (%d), the Master not up yet (%.2f), no plank" % [str(escaped), h.s.seats[0].points, word.size(), h.cross_node.rise if h.cross_node != null else -1.0],
+		escaped and end > 0.0 and word.size() == 1 and h.cross_node != null and h.cross_node.rise == 0.0 and not h.final_box.visible)
+	await _game_step(0.05 + h.CROSS_MASTER_AT + h.MASTER_RISE_S + h.CROSS_LAUGH_S + h.MASTER_SINK_S + h.CROSS_GONE_S + h.NAME_AT + 0.7)
+	check("11d3 escape over 1000: then DANSE MACABRE", h.dying != null and h.dying_words[0].modulate.a == 1.0)
+	await _game_step(h.NAME_LAND_AT - h.NAME_AT)
+	check("11d3 escape over 1000: then the plank (%s)" % h.final_label.text, h.final_box.visible and h.final_label.text.begins_with("DANSE"))
 	_game_release()
 
 
-## FINAL ROUND opening each remaining turn, with the lead and tie lines (Ben's card "Lead / tie lines (Rec.)").
+## DANSE MACABRE opening each remaining turn, with the lead and tie lines (Ben's card "Lead / tie lines (Rec.)").
 func test_final_open() -> void:
 	for c in [[500, 1040, "Your last turn. Beat 1040 (Player 2) to win."], [1060, 1040, "Your last turn. You lead with 1060. Hold on."], [1040, 1040, "Your last turn. You’re level with Player 2 at 1040. Beat that to win."]]:
 		await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
@@ -491,11 +473,11 @@ func test_final_open() -> void:
 		await _game_step(0.5)
 		var a_mid: float = line_l[0].modulate.a if not line_l.is_empty() else -1.0
 		await _game_step(0.9)
-		check("11d3 FINAL ROUND opening (%d vs %d): “%s”, up at 0.5 s (%.2f), gone by 1.4 s (%.2f), the plank stays" % [c[0], c[1], line_l[0].text if not line_l.is_empty() else "-", a_mid, line_l[0].modulate.a if not line_l.is_empty() else -1.0],
+		check("11d3 DANSE MACABRE opening (%d vs %d): “%s”, up at 0.5 s (%.2f), gone by 1.4 s (%.2f), the plank stays" % [c[0], c[1], line_l[0].text if not line_l.is_empty() else "-", a_mid, line_l[0].modulate.a if not line_l.is_empty() else -1.0],
 			line_l.size() == 1 and line_l[0].text == c[2] and a_mid == 1.0 and line_l[0].modulate.a == 0.0 and h.final_box.visible and h.score_label.self_modulate.a == 1.0)
 		_game_release()
 		h._refresh()
-		check("11d3 FINAL ROUND opening: once a turn", h.moment_layer.get_children().filter(func(x): return x.has_meta("final_open_line")).is_empty())
+		check("11d3 DANSE MACABRE opening: once a turn", h.moment_layer.get_children().filter(func(x): return x.has_meta("final_open_line")).is_empty())
 
 
 ## Free attacks: the glow and the hint when a token goes from paid to free (Ben's card "Only on a change (Rec.)").
@@ -597,7 +579,7 @@ func test_cross_after_free() -> void:
 	tap("ready")
 	tap("roll")
 	var had: bool = h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head"))
-	await _game_wait(h.rev_count_at + h.CROSS_MASTER_AT + h.MASTER_RISE_S + h.CROSS_LAUGH_S + h.CROSS_WORDS_S + h.MASTER_SINK_S + 0.4)
+	await _game_wait(h.rev_count_at + h.CROSS_MASTER_AT + h.MASTER_RISE_S + h.CROSS_LAUGH_S + h.MASTER_SINK_S + h.CROSS_GONE_S + h.NAME_LAND_AT + h.CROSS_GONE_S + h.ROT_END - h.ROT_FROM + 0.4)
 	await process_frame
 	var l: Label = h.title
 	var sb: StyleBox = l.get_theme_stylebox("normal")

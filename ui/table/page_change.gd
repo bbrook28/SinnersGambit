@@ -8,7 +8,7 @@
 ## The match, the view and the save change at the tap, as they always did: only the picture of the last frame that was on the
 ## screen stays over the new page. So every page, card and the main menu's room leave the same way, and nothing of an old
 ## page is kept alive.
-## Chain: ... turn_seats -> turn_board -> page_change; ui/table_screen.gd is the last link.
+## Chain: ... turn_seats -> turn_board -> page_change -> final_look -> dying_room; ui/table_screen.gd is the last link.
 extends "res://ui/table/turn_board.gd"
 
 @export var PAGE_DARK_S := 0.2
@@ -143,10 +143,10 @@ func _dim(tossed: bool) -> void:
 	moment_tweens.append(change_tw)   # the practice's cards and a computer player wait for it (moment_busy)
 
 
-func _fade_picture() -> void:
+func _fade_picture(secs := ANIM_CARD) -> void:
 	change_tw = change_layer.create_tween()
 	change_tw.set_meta("page_change", true)
-	change_tw.tween_property(change_pic, "modulate:a", 0.0, ANIM_CARD).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	change_tw.tween_property(change_pic, "modulate:a", 0.0, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	change_tw.tween_callback(_drop_picture)
 
 

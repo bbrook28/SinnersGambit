@@ -129,6 +129,7 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	turn_start_due = false
 	resume_as_was = -1
 	final_shown = ""
+	look_page = []
 	felt_seen = ""
 	cue_key = ""
 	win_seen = ""
@@ -985,6 +986,11 @@ func _touch(b: BaseButton, down: bool) -> void:
 		tw.tween_property(b, "scale", Vector2.ONE * (Room.PRESS_SCALE if down else 1.0), TOUCH_S)
 
 
+## The final round's look: is this seat's portrait gray (every player's but the leader's; two tied leaders both keep color)?
+func look_gray(i: int) -> bool:
+	return look_on and real_art and str(s.seats[i].sin) != "" and not look_lead.has(i)
+
+
 func _build_view() -> void:
 	moment_now = false
 	_ghost_drop(ghost_root)
@@ -1013,7 +1019,7 @@ func _build_view() -> void:
 		# Stage 10a: the pass page is the moment to load the next player's moving window (their Sin's frames, on a
 		# thread: SinLive.focus through _table_live_sync), so it moves as their turn screen shows, with no load then. Not
 		# for a seat the Master holds (its window does not move: _arch_window). Nothing on this page draws the frames.
-		if real_art and s.phase != Rules.OVER and str(s.seats[s.turn].sin) != "" and _held_alpha(s.turn) < 1.0:
+		if real_art and s.phase != Rules.OVER and str(s.seats[s.turn].sin) != "" and _held_alpha(s.turn) < 1.0 and not look_gray(s.turn):
 			table_live = str(s.seats[s.turn].sin)
 	else:
 		_page_turn()

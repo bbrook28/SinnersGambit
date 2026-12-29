@@ -1,0 +1,16 @@
+look/raw/ash_roses.png 8bf5a4436a83 2048x2048
+look/raw/rose_crown.png 2fafc0ed267b 2048x2048
+look/raw/plum_glass.png 69406f544fd4 2048x2048
+look/ash_roses_left.png 53b3feb6fc13 690x542
+look/ash_roses_right.png b705bd6a244d 690x542
+look/ash_curtain_left.png 41a68ba00df3 46x2556
+look/ash_curtain_right.png 572b40a1c81a 46x2556
+look/rose_crown.png b6bba87799ee 1024x1024
+look/chains.png 713fe12fc005 640x820
+ui/kit_ash/frame_gold.png 962421338e38 998x219
+ui/kit_ash/inset_danger.png d5cf14f2e133 814x219
+ui/kit_ash/inset_wood.png af19888d137f 814x219
+ui/kit_ash/panel_pewter.png 5b3a2f3390b9 952x562
+ui/kit_ash/pill_danger.png 01d9f253063b 814x219
+ui/kit_ash/pill_gold.png e7f37fefead1 814x219
+ui/kit_ash/pill_pewter.png 1e032cd327fe 814x219

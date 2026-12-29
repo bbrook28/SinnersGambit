@@ -41,7 +41,8 @@ const STRETCH_TOL := 0.01
 ## Master's carved dice (art/runtime/dice/1-6.png), 2 to 3% wider than tall and painted into a square since Stage 8b
 ## (HANDOFF.md, Open work, #87).
 ## #138: 23. The studio logo (ui/studio_logo.gd): tests/studio_logo_test.gd holds that none of its pictures is stretched.
-const PAINTERS := 23
+## #140: 25. The final round's roses and chains (pieces.gd _Roses, _Chains), measured in stretch_problems.
+const PAINTERS := 25
 ## A picture drawn over this many times its own pixels goes on the soft list (plan "#56" step 2b).
 const SOFT_AT := 1.25
 ## The device's own pixels a point: 3 on the iPhones and the Duo (Ben's reading, docs/RECEIPTS.md "#51"), these at 2.
@@ -472,6 +473,10 @@ func stretch_problems() -> Array:
 				_measure(out, c, _arch_tex(c), c.size, c.get_global_transform().get_scale(), true)
 		elif c is Pieces._Held:
 			_measure(out, c, c.tex, c.size, c.get_global_transform().get_scale(), true)
+		elif c is Pieces._Roses:
+			_measure(out, c, c.PIC, c.drawn().size, c.get_global_transform().get_scale(), true)
+		elif c is Pieces._Chains:
+			_measure(out, c, c.PIC, c.size, c.get_global_transform().get_scale(), true)
 		elif c is Pieces._Face:
 			_measure(out, c, h.PLAYER_DICE[0], Vector2.ONE, c.get_global_transform().get_scale(), false)
 		if c is Kit.Shine and c.tex != null:
@@ -512,6 +517,10 @@ func soft_look(at: String) -> void:
 				_soft(c, _arch_tex(c), c.size, u, at)
 		elif c is Pieces._Held:
 			_soft(c, c.tex, c.size, u, at)
+		elif c is Pieces._Roses:
+			_soft(c, c.PIC, c.drawn().size, u, at)
+		elif c is Pieces._Chains:
+			_soft(c, c.PIC, c.size, u, at)
 		elif c is Pieces._Face:
 			_soft(c, h.PLAYER_DICE[c.face - 1], c.face_rect().size, u, at)
 		elif c is Pieces._Carved:

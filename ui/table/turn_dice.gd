@@ -22,7 +22,7 @@ func _final_round() -> void:
 			# Stage 11d3: the final round starts: crossing 1000 plays on the turn page (_effects); the top bar's plank waits
 			cross_due = {"w": w, "pts": pts, "turn": s.turn_count}
 			cross_hold = animate
-		log.add(s.round_number, who(w), ("FINAL ROUND: on %d, the score to beat" if final_seen == "" else "the score to beat is now %d") % pts, 0, pts)
+		log.add(s.round_number, who(w), (FINAL_NAME + ": on %d, the score to beat" if final_seen == "" else "the score to beat is now %d") % pts, 0, pts)
 		final_seen = key
 
 

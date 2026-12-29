@@ -4,7 +4,7 @@
 ## still, headless or with Reduce Motion on, and move when they may; the candlelight's pool sits on each page's subject
 ## (setup and a Sin's card too, since Stage 7c); words stay on the wood; the wood repeats at its own size on a piece
 ## larger than its picture (Stage 7c) and is never stretched there. The text styles (Stage 7c step 4): the screen's inks
-## are the kit's; a page's or a card's title, FINAL ROUND and the win title are gold leaf; a player's name as a heading
+## are the kit's; a page's or a card's title, DANSE MACABRE and the win title are gold leaf; a player's name as a heading
 ## and PURGATORY are engraved in their own color; the labels are gold, the score warm bone, the die tags the kit's wood.
 ## godot --headless --path . --script res://tests/kit_test.gd
 extends SceneTree
@@ -463,7 +463,7 @@ func test_type(device: String) -> void:
 	why = leaf(h.banner, "own")
 	if why != "" or ink(h.banner) != Kit.DANGER:
 		bad.append("PURGATORY: %s" % why)
-	# FINAL ROUND: gold leaf, and its shadow follows the words when they change
+	# DANSE MACABRE: gold leaf, and its shadow follows the words when they change
 	await screen(device, 786, ["wrath", "lust", "gluttony", "pride"])
 	await tap("deal")
 	await tap("ready")
@@ -472,13 +472,13 @@ func test_type(device: String) -> void:
 	h._refresh()
 	await frames()
 	why = leaf(h.final_label, "gold")
-	if why != "" or not h.final_label.is_visible_in_tree() or not h.final_label.text.begins_with("FINAL ROUND"):
-		bad.append("FINAL ROUND: %s (‘%s’)" % [why, h.final_label.text])
-	h.final_label.text = "FINAL"
+	if why != "" or not h.final_label.is_visible_in_tree() or not h.final_label.text.begins_with("DANSE MACABRE"):
+		bad.append("DANSE MACABRE: %s (‘%s’)" % [why, h.final_label.text])
+	h.final_label.text = "DANSE"
 	await frames()
 	why = leaf(h.final_label, "gold")
 	if why != "":
-		bad.append("FINAL ROUND, new words: %s" % why)
+		bad.append("DANSE MACABRE, new words: %s" % why)
 	# the win title: gold leaf, not the winner's color; the standings' scores bone
 	h.s.winner = 1
 	h.s.phase = Rules.OVER
@@ -492,7 +492,7 @@ func test_type(device: String) -> void:
 	for l in h.find_children("*", "Label", true, false):
 		if l.material != null and not l.has_meta("gilt"):
 			bad.append("‘%s’ has a material that is not the kit’s leaf" % l.text)
-	check("type at %s: the inks are the kit’s; titles, FINAL ROUND and the win title in gold leaf with their shadow under them; a name and PURGATORY engraved in their own color; gold labels, a warm bone score, bone on pewter and red, the die tag the kit’s wood (%s)" % [device, " | ".join(bad.slice(0, 5))], bad.is_empty())
+	check("type at %s: the inks are the kit’s; titles, DANSE MACABRE and the win title in gold leaf with their shadow under them; a name and PURGATORY engraved in their own color; gold labels, a warm bone score, bone on pewter and red, the die tag the kit’s wood (%s)" % [device, " | ".join(bad.slice(0, 5))], bad.is_empty())
 
 
 func test_shine() -> void:

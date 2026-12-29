@@ -46,12 +46,9 @@ func _candlelight(root: Control, spot: Rect2) -> void:
 	mat.set_shader_parameter("full_px", full)
 	mat.set_shader_parameter("center_px", c_px)
 	mat.set_shader_parameter("reach_px", full * BOARD_POOL_REACH)
-	mat.set_shader_parameter("page", WALL_EDGE)
-	mat.set_shader_parameter("lit", WALL_COL)
 	mat.set_shader_parameter("swell", BOARD_POOL_SWELL)
 	mat.set_shader_parameter("curtain_px", Vector2(CURTAIN_PT.x * pt_k, maxf(CURTAIN_PT.y * pt_k, full.y)))
-	mat.set_shader_parameter("curtain_left", PerfReadout.load_timed(CURTAIN_PICS[0]))
-	mat.set_shader_parameter("curtain_right", PerfReadout.load_timed(CURTAIN_PICS[1]))
+	_wall_look(mat)
 	g.material = mat
 	g.held = motion_held()
 	g.still_at = board_flick_still
@@ -59,6 +56,101 @@ func _candlelight(root: Control, spot: Rect2) -> void:
 		page_glow = g
 	else:
 		board_glow = g
+
+
+## The wall and its curtains, everyday or ashen (look_on).
+func _wall_look(mat: ShaderMaterial) -> void:
+	var pics: Array = ASH_CURTAIN_PICS if look_on else CURTAIN_PICS
+	mat.set_shader_parameter("page", ASH_WALL_EDGE if look_on else WALL_EDGE)
+	mat.set_shader_parameter("lit", ASH_WALL if look_on else WALL_COL)
+	mat.set_shader_parameter("curtain_left", PerfReadout.load_timed(pics[0]))
+	mat.set_shader_parameter("curtain_right", PerfReadout.load_timed(pics[1]))
+
+
+## The board: its fill, its roses and its metal frame, everyday or ashen. Both pairs of roses are one size.
+func _felt_look(fill: ColorRect, frame: Panel) -> void:
+	var pics: Array = ASH_ROSE_PICS if look_on else ROSE_PICS
+	frame.self_modulate = ASH_FRAME if look_on else FRAME_GOLD
+	fill.material.set_shader_parameter("felt_col", ASH_FELT if look_on else FELT_COL)
+	fill.material.set_shader_parameter("rose_left", PerfReadout.load_timed(pics[0]))
+	fill.material.set_shader_parameter("rose_right", PerfReadout.load_timed(pics[1]))
+
+
+## A seat's window in the final round: gray unless its player leads, chains on it while they are in Purgatory (they come and
+## go with the Purgatory picture), a leader who is not playing in a silver edge. Everyday: the window as _arch_window left
+## it. The page's build and a change of the look on a page already up both come through here.
+func _window_look(i: int, b: Button) -> void:
+	var art: _Arch = b.get_meta("art")
+	var edge: _Arch = b.get_meta("edge")
+	var held: Control = b.get_meta("held") if b.has_meta("held") else null
+	var gray := look_gray(i)
+	if b.has_meta("gray"):
+		var was: Control = b.get_meta("gray")
+		b.remove_child(was)
+		was.queue_free()
+		b.remove_meta("gray")
+	if gray:
+		var g := _Held.new()
+		g.tex = PerfReadout.load_timed(purgatory_path(s.seats[i].sin))
+		if g.tex == null:
+			push_error("the gray window %s did not load" % purgatory_path(s.seats[i].sin))
+		g.set_anchors_preset(Control.PRESET_FULL_RECT)
+		g.self_modulate = art.modulate
+		b.add_child(g)
+		b.move_child(g, art.get_index() + 1)
+		b.set_meta("gray", g)
+	art.visible = not gray and not b.get_meta("art_under", false)
+	_window_live(i, art, not gray and not b.get_meta("art_under", false))
+	if held != null:
+		for c in held.get_children():
+			held.remove_child(c)
+			c.queue_free()
+		if look_on:
+			var ch := _Chains.new()
+			ch.set_anchors_preset(Control.PRESET_FULL_RECT)
+			ch.self_modulate = held.self_modulate
+			held.add_child(ch)
+	if str(b.get_meta("state", "")) == "normal":
+		var lead: bool = look_on and look_lead.has(i)
+		edge.edge = LEADER if lead else Color(0, 0, 0, 0)
+		edge.width = px(3) if lead else 0.0
+		edge.glow = lead
+	edge.queue_redraw()
+
+
+## The window of the seat whose turn it is moves (Stage 9, D: living portraits at the table), as on the Sin pick
+## (ui/sin_live.gd: its frames), with the Sin pick's tiers and holds; held (still, headless, Reduce Motion) it shows its
+## still, as every other seat does (hold_tex). Not while the Master holds the seat: a held window is his (opaque once his
+## look is in); on the fall itself it keeps moving under his look as it fades in. Not gray either.
+func _window_live(i: int, art: _Arch, shown: bool) -> void:
+	var sn: String = s.seats[i].sin
+	if not real_art or sn == "" or i != s.turn or view != "turn":
+		return
+	var moves: bool = shown and _held_alpha(i) < 1.0
+	art.hold_tex = moves
+	art.live_sin = sn if moves else ""
+	art.live_hold = not animate or reduce_motion
+	art.live = moves
+	table_live = sn if moves else ""
+	table_live_win = weakref(art) if moves else null
+
+
+## The light behind each leader's window and the roses on it.
+func _look_leaders() -> void:
+	for l in [look_lights, look_roses]:
+		for c in l.get_children():
+			l.remove_child(c)
+			c.queue_free()
+	if not look_on:
+		return
+	for i in look_lead:
+		var w: Rect2 = lay.cols[i].window
+		var g := _LeaderLight.new()
+		g.material.set_shader_parameter("light", Vector3(LEADER_LIGHT.r, LEADER_LIGHT.g, LEADER_LIGHT.b))
+		_put(look_lights, g, Rect2(w.position - w.size * _LeaderLight.SPREAD, w.size * (1.0 + 2.0 * _LeaderLight.SPREAD)))
+		_put(look_roses, _Roses.new(), w)
+
+
 func _board_light_shader() -> Shader:
 	if _light_shader == null:
 		_light_shader = Shader.new()
@@ -110,7 +202,6 @@ func _felt(t: Control) -> void:
 	Kit.panel(frame, "panel_pewter_rim", Vector2.ZERO, null, pt_k)
 	var piece: Kit.Piece = frame.get_theme_stylebox("panel")
 	piece.panel_k = frame_k
-	frame.self_modulate = FRAME_GOLD
 	frame.set_meta("felt_frame", true)
 	var fill := ColorRect.new()
 	fill.name = "surface_art"
@@ -127,11 +218,9 @@ func _felt(t: Control) -> void:
 	var rose_w: float = minf(board.x * share, board.y * ROSE_TALL * left.get_width() / left.get_height())
 	mat.set_shader_parameter("size_pt", board)
 	mat.set_shader_parameter("radius_pt", FELT_RADIUS_PX * frame_k / pt_k)
-	mat.set_shader_parameter("felt_col", FELT_COL)
 	mat.set_shader_parameter("rose_pt", Vector2(rose_w, rose_w * left.get_height() / left.get_width()))
-	mat.set_shader_parameter("rose_left", left)
-	mat.set_shader_parameter("rose_right", PerfReadout.load_timed(ROSE_PICS[1]))
 	fill.material = mat
+	_felt_look(fill, frame)
 	t.add_child(fill)
 	t.move_child(fill, 0)
 	t.add_child(frame)
@@ -606,11 +695,14 @@ func _page_turn() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view_root.add_child(root)
 	page = root
+	look_lights = _layer(root, "leader light")   # the final round: behind every window (final_look.gd)
 	var board := _layer(root, "board")
 	_board_bg(root)   # the background layer, first: under the board, the effects and the controls
 	fx_layer = _layer(root, "effects")
 	var ui := _layer(root, "controls")
+	look_roses = _layer(root, "leader roses")   # ... over the board and the top bar, under the Master and every card
 	purg_layer = _layer(root, "purgatory")   # #119: the Master at full screen, under every card
+	_look_leaders()
 	purg_lifted = null
 	purg_word = null
 	# Stage 12f: a card up (the target card, Hubris's, a band card) sits on its own layer over a blocker, so everything
@@ -866,6 +958,8 @@ func _turn_start(ui: Control) -> void:
 ## FINAL ROUND · BEAT n in the top bar (where that does not fit, BEAT n goes smaller first, and only then FINAL · BEAT n), or
 ## the round; while a roll is still landing, what it said before the roll.
 func _final_banner() -> void:
+	var was_on := pt_on
+	pt_on = true   # its sizes are layout points, also when a moment fills it in on a page already drawn
 	var words := ""
 	if holding:
 		words = final_shown
@@ -878,8 +972,8 @@ func _final_banner() -> void:
 			var tail: String = "BEAT %d" % s.seats[fl].points
 			if fl == s.turn and not Rules.final_tied(s):
 				tail = "YOU LEAD" if not s.seats[fl].cpu else "%s LEADS" % seat_tag(fl).to_upper()
-			words = "FINAL ROUND · " + tail
-			if _final_w("FINAL ROUND", tail, FINAL_BEAT_LEAST) > px(_final_rect().size.x - 20):
+			words = FINAL_NAME + " · " + tail
+			if _final_w(FINAL_NAME, tail, FINAL_BEAT_LEAST) > px(_final_rect().size.x - 20):
 				words = "FINAL · " + tail
 		final_shown = words
 	final_box.visible = words != ""
@@ -893,6 +987,7 @@ func _final_banner() -> void:
 	while pt_size > FINAL_BEAT_LEAST and _final_w(final_label.text, final_beat.text, pt_size) > px(_final_rect().size.x - 20):
 		pt_size -= 1.0
 	final_beat.add_theme_font_size_override("font_size", fpx(pt_size))
+	pt_on = was_on
 
 
 ## How wide the final round's bar needs to be for its words (viewport units), the last ones at beat_pt.
@@ -1287,17 +1382,6 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 	var held_a := _held_alpha(i)
 	if real_art and sn != "":
 		art.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sn)
-		# Stage 9 (D, living portraits at the table): the window of the seat whose turn it is moves as on the Sin pick
-		# (ui/sin_live.gd: its frames), with the Sin pick's tiers and holds; held (still, headless, Reduce
-		# Motion) it shows its still, as every other seat does (hold_tex). Not while the Master holds the seat: a held
-		# window is his (opaque once his look is in); on the fall itself it keeps moving under his look as it fades in.
-		if i == s.turn and view == "turn" and held_a < 1.0:
-			art.hold_tex = true
-			art.live_sin = sn
-			art.live_hold = not animate or reduce_motion
-			art.live = true
-			table_live = sn
-			table_live_win = weakref(art)
 	else:
 		art.fill = Color("2b2230")
 		var nl := _cinzel_label(sin_name(i).to_upper() if sn != "" else "", 13, MUTED, true)
@@ -1360,14 +1444,14 @@ func _arch_window(i: int, sz: Vector2, state: String) -> Button:
 		# escape roll, where it fades off the plain window.
 		held.self_modulate = art.modulate
 		var releasing: bool = i == s.turn and animate and view == "turn" and _master_kind(i) == "free"
-		art.visible = held_a < 1.0 or releasing
-		if not art.visible and table_live_win != null and table_live_win.get_ref() == art:
-			push_error("a held window's art was set to move (table_live) and is hidden")
+		b.set_meta("art_under", not (held_a < 1.0 or releasing))
+	b.set_meta("art", art)
+	b.set_meta("state", state)
+	_window_look(i, b)
 	b.pressed.connect(_on_window.bind(i))
 	b.set_meta("key", "sin%d" % i)
 	b.set_meta("button", b)
 	b.set_meta("sin", sn)
-	b.set_meta("state", state)
 	b.set_meta("arch", true)
 	btn["sin%d" % i] = b
 	return b

@@ -352,7 +352,7 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 		fixed /= minf(1.0, lay.zoom)   # #80: in a small iPad window, drawn under 1:1, the words take more of the page: the portrait gives it
 	var art_h: float = clampf(lay.h - 66.0 - fixed - 20.0, 80.0, PASS_ART_MAX_H) if not ss else lay.h - 14.0 - 2.0 * PASS_EDGE
 	var art_w: float = minf(art_h * WINDOW_RATIO, (pw if not ss else _side_w(false)) - 2.0 * PASS_EDGE)
-	var art := _pass_portrait(s.seats[seat].sin, art_w)
+	var art := _pass_portrait(s.seats[seat].sin, art_w, look_gray(seat))
 	art.set_meta("subject", true)
 	var bg := Rect2((lay.w - art_w) / 2.0, 58.0 + 40.0 + 12.0, art_w, art_w / WINDOW_RATIO)
 	if ss:
@@ -383,8 +383,9 @@ func _page_pass(seat: int, sub: String, key: String, label: String, then: Callab
 	pt_on = false
 
 
-## The pass page's portrait: the Sin's window in its arch with a gold edge and its glow PASS_EDGE outside it.
-func _pass_portrait(sin: String, w: float) -> Control:
+## The pass page's portrait: the Sin's window in its arch with a gold edge and its glow PASS_EDGE outside it. gray: the
+## final round, and this player does not lead.
+func _pass_portrait(sin: String, w: float, gray := false) -> Control:
 	var h: float = w / WINDOW_RATIO
 	var box := Control.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -392,7 +393,7 @@ func _pass_portrait(sin: String, w: float) -> Control:
 	var a := _Arch.new()
 	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if real_art and sin != "":
-		a.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sin)
+		a.tex = PerfReadout.load_timed(purgatory_path(sin) if gray else "res://assets/art/runtime/sins/%s_window.png" % sin)
 	else:
 		a.fill = Color("2b2230")
 	a.position = Vector2(PASS_EDGE, PASS_EDGE) * pt_k

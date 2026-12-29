@@ -81,7 +81,7 @@ func test_restart_cpu_three_people() -> void:
 const KEPT := ["page_key", "page_gen", "cue_wait_gen", "big_id", "result_seq", "last_names", "last_points"]
 ## Leftovers a run may not reach, set by hand.
 const SET := {"seen_purg": 0, "seen_watch": 0, "seen_escape": 0, "returned": "Your die came back.", "arrivals": [{"seat": 0, "from": 1}],
-	"cpu_pick": "die", "spark_beat": true, "cross_hold": true, "roll_purg": true, "dice_swapped": true, "seen_supply": 1, "feast_index": 2, "hint_override": "Old words.", "final_shown": "FINAL ROUND · BEAT 1000",
+	"cpu_pick": "die", "spark_beat": true, "cross_hold": true, "roll_purg": true, "dice_swapped": true, "seen_supply": 1, "feast_index": 2, "hint_override": "Old words.", "final_shown": "DANSE MACABRE · BEAT 1000",
 	"felt_seen": "old", "win_seen": "0:9", "big_key": "roll:0", "resume_as_was": 0, "turn_start_due": true}
 
 
@@ -209,14 +209,14 @@ func test_cross_cut() -> void:
 		var playing: bool = h.cross_hold and not h.final_box.visible
 		if cut:
 			h._refresh()
-		await _game_step(6.0)
+		await _game_step(10.0)
 		var bar: bool = h.final_box.visible
 		tap("pass")
 		await _game_step(3.0)
 		if can_tap("ready"):
 			tap("ready")
 		await _game_step(4.0)
-		check("crossing 1000%s: no FINAL ROUND bar while its moment plays (%s), there after it (%s) and on the next turn (%s)" % [", redrawn half way" if cut else "", playing, bar, h.final_box.visible],
+		check("crossing 1000%s: no DANSE MACABRE bar while its moment plays (%s), there after it (%s) and on the next turn (%s)" % [", redrawn half way" if cut else "", playing, bar, h.final_box.visible],
 			playing and bar and h.final_box.visible)
 		_game_release()
 

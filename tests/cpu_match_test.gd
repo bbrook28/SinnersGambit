@@ -110,7 +110,7 @@ func _log_against_rules(label: String) -> void:
 	var given: int = texts.filter(func(x): return x.begins_with("the Master has gifted")).size()
 	check("13e %s: the log’s last-place dice %d = the rules’ %d" % [label, given, h.s.given], given == h.s.given and given > 0)
 	var other: Array = texts.filter(func(x): return not (x.begins_with("the Master has gifted") or x.begins_with(MatchLog.ROLLED) or x.begins_with("bought a die") or x.begins_with("wins at the end") or x.begins_with("draw at the end") \
-		or x.begins_with("Tribute:") or x.begins_with("FINAL ROUND") or x.begins_with("the score to beat") or x.begins_with("Whisper of Desire refused") or x.begins_with("tried ")))
+		or x.begins_with("Tribute:") or x.begins_with("DANSE MACABRE") or x.begins_with("the score to beat") or x.begins_with("Whisper of Desire refused") or x.begins_with("tried ")))
 	check("13e %s: the log’s rolls %d = the rules’ turns %d; buys %d = %d; end lines %d" % [label, rolls, h.s.turn_count + 1, buys, r_buys, ends],
 		rolls == h.s.turn_count + 1 and buys == r_buys and ends == 1)
 	if other.size() != r_uses:

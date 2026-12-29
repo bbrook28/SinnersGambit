@@ -364,12 +364,10 @@ const HOWTO := [
 @export var HIT_COUNT_S := 0.45       # ... over this long (was 0.6)
 @export var HIT_STRIP_AT := 0.75      # ... and the strip's words come in at this time (was 0.95)
 @export var CROSS_MASTER_AT := 0.1    # crossing 1000, from the count's landing: the Master rises with gold eyes (was 0.35)
-## ... then in order, each from the end of the one before (_cross_start; Ben's cards, 2026-12-23: "Laugh, then words
-## (Recommended)", "Words first, then gone (Recommended)"): his rise (MASTER_RISE_S), his laugh in full view, FINAL ROUND
-## in front of him, and he and the words go together over MASTER_SINK_S; then the top bar's plank.
+## ... then in order, each from the end of the one before (_cross_start): his rise (MASTER_RISE_S), his laugh in full view,
+## and he goes (MASTER_SINK_S); then DANSE MACABRE comes and the room dies (ui/table/dying_room.gd: NAME_*, ROT_*).
 @export var CROSS_LAUGH_S := 0.75     # his laugh, once he is fully up (Ben's card "B, 0.75 seconds"; 0.5 until 2026-12-23, behind the words)
-@export var CROSS_LINE_GAP := 0.15    # FINAL ROUND's line, a beat after it
-@export var CROSS_WORDS_S := 0.95     # FINAL ROUND stands this long before it goes with him
+@export var CROSS_GONE_S := 0.05      # the page stands this long without him before the name, and without the name before its picture is taken (dying_room.gd)
 @export var CROSS_EYE_COL := Color(1.0, 214.0 / 255.0, 120.0 / 255.0)   # the Master's eyes as the final round starts (the mock's gold)
 @export var FINAL_LINE_AT := 0.15     # FINAL ROUND opening a turn: the title in with its punch at 0, its line a beat later (was with the title)
 @export var FINAL_OUT_AT := 1.0       # ... held to this, then out by FINAL_OPEN_S
@@ -862,6 +860,22 @@ const ROSE_PICS := ["res://assets/art/look/roses_left.png", "res://assets/art/lo
 const ROSE_SHARE := [[1.245, 0.1931], [2.326, 0.2495]]
 const ROSE_TALL := 0.456           # ... and no taller than this share of the board, as on the folded Duo (a wider board still: a strip of a window)
 const FRAME_GOLD := Color(1.75, 1.12, 0.46)        # the gold the board's pewter frame is lit with
+## The final round, Danse Macabre: the same room dead (Ben, 2026-12-26: "an ashen version that's more "dead" for the final
+## round"; tools/ashen_look.py makes the pictures and prints the colors; ui/table/final_look.gd says when it shows).
+const FINAL_NAME := "DANSE MACABRE"   # in the large titles, the top bar and the match log; sentences keep "the final round" (Ben's card "Titles only (Recommended)", 2026-12-28)
+const ASH_WALL := Color(0.2353, 0.2157, 0.2314)
+const ASH_WALL_EDGE := Color(0.1294, 0.1176, 0.1294)
+const ASH_FELT := Color(0.1806, 0.1694, 0.1912)
+const ASH_FRAME := Color(0.92, 0.88, 0.86)
+const ASH_CURTAIN_PICS := ["res://assets/art/look/ash_curtain_left.png", "res://assets/art/look/ash_curtain_right.png"]
+const ASH_ROSE_PICS := ["res://assets/art/look/ash_roses_left.png", "res://assets/art/look/ash_roses_right.png"]
+const LEADER_LIGHT := Color(0.79, 0.83, 0.92)      # the soft light behind the leader's window
+@export var LOOK_FADE_S := 0.5     # one look giving way to the other (Ben's card "Plain fade (Recommended)", 2026-12-28: "about half a second")
+var look_on := false               # the look on the screen: is it the final round's ...
+var look_lead: Array = []          # ... and the seats drawn as leading (two or more on a tie)
+var look_page := []                # ... and the page it was last chosen for (ui/table/final_look.gd)
+var look_lights: Control           # the leaders' light, under the windows
+var look_roses: Control            # ... and their roses, over the board and the top bar
 const RIM_PT := 9.0               # the rim's width on a roomy table (6 on a tight one)
 const RIM_TIGHT_PT := 6.0
 const FRAME_METAL_PX := 41.0      # Stage 12g: panel_pewter's metal rim, pixels of its picture (wood from about x 40, y 42; measured for the 12e mockup)

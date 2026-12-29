@@ -23,6 +23,8 @@ extends RefCounted
 
 const DIR := "res://assets/art/ui/kit/"
 const PerfReadout = preload("res://ui/perf_readout.gd")   # Stage 10a: main-thread loads are timed for the readout
+const ASH_DIR := "res://assets/art/ui/kit_ash/"   # the final round's set (tools/ashen_look.py): the same pieces in dark plum glass
+const ASH_SAME := ["rim_tint", "panel_pewter_rim"]   # metal alone: the same picture in both sets
 const NAMES := ["frame_gold", "pill_gold", "pill_pewter", "pill_danger", "inset_wood", "inset_danger", "rim_tint", "panel_pewter", "panel_pewter_rim"]
 const PILL_CAP := 112.0       # a pill's round end, pixels of its picture: kept, the middle stretches
 const FRAME_CAP := 200.0      # the gold frame's end (the fleur and the round end), pixels
@@ -236,18 +238,36 @@ class Piece extends StyleBox:
 	var slim := 0.0          # slim when > 0: the pill's corners at this many viewport units a pixel, its sides stretched
 	var row_px := 80.0       # ... a slim corner's rows (Kit.SLIM_ROW)
 
+	## Which set the pieces are drawn from (ui/table/final_look.gd sets it). A piece asks as it is drawn, so a page already
+	## on the screen changes its set with a redraw.
+	static var ashen := false
+	static var _ash := {}
+
+	## The picture a piece wears now: its everyday one, or its ashen twin while the final round's look is on.
+	static func worn(piece: String, everyday: Texture2D) -> Texture2D:
+		if not ashen or ASH_SAME.has(piece) or everyday == null:
+			return everyday
+		if not _ash.has(piece):
+			var t: Texture2D = PerfReadout.load_timed(ASH_DIR + piece + ".png", "kit ash " + piece)
+			if t == null:
+				push_error("Kit: no ashen picture for the piece ‘%s’ (make it with tools/ashen_look.py)" % piece)
+				t = everyday
+			_ash[piece] = t
+		return _ash[piece]
+
 	func _draw(ci: RID, rect: Rect2) -> void:
 		if tex == null:
 			return
+		var pic: Texture2D = worn(piece, tex)
 		if panel_k > 0.0:
-			_nine(ci, rect, tex, tone, cap_px, cap_px, panel_k, panel_k, true)
+			_nine(ci, rect, pic, tone, cap_px, cap_px, panel_k, panel_k, true)
 			return
 		if slim > 0.0:
-			_nine(ci, rect, tex, tone, cap_px, row_px, slim, slim * SLIM_GRAIN, false)
+			_nine(ci, rect, pic, tone, cap_px, row_px, slim, slim * SLIM_GRAIN, false)
 			if rim != null:
 				_nine(ci, rect, rim, rim_tone, cap_px, row_px, slim)
 			return
-		_three(ci, rect, tex, tone)
+		_three(ci, rect, pic, tone)
 		if rim != null:
 			_three(ci, rect, rim, rim_tone)
 
@@ -486,13 +506,14 @@ class Shine extends Control:
 	func _draw() -> void:
 		if tex == null:
 			return
-		var ts: Vector2 = tex.get_size()
+		var pic: Texture2D = Piece.worn("frame_gold", tex)
+		var ts: Vector2 = pic.get_size()
 		var k: float = size.y / ts.y
 		var dw: float = minf(cap_px * k, size.x * 0.5)
-		draw_texture_rect_region(tex, Rect2(0, 0, dw, size.y), Rect2(0, 0, cap_px, ts.y))
+		draw_texture_rect_region(pic, Rect2(0, 0, dw, size.y), Rect2(0, 0, cap_px, ts.y))
 		if size.x - 2.0 * dw > 0.0:
-			draw_texture_rect_region(tex, Rect2(dw, 0, size.x - 2.0 * dw, size.y), Rect2(cap_px, 0, ts.x - 2.0 * cap_px, ts.y))
-		draw_texture_rect_region(tex, Rect2(size.x - dw, 0, dw, size.y), Rect2(ts.x - cap_px, 0, cap_px, ts.y))
+			draw_texture_rect_region(pic, Rect2(dw, 0, size.x - 2.0 * dw, size.y), Rect2(cap_px, 0, ts.x - 2.0 * cap_px, ts.y))
+		draw_texture_rect_region(pic, Rect2(size.x - dw, 0, dw, size.y), Rect2(ts.x - cap_px, 0, cap_px, ts.y))
 
 
 static var _shine_sh: Shader

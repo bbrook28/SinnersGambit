@@ -428,6 +428,11 @@ func _moment_title(words: String, size_pt: float, y: float) -> Label:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.gilt(l)
+	# a long title (DANSE MACABRE) steps down until it is clear of the table's metal frame
+	var fs: int = l.get_theme_font_size("font_size")
+	while fs > 1 and l.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > (lay.table.size.x - 2.0 * TITLE_CLEAR) * pt_k:
+		fs -= 1
+	l.add_theme_font_size_override("font_size", fs)
 	_put(moment_layer, l, Rect2(lay.table.position.x, y, lay.table.size.x, size_pt * 1.2))
 	return l
 
@@ -447,6 +452,7 @@ func _moment_line(words: String, size_pt: float, col: Color, y: float, h: float)
 	return l
 
 
+const TITLE_CLEAR := 12.0       # a moment's title keeps this far from the table's sides, in layout points (its frame takes 9)
 const WORDS_OVER_DICE := 6.0   # a moment's last row ends this far over the dice or more, in layout points
 
 

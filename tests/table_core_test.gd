@@ -404,8 +404,8 @@ func test_win() -> void:
 	h._refresh()
 	tap("ready")
 	tap("roll")
-	check("1000 is no win on the spot (0.25.0): the gold banner FINAL ROUND · YOU LEAD on the leader’s own turn (0.38.0d D18), and the turn goes on (%s / %s)" % [h.final_shown, h.title.text],
-		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_beat.text == "YOU LEAD" and h.final_label.text.begins_with("FINAL") and h.title.text == "Final round: Strike is free." and h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
+	check("1000 is no win on the spot (0.25.0): the gold banner DANSE MACABRE · YOU LEAD on the leader’s own turn (0.38.0d D18), and the turn goes on (%s / %s)" % [h.final_shown, h.title.text],
+		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_beat.text == "YOU LEAD" and h.final_label.text.begins_with("DANSE") and h.title.text == "Final round: Strike is free." and h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
 	h._refresh()
 	check("Stage 10b4, quick win 3: the cost line is said once; the next redraw says the hint again (%s)" % h.title.text, h.title.text == "You hold the score to beat.")
 	tap("pass")
@@ -414,10 +414,10 @@ func test_win() -> void:
 	tap("roll")
 	tap("pass")
 	turns(1)
-	check("FINAL ROUND stays up until the round ends", h.s.winner == -1 and pass_to(4))
+	check("DANSE MACABRE stays up until the round ends", h.s.winner == -1 and pass_to(4))
 	turns(1)
-	check("the winner screen names the winner at the end of the round, the score once in the standings, and FINAL ROUND is gone (%s)" % h.title.text, h.title.text == "Player 1 wins" and seat_text(0).contains("1000")
-		and not shown().contains("FINAL") and not shown().contains("POT") and not shown().contains("ROUND") and _seen(h.view_root).filter(func(w): return w == "1000").size() == 1)
+	check("the winner screen names the winner at the end of the round, the score once in the standings, and DANSE MACABRE is gone (%s)" % h.title.text, h.title.text == "Player 1 wins" and seat_text(0).contains("1000")
+		and not shown().contains("DANSE") and not shown().contains("POT") and not shown().contains("ROUND") and _seen(h.view_root).filter(func(w): return w == "1000").size() == 1)
 	check("the winner screen offers Match log, Change Sins, Menu and Rematch (Restart match is in the Menu since Stage 10b4)", can_tap("log_win") and can_tap("end_rematch") and can_tap("end_sins") and can_tap("end_menu") and acts() == 4)
 	tap("end_sins")
 	check("a new match opens on the How to play card again, with the number of players, the Sins to choose, Main menu and the finished match’s log", can_tap("deal") and can_tap("pick") and can_tap("people2") and can_tap("sins_menu") and can_tap("last_log"))
@@ -951,7 +951,7 @@ func test_log() -> void:
 	tap("ready")
 	tap("roll")
 	check("reaching 1000 logs the final round after the roll (%s)" % " | ".join(h.log.lines().slice(-2)), h.log.lines().slice(-2) == [
-		"R1 Player 2 (Pride): rolled 6, 1, 1, scored 60 [+60, total 1000]", "R1 Player 2 (Pride): FINAL ROUND: on 1000, the score to beat [+0, total 1000]"])
+		"R1 Player 2 (Pride): rolled 6, 1, 1, scored 60 [+60, total 1000]", "R1 Player 2 (Pride): DANSE MACABRE: on 1000, the score to beat [+0, total 1000]"])
 	tap("pass")
 	turns(2)
 	check("the win is logged at the end of the round (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 2 (Pride): wins at the end of round 1 with 1000 points [+0, total 1000]")
@@ -1510,7 +1510,7 @@ func test_free() -> void:
 	h.s.seats[1].points = 1010
 	h._refresh()
 	await frames()
-	check("FINAL ROUND at 1920: the banner is up, Strike is free, the buttons end inside the screen (%d)" % int(h.buttons.get_global_rect().end.y),
+	check("DANSE MACABRE at 1920: the banner is up, Strike is free, the buttons end inside the screen (%d)" % int(h.buttons.get_global_rect().end.y),
 		h.final_box.is_visible_in_tree() and h.buttons.get_global_rect().end.y <= h.get_global_rect().end.y + 0.5 and words("strike") == "Vengeful Strike · Free: they lose 50 or lend a die" and h._leader() == 1)
 
 
@@ -3076,7 +3076,7 @@ func test_board_art() -> void:
 		var turn: Control = h.page
 		var bg: Control = turn.get_child(0) if turn.get_child_count() > 0 else null
 		var names: Array = turn.get_children().map(func(c): return str(c.name))
-		if bg == null or bg.name != "background" or names.find("board") != 1 or names.find("effects") != 2 or names.find("controls") != 3:
+		if bg == null or bg.name != "background" or names.slice(1, 5) != ["leader light", "board", "effects", "controls"]:   # the leaders' light (final round) is behind every window
 			bad.append("%s: layers %s" % [device, str(names)])
 			continue
 		if absf(bg.offset_left + h.safe_l) > 0.01 or absf(bg.offset_top + h.safe_t) > 0.01 or absf(bg.offset_right - h.safe_r) > 0.01 or absf(bg.offset_bottom - h.safe_b) > 0.01:

@@ -1,5 +1,5 @@
 ## Table screen tests: the moments at every test device (round 2 of the effects, #89): the awakening's large window, the
-## line after FINAL ROUND and the Master's smoke.
+## line after DANSE MACABRE and the Master's smoke.
 ## godot --headless --path . --script res://tests/table_moment_sizes_test.gd [-- devs=iphone,ipad]
 extends "res://tests/table_base.gd"
 
@@ -63,7 +63,7 @@ func _smoke_seen(word := "") -> Dictionary:
 
 
 ## Round 2 at every test device (Ben's card "Looks right (Recommended)": "Keep the line centered, on every screen size."):
-## the awakening's large window is AWAKEN_BIG_MIN times its own or more and on the screen, the line after FREE ATTACKS and FINAL ROUND is in
+## the awakening's large window is AWAKEN_BIG_MIN times its own or more and on the screen, the line after FREE ATTACKS and DANSE MACABRE is in
 ## the middle of its box, and the smoke in a fall stays under the big number once that is back.
 func test_round2_sizes() -> void:
 	for dev in devs:
@@ -102,13 +102,12 @@ func test_round2_sizes() -> void:
 		h._refresh()
 		tap("ready")
 		tap("roll")
-		_words_fit(dev, await _title_up("FINAL ROUND"), [40.0, 16.0])
-		await _game_wait(h.CROSS_WORDS_S + h.MASTER_SINK_S + 0.4)
+		await _game_wait(h.rev_count_at + h.CROSS_MASTER_AT + h.MASTER_RISE_S + h.CROSS_LAUGH_S + h.MASTER_SINK_S + h.CROSS_GONE_S + h.NAME_LAND_AT + h.CROSS_GONE_S + h.ROT_END - h.ROT_FROM + 0.4)   # its words: danse_test, test_dying_words
 		await process_frame
 		var l: Label = h.title
 		var sb: StyleBox = l.get_theme_stylebox("normal")
 		var off: float = (sb.get_content_margin(SIDE_TOP) - sb.get_content_margin(SIDE_BOTTOM)) / 2.0 / h.pt_k
-		check("r2 %s: the line after FINAL ROUND is centered in its box (%.1f pt off, lines %d): %s" % [dev, off, l.get_line_count(), l.text],
+		check("r2 %s: the line after DANSE MACABRE is centered in its box (%.1f pt off, lines %d): %s" % [dev, off, l.get_line_count(), l.text],
 			l.vertical_alignment == VERTICAL_ALIGNMENT_CENTER and absf(off) <= 0.5 and l.text.contains("last turn"))
 		_game_release()
 		await _at(dev, [1, 2, 3])
@@ -141,9 +140,9 @@ func test_round2_sizes() -> void:
 	TableScreen.fake_device = ""
 
 
-## FINAL ROUND and its line stay off the dice, in every wording, at every test device, long typed names too (Ben's cards,
+## DANSE MACABRE and its line stay off the dice, in every wording, at every test device, long typed names too (Ben's cards,
 ## 2026-12-23: "Correct them (Recommended)", "Same words, higher (Recommended)", "Raise it too (Recommended)"): when
-## someone crosses 1000, over the rolled dice, and as a last turn opens, over the empty slots.
+## a last turn opens, over the empty slots. (When someone crosses 1000: danse_test, test_dying_words.)
 func test_final_words_off_dice() -> void:
 	for dev in devs:
 		for long in [false, true]:
@@ -152,12 +151,7 @@ func test_final_words_off_dice() -> void:
 			tap("ready")
 			tap("roll")
 			await _game_wait(3.0)
-			for w in 4:
-				h.s.turn = w
-				_clear_words()
-				h._cross_start(w, 1040, 0.0)
-				_words_off_dice(dev, "crossing 1000", "cross_line")
-			h.s.turn = 0
+			h.skip_moments()   # the crossing itself: its words are danse_test's (test_dying_words)
 			for pts in [[500, 1040], [1060, 1040], [1040, 1040]]:
 				h.s.seats[0].points = pts[0]
 				h.s.seats[1].points = pts[1]
@@ -185,7 +179,7 @@ func _clear_words() -> void:
 ## inside the table's metal frame (6 points on a small table).
 func _words_off_dice(dev: String, what: String, key: String) -> void:
 	var line: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta(key))
-	var title: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "FINAL ROUND")
+	var title: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "DANSE MACABRE")
 	var rows: Array = h.table_node.find_children("*", "HBoxContainer", true, false).filter(func(c): return c.has_meta("dice_row"))
 	if line.size() != 1 or title.size() != 1 or rows.size() != 1:
 		check("r2 %s, %s: its words and the dice row are there (%d, %d, %d)" % [dev, what, title.size(), line.size(), rows.size()], false)
@@ -196,7 +190,7 @@ func _words_off_dice(dev: String, what: String, key: String) -> void:
 	var gap: float = (rows[0].global_position.y - foot) / h.pt_k
 	var fs: int = title[0].get_theme_font_size("font_size")
 	var head: float = (_foot(title[0]) - 0.72 * fs + top - h.table_node.global_position.y) / h.pt_k
-	check("r2 %s, %s: the line's %d rows end over the dice (%.1f pt), FINAL ROUND is inside the table (%.1f pt under its top): %s" % [dev, what, l.get_line_count(), gap, head, l.text.c_escape()],
+	check("r2 %s, %s: the line's %d rows end over the dice (%.1f pt), DANSE MACABRE is inside the table (%.1f pt under its top): %s" % [dev, what, l.get_line_count(), gap, head, l.text.c_escape()],
 		gap >= 5.5 and head >= 6.0)
 
 
@@ -219,12 +213,15 @@ func _foot(l: Label) -> float:
 
 
 ## A moment's title and its line at the turn screen's own size rule (fpx: their share of the layout, never under their size
-## in real points), the title inside the table and clear of its line.
+## in real points), the title clear of the table's frame and of its line; a title too long for that is the largest that is.
 func _words_fit(dev: String, words: Array, pts: Array) -> void:
 	var want: Array = pts.map(func(n): return maxi(int(ceil(n * h.real_k - 0.001)), int(round(n * h.pt_k))))
 	var got: Array = words.map(func(w): return w.get_theme_font_size("font_size"))
 	var wide := INF
 	if not words.is_empty():
 		wide = words[0].get_theme_font("font").get_string_size(words[0].text, HORIZONTAL_ALIGNMENT_LEFT, -1, got[0]).x
-	check("r2 %s: ‘%s’ and its line at their layout sizes (%s of %s), inside the table (%.0f of %.0f px), clear of its line" % [dev, words[0].text if not words.is_empty() else "none", str(got), str(want), wide, h.lay.table.size.x * h.pt_k],
-		got == want and wide < h.lay.table.size.x * h.pt_k and (words.size() < 2 or _foot(words[0]) < words[1].position.y))
+	var room: float = (h.lay.table.size.x - 24.0) * h.pt_k
+	if not got.is_empty() and got[0] < want[0] and wide * (got[0] + 1.5) / got[0] > room:
+		want[0] = got[0]
+	check("r2 %s: ‘%s’ and its line at their layout sizes (%s of %s), inside the table (%.0f of %.0f px), clear of its line" % [dev, words[0].text if not words.is_empty() else "none", str(got), str(want), wide, room],
+		got == want and wide <= room and (words.size() < 2 or _foot(words[0]) < words[1].position.y))

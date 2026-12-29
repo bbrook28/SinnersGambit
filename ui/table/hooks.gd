@@ -329,6 +329,12 @@ func _skippable(tw: Tween, full := false) -> Tween:
 	return null
 
 
+func _look_due() -> bool:
+	push_error("ui/table/hooks.gd: _look_due() is a placeholder; ui/table/final_look.gd must override it (called from moment_play)")
+	assert(false, "ui/table/hooks.gd: _look_due() is a placeholder; ui/table/final_look.gd must override it (called from moment_play)")
+	return false
+
+
 func moment_busy() -> bool:
 	push_error("ui/table/hooks.gd: moment_busy() is a placeholder; ui/table/moment_play.gd must override it (called from cpu_practice)")
 	assert(false, "ui/table/hooks.gd: moment_busy() is a placeholder; ui/table/moment_play.gd must override it (called from cpu_practice)")
@@ -379,6 +385,12 @@ func _hit_start(i: int, change: int, delay := 0.0) -> void:
 func _cross_start(w: int, pts: int, at: float) -> void:
 	push_error("ui/table/hooks.gd: _cross_start() is a placeholder; ui/table/moment_play.gd must override it (called from turn_dice)")
 	assert(false, "ui/table/hooks.gd: _cross_start() is a placeholder; ui/table/moment_play.gd must override it (called from turn_dice)")
+
+
+@warning_ignore("unused_parameter")
+func _cross_dies(w: int, pts: int) -> void:
+	push_error("ui/table/hooks.gd: _cross_dies() is a placeholder; ui/table/dying_room.gd must override it (called from moment_play)")
+	assert(false, "ui/table/hooks.gd: _cross_dies() is a placeholder; ui/table/dying_room.gd must override it (called from moment_play)")
 
 
 @warning_ignore("unused_parameter")

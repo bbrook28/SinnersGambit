@@ -843,6 +843,61 @@ class _Held extends Control:
 		draw_colored_polygon(pts, Color(0.1, 0.08, 0.1))
 
 
+## The leader's roses in the final round (Ben, 2026-12-26: "one large rose looks best"): laid along the arch of the window
+## this control covers, reaching over its top and down its sides. The figures are the painting's own (2048 across): the
+## middle of its half circle and its radius, which meets the arch at ON_ARCH of the window's half width. Then all of it is
+## drawn at SHARE of that, from the middle of the window's foot, so the top rose stays clear of the red bar (Ben's card
+## "Smaller (Recommended)", 2026-12-29; danse_test test_roses_clear measures the gap on every device).
+class _Roses extends Control:
+	const PIC := preload("res://assets/art/look/rose_crown.png")
+	const MID := Vector2(1024, 1185)
+	const RADIUS := 746.0
+	const ACROSS := 2048.0
+	const ON_ARCH := 0.974
+	const SHARE := 0.925
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func drawn() -> Rect2:
+		var k: float = size.x * 0.5 * ON_ARCH / RADIUS
+		var foot := Vector2(size.x * 0.5, size.y)
+		var at: Vector2 = Vector2(size.x, size.x) * 0.5 - MID * k
+		return Rect2(foot + (at - foot) * SHARE, Vector2(ACROSS, ACROSS) * k * SHARE)
+	func _draw() -> void:
+		draw_texture_rect(PIC, drawn(), false)
+
+
+## Two chains over a Purgatory window in the final round, where every window but the leader's wears the Purgatory picture
+## (Ben's card "Chains (Recommended)", 2026-12-27).
+class _Chains extends Control:
+	const PIC := preload("res://assets/art/look/chains.png")
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		draw_texture_rect(PIC, Rect2(Vector2.ZERO, size), false)
+
+
+## The soft light behind the leader's window: this control's rect is its reach, SPREAD of the window's each way.
+class _LeaderLight extends ColorRect:
+	const SPREAD := 0.45
+	const LIGHT := "shader_type canvas_item;
+render_mode blend_add;
+uniform vec3 light;
+void fragment() {
+	COLOR = vec4(light * pow(max(0.0, 1.0 - length((UV - 0.5) * 2.0)), 1.6) * 0.85, 1.0);
+}"
+	static var _sh: Shader
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_meta("bleed", true)   # light, nothing to read or tap: by the screen's edge it runs past it on purpose
+		if _sh == null:
+			_sh = Shader.new()
+			_sh.code = LIGHT
+		material = ShaderMaterial.new()
+		material.shader = _sh
+
+
 ## The Master on the felt (Stage 8b): the hand cut (tools/master_cut.py: bust, skull, jaw), the skull on the bust and the
 ## jaw on the skull, posed from a few numbers so the same numbers draw the same picture: rise 0 (in the dark: black and
 ## unseen, at 1 - back of his size) to 1 (at his light and size), always standing where he stands; laugh 0 to 1 (the
