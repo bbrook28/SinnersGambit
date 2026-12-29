@@ -31,7 +31,7 @@ func _initialize() -> void:
 			only = a.substr(5)
 	_wipe()
 	for t in ["test_order_and_win", "test_off_target", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
-			"test_resume", "test_old_save", "test_leave", "test_rival_pace", "test_tip_fit", "test_rival_waits_for_cards"]:
+			"test_resume", "test_old_save", "test_leave", "test_rival_pace", "test_tip_fit", "test_rival_waits_for_cards", "test_last_lesson_name"]:
 		if only == "" or only == t:
 			print("-- " + t)
 			await call(t)
@@ -498,3 +498,28 @@ func test_rival_waits_for_cards() -> void:
 		frames += 1
 	check("12b: once the Menu closes the rival plays on and passes (seat %d, step %s), and no card is up on the next turn" % [h.s.turn, pr.step_id()],
 		h.s.turn != seat and not h.cards_up())
+
+
+## The last lesson's line names the round as the red bar above it does (Ben's card "DANSE MACABRE (Recommended)", 2026-12-29),
+## and that longest of the lesson names stays clear of the Skip pill in the same row, at every size.
+func test_last_lesson_name() -> void:
+	for dev in TableScreen.DEVICES:
+		_wipe()
+		TableScreen.fake_device = dev
+		await screen([], 1, true, ["wrath", "pride", "gluttony", "envy"], tall_of(dev))
+		h.start_practice()
+		await process_frame
+		var pr = h.practice
+		pr._go(pr._index("jump"))
+		for i in 5:
+			await process_frame
+		if pr.step_id() != "s29" or pr.card == null:
+			check("%s: the last lesson's first card is up (%s)" % [dev, pr.step_id()], false)
+			continue
+		var skip: Button = pr.card.get_meta("skip")
+		var line: Label = skip.get_parent().get_child(0)
+		var gap: float = (skip.global_position.x - line.global_position.x - line.get_minimum_size().x) / h.pt_k
+		check("%s: ‘%s’ names the round as the red bar does" % [dev, line.text], line.text.replace("\n", " · ") == "LESSON 7 OF 7 · " + h.FINAL_NAME)
+		check("%s: ... %.1f points clear of Skip (8 or more)" % [dev, gap], gap >= 8.0)
+		check("%s: ... in %d line(s), open enough to read, no taller than Skip" % [dev, line.get_line_count()], line.get_line_count() == (2 if dev == "mini_half" else 1) and line.get_theme_constant("line_spacing") >= 4.0 * h.pt_k and line.get_minimum_size().y <= skip.size.y)
+	TableScreen.fake_device = ""
