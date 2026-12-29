@@ -470,11 +470,22 @@ func test_final_open() -> void:
 		tap("ready")
 		lit()
 		var line_l: Array = h.moment_layer.get_children().filter(func(x): return x.has_meta("final_open_line"))
-		await _game_step(0.5)
-		var a_mid: float = line_l[0].modulate.a if not line_l.is_empty() else -1.0
-		await _game_step(0.9)
-		check("11d3 DANSE MACABRE opening (%d vs %d): “%s”, up at 0.5 s (%.2f), gone by 1.4 s (%.2f), the plank stays" % [c[0], c[1], line_l[0].text if not line_l.is_empty() else "-", a_mid, line_l[0].modulate.a if not line_l.is_empty() else -1.0],
-			line_l.size() == 1 and line_l[0].text == c[2] and a_mid == 1.0 and line_l[0].modulate.a == 0.0 and h.final_box.visible and h.score_label.self_modulate.a == 1.0)
+		var title_l: Array = h.moment_layer.get_children().filter(func(x): return x is Label and x.text == "DANSE MACABRE")
+		var a_mid := -1.0
+		var a_late := -1.0
+		var mixed: Array = []   # frames with the words and the score bar both showing: they are in one place
+		for f in 126:
+			await _game_step(1.0 / 60.0)
+			var up: float = maxf(title_l[0].modulate.a, line_l[0].modulate.a) if title_l.size() == 1 and line_l.size() == 1 else 1.0
+			if up > 0.0 and h.score_bar.modulate.a > 0.0:
+				mixed.append(f)
+			if f == 30:
+				a_mid = up
+			if f == 93:
+				a_late = up
+		check("11d3 DANSE MACABRE opening (%d vs %d): “%s”, up from 0.5 s (%.2f) to 1.55 s (%.2f), gone by 2.1 s (%.2f), the plank stays" % [c[0], c[1], line_l[0].text if not line_l.is_empty() else "-", a_mid, a_late, line_l[0].modulate.a if not line_l.is_empty() else -1.0],
+			line_l.size() == 1 and line_l[0].text == c[2] and a_mid == 1.0 and a_late == 1.0 and line_l[0].modulate.a == 0.0 and h.final_box.visible and h.score_label.self_modulate.a == 1.0)
+		check("DANSE MACABRE opening, frame by frame: the score bar never shows with the words (frames %s), and is back after them (%.2f)" % [str(mixed.slice(0, 6)), h.score_bar.modulate.a], mixed.is_empty() and h.score_bar.modulate.a == 1.0)
 		_game_release()
 		h._refresh()
 		check("11d3 DANSE MACABRE opening: once a turn", h.moment_layer.get_children().filter(func(x): return x.has_meta("final_open_line")).is_empty())

@@ -158,6 +158,7 @@ func test_final_words_off_dice() -> void:
 				_clear_words()
 				h._final_open_start()
 				_words_off_dice(dev, "a last turn opening", "final_open_line")
+				_words_centered(dev)
 			_game_release()
 	TableScreen.fake_device = ""
 
@@ -192,6 +193,33 @@ func _words_off_dice(dev: String, what: String, key: String) -> void:
 	var head: float = (_foot(title[0]) - 0.72 * fs + top - h.table_node.global_position.y) / h.pt_k
 	check("r2 %s, %s: the line's %d rows end over the dice (%.1f pt), DANSE MACABRE is inside the table (%.1f pt under its top): %s" % [dev, what, l.get_line_count(), gap, head, l.text.c_escape()],
 		gap >= 5.5 and head >= 6.0)
+
+
+## DANSE MACABRE and its line in the middle of their dark card, by their drawn letters (Ben, 2026-12-29: "Text here is not
+## centered in the card"; his card "Move the words up (Recommended)"): as much room over the title's letters as under the
+## last row's, and both inside the card.
+func _words_centered(dev: String) -> void:
+	var cards: Array = h.moment_layer.get_children().filter(func(c): return c is TableScreen.Moments.Wash)
+	var title: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text == "DANSE MACABRE")
+	var line: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("final_open_line"))
+	if cards.size() != 1 or title.size() != 1 or line.size() != 1:
+		check("%s: a last turn's card, title and line are there (%d, %d, %d)" % [dev, cards.size(), title.size(), line.size()], false)
+		return
+	var t: Label = title[0]
+	var tf: Font = t.get_theme_font("font")
+	var tfs: int = t.get_theme_font_size("font_size")
+	var letters: float = t.position.y + (t.size.y - tf.get_height(tfs)) / 2.0 + h._ink_rows(tf, tfs, t.text).x
+	var l: Label = line[0]
+	var last: Rect2 = l.get_character_bounds(l.text.length() - 1)
+	var row := ""
+	for i in l.text.length():
+		if absf(l.get_character_bounds(i).position.y - last.position.y) < 1.0:
+			row += l.text[i]
+	var ink: Vector2 = h._ink_rows(l.get_theme_font("font"), l.get_theme_font_size("font_size"), row)
+	var over: float = (letters - cards[0].position.y) / h.pt_k
+	var under: float = (cards[0].position.y + cards[0].size.y - l.position.y - last.position.y - ink.x - ink.y) / h.pt_k
+	check("%s: a last turn's words are in the middle of their card (%.1f pt over them, %.1f under): %s" % [dev, over, under, l.text.c_escape()],
+		absf(over - under) <= 1.0 and over >= 4.0 and under >= 4.0)
 
 
 ## Steps the game until a moment's title is up; it and its line (every label on the moments' layer that shows).

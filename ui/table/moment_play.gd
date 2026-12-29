@@ -717,23 +717,22 @@ func _final_open_on() -> bool:
 	return animate and view == "turn" and s.phase == Rules.FATE and Rules.final_leader(s) >= 0 and final_open_seen != s.turn_count and not _awaken_on()
 
 
-## The felt darkened (0.9), FINAL ROUND in gold leaf 40 and its line (Garamond 20) in over 0.25 s, held to 1.0 s, then
-## out by 1.3 s shrinking to 0.6 (Reduce Motion: no shrink); embers. Lifted off the dice slots where they are near.
+## The felt darkened (0.9), DANSE MACABRE in gold leaf 40 and its line (Garamond 20) in over 0.2 s, held to FINAL_OUT_AT,
+## then out by FINAL_GONE_AT shrinking to 0.6 (Reduce Motion: no shrink); embers. The words are in the middle of the dark
+## card, over the score bar's place, so the whole bar is out from the page's first frame until they have gone, and back by
+## FINAL_OPEN_S (Ben's card "Move the words up (Recommended)", 2026-12-29).
 func _final_open_start() -> void:
 	final_open_seen = s.turn_count
 	_moment()
 	var moves: bool = not reduce_motion
 	var gen := page_gen
-	var wash: Control = _moment_piece(Moments.Wash.new(), _wash_rect())
+	var dark: Rect2 = _wash_rect()
+	var wash: Control = _moment_piece(Moments.Wash.new(), dark)
 	wash.most = 0.9
 	wash.radius = 12.0 * pt_k
-	var top: float = _block_top(40.0 * 1.2 + 8.0 + 56.0)
+	var top: float = dark.position.y   # _center_words moves them to their place
 	var title_l := _moment_title(FINAL_NAME, 40.0, top)
 	var line_l := _moment_line(final_open_line(), 20.0, BONE, top + 40.0 * 1.2 + 8.0, 56.0)
-	if line_l.get_line_count() > 2:   # a tie with a wide typed name, sideways: at the crossing's size it takes two rows
-		line_l.free()
-		line_l = _moment_line(final_open_line(), 16.0, BONE, top + 40.0 * 1.2 + 8.0, 56.0)
-	line_l.set_meta("final_open_line", true)
 	var sp: Control = null
 	if moves:
 		sp = _moment_piece(Moments.Sparks.new(), Rect2(lay.table.get_center().x - 140.0, top - 10.0, 280.0, 70.0))
@@ -741,26 +740,33 @@ func _final_open_start() -> void:
 		sp.dot = 1.8 * pt_k
 		sp.rise = 26.0 * pt_k
 		sp.seed = 5
-	_lift_off_dice(line_l, [title_l, line_l] + ([sp] if sp != null else []))
-	var holds_header: bool = master_rise == null or not is_instance_valid(master_rise)
+	var with: Array = [sp] if sp != null else []
+	var room: float = _center_words(dark, title_l, line_l, with)
+	if line_l.get_line_count() > 2 or room < WORDS_OVER_DICE:
+		# a tie's line, with a wide typed name sideways or in a small window: at the crossing's size it takes two rows and fits
+		var y: float = line_l.position.y / pt_k
+		line_l.free()
+		line_l = _moment_line(final_open_line(), 16.0, BONE, y, 56.0)
+		_center_words(dark, title_l, line_l, with)
+	line_l.set_meta("final_open_line", true)
 	var update := func(T: float) -> void:
 		if gen != page_gen:
 			return
-		# Stage 12c: the title in with its punch, its line a beat later (FINAL_LINE_AT), held to FINAL_OUT_AT, out by FINAL_OPEN_S
-		var out_s: float = maxf(0.01, FINAL_OPEN_S - FINAL_OUT_AT)
+		# Stage 12c: the title in with its punch, its line a beat later (FINAL_LINE_AT), held to FINAL_OUT_AT, out by FINAL_GONE_AT
+		var out_s: float = maxf(0.01, FINAL_GONE_AT - FINAL_OUT_AT)
 		var a: float = _inout(T, 0.0, 0.2, FINAL_OUT_AT, out_s)
 		wash.a = a
 		title_l.modulate.a = a
 		line_l.modulate.a = _inout(T, FINAL_LINE_AT, 0.2, FINAL_OUT_AT, out_s)
-		if holds_header:
-			_hide_header(a)
+		if score_bar != null and is_instance_valid(score_bar):
+			score_bar.modulate.a = clampf((T - FINAL_GONE_AT) / maxf(0.01, FINAL_OPEN_S - FINAL_GONE_AT), 0.0, 1.0)
 		if moves:
 			var sc: float = 1.0 - 0.4 * clampf((T - FINAL_OUT_AT) / out_s, 0.0, 1.0)
 			for n in [title_l, line_l]:
 				n.pivot_offset = n.size / 2.0
 				n.scale = Vector2.ONE * sc * (_punch_at(T, 0.05) if n == title_l else 1.0)
 			sp.a = a
-			sp.t = T / FINAL_OPEN_S
+			sp.t = T / FINAL_GONE_AT
 	update.call(0.0)
 	_drive(moment_layer, FINAL_OPEN_S, update)
 

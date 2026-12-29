@@ -409,13 +409,6 @@ func _wash_rect() -> Rect2:
 	return _on_table(Rect2(8.0, 8.0, lay.table.size.x - 16.0, lay.t_dice.position.y - 12.0))
 
 
-## The top of a block of words block_h tall, centered in the band between the score bar and the dice (page points;
-## Stage 12g: centered between the big number's top and the dice until then, over the score's place, which fades while
-## they are up, as the bar's number and total still do).
-func _block_top(block_h: float) -> float:
-	return lay.table.position.y + (lay.t_mid as Rect2).get_center().y - block_h / 2.0
-
-
 ## A gold-leaf title (Cinzel Bold, gilt) across the table, centered, at page points y. Its size is in layout points (pt_on):
 ## a moment starts once the page is drawn and pt_on is off, and px() then sizes by the screen's width, which sideways and
 ## on an iPad drew the words far over their size (Ben's cards "Correct them (Recommended)", "Layout size (Recommended)").
@@ -469,14 +462,26 @@ func _row_a_sentence(l: Label) -> void:
 		l.text = own
 
 
-## A moment's words lifted off the dice: when the line's last row, measured as it wraps on this screen, would end less than
-## WORDS_OVER_DICE above them, every piece of the moment goes up by what is missing (Ben's cards, 2026-12-23: "Same words,
-## higher (Recommended)", "Raise it too (Recommended)"). tests/table_moment_sizes_test.gd holds it on every test device.
-func _lift_off_dice(l: Label, pieces: Array) -> void:
-	var foot: float = l.position.y + l.get_character_bounds(l.text.length() - 1).end.y
-	var most: float = (lay.table.position.y + lay.t_dice.position.y - WORDS_OVER_DICE) * pt_k
-	for n in pieces:
-		n.position.y -= maxf(0.0, foot - most)
+## A moment's title and the line under it moved up or down together (more: what goes with them) to the middle of r (page
+## points), by their drawn letters: the title's top and the foot of the line's last row, as it wraps on this screen (Ben,
+## 2026-12-29: "Text here is not centered in the card"; his card "Move the words up (Recommended)").
+## Returns the room left over them, as much as under them (points). tests/table_moment_sizes_test.gd holds it, and the
+## words clear of the dice, on every test device.
+func _center_words(r: Rect2, title_l: Label, line_l: Label, more: Array) -> float:
+	var tf: Font = title_l.get_theme_font("font")
+	var tfs: int = title_l.get_theme_font_size("font_size")
+	var head: float = title_l.position.y + (title_l.size.y - tf.get_height(tfs)) / 2.0 + _ink_rows(tf, tfs, title_l.text).x
+	var last: float = line_l.get_character_bounds(line_l.text.length() - 1).position.y
+	var row := ""   # the last row's own letters
+	for i in line_l.text.length():
+		if absf(line_l.get_character_bounds(i).position.y - last) < 1.0:
+			row += line_l.text[i]
+	var ink: Vector2 = _ink_rows(line_l.get_theme_font("font"), line_l.get_theme_font_size("font_size"), row)
+	var foot: float = line_l.position.y + last + ink.x + ink.y
+	var by: float = r.get_center().y * pt_k - (head + foot) / 2.0
+	for n in [title_l, line_l] + more:
+		n.position.y += by
+	return (r.size.y - (foot - head) / pt_k) / 2.0
 
 
 func _moment_piece(n: Control, r: Rect2) -> Control:
@@ -484,14 +489,6 @@ func _moment_piece(n: Control, r: Rect2) -> Control:
 	if "k" in n:
 		n.k = pt_k
 	return n
-
-
-## The table's big number and the line under it fade while a moment's words are over their place (their self_modulate,
-## as the Master's hides): a = how far the words are up.
-func _hide_header(a: float) -> void:
-	for n in [score_label] + _total_words():
-		if n != null and is_instance_valid(n):
-			n.self_modulate.a = 1.0 - a
 
 
 ## Stage 12c: a moment's one punch at T, starting at t0 (seconds from the moment's start): 1 before and after, up to
