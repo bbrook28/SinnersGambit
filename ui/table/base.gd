@@ -631,6 +631,7 @@ var cross_hold := false         # ... the top bar's FINAL ROUND waits for the cr
 var cross_node: Control         # ... the Master on the felt for it
 var escape_end := -1.0          # Stage 11d3: on this page, seconds from its build until the escape has played (-1: none)
 var final_open_seen := -1       # Stage 11d3: the turn whose FINAL ROUND opening has played
+var room_dead_turn := -1        # the turn the room has died on, or is about to: it dies once a turn (ui/table/final_look.gd, _room_lives)
 var free_head := false          # Stage 11d3: an attack went free on this draw: FREE ATTACKS over the hint
 var free_key := ""              # ... which
 var title: Label             # the page's heading: the hint line on the turn screen, the title of a page

@@ -5,7 +5,8 @@
 ## reads; it is never saved, since it follows from the match. It is chosen:
 ## - for a new page as it is built (a turn, a pass, a resumed or a new match), and at once when nothing may move;
 ## - on a page already up, once nothing is playing on it: the roll and its count have landed, a hit has counted down, the
-##   Master has gone. (The crossing of 1000 has its own way in: ui/table/dying_room.gd.) Then the page is repainted where it stands, with nothing rebuilt or
+##   Master has gone. (The crossing of 1000 has its own way in: ui/table/dying_room.gd; so has the last turn of a player
+##   who is handed the phone: _room_lives.) Then the page is repainted where it stands, with nothing rebuilt or
 ##   played again, under the last frame fading out (Ben's card "Plain fade (Recommended)", 2026-12-28).
 ## Drawing it: _wall_look, _felt_look and _window_look (turn_board.gd), Kit.Piece.worn (the painted pieces), and the layers below.
 ## Chain: ... turn_board -> page_change -> final_look -> dying_room; ui/table_screen.gd is the last link.
@@ -20,10 +21,19 @@ func look_wanted() -> Array:
 	if (main_menu != null and main_menu.visible) or (howto != null and howto.visible):
 		return [false, []]
 	var w := Rules.final_leader(s)
-	if w < 0:
+	if w < 0 or _room_lives():
 		return [false, []]
 	var tied := Rules.final_draw(s)
 	return [true, tied if not tied.is_empty() else [w]]
+
+
+## The last turn of a player who is handed the phone opens in the everyday room, and so does the pass page before it; the
+## room dies in front of them once DANSE MACABRE has opened the turn (_open_dies). Ben, 2026-12-29: "Other players should see
+## the decay too"; his cards "Their card, then decay (Recommended)" and "Each person handed the phone (Recommended)": not a
+## computer player's turn, nor the only person's at the table, who saw the crossing. The practice hands no phone over.
+func _room_lives() -> bool:
+	return animate and practice == null and s.phase == Rules.FATE and room_dead_turn != s.turn_count \
+		and not s.seats[s.turn].cpu and lone_human() != s.turn
 
 
 func _look_waits() -> bool:

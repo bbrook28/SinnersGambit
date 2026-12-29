@@ -10,6 +10,8 @@
 ##   picture rots away from the board's roses outward, in the trial's own pattern (assets/art/look/rot_map.png,
 ##   tools/rot_map.py), with a dark edge, falling petals and rising dust. The leader's window does not rot, and goes on
 ##   moving; its roses come in as the rot passes it. The message bar's old words go out and its new ones come in.
+## The rot alone plays for each other player who is handed the phone, after DANSE MACABRE has opened their last turn
+## (_open_dies; Ben's card "Their card, then decay (Recommended)", 2026-12-29).
 ## Reduce Motion: the words fade in and out where they stand, then the living picture fades; no rot, petals, dust or flight.
 ## A tap ends it, as every moment. A redraw of the page ends it too (_dying_end): the finished look, never half of it.
 ## Chain: ... page_change -> final_look -> dying_room; ui/table_screen.gd is the last link.
@@ -43,12 +45,20 @@ var dying_line: Label              # the leader's name and score
 
 ## The Master has gone (_cross_start): the name, then the rot.
 func _cross_dies(w: int, pts: int) -> void:
+	room_dead_turn = s.turn_count
 	cross_hold = false   # the red bar may come; the look waits for the moment's end or the rot (_look_can)
 	_change_end()
 	if animate and not skipping and final_box != null and is_instance_valid(final_box):
 		_name_start(w, pts)
 	else:
 		_rot_start(w, pts)
+
+
+## DANSE MACABRE has opened a last turn: the room dies if this page still shows it alive (final_look.gd, _room_lives).
+func _open_dies() -> void:
+	if dying == null and look_wanted()[0] and not look_on:
+		_change_end()
+		_rot_start(Rules.final_leader(s), -1)
 
 
 func _dying_root() -> void:
@@ -129,13 +139,15 @@ func _name_pose(t: float, moves: bool, shade: _Rot) -> void:
 		word.at(Rect2(x0, lerpf(big.get_center().y, home.get_center().y, rise) - h / 2.0, x1 - x0, h), 0.0 if landed else up)
 
 
-## The name is in the bar: the look and the message bar's words change now, and the room dies over them.
+## The name is in the bar: the look and the message bar's words change now, and the room dies over them. pts: the crossing's
+## points; -1 where a turn opens, whose message bar keeps its words.
 func _rot_start(w: int, pts: int) -> void:
 	var plays: bool = animate and not skipping
 	var pic: bool = plays and _take_picture()
 	_look_set(look_wanted())
 	_look_paint()
-	_cross_words(pts)
+	if pts >= 0:
+		_cross_words(pts)
 	if final_box == null or not is_instance_valid(final_box):
 		_drop_picture()
 		return
@@ -153,8 +165,9 @@ func _rot_start(w: int, pts: int) -> void:
 	rot.setup(living, room_pt, hearts, _far(room_pt, hearts), moves)
 	var win: Rect2 = Rect2(lay.cols[w].window.position + off, lay.cols[w].window.size)
 	var plate: Control = panels[w].plate
-	rot.leader(win, Rect2(plate.global_position / pt_k, plate.size / pt_k))
-	rot.words(Rect2(title.global_position / pt_k, title.size / pt_k).grow_individual(-12.0, -6.0, -12.0, -6.0))
+	rot.leader(win, Rect2(plate.global_position / pt_k, plate.size / pt_k), w == s.turn)
+	if pts >= 0:   # words that stay need no fade
+		rot.words(Rect2(title.global_position / pt_k, title.size / pt_k).grow_individual(-12.0, -6.0, -12.0, -6.0))
 	var fill: Control = table_node.get_node("surface_art")
 	rot.roses(fill.material, Rect2(fill.global_position / pt_k, fill.size / pt_k))
 	dying.add_child(rot)
@@ -287,6 +300,7 @@ uniform vec2 heart_a;
 uniform vec2 heart_b;
 uniform float far = 1.0;            // the farthest spot, against the trial's
 uniform vec4 window;                // the leader's window ...
+uniform bool spared = true;         // ... goes on living under the rot
 uniform vec4 plate;                 // ... and plate: position, size
 uniform vec4 words;                 // the message bar's words
 uniform vec4 box_a;                 // the pictures of the roses
@@ -326,7 +340,7 @@ void fragment() {
 		float s = (t - turns) / (0.62 + 0.75 * clamp(1.0 - d / 170.0, 0.0, 1.0));
 		float m = smoothstep(0.0, 1.0, s);
 		float lead = 1.0 - smoothstep(-1.0, 1.0, min(box(p, window, window.z * 0.5, 0.0), box(p, plate, 10.0, 10.0)));
-		float own = 1.0 - smoothstep(-0.5, 0.0, box(p, window, window.z * 0.5, 0.0));
+		float own = spared ? 1.0 - smoothstep(-0.5, 0.0, box(p, window, window.z * 0.5, 0.0)) : 0.0;
 		vec3 off = abs(live - dead);
 		float changes = clamp(max(off.r, max(off.g, off.b)) / 0.102, 0.0, 1.0) * (1.0 - lead);
 		// the roses shrivel, then settle dead
@@ -389,7 +403,10 @@ void fragment() {
 	static func _four(r: Rect2) -> Vector4:
 		return Vector4(r.position.x, r.position.y, r.size.x, r.size.y)
 
-	func leader(window: Rect2, plate: Rect2) -> void:
+	## spared: the leader's own turn. Their window moves and looks the same in both rooms, so it shows through the picture;
+	## on another player's turn it gets the leader's silver edge in the dead room, which comes as the rot passes.
+	func leader(window: Rect2, plate: Rect2, spared: bool) -> void:
+		material.set_shader_parameter("spared", spared)
 		material.set_shader_parameter("window", _four(window))
 		material.set_shader_parameter("plate", _four(plate))
 

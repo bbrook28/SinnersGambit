@@ -720,9 +720,11 @@ func _final_open_on() -> bool:
 ## The felt darkened (0.9), DANSE MACABRE in gold leaf 40 and its line (Garamond 20) in over 0.2 s, held to FINAL_OUT_AT,
 ## then out by FINAL_GONE_AT shrinking to 0.6 (Reduce Motion: no shrink); embers. The words are in the middle of the dark
 ## card, over the score bar's place, so the whole bar is out from the page's first frame until they have gone, and back by
-## FINAL_OPEN_S (Ben's card "Move the words up (Recommended)", 2026-12-29).
+## FINAL_OPEN_S (Ben's card "Move the words up (Recommended)", 2026-12-29). For a player who was handed the phone the room
+## dies after it (_open_dies, ui/table/dying_room.gd).
 func _final_open_start() -> void:
 	final_open_seen = s.turn_count
+	room_dead_turn = s.turn_count
 	_moment()
 	var moves: bool = not reduce_motion
 	var gen := page_gen
@@ -768,7 +770,10 @@ func _final_open_start() -> void:
 			sp.a = a
 			sp.t = T / FINAL_GONE_AT
 	update.call(0.0)
-	_drive(moment_layer, FINAL_OPEN_S, update)
+	# CROSS_GONE_S more: the score bar stands whole for a frame or more, so the picture that rots has it
+	_drive(moment_layer, FINAL_OPEN_S + CROSS_GONE_S, update).tween_callback(func():
+		if gen == page_gen:
+			_open_dies())
 
 
 # ---- 5. Free attacks (Ben's card "Only on a change (Rec.)": when a token goes from paid to free, never at the awakening)

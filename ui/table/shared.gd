@@ -138,6 +138,7 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	cross_due = {}
 	cross_hold = false
 	final_open_seen = -1
+	room_dead_turn = -1
 	log = MatchLog.new()
 	picked = was_picked or (chosen.size() == seats and card)
 	_log_header(picked)

@@ -281,7 +281,12 @@ func test_stage12c_lengths() -> void:
 	h._refresh()
 	tap("ready")
 	lit()
-	out.final_open = await _until_quiet(5.0)
+	t = 0.0
+	while t < 5.0 and h.dying == null and h.moment_playing():
+		await _game_step(1.0 / 30.0)
+		t += 1.0 / 30.0
+	out.final_open = t
+	out.final_rot = await _until_quiet(8.0)   # the room dying for the next player, at the crossing's own speed
 	_game_release()
 	# the escape: from its last point's landing (rev_count_at) to the end (#86: FREE waits for the points)
 	await screen([5, 2, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
@@ -299,8 +304,8 @@ func test_stage12c_lengths() -> void:
 	for k in out:
 		lines.append("%s %.2f s" % [k, out[k]])
 	print("12c lengths: " + ", ".join(lines))
-	check("12c lengths: Purgatory (roll’s tap to the Master gone) %.2f s (at most 4.45), the awakening’s card at %.2f s (at most 2.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank in and the Master gone, %.2f s (at most 9.3), the final-round opener %.2f s (at most 2.1), the escape after its last point lands, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.escape],
-		out.purgatory <= 4.45 and out.awaken_card <= 2.6 and out.hit <= 1.1 and out.cross <= 9.3 and out.final_open <= 2.1 and out.escape <= 1.5)
+	check("12c lengths: Purgatory (roll’s tap to the Master gone) %.2f s (at most 4.45), the awakening’s card at %.2f s (at most 2.6), the hit %.2f s (at most 1.1), crossing 1000 after the number lands, the plank in and the Master gone, %.2f s (at most 9.3), the final-round opener %.2f s (at most 2.1), the room dying after it %.2f s (3.0 to 4.2), the escape after its last point lands, %.2f s (at most 1.5)" % [out.purgatory, out.awaken_card, out.hit, out.cross, out.final_open, out.final_rot, out.escape],
+		out.purgatory <= 4.45 and out.awaken_card <= 2.6 and out.hit <= 1.1 and out.cross <= 9.3 and out.final_open <= 2.1 and out.final_rot > 3.0 and out.final_rot <= 4.2 and out.escape <= 1.5)
 
 
 ## A Lust Whisper swap that saves a falling roll (6, 2, 3 after the swap, 50 paid): the 6 pops (+60), then the −50 is its

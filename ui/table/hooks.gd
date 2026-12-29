@@ -393,6 +393,11 @@ func _cross_dies(w: int, pts: int) -> void:
 	assert(false, "ui/table/hooks.gd: _cross_dies() is a placeholder; ui/table/dying_room.gd must override it (called from moment_play)")
 
 
+func _open_dies() -> void:
+	push_error("ui/table/hooks.gd: _open_dies() is a placeholder; ui/table/dying_room.gd must override it (called from moment_play)")
+	assert(false, "ui/table/hooks.gd: _open_dies() is a placeholder; ui/table/dying_room.gd must override it (called from moment_play)")
+
+
 @warning_ignore("unused_parameter")
 func _escape_start(at: float, wait: float) -> void:
 	push_error("ui/table/hooks.gd: _escape_start() is a placeholder; ui/table/moment_play.gd must override it (called from master)")

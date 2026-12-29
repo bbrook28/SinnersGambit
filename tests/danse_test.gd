@@ -24,9 +24,10 @@ func _at(pts: Array, seat := 0, more := Callable(), dev := "iphone") -> void:
 	await frames(2)
 
 
-## Motion on, on the page as it is; a small picture stands in for the last frame.
+## Motion on, on the page as it is, the turn already open for a while; a small picture stands in for the last frame.
 func _moving() -> void:
 	h.animate = true
+	h.room_dead_turn = h.s.turn_count
 	h._refresh()
 	h.frame_from = func(): return Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
 	await _game_step(3.0)
@@ -340,6 +341,7 @@ func test_dying() -> void:
 	check("the bar stands with its own words, the round's sign gone", h.final_box.visible and h.final_box.modulate.a == 1.0 and h.final_label.modulate.a == 1.0 and not h.header.visible and not h.look_on)
 	await _to_the_rot()
 	_is("then the room dies, under the picture that rots away", [0])
+	check("the leader's own window goes on living under it", h.dying.get_child(0).material.get_shader_parameter("spared") == true)
 	check("the bar stays, the message bar has its new words (%s), the leader's roses not there yet" % h.title.text, h.final_box.visible and h.final_label.modulate.a == 1.0 and h.look_roses.modulate.a == 0.0 and h.title.text != was and h.title.text.contains("one last turn"))
 	check("others still wait, a tap can still skip", h.moment_busy() and h.moment_playing())
 	await _game_step(h.ROT_END - h.ROT_FROM - 0.1)
