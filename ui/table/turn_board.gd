@@ -1031,20 +1031,7 @@ func _reveal_now(gen: int) -> void:
 	holding = false
 	pt_on = true
 	for i in s.seats.size():
-		var old: Control = panels[i].get("plate")
-		if old == null or not is_instance_valid(old):
-			continue
-		var nw := _plate_v2(i)
-		var par := old.get_parent()
-		par.add_child(nw)
-		par.move_child(nw, old.get_index())
-		nw.position = old.position
-		nw.size = old.size
-		par.remove_child(old)
-		old.queue_free()
-		panels[i].plate = nw
-		panels[i].points = nw.get_meta("points")
-		_show_points(i, s.seats[i].points)
+		_plate_again(i)
 	hit_reveal = {}
 	if final_box != null and is_instance_valid(final_box):
 		_final_banner()
@@ -1061,6 +1048,24 @@ func _reveal_now(gen: int) -> void:
 	reveal_block = null
 	revealed.emit()
 	_cue_update()   # the roll has landed: what to tap next can be shown
+
+
+## Seat i's plate drawn again where it stands, on a page already up (pt_on set by the caller).
+func _plate_again(i: int) -> void:
+	var old: Control = panels[i].get("plate")
+	if old == null or not is_instance_valid(old):
+		return
+	var nw := _plate_v2(i)
+	var par := old.get_parent()
+	par.add_child(nw)
+	par.move_child(nw, old.get_index())
+	nw.position = old.position
+	nw.size = old.size
+	par.remove_child(old)
+	old.queue_free()
+	panels[i].plate = nw
+	panels[i].points = nw.get_meta("points")
+	_show_points(i, s.seats[i].points)
 
 
 ## FINAL ROUND's bar: the round's place, as tall as the Menu beside it (#116; 6 in from its top and foot until then); with the table in the middle as wide as the table

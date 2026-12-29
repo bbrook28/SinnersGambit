@@ -42,7 +42,9 @@ const STRETCH_TOL := 0.01
 ## (HANDOFF.md, Open work, #87).
 ## #138: 23. The studio logo (ui/studio_logo.gd): tests/studio_logo_test.gd holds that none of its pictures is stretched.
 ## #140: 25. The final round's roses and chains (pieces.gd _Roses, _Chains), measured in stretch_problems.
-const PAINTERS := 25
+## #144: 26. The old leader's falling roses (ui/table/overtake.gd _Falling): tests/overtake_test.gd test_words holds that they
+## start in their picture's own shape; as they wilt they flatten by 5% on purpose, as in the approved clip.
+const PAINTERS := 26
 ## A picture drawn over this many times its own pixels goes on the soft list (plan "#56" step 2b).
 const SOFT_AT := 1.25
 ## The device's own pixels a point: 3 on the iPhones and the Duo (Ben's reading, docs/RECEIPTS.md "#51"), these at 2.

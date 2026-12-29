@@ -14,7 +14,7 @@
 ## (_open_dies; Ben's card "Their card, then decay (Recommended)", 2026-12-29).
 ## Reduce Motion: the words fade in and out where they stand, then the living picture fades; no rot, petals, dust or flight.
 ## A tap ends it, as every moment. A redraw of the page ends it too (_dying_end): the finished look, never half of it.
-## Chain: ... page_change -> final_look -> dying_room; ui/table_screen.gd is the last link.
+## Chain: ... page_change -> final_look -> dying_room -> overtake; ui/table_screen.gd is the last link.
 extends "res://ui/table/final_look.gd"
 
 const ROT_MAP := preload("res://assets/art/look/rot_map.png")
@@ -504,12 +504,12 @@ class _Word extends Control:
 render_mode unshaded;
 uniform float top;
 uniform float foot;
+uniform vec3 high = vec3(1.0, 0.9137, 0.6588);    // 255, 233, 168
+uniform vec3 mid = vec3(0.8863, 0.7216, 0.3608);  // 226, 184, 92
+uniform vec3 low = vec3(0.6588, 0.4549, 0.1725);  // 168, 116, 44
 varying float v;
 void vertex() { v = clamp((VERTEX.y - top) / (foot - top), 0.0, 1.0); }
 void fragment() {
-	vec3 high = vec3(255.0, 233.0, 168.0) / 255.0;
-	vec3 mid = vec3(226.0, 184.0, 92.0) / 255.0;
-	vec3 low = vec3(168.0, 116.0, 44.0) / 255.0;
 	COLOR.rgb = v < 0.5 ? mix(high, mid, v * 2.0) : mix(mid, low, v * 2.0 - 1.0);
 }"
 	const STEPS := [0.2, 0.28, 0.4, 0.56, 0.78, 1.0]   # the letters are set again at the next size up as they shrink, so they stay clean
@@ -536,6 +536,11 @@ void fragment() {
 		_face.material.shader = _sh
 		_face.draw.connect(func(): _face.draw_string(_font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size))
 		add_child(_face)
+
+	## In this color, not gold: light at the letters' top, dark at their foot (the overtaking trial's own steps).
+	func color(c: Color) -> void:
+		for q in [["high", c.lerp(Color.WHITE, 0.63)], ["mid", c], ["low", Color(c.r * 0.55, c.g * 0.64, c.b * 0.735)]]:
+			_face.material.set_shader_parameter(q[0], Vector3(q[1].r, q[1].g, q[1].b))
 
 	func big(k: float) -> Rect2:
 		return Rect2(mid - _ink.size * k / 2.0, _ink.size * k)

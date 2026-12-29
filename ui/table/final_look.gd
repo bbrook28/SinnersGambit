@@ -9,7 +9,8 @@
 ##   who is handed the phone: _room_lives.) Then the page is repainted where it stands, with nothing rebuilt or
 ##   played again, under the last frame fading out (Ben's card "Plain fade (Recommended)", 2026-12-28).
 ## Drawing it: _wall_look, _felt_look and _window_look (turn_board.gd), Kit.Piece.worn (the painted pieces), and the layers below.
-## Chain: ... turn_board -> page_change -> final_look -> dying_room; ui/table_screen.gd is the last link.
+## A new leader has a moment of their own: ui/table/overtake.gd.
+## Chain: ... turn_board -> page_change -> final_look -> dying_room -> overtake; ui/table_screen.gd is the last link.
 extends "res://ui/table/page_change.gd"
 
 

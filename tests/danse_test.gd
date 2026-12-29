@@ -202,14 +202,15 @@ func test_pass_page() -> void:
 
 # ---- when it changes, with motion on
 
-## Player 1 rolls past the leader: nothing changes until the dice and the count have landed.
+## Player 1 rolls level with the leader: nothing changes until the dice and the count have landed. (Rolling past them has a
+## moment of its own: tests/overtake_test.gd.)
 func test_roll_lands() -> void:
-	await _at([1030, 1040, 610, 640])
-	h.s.rng = Faces.new([6, 6, 6, 6, 6])
+	await _at([920, 1040, 610, 640])
+	h.s.rng = Faces.new([6, 6, 1])
 	await _moving()
 	_is("before the roll", [1])
 	tap("roll")
-	check("the roll passes the leader (%d)" % h.s.seats[0].points, h.s.seats[0].points > 1040)
+	check("the roll ties the leader (%d)" % h.s.seats[0].points, h.s.seats[0].points == 1040)
 	_is("as the dice start to fall", [1])
 	await _game_step(h.reveal_at * 0.6)
 	_is("while they fall", [1])
@@ -219,12 +220,12 @@ func test_roll_lands() -> void:
 	var picture := false
 	for f in 600:
 		await _game_step(1.0 / 60.0)
-		if h.look_lead == [0]:
+		if h.look_lead == [0, 1]:
 			picture = h.change_pic.visible
 			break
 		if h.look_lead != [1]:
 			break
-	_is("once all is still", [0])
+	_is("once all is still", [0, 1])
 	check("nothing was rebuilt or rolled again: the same page, dice, and message (%s)" % h.title.text, h.page_gen == gen and h.tray.get_children() == dice and not h.holding and (hint == "" or h.title.text != ""))
 	check("the last look fades out over it", picture)
 	await _game_step(h.LOOK_FADE_S * 0.5)
@@ -443,10 +444,10 @@ func test_overtaken_waits() -> void:
 	await _at([630, 1040, 610, 640])
 	await _moving()
 	check("at rest nothing waits", not h.moment_busy())
-	h.s.seats[2].points = 1100
+	h.s.seats[2].points = 1040
 	check("a change is due: the others wait for it", h.moment_busy())
 	await _game_step(2.0 / 60.0)
-	_is("the next frame", [2])
+	_is("the next frame", [1, 2])
 	check("... and for its fade", h.moment_busy())
 	await _game_step(1.0)
 	check("then they go on", not h.moment_busy())

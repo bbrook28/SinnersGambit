@@ -8,7 +8,7 @@
 ## The match, the view and the save change at the tap, as they always did: only the picture of the last frame that was on the
 ## screen stays over the new page. So every page, card and the main menu's room leave the same way, and nothing of an old
 ## page is kept alive.
-## Chain: ... turn_seats -> turn_board -> page_change -> final_look -> dying_room; ui/table_screen.gd is the last link.
+## Chain: ... turn_seats -> turn_board -> page_change -> final_look -> dying_room -> overtake; ui/table_screen.gd is the last link.
 extends "res://ui/table/turn_board.gd"
 
 @export var PAGE_DARK_S := 0.2
