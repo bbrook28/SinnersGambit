@@ -28,6 +28,15 @@ var frame_from := Callable()       # the tests' stand-in for the last frame (hea
 var cards_seen := {}                 # the cards that were up at the last redraw
 var page_key := ""                 # the page on the screen now
 var page_cpu := false              # ... is a computer player's turn
+var page_none := false             # the screen is being built: no page has been shown yet, so none gives way to another
+
+
+## The app opening on the main menu builds a match, then the menu over it: that is no page change. (It was taken for one
+## until #138: its dark lay over the menu's first 0.4 s, and over the whole studio logo, under which the menu stands still.)
+func _ready() -> void:
+	page_none = true
+	super._ready()
+	page_none = false
 
 
 ## Which page is up. The match's own pages carry the match (Restart on the same player's turn is a new page); the practice
@@ -88,7 +97,7 @@ func _change_and_redraw() -> void:
 	var key := _page_key() if s != null else ""
 	var was := page_key
 	var kind := ""
-	if animate and was != "" and is_inside_tree():
+	if animate and was != "" and is_inside_tree() and not page_none:
 		if key != was:
 			kind = "" if _cpu_change(key) else "dim"
 		elif _card_gone():

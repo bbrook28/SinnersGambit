@@ -40,7 +40,8 @@ const STRETCH_TOL := 0.01
 ## die (_Throw), whose pictures turn in space on its faces and are square to the table when it lands. Not measured: the
 ## Master's carved dice (art/runtime/dice/1-6.png), 2 to 3% wider than tall and painted into a square since Stage 8b
 ## (HANDOFF.md, Open work, #87).
-const PAINTERS := 22
+## #138: 23. The studio logo (ui/studio_logo.gd): tests/studio_logo_test.gd holds that none of its pictures is stretched.
+const PAINTERS := 23
 ## A picture drawn over this many times its own pixels goes on the soft list (plan "#56" step 2b).
 const SOFT_AT := 1.25
 ## The device's own pixels a point: 3 on the iPhones and the Duo (Ben's reading, docs/RECEIPTS.md "#51"), these at 2.
