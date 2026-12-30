@@ -9,7 +9,10 @@ const LESS := 0.7   # what whole pixels take
 ## The Hubris card's room between its lines, points: 24, and less on Ben's cards "12 points (Recommended)" (#111: the folded
 ## Duo upright, so the tags under the players show whole; 17 before), "21 points here" and the 18 he saw on the folded Duo
 ## sideways.
-const HUBRIS := {"duo_folded": 12.0, "duo_folded_side": 18.0, "duo_open_side": 21.0}
+## Low screens held sideways (2026-12-29): the Menu stands beside Roll there and the card must leave it free, so 24 (the
+## folded Duo's 18) no longer fits: what is left between the round's sign and the Menu. OPEN: a question for Ben.
+const HUBRIS := {"duo_folded": 12.0, "duo_open_side": 21.0, "iphone_side": 18.0, "iphone_max_side": 20.0, "duo_folded_side": 9.0}
+const HUBRIS_LESS := 1.0   # the lines share what is missing to a whole gap
 ## The ability title's room over its buttons: 12, and 24 on these (Ben's card "24 sideways only (Recommended)").
 const TITLE_WIDE := ["duo_open_side", "ipad_side", "pro_side", "mini_side"]
 ## Windows on an iPad or a desktop, not screens he was asked about: the card fits its place, its room is what is left.
@@ -47,9 +50,10 @@ func test_title() -> void:
 	var none := []
 	for dev in devs:
 		await table_at(dev, 0, [6, 5, 4])
-		# its room is the table's own, never the windows': at least what the board needs, the dice their full size
+		# its room is the table's own, never the dice's: they keep their full size (the board's height since 2026-12-29 is
+		# what stands on it and the page's even gaps: tests/even_page_test.gd)
 		if h.lay.roomy:
-			check("%s: the table has the height for it (%.1f of %.1f)" % [dev, h.lay.table.size.y, h._room_need(h.lay.table.size.x)], h.lay.table.size.y >= h._room_need(h.lay.table.size.x) - 0.02)
+			check("%s: the dice keep their size (%.1f of %.1f)" % [dev, h.lay.die, h._frames(true).die], h.lay.die >= h._frames(true).die - 0.02)
 		tap("roll")
 		await frames(2)
 		tap("bite")
@@ -102,7 +106,7 @@ func test_hubris() -> void:
 			continue
 		var want: float = HUBRIS.get(dev, 24.0)
 		check("%s: every line of the Hubris card has about %.0f points to the next (%s)" % [dev, want, str(gaps)],
-			gaps.all(func(g): return g >= want - LESS and g <= want + 1.0))
+			gaps.all(func(g): return g >= want - HUBRIS_LESS and g <= want + 1.0))
 	TableScreen.fake_device = ""
 
 

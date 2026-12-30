@@ -97,13 +97,13 @@ func test_stage12b_reveal_reduce() -> void:
 			var art = p.die.get_meta("pips")
 			big = maxf(big, maxf(art.squash.x, h.score_label.scale.x))
 		var f: Array = h.fx_layer.get_children().filter(func(c): return c.has_meta("pop_float") and c.modulate.a > 0.0)
-		if not f.is_empty():
+		if not f.is_empty() and h.holding:   # once the dice are down the page may make room for a row under a player, and the board moves (2026-12-29)
 			ys.append(snappedf(f[0].position.y, 0.5))
 		if not texts.has(_score_text()):
 			texts.append(_score_text())
 	_game_release()
 	check("12b Reduce Motion: no die or number grows (largest %.3f), the floats stay put (%d samples, one height), the number counts +60, +110, +150 (%s)" % [big, ys.size(), str(texts)],
-		big == 1.0 and (ys.is_empty() or ys.all(func(y): return y == ys[0])) and texts.has("+60") and texts.has("+110") and texts.back() == "+150" and can_tap("pass"))
+		big == 1.0 and not ys.is_empty() and ys.all(func(y): return y == ys[0]) and texts.has("+60") and texts.has("+110") and texts.back() == "+150" and can_tap("pass"))
 
 
 ## The brief's lengths: about 1.2 s for three scoring dice, no more than about 2 s for nine, from the tap on Roll to the

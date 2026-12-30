@@ -70,7 +70,7 @@ func test_target_rows_say_what_it_does() -> void:
 			var row: Dictionary = h.target_rows.filter(func(r): return int(r.seat) == 3)[0]
 			var want: String = pair[2] if full else pair[3]
 			var l: Label = row.node.find_children("*", "Label", true, false).filter(func(x): return x.text.replace("\n", " ") == row.words)[0]
-			var lines: int = 2 if dev == "duo_folded_side" and pair[1] == "spark" else 1   # #116: portrait_edges_test checks its break
+			var lines: int = 2 if dev == "duo_folded_side" else 1   # its card ends over the Menu's row since 2026-12-29; #116: portrait_edges_test checks its break
 			check("%s, %s: %s, the row says so on %d line(s) (%s, %d lines)" % [dev, pair[1], "with its sentence" if full else "no sentence", lines, row.words, l.get_line_count()],
 				row.words == want and l.get_line_count() == lines)
 

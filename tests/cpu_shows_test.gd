@@ -367,8 +367,8 @@ func test_sin_card_room() -> void:
 				seen += 1
 				var p: Rect2 = pc.get_global_rect()
 				var c: Rect2 = pc.get_child(0).get_global_rect()
-				var side: float = minf(c.position.x - p.position.x, p.end.x - c.end.x) / h.pt_k
-				var up: float = minf(c.position.y - p.position.y, p.end.y - c.end.y) / h.pt_k
+				var side: float = minf(c.position.x - p.position.x, p.end.x - c.end.x) / h.sin_sheet_fit.k
+				var up: float = minf(c.position.y - p.position.y, p.end.y - c.end.y) / h.sin_sheet_fit.k
 				if side < 15.9 or up < 11.9:
 					bad.append("%s: %.1f, %.1f" % [pc.get_meta("ability_panel"), side, up])
 			if h.sin_sheet_fit.scrolls and dev != "win_small":   # win_small's sheets scrolled before #118 too

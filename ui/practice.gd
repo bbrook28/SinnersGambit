@@ -771,7 +771,8 @@ func _dim_buttons(n: Control) -> void:
 
 func _menu_hole() -> void:
 	var b: Dictionary = t.btn
-	if b.has("menu") and is_instance_valid(b.menu) and b.menu.is_visible_in_tree():
+	if b.has("menu") and is_instance_valid(b.menu) and b.menu.is_visible_in_tree() \
+			and not (card != null and is_instance_valid(card) and card.get_global_rect().intersects(b.menu.get_global_rect())):   # under the card no tap is the Menu's
 		hole_rects.append_array(_rect_of([b.menu]))
 
 
@@ -949,7 +950,7 @@ func _place_card_mid(h: float) -> void:
 		ys.append(r.position.y - gap - h)
 		ys.append(r.end.y + gap)
 	var top: float = t.safe_t
-	var low: float = t.safe_t + t.size.y - 8.0 * k - h
+	var low: float = _low_foot() - h
 	var best := INF
 	for y in ys:
 		var fits: bool = y >= top and y <= low and not near.any(func(r): return r.position.y < y + h + gap - 0.5 and r.end.y > y - gap + 0.5)
@@ -963,7 +964,14 @@ func _place_card_mid(h: float) -> void:
 	card.set_meta("place", "mid" if best == mid else "aside")
 
 
-## The card's place (the storyboard's): its own (felt, felt0, top, low or mid), else the first of felt, top, low and mid
+## How low a card may reach on this node: the safe bottom, or over the Menu beside the big button, which stays in use.
+func _low_foot() -> float:
+	var k: float = t.pt_k
+	var y: float = t.lay.menu.position.y if t.lay.get("even", false) else t.size.y / k
+	return t.safe_t + (y - 8.0) * k
+
+
+## The card's place (the storyboard's): its own (felt, felt0, top, low or mid), else the first of felt, top, low, mid and foot
 ## where it is clear of every lit control.
 func _place_card() -> void:
 	if card == null or not is_instance_valid(card) or t.lay.is_empty() or not t.lay.has("table"):
@@ -977,10 +985,11 @@ func _place_card() -> void:
 	var tbl: Rect2 = t.lay.table
 	var win_top: float = t.lay.cols[0].window.position.y if t.lay.has("cols") else tbl.position.y
 	var ys := {"felt": off.y + (tbl.position.y + 4.0) * k, "felt0": off.y + (tbl.position.y - 2.0) * k,
-		"top": off.y + (win_top - 4.0) * k, "low": off.y + t.size.y - 8.0 * k - h, "mid": (size.y - h) / 2.0}
+		"top": off.y + (win_top - 4.0) * k, "low": _low_foot() - h, "mid": (size.y - h) / 2.0,
+		"foot": off.y + t.size.y - 8.0 * k - h}   # the last way out, on a low screen: over the bottom row, the Menu too
 	var want: String = str(steps[at].get("place", "felt"))
 	var pick := ""
-	for p in [want, "felt", "top", "low", "mid"]:
+	for p in [want, "felt", "top", "low", "mid", "foot"]:
 		var y: float = ys[p]
 		var clear := true
 		for r in lit_rects:

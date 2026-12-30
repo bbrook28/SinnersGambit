@@ -85,7 +85,7 @@ func test_sizes() -> void:
 			continue
 		var a: Rect2 = h.btn.toll_die.get_global_rect()
 		var b: Rect2 = h.btn.toll_points.get_global_rect()
-		var place := Rect2(h.table_node.global_position + h.lay.t_mid.position * h.pt_k, Vector2(h.lay.t_mid.size.x, h.lay.t_dice.end.y - h.lay.t_mid.position.y) * h.pt_k)
+		var place := Rect2(h.table_node.global_position + h.lay.t_toll.position * h.pt_k, h.lay.t_toll.size * h.pt_k)
 		if not place.grow(1.0).encloses(a) or not place.grow(1.0).encloses(b):
 			bad.append("outside their place %s: %s %s" % [place, a, b])
 		if a.intersects(b) or absf(a.size.x - b.size.x) > 1.0:
@@ -195,7 +195,8 @@ func test_spark_beat() -> void:
 ## Fast taps at one place from the roll on: none of them pays before the choice is seen.
 func test_early_taps() -> void:
 	await _fall("iphone")
-	var at: Vector2 = h.table_node.global_position + (h.lay.t_mid.position + h.lay.t_mid.size * Vector2(0.25, 0.5)) * h.pt_k   # on "Lose a die"
+	var then: Dictionary = h._page_with("toll")   # the places the page takes for the price
+	var at: Vector2 = h.global_position + (then.table.position + then.t_toll.position + then.t_toll.size * Vector2(0.25, 0.5)) * h.pt_k   # on "Lose a die"
 	var paid_unseen := false
 	for i in 40:
 		var seen: bool = _up()

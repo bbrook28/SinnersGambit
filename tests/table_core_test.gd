@@ -253,7 +253,9 @@ func test_fixes_030() -> void:
 			tap("roll")
 			await frames()
 			sizes.append([h.pt_k, h.own_win.size, h.btn.sin1.size, h.table_node.size])
-		check("at %d: the scale, the windows and the table are the same at 3, 5 and 9 dice (%s)" % [tall, str(sizes)], sizes[0] == sizes[1] and sizes[1] == sizes[2])
+		# the table's own height follows its dice since 2026-12-29, as the page shares what is free: tests/even_page_test.gd
+		var fixed: Array = sizes.map(func(v): return [v[0], v[1], v[2], v[3].x])
+		check("at %d: the scale, the windows and the table's width are the same at 3, 5 and 9 dice (%s)" % [tall, str(sizes)], fixed[0] == fixed[1] and fixed[1] == fixed[2])
 	TableScreen.fake_safe = false
 	# Spark out of turn: only when usable, a slim bar clear of the plate; the pot on the pass page
 	await screen([4, 4, 4,  6, 5, 1])
@@ -1145,9 +1147,9 @@ func test_layout(height: int) -> void:
 	tap("grasp")
 	await at("Grasp: two to copy")
 	var table9: Rect2 = h.table_node.get_global_rect().grow(1.0)
-	check("at %d Grasp with two to copy: Copy Feast and Copy Spark on a card on the table, the tokens where they were (3), no dead bottom button" % height,
+	check("at %d Grasp with two to copy: Copy Feast and Copy Spark on a card on the table, the tokens in their places across (3), no dead bottom button" % height,   # down the page they go with it as it makes room for the card (2026-12-29)
 		can_tap("copy_feast") and can_tap("copy_spark") and table9.encloses(h.btn.copy_feast.get_global_rect()) and table9.encloses(h.btn.copy_spark.get_global_rect())
-		and h.token_row.get_child_count() == 3 and (h.token_row.get_global_rect().position - rows_before.position).length() < 1.0 and (h.token_row.get_global_rect().size - rows_before.size).length() < 1.0 and not h.btn.has("pass") and h.title.text.begins_with("Tap an ability to copy. It costs 20.") and not h.title.text.contains("Pick"))
+		and h.token_row.get_child_count() == 3 and absf(h.token_row.get_global_rect().position.x - rows_before.position.x) < 1.0 and (h.token_row.get_global_rect().size - rows_before.size).length() < 1.0 and not h.btn.has("pass") and h.title.text.begins_with("Tap an ability to copy. It costs 20.") and not h.title.text.contains("Pick"))
 	# Spark of Rage on another's turn, an armed Pride among the targets: read by whoever holds the phone, two lines at most
 	await screen([4, 4, 4,  6, 4, 4], 1, false, ["gluttony", "lust", "wrath", "pride"], height)
 	tap("ready")
@@ -3041,12 +3043,13 @@ func test_layout_b() -> void:
 			if absf(f.win - wh) > 0.05:   # every window height (Stage 7e, audit 10.4: windows of 100 or taller were skipped)
 				bad.append("%s: window zone %.1f, windows %.1f" % [tag, f.win, wh])
 			var th: float = f.table.size.y
-			if f.roomy and ((int(f.score_pt) != 56 and int(f.score_pt) != 40) or th < 245.0):   # 40 where the 11d2b figures leave the dice under DIE_FLOOR
+			if f.roomy and ((int(f.score_pt) != 56 and int(f.score_pt) != 40) or th < 2.0 * h.RIM_PT + f.t_bar.size.y + f.die):   # 40 where the 11d2b figures leave the dice under DIE_FLOOR
 				bad.append("%s: roomy table %.1f, score %d" % [tag, th, int(f.score_pt)])
 			if not f.roomy and int(f.score_pt) != 40:
 				bad.append("%s: tight table, score %d" % [tag, int(f.score_pt)])
-			if f.t_dice.position.y < f.t_band.end.y - 0.01 or f.die > f.table.size.x * h.DIE_PART + 0.01 or 3.0 * f.die + 16.0 > f.t_dice.size.x + 0.01 or th > 360.01:
-				bad.append("%s: dice %d at %.1f under a band ending %.1f, table %.1f" % [tag, int(f.die), f.t_dice.position.y, f.t_band.end.y, th])
+			# the band is there only while a card stands in it since 2026-12-29 (tests/even_page_test.gd)
+			if f.t_dice.position.y < f.t_bar.end.y + 8.0 or f.die > f.table.size.x * h.DIE_PART + 0.01 or 3.0 * f.die + 16.0 > f.t_dice.size.x + 0.01 or th > 360.01:
+				bad.append("%s: dice %d at %.1f under a bar ending %.1f, table %.1f" % [tag, int(f.die), f.t_dice.position.y, f.t_bar.end.y, th])
 			var big: Label = null
 			for c in h.table_node.find_children("*", "Label", true, false):   # Stage 12g: in the score bar
 				if c.has_meta("score"):
@@ -3060,7 +3063,7 @@ func test_layout_b() -> void:
 	# SE's dice 45 at 2 and 3 players, 56 at 4 (58 before): handoff_stage_12g.md. Since 0.38.0c row 18 (the hint 52, was
 	# 44) the windows give its 8: 100 on the iPhone (its floor), 107.6 on the Max; the SE's 4-player table gives it (dice 48)
 	var named: bool = str(seen.get("iphone 2p", [])) == str([100.0, 56, 65]) and str(seen.get("iphone 3p", [])) == str([100.0, 56, 65]) and str(seen.get("iphone_max 2p", [])) == str([107.6, 56, 67]) and str(seen.get("iphone 4p", [])) == str([100.0, 56, 65])
-	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the band, inside their row, a fifth of the table and 360 caps; iPhone windows 100 at every count (Max 107.6), number 56, three dice of 65 as at 4p (#116) (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 9)
+	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the score bar, inside their row, a fifth of the table and 360 caps; iPhone windows 100 at every count (Max 107.6), number 56, three dice of 65 as at 4p (#116) (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 9)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the

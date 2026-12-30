@@ -202,7 +202,7 @@ static func gilt(l: Label, own := false) -> void:
 			sh.size = l.size
 			# (before its first layout the heading is 0 x 0, under any label's minimum: nothing to match yet)
 			var least := sh.get_combined_minimum_size()
-			if sh.size != l.size and l.size.x >= least.x and l.size.y >= least.y:
+			if not sh.size.is_equal_approx(l.size) and l.size.x >= least.x and l.size.y >= least.y:   # a place between pixels rounds in the last digit
 				push_error("Kit.gilt: the shadow of ‘%s’ is %s, its heading %s" % [l.text, sh.size, l.size])
 	same.call()
 	l.draw.connect(same)

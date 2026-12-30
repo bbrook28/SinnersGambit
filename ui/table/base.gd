@@ -793,6 +793,7 @@ const TAG_PAD_Y := 2.0
 
 
 const DIE_TAG_UNDER := 30.0  # points under a die a tag needs (GONE +n, a lender's), with a little air: on a short and wide screen the dice sit this far over the hint (_frames; tests/duo_test.gd)
+const FEAST_TAG_GAP := 7.0   # ... and the tag of the die Feast takes, clear of the bone frame 4 points outside the die
 const LOAN_TAG_GAP := 3.0   # points between a borrowed die and its loan tag under it
 
 
@@ -939,8 +940,6 @@ const AROUND_SEAT := 150.0      # ... and a player's panel's least width
 const SIDE_PAGE_W := 860.0       # a two-half page's most width
 const SIDE_GAP := 24.0           # between its halves where equal ones do not fit; else SIDE_MID
 const SIDE_LEFT := 0.42          # the left half's share there; else a half
-const SIDE_CARD_H := 332.0       # a card's most height in the right column
-const SIDE_CARD_H_SHORT := 400.0 # ... on a short screen, where a two-line title and the sentence need it
 const BAR_TOTAL_SHORT := 88.0    # TOTAL's section on a short sideways screen: drawn under 1:1, its letters round up in width
 ## The most rounded rectangles or painted pieces a 4-player turn screen may draw (docs/layout-v2.md, "Boxes"): 27 since
 ## Stage 11d2b; about 33 for the framed board (Ben, Stage 12g). tests/table_review_test.gd and table_stage9_11_test.gd hold to it.
@@ -968,6 +967,8 @@ const TOTAL_PAD := 12.0           # the pill's words from its ends
 const TOTAL_TAP := " ›"      # the tappable look after the total: a single right angle quote ("830 ›")
 const BLOCK_POT_GAP := 16.0       # the number's and the total's boxes stop this far short of the pot
 const TOLL_CLEAR := 8.0           # the price's two buttons: this far under the score bar (half that on a tight table), and their words this far in from their sides
+const TOLL_LOW := 60.0            # a table whose room over the dice is lower than this is a tight one here
+const TOLL_TIGHT := 100.0         # ... lower than this they are the small ones, the die beside its words
 const TOLL_ART := 0.42            # ... the die and the −50 drawn on them, this share of their height,
 const TOLL_ART_MAX := 64.0        # ... at most this
 const BAND_DICE_GAP := 4.0        # a choice card at least this far above the dice
@@ -1338,7 +1339,8 @@ var pick_arrows: Array = []
 
 var sin_words := ""   # the Sin card's words as shown, joined (the tests read it)
 var seat_fit := {}         # Stage 12j: the seat card's numbers, points: {"need", "room", "scrolls"}
-var sin_sheet_fit := {}   # Stage 12j: the last Sin sheet's numbers, points: {"need", "room", "scrolls", "art_w", "art_h"}
+var menu_free := Rect2()   # the match's Menu that the card being filled leaves free, in the card's points (cards.gd, _cards); empty: none
+var sin_sheet_fit := {}   # Stage 12j: the last Sin sheet's numbers, points: {"need", "room", "scrolls", "art_w", "art_h", "k" (pixels to a point)}
 
 
 const SEAT_CARD_ART := 100.0   # Stage 12j: the seat card's portrait, points wide (the 12e mockup's)
@@ -1368,6 +1370,7 @@ const TARGET_UNDER_INK := 4.0   # 0.38.0e step 8 (Ben's card "4 pt between ink (
 
 
 const HUBRIS_PAD_Y := 18.0    # Stage 12f: the Hubris card's padding top and bottom, points (the kit's panel has 30)
+const PICK_PAD_LOW := 12.0     # ... and the player card's least, where a tag's row over the board leaves it less
 ## #109: between its lines, from letters to letters, points (Ben: "24 looks the best in terms of text spacing"); less where
 ## the card's place is too low for it, in whole points (_hubris_gap: 18 on the folded Duo sideways, 12 on it upright, Ben's
 ## card "12 points (Recommended)", 2026-12-25).
@@ -1429,6 +1432,7 @@ var notes_cue := {}           # Test notes' scroll cue: {fade, bar}
 
 
 var hit_by := -1                # Stage 13c: who made the hits now due (_show_result), for their length (_hit_start)
+var slid := false              # this redraw's match page stands elsewhere and glides there (even_page.gd, _slide): no old page fades over it
 var spark_beat := false         # Stage 13c: the Spark beat is on (ui/cpu_play.gd sets it): Go on in the bottom button's place
 
 

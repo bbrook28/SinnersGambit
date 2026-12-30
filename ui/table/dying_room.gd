@@ -160,11 +160,13 @@ func _rot_start(w: int, pts: int) -> void:
 		_cross_words(pts)
 	if final_box == null or not is_instance_valid(final_box):
 		_drop_picture()
+		_make_room("")
 		return
 	_final_banner()
 	var living: Texture2D = change_pic.texture if pic else null
 	_drop_picture()
 	if not plays:
+		_make_room("")
 		return
 	var moves: bool = not reduce_motion
 	_dying_root()
@@ -204,7 +206,8 @@ func _rot_start(w: int, pts: int) -> void:
 	update.call(0.0)
 	_drive(dying, (ROT_END if moves else STILL_FADE_S) - from, update).tween_callback(func():
 		if gen == page_gen:
-			_dying_end())
+			_dying_end()
+			_make_room(""))   # the Master's and the name's room (_cross_start): not under the rot, whose picture must match
 
 
 ## It has played, was skipped, or the page is drawn again: the finished look, and nothing left over it.

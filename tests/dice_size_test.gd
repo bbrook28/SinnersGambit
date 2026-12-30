@@ -59,11 +59,11 @@ func test_every_screen() -> void:
 			var size: float = d[0].size.x / k
 			var span: Rect2 = d[0].get_global_rect().merge(d[-1].get_global_rect())
 			var over: float = (span.position.y - bar_foot) / k
-			var need: float = h._room_mid_need() if h.lay.roomy else h.CARD_H + 2.0 * h.BAND_DICE_GAP
+			var need: float = h.lay.gap   # the page's own gap: it makes room for a card when one comes (even_page.gd, 2026-12-29)
 			var ok: bool = d.size() == n and felt.encloses(span) and size <= last + 0.5 and over >= need - 0.5
 			if not h.lay.roomy and n <= 5 and TIGHT.has(dev):
 				ok = ok and absf(size - TIGHT[dev]) < 0.5
-			check("%s: %d dice of %.1f points, never bigger than fewer dice, inside the felt, %.1f under the score bar (%.1f for a card)" % [dev, n, size, over, need], ok)
+			check("%s: %d dice of %.1f points, never bigger than fewer dice, inside the felt, %.1f under the score bar (the page's gap, %.1f)" % [dev, n, size, over, need], ok)
 			last = size
 
 

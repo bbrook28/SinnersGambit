@@ -1007,7 +1007,9 @@ func test_two_line_rule() -> void:
 						var clear: float = ((h.title.size.y - block) / 2.0) / h.pt_k - 2.5
 						room_worst = minf(room_worst, clear)
 	print("038c two-line rule: the most lines seen %d" % worst)
-	check("0.38.0c row 18: a two-line hint clears the strip's rims by at least 4 pt (least %.1f pt)" % room_worst, room_worst >= 4.0)
+	# 3.5 since 2026-12-29: the room is shared evenly over, between and under the lines (Ben: "Even within each box
+	# (Recommended)"), and a line box has empty height of its own over its letters
+	check("0.38.0c row 18: a two-line hint clears the strip's rims by at least 3.5 pt (least %.1f pt)" % room_worst, room_worst >= 3.5)
 	TableScreen.fake_device = ""
 
 

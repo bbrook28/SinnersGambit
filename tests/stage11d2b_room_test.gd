@@ -2,13 +2,13 @@
 ## too cramped?"; the figures are build/main_screen/MAIN_SCREEN_STAGES.md, "After 11d2"). Since Stage 12g the number, its
 ## total and POT are in the score bar (Ben, after 12f-1, of the 12e bar: "look at the picture. we already had it, just
 ## needed centered text"). The figures, minimums unless said:
-## - the bar 12 pt in from the felt's inner edge (left, top, right; within 1 px over);
+## - the bar 12 pt in from the felt's inner edge (left, right; within 1 px over);
 ## - in each of the bar's three sections (POT, THIS TURN, TOTAL) its label's ink and its value's ink centered across the
 ##   section, within 1 px; the › clear of the total's ink and of the section's right edge by 4 pt;
-## - the dice 32 pt from the felt's bottom inner edge and at least 32 from its sides, centered across it (within 1 px);
-## - the band from the bar's ink to the dice's ink at least the band's least (_room_mid_need: a band card clear of both);
+## - the dice at least 12 from the felt's sides, centered across it (within 1 px);
+## - since 2026-12-29 the room over the bar, between it and the dice and under the dice is the same, and so it is over and
+##   under PURGATORY where it stands between them (Ben's cards "Share the space (Recommended)" and "Even within each box (Recommended)", 2026-12-29);
 ## - PURGATORY 8 pt clear of the bar and of the dice;
-## - the spare height: two thirds to the band, one third under the dice (within 1 pt).
 ## On the iPhone and the iPhone Max, at 2, 3 and 4 players, in five states: before the roll (the points alone), after a
 ## roll, after a roll that takes the total to four digits, nine dice, and Purgatory.
 ## How it measures: each state is drawn in an off-screen viewport at the phone's pixels (3 a point), then drawn again with
@@ -23,7 +23,7 @@ extends SceneTree
 const TableScreen = preload("res://ui/table_screen.gd")
 const Rules = preload("res://game/rules.gd")
 const SIDE := 12.0       # the felt's inner edge to the dice row, the score bar's width (#116; 32 until then)
-const FOOT := 30.0       # the felt's bottom to the dice (#116, room for a borrowed die's tag; 32 until then)
+const EVEN := 1.5        # the board's gaps: at most this far apart, points (a rolled die's face ends about 1 inside its frame)
 const BAR := 12.0        # the felt's inner edge to the score bar (12e's mockup)
 const PX := 1.0          # centering: a value's ink middle from its section's middle, at most this many pixels
 ## ... and a label's (Cinzel Bold 13): their glyphs are drawn on whole pixels, so a label whose ink the outlines put 0.2 px
@@ -274,8 +274,8 @@ func _measure(dev: String, n: int, st: String) -> void:
 		and (arrow != null) == (st != "pre" and st != "purg") and (arrow == null or arrow_ink.has_area()))
 	# the bar's frame is BAR in (lay.t_bar); its drawn edge lands within a pixel inside it and two over it (the Max's 3.36
 	# pixels a point put the frame between pixels)
-	check("%s: the bar %.1f, %.1f, %.1f pt from the felt’s left, top and right (12: 1 px under, 2 over)" % [tag, g.bar_left, g.bar_top, g.bar_right],
-		[g.bar_left, g.bar_top, g.bar_right].all(func(v): return v >= BAR - 1.0 / k - 0.01 and v <= BAR + 2.0 / k + 0.01))
+	check("%s: the bar %.1f and %.1f pt from the felt’s left and right (12: 1 px under, 2 over)" % [tag, g.bar_left, g.bar_right],
+		[g.bar_left, g.bar_right].all(func(v): return v >= BAR - 1.0 / k - 0.01 and v <= BAR + 2.0 / k + 0.01))
 	for name in words:
 		var w: Array = words[name]
 		check("%s: %s (‘%s’) %.2f px off its section’s middle (%.1f)" % [tag, name, w[2], w[1], w[3]], absf(w[1]) <= w[3])
@@ -293,9 +293,8 @@ func _measure(dev: String, n: int, st: String) -> void:
 	g.dice_off = ((row_l + row_r) / 2.0 - inner.get_center().x) / k
 	check("%s: the dice %.1f and %.1f pt from the felt’s sides (12), centered (their frames’ middle %.2f px off the felt’s)" % [tag, g.dice_left, g.dice_right, g.dice_off * k],
 		g.dice_left >= SIDE - 0.05 and g.dice_right >= SIDE - 0.05 and absf(g.dice_off * k) <= PX)
-	check("%s: the dice %.1f pt from the felt’s bottom (30)" % [tag, g.dice_bottom], g.dice_bottom >= FOOT - 0.05)
-	var least: float = h._room_mid_need()
-	check("%s: the band %.1f pt from the bar’s ink to the dice’s ink (at least %.1f)" % [tag, g.band, least], g.band >= least - 0.05)
+	var down: Array = [g.bar_top] + ([g.bar_banner, g.banner_dice] if st == "purg" else [g.band]) + [g.dice_bottom]
+	check("%s: the same room down the board, over, between and under what is on it: %s pt" % [tag, str(down)], down.max() - down.min() <= EVEN and down.min() >= PURG_GAP)
 	if st == "purg":
 		check("%s: PURGATORY %.1f clear of the bar and %.1f of the dice (8)" % [tag, g.bar_banner, g.banner_dice], g.bar_banner >= PURG_GAP - 0.05 and g.banner_dice >= PURG_GAP - 0.05)
 	# #116: the dice take the spare height, which was shared in thirds; sized for how many the turn is rolled with, the same

@@ -310,6 +310,8 @@ func _tip_show(k: String, words: String) -> void:
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var w_pt: float = lay.table.size.x if lay.around else lay.w - 2.0 * 16.0
+	if k == "ability":
+		w_pt = lay.bottom.size.x
 	var l := _garamond_label(words, 16, BONE)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -343,6 +345,8 @@ func _tip_show(k: String, words: String) -> void:
 		pc.position.y = _off_dice(pc.position.y, h)
 		if k == "ability":
 			pc.position = lay.bottom.position * pt_k
+	elif k == "ability":
+		pc.position.x = lay.bottom.position.x * pt_k   # in the big button's place, the Menu beside it
 	pc.size = Vector2(w_pt * pt_k, h)
 	tip_strip = pc
 	if k == "ability" and not act.is_empty():

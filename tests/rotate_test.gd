@@ -179,10 +179,11 @@ func test_center_gap() -> void:
 		tap("deal")
 		tap("ready")
 		var left: float = h.lay.table.size.x
-		var right: float = h.lay.bottom.size.x
-		var gap: float = h.lay.bottom.position.x - h.lay.table.end.x
-		var drawn: float = (h.btn.roll.get_global_rect().position.x - h.global_position.x) / h.pt_k - h.lay.table.end.x
-		var said := "%s: table %.1f, center %.1f (Roll starts %.1f from the table), controls %.1f" % [dev, left, gap, drawn, right]
+		var row: Rect2 = h.lay.menu.merge(h.lay.bottom)   # the Menu stands beside Roll (Ben's card "Beside Roll (Recommended)", 2026-12-29)
+		var right: float = row.size.x
+		var gap: float = row.position.x - h.lay.table.end.x
+		var drawn: float = (h.help_btn.get_global_rect().position.x - h.global_position.x) / h.pt_k - h.lay.table.end.x
+		var said := "%s: table %.1f, center %.1f (the Menu starts %.1f from the table), controls %.1f" % [dev, left, gap, drawn, right]
 		if dev == "duo_folded_side":
 			check(said, not h.lay.side_even and gap > 24.0 and gap < 32.0 and drawn > gap - 0.6 and left >= h.SIDE_HALF)
 		else:

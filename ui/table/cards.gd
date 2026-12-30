@@ -52,7 +52,21 @@ func _cards() -> void:
 		return
 	btn = {}
 	pt_on = true
-	lay = _frames()
+	# the page under it keeps its own frames: they are back once the card is filled (the match page's are spread evenly,
+	# and on an iPad held sideways it is drawn at a size of its own). A reading card over the match is laid on them
+	var under := [lay, pt_k, real_k, band_gap]
+	var on_match: bool = _menu_hole() != null and lay.get("even", false)
+	menu_free = Rect2()
+	if not (top in [seat_card, ledger_card, log_card] and on_match):
+		var m: Rect2 = lay.get("menu", Rect2())
+		var tbl: Rect2 = lay.get("table", Rect2())
+		lay = _frames()
+		if on_match:
+			# a card centered on the board (the Menu, a confirm: _pb_compact) finds it where it stands
+			lay.table = Rect2(tbl.position * under[1] / pt_k, tbl.size * under[1] / pt_k)
+		# a Sin's card keeps its own size: the match's Menu, in this page's points
+		if on_match and top == sin_card:
+			menu_free = Rect2(m.position * under[1] / pt_k, m.size * under[1] / pt_k)
 	if card_ghost != null and is_instance_valid(card_ghost):
 		card_ghost.queue_free()
 	card_ghost = null
@@ -81,6 +95,11 @@ func _cards() -> void:
 		seat_card: _fill_seat_card()
 		ledger_card: _fill_ledger_card()
 	pt_on = false
+	if _menu_hole() != null:   # the match is under it
+		lay = under[0]
+		pt_k = under[1]
+		real_k = under[2]
+		band_gap = under[3]
 	if card_ghost != null:
 		top.add_child(card_ghost)
 		_quiet_out(card_ghost)
@@ -130,7 +149,7 @@ func _transitions() -> void:
 	_effects()
 	if ghost_root.get_child_count() > 0:
 		# decided after _effects, which starts the moves and the Master (_moment)
-		if animate and vkey == ghost_view and page != null and not moment_now:
+		if animate and vkey == ghost_view and page != null and not moment_now and not slid:
 			_quiet_out(ghost_root)   # the same view built again: Quiet, its old look fades out over the new
 		else:
 			_ghost_drop(ghost_root)   # a new view fades in on its own (above); a moment plays with nothing over it
@@ -516,7 +535,17 @@ func _fill_seat_card() -> void:
 ## The seat card's place (layout points): the table's width, from 8 under the Menu's foot to the Sin card's foot.
 func _seat_rect() -> Rect2:
 	var top: float = lay.bar.position.y + 44.0 + 8.0
-	return Rect2(lay.table.position.x, top, lay.table.size.x, lay.h - 8.0 - top)
+	return Rect2(lay.table.position.x, top, lay.table.size.x, _read_foot(lay.table.position.x, lay.table.size.x) - top)
+
+
+## How low a reading card from x0, w wide, may reach (layout points): 8 over the safe bottom; over the match 8 over the
+## Menu where it would cover it, for the Menu stays lit and live there (_menu_over).
+func _read_foot(x0: float, w: float) -> float:
+	var foot: float = lay.h - 8.0
+	if _menu_hole() == null or not lay.get("even", false):
+		return foot
+	var m: Rect2 = (lay.menu as Rect2).merge(Rect2(lay.menu.position.x, lay.bottom.position.y, lay.menu.size.x, 0.0))
+	return m.position.y - 8.0 if m.position.x < x0 + w and m.end.x > x0 else foot
 
 
 ## How each die of a roll scored, in a sentence: "The 4 scores 40, the 5 scores 50; the 1 scores nothing.", the same faces
@@ -946,6 +975,8 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	var short: bool = pl.need > pl.ih
 	if short:
 		pl = plan.call(Vector2(Kit.PANEL_PAD.x, HUBRIS_PAD_Y))
+		if pl.need > pl.ih:   # a low screen with a tag's row over the board: the top and foot take what is left
+			pl = plan.call(Vector2(Kit.PANEL_PAD.x, clampf((r.size.y - pl.need) / 2.0, PICK_PAD_LOW, HUBRIS_PAD_Y)))
 	var pc := PanelContainer.new()
 	Kit.panel(pc, "panel_pewter", (pl.pad as Vector2) * pt_k, null, pt_k)
 	pc.set_meta("felt_card", "target")
@@ -958,6 +989,7 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 		badge_w += " · YOU GAIN %d" % int(s.cfg.aura_gain)   # #115 (Ben's card "Add it under the title (Recommended)"): the sentence says it where it fits
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", px(gap))
+	v.alignment = BoxContainer.ALIGNMENT_CENTER   # as much room over its lines as under them
 	pc.add_child(v)
 	# Stage 12f: Cancel in the header, beside the title (a Cancel row at the foot did not fit the iPhone at 4 players)
 	var head := HBoxContainer.new()
@@ -1024,8 +1056,8 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	cancel.set_meta("words", "Cancel")
 	head.add_child(cancel)
 	v.add_child(head)
-	if pl.need > pl.ih:
-		push_error("the target card: %d rows do not fit the felt even with 18 pt top and bottom (%.0f of %.0f pt)" % [n, pl.need, pl.ih])
+	if pl.need > pl.ih + 0.01:
+		push_error("the target card: %d rows do not fit the felt even with 12 pt top and bottom (%.0f of %.0f pt)" % [n, pl.need, pl.ih])
 	felt_words = [title_w, sentence if with_sentence else ""]
 	if with_sentence:
 		var sl := _wpt(_pb_text(sentence, MUTED), inner_w)
@@ -1225,22 +1257,37 @@ func _hubris_card(r: Rect2) -> Control:
 		v.move_child(room, i + 1)
 		need += rooms[i]
 	pc.set_meta("need_pt", need)
-	if need > r.size.y - 2.0 * pad.y:
-		push_error("the Hubris card does not fit the felt (%.0f of %.0f pt)" % [need, r.size.y - 2.0 * pad.y])
+	pc.set_meta("tall_pt", need + kept + 2.0 * pad.y)   # as tall as its lines ask (_hubris_place)
+	if need > r.size.y - 2.0 * pad.y + 0.01:   # the rooms share out all that is free: their sum can land a rounding over it
+		push_error("the Hubris card does not fit the felt (%.2f of %.2f pt)" % [need, r.size.y - 2.0 * pad.y])
 	return pc
 
 
 ## The Hubris card's place, points: beside the table sideways, under the score bar where the players sit round the table;
-## upright from the table's top to the hint's foot, over the score bar (#109, Ben's cards "Cover it (Recommended)", "Cover it
+## (from 8 under what stands over it to 8 over what stands under it: its lines ask for 24 points between them, Ben: "24 looks
+## the best in terms of text spacing"; the card is then only as tall as they need, _hubris_fit);
+## upright from the table's top to the hint's foot, or 8 over the abilities where its lines ask for it, over the score bar (#109, Ben's cards "Cover it (Recommended)", "Cover it
 ## here too (Recommended)"), and never higher: the tags under the players stay whole (#111, his card "Tighter card").
 func _hubris_place(foot: float) -> Rect2:
 	if lay.side_col:
-		return _side_card_rect()
+		var side := _side_card_rect()
+		var more: float = maxf(0.0, lay.side_gap - 8.0)
+		return Rect2(side.position.x, side.position.y - more, side.size.x, side.size.y + 2.0 * more)
 	var tbl: Rect2 = lay.table
 	var top: float = tbl.position.y
+	foot = maxf(foot, lay.tokens.position.y - 8.0)
 	if lay.around:
 		top = _under_bar()
 	return Rect2(tbl.position.x, top, tbl.size.x, foot - top)
+
+
+## Its place once it is made (r: the most it may take): as tall as its lines ask, in the middle beside the table, and
+## elsewhere from the top to the hint's foot at least.
+func _hubris_fit(r: Rect2, foot: float, tall: float) -> Rect2:
+	if lay.side_col:
+		var hh: float = minf(r.size.y, tall)
+		return Rect2(r.position.x, r.get_center().y - hh / 2.0, r.size.x, hh)
+	return Rect2(r.position, Vector2(r.size.x, clampf(tall, minf(foot - r.position.y, r.size.y), r.size.y)))
 
 
 ## The room between the Hubris card's lines on this screen, from letters to letters (points): what Ben picked for it, or
@@ -1303,6 +1350,7 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 	elif s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and act_key() == "hubris":
 		var r2 := _hubris_place(foot)
 		felt_card = _hubris_card(r2)
+		r2 = _hubris_fit(r2, foot, felt_card.get_meta("tall_pt"))
 		_put(ui, felt_card, r2)
 		key = "hubris:%d" % s.turn_count
 	if felt_card != null and title != null and is_instance_valid(title) and title.has_meta("hint"):
@@ -1376,7 +1424,7 @@ func _fill_log_card() -> void:
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh: float = _text_h(_pb_text(sub_words, MUTED), cw)
 	_put(log_card, sub, Rect2(x0, 6.0 + 44.0 + 6.0, cw, sh))
-	var foot: float = lay.h - 8.0 - 52.0
+	var foot: float = _read_foot(x0, cw) - 52.0
 	var ftop: float = 6.0 + 44.0 + 6.0 + sh + 10.0
 	var frame := PanelContainer.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1706,13 +1754,12 @@ func notes_in_view() -> int:
 	return n
 
 
-## #80, sideways: a card's place in the right column, under the Menu, down to the hint's foot.
+## #80, sideways: a card's place in the right column: a gap under the round's sign, a gap over the abilities, or over the
+## Menu and the big button on a low screen (the card covers the abilities there).
 func _side_card_rect() -> Rect2:
-	var top: float = lay.bar.end.y + 8.0
-	var end: float = lay.h - 8.0 if lay.side_short else lay.hint.end.y
-	var hh: float = minf(SIDE_CARD_H_SHORT if lay.side_short else SIDE_CARD_H, end - top)
-	var ww: float = lay.bar.size.x
-	return Rect2(lay.bar.end.x - ww, end - hh, ww, hh)
+	var top: float = lay.bar.end.y + lay.side_gap
+	var end: float = (lay.bottom.position.y if lay.side_short else lay.tokens.position.y) - lay.side_gap
+	return Rect2(lay.bar.position.x, top, lay.bar.size.x, end - top)
 
 
 ## Cancel's width on a card, points: CARD_CANCEL_W, or what its word needs clear of the rim (#80: the iPhone sideways is
@@ -1721,34 +1768,3 @@ func _cancel_w() -> float:
 	return maxf(CARD_CANCEL_W, _cinzel_w("Cancel", 16) / pt_k + 2.0 * (Kit.wood("pill_pewter", 44.0) + 2.0))
 
 
-## #80, sideways (Ben's cards "Current player's abilities (Recommended)", "Build it (Recommended)"): the turn player's two
-## abilities, each with its cost and its short line, between the Menu and the hint, while no card is there.
-func _side_abilities(ui: Control) -> void:
-	var top: float = lay.bar.end.y + 8.0
-	var holder := CenterContainer.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(ui, holder, Rect2(lay.bar.position.x, top, lay.bar.size.x, lay.hint.position.y - 8.0 - top))
-	var pc := PanelContainer.new()
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pc.set_meta("side_abilities", true)
-	Kit.panel(pc, "inset_wood", Vector2(12.0, 10.0) * pt_k, Color(Kit.MUTED, 0.7), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
-	holder.add_child(pc)
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.custom_minimum_size.x = px(lay.bar.size.x - 24.0)
-	v.add_theme_constant_override("separation", px(4))
-	pc.add_child(v)
-	v.add_child(_centered(_cinzel_label(sin_name(s.turn).to_upper(), 16, SEAT_COLORS[s.turn], true)))
-	for t in ["t1", "t2"]:
-		var key: String = str(Sins.INFO[s.seats[s.turn].sin][t].key)
-		var price := "ALWAYS ON"
-		if not Sins.PASSIVE.has(key):
-			var c: int = Rules.price_now(s, s.turn, key)
-			price = "FREE" if c == 0 else "%d POINTS" % c
-		v.add_child(_centered(_cinzel_label("%s · %s" % [Sins.ability_name(key).to_upper(), price], 13, Kit.ink("ability"), true)))
-		var l := _centered(_garamond_label(pick_short(key, s.cfg), 16, BONE))
-		_wrap_even(l, true)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = px(lay.bar.size.x - 24.0)
-		v.add_child(l)
-	side_panel = holder

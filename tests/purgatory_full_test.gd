@@ -75,7 +75,7 @@ func _wrong() -> Array:
 	var bands: Array = h.banner.get_children().filter(func(c): return c.has_meta("purg_band"))
 	if bands.size() != 1 or bands[0].get_global_rect().position.x > scr.position.x or bands[0].get_global_rect().end.x < scr.end.x or not bands[0].show_behind_parent:
 		bad.append("the band")
-	# PURGATORY larger, in the middle, on its line of the board; End turn at its place, live; nothing else takes a tap
+	# PURGATORY larger, in the middle, on its line of the board; End turn at its place, live, the Menu beside it (Ben's card "Beside Roll (Recommended)", 2026-12-29); nothing else takes a tap
 	var home: Rect2 = _home()
 	var want: float = maxf(home.size.x, minf(0.66 * scr.size.x, home.size.x * 72.0 * h.pt_k / _home_fs()))
 	if absf(word.size.x - want) > 0.02 * want + 1.0:
@@ -92,7 +92,7 @@ func _wrong() -> Array:
 	if b.global_position.distance_to(h.global_position + h.lay.bottom.position * h.pt_k) > 1.0 or not can_tap("pass") or b.mouse_filter != Control.MOUSE_FILTER_STOP or b.modulate.a < 0.999:
 		bad.append("End turn")
 	for c in layer.find_children("*", "Control", true, false):
-		if c != b and not b.is_ancestor_of(c) and c.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		if c != b and c != h.help_btn and not b.is_ancestor_of(c) and c.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 			bad.append("%s takes taps" % c.name)
 	return bad
 

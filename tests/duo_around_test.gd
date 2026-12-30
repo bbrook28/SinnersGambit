@@ -38,7 +38,8 @@ func test_frames() -> void:
 		var bad := []
 		if not (f.get("around", false) and f.land and not f.get("side_col", true)):
 			bad.append("around %s, land %s, side_col %s" % [f.get("around"), f.land, f.get("side_col")])
-		for k in ["table", "hint", "tokens", "bottom"]:
+		f.row = f.menu.merge(f.bottom)   # the Menu beside the big button (Ben's card "Beside Roll (Recommended)", 2026-12-29)
+		for k in ["table", "hint", "tokens", "row"]:
 			if absf(f[k].size.x - 430.0) > 0.01 or absf(f[k].get_center().x - f.w / 2.0) > 0.01:
 				bad.append("%s %s is not 430 wide in the middle of %.1f" % [k, f[k], f.w])
 		if not (f.table.end.y <= f.hint.position.y and f.hint.end.y <= f.tokens.position.y and f.tokens.end.y <= f.bottom.position.y and f.bottom.end.y <= f.h - 7.99):
@@ -46,14 +47,16 @@ func test_frames() -> void:
 		var cols: Array = f.cols.map(func(c): return c.column)
 		var mid: Rect2 = f.table.merge(f.bottom)
 		for i in n:
-			if cols[i].intersects(mid) or cols[i].position.x < 15.99 or cols[i].end.x > f.w - 15.99 or cols[i].end.y > f.h - 7.99 or cols[i].position.y < 57.99:
+			if cols[i].intersects(mid) or cols[i].position.x < 15.99 or cols[i].end.x > f.w - 15.99 or cols[i].end.y > f.h - 7.99 or cols[i].position.y < f.bar.end.y:
 				bad.append("seat %d at %s" % [i + 1, cols[i]])
 			for j in i:
 				if cols[i].intersects(cols[j]):
 					bad.append("seats %d and %d overlap" % [j + 1, i + 1])
-			for k in ["window", "panel", "plate", "dice", "strip"]:
+			for k in ["window", "panel", "plate", "dice"]:
 				if not cols[i].grow(0.01).encloses(f.cols[i][k]):
 					bad.append("seat %d's %s leaves its column" % [i + 1, k])
+			if f.cols[i].strip.position.x < cols[i].position.x or f.cols[i].strip.end.x > cols[i].end.x or f.cols[i].strip.position.y < cols[i].end.y - 0.01:
+				bad.append("seat %d's row is not under it" % (i + 1))
 		# the turn goes round the table clockwise: left, then right (top before bottom), then back to the left
 		var left: Array = cols.map(func(c): return c.get_center().x < f.w / 2.0)
 		if left != [true, false, false, true].slice(0, n) or (n > 2 and cols[1].position.y >= cols[2].position.y) or (n == 4 and cols[0].position.y >= cols[3].position.y):
@@ -167,7 +170,13 @@ func test_tags() -> void:
 			var o: Vector2 = h.global_position
 			for i in n:
 				var r: Rect2 = h.panels[i].strip.get_global_rect()
-				var col: Rect2 = Rect2(o + h.lay.cols[i].column.position * h.pt_k, h.lay.cols[i].column.size * h.pt_k)
+				var c: Rect2 = h.lay.cols[i].column.merge(Rect2(h.lay.cols[i].column.position.x, h.lay.cols[i].strip.position.y, 0.0, h.lay.cols[i].strip.size.y))
+				var col: Rect2 = Rect2(o + c.position * h.pt_k, c.size * h.pt_k)
+				for j in n:
+					if j != i and r.intersects(h.panels[j].window.get_global_rect()):
+						bad.append("seat %d's tag is on seat %d's portrait" % [i + 1, j + 1])
+				if r.end.y > o.y + (h.lay.h - 7.9) * h.pt_k:
+					bad.append("seat %d's tag is under the safe bottom" % (i + 1))
 				widest = maxf(widest, r.size.x / h.pt_k)
 				if r.intersects(tbl) or not col.grow(1.0).encloses(r):
 					bad.append("seat %d ‘%s’ %s in %s" % [i + 1, words, r, col])
@@ -250,11 +259,10 @@ func test_cpu_name() -> void:
 		await table_at(DEV, i, [6, 5, 4], SINS4, func(): h.s.seats[i].cpu = true)
 		await frames(2)
 		_name_under(i, "a match")
-	# held upright its place has not moved
+	# held upright too (Ben's card "Every device (Recommended)", 2026-12-29)
 	await table_at("duo_open", 1, [6, 5, 4], SINS4, func(): h.s.seats[1].cpu = true)
 	await frames(2)
-	var y: float = (h.panels[1].strip.global_position.y - h.global_position.y) / h.pt_k
-	check("held upright the name stays in its strip (%.1f of %.1f)" % [y, h.lay.cols[1].strip.position.y], absf(y - h.lay.cols[1].strip.position.y) < 1.0)
+	_name_under(1, "held upright")
 	TableScreen.fake_device = ""
 
 
@@ -326,13 +334,14 @@ func test_tips() -> void:
 		var off: Vector2 = (c.get_center() - full.get_center()) / h.pt_k
 		var low: float = c.position.y - (h.global_position.y + h.lay.bottom.position.y * h.pt_k)
 		check("tip %s: as wide as the table (%.1f of %.1f), %.2f and %.2f points off the middle" % [k, c.size.x / h.pt_k, tbl.size.x / h.pt_k, off.x, off.y],
-			absf(c.size.x - tbl.size.x) < 1.5 and absf(off.x) < 0.5 and (absf(low) < 1.0 if k == "ability" else absf(off.y) < 0.5))
+			absf(c.size.x - tbl.size.x) < 1.5 and absf(off.x) < 0.5 and absf(off.y) < 0.5 if k != "ability"
+			else absf(low) < 1.0 and absf(c.size.x - h.lay.bottom.size.x * h.pt_k) < 1.5 and not c.intersects(h.help_btn.get_global_rect()))
 		h._tip_close()
 	TableScreen.fake_device = ""
 
 
 ## #108 (Ben's card "Move it off dice (Recommended)"): with rolled dice on the table a tip moves up or down only as far as
-## clears them; the pick tip stays low.
+## clears them; the pick tip stays in the big button's place, beside the Menu.
 func test_tips_off_dice() -> void:
 	var tips := {"fall": "Purgatory: 70% or more of the dice showed 1, 2, or 3.",
 		"buy": "A die costs 50 points. It rolls from your next turn on. One a turn.",

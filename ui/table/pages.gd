@@ -119,19 +119,20 @@ func _even_gaps(root: Control, v: VBoxContainer, at: int, subject: Control, page
 	v.move_child(sp, at)
 	# only the page's own light moves: it is not rebuilt, so a card already over the page (setup, Test notes) keeps its
 	# light as the one in front (page_glow; Stage 7f: a rebuild here took it over)
+	var k := pt_k   # this page's size: another page may be the one laid out when this runs (cards.gd, _cards)
 	subject.item_rect_changed.connect(func():
 		if is_instance_valid(root) and is_instance_valid(subject) and subject.is_inside_tree():
-			_move_light(root, Rect2((subject.global_position - root.global_position) / pt_k, subject.size / pt_k)))
+			_move_light(root, Rect2((subject.global_position - root.global_position) / k, subject.size / k), k))
 
 
 ## Moves the pool of the candlelight already behind this page onto spot (layout points), as _candlelight places it.
-func _move_light(root: Control, spot: Rect2) -> void:
+func _move_light(root: Control, spot: Rect2, k := pt_k) -> void:
 	if not spot.has_area():
 		return
 	for c in root.get_children():
 		if c is _BoardLight and c.material is ShaderMaterial:
 			c.set_meta("spot", spot)
-			c.material.set_shader_parameter("center_px", spot.get_center() * pt_k + Vector2(safe_l, safe_t))
+			c.material.set_shader_parameter("center_px", spot.get_center() * k + Vector2(safe_l, safe_t))
 			return
 	push_error("_move_light: no candlelight behind the page to move")
 
@@ -619,13 +620,14 @@ func _win_grow(root: Control, box: Control, arch: Control, most_w: float) -> voi
 	box.custom_minimum_size = arch.custom_minimum_size
 	arch.custom_minimum_size = Vector2.ZERO   # the box holds the least size; the window's own would keep it from shrinking
 	arch.set_meta("grows", true)
+	var k := pt_k
 	var fit := func():
 		if not is_instance_valid(arch) or not is_instance_valid(root):
 			return
-		var hh: float = minf(minf(box.size.y, WIN_ART_MOST * pt_k), most_w * pt_k / WINDOW_RATIO)
+		var hh: float = minf(minf(box.size.y, WIN_ART_MOST * k), most_w * k / WINDOW_RATIO)
 		arch.size = Vector2(hh * WINDOW_RATIO, hh)
 		arch.position = (box.size - arch.size) / 2.0
-		_move_light(root, Rect2((arch.global_position - root.global_position) / pt_k, arch.size / pt_k))
+		_move_light(root, Rect2((arch.global_position - root.global_position) / k, arch.size / k), k)
 	box.sort_children.connect(fit)
 
 
@@ -1027,9 +1029,10 @@ func _fill_howto() -> void:
 	var top: float = 6.0 + (head.get_theme_font("font").get_height(head.get_theme_font_size("font_size")) + line_h) / pt_k + 2.0 * 12.0
 	var block_h: float = SETUP_TOP_GAP + 2.0 * SETUP_LABEL_ROW + 52.0 + SETUP_SECTION_GAP + _names_h()
 	_page_bg(howto, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), block_h))
+	var k := pt_k
 	block.item_rect_changed.connect(func():
 		if is_instance_valid(howto) and is_instance_valid(block) and block.is_inside_tree():
-			_move_light(howto, Rect2((block.global_position - howto.global_position) / pt_k, block.size / pt_k)))
+			_move_light(howto, Rect2((block.global_position - howto.global_position) / k, block.size / k), k))
 
 
 ## An empty row of the given height (points) in a page's column.
@@ -1612,7 +1615,8 @@ func sin_badge(key: String) -> String:
 ## ScrollContainer's content) and the Close button.
 ## pin: 0 or more puts the sheet that far under r's top instead of centering it in its height (the title on the Menu's
 ## line, where the Menu is on the left).
-func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, close_key: String, close_then: Callable, pin := -1.0) -> Dictionary:
+## menu: the match's Menu beside its big button, lit over this sheet (_sheet_at leaves it free); an empty rect for none.
+func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, close_key: String, close_then: Callable, pin := -1.0, menu := Rect2()) -> Dictionary:
 	var ss: bool = lay.side_short
 	var whole := Rect2(_side_x(false), r.position.y, _side_x(true) + _side_w(true) - _side_x(false), r.size.y)
 	if ss:
@@ -1734,13 +1738,14 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	# 0.38.0d (D34): the sheet fits its words: the column takes what it needs (up to the room), Close follows 12 under it,
 	# and the whole sheet is centered in its height (it left about 150 pt empty above Close, a21 and b04)
 	var used: float = minf(need, room)
-	var shift: float = pin if pin >= 0.0 else maxf(0.0, room - used) / 2.0
+	var stands := _sheet_at(r, top, room, used, pin, menu)
+	var shift: float = stands[0]
 	var title_y: float = title.position.y
 	title.position.y = title_y + shift * pt_k
 	_put(parent, sc, Rect2(r.position.x, top + shift, cw, used))
-	close_r = Rect2(r.position.x, top + shift + used + 12.0, cw, SIN_SHEET_CLOSE)
+	close_r = stands[1]
 	var close := _frame_button(parent, close_key, "CLOSE", close_then, close_r)
-	sin_sheet_fit = {"need": need, "room": room, "scrolls": need > room + 0.5, "art_w": aw, "art_h": ah}
+	sin_sheet_fit = {"need": need, "room": room, "scrolls": need > room + 0.5, "art_w": aw, "art_h": ah, "k": pt_k}
 	# 0.38.0d part 8 (D34, chat: "12 pt from the last ability panel's drawn rim to Close's drawn frame"): need above is
 	# an estimate from each piece's words (the panels' wood and the wrapped lines at the label's width, not the panel's),
 	# and it ran 6 to 7 pt over on every phone, 25 pt on the iPhone Max's Wrath sheet. Once the column is laid out its own
@@ -1748,20 +1753,24 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	# moves, so the words' widths, and with them the column's height, stay as they are). Guard: fix038d_test
 	# test_sheet_gap.
 	var close_nodes: Array = [close, close.get_meta("frame"), close.get_meta("label")]
+	var pk := pt_k
 	var refit := func() -> void:
 		if not is_instance_valid(v) or not is_instance_valid(sc) or not is_instance_valid(close) or v.size.x < 1.0:
 			return
-		var real: float = v.get_combined_minimum_size().y / pt_k
+		var real: float = v.get_combined_minimum_size().y / pk
 		var u: float = minf(real, room)
-		var sh: float = pin if pin >= 0.0 else maxf(0.0, room - u) / 2.0
+		var at := _sheet_at(r, top, room, u, pin, menu)
+		var sh: float = at[0]
 		if is_instance_valid(title):
-			title.position.y = title_y + sh * pt_k
-		sc.custom_minimum_size.y = u * pt_k
-		sc.position.y = (top + sh) * pt_k
-		sc.size.y = u * pt_k
+			title.position.y = title_y + sh * pk
+		sc.custom_minimum_size.y = u * pk
+		sc.position.y = (top + sh) * pk
+		sc.size.y = u * pk
 		for cn in close_nodes:
 			if is_instance_valid(cn):
-				cn.position.y = (top + sh + u + 12.0) * pt_k
+				cn.custom_minimum_size.x = 0.0
+				cn.position = (at[1] as Rect2).position * pk
+				cn.size.x = at[1].size.x * pk
 		sin_sheet_fit.need = real
 		sin_sheet_fit.scrolls = real > room + 0.5
 	v.minimum_size_changed.connect(refit)
@@ -1770,15 +1779,36 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 
 
 
+## Where a Sin sheet stands with its column u tall: how far under r's top, and Close's place. Centered in its height, or
+## pinned. Over the match it is centered in the room above the Menu; one that needs all the height has Close on the bottom
+## row beside the Menu, as Roll is (Ben's card "Beside Roll (Recommended)", 2026-12-29: the Menu covers nothing).
+func _sheet_at(r: Rect2, top: float, room: float, u: float, pin: float, menu: Rect2) -> Array:
+	var sh: float = pin if pin >= 0.0 else maxf(0.0, room - u) / 2.0
+	var close := Rect2(r.position.x, top + sh + u + 12.0, r.size.x, SIN_SHEET_CLOSE)
+	if not menu.has_area() or menu.position.x >= r.end.x or menu.end.x <= r.position.x:
+		return [sh, close]
+	var over: float = menu.position.y - 8.0 - (top + u + 12.0 + SIN_SHEET_CLOSE)   # what is free above the Menu
+	if over >= 0.0:
+		close.position.y -= sh - over / 2.0
+		return [over / 2.0, close]
+	var foot: float = minf(top + room + 12.0, menu.get_center().y - SIN_SHEET_CLOSE / 2.0)   # Close's place: the bottom row, level with the Menu
+	sh = clampf(menu.position.y - 4.0 - top - u, 0.0, maxf(0.0, room - u))   # the panels end over the Menu, a taller row on an iPad
+	var left: float = menu.position.x - 8.0 - r.position.x
+	var right: float = r.end.x - menu.end.x - 8.0
+	var x: float = r.position.x if left > right else menu.end.x + 8.0
+	return [sh, Rect2(x, foot, maxf(left, right), SIN_SHEET_CLOSE)]
+
+
 ## Stage 12j: the Sin sheet (_sin_sheet) over the candlelight, from the column's top to 8 above the safe bottom.
 func _fill_sin_card() -> void:
 	var cw: float = _pb_width()
 	var r := Rect2((lay.w - cw) / 2.0, 6.0, cw, lay.h - 6.0 - 8.0)
 	# the Menu on the left (the folded Duo): the title on its line, centered on the page as the match log's is (Ben's card
 	# "Yes, same line (Recommended)", 2026-12-22), a long name's letters smaller so they end clear of it
-	var pin: float = lay.menu.get_center().y - 15.0 - r.position.y if lay.menu_left else -1.0
-	var got := _sin_sheet(sin_card, r, str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", s.seats.size(), "close", _on_close, pin)
-	if lay.menu_left:
+	var beside: bool = lay.menu_left and not menu_free.has_area()   # over the match the Menu is at the bottom
+	var pin: float = lay.menu.get_center().y - 15.0 - r.position.y if beside else -1.0
+	var got := _sin_sheet(sin_card, r, str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", s.seats.size(), "close", _on_close, pin, menu_free)
+	if beside:
 		_fit_name(got.title, 20, lay.round.size.x * pt_k)
 	close_btn = got.close
 	sin_title = got.title

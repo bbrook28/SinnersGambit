@@ -253,7 +253,9 @@ func _inside_bleeds() -> Array:
 	for c in h.find_children("*", "Control", true, false):
 		if c.has_meta("bleed") and c.is_visible_in_tree() and c.get_child_count() > 0:
 			var got := []
-			_walk(c, Rect2(h.global_position, h.size), h.pt(44) - 1.0, got)
+			# 44 of the device's own points: a card over the match has its own size, and on an iPad held sideways the match is
+			# drawn larger than that (2026-12-29)
+			_walk(c, Rect2(h.global_position, h.size), minf(h.pt(44), 44.0 * h.real_k) - 1.0, got)
 			# the lines of the pieces that cover the whole screen, to the hundredth (#80: 751.0001 for 751 on the sideways iPad)
 			var fill_lines := []
 			for f in c.find_children("*", "Control", true, false):

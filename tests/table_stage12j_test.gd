@@ -287,19 +287,21 @@ func test_stage12j_menu_over_cards() -> void:
 		await process_frame
 		var pc: Control = h.seat_card.get_meta("riser")
 		var r: Rect2 = Rect2(pc.get_global_rect().position / h.pt_k - h.get_global_rect().position / h.pt_k, pc.size / h.pt_k)
-		var menu_foot: float = (h.help_btn.get_global_rect().end.y - h.get_global_rect().position.y) / h.pt_k
+		var row_foot: float = h.lay.bar.position.y + 44.0
+		var menu_top: float = (h.help_btn.get_global_rect().position.y - h.get_global_rect().position.y) / h.pt_k
 		var close_top: float = (h.btn.seat_close.get_global_rect().position.y - h.get_global_rect().position.y) / h.pt_k
 		var sc: Array = h.seat_card.find_children("*", "ScrollContainer", true, false)
 		var last_end := 0.0
 		for c in sc[0].get_child(0).get_children():
 			last_end = maxf(last_end, (c.get_global_rect().end.y - h.get_global_rect().position.y) / h.pt_k)
 		# Ben's card after 12j steps 2b-4, "Fit its words (Rec.)": the top 8 under the Menu's foot, only as tall as the
-		# words need (the last panel 12 over Sin card / Close), never past 8 above the safe bottom
+		# words need (the last panel 12 over Sin card / Close), never past 8 above the safe bottom. Since 2026-12-29 the Menu
+		# stands beside Roll: the top is 8 under the top row still, and the foot stays 8 over the Menu
 		var close_foot: float = (h.btn.seat_close.get_global_rect().end.y - h.get_global_rect().position.y) / h.pt_k
-		var fits: bool = r.end.y <= h.lay.h - 8.0 + 0.6 and close_foot <= r.end.y \
-			and (close_top - last_end < 12.0 + 1.5 or absf(r.end.y - (h.lay.h - 8.0)) < 0.6)
-		check("12j seat card %d: from 8 under the Menu’s foot, as tall as its words (%.1f..%.1f, Menu foot %.1f, page %.1f, gap %.1f)" % [k, r.position.y, r.end.y, menu_foot, h.lay.h, close_top - last_end],
-			absf(r.position.y - menu_foot - 8.0) < 0.6 and fits)
+		var fits: bool = r.end.y <= menu_top - 8.0 + 0.6 and close_foot <= r.end.y \
+			and (close_top - last_end < 12.0 + 1.5 or absf(r.end.y - (menu_top - 8.0)) < 0.6)
+		check("12j seat card %d: from 8 under the top row, as tall as its words, 8 or more over the Menu (%.1f..%.1f, Menu top %.1f, page %.1f, gap %.1f)" % [k, r.position.y, r.end.y, menu_top, h.lay.h, close_top - last_end],
+			absf(r.position.y - row_foot - 8.0) < 0.6 and fits)
 		check("12j seat card %d: no scroll on the iPhone, the last panel 12 or more above Sin card / Close (%s, gap %.1f)" % [k, str(h.seat_fit), close_top - last_end],
 			not h.seat_fit.scrolls and sc[0].vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED and close_top - last_end >= 11.9)
 		if k == 1:

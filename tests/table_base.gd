@@ -219,7 +219,9 @@ func ledger_text() -> String:
 func layout_problems() -> Array:
 	var out := []
 	var scr := Rect2(h.global_position, h.size)   # the safe area: the screen less its insets (none but with fake_safe)
-	var min_btn: float = h.pt(44) - 1.0   # every page is in layout points (layout v2)
+	# every page is in layout points (layout v2); 44 of the device's own where the match is drawn larger than they are, for a
+	# card over it has its own size (an iPad held sideways, 2026-12-29)
+	var min_btn: float = minf(h.pt(44), 44.0 * h.real_k) - 1.0
 	_walk(h, scr, min_btn, out)
 	return out
 
@@ -300,9 +302,18 @@ func _metas(n: Node, key: String) -> Array:
 	return out
 
 
+## The test's window as large as the screen it plays: a viewport drops a tap outside itself, and the headless window is
+## shorter than a phone's page, whose bottom row (the Menu too, since 2026-12-29) lies under its foot.
+func _window_holds(at: Vector2) -> void:
+	if not root.get_visible_rect().has_point(at) and h != null and is_instance_valid(h):
+		root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED   # else the window's own scale makes it another size
+		root.size = Vector2i(h.get_global_rect().end.ceil())
+
+
 ## A touch going down or coming up, and a finger's move while it is down, at a place on screen: through the viewport,
 ## so the button under it gets it as on a phone.
 func touch(at: Vector2, down: bool) -> void:
+	_window_holds(at)
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = down
@@ -494,8 +505,11 @@ func real_frames(n := 3) -> void:
 
 ## Round 3, layout v2: nothing moves. Where every seat (column and window), its strip, the table, the dice row's middle and die size (the first die until Stage 12g), the
 ## tokens, the hint and the bottom button (when it is shown) sit, and the dice size.
+## Since 2026-12-29 (Ben: "Share the space (Recommended)", "Slide smoothly (Recommended)") the page shares its free height
+## between what is on it, so the rows glide when something comes or goes: m.room says what the page makes room for, and two
+## pages that make room for the same things stand the same. The bottom button never moves.
 func sig() -> Dictionary:
-	var m := {}
+	var m := {"room": [h.page_el.duplicate(true), h.lay.die]}   # smaller dice (five and more) leave the page more to share
 	var seats := []
 	for i in h.s.seats.size():
 		seats.append(h.panels[i].tile.get_global_rect())
@@ -525,6 +539,11 @@ func sig() -> Dictionary:
 func _same(a: Dictionary, b: Dictionary) -> String:
 	var bad := []
 	for key in a:
+		if key == "room" or (key != "bottom" and a.get("room") != b.get("room")):
+			# other rooms, other places (tests/even_page_test.gd holds the gaps); the big button stays, and a die its size
+			if key == "die" and b.has(key) and not (a.die[0].size - b.die[0].size).length() < 1.0:
+				bad.append("the die's size %s/%s" % [a.die[0].size, b.die[0].size])
+			continue
 		if not b.has(key):
 			continue   # the bottom button is not shown while an ability waits: its space is kept, nothing else moves
 		var x: Array = a[key]
@@ -1018,6 +1037,7 @@ func last_round(on := true) -> void:
 ## A finger's tap at the middle of a button's place on screen (a press and a release through the viewport), wherever
 ## the button now is: what is under the finger gets it, as on a phone.
 func finger(at: Vector2) -> void:
+	_window_holds(at)
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT

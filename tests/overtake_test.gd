@@ -64,7 +64,7 @@ func test_played() -> void:
 	check("Player 2's points stand before anything burns: %s" % h.panels[1].points.text, h.panels[1].points.text == str(h.s.seats[1].points))
 	await _game_step(1.28)
 	check("at 2.4 s Player 1 has no crown", _crowned().is_empty() and h.panels[0].plate.modulate.a == 1.0)
-	check("the roses have fallen, the new ones not yet come, no title", not h.over_old[0].visible and h.over_new.modulate.a == 0.0 and h.dying_words.all(func(w): return not w.visible))
+	check("the roses have fallen, the new ones not yet come, no title", not h.over_old[0].visible and h.over_new.modulate.a < 0.001 and h.dying_words.all(func(w): return not w.visible))
 	await _game_step(0.62)
 	check("at 3.0 s Player 2 has the roses and the crown", h.over_new.modulate.a == 1.0 and _crowned() == [1] and h.panels[1].plate.modulate.a == 1.0 and h.final_beat.text == "BEAT 1040")
 	await _game_step(0.5)

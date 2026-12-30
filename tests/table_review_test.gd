@@ -96,7 +96,9 @@ func test_seats_fixed() -> void:
 		if first.is_empty():
 			first = at
 		for i in 4:
-			if (at[i][0].position - first[i][0].position).length() > 0.5 or at[i][1] != first[i][1]:
+			# across the screen they never move; down it all four go together, as the page makes room for what is on it
+			# (Ben's card "Share the space (Recommended)", 2026-12-29)
+			if absf(at[i][0].position.x - first[i][0].position.x) > 0.5 or absf(at[i][0].size.x - first[i][0].size.x) > 0.5 or absf(at[i][0].position.y - at[0][0].position.y) > 0.5 or at[i][1] != first[i][1]:
 				bad.append("turn %d seat %d moved" % [turn, i])
 		if lit != [h.s.turn]:
 			bad.append("turn %d lit %s, turn is %d" % [turn, str(lit), h.s.turn])
@@ -147,7 +149,7 @@ func test_resize() -> void:
 		frame.size = Vector2(1080, sh[1])
 		h._apply_safe()
 		await frames()
-		var f: Dictionary = h._frames()
+		var f: Dictionary = h._match_frames(h._page_needs())
 		var tbl: Rect2 = h.table_node.get_global_rect()
 		var want := Rect2((f.table.position) * h.pt_k + h.global_position, f.table.size * h.pt_k)
 		if (tbl.position - want.position).length() > 1.0 or (tbl.size - want.size).length() > 1.0:

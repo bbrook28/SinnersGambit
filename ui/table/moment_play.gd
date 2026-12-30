@@ -399,6 +399,7 @@ func _on_awaken_tap() -> void:
 		var card := awaken_card
 		var tw := card.create_tween()
 		tw.tween_property(card, "modulate:a", 0.0, NOTICE_OUT)
+		tw.tween_callback(func(): if gen == page_gen: _settle_page())   # its room goes back to the page as the board comes in
 		tw.tween_method(func(v: float): if gen == page_gen: _awaken_board(1.0 - v, 1.0 - v), 0.0, 1.0, NOTICE_IN)
 		tw.tween_callback(func():
 			if gen != page_gen or awaken_state != "leaving":
@@ -422,7 +423,7 @@ func _awaken_card(fade: bool) -> void:
 	pt_on = true   # sizes in layout points, as the page it lies on: this runs after the page is drawn, or from a tween
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var at := Rect2(lay.bar.position.x, lay.bar.end.y + 8.0, lay.bar.size.x, (lay.h - 8.0 if lay.side_short else lay.hint.position.y - 8.0) - lay.bar.end.y - 8.0) if lay.side_col else (lay.table as Rect2)
+	var at := Rect2(lay.bar.position.x, lay.bar.end.y + 8.0, lay.bar.size.x, (lay.bottom.position.y if lay.side_short else lay.hint.position.y) - 8.0 - lay.bar.end.y - 8.0) if lay.side_col else (lay.table as Rect2)
 	_put(moment_layer, holder, at)
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -679,6 +680,13 @@ func _hint_two_lines() -> void:
 		push_error("the hint: ‘%s’ takes %d lines in its strip" % [title.text, title.get_line_count()])
 
 
+## The hint's own font and line height, before _even_hint moved its lines.
+func _hint_plain() -> void:
+	var fs: int = title.get_theme_font_size("font_size")
+	title.add_theme_font_override("font", _tight(garamond, fs, 0.12, 0.08))   # _garamond_label's
+	title.remove_theme_constant_override("line_spacing")
+
+
 ## Whether words fit the hint's one line (its own font, size and width).
 func hint_fits(words: String) -> bool:
 	if title == null or not is_instance_valid(title):
@@ -705,7 +713,11 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	var m: Control = _master_node("cross")
 	m.eye_col = CROSS_EYE_COL
 	m.rise = 0.0
-	_put(table_node, m, _master_rect(false))
+	# the page makes room for him as he comes; he, the name after him and the rot keep it (dying_room.gd lets it go)
+	_skippable(_after(at, func():
+		if gen == page_gen:
+			_make_room("laugh")))
+	_put(table_node, m, _master_rect(false, _page_with("laugh")))
 	# first on the felt, over its fill (Stage 11d3c: 11d3 put him under the fill, unseen)
 	table_node.move_child(m, _felt_fill_index() + 1)
 	m.hides = [score_label] + _total_words()
@@ -746,6 +758,7 @@ func _cross_words(pts: int) -> void:
 	title.text = h
 	if title.get_line_count() > h.count("\n") + 1:
 		push_error("the hint: ‘%s’ wraps after crossing 1000" % h)
+	_even_hint()
 
 
 # ---- 4. FINAL ROUND opening each remaining turn
@@ -896,6 +909,7 @@ func _free_head() -> void:
 	hd.set_meta("free_head", true)
 	# 0.38.0c fault 14 (the long line ran to about 3.6 pt from the wood's sides on the iPhone): the long words only where
 	# their ink keeps FREE_LINE_CLEAR from the wood each side, else the short ones (free_fits)
+	_hint_plain()
 	var key := str(title.get_meta("free_key", ""))
 	if key != "" and not free_fits(free_line(key), r.size.x):
 		title.text = free_line(key, true)
@@ -974,9 +988,14 @@ func _escape_start(at: float, wait: float) -> void:
 		wsp.dot = 1.8 * pt_k
 		wsp.rise = 20.0 * pt_k
 		wsp.seed = 17
-	# FREE where PURGATORY stood: the band's middle (Stage 12g)
-	var mid: float = lay.table.position.y + (lay.t_mid as Rect2).get_center().y
+	# FREE where PURGATORY stood: between the score bar and the dice, a gap from each. The page makes room for it once the
+	# Master has gone, and closes up after it
+	var then: Dictionary = _page_with("free")
+	var mid: float = then.table.position.y + (then.t_item as Rect2).get_center().y
 	var top: float = mid - 40.0 * 1.2 / 2.0
+	_skippable(_after(at + MASTER_SINK_S, func():
+		if gen == page_gen:
+			_make_room("free")))
 	var band: Control = _moment_piece(Moments.Band.new(), Rect2(lay.table.position.x, top - 8.0, lay.table.size.x, 58.0))
 	var word := _moment_title("FREE", 40.0, top)
 	word.set_meta("escape_word", true)
@@ -1011,4 +1030,6 @@ func _escape_start(at: float, wait: float) -> void:
 			sp.t = maxf(0.0, W) / ESCAPE_S
 	update.call(0.0)
 	_moment()
-	_drive(moment_layer, wait + ESCAPE_S, update, at)
+	_drive(moment_layer, wait + ESCAPE_S, update, at).tween_callback(func():
+		if gen == page_gen:
+			_make_room(""))

@@ -1,6 +1,6 @@
 ## Part of the table screen, split out of ui/table_screen.gd by file (#46; plan in docs/RECEIPTS.md, #41).
 ## This file: the layout v2 turn screen from _plates_fit on: the plates, the strips and the seat words.
-## Chain: base -> pieces -> statics -> hooks -> shared -> menus -> cpu_practice -> turn_dice -> master -> pages -> cards -> moment_play -> turn_seats -> turn_board; ui/table_screen.gd is the last link. ui/table/turn_board.gd extends this file.
+## Chain: base -> pieces -> statics -> hooks -> shared -> menus -> cpu_practice -> turn_dice -> master -> pages -> cards -> moment_play -> turn_seats -> even_page -> turn_board; ui/table_screen.gd is the last link. ui/table/even_page.gd extends this file.
 extends "res://ui/table/moment_play.gd"
 
 
@@ -172,120 +172,145 @@ func _center_tag_ink(l: Label, hpt: float, base: Font, top_em: float, bot_em: fl
 		l.add_theme_font_override("font", _tight(base, fs, float(trim_t + d) / fs, float(trim_b - d) / fs))
 
 
-func _strip(i: int, info: Dictionary, focus: int) -> Control:
+## What seat i's row shows now: {spark: its Spark of Rage button, armed: that button is Cancel, words, col, frame (none: a = 0),
+## status (a framed tag), ribbon ("Your turn", under the plate), turn (who plays and nothing else: under the plate too)}. In
+## one place: the page makes room for the row by it (_row_shows), and _strip draws it. While the dice are in the air
+## (holding) it shows nothing they decide: no Spark button yet, and the Purgatory of before the roll (_shown_purg).
+func _strip_says(i: int, info: Dictionary, focus: int) -> Dictionary:
 	var p = s.seats[i]
 	if felt_target:
 		info = {}   # Stage 10d: what firing does is on the target card; the strip keeps the seat's status
-	var sz: Vector2 = lay.cols[i].strip.size
-	var box := PanelContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var frame := Color(0, 0, 0, 0)
-	var words := ""
-	var col := BONE
+	var purg: bool = _shown_purg(i)
+	var says := {"spark": false, "armed": false, "words": "", "col": BONE, "frame": Color(0, 0, 0, 0), "status": false, "ribbon": "", "turn": false}
 	var other_armed: bool = not act.is_empty() and not (act.key == "spark" and act.by == i)
-	var status := false   # 0.38.0b fault 8: the seat's status (Superiority armed, Slowed, 1 die out), framed
-	if p.sin == "wrath" and not p.cpu and i != s.turn and not info.get("choose", false) and not other_armed:   # Stage 13b: a CPU Wrath does not Spark out of turn (Stage 13c)
-		var why := Rules.block(s, "spark", {"by": i})
-		var armed_here: bool = not act.is_empty() and act.key == "spark" and act.by == i
-		if why == "" or armed_here:
-			box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-			var b := Button.new()
-			b.focus_mode = Control.FOCUS_NONE
-			Kit.button(b, "pill_pewter", sz.y * pt_k)   # pewter when idle as when armed: gold is only for the one thing to press now
-			# Stage 10d (Ben's card "All of it (Rec.)"): the die it would Spark named on the button ("Spark P1's 6"), on two
-			# lines where one does not fit; a tap Sparks it at once, with a warm glow round the button
-			var named: int = -1 if armed_here else spark_named(i)
-			# 0.38.0c (audit row 13): the idle button says whose Spark it is ("P3 Spark"; "Your Spark" for the one person at
-			# a CPU table, as tag_to says "you"); it sits under that seat's plate, on another player's turn
-			var said := "Cancel" if armed_here else ("Your Spark" if tag_to(i) == "you" else "%s Spark" % seat_tag(i))
-			var shown := said if _cinzel_w(said, 13) <= px(sz.x - 16.0) else said.replace(" Spark", "\nSpark")
-			if named >= 0:
-				# Stage 13d2 (Ben's card after 13d, "Spark the 6 (Recommended)"): "Spark the 6" (or the 5); the Sin's name did
-				# not fit at the 13 pt floor ("Gluttony's 6" ran past the pill's rim on both phones). On a CPU's turn the
-				# beat's hint names the Sin (beat_hint); the die is the one ringed on the table (spark_ring)
-				said = "Spark the %d" % s.seats[named].last_roll[_spark_die(named)]
-				shown = said if _cinzel_w(said, 13) <= px(sz.x - 16.0) else said.replace("Spark ", "Spark\n")
-			var bl := _cinzel_label(shown, 13, BONE, true)
-			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			bl.set_anchors_preset(Control.PRESET_FULL_RECT)
-			bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			b.add_child(bl)
-			if named >= 0:
-				var glow := _Ring.new()
-				glow.col = SPARK_EMBER
-				glow.radius = 100000
-				glow.k = pt_k
-				glow.pulse = 0.6
-				glow.set_anchors_preset(Control.PRESET_FULL_RECT)
-				glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				glow.set_meta("spark_button_glow", true)
-				b.add_child(glow)
-				b.pressed.connect(_on_spark_named.bind(i, named))
-			else:
-				b.pressed.connect(_on_ability.bind("spark", i))
-			b.set_meta("key", "spark_out")
-			b.set_meta("words", said)
-			btn["spark_out"] = b
-			if armed_here and felt_target:
-				# Stage 12f: Cancel is on the target card. Stage 12h (chat's call after 12f-1): the strip's Cancel is hidden
-				# while that card is up (12f drew it dimmed under the card: two Cancels); the strip is built again when the
-				# card closes, and the button is back
-				b.disabled = true
-				b.visible = false
-			elif armed_here:
-				btn["back"] = b
-			box.add_child(b)
-			return box
+	if p.sin == "wrath" and not p.cpu and i != s.turn and not info.get("choose", false) and not other_armed and not holding:   # Stage 13b: a CPU Wrath does not Spark out of turn (Stage 13c)
+		says.armed = not act.is_empty() and act.key == "spark" and act.by == i
+		if says.armed or Rules.block(s, "spark", {"by": i}) == "":
+			says.spark = true
+			return says
 	if info.has("badge") and str(info.badge) != "" and not (cpu_turn() and not person_acting()):   # what a pick brings is for the person choosing (#117, Ben's card "Hide them (Recommended)")
-		words = str(info.badge)
-		frame = TARGETABLE
+		says.words = str(info.badge)
+		says.frame = TARGETABLE
 	elif info.has("why"):
-		words = str(info.why)
-		col = MUTED
+		says.words = str(info.why)
+		says.col = MUTED
 	elif info.get("choose", false):
 		# Stage 13b: the one human is "you". 0.38.0b fault 12: "P2 is choosing" (87 to 88 pt in Garamond 16) broke into
 		# two lines in the 84 pt strip on every phone; "P2 chooses" (67) and "You choose" (69) take one. The choice card's
 		# label keeps "Player 2 is choosing" / "You are choosing" (the test notes quote it)
-		words = "You choose" if i == lone_human() else ("%s chooses" if cpu_pick == "" else "%s chose") % seat_tag(i)
-		col = SEAT_COLORS[i]
-		status = true   # 0.38.0e item 13 (Ben's card "Framed tag like 'Your turn' (Recommended)"): the framed status tag
+		says.words = "You choose" if i == lone_human() else ("%s chooses" if cpu_pick == "" else "%s chose") % seat_tag(i)
+		says.col = SEAT_COLORS[i]
+		says.status = true   # 0.38.0e item 13 (Ben's card "Framed tag like 'Your turn' (Recommended)"): the framed status tag
 	elif flash.has(i) and (i != focus or hit_by != focus):
 		# 0.38.0c (audit row 6): the turn player's own strip shows what another player did to them (a Spark out of turn:
 		# "−20 points"), as any other seat's does
-		words = str(flash[i])
-		col = DANGER if is_loss(words) else BONE
-		status = true   # 0.38.0c (audit row 13): a result on a seat ("−50", "Swapped", "Lent to P3") wears the one seat tag
+		says.words = str(flash[i])
+		says.col = DANGER if is_loss(says.words) else BONE
+		says.status = true   # 0.38.0c (audit row 13): a result on a seat ("−50", "Swapped", "Lent to P3") wears the one seat tag
 		if i == focus and practice == null and not p.cpu:
-			box.set_meta("ribbon", "Your turn")   # 0.38.0d (c42, c44): another's Spark on your turn leaves your ribbon
+			says.ribbon = "Your turn"   # 0.38.0d (c42, c44): another's Spark on your turn leaves your ribbon
 	else:
-		words = _status(i)
-		status = words != "" and s.winner != i and not p.purgatory
+		says.words = _status(i)
+		says.status = says.words != "" and s.winner != i and not purg
 		if s.winner == i:
-			col = GOLD
+			says.col = GOLD
 		elif i == focus:
 			var turn_words := "Your turn"
 			if practice != null:
 				turn_words = practice.turn_words(i)   # Stage 10e: a rival's turn says "Sloth" (Stage 13c: the Sin's name alone)
 			elif p.cpu:
 				turn_words = cpu_words(i)   # Stage 13b: a CPU's turn has no "Your turn" ribbon; its strip says who plays
-			col = SEAT_COLORS[i]
+			says.col = SEAT_COLORS[i]
 			if turn_words == "Your turn":
 				# Stage 12g (Ben's card after 12e, "'Your turn', Garamond 16 (Rec.)"): the words are the ribbon under the
 				# seat's panel (_ribbon). 0.38.0c (audit row 19): the ribbon stays when the seat has a status ("Superiority
 				# armed" took its place, and the ribbon went); the status keeps its tag in the strip under it
-				box.set_meta("ribbon", turn_words)
-				if p.purgatory and words == "":
-					words = "In Purgatory"   # 0.38.0d (D32, b22, b23): the ribbon says whose turn, the strip why
-					col = Kit.DANGER_ON_WOOD
-					status = true   # 0.38.0e item 2 (Ben's card "Framed tag in red (Recommended)"): a second tag under the ribbon
-			elif words == "":
-				words = turn_words
-				box.set_meta("turn_words", true)   # who plays, and nothing else: _seat_v2 places it
-		elif p.purgatory:
-			words = "In Purgatory" if words == "" else "In Purgatory · " + words
-			col = Kit.DANGER_ON_WOOD
-			status = true   # 0.38.0e item 2: red words in a red rim, as the Purgatory plate
+				says.ribbon = turn_words
+				if purg and says.words == "":
+					says.words = "In Purgatory"   # 0.38.0d (D32, b22, b23): the ribbon says whose turn, the strip why
+					says.col = Kit.DANGER_ON_WOOD
+					says.status = true   # 0.38.0e item 2 (Ben's card "Framed tag in red (Recommended)"): a second tag under the ribbon
+			elif says.words == "":
+				says.words = turn_words
+				says.turn = true   # who plays, and nothing else: _strip_rect places it
+		elif purg:
+			says.words = "In Purgatory" if says.words == "" else "In Purgatory · " + says.words
+			says.col = Kit.DANGER_ON_WOOD
+			says.status = true   # 0.38.0e item 2: red words in a red rim, as the Purgatory plate
+	return says
+
+
+## Does what a row says (_strip_says) take a place of its own under the portraits? Not who plays (it is under the plate), and
+## not the Cancel hidden while the target card has its own.
+func _row_shows(says: Dictionary) -> bool:
+	return (says.spark and not (says.armed and felt_target)) or (says.words != "" and not says.turn)
+
+
+func _strip(i: int, info: Dictionary, focus: int) -> Control:
+	var says := _strip_says(i, info, focus)
+	var sz: Vector2 = lay.cols[i].strip.size
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if says.spark:
+		var armed_here: bool = says.armed
+		box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		Kit.button(b, "pill_pewter", sz.y * pt_k)   # pewter when idle as when armed: gold is only for the one thing to press now
+		# Stage 10d (Ben's card "All of it (Rec.)"): the die it would Spark named on the button ("Spark P1's 6"), on two
+		# lines where one does not fit; a tap Sparks it at once, with a warm glow round the button
+		var named: int = -1 if armed_here else spark_named(i)
+		# 0.38.0c (audit row 13): the idle button says whose Spark it is ("P3 Spark"; "Your Spark" for the one person at
+		# a CPU table, as tag_to says "you"); it sits under that seat's plate, on another player's turn
+		var said := "Cancel" if armed_here else ("Your Spark" if tag_to(i) == "you" else "%s Spark" % seat_tag(i))
+		var shown := said if _cinzel_w(said, 13) <= px(sz.x - 16.0) else said.replace(" Spark", "\nSpark")
+		if named >= 0:
+			# Stage 13d2 (Ben's card after 13d, "Spark the 6 (Recommended)"): "Spark the 6" (or the 5); the Sin's name did
+			# not fit at the 13 pt floor ("Gluttony's 6" ran past the pill's rim on both phones). On a CPU's turn the
+			# beat's hint names the Sin (beat_hint); the die is the one ringed on the table (spark_ring)
+			said = "Spark the %d" % s.seats[named].last_roll[_spark_die(named)]
+			shown = said if _cinzel_w(said, 13) <= px(sz.x - 16.0) else said.replace("Spark ", "Spark\n")
+		var bl := _cinzel_label(shown, 13, BONE, true)
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		bl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(bl)
+		if named >= 0:
+			var glow := _Ring.new()
+			glow.col = SPARK_EMBER
+			glow.radius = 100000
+			glow.k = pt_k
+			glow.pulse = 0.6
+			glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+			glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			glow.set_meta("spark_button_glow", true)
+			b.add_child(glow)
+			b.pressed.connect(_on_spark_named.bind(i, named))
+		else:
+			b.pressed.connect(_on_ability.bind("spark", i))
+		b.set_meta("key", "spark_out")
+		b.set_meta("words", said)
+		btn["spark_out"] = b
+		if armed_here and felt_target:
+			# Stage 12f: Cancel is on the target card. Stage 12h (chat's call after 12f-1): the strip's Cancel is hidden
+			# while that card is up (12f drew it dimmed under the card: two Cancels); the strip is built again when the
+			# card closes, and the button is back
+			b.disabled = true
+			b.visible = false
+			box.visible = false   # nothing in it: the page keeps no room for it (_row_shows)
+		elif armed_here:
+			btn["back"] = b
+		box.add_child(b)
+		return box
+	var frame: Color = says.frame
+	var words: String = says.words
+	var col: Color = says.col
+	var status: bool = says.status   # 0.38.0b fault 8: the seat's status (Superiority armed, Slowed, 1 die out), framed
+	if says.ribbon != "":
+		box.set_meta("ribbon", says.ribbon)
+	if says.turn:
+		box.set_meta("turn_words", true)   # _strip_rect places it
 	# the kit: what firing would do on wood in a rim of the targetable color; a seat's status (0.38.0b fault 8: "Slowed"
 	# and "Superiority armed" floated as plain words under the plate) on the same wood in a rim of its words' color, as
 	# the "Your turn" ribbon (since 0.38.0e "In Purgatory" in red and "P2 chooses" in the seat's color too); every other
@@ -508,23 +533,22 @@ func _table_v2(i: int) -> Control:
 		tb.set_meta("key", "ledger_open")
 		tb.set_meta("words", "This turn, line by line")
 		btn["ledger_open"] = tb
-		var tr: Rect2 = lay.t_total
-		_put(t, tb, Rect2(tr.position, Vector2(maxf(44.0, tr.size.x), maxf(44.0, tr.size.y))))
+		_stand(t, "ledger", tb, func(): return Rect2(lay.t_total.position, lay.t_total.size.max(Vector2(44.0, 44.0))))
 	banner = null
 	if p.purgatory and s.phase == Rules.END:
 		banner = _cinzel_label("PURGATORY", 40, DANGER, true)
 		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		Kit.gilt(banner, true)   # engraved in red
-		# placed by its ink from the outlines (Stage 11d3: _purg_cap_ink): its capitals midway between the bar's foot and
-		# the dice (Stage 12g: the band)
-		var br: Rect2 = lay.t_band
-		var cap_ink: Array = _purg_cap_ink()
-		br.position.y = (lay.t_mid as Rect2).get_center().y - float(cap_ink[1]) / 2.0 - float(cap_ink[0])
 		if purg_full():
-			_purg_stage(br)   # #119: he, his veil and PURGATORY over the whole screen
+			# #119: he, his veil and PURGATORY over the whole screen. The word goes back to where it stands once the dice are
+			# down and the page has made room for it
+			var then: Dictionary = _page_with("purg")
+			var home := _purg_word_rect(then)
+			home.position += (then.table as Rect2).position
+			_purg_stage(home)
 		else:
-			_put(t, banner, br)
+			_stand(t, "word", banner, func(): return _purg_word_rect(lay))
 	# the dice: 1 to 5 at the table's size, left to right from the same place; 6 or more in the same row, smaller
 	var faces: Array = []
 	var empty := 0
@@ -599,10 +623,13 @@ func _table_v2(i: int) -> Control:
 	var row_h: float = dpt
 	for sw in slot_words:
 		row_h = maxf(row_h, _slot_form(sw, dpt).y)
-	var row_r: Rect2 = Rect2(lay.t_dice.position + Vector2(0, lay.t_dice.size.y - row_h), Vector2(lay.t_dice.size.x, row_h)) if lay.roomy else lay.t_dice
-	if not lay.roomy and row_h > dpt:
-		row_r = Rect2(row_r.position + Vector2(0, row_r.size.y / 2.0 + dpt / 2.0 - row_h), Vector2(row_r.size.x, row_h))
-	_put(t, flow, row_r)
+	_stand(t, "dice", flow, func() -> Rect2:
+		var r: Rect2 = lay.t_dice
+		if lay.roomy:
+			return Rect2(r.position + Vector2(0, r.size.y - row_h), Vector2(r.size.x, row_h))
+		if row_h > dpt:
+			return Rect2(r.position + Vector2(0, r.size.y / 2.0 + dpt / 2.0 - row_h), Vector2(r.size.x, row_h))
+		return r)
 	var mine: Array = []
 	for l in s.loans:
 		if l.taker == i and l.get("rolled", false):
@@ -725,6 +752,14 @@ func _table_v2(i: int) -> Control:
 	return t
 
 
+## PURGATORY's row on the board (its points): its capitals, by their ink from the outlines (Stage 11d3: _purg_cap_ink), in the
+## middle of the place between the score bar and the dice.
+func _purg_word_rect(f: Dictionary) -> Rect2:
+	var r: Rect2 = f.t_band
+	var cap_ink: Array = _purg_cap_ink()
+	return Rect2(Vector2(r.position.x, (f.t_item as Rect2).get_center().y - float(cap_ink[1]) / 2.0 - float(cap_ink[0])), r.size)
+
+
 ## Stage 12g: the score bar on the felt (lay.t_bar, _bar_frames), built as the 12e mockup drew it: inset_wood in a muted
 ## rim, three sections with a hairline between them, in each its label (Cinzel Bold BAR_LABEL_PT, label ink) and its
 ## value centered across the section by their ink (_center_ink). Sets score_label (THIS TURN's number), text and
@@ -737,7 +772,7 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.panel(bar, "inset_wood", Vector2.ZERO, Color(Kit.MUTED, 0.8), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 	bar.set_meta("score_bar", true)
-	_put(t, bar, lay.t_bar)
+	_stand(t, "bar", bar, func(): return lay.t_bar)
 	score_bar = bar
 	var bh: float = (lay.t_bar as Rect2).size.y
 	for x in [(lay.t_mid_sec as Rect2).position.x, (lay.t_total as Rect2).position.x]:
@@ -1304,6 +1339,7 @@ func token_tell(key: String) -> void:
 	title.text = str(btn[key].get_meta("detail", ""))
 	title.add_theme_color_override("font_color", BONE)
 	_hint_two_lines()
+	_even_hint()
 
 
 ## The bottom button (v2): the turn's action; none while an armed ability waits for a window, a choice or a confirm.
@@ -1351,12 +1387,11 @@ func _toll_paid() -> int:
 ## tap: _toll_in brings them in as he goes. A Spark of Rage on the roll shows the row again, and they come back once it has
 ## been seen. A computer player's (ui/cpu_play.gd) are only to be read, its pick lit as on Strike's card.
 func _toll_choice() -> void:
-	var mid: Rect2 = lay.t_mid
-	var tight: bool = mid.size.y < 60.0
-	var top: float = mid.position.y + (TOLL_CLEAR / 2.0 if tight else TOLL_CLEAR)
+	var r: Rect2 = lay.t_toll
+	var h: float = r.size.y
+	var tight: bool = h < TOLL_TIGHT
 	var gap := 8.0
-	var w: float = (mid.size.x - gap) / 2.0
-	var h: float = (lay.t_dice as Rect2).end.y - top
+	var w: float = (r.size.x - gap) / 2.0
 	var art_h: float = minf(TOLL_ART_MAX, h * TOLL_ART)
 	var row := HBoxContainer.new()
 	row.name = "TollChoice"
@@ -1430,7 +1465,7 @@ func _toll_choice() -> void:
 		if tall > h * pt_k:
 			push_error("the price ‘%s’ is taller than its button (%.0f of %.0f pt)" % [name, tall / pt_k, h])
 	toll_row = row
-	_put(table_node, row, Rect2(mid.position.x, top, mid.size.x, h))
+	_stand(table_node, "toll", row, func(): return lay.t_toll)
 	var rerolled: bool = reveal_at > 0.0 and not purg_full()
 	if purg_full() or rerolled:
 		row.set_meta("waits", true)
@@ -1754,24 +1789,23 @@ func _table_card() -> Control:
 
 
 ## Stage 12f: the band card's frame, layout points on the page: across the felt BAND_CARD_IN in from its inner edge, a
-## label line, its gap and a row of tiles tall at most. Stage 12g: centered in the band between the score bar and the
-## dice, BAND_DICE_GAP clear of both, the label line dropped first where the band is shorter.
+## label line, its gap and a row of tiles tall (_band_h), between the score bar and the dice: the page makes room for it, a gap from
+## each (even_page.gd; Ben's card "Makes room (Recommended)").
 func _band_rect() -> Rect2:
 	var tbl: Rect2 = lay.table
 	var x0: float = RIM_PT + BAND_CARD_IN if lay.roomy else lay.t_band.position.x   # a tight table: its band as it is
-	var mid: Rect2 = lay.t_mid
-	var room: float = mid.size.y - 2.0 * BAND_DICE_GAP
-	var h: float = maxf(minf(BAND_LABEL_H + band_gap + CARD_H, room), CARD_H)
-	return Rect2(tbl.position + Vector2(x0, mid.get_center().y - h / 2.0), Vector2(tbl.size.x - 2.0 * x0, h))
+	var h: float = _band_h()
+	return Rect2(tbl.position + Vector2(x0, (lay.t_item as Rect2).get_center().y - h / 2.0), Vector2(tbl.size.x - 2.0 * x0, h))
 
 
-## Stage 12g: where the target cards start (Hubris's too until #109: _hubris_place) (page points): BAND_DICE_GAP under the score bar, so the bar
-## stays in view over them. On a tight table (the SE's, not a supported size) the bar's own top: under it a target card of
-## three rows does not fit (188 pt of 147), and the call after 12f was that the SE's big card may start higher.
+func _band_h() -> float:
+	return BAND_LABEL_H + band_gap + CARD_H
+
+
+## Where a card that covers the dice and the message starts (page points): a gap under the score bar, so the bar stays in view
+## over it. The player card's own place where the page has made room for it.
 func _under_bar() -> float:
-	if not lay.roomy:
-		return lay.table.position.y + (lay.t_bar as Rect2).position.y
-	return lay.table.position.y + (lay.t_bar as Rect2).end.y + BAND_DICE_GAP
+	return lay.table.position.y + float(lay.get("pick_top", (lay.t_bar as Rect2).end.y + lay.gap))
 
 
 ## Cancel's width on a band card (pixels): its word at 13 with room for the pill's ends, never under 64 points.
@@ -1820,7 +1854,7 @@ func _card_w(head_w: float, buttons: Array) -> float:
 
 ## Puts the card in the table's band, as wide as what is on it (at most the band), centred.
 func _place_card(ui: Control, card: Control) -> void:
-	_put(ui, card, _band_rect())   # Stage 12f: across the band, its label over its tiles
+	_stand(ui, "card", card, _band_rect)   # Stage 12f: across the band, its label over its tiles
 
 
 ## The one phrase for how long a lent die stays: "for your next 2 turns", "for their next turn" (the cards' words).

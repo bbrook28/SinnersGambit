@@ -14,20 +14,14 @@ func _initialize() -> void:
 	])
 
 
-## The table's height before Stage 11g (docs/layout-v2.md at 888c1ef to caf161b): the seat row held two rows of rival
-## dice, 129 under the windows. [2, 3, 4 players].
-const TABLE_BEFORE := {"iphone": [271.2, 271.2, 271.9], "iphone17": [271.2, 271.2, 273.5], "iphone_max": [271.2, 271.2, 281.3]}
-const WIN_BEFORE := {"iphone": [108.7, 108.7, 108.0], "iphone17": [110.4, 110.4, 108.0], "iphone_max": [118.1, 118.1, 108.0]}
-## ... and since Stage 12g's score bar (the board needs 273.7, 270.7 before; handoff_stage_12g.md)
-## ... and since 0.38.0c row 18 (the hint 52 tall, was 44): the windows give its 8, down to their 100 floor on the iPhone
-## (the table 1.8 short of 294.7 there, dice still 49), so the board is the same at every count on each phone
-const TABLE_NOW := {"iphone": [292.9, 292.9, 292.9], "iphone17": [294.6, 294.6, 294.6], "iphone_max": [294.7, 294.7, 294.7]}
+## The windows' height, points (since 0.38.0c row 18). The table's own height is what stands on it and the page's even gaps
+## since 2026-12-29 (Ben's card "Share the space (Recommended)"): tests/even_page_test.gd.
 const WIN_NOW := {"iphone": [100.0, 100.0, 100.0], "iphone17": [100.0, 100.0, 100.0], "iphone_max": [107.6, 107.6, 107.6]}
 
 
 ## Step 1 (Ben's card "A (Rec.)"): "rival dice in one row, no reserved second row; the table takes the 27 pt. The strip,
 ## the art and Spark's 44 pt tap stay". On the supported phones at 2, 3 and 4 players: under each window the plate (22),
-## one row of rival dice (24) and the strip (44); the windows as before; the table 27 taller than before.
+## one row of rival dice (24) and the strip (44); the windows as before.
 ## Since Stage 12g (Ben's card after 12e, "Rival trays, raise limit (Rec.)") the plate and the dice sit in a framed panel
 ## (TableScreen.SEAT_PANEL, 57 tall, 2 under the window; the plate 4 in from its top, the dice 2 under the plate, the
 ## strip 5 under the panel), which takes 6 of the 27 back from the table: 21 taller than before 11g.
@@ -43,23 +37,16 @@ func test_seat_row() -> void:
 				var pl: Rect2 = c.plate
 				var di: Rect2 = c.dice
 				var st: Rect2 = c.strip
+				var under: float = w.end.y + h.UNIT_GAP
+				var room: float = st.position.y - pn.end.y   # the page's even gap where a row stands there, else none is kept
 				if not (is_equal_approx(pl.size.y, 22.0) and is_equal_approx(di.size.y, 24.0) and is_equal_approx(st.size.y, 44.0)
-						and is_equal_approx(pn.size.y, 57.0) and is_equal_approx(pn.position.y, w.end.y + 2.0)
-						and is_equal_approx(pl.position.y, pn.position.y + 4.0) and is_equal_approx(di.position.y, pl.end.y + 2.0)
+						and is_equal_approx(pn.size.y, h.UNIT_PANEL) and is_equal_approx(pn.position.y, under)
+						and di.position.y > pl.end.y
 						and pn.encloses(pl) and pn.encloses(di)
-						and is_equal_approx(st.position.y, pn.end.y + 5.0) and is_equal_approx(st.end.y, c.column.end.y)):
+						and (not h.page_el.row or (room > 5.0 and is_equal_approx(st.end.y, c.column.end.y)))):
 					rows_ok = false
-			check("11g %s %dp: the panel 57 (plate 22, one dice row 24) 2 under every window, strip 44 5 under it" % [dev, n], rows_ok)
-			var tb: float = TABLE_BEFORE[dev][n - 2]
-			var wb: float = WIN_BEFORE[dev][n - 2]
-			# Stage 12g: the score bar and the band card's room make the roomy board 3 taller (_room_need 273.7, 270.7
-			# before), so where the windows give the table its height they are about 2.5 shorter and the table 294.7 (21
-			# taller than before 11g until then); the iPhone 4p and the iPhone 17 4p join them (their table was taller than
-			# it needed); the Max at 4 players keeps its 108 (handoff_stage_12g.md)
-			var wb2: float = WIN_NOW[dev][n - 2]
-			var tb2: float = TABLE_NOW[dev][n - 2]
-			check("11g %s %dp: the windows %.1f (%.1f before 11g, %.1f since 12g) and the table %.1f (%.1f before 11g, %.1f since 12g)" % [dev, n, f.win, wb, wb2, f.table.size.y, tb, tb2],
-				absf(f.win - wb2) < 0.06 and absf(f.table.size.y - tb2) < 0.06)
+			check("11g %s %dp: the panel (plate 22, one dice row 24) under every window, a strip 44 tall clear under it" % [dev, n], rows_ok)
+			check("11g %s %dp: the windows %.1f (%.1f since 12g)" % [dev, n, f.win, WIN_NOW[dev][n - 2]], absf(f.win - WIN_NOW[dev][n - 2]) < 0.06)
 			# Spark's button keeps its 44 pt (Wrath out of turn: P3 is Wrath at 3 and 4 players; at 2 there is none)
 			if n >= 3:
 				await process_frame

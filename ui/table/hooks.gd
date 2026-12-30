@@ -143,7 +143,8 @@ func screen_points(full: Vector2) -> Vector2:
 	return Vector2.ZERO
 
 
-func _frames() -> Dictionary:
+@warning_ignore("unused_parameter")
+func _frames(match_page := false) -> Dictionary:
 	push_error("ui/table/hooks.gd: _frames() is a placeholder; ui/table/turn_board.gd must override it (called from cards, pages)")
 	assert(false, "ui/table/hooks.gd: _frames() is a placeholder; ui/table/turn_board.gd must override it (called from cards, pages)")
 	return {}
@@ -153,6 +154,56 @@ func _purg_cap_ink() -> Array:
 	push_error("ui/table/hooks.gd: _purg_cap_ink() is a placeholder; ui/table/turn_board.gd must override it (called from turn_seats)")
 	assert(false, "ui/table/hooks.gd: _purg_cap_ink() is a placeholder; ui/table/turn_board.gd must override it (called from turn_seats)")
 	return []
+
+
+@warning_ignore("unused_parameter")
+func _stand(parent: Control, name: String, n: Control, at: Callable) -> Control:
+	push_error("ui/table/hooks.gd: _stand() is a placeholder; ui/table/even_page.gd must override it (called from turn_seats)")
+	assert(false, "ui/table/hooks.gd: _stand() is a placeholder; ui/table/even_page.gd must override it (called from turn_seats)")
+	return null
+
+
+@warning_ignore("unused_parameter")
+func _page_with(what: String) -> Dictionary:
+	push_error("ui/table/hooks.gd: _page_with() is a placeholder; ui/table/even_page.gd must override it (called from moment_play, turn_seats)")
+	assert(false, "ui/table/hooks.gd: _page_with() is a placeholder; ui/table/even_page.gd must override it (called from moment_play, turn_seats)")
+	return {}
+
+
+func _settle_page() -> void:
+	push_error("ui/table/hooks.gd: _settle_page() is a placeholder; ui/table/even_page.gd must override it (called from master)")
+	assert(false, "ui/table/hooks.gd: _settle_page() is a placeholder; ui/table/even_page.gd must override it (called from master)")
+
+
+@warning_ignore("unused_parameter")
+func _make_room(what: String) -> void:
+	push_error("ui/table/hooks.gd: _make_room() is a placeholder; ui/table/even_page.gd must override it (called from moment_play)")
+	assert(false, "ui/table/hooks.gd: _make_room() is a placeholder; ui/table/even_page.gd must override it (called from moment_play)")
+
+
+func _even_hint() -> void:
+	push_error("ui/table/hooks.gd: _even_hint() is a placeholder; ui/table/even_page.gd must override it (called from moment_play, turn_seats)")
+	assert(false, "ui/table/hooks.gd: _even_hint() is a placeholder; ui/table/even_page.gd must override it (called from moment_play, turn_seats)")
+
+
+@warning_ignore("unused_parameter")
+func _room_die(tw: float, row_w: float, most_h: float) -> float:
+	push_error("ui/table/hooks.gd: _room_die() is a placeholder; ui/table/turn_board.gd must override it (called from even_page)")
+	assert(false, "ui/table/hooks.gd: _room_die() is a placeholder; ui/table/turn_board.gd must override it (called from even_page)")
+	return 0.0
+
+
+@warning_ignore("unused_parameter")
+func _band_frames(f: Dictionary, tw: float, x: float) -> void:
+	push_error("ui/table/hooks.gd: _band_frames() is a placeholder; ui/table/turn_board.gd must override it (called from even_page)")
+	assert(false, "ui/table/hooks.gd: _band_frames() is a placeholder; ui/table/turn_board.gd must override it (called from even_page)")
+
+
+@warning_ignore("unused_parameter")
+func _read_foot(x0: float, w: float) -> float:
+	push_error("ui/table/hooks.gd: _read_foot() is a placeholder; ui/table/cards.gd must override it (called from pages)")
+	assert(false, "ui/table/hooks.gd: _read_foot() is a placeholder; ui/table/cards.gd must override it (called from pages)")
+	return 0.0
 
 
 @warning_ignore("unused_parameter")

@@ -28,22 +28,22 @@ func _master_kind(i: int) -> String:
 	return ""
 
 
-## His rect on the table (points, from the table's top-left): standing on the floor at the dice's top (MASTER_GAP_PT
-## clear), as wide as MASTER_W of the felt at most, at his cut's shape, centered on the felt. In Purgatory he stands from
+## His rect on the table (points, from the table's top-left; f: the page's frames, lay unless given): he stands a gap over
+## the dice, where the page has made room for him (even_page.gd), no taller than before the page was spread; as wide as MASTER_W of the felt at most, at his cut's shape, centered on the felt. In Purgatory he stands from
 ## the score bar's top down to the dice (Stage 12h), over the bar and its words and behind PURGATORY (#77: _put_master).
 ## Where MASTER_W of the felt is reached before the bar's top (the iPhone and the Max), he is that wide and his top is
 ## lower: he stands on the floor, never higher than the bar's top.
 ## over_bar false (crossing 1000, which is drawn under the bar): he stands in the band, his head MASTER_GAP_PT under the
 ## bar's foot, as in Stage 12g.
-func _master_rect(over_bar := true) -> Rect2:
+func _master_rect(over_bar := true, f := lay) -> Rect2:
 	var bw: float = float(_MasterRise.BUST.get_width())
 	var aspect: float = bw / float(_MasterRise.BUST.get_height())
-	var floor_y: float = lay.t_dice.position.y - MASTER_GAP_PT
+	var floor_y: float = (f.t_item as Rect2).end.y
 	# #116: the dice row is as wide as the score bar now; on a roomy table he keeps the width he had, ROOM_PT in from the
 	# felt's sides
 	var x0: float = RIM_PT + ROOM_PT + 2.0 / pt_k if lay.roomy else float(lay.t_dice.position.x)
 	var iw: float = lay.table.size.x - 2.0 * x0 if lay.roomy else float(lay.t_dice.size.x)
-	var top: float = (lay.t_bar as Rect2).position.y if over_bar else (lay.t_mid as Rect2).position.y + MASTER_GAP_PT
+	var top: float = maxf((f.t_bar as Rect2).position.y if over_bar else (f.t_item as Rect2).position.y, floor_y - float(f.master_h[0 if over_bar else 1]))
 	var w: float = minf(iw * MASTER_W, (floor_y - top) * aspect)
 	if w <= 20.0:
 		push_error("the Master: no room on the felt between the score bar and the dice")
@@ -89,7 +89,7 @@ func _set_master_rect(m: Control, r: Rect2) -> void:
 
 
 ## Puts him, his veil and PURGATORY on their own layer, over the board and the controls and under every card (tree order,
-## not z_index, which would put them over the cards and the Menu). at: PURGATORY's place on the table, points. A fall: he
+## not z_index, which would put them over the cards and the Menu). at: PURGATORY's place on the page once he has gone, points. A fall: he
 ## is at full from the start (still unseen); a failed escape: he stays where he watched until _master_grow.
 func _purg_stage(at: Rect2) -> void:
 	var m := master_rise
@@ -101,10 +101,11 @@ func _purg_stage(at: Rect2) -> void:
 	veil.position = scr.position
 	veil.size = scr.size
 	purg_layer.add_child(veil)
-	var small := _master_rect()
-	small.position += (lay.table as Rect2).position
+	var small: Rect2 = _master_rect() if str(m.get_meta("kind", "")) == "fail" else lay.table   # a fall: his full size, below
+	if str(m.get_meta("kind", "")) == "fail":
+		small.position += (lay.table as Rect2).position
 	_put(purg_layer, m, small)
-	var word := Rect2((lay.table as Rect2).position + at.position, at.size)
+	var word := at
 	# PURGATORY (Ben's card "Larger (Recommended)"): larger and in the middle while he is up, and back to its size and place
 	# on the table as he sinks. purg_word carries it; the jolt inside takes the hit's shake, the label its punch.
 	purg_word = Control.new()
@@ -320,6 +321,7 @@ func _toll_in() -> void:
 	if toll_row == null or not is_instance_valid(toll_row) or not toll_row.has_meta("waits"):
 		return
 	toll_row.remove_meta("waits")
+	_settle_page()   # the page makes room for them
 	var row := toll_row
 	var gen := page_gen
 	var tw := row.create_tween()

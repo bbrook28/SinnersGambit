@@ -1,7 +1,7 @@
 ## Part of the table screen, split out of ui/table_screen.gd by file (#46; plan in docs/RECEIPTS.md, #41).
 ## This file: the layout v2 turn screen up to _notification: the frames, the candlelight, the table, the board.
-## Chain: base -> pieces -> statics -> hooks -> shared -> menus -> cpu_practice -> turn_dice -> master -> pages -> cards -> moment_play -> turn_seats -> turn_board; ui/table_screen.gd is the last link. ui/table_screen.gd extends this file.
-extends "res://ui/table/turn_seats.gd"
+## Chain: base -> pieces -> statics -> hooks -> shared -> menus -> cpu_practice -> turn_dice -> master -> pages -> cards -> moment_play -> turn_seats -> even_page -> turn_board; ui/table_screen.gd is the last link. ui/table/page_change.gd extends this file.
+extends "res://ui/table/even_page.gd"
 
 # ---- layout v2: the turn screen (docs/layout-v2.md)
 # The page is three layers over the whole screen: the board (the seats and the table), the effects layer (flying dice),
@@ -144,11 +144,13 @@ func _look_leaders() -> void:
 	if not look_on:
 		return
 	for i in look_lead:
-		var w: Rect2 = lay.cols[i].window
+		var spot := func() -> Rect2:
+			var w: Rect2 = lay.cols[i].window
+			return Rect2(w.position - w.size * _LeaderLight.SPREAD, w.size * (1.0 + 2.0 * _LeaderLight.SPREAD))
 		var g := _LeaderLight.new()
 		g.material.set_shader_parameter("light", Vector3(LEADER_LIGHT.r, LEADER_LIGHT.g, LEADER_LIGHT.b))
-		_put(look_lights, g, Rect2(w.position - w.size * _LeaderLight.SPREAD, w.size * (1.0 + 2.0 * _LeaderLight.SPREAD)))
-		_put(look_roses, _Roses.new(), w)
+		_stand(look_lights, "light%d" % i, g, spot)
+		_stand(look_roses, "roses%d" % i, _Roses.new(), func(): return lay.cols[i].window)
 
 
 func _board_light_shader() -> Shader:
@@ -208,23 +210,20 @@ func _felt(t: Control) -> void:
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fill.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	fill.position = Vector2(under, under) * pt_k
-	fill.size = (lay.table.size - Vector2(2.0 * under, 2.0 * under)) * pt_k
 	fill.set_meta("surface_art", true)
+	fill.set_meta("under", under)
 	var mat := ShaderMaterial.new()
 	mat.shader = _felt_shader()
-	var board: Vector2 = lay.table.size - Vector2(2.0 * under, 2.0 * under)
-	var left: Texture2D = PerfReadout.load_timed(ROSE_PICS[0])
-	var share: float = remap(clampf(board.x / board.y, ROSE_SHARE[0][0], ROSE_SHARE[1][0]), ROSE_SHARE[0][0], ROSE_SHARE[1][0], ROSE_SHARE[0][1], ROSE_SHARE[1][1])
-	var rose_w: float = minf(board.x * share, board.y * ROSE_TALL * left.get_width() / left.get_height())
-	mat.set_shader_parameter("size_pt", board)
 	mat.set_shader_parameter("radius_pt", FELT_RADIUS_PX * frame_k / pt_k)
-	mat.set_shader_parameter("rose_pt", Vector2(rose_w, rose_w * left.get_height() / left.get_width()))
 	fill.material = mat
 	_felt_look(fill, frame)
 	t.add_child(fill)
+	_felt_size(t, lay.table.size.y)
 	t.move_child(fill, 0)
 	t.add_child(frame)
 	t.move_child(frame, 1)   # over the felt, under everything placed on it
+
+
 func _felt_shader() -> Shader:
 	if _felt_sh == null:
 		_felt_sh = Shader.new()
@@ -274,14 +273,19 @@ func screen_points(full: Vector2) -> Vector2:
 
 
 ## The frames of docs/layout-v2.md for this screen and table size, in layout points from the safe area's top-left.
-## Sets pt_k and band_gap. The model is the doc's, line for line.
-func _frames() -> Dictionary:
+## Sets pt_k and band_gap. The model is the doc's, line for line. match_page: the sizes for the match page, which
+## _match_frames (even_page.gd) then spreads evenly; every other page stands by these frames as they are.
+func _frames(match_page := false) -> Dictionary:
 	var full: Vector2 = size + Vector2(safe_l + safe_r, safe_t + safe_b)
 	var pts := screen_points(full)
 	real_k = full.x / pts.x   # viewport units a real point
 	var T: float = safe_t / real_k
 	var B: float = safe_b / real_k
 	var zoom: float = maxf(1.0, minf(pts.x / 393.0, pts.y / 852.0))
+	if match_page and pts.x > pts.y and device_word() == "iPad":
+		# Ben's card "Make it all larger (Recommended)", 2026-12-29: the match on an iPad held sideways is drawn at the size it
+		# has upright, as far as the height it has there keeps it off the low sideways layout (SIDE_SHORT)
+		zoom = maxf(zoom, minf(minf(pts.y / 393.0, pts.x / 852.0), (pts.y - T - B) / (SIDE_SHORT + 0.5)))
 	# sideways: wider than tall, and (#80) wide enough at the size it is drawn for the table and the controls side by side;
 	# a small, nearly square iPad window keeps the upright layout
 	var need_side: float = 6.0 + 118.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0
@@ -688,7 +692,47 @@ func _page_turn() -> void:
 		_page_win()
 		return
 	pt_on = true
-	lay = _frames()
+	var was := _on_screen()   # where the page before this one is drawn, in the middle of a slide too
+	var focus: int = s.turn
+	room_for = ""
+	card_here = false
+	toll_row = null
+	felt_target = false
+	lay = _frames(true)
+	# a new roll: until its last die has landed the roller's plate keeps the total it had, the crown and FINAL ROUND
+	# stay as they were, and the score, its line, the tokens and the bottom button are hidden and take no taps
+	reveal_at = _reveal_time(focus)
+	if reveal_at > 0.0:
+		# the game's own clock (a tween, as every delayed call here: _after), not the machine's: the tests step it
+		if reveal_clock != null and reveal_clock.is_valid():
+			reveal_clock.kill()
+		reveal_clock = _after(reveal_at, func(): pass)
+		reveal_total = reveal_at
+		reveal_turn = s.turn_count
+	elif animate and reveal_turn == s.turn_count and reveal_clock != null and reveal_clock.is_valid() and reveal_clock.is_running():
+		# built again before the dice have landed (a Sin card opened and closed, a resize): the rest of the wait still holds
+		reveal_at = maxf(0.0, reveal_total - reveal_clock.get_total_elapsed_time())
+	holding = reveal_at > 0.0
+	# Stage 10d: the target card holds what firing does on each player, so the strips show each seat's status meanwhile
+	var target_in := _target_seats()
+	felt_target = not target_in.is_empty()
+	# Strike's or Deal's choice, or Jealous Grasp's copies: a card on the table, in the chooser's seat colour. Built first:
+	# the page makes room for it
+	lay = _match_frames({"row": false, "low": [], "extra": "card"})   # the card's size, on any page
+	var card := _table_card()
+	card_here = card != null
+	master_here = _master_kind(focus) in ["watch", "free", "fail"]
+	# where everything stands: evenly spaced, with room for what is there now (even_page.gd). While the dice are in the air
+	# the row under the portraits keeps its place, used or not, so nothing moves before they land
+	var el := _page_needs()
+	if _toll_at_once(card_here or (not act.is_empty() and act_key() == "hubris"), felt_target):
+		el.extra = "toll"
+	if holding and str(was.key) == _places_now():
+		el.row = page_el.get("row", el.row)
+		el.low = page_el.get("low", el.low)
+	page_el = el
+	lay = _match_frames(el)
+	_places_new()
 	later = []
 	var root := Control.new()
 	root.name = "turn"
@@ -713,7 +757,6 @@ func _page_turn() -> void:
 	moment_layer = _layer(root, "moments")   # Stage 11d3: the moments, over everything on the page
 	escape_end = -1.0
 	free_head = false
-	var focus: int = s.turn
 	page_gen += 1
 	_moments_cut()
 	_pops_prepare()   # 0.38.0d: before the plates are drawn (a seat's matching pop waits for its own)
@@ -723,20 +766,6 @@ func _page_turn() -> void:
 	# below (rev.is_empty()), so holding stayed on and a CPU's turn waited for ever. Mid-reveal (holding) it is kept.
 	if not rev.is_empty() and int(rev.gen) != page_gen and not holding:
 		rev = {}
-	# a new roll: until its last die has landed the roller's plate keeps the total it had, the crown and FINAL ROUND
-	# stay as they were, and the score, its line, the tokens and the bottom button are hidden and take no taps
-	reveal_at = _reveal_time(focus)
-	if reveal_at > 0.0:
-		# the game's own clock (a tween, as every delayed call here: _after), not the machine's: the tests step it
-		if reveal_clock != null and reveal_clock.is_valid():
-			reveal_clock.kill()
-		reveal_clock = _after(reveal_at, func(): pass)
-		reveal_total = reveal_at
-		reveal_turn = s.turn_count
-	elif animate and reveal_turn == s.turn_count and reveal_clock != null and reveal_clock.is_valid() and reveal_clock.is_running():
-		# built again before the dice have landed (a Sin card opened and closed, a resize): the rest of the wait still holds
-		reveal_at = maxf(0.0, reveal_total - reveal_clock.get_total_elapsed_time())
-	holding = reveal_at > 0.0
 	plate_long = _plates_fit()
 	# the seats: one fixed row in seat order; the player whose turn it is lights up in place
 	# Stage 10b4, quick win 9 (Ben's card "Dim (Rec.)"), changed in Stage 10c ("Dim targets only (Rec.)"): while an ability
@@ -746,17 +775,12 @@ func _page_turn() -> void:
 		for i in s.seats.size():
 			var ai := _arm_info(i)
 			dim_untargeted = dim_untargeted or ai.get("target", false)
-	# Stage 10d: the target card holds what firing does on each player, so the strips show each seat's status meanwhile
-	var target_in := _target_seats()
-	felt_target = not target_in.is_empty()
 	for i in s.seats.size():
-		_put(board, _seat_v2(i, focus), lay.cols[i].column)
+		_stand(board, "seat%d" % i, _seat_v2(i, focus), func(): return lay.cols[i].column)
 	# the table: the score, the dice and the pot on one surface
-	_put(board, _table_v2(focus), lay.table)
+	_stand(board, "table", _table_v2(focus), func(): return lay.table)
 	# the top bar: the round (or FINAL ROUND), Menu
 	_top_bar(ui)
-	# Strike's or Deal's choice, or Jealous Grasp's copies: a card on the table, in the chooser's seat colour
-	var card := _table_card()
 	if card != null:
 		_place_card(card_layer, card)   # Stage 12f: a card up, on the cards layer (Stage 12g: in the band, the bar in view)
 	# the one instruction: the hint line
@@ -771,7 +795,7 @@ func _page_turn() -> void:
 	title.add_theme_stylebox_override("normal", Kit.style("inset_wood", Color.WHITE, Vector2(HINT_PAD * pt_k, 0),
 		Color(MUTED, 0.6), pt_k, Kit.SLIM_STRIP * pt_k))
 	title.set_meta("piece", "inset_wood")
-	_put(ui, title, lay.hint)
+	_stand(ui, "hint", title, func(): return lay.hint)
 	# Stage 10d: the target card or the Hubris card on the felt, down over the hint's place (its sentence says it)
 	_felt_cards(card_layer, target_in)
 	card_up = felt_card != null or card != null
@@ -786,7 +810,7 @@ func _page_turn() -> void:
 	buttons = Control.new()
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ctl: Rect2 = lay.tokens.merge(lay.bottom)
-	_put(ui, buttons, ctl)
+	_stand(ui, "buttons", buttons, func(): return lay.tokens.merge(lay.bottom))
 	token_row = HBoxContainer.new()
 	token_row.add_theme_constant_override("separation", px(8))
 	token_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -824,7 +848,9 @@ func _page_turn() -> void:
 				bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE   # until the dice land a tap goes to the reveal's cover under it
 				purg_lifted = bottom
 		else:
-			_put(buttons, bottom, Rect2(lay.bottom.position - ctl.position, lay.bottom.size))
+			_stand(buttons, "big", bottom, func(): return Rect2(lay.bottom.position - lay.tokens.merge(lay.bottom).position, lay.bottom.size))
+	if purg_full():
+		_put_menu(purg_layer, lay.menu)   # the Menu stands beside End turn: in front of him too, never an unseen button
 	title.text = _hint_now(any)
 	if s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and ["hubris", "glance"].has(act_key()):
 		title.text = _armed_hint()
@@ -851,6 +877,7 @@ func _page_turn() -> void:
 	if cpu_turn() and spark_beat and not person_acting():
 		title.text = beat_hint()   # Stage 13d: the beat says what it is for, only while it lasts (_end_beat redraws)
 	_hint_two_lines()
+	_even_hint()
 	pt_on = false
 	for f in later:
 		f.call()
@@ -895,15 +922,16 @@ func _page_turn() -> void:
 		reveal_block.mouse_filter = Control.MOUSE_FILTER_STOP
 		reveal_block.set_meta("reveal_lock", true)
 		_put(ui, reveal_block, Rect2(lay.table.position, lay.table.size))
-		var cover := Control.new()
-		cover.mouse_filter = Control.MOUSE_FILTER_STOP
-		cover.set_meta("reveal_lock", true)
-		reveal_block.add_child(cover)
-		cover.position = (ctl.position - lay.table.position) * pt_k
-		cover.size = ctl.size * pt_k
 		# Stage 12b: a tap on the table or the controls while the roll is revealed ends the reveal at once
 		reveal_block.gui_input.connect(_on_reveal_tap)
-		cover.gui_input.connect(_on_reveal_tap)
+		for r in [lay.tokens, lay.bottom]:   # not the Menu beside the big button: it opens in the middle of a roll too
+			var cover := Control.new()
+			cover.mouse_filter = Control.MOUSE_FILTER_STOP
+			cover.set_meta("reveal_lock", true)
+			reveal_block.add_child(cover)
+			cover.position = (r.position - lay.table.position) * pt_k
+			cover.size = r.size * pt_k
+			cover.gui_input.connect(_on_reveal_tap)
 		if rev.is_empty():
 			_after(reveal_at, _reveal_now.bind(page_gen))
 	if free_said != "" and title.text.replace("\u00A0", " ") == free_said:
@@ -914,6 +942,7 @@ func _page_turn() -> void:
 	if awaken_closed:
 		awaken_closed = false
 		_moment()   # Stage 11d3c: the awakening's card has gone and the board is back: no crossfade of the old page
+	_slide(was)
 	# Stage 11d3: the awakening on a player's first turn of round 2, else FINAL ROUND opening a turn of the final round
 	if _awaken_on():
 		_awaken_start()
@@ -1060,6 +1089,7 @@ func _reveal_now(gen: int) -> void:
 	if reveal_block != null and is_instance_valid(reveal_block):
 		reveal_block.queue_free()
 	reveal_block = null
+	_settle_page()   # what the dice decided takes its place now, and not before
 	revealed.emit()
 	_cue_update()   # the roll has landed: what to tap next can be shown
 
@@ -1086,7 +1116,7 @@ func _plate_again(i: int) -> void:
 ## (#108, Ben's card "As wide as table (Recommended)").
 func _final_rect() -> Rect2:
 	var bar: Rect2 = lay.round
-	var across: Rect2 = lay.table if lay.around else bar
+	var across: Rect2 = lay.table if lay.around else bar   # its card again on 2026-12-29: "As wide as table (Recommended)"
 	return Rect2(across.position.x, bar.position.y, across.size.x, bar.size.y)
 
 
@@ -1124,10 +1154,7 @@ func _top_bar(ui: Control) -> void:
 	final_box.add_child(final_row)
 	_final_banner()
 	_put(ui, final_box, _final_rect())   # always in the tree (hidden when not the final round): nothing built is left over
-	help_btn = _outline_button("menu", "Menu", _on_menu)
-	help_btn.add_theme_font_size_override("font_size", fpx(13))
-	help_btn.add_theme_font_override("font", cinzel_bold)
-	Kit.button(help_btn, "pill_pewter", 44.0 * pt_k)
+	help_btn = _menu_button()
 	_put_menu(ui, lay.menu)
 
 
@@ -1192,7 +1219,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 		var rule := _SeatRule.new()
 		rule.col = Color(Kit.MUTED, 0.75 * 0.35)
 		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_put(col, rule, Rect2(Vector2(pr.position.x + 8.0, c.plate.end.y + PANEL_GAP / 2.0 - 0.25) - o, Vector2(pr.size.x - 16.0, 0.5)))
+		_put(col, rule, Rect2(Vector2(pr.position.x + 8.0, (c.plate.end.y + c.dice.position.y) / 2.0 - 0.25) - o, Vector2(pr.size.x - 16.0, 0.5)))
 	var plate := _plate_v2(i)
 	_put(col, plate, Rect2(c.plate.position - o, c.plate.size))
 	# the rival dice, in one row (Stage 11g). The active seat's are on the table.
@@ -1261,13 +1288,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 		push_error("seat %d: its row of dice is %.1f px in a %.1f px tray" % [i, row_px, c.dice.size.x * pt_k])
 	# the strip: Spark, a preview, a reason, a result or the seat's status; never on the art
 	var strip := _strip(i, info, focus)
-	var grow: float = float(strip.get_meta("grow_pt", 0.0))   # 0.38.0e item 7: a tag widened to keep its words on one line
-	var sr: Rect2 = c.strip
-	if lay.around and strip.has_meta("turn_words"):
-		# #108 (Ben's card "Right under its plate (Recommended)"): with the table in the middle, who plays is where a
-		# person's "Your turn" is; in the strip it was halfway to the player below
-		sr = Rect2(sr.position.x, c.panel_active.end.y + RIBBON_GAP, sr.size.x, RIBBON_H)
-	_put(col, strip, Rect2(sr.position - o - Vector2(grow, 0), sr.size + Vector2(2.0 * grow, 0)))
+	_stand(col, "row%d" % i, strip, func(): return _strip_rect(i, strip))
 	if strip.has_meta("ribbon"):
 		var rw: String = str(strip.get_meta("ribbon"))
 		var rr := _ribbon_rect(i, rw)

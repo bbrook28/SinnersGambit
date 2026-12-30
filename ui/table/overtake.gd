@@ -65,8 +65,16 @@ func _look_change() -> void:
 	var w := _over_next()
 	if w < 0:
 		super._look_change()
-	else:
+		return
+	# the page makes room for the title first, so the picture of its last frame is of the page it lies on
+	var gen := page_gen
+	_make_room("laugh")
+	if not slid:
 		_over_start(w)
+		return
+	_drive(page, SLIDE_S, func(_t): pass).tween_callback(func():
+		if gen == page_gen and _over_next() == w:
+			_over_start(w))
 
 
 func _over_start(w: int) -> void:
@@ -118,7 +126,8 @@ func _over_start(w: int) -> void:
 	update.call(0.0)
 	_drive(dying, OVER_END - OVER_FROM, update).tween_callback(func():
 		if gen == page_gen:
-			_dying_end())
+			_dying_end()
+			_make_room(""))
 
 
 ## The moment as it stands at t on its clock.

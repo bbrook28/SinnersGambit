@@ -225,8 +225,8 @@ func test_folded_camera_and_tags() -> void:
 	b.size = h.size - Vector2(0, 100.0 * h.pt_k)
 	check("a big button that is not the whole page is listed", corner_problems("duo_folded").size() == 1)
 	b.free()
-	# the Menu is at the left margin on the folded Duo only (Ben's card "Build it (Recommended)", 2026-12-22, after "Can we
-	# move it to the left side of the screen?"); everywhere else it ends at the page's right margin
+	# the Menu stands beside the big button in the match, on every device (Ben's card "Beside Roll (Recommended)",
+	# 2026-12-29, in place of the folded Duo's own corner of 2026-12-22)
 	var moved := []
 	var off := []
 	for d in TableScreen.DEVICES:
@@ -238,12 +238,11 @@ func test_folded_camera_and_tags() -> void:
 			if absf(mid.get_center().x - h.lay.table.size.x / 2.0) > 0.01:
 				off.append([d, n])
 			var m: Rect2 = h.help_btn.get_global_rect()
-			var left_in: float = (m.position.x - h.global_position.x) / h.pt_k
-			var right_in: float = (h.global_position.x + h.size.x - m.end.x) / h.pt_k
-			if absf(right_in - 16.0) > 0.01:
-				moved.append("%s %.1f" % [d, left_in])
+			var big := Rect2(h.global_position + h.lay.bottom.position * h.pt_k, h.lay.bottom.size * h.pt_k)
+			if absf(big.position.x - m.end.x - h.MENU_GAP * h.pt_k) > 0.5 or absf(big.get_center().y - m.get_center().y) > 0.5 or not h.get_global_rect().encloses(m):
+				moved.append("%s, %d players: the Menu %s, the big button %s" % [d, n, str(m), str(big)])
 	check("THIS TURN is centered on the table at every size (off: %s)" % str(off), off.is_empty())
-	check("the Menu leaves the right margin only on the folded Duo, for 16 from the left (%s)" % str(moved), moved == ["duo_folded 16.0", "duo_folded 16.0", "duo_folded 16.0"])
+	check("the Menu is left of the big button, level with it, on every device (%s)" % str(moved), moved.is_empty())
 	TableScreen.fake_device = ""
 
 
@@ -272,9 +271,9 @@ func _under_menu() -> Array:
 	return out
 
 
-## Ben's cards, 2026-12-22 (folded Duo, Menu on the left): a Sin's rules title on the Menu's line, centered, never under it
-## ("Yes, same line (Recommended)"), for all seven Sins and the longest names; the round's plate "Centered (Recommended)",
-## and the final round's banner too.
+## The folded Duo, whose Menu is at the foot of the match (Ben's card "Beside Roll (Recommended)", 2026-12-29): a Sin's rules
+## title centered and nothing of the card under the Menu, for all seven Sins and the longest names; the round's plate
+## centered, and the red bar "gets its full width, also under the folded Duo's camera" (the same card's text).
 func test_folded_menu_left() -> void:
 	var was_names: Array = fit_names
 	var bad := []
@@ -290,21 +289,21 @@ func test_folded_menu_left() -> void:
 				var t: Rect2 = _words_rect(h.sin_title)
 				var m: Rect2 = h.help_btn.get_global_rect()
 				var box: Rect2 = h.sin_title.get_global_rect()
-				var off_line: float = absf(box.get_center().y - m.get_center().y) / h.pt_k
 				var off_mid: float = absf(box.get_center().x - h.get_global_rect().get_center().x) / h.pt_k
-				if t.position.x < m.end.x + 4.0 * h.pt_k or off_line > 0.5 or off_mid > 0.5 or not _under_menu().is_empty() or h.sin_sheet_fit.scrolls:
-					bad.append("%s: title from %.1f, Menu to %.1f, %.1f off its line, %.1f off center%s" % [h.sin_title.text, t.position.x / h.pt_k, m.end.x / h.pt_k, off_line, off_mid, ", scrolls" if h.sin_sheet_fit.scrolls else ""])
+				var close: Rect2 = h.close_btn.get_global_rect()
+				if not h.get_global_rect().encloses(t) or off_mid > 0.5 or close.intersects(m) or not _under_menu().is_empty() or h.sin_sheet_fit.scrolls:
+					bad.append("%s: title %s, %.1f off center, Close %s, the Menu %s%s" % [h.sin_title.text, str(t), off_mid, str(close), str(m), ", scrolls" if h.sin_sheet_fit.scrolls else ""])
 				h._on_close()
-	check("a Sin's rules: the title on the Menu's line, centered, clear of it, nothing scrolls (%s)" % str(bad), bad.is_empty())
+	check("a Sin's rules: the title centered and whole, Close and the words clear of the Menu, nothing scrolls (%s)" % str(bad), bad.is_empty())
 	fit_names = was_names
 	await table_at("duo_folded", 0, [6, 5, 4])
 	var mid: float = h.get_global_rect().get_center().x
 	var pr: Rect2 = h.round_plaque.get_global_rect()
 	check("the round's plate is centered (%.2f off) and clear of the Menu" % ((pr.get_center().x - mid) / h.pt_k),
-		h.round_plaque.is_visible_in_tree() and absf(pr.get_center().x - mid) < 0.5 and pr.position.x > h.help_btn.get_global_rect().end.x)
+		h.round_plaque.is_visible_in_tree() and absf(pr.get_center().x - mid) < 0.5 and not pr.intersects(h.help_btn.get_global_rect()))
 	var fr: Rect2 = h.final_box.get_global_rect()
-	check("the final round's banner is centered (%.2f off), 8 or more from the Menu, clear of the camera's area" % ((fr.get_center().x - mid) / h.pt_k),
-		absf(fr.get_center().x - mid) < 0.5 and fr.position.x >= h.help_btn.get_global_rect().end.x + 7.99 * h.pt_k and fr.end.x <= h.get_global_rect().end.x - h.corner_r + 0.5)
+	check("the red bar is centered (%.2f off), the page's full width (%.1f of %.1f), clear of the Menu" % [(fr.get_center().x - mid) / h.pt_k, fr.size.x / h.pt_k, h.lay.w - 32.0],
+		absf(fr.get_center().x - mid) < 0.5 and absf(fr.size.x - (h.lay.w - 32.0) * h.pt_k) < 1.0 and not fr.intersects(h.help_btn.get_global_rect()))
 	TableScreen.fake_device = ""
 
 

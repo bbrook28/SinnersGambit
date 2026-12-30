@@ -279,7 +279,8 @@ func test_stage7f() -> void:
 
 func test_stage8a() -> void:
 	# 1: the gaps, from the frames, on every size and player count. Since Stage 12g the score bar (12 from the felt's inner
-	# edge, left, top and right; 4 on a tight table, its pad) and under it the band, at least _room_mid_need, then the
+	# edge, left and right; 4 on a tight table, its pad), then the
+	# (2026-12-29: over the bar, between it and the dice, and under them the room is the same; a card's band is there only with the card)
 	# dice row, since #116 as wide as the bar (12) and 30 from the felt's bottom (DICE_FOOT_PT; until then 32 all round). The drawn pixels are measured by
 	# tests/stage11d2b_room_test.gd; this checks the frames on the four sizes
 	for dev in ["iphone", "iphone17", "iphone_max"]:
@@ -296,8 +297,8 @@ func test_stage8a() -> void:
 				continue
 			var rim: float = h.RIM_PT
 			var g := [bar.position.x - rim, bar.position.y - rim, tw - rim - bar.end.x, f.t_dice.position.y - bar.end.y, f.t_dice.position.x - rim, tw - rim - f.t_dice.end.x, th - rim - f.t_dice.end.y]
-			check("12g frames: %s at %d players: the score bar %.1f, %.1f, %.1f from the felt’s left, top and right (12), the band %.1f (at least %.1f), the dice row %.1f and %.1f from the sides (12) and %.1f from the bottom (30)" % [dev, n, g[0], g[1], g[2], g[3], h._room_mid_need(), g[4], g[5], g[6]],
-				absf(g[0] - 12.0) < 0.01 and absf(g[1] - 12.0) < 0.01 and absf(g[2] - 12.0) < 0.01 and g[3] >= h._room_mid_need() - 0.01 and g[4] >= 11.99 and g[5] >= 11.99 and g[6] >= 29.99)
+			check("12g frames: %s at %d players: the score bar %.1f and %.1f from the felt’s left and right (12), the dice row %.1f and %.1f from the sides (12), and %.1f over the bar, %.1f under it and %.1f under the dice: the same, 8 at least" % [dev, n, g[0], g[2], g[4], g[5], g[1], g[3], g[6]],
+				absf(g[0] - 12.0) < 0.01 and absf(g[2] - 12.0) < 0.01 and g[4] >= 11.99 and g[5] >= 11.99 and absf(g[1] - g[3]) < 0.05 and absf(g[3] - g[6]) < 0.05 and g[1] >= 8.0)
 	# five dice in one row inside the figures: 49 on the iPhone at 4 players (Stage 11d2b; 55 in 11d2), the SE's tight table 56
 	# (55 until Stage 11g, when its table took the 27 the one row of rival dice frees; 58 until Stage 12g's score bar),
 	# 48 since 0.38.0c row 18 (the hint 8 taller: the SE's 4-player windows are already at their column's width, so its
@@ -592,8 +593,10 @@ func test_stage8_motion() -> void:
 		fed.clear()
 		tap("roll")
 		await _game_wait(2.0 / 60.0)
-		var home: Vector2 = h.table_node.position
-		var seats_at: Vector2 = h.panels[1].tile.position
+		# across the screen: down it the page glides to make room for PURGATORY once the dice are down (2026-12-29), and the
+		# shake goes on round the table's new place
+		var home: float = h.table_node.position.x
+		var seats_at: float = h.panels[1].tile.position.x
 		var hit_at: float = maxf(0.3, h.reveal_at) + 3.0 * h.ANIM_PURG_STEP + 0.4
 		# Stage 8b: the largest offset over every frame of the shake's window, not one sample (a single timer moment of a
 		# 22 Hz shake can land near a zero crossing: it read 0.5 px once in 8i)
@@ -601,12 +604,12 @@ func test_stage8_motion() -> void:
 		var seat_still: bool = true
 		for step in int(ceil((hit_at + h.SHAKE_S + 0.1) * 60.0)):
 			await _game_step(1.0 / 60.0)   # the game's own clock (Stage 10a), not the machine's
-			moved = maxf(moved, h.table_node.position.distance_to(home))
-			seat_still = seat_still and h.panels[1].tile.position == seats_at
+			moved = maxf(moved, absf(h.table_node.position.x - home))
+			seat_still = seat_still and h.panels[1].tile.position.x == seats_at
 		_game_release()
 		await _game_wait(0.3)
 		check("8 motion, %s: Purgatory’s hit %s (%.1f px off), the seats still, the table home after; the hit felt (%s)" % [tag, "does not shake the table" if reduce else "shakes the table", moved, str(fed.filter(func(x): return x[0] == "bust"))],
-			(moved == 0.0 if reduce else moved > 0.5 * h.SHAKE_PT * h.pt_k) and seat_still and h.table_node.position == home and fed.has(["bust", h.BUST_BUZZ_MS]))
+			(moved == 0.0 if reduce else moved > 0.5 * h.SHAKE_PT * h.pt_k) and seat_still and h.table_node.position.distance_to(h.lay.table.position * h.pt_k) < 0.01 and fed.has(["bust", h.BUST_BUZZ_MS]))
 	h.animate = false
 	h.reduce_motion = false
 
@@ -1006,9 +1009,11 @@ func test_stage8i() -> void:
 		var row: Control = h.panels[target].roll
 		var dice: Array = row.get_children().filter(func(c): return c.has_meta("face"))
 		var last: Rect2 = dice[-1].get_global_rect()
+		var row_y: float = h.lay.cols[target].dice.position.y
 		tap("strike")
 		tap("target%d" % target)
 		tap("choose_die")
+		last.position.y += (h.lay.cols[target].dice.position.y - row_y) * h.pt_k   # the page has made room, or closed up (2026-12-29)
 		await _game_wait(2.0 / 60.0)
 		var burns: Array = h.embers_now().filter(func(c): return c.get_meta("ember", "") == "burn")
 		var at: Rect2 = _ember_global(burns[0]) if burns.size() == 1 else Rect2()
@@ -1060,17 +1065,19 @@ func test_stage8b() -> void:
 	var turn_label: Label = _bar_label("THIS TURN")
 	# his rect: on the floor MASTER_GAP_PT above the dice, his rect's top at the score bar's top or, where
 	# MASTER_W of the felt is reached first (the iPhone: 255 of 278 wide, 158 of 213 tall), lower; centered on the felt
-	var r: Rect2 = h._master_rect()
-	var gap: float = h.MASTER_GAP_PT
-	var bar: Rect2 = h.lay.t_bar
+	# since 2026-12-29 the page makes room for him then: he stands as far over the dice as they are from the felt's edge
+	var room: Dictionary = h._page_with("watch")
+	var r: Rect2 = h._master_rect(true, room)
+	var gap: float = room.table.size.y - h.RIM_PT - room.t_dice.end.y
+	var bar: Rect2 = room.t_bar
 	# #116: his width is a share of the felt less ROOM_PT each side (it was the dice row's, now wider): he keeps his size
 	var his_most: float = (h.lay.table.size.x - 2.0 * (h.RIM_PT + h.ROOM_PT + 2.0 / h.pt_k)) * h.MASTER_W
 	# #119: that is where he watches the escape roll; on the fall he is drawn over the whole screen
 	var full: Rect2 = m.get_meta("full")
 	var drawn: Rect2 = Rect2(m.position, m.size)
-	check("8b his rect (%s pt): standing %.1f pt above the dice’s row, his top at or under the bar’s top (%.1f, bar %.1f), centered on the felt (%.2f), at most MASTER_W of it (%.0f of %.0f), on the fall drawn over the whole screen (%s)" % [str(r), h.lay.t_dice.position.y - r.end.y, r.position.y, bar.position.y, r.get_center().x - h.lay.t_dice.get_center().x, r.size.x, h.lay.t_dice.size.x, str(drawn)],
-		absf(h.lay.t_dice.position.y - r.end.y - gap) < 0.01 and r.position.y >= bar.position.y - 0.01
-		and (absf(r.position.y - bar.position.y) < 0.01 or absf(r.size.x - his_most) < 0.01) and absf(r.get_center().x - h.lay.t_dice.get_center().x) < 0.01
+	check("8b his rect (%s pt): standing %.1f pt above the dice’s row, his top at or under the bar’s top (%.1f, bar %.1f), centered on the felt (%.2f), at most MASTER_W of it (%.0f of %.0f), on the fall drawn over the whole screen (%s)" % [str(r), room.t_dice.position.y - r.end.y, r.position.y, bar.position.y, r.get_center().x - h.lay.t_dice.get_center().x, r.size.x, h.lay.t_dice.size.x, str(drawn)],
+		absf(room.t_dice.position.y - r.end.y - gap) < 0.05 and r.position.y >= bar.position.y - 0.01
+		and (absf(r.position.y - bar.position.y) < 0.01 or absf(r.size.x - his_most) < 0.01 or absf(r.size.y - float(room.master_h[0])) < 0.01) and absf(r.get_center().x - h.lay.t_dice.get_center().x) < 0.01
 		and r.size.x <= his_most + 0.01 and drawn.position.distance_to(full.position) < 0.5 and drawn.size.is_equal_approx(full.size))
 	var held: Control = h.own_win.get_meta("held") if h.own_win.has_meta("held") else null
 	var smp := await _sample_master(m, h.reveal_at + 3 * h.ANIM_PURG_STEP + 0.4 + h.MASTER_RISE_S + 0.3 + h.MASTER_LAUGH_S + h.MASTER_HOLD_S + h.MASTER_SINK_S + 0.4)

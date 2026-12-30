@@ -653,11 +653,13 @@ func test_stage10d2_cards() -> void:
 		var score: Control = _meta_node(h.table_node, "score")
 		var total: Control = h.total_box
 		var top: float = fc.get_global_rect().position.y if fc != null else -1.0
-		# Stage 12g: the card starts 4 under the score bar, which stays in view (the number and the total in it)
+		# Stage 12g: the card starts under the score bar, which stays in view (the number and the total in it): as far under it
+		# as the bar is from the felt's edge, 4 at least (Ben's cards "Share the space (Recommended)" and "Even within each box (Recommended)", 2026-12-29)
 		var bar_foot: float = h.score_bar.get_global_rect().end.y
 		var ok_total: bool = total != null and total.is_visible_in_tree() and h.score_bar.is_visible_in_tree()
-		check("10d2 target on %s at %d players: the card starts 4 under the score bar (%.1f; the bar’s foot %.1f), the number and the total in view above it" % [dev_n[0], n, top / h.pt_k, bar_foot / h.pt_k],
-			fc != null and absf(top - (bar_foot + h.BAND_DICE_GAP * h.pt_k)) < 1.0 and score != null and score.get_global_rect().end.y <= top + 0.5 and ok_total)
+		var over: float = h.score_bar.get_global_rect().position.y - tbl.position.y - h.RIM_PT * h.pt_k
+		check("10d2 target on %s at %d players: the card starts a gap under the score bar (%.1f; the bar’s foot %.1f), the number and the total in view above it" % [dev_n[0], n, top / h.pt_k, bar_foot / h.pt_k],
+			fc != null and absf(top - bar_foot - over) < 1.5 and top - bar_foot >= h.BAND_DICE_GAP * h.pt_k - 1.0 and score != null and score.get_global_rect().end.y <= top + 0.5 and ok_total)
 		var rows_in := true
 		for r in h.target_rows:
 			rows_in = rows_in and fc.get_global_rect().grow(0.5).encloses(r.node.get_global_rect())

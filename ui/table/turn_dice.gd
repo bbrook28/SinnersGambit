@@ -1430,7 +1430,7 @@ func _feast_tag(d: Control) -> void:
 	pc.add_child(lab)
 	pc.set_meta("feast_words", words)
 	d.add_child(pc)
-	var tag_h: float = lab.get_minimum_size().y + 2.0 * px(TAG_PAD_Y)
+	var tag_h: float = _feast_tag_h()
 	var half: float = maxf(d.custom_minimum_size.x, cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0 * px(3) + px(4)) / 2.0
 	pc.anchor_left = 0.5
 	pc.anchor_right = 0.5
@@ -1438,8 +1438,18 @@ func _feast_tag(d: Control) -> void:
 	pc.anchor_bottom = 1.0
 	pc.offset_left = -half
 	pc.offset_right = half
-	pc.offset_top = px(4) + px(3)   # clear of the bone frame 4 points outside the die
+	pc.offset_top = px(FEAST_TAG_GAP)   # clear of the bone frame 4 points outside the die
 	pc.offset_bottom = pc.offset_top + tag_h
+
+
+
+## The Feast tag's height, pixels.
+func _feast_tag_h() -> float:
+	var lab := _cinzel_label("GONE", 13.0 if pt_on else 11.0, Kit.ink("button"), true)
+	var h: float = lab.get_minimum_size().y + 2.0 * px(TAG_PAD_Y)
+	lab.free()
+	return h
+
 
 func _die_tag(rim: Color) -> PanelContainer:
 	var pc := PanelContainer.new()
@@ -1451,6 +1461,12 @@ func _die_tag(rim: Color) -> PanelContainer:
 	pc.clip_contents = true
 	pc.set_meta("die_tag", true)
 	return pc
+
+
+## A loan tag's height with these words, pixels: their ink, TAG_ROOM_PT and the rim above and below.
+func _loan_tag_h(words: String) -> float:
+	var ink: Vector2 = _ink_v(words, cinzel_bold, fpx(13.0))
+	return ceilf(ink.x + ink.y - 2.0 + 2.0 * (Kit.SLIM_TAG * RIM_TEX_PX + TAG_ROOM_PT) * pt_k) + px(1)   # less the glyph pictures' clear pixel, top and bottom (#125)
 
 
 ## 0.38.0e item 3 (Ben's card "'P2' tag, full-size face (Recommended)", and "A: below the ring (Recommended)",
@@ -1479,10 +1495,9 @@ func _loan_tag(d: Control, l: Dictionary) -> void:
 	pc.add_child(lab)
 	d.add_child(pc)
 	var rim_pt: float = Kit.SLIM_TAG * RIM_TEX_PX   # the tag's drawn rim, points (as TAG_RIM_PT for a strip's)
-	var ink: Vector2 = _ink_v(words, cinzel_bold, fs)
 	var edge: float = (rim_pt + TAG_ROOM_PT) * pt_k
 	var w: float = ceilf(cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0 * edge) + px(1)
-	var h: float = ceilf(ink.x + ink.y - 2.0 + 2.0 * edge) + px(1)   # less the glyph pictures' clear pixel, top and bottom (#125)
+	var h: float = _loan_tag_h(words)
 	pc.anchor_left = 0.5
 	pc.anchor_right = 0.5
 	pc.anchor_top = 1.0
