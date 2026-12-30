@@ -25,7 +25,9 @@ jobs:
     # The limit is there to stop a hung run, not to time a normal one.
     # 120 (was 90; Ben's card, session #93, "Raise it to 120 min (Recommended)"): the job of run 51247314715 took 63 min (tests 47;
     # 10 more were spent waiting for a machine) and the tests have grown about 1.4 times since: about 82 min, an estimate.
-    timeout-minutes: 120
+    # 180 (was 120; Ben's card, session #154, "Start (Recommended)": "180 minutes for the GitHub job"): the job of run
+    # 51640026020 took 93 min (tests 69), and the tests have grown since.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
 

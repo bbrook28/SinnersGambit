@@ -1,26 +1,25 @@
-0.42.0, iPhone and iPad, upright or sideways
+0.43.0, iPhone and iPad, upright or sideways
 
-Screens:
-- Sideways: Turn the phone or iPad at any time. In a match the table is on the left and the buttons are on the right, under a panel with the current player’s two abilities.
-- iPad: The game now fills the iPad screen, upright and sideways, and the page between turns says PASS THE IPAD TO.
-- Edges: Buttons and text stay clear of the top and bottom of the screen.
+Opening:
+- Logo: The game opens on black, then shows the Polite Giant logo, then the main menu. Once you have watched the logo to the end, a tap skips it on later launches.
+- Please check: Is the black screen before the logo short enough?
 
-Main menu:
-- Windows: The seven Sins are whole figures now, and the Master is sharper.
-- PLAY: The dice the Master throws fly past you, and the screen goes dark behind them.
+Match screen:
+- Spacing: The gaps between the rows are equal now, and so are the gaps between the lines in a box. Please look at it upright and sideways.
+- Slide: When a row appears or goes away, the rest of the screen slides to its new place. The big button at the bottom never moves.
+- Menu: The Menu button is at the bottom, to the left of the Roll button.
+- iPad: Everything in a match is larger when the iPad is held sideways.
+- Look: The table is plum and black stone now. It has red curtains and roses. The main menu, the Sin pick, and the rules pages match it.
+- Dice: The dice are bigger. Each player has a color, which shows around their portrait during their turn.
 
-Between pages:
-- Page changes: The old page dims to dark and the new one lights up, in about 0.4 seconds. Turns into and out of a CPU’s turn keep their short fade.
-- Menus: Most menus and cards fade out when you close them.
-- Please check: Does the game hitch for a moment when a page changes or a menu closes? This has only been measured on a PC.
+Danse Macabre (the old final round):
+- Start: It begins when a player who is not in Purgatory reaches 700 points. Everyone gets at least two turns in it, and Strike, Superiority, Bite, and Aura are free.
+- Purgatory: A roll that sends you to Purgatory also costs you a die for good or 50 points. You choose which.
+- 1000 points: The Master laughs, and then the room rots away. The leader wears a crown of roses until another player takes the lead.
 
-Dice and points:
-- Rolls: Dice are thrown onto the table and land one after another. A rerolled die is thrown in too, but a swapped die changes in place.
-- Points: Each number flies from its die into THIS TURN.
-- Light: Glows, smoke, and embers are softer, with no hard rings.
-
-Big moments:
-- Awakening: The Sin’s window lights up large before its card comes up. A tap skips it.
-- Purgatory: The Master’s rise and laugh are slower, he takes a full second to fade, and he stands in front of the score board. When you get free, your points land before FREE appears.
-- Final round: When someone reaches 1000, the Master rises and laughs, and then FINAL ROUND appears in front of him.
-- Win page: The winner’s window glows for 2 seconds before the scores come in. You can tap Rematch right away.
+Other changes:
+- Purgatory: The Master fills the whole screen.
+- Wrath: His window is newly drawn, and he moves like the other Sins.
+- Last place: From round 3, the Master gives the player in last place a free die every other round.
+- Computer players: They say why they make a move, and they sometimes lend a die to Strike.
+- Practice: The last lesson is about Danse Macabre. Does the practice still take about 4 minutes?
