@@ -498,6 +498,24 @@ static func final_leader(s) -> int:
 	return best
 
 
+## Who leads in Danse Macabre: every seat out of Purgatory on the highest score, whatever it is, in seat order (two or more
+## on a tie); [] before it starts and with everyone in Purgatory. The room's look, its roses, and the crown go by this; who
+## would win the match: final_leader.
+static func danse_leaders(s) -> Array:
+	var out := []
+	if not s.danse:
+		return out
+	for i in s.seats.size():
+		var q = s.seats[i]
+		if q.purgatory:
+			continue
+		if not out.is_empty() and q.points > s.seats[out[0]].points:
+			out = []
+		if out.is_empty() or q.points == s.seats[out[0]].points:
+			out.append(i)
+	return out
+
+
 ## Danse Macabre starts, if it has not, once a player out of Purgatory is on cfg.danse_at or more. Asked after every roll and
 ## ability, and before a roll and the end of a turn.
 static func danse_check(s) -> void:

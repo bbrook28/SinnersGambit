@@ -1,4 +1,4 @@
-## Crossing 1000, once the Master has laughed and left: DANSE MACABRE stands large over the living room and flies into the
+## Danse Macabre starts, at 700: once the Master has laughed and left: DANSE MACABRE stands large over the living room and flies into the
 ## top bar, then the room dies. Ben, 2026-12-29: "It should animate exactly like the trial clip, just with the player name
 ## and score showing when it says Danse macabre" (the clip: 2026-12-26, "Laugh, then decay (Recommended)"), then: "I think
 ## the Danse macabre title should come first and then the decay", the decay "After it lands (Recommended)".
@@ -10,7 +10,7 @@
 ##   picture rots away from the board's roses outward, in the trial's own pattern (assets/art/look/rot_map.png,
 ##   tools/rot_map.py), with a dark edge, falling petals and rising dust. The leader's window does not rot, and goes on
 ##   moving; its roses come in as the rot passes it. The message bar's old words go out and its new ones come in.
-## The rot alone plays for each other player who is handed the phone, after DANSE MACABRE has opened their last turn
+## The rot alone plays for each other player who is handed the phone, on their first turn in it, once its card has gone
 ## (_open_dies; Ben's card "Their card, then decay (Recommended)", 2026-12-29).
 ## Reduce Motion: the words fade in and out where they stand, then the living picture fades; no rot, petals, dust or flight.
 ## A tap ends it, as every moment. A redraw of the page ends it too (_dying_end): the finished look, never half of it.
@@ -46,7 +46,6 @@ var dying_line: Label              # the leader's name and score
 
 ## The Master has gone (_cross_start): the name, then the rot.
 func _cross_dies(w: int, pts: int) -> void:
-	room_dead_turn = s.turn_count
 	cross_hold = false   # the red bar may come; the look waits for the moment's end or the rot (_look_can)
 	_change_end()
 	if animate and not skipping and final_box != null and is_instance_valid(final_box):
@@ -55,11 +54,19 @@ func _cross_dies(w: int, pts: int) -> void:
 		_rot_start(w, pts)
 
 
-## DANSE MACABRE has opened a last turn: the room dies if this page still shows it alive (final_look.gd, _room_lives).
+## A person's first turn in it has opened: the room dies if this page still shows it alive (final_look.gd, _room_lives).
 func _open_dies() -> void:
 	if dying == null and look_wanted()[0] and not look_on:
 		_change_end()
-		_rot_start(Rules.final_leader(s), -1)
+		var lead: Array = Rules.danse_leaders(s)
+		_rot_start(lead[-1] if not lead.is_empty() else -1, -1)
+
+
+## The start of Danse Macabre has played to its end. If it came before the roll, this turn's card follows (_awaken_on).
+func _cross_over() -> void:
+	cross_run = false
+	if _awaken_on():
+		_refresh()
 
 
 func _dying_root() -> void:
@@ -150,7 +157,7 @@ func _name_pose(t: float, moves: bool, shade: _Rot) -> void:
 
 
 ## The name is in the bar: the look and the message bar's words change now, and the room dies over them. pts: the crossing's
-## points; -1 where a turn opens, whose message bar keeps its words.
+## points; -1 where a turn opens, whose message bar keeps its words. w: the leader, -1 with everyone in Purgatory.
 func _rot_start(w: int, pts: int) -> void:
 	var plays: bool = animate and not skipping
 	var pic: bool = plays and _take_picture()
@@ -161,12 +168,14 @@ func _rot_start(w: int, pts: int) -> void:
 	if final_box == null or not is_instance_valid(final_box):
 		_drop_picture()
 		_make_room("")
+		_cross_over()
 		return
 	_final_banner()
 	var living: Texture2D = change_pic.texture if pic else null
 	_drop_picture()
 	if not plays:
 		_make_room("")
+		_cross_over()
 		return
 	var moves: bool = not reduce_motion
 	_dying_root()
@@ -175,9 +184,13 @@ func _rot_start(w: int, pts: int) -> void:
 	var hearts := _rose_hearts()
 	var rot := _Rot.new()
 	rot.setup(living, room_pt, hearts, _far(room_pt, hearts), moves)
-	var win: Rect2 = Rect2(lay.cols[w].window.position + off, lay.cols[w].window.size)
-	var plate: Control = panels[w].plate
-	rot.leader(win, Rect2(plate.global_position / pt_k, plate.size / pt_k), w == s.turn)
+	var win := Rect2(-1000.0, -1000.0, 1.0, 1.0)   # nobody leads: no window is kept, off the screen
+	var plate_at := win
+	if w >= 0:
+		var plate: Control = panels[w].plate
+		win = Rect2(lay.cols[w].window.position + off, lay.cols[w].window.size)
+		plate_at = Rect2(plate.global_position / pt_k, plate.size / pt_k)
+	rot.leader(win, plate_at, w == s.turn)
 	if pts >= 0:   # words that stay need no fade
 		rot.words(Rect2(title.global_position / pt_k, title.size / pt_k).grow_individual(-12.0, -6.0, -12.0, -6.0))
 	var fill: Control = table_node.get_node("surface_art")
@@ -207,7 +220,8 @@ func _rot_start(w: int, pts: int) -> void:
 	_drive(dying, (ROT_END if moves else STILL_FADE_S) - from, update).tween_callback(func():
 		if gen == page_gen:
 			_dying_end()
-			_make_room(""))   # the Master's and the name's room (_cross_start): not under the rot, whose picture must match
+			_make_room("")
+			_cross_over())   # the Master's and the name's room (_cross_start): not under the rot, whose picture must match
 
 
 ## It has played, was skipped, or the page is drawn again: the finished look, and nothing left over it.

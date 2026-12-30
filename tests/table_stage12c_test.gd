@@ -162,6 +162,7 @@ func test_stage12c_skip() -> void:
 	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 500
 	h.s.seats[1].points = 1040
+	last_round()
 	h.animate = true
 	h._refresh()
 	tap("ready")
@@ -277,6 +278,7 @@ func test_stage12c_lengths() -> void:
 	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 500
 	h.s.seats[1].points = 1040
+	last_round()
 	h.animate = true
 	h._refresh()
 	tap("ready")

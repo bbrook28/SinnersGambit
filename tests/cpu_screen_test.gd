@@ -766,7 +766,7 @@ func test_save_old_version() -> void:
 	MatchSave.write_at(SAVE_AT, d)
 	var s_then = h.s
 	check("13d save, version 3: the file is ignored (can continue: %s, continue_match: %s), the match on the table unchanged (%s); MatchSave.SAVE_VERSION %d" % [str(h.can_continue()), str(h.continue_match()), str(h.s == s_then), MatchSave.SAVE_VERSION],
-		not h.can_continue() and not h.continue_match() and h.s == s_then and MatchSave.SAVE_VERSION == 6)
+		not h.can_continue() and not h.continue_match() and h.s == s_then and MatchSave.SAVE_VERSION == 7)
 	MatchSave.clear()
 	MatchSave.path = was
 

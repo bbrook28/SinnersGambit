@@ -224,6 +224,8 @@ func _far(a: Dictionary, b: Dictionary) -> float:
 func test_landing() -> void:
 	for dev in MOTION:
 		await table_at(dev, 0, [1, 2, 3], ["gluttony", "lust", "envy", "pride"])   # no Wrath: no Spark button at the start
+		in_danse()
+		h._refresh()
 		await frames(2)
 		var start := _drawn()
 		h.animate = true

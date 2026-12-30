@@ -47,12 +47,30 @@ func _init() -> void:
 	var tests := ["test_start", "test_stays_on", "test_purgatory_does_not_start", "test_attacks_free", "test_two_turns_each",
 		"test_final_round", "test_starting_roll_owes_nothing", "test_pay_die", "test_pay_points", "test_only_one_way",
 		"test_neither_way", "test_borrowed_die", "test_escape_costs_nothing", "test_before_it_a_fall_is_free",
-		"test_points_gone_after_the_fall", "test_cpu_price", "test_cpu_turns_left", "test_cpu_matches", "test_plain"]
+		"test_points_gone_after_the_fall", "test_leaders", "test_cpu_price", "test_cpu_turns_left", "test_cpu_matches", "test_plain"]
 	for t in tests:
 		if call(t) != true:
 			check("%s ran to its end" % t, false)
 	print("ALL PASSED" if _fails == 0 else "%d FAILED" % _fails)
 	quit(1 if _fails > 0 else 0)
+
+
+## Who leads in Danse Macabre: the dead room, its roses, and the crown go by this (Ben's card "Same player as the roses
+## (Recommended)"); 1000 has no part in it.
+func test_leaders() -> bool:
+	for c in [["before it starts", false, [900, 800, 0, 0], [], []],
+			["the highest score, under 1000", true, [720, 800, 0, 0], [], [1]],
+			["over 1000", true, [720, 800, 1040, 0], [], [2]],
+			["a tie", true, [800, 720, 800, 0], [], [0, 2]],
+			["the highest score in Purgatory", true, [720, 800, 0, 0], [1], [0]],
+			["everyone under 700 again", true, [600, 500, 0, 0], [], [0]],
+			["everyone in Purgatory", true, [720, 800, 0, 0], [0, 1, 2, 3], []]]:
+		var s = game([], c[2])
+		s.danse = c[1]
+		for i in c[3]:
+			s.seats[i].purgatory = true
+		check("leading, %s: %s" % [c[0], str(Rules.danse_leaders(s))], Rules.danse_leaders(s) == c[4])
+	return true
 
 
 func test_start() -> bool:

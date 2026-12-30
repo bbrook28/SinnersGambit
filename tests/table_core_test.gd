@@ -954,8 +954,8 @@ func test_log() -> void:
 	tap("pass")
 	tap("ready")
 	tap("roll")
-	check("reaching 1000 logs the final round after the roll (%s)" % " | ".join(h.log.lines().slice(-2)), h.log.lines().slice(-2) == [
-		"R1 Player 2 (Pride): rolled 6, 1, 1, scored 60 [+60, total 1000]", "R1 Player 2 (Pride): DANSE MACABRE: on 1000, the score to beat [+0, total 1000]"])
+	check("reaching 1000 logs the score to beat after the roll (%s)" % " | ".join(h.log.lines().slice(-2)), h.log.lines().slice(-2) == [
+		"R1 Player 2 (Pride): rolled 6, 1, 1, scored 60 [+60, total 1000]", "R1 Player 2 (Pride): the score to beat is 1000 [+0, total 1000]"])
 	tap("pass")
 	turns(2)
 	check("the win is logged at the end of the round (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 2 (Pride): wins at the end of round 1 with 1000 points [+0, total 1000]")

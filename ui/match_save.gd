@@ -24,13 +24,13 @@ const Rules = preload("res://game/rules.gd")
 const MatchLog = preload("res://ui/match_log.gd")
 const Version = preload("res://ui/version.gd")
 
-const SAVE_VERSION := 6   # 6 since #148: State.danse, danse_turns and toll (Danse Macabre from 700); 5 since #122: State.given and given_to (the last-place die); 4 since Stage 13d: Seat.cpu and State.cpu_hits in every file, CPU matches saved; 3 since Stage 11d1: Seat.tier2 and Seat.tithed gone, State.gone added (2 since Stage 10b4: Seat.tithed)
+const SAVE_VERSION := 7   # 7 since #158: the screen's danse_seen and room_seen (Danse Macabre's moments at 700); 6 since #148: State.danse, danse_turns and toll (Danse Macabre from 700); 5 since #122: State.given and given_to (the last-place die); 4 since Stage 13d: Seat.cpu and State.cpu_hits in every file, CPU matches saved; 3 since Stage 11d1: Seat.tier2 and Seat.tithed gone, State.gone added (2 since Stage 10b4: Seat.tithed)
 static var path := "user://match_save.json"   # the tests point it elsewhere
 
 ## The table screen's variables that belong to the match, saved as they are (types checked against the screen's own).
 const SCREEN := ["seats", "player_names", "picked", "fresh", "view", "note", "event", "last_r", "act", "shares",
 	"roll_before", "roll_after", "roll_purg", "turn_steps", "swap_refused", "arrivals", "returned", "final_seen", "news",
-	"flash", "flash_line"]
+	"flash", "flash_line", "danse_seen", "room_seen"]
 const VIEWS := ["handover", "turn"]   # Stage 11d1: the ability and handback pages went with Entangling Allure
 const PHASES := [Rules.FATE, Rules.SWAP, Rules.GAMBIT, Rules.END]   # not OVER: a finished match is never saved
 
@@ -138,6 +138,8 @@ static func _check(d: Dictionary, t):
 		return "view %s" % sc.view
 	if sc.shares.size() != n or sc.news.size() != n:
 		return "shares or news are not one a seat"
+	if sc.room_seen.any(func(i): return not i is int or i < 0 or i >= n):
+		return "the room died for seats %s" % str(sc.room_seen)
 	var flash := {}
 	for k in sc.flash:
 		if not str(k).is_valid_int() or int(k) < 0 or int(k) >= n:

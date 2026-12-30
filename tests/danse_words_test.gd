@@ -191,6 +191,7 @@ func test_cross_bar() -> void:
 			if saw and h.dying == null and not h.moment_busy():
 				break
 		check("the red bar stays through the moment%s (%s)" % [", reduced" if still else "", str(bad.slice(0, 5))], saw and bad.is_empty())
+		check("... the short one: no Master, the room dead already", h.cross_node == null or not is_instance_valid(h.cross_node))
 		check("... and ends whole: ‘%s’" % h.final_shown, h.final_shown == "DANSE MACABRE · YOU LEAD" and h.final_label.modulate.a == 1.0 and h.final_beat.modulate.a == 1.0 and h.final_beat.visible)
 		_game_release()
 	TableScreen.fake_device = ""

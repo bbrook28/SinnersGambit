@@ -134,7 +134,7 @@ func _moment_runs() -> bool:
 func _awaken_on() -> bool:
 	if view != "turn" or s == null or s.phase != Rules.FATE:
 		return false
-	if _awaken_kind() == "":
+	if _awaken_kind() == "" or cross_run:   # Danse Macabre started before this roll: its moment first, then the card (_cross_over)
 		return false
 	return awaken_seen != s.turn_count or (awaken_state != "done" and awaken_state != "leaving")
 
@@ -187,6 +187,8 @@ func _awaken_room() -> float:
 func _awaken_start() -> void:
 	var again: bool = awaken_seen == s.turn_count and awaken_state != ""
 	awaken_seen = s.turn_count
+	if _awaken_kind() == "danse":
+		final_open_seen = s.turn_count   # with somebody on 1000 too, the card alone opens the turn
 	_moment()
 	# Stage 12f: the catcher skips the sequence to the card; on the card only its Continue ends it (a tap elsewhere does
 	# nothing), and the Menu stays live through it (_AwakenCatch's hole)
@@ -381,8 +383,11 @@ func _on_awaken_catch() -> void:
 func _moments_cut() -> void:
 	if awaken_state == "leaving":
 		awaken_state = "done"
-	if cross_hold and cross_due.is_empty():
+	if cross_due.is_empty():
 		cross_hold = false
+		cross_run = false
+	if reach_due.is_empty():
+		reach_hold = false
 
 
 func _on_awaken_tap() -> void:
@@ -637,7 +642,7 @@ func hit_length() -> float:
 	return maxf(HIT_STRIP_AT + 0.15, HIT_FLOAT_AT + HIT_FLOAT_S * 0.95 / 0.9)
 
 
-# ---- 3. Crossing 1000: the final round starts
+# ---- 3. Danse Macabre starts (700); its name in the code is still "cross", from when it played at 1000
 
 ## The players who still get a turn in this round after the turn player's (the round ends with the last seat's turn).
 func _turns_left() -> Array:
@@ -725,10 +730,12 @@ func hint_fits(words: String) -> bool:
 
 ## When the count has landed (or, on an escape roll, when the escape has played: Ben's card "FREE, then FINAL (Rec.)"):
 ## the Master rises on the felt with gold eyes, laughs in full view and leaves; then DANSE MACABRE comes and the room dies (_cross_dies,
-## ui/table/dying_room.gd; Ben's card "Laugh, then decay (Recommended)", 2026-12-26). cross_hold keeps the final round's bar
+## ui/table/dying_room.gd; Ben's card "Laugh, then decay (Recommended)", 2026-12-26). cross_hold keeps the red bar
 ## and look back until he has gone. Each time starts from the end of the one before, so a change to his rise or fade keeps
 ## the order. Reduce Motion: no laugh, so no wait for it.
 func _cross_start(w: int, pts: int, at: float) -> void:
+	if not room_seen.has(s.turn):
+		room_seen.append(s.turn)
 	_moment()
 	var moves: bool = not reduce_motion
 	var gen := page_gen
@@ -768,20 +775,26 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 			_cross_dies(w, pts))
 
 
-## The message bar after a crossing: that everyone plays on, who still plays, or that the round ends.
+## The message bar after a crossing. At 700: what Danse Macabre changes, as its card says it. From 1000: that everyone plays
+## on, who still plays, or that the round ends.
 func _cross_words(pts: int) -> void:
 	var h := MORE_TURNS % pts   # whole rounds are still to come (Rules.danse_rounds_left): nobody's last turn yet
-	if Rules.final_round(s):
+	if Rules.final_leader(s) < 0:
+		h = " ".join(_danse_lines().slice(0, -1))   # all but how the match is won
+	elif Rules.final_round(s):
 		h = cross_hint(pts, hint_fits) if not _turns_left().is_empty() else ROUND_ENDS
 	if h == "" or title == null or not is_instance_valid(title) or not act.is_empty():
 		return
 	# a FREE ATTACKS head from this draw goes (its why is replaced)
 	_free_head_off()
-	if not Rules.final_round(s) and not hint_fits(h):
+	if Rules.final_leader(s) < 0:
+		var two := h.replace(". ", ".\n")
+		h = two if hint_lines(two) <= 2 else h.replace("\u00a0", " ")   # a narrow bar: wherever the words fill its two lines
+	elif not Rules.final_round(s) and not hint_fits(h):
 		h = h.replace(". ", ".\n")   # the folded Duo sideways: two lines, broken after the first sentence, as the Purgatory line (_hint_two_lines)
 	title.text = h
-	if title.get_line_count() > h.count("\n") + 1:
-		push_error("the hint: ‘%s’ wraps after crossing 1000" % h)
+	if title.get_line_count() > maxi(h.count("\n") + 1, 2 if Rules.final_leader(s) < 0 else 1):
+		push_error("the hint: ‘%s’ takes %d lines after a crossing" % [h, title.get_line_count()])
 	_even_hint()
 
 
@@ -815,7 +828,8 @@ func _final_open_on() -> bool:
 ## dies after it (_open_dies, ui/table/dying_room.gd).
 func _final_open_start() -> void:
 	final_open_seen = s.turn_count
-	room_dead_turn = s.turn_count
+	if not room_seen.has(s.turn):
+		room_seen.append(s.turn)
 	_moment()
 	var moves: bool = not reduce_motion
 	var gen := page_gen
@@ -863,6 +877,17 @@ func _final_open_start() -> void:
 	update.call(0.0)
 	# CROSS_GONE_S more: the score bar stands whole for a frame or more, so the picture that rots has it
 	_drive(moment_layer, FINAL_OPEN_S + CROSS_GONE_S, update).tween_callback(func():
+		if gen == page_gen:
+			_open_dies())
+
+
+## A person's first turn in Danse Macabre, its card gone: the room dies in front of them (Ben's cards "Their card, then decay
+## (Recommended)" and "Build and commit (Recommended)"), once the page has stood for a frame or more, so the picture that
+## rots has the board on it.
+func _room_open_start() -> void:
+	room_seen.append(s.turn)
+	var gen := page_gen
+	_drive(moment_layer, CROSS_GONE_S, func(_t): pass).tween_callback(func():
 		if gen == page_gen:
 			_open_dies())
 

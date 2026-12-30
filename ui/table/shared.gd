@@ -137,8 +137,14 @@ func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	hit_reveal = {}
 	cross_due = {}
 	cross_hold = false
+	cross_run = false
+	danse_seen = false
+	reach_due = {}
+	reach_hold = false
 	final_open_seen = -1
-	room_dead_turn = -1
+	room_seen = []
+	look_pts = []
+	look_hits = {}
 	log = MatchLog.new()
 	picked = was_picked or (chosen.size() == seats and card)
 	_log_header(picked)

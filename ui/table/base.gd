@@ -365,12 +365,12 @@ const HOWTO := [
 @export var HIT_COUNT_AT := 0.3       # ... the plate counts down in red from this time (was 0)
 @export var HIT_COUNT_S := 0.45       # ... over this long (was 0.6)
 @export var HIT_STRIP_AT := 0.75      # ... and the strip's words come in at this time (was 0.95)
-@export var CROSS_MASTER_AT := 0.1    # crossing 1000, from the count's landing: the Master rises with gold eyes (was 0.35)
+@export var CROSS_MASTER_AT := 0.1    # Danse Macabre starting (700), from the count's landing: the Master rises with gold eyes (was 0.35)
 ## ... then in order, each from the end of the one before (_cross_start): his rise (MASTER_RISE_S), his laugh in full view,
 ## and he goes (MASTER_SINK_S); then DANSE MACABRE comes and the room dies (ui/table/dying_room.gd: NAME_*, ROT_*).
 @export var CROSS_LAUGH_S := 0.75     # his laugh, once he is fully up (Ben's card "B, 0.75 seconds"; 0.5 until 2026-12-23, behind the words)
 @export var CROSS_GONE_S := 0.05      # the page stands this long without him before the name, and without the name before its picture is taken (dying_room.gd)
-@export var CROSS_EYE_COL := Color(1.0, 214.0 / 255.0, 120.0 / 255.0)   # the Master's eyes as the final round starts (the mock's gold)
+@export var CROSS_EYE_COL := Color(1.0, 214.0 / 255.0, 120.0 / 255.0)   # the Master's eyes as Danse Macabre starts (the mock's gold)
 @export var FINAL_LINE_AT := 0.15     # DANSE MACABRE opening a turn: the title in with its punch at 0, its line a beat later (was with the title)
 @export var FINAL_OUT_AT := 1.6       # ... held to this (1.0, and gone at 1.3, until Ben's card "About 2 seconds (Recommended)", 2026-12-29)
 @export var FINAL_GONE_AT := 1.85     # ... out by this; only then the score bar, whose place they take, comes back
@@ -628,12 +628,16 @@ var awaken_closed := false      # ... its card has gone: the redraw after it dro
 var awaken_card: Control        # ... its card (the tests read its words)
 var hit_due := {}               # Stage 11d3: seat -> its loss from the ability just shown (_show_result), for the hit
 var hit_reveal := {}            # ... the same, kept until a roll still landing has landed (_reveal_now counts them)
-var cross_due := {}             # Stage 11d3: {w, pts, turn} when the final round has just started (_final_round)
-var cross_hold := false         # ... the top bar's FINAL ROUND waits for the crossing moment
+var cross_due := {}             # Stage 11d3: {w, pts, turn} when Danse Macabre has just started, at 700 (_final_round)
+var cross_hold := false         # ... the red bar and the dead room wait for its moment
+var cross_run := false          # ... which has not ended yet, the dying room included: the turn's card waits for it (_awaken_on)
+var danse_seen := false         # ... and has been queued: it plays once a match (saved)
+var reach_due := {}             # {w, pts, turn} when a player has just reached 1000 and nobody else is on it (_final_round)
+var reach_hold := false         # ... the red bar alone waits for its short moment (ui/table/overtake.gd)
 var cross_node: Control         # ... the Master on the felt for it
 var escape_end := -1.0          # Stage 11d3: on this page, seconds from its build until the escape has played (-1: none)
 var final_open_seen := -1       # Stage 11d3: the turn whose FINAL ROUND opening has played
-var room_dead_turn := -1        # the turn the room has died on, or is about to: it dies once a turn (ui/table/final_look.gd, _room_lives)
+var room_seen: Array = []       # the seats the room has died in front of, or is about to: once a person (saved; ui/table/final_look.gd, _room_lives)
 var free_head := false          # Stage 11d3: an attack went free on this draw: FREE ATTACKS over the hint
 var free_key := ""              # ... which
 var title: Label             # the page's heading: the hint line on the turn screen, the title of a page
@@ -878,6 +882,8 @@ const LEADER_LIGHT := Color(0.79, 0.83, 0.92)      # the soft light behind the l
 @export var LOOK_FADE_S := 0.5     # one look giving way to the other (Ben's card "Plain fade (Recommended)", 2026-12-28: "about half a second")
 var look_on := false               # the look on the screen: is it the final round's ...
 var look_lead: Array = []          # ... and the seats drawn as leading (two or more on a tie)
+var look_pts: Array = []           # ... every seat's points when it was last what the match asks for (ui/table/overtake.gd)
+var look_hits := {}                # ... and what other players' abilities have taken or given since: seat -> points
 var look_page := []                # ... and the page it was last chosen for (ui/table/final_look.gd)
 var look_lights: Control           # the leaders' light, under the windows
 var look_roses: Control            # ... and their roses, over the board and the top bar

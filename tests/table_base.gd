@@ -1035,6 +1035,14 @@ func last_round(on := true) -> void:
 	h.s.danse_turns.fill(int(h.s.cfg.danse_turns))
 
 
+## Danse Macabre has been on for a while: its moment has played and everyone has seen the room die. As a match has it whenever
+## somebody holds 700 or more; without it the next roll starts it, over whatever that roll does.
+func in_danse() -> void:
+	last_round()
+	h.danse_seen = true
+	h.room_seen = range(h.s.seats.size())
+
+
 ## A finger's tap at the middle of a button's place on screen (a press and a release through the viewport), wherever
 ## the button now is: what is under the finger gets it, as on a phone.
 func finger(at: Vector2) -> void:

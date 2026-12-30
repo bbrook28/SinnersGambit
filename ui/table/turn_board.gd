@@ -96,6 +96,7 @@ func _window_look(i: int, b: Button) -> void:
 			push_error("the gray window %s did not load" % purgatory_path(s.seats[i].sin))
 		g.set_anchors_preset(Control.PRESET_FULL_RECT)
 		g.self_modulate = art.modulate
+		g.visible = not b.get_meta("art_under", false)   # the Purgatory window fully up over it is the same picture: never two stacked
 		b.add_child(g)
 		b.move_child(g, art.get_index() + 1)
 		b.set_meta("gray", g)
@@ -948,6 +949,8 @@ func _page_turn() -> void:
 		_awaken_start()
 	elif _final_open_on():
 		_final_open_start()
+	elif _room_lives() and view == "turn" and not cross_run:
+		_room_open_start()
 
 
 ## The turn start (Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c; the storyboard is
@@ -998,7 +1001,7 @@ func _final_banner() -> void:
 	var words := ""
 	if holding or waits:
 		words = final_shown
-	elif cross_hold:
+	elif cross_hold or reach_hold:
 		words = final_shown   # what it said before the crossing: BEAT n, or the whole bar, comes when the moment ends (dying_room.gd)
 	else:
 		var fl := Rules.final_leader(s)

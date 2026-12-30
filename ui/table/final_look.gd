@@ -1,11 +1,11 @@
-## The final round's look, Danse Macabre: the room dead while somebody holds 1000 or more (Ben, 2026-12-26: "an ashen version
+## Danse Macabre's look, from 700 on: the room dead to the match's end (Ben, 2026-12-26: "an ashen version
 ## that's more "dead" for the final round"). The leader keeps their color, with roses on their window and a light behind it;
 ## every other portrait is gray, and chained while its player is in Purgatory.
 ## This file says when the look shows. The look on the screen is a stored value (look_on, look_lead) that every page build
 ## reads; it is never saved, since it follows from the match. It is chosen:
 ## - for a new page as it is built (a turn, a pass, a resumed or a new match), and at once when nothing may move;
 ## - on a page already up, once nothing is playing on it: the roll and its count have landed, a hit has counted down, the
-##   Master has gone. (The crossing of 1000 has its own way in: ui/table/dying_room.gd; so has the last turn of a player
+##   Master has gone. (The start at 700 has its own way in: ui/table/dying_room.gd; so has the first turn in it of a player
 ##   who is handed the phone: _room_lives.) Then the page is repainted where it stands, with nothing rebuilt or
 ##   played again, under the last frame fading out (Ben's card "Plain fade (Recommended)", 2026-12-28).
 ## Drawing it: _wall_look, _felt_look and _window_look (turn_board.gd), Kit.Piece.worn (the painted pieces), and the layers below.
@@ -14,26 +14,25 @@
 extends "res://ui/table/page_change.gd"
 
 
-## The look the match asks for now: [is it the final round's, who leads]. Not on the win page (still Ben's to decide), under
-## the main menu or on setup, nor while the crossing of 1000 plays.
+## The look the match asks for now: [is it Danse Macabre's, who leads: nobody with everyone in Purgatory]. Not on the win page (still Ben's to decide), under
+## the main menu or on setup, nor while the Master laughs at its start.
 func look_wanted() -> Array:
 	if s == null or s.phase == Rules.OVER or cross_hold or not view in ["turn", "handover"]:
 		return [false, []]
 	if (main_menu != null and main_menu.visible) or (howto != null and howto.visible):
 		return [false, []]
-	var w := Rules.final_leader(s)
-	if w < 0 or _room_lives():
+	if not s.danse or _room_lives():
 		return [false, []]
-	var tied := Rules.final_draw(s)
-	return [true, tied if not tied.is_empty() else [w]]
+	return [true, Rules.danse_leaders(s)]
 
 
-## The last turn of a player who is handed the phone opens in the everyday room, and so does the pass page before it; the
-## room dies in front of them once DANSE MACABRE has opened the turn (_open_dies). Ben, 2026-12-29: "Other players should see
+## The first turn in Danse Macabre of a player who is handed the phone opens in the everyday room, and so does the pass page
+## before it; the room dies in front of them once its card has gone (_room_open_start), or DANSE MACABRE has opened the turn
+## (_final_open_start). Once a person. Ben, 2026-12-29: "Other players should see
 ## the decay too"; his cards "Their card, then decay (Recommended)" and "Each person handed the phone (Recommended)": not a
 ## computer player's turn, nor the only person's at the table, who saw the crossing. The practice hands no phone over.
 func _room_lives() -> bool:
-	return animate and practice == null and s.phase == Rules.FATE and room_dead_turn != s.turn_count \
+	return animate and practice == null and s.danse and s.phase == Rules.FATE and not room_seen.has(s.turn) \
 		and not s.seats[s.turn].cpu and lone_human() != s.turn
 
 
@@ -57,12 +56,37 @@ func _look_set(want: Array) -> void:
 	look_on = want[0]
 	look_lead = want[1]
 	Kit.Piece.ashen = look_on
+	_look_note()
+
+
+## The points this look stands for: a new leader has passed the old one if they are ahead of these (overtake.gd).
+func _look_note() -> void:
+	look_pts = s.seats.map(func(p): return p.points) if s != null else []
+	look_hits = {}
+
+
+## The crown goes with the roses in Danse Macabre (Ben's card "Same player as the roses (Recommended)"): on the look's own
+## leader while the dead room is up, so it waits as they do; else on who they will come to.
+func _leader(shown := false) -> int:
+	if not shown or not s.danse or cross_hold:
+		return super._leader(shown)
+	if look_on:
+		return look_lead[0] if look_lead.size() == 1 else -1
+	if holding:
+		return super._leader(shown)   # the plates still show the points before the roll
+	var lead: Array = Rules.danse_leaders(s)
+	return lead[0] if lead.size() == 1 else -1
 
 
 func _build_view() -> void:
 	var now := [s, view, s.turn_count, s.phase == Rules.OVER, main_menu != null and main_menu.visible, howto != null and howto.visible]
 	if not animate or now != look_page:
 		_look_set(look_wanted())
+	elif not _look_waits():
+		_look_note()
+	else:
+		for i in hit_due:   # before _effects plays them
+			look_hits[i] = int(look_hits.get(i, 0)) + int(hit_due[i])
 	look_page = now
 	Kit.Piece.ashen = look_on
 	super._build_view()
@@ -85,8 +109,8 @@ func _look_change() -> void:
 		moment_tweens.append(change_tw)
 
 
-## Repaints what is on the screen, the cards over the page too.
-func _look_paint() -> void:
+## Repaints what is on the screen, the cards over the page too. crowns: the plates whose crown comes or goes with it.
+func _look_paint(crowns := true) -> void:
 	pt_on = true
 	for n in find_children("*", "Control", true, false):
 		if n is _BoardLight:
@@ -97,6 +121,8 @@ func _look_paint() -> void:
 		_felt_look(fill, table_node.get_children().filter(func(c): return c.has_meta("felt_frame"))[0])
 		for i in s.seats.size():
 			_window_look(i, panels[i].window)
+			if crowns and panels[i].plate.get_meta("leader") != (_leader(true) == i):
+				_plate_again(i)
 		_look_leaders()
 	pt_on = false
 	_table_live_sync()

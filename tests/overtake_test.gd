@@ -117,6 +117,8 @@ func test_ways() -> void:
 			["the leader hit under the second", [1080, 1040, 910, 640], [1000, 1040, 910, 640], 1, 1],
 			["two tied leaders passed at once", [1040, 970, 1040, 640], [1040, 1080, 1040, 640], 1, 2]]:
 		await _passed(c[1], c[2])
+		if c[2][0] < c[1][0]:
+			h.hit_due = {0: c[2][0] - c[1][0]}   # another player's ability took it
 		var shown: String = h.final_beat.text
 		h._refresh()   # as after an ability: the page is drawn again before the moment
 		check("%s: the bar and the look wait (%s)" % [c[0], h.final_beat.text], h.final_beat.text == shown and not h.look_lead.has(c[3]) and not _crowned().has(c[3]))
@@ -126,11 +128,11 @@ func test_ways() -> void:
 		_game_release()
 
 
-## A tie, a tie broken, nobody left over 1000, one player home alone: no title, the plain fade.
+## A tie, a tie broken, a leader who has paid for something and is behind: no title, the plain fade.
 func test_not_passed() -> void:
 	for c in [["a tie", [1040, 970, 910, 640], [1040, 1040, 910, 640], [0, 1]],
 			["a tie broken by one of the two", [1040, 1040, 910, 640], [1040, 1100, 910, 640], [1]],
-			["the leader under 1000, nobody else over it", [1040, 970, 910, 640], [960, 970, 910, 640], []]]:
+			["the leader behind after paying", [1010, 970, 910, 640], [960, 970, 910, 640], [1]]]:
 		await _passed(c[1], c[2])
 		h._refresh()
 		var played := false
@@ -139,7 +141,7 @@ func test_not_passed() -> void:
 			played = played or h.over_lead >= 0 or h.dying != null
 		_is(c[0], c[3])
 		check("... with no title, and nothing waits", not played and not h.moment_busy())
-		check("... the crown and the bar follow (%s, ‘%s’)" % [_crowned(), h.final_shown], _crowned() == ([] if c[3] == [0, 1] else [1]) and h.final_box.visible and h.final_beat.visible == not c[3].is_empty())   # nobody over 1000: DANSE MACABRE alone (from 700, Ben, 2026-12-29)
+		check("... the crown and the bar follow (%s, ‘%s’)" % [_crowned(), h.final_shown], _crowned() == ([] if c[3] == [0, 1] else [1]) and h.final_box.visible and h.final_beat.visible == not c[0].contains("paying"))   # nobody over 1000: DANSE MACABRE alone (from 700, Ben, 2026-12-29)
 		_game_release()
 
 

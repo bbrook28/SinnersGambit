@@ -13,6 +13,7 @@ func _initialize() -> void:
 ## Player `seat` is about to be handed the phone for their last turn: the pass page, with motion.
 func _handed(seat := 1, pts := [1040, 830, 610, 640], more := Callable(), dev := "iphone", still := false) -> void:
 	await _at(pts, seat, more, dev)
+	h.room_seen = []   # the page above was theirs already
 	h.view = "handover"
 	h.animate = true
 	h.reduce_motion = still
@@ -91,6 +92,7 @@ func test_handed_who() -> void:
 		await _at([1040, 830, 610, 640], 1, func():
 			for i in c[1]:
 				h.s.seats[i].cpu = true)
+		h.room_seen = []
 		h.animate = true
 		h.frame_from = func(): return Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
 		h._refresh()

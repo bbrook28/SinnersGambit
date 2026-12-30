@@ -28,16 +28,16 @@ func _at(pts: Array, seat := 0, more := Callable(), dev := "iphone") -> void:
 ## Motion on, on the page as it is, the turn already open for a while; a small picture stands in for the last frame.
 func _moving() -> void:
 	h.animate = true
-	h.room_dead_turn = h.s.turn_count
+	h.room_seen = range(h.s.seats.size())
 	h._refresh()
 	h.frame_from = func(): return Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
 	await _game_step(3.0)
 
 
 ## What is wrong with the page for these leaders ([]: the everyday look), read off what is drawn.
-func _off(leads: Array) -> Array:
+## on: the dead room, which stands without a leader too, with everyone in Purgatory.
+func _off(leads: Array, on := not leads.is_empty()) -> Array:
 	var bad := []
-	var on := not leads.is_empty()
 	if h.look_on != on or h.look_lead != leads or Kit.Piece.ashen != on:
 		bad.append("stored %s %s, pieces %s" % [h.look_on, h.look_lead, Kit.Piece.ashen])
 	for c in h.find_children("background", "ColorRect", true, false):
@@ -132,8 +132,10 @@ func test_contrast() -> void:
 # ---- each state, as it stands
 
 func test_states() -> void:
+	await _at([630, 690, 610, 640], 0, func(): last_round(false))
+	_is("before Danse Macabre", [])
 	await _at([630, 830, 610, 640])
-	_is("nobody at 1000", [])
+	_is("nobody at 1000: the highest score leads", [1])
 	await _at([1040, 830, 610, 640])
 	_is("Player 1 leads on their own turn", [0])
 	await _at([630, 1040, 610, 640])
@@ -147,7 +149,7 @@ func test_states() -> void:
 	await _at([630, 1040, 610, 640], 0, func(): h.s.seats[0].purgatory = true)
 	_is("the turn player in Purgatory", [1])
 	await _at([630, 1040, 610, 640], 0, func(): h.s.seats[1].purgatory = true)
-	_is("the only one over 1000 is in Purgatory", [])
+	_is("the only one over 1000 is in Purgatory: the next highest leads", [3])
 
 
 func test_devices() -> void:
@@ -177,7 +179,8 @@ func test_roses_clear() -> void:
 		for n in [2, 3, 4]:
 			await table_at(dev, 0, [6, 5, 4], SEATS.slice(0, n), func():
 				for i in n:
-					h.s.seats[i].points = 1040 if i == 1 else 630)
+					h.s.seats[i].points = 1040 if i == 1 else 630
+				last_round())
 			await frames(2)
 			var r: Control = h.look_roses.get_child(0)
 			var d: Rect2 = r.get_global_transform() * r.drawn()
@@ -236,7 +239,7 @@ func test_roll_lands() -> void:
 	_game_release()
 
 
-## The only one over 1000 is hit under it: the everyday look is back once the hit has played.
+## The only one over 1000 is hit under it and still leads: the room stays dead (Ben's card "Stays on to the end").
 func test_leader_falls() -> void:
 	await _at([630, 1040, 610, 640])
 	await _moving()
@@ -246,7 +249,8 @@ func test_leader_falls() -> void:
 	h._refresh()
 	_is("as the hit starts", [1])
 	await _game_step(6.0)
-	_is("after it", [])
+	_is("after it", [1])
+	check("the red bar: ‘%s’" % h.final_shown, h.final_shown == "DANSE MACABRE")
 	_game_release()
 
 
@@ -273,7 +277,7 @@ func _crosses(w := 0, pts := 1040, dev := "iphone", still := false) -> void:
 	var all := [630, 830, 610, 640]
 	all[w] = pts
 	await _at(all, w, Callable(), dev)
-	h.s.danse = false   # from under 700 past 1000 at once: the round's sign is still up (else the red bar is: danse_words_test)
+	h.room_seen = range(4)
 	h.animate = true
 	h.reduce_motion = still
 	h.frame_from = func(): return Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
@@ -491,7 +495,7 @@ func test_new_match() -> void:
 func test_names() -> void:
 	await _at([630, 1040, 610, 640])
 	check("the bar: %s" % h.final_shown, h.final_shown == "DANSE MACABRE · BEAT 1040")
-	check("the log: %s" % str(h.log.entries.map(func(e): return e.text)), h.log.entries.any(func(e): return e.text == "DANSE MACABRE: on 1040, the score to beat"))
+	check("the log: %s" % str(h.log.entries.map(func(e): return e.text)), h.log.entries.any(func(e): return e.text == "DANSE MACABRE: on 1040") and h.log.entries.any(func(e): return e.text == "the score to beat is 1040"))
 	check("a sentence: %s" % h.free_line("strike"), h.free_line("strike").begins_with("A player reached 700: "))
 	for dev in TableScreen.DEVICES:
 		await _at([630, 1040, 610, 640], 0, Callable(), dev)

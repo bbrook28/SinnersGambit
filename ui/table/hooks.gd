@@ -469,6 +469,24 @@ func _cross_dies(w: int, pts: int) -> void:
 	assert(false, "ui/table/hooks.gd: _cross_dies() is a placeholder; ui/table/dying_room.gd must override it (called from moment_play)")
 
 
+func _room_lives() -> bool:
+	push_error("ui/table/hooks.gd: _room_lives() is a placeholder; ui/table/final_look.gd must override it (called from moment_play)")
+	assert(false, "ui/table/hooks.gd: _room_lives() is a placeholder; ui/table/final_look.gd must override it (called from moment_play)")
+	return false
+
+
+func _over_next() -> int:
+	push_error("ui/table/hooks.gd: _over_next() is a placeholder; ui/table/overtake.gd must override it (called from turn_dice)")
+	assert(false, "ui/table/hooks.gd: _over_next() is a placeholder; ui/table/overtake.gd must override it (called from turn_dice)")
+	return -1
+
+
+@warning_ignore("unused_parameter")
+func _reach_start(w: int, pts: int, at: float) -> void:
+	push_error("ui/table/hooks.gd: _reach_start() is a placeholder; ui/table/overtake.gd must override it (called from turn_dice)")
+	assert(false, "ui/table/hooks.gd: _reach_start() is a placeholder; ui/table/overtake.gd must override it (called from turn_dice)")
+
+
 func _open_dies() -> void:
 	push_error("ui/table/hooks.gd: _open_dies() is a placeholder; ui/table/dying_room.gd must override it (called from moment_play)")
 	assert(false, "ui/table/hooks.gd: _open_dies() is a placeholder; ui/table/dying_room.gd must override it (called from moment_play)")

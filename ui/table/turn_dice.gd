@@ -7,22 +7,37 @@ extends "res://ui/table/cpu_practice.gd"
 
 # ---- the final round, points and dice
 
-## FINAL ROUND: the match log gets a line when it starts and each time the score to beat changes (the banner is drawn
-## with the turn screen).
+## Danse Macabre has started (700), or a player has reached 1000 with nobody else on it: its moment is due (_effects plays it on
+## the turn page; the red bar waits for it). Both in one roll: only the first (Ben's card "Build and commit (Recommended)",
+## 2026-12-30). A player who leaves Purgatory with 1000 already has not reached it again. The match log gets a line for each,
+## and each time the score to beat changes.
 func _final_round() -> void:
+	var starts: bool = s.danse and not danse_seen and s.phase != Rules.OVER
+	if starts:
+		danse_seen = true
+		var l: Array = Rules.danse_leaders(s)
+		if not l.is_empty():
+			var c: int = s.turn if l.has(s.turn) else l[-1]
+			cross_due = {"w": c, "pts": s.seats[c].points, "turn": s.turn_count}
+			cross_hold = animate
+			cross_run = animate
+			log.add(s.round_number, who(c), FINAL_NAME + ": on %d" % s.seats[c].points, 0, s.seats[c].points)
 	var w := Rules.final_leader(s)
 	if w < 0 or s.phase == Rules.OVER:
 		if w < 0:
 			final_seen = ""
+			reach_due = {}
+			reach_hold = false
 		return
 	var pts: int = s.seats[w].points
 	var key := "%d:%d:%d" % [s.round_number, w, pts]
 	if key != final_seen:
 		if final_seen == "":
-			# Stage 11d3: the final round starts: crossing 1000 plays on the turn page (_effects); the top bar's plank waits
-			cross_due = {"w": w, "pts": pts, "turn": s.turn_count}
-			cross_hold = animate
-		log.add(s.round_number, who(w), (FINAL_NAME + ": on %d, the score to beat" if final_seen == "" else "the score to beat is now %d") % pts, 0, pts)
+			var was: int = seen_points[w] if seen_points.size() > w else pts   # as the page last showed them
+			if not starts and was < int(s.cfg.win):
+				reach_due = {"w": w, "pts": pts, "turn": s.turn_count}
+				reach_hold = animate
+		log.add(s.round_number, who(w), ("the score to beat is %d" if final_seen == "" else "the score to beat is now %d") % pts, 0, pts)
 		final_seen = key
 
 
@@ -1522,7 +1537,13 @@ func _effects() -> void:
 	var cross := cross_due
 	cross_due = {}
 	if not cross.is_empty() and not (animate and view == "turn" and page != null and int(cross.turn) == s.turn_count):
-		cross_hold = false   # no moment to play it: the top bar shows FINAL ROUND at once
+		cross_hold = false   # no moment to play it: the top bar shows DANSE MACABRE at once
+		cross_run = false
+		if final_box != null and is_instance_valid(final_box):
+			_final_banner()
+	if not reach_due.is_empty() and not (animate and view == "turn" and page != null and int(reach_due.turn) == s.turn_count):
+		reach_due = {}
+		reach_hold = false
 		if final_box != null and is_instance_valid(final_box):
 			_final_banner()
 	var supply_changed: bool = seen_supply >= 0 and s.supply != seen_supply
@@ -1561,7 +1582,7 @@ func _effects() -> void:
 				seen_escape = s.turn_count
 				_moment()
 				_master_free(master_rise)
-	# Stage 11d3: the hit on each seat that lost points, and crossing 1000 (after the count, or after the escape)
+	# Stage 11d3: the hit on each seat that lost points, and Danse Macabre starting or 1000 reached (after the count, or after the escape)
 	# Stage 11d3c: when the change comes with a roll still landing (a Spark of Rage out of turn rerolls the turn player's
 	# die), the hit waits for it: the plates are drawn again then (_reveal_now) and count it as a hit (hit_reveal)
 	var hit_wait: float = rev_now_at if holding and reveal_at > 0.0 else 0.0
@@ -1571,13 +1592,17 @@ func _effects() -> void:
 		# 0.38.0d: as the pop from that seat starts (part 3: its time on the hit's own clock, which a CPU's turn may run
 		# at another speed than the pops')
 		_hit_start(i, int(hits[i]), maxf(hit_wait, pop_delay(i) / pop_hit_ratio(i)))
-	if not cross.is_empty() and int(cross.turn) == s.turn_count:
-		var at: float = SCORE_COUNT
-		if escape_end >= 0.0:
-			at = escape_end
-		elif reveal_at > 0.0:
-			at = rev_count_at
+	var at: float = SCORE_COUNT
+	if escape_end >= 0.0:
+		at = escape_end
+	elif reveal_at > 0.0:
+		at = rev_count_at
+	if not cross.is_empty():
 		_cross_start(int(cross.w), int(cross.pts), at)
+	elif not reach_due.is_empty() and _over_next() != int(reach_due.w):   # else taking the lead says it (overtake.gd)
+		var r := reach_due
+		reach_due = {}
+		_reach_start(int(r.w), int(r.pts), at)
 
 
 ## The rect of a place a die moves from or to.

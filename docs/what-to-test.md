@@ -15,7 +15,9 @@ Match screen:
 Danse Macabre (the old final round):
 - Start: It begins when a player who is not in Purgatory reaches 700 points. Everyone gets at least two turns in it, and Strike, Superiority, Bite, and Aura are free.
 - Purgatory: A roll that sends you to Purgatory also costs you a die for good or 50 points. You choose which.
-- 1000 points: The Master laughs, and then the room rots away. The leader wears a crown of roses until another player takes the lead.
+- 700 points: The Master laughs, and then the room rots away. Everyone else sees the room rot on their first turn after that.
+- 1000 points: A short title names the first player to get there.
+- Leader: The player in front wears a crown of roses until someone else takes the lead.
 
 Other changes:
 - Purgatory: The Master fills the whole screen.

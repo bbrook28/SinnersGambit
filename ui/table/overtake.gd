@@ -1,12 +1,16 @@
-## A later player passes the leader in the final round: the old leader's portrait dies and their roses fall, the new
+## A player passes the leader in Danse Macabre, from 700 on: the old leader's portrait dies and their roses fall, the new
 ## leader's portrait comes back to color and gets the roses and the crown, a title names them, then the red bar changes.
 ## Ben's cards: "A player passes the leader: the old leader's portrait dies, the new leader's comes back to color and gets
 ## the rose, with a title naming them." (2026-12-26); the trial clip "Right as it is (Recommended)" (2026-12-27); "Build
 ## overtaking (Recommended)" (2026-12-29).
 ## It plays where the look would change with a plain fade (_look_change), once the count or the hit has ended, when one
-## player leads alone who was not shown leading. A tie made or broken by one of its two, or nobody left over 1000, keeps the
-## plain fade; so does a leader who falls on their own turn, whom the Master holds until the next page.
-## Until it plays, the crown and the red bar go on showing the old leader (_leader, _bar_waits).
+## player leads alone who was not shown leading and has passed the old leader on points (_over_passed). A tie made or broken
+## by one of its two keeps the plain fade; so do a leader sent to Purgatory, one who is out again and leads again, and one
+## who drops behind by paying for something (Ben's card "Plain fade (Recommended)", 2026-12-30).
+## Until it plays, the crown and the red bar go on showing the old leader (final_look.gd _leader, _bar_waits).
+## Reaching 1000 with nobody else on it has a short moment here too (_reach_start): the name over REACHES 1000, about 2
+## seconds, no Master and no decay; then the red bar and the message bar change. A player who takes the lead with it gets one
+## moment, the passing, with REACHES 1000 for its second line (Ben's cards, 2026-12-29).
 ## The page takes the new look at once, under the last frame's picture of the two portraits, which burns away by this clock.
 ## The numbers are the trial's own (scratch/s125/over.py; its picture was the iPhone's, 3 pixels a point; here points).
 ## Reduce Motion: portraits, roses, crown and words fade where they stand. A tap or a redraw ends it (_dying_end).
@@ -24,6 +28,12 @@ extends "res://ui/table/dying_room.gd"
 const OVER_SWAP := 0.5             # words giving way to others: out, then in
 const OVER_STILL := Vector2(1.3, 1.8)   # Reduce Motion: the portraits fade from, to
 const OVER_WORDS := "TAKES THE LEAD"
+const REACH_WORDS := "REACHES %d"
+# Reaching 1000: its own clock, the trial clip's
+@export var REACH_IN := 0.35
+@export var REACH_OUT_AT := 1.5
+@export var REACH_BAR_AT := 1.75   # the bars change
+@export var REACH_END := 2.1
 const OVER_PT := [56.67, 37.33]    # the two lines on the trial's board (361 wide), points
 const OVER_ROWS := [28.67, 85.33]  # ... their middles under the board's top
 const OVER_MID := 62.0             # ... and the middle of the dark behind them
@@ -36,6 +46,9 @@ var over_old: Array = []           # the old leader's falling roses (two tied le
 var over_new: Control              # the new leader's roses
 var over_step := 0                 # what has changed on the page: 1 the old leader's plate, 2 the new one's, 3 the red bar
 var over_was: Array = []           # the seats passed
+var over_reach := false            # taking the lead with 1000 reached
+var over_bar := false              # the red bar's words change with it
+var reach_seat := -1               # who is reaching 1000 in the short moment; -1 while nobody is
 
 
 ## Who takes the lead once the page is still; -1 for nobody.
@@ -45,18 +58,21 @@ func _over_next() -> int:
 	var want := look_wanted()
 	if not want[0] or want[1].size() != 1 or look_lead.has(want[1][0]):
 		return -1
-	return want[1][0]
+	return want[1][0] if _over_passed(want[1][0]) else -1
 
 
-## The crown on the plates stays with the old leader until then.
-func _leader(shown := false) -> int:
-	var w := super._leader(shown)
-	if not shown or w < 0 or w != _over_next():
-		return w
-	return look_lead[0] if look_lead.size() == 1 else -1
+## Has w passed an old leader on points? One who is out of Purgatory, whom w was not ahead of already, and whom w would be
+## ahead of without what that player has paid themselves since (look_hits: what others took or gave).
+func _over_passed(w: int) -> bool:
+	for l in look_lead:
+		if l >= look_pts.size() or s.seats[l].purgatory or look_pts[w] > look_pts[l]:
+			continue
+		if s.seats[w].points > maxi(s.seats[l].points, look_pts[l] + int(look_hits.get(l, 0))):
+			return true
+	return false
 
 
-## So do the red bar's words: it keeps its last ones, as under a roll that is still landing.
+## The red bar's words wait: it keeps its last ones, as under a roll that is still landing.
 func _bar_waits() -> bool:
 	return final_shown != "" and _over_next() >= 0
 
@@ -79,16 +95,19 @@ func _look_change() -> void:
 
 func _over_start(w: int) -> void:
 	_change_end()
+	over_reach = not reach_due.is_empty() and int(reach_due.w) == w
+	reach_due = {}
 	var was: Array = look_lead.duplicate()
 	var frames: Array = was.map(func(i): return [panels[i].window.get_meta("edge").edge, panels[i].window.get_meta("edge").width])
 	var pic: bool = _take_picture()
 	_look_set(look_wanted())
-	_look_paint()
+	_look_paint(false)   # the crowns go and come by its clock
 	var last: Texture2D = change_pic.texture if pic else null
 	_drop_picture()
 	var moves: bool = not reduce_motion
 	over_lead = w
 	over_step = 0
+	over_bar = Rules.final_leader(s) >= 0 or final_shown != FINAL_NAME   # under 1000 its words stay: DANSE MACABRE alone
 	over_was = was
 	_dying_root()
 	var burn := _Passing.new()
@@ -155,11 +174,14 @@ func _over_pose(t: float, moves: bool, burn: _Passing, petals: _Petals) -> void:
 	for i in over_was:
 		panels[i].plate.modulate.a = _over_swap(t, OVER_LOST_AT)
 	panels[over_lead].plate.modulate.a = _over_swap(t, OVER_CROWN_AT)
-	for l in [final_label, final_beat]:
-		l.modulate.a = _over_swap(t, OVER_BAR_AT)
+	if over_bar:
+		for l in [final_label, final_beat]:
+			l.modulate.a = _over_swap(t, OVER_BAR_AT)
 	var up: float = smoothstep(0.0, 1.0, (t - OVER_WORDS_AT) / 0.35)
 	var a: float = up * (1.0 - smoothstep(0.0, 1.0, (t - OVER_BAR_AT) / 0.35))
 	burn.dim(a)
+	if over_reach:
+		score_bar.modulate.a = 1.0 - a
 	for l in dying_words:
 		l.at(l.big(1.07 - 0.07 * up if moves else 1.0), a)
 
@@ -167,7 +189,10 @@ func _over_pose(t: float, moves: bool, burn: _Passing, petals: _Petals) -> void:
 ## The page's own words change: 1 the plates of those passed, 2 the new leader's, 3 the red bar.
 func _over_change(step: int) -> void:
 	if step == 3:
+		reach_hold = false
 		_final_banner()
+		if over_reach:
+			_cross_words(s.seats[over_lead].points)
 		return
 	pt_on = true
 	for i in over_was if step == 1 else [over_lead]:
@@ -179,22 +204,30 @@ func _over_swap(t: float, from: float) -> float:
 	return smoothstep(0.0, 1.0, absf(clampf((t - from) / OVER_SWAP, 0.0, 1.0) - 0.5) * 2.0)
 
 
-## "PLAYER 2" in their own color over "TAKES THE LEAD" in gold, in the board's room over the dice. A long typed name is
-## set smaller until it is as wide as the second line.
+## The two lines and the dark behind them, which spares the seats and the red bar.
 func _over_title(w: int, burn: _Passing) -> void:
+	var off: Vector2 = moment_layer.global_position / pt_k
+	var table: Rect2 = lay.table
+	var at: Vector2 = _over_words(w, REACH_WORDS % int(s.cfg.win) if over_reach else OVER_WORDS)
+	var sides := {}   # each seat's place to its plate's foot; two seats one over the other (the table in the middle) are one
+	for c in lay.cols:
+		var side := Rect2(c.column.position + off, Vector2(c.column.size.x, c.strip.position.y - c.column.position.y))
+		sides[side.position.x] = side.merge(sides.get(side.position.x, side))
+	var boxes: Array = sides.values()
+	burn.shade(Rect2(table.position + off, table.size), boxes, (lay.round as Rect2).end.y + off.y, at.x, at.y)
+
+
+## "PLAYER 2" in their own color over the second line in gold, in the board's room over the dice. A long typed name is set
+## smaller until it is as wide as TAKES THE LEAD. Returns the middle of the dark behind them, points down the screen, and
+## their size against the trial's.
+func _over_words(w: int, second: String) -> Vector2:
 	var off: Vector2 = moment_layer.global_position / pt_k
 	var table: Rect2 = lay.table
 	var room: float = (lay.t_dice as Rect2).position.y - WORDS_OVER_DICE
 	var k: float = minf(table.size.x / 361.0, room / OVER_BLOCK)
 	var top: float = table.position.y + off.y + maxf(0.0, (room - NAME_ROOM * k) / 2.0)
-	var sides := {}   # each seat's place to its plate's foot; two seats one over the other (the table in the middle) are one
-	for c in lay.cols:
-		var at := Rect2(c.column.position + off, Vector2(c.column.size.x, c.strip.position.y - c.column.position.y))
-		sides[at.position.x] = at.merge(sides.get(at.position.x, at))
-	var boxes: Array = sides.values()
-	burn.shade(Rect2(table.position + off, table.size), boxes, (lay.round as Rect2).end.y + off.y, top + OVER_MID * k, k)
 	dying_words = []
-	var lines := [seat_name(w).to_upper(), OVER_WORDS]
+	var lines := [seat_name(w).to_upper(), second]
 	for i in 2:
 		var word := _Word.new()
 		word.setup(lines[i], cinzel_bold, int(round(OVER_PT[i] * k * pt_k)))
@@ -208,10 +241,67 @@ func _over_title(w: int, burn: _Passing) -> void:
 		word.mid = Vector2(table.get_center().x + off.x, top + float(OVER_ROWS[i]) * k) * pt_k
 		dying.add_child(word)
 		dying_words.append(word)
+	return Vector2(top + OVER_MID * k, k)
+
+
+## A player has reached 1000 with nobody else on it, and leads already or takes the lead without a title: at seconds from now,
+## once the count or the escape has ended.
+func _reach_start(w: int, pts: int, at: float) -> void:
+	var gen := page_gen
+	_drive(page, at, func(_t): pass).tween_callback(func():
+		if gen != page_gen:
+			return
+		_make_room("laugh")
+		if not slid:
+			_reach_play(w, pts)
+			return
+		_drive(page, SLIDE_S, func(_t): pass).tween_callback(func():
+			if gen == page_gen:
+				_reach_play(w, pts)))
+
+
+func _reach_play(w: int, pts: int) -> void:
+	_change_end()
+	var moves: bool = not reduce_motion
+	_dying_root()
+	reach_seat = w
+	var shade := _Rot.new()   # with no living picture it only darkens the page under it
+	shade.setup(null, get_viewport_rect().size / pt_k, _rose_hearts(), ROT_FAR, false)
+	dying.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var at: Vector2 = _over_words(w, REACH_WORDS % int(s.cfg.win))
+	shade.band(at.x, at.y)
+	var gen := page_gen
+	var update := func(t: float) -> void:
+		if gen != page_gen or dying == null:
+			return
+		var up: float = smoothstep(0.0, 1.0, t / REACH_IN)
+		var a: float = up * (1.0 - smoothstep(0.0, 1.0, (t - REACH_OUT_AT) / REACH_IN))
+		shade.dim(a)
+		score_bar.modulate.a = 1.0 - a
+		for l in dying_words:
+			l.at(l.big(1.07 - 0.07 * up if moves else 1.0), a)
+		if t >= REACH_BAR_AT and reach_hold:
+			reach_hold = false
+			_final_banner()
+			_cross_words(pts)
+		for l in [final_label, final_beat]:
+			l.modulate.a = _over_swap(t, REACH_OUT_AT)
+	update.call(0.0)
+	_drive(dying, REACH_END, update).tween_callback(func():
+		if gen == page_gen:
+			_dying_end()
+			_make_room(""))
 
 
 ## It has played, was skipped, or the page is drawn again: what it had not come to yet is there at once.
 func _dying_end() -> void:
+	if reach_seat >= 0 or over_reach:
+		reach_hold = false
+		if score_bar != null and is_instance_valid(score_bar):
+			score_bar.modulate.a = 1.0
+	reach_seat = -1
+	over_reach = false
 	if over_lead < 0:
 		super._dying_end()
 		return

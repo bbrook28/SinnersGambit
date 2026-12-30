@@ -341,7 +341,7 @@ func test_hit_own() -> void:
 	check("11d3c hit: none on Wrath, who used it", amount.size() == 1)
 
 
-## Crossing 1000 on a roll: after the count, the Master with gold eyes, DANSE MACABRE, then the plank and the hint.
+## Danse Macabre starting on a roll: after the count, the Master with gold eyes, DANSE MACABRE, then the plank and the hint.
 func test_cross() -> void:
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940

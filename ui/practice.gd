@@ -396,6 +396,8 @@ func _jump() -> void:
 	st.round_number = 8
 	st.turn = 0
 	st.turn_count = 7 * SINS.size()
+	# the lesson opens with the Master's laugh, DANSE MACABRE, and the dying room (Ben's card "Keep the big moment", 2026-12-30):
+	# the table has not shown its start yet (practice_table), and the first card waits for a quiet table
 	st.danse = true   # Wrath and you are past 700; every seat has had its two turns in it, so the round ends the match
 	st.danse_turns.fill(int(st.cfg.danse_turns))
 	st.seats[0].spark_used = false
@@ -421,7 +423,8 @@ func finished() -> void:
 
 # ---- stepping
 
-func _go(i: int) -> void:
+## draw: not after a step that has just drawn the page itself (_jump): a second redraw would cut off the moment it started.
+func _go(i: int, draw := true) -> void:
 	at = i
 	_card_off()
 	rival = {}
@@ -438,13 +441,14 @@ func _go(i: int) -> void:
 	match str(st.kind):
 		"fn":
 			st.run.call()
-			_go(at + 1)
+			_go(at + 1, false)
 			return
 		"rival":
 			rival = {"seat": int(st.seat), "phase": "open", "ready": true}
 	if str(st.kind) == "card" and st.id == "s27":
 		bite_before = t.s.seats[0].points
-	t._refresh()
+	if draw:
+		t._refresh()
 
 
 ## Goes on from step i, if the practice is still on it (several redraws in one frame ask once each).

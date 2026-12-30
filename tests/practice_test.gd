@@ -31,7 +31,7 @@ func _initialize() -> void:
 			only = a.substr(5)
 	_wipe()
 	for t in ["test_order_and_win", "test_off_target", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
-			"test_resume", "test_old_save", "test_leave", "test_rival_pace", "test_tip_fit", "test_rival_waits_for_cards", "test_last_lesson_name"]:
+			"test_resume", "test_old_save", "test_leave", "test_rival_pace", "test_tip_fit", "test_rival_waits_for_cards", "test_last_lesson_name", "test_last_lesson_opens"]:
 		if only == "" or only == t:
 			print("-- " + t)
 			await call(t)
@@ -500,6 +500,61 @@ func test_rival_waits_for_cards() -> void:
 		frames += 1
 	check("12b: once the Menu closes the rival plays on and passes (seat %d, step %s), and no card is up on the next turn" % [h.s.turn, pr.step_id()],
 		h.s.turn != seat and not h.cards_up())
+
+
+## The last lesson opens with the Master's laugh, DANSE MACABRE, and the dying room, before its first card; coming back to the
+## lesson plays it again (Ben's card "Keep the big moment", 2026-12-30). Then Wrath's 1000 has its short moment.
+func test_last_lesson_opens() -> void:
+	for back in [false, true]:
+		_wipe()
+		await practice_screen(true)
+		h.start_practice()
+		await process_frame
+		h.practice._go(h.practice._index("jump"))
+		if back:
+			var got: Dictionary = Practice.saved(h)
+			check("the practice was saved at the lesson", str(got.get("step", "")) == "jump")
+			h.end_practice()
+			h.animate = true
+			h.start_practice(got)
+		else:
+			h.animate = true
+			h.practice._go(h.practice._index("jump"))
+		var pr = h.practice
+		h.frame_from = func(): return Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
+		var titles := []
+		var laughed := false
+		var died := false
+		var early := false
+		var card_at := -1.0
+		for f in 1200:
+			await _game_step(1.0 / 60.0)
+			laughed = laughed or (h.cross_node != null and is_instance_valid(h.cross_node) and h.cross_node.rise > 0.9)
+			if h.dying != null:
+				var said := " ".join(h.dying_words.map(func(w): return w.text))
+				if said != "" and not titles.has(said):
+					titles.append(said)
+				died = died or said == ""
+			if pr.card != null:
+				early = h.moment_busy()
+				card_at = f / 60.0
+				break
+		check("%s: the laugh, %s, the room dies, then the first card (%s, after %.1f s)" % ["come back to" if back else "played to", str(titles), pr.step_id(), card_at],
+			laughed and died and not early and titles == ["DANSE MACABRE"] and pr.step_id() == "s29" and card_at > 8.0 and h.look_on and h.look_lead == [0])
+		pr.tapped()
+		await _game_step(0.5)
+		pr.tapped()
+		titles = []
+		for f in 1200:
+			await _game_step(1.0 / 60.0)
+			if not h.dying_words.is_empty():
+				var said := " ".join(h.dying_words.map(func(w): return w.text))
+				if not titles.has(said):
+					titles.append(said)
+			if pr.step_id() == "s32" and pr.card != null:
+				break
+		check("Wrath's 1000: %s, then your last turn's card" % str(titles), titles == ["PLAYER 1 REACHES 1000"] and pr.step_id() == "s32" and pr.card != null)
+		_game_release()
 
 
 ## The last lesson's line names the round as the red bar above it does (Ben's card "DANSE MACABRE (Recommended)", 2026-12-29),

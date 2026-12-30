@@ -17,6 +17,7 @@ func _initialize() -> void:
 func _fall(dev: String, faces := [1, 2, 3, 3], points := 830) -> void:
 	await table_at(dev, 1, faces, SINS)
 	h.s.seats[1].points = points
+	in_danse()
 	h.animate = true
 	h._refresh()
 	tap("roll")
@@ -224,6 +225,7 @@ func test_skip() -> void:
 
 func test_reduce_motion() -> void:
 	await table_at("iphone", 1, [1, 2, 3, 3], SINS)
+	in_danse()
 	h.reduce_motion = true
 	h.animate = true
 	h._refresh()
