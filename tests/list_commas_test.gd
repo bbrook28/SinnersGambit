@@ -13,9 +13,8 @@ const NOTES := "res://docs/what-to-test.md"
 const UNUSED := ["res://ui/dice_screen.gd"]
 const NOT_LISTS := [
 	"Use one ability a turn, before or after you roll.",
-	"points taken and lost, and falls into Purgatory.",
+	"Until then, no buying and no abilities.",
 	"about %d%%, +%d or 0",
-	"When an ability hits you, your window and score flash red.",
 	"1, 2, or 3, it scores 0 and they lose 10 points.",
 ]
 ## The same for the Test notes. They are written anew for each build, so an entry that no longer matches does not fail.

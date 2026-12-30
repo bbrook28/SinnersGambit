@@ -504,7 +504,7 @@ func test_group_d_strings() -> void:
 				bad.append("D2 %s %s" % [sn, t])
 	# D4 and D5: "roll at least one 1, 2 or 3", number groups kept with no-break spaces
 	var how: String = "\n".join(TableScreen.HOWTO.map(func(x): return str(x)))
-	for want in ["roll at least one 1,\u00a02,\u00a0or\u00a03 to get out", "4,\u00a05,\u00a0or\u00a06", "unless\u00a0you\u00a0Feast", "Use one ability a turn"]:
+	for want in ["Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out", "4,\u00a05,\u00a0and\u00a06", "unless\u00a0you\u00a0Feast", "Use one ability a turn"]:
 		if not how.contains(want):
 			bad.append("D4/5/19 How to play lacks ‘%s’" % want.replace("\u00a0", "~"))
 	# D8 Bite's verb, D9 Pride's rule
@@ -515,7 +515,7 @@ func test_group_d_strings() -> void:
 	if bite_s.to_lower().contains("take "):
 		bad.append("D8 " + bite_s)
 	# D12 the win legend, D14 LEAVE
-	if TableScreen.WIN_KEY != "The table shows each player’s best roll, points taken and lost, and falls into Purgatory.":
+	if TableScreen.WIN_KEY != "The table shows each player’s best roll, points taken, and times sent to Purgatory.":
 		bad.append("D12 " + TableScreen.WIN_KEY)
 	if not TableScreen.LEAVE.contains("LAST\u00a0MATCH on the main menu"):
 		bad.append("D14 " + TableScreen.LEAVE)
@@ -1068,7 +1068,7 @@ func test_window_tip() -> void:
 		if h.tip_key == "awaken":
 			break
 		await process_frame
-	check("awaken tip: its words (%s; awaken %s, view %s, phase %s, round %s)" % [str(h.tip_strip.get_meta("words")) if h.tip_strip != null else h.tip_key, h.awaken_state, h.view, h.s.phase, h.s.round_number], h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "You can now use one ability a turn. Tap an ability to arm it, or tap a Sin’s window to read about that Sin.")
+	check("awaken tip: its words (%s; awaken %s, view %s, phase %s, round %s)" % [str(h.tip_strip.get_meta("words")) if h.tip_strip != null else h.tip_key, h.awaken_state, h.view, h.s.phase, h.s.round_number], h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "Abilities are open: one a turn. Tap one to arm it. Tap a Sin’s window to read its card.")
 	h._tip_close()
 	h.tips = false
 	TableScreen.rules_over = was_over
@@ -1079,7 +1079,7 @@ func test_window_tip() -> void:
 ## ('lowest-scoring')"): Feast's Sin pick line.
 func test_pick_hyphen() -> void:
 	var line: String = TableScreen.pick_short("feast", Config.merged({}))
-	check("Feast's pick line: %s" % line, line == "Trade your lowest 4,\u00a05,\u00a0or\u00a06 for 70.")
+	check("Feast's pick line: %s" % line, line == "Destroy your lowest 4,\u00a05,\u00a0or\u00a06. Gain 70.")
 
 
 ## 0.38.0d part 8, session 10 (chat, after step 3: "D5's rule is that number groups stay whole"): a group of numbers

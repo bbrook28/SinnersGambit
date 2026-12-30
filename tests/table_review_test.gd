@@ -301,7 +301,7 @@ func test_review_d() -> void:
 	for k in 10:
 		if can_tap("rules_next"):
 			tap("rules_next")
-	check("on the last card Next is off (%s)" % h.rules_count.text, h.rules_i == 7 and not can_tap("rules_next") and h.rules_count.text == "8 / 8")
+	check("on the last card Next is off (%s)" % h.rules_count.text, h.rules_i == 8 and not can_tap("rules_next") and h.rules_count.text == "9 / 9")
 	tap("rules_done")
 	check("Done goes back to setup", not h.rules_page.visible and can_tap("deal") and can_tap("pick"))
 	tap("deal")
@@ -830,4 +830,4 @@ func test_tribute_purgatory() -> void:
 	await screen([4, 4, 4])
 	tap("ready")
 	for seats_n in [4, 2]:
-		check("the Sin card has Tribute’s words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("you gain a sixth as much, rounded down to the nearest 10. They keep their points. You gain nothing while you’re in Purgatory."))
+		check("the Sin card has Tribute’s words at %d players" % seats_n, " ".join(h.sin_card_words("greed", seats_n).map(func(ab): return str(ab[2]))).contains("gain a sixth as much.|Rounded down to the nearest 10. They keep theirs. Not while you’re in Purgatory."))

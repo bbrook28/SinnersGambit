@@ -715,7 +715,7 @@ func _is_to(i: int) -> String:
 ## The Purgatory line (0.38.0c, audit row 15; it was "All low. Next turn, one 1, 2 or 3 gets you out."): a fall says so,
 ## a roll that stays in says so, and what gets the player out. A CPU's is the first sentence only.
 func purg_line(i: int, still: bool) -> String:
-	var head: String = ("%s still in Purgatory." % _is_to(i)) if still else ("%s into Purgatory." % (name_to(i, true) + " fell"))
+	var head: String = ("%s still in Purgatory." % _is_to(i)) if still else ("%s sent to Purgatory." % (name_to(i, true) + (" were" if name_to(i, true) == "You" else " was")))
 	if name_to(i, true) != "You":
 		return head
 	return head + PURG_NEXT
@@ -755,7 +755,7 @@ func event_line(r: Dictionary, key := "") -> String:
 		"whisper":
 			out = "%s used %s on %s: swapped a %d for their %d." % [me, ab, t, r.gave, r.got]
 			if int(r.get("paid", 0)) > 0:
-				out += " It cost %d, on a roll that would fall%s." % [int(r.paid), "" if r.get("saved", false) else ", and did not save it"]
+				out += " It cost %d on a Purgatory roll%s." % [int(r.paid), "" if r.get("saved", false) else " and did not save it"]
 		"charm":
 			out = "%s used %s on %s, who lends a die %s." % [me, ab, t, loan_words(int(s.cfg.charm_rounds), "their")]
 		"glance":

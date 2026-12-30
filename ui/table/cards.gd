@@ -838,7 +838,7 @@ func _target_sentence(k: String) -> String:
 			return "On their next turn, they roll one die twice and keep the lower. You gain %d." % int(cfg.aura_gain)
 		"whisper":
 			if Rules.whisper_costs(s, act.by, act.key == "grasp"):
-				return "Swap your lowest die for their highest before your roll scores. It costs %d because your roll would fall into Purgatory." % int(cfg.whisper_save_cost)
+				return "Swap your lowest die for their highest before your roll scores. It costs %d because your roll would send you to Purgatory." % int(cfg.whisper_save_cost)
 			return "Swap your lowest die for their highest before your roll scores."
 		"charm":
 			return "They lend you one of their dice %s." % loan_words(int(cfg.charm_rounds))
@@ -879,7 +879,7 @@ func _target_row_words(k: String, i: int, info: Dictionary, full := false) -> St
 				var got: int = s.seats[i].last_roll[best[1]]
 				if Rules.whisper_costs(s, act.by, act.key == "grasp"):
 					if not Rules.whisper_saves(s, act.by, gave, got, act.key == "grasp"):
-						return "Costs %d, still falls" % int(s.cfg.whisper_save_cost)
+						return "Costs %d, still Purgatory" % int(s.cfg.whisper_save_cost)
 					return "Swaps your %d for their %d: −%d" % [gave, got, int(s.cfg.whisper_save_cost)]
 				var gain: int = Rules.face_score(s.cfg, got) - Rules.face_score(s.cfg, gave)
 				return "Swaps your %d for their %d%s" % [gave, got, (": +%d" % gain) if gain > 0 else ""]
@@ -902,7 +902,7 @@ func _spark_cost(i: int, j: int) -> int:
 ## The windows still take the tap. Its rows are the ones the windows show; nothing is decided here.
 func _target_card(seats_in: Array, r: Rect2) -> Control:
 	var k := act_key()
-	var cost: int = 0 if act.key == "grasp" else Rules.cost_now(s, act.by, act.key)
+	var cost: int = 0 if act.key == "grasp" else Rules.price_now(s, act.by, act.key)
 	# Stage 12h (chat's call after 12f-1): the ability's name on one line, its cost or FREE a badge beside it in the
 	# tokens' cost line (Cinzel Bold 13, gold as on the armed token); title_w keeps the old words for the tests and the log
 	var name_w: String = Sins.ability_name(k).to_upper()
@@ -1743,7 +1743,7 @@ func _side_abilities(ui: Control) -> void:
 		var key: String = str(Sins.INFO[s.seats[s.turn].sin][t].key)
 		var price := "ALWAYS ON"
 		if not Sins.PASSIVE.has(key):
-			var c: int = Rules.cost_now(s, s.turn, key) if Sins.tier(key) == 2 else Sins.cost(s.cfg, key)
+			var c: int = Rules.price_now(s, s.turn, key)
 			price = "FREE" if c == 0 else "%d POINTS" % c
 		v.add_child(_centered(_cinzel_label("%s · %s" % [Sins.ability_name(key).to_upper(), price], 13, Kit.ink("ability"), true)))
 		var l := _centered(_garamond_label(pick_short(key, s.cfg), 16, BONE))

@@ -85,12 +85,13 @@ const WINDOW_RATIO := 0.78   # width / height of the Sin window art (assets/art/
 const HOWTO := [
 	# 0.38.0c (audit row 10): the goal first, the Purgatory rule without its fractions (the card's dice show one), POT
 	# explained (audit row 4), and the last card a sentence ("Then pass the phone." was a fragment)
-	"Roll dice for points. When a player reaches 1000, that round is the last, and the highest score of 1000 or more wins. A tie is a draw.",
-	"On your turn, roll all your dice once. A 4,\u00a05,\u00a0or\u00a06 scores 40,\u00a050,\u00a0or\u00a060. A 1,\u00a02,\u00a0or\u00a03 scores nothing.",
-	"If 70% or more of your dice show 1,\u00a02,\u00a0or\u00a03, you fall into Purgatory. You score nothing and your turn ends. Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out.",
+	"Roll dice for points. When a player has 1000, finish the round. The highest score of 1000 or more wins. A tie is a draw.",
+	"Roll all your dice once a turn. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060. 1,\u00a02,\u00a0and\u00a03 score nothing.",
+	"You’re sent to Purgatory when 70% or more of your dice show 1,\u00a02,\u00a0or\u00a03. You score nothing and your turn ends. Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out.",
 	"After you roll, you can buy one die a turn for 50 points, unless\u00a0you\u00a0Feast. From round\u00a03, the Master gifts last place a\u00a0die every other\u00a0round.",
 	"Each Sin has two abilities. Tap a Sin’s window to read them. Both open in round 2.",
 	"Use one ability a turn, before or after you roll.",
+	"Starts when a player reaches 700.\nAttacks are free.\nGetting sent to Purgatory costs\u00a0a\u00a0die\u00a0or\u00a050\u00a0points.\nEveryone gets at least 2 turns, even\u00a0after\u00a0a\u00a0player\u00a0has\u00a01000.",
 	"Talk and make deals. Promises are not\u00a0binding.",
 	"End your turn, then pass the phone to the next player.",
 ]
@@ -356,6 +357,7 @@ const HOWTO := [
 @export var AWAKEN_BOARD_AT := 2.05   # POT and the dice slots go from this time ...
 @export var AWAKEN_BOARD_OUT := 0.3   # ... over this long, gone before the card comes
 @export var AWAKEN_CARD_AT := 2.4     # the awakening's card comes up this long after the turn page (was 1.45)
+@export var DANSE_CARD_GAP := 0.1     # the card on what Danse Macabre changes comes up this long after the turn page is in (TURN_START_S)
 @export var HIT_GLOW_S := 0.5         # the hit: the window's rim and the plate glow red at 0, fading over this long
 @export var HIT_FLOAT_AT := 0.15      # ... the change pops in over the plate (the punch) and floats up from this time (was 0)
 @export var HIT_FLOAT_S := 0.75       # ... over this long (was 0.9)
@@ -1252,8 +1254,9 @@ const WIN_ROW_PT := 32.0    # a player's row there
 const WIN_EDGE_PT := 2.0    # the winner's window's lit edge
 ## 0.38.0c (audit row 20, "scores sit straight after each name, so they don't line up in a column"): the score is a column
 ## of its own, SCORE, right-aligned as the others, and a key line under the table says what the others count
-const WIN_COLS := ["SCORE", "BEST", "TOOK", "LOST", "FALLS"]
-const WIN_KEY := "The table shows each player’s best roll, points taken and lost, and falls into Purgatory."
+const WIN_COLS := ["SCORE", "BEST", "TOOK", "PURGATORY"]
+const WIN_NAME_GAP := 2.0   # from a name to the numbers, points (6 until PURGATORY's column, 2026-12-29: long names keep the room they had)
+const WIN_KEY := "The table shows each player’s best roll, points taken, and times sent to Purgatory."
 
 ## #117 (Ben's card "Build it (Recommended)", 2026-12-25): where the win page's sums leave the winner's window shorter than
 ## this (points: the folded Duo, the unfolded Duo sideways), it takes the height the page leaves empty (_win_grow), up to
@@ -1286,6 +1289,7 @@ const START_LINE := "Deal the Sins at random, or let each person pick. CPUs\u00A
 
 
 const SETUP_LINE := "Choose how many people play. CPUs take the other seats."   # Stage 13d2
+const RULES_HEAD := {6: FINAL_NAME}   # the card with a title of its own over its lines (Ben's card "Short lines (Recommended)", 2026-12-29)
 const RULES_DICE := {1: [4, 5, 6], 2: [1, 2, 3], 3: [4, -1]}   # the rules about dice, and the dice drawn beside them
 
 

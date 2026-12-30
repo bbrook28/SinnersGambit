@@ -134,10 +134,20 @@ func _moment_runs() -> bool:
 func _awaken_on() -> bool:
 	if view != "turn" or s == null or s.phase != Rules.FATE:
 		return false
-	var r := int(s.cfg.abilities_round)
-	if r <= 1 or s.round_number != r or not Sins.INFO.has(s.seats[s.turn].sin):
+	if _awaken_kind() == "":
 		return false
 	return awaken_seen != s.turn_count or (awaken_state != "done" and awaken_state != "leaving")
+
+
+## Which card opens this turn: "sin", the Sin's awakening in round 2; "danse", what Danse Macabre changes, on a person's
+## first turn in it (Ben's cards "A card for everyone (Recommended)" and "On the card at 700 (Recommended)", 2026-12-29; the
+## match counts those turns, so a saved match shows it no second time, and the practice, which tells it in a lesson, starts
+## with them counted); "" for none.
+func _awaken_kind() -> String:
+	var r := int(s.cfg.abilities_round)
+	if r > 1 and s.round_number == r and Sins.INFO.has(s.seats[s.turn].sin):
+		return "sin"
+	return "danse" if s.danse and int(s.danse_turns[s.turn]) == 0 and not s.seats[s.turn].cpu else ""
 
 
 ## The board under the awakening (Stage 11d3c, Ben's card "Fix all three (Rec.)"): the big number, the line under it,
@@ -197,6 +207,18 @@ func _awaken_start() -> void:
 		_awaken_card(false)
 		return
 	awaken_state = "play"
+	if _awaken_kind() == "danse":
+		# no sequence: the board stays away while the page comes in (_turn_start), then the card
+		var here := page_gen
+		var clear := func(_t: float) -> void:
+			if here == page_gen:
+				_awaken_board(1.0, 1.0)
+		clear.call(0.0)
+		_drive(moment_layer, TURN_START_S + DANSE_CARD_GAP, clear).tween_callback(func():
+			if here == page_gen and awaken_state == "play":
+				awaken_state = "card"
+				_awaken_card(true))
+		return
 	var moves: bool = not reduce_motion
 	var home: Rect2 = lay.cols[s.turn].window
 	var tb: Rect2 = lay.table
@@ -416,13 +438,28 @@ func _awaken_card(fade: bool) -> void:
 	v.custom_minimum_size = Vector2((wide - 2.0 * Kit.PANEL_PAD.x) * pt_k, 0)
 	v.add_theme_constant_override("separation", px(4))
 	pc.add_child(v)
-	var head := _cinzel_label("%s AWAKENS" % sin_name(s.turn).to_upper(), 20, Kit.ink("title"), true)
+	var danse: bool = _awaken_kind() == "danse"
+	if danse and lay.get("short_wide", false) and not lay.side_col:
+		# the folded Duo upright: exactly over the table, so the hint under it stays whole
+		v.add_theme_constant_override("separation", px(2))
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		pc.custom_minimum_size.y = roundf(at.size.y * pt_k)
+	var head := _cinzel_label(FINAL_NAME if danse else "%s AWAKENS" % sin_name(s.turn).to_upper(), 20, Kit.ink("title"), true)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.gilt(head)
 	v.add_child(head)
 	var words: Array = [head.text]
-	for key in _awaken_keys():
+	if danse:
+		_card_gap(v, 2.0)
+		for one in _danse_lines():
+			var dl := _garamond_label(one, 18, BONE)
+			dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			v.add_child(dl)
+			words.append(one)
+	for key in ([] if danse else _awaken_keys()):
 		var price := ""
 		if not _sleeps(key):
 			price = "ALREADY WORKING"
@@ -432,10 +469,7 @@ func _awaken_card(fade: bool) -> void:
 			# today's price, as its token reads it (Stage 11d3c, Ben's card "Today's price (Rec.)")
 			var c: int = Rules.cost_now(s, s.turn, key) if Sins.tier(key) == 2 else Sins.cost(s.cfg, key)
 			price = "FREE" if c == 0 else str(c)
-		var gap := Control.new()
-		gap.custom_minimum_size = Vector2(0, px(4))
-		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(gap)
+		_card_gap(v, 4.0)
 		var nl := _cinzel_label("%s · %s" % [Sins.ability_name(key).to_upper(), price], 13, Kit.ink("ability"), true)
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Stage 12b: as the card's head and tail
 		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -447,20 +481,15 @@ func _awaken_card(fade: bool) -> void:
 		v.add_child(sl)
 		words.append(nl.text)
 		words.append(sl.text)
-	var gap2 := Control.new()
-	gap2.custom_minimum_size = Vector2(0, px(6))
-	gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(gap2)
-	var tail := _garamond_label("One ability a turn.", 16, MUTED)
-	tail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(tail)
-	words.append(tail.text)
+	if not danse:
+		_card_gap(v, 6.0)
+		var tail := _garamond_label("One ability a turn.", 16, MUTED)
+		tail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(tail)
+		words.append(tail.text)
 	# Stage 12f (Ben's card "18 pt, band cards, 'Continue' (Rec.)"): the card's own button ends it
-	var gap3 := Control.new()
-	gap3.custom_minimum_size = Vector2(0, px(8))
-	gap3.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(gap3)
+	_card_gap(v, 8.0)
 	var go := _pb_button("awaken_ok", "Continue", _on_awaken_tap, "main", 44.0)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	go.custom_minimum_size.x = AWAKEN_GO_W * pt_k
@@ -473,6 +502,24 @@ func _awaken_card(fade: bool) -> void:
 	if fade:
 		pc.modulate.a = 0.0
 		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
+
+
+## What Danse Macabre changes, for the turn player. A Sin with no attack is not told that attacks are free (Ben's card "Only
+## the Purgatory line (Recommended)", 2026-12-29): nobody taps Cut a Deal expecting it to cost nothing.
+func _danse_lines() -> Array:
+	var out := ["Getting sent to Purgatory costs\u00a0a\u00a0die\u00a0or\u00a0%d\u00a0points." % int(s.cfg.fall_loss),
+		"The highest score of\u00a0%d\u00a0or\u00a0more\u00a0wins." % int(s.cfg.win)]
+	var sin: String = s.seats[s.turn].sin
+	if Sins.INFO.has(sin) and Rules.FREE_KEYS.has(str(Sins.INFO[sin].t2.key)):
+		out.push_front("Attacks are free.")
+	return out
+
+
+func _card_gap(v: Control, pt: float) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, px(pt))
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(gap)
 
 
 # ---- 2. The hit (a loss to another player's ability, the turn player's own seat included since 11d3c; a gain keeps the gold plate
@@ -593,6 +640,7 @@ func _players_said(seats_in: Array) -> String:
 	return "Players " + ",\u00a0".join(n.slice(0, -1)) + (",\u00a0and\u00a0" if n.size() > 2 else "\u00a0and\u00a0") + str(n[-1])   # the group kept whole (D5)
 
 
+const MORE_TURNS := "Everyone gets another turn. Beat %d to win."   # Ben's card "Yes, add it (Recommended)", 2026-12-29
 const ROUND_ENDS := "The round ends with this turn."   # the hint when the last player crosses (Ben's card "Message bar (Recommended)", 2026-12-28)
 
 
@@ -684,17 +732,19 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 			_cross_dies(w, pts))
 
 
-## The message bar after a crossing: who still plays, or that the round ends.
+## The message bar after a crossing: that everyone plays on, who still plays, or that the round ends.
 func _cross_words(pts: int) -> void:
-	if not Rules.final_round(s):
-		return   # more turns are coming: nobody's last turn yet
-	var h := cross_hint(pts, hint_fits) if not _turns_left().is_empty() else ROUND_ENDS
+	var h := MORE_TURNS % pts   # whole rounds are still to come (Rules.danse_rounds_left): nobody's last turn yet
+	if Rules.final_round(s):
+		h = cross_hint(pts, hint_fits) if not _turns_left().is_empty() else ROUND_ENDS
 	if h == "" or title == null or not is_instance_valid(title) or not act.is_empty():
 		return
 	# a FREE ATTACKS head from this draw goes (its why is replaced)
 	_free_head_off()
+	if not Rules.final_round(s) and not hint_fits(h):
+		h = h.replace(". ", ".\n")   # the folded Duo sideways: two lines, broken after the first sentence, as the Purgatory line (_hint_two_lines)
 	title.text = h
-	if title.get_line_count() > 1:
+	if title.get_line_count() > h.count("\n") + 1:
 		push_error("the hint: ‘%s’ wraps after crossing 1000" % h)
 
 

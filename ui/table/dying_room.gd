@@ -40,6 +40,7 @@ const NAME_ROOM := 181.0           # the room over the dice there
 
 var dying: Control                 # all of it, over the page (its CanvasLayer: page_change.gd's); null while none plays
 var dying_words: Array = []        # the two large words
+var dying_bar := false             # the red bar stood before the name came: the name leaves it, and comes back to it
 var dying_line: Label              # the leader's name and score
 
 
@@ -93,7 +94,9 @@ func _name_start(w: int, pts: int) -> void:
 		dying.add_child(word)
 		dying_words.append(word)
 	dying_line = _cross_line(cross_words(w, pts), 20.0 * clampf(k, 0.8, 1.3), Rect2(table.position.x + off.x + 16.0, top + NAME_LINE * k, table.size.x - 32.0, 27.0 * k), table.position.y + off.y + room)
-	_final_banner()
+	dying_bar = final_box.visible
+	if not dying_bar:
+		_final_banner()
 	_name_pose(0.0, moves, shade)
 	var gen := page_gen
 	var update := func(t: float) -> void:
@@ -112,12 +115,19 @@ func _name_pose(t: float, moves: bool, shade: _Rot) -> void:
 	var up: float = smoothstep(0.0, 1.0, (t - NAME_AT) / 0.45)
 	var landed: bool = t >= NAME_LAND_AT or not moves
 	shade.dim(smoothstep(0.0, 1.0, (t - NAME_AT) / 0.4) * (1.0 - smoothstep(0.0, 1.0, (t - NAME_FLY_AT) / 0.6)) * (1.0 - bar))
-	final_box.visible = t >= NAME_FLY_AT
-	final_box.modulate.a = bar
-	final_label.modulate.a = 1.0 if landed else 0.0
+	if dying_bar:
+		# its name goes out as the large one comes in; with it out of sight the bar takes its new words, BEAT n with them
+		if up >= 1.0 and not final_beat.visible:
+			_final_banner()
+		final_beat.modulate.a = bar
+		final_label.modulate.a = (1.0 if t >= NAME_LAND_AT else 1.0 - up) if moves else maxf(1.0 - up, bar)
+	else:
+		final_box.visible = t >= NAME_FLY_AT
+		final_box.modulate.a = bar
+		final_label.modulate.a = 1.0 if landed else 0.0
 	var plaque: float = 1.0 - smoothstep(0.0, 1.0, (t - NAME_FLY_AT) / 0.25)   # the round's sign, where the bar comes: out first, so their words do not mix
 	for n in [header, round_plaque]:
-		if n != null and is_instance_valid(n):
+		if n != null and is_instance_valid(n) and not dying_bar:
 			n.visible = plaque > 0.0
 			n.modulate.a = plaque
 	var away: float = 1.0 - smoothstep(0.0, 1.0, (t - NAME_FLY_AT) / 0.3)
@@ -211,6 +221,7 @@ func _dying_end() -> void:
 		_final_banner()
 		final_box.modulate.a = 1.0
 		final_label.modulate.a = 1.0
+		final_beat.modulate.a = 1.0
 	for n in [look_roses, header, round_plaque]:
 		if n != null and is_instance_valid(n):
 			n.modulate.a = 1.0

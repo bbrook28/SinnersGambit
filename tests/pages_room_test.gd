@@ -76,7 +76,7 @@ func pb_at(page: String) -> void:
 		"Sin card", "Sin pick, the rules sheet":
 			for pc in h.find_children("*", "PanelContainer", true, false):
 				if pc.has_meta("ability_panel") and pc.is_visible_in_tree():
-					room_rows("ability", room_texts(pc).filter(func(x): return not x.has_meta("cost_badge")))
+					room_rows("ability", room_texts(pc).filter(func(x): return not x.has_meta("cost_badge") and not x.has_meta("dimmer_line")))   # the dimmer line sits right under the main words (Ben's card "Close the gap (Recommended)", 2026-12-29)
 		"Settings":
 			var t: Array = room_texts(h.settings_sheet)
 			for name in ["Reduce motion", "Show tips again"]:

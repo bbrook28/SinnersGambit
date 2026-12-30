@@ -158,6 +158,7 @@ func test_points() -> void:
 func test_spark() -> void:
 	await table_at("iphone", 1, [1, 2, 3, 6], ["wrath", "gluttony", "lust", "pride"])
 	h.s.danse = true
+	h.s.danse_turns.fill(1)   # no card at the turn's start: tap() below presses Roll past it, a finger cannot (danse_words_test)
 	for i in [2, 3]:
 		h.s.seats[i].last_roll = [1, 2, 3]   # no other roll Spark could take
 	h.animate = true

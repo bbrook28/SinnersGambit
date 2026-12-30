@@ -206,7 +206,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 			for f in range(int(cfg.spark_min), 7):
 				faces.append(str(f))
 			var said: String = faces[0] if faces.size() == 1 else ",\u00a0".join(faces.slice(0, -1)) + (",\u00a0or\u00a0" if faces.size() > 2 else "\u00a0or\u00a0") + faces[-1]   # the group kept whole (D5)
-			return "Force a player’s %s to reroll." % said
+			return "Make a player reroll a %s." % said
 		"strike":
 			return "Player chooses: lose %d or lend a die." % int(cfg.strike_loss)
 		"tribute":
@@ -226,11 +226,11 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"superiority":
 			return "The first player who uses an ability on you loses %d." % int(cfg.superiority_loss)
 		"feast":
-			return "Trade your lowest 4,\u00a05,\u00a0or\u00a06 for %d." % int(cfg.feast_gain)
+			return "Destroy your lowest 4,\u00a05,\u00a0or\u00a06. Gain %d." % int(cfg.feast_gain)
 		"bite":
 			return "Steal %d plus a fifth of their lead." % int(cfg.bite_steal)
 		"drip":
-			return "Rolls under %d gain %d more." % [int(cfg.drip_under), int(cfg.drip_gain)]
+			return "Gain %d when your roll scores under %d." % [int(cfg.drip_gain), int(cfg.drip_under)]
 		"aura":
 			return "Next turn, a player rolls one die twice and keeps the lower."
 	push_error("pick_short: no short line for %s" % key)   # loud: a new ability needs its line

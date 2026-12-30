@@ -162,10 +162,10 @@ func test_practice_words() -> void:
 	check("the practice reaches YOUR POINTS", await _to_step("s04"))
 	var pr = h.practice
 	check("s04 says where the score is (%s)" % pr.steps[pr.at].body.call(),
-		pr.steps[pr.at].body.call() == "TOTAL is your score so far. Tap it any time to see how the turn added up.")
+		pr.steps[pr.at].body.call() == "TOTAL is your score. Tap it to see how the turn added up.")
 	check("the practice reaches the bought die", await _to_step("s06"))
 	check("s06 uses the table’s words (%s)" % pr.steps[pr.at].body.call(),
-		pr.steps[pr.at].body.call() == "More dice can score more points. DICE LEFT shows that %d are left to buy." % h.s.supply)
+		pr.steps[pr.at].body.call() == "More dice can score more points. DICE LEFT: %d to buy." % h.s.supply)
 
 
 ## The scoring lesson's ring stands clear of every word in the score bar: each is whole inside it or whole outside.

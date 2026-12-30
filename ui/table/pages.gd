@@ -495,7 +495,7 @@ func _put_menu(parent: Control, r: Rect2) -> void:
 ## The win screen (Phase B, on the pass page's layout; Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c, the
 ## designs build/main_screen/stage10c/mockups/<device>/win.png and draw.png): the winner's window large and lit (an edge
 ## in their seat color with its glow; it lights up from dim as the page comes in), "PLAYER n WINS", their points and the
-## rule in one line, then THE MATCH: a row a player, highest first (Pn · SIN and points, then BEST, TOOK, LOST and FALLS,
+## rule in one line, then THE MATCH: a row a player, highest first (Pn · SIN and points, then BEST, TOOK and PURGATORY,
 ## read from the match log: MatchLog.stats), the most taken and the most falls in one line, then the three ways out and
 ## Rematch. A draw (Stage 10b: shared, no winner) has the Master in place of the window, laughing between the tied
 ## players' windows (he rises, laughs once and stays, his eyes lit), DRAW, the tied players and the rule, then the same
@@ -575,6 +575,10 @@ func _page_win() -> void:
 	key.set_meta("win_key", true)
 	v.add_child(key)
 	var foot := _pb_text(win_foot(st), MUTED)
+	var foot_w := func(words: String) -> float: return foot.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, foot.get_theme_font_size("font_size")).x
+	var halves := foot.text.split(". ")
+	if halves.size() == 2 and foot_w.call(foot.text) > pw * pt_k and Array(halves).all(func(x): return foot_w.call(x + ".") <= pw * pt_k):
+		foot.text = ".\n".join(halves)   # two lines either way: a sentence each, not a lone "Player 3." (a page's text keeps a newline: wrap_lines)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.set_meta("win_foot", true)
 	if practice != null:
@@ -664,11 +668,11 @@ func win_stats() -> Array:
 	return log.stats(whos, plain)
 
 
-## The line under the summary: "Most taken from others: Player 2. Most falls: Player 3." Each part only when someone has
+## The line under the summary: "Most taken from others: Player 2. Sent to Purgatory most: Player 3." Each part only when someone has
 ## more than 0; a tie names them all.
 func win_foot(st: Array) -> String:
 	var parts := []
-	for pair in [["took", "Most taken from others"], ["falls", "Most falls"]]:
+	for pair in [["took", "Most taken from others"], ["falls", "Sent to Purgatory most"]]:
 		var most := 0
 		for e in st:
 			most = maxi(most, int(e[pair[0]]))
@@ -682,19 +686,19 @@ func win_foot(st: Array) -> String:
 	return " ".join(parts)
 
 
-## THE MATCH: a label row (THE MATCH, SCORE, BEST, TOOK, LOST, FALLS) and a row a player in order: "Pn · SIN" in the
-## seat's color, their points (Cinzel Bold 16, right-aligned in SCORE since 0.38.0c), then the four numbers (Garamond 18;
+## THE MATCH: a label row (THE MATCH, SCORE, BEST, TOOK, PURGATORY) and a row a player in order: "Pn · SIN" in the
+## seat's color, their points (Cinzel Bold 16, right-aligned in SCORE since 0.38.0c), then the three numbers (Garamond 18;
 ## a loss in danger red). Each number column is as wide as its widest word, and the name gets what is left, its words
 ## fitted down (never under 13) to it.
 func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 	var t := VBoxContainer.new()
 	t.add_theme_constant_override("separation", 0)
 	t.set_meta("win_table", true)
-	var cells := []   # for each row: [score, best, took, lost, falls] words
+	var cells := []   # for each row: [score, best, took, trips to Purgatory] words
 	for i in order:
 		var e: Dictionary = st[i]
-		# nothing taken reads 0, as nothing lost does (Stage 10d3: it read +0; the screen never writes +0, _sgn)
-		cells.append([str(s.seats[i].points), str(e.best), ("+%d" % int(e.took)) if int(e.took) > 0 else "0", ("−%d" % int(e.lost)) if int(e.lost) > 0 else "0", str(e.falls)])
+		# nothing taken reads 0, (Stage 10d3: it read +0; the screen never writes +0, _sgn)
+		cells.append([str(s.seats[i].points), str(e.best), ("+%d" % int(e.took)) if int(e.took) > 0 else "0", str(e.falls)])
 	var col_w := []
 	for c in WIN_COLS.size():
 		var most: float = cinzel_bold.get_string_size(WIN_COLS[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x
@@ -724,14 +728,14 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 	for r in order.size():
 		var i: int = order[r]
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", px(6))
+		row.add_theme_constant_override("separation", px(WIN_NAME_GAP))
 		row.custom_minimum_size.y = px(WIN_ROW_PT)
 		row.set_meta("win_row", i)
 		var nl := _cinzel_label("%s · %s" % ["YOU" if i == lone_human() else seat_tag(i), sin_name(i).to_upper()], 16, SEAT_COLORS[i], true)   # Stage 13c
 		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nl.clip_text = true
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_fit_name(nl, 16, name_px - px(6))
+		_fit_name(nl, 16, name_px - px(WIN_NAME_GAP))
 		# clipped text asks for no width of its own: it is given the width its fitted words take (no more than allowed)
 		nl.custom_minimum_size.x = minf(nl.get_meta("name_max_px"), nl.get_theme_font("font").get_string_size(nl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, nl.get_theme_font_size("font_size")).x + px(2))
 		row.add_child(nl)
@@ -745,9 +749,16 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 				l = _cinzel_label(words, 16, Kit.ink("plate"), true)
 				pl = l
 			else:
-				l = _garamond_label(words, 18, DANGER if WIN_COLS[c] == "LOST" and words != "0" else BONE)
+				l = _garamond_label(words, 18, BONE)
 			l.custom_minimum_size.x = col_w[c]
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			if c == WIN_COLS.size() - 1:
+				# trips to Purgatory: under the middle of their long heading, whose column has 6 pt of gap on its left (Ben's card
+				# "A: only Purgatory centered (Recommended)", 2026-12-29)
+				var pad := StyleBoxEmpty.new()
+				pad.content_margin_left = px(6)
+				l.add_theme_stylebox_override("normal", pad)
+				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			l.set_meta("win_cell", WIN_COLS[c])
 			nums.add_child(l)
@@ -1090,7 +1101,21 @@ func _fill_rules() -> void:
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rules_words = words
-	col.add_child(words)
+	if RULES_HEAD.has(rules_i):
+		var over := _cinzel_label(RULES_HEAD[rules_i], 20, Kit.ink("title"), true)
+		Kit.gilt(over)
+		over.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# the heading stays with its lines, closer than the card's separate parts: 20 apart, the page ran 9 past the foot of
+		# an iPhone held sideways (tests/fit_phones_side_test.gd)
+		var both := VBoxContainer.new()
+		both.add_theme_constant_override("separation", px(8))
+		both.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		both.add_child(over)
+		both.add_child(words)
+		col.add_child(both)
+	else:
+		col.add_child(words)
 	if rules_i == 0 and practice == null and not match_under_way():
 		# Stage 10e (Ben's card "New here? on the first Play, plus a pill on How to play (Rec.)")
 		var pp := _pb_button("rules_practice", "Practice match", _on_rules_practice, "outline", 44.0)
@@ -1682,16 +1707,28 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bl.set_meta("cost_badge", true)
 		row.add_child(bl)
-		var tl := _wpt(_pb_text(str(ab[2])), cw - 2.0 * SIN_PAD.x)
-		tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(tl)
+		# the main words, then the dimmer line right under them (Sins.INFO's "|"; Ben's card "Close the gap (Recommended)",
+		# 2026-12-29): Wrath's page on the folded Duo has no room for a gap (duo_test holds it)
+		var both := VBoxContainer.new()
+		both.add_theme_constant_override("separation", 0)
+		both.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(both)
+		var parts: Array = Array(str(ab[2]).split("|", false)).map(func(w): return str(w).strip_edges())
+		for n_part in parts.size():
+			var tl := _wpt(_pb_text(parts[n_part], BONE if n_part == 0 else MUTED), cw - 2.0 * SIN_PAD.x)
+			tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			both.add_child(tl)
+			if n_part == 0:
+				texts.append(tl)
+			else:
+				tl.set_meta("dimmer_line", true)
+			need += _text_h(_pb_text(parts[n_part]), cw - 2.0 * SIN_PAD.x)
 		names.append(nm)
-		texts.append(tl)
 		var name_h: float = _text_h(_cinzel_label(str(ab[0]).to_upper(), 16.0, GOLD, true), cw - 2.0 * SIN_PAD.x - _cinzel_w(badge, 13) / pt_k - 8.0)
-		need += gap + maxf(name_h, 18.0) + under_name + _text_h(_pb_text(str(ab[2])), cw - 2.0 * SIN_PAD.x) + 2.0 * SIN_PAD.y
+		need += gap + maxf(name_h, 18.0) + under_name + 2.0 * SIN_PAD.y
 		all.append(ab[0])
 		all.append(badge)
-		all.append(ab[2])
+		all.append_array(parts)
 		k += 1
 	sin_words = " ".join(all)
 	# 0.38.0d (D34): the sheet fits its words: the column takes what it needs (up to the room), Close follows 12 under it,

@@ -137,7 +137,7 @@ static func whisper_cross_text(cfg: Dictionary) -> String:
 
 ## Why a Whisper of Desire swap on a roll that would fall is refused: its cost is more than Lust has.
 static func whisper_save_text(cfg: Dictionary) -> String:
-	return "You need %d points to swap when your roll would fall." % int(cfg.whisper_save_cost)
+	return "You need %d points to swap a roll that sends you to Purgatory." % int(cfg.whisper_save_cost)
 
 
 ## Why Charm cannot pick a player in Purgatory (Ben, 2026-12-11).
@@ -472,6 +472,16 @@ static func free_attack(s, seat: int, key: String) -> bool:
 ## What this ability costs this seat now: 0 when free_attack says so.
 static func cost_now(s, seat: int, key: String) -> int:
 	return 0 if free_attack(s, seat, key) else Sins.cost(s.cfg, key)
+
+
+## The price the screen shows for an ability now (Ben's card "Show 50 points (Recommended)", 2026-12-29): cost_now, and for
+## Whisper of Desire what a swap costs while the turn player's roll waits to be scored and would fall. Only to be read:
+## use() takes that cost itself (whisper_costs), so nothing may charge this one. Before a roll, last_roll is the last
+## turn's, so it says nothing. A Jealous Grasp copy never pays it.
+static func price_now(s, seat: int, key: String) -> int:
+	if key == "whisper" and s.phase == SWAP and seat == s.turn and whisper_costs(s, seat):
+		return int(s.cfg.whisper_save_cost)
+	return cost_now(s, seat, key)
 
 
 ## The seat holding the score to beat if the round ended now: the highest score of the goal or more, out of Purgatory; on

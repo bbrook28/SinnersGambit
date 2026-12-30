@@ -965,10 +965,10 @@ func test_win_you() -> void:
 		if people.size() == 1:
 			check("13c win, one person: the row says YOU · ENVY (%s); the footer says you (%s)" % [str(rows), foot],
 				rows.any(func(r): return r.begins_with("YOU · ENVY")) and not rows.any(func(r): return r.begins_with("P4"))
-				and foot == "Most taken from others: you. Most falls: Player 1 and you.")
+				and foot == "Most taken from others: you. Sent to Purgatory most: Player 1 and you.")
 		else:
 			check("13c win, two people: the row keeps P4 · ENVY (%s); the footer seat names (%s)" % [str(rows), foot],
-				rows.any(func(r): return r.begins_with("P4 · ENVY")) and foot == "Most taken from others: Player 4. Most falls: Player 1 and Player 4.")
+				rows.any(func(r): return r.begins_with("P4 · ENVY")) and foot == "Most taken from others: Player 4. Sent to Purgatory most: Player 1 and Player 4.")
 
 
 ## Chat's call after 13b: "Last match" never breaks across two lines in the confirm (a non-breaking space in LEAVE).

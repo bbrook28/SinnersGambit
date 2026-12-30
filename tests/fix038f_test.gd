@@ -177,7 +177,7 @@ func test_awaken_tip_lit() -> void:
 		await process_frame
 	var lit: bool = ["spark", "strike"].any(func(k): return h.btn.has(k) and is_instance_valid(h.btn[k]) and h.btn[k].is_visible_in_tree() and not h.btn[k].disabled)
 	check("awaken tip, Wrath after the roll: the tip (%s; a button lit %s, phase %s)" % [h.tip_key, lit, h.s.phase], h.tip_key == "awaken" and lit)
-	check("... in its words (%s)" % (str(h.tip_strip.get_meta("words")) if h.tip_strip != null else ""), h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "You can now use one ability a turn. Tap an ability to arm it, or tap a Sin’s window to read about that Sin.")
+	check("... in its words (%s)" % (str(h.tip_strip.get_meta("words")) if h.tip_strip != null else ""), h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "Abilities are open: one a turn. Tap one to arm it. Tap a Sin’s window to read its card.")
 	h._tip_close()
 	var pride: String = await _awaken_table(["pride", "lust", "gluttony", "wrath"])
 	var hub: bool = h.btn.has("hubris") and is_instance_valid(h.btn.hubris) and h.btn.hubris.is_visible_in_tree() and not h.btn.hubris.disabled

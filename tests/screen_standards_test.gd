@@ -26,7 +26,7 @@ const SIN_NAMES := ["Wrath", "Pride", "Greed", "Lust", "Envy", "Gluttony", "Slot
 ## A word a sentence in a result line may carry as its verb (the lint's heuristic: a sentence with none is flagged).
 const VERBS := ["is", "are", "was", "were", "be", "has", "have", "had", "rolled", "rerolled", "came", "lent", "lends",
 	"lend", "chose", "lose", "loses", "lost", "pay", "pays", "paid", "gain", "gains", "gained", "stole", "steals",
-	"take", "takes", "took", "taken", "score", "scores", "scored", "left", "leaves", "cost", "costs", "shows", "show",
+	"take", "takes", "took", "taken", "score", "scores", "scored", "left", "leaves", "cost", "costs", "sent", "shows", "show",
 	"copies", "copied", "kept", "keep", "fell", "fall", "falls", "beat", "beats", "failed", "fails", "swapped", "swaps",
 	"gets", "get", "got", "wins", "won", "win", "loses", "sits", "goes", "went", "moves", "moved", "rolls", "roll",
 	"buy", "bought", "buys", "ends", "end", "plays", "playing", "chooses", "choosing", "out"]

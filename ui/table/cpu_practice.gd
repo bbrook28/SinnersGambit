@@ -248,7 +248,7 @@ func _tip_check() -> void:
 					words = "Tap a Sin’s window to see their card."
 			"buy":
 				if shown.call("buy") and not btn.buy.disabled:
-					words = "A die costs %d, and you roll it from your next turn on. You can buy one a turn." % int(s.cfg.die_cost)
+					words = "A die costs %d points. It rolls from your next turn on. One a turn." % int(s.cfg.die_cost)
 			"awaken":
 				# Ben's cards "Show it after the roll (Rec.)" and "When buttons light (Rec.)" (session #15): the first time
 				# one of the turn player's own ability buttons is lit (shown and not disabled), not on the round alone; so
@@ -260,7 +260,7 @@ func _tip_check() -> void:
 						var ak: String = Sins.INFO[me.sin][tk].key
 						lit = lit or (shown.call(ak) and not btn[ak].disabled)
 				if lit:
-					words = "You can now use one ability a turn. Tap an ability to arm it, or tap a Sin’s window to read about that Sin."
+					words = "Abilities are open: one a turn. Tap one to arm it. Tap a Sin’s window to read its card."
 			"ability":
 				if not act.is_empty() and range(s.seats.size()).any(func(i): return shown.call("pick%d" % i) or shown.call("target%d" % i)):
 					# Ben's card "Shorter, one line (Recommended)" (session #17): one line, so the strip fits the main
@@ -281,7 +281,7 @@ func _tip_check() -> void:
 			"final":
 				var fl: int = Rules.final_leader(s)
 				if Rules.final_round(s) and s.turn >= fl:   # everyone before the leader has had theirs
-					words = "This is the final round. Everyone after %s gets one last turn. The score to beat is %d." % [name_to(fl), s.seats[fl].points]
+					words = "Last round. Everyone after %s gets one more turn. Score to beat: %d." % [name_to(fl), s.seats[fl].points]
 		# the window tip never shares a turn with another tip, either way round
 		if words != "" and tip_last_turn == s.turn_count and (k == "window" or tip_turns.get("window", -2) == s.turn_count):
 			continue

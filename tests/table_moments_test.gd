@@ -581,7 +581,7 @@ func test_fall_smoke_hint() -> void:
 				hint_at = f / 60.0
 				early = m.rise
 	check("r2 fall: smoke is drawn (%d) and always behind him (over him on frames %s)" % [smoke, str(over_him.slice(0, 4))], smoke > 0 and over_him.is_empty())
-	check("r2 fall: the hint shows only once he is up (at %.2f s, rise %.3f): %s" % [hint_at, early, h.title.text], hint_at > 0.0 and early >= 0.999 and h.title.get_theme_color("font_color").a == 1.0 and h.title.text.begins_with("You fell into"))
+	check("r2 fall: the hint shows only once he is up (at %.2f s, rise %.3f): %s" % [hint_at, early, h.title.text], hint_at > 0.0 and early >= 0.999 and h.title.get_theme_color("font_color").a == 1.0 and h.title.text.begins_with("You were sent to"))
 	_game_release()
 
 

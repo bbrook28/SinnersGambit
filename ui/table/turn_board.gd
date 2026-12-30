@@ -959,7 +959,8 @@ func _turn_start(ui: Control) -> void:
 		fade_in.call(n, 0.45, 0.15)
 
 
-## FINAL ROUND · BEAT n in the top bar (where that does not fit, BEAT n goes smaller first, and only then FINAL · BEAT n), or
+## The red bar in the top bar: DANSE MACABRE once it has started, and with · BEAT n once a player has 1000 (Ben's card "On the
+## card at 700 (Recommended)", 2026-12-29; where that does not fit, BEAT n goes smaller first, and only then FINAL · BEAT n), or
 ## the round; while a roll is still landing, what it said before the roll.
 func _final_banner() -> void:
 	var waits := _bar_waits()   # asked before pt_on changes
@@ -969,7 +970,7 @@ func _final_banner() -> void:
 	if holding or waits:
 		words = final_shown
 	elif cross_hold:
-		words = ""   # Stage 11d3: crossing 1000 brings the plank in when it ends
+		words = final_shown   # what it said before the crossing: BEAT n, or the whole bar, comes when the moment ends (dying_room.gd)
 	else:
 		var fl := Rules.final_leader(s)
 		if fl >= 0:
@@ -980,6 +981,8 @@ func _final_banner() -> void:
 			words = FINAL_NAME + " · " + tail
 			if _final_w(FINAL_NAME, tail, FINAL_BEAT_LEAST) > px(_final_rect().size.x - 20):
 				words = "FINAL · " + tail
+		elif s.danse:
+			words = FINAL_NAME
 		final_shown = words
 	final_box.visible = words != ""
 	header.visible = words == ""
@@ -988,6 +991,7 @@ func _final_banner() -> void:
 	var parts: PackedStringArray = words.split(" · ")
 	final_label.text = parts[0]
 	final_beat.text = parts[1] if parts.size() > 1 else ""
+	final_beat.visible = parts.size() > 1   # the name alone stands in the middle
 	var pt_size := FINAL_BEAT_PT
 	while pt_size > FINAL_BEAT_LEAST and _final_w(final_label.text, final_beat.text, pt_size) > px(_final_rect().size.x - 20):
 		pt_size -= 1.0
@@ -1086,11 +1090,11 @@ func _final_rect() -> Rect2:
 	return Rect2(across.position.x, bar.position.y, across.size.x, bar.size.y)
 
 
-## The top bar: ROUND 4 · FIRST TO 1000 (#102: "Round 1 to 1000 implies there are 1000 rounds"), or FINAL ROUND · BEAT 1040 in its place; Menu on the right (on the folded Duo on the left, the
+## The top bar: ROUND 4 · GOAL 1000 (Ben's card, 2026-12-29; the first there need not win), or from 700 the red bar in its place (_final_banner); Menu on the right (on the folded Duo on the left, the
 ## round centered; with the table in the middle, #106, the round centered too: _frames).
 func _top_bar(ui: Control) -> void:
 	var bar: Rect2 = lay.round
-	header = _cinzel_label("ROUND %d · FIRST TO %d" % [s.round_number, int(s.cfg.win)], 13, Kit.ink("label"), true)
+	header = _cinzel_label("ROUND %d · GOAL %d" % [s.round_number, int(s.cfg.win)], 13, Kit.ink("label"), true)
 	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# Stage 12g (Ben's card after the board mockup, "Adopt, all four": "the round on a plaque"): the round line on the

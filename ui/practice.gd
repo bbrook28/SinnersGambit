@@ -118,7 +118,7 @@ func _script() -> Array:
 	return [
 		# ---- start (the card after "New here?"): Wrath has rolled already
 		{"id": "s01", "lesson": 0, "kind": "card", "save": 1, "place": "felt", "title": "PRACTICE MATCH", "read": true, "scrim": DIM_READ,
-			"body": func(): return "You’re %s, %s. The CPU plays %s. The highest score of %d or more wins." % [t.sin_name(ME), t.seat_name(ME), _and(_rivals().map(func(i): return t.sin_name(i))), int(t.s.cfg.win)]},
+			"body": func(): return "You’re %s, %s. The CPU plays the rest. The highest score of %d or more wins." % [t.sin_name(ME), t.seat_name(ME), int(t.s.cfg.win)]},
 		# ---- 1. rolling and scoring
 		{"id": "s02", "lesson": 1, "kind": "card", "place": "felt", "title": "ROLL", "faces": [5, 4, 2], "lit": ["primary"],
 			"body": func(): return "Tap Roll to throw your %d dice." % me.call().dice,
@@ -126,17 +126,17 @@ func _script() -> Array:
 		{"id": "s03", "lesson": 1, "kind": "card", "place": "low", "title": "SCORING", "read": true, "lit": ["big", "dice"],
 			"body": func(): return "4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060. 1,\u00a02,\u00a0and\u00a03 score nothing. %s" % _made(me.call().last_roll)},
 		{"id": "s04", "lesson": 1, "kind": "card", "place": "low", "title": "YOUR POINTS", "read": true, "lit": ["total"],
-			"body": func(): return "TOTAL is your score so far. Tap it any time to see how the turn added up."},
+			"body": func(): return "TOTAL is your score. Tap it to see how the turn added up."},
 		# ---- 2. buying a die
 		{"id": "s05", "lesson": 2, "kind": "card", "place": "felt", "title": "BUY A DIE", "lit": ["buy"],
-			"body": func(): return "A die costs %d, and you roll it from your next turn on. You can buy one a turn. Tap Buy a die." % int(t.s.cfg.die_cost),
+			"body": func(): return "Costs %d points. Rolls from your next turn on. One a turn. Tap Buy a die." % int(t.s.cfg.die_cost),
 			"done": func(): return me.call().bought > 0},
 		{"id": "s06", "lesson": 2, "kind": "card", "place": "low", "read": true, "lit": ["newdie"],
 			"title": func(): return "%d DICE NEXT TURN" % t.next_dice(ME),
-			"body": func(): return "More dice can score more points. %s shows that %d are left to buy." % [t.DICE_LEFT, t.s.supply]},
+			"body": func(): return "More dice can score more points. %s: %d to buy." % [t.DICE_LEFT, t.s.supply]},
 		# ---- 3. round 1 and the awakening
 		{"id": "s07", "lesson": 3, "kind": "card", "place": "felt", "title": "ROUND 1", "read": true, "lit": ["plate"],
-			"body": func(): return "In round 1 you can only roll and buy a die. Your Sin’s two abilities open in round %d." % int(t.s.cfg.abilities_round)},
+			"body": func(): return "Only roll and buy in round 1. Your two abilities open in round %d." % int(t.s.cfg.abilities_round)},
 		{"id": "s08", "lesson": 3, "kind": "card", "place": "felt", "title": "END YOUR TURN", "lit": ["primary"],
 			"body": func(): return "Tap End turn. %s plays next." % t.sin_name(2),
 			"done": func(): return t.s.turn != ME},
@@ -148,17 +148,17 @@ func _script() -> Array:
 			"cond": func(): return t.view == "turn" and t.s.turn == ME and not t._awaken_on() and not t.moment_busy()},
 		# ---- 4. using an ability
 		{"id": "s12", "lesson": 4, "kind": "card", "place": "felt", "title": "ROLL", "faces": [6, 5, 4, 1], "lit": ["primary"],
-			"body": func(): return "You have %s dice now. You can use an ability after you roll. Tap Roll." % _count_word(me.call().dice).to_lower(),
+			"body": func(): return "You have %s dice now. Roll, then use an ability. Tap Roll." % _count_word(me.call().dice).to_lower(),
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s13", "lesson": 4, "kind": "card", "place": "low", "title": "FEAST", "lit": ["feast"],
-			"body": func(): return "Your lowest 4,\u00a05,\u00a0or\u00a06 leaves the game for good, and you gain %d. Tap Feast." % int(t.s.cfg.feast_gain),
+			"body": func(): return "Destroy your lowest 4,\u00a05,\u00a0or\u00a06. Gain %d points. Tap Feast." % int(t.s.cfg.feast_gain),
 			"done": func(): return not t.act.is_empty() and t.act.key == "feast"},
 		{"id": "s14", "lesson": 4, "kind": "card", "place": "top",   # the approved frame's place (the mock's felt0 fell back to it)
 			 "title": "CHECK, THEN CONFIRM", "lit": ["primary", "gone"], "tap": ["primary"],
-			"body": func(): return "The marked die will leave the game. Tap the gold button to Feast.",
+			"body": func(): return "This destroys the marked die. Tap the gold button to Feast.",
 			"done": func(): return me.call().used.has("feast")},
 		{"id": "s15", "lesson": 4, "kind": "card", "place": "felt0", "title": "ONE A TURN", "lit": ["primary"],
-			"body": func(): return "You can use one ability a turn, and you can’t buy a die on a turn you Feast. Tap End turn.",
+			"body": func(): return "One ability a turn. No buying a die when you Feast. Tap End turn.",
 			"done": func(): return t.s.turn != ME},
 		{"id": "r2s", "lesson": 4, "kind": "rival", "seat": 2, "faces": [5, 2, 1]},
 		{"id": "r2p", "lesson": 4, "kind": "rival", "seat": 3, "faces": [4, 4, 2]},
@@ -169,15 +169,15 @@ func _script() -> Array:
 			"body": func(): return "Tap Roll.",
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s18", "lesson": 5, "kind": "card", "place": "top", "title": "PURGATORY", "read": true, "lit": ["dice"],
-			"body": func(): return "If %d%% or more of your dice show 1,\u00a02,\u00a0or\u00a03, you fall into Purgatory. You score nothing and your turn ends. With 3 dice, that means all 3." % int(t.s.cfg.fall_pct)},
+			"body": func(): return "You’re sent to Purgatory when %d%% or more of your dice show 1,\u00a02,\u00a0or\u00a03. With 3 dice, that’s all 3. You score nothing and your turn ends." % int(t.s.cfg.fall_pct)},
 		{"id": "s19", "lesson": 5, "kind": "card", "place": "top", "title": "GETTING OUT", "lit": ["primary"],
-			"body": func(): return "Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out. Until then, you can’t buy dice or use abilities. Tap End turn.",
+			"body": func(): return "Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out. Until then, no buying and no abilities. Tap End turn.",
 			"done": func(): return t.s.turn != ME},
 		{"id": "r3s", "lesson": 5, "kind": "rival", "seat": 2, "faces": [5, 4, 1]},
 		{"id": "r3p", "lesson": 5, "kind": "rival", "seat": 3, "faces": [5, 4, 3]},
 		{"id": "r4w", "lesson": 5, "kind": "rival", "seat": 0, "faces": [5, 5, 1]},
 		{"id": "s20", "lesson": 5, "kind": "card", "place": "felt", "title": "ROLL TO ESCAPE", "faces": [2, 6, 6], "lit": ["primary"],
-			"body": func(): return "One 1,\u00a02,\u00a0or\u00a03 frees you. Tap Roll to escape.",
+			"body": func(): return "Roll a 1,\u00a02,\u00a0or\u00a03 to get out. Tap Roll to escape.",
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s22", "lesson": 5, "kind": "card", "place": "low", "title": "FREE", "read": true, "lit": ["big", "dice"],
 			"body": func(): return _freed(me.call().last_roll)},
@@ -190,16 +190,16 @@ func _script() -> Array:
 		# ---- 6. another player's ability: Wrath's turn plays up to Strike on you, then you choose
 		{"id": "s23", "lesson": 6, "kind": "rival", "save": 1, "seat": 0, "faces": [6, 6, 4], "strike": ME},
 		{"id": "s24", "lesson": 6, "kind": "card", "place": "top", "title": func(): return "%s STRIKES YOU" % t.sin_name(0).to_upper(), "lit": ["choice"], "tap": ["choose_points", "choose_die"],
-			"body": func(): return "%s used Vengeful Strike on you. Choose to lose %d or lend %s a die for %s’s next %d turns." % [t.sin_name(0), int(t.s.cfg.strike_loss), t.sin_name(0), t.sin_name(0), int(t.s.cfg.strike_rounds)],
+			"body": func(): return "Choose: lose %d points, or lend %s a die for %s’s next %d turns." % [int(t.s.cfg.strike_loss), t.sin_name(0), t.sin_name(0), int(t.s.cfg.strike_rounds)],
 			"done": func(): return t.act.is_empty() and t.s.seats[0].used.has("strike")},
 		{"id": "s25", "lesson": 6, "kind": "card", "place": "low", "title": "HITS SHOW HERE", "read": true, "lit": ["mywin"],
-			"body": func(): return "When an ability hits you, your window and score flash red. Watch the top row on other turns."},
+			"body": func(): return "Your window and score flash red when an ability hits you."},
 		{"id": "r5w", "lesson": 6, "kind": "rival", "seat": 0, "finish": true},
 		{"id": "s26a", "lesson": 6, "kind": "card", "place": "felt", "title": "ROLL", "faces": [6, 5, 1], "lit": ["primary"],
 			"body": func(): return "Tap Roll.",
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s26", "lesson": 6, "kind": "card", "place": "low", "title": "BITE BACK", "lit": ["bite"],
-			"body": func(): return "Voracious Bite steals %d from a player, plus a fifth of their lead over you.%s Tap Bite." % [int(t.s.cfg.bite_steal), _free_now("bite")],
+			"body": func(): return "Steal %d points from a player, plus a fifth of their lead over you.%s Tap Bite." % [int(t.s.cfg.bite_steal), _free_now("bite")],
 			"done": func(): return not t.act.is_empty() and t.act.key == "bite"},
 		{"id": "s27", "lesson": 6, "kind": "card", "place": "top", "title": "PICK A PLAYER", "lit": ["pick0"],
 			"body": func(): return "The leader loses the most: %s gives up %d. Tap %s’s tile." % [t.sin_name(0), Rules.bite_steal_for(t.s, ME, 0), t.seat_tag(0)],
@@ -212,14 +212,16 @@ func _script() -> Array:
 		{"id": "jump", "lesson": 7, "kind": "fn", "save": 1, "run": _jump},
 		{"id": "s29", "lesson": 7, "kind": "card", "place": "mid", "title": "SOME ROUNDS LATER", "read": true, "scrim": DIM_JUMP,
 			"body": func(): return "The practice skips ahead to round %d. %s." % [t.s.round_number, ", ".join(range(SINS.size()).map(func(i): return "%s %d" % ["you" if i == ME else t.sin_name(i), t.s.seats[i].points]))]},
+		{"id": "s29b", "lesson": 7, "kind": "card", "place": "mid", "title": t.FINAL_NAME, "read": true, "scrim": DIM_JUMP,
+			"body": func(): return "Starts when a player reaches %d.\nAttacks are free.\nGetting sent to Purgatory costs\u00a0a\u00a0die\u00a0or\u00a0%d\u00a0points." % [int(t.s.cfg.danse_at), int(t.s.cfg.fall_loss)]},
 		{"id": "r8w", "lesson": 7, "kind": "rival", "seat": 0, "faces": [6, 5, 2]},
 		{"id": "s32", "lesson": 7, "kind": "card", "place": "felt", "title": "YOUR LAST TURN", "faces": [6, 6, 5, 4, 2], "lit": ["topbar", "primary"], "tap": ["primary"],
-			"body": func(): return "Someone has %d or more, so everyone after them gets one last turn. Beat %d to win. Tap Roll." % [int(t.s.cfg.win), _to_beat()],
+			"body": func(): return "%s reached %d. Beat %d to win. Tap Roll." % [t.sin_name(0), int(t.s.cfg.win), _to_beat()],
 			"done": func(): return t.s.phase != Rules.FATE},
 		# Bite stays open here (the storyboard: "both taps go on"): it is lit beside End turn
 		{"id": "s33", "lesson": 7, "kind": "card", "place": "low", "lit": ["total", "bite", "primary"], "tap": ["bite", "primary"],
 			"title": func(): return "%d BEATS %d" % [me.call().points, _to_beat()],
-			"body": func(): return "Attacks are free in the final round, so you can use Bite to widen your lead, or tap End turn.",
+			"body": func(): return "Attacks are free. Bite to widen your lead, or tap End turn.",
 			"done": func(): return t.s.turn != ME or t.s.phase == Rules.OVER or (not t.act.is_empty() and t.act.key == "bite")},
 		{"id": "s33b", "lesson": 7, "kind": "card", "place": "top", "title": "PICK A PLAYER", "lit": ["picks"], "skip_if": func(): return t.act.is_empty(),
 			"body": func(): return "Tap a player’s tile.",
@@ -233,11 +235,6 @@ func _script() -> Array:
 	]
 
 
-## The seats the practice plays.
-func _rivals() -> Array:
-	return range(SINS.size()).filter(func(i): return i != ME)
-
-
 ## "Your 5 and 4 make 90." from the roll: the scoring faces, largest first, and their score.
 func _made(roll: Array) -> String:
 	var sc: Array = roll.filter(func(f): return Rules.face_score(t.s.cfg, f) > 0)
@@ -248,7 +245,7 @@ func _made(roll: Array) -> String:
 	return "Your %s make%s %d." % [_and(sc.map(func(f): return str(f))), "s" if sc.size() == 1 else "", Rules.score(t.s.cfg, roll)]
 
 
-## "Your 2 got you out, and your two 6s score 120. Play on as usual."
+## "Your 2 got you out. Your two 6s score 120."
 func _freed(roll: Array) -> String:
 	var low: int = 0
 	for f in roll:
@@ -266,7 +263,7 @@ func _freed(roll: Array) -> String:
 	var gain: int = t.s.seats[ME].last_score
 	if sc.is_empty():
 		return "Your %d got you out. Play on as usual." % low
-	return "Your %d got you out, and your %s score %d. Play on as usual." % [low, what, gain]
+	return "Your %d got you out. Your %s score %d." % [low, what, gain]
 
 
 static func _and(words: Array) -> String:
@@ -283,7 +280,7 @@ static func _count_word(n: int) -> String:
 ## free there).
 func _free_now(key: String) -> String:
 	if Rules.free_attack(t.s, ME, key):
-		return " Free now: you’re within %d points of the leader." % int(t.s.cfg.get("free_gap", 150))
+		return " Free now: you’re within %d of the leader." % int(t.s.cfg.get("free_gap", 150))
 	push_error("practice: %s is not free at step %s (the script expects it free)" % [key, steps[at].id])
 	return ""
 

@@ -273,12 +273,14 @@ func _crosses(w := 0, pts := 1040, dev := "iphone", still := false) -> void:
 	var all := [630, 830, 610, 640]
 	all[w] = pts
 	await _at(all, w, Callable(), dev)
+	h.s.danse = false   # from under 700 past 1000 at once: the round's sign is still up (else the red bar is: danse_words_test)
 	h.animate = true
 	h.reduce_motion = still
 	h.frame_from = func(): return Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
 	h.cross_hold = true
 	h._refresh()
 	h.cross_hold = true
+	h.final_shown = ""
 	h._final_banner()
 	h._look_set([false, []])
 	h._look_paint()

@@ -1032,8 +1032,8 @@ func centre(key: String) -> Vector2:
 	return h.btn[key].get_global_rect().get_center()
 
 
-## How to play (Ben, 2026-11-29): its own page, one rule a card, the 8 of HOWTO in order and their words unchanged;
-## Next, Back, a tap and a swipe turn the cards; "n / 8"; dice drawn beside the rules about dice; Done goes back where it
+## How to play (Ben, 2026-11-29): its own page, one rule a card, the 9 of HOWTO in order and their words unchanged;
+## Next, Back, a tap and a swipe turn the cards; "n / 9"; dice drawn beside the rules about dice; Done goes back where it
 ## opened (setup, the Menu, the main menu). At the three sizes every card is whole and nothing is off screen.
 func rules_swipe(dx: float) -> void:
 	var c: Control = h.rules_card

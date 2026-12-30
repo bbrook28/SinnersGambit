@@ -241,7 +241,7 @@ func test_rules_sheet() -> void:
 			for ab in h.sin_card_words(sin, h.seats):
 				want.append(ab[0])
 				want.append(h.sin_badge(keys[k]))
-				want.append(ab[2])
+				want.append(" ".join(Array(ab[2].split("|", false)).map(func(w): return w.strip_edges())))
 				k += 1
 			# Stage 12j: the Sin sheet (no painted panel): the title, then the portrait and a framed panel an ability in a
 			# scroll between the title and Close; all of it shows above Close where it fits, else it scrolls
@@ -345,7 +345,7 @@ func test_power_lines() -> void:
 				moved.append("%s: ‘%s’ lacks %d" % [key, shown, n])
 			n += 1
 	h._on_pick("wrath")
-	if label("power line t1 (Garamond 16)") != "Force a player’s 4,\u00a05,\u00a0or\u00a06 to reroll.":
+	if label("power line t1 (Garamond 16)") != "Make a player reroll a 4,\u00a05,\u00a0or\u00a06.":
 		moved.append("spark: ‘%s’" % label("power line t1 (Garamond 16)"))
 	check("a tuning change shows in the lines at once (%s)" % "; ".join(moved), moved.is_empty())
 

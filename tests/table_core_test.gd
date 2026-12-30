@@ -56,8 +56,8 @@ func test_howto() -> void:
 	tap("rules_done")
 	check("Done goes back to setup", can_tap("setup_rules") and can_tap("deal") and not h.rules_page.visible)
 	var all := " ".join(h.HOWTO).replace("\u00a0", " ")   # 0.38.0d (D5): the card keeps number groups together with U+00A0
-	check("the card is at most eight lines", h.HOWTO.size() <= 8)
-	var facts := ["1000", "40, 50, or 60", "Purgatory", "roll at least one 1, 2, or 3", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "Use one ability a turn"]
+	check("the card is at most nine lines (the ninth: Danse Macabre, Ben, 2026-12-29)", h.HOWTO.size() <= 9)
+	var facts := ["1000", "40, 50, and 60", "Purgatory", "Roll a 1, 2, or 3 next turn to get out", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "Use one ability a turn"]
 	var missing := []
 	for f in facts:
 		if not all.contains(f):
@@ -93,7 +93,7 @@ func test_picker() -> void:
 	var art = h.pick_pages[0].get_child(0)
 	check("the Sin’s window is its art", art.get("tex") != null and art.tex.resource_path.ends_with("wrath_window.png"))
 	check("Rules shows its Sin card, the two abilities in the cards’ words, and Take names it (%s)" % entry("wrath"), entry("wrath") ==
-		"Wrath Spark of Rage FREE %s Vengeful Strike COSTS 50 %s" % [h.Sins.card("spark").text, h.Sins.card("strike").text] and h.take_btn.get_meta("label").text == "TAKE WRATH" and can_tap("take"))
+		"Wrath Spark of Rage FREE %s Vengeful Strike COSTS 50 %s" % [h.Sins.card("spark").text, h.Sins.card("strike").text.replace("|", " ")] and h.take_btn.get_meta("label").text == "TAKE WRATH" and can_tap("take"))
 	await frames()
 	var lp := layout_problems_in(h.pick_card)
 	check("the picker fits the screen (Take ends at %d of %d; %s)" % [int(h.take_btn.get_global_rect().end.y), int(h.get_global_rect().end.y), "; ".join(lp.slice(0, 3))],
@@ -324,7 +324,7 @@ func test_first_turn() -> void:
 		ok = ok and h.panels[i].points.text == "0" and h.s.seats[i].dice == 3 and h.panels[i].points.is_visible_in_tree()
 	check("all four players show 0 points; 3 dice each", ok)
 	check("each player’s Sin is a window", sin_of(0) == "Wrath" and sin_of(3) == "Envy" and h.btn.sin1.get_meta("state") == "normal")
-	check("the top bar shows the round, the goal and the pot; the log is in the Menu (%s)" % h.header.text, h.header.text == "ROUND 1 · FIRST TO 1000" and not h.btn.has("log") and can_tap("menu") and h.pot_label.text == "6")
+	check("the top bar shows the round, the goal and the pot; the log is in the Menu (%s)" % h.header.text, h.header.text == "ROUND 1 · GOAL 1000" and not h.btn.has("log") and can_tap("menu") and h.pot_label.text == "6")
 	check("Player 1 is on the table: the points alone (Stage 11d2), three empty dice (%s)" % seat_text(0), seat_text(0).contains("0") and not seat_text(0).contains("dice ready") and _score_text() == "0"
 		and h.panels[0].roll.get_child_count() == 3 and h.n_dice(0).is_empty())
 	check("then one primary button, Roll 3 dice; Buy die says After roll; the hint says to roll (%s / %s)" % [h.title.text, words("buy")], can_tap("roll") and acts() == 1 and h.btn.roll.text == "Roll 3 dice"
@@ -351,7 +351,7 @@ func test_purgatory() -> void:
 	h.s.cfg["last_die_every"] = 0   # the dice are scripted at 3 a player (tests/last_die_test.gd plays the last-place die)
 	tap("ready")
 	tap("roll")
-	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and h.text.get_theme_color("font_color") == Kit.ink("plate") and h.title.text == "You fell into Purgatory. Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out."
+	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and h.text.get_theme_color("font_color") == Kit.ink("plate") and h.title.text == "You were sent to Purgatory. Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out."
 		and str(h.btn.sin0.get_meta("state")).ends_with("purgatory") and h.tray.get_children().filter(func(d): return d.has_meta("ringed")).size() == 3)
 	check("in Purgatory the only button is End turn; the abilities say No abilities in Purgatory", can_tap("pass") and acts() == 1 and words("strike") == "Vengeful Strike · No abilities in Purgatory" and words("buy") == "Buy a die · No buying in Purgatory")
 	tap("pass")
@@ -467,8 +467,8 @@ func test_sin_card() -> void:
 	tap("sin0")
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
 	var card: String = h.sin_words
-	check("tapping it shows the Sin’s two abilities and the cost (%s)" % card, h.sin_card.is_visible_in_tree() and card.contains("Wrath") and card.contains("Spark of Rage") and card.contains("Once a round, on any player’s turn, make a player reroll a 6, or a 5 if they have no 6.")
-		and card.contains("Vengeful Strike") and card.contains("COSTS 50") and not card.contains("350") and not card.contains("Opens when") and card.contains("Free in the final round, or when you’re within 150 points of the leader."))
+	check("tapping it shows the Sin’s two abilities and the cost (%s)" % card, h.sin_card.is_visible_in_tree() and card.contains("Wrath") and card.contains("Spark of Rage") and card.contains("Once a round, on any player’s turn: make a player reroll a 6, or a 5 if they have no 6.")
+		and card.contains("Vengeful Strike") and card.contains("COSTS 50") and not card.contains("350") and not card.contains("Opens when") and card.contains("Free once a player reaches 700, or within 150 of the leader."))
 	check("with one button, Close", can_tap("close") and acts() == 1)
 	tap("close")
 	tap("sin3")
@@ -586,13 +586,13 @@ func test_abilities() -> void:
 	check("with 100 points the row says the swap costs 50 (%s)" % words("whisper"), can_tap("whisper") and words("whisper") == "Whisper of Desire · −50: your lowest for a higher die")
 	tap("whisper")
 	check("armed on a falling roll: the badge and the row say -50, the hint says it costs 50 (%s / %s)" % [words("target0"), h.title.text], can_tap("target0") and words("target0") == "−50: your 1 for 6" and row_words(0) == "Swaps your 1 for their 6: −50"
-		and h.title.text == "Tap a player to swap dice. It costs 50 because your roll would fall into Purgatory.")
+		and h.title.text == "Tap a player to swap dice. This roll sends you to Purgatory, so it costs 50.")
 	tap("target0")
 	check("swapped and saved: 6, 2, 3 scores 60, 50 paid: 110, no Purgatory (%s / %s)" % [h.panels[1].points.text, h.event], h.panels[1].points.text == "110" and not h.s.seats[1].purgatory
-		and h.event.contains("swapped a 1 for their 6. It cost 50, on a roll that would fall.") and can_tap("pass"))
+		and h.event.contains("swapped a 1 for their 6. It cost 50 on a Purgatory roll.") and can_tap("pass"))
 	check("the swap’s -50 is its own step in the ledger, under the roll’s own score (%s)" % ledger_text(), ledger_text().begins_with("Roll +60") and ledger_text().contains("Whisper −50") and ledger_text().ends_with("TOTAL 110"))
 	check("the log: the swap with its -50, then the roll counted from after it (%s)" % " | ".join(h.log.lines().slice(-2)), h.log.lines().slice(-2) == [
-		"R1 Player 2 (Lust): used Whisper of Desire on Player 1: swapped a 1 for their 6. It cost 50, on a roll that would fall. [−50, total 50]",
+		"R1 Player 2 (Lust): used Whisper of Desire on Player 1: swapped a 1 for their 6. It cost 50 on a Purgatory roll. [−50, total 50]",
 		"R1 Player 2 (Lust): rolled 6, 2, 3, scored 60, Whisper +60 [+60, total 110]"])
 
 	# Stage 11d2 (Ben's card "Warn, still allow (Rec.)"): on 4 dice showing 1, 1, 1, 2 one swap leaves three lows, so the
@@ -604,7 +604,7 @@ func test_abilities() -> void:
 	tap("ready")
 	tap("roll")
 	tap("whisper")
-	check("a swap that won’t save the roll: its badge says -50, still falls (%s / %s)" % [words("target0"), row_words(0)], can_tap("target0") and words("target0") == "−50, still falls" and row_words(0) == "Costs 50, still falls")
+	check("a swap that won’t save the roll: its badge says -50, still falls (%s / %s)" % [words("target0"), row_words(0)], can_tap("target0") and words("target0") == "−50, still Purgatory" and row_words(0) == "Costs 50, still Purgatory")
 	tap("target0")
 	check("still allowed: 50 paid and the roll falls (%s, Purgatory %s)" % [h.panels[1].points.text, str(h.s.seats[1].purgatory)], h.panels[1].points.text == "50" and h.s.seats[1].purgatory)
 
@@ -683,7 +683,7 @@ func test_abilities() -> void:
 	check("and on the turn after that it can be used again", can_tap("feast"))
 	tap("sin0")
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
-	check("Gluttony’s card has the new words", h.sin_words.contains("gain 70") and h.sin_words.contains("You can’t buy a die that turn") and h.sin_words.contains("leaves the game") and h.sin_words.contains("you can’t Feast two turns in a row") and not h.sin_words.contains("gain 150") and h.sin_words.contains("Voracious Bite") and h.sin_words.contains("Free in the final round"))
+	check("Gluttony’s card has the new words", h.sin_words.contains("Gain 70") and h.sin_words.contains("No buying a die this turn") and h.sin_words.contains("Destroy your lowest") and h.sin_words.contains("Not two turns in a row") and not h.sin_words.contains("gain 150") and h.sin_words.contains("Voracious Bite") and h.sin_words.contains("Free once a player reaches 700"))
 	tap("close")
 
 	# Voracious Bite: pick the target
@@ -837,7 +837,7 @@ func test_two_players() -> void:
 	tap("close")
 	tap("sin1")
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
-	check("2 players: Gluttony’s card says not two turns in a row", h.sin_words.contains("you can’t Feast two turns in a row") and not h.sin_words.contains("same player"))
+	check("2 players: Gluttony’s card says not two turns in a row", h.sin_words.contains("No buying a die this turn. Not two turns in a row.") and not h.sin_words.contains("same player"))
 	tap("close")
 	# Stage 11d2: at 2 players a Spark reroll on 1 to 3 costs nothing more than the die: portrait_edges_test
 	# test_spark_card_two_players (#116; until then the target card's sentence said it)

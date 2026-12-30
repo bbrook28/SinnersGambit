@@ -127,7 +127,7 @@ func test_fall_hint() -> void:
 	h.s.seats[1].points = 640   # under 700: no price of Danse Macabre
 	tap("roll")
 	await frames(2)
-	check("a fall: the hint breaks after its first sentence %s" % str(_hint_lines()), _hint_lines() == ["You fell into Purgatory.", next])
+	check("a fall: the hint breaks after its first sentence %s" % str(_hint_lines()), _hint_lines() == ["You were sent to Purgatory.", next])
 	await _table(4, [6, 6, 5], func(): h.s.seats[0].purgatory = true)
 	tap("roll")
 	await frames(2)
@@ -309,12 +309,12 @@ func test_lessons() -> void:
 
 func test_tips() -> void:
 	var tips := {"roll": "Roll your dice. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060; 1,\u00a02,\u00a0and\u00a03 score nothing.",
-		"buy": "A die costs 50, and you roll it from your next turn on. You can buy one a turn.", "window": "Tap a Sin’s window to see their card.",
-		"awaken": "You can now use one ability a turn. Tap an ability to arm it, or tap a Sin’s window to read about that Sin.",
+		"buy": "A die costs 50 points. It rolls from your next turn on. One a turn.", "window": "Tap a Sin’s window to see their card.",
+		"awaken": "Abilities are open: one a turn. Tap one to arm it. Tap a Sin’s window to read its card.",
 		"ability": "Pick a player, or tap Cancel.",
 		"fall": "Purgatory: 70% or more of the dice showed 1, 2, or 3.",
 		"hit": "Player 4’s Strike took 50 from Player 2. A hit flashes the window and the score.",
-		"final": "This is the final round. Everyone after Player 4 gets one last turn. The score to beat is 1040."}
+		"final": "Last round. Everyone after Player 4 gets one more turn. Score to beat: 1040."}
 	check("every tip is here", TableScreen.TIPS.all(func(k): return tips.has(k)) and tips.size() == TableScreen.TIPS.size())
 	await _table(4)
 	var full: Rect2 = Rect2(Vector2.ZERO, frame.size)
@@ -335,8 +335,8 @@ func test_tips() -> void:
 ## clears them; the pick tip stays low.
 func test_tips_off_dice() -> void:
 	var tips := {"fall": "Purgatory: 70% or more of the dice showed 1, 2, or 3.",
-		"buy": "A die costs 50, and you roll it from your next turn on. You can buy one a turn.",
-		"final": "This is the final round. Everyone after Player 4 gets one last turn. The score to beat is 1040."}
+		"buy": "A die costs 50 points. It rolls from your next turn on. One a turn.",
+		"final": "Last round. Everyone after Player 4 gets one more turn. Score to beat: 1040."}
 	for faces in [[1, 2, 3], [6, 5, 4], [6, 5, 4, 6, 5, 4, 6, 5]]:
 		await _table(4, faces)
 		tap("roll")

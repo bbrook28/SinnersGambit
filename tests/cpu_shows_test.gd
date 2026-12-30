@@ -189,7 +189,7 @@ func test_refusal_labels() -> void:
 		["deal", "They don’t have 50 points or a spare die.", "Can’t pay"],
 		["charm", "You can’t pick a player in Purgatory.", "In Purgatory"],
 		["whisper", "A swap can’t take you to 1000.", "To 1000"],
-		["whisper", "You need 50 points to swap when your roll would fall.", "Need 50"],
+		["whisper", "You need 50 points to swap a roll that sends you to Purgatory.", "Need 50"],
 		["whisper", "No other player shows a die higher than your lowest.", "No higher die"],
 		["grasp", "There’s no ability to copy this round.", "Nothing to copy"],
 	]:

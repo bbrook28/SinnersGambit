@@ -1222,7 +1222,7 @@ func _step() -> void:
 			# step in the ledger (Stage 11d1)
 			var sup_w: int = int(r.get("superiority_lost", 0)) if by == s.turn else 0
 			roll_after = s.seats[s.turn].points + paid_w + sup_w
-			_turn_step(SHORT.whisper, -paid_w, "On a roll that would fall.", false, [["button", "whisper", -paid_w]] if paid_w > 0 else [])
+			_turn_step(SHORT.whisper, -paid_w, "On a Purgatory roll.", false, [["button", "whisper", -paid_w]] if paid_w > 0 else [])
 			_superiority_step(sup_w, int(r.get("target", -1)))
 		else:
 			# any later change to the turn player's points, whoever used the ability (Spark out of turn included)

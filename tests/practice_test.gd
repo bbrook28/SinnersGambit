@@ -12,7 +12,7 @@ const MatchSave = preload("res://ui/match_save.gd")
 ## The steps a learner meets, in order, when End turn is tapped at the last turn (no Bite there).
 const ORDER := ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08", "r1s", "r1p", "r2w", "s10", "s12", "s13", "s14", "s15",
 	"r2s", "r2p", "r3w", "s16", "s18", "s19", "r3s", "r3p", "r4w", "s20", "s22", "s22b", "r4s", "r4p", "s23", "s24", "s25", "r5w", "s26a",
-	"s26", "s27", "s28", "s29", "r8w", "s32", "s33", "r8s", "r8p"]   # then "end", a wait for the match to end
+	"s26", "s27", "s28", "s29", "s29b", "r8w", "s32", "s33", "r8s", "r8p"]   # then "end", a wait for the match to end
 
 var only := ""
 var at_bite: Array = []   # everyone's points as the Bite is offered (s26)
@@ -91,6 +91,8 @@ func play(strike := "points", bite := false, stop := "") -> Array:
 			for q in h.s.seats:
 				dice += q.dice
 			at_jump = {"dice": dice + h.s.supply + h.s.gone, "words": str(pr.card.get_meta("words")), "round": h.s.round_number, "turns": h.s.turn_count}
+		if id == "s29b":
+			check("the lesson on Danse Macabre (%s)" % str(pr.card.get_meta("words")).replace("\u00a0", " "), str(pr.card.get_meta("words")).replace("\u00a0", " ").contains("DANSE MACABRE\nStarts when a player reaches 700.\nAttacks are free.\nGetting sent to Purgatory costs a die or 50 points."))
 		if id == "s28":
 			stolen = pr._stolen()
 		if st.get("read", false):
@@ -132,7 +134,7 @@ func test_order_and_win() -> void:
 	await process_frame
 	check("the practice starts on the learner’s turn, Wrath has rolled", h.practice != null and h.s.turn == Practice.ME and h.view == "turn" and h.s.seats[0].last_roll == [5, 5, 3])
 	check("four players: Wrath, Gluttony, Sloth, Pride", h.s.seats.map(func(q): return q.sin) == ["wrath", "gluttony", "sloth", "pride"])
-	check("the first card names the three others (%s)" % str(h.practice.steps[0].body.call()), str(h.practice.steps[0].body.call()).contains("The CPU plays Wrath, Sloth, and Pride."))
+	check("the first card says who plays the rest (%s)" % str(h.practice.steps[0].body.call()), str(h.practice.steps[0].body.call()).contains("You’re Gluttony, Player 2. The CPU plays the rest."))
 	check("the main menu is down", not h.main_menu.visible)
 	var met := await play()
 	check("the steps in the storyboard’s order (met %s)" % str(met), met == ORDER)
@@ -158,7 +160,7 @@ func test_order_and_win() -> void:
 			var row: Node = l.get_parent().get_parent()
 			cells["%d:%s" % [int(row.get_meta("win_row")), l.get_meta("win_cell")]] = l.text
 	check("the page reads Gluttony TOOK +%d (%s)" % [stolen, str(cells)], cells.get("%d:TOOK" % Practice.ME, "") == "+%d" % stolen)
-	check("the page reads Wrath LOST −%d" % stolen, cells.get("0:LOST", "") == "−%d" % stolen)
+	check("the page has no LOST column (Ben, 2026-12-29)", not cells.has("0:LOST") and cells.has("0:PURGATORY"))
 	var c := ConfigFile.new()
 	c.load(TableScreen.settings_path)
 	check("every tip counts as seen after the practice", TableScreen.TIPS.all(func(k): return bool(c.get_value("prompts", k, false))))
@@ -292,13 +294,13 @@ func test_tips() -> void:
 ## the longest words each tip can have. (They ran under the right ornament in p1 and p2.)
 func test_tip_fit() -> void:
 	var tips := [["roll", "Roll your dice. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060; 1,\u00a02,\u00a0and\u00a03 score nothing."],
-		["buy", "A die costs 50, and you roll it from your next turn on. You can buy one a turn."],
+		["buy", "A die costs 50 points. It rolls from your next turn on. One a turn."],
 		["window", "Tap a Sin’s window to see their card."],
-		["awaken", "You can now use one ability a turn. Tap an ability to arm it, or tap a Sin’s window to read about that Sin."],
+		["awaken", "Abilities are open: one a turn. Tap one to arm it. Tap a Sin’s window to read its card."],
 		["ability", "Pick a player, or tap Cancel."],
 		["fall", "Purgatory: 70% or more of the dice showed 1, 2, or 3. Next turn, one 1, 2, or 3 gets you out."],
 		["hit", "Player 4’s Strike took 50 from Player 2. A hit flashes the window and the score."],
-		["final", "This is the final round. Everyone after Player 4 gets one last turn. The score to beat is 1040."]]
+		["final", "Last round. Everyone after Player 4 gets one more turn. Score to beat: 1040."]]
 	for dev in ["iphone", "iphone17", "iphone_max"]:
 		await table_at(dev, 0, [4, 5, 1])
 		await process_frame

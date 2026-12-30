@@ -1210,10 +1210,8 @@ func free_reason(key: String) -> String:
 func _cost_words(key: String) -> String:
 	if key == "buy":
 		return "%d points" % int(s.cfg.die_cost)
-	if Sins.tier(key) == 2:
-		var c: int = Rules.cost_now(s, s.turn, key)
-		return "Free" if c == 0 else "%d points" % c
-	return "Free"
+	var c: int = Rules.price_now(s, s.turn, key)
+	return "Free" if c == 0 else "%d points" % c
 
 
 ## A token: the name over the cost (Cinzel Bold 13), on a kit piece. States: on, off (dimmed, a tap says why), armed

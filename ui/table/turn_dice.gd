@@ -1090,7 +1090,7 @@ func _badge_words(k: String, i: int) -> String:
 				# Stage 11d2 (Ben's card "Warn, still allow (Rec.)"): a swap that leaves the roll falling still costs 50 and is
 				# still allowed; its badge warns before the tap
 				if not Rules.whisper_saves(s, by, gave, got, act.key == "grasp"):
-					return "−%d, still falls" % int(s.cfg.whisper_save_cost)
+					return "−%d, still Purgatory" % int(s.cfg.whisper_save_cost)
 				return "−%d: your %d for %d" % [int(s.cfg.whisper_save_cost), gave, got]   # Stage 11d1: a swap on a falling roll
 			return ("+%d: " % gain if gain > 0 else "") + "your %d for %d" % [gave, got]
 	return ""
@@ -1216,7 +1216,7 @@ func _armed_hint() -> String:
 			return "Tap a player. You gain %d, and next turn they roll one die twice and keep the lower." % int(s.cfg.aura_gain)
 		"whisper":
 			if Rules.whisper_costs(s, s.turn, act.key == "grasp"):
-				return "Tap a player to swap dice. It costs %d because your roll would fall into Purgatory." % int(s.cfg.whisper_save_cost)
+				return "Tap a player to swap dice. This roll sends you to Purgatory, so it costs %d." % int(s.cfg.whisper_save_cost)
 			return "Tap a player to swap your lowest die for their highest before your roll scores."
 		"spark":
 			return "Tap a player with a 5 or 6 to make them reroll it."
