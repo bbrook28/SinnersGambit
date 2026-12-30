@@ -228,8 +228,8 @@ func test_cpu_turns() -> void:
 	h.s.winner = 1
 	h.s.phase = Rules.OVER
 	h._refresh()
-	check("a computer player's win: the win page dims in", h.change_dark)
-	await _game_wait(0.6)
+	check("a computer player's win: the scene plays there too", h.change_dark and _show() == "win")
+	await _game_wait(1.7)
 
 
 ## Continue draws the page twice (a new table, then the saved match): one light, and nothing of the first shows.
@@ -271,7 +271,7 @@ func _win(reduce: bool) -> void:
 	h.s.winner = 0
 	h.s.phase = Rules.OVER
 	h._refresh()
-	await _game_step(0.45)
+	await _game_step(0.45 if reduce else 1.42 * h.MatchShow.SLOW + 0.25)   # 0.25 s after the new page may start: the dimming's 0.2, the scene's 1.42 of its own time
 
 func _with(meta: String) -> Array:
 	return h.page.find_children("*", "Control", true, false).filter(func(n): return n.has_meta(meta) and not n.is_queued_for_deletion())
@@ -298,3 +298,8 @@ func test_win_reduce() -> void:
 	check("Reduce Motion: the glow, no embers", _with("win_halo").size() == 1 and _with("win_embers").is_empty())
 	await _game_wait(3.5)
 	check("... and the scores come in", _with("win_row").all(func(r): return is_equal_approx(r.modulate.a, 1.0)))
+
+
+## #156 (ui/table/match_show.gd): the scene playing now ("": none).
+func _show() -> String:
+	return h.change_show.kind if h.change_show != null else ""

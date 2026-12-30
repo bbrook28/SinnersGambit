@@ -3,6 +3,8 @@
 ## - A big page change (main menu, setup, pass page, turn, win page) dims like candlelight: the page that was on the screen
 ##   goes to near black over PAGE_DARK_S, the new one lights up over PAGE_LIGHT_S (Ben's card "Candlelight dims
 ##   (Recommended)"). Into and out of a computer player's turn it does not ("Keep today's fade (Recommended)").
+## - From the Sin selection into a new match, and from a won match to the win page, a scene of its own plays in place of the
+##   dimming (#156, ui/table/match_show.gd). A tap skips it. Reduce Motion, Rematch, Restart, Continue and a draw dim.
 ## - A card that closes fades out over the page under it, as long as it takes to fade in; one that gives way to another card
 ##   goes at once.
 ## The match, the view and the save change at the tap, as they always did: only the picture of the last frame that was on the
@@ -15,6 +17,7 @@ extends "res://ui/table/turn_board.gd"
 @export var PAGE_LIGHT_S := 0.2
 @export var WIN_LIT_S := 2.0       # the winner's window is lit up this long; then the scores come in
 @export var WIN_ROWS_IN := 0.3
+const MatchShow = preload("res://ui/table/match_show.gd")
 const NEAR_BLACK := Color(0.014, 0.010, 0.012)
 
 var change_layer: CanvasLayer      # over every card (a raised card is still under it), under the test readouts
@@ -24,6 +27,8 @@ var change_tw: Tween
 var change_dark := false           # the old page is going dark: no tap lands, and the new page's opening waits
 var change_held: Array = []        # the new page's tweens, waiting
 var change_known: Array = []       # the tweens that ran before the change
+var change_show: MatchShow         # the scene playing over the change (null: none)
+var from_setup := false            # the Sin selection is starting a match now (_on_deal, _on_take_sin)
 var frame_from := Callable()       # the tests' stand-in for the last frame (headless draws none)
 var cards_seen := {}                 # the cards that were up at the last redraw
 var page_key := ""                 # the page on the screen now
@@ -108,6 +113,7 @@ func _change_and_redraw() -> void:
 		_change_end()   # a card opens while the last one is still fading out: that one goes now
 	if kind == "" or change_dark:
 		super._refresh()   # (going dark already: a page change that redraws twice keeps the first picture)
+		_hold_new()
 		if change_cover != null and change_cover.visible:
 			_ghost_drop(ghost_root)   # a redraw during the change: the dark hides it, no old look over the new
 		return
@@ -119,6 +125,8 @@ func _change_and_redraw() -> void:
 		if pic:
 			_fade_picture()
 		return
+	var show := _show_kind(was, key) if pic else ""
+	var seats_at: Array = panels.map(func(q): return q.window.get_global_rect()) if show == "win" else []   # before they go
 	view_as_was = true   # the dark stands in for the new page's own fade in
 	change_dark = not tossed
 	change_known = get_tree().get_processed_tweens()
@@ -126,8 +134,93 @@ func _change_and_redraw() -> void:
 	_ghost_drop(ghost_root)   # a change drawn twice (Continue: a new table, then the saved one): the dark hides the first
 	if menu_cover != null:
 		menu_cover.visible = false
-	_dim(tossed)
+	if show == "":
+		_dim(tossed)
+	else:
+		_show_play(show, seats_at if show == "win" else _seat_windows())
 	_hold_new()
+
+
+## Which scene stands in for the dimming ("": none). Only the Sin selection's own two ways into a match count, not every
+## change from setup to a match: a saved match continued from the card over setup is not a new one.
+func _show_kind(was: String, key: String) -> String:
+	if reduce_motion:
+		return ""
+	if from_setup and was == "setup" and key.begins_with("match:"):
+		return "windows" if people_now() < 2 else "pass"   # with one person the turn opens at once (_open_cpu_match)
+	if key.begins_with("win:") and s.draw.is_empty() and was.begins_with("match:") and was.get_slice(":", 2) == "turn" \
+			and panels.size() == s.seats.size() and panels.all(func(q): return is_instance_valid(q.get("window"))):
+		return "win"
+	return ""
+
+
+## Where the table's windows stand as a match opens, on the screen. Worked out, not read from the page: on a shared phone
+## the pass page is up, and it has frames of its own.
+func _seat_windows() -> Array:
+	var keep := [lay, pt_k, real_k, band_gap, out_gaps, pt_on]
+	pt_on = true   # the words it measures are the match page's, and it keeps their sizes for that page (box_memo)
+	var f := _match_frames({"row": false, "low": [], "extra": ""})
+	var k: float = pt_k
+	lay = keep[0]
+	pt_k = keep[1]
+	real_k = keep[2]
+	band_gap = keep[3]
+	out_gaps = keep[4]
+	pt_on = keep[5]
+	return f.cols.map(func(c): return Rect2(page.global_position + c.window.position * k, c.window.size * k))
+
+
+func _show_play(kind: String, seats_at: Array) -> void:
+	change_cover.visible = true
+	change_cover.modulate.a = 0.0
+	var sh := MatchShow.new()
+	sh.kind = kind
+	sh.pt = pt_k
+	sh.ratio = WINDOW_RATIO
+	sh.sins = s.seats.map(func(q): return q.sin)
+	sh.colors = SEAT_COLORS.slice(0, s.seats.size())
+	sh.seats = seats_at
+	sh.winner = s.winner
+	sh.home = func(): return win_window.get_global_rect()
+	sh.cover = change_cover
+	sh.old_gone.connect(_drop_picture)
+	sh.lights_up.connect(func():
+		if kind == "win":
+			win_window.self_modulate = Color.WHITE   # it has come lit: its glow goes on from there
+		_lights_up())
+	change_show = sh
+	change_layer.add_child(sh)
+	sh.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	change_tw = change_layer.create_tween()
+	change_tw.set_meta("page_change", true)
+	change_tw.tween_method(sh.at, 0.0, MatchShow.LAST[kind], MatchShow.LAST[kind])
+	change_tw.tween_callback(_show_end)
+	moment_tweens.append(change_tw)   # as in _dim
+
+
+func _show_end() -> void:
+	change_cover.visible = false
+	change_show.queue_free()
+	change_show = null
+
+
+## A tap: the scene is over, and the new page starts its opening (the win page's glow) now.
+func _show_skip() -> void:
+	change_tw.kill()
+	change_show.at(MatchShow.LAST[change_show.kind])
+	_show_end()
+
+
+func _on_deal() -> void:
+	from_setup = true
+	super._on_deal()
+	from_setup = false
+
+
+func _on_take_sin() -> void:
+	from_setup = true
+	super._on_take_sin()
+	from_setup = false
 
 
 func _dim(tossed: bool) -> void:
@@ -197,6 +290,8 @@ func _change_end() -> void:
 			n.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if change_tw != null and change_tw.is_valid():
 		change_tw.kill()
+	if change_show != null:
+		_show_end()
 	_lights_up()
 	change_cover.visible = false
 
@@ -234,6 +329,10 @@ func _on_resized() -> void:
 ## While a skip holds, turn_board.gd takes the whole touch itself.
 func _input(ev: InputEvent) -> void:
 	var release: bool = (ev is InputEventMouseButton or ev is InputEventScreenTouch) and not ev.pressed
+	if change_show != null and change_show.since >= MatchShow.EARLY_S and not skip_tap and not release and (ev is InputEventMouseButton or ev is InputEventScreenTouch):
+		_show_skip()
+		_take_touch()   # that touch does nothing else
+		return
 	if change_dark and not skip_tap and not release and (ev is InputEventMouse or ev is InputEventScreenTouch or ev is InputEventScreenDrag):
 		get_viewport().set_input_as_handled()
 		return
@@ -279,7 +378,7 @@ func _menu_back() -> void:
 
 ## Ben's card "Longer celebration (Recommended)": the winner's window lights up and glows for WIN_LIT_S with embers rising,
 ## the scores come in after it, a faint glow stays. The buttons are there from the start. Once a match's end; a redraw of
-## the page shows it finished. Reduce Motion: the light and the fades, no embers.
+## the page shows it finished, unless the page is still in the dark (the app coming back): nobody has seen the glow then. Reduce Motion: the light and the fades, no embers.
 func _page_win() -> void:
 	var seen := win_seen
 	var known: Array = get_tree().get_processed_tweens()
@@ -301,7 +400,7 @@ func _page_win() -> void:
 	halo.show_behind_parent = true
 	arch.add_child(halo)
 	halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if not animate or win_seen == seen:
+	if not animate or (win_seen == seen and not change_dark):
 		halo.a = WinHalo.REST
 		return
 	arch.self_modulate = Color(0.35, 0.35, 0.35)

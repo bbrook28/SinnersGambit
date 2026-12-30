@@ -1017,7 +1017,8 @@ class WarnCount extends Logger:
 func lit() -> void:
 	if not h.change_dark:
 		return
-	h.change_tw.custom_step(h.PAGE_DARK_S + 0.001)
+	# a match's opening or end plays a scene of its own there (#156): to its end
+	h.change_tw.custom_step((h.PAGE_DARK_S if h.change_show == null else float(h.MatchShow.LAST[h.change_show.kind])) + 0.001)
 	if h.change_dark:
 		check("the dark between two pages ends after %.2f s" % h.PAGE_DARK_S, false)
 
