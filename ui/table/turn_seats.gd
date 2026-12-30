@@ -467,7 +467,7 @@ func _table_v2(i: int) -> Control:
 	if s.phase == Rules.FATE or s.phase == Rules.SWAP:
 		pass
 	elif p.purgatory:
-		big = "0"
+		big = _sgn(_toll_paid()) if i == s.turn else "0"   # 0 but for the points the Master took in Danse Macabre
 		line = str(p.points)
 		rolled = true
 	else:
@@ -1175,15 +1175,15 @@ func _cost_change(key: String, tok: Button) -> void:
 		tw.tween_property(tok, "self_modulate", Color.WHITE, COST_FLASH_S / 2.0)
 
 
-## Why a free attack costs what it does now, for the turn player: "Free: the final round.", "Free: within 150 of the
+## Why a free attack costs what it does now, for the turn player: "Free: a player reached 700.", "Free: within 150 of the
 ## leader.", or its cost and why it is not free.
 func free_why(key: String) -> String:
 	# session 11 (review_s10, b02): the short name, as the hint's free line says it (free_line), and a tie for the most
 	# points said as a tie: a tied player is a leader in the rules, but no plate wears the crown on a tie
 	var name: String = SHORT.get(key, Sins.ability_name(key))
 	if Rules.free_attack(s, s.turn, key):
-		if Rules.final_leader(s) >= 0:
-			return "%s is free in the final round." % name
+		if s.danse:
+			return "%s is free because a player reached %d." % [name, int(s.cfg.danse_at)]
 		return "%s is free because you’re within %d points of the leader." % [name, int(s.cfg.get("free_gap", 150))]
 	var top := 0
 	var at_top := 0
@@ -1201,8 +1201,8 @@ func free_why(key: String) -> String:
 func free_reason(key: String) -> String:
 	if not Rules.FREE_KEYS.has(key) or not Rules.free_attack(s, s.turn, key):
 		return ""
-	if Rules.final_leader(s) >= 0:
-		return "Free: it’s the final round."
+	if s.danse:
+		return "Free: a player reached %d." % int(s.cfg.danse_at)
 	return "Free: you’re within %d points of the leader." % int(s.cfg.get("free_gap", 150))
 
 
@@ -1332,7 +1332,161 @@ func _bottom_v2() -> Control:
 		return _confirm_primary()
 	if s.phase == Rules.SWAP:
 		return _primary_v2("settle", "Score the roll", _on_settle)
+	if Rules.owes(s):
+		return null   # the price is paid first, on the table (_toll_choice)
 	return _primary_v2("pass", "End turn", _on_pass)
+
+
+## What the turn player's trip to Purgatory cost them in points this turn: 0 or less.
+func _toll_paid() -> int:
+	var n := 0
+	for st in turn_steps:
+		if str(st[0]) == TOLL_ROW:
+			n += int(st[1])
+	return n
+
+
+## The price of a trip to Purgatory in Danse Macabre, large on the table over PURGATORY, the dice and the roses, which are
+## out of view until it is paid (Ben, 2026-12-29: "I like the bigger buttons better"; the look on the right of the pictures
+## he was sent): a die, the one they would lose drawn on it, or points. Drawn from the match (Rules.owes), so a match
+## continued shows it again. A way they cannot pay is off and says why. While the Master is up they are unseen and take no
+## tap: _toll_in brings them in as he goes. A Spark of Rage on the roll shows the row again, and they come back once it has
+## been seen. A computer player's (ui/cpu_play.gd) are only to be read, its pick lit as on Strike's card.
+func _toll_choice() -> void:
+	var mid: Rect2 = lay.t_mid
+	var tight: bool = mid.size.y < 60.0
+	var top: float = mid.position.y + (TOLL_CLEAR / 2.0 if tight else TOLL_CLEAR)
+	var gap := 8.0
+	var w: float = (mid.size.x - gap) / 2.0
+	var h: float = (lay.t_dice as Rect2).end.y - top
+	var art_h: float = minf(TOLL_ART_MAX, h * TOLL_ART)
+	var row := HBoxContainer.new()
+	row.name = "TollChoice"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", px(gap))
+	for how in ["die", "points"]:
+		var why := Rules.toll_block(s, how)
+		var name: String = "Lose a die" if how == "die" else "Lose %d points" % int(s.cfg.fall_loss)
+		var sub: String = "for good" if how == "die" else ""
+		if why != "":
+			sub = "%d dice left" % int(s.cfg.min_dice) if how == "die" else "Need %d" % int(s.cfg.fall_loss)
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = why != ""
+		var lit: bool = cpu_turn() and cpu_pick == how
+		Kit.button(b, "inset_wood", h * pt_k, Kit.ink("score") if lit else (LINE2 if why != "" else SEAT_COLORS[s.turn]), false, true, Kit.SLIM_STRIP * pt_k)
+		# the die beside its words on a tight table, else over them; the −50 always over its own
+		var beside: bool = tight and how == "die"
+		var v: BoxContainer = HBoxContainer.new() if beside else VBoxContainer.new()
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", px(12) if beside else (0 if tight else px(6)))
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(v)
+		var art: Control
+		if how == "die":
+			var j := Rules.toll_index(s)
+			art = _die_v2(int(s.seats[s.turn].last_roll[j]) if j >= 0 else 6, px(art_h), "")
+			art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		else:
+			art = _cinzel_label(_sgn(-int(s.cfg.fall_loss)), 44 if h > 130.0 else 32, Kit.ink("score"), true)
+			art.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			art.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			art.custom_minimum_size.y = px(art_h)
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.set_meta(how + "_art", art)
+		v.add_child(art)
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.add_theme_constant_override("separation", 0)
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(words)
+		var lines: Array = [_cinzel_label(name, 16, Kit.ink("ability"), true)]
+		var room: float = px(w - 2.0 * TOLL_CLEAR) - (px(art_h) + px(12) if beside else 0)
+		if not _fit_name(lines[0], 16, room):
+			push_error("the price ‘%s’ does not fit its button (%.0f of %.0f pt)" % [name, _cinzel_w(name, 13) / pt_k, room / pt_k])
+		if sub != "" or not tight:
+			lines.append(_garamond_label(sub if sub != "" else " ", 16, MUTED))   # an empty line keeps the two names level
+		for l in lines:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			words.add_child(l)
+		if why != "":
+			b.modulate.a = 0.45
+		elif cpu_turn() and not lit:
+			var k: float = CPU_ASKED if cpu_pick == "" else CPU_NOT
+			b.modulate = Color(k, k, k, 1.0)
+		if cpu_turn():
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		else:
+			b.pressed.connect(_on_toll.bind(how))
+			b.set_meta("live", true)
+		b.set_meta("key", "toll_" + how)
+		b.set_meta("words", name + (" · " + sub if sub != "" else ""))
+		btn["toll_" + how] = b
+		row.add_child(b)
+		var tall: float = v.get_combined_minimum_size().y
+		if tall > h * pt_k:
+			push_error("the price ‘%s’ is taller than its button (%.0f of %.0f pt)" % [name, tall / pt_k, h])
+	toll_row = row
+	_put(table_node, row, Rect2(mid.position.x, top, mid.size.x, h))
+	var rerolled: bool = reveal_at > 0.0 and not purg_full()
+	if purg_full() or rerolled:
+		row.set_meta("waits", true)
+		row.modulate.a = 0.0
+		for b in row.get_children():
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if rerolled:
+			var gen := page_gen
+			_after(reveal_at + TOLL_LOOK_S, func(): if gen == page_gen: _toll_in())
+	else:
+		_table_clear(1.0)   # he is not up (a match continued, the page built again): the buttons are there
+
+
+## How far the table is cleared for the price's buttons: 0 as ever, 1 with no dice, no roses and no PURGATORY.
+func _table_clear(u: float) -> void:
+	if tray != null and is_instance_valid(tray):
+		tray.modulate.a = 1.0 - u
+	table_node.get_node("surface_art").material.set_shader_parameter("rose_a", 1.0 - u)
+	if banner != null and is_instance_valid(banner):
+		banner.self_modulate.a = 1.0 - u
+		banner.visible = u < 1.0
+
+
+## The price's buttons, taken off the page as one is paid, so they are still there while the die burns on its own; null
+## with no motion on.
+func _toll_take() -> Control:
+	if not animate or toll_row == null or not is_instance_valid(toll_row):
+		return null
+	var row := toll_row
+	toll_row = null
+	row.get_parent().remove_child(row)
+	return row
+
+
+## Paid: the buttons stay on the new page while the die burns on its own (BURN_S), then they fade out as the dice, the
+## roses and PURGATORY come back. They take no tap: End turn is there already.
+func _toll_leave(row: Control, how: String) -> void:
+	if row == null:
+		return
+	toll_out = row
+	row.modulate.a = 1.0
+	for b in row.get_children():
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	table_node.add_child(row)
+	_table_clear(1.0)
+	var gen := page_gen
+	var tw := row.create_tween()
+	if how == "die":
+		tw.tween_interval(BURN_S)
+	tw.tween_method(func(u: float):
+		row.modulate.a = u
+		if gen == page_gen:
+			_table_clear(u), 1.0, 0.0, TOLL_IN_S)
+	tw.tween_callback(row.queue_free)
 
 
 ## Feast, Superiority and a Grasp copy of Feast or Slow Drip, armed: the bottom button confirms, as Roll with Hubris does

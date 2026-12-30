@@ -405,9 +405,10 @@ func test_win() -> void:
 	tap("ready")
 	tap("roll")
 	check("1000 is no win on the spot (0.25.0): the gold banner DANSE MACABRE · YOU LEAD on the leader’s own turn (0.38.0d D18), and the turn goes on (%s / %s)" % [h.final_shown, h.title.text],
-		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_beat.text == "YOU LEAD" and h.final_label.text.begins_with("DANSE") and h.title.text == "Final round: Strike is free." and h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
+		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_beat.text == "YOU LEAD" and h.final_label.text.begins_with("DANSE") and h.title.text == "A player reached 700: Strike is free." and h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
 	h._refresh()
 	check("Stage 10b4, quick win 3: the cost line is said once; the next redraw says the hint again (%s)" % h.title.text, h.title.text == "You hold the score to beat.")
+	last_round()
 	tap("pass")
 	tap("ready")
 	check("Player 2, a later seat on 0, needs 1001 to win (a tie is a draw since Stage 10b): You need 1001 more to win. (%s)" % h.title.text, h.title.text == "You need 1001 more to win." and h.panels[0].plate.get_meta("leader"))
@@ -432,11 +433,12 @@ func test_win() -> void:
 	h._refresh()
 	tap("ready")
 	tap("roll")
-	check("1000 points and a roll into Purgatory: no winner, PURGATORY", h.s.winner == -1 and h.banner != null and h.banner.text == "PURGATORY" and can_tap("pass"))
+	check("1000 points and a roll into Purgatory: no winner, PURGATORY", h.s.winner == -1 and h.banner != null and h.banner.text == "PURGATORY" and can_tap("toll_die") and not can_tap("pass"))
 	# every other seat needs one more than the leader (Stage 10b: a tie is a draw, whatever the seat)
 	await screen([4, 4, 4])
 	h.s.seats[2].points = 1040
 	h.s.seats[1].points = 900
+	last_round()
 	h._refresh()
 	tap("ready")
 	check("Player 1, before the leader (Player 3 on 1040): You need 1041 more to win. (%s)" % h.title.text, h.title.text == "You need 1041 more to win." and h.final_beat.text == "BEAT 1040")
@@ -942,11 +944,11 @@ func test_log() -> void:
 
 	# into Purgatory, and the win
 	await screen([1, 2, 3,  6, 1, 1])
-	h.s.seats[1].points = 940
-	h._refresh()
 	tap("ready")
 	tap("roll")
 	check("a roll into Purgatory is logged with how many dice were low (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 1 (Wrath): rolled 1, 2, 3, scored 0, 3 of 3 low, into Purgatory [+0, total 0]")
+	h.s.seats[1].points = 940
+	last_round()
 	tap("pass")
 	tap("ready")
 	tap("roll")
@@ -1502,12 +1504,13 @@ func test_free() -> void:
 	check("a free Strike: Wrath pays nothing and the log says free (%s)" % h.log.lines()[-1], h.panels[0].points.text == "400" and h.log.lines()[-1].contains("Vengeful Strike (free)")
 		and h.log.lines()[-1].contains("[+0, total 400; Player 2 −50, total 450]"))
 	await screen([4, 1, 1])
-	give(0, 360)
-	give(1, 700)
+	give(0, 310)
+	give(1, 650)
 	tap("ready")
 	tap("roll")
 	check("more than 150 behind: the cost is shown (%s)" % words("strike"), words("strike") == "Vengeful Strike · −50: they lose 50 or lend a die")
 	h.s.seats[1].points = 1010
+	h.s.danse = true   # set by hand, so begun by hand
 	h._refresh()
 	await frames()
 	check("DANSE MACABRE at 1920: the banner is up, Strike is free, the buttons end inside the screen (%d)" % int(h.buttons.get_global_rect().end.y),

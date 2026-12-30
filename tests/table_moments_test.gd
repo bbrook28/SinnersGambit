@@ -345,6 +345,7 @@ func test_hit_own() -> void:
 func test_cross() -> void:
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940
+	last_round(false)
 	h.animate = true
 	h._refresh()
 	tap("ready")
@@ -404,6 +405,7 @@ func test_cross() -> void:
 	# Reduce Motion (Ben's card "Skip the laugh (Recommended)", 2026-12-23): he fades in, no laugh and no wait for it
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940
+	last_round(false)
 	h.animate = true
 	h.reduce_motion = true
 	h._refresh()
@@ -429,6 +431,7 @@ func test_cross() -> void:
 	# still: no moment, the plank at once
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940
+	last_round(false)
 	h._refresh()
 	tap("ready")
 	tap("roll")
@@ -465,6 +468,8 @@ func test_final_open() -> void:
 		await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
 		h.s.seats[0].points = c[0]
 		h.s.seats[1].points = c[1]
+		check("Danse Macabre with more turns to come: ‘%s’" % h.final_open_line(), h.final_open_line() == str(c[2]).trim_prefix("Your last turn. "))
+		last_round()
 		h.animate = true
 		h._refresh()
 		tap("ready")
@@ -494,8 +499,8 @@ func test_final_open() -> void:
 ## Free attacks: the glow and the hint when a token goes from paid to free (Ben's card "Only on a change (Rec.)").
 func test_free() -> void:
 	await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
-	give(0, 400)
-	give(1, 700)
+	give(0, 350)
+	give(1, 650)
 	h.animate = true
 	h._refresh()
 	tap("ready")
@@ -585,6 +590,7 @@ func test_fall_smoke_hint() -> void:
 func test_cross_after_free() -> void:
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940
+	last_round(false)
 	h.animate = true
 	h._refresh()
 	tap("ready")

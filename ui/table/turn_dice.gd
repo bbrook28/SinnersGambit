@@ -770,6 +770,11 @@ func _pop_from(p: Dictionary) -> Vector2:
 				return b.get_global_rect().get_center()
 			if token_row != null and is_instance_valid(token_row):
 				return token_row.get_global_rect().get_center()
+		"price":   # the −50 on its button (_toll_choice), as the buttons leave
+			if toll_out != null and is_instance_valid(toll_out):
+				return (toll_out.get_meta("points_art") as Control).get_global_rect().get_center()
+			if table_node != null and is_instance_valid(table_node):
+				return table_node.get_global_rect().get_center()   # paid with no motion on: no pop plays
 		"die":
 			if tray != null and is_instance_valid(tray):
 				for c in tray.get_children():
@@ -1272,6 +1277,8 @@ func _hint_now(any_ability: bool) -> String:
 	if not act.is_empty() and act.by != s.turn:
 		return "Tap a window with a 5 or 6." if act.by == lone_human() else "%s: tap a window with a 5 or 6." % seat_name(act.by)
 	if p.purgatory and s.phase != Rules.FATE and s.phase != Rules.OVER and not p.last_roll.is_empty():
+		if Rules.owes(s) and name_to(s.turn, true) == "You":
+			return toll_line()
 		# 0.38.0c (audit row 15): the fall or the stay said in words (purg_line; it was "All low." / "Still in.")
 		return purg_line(s.turn, roll_purg)
 	if not act.is_empty() and act.by == s.turn:
@@ -1562,6 +1569,8 @@ func _effects() -> void:
 func _place(where: String) -> Rect2:
 	if where == "pot" and pot_chip != null:
 		return pot_chip.get_global_rect()
+	if where == "price":   # the die on its button, as the buttons leave (_toll_leave)
+		return (toll_out.get_meta("die_art") as Control).get_global_rect() if toll_out != null and is_instance_valid(toll_out) else Rect2()
 	if tray != null and is_instance_valid(tray) and tray is Container:
 		# lay the row out now: on a phone the tap is handled at the start of a frame and the move can start before the
 		# row's deferred sort has run, when every slot still sits at the row's left end (Ben, 0.30.0: the bought die
@@ -1680,6 +1689,9 @@ func _move(f: Dictionary) -> void:
 	# bought out of the pot too, in the dish and in its slot
 	var blank: bool = int(f.face) <= 0
 	var most: float = float(lay.die) * pt_k
+	if str(f.from) == "price":
+		most = INF   # as large as its button draws it
+		(toll_out.get_meta("die_art") as Control).modulate.a = 0.0   # the burn draws it from here on, in the same place
 	_ember(_pot_or_die(str(f.from), from, most), "burn", face, blank, _pot_parent(str(f.from)))
 	if str(f.from) == "gone" and tray != null:
 		for c in tray.get_children():

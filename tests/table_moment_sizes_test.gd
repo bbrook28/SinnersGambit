@@ -98,6 +98,7 @@ func test_round2_sizes() -> void:
 		TableScreen.rules_over = {"abilities_round": 1}
 		await _at(dev, [6, 1, 1])
 		h.s.seats[0].points = 940
+		last_round(false)
 		h.animate = true
 		h._refresh()
 		tap("ready")

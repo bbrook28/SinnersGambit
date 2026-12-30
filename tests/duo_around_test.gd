@@ -124,6 +124,7 @@ func _hint_lines() -> Array:
 func test_fall_hint() -> void:
 	var next := "Next turn, roll at least one 1, 2, or 3 to get out."
 	await _table(4, [1, 2, 3])
+	h.s.seats[1].points = 640   # under 700: no price of Danse Macabre
 	tap("roll")
 	await frames(2)
 	check("a fall: the hint breaks after its first sentence %s" % str(_hint_lines()), _hint_lines() == ["You fell into Purgatory.", next])
@@ -134,6 +135,7 @@ func test_fall_hint() -> void:
 	# Glance's sentence comes first: as many lines as before, never more than two
 	for seen in [2, 3]:
 		await _table(4, [1, 2, 3])
+		h.s.seats[1].points = 640   # under 700: no price of Danse Macabre
 		tap("roll")
 		h.glance_from = [1, seen]
 		h.flash_line = h.roll_line({"faces": [1, 2, 2], "glance": 2, "purgatory": true})
@@ -143,6 +145,7 @@ func test_fall_hint() -> void:
 		check("a fall with Glance (%d copied as 2): %s" % [seen, str(_hint_lines())], _hint_lines().size() == 2 and said.contains("copied") and said.ends_with("You’re in Purgatory. Roll a 1, 2, or 3 to get out."))
 	# elsewhere it wraps as it did
 	await table_at("iphone", 0, [1, 2, 3], SINS4)
+	h.s.seats[1].points = 640   # under 700: no price of Danse Macabre
 	tap("roll")
 	await frames(2)
 	check("on the iPhone the hint has no break of its own %s" % str(_hint_lines()), not h.title.text.contains("\n"))
@@ -364,6 +367,7 @@ func test_fall_tip() -> void:
 	var next := "Next turn, roll at least one 1, 2, or 3 to get out."
 	for dev in TableScreen.DEVICES:
 		await table_at(dev, 0, [1, 2, 3])
+		h.s.seats[1].points = 640   # under 700: no price of Danse Macabre
 		tap("roll")
 		await frames(3)
 		for k in TableScreen.TIPS:

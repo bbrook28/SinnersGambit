@@ -44,7 +44,7 @@ func test_stage7e() -> void:
 		and h.take_btn.get_meta("label").text == "TAKEN" and not can_tap("take"))
 	# A4 and B2: a lent die waits in a muted dashed slot (orange only while it flies in); no die of an old roll is ringed
 	await screen([6, 6, 6,  4, 4, 4,  4, 4, 4,  4, 4, 4,  6, 6, 6, 6], 1, false, ["wrath", "gluttony", "sloth", "pride"])
-	give(0, 400)
+	give(0, 200)   # under 700 after both rolls
 	tap("ready")
 	tap("roll")
 	tap("strike")

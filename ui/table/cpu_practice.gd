@@ -280,7 +280,7 @@ func _tip_check() -> void:
 					words = "%s %s took %d from %s. A hit flashes the window and the score." % [poss_to(tip_hit[0], true), SHORT.get(tip_hit[1], Sins.ability_name(tip_hit[1])), -int(tip_hit[3]), name_to(tip_hit[2])]
 			"final":
 				var fl: int = Rules.final_leader(s)
-				if fl >= 0:
+				if Rules.final_round(s) and s.turn >= fl:   # everyone before the leader has had theirs
 					words = "This is the final round. Everyone after %s gets one last turn. The score to beat is %d." % [name_to(fl), s.seats[fl].points]
 		# the window tip never shares a turn with another tip, either way round
 		if words != "" and tip_last_turn == s.turn_count and (k == "window" or tip_turns.get("window", -2) == s.turn_count):

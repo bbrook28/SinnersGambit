@@ -15,6 +15,11 @@ const DEFAULTS := {
 	"die_cost": 50,      # Ben, 2026-11-29, in 0.29.0: 50 (it was 20; docs/ability-audit.md: a 20-point die paid for itself in one roll). points for one die from the supply
 	"buys_a_turn": 1,    # dice a player can buy in one turn (Ben, 2026-11-25)
 	"win": 1000,         # the match ends at the end of a round in which a player out of Purgatory is on this or more; the highest such score wins (Ben, 2026-11-28, in 0.25.0); a tie for it is a draw (Ben, 2026-12-07, Stage 10b; it went to the later seat before). Ben, 2026-11-25: a starting value under test; the rulebook says 3000
+	# Danse Macabre (Ben's cards, 2026-12-29: "At 700 (Recommended)", "at least 2 turns each", "Stays on to the end
+	# (Recommended)", "All of Danse Macabre (Recommended)", "A die or points"): Rules.danse_check, danse_rounds_left, pay_toll
+	"danse_at": 700,          # it starts when a player out of Purgatory reaches this
+	"danse_turns": 2,         # the match cannot end before every player has had this many turns in it
+	"fall_loss": 50,          # a new fall into Purgatory in it costs one die for good, or this many points: the player picks
 	# Abilities (the Sin cards as written in docs/step1-rules.md; the words are in game/sins.gd)
 	"abilities_round": 2,     # Ben's card "Abilities open from round 2 (Rec.)", 2026-12-10, and 11c's "both abilities open in round 2", in Stage 11d1: round 1 is roll and buy only; both of a Sin's abilities, the always-on ones included, work from this round. (Until then the second opened at 350 points.)
 	"spark_min": 5,           # Spark of Rage: the die must show this or more
@@ -56,7 +61,7 @@ const DEFAULTS := {
 	"aura_cost": 30,          # Lethargic Aura
 	"aura_gain": 10,
 	# Free attacks (Ben, 2026-11-29, in 0.26.0): Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite cost nothing
-	# in the final round, and for a player within free_gap of the leader who is not the leader (Rules.free_attack).
+	# in Danse Macabre (from danse_at since 2026-12-29; until then in the final round), and for a player within free_gap of the leader who is not the leader (Rules.free_attack).
 	"free_gap": 150,
 	# Green-Eyed Glance's rest (Ben, 2026-12-08, Stage 10c, card "Glance with no rest (Rec.)": off, Glance on every turn;
 	# from 2026-11-26 until then it was not used on two of Envy's turns running). true brings the rest back (the sim's envy=glance_rest).

@@ -62,6 +62,7 @@ func test_who() -> void:
 
 func test_end() -> void:
 	var s = _at_end([300, 100, 200, 1040], 4)
+	s.danse_turns = [2, 2, 2, 2]
 	Rules.pass_turn(s)
 	check("the match ends in place of a new round: no die", s.phase == Rules.OVER and _dice(s) == [3, 3, 3, 3] and s.given_to == -1)
 

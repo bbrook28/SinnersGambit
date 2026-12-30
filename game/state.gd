@@ -43,6 +43,9 @@ var winner := -1           # the winning seat, or -1 (also on a draw)
 var draw: Array = []       # a drawn match: the seats tied on the highest score, in seat order (Stage 10b); else []
 var loans: Array = []      # dice taken for a time: {owner, taker, left (the taker's turns still to end), fresh (taken this turn), rolled (in a roll the taker made; shown only)}
 var t1_log: Array = []     # Tier 1 abilities used: {turn (turn_count then), key}; Jealous Grasp reads the last round of it
+var danse := false         # Danse Macabre has started (Rules.danse_check); it never goes off
+var danse_turns: Array = []   # turns each seat has had in it, by seat (counted at the roll)
+var toll := false          # the turn player fell in it and has not paid yet (Rules.owes says whether they still can)
 var cpu_hits: Array = []   # the seats a CPU's attack hit this round, once a hit (Rules._note_cpu_hit; emptied when the round turns): game/cpu.gd aims no attack at them (Stage 13b)
 
 

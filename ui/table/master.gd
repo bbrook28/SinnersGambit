@@ -278,6 +278,7 @@ func _master_laugh(m: Control, at: float) -> void:
 	tw.tween_callback(func(): m.laugh = 0.0; m.glow = 0.0)
 	tw.tween_interval(MASTER_HOLD_S)
 	_master_sink_on(tw, m)
+	tw.tween_callback(_toll_in)   # he has gone
 
 
 ## He recedes into the dark where he is: to MASTER_EXIT_SCALE of his size and to black and unseen, over MASTER_SINK_S,
@@ -308,7 +309,28 @@ func master_skip() -> bool:
 	master_rise = null
 	m.get_parent().remove_child(m)
 	m.queue_free()   # the tweens bound to him stop with him
+	_toll_in()
 	return true
+
+
+## The Master has gone: the price of the trip comes in over the table (Ben's card "Same turn, after he leaves
+## (Recommended)", 2026-12-29), the dice, the roses and PURGATORY going out. Not before, and it takes no tap until it is in.
+## Nothing owed: nothing happens.
+func _toll_in() -> void:
+	if toll_row == null or not is_instance_valid(toll_row) or not toll_row.has_meta("waits"):
+		return
+	toll_row.remove_meta("waits")
+	var row := toll_row
+	var gen := page_gen
+	var tw := row.create_tween()
+	tw.tween_method(func(u: float):
+		row.modulate.a = u
+		if gen == page_gen:
+			_table_clear(u), 0.0, 1.0, TOLL_IN_S)
+	tw.tween_callback(func():
+		for b in row.get_children():
+			if b.has_meta("live"):
+				b.mouse_filter = Control.MOUSE_FILTER_STOP)
 
 
 ## smoke false (Stage 11d3c: crossing 1000 and the escape): no wisp, whose puffs rise over the big number and the moment's

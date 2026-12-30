@@ -19,7 +19,7 @@ var h
 ## The fields a save holds (game/state.gd's State and Seat variables, but cfg and rng), written out so dropping one from
 ## the save fails test_round_trip. A new field goes here as well as in game/state.gd.
 const SAVED_MATCH := ["seats", "supply", "gone", "given", "given_to", "turn", "round_number", "turn_count", "phase", "winner", "draw", "loans",
-	"t1_log", "cpu_hits"]
+	"t1_log", "cpu_hits", "danse", "danse_turns", "toll"]
 const SAVED_SEAT := ["sin", "cpu", "points", "dice", "held", "bought", "purgatory", "last_roll", "last_score", "last_mult",
 	"used_t1", "used_t2", "used", "spark_used", "hubris", "glance", "armed", "lethargic", "slowed", "last_target", "last_grasp",
 	"last_used"]
@@ -272,6 +272,7 @@ func test_final_round() -> void:
 	tap("ready")
 	tap("roll")
 	give(1, 1000)
+	h.s.danse_turns.fill(int(h.s.cfg.danse_turns))   # everyone has had their turns in it: this round is the last
 	tap("pass")
 	var finals: int = h.log.entries.filter(func(e): return e.text.begins_with("DANSE MACABRE")).size()
 	check("Player 2 on %d: the final round has begun (DANSE MACABRE in the log once)" % h.s.seats[1].points, finals == 1)

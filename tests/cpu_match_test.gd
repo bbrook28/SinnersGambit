@@ -106,11 +106,14 @@ func _log_against_rules(label: String) -> void:
 	var buys: int = texts.filter(func(x): return x.begins_with("bought a die")).size()
 	var ends: int = texts.filter(func(x): return x.begins_with("wins at the end") or x.begins_with("draw at the end")).size()
 	var r_buys: int = moves.keys().filter(func(k): return k.ends_with(":buy")).size()
-	var r_uses: int = moves.keys().filter(func(k): return not k.ends_with(":buy")).size()
+	var r_uses: int = moves.keys().filter(func(k): return not (k.ends_with(":buy") or k.ends_with(":toll"))).size()
+	var r_tolls: int = moves.keys().filter(func(k): return k.ends_with(":toll")).size()
+	var tolls: int = texts.filter(func(x): return x.begins_with("gave the Master")).size()
+	check("13e %s: the log’s prices paid to the Master %d = the rules’ %d" % [label, tolls, r_tolls], tolls == r_tolls)
 	var given: int = texts.filter(func(x): return x.begins_with("the Master has gifted")).size()
 	check("13e %s: the log’s last-place dice %d = the rules’ %d" % [label, given, h.s.given], given == h.s.given and given > 0)
 	var other: Array = texts.filter(func(x): return not (x.begins_with("the Master has gifted") or x.begins_with(MatchLog.ROLLED) or x.begins_with("bought a die") or x.begins_with("wins at the end") or x.begins_with("draw at the end") \
-		or x.begins_with("Tribute:") or x.begins_with("DANSE MACABRE") or x.begins_with("the score to beat") or x.begins_with("Whisper of Desire refused") or x.begins_with("tried ")))
+		or x.begins_with("Tribute:") or x.begins_with("DANSE MACABRE") or x.begins_with("the score to beat") or x.begins_with("Whisper of Desire refused") or x.begins_with("tried ") or x.begins_with("gave the Master")))
 	check("13e %s: the log’s rolls %d = the rules’ turns %d; buys %d = %d; end lines %d" % [label, rolls, h.s.turn_count + 1, buys, r_buys, ends],
 		rolls == h.s.turn_count + 1 and buys == r_buys and ends == 1)
 	if other.size() != r_uses:
@@ -138,6 +141,8 @@ func _sample() -> void:
 			continue   # a Spark is counted once, from spark_used (below), wherever it was fired
 		if k == "grasp" or not keys.has("grasp"):
 			moves["%d:%d:%s" % [s.turn_count, s.turn, k]] = true
+	if s.toll:
+		moves["%d:%d:toll" % [s.turn_count, s.turn]] = true
 	for b in p.bought:
 		moves["%d:%d:%d:buy" % [s.turn_count, s.turn, b]] = true
 	if s.turn_count != last_tc:
@@ -241,5 +246,8 @@ func _person_turn() -> void:
 	if Cpu.wants_buy(s, Cpu.bot()):
 		h._on_buy()
 	_sample()
+	if Rules.owes(s):   # sent to Purgatory in Danse Macabre: the price first, as a computer player picks it
+		_tap_or_stuck("toll_" + Cpu.toll(s))
+		await _until(func(): return not h.moment_busy(), STEP_LIMIT)
 	_tap_or_stuck("pass")
 	await _until(func(): return h.s.turn_count != tc or h.s.phase == Rules.OVER, STEP_LIMIT)

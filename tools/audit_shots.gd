@@ -221,6 +221,9 @@ func _all() -> void:
 
 	flow = "purgatory"
 	await _table([1, 2, 3], ["wrath", "lust", "gluttony", "pride"], dev)
+	_points(0, 640)   # everyone under 700: no price of Danse Macabre
+	_points(1, 640)
+	h._refresh()
 	tap("ready")
 	tap("roll")
 	await _shot("b20_fall_into_purgatory")
@@ -515,6 +518,7 @@ func _all() -> void:
 			faces.append_array([2, 2, 6])
 		await _mock(GLW.slice(0, n), 0, faces, Callable(), [3, 3, 3, 3])
 		_points(0, 960)
+		h.s.danse_turns.fill(int(h.s.cfg.danse_turns))   # this round is the last
 		h._refresh()
 		for k in n:
 			if k > 0:

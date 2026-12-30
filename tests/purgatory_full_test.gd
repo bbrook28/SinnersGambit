@@ -16,6 +16,7 @@ func _initialize() -> void:
 ## A roll by seat 0 on this screen, before its first frame; escape: from Purgatory.
 func _roll(dev: String, faces: Array, escape := false, reduced := false) -> void:
 	await table_at(dev, 0, faces, ["gluttony", "pride", "wrath", "envy"])
+	h.s.seats[1].points = 640   # under 700: End turn, not the price of Danse Macabre (tests/toll_test.gd has that)
 	h.reduce_motion = reduced
 	if escape:
 		h.s.seats[0].purgatory = true

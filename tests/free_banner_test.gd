@@ -34,7 +34,7 @@ func test_near_the_leader() -> void:
 		var bad := []
 		var short := []
 		for key in Rules.FREE_KEYS:
-			var got: String = await _banner(dev, key, 400, 700)
+			var got: String = await _banner(dev, key, 350, 650)   # under 700, where all four are free for everyone
 			var whole := "Within 150 points of the leader: %s is free." % NAMES[key]
 			var fits: bool = h.hint_fits(whole)
 			if not fits:
@@ -57,9 +57,10 @@ func test_near_the_leader() -> void:
 	TableScreen.fake_device = ""
 
 
-## A roll that crosses 1000 opens the final round, where every attack is free: that banner keeps its words.
+## A roll that brings a player to 700 or more starts Danse Macabre, where every attack is free (Ben's card "A player
+## reached 700 (Recommended)", 2026-12-29).
 func test_final_round() -> void:
 	for key in Rules.FREE_KEYS:
 		var got: String = await _banner("iphone", key, 940, 700)
-		check("final round: %s" % got, got == "Final round: %s is free." % NAMES[key])
+		check("Danse Macabre: %s" % got, got == "A player reached 700: %s is free." % NAMES[key])
 	TableScreen.fake_device = ""

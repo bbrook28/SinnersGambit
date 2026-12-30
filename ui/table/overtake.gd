@@ -6,7 +6,7 @@
 ## It plays where the look would change with a plain fade (_look_change), once the count or the hit has ended, when one
 ## player leads alone who was not shown leading. A tie made or broken by one of its two, or nobody left over 1000, keeps the
 ## plain fade; so does a leader who falls on their own turn, whom the Master holds until the next page.
-## Until it plays, the crown and the red bar go on showing the old leader (_leader, _final_banner).
+## Until it plays, the crown and the red bar go on showing the old leader (_leader, _bar_waits).
 ## The page takes the new look at once, under the last frame's picture of the two portraits, which burns away by this clock.
 ## The numbers are the trial's own (scratch/s125/over.py; its picture was the iPhone's, 3 pixels a point; here points).
 ## Reduce Motion: portraits, roses, crown and words fade where they stand. A tap or a redraw ends it (_dying_end).
@@ -56,13 +56,9 @@ func _leader(shown := false) -> int:
 	return look_lead[0] if look_lead.size() == 1 else -1
 
 
-## So do the red bar's words: it keeps its last ones while `holding`, as under a roll that is still landing.
-func _final_banner() -> void:
-	var waits: bool = not holding and final_shown != "" and _over_next() >= 0
-	holding = holding or waits
-	super._final_banner()
-	if waits:
-		holding = false
+## So do the red bar's words: it keeps its last ones, as under a roll that is still landing.
+func _bar_waits() -> bool:
+	return final_shown != "" and _over_next() >= 0
 
 
 func _look_change() -> void:

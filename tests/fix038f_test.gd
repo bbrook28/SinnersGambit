@@ -282,14 +282,14 @@ func test_crown_plate_gaps() -> void:
 ## Ben's cards "4 pt between ink (Rec.)" (session #15) and "Build 4 pt (Recommended)" (session #20): on the ability card,
 ## where the cost goes under the ability's name, the name's ink and the cost's ink are 4 pt apart (within half a pixel),
 ## both inside the 44 pt header. Wrath's Strike and Sloth's Aura, the player in the lead so the cost shows (not FREE):
-## P2 and P4 are lowered, because raising the player past the win would make it the final round, where attacks are free.
+## P2 and P4 are lowered, because raising the player past the win or to 700 would make them free.
 ## On the four phones at the phone's 1080 units (table_at). The ink is the glyphs' outlines (TableScreen._ink_rect).
 func test_header_ink_gap() -> void:
 	var was_over: Dictionary = TableScreen.rules_over
 	TableScreen.rules_over = {"abilities_round": 1}
 	for dev in PHONES:
 		for pair in [["wrath", "strike"], ["sloth", "aura"]]:
-			await table_at(dev, 0, [4, 5, 1], [pair[0], "lust", "gluttony", "pride"], func(): Rules.add_points(h.s, 1, -300); Rules.add_points(h.s, 3, -100))
+			await table_at(dev, 0, [4, 5, 1], [pair[0], "lust", "gluttony", "pride"], func(): Rules.add_points(h.s, 0, -100); Rules.add_points(h.s, 1, -300); Rules.add_points(h.s, 3, -100))
 			tap("roll")
 			for i in 200:
 				if can_tap(pair[1]):

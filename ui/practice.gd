@@ -399,6 +399,8 @@ func _jump() -> void:
 	st.round_number = 8
 	st.turn = 0
 	st.turn_count = 7 * SINS.size()
+	st.danse = true   # Wrath and you are past 700; every seat has had its two turns in it, so the round ends the match
+	st.danse_turns.fill(int(st.cfg.danse_turns))
 	st.seats[0].spark_used = false
 	# the match's log goes on through the jump (Stage 11e, Ben's card "Fix it (Rec.)"): the win page's TOOK, LOST and
 	# FALLS are read from it (TableScreen.win_stats), so the lessons' Strike, Bite and fall count as in a real match

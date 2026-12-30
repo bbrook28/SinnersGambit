@@ -256,6 +256,25 @@ func _ink_span(font: Font, txt: String, size_px: int) -> Vector3:
 
 
 @warning_ignore("unused_parameter")
+func _toll_take() -> Control:
+	push_error("ui/table/hooks.gd: _toll_take() is a placeholder; ui/table/turn_seats.gd must override it (called from menus)")
+	assert(false, "ui/table/hooks.gd: _toll_take() is a placeholder; ui/table/turn_seats.gd must override it (called from menus)")
+	return null
+
+
+@warning_ignore("unused_parameter")
+func _toll_leave(row: Control, how: String) -> void:
+	push_error("ui/table/hooks.gd: _toll_leave() is a placeholder; ui/table/turn_seats.gd must override it (called from menus)")
+	assert(false, "ui/table/hooks.gd: _toll_leave() is a placeholder; ui/table/turn_seats.gd must override it (called from menus)")
+
+
+@warning_ignore("unused_parameter")
+func _table_clear(u: float) -> void:
+	push_error("ui/table/hooks.gd: _table_clear() is a placeholder; ui/table/turn_seats.gd must override it (called from master)")
+	assert(false, "ui/table/hooks.gd: _table_clear() is a placeholder; ui/table/turn_seats.gd must override it (called from master)")
+
+
+@warning_ignore("unused_parameter")
 func _die_v2(face: int, d: int, label: String) -> Control:
 	push_error("ui/table/hooks.gd: _die_v2() is a placeholder; ui/table/turn_seats.gd must override it (called from shared)")
 	assert(false, "ui/table/hooks.gd: _die_v2() is a placeholder; ui/table/turn_seats.gd must override it (called from shared)")

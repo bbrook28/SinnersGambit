@@ -1061,7 +1061,7 @@ func test_row19() -> void:
 				var fits: bool = h.hint_lines(ah + " " + why) in [1, 2]
 				var want := (ah + " " + why if fits else ah).replace("\u00a0", " ")   # as said: 0.38.0d (D5) binds "(50 at most)"
 				seen["kept" if fits else "left out"] += 1
-				var want_why := "Free: it’s the final round." if why_case == "final" else "Free: you’re within 150 points of the leader."
+				var want_why := "Free: a player reached 700." if why_case == "final" else "Free: you’re within 150 points of the leader."
 				check("038c row 19 %s, %s free (%s), %d points: hint ‘%s’ (%d line(s); reason %s; want ‘%s’, why ‘%s’, free %s, lines %d)" % [dev, c[1], why_case, h.s.seats[0].points, said, h.title.get_line_count(), "kept" if fits else "left out", want, why, str(Rules.free_attack(h.s, 0, c[1])), h.hint_lines(ah + " " + why)],
 					Rules.free_attack(h.s, 0, c[1]) and why == want_why and ah != "" and said == want and h.title.get_line_count() <= 2
 					and (said.ends_with(why) if fits else not said.contains("Free:")))

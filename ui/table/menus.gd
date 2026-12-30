@@ -870,6 +870,9 @@ func _close_turn_cards() -> void:
 
 
 func _on_pass() -> void:
+	if Rules.owes(s):
+		push_error("End turn was asked for while seat %d still has a fall to pay for" % s.turn)
+		return
 	_close_turn_cards()
 	_clear_flash()
 	act = {}
@@ -911,6 +914,27 @@ func _on_pass() -> void:
 		save_clear()
 	else:
 		save_now()   # after each turn (Ben's card, 2026-12-08)
+
+
+## A trip to Purgatory in Danse Macabre is paid for ("die" or "points"): the die burns away on its button and the row comes
+## back without it; the points are a row of the score ledger, popping from their button. Then End turn is back.
+func _on_toll(how: String) -> void:
+	var r: Dictionary = Rules.pay_toll(s, how)
+	if r.is_empty():
+		return
+	_clear_flash()
+	var leaving := _toll_take()
+	if how == "die":
+		log.add(s.round_number, who(s.turn), "gave the Master a die", 0, s.seats[s.turn].points)
+		if leaving != null:
+			flies.append({"from": "price", "to": "none", "face": r.face})   # it burns on its button
+	else:
+		log.add(s.round_number, who(s.turn), "gave the Master %d points" % r.lost, -int(r.lost), s.seats[s.turn].points)
+		_turn_step(TOLL_ROW, -int(r.lost), "The Master took %d points." % r.lost, false, [["price", 0, -int(r.lost)]])
+	if s.seats[s.turn].cpu:
+		flash_line = "The Master took %s from %s." % ["a die" if how == "die" else "%d points" % r.lost, seat_name(s.turn)]
+	_refresh()
+	_toll_leave(leaving, how)
 
 
 ## The last-place die (Rules.last_place_die) as its round begins: "+1 die" on the player's window and the hint line, until

@@ -419,6 +419,8 @@ func _row(n: int, ps: String, matches: int, seed_value: int, over: Dictionary, m
 			fknocked = f1[1]
 			if lock and p.points >= int(s.cfg.win) and not p.purgatory:
 				locked[s.turn] = true
+			if Rules.owes(s):
+				Rules.pay_toll(s, Cpu.toll(s))   # a fall in Danse Macabre
 			var last_seat: bool = s.turn == n - 1
 			Rules.pass_turn(s)
 			if last_seat and s.winner < 0:

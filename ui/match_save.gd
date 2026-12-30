@@ -24,7 +24,7 @@ const Rules = preload("res://game/rules.gd")
 const MatchLog = preload("res://ui/match_log.gd")
 const Version = preload("res://ui/version.gd")
 
-const SAVE_VERSION := 5   # 5 since #122: State.given and given_to (the last-place die); 4 since Stage 13d: Seat.cpu and State.cpu_hits in every file, CPU matches saved; 3 since Stage 11d1: Seat.tier2 and Seat.tithed gone, State.gone added (2 since Stage 10b4: Seat.tithed)
+const SAVE_VERSION := 6   # 6 since #148: State.danse, danse_turns and toll (Danse Macabre from 700); 5 since #122: State.given and given_to (the last-place die); 4 since Stage 13d: Seat.cpu and State.cpu_hits in every file, CPU matches saved; 3 since Stage 11d1: Seat.tier2 and Seat.tithed gone, State.gone added (2 since Stage 10b4: Seat.tithed)
 static var path := "user://match_save.json"   # the tests point it elsewhere
 
 ## The table screen's variables that belong to the match, saved as they are (types checked against the screen's own).
@@ -166,6 +166,8 @@ static func _check_state(st, n: int) -> String:
 		return "phase %s" % st.phase
 	if st.turn < 0 or st.turn >= n or st.round_number < 1 or st.supply < 0 or st.turn_count < 0 or st.gone < 0 or st.given < 0 or st.given_to < -1 or st.given_to >= n:
 		return "turn %d, round %d, supply %d, gone %d, given %d (to %d)" % [st.turn, st.round_number, st.supply, st.gone, st.given, st.given_to]
+	if st.danse_turns.size() != n or st.danse_turns.any(func(k): return not k is int or k < 0) or (st.toll and not (st.danse and st.phase == Rules.END and st.seats[st.turn].purgatory)):
+		return "Danse Macabre %s, turns %s, a price owed %s in phase %s" % [st.danse, str(st.danse_turns), st.toll, st.phase]
 	var sins := []
 	for i in n:
 		var p = st.seats[i]

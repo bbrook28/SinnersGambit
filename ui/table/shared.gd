@@ -700,6 +700,8 @@ func roll_line(r: Dictionary) -> String:
 		bits.append(("%s roll didn’t beat %d." if stuck else "%s roll didn’t beat %d, so with Hubris it scores 0.") % [poss_to(t, true), int(r.beat)])
 	if r.get("escaped", false):
 		bits.append("%s out of Purgatory." % _is_to(t))
+	elif stuck and Rules.owes(s):
+		return toll_line()   # the price is what to act on now
 	elif r.get("purgatory", false):
 		bits.append(PURG_SHORT if stuck and not bits.is_empty() else purg_line(t, not Rules.falls(s.cfg, r.faces)))
 	return " ".join(bits)
@@ -717,6 +719,11 @@ func purg_line(i: int, still: bool) -> String:
 	if name_to(i, true) != "You":
 		return head
 	return head + PURG_NEXT
+
+
+## The message bar while the turn player has a fall to pay for (Ben's card "Right as drafted (Recommended)", 2026-12-29, #147).
+func toll_line() -> String:
+	return "You were sent to Purgatory.\nThe Master takes a die or %d points." % int(s.cfg.fall_loss)
 
 
 ## Who did what to whom, from what Rules.use returned. key: the ability (a copy passes the copied one).

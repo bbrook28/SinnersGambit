@@ -136,6 +136,8 @@ func _board(dev: String, n: int, st: String) -> void:
 		h.safe_bars.visible = false
 	h.btn["deal"].pressed.emit()
 	var pts := [740, 830, 610, 640]
+	if st == "purg":
+		pts = [540, 630, 410, 440]   # nobody on 700: in Danse Macabre a price is owed there, its buttons over the dice (toll_test)
 	var rolls := [[], [2, 2, 6], [1, 3, 5], [6, 6, 4]]
 	for i in h.s.seats.size():
 		Rules.add_points(h.s, i, pts[i])

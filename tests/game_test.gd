@@ -35,8 +35,10 @@ func game(faces: Array, over := {}):
 ## Stage 11d1: round 1 is roll and buy only (cfg.abilities_round 2). The tests of single abilities use them from the first
 ## turn, so they play with abilities open from round 1; test_round_two plays the rule as built, as the whole matches do.
 ## Their dice are scripted for 3 dice a player, so they play without the last-place die too (tests/last_die_test.gd); the
-## whole matches play it as built.
-const OPEN := {"abilities_round": 1, "last_die_every": 0}
+## whole matches play it as built. The same for Danse Macabre (tests/danse_rules_test.gd has its rules): the tests here of how a
+## round ends the match put a player on 1000 and play that round alone.
+const NO_DANSE := {"danse_at": 1000000, "danse_turns": 0}
+const OPEN := {"abilities_round": 1, "last_die_every": 0, "danse_at": 1000000, "danse_turns": 0}
 
 
 func _init() -> void:
@@ -355,7 +357,7 @@ func test_final_round() -> void:
 	play(s, 3)
 	check("below 1000 at the end of the round: no winner, play goes on into round 2", s.winner == -1 and s.round_number == 2 and s.turn == 0 and s.phase == Rules.FATE)
 	# 2 players: the same rule
-	s = Rules.new_match(Config.merged({"abilities_round": 1, "seats": 2}), Faces.new([6, 1, 1,  4, 1, 1]), ["", ""])
+	s = Rules.new_match(Config.merged({"abilities_round": 1, "seats": 2}.merged(NO_DANSE)), Faces.new([6, 1, 1,  4, 1, 1]), ["", ""])
 	s.seats[0].points = 940
 	play(s)
 	check("2 players: 1000 is not a win on the spot", s.winner == -1 and Rules.final_leader(s) == 0)
@@ -375,15 +377,16 @@ func test_free_attacks() -> void:
 	check("a free Strike costs nothing and says so", r.get("free", false) and s.seats[0].points == 400 and s.seats[1].points == 450)
 	check("the leader pays as usual", not Rules.free_attack(s, 1, "strike") and not Rules.free_attack(s, 1, "bite"))
 	check("Cut a Deal and the Tier 1 abilities are never free", not Rules.free_attack(s, 0, "deal") and not Rules.free_attack(s, 0, "spark") and not Rules.free_attack(s, 0, "charm"))
-	s = sg(["gluttony", "", "", ""], [4, 1, 1])
-	Rules.add_points(s, 0, 360)
-	Rules.add_points(s, 1, 700)
+	s = sg(["gluttony", "", "", ""], [4, 1, 1], {"danse_at": 700})
+	Rules.add_points(s, 0, 300)
+	Rules.add_points(s, 1, 690)
 	rolled(s)
 	check("more than 150 behind: Voracious Bite costs 20", not Rules.free_attack(s, 0, "bite") and Rules.cost_now(s, 0, "bite") == 20)
 	Rules.add_points(s, 1, 300)
-	check("in the final round it is free for everyone, the leader too", Rules.final_leader(s) == 1 and Rules.free_attack(s, 0, "bite") and Rules.free_attack(s, 1, "superiority"))
+	Rules.danse_check(s)
+	check("in Danse Macabre it is free for everyone, the leader too", s.danse and Rules.free_attack(s, 0, "bite") and Rules.free_attack(s, 1, "superiority"))
 	r = Rules.use(s, "bite", {"target": 1})
-	check("a free Bite pays nothing and, 600 behind, steals the most, 50", r.get("free", false) and s.seats[0].points == 450 and s.seats[1].points == 950)
+	check("a free Bite pays nothing and, 650 behind, steals the most, 50", r.get("free", false) and s.seats[0].points == 390 and s.seats[1].points == 940)
 	s = sg(["sloth", "", "", ""], [4, 1, 1])
 	Rules.add_points(s, 0, 360)
 	Rules.add_points(s, 1, 500)
@@ -1431,6 +1434,8 @@ func _match(s, rng, wild: bool, used: Dictionary, broken: Array, tag: String) ->
 		for p in s.seats:
 			if p.points < 0 or p.dice < 2 or p.dice - p.held < 2 or s.supply < 0 or p.held < 0:
 				broken.append("%s: points %d, dice %d, held %d, supply %d" % [tag, p.points, p.dice, p.held, s.supply])
+		if Rules.owes(s) and Rules.pay_toll(s, "die").is_empty():
+			Rules.pay_toll(s, "points")
 		if s.phase != Rules.OVER:
 			Rules.pass_turn(s)
 	if s.phase != Rules.OVER:

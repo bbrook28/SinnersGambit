@@ -50,7 +50,7 @@ const AWAKEN_HOLD_S := 1.2
 var t                    # the table screen
 var bot: Dictionary      # the CPU, game/cpu.gd's defaults
 var turn_id := -1        # s.turn_count of the turn being played
-var phase := ""          # the next step: open, roll, landed, swap, swap_target, spark, beat, ability, grasp_key, aim, wait_choice, buy, pass
+var phase := ""          # the next step: open, roll, landed, swap, swap_target, spark, beat, ability, grasp_key, aim, wait_choice, buy, pass, pay, paid
 var due := false       # the step's beat has passed
 var wait := 0.0          # the step's beat, not started yet: it starts once the table is still (_next, _still)
 var step_sec := 0.0      # the beat of the step waited for (0: none, or the step was reached at once)
@@ -424,10 +424,23 @@ func _tick() -> void:
 				phase = "pass"
 				_tick()
 		"pass":
+			if Rules.owes(s):
+				_next("pay", CHOICE_S)   # a fall in Danse Macabre: asked, then its pick lit, then paid, then the turn ends
+				return
 			steps += 1
 			turns += 1
 			phase = ""
 			t._on_pass()
+		"pay":
+			t.cpu_pick = Cpu.toll(s)
+			t._refresh()
+			_next("paid", CHOICE_S)
+		"paid":
+			steps += 1
+			var how: String = t.cpu_pick
+			t.cpu_pick = ""
+			t._on_toll(how)
+			_next("pass", AFTER_S)
 
 
 ## A CPU Wrath's Spark of Rage out of turn on the turn player's roll, if game/cpu.gd would fire it now: fired through

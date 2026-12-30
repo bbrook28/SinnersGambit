@@ -17,6 +17,7 @@
 ##   Charm (not weighed: the richest player the rules let her pick), Pride's Superiority when its expected loss to the
 ##   attacker beats its cost; Envy's Jealous Grasp on the copy worth most, if worth more than its cost (grasp).
 ## - wants_buy(s, b): a die when one may be bought and it is likely to be rolled twice or more (buy_worth).
+## - toll(s): what the turn player pays for a fall in Danse Macabre, before the turn ends.
 ## - A target of Vengeful Strike or Cut a Deal answers with choice(s, t, key, b).
 ## - The attack cap (Stage 13b): a CPU aims no attack at a player a CPU's attack already hit this round (capped, targets;
 ##   the hits are s.cpu_hits, noted by Rules.use for seats with Seat.cpu set).
@@ -89,7 +90,19 @@ static func play_turn(s, b: Dictionary) -> bool:
 	gambit(s, b)
 	if wants_buy(s, b):
 		Rules.buy(s, 1)
+	if Rules.owes(s):
+		Rules.pay_toll(s, toll(s))
 	return Rules.pass_turn(s)
+
+
+## What a fall in Danse Macabre is paid with (Rules.owes is true): the only way they can, else the die when it would be
+## rolled for fewer points than the price, else the points.
+static func toll(s) -> String:
+	if Rules.toll_block(s, "points") != "":
+		return "die"
+	if Rules.toll_block(s, "die") != "":
+		return "points"
+	return "die" if DIE_ROLL * turns_left(s) < int(s.cfg.fall_loss) else "points"
 
 
 # ---- before the roll
@@ -585,15 +598,16 @@ static func feast_value(s) -> float:
 
 
 ## The turn player's turns likely left after this one: the points the leader still needs at the leader's pace so far
-## (none once the final round has begun). An estimate for the bots, not a rule.
+## (none once someone is on the goal), and at least the rounds Danse Macabre still has to run. An estimate for the bots, not a rule.
 static func turns_left(s) -> float:
+	var sure: float = Rules.danse_rounds_left(s) if s.danse else 0
 	if Rules.final_leader(s) >= 0:
-		return 0.0
+		return sure
 	var top := 0
 	for q in s.seats:
 		top = maxi(top, q.points)
 	var pace: float = maxf(80.0, float(top) / maxi(1, s.round_number))
-	return ceilf(maxf(0.0, int(s.cfg.win) - top) / pace)
+	return maxf(sure, ceilf(maxf(0.0, int(s.cfg.win) - top) / pace))
 
 
 ## The best Voracious Bite I could make now (0 if none): to set Feast against it.

@@ -233,6 +233,7 @@ uniform vec2 size_pt;          // the board, points
 uniform float radius_pt = 18.0;
 uniform vec3 felt_col : source_color;
 uniform vec2 rose_pt;          // a pair of roses, points, in each lower corner
+uniform float rose_a = 1.0;    // 0 while the price of a trip to Purgatory is asked over them (_table_clear)
 uniform sampler2D rose_left : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D rose_right : source_color, filter_linear_mipmap, repeat_disable;
 float sd_round(vec2 p, vec2 half_size, float r) {   // signed distance to a rounded rectangle (negative inside), points
@@ -247,8 +248,8 @@ void fragment() {
 	vec2 b = vec2(p.x - size_pt.x + rose_pt.x, p.y - size_pt.y + rose_pt.y) / rose_pt;
 	vec4 l = texture(rose_left, a);
 	vec4 r = texture(rose_right, b);
-	vec3 top = mix(felt_col, l.rgb, l.a * step(a.x, 1.0) * step(0.0, a.y));
-	top = mix(top, r.rgb, r.a * step(0.0, b.x) * step(0.0, b.y));
+	vec3 top = mix(felt_col, l.rgb, rose_a * l.a * step(a.x, 1.0) * step(0.0, a.y));
+	top = mix(top, r.rgb, rose_a * r.a * step(0.0, b.x) * step(0.0, b.y));
 	COLOR = vec4(top, 1.0 - smoothstep(-aa, aa, d));
 }"
 	return _felt_sh
@@ -795,6 +796,9 @@ func _page_turn() -> void:
 	# tokens are drawn dimmed and switched off
 	var bottom: Control = null if card_up else _bottom_v2()
 	var cpu_lock: bool = cpu_turn()
+	toll_row = null
+	if Rules.owes(s) and not card_up and act.is_empty() and not spark_beat:   # a Spark being decided needs the dice in view
+		_toll_choice()   # a computer player's too, bright: it is read, as its answer to a Strike is
 	if bottom != null and cpu_lock:
 		_cpu_dim(bottom)   # Stage 13b: the person's buttons, dimmed and off while a CPU plays
 	if cpu_lock and spark_beat and not card_up:
@@ -958,10 +962,11 @@ func _turn_start(ui: Control) -> void:
 ## FINAL ROUND · BEAT n in the top bar (where that does not fit, BEAT n goes smaller first, and only then FINAL · BEAT n), or
 ## the round; while a roll is still landing, what it said before the roll.
 func _final_banner() -> void:
+	var waits := _bar_waits()   # asked before pt_on changes
 	var was_on := pt_on
 	pt_on = true   # its sizes are layout points, also when a moment fills it in on a page already drawn
 	var words := ""
-	if holding:
+	if holding or waits:
 		words = final_shown
 	elif cross_hold:
 		words = ""   # Stage 11d3: crossing 1000 brings the plank in when it ends
@@ -988,6 +993,11 @@ func _final_banner() -> void:
 		pt_size -= 1.0
 	final_beat.add_theme_font_size_override("font_size", fpx(pt_size))
 	pt_on = was_on
+
+
+## Should the bar keep its last words for now? ui/table/overtake.gd: while a player is taking the lead.
+func _bar_waits() -> bool:
+	return false
 
 
 ## How wide the final round's bar needs to be for its words (viewport units), the last ones at beat_pt.

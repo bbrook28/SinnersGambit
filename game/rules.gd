@@ -92,6 +92,13 @@
 ## Stage 11d2 (Ben's card "Build the recommended row (Rec.)", after Stage 11d1d's sim): Tribute pays a sixth
 ## (cfg.tribute_part 6), still rounded down to the nearest 10 (a gain under 60 pays 0, 60 to 119 pays 10); at a two-player
 ## table a Spark of Rage reroll that lands 1 to 3 costs its target nothing (spark_loss; the die still scores 0).
+##
+## Danse Macabre (Ben's cards, 2026-12-29): it starts when a player out of Purgatory reaches cfg.danse_at (700) and stays on
+## to the end of the match (danse_check, s.danse). While it is on: the four attacks of FREE_KEYS are free (free_attack); a
+## new fall into Purgatory costs the player a die for good or cfg.fall_loss (50) points, their choice (s.toll, owes,
+## toll_block, pay_toll), before the turn can end. A roll that starts it cannot owe, and a failed escape costs nothing more.
+## The match ends as said above, but not before every player has had cfg.danse_turns (2) turns in it: danse_rounds_left,
+## final_round.
 extends RefCounted
 
 const Config = preload("res://game/config.gd")
@@ -109,7 +116,7 @@ const OVER := "over"      # the match is over: someone has won, or a draw (s.dra
 const TWO_RUNNING := "You used it last turn. You can use it again next turn."
 ## Why Spark of Rage cannot be used when no other player's last roll has a die it could reroll.
 const NO_SPARK := "No die showing 5 or 6."
-const FREE_KEYS := ["strike", "aura", "superiority", "bite"]   # free in the final round and close behind the leader
+const FREE_KEYS := ["strike", "aura", "superiority", "bite"]   # free in Danse Macabre and close behind the leader
 const ONE_A_TURN := "You’ve already used your one ability this turn."
 ## Why every ability is refused in round 1 (Stage 11d1: abilities open in round 2, cfg.abilities_round).
 static func asleep_text(cfg: Dictionary) -> String:
@@ -186,6 +193,8 @@ static func new_match(cfg: Dictionary, rng, sins: Array = []):
 		p.dice = int(cfg.start_dice)
 		s.seats.append(p)
 	s.supply = int(cfg.spare_dice)
+	s.danse_turns.resize(n)
+	s.danse_turns.fill(0)
 	return s
 
 
@@ -274,6 +283,9 @@ static func hubris_target(s) -> int:
 static func roll(s) -> Dictionary:
 	if s.phase != FATE:
 		return {}
+	danse_check(s)
+	if s.danse:
+		s.danse_turns[s.turn] += 1
 	var p = s.seats[s.turn]
 	var faces := []
 	var aura: bool = p.lethargic
@@ -321,6 +333,7 @@ static func settle(s, extra := {}) -> Dictionary:
 		p.purgatory = not escaped
 	else:
 		p.purgatory = falls(s.cfg, faces)
+	s.toll = s.danse and p.purgatory and not was_in   # as it stood before this roll scores: starting it costs nothing
 	var scored := 0 if p.purgatory else score(s.cfg, faces)
 	p.last_mult = 0 if p.purgatory else 1
 	var hubris := ""
@@ -366,6 +379,7 @@ static func settle(s, extra := {}) -> Dictionary:
 	var r := {"faces": faces.duplicate(), "scored": scored, "purgatory": p.purgatory, "escaped": escaped,
 		"hubris": hubris, "beat": beat, "drip": drip, "aura": slowed, "glance": 0, "tribute": tribute}
 	r.merge(extra, true)
+	danse_check(s)
 	return r
 
 
@@ -441,12 +455,12 @@ static func buy(s, n: int) -> bool:
 	return true
 
 
-## Is this ability free for this seat now? Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite, in the final
-## round, or for a player within cfg.free_gap of the leader who is not the leader (0.26.0).
+## Is this ability free for this seat now? Vengeful Strike, Lethargic Aura, Superiority and Voracious Bite, in Danse
+## Macabre, or for a player within cfg.free_gap of the leader who is not the leader (0.26.0).
 static func free_attack(s, seat: int, key: String) -> bool:
 	if not FREE_KEYS.has(key):
 		return false
-	if final_leader(s) >= 0:
+	if s.danse:
 		return true
 	var top := 0
 	for q in s.seats:
@@ -461,8 +475,8 @@ static func cost_now(s, seat: int, key: String) -> int:
 
 
 ## The seat holding the score to beat if the round ended now: the highest score of the goal or more, out of Purgatory; on
-## a tie the later of the tied seats (the match would be a draw: final_draw). -1 if no one qualifies. While it is not -1
-## the round is the final round.
+## a tie the later of the tied seats (the match would be a draw: final_draw). -1 if no one qualifies. Whether the round is
+## also the last one: final_round.
 static func final_leader(s) -> int:
 	var best := -1
 	for i in s.seats.size():
@@ -472,6 +486,72 @@ static func final_leader(s) -> int:
 		if best < 0 or q.points >= s.seats[best].points:
 			best = i
 	return best
+
+
+## Danse Macabre starts, if it has not, once a player out of Purgatory is on cfg.danse_at or more. Asked after every roll and
+## ability, and before a roll and the end of a turn.
+static func danse_check(s) -> void:
+	for q in s.seats:
+		if not q.purgatory and q.points >= int(s.cfg.danse_at):
+			s.danse = true
+
+
+## Whole rounds still to play after this one before every player has had cfg.danse_turns turns in Danse Macabre, if it is on.
+static func danse_rounds_left(s) -> int:
+	var least := int(s.cfg.danse_turns)
+	for i in s.seats.size():
+		var to_come: bool = i > s.turn or (i == s.turn and s.phase == FATE)   # they still roll in this round
+		least = mini(least, int(s.danse_turns[i]) + (1 if to_come else 0))
+	return int(s.cfg.danse_turns) - least
+
+
+## Is this the round that ends the match, as things stand: someone out of Purgatory is on the goal, and after it every
+## player has had their turns in Danse Macabre? The one answer for "last turn" and "final round" anywhere.
+static func final_round(s) -> bool:
+	return final_leader(s) >= 0 and danse_rounds_left(s) == 0
+
+
+## Why the turn player cannot pay for their fall this way ("die" or "points"); "" if they can. A borrowed die is not
+## theirs to pay with, and no one drops below cfg.min_dice.
+static func toll_block(s, how: String) -> String:
+	if not s.toll:
+		return "Nothing is owed."
+	if how == "die":
+		return "" if spare(s, s.turn) else min_dice_text(s.cfg)
+	if how == "points":
+		return "" if s.seats[s.turn].points >= int(s.cfg.fall_loss) else "You don’t have %d points." % int(s.cfg.fall_loss)
+	return "No such price."
+
+
+## Must the turn player still pay for their fall? Not if they can pay neither way. Worked out each time it is asked: a
+## Spark of Rage on their turn may take the points they had when they fell.
+static func owes(s) -> bool:
+	return s.toll and (toll_block(s, "die") == "" or toll_block(s, "points") == "")
+
+
+## The die they would pay with, its place in their roll: the last that is their own (borrowed dice are the last of a roll).
+static func toll_index(s) -> int:
+	var p = s.seats[s.turn]
+	return p.last_roll.size() - 1 - p.held
+
+
+## The turn player pays for their fall: "die" (the last die of the roll that is their own; it leaves the game) or "points".
+## Returns {how, index, face (the die), lost (points)}, or {} (and nothing changes) if it is not allowed.
+static func pay_toll(s, how: String) -> Dictionary:
+	if toll_block(s, how) != "":
+		return {}
+	var p = s.seats[s.turn]
+	var r := {"how": how, "index": -1, "face": 0, "lost": 0}
+	if how == "die":
+		r.index = toll_index(s)
+		r.face = p.last_roll[r.index]
+		p.last_roll.remove_at(r.index)
+		p.dice -= 1
+		s.gone += 1
+	else:
+		r.lost = -add_points(s, s.turn, -int(s.cfg.fall_loss))
+	s.toll = false
+	return r
 
 
 ## Does another qualifying seat share the final leader's score (the round would end in a draw)? The final leader is the
@@ -501,12 +581,15 @@ static func final_draw(s) -> Array:
 	return out if out.size() >= 2 else []
 
 
-## End the turn; the next seat's Fate Phase begins. False before the roll and after the match has ended.
-## At the end of a round (the last seat's turn) the match ends if final_leader names a seat: phase OVER, and s.winner, or
+## End the turn; the next seat's Fate Phase begins. False before the roll, after the match has ended, and while the
+## player still has to pay for a fall (owes).
+## At the end of a round (the last seat's turn) the match ends if it was the final round (final_round): phase OVER, and s.winner, or
 ## on a tie for the highest score a draw (s.draw holds the tied seats, s.winner stays -1). It still returns true.
 static func pass_turn(s) -> bool:
-	if s.phase != GAMBIT and s.phase != END:
+	if (s.phase != GAMBIT and s.phase != END) or owes(s):
 		return false
+	s.toll = false
+	danse_check(s)
 	# Dice taken for a time: each of the taker's turns that ends, after the one they were taken on, uses one up.
 	for l in s.loans.duplicate():
 		if l.taker != s.turn:
@@ -522,7 +605,7 @@ static func pass_turn(s) -> bool:
 			s.loans.erase(l)
 	if s.turn == s.seats.size() - 1:
 		var w := final_leader(s)
-		if w >= 0:
+		if final_round(s):
 			s.draw = final_draw(s)
 			s.winner = w if s.draw.is_empty() else -1
 			s.phase = OVER
@@ -1100,6 +1183,7 @@ static func use(s, key: String, a: Dictionary = {}) -> Dictionary:
 		r["tribute"] = {} if key == "hubris" or key == "glance" else _tribute(s, seat, gained)
 		if p.cpu:
 			_note_cpu_hit(s, str(r.get("copied", key)), t, t_before, loans_before)
+	danse_check(s)
 	return r
 
 

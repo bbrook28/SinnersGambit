@@ -686,6 +686,8 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 
 ## The message bar after a crossing: who still plays, or that the round ends.
 func _cross_words(pts: int) -> void:
+	if not Rules.final_round(s):
+		return   # more turns are coming: nobody's last turn yet
 	var h := cross_hint(pts, hint_fits) if not _turns_left().is_empty() else ROUND_ENDS
 	if h == "" or title == null or not is_instance_valid(title) or not act.is_empty():
 		return
@@ -700,7 +702,9 @@ func _cross_words(pts: int) -> void:
 
 ## The line under FINAL ROUND as a turn opens in the final round: the turn player holding the top score alone, level
 ## with another, or behind (Ben's card "Lead / tie lines (Rec.)"; the mock's "Your last turn. Beat 1040 (Player 2) to win.").
+## "Your last turn" only when it is (Ben's card "Drop “Your last turn” (Recommended)", 2026-12-29).
 func final_open_line() -> String:
+	var last: String = "Your last turn. " if Rules.final_round(s) else ""
 	var me = s.seats[s.turn]
 	var w := Rules.final_leader(s)
 	var top: int = s.seats[w].points
@@ -708,9 +712,9 @@ func final_open_line() -> String:
 		for j in s.seats.size():
 			var q = s.seats[j]
 			if j != s.turn and not q.purgatory and q.points == top:
-				return "Your last turn. You’re level with %s at %d. Beat that to win." % [seat_name(j), top]
-		return "Your last turn. You lead with %d. Hold on." % top
-	return "Your last turn. Beat %d (%s) to win." % [top, seat_name(w)]
+				return last + "You’re level with %s at %d. Beat that to win." % [seat_name(j), top]
+		return last + "You lead with %d. Hold on." % top
+	return last + "Beat %d (%s) to win." % [top, seat_name(w)]
 
 
 func _final_open_on() -> bool:
@@ -783,7 +787,7 @@ func _final_open_start() -> void:
 ## without "points", where that does not fit the hint's one line.
 func free_line(key: String, short := false) -> String:
 	var name: String = SHORT.get(key, Sins.ability_name(key))
-	var why: String = "Final round" if Rules.final_leader(s) >= 0 else ("Within %d of the leader" if short else "Within %d points of the leader") % int(s.cfg.get("free_gap", 150))
+	var why: String = "A player reached %d" % int(s.cfg.danse_at) if s.danse else ("Within %d of the leader" if short else "Within %d points of the leader") % int(s.cfg.get("free_gap", 150))
 	return "%s: %s is free." % [why, name]   # 0.38.0d (D1): one wording everywhere ("costs nothing this turn" is gone)
 
 

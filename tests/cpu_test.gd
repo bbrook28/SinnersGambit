@@ -157,6 +157,8 @@ func test_feast_or_bite() -> void:
 	check("Feast against Bite: Feast worth %.0f, so the Bite on the leader (Player 2 on %d, stole %d)" % [Cpu.feast_value(s), s.seats[1].points, steal],
 		s.seats[0].used.has("bite") and not s.seats[0].used.has("feast") and s.seats[1].points == 400 - steal)
 	s = table(["gluttony", "wrath", "lust", "greed"], [1000, 990, 980, 970], Rules.GAMBIT)
+	s.danse = true
+	s.danse_turns = [2, 2, 2, 2]
 	s.round_number = 6
 	s.seats[0].last_roll = [4, 5, 2]
 	var bite := Cpu.best_bite(s, 0, Cpu.bot())

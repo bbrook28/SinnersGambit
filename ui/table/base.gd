@@ -965,6 +965,9 @@ const TOTAL_PT := 20.0            # the total's size on the pill, and the Purgat
 const TOTAL_PAD := 12.0           # the pill's words from its ends
 const TOTAL_TAP := " ›"      # the tappable look after the total: a single right angle quote ("830 ›")
 const BLOCK_POT_GAP := 16.0       # the number's and the total's boxes stop this far short of the pot
+const TOLL_CLEAR := 8.0           # the price's two buttons: this far under the score bar (half that on a tight table), and their words this far in from their sides
+const TOLL_ART := 0.42            # ... the die and the −50 drawn on them, this share of their height,
+const TOLL_ART_MAX := 64.0        # ... at most this
 const BAND_DICE_GAP := 4.0        # a choice card at least this far above the dice
 ## PURGATORY (Cinzel Bold 40, centered in its 44 row) and the Purgatory line (Garamond 20, centered in TOTAL_ROW): their
 ## ink in their rows, measured on the iPhone's capture (Stage 11d2, scratch/stage11d2/ink_rows.py on
@@ -1065,6 +1068,11 @@ static var settings_path := "user://settings.cfg"   # the tests point it elsewhe
 
 
 var page_gen := 0         # counts turn-screen builds: a reveal timer from an older build does nothing
+@export var TOLL_IN_S := 0.3   # the price of a trip to Purgatory in Danse Macabre: its two buttons come in over this, once the Master has gone
+const TOLL_ROW := "Purgatory"   # the price paid in points, in turn_steps
+@export var TOLL_LOOK_S := 0.8 # a Spark of Rage rerolled a die of the player who owes: the row is in view this long after it lands, then the buttons come back over it
+var toll_row: Control     # those buttons, on the table (_toll_choice), or null
+var toll_out: Control     # the same buttons once one is paid, as they leave (_toll_leave), or null
 var reveal_clock: Tween   # runs from a new roll until its last die lands (_after): the rest of the wait, if built again
 var reveal_total := 0.0   # that wait
 var reveal_turn := -1     # the turn (s.turn_count) that roll belongs to
@@ -1073,7 +1081,7 @@ var roll_purg := false    # the turn player was in Purgatory before their roll
 var locked: Array = []    # the buttons switched off until the roll has landed
 var reveal_block: Control # lies over the table and the controls until then
 var final_shown := ""     # the FINAL ROUND banner's words as last shown ("" for none)
-var feast_index := -1    # the die Feast gave up (its place in the row), for its burn and the gap that closes after it
+var feast_index := -1    # the die Feast gave up, or a fall was paid with (its place in the row), for its burn and the gap that closes after it
 var reveal_at := 0.0      # seconds until the last die of a new roll has landed
 var score_label: Label    # the table's big number
 var last_move_to := Rect2()  # where the last die to move was sent (the tests read it)

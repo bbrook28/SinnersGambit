@@ -414,6 +414,7 @@ func test_stage10b4() -> void:
 	# no Restart there (Recommended)") the Menu opened from the win page has no Restart match (Rematch is on the page)
 	await screen([6, 1, 1,  4, 4, 4], 1, false, ["wrath", "lust", "gluttony", "pride"])
 	h.s.seats[0].points = 940
+	last_round()
 	h._refresh()
 	turns(4)
 	var sins_was: Array = h.s.seats.map(func(q): return q.sin)
@@ -1093,6 +1094,7 @@ func test_stage10d2_motion() -> void:
 	# the winner's ember burst: once, as the window lights; none under Reduce Motion
 	await screen([6, 1, 1,  4, 4, 4], 1, false, ["wrath", "lust", "gluttony", "pride"])
 	h.s.seats[0].points = 940
+	last_round()
 	h._refresh()
 	turns(3)
 	_last_turn_animated()
@@ -1117,6 +1119,7 @@ func test_stage10d2_motion() -> void:
 	check("10d2 win burst: once (a redraw of the page plays none: %d)" % h.win_burst.filter(func(e): return is_instance_valid(e)).size(), h.win_burst.filter(func(e): return is_instance_valid(e)).is_empty())
 	await screen([6, 1, 1,  4, 4, 4], 1, false, ["wrath", "lust", "gluttony", "pride"])
 	h.s.seats[0].points = 940
+	last_round()
 	h._refresh()
 	turns(3)
 	h.reduce_motion = true

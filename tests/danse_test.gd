@@ -19,6 +19,7 @@ func _at(pts: Array, seat := 0, more := Callable(), dev := "iphone") -> void:
 	await table_at(dev, seat, [6, 5, 4], SEATS, func():
 		for i in 4:
 			h.s.seats[i].points = pts[i]
+		last_round()
 		if more.is_valid():
 			more.call())
 	await frames(2)
@@ -253,6 +254,7 @@ func test_leader_falls() -> void:
 func test_crossing() -> void:
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940
+	last_round(false)
 	h.animate = true
 	h._refresh()
 	tap("ready")
@@ -488,7 +490,7 @@ func test_names() -> void:
 	await _at([630, 1040, 610, 640])
 	check("the bar: %s" % h.final_shown, h.final_shown == "DANSE MACABRE · BEAT 1040")
 	check("the log: %s" % str(h.log.entries.map(func(e): return e.text)), h.log.entries.any(func(e): return e.text == "DANSE MACABRE: on 1040, the score to beat"))
-	check("a sentence: %s" % h.free_line("strike"), h.free_line("strike").begins_with("Final round: "))
+	check("a sentence: %s" % h.free_line("strike"), h.free_line("strike").begins_with("A player reached 700: "))
 	for dev in TableScreen.DEVICES:
 		await _at([630, 1040, 610, 640], 0, Callable(), dev)
 		h.animate = true

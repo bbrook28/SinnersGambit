@@ -1008,6 +1008,13 @@ func big_ready() -> void:
 	await _game_wait(h.BIG_HOLD_S + 0.05)
 
 
+## Everyone has had their turns in Danse Macabre: with someone on 1000 this round is the match's last. on: it has begun
+## already (false: the roll or the move that takes a player to 700 or more begins it).
+func last_round(on := true) -> void:
+	h.s.danse = on
+	h.s.danse_turns.fill(int(h.s.cfg.danse_turns))
+
+
 ## A finger's tap at the middle of a button's place on screen (a press and a release through the viewport), wherever
 ## the button now is: what is under the finger gets it, as on a phone.
 func finger(at: Vector2) -> void:
