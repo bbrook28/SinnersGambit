@@ -12,6 +12,15 @@ Nothing written before the 2026-12-20 reset binds. Old rules, card answers and a
 
 - Ask Ben every question as question cards (clear and concise, one recommendation marked); never guess what he means.
 
+## Way of working (Ben, 2026-12-30: "Let's do it"; card "Sinners' Gambit only (Recommended)")
+
+This wins over the global "Plan first and get Ben's OK. Small steps, then stop for Ben to play." in this game only.
+
+- One yes per feature: once Ben has approved a look in clips, a single card covers building it and committing it locally, if every test passes and the review says ready. Stop midway only if something clashes with a decision of his or can't be built as shown.
+- Judge on his phone, not in clips: clips still go to him for a brand new look. Finished work goes into a TestFlight build every few features (each build still needs his word).
+- No plan stop for work he has already seen: still write the plan and have it checked, but ask him only the questions that are his.
+- The full tests and the independent review stay.
+
 ## The game in code
 
 - Rules: docs/step1-rules.md describes how the game plays now. Code: `game/` (no UI; `rules.gd` over `state.gd`, every number in `config.gd`, the Sin cards' words in `sins.gd`), tested by `tests/game_test.gd`.
