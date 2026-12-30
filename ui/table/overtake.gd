@@ -478,6 +478,7 @@ class _Petals extends _Motes:
 		for w: Rect2 in windows:
 			var k: float = w.size.x / OVER_WIN
 			for i in EACH:
-				_petals.append({"p": Vector2(w.get_center().x, w.position.y) + Vector2(r.randf_range(-28.33, 28.33), r.randf_range(-4.67, 22.67)) * k, "from": 1.25 + r.randf_range(0.0, 0.95),
+				var ap: Vector3 = SoftLight.apart(i, EACH, 0.5, Vector3(r.randf(), r.randf(), r.randf()))
+				_petals.append({"p": Vector2(w.get_center().x, w.position.y) + Vector2(lerpf(-28.33, 28.33, ap.x), lerpf(-4.67, 22.67, ap.y)) * k, "from": 1.25 + 0.95 * ap.z,
 					"r": r.randf_range(2.33, 4.0) * k, "ph": r.randf_range(0.0, 6.3), "spin": r.randf_range(-2.6, 2.6), "sway": r.randf_range(4.67, 13.33) * k,
 					"fall": r.randf_range(46.67, 100.0) * k, "life": r.randf_range(1.0, 1.6)})

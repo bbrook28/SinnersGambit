@@ -476,11 +476,13 @@ class _Motes extends Control:
 		r.seed = 11
 		for h: Vector2 in hearts:
 			for i in PETALS:
-				_petals.append({"p": h + Vector2(r.randf_range(-16.0, 16.0), r.randf_range(-12.67, 8.33)) * rose_k, "from": 0.8 + r.randf_range(0.0, 1.7), "r": r.randf_range(3.0, 5.33) * rose_k,
+				var ap: Vector3 = SoftLight.apart(i, PETALS, 0.5, Vector3(r.randf(), r.randf(), r.randf()))
+				_petals.append({"p": h + Vector2(lerpf(-16.0, 16.0, ap.x), lerpf(-12.67, 8.33, ap.y)) * rose_k, "from": 0.8 + 1.7 * ap.z, "r": r.randf_range(3.0, 5.33) * rose_k,
 					"ph": r.randf_range(0.0, 6.3), "spin": r.randf_range(-2.6, 2.6), "sway": r.randf_range(6.0, 15.33) * rose_k, "fall": r.randf_range(23.33, 50.0) * rose_k, "life": r.randf_range(1.3, 2.0)})
 		var map: Image = ROT_MAP.get_image()
 		for i in int(DUST * clampf(room.x * room.y / (393.0 * 852.0), 1.0, 2.0)):
-			var p := Vector2(r.randf() * room.x, r.randf() * room.y * 0.97)
+			var ap: Vector3 = SoftLight.apart(i, DUST, 0.5, Vector3(r.randf(), r.randf(), 0.5))
+			var p := Vector2(ap.x * room.x, ap.y * room.y * 0.97)
 			if window.has_point(p):
 				continue
 			_dust.append({"p": p, "from": rot.turns(p, map) + r.randf_range(0.05, 0.45), "r": r.randf_range(0.53, 1.53), "to": Vector2(r.randf_range(-15.0, 15.0), -r.randf_range(16.67, 50.0)),

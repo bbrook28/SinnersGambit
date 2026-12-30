@@ -487,7 +487,7 @@ class _Ember extends Control:
 			rng.seed = seed
 			for i in puffs:
 				var t0: float = 0.12 + 0.35 * float(i) / maxf(1.0, puffs)
-				var dx: float = (rng.randf() - 0.5) * 0.3 * side
+				var dx: float = (SoftLight.lane((i * 3 + 1) % 4 if puffs == 4 else i, puffs, rng.randf()) - 0.5) * 0.3 * side
 				var ph: float = rng.randf() * TAU
 				var u: float = clampf((t - t0) / (1.0 - t0), 0.0, 1.0)
 				if u <= 0.0 or u >= 1.0:
@@ -532,6 +532,9 @@ class _Ember extends Control:
 				var t0: float = rng.randf() * 0.15
 				var ang: float = rng.randf() * TAU
 				var r0: float = rng.randf() * 0.25 * side
+				ang = SoftLight.lane(i, embers, ang / TAU) * TAU
+				t0 = fposmod(t0 / 0.15 * 0.3 + i * 0.618034, 1.0) * 0.15
+				r0 = fposmod(r0 / (0.25 * side) * 0.3 + i * 0.754878, 1.0) * 0.25 * side
 				var sz: float = (0.7 + 0.6 * rng.randf()) * ember_r * side
 				var u: float = clampf((t - t0) / 0.75, 0.0, 1.0)
 				if u <= 0.0 or u >= 1.0:
@@ -545,7 +548,11 @@ class _Ember extends Control:
 			# the burn's embers: from the die's face, rising and flickering out
 			for i in embers:
 				var t0: float = rng.randf() * 0.4
-				var start: Vector2 = core.position + Vector2(rng.randf(), 0.3 + 0.7 * rng.randf()) * side
+				var rx: float = rng.randf()
+				var ry: float = rng.randf()
+				var ap: Vector3 = SoftLight.apart(i, embers, 0.5, Vector3(rx, ry, t0 / 0.4))
+				t0 = ap.z * 0.4
+				var start: Vector2 = core.position + Vector2(ap.x, 0.3 + 0.7 * ap.y) * side
 				var up: float = rise * side * (0.6 + 0.4 * rng.randf())
 				var ph: float = rng.randf() * TAU
 				var sz: float = (0.7 + 0.6 * rng.randf()) * ember_r * side
@@ -581,6 +588,9 @@ class _Ember extends Control:
 			var t0: float = rng.randf() * 0.15
 			var ang: float = rng.randf() * TAU
 			var along: float = (rng.randf() - 0.5) * run
+			ang = SoftLight.lane(i, embers, ang / TAU) * TAU
+			t0 = fposmod(t0 / 0.15 * 0.3 + i * 0.618034, 1.0) * 0.15
+			along = cos(ang) * run * 0.5
 			var sz: float = (0.7 + 0.6 * rng.randf()) * ember_r * h
 			var u: float = clampf((t - t0) / 0.75, 0.0, 1.0)
 			if u <= 0.0 or u >= 1.0:

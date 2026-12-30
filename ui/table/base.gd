@@ -1370,9 +1370,9 @@ const TARGET_UNDER_INK := 4.0   # 0.38.0e step 8 (Ben's card "4 pt between ink (
 
 
 const HUBRIS_PAD_Y := 18.0    # Stage 12f: the Hubris card's padding top and bottom, points (the kit's panel has 30)
-const PICK_PAD_LOW := 12.0     # ... and the player card's least, where a tag's row over the board leaves it less
+const PICK_PAD_LOW := 12.0     # ... and the player card's least, where its rows need more than the 18 leave
 ## #109: between its lines, from letters to letters, points (Ben: "24 looks the best in terms of text spacing"); less where
-## the card's place is too low for it, in whole points (_hubris_gap: 18 on the folded Duo sideways, 12 on it upright, Ben's
+## the card's place is too low for it, in whole points (_hubris_gap: less on the folded Duo sideways, 12 on it upright, Ben's
 ## card "12 points (Recommended)", 2026-12-25).
 const HUBRIS_ROOM := 24.0
 const HUBRIS_ROOM_AROUND := 21.0   # the unfolded Duo sideways ("21 points here": about the same room at the frame)

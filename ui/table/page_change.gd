@@ -380,6 +380,10 @@ class WinEmbers extends Control:
 			var out: float = size.x * (0.30 + 0.34 * r.randf())
 			var y0: float = size.y * (0.62 + 0.42 * r.randf())
 			var up: float = size.y * (0.45 + 0.4 * r.randf())
+			var ap: Vector3 = SoftLight.apart(i / 2, N / 2, 0.5 if i % 2 == 0 else 0.23, Vector3(out / size.x * 3.0, y0 / size.y * 2.4, from / 1.7).posmod(1.0))
+			from = ap.z * 1.7
+			out = size.x * (0.30 + 0.34 * ap.x)
+			y0 = size.y * (0.62 + 0.42 * ap.y)
 			var ph: float = r.randf() * TAU
 			var big: float = k * (1.3 + 1.5 * r.randf())
 			var u: float = (t - from) / life

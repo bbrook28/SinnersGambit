@@ -9,9 +9,8 @@ const LESS := 0.7   # what whole pixels take
 ## The Hubris card's room between its lines, points: 24, and less on Ben's cards "12 points (Recommended)" (#111: the folded
 ## Duo upright, so the tags under the players show whole; 17 before), "21 points here" and the 18 he saw on the folded Duo
 ## sideways.
-## Low screens held sideways (2026-12-29): the Menu stands beside Roll there and the card must leave it free, so 24 (the
-## folded Duo's 18) no longer fits: what is left between the round's sign and the Menu. OPEN: a question for Ben.
-const HUBRIS := {"duo_folded": 12.0, "duo_open_side": 21.0, "iphone_side": 18.0, "iphone_max_side": 20.0, "duo_folded_side": 9.0}
+## On low screens held sideways it reaches down over the Menu for them (Ben's card "Cover Menu (Recommended)", 2026-12-30).
+const HUBRIS := {"duo_folded": 12.0, "duo_open_side": 21.0, "duo_folded_side": 18.0}
 const HUBRIS_LESS := 1.0   # the lines share what is missing to a whole gap
 ## The ability title's room over its buttons: 12, and 24 on these (Ben's card "24 sideways only (Recommended)").
 const TITLE_WIDE := ["duo_open_side", "ipad_side", "pro_side", "mini_side"]
@@ -96,6 +95,21 @@ func test_hubris() -> void:
 		var cut: Array = range(4).filter(func(i): return h.panels[i].strip.is_visible_in_tree() and h.panels[i].strip.get_global_rect().intersects(card))
 		check("%s: the Hubris card is clear of the tags under the players (‘%s’ ends at %.1f, the card starts at %.1f; cut: %s)" % [dev, tag.get_meta("badge", ""), tag.get_global_rect().end.y / h.pt_k, card.position.y / h.pt_k, str(cut)],
 			tag.get_meta("badge", "") == "Slowed" and tag.is_visible_in_tree() and cut.is_empty())
+		# "While this card is open, it reaches down over the Menu button ... you can't open Menu until you roll or cancel": the
+		# whole of it and out of sight, or none of it
+		var menu: Rect2 = h.help_btn.get_global_rect()
+		if h.lay.side_short:
+			check("%s: the Hubris card covers the Menu, which is not drawn or tapped (card %s, Menu %s)" % [dev, card, menu], card.grow(1.0).encloses(menu) and not h.help_btn.is_visible_in_tree())
+			# the card's own Cancel may stand at that spot: then the tap is a Cancel, and nothing else closes the card
+			var on_cancel: bool = h.btn.back.get_global_rect().has_point(menu.get_center())
+			tap_at_menu(menu.get_center())
+			await frames(2)
+			check("%s: a tap there does not open the Menu (%s)" % [dev, "it is on Cancel" if on_cancel else "it is on the card"], not h.game_menu.visible and (h.felt_card == null) == on_cancel)
+			if on_cancel:
+				tap("hubris")
+				await frames(3)
+		else:
+			check("%s: the Hubris card leaves the Menu free (card %s, Menu %s)" % [dev, card, menu], not card.intersects(menu) and h.help_btn.is_visible_in_tree())
 		if not h.lay.land:
 			# it covers the score bar (Ben's cards "Cover it (Recommended)", "Cover it here too (Recommended)"), never the ability buttons under it or a player's plate over it
 			var plates: float = h.panels.map(func(p): return p.plate.get_global_rect().end.y).max()
@@ -107,7 +121,16 @@ func test_hubris() -> void:
 		var want: float = HUBRIS.get(dev, 24.0)
 		check("%s: every line of the Hubris card has about %.0f points to the next (%s)" % [dev, want, str(gaps)],
 			gaps.all(func(g): return g >= want - HUBRIS_LESS and g <= want + 1.0))
+		tap("back")
+		await frames(2)
+		check("%s: Cancel, and the Menu is there again" % dev, h.felt_card == null and h.help_btn.is_visible_in_tree() and can_tap("menu"))
 	TableScreen.fake_device = ""
+
+
+## A press and a release on the screen, as a finger's: whatever is on top there gets it.
+func tap_at_menu(at: Vector2) -> void:
+	touch(at, true)
+	touch(at, false)
 
 
 ## Ben's card "Break after the colon (Recommended)": an outcome too long for one line breaks after its colon, so no word is

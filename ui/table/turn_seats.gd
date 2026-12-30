@@ -176,6 +176,8 @@ func _center_tag_ink(l: Label, hpt: float, base: Font, top_em: float, bot_em: fl
 ## status (a framed tag), ribbon ("Your turn", under the plate), turn (who plays and nothing else: under the plate too)}. In
 ## one place: the page makes room for the row by it (_row_shows), and _strip draws it. While the dice are in the air
 ## (holding) it shows nothing they decide: no Spark button yet, and the Purgatory of before the roll (_shown_purg).
+## While a player is picked it says nothing on a screen too low for the player card and a tag's row (Ben's card "Hide the tag
+## (Recommended)", 2026-12-30); the words are back after.
 func _strip_says(i: int, info: Dictionary, focus: int) -> Dictionary:
 	var p = s.seats[i]
 	if felt_target:
@@ -237,6 +239,9 @@ func _strip_says(i: int, info: Dictionary, focus: int) -> Dictionary:
 			says.words = "In Purgatory" if says.words == "" else "In Purgatory · " + says.words
 			says.col = Kit.DANGER_ON_WOOD
 			says.status = true   # 0.38.0e item 2: red words in a red rim, as the Purgatory plate
+	if felt_target and says.words != "" and not says.turn and not _tag_beside_pick():
+		says.words = ""
+		says.status = false
 	return says
 
 

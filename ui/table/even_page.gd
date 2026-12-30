@@ -18,7 +18,6 @@ const UNIT_PANEL := SEAT_PAD + 22.0 + SEAT_PAD + RIBBON_GAP + RIBBON_H   # 60
 const LINE_GAP := 12.0           # between the drawn lines of the longest Sin's ability box
 const LINE_GAP_SHORT := 5.0      # ... on a low sideways screen, so the gaps outside the box keep their room
 const PICK_LEAST := 226.0        # the player card: three rows, 18 clear at its top and foot
-const PICK_LOW := 212.0          # ... and with 12 (cards.gd PICK_PAD_LOW), on a low screen with a tag's row
 const UNDER_LEAST := 2.0
 const MENU_GAP := 8.0            # the Menu to the big button beside it
 @export var SLIDE_S := 0.25      # the glide to new places (Ben's card "Slide smoothly (Recommended)": "in a fraction of a second")
@@ -41,7 +40,7 @@ var menu_memo := {}
 ## middle: the sides, by x, whose lower player has one) and extra, what stands on the board over or in place of the dice:
 ## "card", "pick" (a player to pick, upright), "toll" (the price of a trip to Purgatory), "purg" (PURGATORY), "watch" (the
 ## Master watching an escape roll), "cover" (a card over the whole board: a Sin's awakening, Danse Macabre's or Hubris's), "laugh" (he laughs at 1000, and DANSE MACABRE or TAKES THE LEAD after him) or "free".
-## under: how far a tag hangs under the dice (_under_dice), points.
+## under: how far a tag hangs under the dice (_under_dice), points. tall: how tall Danse Macabre's card is (_awaken_tall), points.
 ## While dice are in the air nothing they decide shows here (Ben's card: the screen moves "only after the dice land").
 func _page_needs() -> Dictionary:
 	var el := {"row": false, "low": [], "extra": "", "under": _under_dice()}
@@ -57,6 +56,8 @@ func _page_needs() -> Dictionary:
 		el.extra = "card"
 	elif not lay.side_col and (_awaken_on() or (s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and act_key() == "hubris")):
 		el.extra = "cover"
+		if _awaken_on() and _awaken_kind() == "danse":
+			el["tall"] = _awaken_tall()
 	elif felt_target and not lay.side_col:
 		el.extra = "pick"
 	elif not holding and _toll_shows():
@@ -66,6 +67,21 @@ func _page_needs() -> Dictionary:
 	elif master_here:
 		el.extra = "watch"
 	return el
+
+
+## Is there room for a tag's row with the player card on the board? Not on a low upright screen (the folded Duo, small iPad
+## windows): the card would be under PICK_LEAST, or the page's gaps under UNDER_LEAST.
+func _tag_beside_pick() -> bool:
+	var f := _frames(true)
+	return f.side_col or f.around or _pick_room(f, 1) >= PICK_LEAST
+
+
+## The most the player card can take on an upright page (f: _frames), points, with this many rows under the portraits and
+## the page's gaps at UNDER_LEAST.
+func _pick_room(f: Dictionary, rows: int) -> float:
+	var above: float = 0.0 if f.around else f.cols[0].window.size.y + UNIT_GAP + UNIT_PANEL + f.cols[0].strip.size.y * rows
+	var above_n: int = 0 if f.around else 1 + rows
+	return f.h - 8.0 - f.bar.end.y - above - (RIM_PT if f.roomy else RIM_TIGHT_PT) - f.t_bar.size.y - f.tokens.size.y - f.bottom.size.y - UNDER_LEAST * float(5 + above_n)
 
 
 ## How far under the dice the lowest tag on them reaches, points: a borrowed die's (there before its roll too, so nothing moves
@@ -146,10 +162,13 @@ func _match_frames(el: Dictionary) -> Dictionary:
 	# a tag under the dice is part of their row; where that would leave the page's gaps under UNDER_LEAST (a low screen with
 	# a card on the board too) the tag has what is left, and its foot hangs over the board's rim
 	if el.extra == "cover":
-		# the card lies over the board, which stays as tall as _frames makes it for that; the rest shares what is left
+		# the card lies over the board, which stays as tall as _frames makes it for that, or as the card is where that is more
+		# (Ben's card "Make it even (Recommended)", 2026-12-30); the rest shares what is left, UNDER_LEAST each at least
 		var out: float = foot - f.bar.end.y - (0.0 if f.around else unit + row) - f.hint.size.y - f.tokens.size.y - f.bottom.size.y
-		var g_out: float = (out - f.table.size.y) / float(4 + (0 if f.around else 1 + rows))
-		need = maxf(0.0, f.table.size.y - 2.0 * rim - bar_h - die_h - 4.0 * g_out)
+		var n_out: int = 4 + (0 if f.around else 1 + rows)
+		var board: float = maxf(f.table.size.y, minf(float(el.get("tall", 0.0)), out - UNDER_LEAST * n_out))
+		var g_out: float = (out - board) / float(n_out)
+		need = maxf(0.0, board - 2.0 * rim - bar_h - die_h - 4.0 * g_out)
 		more = 1 if need > 0.0 else 0
 		inside += need
 	var under: float = 0.0 if pick or el.extra == "toll" else float(el.get("under", 0.0))
@@ -172,7 +191,7 @@ func _match_frames(el: Dictionary) -> Dictionary:
 		var above_n: int = 0 if f.around else 1 + rows
 		var ctl: float = f.tokens.size.y + f.bottom.size.y
 		if pick:
-			pick_h = clampf(foot - f.bar.end.y - above - rim - bar_h - ctl - UNDER_LEAST * float(5 + above_n), PICK_LOW, pick_h)
+			pick_h = clampf(_pick_room(f, rows), PICK_LEAST, pick_h)
 			g = (foot - f.bar.end.y - above - rim - bar_h - pick_h - ctl) / float(5 + above_n)
 		else:
 			under = minf(under, maxf(0.0, foot - f.bar.end.y - above - inside - f.hint.size.y - ctl - UNDER_LEAST * float(7 + above_n + more)))

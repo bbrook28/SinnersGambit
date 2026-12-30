@@ -90,3 +90,17 @@ static func ember(on: CanvasItem, c: Vector2, r: float, col: Color, tail := Vect
 		on.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	glow(on, c, r * EMBER_HALO, Color(col, col.a * 0.25))
 	glow(on, c, r * 1.25, Color(col.lightened(0.12), col.a))
+
+
+## Point i of a run of points that keep apart in three measures at once (0 to 1 each): the R3 sequence, each point moved
+## a little by shake so no grid shows.
+static func apart(i: int, n: int, from: float, shake: Vector3) -> Vector3:
+	var g := Vector3(0.8191725134, 0.6710436067, 0.5497004779)
+	var j: float = 0.35 / pow(float(maxi(1, n)), 1.0 / 3.0)
+	var p: Vector3 = Vector3.ONE * from + g * float(i + 1) + (shake - Vector3.ONE * 0.5) * j
+	return Vector3(fposmod(p.x, 1.0), fposmod(p.y, 1.0), fposmod(p.z, 1.0))
+
+
+## Place i of n round a ring or along a line (0 to 1): each has its own stretch, and sits anywhere in its middle 60%.
+static func lane(i: int, n: int, shake: float) -> float:
+	return (i + 0.2 + 0.6 * shake) / float(maxi(1, n))

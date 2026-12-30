@@ -97,7 +97,9 @@ func test_spark_card_has_no_sentence() -> void:
 			check("%s: Spark’s row for Player %d is on %d line(s), whole after the break (%s)" % [dev, r.seat + 1, want, l.text.c_escape()],
 				l.get_line_count() == want and l.text.contains(";\n") == (want == 2))
 		var foot: float = h.felt_card.get_global_rect().end.y - h.target_rows[2].node.get_global_rect().end.y
-		check("%s: the last row ends inside the card (%.0f pt over its foot)" % [dev, foot / h.pt_k], foot >= 17.5 * h.pt_k)
+		# the 500 x 500 window alone: its rows are taller than 44, so the card's top and foot take what is left (_target_card)
+		var least: float = h.PICK_PAD_LOW if dev == "win_small" else 17.5
+		check("%s: the last row ends inside the card (%.0f pt over its foot)" % [dev, foot / h.pt_k], foot >= least * h.pt_k)
 
 
 ## Wrath's Spark on another player's turn: the title says whose it is, so no sentence has to.

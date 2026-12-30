@@ -952,6 +952,8 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	# Hubris's 18 (HUBRIS_PAD_Y).
 	var head_w := func(iw: float) -> float:   # the room left of Cancel
 		return iw - _cancel_w() - 10.0
+	# a short row: a PICK's 44, or its two lines where whole-pixel type makes them taller (46.5 on a 500 x 500 window)
+	var low_row: float = maxf(44.0, _text_h(_cinzel_label("0", 16, BONE, true), 100.0) + _text_h(_garamond_label("0", 16, BONE), 100.0))
 	var plan := func(pad: Vector2) -> Dictionary:
 		var iw: float = r.size.x - 2.0 * pad.x
 		var ih: float = r.size.y - 2.0 * pad.y
@@ -963,7 +965,7 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 		var g := 8.0
 		var ws: bool = sentence != ""
 		if need.call(ws, rh, g) > ih:
-			rh = 44.0
+			rh = low_row
 		if ws and need.call(true, rh, g) > ih:
 			ws = false
 			if need.call(false, 52.0, g) <= ih:
@@ -975,7 +977,7 @@ func _target_card(seats_in: Array, r: Rect2) -> Control:
 	var short: bool = pl.need > pl.ih
 	if short:
 		pl = plan.call(Vector2(Kit.PANEL_PAD.x, HUBRIS_PAD_Y))
-		if pl.need > pl.ih:   # a low screen with a tag's row over the board: the top and foot take what is left
+		if pl.need > pl.ih:   # the smallest window (500 x 500), its rows taller than 44: the top and foot take what is left
 			pl = plan.call(Vector2(Kit.PANEL_PAD.x, clampf((r.size.y - pl.need) / 2.0, PICK_PAD_LOW, HUBRIS_PAD_Y)))
 	var pc := PanelContainer.new()
 	Kit.panel(pc, "panel_pewter", (pl.pad as Vector2) * pt_k, null, pt_k)
@@ -1265,14 +1267,18 @@ func _hubris_card(r: Rect2) -> Control:
 
 ## The Hubris card's place, points: beside the table sideways, under the score bar where the players sit round the table;
 ## (from 8 under what stands over it to 8 over what stands under it: its lines ask for 24 points between them, Ben: "24 looks
-## the best in terms of text spacing"; the card is then only as tall as they need, _hubris_fit);
+## the best in terms of text spacing"; the card is then only as tall as they need, _hubris_fit); on a low screen held
+## sideways it may go down over the Menu to the column's foot (Ben's card "Cover Menu (Recommended)", 2026-12-30);
 ## upright from the table's top to the hint's foot, or 8 over the abilities where its lines ask for it, over the score bar (#109, Ben's cards "Cover it (Recommended)", "Cover it
 ## here too (Recommended)"), and never higher: the tags under the players stay whole (#111, his card "Tighter card").
 func _hubris_place(foot: float) -> Rect2:
 	if lay.side_col:
 		var side := _side_card_rect()
 		var more: float = maxf(0.0, lay.side_gap - 8.0)
-		return Rect2(side.position.x, side.position.y - more, side.size.x, side.size.y + 2.0 * more)
+		var at := Rect2(side.position.x, side.position.y - more, side.size.x, side.size.y + 2.0 * more)
+		if lay.side_short:
+			at.end.y = lay.bottom.end.y
+		return at
 	var tbl: Rect2 = lay.table
 	var top: float = tbl.position.y
 	foot = maxf(foot, lay.tokens.position.y - 8.0)
@@ -1281,12 +1287,13 @@ func _hubris_place(foot: float) -> Rect2:
 	return Rect2(tbl.position.x, top, tbl.size.x, foot - top)
 
 
-## Its place once it is made (r: the most it may take): as tall as its lines ask, in the middle beside the table, and
-## elsewhere from the top to the hint's foot at least.
+## Its place once it is made (r: the most it may take): as tall as its lines ask. Beside the table, in the middle of what is
+## over the Menu, or standing on the column's foot where that is too low for it; elsewhere from the top to the hint's foot at least.
 func _hubris_fit(r: Rect2, foot: float, tall: float) -> Rect2:
 	if lay.side_col:
 		var hh: float = minf(r.size.y, tall)
-		return Rect2(r.position.x, r.get_center().y - hh / 2.0, r.size.x, hh)
+		var free: float = minf(r.end.y, lay.menu.position.y - 8.0) - r.position.y
+		return Rect2(r.position.x, r.position.y + (free - hh) / 2.0 if hh <= free else r.end.y - hh, r.size.x, hh)
 	return Rect2(r.position, Vector2(r.size.x, clampf(tall, minf(foot - r.position.y, r.size.y), r.size.y)))
 
 
@@ -1352,6 +1359,8 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 		felt_card = _hubris_card(r2)
 		r2 = _hubris_fit(r2, foot, felt_card.get_meta("tall_pt"))
 		_put(ui, felt_card, r2)
+		if r2.intersects(lay.menu):
+			help_btn.visible = false   # under the card it takes no tap, so it is not drawn; the page after the card has it again
 		key = "hubris:%d" % s.turn_count
 	if felt_card != null and title != null and is_instance_valid(title) and title.has_meta("hint"):
 		title.visible = false   # the card is over the hint's place and says what it would

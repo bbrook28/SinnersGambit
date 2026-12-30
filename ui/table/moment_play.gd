@@ -425,13 +425,43 @@ func _awaken_card(fade: bool) -> void:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var at := Rect2(lay.bar.position.x, lay.bar.end.y + 8.0, lay.bar.size.x, (lay.bottom.position.y if lay.side_short else lay.hint.position.y) - 8.0 - lay.bar.end.y - 8.0) if lay.side_col else (lay.table as Rect2)
 	_put(moment_layer, holder, at)
+	if side_panel != null and is_instance_valid(side_panel):
+		side_panel.visible = false   # #80: the card says the same words, in its place
+	var pc := _awaken_make(at)
+	holder.add_child(pc)
+	if _awaken_kind() == "danse" and lay.get("short_wide", false) and not lay.side_col:
+		pc.custom_minimum_size.y = roundf(at.size.y * pt_k)   # the folded Duo upright: exactly over the table, so the hint under it stays whole
+	pt_on = was_on
+	awaken_card = pc
+	if fade:
+		pc.modulate.a = 0.0
+		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
+
+
+## How tall the awakening's card is on an upright page, points: the page makes room for Danse Macabre's (even_page.gd). Its
+## width is the table's, the same whatever else is on the page.
+func _awaken_tall() -> float:
+	var was_on := pt_on
+	pt_on = true
+	var was: Dictionary = btn.duplicate()
+	var pc := _awaken_make(lay.table)
+	btn = was   # its Continue is not on the page
+	var v: Control = pc.get_child(0)
+	var wide: float = v.custom_minimum_size.x / pt_k
+	var tall: float = 2.0 * Kit.PANEL_PAD.y * pt_k + v.get_theme_constant("separation") * (v.get_child_count() - 1)
+	for n in v.get_children():
+		tall += _text_h(n.duplicate(), wide) * pt_k if n is Label else n.get_combined_minimum_size().y
+	pc.free()
+	pt_on = was_on
+	return tall / pt_k
+
+
+## The card itself, for this place (at: points); pt_on set by the caller.
+func _awaken_make(at: Rect2) -> PanelContainer:
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Kit.panel(pc, "panel_pewter", Kit.PANEL_PAD * pt_k, null, pt_k)
 	pc.set_meta("awaken_card", true)
-	if side_panel != null and is_instance_valid(side_panel):
-		side_panel.visible = false   # #80: the card says the same words, in its place
-	holder.add_child(pc)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# the folded Duo's cards meet the table's edges
@@ -441,10 +471,8 @@ func _awaken_card(fade: bool) -> void:
 	pc.add_child(v)
 	var danse: bool = _awaken_kind() == "danse"
 	if danse and lay.get("short_wide", false) and not lay.side_col:
-		# the folded Duo upright: exactly over the table, so the hint under it stays whole
 		v.add_theme_constant_override("separation", px(2))
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		pc.custom_minimum_size.y = roundf(at.size.y * pt_k)
 	var head := _cinzel_label(FINAL_NAME if danse else "%s AWAKENS" % sin_name(s.turn).to_upper(), 20, Kit.ink("title"), true)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -497,12 +525,8 @@ func _awaken_card(fade: bool) -> void:
 	go.set_meta("words", "Continue")
 	v.add_child(go)
 	words.append(go.text)
-	pt_on = was_on
 	pc.set_meta("words", "\n".join(words))
-	awaken_card = pc
-	if fade:
-		pc.modulate.a = 0.0
-		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
+	return pc
 
 
 ## What Danse Macabre changes, for the turn player. A Sin with no attack is not told that attacks are free (Ben's card "Only

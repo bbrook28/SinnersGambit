@@ -181,6 +181,12 @@ func _make_room(what: String) -> void:
 	assert(false, "ui/table/hooks.gd: _make_room() is a placeholder; ui/table/even_page.gd must override it (called from moment_play)")
 
 
+func _tag_beside_pick() -> bool:
+	push_error("ui/table/hooks.gd: _tag_beside_pick() is a placeholder; ui/table/even_page.gd must override it (called from turn_seats)")
+	assert(false, "ui/table/hooks.gd: _tag_beside_pick() is a placeholder; ui/table/even_page.gd must override it (called from turn_seats)")
+	return false
+
+
 func _even_hint() -> void:
 	push_error("ui/table/hooks.gd: _even_hint() is a placeholder; ui/table/even_page.gd must override it (called from moment_play, turn_seats)")
 	assert(false, "ui/table/hooks.gd: _even_hint() is a placeholder; ui/table/even_page.gd must override it (called from moment_play, turn_seats)")

@@ -12,7 +12,7 @@ const MOTION := ["iphone", "duo_folded", "duo_folded_side", "duo_open_side", "ip
 
 func _initialize() -> void:
 	preload("res://ui/match_save.gd").path = "user://even_page_test_match.json"
-	await run("even_page_test", [test_even, test_room, test_big_stays, test_menu, test_reading_cards, test_landing, test_interrupted, test_reduce_motion])
+	await run("even_page_test", [test_even, test_room, test_pick_tag, test_danse_card, test_big_stays, test_menu, test_reading_cards, test_landing, test_interrupted, test_reduce_motion])
 
 
 ## A node's place on the page as it is drawn, layout points, whatever holds it (a slide's offset is not in it).
@@ -281,12 +281,75 @@ func test_room() -> void:
 					low.append(c.column.position.x)
 			for what in ["", "card", "toll", "purg", "watch", "laugh", "free"] + ([] if h.lay.side_col else ["pick", "cover"]):
 				for row in [false, true]:
+					if what == "pick" and row and not h._tag_beside_pick():
+						continue   # no tag there while a player is picked (test_pick_tag)
 					var f: Dictionary = h._match_frames({"row": row, "low": low if row else [], "extra": what, "under": 0.0})
 					var least: float = minf(f.gap, float(f.get("side_gap", f.gap)))
-					if least < 0.0:
+					if least < (h.UNDER_LEAST - 0.01 if what == "pick" else 0.0):
 						bad.append("%d players, %s, a row %s: gaps of %.1f" % [n, what, row, least])
 			h.pt_on = on
 		check("%s: the page has room for all that can stand on the board %s" % [dev, str(bad).left(700)], bad.is_empty())
+	TableScreen.fake_device = ""
+
+
+## Ben's card "Hide the tag (Recommended)", 2026-12-30: "The tag goes away while you pick, and comes back after ... Only on
+## screens too low for both." The player card keeps its full height and the gaps are even, a tag or none.
+func test_pick_tag() -> void:
+	for dev in TableScreen.DEVICES:
+		for n in [2, 3, 4]:
+			for tag in ["purgatory", "lethargic"]:
+				if n == 2 and tag == "purgatory":
+					continue   # the only other player is out of reach there: no one to pick, so no card
+				await table_at(dev, 1, [6, 5, 4], SINS4.slice(0, n), func(): h.s.seats[0].set(tag, true))
+				tap("roll")
+				if can_tap("settle"):
+					tap("settle")
+				await frames(2)
+				var words: String = h.panels[0].strip.get_meta("badge", "")
+				tap("charm")
+				await frames(3)
+				var low: bool = dev in ["duo_folded", "win_square", "win_small"]
+				var now: String = h.panels[0].strip.get_meta("badge", "")
+				var bad := []
+				if words == "" or now != ("" if low else words):
+					bad.append("the tag is ‘%s’, then ‘%s’" % [words, now])
+				if h.page_el.row == low:
+					bad.append("a row for it: %s" % h.page_el.row)
+				if h.felt_card == null:
+					bad.append("no player card")
+				elif not h.lay.side_col:
+					var card := _r(h.felt_card)
+					var gap: float = _r(h.token_row).position.y - card.end.y
+					if card.size.y < h.PICK_LEAST - 0.1 or h.felt_card.get_combined_minimum_size().y > h.felt_card.size.y + 1.0:
+						bad.append("the card is %.1f tall" % card.size.y)
+					if absf(gap - h.lay.gap) > 1.0 or gap < (5.0 if low else h.UNDER_LEAST):
+						bad.append("%.1f under the card, %.1f on the page" % [gap, h.lay.gap])
+				tap("back")
+				await frames(2)
+				if h.panels[0].strip.get_meta("badge", "") != words or not h.page_el.row:
+					bad.append("after it the tag is ‘%s’" % h.panels[0].strip.get_meta("badge", ""))
+				check("%s, %d players: ‘%s’ %s while a player is picked, and is there after %s" % [dev, n, words, "goes" if low else "stays", bad], bad.is_empty())
+	TableScreen.fake_device = ""
+
+
+## Ben's card "Make it even (Recommended)", 2026-12-30: "The page makes room for the card's real height, so the gap under it
+## matches the rest" (the folded Duo upright). With Wrath's Spark button under a portrait, and without.
+func test_danse_card() -> void:
+	for dev in ["duo_folded", "win_square"]:
+		for sins in [["pride", "gluttony", "sloth", "lust"], ["pride", "gluttony", "wrath", "lust"], ["greed", "gluttony", "envy", "lust"]]:
+			await table_at(dev, 0, [6, 5, 4], sins, func():
+				h.s.danse = true
+				h.s.danse_turns = [0, 1, 1, 1])
+			await frames(3)
+			var card := _r(h.awaken_card)
+			var board := _r(h.table_node)
+			var gaps := [_r(h.panels[0].window).position.y - h.lay.bar.end.y, card.position.y - h.lay.seats.end.y, _r(h.title).position.y - card.end.y, _r(h.token_row).position.y - _r(h.title).end.y, h.lay.bottom.position.y - _r(h.token_row).end.y]
+			var row: bool = h.page_el.row
+			check("%s, %s: DANSE MACABRE's card (%.1f tall) is exactly over the board (%.1f), the page's gaps even: %s" % [dev, "a Spark button" if row else "no row", card.size.y, board.size.y, gaps.map(func(g): return snappedf(g, 0.1))],
+				row == sins.has("wrath") and absf(card.position.y - board.position.y) < 0.5 and absf(card.end.y - board.end.y) < 0.5 and gaps.max() - gaps.min() < 1.0 and gaps.min() > (h.UNDER_LEAST - 0.5 if row else 10.0))
+			tap("awaken_ok")
+			await frames(3)
+			check("%s: after it the board is no taller than what stands on it (%.1f)" % [dev, h.lay.table.size.y], h.page_el.extra == "" and absf(h.lay.table.size.y - h._match_frames(h._page_needs()).table.size.y) < 0.1)
 	TableScreen.fake_device = ""
 
 
