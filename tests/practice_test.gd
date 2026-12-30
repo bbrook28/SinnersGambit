@@ -454,14 +454,13 @@ func test_rival_pace() -> void:
 	var step := 1.0 / 60.0
 	check("then ends %.3f s after the landing, in the step that reaches RIVAL_AFTER_S %.2f" % [waited, Practice.RIVAL_AFTER_S],
 		waited >= Practice.RIVAL_AFTER_S - 0.001 and waited <= Practice.RIVAL_AFTER_S + step + 0.001)
-	await process_frame
-	await process_frame
+	await frames(2)   # held, as the taps’ frames below: a real frame’s time would come off the pause measured at the end
 	check("... Pride’s turn next", pr.step_id() == "r1p")
 	# #101 (Ben's card "Same as the match"): a tap skips one animation there too, and the "Tap to speed up." hint goes
 	var hint: String = h.title.text
 	for i in 5:
 		pr.tapped()
-		await process_frame
+		await frames(1)
 	check("#101: taps in a rival’s pause do not rush it (still %s, %s)" % [pr.step_id(), str(pr.rival.get("phase", ""))], pr.step_id() == "r1p" and str(pr.rival.get("phase", "")) == "roll")
 	check("#101: the hint bar no longer offers a speed-up, nor asks for a tap on a rival’s turn (‘%s’)" % hint, hint == "")
 	waited = 0.0

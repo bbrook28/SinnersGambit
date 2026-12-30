@@ -2769,6 +2769,7 @@ func test_master_pause() -> void:
 		held.append(room.master_frame())
 	check("pause: the game goes on behind the Sin pick and the home room’s Master holds his frame (%s)" % str(held),
 		held.all(func(f): return f == f_home))
+	await frames(1)   # the frames above ran in real time: without a held one the rest of the last still moves the Master
 	tap("pick_back")
 	h.to_main_menu()
 	await frames(1)

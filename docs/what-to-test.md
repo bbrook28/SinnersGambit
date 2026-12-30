@@ -1,4 +1,12 @@
-0.43.0, iPhone and iPad, upright or sideways
+0.44.0, iPhone and iPad, upright or sideways
+
+New since 0.43.0:
+- Match start: The windows of the chosen Sins light up together, then shrink into their places at the table. A tap skips it.
+- Match end: The winner’s window grows from the table to the win page. A tap skips that too.
+- Danse Macabre: The big moment now plays at 700 points, and reaching 1000 has a short title of its own.
+- Please check: Do these moments last long enough, or too long? Do any of them play too often?
+- Fixes: Tags hide while you pick a player on low screens. Held sideways, the Hubris card covers Menu. The gaps around the Danse Macabre card are even. Particles are spread out.
+- Unfinished match: A match you left unfinished in 0.43.0 can’t be continued in this version.
 
 Opening:
 - Logo: The game opens on black, then shows the Polite Giant logo, then the main menu. Once you have watched the logo to the end, a tap skips it on later launches.
