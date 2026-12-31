@@ -27,7 +27,9 @@ jobs:
     # 10 more were spent waiting for a machine) and the tests have grown about 1.4 times since: about 82 min, an estimate.
     # 180 (was 120; Ben's card, session #154, "Start (Recommended)": "180 minutes for the GitHub job"): the job of run
     # 51640026020 took 93 min (tests 69), and the tests have grown since.
-    timeout-minutes: 180
+    # 240 (was 180; Ben's card, session #167, "Raise to 240 (Recommended)"): the job of run 52853941616 took 164 min (tests
+    # 131), and tests/spacing_lock_test.gd adds about 3.5, an estimate.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
 
