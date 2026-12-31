@@ -48,6 +48,7 @@ func _candlelight(root: Control, spot: Rect2) -> void:
 	mat.set_shader_parameter("reach_px", full * BOARD_POOL_REACH)
 	mat.set_shader_parameter("swell", BOARD_POOL_SWELL)
 	mat.set_shader_parameter("curtain_px", Vector2(CURTAIN_PT.x * pt_k, maxf(CURTAIN_PT.y * pt_k, full.y)))
+	mat.set_shader_parameter("end_px", Vector2(CURTAIN_PT.x * pt_k, maxf(CURTAIN_PT.y * pt_k, full.x)))
 	_wall_look(mat)
 	g.material = mat
 	g.held = motion_held()
@@ -165,7 +166,8 @@ uniform vec3 page : source_color;  // the wall past the pool
 uniform vec3 lit : source_color;   // the wall at the pool's middle, at rest
 uniform float swell = 0.08;
 uniform float f = 0.0;             // the swell now, -1 to 1
-uniform vec2 curtain_px;           // a curtain's strip, pixels
+uniform vec2 curtain_px;           // a curtain's strip down a side, pixels: its width, its length
+uniform vec2 end_px;               // the same strip along the top and the foot
 uniform sampler2D curtain_left : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D curtain_right : source_color, filter_linear_mipmap, repeat_disable;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -174,11 +176,25 @@ void fragment() {
 	float pool = 1.0 - smoothstep(0.0, 1.0, length((p - center_px) / reach_px));
 	vec3 wall = page + (lit - page) * pool * (1.0 + swell * f);
 	wall += (hash(floor(p)) - 0.5) * 1.4 / 255.0;                 // a grain under one step of gray: no bands in the dark
-	float y = p.y / curtain_px.y;
-	vec4 l = textureLod(curtain_left, vec2(p.x / curtain_px.x, y), 0.0);
-	vec4 r = textureLod(curtain_right, vec2(1.0 - (full_px.x - p.x) / curtain_px.x, y), 0.0);
-	wall = mix(wall, l.rgb, l.a * step(p.x, curtain_px.x));
-	wall = mix(wall, r.rgb, r.a * step(full_px.x - p.x, curtain_px.x));
+	// the curtain along all four edges, the left one's strip turned to the top and the right one's to the foot; in a corner
+	// the strip whose edge is nearer lies over the other, so they meet on the diagonal
+	vec2 q = full_px - p;
+	float side = min(p.x, q.x);
+	float end = min(p.y, q.y);
+	vec4 s = vec4(0.0);
+	vec4 e = vec4(0.0);
+	if (side < curtain_px.x) {
+		float v = p.y / curtain_px.y;
+		s = p.x < q.x ? textureLod(curtain_left, vec2(side / curtain_px.x, v), 0.0) : textureLod(curtain_right, vec2(1.0 - side / curtain_px.x, v), 0.0);
+	}
+	if (end < end_px.x) {
+		float v = p.x / end_px.y;
+		e = p.y < q.y ? textureLod(curtain_left, vec2(end / end_px.x, v), 0.0) : textureLod(curtain_right, vec2(1.0 - end / end_px.x, v), 0.0);
+	}
+	vec4 under = side < end ? e : s;
+	vec4 over = side < end ? s : e;
+	wall = mix(wall, under.rgb, under.a);
+	wall = mix(wall, over.rgb, over.a);
 	COLOR = vec4(wall, 1.0);
 }"
 	return _light_shader
@@ -414,8 +430,8 @@ func _frames(match_page := false) -> Dictionary:
 		f.side_even = ctl >= half
 		if not f.side_even:
 			# the table keeps that width; past the center's most, the spare goes to the controls (the SE's tokens need it)
-			ctl = maxf(SIDE_CTL, ws - 32.0 - SIDE_MID - half)
-			mid = clampf(ws - 32.0 - ctl - half, 8.0, SIDE_MID)
+			ctl = maxf(SIDE_CTL, ws - 32.0 - SIDE_MID_SPLIT - half)
+			mid = clampf(ws - 32.0 - ctl - half, 8.0, SIDE_MID_SPLIT)
 		bw = ws - 32.0 - mid - ctl
 		var cx2: float = 16.0 + bw + mid
 		var avail: float = y1 - y0

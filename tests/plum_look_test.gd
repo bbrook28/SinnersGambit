@@ -9,8 +9,17 @@ const Room = preload("res://ui/room.gd")
 const LETTERS := "res://assets/fonts/Cinzel-Rounded.ttf"
 
 
+var DEVS: Array = TableScreen.DEVICES.keys()
+## A Sin's window, its lit edge and glow counted, is at least this clear of the strips at the top and the foot, points (#164:
+## the glow touched the top one on the Duo and on iPhones held sideways; Ben's card "8 points lower (Recommended)").
+const PORTRAIT_CLEAR := 1.0
+
+
 func _initialize() -> void:
-	await run("plum_look_test", [test_imports, test_stone, test_repeats, test_board, test_curtains, test_pages, test_sin_pick, test_home, test_letters])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("devs="):
+			DEVS = Array(a.substr(5).split(","))
+	await run("plum_look_test", [test_imports, test_stone, test_repeats, test_board, test_curtains, test_ends_clear, test_pages, test_sin_pick, test_home, test_letters])
 	TableScreen.fake_device = ""
 
 
@@ -130,7 +139,9 @@ func test_board() -> void:
 			absf(rose.x / rose.y - float(tex.get_width()) / tex.get_height()) < 0.02 and rose.x >= 40.0 and rose.x <= board.x * 0.26 and rose.y <= board.y * 0.5)
 
 
-## The curtains: a strip at each side of the whole screen, as wide in points on every size, its folds never squeezed.
+## The curtains: a strip along all four edges of the whole screen (#163; Ben: "the top and bottom of the match screen should
+## have the same border as the sides", his card "Same strip (Recommended)"), as wide in points on every size, its folds never
+## squeezed, and nothing of the match page on the strips at its top and foot.
 func test_curtains() -> void:
 	for dev in TableScreen.DEVICES:
 		await table_at(dev, 0, [6, 5, 4])
@@ -142,6 +153,123 @@ func test_curtains() -> void:
 			continue
 		check("%s: each curtain is %.1f points wide (15 to 16)" % [dev, w.x / h.pt_k], w.x / h.pt_k > 15.0 and w.x / h.pt_k < 16.0)
 		check("%s: a curtain reaches the foot (%.0f of %.0f)" % [dev, w.y, bg.size.y], w.y >= bg.size.y - 0.5)
+		var ends = m.get_shader_parameter("end_px")
+		check("%s: the same strip at the top and the foot, from side to side (%s of %.0f)" % [dev, str(ends), bg.size.x],
+			ends is Vector2 and is_equal_approx(ends.x, w.x) and ends.y >= bg.size.x - 0.5)
+		var scr: Rect2 = bg.get_global_rect()
+		for look in ["the round", "Danse Macabre"]:
+			if look == "Danse Macabre":
+				h.s.seats[1].points = 1040
+				h.s.danse = true
+				h.s.danse_turns = [1, 1, 1, 1]
+				h._refresh()
+				bg = h.page.get_child(0)
+				scr = bg.get_global_rect()
+			var on := []
+			for n in [h.round_plaque, h.final_box, h.help_btn, h.table_node, h.title] + _all_buttons(h.buttons):
+				if n != null and is_instance_valid(n) and n.is_visible_in_tree():
+					var r: Rect2 = n.get_global_rect()
+					if r.position.y < scr.position.y + w.x - 0.5 * h.pt_k or r.end.y > scr.end.y - w.x + 0.5 * h.pt_k:   # the red bar on the open Duo upright stands 0.3 into it
+						on.append("%s %.1f %.1f" % [n.name, (r.position.y - scr.position.y) / h.pt_k, (scr.end.y - r.end.y) / h.pt_k])
+			var windows: Array = h.page.find_children("*", "Control", true, false).filter(func(n): return n is TableScreen._Arch and n.is_visible_in_tree())
+			for n in windows:
+				var r: Rect2 = _lit_rect(n)
+				if r.position.y < scr.position.y + w.x + PORTRAIT_CLEAR * h.pt_k or r.end.y > scr.end.y - w.x - PORTRAIT_CLEAR * h.pt_k:
+					on.append("a Sin's window %.1f %.1f" % [(r.position.y - scr.position.y) / h.pt_k, (scr.end.y - r.end.y) / h.pt_k])
+			check("%s, %s: the four Sins' windows are on the page (%d)" % [dev, look, windows.size()], windows.size() >= 4)
+			check("%s, %s: nothing on the strips at the top and the foot (%s)" % [dev, look, ", ".join(on)], on.is_empty())
+
+
+func _all_buttons(n: Node) -> Array:
+	return n.find_children("*", "BaseButton", true, false)
+
+
+## Where a Sin's window draws: its rect, and the glow round it when it is lit (not the "tap this next" cue, which moves).
+func _lit_rect(n: Control) -> Rect2:
+	return n.get_global_rect().grow(n.width * TableScreen._Arch.GLOW_OUT if n.glow else 0.0)
+
+
+## Every other page with the curtains (#163, Ben's card "Yes, all of them (Recommended)"): none of its words, buttons or
+## panels on the strips at the top and the foot of the screen, and no Sin's window within PORTRAIT_CLEAR of them.
+func test_ends_clear() -> void:
+	for dev in DEVS:
+		TableScreen.fake_device = dev
+		var bad := []
+		await screen([], 1, true, [], tall_of(dev))
+		await frames(2)
+		bad += _on_ends("setup")
+		tap("setup_rules")
+		await frames(2)
+		bad += _on_ends("How to play")
+		tap("rules_done")
+		tap("pick")
+		await frames(2)
+		bad += _on_ends("the Sin pick")
+		tap("pick_rules")
+		await frames(2)
+		bad += _on_ends("a Sin's rules")
+		await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"], tall_of(dev))
+		await frames(2)
+		bad += _on_ends("the pass page")
+		tap("ready")
+		h._on_window(1)
+		await frames(2)
+		bad += _on_ends("a Sin's card")
+		h._refresh()
+		await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"], tall_of(dev))
+		tap("ready")
+		h._on_log()
+		await frames(2)
+		bad += _on_ends("the match log")
+		h._on_close_log()
+		h._on_notes()
+		await frames(2)
+		bad += _on_ends("the Test notes")
+		h._on_notes_close()
+		for i in 4:
+			h.s.seats[i].points = [1040, 820, 610, 640][i]
+		h.s.winner = 0
+		h.s.phase = Rules.OVER
+		h._refresh()
+		await frames(2)
+		bad += _on_ends("the win page")
+		if h.win_window == null or not h.win_window.is_visible_in_tree():
+			bad.append("the win page: no winner's window to measure")
+		h.s.seats[1].points = 1040
+		h.s.winner = -1
+		h.s.draw = [0, 1]
+		h._refresh()
+		await frames(2)
+		bad += _on_ends("a draw")
+		check("%s: nothing on the strips at the top and the foot of any page (%s)" % [dev, "; ".join(bad)], bad.is_empty())
+	TableScreen.fake_device = ""
+
+
+func _on_ends(page: String) -> Array:
+	var walls: Array = h.find_children("background", "ColorRect", true, false).filter(func(c): return c.is_visible_in_tree() and c.material is ShaderMaterial and c.material.get_shader_parameter("end_px") != null)
+	if walls.is_empty():
+		return [page + ": no wall with curtains"]
+	var wall: Control = walls[-1]
+	var scr: Rect2 = wall.get_global_rect()
+	var w: float = wall.material.get_shader_parameter("end_px").x - 0.5 * h.pt_k
+	var out := []
+	for n in wall.get_parent().find_children("*", "Control", true, false):
+		var window: bool = n is TableScreen._Arch
+		var drawn: bool = window or (n is Label and n.text != "") or (n is RichTextLabel and n.text != "") or n is BaseButton or n is Panel or n is PanelContainer or n is LineEdit
+		if not drawn or not n.is_visible_in_tree() or n.modulate.a < 0.01:
+			continue
+		var r: Rect2 = _lit_rect(n) if window else n.get_global_rect()
+		var up: Node = n.get_parent()
+		while up != null and up != h:   # what a scrolling list cuts off is not on the screen
+			if up is Control and (up.clip_contents or up is ScrollContainer):
+				r = r.intersection(up.get_global_rect())
+			up = up.get_parent()
+		if not r.has_area() or r.get_area() > scr.get_area() * 0.9:
+			continue
+		var least: float = w + ((PORTRAIT_CLEAR + 0.5) * h.pt_k if window else 0.0)   # w lets the rest stand 0.5 into the strip
+		if r.position.y < scr.position.y + least or r.end.y > scr.end.y - least:
+			out.append("%s: %s “%s” %.1f from the top, %.1f from the foot" % [page, n.get_class(), "a Sin's window" if window else str(n.get("text")).left(20), (r.position.y - scr.position.y) / h.pt_k, (scr.end.y - r.end.y) / h.pt_k])
+	return out
 
 
 ## The pages that had the candlelight have the same plum wall and curtains.

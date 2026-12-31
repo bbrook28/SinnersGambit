@@ -48,16 +48,19 @@ func test_larger_on_the_duos() -> void:
 				await _win(dev, names, [], kind == ", practice", told)
 				if told:
 					check("%s: the line under the summary is shown (%s)" % [dev, h.win_foot(h.win_stats())], h.win_foot(h.win_stats()) != "")
-				var more: float = 40.0 if told else 50.0   # the line takes some of the empty height
+				# the line takes some of the empty height, and so do the practice's words since the page is 8 points shorter
+				# (his card "8 points lower (Recommended)", 2026-12-30: "slightly smaller")
+				var more: float = 40.0 if kind != "" else 50.0
 				var r: Rect2 = h.win_window.get_global_rect()
 				check("%s, %s names%s: the winner’s window is %.0f tall (at least %.0f more than %.0f), its shape kept, centered" % [dev, "long" if names.size() > 0 else "plain", kind, _tall(), more, WAS[dev]],
 					_tall() >= WAS[dev] + more and _tall() <= 300.5 and absf(r.size.x / r.size.y - h.WINDOW_RATIO) < 0.01
 					and absf(r.get_center().x - h.title.get_global_rect().get_center().x) < 1.5)
 
 
-## A window already large keeps its size: he named two screens.
+## A window already large keeps its size: he named two screens. The unfolded Duo's was 295 until the page there started 8
+## points lower (his card "8 points lower (Recommended)", 2026-12-30).
 func test_others_unchanged() -> void:
-	for pair in [["iphone", 241], ["iphone_max", 250], ["ipad", 300], ["duo_open", 295], ["ipad_side", 259], ["duo_folded_side", 269], ["iphone_side", 269]]:
+	for pair in [["iphone", 241], ["iphone_max", 250], ["ipad", 300], ["duo_open", 287], ["ipad_side", 259], ["duo_folded_side", 269], ["iphone_side", 269]]:
 		await _win(pair[0], [])
 		check("%s: the winner’s window as before, %.0f tall (%d)" % [pair[0], _tall(), pair[1]], absf(_tall() - pair[1]) < 1.0)
 

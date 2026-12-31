@@ -63,7 +63,7 @@ func _smoke_seen(word := "") -> Dictionary:
 
 
 ## Round 2 at every test device (Ben's card "Looks right (Recommended)": "Keep the line centered, on every screen size."):
-## the awakening's large window is AWAKEN_BIG_MIN times its own or more and on the screen, the line after FREE ATTACKS and DANSE MACABRE is in
+## the awakening's large window is inside the board's gold frame, or on a short board AWAKEN_BIG_MIN times its own, and on the screen, the line after FREE ATTACKS and DANSE MACABRE is in
 ## the middle of its box, and the smoke in a fall stays under the big number once that is back.
 func test_round2_sizes() -> void:
 	for dev in devs:
@@ -80,8 +80,12 @@ func test_round2_sizes() -> void:
 		var bigs: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("awaken_window"))
 		var home: Rect2 = h.lay.cols[0].window
 		var big := Rect2(bigs[0].position / h.pt_k, bigs[0].size / h.pt_k) if bigs.size() == 1 else Rect2()
-		check("r2 %s: the awakening's window is at least AWAKEN_BIG_MIN times its own, on the screen, its foot on the table (%s from %s, table %s)" % [dev, str(big), str(home.size), str(h.lay.table)],
-			big.size.y >= home.size.y * h.AWAKEN_BIG_MIN - 0.1 and big.end.y < h.lay.table.end.y and Rect2(0, 0, h.lay.w, h.lay.h).encloses(big))
+		# #163 (Ben: "the sin windows clip into the top of the board on an unfolded iphone duo"; his card "Smaller window
+		# (Recommended)"): clear of the frame's metal, its lit rim counted. A short board has no room for that: 1.5 times its own.
+		var short: bool = h.lay.short_wide or h.lay.side_short
+		var over: float = big.position.y - 1.3 * bigs[0].width / h.pt_k - (h.lay.table.position.y + h.RIM_PT)
+		check("r2 %s: the awakening's window is %s, larger than its own, on the screen, its foot on the table (%.2f times, rim %.1f under the metal; %s from %s, table %s)" % [dev, "1.5 times its own (a short board)" if short else "inside the gold frame", big.size.y / home.size.y, over, str(big), str(home.size), str(h.lay.table)],
+			(big.size.y >= home.size.y * h.AWAKEN_BIG_MIN - 0.1 if short else over >= 0.0 and big.size.y >= home.size.y * 1.3) and big.end.y < h.lay.table.end.y and Rect2(0, 0, h.lay.w, h.lay.h).encloses(big))
 		print("    %s: %.2f times its own, %.0f pt over the table's top" % [dev, big.size.y / home.size.y, maxf(0.0, h.lay.table.position.y - big.position.y)])
 		var words: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text in ["WRATH", "awakens"])
 		_words_fit(dev, words, [40.0, 20.0])

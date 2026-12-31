@@ -40,7 +40,7 @@ func test_near_the_leader() -> void:
 			if not fits:
 				short.append(key)
 			var want := whole if fits else "Within 150 of the leader: %s is free." % NAMES[key]
-			var heads: Array = h.title.get_parent().get_children().filter(func(c): return c.has_meta("free_head") and c.is_visible_in_tree())
+			var heads: Array = free_heads().filter(func(c): return c.is_visible_in_tree())
 			# one line, its words at least SIDE_ROOM from the strip's sides (HINT_PAD but where the shorter words need a little of it)
 			var side: float = (h.title.size.x - h.title.get_theme_font("font").get_string_size(got, HORIZONTAL_ALIGNMENT_LEFT, -1, h.title.get_theme_font_size("font_size")).x) / 2.0 / h.pt_k
 			if got != want or heads.size() != 1 or h.title.get_line_count() != 1 or side < SIDE_ROOM:

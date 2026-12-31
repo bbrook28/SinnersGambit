@@ -238,7 +238,10 @@ func _awaken_start() -> void:
 		ink = [0.0, 40.0 * 1.2]
 	var foot: float = top + float(ink[0]) - _awaken_room() - AWAKEN_RIM_PT * _Arch.GLOW_OUT
 	var big_h: float = minf(foot - (tb.position.y + 14.0), (tb.size.x * 0.7) * home.size.y / home.size.x)
-	big_h = maxf(big_h, home.size.y * AWAKEN_BIG_MIN)
+	# inside the board's gold frame (#163, Ben's card "Smaller window (Recommended)"); a short board has no room for a larger
+	# window than its own, so there it is AWAKEN_BIG_MIN times that and rises past the board's top
+	if lay.short_wide or lay.side_short:
+		big_h = maxf(big_h, home.size.y * AWAKEN_BIG_MIN)
 	var big_w: float = big_h * home.size.x / home.size.y
 	var big := Rect2(tb.get_center().x - big_w / 2.0, foot - big_h, big_w, big_h)
 	var flare: Control = null
@@ -946,7 +949,8 @@ func _free_glow(tok: Button) -> void:
 		get_tree().process_frame.connect(go, CONNECT_ONE_SHOT)   # the row is laid out by then
 
 
-## Puts "FREE ATTACKS" (Cinzel Bold 13, gold) over the hint's line, which says why (the mock's two lines).
+## Puts "FREE ATTACKS" (Cinzel Bold 13, gold) over the hint's line, which says why (the mock's two lines). It is the hint's
+## own child, so whatever fades, hides or moves the strip takes it along (#163; beside it, it stood alone while a roll landed).
 func _free_head() -> void:
 	var r: Rect2 = lay.hint
 	var was_on := pt_on
@@ -977,14 +981,14 @@ func _free_head() -> void:
 	var li: Vector2 = _ink_rows(title.get_theme_font("font"), title.get_theme_font_size("font_size"), title.text)
 	var wood_in: float = Kit.SLIM_WOOD * Kit.SLIM_STRIP   # the strip's rim, points (_free_head's strip is the slim inset_wood)
 	var gap: float = (r.size.y - 2.0 * wood_in - (hi.y + li.y) / pt_k) / 3.0
-	var head_ink: float = r.position.y + wood_in + gap
+	var head_ink: float = wood_in + gap   # from the strip's top
 	hd.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_put(title.get_parent(), hd, Rect2(r.position.x, head_ink - hi.x / pt_k, r.size.x, 18.0))
+	_put(title, hd, Rect2(0.0, head_ink - hi.x / pt_k, r.size.x, 18.0))
 	hd.set_meta("free_gap", gap)
 	title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	if sb != null:
 		title.set_meta("free_margins", [sb.get_content_margin(SIDE_TOP), sb.get_content_margin(SIDE_BOTTOM)] + sides)   # for _free_head_off
-		sb.set_content_margin(SIDE_TOP, (head_ink + hi.y / pt_k + gap - r.position.y) * pt_k - li.x)
+		sb.set_content_margin(SIDE_TOP, (head_ink + hi.y / pt_k + gap) * pt_k - li.x)
 		sb.set_content_margin(SIDE_BOTTOM, 0.0)
 	if gap < 2.0 or title.get_line_count() > 1:
 		push_error("the hint: ‘%s’ under FREE ATTACKS: %d line(s), gaps of %.1f pt" % [title.text, title.get_line_count(), gap])
@@ -993,7 +997,7 @@ func _free_head() -> void:
 ## Takes FREE ATTACKS off the hint and gives its box back what _free_head changed: the line in the middle, the box's own
 ## margins (Ben's card "Center it (Recommended)": the margins stayed, so the line after FINAL ROUND sat low).
 func _free_head_off() -> void:
-	for c in title.get_parent().get_children():
+	for c in title.get_children():
 		if c.has_meta("free_head"):
 			c.queue_free()
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

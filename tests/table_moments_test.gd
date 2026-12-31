@@ -15,7 +15,7 @@ func _initialize() -> void:
 		test_cross,
 		test_cross_escape,
 		test_final_open,
-		test_free,
+		test_free, test_free_head_with_strip,
 		test_escape,
 		test_fall_smoke_hint,
 		test_cross_after_free,
@@ -378,7 +378,7 @@ func test_cross() -> void:
 	check("11d3c crossing, frame by frame to the plank: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
 	check("11d3 crossing, at the end: the plank in (%s), the hint (%s), no FREE ATTACKS head under it" % [h.final_label.text, h.title.text],
 		h.final_box.visible and h.final_label.text.begins_with("DANSE") and h.title.text == "Players 2,\u00a03,\u00a0and\u00a04 each get one last turn to beat 1000." and h.title.get_line_count() == 1
-		and not h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.visible))
+		and not free_heads().any(func(c): return c.visible))
 	check("11d3 crossing: he has gone back (%.2f), the big number back (%.2f)" % [h.cross_node.rise, h.score_label.self_modulate.a], h.cross_node.rise == 0.0 and h.score_label.self_modulate.a == 1.0)
 	_game_release()
 	check("crossing: the line names the player and the score (Ben’s card “Line under title (Recommended)”)", h.cross_words(0, 1000) == "Player 1 has 1000")
@@ -511,10 +511,52 @@ func test_free() -> void:
 	await _game_step(0.2)
 	var g_mid: float = glow[0].a if not glow.is_empty() else -1.0
 	await _game_step(0.5)
-	var head: Array = h.title.get_parent().get_children().filter(func(c): return c.has_meta("free_head"))
+	var head: Array = free_heads()
 	check("11d3 free: the roll brings Wrath within 150: the token glows once (%.2f, then %.2f), FREE ATTACKS over the why (%s / %s)" % [g_mid, glow[0].a if not glow.is_empty() else -1.0, head[0].text if not head.is_empty() else "-", h.title.text],
 		glow.size() == 1 and g_mid > 0.5 and glow[0].a == 0.0 and head.size() == 1 and head[0].text == "FREE ATTACKS" and h.title.text.replace("\u00A0", " ") == "Within 150 points of the leader: Strike is free." and words("strike").contains("Free"))
 	_game_release()
+
+
+## FREE ATTACKS comes and goes with its strip (#163; Ben: "The free attacks title seems to persist even when the badge is
+## hidden"): on no frame of the roll is it more in than the strip, and the Menu over the page takes both.
+func test_free_head_with_strip() -> void:
+	for still in [false, true]:
+		await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"])
+		give(0, 350)
+		give(1, 650)
+		h.animate = true
+		h.reduce_motion = still
+		h._refresh()
+		tap("ready")
+		tap("roll")
+		var alone := []
+		var hidden := 0
+		for f in 300:
+			var strip: float = _in_sight(h.title)
+			for hd in free_heads():
+				if _in_sight(hd) > strip + 0.001:
+					alone.append(f)
+			hidden += 1 if strip < 0.01 else 0
+			await _game_step(1.0 / 60.0)
+		var up: Array = free_heads()
+		check("#163 free, Reduce Motion %s: FREE ATTACKS never shows without its strip (hidden for %d frames; alone on %d: %s), both up after" % [str(still), hidden, alone.size(), str(alone.slice(0, 4))],
+			alone.is_empty() and (hidden > 10 or still) and up.size() == 1 and _in_sight(up[0]) > 0.99 and _in_sight(h.title) > 0.99)
+		_game_release()
+		h.game_menu.visible = true
+		h._cards()
+		check("#163 free, Reduce Motion %s: the Menu over the page takes the strip and FREE ATTACKS" % str(still), _in_sight(h.title) == 0.0 and free_heads().all(func(c): return _in_sight(c) == 0.0))
+
+
+## How far a node is in, its parents' fades counted; 0 where it or one of them is hidden.
+func _in_sight(n: CanvasItem) -> float:
+	if not n.is_visible_in_tree():
+		return 0.0
+	var a := 1.0
+	var at: Node = n
+	while at is CanvasItem:
+		a *= at.modulate.a
+		at = at.get_parent()
+	return a * n.self_modulate.a
 
 
 ## The escape: FREE in gold leaf on the felt, a pale flare on the window, after the release.
@@ -595,7 +637,7 @@ func test_cross_after_free() -> void:
 	h._refresh()
 	tap("ready")
 	tap("roll")
-	var had: bool = h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head"))
+	var had: bool = not free_heads().is_empty()
 	await _game_wait(h.rev_count_at + h.CROSS_MASTER_AT + h.MASTER_RISE_S + h.CROSS_LAUGH_S + h.MASTER_SINK_S + h.CROSS_GONE_S + h.NAME_LAND_AT + h.CROSS_GONE_S + h.ROT_END - h.ROT_FROM + 0.4)
 	await process_frame
 	var l: Label = h.title
@@ -606,5 +648,5 @@ func test_cross_after_free() -> void:
 	var mid: float = top + room / 2.0 if l.vertical_alignment == VERTICAL_ALIGNMENT_CENTER else top + line_h / 2.0
 	var off: float = (mid - l.size.y / 2.0) / h.pt_k
 	check("r2 crossing: FREE ATTACKS was over the hint before it", had)
-	check("r2 crossing after FREE ATTACKS: the line is in the middle of its box (%.1f pt off, one line %s): %s" % [off, str(l.get_line_count() == 1), l.text], absf(off) <= 0.5 and l.text.contains("last turn") and not l.get_parent().get_children().any(func(c): return c.has_meta("free_head")))
+	check("r2 crossing after FREE ATTACKS: the line is in the middle of its box (%.1f pt off, one line %s): %s" % [off, str(l.get_line_count() == 1), l.text], absf(off) <= 0.5 and l.text.contains("last turn") and free_heads().is_empty())
 	_game_release()

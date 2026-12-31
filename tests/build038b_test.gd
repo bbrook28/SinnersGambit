@@ -832,7 +832,7 @@ func test_free_head() -> void:
 			tap("ready")
 			tap("roll")
 			await frames()
-			var heads: Array = h.title.get_parent().get_children().filter(func(c): return c.has_meta("free_head") and c.is_visible_in_tree())
+			var heads: Array = free_heads().filter(func(c): return c.is_visible_in_tree())
 			if heads.is_empty():
 				check("038c free head %s, %s: FREE ATTACKS is up (%s)" % [dev, "final" if final else "within 150", h.title.text], false)
 				continue

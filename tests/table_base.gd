@@ -83,6 +83,11 @@ func set_seats(n: int) -> void:
 	h.new_match()
 
 
+## FREE ATTACKS over the hint: the heads on the page now, shown or not.
+func free_heads() -> Array:
+	return h.page.find_children("*", "Label", true, false).filter(func(c): return c.has_meta("free_head") and not c.is_queued_for_deletion())
+
+
 ## Taps a button; a tap on one that is missing or switched off fails the test.
 ## 0.30.0: each ability's result line is kept in results (there is no result card to tap away).
 func tap(key: String) -> void:

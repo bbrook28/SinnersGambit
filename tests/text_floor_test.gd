@@ -41,7 +41,7 @@ func test_free_head_text() -> void:
 		tap("ready")
 		tap("roll")
 		await frames()
-		var up: bool = h.title.get_parent().get_children().any(func(c): return c.has_meta("free_head") and c.is_visible_in_tree())
+		var up: bool = free_heads().any(func(c): return c.is_visible_in_tree())
 		var bad := type_problems()
 		check("FREE ATTACKS %s: up (%s), text sizes %s" % [d, str(up), str(bad)], up and bad.is_empty())
 	TableScreen.fake_device = ""
