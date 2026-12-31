@@ -314,6 +314,8 @@ func _tip_show(k: String, words: String) -> void:
 		w_pt = lay.bottom.size.x
 	var l := _garamond_label(words, 16, BONE)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if k == "fall":
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Ben, 2026-12-31: "The in purgatory tip is NOT centered"
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(l)
 	pt_on = was_on
@@ -365,8 +367,7 @@ func _tip_show(k: String, words: String) -> void:
 
 
 ## #108 (Ben's card "Move it off dice (Recommended)"): where a tip h tall (pixels) goes instead of y: up or down only as far as
-## it takes to be TIP_OFF_DICE clear of the rolled dice, on the screen; y itself with none on the table. Where the message
-## bar under them leaves less than that on both sides, in the middle between the two (#165): the bar stays in view.
+## it takes to be TIP_OFF_DICE clear of the rolled dice, on the screen; y itself with none on the table.
 func _off_dice(y: float, h: float) -> float:
 	if tray == null or not is_instance_valid(tray) or not tray.is_visible_in_tree():
 		return y
@@ -380,9 +381,6 @@ func _off_dice(y: float, h: float) -> float:
 		return y
 	var up: float = dice.position.y - gap - h
 	var down: float = dice.end.y + gap
-	var bar: float = lay.hint.position.y * pt_k
-	if dice.end.y + h <= bar:
-		down = minf(down, (dice.end.y + bar - h) / 2.0)
 	if up < 0.0 and down + h > size.y:
 		push_error("the tip: no place clear of the rolled dice")
 		return y

@@ -360,13 +360,11 @@ func test_tips_off_dice() -> void:
 			var c: Rect2 = h.tip_strip.get_global_rect()
 			var mid: float = frame.size.y / 2.0 - c.size.y / 2.0
 			var gap: float = 6.0 * h.pt_k
-			var bar: float = h.title.get_global_rect().position.y   # the message bar: a tip that fits between it and the dice covers neither (#165)
-			var under: float = gap if dice.end.y + c.size.y > bar else minf(gap, (bar - dice.end.y - c.size.y) / 2.0)
-			var nearest: float = minf(absf(dice.position.y - gap - c.size.y - mid), absf(dice.end.y + under - mid))
+			var nearest: float = minf(absf(dice.position.y - gap - c.size.y - mid), absf(dice.end.y + gap - mid))
 			var free: bool = mid + c.size.y + gap <= dice.position.y or mid >= dice.end.y + gap
 			var moved: float = absf(c.position.y - mid)
 			check("%d rolled dice, tip %s: clear of them, moved %.1f points, no more than it takes (%.1f)" % [faces.size(), k, moved / h.pt_k, 0.0 if free else nearest / h.pt_k],
-				dice.size.x > 0.0 and not c.grow(maxf(1.0, under - 1.5)).intersects(dice) and (dice.end.y + c.size.y > bar or c.end.y < bar - 1.0) and absf(moved - (0.0 if free else nearest)) < 1.5 and Rect2(Vector2.ZERO, frame.size).encloses(c))
+				dice.size.x > 0.0 and not c.grow(gap - 1.5).intersects(dice) and absf(moved - (0.0 if free else nearest)) < 1.5 and Rect2(Vector2.ZERO, frame.size).encloses(c))
 			h._tip_close()
 	TableScreen.fake_device = ""
 

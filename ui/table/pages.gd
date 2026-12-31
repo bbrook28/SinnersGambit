@@ -1638,10 +1638,9 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	# #118 (Ben, 2026-12-26: "You don't need my approval for these spacing changes for text. Just do them"): Wrath's and
 	# Gluttony's words are a few points too tall for the Duo's sheets. The room comes from the gaps, never from the type,
 	# the portrait or the words' room in their panels (SIN_PAD): folded (the picker's sheet too) from all of them,
-	# unfolded and sideways from the one under each name and the ones between the panels (#165: the page is 8 points
-	# shorter under the top border). duo_test and cpu_shows_test hold it.
+	# unfolded and sideways from the one under each name. duo_test and cpu_shows_test hold it.
 	var folded: bool = lay.get("short_wide", false)
-	var gap: float = 6.0 if folded or lay.get("around", false) else 8.0
+	var gap: float = 6.0 if folded else 8.0
 	var art_foot: float = 0.0 if folded else 4.0
 	var under_name: float = PAGE_TITLE_SHORT if folded or lay.get("around", false) else PAGE_TITLE
 	var v := VBoxContainer.new()

@@ -5,9 +5,8 @@
 ## godot --headless --path . --script res://tests/dice_size_test.gd [-- only=test_name]
 extends "res://tests/table_base.gd"
 
-## The die's size for five or fewer before this change, on the tight tables: unchanged. In points of the screen itself since
-## #165: the page under the top border is drawn 1 to 2% smaller there, and the dice keep their size on the glass.
-const TIGHT := {"duo_folded": 44.4, "duo_folded_side": 42.9, "iphone_side": 37.0, "iphone_max_side": 41.7}
+## The die's size for five or fewer before this change, on the tight tables: unchanged.
+const TIGHT := {"duo_folded": 45, "duo_folded_side": 44, "iphone_side": 44, "iphone_max_side": 44}
 const SINS := ["gluttony", "lust", "wrath", "pride"]
 
 
@@ -63,7 +62,7 @@ func test_every_screen() -> void:
 			var need: float = h.lay.gap   # the page's own gap: it makes room for a card when one comes (even_page.gd, 2026-12-29)
 			var ok: bool = d.size() == n and felt.encloses(span) and size <= last + 0.5 and over >= need - 0.5
 			if not h.lay.roomy and n <= 5 and TIGHT.has(dev):
-				ok = ok and absf(d[0].size.x / h.real_k - TIGHT[dev]) < 0.5
+				ok = ok and absf(size - TIGHT[dev]) < 0.5
 			check("%s: %d dice of %.1f points, never bigger than fewer dice, inside the felt, %.1f under the score bar (the page's gap, %.1f)" % [dev, n, size, over, need], ok)
 			last = size
 

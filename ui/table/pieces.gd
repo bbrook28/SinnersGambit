@@ -159,11 +159,30 @@ class _Ring extends Control:
 
 class _Arch extends Control:
 	const GLOW_OUT := 1.3   # how far outside its rect the lit edge (glow) is drawn, in widths: _draw's 0.5 + 1.6 / 2
+	## Where the red border along the screen's top ends, a point's room under it counted, in the canvas's own pixels
+	## (_candlelight sets it): a lit window near it keeps its place and its glow is drawn thinner, all the way round (Ben's
+	## card "Glow at the top border", 2026-12-31: "I'd trim the glow there, not move the page"). Guard: plum_look_test.
+	static var border_foot := -INF
 	var tex: Texture2D
 	var fill := Color(0, 0, 0, 0)
 	var edge := Color(0, 0, 0, 0)
 	var width := 0.0
-	var glow := false
+	var glow := false:
+		set(v):
+			glow = v
+			set_notify_transform(v)
+			queue_redraw()
+	var _glow_drawn := 0.0
+	## How far outside its rect the glow is drawn here, pixels: GLOW_OUT widths, or what the border over it leaves.
+	func glow_out() -> float:
+		var full: float = width * GLOW_OUT
+		if not is_inside_tree():
+			return full
+		var at: Transform2D = get_global_transform()
+		return clampf((at.origin.y - border_foot) / maxf(0.001, at.get_scale().y), 0.0, full)
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSFORM_CHANGED and glow and not is_equal_approx(glow_out(), _glow_drawn):
+			queue_redraw()
 	var outline_only := false
 	var pulse := 0.0:   # the "tap this next" cue: 0 to 1, a glow that grows out of the edge
 		set(v):
@@ -218,9 +237,12 @@ class _Arch extends Control:
 			var p := arch(width / 2.0)
 			p.append(p[0])
 			if glow:
-				var g := arch(-width * 0.5)
+				# a band from 0.3 widths inside its rect to glow_out() outside
+				_glow_drawn = glow_out()
+				var band: float = width * 0.3 + _glow_drawn
+				var g := arch(width * 0.3 - band / 2.0)
 				g.append(g[0])
-				draw_polyline(g, Color(edge, 0.3), width * 1.6, true)
+				draw_polyline(g, Color(edge, 0.3), band, true)
 			draw_polyline(p, edge, width, true)
 			if pulse > 0.0:
 				var q := arch(-width * (0.5 + 2.0 * pulse))

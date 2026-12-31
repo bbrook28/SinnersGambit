@@ -27,10 +27,8 @@ func test_look() -> void:
 			and sb.rim_tone.is_equal_approx(plaque.rim_tone))
 		var bar: float = h.final_box.size.y / h.pt_k
 		check("%s: as tall as its place beside the Menu (%.1f of %.1f)" % [dev, bar, h.lay.round.size.y], absf(bar - h.lay.round.size.y) < 0.5)
-		# 20 over 13 layout points; where the page is drawn under 1:1 they keep that size in the screen's own points (fpx)
-		var k: float = maxf(h.pt_k, h.real_k)
 		check("%s: the number is larger than DANSE MACABRE (%d over %d)" % [dev, h.final_beat.get_theme_font_size("font_size"), h.final_label.get_theme_font_size("font_size")],
-			absf(h.final_beat.get_theme_font_size("font_size") / k - 20.0) < 0.6 and absf(h.final_label.get_theme_font_size("font_size") / k - 13.0) < 0.6)
+			absf(h.final_beat.get_theme_font_size("font_size") / h.pt_k - 20.0) < 0.6 and absf(h.final_label.get_theme_font_size("font_size") / h.pt_k - 13.0) < 0.6)
 
 
 func test_words() -> void:

@@ -48,6 +48,7 @@ func _candlelight(root: Control, spot: Rect2) -> void:
 	mat.set_shader_parameter("reach_px", full * BOARD_POOL_REACH)
 	mat.set_shader_parameter("swell", BOARD_POOL_SWELL)
 	mat.set_shader_parameter("curtain_px", Vector2(CURTAIN_PT.x * pt_k, maxf(CURTAIN_PT.y * pt_k, full.y)))
+	_Arch.border_foot = global_position.y - safe_t + (CURTAIN_PT.x + 1.0) * pt_k
 	mat.set_shader_parameter("end_px", Vector2(CURTAIN_PT.x * pt_k, maxf(CURTAIN_PT.y * pt_k, full.x)))
 	_wall_look(mat)
 	g.material = mat
@@ -430,8 +431,8 @@ func _frames(match_page := false) -> Dictionary:
 		f.side_even = ctl >= half
 		if not f.side_even:
 			# the table keeps that width; past the center's most, the spare goes to the controls (the SE's tokens need it)
-			ctl = maxf(SIDE_CTL, ws - 32.0 - SIDE_MID_SPLIT - half)
-			mid = clampf(ws - 32.0 - ctl - half, 8.0, SIDE_MID_SPLIT)
+			ctl = maxf(SIDE_CTL, ws - 32.0 - SIDE_MID - half)
+			mid = clampf(ws - 32.0 - ctl - half, 8.0, SIDE_MID)
 		bw = ws - 32.0 - mid - ctl
 		var cx2: float = 16.0 + bw + mid
 		var avail: float = y1 - y0

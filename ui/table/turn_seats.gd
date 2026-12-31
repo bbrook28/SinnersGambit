@@ -345,6 +345,11 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 		var plain: bool = (frame == TARGETABLE and act_key() == "bite") or words.begins_with("Lent to ")   # 0.38.0d (B2)
 		var l := _fit_label(words, room_pt, col, frame.a > 0, plain, sz.y)
 		l.set_meta("badge_text", true)
+		if l.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			# words that wrap need a width of their own inside a container (Godot's Label): with none they are measured one
+			# letter a line, and the tag built again after a roll stayed that tall, 232 pt, down onto the board (Ben,
+			# 2026-12-31: "The circled box shouldn't touch the frame below it"). Guard: spacing_lock_test
+			l.custom_minimum_size.x = floorf(room_pt * pt_k)
 		box.add_child(l)
 		box.set_meta("label", l)
 		box.set_meta("badge", words)

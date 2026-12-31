@@ -238,10 +238,8 @@ func _awaken_start() -> void:
 		ink = [0.0, 40.0 * 1.2]
 	var foot: float = top + float(ink[0]) - _awaken_room() - AWAKEN_RIM_PT * _Arch.GLOW_OUT
 	var big_h: float = minf(foot - (tb.position.y + 14.0), (tb.size.x * 0.7) * home.size.y / home.size.x)
-	# inside the board's gold frame (#163, Ben's card "Smaller window (Recommended)"); a short board has no room for a larger
-	# window than its own, so there it is AWAKEN_BIG_MIN times that and rises past the board's top
-	if lay.short_wide or lay.side_short:
-		big_h = maxf(big_h, home.size.y * AWAKEN_BIG_MIN)
+	# always inside the board's gold frame, the name under it: on a short board about the window's own size (Ben's card "Name
+	# under it", 2026-12-31; at least 1.5 times until then, which rose past the board's top)
 	var big_w: float = big_h * home.size.x / home.size.y
 	var big := Rect2(tb.get_center().x - big_w / 2.0, foot - big_h, big_w, big_h)
 	var flare: Control = null

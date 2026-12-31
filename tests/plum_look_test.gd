@@ -10,9 +10,9 @@ const LETTERS := "res://assets/fonts/Cinzel-Rounded.ttf"
 
 
 var DEVS: Array = TableScreen.DEVICES.keys()
-## A Sin's window, its lit edge and glow counted, is at least this clear of the strips at the top and the foot, points (#164:
-## the glow touched the top one on the Duo and on iPhones held sideways; Ben's card "8 points lower (Recommended)").
-const PORTRAIT_CLEAR := 1.0
+## A Sin's window stands clear of the strips at the top and the foot by this many points at least (0.9 on the folded Duo held
+## sideways, where 0.44.0 has it), and its glow, drawn thinner where the top strip is near, never reaches one.
+const PORTRAIT_CLEAR := 0.5
 
 
 func _initialize() -> void:
@@ -173,8 +173,8 @@ func test_curtains() -> void:
 						on.append("%s %.1f %.1f" % [n.name, (r.position.y - scr.position.y) / h.pt_k, (scr.end.y - r.end.y) / h.pt_k])
 			var windows: Array = h.page.find_children("*", "Control", true, false).filter(func(n): return n is TableScreen._Arch and n.is_visible_in_tree())
 			for n in windows:
-				var r: Rect2 = _lit_rect(n)
-				if r.position.y < scr.position.y + w.x + PORTRAIT_CLEAR * h.pt_k or r.end.y > scr.end.y - w.x - PORTRAIT_CLEAR * h.pt_k:
+				if _window_on(n, scr, w.x):
+					var r: Rect2 = _lit_rect(n)
 					on.append("a Sin's window %.1f %.1f" % [(r.position.y - scr.position.y) / h.pt_k, (scr.end.y - r.end.y) / h.pt_k])
 			check("%s, %s: the four Sins' windows are on the page (%d)" % [dev, look, windows.size()], windows.size() >= 4)
 			check("%s, %s: nothing on the strips at the top and the foot (%s)" % [dev, look, ", ".join(on)], on.is_empty())
@@ -186,11 +186,19 @@ func _all_buttons(n: Node) -> Array:
 
 ## Where a Sin's window draws: its rect, and the glow round it when it is lit (not the "tap this next" cue, which moves).
 func _lit_rect(n: Control) -> Rect2:
-	return n.get_global_rect().grow(n.width * TableScreen._Arch.GLOW_OUT if n.glow else 0.0)
+	return n.get_global_rect().grow(n.glow_out() if n.glow and n.width > 0.0 else 0.0)
+
+
+## Is a Sin's window, or its glow, on the strips w pixels deep at the top and the foot of the screen?
+func _window_on(n: Control, scr: Rect2, w: float, clear := PORTRAIT_CLEAR) -> bool:
+	var r: Rect2 = n.get_global_rect()
+	var lit: Rect2 = _lit_rect(n)
+	var room: float = clear * h.pt_k
+	return minf(r.position.y - room, lit.position.y + 0.01) < scr.position.y + w or maxf(r.end.y + room, lit.end.y - 0.01) > scr.end.y - w
 
 
 ## Every other page with the curtains (#163, Ben's card "Yes, all of them (Recommended)"): none of its words, buttons or
-## panels on the strips at the top and the foot of the screen, and no Sin's window within PORTRAIT_CLEAR of them.
+## panels on the strips at the top and the foot of the screen, nor a Sin's window or its glow.
 func test_ends_clear() -> void:
 	for dev in DEVS:
 		TableScreen.fake_device = dev
@@ -266,8 +274,8 @@ func _on_ends(page: String) -> Array:
 			up = up.get_parent()
 		if not r.has_area() or r.get_area() > scr.get_area() * 0.9:
 			continue
-		var least: float = w + ((PORTRAIT_CLEAR + 0.5) * h.pt_k if window else 0.0)   # w lets the rest stand 0.5 into the strip
-		if r.position.y < scr.position.y + least or r.end.y > scr.end.y - least:
+		# the winner's window on the open Duo upright stands 0.3 into the strip, where 0.44.0 has it
+		if _window_on(n, scr, w, 0.0) if window else (r.position.y < scr.position.y + w or r.end.y > scr.end.y - w):   # w lets the rest stand 0.5 into the strip
 			out.append("%s: %s “%s” %.1f from the top, %.1f from the foot" % [page, n.get_class(), "a Sin's window" if window else str(n.get("text")).left(20), (r.position.y - scr.position.y) / h.pt_k, (scr.end.y - r.end.y) / h.pt_k])
 	return out
 

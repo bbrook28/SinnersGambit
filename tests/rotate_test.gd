@@ -192,8 +192,7 @@ func test_center_gap() -> void:
 
 
 ## #83 (Ben, 2026-12-23: "We shouldn't have UI up against it"; his card "Yes, upright too (Recommended)"): at every size,
-## both ways round, the page starts at least 18 points under the screen's top (10 until his card "8 points lower
-## (Recommended)", 2026-12-30: the red border runs along it) and ends at least 8 above its foot.
+## both ways round, the page starts at least 10 points under the screen's top and ends at least 8 above its foot.
 func test_edge_room() -> void:
 	var bad := []
 	for dev in TableScreen.DEVICES:
@@ -202,9 +201,9 @@ func test_edge_room() -> void:
 		var k: float = _canvas(dev).y / float(d.h)
 		var top: float = h.global_position.y / k
 		var foot: float = (_canvas(dev).y - h.global_position.y - h.size.y) / k
-		if absf(top - maxf(18.0, d.t)) > 0.2 or absf(foot - maxf(8.0, d.b)) > 0.2:
+		if absf(top - maxf(10.0, d.t)) > 0.2 or absf(foot - maxf(8.0, d.b)) > 0.2:
 			bad.append("%s %.1f %.1f" % [dev, top, foot])
-	check("the page keeps 18 points clear at the top and 8 at the foot at %d sizes, more where the device asks (off: %s)" % [TableScreen.DEVICES.size(), str(bad)], bad.is_empty())
+	check("the page keeps 10 points clear at the top and 8 at the foot at %d sizes, more where the device asks (off: %s)" % [TableScreen.DEVICES.size(), str(bad)], bad.is_empty())
 	TableScreen.fake_device = ""
 
 

@@ -343,7 +343,6 @@ const HOWTO := [
 # table over AWAKEN_BIG_IN, stays lit until AWAKEN_BIG_OUT_AT and is back in its place AWAKEN_BIG_OUT later; then the
 # ability tokens forge, then the card
 @export var AWAKEN_BIG_IN := 0.3
-@export var AWAKEN_BIG_MIN := 1.5     # on a short board, at least this many times its own size: it rises past the board's top (elsewhere it stays inside the frame)
 @export var AWAKEN_BIG_OUT_AT := 1.25
 @export var AWAKEN_BIG_OUT := 0.3
 @export var AWAKEN_NAME_AT := 0.2     # the Sin's name starts to come in, under its window ...
@@ -935,12 +934,11 @@ const HINT_H := 52.0
 const NARROW_W := 390.0        # an upright window narrower than this is drawn smaller; the narrowest phone laid out for is 393
 const SIDE_LEAST := 640.0      # the narrowest sideways layout (the controls' 300, the gaps and a 300 table)
 const SIDE_SHORT := 560.0        # a sideways safe area lower than this takes its pages in two halves: New match, the tallest one-column page, needs about this much
-const EDGE_TOP := 18.0          # #81: the least kept clear at the screen's top, points, with the layout's own 6 (Ben, 2026-12-23: "We shouldn't have UI up against it"). 10 until #164: the strip along the top (CURTAIN_PT.x) reached the lit windows (his card "8 points lower (Recommended)", 2026-12-30; guard: tests/plum_look_test.gd, PORTRAIT_CLEAR)
+const EDGE_TOP := 10.0          # #81: the least kept clear at the screen's top, points: with the layout's own 6, about the side margins' 16 (Ben, 2026-12-23: "We shouldn't have UI up against it")
 const EDGE_FOOT := 8.0          # ... and at its foot, with the layout's own 8
 const SIDE_MID := 32.0           # the room in the center between two equal halves (Ben's card "As pictured (Recommended)", 2026-12-23)
 const SIDE_HALF := 328.0         # a half's least width at 1:1 (more where the page is drawn smaller, its words held readable): four players' columns, each as wide as its "Your turn" ribbon (75.9), and their gaps
-const SIDE_MID_SPLIT := 27.0     # ... and its most between two halves that are not equal, the folded Duo's (his card "About 27, as pictured (Recommended)", 2026-12-23)
-const SIDE_CTL := 300.0          # the right column's least where equal halves do not fit (the folded Duo): the table keeps SIDE_HALF, the center the rest up to SIDE_MID_SPLIT, then this column
+const SIDE_CTL := 300.0          # the right column's least where equal halves do not fit (the folded Duo): the table keeps SIDE_HALF, the center the rest up to SIDE_MID
 const AROUND_MID := 430.0       # #106, the table in the middle: its width and its controls' (Ben's card "Looks right (Recommended)", 2026-12-24)
 const AROUND_GAP := 24.0        # ... from it to the players at its sides
 const AROUND_SEAT := 150.0      # ... and a player's panel's least width
