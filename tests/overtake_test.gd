@@ -50,13 +50,18 @@ func test_played() -> void:
 	tap("roll")
 	check("the roll passes the leader (%d)" % h.s.seats[1].points, h.s.seats[1].points > 1040)
 	var early := []
+	var quiet := []
 	for f in 900:
 		await _game_step(1.0 / 60.0)
 		if h.over_lead >= 0:
 			break
+		if not h.moment_busy():
+			quiet.append(f)
 		if h.look_lead != [0] or _crowned() != [0] or h.final_beat.text != "BEAT 1040":
 			early.append(f)
 	check("until the count has landed all still shows Player 1 leading (%d frames did not)" % early.size(), early.is_empty() and h.over_lead == 1)
+	# the practice's next card came up in such a gap, and the old leader's roses then fell over its words (0.45.0)
+	check("from the roll to the passing others wait, the count's last moment too (%d frames did not)" % quiet.size(), quiet.is_empty())
 	_is("the page under the picture is the new leader's", [1])
 	check("the leader's roses wait, the crown and the bar too", h.look_roses.modulate.a == 0.0 and not _crowned().has(1) and h.final_beat.text == "BEAT 1040")
 	check("others wait for it, and a tap can skip it", h.moment_busy() and h.moment_playing())

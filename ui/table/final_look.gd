@@ -40,16 +40,16 @@ func _look_waits() -> bool:
 	return look_wanted() != [look_on, look_lead]
 
 
-## Nothing plays on the page, so a change of the look covers nothing up. The Master who has taken a player stays until the
-## turn ends: the next page then has the new look.
+## Nothing plays on the page, so a change of the look covers nothing up.
 func _look_can() -> bool:
-	return is_inside_tree() and page != null and is_instance_valid(page) and not change_dark and not (change_pic != null and change_pic.visible) \
-		and not _moment_runs() and not moment_playing() and not purg_full()
+	return not change_dark and not (change_pic != null and change_pic.visible) and not _moment_runs() and not moment_playing()
 
 
-## The look changes at the next frame: a computer player and the practice's next card wait for it (moment_busy).
+## The look will change on this page, at the next frame or once what still plays on it has ended (_look_can): a computer
+## player and the practice's next card wait for it all that time (moment_busy), so neither comes in just before it. Not while
+## the Master who has taken a player is up: he stays until the turn ends, and the next page then has the new look.
 func _look_due() -> bool:
-	return animate and _look_waits() and _look_can()
+	return animate and _look_waits() and is_inside_tree() and page != null and is_instance_valid(page) and not purg_full()
 
 
 func _look_set(want: Array) -> void:
@@ -94,7 +94,7 @@ func _build_view() -> void:
 
 func _process(d: float) -> void:
 	super._process(d)
-	if _look_due():
+	if _look_due() and _look_can():
 		_look_change()
 
 

@@ -566,13 +566,24 @@ func lone_human() -> int:
 ## 0.38.0c (audit row 6, requirement 142: "you" means the player whose turn it is): the seat a sentence calls "you": the
 ## turn player when a person plays it; on a CPU's turn the one person at a CPU table (Stage 13b); else -1 (a CPU's turn
 ## with two or more people: every seat is named). Tags keep PN (tag_to: the lone human only, Stage 13b).
+## In the practice it is always the learner: it plays the rivals itself, so their seats are not marked as a CPU's.
 func you_seat() -> int:
 	if s == null:
 		return -1
+	if practice != null and s.phase != Rules.OVER:
+		return practice.ME
 	# the match over: no one's turn (the win page names every seat, as before; the lone human stays "you")
 	if s.phase != Rules.OVER and s.turn >= 0 and s.turn < s.seats.size() and not s.seats[s.turn].cpu:
 		return s.turn
 	return lone_human()
+
+
+## Does a line about what this seat did name the seat? A CPU's and, in the practice, a rival's (the practice plays them, so
+## they are not marked as a CPU's); a person's says "you".
+func by_rival(i: int) -> bool:
+	if practice != null and i >= 0:
+		return i != practice.ME
+	return i >= 0 and i < s.seats.size() and s.seats[i].cpu
 
 
 ## A seat named on screen: "you" (cap: "You") for you_seat, else its name.

@@ -30,7 +30,7 @@ func _initialize() -> void:
 		if a.begins_with("only="):
 			only = a.substr(5)
 	_wipe()
-	for t in ["test_order_and_win", "test_off_target", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
+	for t in ["test_order_and_win", "test_off_target", "test_strike_words", "test_strike_lend", "test_final_bite", "test_tips", "test_entry",
 			"test_resume", "test_old_save", "test_leave", "test_rival_pace", "test_tip_fit", "test_rival_waits_for_cards", "test_last_lesson_name", "test_last_lesson_opens"]:
 		if only == "" or only == t:
 			print("-- " + t)
@@ -213,6 +213,32 @@ func _press(p: Vector2) -> InputEventMouseButton:
 	e.position = p
 	e.global_position = p
 	return e
+
+
+## On a rival's turn the message bar calls the learner "you", and the rival by name (0.45.0 said "You used Vengeful Strike on
+## Player 2." to Player 2).
+func test_strike_words() -> void:
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	await play("points", false, "s24")
+	await frames(2)
+	check("Wrath strikes you: ‘%s’" % h.title.text, h.s.turn == 0 and h.title.text == "Player 1 used Vengeful Strike on you.")
+	await play("points", false, "s25")
+	await frames(2)
+	check("... then you lose 50, and the cost is Wrath's: ‘%s’" % h.flash_line, h.flash_line == "You chose to lose 50. It cost Player 1 50." and h.title.text == h.flash_line)
+	await play("points", false, "s26a")
+	await frames(2)
+	check("your own turn: you are still you (%d)" % h.you_seat(), h.s.turn == Practice.ME and h.you_seat() == Practice.ME)
+	_wipe()
+	await practice_screen()
+	h.start_practice()
+	await process_frame
+	await play("die", false, "s25")
+	await frames(2)
+	check("... or you lend Wrath a die: ‘%s’" % h.flash_line, h.flash_line.begins_with("You lent Player 1 a die for Player 1’s next 2 turns.") and not h.flash_line.contains(" you "))
+	check("an armed Pride's price names Wrath too: ‘%s’" % h.sup_clause(0, 3), h.sup_clause(0, 3) == " Player 1 loses 20 to Player 4’s Superiority." and h.sup_clause(Practice.ME, 3) == " You lose 20 to Player 4’s Superiority.")
 
 
 func test_strike_lend() -> void:

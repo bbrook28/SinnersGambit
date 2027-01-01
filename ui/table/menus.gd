@@ -1371,7 +1371,7 @@ func line_parts(r: Dictionary, k: String, key: String) -> Array:
 	# Stage 12h: Aura on an armed Pride never shows its cost (Ben's card; it was three lines in every case then)
 	var aura_hit_pride: bool = k == "aura" and not r.get("superiority", []).is_empty()
 	# #113 (Ben's card "Drop the cost (Recommended)"): a computer player's Charm never names its cost; the ledger and log do
-	var cpu_charm: bool = k == "charm" and by >= 0 and by < s.seats.size() and s.seats[by].cpu
+	var cpu_charm: bool = k == "charm" and by_rival(by)
 	if Sins.tier(key) == 2 and not r.get("free", false) and Sins.cost(s.cfg, key) > 0 and not aura_hit_pride and not cpu_charm:
 		parts.append([paid_cost(by, Sins.cost(s.cfg, key)), 1])
 	return parts
@@ -1411,7 +1411,7 @@ func hint_lines(words: String) -> int:
 ## " It cost you 30." on a person's line, " It cost Player 2 30." on a CPU's (0.38.0c fault 10, Ben's words: "Player 3
 ## chose to pay 50. It cost 30." left who paid the 30 unsaid). A CPU's line names its seat, as result_line does.
 func paid_cost(by: int, n: int) -> String:
-	var cpu: bool = by >= 0 and by < s.seats.size() and s.seats[by].cpu
+	var cpu: bool = by_rival(by)
 	return " It cost %s %d." % [seat_name(by) if cpu else "you", n]
 
 
@@ -1424,7 +1424,7 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 	var out := ""
 	# Stage 13b: a CPU's line names its seat where a person's says "you" (the person reading the table is not the CPU)
 	var by: int = int(r.get("by", s.turn))
-	var cpu: bool = by >= 0 and by < s.seats.size() and s.seats[by].cpu
+	var cpu: bool = by_rival(by)
 	var you: String = seat_name(by) if cpu else "you"
 	var your: String = seat_name(by) + "’s" if cpu else "your"
 	var mine: String = your if r.get("by", s.turn) == s.turn else "their"
@@ -1481,5 +1481,5 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 ## 0.38.0e item 4 (c36, Ben's card "Take them all (Recommended)"): what the one who acted lost to an armed Pride, " You
 ## lose 20 to Player 4’s Superiority." (a CPU's: " Player 2 loses 20 to ...").
 func sup_clause(by: int, pride: int) -> String:
-	var cpu: bool = by >= 0 and by < s.seats.size() and s.seats[by].cpu
+	var cpu: bool = by_rival(by)
 	return " %s %d to %s Superiority." % [(seat_name(by) + " loses") if cpu else "You lose", int(s.cfg.superiority_loss), poss_to(pride)]
