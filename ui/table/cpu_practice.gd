@@ -240,7 +240,7 @@ func _tip_check() -> void:
 		match k:
 			"roll":
 				if s.phase == Rules.FATE and shown.call("roll") and not me.purgatory:
-					words = "Roll your dice. 4,\u00a05,\u00a0and\u00a06 score %d,\u00a0%d,\u00a0and\u00a0%d; 1,\u00a02,\u00a0and\u00a03 score nothing." % [Rules.face_score(s.cfg, 4), Rules.face_score(s.cfg, 5), Rules.face_score(s.cfg, 6)]
+					words = "Roll your dice. A 4,\u00a05,\u00a0or\u00a06 scores ten times its number. Lower dice score nothing."
 			"window":
 				# 0.38.0d part 8: a person's first turn after the roll tip was seen (any turn, if it was seen before this
 				# screen), nothing armed (no card is open: checked above)
@@ -248,7 +248,7 @@ func _tip_check() -> void:
 					words = "Tap a Sin’s window to see their card."
 			"buy":
 				if shown.call("buy") and not btn.buy.disabled:
-					words = "A die costs %d points. It rolls from your next turn on. One a turn." % int(s.cfg.die_cost)
+					words = "A new die costs %d points. You roll it from your next turn on. You can buy one each turn." % int(s.cfg.die_cost)
 			"awaken":
 				# Ben's cards "Show it after the roll (Rec.)" and "When buttons light (Rec.)" (session #15): the first time
 				# one of the turn player's own ability buttons is lit (shown and not disabled), not on the round alone; so
@@ -260,7 +260,7 @@ func _tip_check() -> void:
 						var ak: String = Sins.INFO[me.sin][tk].key
 						lit = lit or (shown.call(ak) and not btn[ak].disabled)
 				if lit:
-					words = "Abilities are open: one a turn. Tap one to arm it. Tap a Sin’s window to read its card."
+					words = "Your abilities are awake. You can use one each turn."
 			"ability":
 				if not act.is_empty() and range(s.seats.size()).any(func(i): return shown.call("pick%d" % i) or shown.call("target%d" % i)):
 					# Ben's card "Shorter, one line (Recommended)" (session #17): one line, so the strip fits the main
@@ -348,7 +348,7 @@ func _tip_show(k: String, words: String) -> void:
 		if k == "ability":
 			pc.position = lay.bottom.position * pt_k
 	elif k == "ability":
-		pc.position.x = lay.bottom.position.x * pt_k   # in the big button's place, the Menu beside it
+		pc.position.x = lay.bottom.position.x * pt_k   # in the big button's place
 	pc.size = Vector2(w_pt * pt_k, h)
 	tip_strip = pc
 	if k == "ability" and not act.is_empty():

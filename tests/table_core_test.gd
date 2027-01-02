@@ -57,7 +57,7 @@ func test_howto() -> void:
 	check("Done goes back to setup", can_tap("setup_rules") and can_tap("deal") and not h.rules_page.visible)
 	var all := " ".join(h.HOWTO).replace("\u00a0", " ")   # 0.38.0d (D5): the card keeps number groups together with U+00A0
 	check("the card is at most nine lines (the ninth: Danse Macabre, Ben, 2026-12-29)", h.HOWTO.size() <= 9)
-	var facts := ["1000", "40, 50, and 60", "Purgatory", "Roll a 1, 2, or 3 next turn to get out", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "Use one ability a turn"]
+	var facts := ["1000", "40, 50, and 60", "Purgatory", "Roll a 1, 2, or 3 next turn to get out", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "You can use one ability each turn"]
 	var missing := []
 	for f in facts:
 		if not all.contains(f):
@@ -226,7 +226,7 @@ func test_fixes_030() -> void:
 		var card: Control = h.btn.choose_points.get_parent().get_parent()
 		var cr: Rect2 = card.get_global_rect()
 		var clear := true
-		for n in [h.pot_chip] + h.tray.get_children():
+		for n in h.tray.get_children():
 			if a.grow(-0.5).intersects(n.get_global_rect().grow(-0.5)) or b.grow(-0.5).intersects(n.get_global_rect().grow(-0.5)):
 				clear = false
 		# Stage 7e (Ben's card C3): the card sits in the band, so the score stays in view while it is up; since Stage 12g
@@ -326,7 +326,7 @@ func test_first_turn() -> void:
 		ok = ok and h.panels[i].points.text == "0" and h.s.seats[i].dice == 3 and h.panels[i].points.is_visible_in_tree()
 	check("all four players show 0 points; 3 dice each", ok)
 	check("each player’s Sin is a window", sin_of(0) == "Wrath" and sin_of(3) == "Envy" and h.btn.sin1.get_meta("state") == "normal")
-	check("the top bar shows the round, the goal and the pot; the log is in the Menu (%s)" % h.header.text, h.header.text == "ROUND 1 · GOAL 1000" and not h.btn.has("log") and can_tap("menu") and h.pot_label.text == "6")
+	check("the top bar shows the round and the goal, Buy a die the spare dice; the log is in the Menu (%s)" % h.header.text, h.header.text == "ROUND 1 · GOAL 1000" and not h.btn.has("log") and can_tap("menu") and h.pot_label.text == h.buy_words(6))
 	check("Player 1 is on the table: the points alone (Stage 11d2), three empty dice (%s)" % seat_text(0), seat_text(0).contains("0") and not seat_text(0).contains("dice ready") and _score_text() == "0"
 		and h.panels[0].roll.get_child_count() == 3 and h.n_dice(0).is_empty())
 	check("then one primary button, Roll 3 dice; Buy die says After roll; the hint says to roll (%s / %s)" % [h.title.text, words("buy")], can_tap("roll") and acts() == 1 and h.btn.roll.text == "Roll 3 dice"
@@ -353,7 +353,7 @@ func test_purgatory() -> void:
 	h.s.cfg["last_die_every"] = 0   # the dice are scripted at 3 a player (tests/last_die_test.gd plays the last-place die)
 	tap("ready")
 	tap("roll")
-	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and h.text.get_theme_color("font_color") == Kit.ink("plate") and h.title.text == "You were sent to Purgatory. Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out."
+	check("all dice 1-3: PURGATORY, the reason in the panel, the three low dice ringed red (%s / %s)" % [gold(), h.title.text], h.banner != null and h.banner.text == "PURGATORY" and gold().contains("THIS TURN 0 TOTAL 0") and not gold().contains("›") and h.text.get_theme_color("font_color") == Kit.ink("plate") and h.title.text == "You’re in Purgatory.\nRoll a 1,\u00a02,\u00a0or\u00a03 next turn to get out."
 		and str(h.btn.sin0.get_meta("state")).ends_with("purgatory") and h.tray.get_children().filter(func(d): return d.has_meta("ringed")).size() == 3)
 	check("in Purgatory the only button is End turn; the abilities say No abilities in Purgatory", can_tap("pass") and acts() == 1 and words("strike") == "Vengeful Strike · No abilities in Purgatory" and words("buy") == "Buy a die · No buying in Purgatory")
 	tap("pass")
@@ -397,7 +397,7 @@ func test_buy() -> void:
 	check("with 0 points the Buy button is off and says Need 50", h.panels[0].points.text == "0" and not can_tap("buy") and words("buy") == "Buy a die · Need 50")
 	h.s.supply = 0
 	give(0, 100 - h.s.seats[0].points)
-	check("with an empty pot the Buy button is off and says so", not can_tap("buy") and words("buy") == "Buy a die · No dice left" and h.pot_label.text == "0")
+	check("with an empty pot the Buy button is off and says so", not can_tap("buy") and words("buy") == "Buy a die · No dice left" and h.pot_label.text == h.buy_words(0))
 
 
 func test_win() -> void:
@@ -407,9 +407,9 @@ func test_win() -> void:
 	tap("ready")
 	tap("roll")
 	check("1000 is no win on the spot (0.25.0): the gold banner DANSE MACABRE · YOU LEAD on the leader’s own turn (0.38.0d D18), and the turn goes on (%s / %s)" % [h.final_shown, h.title.text],
-		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_beat.text == "YOU LEAD" and h.final_label.text.begins_with("DANSE") and h.title.text == "A player reached 700: Strike is free." and free_heads().any(func(c): return c.is_visible_in_tree() and c.text == "FREE ATTACKS") and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
+		h.s.winner == -1 and h.final_box.is_visible_in_tree() and h.final_beat.text == "YOU LEAD" and h.final_label.text.begins_with("DANSE") and h.title.text == "Strike is free in Danse Macabre." and free_heads().is_empty() and can_tap("pass"))   # Stage 11d3: the free-attack hint as mocked (SC.free)
 	h._refresh()
-	check("Stage 10b4, quick win 3: the cost line is said once; the next redraw says the hint again (%s)" % h.title.text, h.title.text == "You hold the score to beat.")
+	check("Stage 10b4, quick win 3: the cost line is said once; the next redraw says the hint again (%s)" % h.title.text, h.title.text == "You’re in the lead.")
 	last_round()
 	tap("pass")
 	tap("ready")
@@ -469,8 +469,8 @@ func test_sin_card() -> void:
 	tap("sin0")
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
 	var card: String = h.sin_words
-	check("tapping it shows the Sin’s two abilities and the cost (%s)" % card, h.sin_card.is_visible_in_tree() and card.contains("Wrath") and card.contains("Spark of Rage") and card.contains("Once a round, on any player’s turn: make a player reroll a 6, or a 5 if they have no 6.")
-		and card.contains("Vengeful Strike") and card.contains("COSTS 50") and not card.contains("350") and not card.contains("Opens when") and card.contains("Free once a player reaches 700, or within 150 of the leader."))
+	check("tapping it shows the Sin’s two abilities and the cost (%s)" % card, h.sin_card.is_visible_in_tree() and card.contains("Wrath") and card.contains("Spark of Rage") and card.contains("Once a round, on any player’s turn, make a player reroll a 6, or a 5 if they have no 6.")
+		and card.contains("Vengeful Strike") and card.contains("COSTS 50") and not card.contains("350") and not card.contains("Opens when") and card.contains("Free in Danse Macabre, or when you’re 150 points or less behind the leader."))
 	check("with one button, Close", can_tap("close") and acts() == 1)
 	tap("close")
 	tap("sin3")
@@ -652,10 +652,10 @@ func test_abilities() -> void:
 	tap("roll")
 	check("the Feast row says what it does: the lowest scoring die, the 4, goes (%s)" % words("feast"), words("feast") == "Feast · +70, your 4 leaves the game")
 	tap("feast")
-	check("armed: the bottom button confirms Feast with what it does, the row says Armed, and a Cancel beside it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Lose the 4, +70" and words("feast") == "Feast · Armed" and h.title.text == "Give up your 4 and gain 70." and can_tap("back") and not can_tap("pass"))
+	check("armed: the bottom button confirms Feast with what it does, the row says Armed, and a Cancel beside it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Destroy the 4, +70" and words("feast") == "Feast · Armed" and h.title.text == "Give up your 4 and gain 70." and can_tap("back") and not can_tap("pass"))
 	tap("confirm")
 	check("Feast is used for this turn: its row says used this turn", not can_tap("feast") and words("feast") == "Feast · Used this turn")
-	check("the 4 left the game for 70: not in the pot (%s)" % h.event, h.panels[0].points.text == "170" and h.s.seats[0].dice == 2 and h.s.seats[0].last_roll == [6, 1] and h.event.contains("a 4 left the game for 70 points") and h.s.supply == 6 and h.s.gone == 1 and h.pot_label.text == "6")
+	check("the 4 left the game for 70: not in the pot (%s)" % h.event, h.panels[0].points.text == "170" and h.s.seats[0].dice == 2 and h.s.seats[0].last_roll == [6, 1] and h.event.contains("a 4 left the game for 70 points") and h.s.supply == 6 and h.s.gone == 1 and h.pot_label.text == h.buy_words(6))
 	check("Stage 11d1c: after the Feast the Buy token is off and says why (%s / %s)" % [words("buy"), str(h.btn.buy.get_meta("detail", ""))], not can_tap("buy") and words("buy") == "Buy a die · Not on a Feast turn"
 		and h.btn.buy.get_meta("detail", "") == "Buy a die: You can’t buy a die on a turn you Feast.")
 	tap("pass")
@@ -685,7 +685,7 @@ func test_abilities() -> void:
 	check("and on the turn after that it can be used again", can_tap("feast"))
 	tap("sin0")
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
-	check("Gluttony’s card has the new words", h.sin_words.contains("Gain 70") and h.sin_words.contains("No buying a die this turn") and h.sin_words.contains("Destroy your lowest") and h.sin_words.contains("Not two turns in a row") and not h.sin_words.contains("gain 150") and h.sin_words.contains("Voracious Bite") and h.sin_words.contains("Free once a player reaches 700"))
+	check("Gluttony’s card has the new words", h.sin_words.contains("Gain 70") and h.sin_words.contains("You can’t buy a die this turn, or Feast again next turn.") and h.sin_words.contains("Destroy your lowest") and not h.sin_words.contains("gain 150") and h.sin_words.contains("Voracious Bite") and h.sin_words.contains("Free in Danse Macabre"))
 	tap("close")
 
 	# Voracious Bite: pick the target
@@ -839,7 +839,7 @@ func test_two_players() -> void:
 	tap("close")
 	tap("sin1")
 	tap("seat_sin")   # Stage 10d: a portrait opens the seat card; its Sin card button the Sin's card
-	check("2 players: Gluttony’s card says not two turns in a row", h.sin_words.contains("No buying a die this turn. Not two turns in a row.") and not h.sin_words.contains("same player"))
+	check("2 players: Gluttony’s card says not two turns in a row", h.sin_words.contains("You can’t buy a die this turn, or Feast again next turn.") and not h.sin_words.contains("same player"))
 	tap("close")
 	# Stage 11d2: at 2 players a Spark reroll on 1 to 3 costs nothing more than the die: portrait_edges_test
 	# test_spark_card_two_players (#116; until then the target card's sentence said it)
@@ -1036,17 +1036,17 @@ func test_display() -> void:
 	tap("roll")
 	tap("pass")
 	tap("ready")
-	check("the player in first place has the leader’s plate with the crown; no window frame for it (v2: the leader colour is the crown and the plate only)", h._leader() == 0 and h.panels[0].plate.get_meta("leader")
+	check("the player in first place has the leader’s plate; the window’s own frame does not change for it", h._leader() == 0 and h.panels[0].plate.get_meta("leader")
 		and h.panels[0].plate.get_meta("piece", "") == "inset_wood" and h.panels[0].plate.get_theme_stylebox("panel").rim_tone == h.LEADER and h.btn.sin2.get_meta("state") == "normal" and h.btn.sin0.get_meta("state") == "normal")
 	tap("roll")
 	tap("pass")
 	tap("ready")
-	check("the leader’s plate moves when the lead changes", h._leader() == 1 and h.panels[1].plate.get_meta("leader") and not h.panels[0].plate.get_meta("leader"))
+	check("the leader’s plate moves when the lead changes", h._leader() == 1 and h.panels[1].plate.get_meta("leader") and not h.panels[0].plate.get_meta("leader") and _outlines(h.panels[1].node) == 1 and _outlines(h.panels[0].node) == 0)
 	h.s.seats[0].points = 180
 	h._refresh()
 	# Stage 10b (Ben, 2026-12-07): a tie for the win is a draw, and the 7e tie crown goes: no crown on a tie
-	check("tied for first (P1 and P2 on 180): no one has the leader’s plate or a crown (%s)" % str(h._leader()), h._leader() == -1 and not h.panels[1].plate.get_meta("leader") and not h.panels[0].plate.get_meta("leader")
-		and _crowns(h.panels[1].plate) == 0 and _crowns(h.panels[0].plate) == 0)
+	check("tied for first (P1 and P2 on 180): no one has the leader’s plate or outline (%s)" % str(h._leader()), h._leader() == -1 and not h.panels[1].plate.get_meta("leader") and not h.panels[0].plate.get_meta("leader")
+		and range(4).all(func(i): return _outlines(h.panels[i].node) == 0))
 
 	await screen([6, 1, 1,  1, 2, 3], 1, false, ["wrath", "envy", "gluttony", "pride"])
 	turns(1)
@@ -1206,7 +1206,7 @@ func test_spread(height: int) -> void:
 		if c.text == "+90":
 			big = c
 	var dice: Rect2 = h.panels[0].roll.get_global_rect()
-	var want_pt: float = 56.0 if h.lay.roomy else 40.0   # layout B (Stage 4): 56 on a roomy table, 40 on a tight one
+	var want_pt: float = 40.0   # on every table since the larger words (2027-01-01); 56 on a roomy one until then
 	check("at %d +90 is the big number on the table, %d points (the table is %s), warm bone (flat: leaf is for headings), above the dice" % [height, int(want_pt), "roomy" if h.lay.roomy else "tight"], big != null and big.get_theme_font_size("font_size") == int(ceil(h.pt(want_pt) - 0.001)) and big.get_theme_color("font_color") == Kit.WARM_BONE
 		and big.get_global_rect().end.y <= dice.position.y)
 	var die: Control = h.n_dice(0)[0]
@@ -2983,7 +2983,7 @@ func test_frames_doc() -> void:
 				h.sins = ["gluttony", "lust", "wrath", "pride"].slice(0, seats_n)
 				h.new_match(h.sins.duplicate(), false)
 			tap("ready")
-			var f: Dictionary = h._frames()
+			var f: Dictionary = h._frames(true)   # the match page, which the doc describes (its folded Duo is drawn 1% smaller)
 			var o: Vector2 = Vector2(h.safe_l, h.safe_t) / h.pt_k
 			var got := {}
 			# every player count has its own zone table: the window zone, and so the table, depend on it (Stage 4)
@@ -2992,7 +2992,7 @@ func test_frames_doc() -> void:
 				got[k] = f[names[k]]
 			var tp: Vector2 = f.table.position
 			# Stage 12g: the score bar and its three sections (the number, POT and the total; the pill row is gone)
-			for k in [["score bar", "t_bar"], ["bar, DICE LEFT", "t_pot"], ["bar, THIS TURN (number)", "t_score"], ["bar, TOTAL", "t_total"]]:
+			for k in [["score bar", "t_bar"], ["bar, THIS TURN (number)", "t_score"], ["bar, TOTAL", "t_total"]]:
 				got["table: " + k[0]] = Rect2(tp + f[k[1]].position, f[k[1]].size)
 			got["table: band (card, PURGATORY)"] = f.card
 			got["table: dice (die %d)" % int(f.die)] = Rect2(tp + f.t_dice.position, f.t_dice.size)
@@ -3013,7 +3013,7 @@ func test_frames_doc() -> void:
 						bad.append("%s %dp %s: %s, doc %s" % [device, seats_n, k, str(vals.map(func(v): return snappedf(v, 0.1))), str(w)])
 						break
 	TableScreen.fake_device = ""
-	check("docs/layout-v2.md’s frames are the code’s (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 216)   # 216 since Stage 12g (the bar and its three sections for the score, pot and pill rows); 207 since Stage 11d2   # the 3 supported sizes (Ben, 2026-11-29), zones at 2, 3 and 4 players (Stage 4)
+	check("docs/layout-v2.md’s frames are the code’s (%d frames; %s)" % [counted, " | ".join(bad.slice(0, 4))], bad.is_empty() and counted >= 207)   # 207 since 2027-01-01 (DICE LEFT left the bar); 216 since Stage 12g (the bar and its three sections for the score, pot and pill rows); 207 since Stage 11d2   # the 3 supported sizes (Ben, 2026-11-29), zones at 2, 3 and 4 players (Stage 4)
 
 
 ## Layout B (Stage 4; Ben, 2026-12-05: "B, Score up"): the window zone is as tall as this player count's windows; a roomy
@@ -3044,7 +3044,7 @@ func test_layout_b() -> void:
 			if absf(f.win - wh) > 0.05:   # every window height (Stage 7e, audit 10.4: windows of 100 or taller were skipped)
 				bad.append("%s: window zone %.1f, windows %.1f" % [tag, f.win, wh])
 			var th: float = f.table.size.y
-			if f.roomy and ((int(f.score_pt) != 56 and int(f.score_pt) != 40) or th < 2.0 * h.RIM_PT + f.t_bar.size.y + f.die):   # 40 where the 11d2b figures leave the dice under DIE_FLOOR
+			if f.roomy and (int(f.score_pt) != 40 or th < 2.0 * h.RIM_PT + f.t_bar.size.y + f.die):
 				bad.append("%s: roomy table %.1f, score %d" % [tag, th, int(f.score_pt)])
 			if not f.roomy and int(f.score_pt) != 40:
 				bad.append("%s: tight table, score %d" % [tag, int(f.score_pt)])
@@ -3063,8 +3063,8 @@ func test_layout_b() -> void:
 	# are 106.1 at every count (108.7 at 2 and 3 players, 108.0 at 4 before) and the Max's 115.6 at 2 and 3 (118.1); the
 	# SE's dice 45 at 2 and 3 players, 56 at 4 (58 before): handoff_stage_12g.md. Since 0.38.0c row 18 (the hint 52, was
 	# 44) the windows give its 8: 100 on the iPhone (its floor), 107.6 on the Max; the SE's 4-player table gives it (dice 48)
-	var named: bool = str(seen.get("iphone 2p", [])) == str([100.0, 56, 65]) and str(seen.get("iphone 3p", [])) == str([100.0, 56, 65]) and str(seen.get("iphone_max 2p", [])) == str([107.6, 56, 67]) and str(seen.get("iphone 4p", [])) == str([100.0, 56, 65])
-	check("layout B: window zone = windows, score 56 or 40 roomy / 40 tight, dice clear of the score bar, inside their row, a fifth of the table and 360 caps; iPhone windows 100 at every count (Max 107.6), number 56, three dice of 65 as at 4p (#116) (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 9)
+	var named: bool = str(seen.get("iphone 2p", [])) == str([100.0, 40, 62]) and str(seen.get("iphone 3p", [])) == str([100.0, 40, 62]) and str(seen.get("iphone_max 2p", [])) == str([107.6, 40, 64]) and str(seen.get("iphone 4p", [])) == str([100.0, 40, 62])   # since the larger words (2027-01-01); 56 and 65 until then
+	check("layout B: window zone = windows, score 40, dice clear of the score bar, inside their row, a fifth of the table and 360 caps; iPhone windows 100 at every count (Max 107.6), number 40, three dice of 62 as at 4p (#116) (%s; %s)" % [" | ".join(bad.slice(0, 4)), str(seen)], bad.is_empty() and named and seen.size() == 9)
 
 
 ## Stage 6 and 6b: the felt table, and the candlelight behind the board (no picture). On every supported phone and the
@@ -3121,7 +3121,7 @@ func test_board_art() -> void:
 
 ## Every size (TableScreen.DEVICES, with its insets) and every turn-screen state: nothing off screen or in the unsafe
 ## areas, nothing cut off, every button 44 points or taller, no text under 13.0 real points, sentences 16.0 or more,
-## five sizes at most, one plate form per row.
+## six sizes at most, one plate form per row.
 func test_all_sizes() -> void:
 	for device in TableScreen.SUPPORTED:
 		v2_probs = {}
@@ -3129,5 +3129,5 @@ func test_all_sizes() -> void:
 		var lines := []
 		for k in v2_probs:
 			lines.append("%s: %s" % [k, "; ".join(v2_probs[k].slice(0, 3))])
-		check("v2 at %s (%s layout points): every state on screen, inside the safe area, nothing cut off, buttons 44+, text 13.0+, sentences 16.0+, at most 5 sizes, one plate form (%s)" % [device, str((h.size / h.pt_k).round()), " | ".join(lines)], v2_probs.is_empty())
+		check("v2 at %s (%s layout points): every state on screen, inside the safe area, nothing cut off, buttons 44+, text 13.0+, sentences 16.0+, at most 6 sizes, one plate form (%s)" % [device, str((h.size / h.pt_k).round()), " | ".join(lines)], v2_probs.is_empty())
 	TableScreen.fake_device = ""

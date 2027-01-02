@@ -12,6 +12,8 @@ func _initialize() -> void:
 		test_cards_listed,
 		test_cards_fade,
 		test_cards_no_overlap,
+		test_page_melts,
+		test_melt_redrawn,
 		test_page_dims,
 		test_end_turn_twice,
 		test_finger_down,
@@ -87,30 +89,70 @@ func test_cards_no_overlap() -> void:
 	await _game_wait(0.4)
 
 
+## One page of a match gives way to the next by melting, never through the dark (Ben's card "Use the cross-fade (Recommended)",
+## 2027-01-01), with Reduce Motion too; what the dimming holds back, the melt does.
+func test_page_melts() -> void:
+	for reduce in [false, true]:
+		await _table()
+		h.reduce_motion = reduce
+		h.animate = false
+		tap("roll")
+		tap("pass")
+		h.animate = true
+		h._refresh()
+		await _game_wait(0.5)
+		var tag: String = "Reduce Motion" if reduce else "motion on"
+		check("%s: on the pass page, all still" % tag, h.view == "handover" and _still())
+		tap("ready")
+		check("%s: I'm Player 2: the turn is there at once for the game, the old page whole over it, no dark" % tag, h.view == "turn" and _pic() and h.change_pic.modulate.a == 1.0 and not h.change_cover.visible)
+		check("... the page under it is at full light, its buttons too", is_equal_approx(h.page.modulate.a, 1.0) and h.token_row.modulate.a == 1.0 and h.score_label.modulate.a == 1.0)
+		check("... a CPU and the practice wait for it (moment_busy)", h.moment_busy())
+		var rolls: int = h.result_seq
+		await _tap_at(_mid(h.btn.roll))
+		check("... a tap on Roll in the melt does nothing", h.result_seq == rolls and h.change_dark)
+		var dark := false
+		for f in 7:
+			await _game_step(1.0 / 60.0)
+			dark = dark or h.change_cover.visible
+		var mid: float = h.change_pic.modulate.a
+		check("... half way the two lie over each other (%.2f), never dark" % mid, mid > 0.1 and mid < 0.9 and not dark and not h.change_cover.visible)
+		await _game_wait(h.PAGE_MELT_S)
+		check("... gone after %.2f s, nothing stays held, taps land" % h.PAGE_MELT_S, _still() and can_tap("roll"))
+		h._refresh()
+		check("a redraw of the same page does nothing of the kind", _still())
+	h.reduce_motion = false
+
+
+## The page drawn again in the middle of a melt: the old picture goes on fading, and nothing of the first drawing shows over it.
+func test_melt_redrawn() -> void:
+	await _table()
+	h.s.turn = 1
+	h.s.turn_count += 1
+	h._refresh()
+	await _game_step(0.1)
+	var a: float = h.change_pic.modulate.a
+	h._refresh()
+	check("a redraw in the melt: the picture stays as it was (%.2f), no old look over the page" % a, _pic() and is_equal_approx(h.change_pic.modulate.a, a) and h.change_dark and h.ghost_root.get_children().filter(func(n): return not n.is_queued_for_deletion()).is_empty())
+	await _game_wait(0.3)
+	check("... and it ends", _still())
+	h.s.turn = 2
+	h.s.turn_count += 1
+	h._refresh()
+	h.size += Vector2(0, 40)
+	await held_frames(1)
+	check("the screen turned in a melt: it ends at once, nothing stays held", _still())
+
+
+## Outside a match the page dims: a restart is a new match.
 func test_page_dims() -> void:
 	await _table()
-	h.animate = false
-	tap("roll")
-	tap("pass")
-	h.animate = true
-	h._refresh()
-	await _game_wait(0.5)
-	check("on the pass page, all still", h.view == "handover" and _still())
-	tap("ready")
-	check("I'm Player 2: the turn is there at once for the game, the old page over it, going dark", h.view == "turn" and h.change_pic.visible and h.change_dark and h.change_cover.modulate.a < 0.05)
-	check("... its opening waits (%d held)" % h.change_held.size(), h.change_held.size() > 0)
+	h._on_restart() if h.has_method("_on_restart") else h.restart_match()
+	check("a new match: it is there at once for the game, the old page over it, going dark", h.change_pic.visible and h.change_dark and h.change_cover.visible and h.change_cover.modulate.a < 0.05)
 	check("... a CPU and the practice wait for it (moment_busy)", h.moment_busy())
-	var rolls: int = h.result_seq
-	await _tap_at(_mid(h.btn.roll))
-	check("... a tap on Roll in the dark does nothing", h.result_seq == rolls and h.change_dark)
 	await _game_step(0.21)
 	check("dark after %.2f s: the old page is gone, taps land again" % h.PAGE_DARK_S, not h.change_pic.visible and not h.change_dark and h.change_cover.visible and h.change_held.is_empty())
 	await _game_wait(0.22)
 	check("lit after %.2f s" % (h.PAGE_DARK_S + h.PAGE_LIGHT_S), _still() and is_equal_approx(h.page.modulate.a, 1.0))
-	await _game_wait(1.0)
-	check("... and the turn's opening has played to its end (score %.2f)" % h.score_label.modulate.a, h.score_label.modulate.a == 1.0)
-	h._refresh()
-	check("a redraw of the same page does not dim", _still())
 
 
 func test_end_turn_twice() -> void:
@@ -128,7 +170,7 @@ func test_end_turn_twice() -> void:
 	await _tap_at(at)
 	check("End turn tapped twice: one turn on (%d to %d)" % [turn, h.s.turn], h.s.turn == (turn + 1) % 4 and h.s.turn_count == count + 1 and h.view == "handover")
 	await _game_wait(0.6)
-	check("the match is saved at the tap, and the dimming writes nothing after it", saved.length() > 100 and saved == FileAccess.get_file_as_string(MatchSave.path))
+	check("the match is saved at the tap, and the melt writes nothing after it", saved.length() > 100 and saved == FileAccess.get_file_as_string(MatchSave.path))
 	MatchSave.clear()
 	MatchSave.path = was
 
@@ -206,20 +248,21 @@ func _point(is_touch: bool, down: bool) -> void:
 	root.push_input(e, true)
 
 
-## "Keep today's fade (Recommended)" for a computer player's turn, both ways; its win dims like any other.
+## Into and out of a computer player's turn the page melts too, and the turn shows none of a person's buttons (Ben's card "Use the
+## cross-fade (Recommended)", 2027-01-01); its win has its scene like any other.
 func test_cpu_turns() -> void:
 	await _table()
 	h.s.seats[1].cpu = true
 	h.s.turn = 1
 	h.s.turn_count += 1
 	h._refresh()
-	check("into a computer player's turn: today's fade, no dimming", _still() and h.page.modulate.a < 0.1)
+	check("into a computer player's turn: it melts, and there are no buttons at the foot", _pic() and not h.change_cover.visible and h.page.modulate.a == 1.0 and not h.token_row.is_visible_in_tree() and not can_tap("roll") and h.buttons.get_children().all(func(c): return not c.visible))
 	await _game_step(0.3)
 	h.s.turn = 2
 	h.s.turn_count += 1
 	h.view = "handover"
 	h._refresh()
-	check("out of it: the same", _still() and h.page.modulate.a < 0.1)
+	check("out of it: the same melt", _pic() and not h.change_cover.visible and h.page.modulate.a == 1.0)
 	await _game_step(0.3)
 	h.s.turn = 1
 	h.view = "turn"

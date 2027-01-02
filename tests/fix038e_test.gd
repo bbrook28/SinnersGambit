@@ -323,8 +323,8 @@ func test_tag_family() -> void:
 		await frames()
 		r = _strip_of("In Purgatory")
 		sb = r[0].get_theme_stylebox("panel") if r[0] != null else null
-		check("tag %s turn seat In Purgatory under the ribbon: %s, ribbon %s" % [dev, _tag_desc(r), str(r[0].get_meta("ribbon", "")) if r[0] != null else "-"],
-			r[0] != null and r[0].get_meta("ribbon", "") == "Your turn" and r[0].has_meta("status_box") and sb is Kit.Piece and sb.rim_tone == Kit.DANGER
+		check("tag %s turn seat In Purgatory, no ribbon: %s, ribbon ‘%s’" % [dev, _tag_desc(r), str(r[0].get_meta("ribbon", "")) if r[0] != null else "-"],
+			r[0] != null and r[0].get_meta("ribbon", "") == "" and r[0].has_meta("status_box") and sb is Kit.Piece and sb.rim_tone == Kit.DANGER
 			and r[1].get_theme_color("font_color") == DANGER_WOOD)
 		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
 		await _mock(2, [6, 6, 5])

@@ -322,8 +322,8 @@ func test_pages(device: String) -> void:
 	# the turn screen
 	await tap("ready")
 	var sh = h.btn.roll.get_meta("shine", null)
-	if piece("roll") != "frame_gold" or piece("menu") != "pill_pewter" or piece("buy") != "pill_pewter" or golds(h.page).size() != 1:
-		bad.append("turn: the bottom button %s, Menu %s, Buy a die %s, %d gold frames" % [piece("roll"), piece("menu"), piece("buy"), golds(h.page).size()])
+	if piece("roll") != "frame_gold" or h.round_plaque.get_meta("piece", "") != "inset_wood" or not h.help_btn.has_meta("sign") or piece("buy") != "pill_pewter" or golds(h.page).size() != 1:
+		bad.append("turn: the bottom button %s, the sign %s, Buy a die %s, %d gold frames" % [piece("roll"), h.round_plaque.get_meta("piece", ""), piece("buy"), golds(h.page).size()])
 	# the band, the strength and the place as the shader has them, not only the node's fields (Stage 7e, audit 10.4)
 	var mat: ShaderMaterial = sh.material if sh != null else null
 	var shader_ok: bool = mat != null and absf(float(mat.get_shader_parameter("band")) - Room.SHINE_BAND) < 0.001 and absf(float(mat.get_shader_parameter("gain")) - Kit.FRAME_SHINE) < 0.001 and float(mat.get_shader_parameter("at")) == -1.0
@@ -436,10 +436,10 @@ func test_type(device: String) -> void:
 	why = leaf(h.pass_name, "own")
 	if why != "" or ink(h.pass_name) != Kit.SEATS[h.s.turn]:
 		bad.append("pass: %s; the name %s" % [why, ink(h.pass_name).to_html(false)])
-	# the turn: the round line gold, the score warm bone and flat, POT and Menu bone, the gold frame's words gold
+	# the turn: the round line gold, the score warm bone and flat, the spare dice on Buy a die muted as every price, the gold frame's words gold
 	await tap("ready")
-	if ink(h.header) != Kit.GOLD or h.header.has_meta("gilt") or ink(h.score_label) != Kit.WARM_BONE or h.score_label.has_meta("gilt") or ink(h.pot_label) != Kit.BONE or ink(h.btn.menu) != Kit.BONE or ink(h.btn.roll) != Kit.GOLD:
-		bad.append("turn: the round line %s, the score %s, POT %s, Menu %s, Roll %s" % [ink(h.header).to_html(false), ink(h.score_label).to_html(false), ink(h.pot_label).to_html(false), ink(h.btn.menu).to_html(false), ink(h.btn.roll).to_html(false)])
+	if ink(h.header) != Kit.GOLD or h.header.has_meta("gilt") or ink(h.score_label) != Kit.WARM_BONE or h.score_label.has_meta("gilt") or ink(h.pot_label) != Kit.MUTED or ink(h.btn.roll) != Kit.GOLD:
+		bad.append("turn: the round line %s, the score %s, POT %s, Roll %s" % [ink(h.header).to_html(false), ink(h.score_label).to_html(false), ink(h.pot_label).to_html(false), ink(h.btn.roll).to_html(false)])
 	if label(h.table_node, "%s · %s" % [h.seat_name(0), h.sin_name(0)]) != null:
 		bad.append("turn: a name line on the felt (gone since Stage 11d2)")
 	# a card's title: the Menu, the confirm

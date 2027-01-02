@@ -50,7 +50,7 @@ func _board_rects() -> Array:
 ## dice slots, and the score bar (2026-12-22), by their modulate (the awakening's fade) and, for the number, its self_modulate (the Master's hides).
 func _board_a() -> float:
 	var a := 0.0
-	for n in [h.score_bar, h.score_label, h.total_box, h.pot_chip, h.tray]:
+	for n in [h.score_bar, h.score_label, h.total_box, h.tray]:
 		if n != null and is_instance_valid(n):
 			var m: float = n.modulate.a * (n.self_modulate.a if n is Label else 1.0)
 			a = maxf(a, m)
@@ -377,7 +377,7 @@ func test_cross() -> void:
 		covered.is_empty() and not early and absf(laughs / 60.0 - h.CROSS_LAUGH_S) < 0.2)
 	check("11d3c crossing, frame by frame to the plank: nothing drawn over the big number (%s)" % ", ".join(over.slice(0, 6)), over.is_empty())
 	check("11d3 crossing, at the end: the plank in (%s), the hint (%s), no FREE ATTACKS head under it" % [h.final_label.text, h.title.text],
-		h.final_box.visible and h.final_label.text.begins_with("DANSE") and h.title.text == "Players 2,\u00a03,\u00a0and\u00a04 each get one last turn to beat 1000." and h.title.get_line_count() == 1
+		h.final_box.visible and h.final_label.text.begins_with("DANSE") and h.title.text == "One last turn each to beat 1000." and h.title.get_line_count() == 1
 		and not free_heads().any(func(c): return c.visible))
 	check("11d3 crossing: he has gone back (%.2f), the big number back (%.2f)" % [h.cross_node.rise, h.score_label.self_modulate.a], h.cross_node.rise == 0.0 and h.score_label.self_modulate.a == 1.0)
 	_game_release()
@@ -392,10 +392,10 @@ func test_cross() -> void:
 	# typed names: listed, and shortened where the hint's one line would wrap (Ben's card "Fix all three (Rec.)")
 	var was_names: Array = h.player_names.duplicate()
 	h.player_names = ["Ann", "Bo", "Di", "Cy"]
-	check("11d3c crossing, short typed names: the whole sentence (%s)" % h.cross_hint(1040, h.hint_fits), h.cross_hint(1040, h.hint_fits) == "Bo, Di, and Cy each get one last turn to beat 1040.")
+	check("11d3c crossing, short typed names: named, in the first shorter form (%s)" % h.cross_hint(1040, h.hint_fits), h.cross_hint(1040, h.hint_fits) == "Bo, Di, and Cy: one last turn to beat 1040.")
 	h.player_names = ["Ann", "Bo", "", "Cy"]
 	check("11d3c crossing, typed names: the line and the hint name them (%s / %s)" % [h.cross_words(0, 1040), h.cross_hint(1040, h.hint_fits)],
-		h.cross_words(0, 1040) == "Ann has 1040" and h.cross_hint(1040, h.hint_fits) == "Bo, Player 3, and Cy: one last turn to beat 1040.")   # the first shorter form, since the words sit 16 from the sides (#118)
+		h.cross_words(0, 1040) == "Ann has 1040" and h.cross_hint(1040, h.hint_fits) == "One last turn each to beat 1040.")   # the last form: the larger words leave no room for the names
 	h.player_names = ["Ann", "Bartholomew", "Maximiliana", "Konstantin"]
 	var long_hint: String = h.cross_hint(1040, h.hint_fits)
 	h.title.text = long_hint
@@ -623,12 +623,12 @@ func test_fall_smoke_hint() -> void:
 				hint_at = f / 60.0
 				early = m.rise
 	check("r2 fall: smoke is drawn (%d) and always behind him (over him on frames %s)" % [smoke, str(over_him.slice(0, 4))], smoke > 0 and over_him.is_empty())
-	check("r2 fall: the hint shows only once he is up (at %.2f s, rise %.3f): %s" % [hint_at, early, h.title.text], hint_at > 0.0 and early >= 0.999 and h.title.get_theme_color("font_color").a == 1.0 and h.title.text.begins_with("You were sent to"))
+	check("r2 fall: the hint shows only once he is up (at %.2f s, rise %.3f): %s" % [hint_at, early, h.title.text], hint_at > 0.0 and early >= 0.999 and h.title.get_theme_color("font_color").a == 1.0 and h.title.text.begins_with("You’re in Purgatory."))
 	_game_release()
 
 
-## Round 2 (Ben's card "Center it (Recommended)"): crossing 1000 on a roll that also set an attack free (FREE ATTACKS was
-## over the hint): the line that follows has its ink in the middle of its box.
+## Round 2 (Ben's card "Center it (Recommended)"): crossing 1000 on a roll that also set an attack free: the line that follows
+## has its ink in the middle of its box. (FREE ATTACKS stood over the free line until 2027-01-01; in Danse Macabre it does not.)
 func test_cross_after_free() -> void:
 	await screen([6, 1, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.s.seats[0].points = 940
@@ -647,6 +647,6 @@ func test_cross_after_free() -> void:
 	var line_h: float = l.get_line_height() * l.get_line_count()
 	var mid: float = top + room / 2.0 if l.vertical_alignment == VERTICAL_ALIGNMENT_CENTER else top + line_h / 2.0
 	var off: float = (mid - l.size.y / 2.0) / h.pt_k
-	check("r2 crossing: FREE ATTACKS was over the hint before it", had)
+	check("r2 crossing: no FREE ATTACKS over the hint before it", not had)
 	check("r2 crossing after FREE ATTACKS: the line is in the middle of its box (%.1f pt off, one line %s): %s" % [off, str(l.get_line_count() == 1), l.text], absf(off) <= 0.5 and l.text.contains("last turn") and free_heads().is_empty())
 	_game_release()

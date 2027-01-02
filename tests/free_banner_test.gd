@@ -58,9 +58,11 @@ func test_near_the_leader() -> void:
 
 
 ## A roll that brings a player to 700 or more starts Danse Macabre, where every attack is free (Ben's card "A player
-## reached 700 (Recommended)", 2026-12-29).
+## reached 700 (Recommended)", 2026-12-29). The bar says so in its own words, with no FREE ATTACKS over them (his card
+## "Approve the list (Recommended)", 2027-01-01, line 29).
 func test_final_round() -> void:
 	for key in Rules.FREE_KEYS:
 		var got: String = await _banner("iphone", key, 940, 700)
-		check("Danse Macabre: %s" % got, got == "A player reached 700: %s is free." % NAMES[key])
+		check("Danse Macabre: %s" % got, got == "%s is free in Danse Macabre." % NAMES[key]
+			and free_heads().filter(func(c): return c.is_visible_in_tree()).is_empty())
 	TableScreen.fake_device = ""

@@ -41,7 +41,7 @@ func test_short_only_when_needed() -> void:
 
 
 ## A result drops its cost or Superiority sentence only where the line is still too long with the short names (Ben's card
-## "Short name first (Recommended)", 2026-12-26, #118).
+## "Short name first (Recommended)", 2026-12-26, #118), at every letter size the bar may take (2027-01-01).
 func test_short_before_dropping() -> void:
 	for nm in ["Mohammed", "WWWWWWWW"]:
 		fit_names = ["Matthew", nm, "", ""]
@@ -53,12 +53,13 @@ func test_short_before_dropping() -> void:
 				var parts: Array = h.line_parts(r, r.key, r.key)
 				var got: String = await _bar_says(h.paid_line(r, r.key, r.key))
 				var want := ""
+				var holds := func(w: String) -> bool: return h.title.get_meta("sizes").any(func(fs): return h.hint_lines(w, fs) <= 2)
 				for drop in [0, 1, 2]:
 					want = "".join(parts.filter(func(p): return int(p[1]) == 0 or int(p[1]) > drop).map(func(p): return str(p[0])))
-					if h.hint_lines(want) <= 2:
+					if holds.call(want):
 						break
 					want = h.short_names(want)
-					if h.hint_lines(want) <= 2:
+					if holds.call(want):
 						break
 				if got != want.replace("\u00A0", " ") or h.title.get_line_count() > 2:
 					bad.append([got, want])

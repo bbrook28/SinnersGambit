@@ -234,15 +234,17 @@ func test_folded_camera_and_tags() -> void:
 		for n in [2, 3, 4]:
 			await table_at(d, 0, [6, 5, 4], ["gluttony", "wrath", "pride", "lust"].slice(0, n))
 			await frames(2)
+			# THIS TURN and TOTAL share the bar in two halves since DICE LEFT left it (2027-01-01); THIS TURN alone was centered until then
 			var mid: Rect2 = h.lay.t_mid_sec
-			if absf(mid.get_center().x - h.lay.table.size.x / 2.0) > 0.01:
+			if absf(mid.end.x - h.lay.table.size.x / 2.0) > 0.01:
 				off.append([d, n])
 			var m: Rect2 = h.help_btn.get_global_rect()
 			var big := Rect2(h.global_position + h.lay.bottom.position * h.pt_k, h.lay.bottom.size * h.pt_k)
-			if absf(big.position.x - m.end.x - h.MENU_GAP * h.pt_k) > 0.5 or absf(big.get_center().y - m.get_center().y) > 0.5 or not h.get_global_rect().encloses(m):
+			var row: Rect2 = Rect2(h.global_position + h.lay.tokens.position * h.pt_k, h.lay.tokens.size * h.pt_k)
+			if absf(big.position.x - row.position.x) > 0.5 or absf(big.size.x - row.size.x) > 0.5 or not m.grow(1.0).encloses(h.round_plaque.get_global_rect()) or not h.get_global_rect().encloses(m):
 				moved.append("%s, %d players: the Menu %s, the big button %s" % [d, n, str(m), str(big)])
-	check("THIS TURN is centered on the table at every size (off: %s)" % str(off), off.is_empty())
-	check("the Menu is left of the big button, level with it, on every device (%s)" % str(moved), moved.is_empty())
+	check("THIS TURN ends at the table's middle at every size (off: %s)" % str(off), off.is_empty())
+	check("the big button has its row's full width and the Menu is the round's sign, on every device (%s)" % str(moved), moved.is_empty())
 	TableScreen.fake_device = ""
 
 
@@ -256,7 +258,7 @@ func _words_rect(c: Label) -> Rect2:
 	return c.get_global_transform() * r if r.has_area() else r
 
 
-## The words the Menu lies on, where it is on show: on its page, or lit over a reading card (_menu_over).
+## The words the Menu's lines lie on, where it is on show: on its page, or lit over a reading card (_menu_over).
 func _under_menu() -> Array:
 	var m = h.help_btn   # untyped: a page without one leaves the last page's, freed
 	if not is_instance_valid(m) or not m.is_visible_in_tree() or (h.cards_up() and m.z_index == 0):
@@ -266,13 +268,13 @@ func _under_menu() -> Array:
 			return []
 	var out := []
 	for c in h.find_children("*", "Label", true, false):
-		if c.is_visible_in_tree() and not m.is_ancestor_of(c) and _words_rect(c).grow(-0.5).intersects(m.get_global_rect()):
+		if c.is_visible_in_tree() and not m.is_ancestor_of(c) and _words_rect(c).grow(-0.5).intersects((m.get_child(0) if m.has_meta("sign") else m).get_global_rect()):
 			out.append("under the Menu: ‘%s’" % c.text.left(24))
 	return out
 
 
-## The folded Duo, whose Menu is at the foot of the match (Ben's card "Beside Roll (Recommended)", 2026-12-29): a Sin's rules
-## title centered and nothing of the card under the Menu, for all seven Sins and the longest names; the round's plate
+## The folded Duo, whose Menu is the round's sign (Ben's card "C but make sure it's visible", 2027-01-01), covered by a Sin's
+## card: a Sin's rules title centered and whole, for all seven Sins and the longest names; the round's plate
 ## centered, and the red bar "gets its full width, also under the folded Duo's camera" (the same card's text).
 func test_folded_menu_left() -> void:
 	var was_names: Array = fit_names
@@ -287,28 +289,26 @@ func test_folded_menu_left() -> void:
 				h._on_sin(i)
 				await frames(3)
 				var t: Rect2 = _words_rect(h.sin_title)
-				var m: Rect2 = h.help_btn.get_global_rect()
 				var box: Rect2 = h.sin_title.get_global_rect()
 				var off_mid: float = absf(box.get_center().x - h.get_global_rect().get_center().x) / h.pt_k
-				var close: Rect2 = h.close_btn.get_global_rect()
-				if not h.get_global_rect().encloses(t) or off_mid > 0.5 or close.intersects(m) or not _under_menu().is_empty() or h.sin_sheet_fit.scrolls:
-					bad.append("%s: title %s, %.1f off center, Close %s, the Menu %s%s" % [h.sin_title.text, str(t), off_mid, str(close), str(m), ", scrolls" if h.sin_sheet_fit.scrolls else ""])
+				if not h.get_global_rect().encloses(t) or off_mid > 0.5 or not _under_menu().is_empty() or h._menu_hole() != null or h.sin_sheet_fit.scrolls:
+					bad.append("%s: title %s, %.1f off center%s" % [h.sin_title.text, str(t), off_mid, ", scrolls" if h.sin_sheet_fit.scrolls else ""])
 				h._on_close()
-	check("a Sin's rules: the title centered and whole, Close and the words clear of the Menu, nothing scrolls (%s)" % str(bad), bad.is_empty())
+	check("a Sin's rules: the title centered and whole, the Menu under it takes no tap, nothing scrolls (%s)" % str(bad), bad.is_empty())
 	fit_names = was_names
 	await table_at("duo_folded", 0, [6, 5, 4])
 	var mid: float = h.get_global_rect().get_center().x
 	var pr: Rect2 = h.round_plaque.get_global_rect()
-	check("the round's plate is centered (%.2f off) and clear of the Menu" % ((pr.get_center().x - mid) / h.pt_k),
-		h.round_plaque.is_visible_in_tree() and absf(pr.get_center().x - mid) < 0.5 and not pr.intersects(h.help_btn.get_global_rect()))
+	check("the round's plate is centered (%.2f off), the Menu's button on it" % ((pr.get_center().x - mid) / h.pt_k),
+		h.round_plaque.is_visible_in_tree() and absf(pr.get_center().x - mid) < 0.5 and h.help_btn.get_global_rect().grow(1.0).encloses(pr))
 	var fr: Rect2 = h.final_box.get_global_rect()
-	check("the red bar is centered (%.2f off), the page's full width (%.1f of %.1f), clear of the Menu" % [(fr.get_center().x - mid) / h.pt_k, fr.size.x / h.pt_k, h.lay.w - 32.0],
-		absf(fr.get_center().x - mid) < 0.5 and absf(fr.size.x - (h.lay.w - 32.0) * h.pt_k) < 1.0 and not fr.intersects(h.help_btn.get_global_rect()))
+	check("the red bar is centered (%.2f off), the page's full width (%.1f of %.1f)" % [(fr.get_center().x - mid) / h.pt_k, fr.size.x / h.pt_k, h.lay.w - 32.0],
+		absf(fr.get_center().x - mid) < 0.5 and absf(fr.size.x - (h.lay.w - 32.0) * h.pt_k) < 1.0)
 	TableScreen.fake_device = ""
 
 
 ## #102 (Ben, 2026-12-24: "Round 1 to 1000 implies there are 1000 rounds rather than a point limit."; his card "ROUND 4 ·
-## GOAL 1000 (Recommended)"): the words whole in the badge at a two-digit round, clear of the Menu, on every test screen.
+## GOAL 1000 (Recommended)"): the words whole in the badge at a two-digit round, clear of the menu's lines, on every test screen.
 func test_round_badge_fits() -> void:
 	var bad := []
 	for dev in TableScreen.DEVICES:
@@ -316,9 +316,9 @@ func test_round_badge_fits() -> void:
 		h.s.round_number = 12
 		h._refresh()
 		await frames(2)
-		var room: float = h.round_plaque.size.x - 2.0 * h.PLAQUE_PAD * h.pt_k
+		var room: float = h.round_plaque.size.x - (2.0 * h.PLAQUE_PAD + h.SIGN_LINES) * h.pt_k
 		var need: float = _words_rect(h.header).size.x
-		if h.header.text != "ROUND 12 · GOAL 1000" or need > room + 1.0 or h.round_plaque.get_global_rect().intersects(h.help_btn.get_global_rect()):
+		if h.header.text != "ROUND 12 · GOAL 1000" or need > room + 1.0:
 			bad.append("%s: %s, words %.0f in %.0f" % [dev, h.header.text, need / h.pt_k, room / h.pt_k])
-	check("#102: ROUND 12 · GOAL 1000 whole in its badge, clear of the Menu, on %d screens (%s)" % [TableScreen.DEVICES.size(), str(bad)], bad.is_empty())
+	check("#102: ROUND 12 · GOAL 1000 whole in its badge, clear of the menu's lines, on %d screens (%s)" % [TableScreen.DEVICES.size(), str(bad)], bad.is_empty())
 	TableScreen.fake_device = ""

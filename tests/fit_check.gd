@@ -44,7 +44,8 @@ const STRETCH_TOL := 0.01
 ## #140: 25. The final round's roses and chains (pieces.gd _Roses, _Chains), measured in stretch_problems.
 ## #144: 26. The old leader's falling roses (ui/table/overtake.gd _Falling): tests/overtake_test.gd test_words holds that they
 ## start in their picture's own shape; as they wilt they flatten by 5% on purpose, as in the approved clip.
-const PAINTERS := 26
+## 2027-01-01: 27. The leader's silver frame (pieces.gd _LeaderArch), measured in stretch_problems.
+const PAINTERS := 27
 ## A picture drawn over this many times its own pixels goes on the soft list (plan "#56" step 2b).
 const SOFT_AT := 1.25
 ## The device's own pixels a point: 3 on the iPhones and the Duo (Ben's reading, docs/RECEIPTS.md "#51"), these at 2.
@@ -84,10 +85,10 @@ func _initialize() -> void:
 			var t1 := Time.get_ticks_msec()
 			await walk(d)
 			print("fit_check: %s: the Sin pick's portrait is at least %.0f points wide" % [d, pick_w.get(d, 0.0)])
-			print("fit_check: %s: %d plates, %d ribbons, %d band cards measured" % [d, parts_seen.plates, parts_seen.ribbons, parts_seen.bands])
+			print("fit_check: %s: %d plates, %d band cards measured" % [d, parts_seen.plates, parts_seen.bands])
 			if parts_seen.values().has(0):
-				check("fit check: %s shows plates, ribbons and band cards to measure %s" % [d, str(parts_seen)], false)
-			parts_seen = {"plates": 0, "ribbons": 0, "bands": 0}
+				check("fit check: %s shows plates and band cards to measure %s" % [d, str(parts_seen)], false)
+			parts_seen = {"plates": 0, "bands": 0}
 			print("fit_check: %s done, %d screens, %d with problems, %.0f s" % [d, screens[d], report[d].size(), (Time.get_ticks_msec() - t1) / 1000.0])
 		_write(static_probs, (Time.get_ticks_msec() - t0) / 1000.0)
 		_write_soft()
@@ -298,10 +299,10 @@ func _type_problems_shown() -> Array:
 			var txt := ""
 			if c is Label or c is Button:
 				txt = c.text
-			if txt.strip_edges() == "":
+			if txt.strip_edges() == "" or c.has_meta("drawn"):
 				continue
 			sizes[snappedf(c.get_theme_font_size("font_size") / h.pt_k, 1.0)] = true   # as type_problems counts them
-	if sizes.size() > 5:
+	if sizes.size() > 6:   # as type_problems (tests/table_base.gd)
 		out.append("%d font sizes %s%s" % [sizes.size(), str(sizes.keys()), "" if fills.is_empty() else " (the page and the layer over it together)"])
 	return out
 
@@ -380,8 +381,8 @@ func _menu_and_pick() -> Array:
 
 
 ## #83: three faults the folded Duo sideways showed and nothing listed (docs/RECEIPTS.md "#81"): a seat's plate that shows
-## less than its whole tag, a ribbon wider than its seat's column, and a band card's tiles wider than the band.
-var parts_seen := {"plates": 0, "ribbons": 0, "bands": 0}
+## less than its whole tag, and a band card's tiles wider than the band.
+var parts_seen := {"plates": 0, "bands": 0}
 
 
 func _seats_and_band() -> Array:
@@ -398,12 +399,6 @@ func _seats_and_band() -> Array:
 				var words: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
 				if not [h.seat_tag(i), h.seat_name(i).to_upper()].has(l.text) or words > l.size.x + 1.0:
 					out.append("seat %d's plate cuts its name: ‘%s’ for ‘%s’, %.1f px of words in %.1f" % [i + 1, l.text, h.seat_tag(i), words, l.size.x])
-	for rb in h.view_root.find_children("*", "PanelContainer", true, false):
-		if rb.has_meta("ribbon") and rb.has_meta("label") and not rb.has_meta("strip") and rb.is_visible_in_tree():   # the ribbon itself (its strip carries the words too)
-			parts_seen.ribbons += 1
-			var col_w: float = h.lay.cols[0].column.size.x   # one width for every seat
-			if rb.size.x > col_w * h.pt_k + 1.0:
-				out.append("the ribbon ‘%s’ is %.1f points wide in a %.1f column" % [rb.get_meta("ribbon"), rb.size.x / h.pt_k, col_w])
 	for card in h.view_root.find_children("*", "VBoxContainer", true, false):
 		if not card.has_meta("band_card") or not card.is_visible_in_tree():
 			continue
@@ -481,6 +476,8 @@ func stretch_problems() -> Array:
 			_measure(out, c, c.PIC, c.drawn().size, c.get_global_transform().get_scale(), true)
 		elif c is Pieces._Chains:
 			_measure(out, c, c.PIC, c.size, c.get_global_transform().get_scale(), true)
+		elif c is Pieces._LeaderArch:
+			_measure(out, c, c.PIC, c.drawn().size, c.get_global_transform().get_scale(), true)
 		elif c is Pieces._Face:
 			_measure(out, c, h.PLAYER_DICE[0], Vector2.ONE, c.get_global_transform().get_scale(), false)
 		if c is Kit.Shine and c.tex != null:
@@ -519,6 +516,8 @@ func soft_look(at: String) -> void:
 		elif c is Pieces._Arch:
 			if not c.outline_only:
 				_soft(c, _arch_tex(c), c.size, u, at)
+		elif c is Pieces._LeaderArch:
+			_soft(c, c.PIC, c.drawn().size, u, at)
 		elif c is Pieces._Held:
 			_soft(c, c.tex, c.size, u, at)
 		elif c is Pieces._Roses:
@@ -929,29 +928,25 @@ func _plant_proof() -> void:
 	await look("tokens planted")
 	check("plant: a token whose words reach its edges is listed", str(report[dev].get("tokens planted", [])).contains("over its rim"))
 	check("plant: the buttons' words as they are are not listed", not str(report[dev].get("tokens before", [])).contains("clear wood"))
-	h.help_btn.text = "Menu Menu Menu"
+	h.btn.roll.text = "Roll Roll Roll Roll Roll Roll Roll"
 	await look("button planted")
 	check("plant: a button filled by its words, rim to rim, is listed", str(report[dev].get("button planted", [])).contains("clear wood"))
-	# #83: a cut name, a wide ribbon, wide tiles: each clean as it is, then listed
+	# #83: a cut name, wide tiles: each clean as it is, then listed
 	await table_at(dev, 2, [6, 6, 5])
 	tap("roll")
 	tap("strike")
 	tap("target1")
 	await look("seats before")
 	var was := str(report[dev].get("seats before", []))
-	check("plant: the plates, the ribbon and the band card as they are are measured and not listed %s" % str(parts_seen),
-		not parts_seen.values().has(0) and not was.contains("cuts its name") and not was.contains("ribbon ‘") and not was.contains("tiles are"))
+	check("plant: the plates and the band card as they are are measured and not listed %s" % str(parts_seen),
+		not parts_seen.values().has(0) and not was.contains("cuts its name") and not was.contains("tiles are"))
 	for l in h.panels[0].plate.find_children("*", "Label", true, false):
 		if l != h.panels[0].plate.get_meta("points"):
 			l.text = "P"
-	for rb in h.view_root.find_children("*", "PanelContainer", true, false):
-		if rb.has_meta("ribbon") and rb.has_meta("label"):
-			rb.custom_minimum_size.x = h.pt(h.lay.cols[2].column.size.x + 3.0)
 	for card in h.view_root.find_children("*", "VBoxContainer", true, false):
 		if card.has_meta("band_card"):
 			card.get_child(card.get_child_count() - 1).get_child(0).custom_minimum_size.x = h.pt(h._band_rect().size.x)
 	await look("seats planted")
 	var now := str(report[dev].get("seats planted", []))
 	check("plant: a plate that shows P for P1 is listed", now.contains("cuts its name"))
-	check("plant: a ribbon 3 points wider than its column is listed", now.contains("ribbon ‘"))
 	check("plant: tiles wider than their band are listed", now.contains("tiles are"))

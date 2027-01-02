@@ -85,13 +85,13 @@ const WINDOW_RATIO := 0.78   # width / height of the Sin window art (assets/art/
 const HOWTO := [
 	# 0.38.0c (audit row 10): the goal first, the Purgatory rule without its fractions (the card's dice show one), POT
 	# explained (audit row 4), and the last card a sentence ("Then pass the phone." was a fragment)
-	"Roll dice for points. When a player has 1000, finish the round. The highest score of 1000 or more wins. A tie is a draw.",
+	"Roll dice for points. When a player reaches 1000, finish the round. Then the highest score wins. A tie is a draw.",
 	"Roll all your dice once a turn. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060. 1,\u00a02,\u00a0and\u00a03 score nothing.",
-	"You’re sent to Purgatory when 70% or more of your dice show 1,\u00a02,\u00a0or\u00a03. You score nothing and your turn ends. Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out.",
-	"After you roll, you can buy one die a turn for 50 points, unless\u00a0you\u00a0Feast. From round\u00a03, the Master gifts last place a\u00a0die every other\u00a0round.",
-	"Each Sin has two abilities. Tap a Sin’s window to read them. Both open in round 2.",
-	"Use one ability a turn, before or after you roll.",
-	"Starts when a player reaches 700.\nAttacks are free.\nGetting sent to Purgatory costs\u00a0a\u00a0die\u00a0or\u00a050\u00a0points.\nEveryone gets at least 2 turns, even\u00a0after\u00a0a\u00a0player\u00a0has\u00a01000.",
+	"Too many low dice (1,\u00a02,\u00a0or\u00a03) send you to Purgatory: 2\u00a0of\u00a02, 3\u00a0of\u00a03, 3\u00a0of\u00a04, 4\u00a0of\u00a05, or\u00a05\u00a0of\u00a06. You score nothing and your turn ends. Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out.",
+	"After you roll, you can buy one die a turn for 50 points, unless\u00a0you\u00a0Feast. In rounds 3,\u00a05,\u00a07, and so on, the player in last place gets a free\u00a0die.",
+	"Each Sin has two abilities. Tap a Sin’s window to read them. Both awaken in round 2.",
+	"You can use one ability each turn. Its button lights up when you can use it.",
+	"Starts when a player reaches 700.\nAttacks are free.\nGetting sent to Purgatory costs\u00a0a\u00a0die\u00a0or\u00a050\u00a0points.\nEveryone gets at least 2 turns in Danse\u00a0Macabre, even\u00a0if\u00a0someone\u00a0has\u00a01000.",
 	"Talk and make deals. Promises are not\u00a0binding.",
 	"End your turn, then pass the phone to the next player.",
 ]
@@ -520,6 +520,8 @@ var pick_btn: Button
 var pick_card: Control       # the Sin picker, over everything
 var pick_title: Label
 var pick_back_btn: Button
+var final_row: HBoxContainer   # the red bar's words in a row
+var final_pad: Control       # ... the room its words leave for the menu's lines where they need it (_final_banner)
 var final_box: Control       # FINAL ROUND · BEAT 1040, under the top bar
 var final_label: Label      # its first words, FINAL ROUND, small in gold leaf
 var final_beat: Label       # ... and its last, BEAT 1040 or YOU LEAD, large (#116)
@@ -608,8 +610,7 @@ var master_falls := 0           # Stage 10b4, quick win 7: falls the Master has 
 var seen_watch := -1            # Stage 8b: the turn whose escape roll the Master has risen to watch
 var seen_escape := -1           # Stage 8b: the turn whose escape roll's end (laugh, or start and release) has played
 var master_rise: Control        # Stage 8b: the Master on the felt (_MasterRise), or null
-var pot_chip: Control           # the top bar's pot
-var pot_label: Label
+var pot_label: Label            # the spare dice, on Buy a die's second line ("50 · 5 left")
 var tray: Control               # the active player's dice
 var banner: Label               # PURGATORY in the active panel
 var pick_sel := ""              # the Sin tapped on the pick screen, not yet taken
@@ -809,7 +810,7 @@ const RIM_TEX_PX := 36.0
 const TABLE_MAX := 360.0     # the table is at most this tall; spare height sits between it and the controls
 const CONTROLS_MAX := 430.0  # the controls column is at most this wide (portrait), centred
 const ROOMY_MIN := 229.5     # a table this tall or taller uses the roomy layout (name line, score row, line, band, dice)
-const SCORE_ROOMY := 56.0    # the score on a roomy table (Stage 4, layout B; Ben, 2026-12-05); the turn screen's fifth size
+const SCORE_ROOMY := 40.0    # the score on a roomy table: 56 until the words around it grew (Ben's card "Yes, fix the crown (Recommended)", 2027-01-01)
 const SCORE_TIGHT := 40.0    # the score on a tight table (beside its line in a 120-wide box)
 ## #116 (Ben's card "Build it (Recommended)", 2026-12-25, after the trial pictures): on a roomy table the dice are sized for
 ## how many the turn is rolled with (_room_die), at most this share of the table's width (72 on the iPhone),
@@ -826,15 +827,25 @@ const RIVAL_GAP := 3.0       # between two rival dice
 ## Stage 12g (Ben's card after 12e, "Rival trays, raise limit (Rec.)"): a rival's plate and dice sit in one framed panel,
 ## SEAT_PANEL tall, from SEAT_PANEL_TOP under the window: the plate SEAT_PAD in, PANEL_GAP, the tray, SEAT_PAD and 1 to the
 ## panel's foot; the strip is STRIP_GAP under it. The panels cost the table SEAT_MORE (6) of height. The active seat's
-## panel is the plate alone (its dice are on the felt), with the "Your turn" ribbon under it.
+## panel is the plate alone (its dice are on the felt).
 const SEAT_PANEL_TOP := 2.0
 const SEAT_PAD := 4.0
 const PANEL_GAP := 2.0
-const SEAT_PANEL := SEAT_PAD + 22.0 + PANEL_GAP + RIVAL_D + SEAT_PAD + 1.0   # 57
+## The match page's larger words (Ben's card "Yes, fix the crown (Recommended)", 2027-01-01): a plate's name and score, a token's two lines, the round's
+## sign, and the message; HINT_PT_NARROW in a column too narrow for two lines at HINT_PT (the folded Duo held sideways).
+const PLATE_PT := 16
+const TOKEN_PT := 15
+const TOP_PT := 15
+const HINT_PT := 20
+const HINT_PT_NARROW := 17
+const HINT_PT_LEAST := 16     # words that need a third line step down to these two until they take two (_hint_size)
+const HINT_NARROW_W := 320.0
+const PLATE_H := 25.0         # a plate, as tall as its words need
+const SEAT_PANEL := SEAT_PAD + PLATE_H + PANEL_GAP + RIVAL_D + SEAT_PAD + 1.0   # 57
 const SEAT_PANEL_IN := 3.0    # the plate and the tray from the panel's sides (the thin rim is 2.5)
 const STRIP_GAP := 5.0
 const SEAT_UNDER := SEAT_PANEL_TOP + SEAT_PANEL + STRIP_GAP + 44.0   # 108: 102 until Stage 12g
-const SEAT_MORE := SEAT_UNDER - (4.0 + 22.0 + 4.0 + RIVAL_D + 4.0 + 44.0)   # 6: what the panels take from the table
+const SEAT_MORE := SEAT_UNDER - (4.0 + PLATE_H + 4.0 + RIVAL_D + 4.0 + 44.0)   # 6: what the panels take from the table
 ## The windows are sized as they were with the two rows held (the sums below run with SEAT_UNDER_WIN), so they do not
 ## grow at 2 and 3 players; the 27 the one row frees goes to the table (Ben's card: "the table takes the 27 pt").
 const SEAT_UNDER_WIN := 129.0
@@ -911,23 +922,21 @@ const CARD_H := 44.0              # a choice card's height (the band's row)
 ## room left over, so it does not push the total off center.
 const BAR_PAD := 12.0             # the bar from the felt's inner edge (left, top, right)
 const BAR_LABEL_TOP := 8.0        # the labels' row: from the bar's top, 16 tall
-const BAR_LABEL_H := 16.0
-const BAR_VALUE_H := 60.0         # the values' row under it (the number at 56 in it)
+const BAR_LABEL_H := 18.0
+const BAR_VALUE_H := 44.0         # the values' row under it (the number at 40 in it)
 const BAR_FOOT := 6.0             # under the values' row
 const BAR_H := BAR_LABEL_TOP + BAR_LABEL_H + BAR_VALUE_H + BAR_FOOT   # 90
-const BAR_TOTAL_W := 80.0         # the widest total and its › need 72 (measured at every DEVICES size, 2026-12-22); at 80 a side the iPhones' THIS TURN fits a four-digit score at 56
-const BAR_POT_W := BAR_TOTAL_W    # POT's section, as wide as TOTAL's: THIS TURN, the rest, is centered on the table (Ben's card "Center it (Recommended)", 2026-12-22)
-const DICE_LEFT := "DICE LEFT"   # the spare dice's label (#113, Ben's card "DICE LEFT (Recommended)"; it was POT, which reads as points to win)
-const BAR_LABEL_CLEAR := 8.0     # the bar's labels keep this much each side in their sections, at least (its wood rim is 4 of it)
-const BAR_LABEL_PT := 13.0        # the labels, Cinzel Bold in label ink
+const BAR_LABEL_PT := 15.0        # the labels, Cinzel Bold in label ink
 const BAR_SIDE_PT := 20.0         # POT's and TOTAL's values, Cinzel Bold
+const BAR_ARROW_AT := 12.0        # the › this far from the total's ink, to its middle
 const BAR_ARROW_GAP := 4.0        # the › at least this far from the total's ink and from the section's right edge
 const HINT_PAD := 16.0           # the hint's words this far in from its strip's sides (Ben, 2026-12-26, #118: "New text is really tight against the edges of the badges"; 10 before)
 const SIN_PAD := Vector2(16.0, 12.0)   # the Sin card's words from their panel's sides, and its top and foot (the same words of Ben's; 12, 10 before)
 ## 0.38.0c (audit row 18): the hint's strip is as tall as two lines of its words need with room above and below them
 ## (it was 44, and a two-line hint's letters ran to its rims: c36, c70, c72, c82). The same height for one line, so the
 ## page does not move when the hint takes a second line; the table gives the 8.
-const HINT_H := 52.0
+const HINT_NEED := 52.0       # the message bar in the sum of the least page, but on the match's own (turn_board.gd, _frames)
+const HINT_H := 62.0
 # #80, the game held sideways (docs/layout-v2.md): chosen from the room there is, never from a device's name; but one
 # (#106): the table in the middle with the players around it is for a phone (the unfolded Duo), and an iPad with as much
 # room keeps its own layout, because Ben asked for it on the Duo and for no other screen (device_word tells the two apart)
@@ -937,7 +946,7 @@ const SIDE_SHORT := 560.0        # a sideways safe area lower than this takes it
 const EDGE_TOP := 10.0          # #81: the least kept clear at the screen's top, points: with the layout's own 6, about the side margins' 16 (Ben, 2026-12-23: "We shouldn't have UI up against it")
 const EDGE_FOOT := 8.0          # ... and at its foot, with the layout's own 8
 const SIDE_MID := 32.0           # the room in the center between two equal halves (Ben's card "As pictured (Recommended)", 2026-12-23)
-const SIDE_HALF := 328.0         # a half's least width at 1:1 (more where the page is drawn smaller, its words held readable): four players' columns, each as wide as its "Your turn" ribbon (75.9), and their gaps
+const SIDE_HALF := 328.0         # a half's least width at 1:1 (more where the page is drawn smaller, its words held readable): four players' columns, each 75.9 wide, and their gaps
 const SIDE_CTL := 300.0          # the right column's least where equal halves do not fit (the folded Duo): the table keeps SIDE_HALF, the center the rest up to SIDE_MID
 const AROUND_MID := 430.0       # #106, the table in the middle: its width and its controls' (Ben's card "Looks right (Recommended)", 2026-12-24)
 const AROUND_GAP := 24.0        # ... from it to the players at its sides
@@ -945,7 +954,6 @@ const AROUND_SEAT := 150.0      # ... and a player's panel's least width
 const SIDE_PAGE_W := 860.0       # a two-half page's most width
 const SIDE_GAP := 24.0           # between its halves where equal ones do not fit; else SIDE_MID
 const SIDE_LEFT := 0.42          # the left half's share there; else a half
-const BAR_TOTAL_SHORT := 88.0    # TOTAL's section on a short sideways screen: drawn under 1:1, its letters round up in width
 ## The most rounded rectangles or painted pieces a 4-player turn screen may draw (docs/layout-v2.md, "Boxes"): 27 since
 ## Stage 11d2b; about 33 for the framed board (Ben, Stage 12g). tests/table_review_test.gd and table_stage9_11_test.gd hold to it.
 const BOX_LIMIT := 36
@@ -1012,8 +1020,9 @@ var resume_as_was := -1       # Stage 12j: the turn (turn_count) Continue opened
 var view_as_was := false      # ... the next redraw is that turn's page: no fade in (_transitions)
 
 
-const PLAQUE_H := 30.0     # Stage 12g: the round's plaque
+const PLAQUE_H := 36.0     # Stage 12g: the round's plaque (30 until it opened the menu)
 const PLAQUE_PAD := 12.0
+const SIGN_LINES := 34.0   # the sign's right end, which holds its three menu lines
 var round_plaque: Control   # Stage 12g: the plaque behind the round line (hidden with it in the final round)
 
 
@@ -1021,11 +1030,9 @@ var round_plaque: Control   # Stage 12g: the plaque behind the round line (hidde
 var active_seat := -1   # 0.38.0d (D27): the seat whose panel wears the turn rim now (its plate has no rim of its own)
 
 
-## Stage 12g: the active seat's ribbon, "Your turn" in Garamond 16 in its seat color on the kit's wood in a thin rim of
-## that color, one line, centered RIBBON_GAP under the seat's panel (Ben's card after 12e: 76 pt wide in the 84 pt column
-## at 4 players). Page points.
+## The one line RIBBON_GAP under the active seat's plate: the Sin's name while a computer or a rival plays. A person's
+## "Your turn" stood there until 2027-01-01 (Ben's card "Yes, fix the crown (Recommended)"). Page points.
 const RIBBON_H := 26.0
-const RIBBON_PAD := 8.0
 const RIBBON_GAP := 4.0
 
 
@@ -1046,7 +1053,7 @@ const CHOSEN_GLOW_ALPHA := 0.5
 const MORE_PAD := TAG_RIM_PT + TAG_ROOM_PT + 0.2   # points: the words to the tag's edge, each side (0.38.0e item 7: the rim and 4 pt clear)
 
 
-## 0.38.0e item 7 (Ben's card "4 pt room + plain tag (Recommended)"): the plain status tag (the "Your turn" piece: wood
+## 0.38.0e item 7 (Ben's card "4 pt room + plain tag (Recommended)"): the plain status tag (wood
 ## in a rim of its words' color, bone here), MORE_H tall so the words' ink keeps 4 pt from the rim; it stands in a
 ## place as tall as a die (the row keeps its height) and reaches (MORE_H - RIVAL_D) / 2 over and under it.
 const MORE_H := 27.0
@@ -1107,12 +1114,12 @@ const CPU_NOT := 0.4     # ... and the one it did not choose
 const PLATE_GAP := 8.0   # Stage 11d2: a plate's name and score, centered under the window, this far apart (points)
 ## A plate's spacing in points, [name to score, crown to name, words' inset from the rim]: the widest (a plain plate's
 ## inset is at most 5) and the tightest. The tightest leaves 2 pt between the leader's 2 pt rim and its words (0.38.0b).
-const PLATE_WIDE := [PLATE_GAP, 3.0, PLATE_RIM]
-const PLATE_TIGHT := [4.0, 2.0, 4.0]
+const PLATE_WIDE := [PLATE_GAP, PLATE_RIM]
+const PLATE_TIGHT := [4.0, 4.0]
 ## Only for a plate whose name is still cut at PLATE_TIGHT (#117, Ben's card "Close the gaps (Recommended)"): the folded
 ## Duo held sideways showed "P" for "P2" beside a leader's four-figure score. Every other plate keeps the gaps above.
 ## Guard: tests/plate_name_test.gd, every screen, scores to 1995.
-const PLATE_LAST := [3.0, 1.0, 3.5]
+const PLATE_LAST := [3.0, 3.5]
 
 
 ## The strip under a window (v2): one thing at a time, in this order. Spark of Rage on another's turn (a button);
@@ -1163,6 +1170,7 @@ const BLANK_DIE := preload("res://assets/art/runtime/dice/player/blank.png")
 
 ## What gets a player out of Purgatory, the hint's second sentence (purg_line; _hint_two_lines breaks before it).
 const PURG_SHORT := "You’re in Purgatory. Roll a 1,\u00a02,\u00a0or\u00a03 to get out."   # after Glance's or Hubris's sentence, so the hint keeps to two lines (Ben's card "Use both (Recommended)", 2026-12-26, #118)
+const PURG_FELL := "You’re in Purgatory. Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out."   # the fall, in the message bar
 const PURG_NEXT := " Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out."   # "1, 2 or 3" kept on one line (D4)
 const PASSIVE_OFF := "Off in Purgatory"   # an always-on token's words while its player is in Purgatory (on two lines: one is wider than a token)
 ## 0.38.0c (audit row 15; this replaces Ben's card after 11h, "'Purgatory' (Rec.)"): an off token in Purgatory keeps its
@@ -1252,17 +1260,16 @@ const PASS_ROW := 26.0   # a "since your last turn" row on the pass page, points
 const PASS_NEWS_W := 320.0   # the since-your-last-turn panel's widest, points
 
 
-const WIN_HEAD_PT := 22.0   # THE MATCH's label row on the win screen, points
+const WIN_HEAD_PT := 36.0   # THE MATCH's label row on the win screen, points: its headings take two rows
 var win_seen := ""          # the match end (winner and turn) whose window has lit up already
 var win_burst: Array = []   # the ember burst's effects on the win page (tests read them)
 const DRAW_ROW_GAP_PT := 8.0   # a three-way Draw: the gap over the row of windows under the Master (twice it between them), points
 const WIN_ROW_PT := 32.0    # a player's row there
 const WIN_EDGE_PT := 2.0    # the winner's window's lit edge
 ## 0.38.0c (audit row 20, "scores sit straight after each name, so they don't line up in a column"): the score is a column
-## of its own, SCORE, right-aligned as the others, and a key line under the table says what the others count
-const WIN_COLS := ["SCORE", "BEST", "TOOK", "PURGATORY"]
+## of its own, SCORE, right-aligned as the others
+const WIN_COLS := ["SCORE", "BEST\nROLL", "POINTS\nTAKEN", "TIMES IN\nPURGATORY"]   # they say it themselves (Ben's card "Approve the list (Recommended)", 2027-01-01)
 const WIN_NAME_GAP := 2.0   # from a name to the numbers, points (6 until PURGATORY's column, 2026-12-29: long names keep the room they had)
-const WIN_KEY := "The table shows each player’s best roll, points taken, and times sent to Purgatory."
 
 ## #117 (Ben's card "Build it (Recommended)", 2026-12-25): where the win page's sums leave the winner's window shorter than
 ## this (points: the folded Duo, the unfolded Duo sideways), it takes the height the page leaves empty (_win_grow), up to
@@ -1344,7 +1351,7 @@ var pick_arrows: Array = []
 
 var sin_words := ""   # the Sin card's words as shown, joined (the tests read it)
 var seat_fit := {}         # Stage 12j: the seat card's numbers, points: {"need", "room", "scrolls"}
-var menu_free := Rect2()   # the match's Menu that the card being filled leaves free, in the card's points (cards.gd, _cards); empty: none
+var over_match := false   # the Sin card being filled lies over the match, whose sign it covers (cards.gd, _cards)
 var sin_sheet_fit := {}   # Stage 12j: the last Sin sheet's numbers, points: {"need", "room", "scrolls", "art_w", "art_h", "k" (pixels to a point)}
 
 

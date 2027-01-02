@@ -1,11 +1,13 @@
-## The match page's spacing is locked to build 0.44.0's (Ben, 2026-12-31: "The spacing from the last TestFlight build
+## The match page's spacing is locked to the larger-text look (Ben's card "Yes, fix the crown (Recommended)", 2027-01-01). It
+## replaces the lock on build 0.44.0 and keeps its rule (Ben, 2026-12-31: "The spacing from the last TestFlight build
 ## should've been locked..."; his card "0.44.0, locked (Recommended)": "Nothing on the match page moves from where it is in
 ## 0.44.0, on any screen. A test fails if anything shifts."). Where every piece stands on every screen is in
-## tests/spacing_0_44_0.json, made from that build. A piece that moves by more than SLACK points fails.
+## tests/spacing_larger_text.json, the leader's silver outline with it and the sign that opens the
+## menu (his card "Build and commit (Recommended)", the same day: the lock was written again for both). A piece that moves by more than SLACK points fails.
 ## Only Ben unlocks it. After his yes: godot --headless --path . --script res://tests/spacing_lock_test.gd -- write=<file>
 extends "res://tests/table_base.gd"
 
-const LOCK := "res://tests/spacing_0_44_0.json"
+const LOCK := "res://tests/spacing_larger_text.json"
 const SLACK := 0.15
 var now := {}
 
@@ -73,7 +75,7 @@ func test_locked() -> void:
 		for k in now[look]:
 			if not a.has(k):
 				off.append(k + " is new")
-		check("%s: all %d pieces where 0.44.0 has them (%s)" % [look, a.size(), "; ".join(off.slice(0, 6))], a.size() >= 15 and off.is_empty())
+		check("%s: all %d pieces in their locked places (%s)" % [look, a.size(), "; ".join(off.slice(0, 6))], a.size() >= 15 and off.is_empty())
 
 
 ## The roll as it is played, animated, into Purgatory: the "In Purgatory" label is built again as the dice land. It keeps its
@@ -111,6 +113,9 @@ func _note(dev: String, look: String) -> void:
 	for i in h.panels.size():
 		for k in ["window", "strip"]:
 			pieces["%s %d" % [k, i]] = h.panels[i].get(k)
+		for c in h.panels[i].window.get_children():
+			if c.get_meta("leader_mark", "") == "outline" and not c.is_queued_for_deletion():
+				pieces["leader outline"] = c
 	var tray_n := 0
 	if h.tray != null and is_instance_valid(h.tray):
 		for c in h.tray.get_children():

@@ -463,7 +463,7 @@ func test_whisper_rest() -> void:
 	play(s, 3)
 	Rules.roll(s)
 	check("and on the turn after it is open again", s.phase == Rules.SWAP and Rules.block(s, "whisper", {"mine": 0, "target": 1, "theirs": 0}) == "")
-	check("the card says so", Sins.card("whisper").text.contains("Not two turns in a row"))
+	check("the card says so", Sins.card("whisper").text.contains("You can’t use it two turns in a row"))
 
 
 func test_win_only_on_your_own_fate_phase() -> void:
@@ -804,7 +804,7 @@ func test_whisper() -> void:
 	check("after scoring it is too late", Rules.block(s, "whisper") == "Before scoring.")
 	# Ben, 2026-11-26: a swap is refused if it is what takes the player to 1000 or more
 	var cross: String = Rules.whisper_cross_text(Config.DEFAULTS)
-	check("the reason names the goal", cross.contains("1000") and Sins.card("whisper").text.contains("Can’t take you to %d." % int(Config.DEFAULTS.win)))
+	check("the reason names the goal", cross.contains("1000") and Sins.card("whisper").text.contains("It can’t bring you to %d." % int(Config.DEFAULTS.win)))
 	# seat 0 shows 6,5,1; Lust on 900 rolls 4,1,1: 940 as it is, 1000 with the 6, 990 with the 5
 	s = sg(["", "lust", "", ""], [6, 5, 1,  4, 1, 1])
 	play(s)
@@ -1061,7 +1061,7 @@ func test_hubris() -> void:
 	check("Hubris is declared before the roll; it must beat the 50 the player before scored", r.get("ok", false) and r.beat == 50)
 	r = Rules.roll(s)
 	check("60 beats 50: the roll scores 80 more, 140", r.hubris == "won" and s.seats[0].points == 140 and s.seats[0].last_score == 140)
-	check("the Hubris card says the number the rules use", Sins.card("hubris").text.contains("to score %d more" % int(s.cfg.hubris_win_add)) and int(s.cfg.hubris_win_pct) == 100)
+	check("the Hubris card says the number the rules use", Sins.card("hubris").text.contains("you score %d more" % int(s.cfg.hubris_win_add)) and int(s.cfg.hubris_win_pct) == 100)
 	check("after the roll it is too late", Rules.block(s, "hubris") != "")
 	s = sg(["pride", "", "", ""], [5, 1, 1])
 	s.seats[3].last_score = 50
@@ -1151,7 +1151,7 @@ func test_feast() -> void:
 	check("the die must show 4, 5 or 6", Rules.use(s, "feast", {"index": 2}).is_empty())
 	var r: Dictionary = Rules.use(s, "feast", {"index": 0})
 	check("Feast: the 6 leaves the game for 70 (Stage 11d1: not to the supply; 70 since Stage 11d1c)", r.get("ok", false) and r.gain == 70 and s.seats[0].points == 170 and s.seats[0].dice == 2 and s.supply == 6 and s.gone == 1 and s.seats[0].last_roll == [4, 1])
-	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("Gain %d points." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("Not two turns in a row"))
+	check("the Feast card says the number the rules use, and the rest", Sins.card("feast").text.contains("Gain %d points." % int(s.cfg.feast_gain)) and Sins.card("feast").text.contains("or Feast again next turn"))
 	check("still 18 dice in all", Rules.total_dice(s) == 18)
 	check("once a turn", Rules.block(s, "feast") == "Already used this turn.")
 	check("and no die bought that turn (Stage 11d1c)", not Rules.buy(s, 1) and s.seats[0].dice == 2)
@@ -1394,12 +1394,12 @@ func test_no_target_dead_end() -> void:
 ## The cards' words (Stage 11d1: Stage 11c's rewrite, the free line on the four attacks).
 func test_cards() -> void:
 	var text: String = Sins.card("tribute").text
-	check("Tribute’s card (%s)" % text, text.contains("gain a sixth as much.|Rounded down to the nearest 10.") and int(Config.DEFAULTS.tribute_part) == 6
+	check("Tribute’s card (%s)" % text, text.contains("you gain a sixth of that.|It’s rounded down to the nearest 10,") and int(Config.DEFAULTS.tribute_part) == 6
 		and Rules.part_word(6) == "a sixth")
 	for key in Rules.FREE_KEYS:
-		check("%s’s card says when it is free" % key, Sins.card(key).text.ends_with(Sins.FREE_LINE) and (not Sins.TWO.has(key) or Sins.TWO[key].ends_with(Sins.FREE_LINE)))
-	check("the other cards do not", not Sins.card("deal").text.contains("Free once") and not Sins.card("charm").text.contains("Free once"))
-	check("the free line’s 150 is the rules’ (cfg.free_gap), its 700 where Danse Macabre starts", Sins.FREE_LINE.contains(str(int(Config.DEFAULTS.free_gap))) and Sins.FREE_LINE.contains(" %d," % int(Config.DEFAULTS.danse_at)))
+		check("%s’s card says when it is free" % key, Sins.card(key).text.ends_with(Sins.FREE_LINE) and (not Sins.TWO.has(key) or Sins.TWO[key].ends_with(Sins.TWO_FREE_LINE)))
+	check("the other cards do not", not Sins.card("deal").text.contains("Free in") and not Sins.card("charm").text.contains("Free in"))
+	check("the free line’s 150 is the rules’ (cfg.free_gap), its 700 where Danse Macabre starts", Sins.FREE_LINE.contains(str(int(Config.DEFAULTS.free_gap))) and Sins.TWO_FREE_LINE.contains(str(int(Config.DEFAULTS.free_gap))) and Sins.TWO_FREE_LINE.contains(" %d," % int(Config.DEFAULTS.danse_at)))
 	check("no card names The Vig, Entangling Allure or 350 points", not str(Sins.INFO).contains("Vig") and not str(Sins.INFO).contains("Allure") and not str(Sins.INFO).contains("350"))
 
 

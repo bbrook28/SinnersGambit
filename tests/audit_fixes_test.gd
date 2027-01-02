@@ -1,7 +1,7 @@
 ## #113 (Ben's cards, 2026-12-25, after the screen audit): six fixes. The player hit by Strike or Cut a Deal gets their two
 ## choices and no Cancel ("Remove it (Recommended)"); Aura's and Spark's rows say what the ability does where the card has
 ## no room for its sentence; the practice's words and rings match the table; a failed Hubris leaves its dice gray; How to
-## play's gold button is Next until the last card; the spare dice are labeled DICE LEFT ("DICE LEFT (Recommended)").
+## play's gold button is Next until the last card; the spare dice are counted on Buy a die (2027-01-01).
 ## godot --headless --path . --script res://tests/audit_fixes_test.gd [-- only=test_name]
 extends "res://tests/table_base.gd"
 
@@ -162,10 +162,10 @@ func test_practice_words() -> void:
 	check("the practice reaches YOUR POINTS", await _to_step("s04"))
 	var pr = h.practice
 	check("s04 says where the score is (%s)" % pr.steps[pr.at].body.call(),
-		pr.steps[pr.at].body.call() == "TOTAL is your score. Tap it to see how the turn added up.")
+		pr.steps[pr.at].body.call() == "TOTAL is your score.")
 	check("the practice reaches the bought die", await _to_step("s06"))
 	check("s06 uses the table’s words (%s)" % pr.steps[pr.at].body.call(),
-		pr.steps[pr.at].body.call() == "More dice can score more points. DICE LEFT: %d to buy." % h.s.supply)
+		pr.steps[pr.at].body.call() == "More dice can score more points. Everyone buys from the same spare dice, and %d are left." % h.s.supply)
 
 
 ## The scoring lesson's ring stands clear of every word in the score bar: each is whole inside it or whole outside.
@@ -254,12 +254,12 @@ func test_dice_left() -> void:
 		await table_at(dev, 0, [6, 5, 4])
 		tap("roll")
 		await frames(2)
-		var labs: Array = h.score_bar.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("bar_label"))
-		var first: Label = labs[0]
-		var fs: int = first.get_theme_font_size("font_size")
-		var w: float = first.get_theme_font("font").get_string_size(first.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / h.pt_k
-		check("%s: the spare dice are labeled DICE LEFT, 7 pt or more inside their column (%s, %.1f of %.1f pt)" % [dev, first.text, w, h.lay.t_pot.size.x],
-			first.text == "DICE LEFT" and w + 14.0 <= h.lay.t_pot.size.x and absf(h.lay.t_pot.size.x - h.lay.t_total.size.x) < 0.01)
+		var labs: Array = h.score_bar.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("bar_label")).map(func(l): return l.text)
+		var line: Label = h.pot_label
+		var w: float = line.get_theme_font("font").get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+		check("%s: the spare dice are counted on Buy a die, whole (‘%s’, %.0f of %.0f px), and the score bar is THIS TURN and TOTAL, a half each (%s)" % [dev, line.text, w, h.btn.buy.size.x, str(labs)],
+			h.btn.buy.is_ancestor_of(line) and line.text == "%d · %d left" % [int(h.s.cfg.die_cost), h.s.supply] and w + 2.0 * h.pt(8) <= h.btn.buy.size.x
+			and labs == ["THIS TURN", "TOTAL"] and absf(h.lay.t_mid_sec.size.x - h.lay.t_total.size.x) < 0.01)
 	check("How to play never says pot (Ben's card \"Without DICE LEFT (Recommended)\", 2026-12-26, took the label out of card 4)", not " ".join(h.HOWTO).to_lower().contains(" pot"))
 	await table_at("iphone", 0, [6, 5, 4], ["gluttony", "lust", "wrath", "pride"], func(): h.s.supply = 0)
 	tap("roll")

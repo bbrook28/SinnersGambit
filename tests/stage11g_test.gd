@@ -39,13 +39,13 @@ func test_seat_row() -> void:
 				var st: Rect2 = c.strip
 				var under: float = w.end.y + h.UNIT_GAP
 				var room: float = st.position.y - pn.end.y   # the page's even gap where a row stands there, else none is kept
-				if not (is_equal_approx(pl.size.y, 22.0) and is_equal_approx(di.size.y, 24.0) and is_equal_approx(st.size.y, 44.0)
+				if not (is_equal_approx(pl.size.y, h.PLATE_H) and is_equal_approx(di.size.y, 24.0) and is_equal_approx(st.size.y, 44.0)
 						and is_equal_approx(pn.size.y, h.UNIT_PANEL) and is_equal_approx(pn.position.y, under)
 						and di.position.y > pl.end.y
 						and pn.encloses(pl) and pn.encloses(di)
 						and (not h.page_el.row or (room > 5.0 and is_equal_approx(st.end.y, c.column.end.y)))):
 					rows_ok = false
-			check("11g %s %dp: the panel (plate 22, one dice row 24) under every window, a strip 44 tall clear under it" % [dev, n], rows_ok)
+			check("11g %s %dp: the panel (plate 25, one dice row 24) under every window, a strip 44 tall clear under it" % [dev, n], rows_ok)
 			check("11g %s %dp: the windows %.1f (%.1f since 12g)" % [dev, n, f.win, WIN_NOW[dev][n - 2]], absf(f.win - WIN_NOW[dev][n - 2]) < 0.06)
 			# Spark's button keeps its 44 pt (Wrath out of turn: P3 is Wrath at 3 and 4 players; at 2 there is none)
 			if n >= 3:

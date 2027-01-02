@@ -123,6 +123,7 @@ func _look_paint(crowns := true) -> void:
 			_window_look(i, panels[i].window)
 			if crowns and panels[i].plate.get_meta("leader") != (_leader(true) == i):
 				_plate_again(i)
+			_leader_set(i)
 		_look_leaders()
 	pt_on = false
 	_table_live_sync()

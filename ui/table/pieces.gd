@@ -46,14 +46,51 @@ class _PopDrawer extends Control:
 
 
 
-## A small crown, drawn: the fonts have none.
-class _Crown extends Control:
-	var color := Color.BLACK
+## The leader's silver frame on their window (Ben's cards, 2027-01-01: "Yes, everywhere (Recommended)" and "Build and commit"
+## on the plain frame; "Remove the fleur de lis, they look bad"): a thin painted band along the arch, square at the foot, no
+## ornaments (SpriteCook; PIC is the same left and right of its middle). Inside it, the color the window's own edge has now
+## (edge_of: the turn's, a target's), which the band covers. All of it grows and shrinks with the window.
+class _LeaderArch extends Control:
+	const PIC := preload("res://assets/art/look/leader_frame.png")
+	const PIC_WINDOW := Rect2(16, 16, 640, 820)   # where the window is in the picture: what is round it is the band's soft edge
+	const AT_W := 78.0              # the window's width the two sizes below are for
+	const EDGE_AT := 4.9            # the edge color's line: its middle from the window's edge, and its width
+	const EDGE_WIDE := 2.6
+	var edge_of: _Arch
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Where the picture is drawn in this control.
+	func drawn() -> Rect2:
+		var f := size / PIC_WINDOW.size
+		return Rect2(-PIC_WINDOW.position * f, PIC.get_size() * f)
 	func _draw() -> void:
-		var w := size.x
-		var h := size.y
-		draw_colored_polygon(PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.25), Vector2(w * 0.28, h * 0.6), Vector2(w * 0.5, 0),
-			Vector2(w * 0.72, h * 0.6), Vector2(w, h * 0.25), Vector2(w, h)]), color)
+		if edge_of != null and is_instance_valid(edge_of) and edge_of.width > 0.0 and edge_of.edge.a > 0.0:
+			var w := _Arch.new()
+			w.size = size
+			var p := w.arch(EDGE_AT * size.x / AT_W)
+			w.free()
+			p.append(p[0])
+			p.append(p[1])
+			draw_polyline(p, edge_of.edge, EDGE_WIDE * size.x / AT_W, true)
+		draw_texture_rect(PIC, drawn(), false)
+
+
+## The round sign's three lines, at its right end (left: at its left): a tap anywhere on the sign opens the menu (Ben's card: "C but make sure
+## it's visible", 2027-01-01). A thin rule parts them from the words.
+class _MenuLines extends Control:
+	const WIDE := 19.0
+	const THICK := 3.0
+	const STEP := 6.0
+	var k := 1.0
+	var left := false
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var c := size / 2.0
+		for i in 3:
+			draw_rect(Rect2(c.x - WIDE / 2.0 * k, c.y + ((i - 1) * STEP - THICK / 2.0) * k, WIDE * k, THICK * k), Kit.BONE)
+		draw_rect(Rect2(size.x - 1.0 * k if left else 0.0, c.y - 11.0 * k, 1.0 * k, 22.0 * k), Color(Kit.BONE, 0.45))
 
 
 ## A dashed outline, drawn (a bought die waiting for next turn).

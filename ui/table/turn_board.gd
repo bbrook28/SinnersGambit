@@ -308,21 +308,26 @@ func _frames(match_page := false) -> Dictionary:
 	# a small, nearly square iPad window keeps the upright layout
 	var need_side: float = 6.0 + 118.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0
 	var land: bool = pts.x > pts.y + 0.5 and pts.x / minf(zoom, (pts.y - T - B) / need_side) >= SIDE_LEAST
-	var need: float = need_side if land else (6.0 + 44.0 + 8.0 + 100.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0 + HINT_H + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
+	# the larger message bar (2027-01-01) counts on the match's page alone: the folded Duo draws that 1% smaller, which keeps
+	# its dice 10 points larger; its other pages have no such bar and stay at 1:1
+	var need: float = need_side if land else (6.0 + 44.0 + 8.0 + 100.0 + SEAT_UNDER_WIN + 8.0 + 162.0 + 8.0 + (HINT_H if match_page else HINT_NEED) + 8.0 + 52.0 + 8.0 + 48.0 + 8.0)
+	var other: float = minf(zoom, (pts.y - T - B) / (need - (HINT_H - HINT_NEED if match_page and not land else 0.0)))   # without the larger bar
 	if (pts.y - T - B) / zoom < need:
 		zoom = (pts.y - T - B) / need
 	if not land and pts.x < NARROW_W and pts.y >= 800.0:
 		zoom = minf(zoom, pts.x / NARROW_W)   # #80: an iPad window narrower than any phone laid out for
+		other = minf(other, pts.x / NARROW_W)
 	pt_k = real_k * zoom
 	var H: float = pts.y / zoom
 	var ws: float = size.x / pt_k   # the safe area, in layout points
 	var hs: float = size.y / pt_k
 	var tight: bool = H < 800.0
-	var tok: float = 52.0 if tight else 56.0
+	var tok: float = 56.0 if tight else 60.0
 	var btn_h: float = 48.0 if tight else 52.0
 	var y0 := 6.0
 	var y1: float = hs - 8.0
-	var f := {"land": land, "tight": tight, "zoom": zoom, "w": ws, "h": hs}
+	# bar_shrink: how much smaller the larger message bar makes this page (1 where it does not); the Menu keeps its size (_match_frames)
+	var f := {"land": land, "tight": tight, "zoom": zoom, "bar_shrink": other / zoom, "w": ws, "h": hs}
 	var bw: float
 	var bx := 16.0
 	var sy: float
@@ -363,8 +368,11 @@ func _frames(match_page := false) -> Dictionary:
 		var room_need: float = _room_need(bw) - minf(BAND_GAP_MORE, SEAT_UNDER_WIN - SEAT_UNDER)
 		# Whether the table can be roomy is judged on the height it will have: under the windows the row is SEAT_UNDER,
 		# not the SEAT_UNDER_WIN that `rest` was counted with (0.38.0c: judged on t0, the iPhone at 2 and 3 players
-		# passed by 0.3 pt, and the hint's 8 pt more (HINT_H 52) tipped it to the tight board under 150 pt windows).
-		if minf(t0 + (SEAT_UNDER_WIN - SEAT_UNDER), TABLE_MAX) >= ROOMY_MIN and t0 < room_need:
+		# passed by 0.3 pt, and the hint's 8 pt more (HINT_H 52) tipped it to the tight board under 150 pt windows), and with
+		# what the windows can give, down to their floor of 100 (2027-01-01: the larger words tipped it again; judged so, two
+		# and three players get the table four do, whatever the rows round it cost). Guard: table_core_test test_layout_b.
+		var can_give: float = maxf(0.0, fit - 100.0)
+		if minf(t0 + can_give + (SEAT_UNDER_WIN - SEAT_UNDER), TABLE_MAX) >= ROOMY_MIN and t0 < room_need:
 			fit -= room_need - t0
 		win = maxf(100.0, fit)
 		if f.short_wide:
@@ -482,9 +490,9 @@ func _frames(match_page := false) -> Dictionary:
 		var py: float = cy + win + SEAT_PANEL_TOP
 		f.cols.append({"column": Rect2(c, cy, colw, seats_h), "window": Rect2(c + (colw - ww) / 2.0, cy + win - wh, ww, wh),
 			"panel": Rect2(sx, py, sw, SEAT_PANEL),
-			"panel_active": Rect2(sx, py, sw, SEAT_PAD + 22.0 + SEAT_PAD),
-			"plate": Rect2(sx + SEAT_PANEL_IN, py + SEAT_PAD, sw - 2.0 * SEAT_PANEL_IN, 22),
-			"dice": Rect2(sx + SEAT_PANEL_IN, py + SEAT_PAD + 22.0 + PANEL_GAP, sw - 2.0 * SEAT_PANEL_IN, RIVAL_D),
+			"panel_active": Rect2(sx, py, sw, SEAT_PAD + PLATE_H + SEAT_PAD),
+			"plate": Rect2(sx + SEAT_PANEL_IN, py + SEAT_PAD, sw - 2.0 * SEAT_PANEL_IN, PLATE_H),
+			"dice": Rect2(sx + SEAT_PANEL_IN, py + SEAT_PAD + PLATE_H + PANEL_GAP, sw - 2.0 * SEAT_PANEL_IN, RIVAL_D),
 			"strip": Rect2(sx, py + SEAT_PANEL + STRIP_GAP, sw, 44)})
 	# the table's parts, from the table's own top-left
 	var tw: float = f.table.size.x
@@ -548,29 +556,18 @@ func _turn_dice() -> int:
 	return p.last_roll.size() + (1 if fed else 0)
 
 
-## The score bar's frames (table points): the bar, its three sections (t_pot, t_score: THIS TURN, t_total), and in each
-## the label's row and the value's row (t_*_label, t_score is the number's row). t_from is the total's value row (the
+## The score bar's frames (table points): the bar, its two halves (t_mid_sec: THIS TURN, t_total), and in each the label's
+## row and the value's row (t_score is the number's row). t_from is the total's value row (the
 ## name the 11d2 pill's row had: the reveal and the moments read it).
 func _bar_frames(f: Dictionary, bar: Rect2, label_top: float, value_h: float) -> void:
-	var side_w: float = BAR_TOTAL_SHORT if f.side_short or f.zoom < 1.0 else BAR_TOTAL_W   # DICE LEFT's section is TOTAL's width
-	# #113: on a small window the label's letters stay 13 real points, so DICE LEFT can need more than the figure
-	side_w = maxf(side_w, ceilf(_bar_label_w(DICE_LEFT) + 2.0 * BAR_LABEL_CLEAR))
-	var mid_w: float = bar.size.x - 2.0 * side_w
+	var half: float = bar.size.x / 2.0
 	var vy: float = bar.position.y + label_top + BAR_LABEL_H
 	f.t_bar = bar
-	f.t_pot = Rect2(bar.position.x, bar.position.y, side_w, bar.size.y)
-	f.t_mid_sec = Rect2(bar.position.x + side_w, bar.position.y, mid_w, bar.size.y)
-	f.t_total = Rect2(bar.end.x - side_w, bar.position.y, side_w, bar.size.y)
-	f.t_score = Rect2(f.t_mid_sec.position.x, vy, mid_w, value_h)
-	f.t_from = Rect2(f.t_total.position.x, vy, side_w, value_h)
-	f.t_pot_value = Rect2(bar.position.x, vy, side_w, value_h)
+	f.t_mid_sec = Rect2(bar.position, Vector2(half, bar.size.y))
+	f.t_total = Rect2(bar.position.x + half, bar.position.y, half, bar.size.y)
+	f.t_score = Rect2(bar.position.x, vy, half, value_h)
+	f.t_from = Rect2(f.t_total.position.x, vy, half, value_h)
 	f.t_label_y = bar.position.y + label_top
-
-
-## A score bar label's width (layout points) at the size it is drawn (fpx, which needs the page's drawing to be on).
-func _bar_label_w(words: String) -> float:
-	var fs: int = maxi(int(ceil(BAR_LABEL_PT * real_k - 0.001)), int(round(BAR_LABEL_PT * pt_k)))
-	return cinzel_bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / pt_k
 
 
 ## The band (table points): t_mid, everything between the bar's foot and the dice's top across the felt; t_band, a
@@ -802,11 +799,12 @@ func _page_turn() -> void:
 	if card != null:
 		_place_card(card_layer, card)   # Stage 12f: a card up, on the cards layer (Stage 12g: in the band, the bar in view)
 	# the one instruction: the hint line
-	title = _garamond_label("", 16, BONE)
+	title = _garamond_label("", HINT_PT_NARROW if lay.side_col and lay.hint.size.x < HINT_NARROW_W else HINT_PT, BONE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.set_meta("hint", true)
+	title.set_meta("sizes", [title.get_theme_font_size("font_size"), fpx(HINT_PT_NARROW), fpx(HINT_PT_LEAST)])
 	_wrap_even(title, true)   # 0.38.0b fault 6: no lone last line ("Player 4.")
 	# Stage 12g (12e option B, "the hint alone"): the line sits in a framed strip, the kit's wood in a muted thin rim,
 	# its words 10 in from each side. The strip is the label's own stylebox, so it goes and comes with the line.
@@ -856,6 +854,14 @@ func _page_turn() -> void:
 				if b.modulate.a > 0.5 and not lit:
 					b.modulate.a = CARD_UNDER_DIM
 				b.set_meta("under_card", true)
+	# a rival's turn in the tutorial is nobody's to press either (Ben's card "No buttons (Recommended)", 2027-01-01)
+	var rival_turn: bool = practice != null and s.turn != practice.ME and not person_acting()
+	if (cpu_lock or rival_turn) and not card_up and not spark_beat:
+		# nothing for a person to press, so nothing shown (Ben's card "Use the cross-fade (Recommended)", 2027-01-01: "during a
+		# computer's turn the bottom of the screen is empty"). A card to read and the Spark beat's Go on stay
+		token_row.visible = false
+		if bottom != null:
+			bottom.visible = false
 	if lay.side_short and felt_card != null:
 		token_row.visible = false   # #80: the card covers them; the armed one's gold rim showed beside it
 	if bottom != null:
@@ -868,7 +874,8 @@ func _page_turn() -> void:
 		else:
 			_stand(buttons, "big", bottom, func(): return Rect2(lay.bottom.position - lay.tokens.merge(lay.bottom).position, lay.bottom.size))
 	if purg_full():
-		_put_menu(purg_layer, lay.menu)   # the Menu stands beside End turn: in front of him too, never an unseen button
+		for n in _sign_nodes():   # the sign is the Menu: in front of him too, never an unseen button
+			n.reparent(purg_layer, false)
 	title.text = _hint_now(any)
 	if s.phase == Rules.FATE and not act.is_empty() and act.by == s.turn and ["hubris", "glance"].has(act_key()):
 		title.text = _armed_hint()
@@ -916,7 +923,7 @@ func _page_turn() -> void:
 		rev_after = SCORE_COUNT
 		rev_now_at = reveal_at
 		rev_count_at = reveal_at + SCORE_COUNT
-		var hidden: Array = [score_label, total_box, token_row, bottom] + ([title] if not pops.is_empty() else [])
+		var hidden: Array = [score_label, total_box, token_row, bottom] + ([title] if not pops.is_empty() and not cpu_turn() else [])   # a computer's bar is empty: it stays, so nothing blinks
 		for n in hidden:
 			if n != null and is_instance_valid(n):
 				n.modulate.a = 0.0
@@ -970,6 +977,9 @@ func _page_turn() -> void:
 		_room_open_start()
 
 
+var melting := false   # this redraw is the new page of a melt (page_change.gd)
+
+
 ## The turn start (Stage 10d2, Ben's card "Both as mocked (Rec.)", after 10c; the storyboard is
 ## build/main_screen/stage10c/mockups/storyboard_turnstart_iphone.png): after "I'm Player n" the player's window rises into
 ## place and lights (0 to 0.30 of TURN_START_S's 0.6 s), the tokens and the bottom button fade in (0 to 0.15), then the
@@ -995,11 +1005,15 @@ func _turn_start(ui: Control) -> void:
 		var lit: Color = w.modulate   # the window's own look (it is lit in place; nothing else is changed)
 		w.modulate = Color(lit.r * 0.45, lit.g * 0.45, lit.b * 0.45, lit.a)
 		var tw := w.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if melting:
+			tw.set_meta("with_melt", true)   # it rises as the last page melts away (page_change.gd, _hold_new)
 		tw.tween_property(w, "modulate", lit, 0.3 * k)
 		if not reduce_motion:
 			var home: float = w.position.y
 			w.position.y = home + TURN_LIFT_PT * pt_k
 			tw.tween_property(w, "position:y", home, 0.3 * k)
+	if melting:
+		return   # the rest is there as the last page melts away: a fade of its own would leave it empty for a moment
 	# Stage 12c: the tokens, then the bottom button, a beat each after the window (they came with it until 12c)
 	if buttons != null and is_instance_valid(buttons):
 		for c in buttons.get_children():
@@ -1028,7 +1042,7 @@ func _final_banner() -> void:
 			if fl == s.turn and not Rules.final_tied(s):
 				tail = "YOU LEAD" if not s.seats[fl].cpu else "%s LEADS" % seat_tag(fl).to_upper()
 			words = FINAL_NAME + " · " + tail
-			if _final_w(FINAL_NAME, tail, FINAL_BEAT_LEAST) > px(_final_rect().size.x - 20):
+			if _final_w(FINAL_NAME, tail, FINAL_BEAT_LEAST) > px(_final_rect().size.x - 20 - SIGN_LINES):
 				words = "FINAL · " + tail
 		elif s.danse:
 			words = FINAL_NAME
@@ -1042,9 +1056,16 @@ func _final_banner() -> void:
 	final_beat.text = parts[1] if parts.size() > 1 else ""
 	final_beat.visible = parts.size() > 1   # the name alone stands in the middle
 	var pt_size := FINAL_BEAT_PT
-	while pt_size > FINAL_BEAT_LEAST and _final_w(final_label.text, final_beat.text, pt_size) > px(_final_rect().size.x - 20):
+	while pt_size > FINAL_BEAT_LEAST and _final_w(final_label.text, final_beat.text, pt_size) > px(_final_rect().size.x - 20 - SIGN_LINES):
 		pt_size -= 1.0
 	final_beat.add_theme_font_size_override("font_size", fpx(pt_size))
+	# the words in the bar's middle, or, where they would reach the menu's lines, in the middle of what is left of them
+	var wide: float = _final_w(final_label.text, final_beat.text, pt_size) if parts.size() > 1 else _cinzel_w(final_label.text, FINAL_PT)
+	final_pad.custom_minimum_size.x = px(SIGN_LINES) if wide > px(_final_rect().size.x - 2.0 * SIGN_LINES - 12.0) else 0.0
+	final_pad.visible = final_pad.custom_minimum_size.x > 0.0
+	final_row.move_child(final_pad, 0 if _lines_left() else -1)
+	if help_btn != null and is_instance_valid(help_btn) and help_btn.has_meta("sign") and help_btn.get_parent() == final_box.get_parent():
+		_place_sign()
 	pt_on = was_on
 
 
@@ -1129,6 +1150,7 @@ func _plate_again(i: int) -> void:
 	old.queue_free()
 	panels[i].plate = nw
 	panels[i].points = nw.get_meta("points")
+	_leader_set(i)
 	_show_points(i, s.seats[i].points)
 
 
@@ -1144,25 +1166,27 @@ func _final_rect() -> Rect2:
 ## round centered; with the table in the middle, #106, the round centered too: _frames).
 func _top_bar(ui: Control) -> void:
 	var bar: Rect2 = lay.round
-	header = _cinzel_label("ROUND %d · GOAL %d" % [s.round_number, int(s.cfg.win)], 13, Kit.ink("label"), true)
+	header = _cinzel_label("ROUND %d · GOAL %d" % [s.round_number, int(s.cfg.win)], TOP_PT, Kit.ink("label"), true)
 	header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# Stage 12g (Ben's card after the board mockup, "Adopt, all four": "the round on a plaque"): the round line on the
 	# kit's wood in a thin rim, PLAQUE_PAD past its words each side, PLAQUE_H tall, centered in the bar's height
-	var pw: float = minf(_cinzel_w(header.text, 13) / pt_k + 2.0 * PLAQUE_PAD, bar.size.x)
+	var pw: float = minf(_cinzel_w(header.text, TOP_PT) / pt_k + 2.0 * PLAQUE_PAD + SIGN_LINES, bar.size.x)
 	round_plaque = Panel.new()
 	round_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Kit.panel(round_plaque, "inset_wood", Vector2.ZERO, Kit.BONE.darkened(0.25), pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	Kit.panel(round_plaque, "inset_wood", Vector2.ZERO, Kit.BONE, pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
 	round_plaque.set_meta("plaque", true)
 	var plr := Rect2(bar.position + Vector2((bar.size.x - pw) / 2.0 if lay.round_mid else 0.0, (bar.size.y - PLAQUE_H) / 2.0), Vector2(pw, PLAQUE_H))
 	_put(ui, round_plaque, plr)
-	_put(ui, header, plr)
+	_put(ui, header, Rect2(plr.position, plr.size - Vector2(SIGN_LINES, 0)))
 	var fl := Rules.final_leader(s)
 	final_box = PanelContainer.new()
 	# the kit: red wood in the round plaque's metal rim (#116, Ben's cards "Red (Recommended)": "with a metal rim to match
 	# the other signs"; bone-rimmed brown wood until then)
-	Kit.panel(final_box, "inset_danger", Vector2(px(8), 0), Kit.BONE.darkened(0.25), 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
-	var final_row := HBoxContainer.new()
+	Kit.panel(final_box, "inset_danger", Vector2(px(8), 0), Kit.BONE, 1.0, Color.WHITE, Kit.SLIM_STRIP * pt_k)
+	final_row = HBoxContainer.new()
+	final_row.mouse_filter = Control.MOUSE_FILTER_IGNORE   # the button over the sign takes the taps (_sign_button)
+	final_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	final_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	final_row.add_theme_constant_override("separation", px(FINAL_GAP))
 	final_label = _cinzel_label("", FINAL_PT, Kit.ink("title"), true)
@@ -1171,11 +1195,59 @@ func _top_bar(ui: Control) -> void:
 	for l in [final_label, final_beat]:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		final_row.add_child(l)
+	final_pad = Control.new()
+	final_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	final_row.add_child(final_pad)
 	final_box.add_child(final_row)
 	_final_banner()
 	_put(ui, final_box, _final_rect())   # always in the tree (hidden when not the final round): nothing built is left over
-	help_btn = _menu_button()
-	_put_menu(ui, lay.menu)
+	_sign_button(ui)
+
+
+## The sign is the match's Menu (Ben's card "C. Tap the round sign", 2027-01-01): a clear button over the sign as it stands,
+## the round's or the red bar, at least 44 tall, with three lines at its right end.
+func _sign_button(ui: Control) -> void:
+	help_btn = Button.new()
+	help_btn.focus_mode = Control.FOCUS_NONE
+	_flat(help_btn)
+	help_btn.pressed.connect(_on_menu)
+	help_btn.set_meta("key", "menu")
+	help_btn.set_meta("words", "Menu")
+	help_btn.set_meta("sign", true)
+	btn["menu"] = help_btn
+	var lines := _MenuLines.new()
+	lines.k = pt_k
+	help_btn.add_child(lines)
+	_put(ui, help_btn, _sign_rect())
+	_place_sign()
+	for ev in [["button_down", Kit.PRESSED], ["button_up", 1.0]]:
+		help_btn.connect(ev[0], _sign_shade.bind(ev[1]))
+
+
+## The button over the sign as it is shown now, and the lines at its right end, or at its left (_lines_left).
+func _place_sign() -> void:
+	var at := _sign_rect()
+	help_btn.custom_minimum_size = at.size * pt_k
+	help_btn.position = at.position * pt_k
+	help_btn.size = at.size * pt_k
+	var lines: _MenuLines = help_btn.get_child(0)
+	lines.left = _lines_left()
+	lines.size = Vector2(SIGN_LINES, at.size.y) * pt_k
+	lines.position = Vector2(0.0 if lines.left else at.size.x - SIGN_LINES, 0.0) * pt_k
+	lines.queue_redraw()
+
+
+## The folded Duo held upright has its camera in the top right corner, and the red bar runs on under it (Ben's card, 2026-12-29):
+## the bar's lines are at its left end there, where they can be seen.
+func _lines_left() -> bool:
+	return final_box.visible and corner_r > 0.0
+
+
+## Where a tap opens the menu, points: the red bar while it shows, else the round's plaque, 44 tall at least.
+func _sign_rect() -> Rect2:
+	var r: Rect2 = _final_rect() if final_box.visible else Rect2(round_plaque.position / pt_k, round_plaque.size / pt_k)
+	var more: float = maxf(0.0, 44.0 * lay.get("bar_shrink", 1.0) - r.size.y) / 2.0
+	return r.grow_individual(0.0, more, 0.0, more)
 
 
 func _seat_v2(i: int, focus: int) -> Control:
@@ -1219,7 +1291,7 @@ func _seat_v2(i: int, focus: int) -> Control:
 		var bw := str(info.get("badge", ""))
 		win.set_meta("words", bw.left(1).to_upper() + bw.substr(1))
 	# Stage 12g: the seat's framed panel: a rival's holds its plate over its dice tray (rim muted); the active seat's is the
-	# plate alone, its rim in the seat's color, lit, with a glow round it, and the "Your turn" ribbon under it
+	# plate alone, its rim in the seat's color, lit, with a glow round it, and nothing under it
 	var active: bool = i == focus and s.winner < 0
 	var pr: Rect2 = c.panel_active if active else c.panel
 	if active:
@@ -1309,15 +1381,12 @@ func _seat_v2(i: int, focus: int) -> Control:
 	# the strip: Spark, a preview, a reason, a result or the seat's status; never on the art
 	var strip := _strip(i, info, focus)
 	_stand(col, "row%d" % i, strip, func(): return _strip_rect(i, strip))
-	if strip.has_meta("ribbon"):
-		var rw: String = str(strip.get_meta("ribbon"))
-		var rr := _ribbon_rect(i, rw)
-		_put(col, _ribbon(i, rw), Rect2(rr.position - o, rr.size))
 	var pts: Label = plate.get_meta("points")
 	var dict := {"tile": col, "node": col, "sin": win, "points": pts, "roll": roll, "tag": strip.get_meta("label") if strip.has_meta("label") else null,
 		"spark": btn.get("spark_out") if btn.has("spark_out") and strip.is_ancestor_of(btn.spark_out) else null, "window": win, "plate": plate, "strip": strip,
 		"seat_panel": sp}   # 0.38.0d part 7: the plate's drawn pewter rim (the hit's pop stays above it)
 	panels[i] = dict
+	_leader_set(i)
 	if i == focus:
 		own_win = win
 	# counted and popped once the page is in the tree (a node not yet on screen does not animate)
@@ -1325,27 +1394,31 @@ func _seat_v2(i: int, focus: int) -> Control:
 	if i != focus:
 		later.append(_pop_dice.bind(i, faces, roll))
 	return col
-func _ribbon_rect(i: int, words: String) -> Rect2:
-	var c: Dictionary = lay.cols[i]
-	var w: float = garamond.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)).x / pt_k + 2.0 * RIBBON_PAD
-	if w > c.column.size.x:
-		push_error("seat %d: the ribbon “%s” is %.1f wide in a %.1f column" % [i, words, w, c.column.size.x])
-	return Rect2(c.panel_active.get_center().x - w / 2.0, c.panel_active.end.y + RIBBON_GAP, w, RIBBON_H)
 
 
-func _ribbon(i: int, words: String) -> Control:
-	var rb := PanelContainer.new()
-	rb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Kit.panel(rb, "inset_wood", Vector2.ZERO, SEAT_COLORS[i], pt_k, Color.WHITE, Kit.SLIM_STRIP * pt_k)
-	var l := _garamond_label(words, 16, SEAT_COLORS[i])
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rb.add_child(l)
-	rb.set_meta("ribbon", words)
-	rb.set_meta("label", l)
-	return rb
+## The leader's silver frame (_LeaderArch) and the soft silver light behind it, children of their window, so they move and
+## dim with it. Put there or taken away for seat i as the match stands: with the page, with a plate drawn again, and with a
+## change of the look. From that change on, the roses say who leads (dying_room.gd; Ben's card "Roses only (Recommended)").
+func _leader_set(i: int) -> void:
+	var win: Control = panels[i].window
+	for n in win.get_children():
+		if n.has_meta("leader_mark"):
+			win.remove_child(n)
+			n.queue_free()
+	if _leader(true) != i or look_on:
+		return
+	var g := _LeaderLight.new()
+	g.material.set_shader_parameter("light", Vector3(LEADER_LIGHT.r, LEADER_LIGHT.g, LEADER_LIGHT.b))
+	g.show_behind_parent = true
+	var o := _LeaderArch.new()
+	o.edge_of = win.get_meta("edge")
+	var w: Vector2 = lay.cols[i].window.size
+	g.set_meta("leader_mark", "light")
+	o.set_meta("leader_mark", "outline")
+	_put(win, g, Rect2(-w * _LeaderLight.SPREAD, w * (1.0 + 2.0 * _LeaderLight.SPREAD)))
+	_put(win, o, Rect2(Vector2.ZERO, w))
+
+
 func _chosen_glow(b: Button) -> void:
 	var g := _SeatGlow.new()
 	g.col = BONE

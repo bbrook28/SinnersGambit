@@ -90,7 +90,7 @@ func test_nbsp_last_line() -> void:
 	var wpt: float = (f.get_string_size(first, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x + 1.0) / 3.0
 	var a: String = TableScreen.wrap_lines(first + " choice\u00A0card.", f, 16.0, wpt)
 	check("nbsp (a) a joined last line keeps the line above whole: ‘%s’" % a.c_escape(), a == first + "\nchoice\u00A0card.")
-	var texts := ["every other round."]
+	var texts := ["in last place gets a free die."]
 	for dev in PHONES:
 		var found := 0
 		await _at(dev, ["gluttony", "lust", "wrath", "pride"])
@@ -177,7 +177,7 @@ func test_awaken_tip_lit() -> void:
 		await process_frame
 	var lit: bool = ["spark", "strike"].any(func(k): return h.btn.has(k) and is_instance_valid(h.btn[k]) and h.btn[k].is_visible_in_tree() and not h.btn[k].disabled)
 	check("awaken tip, Wrath after the roll: the tip (%s; a button lit %s, phase %s)" % [h.tip_key, lit, h.s.phase], h.tip_key == "awaken" and lit)
-	check("... in its words (%s)" % (str(h.tip_strip.get_meta("words")) if h.tip_strip != null else ""), h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "Abilities are open: one a turn. Tap one to arm it. Tap a Sin’s window to read its card.")
+	check("... in its words (%s)" % (str(h.tip_strip.get_meta("words")) if h.tip_strip != null else ""), h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "Your abilities are awake. You can use one each turn.")
 	h._tip_close()
 	var pride: String = await _awaken_table(["pride", "lust", "gluttony", "wrath"])
 	var hub: bool = h.btn.has("hubris") and is_instance_valid(h.btn.hubris) and h.btn.hubris.is_visible_in_tree() and not h.btn.hubris.disabled
@@ -263,18 +263,16 @@ func test_crown_plate_gaps() -> void:
 				check("crown plate %s: the leader's plate found" % tag, false)
 				continue
 			var nr: HBoxContainer = plate.get_child(0)
-			var who: HBoxContainer = nr.get_child(0)
 			var sb: StyleBox = plate.get_theme_stylebox("panel")
 			var side: float = sb.get_margin(SIDE_LEFT)
 			var gap: int = nr.get_theme_constant("separation")
-			var crown_gap: int = who.get_theme_constant("separation")
 			var left: float = plate.size.x - sb.get_margin(SIDE_LEFT) - sb.get_margin(SIDE_RIGHT) - nr.get_combined_minimum_size().x
 			# the turn screen's own rounding (px while pt_on): px called here, after the draw, uses the other scale
 			var P := func(v): return int(round(float(v) * h.pt_k))
-			var at_max: bool = gap == P.call(mx[0]) and crown_gap == P.call(mx[1]) and side == P.call(mx[2])
-			var what := "gap %d px, crown gap %d, inset %.0f, %.1f px left over (pt_k %.3f)" % [gap, crown_gap, side, left, h.pt_k]
+			var at_max: bool = gap == P.call(mx[0]) and side == P.call(mx[1])
+			var what := "gap %d px, inset %.0f, %.1f px left over (pt_k %.3f)" % [gap, side, left, h.pt_k]
 			check("crown plate %s: the words fit (%s)" % [tag, what], left >= -0.5)
-			check("crown plate %s: never under 4, 2 and 4 pt (%s)" % [tag, what], gap >= P.call(mn[0]) and crown_gap >= P.call(mn[1]) and side >= P.call(mn[2]))
+			check("crown plate %s: never under 4 and 4 pt (%s)" % [tag, what], gap >= P.call(mn[0]) and side >= P.call(mn[1]))
 			check("crown plate %s: the gaps use the room (%s)" % [tag, what], at_max or left <= 3.0)
 	TableScreen.fake_device = ""
 

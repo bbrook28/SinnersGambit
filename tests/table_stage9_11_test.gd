@@ -772,6 +772,7 @@ func test_stage10d2_turnstart() -> void:
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.animate = true
 	h.reduce_motion = false
+	h.page_key = "setup"   # as from the setup page (one person against the computer has no pass page): from a page of the match the turn melts in whole (page_change_test)
 	tap("ready")
 	lit()   # #92: the turn start plays once the page lights up
 	var w: Control = h.own_win
@@ -824,6 +825,7 @@ func test_stage10d2_turnstart() -> void:
 	await screen([4, 5, 1], 1, false, ["wrath", "pride", "gluttony", "envy"])
 	h.animate = true
 	h.reduce_motion = true
+	h.page_key = "setup"
 	tap("ready")
 	lit()
 	w = h.own_win
@@ -899,8 +901,8 @@ func test_stage10d2_win() -> void:
 	h._refresh()
 	var rows: Array = h.page.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("win_row"))
 	var cells: Array = h.page.find_children("*", "Label", true, false).filter(func(n): return n.has_meta("win_cell"))
-	check("10d2 win: THE MATCH has a row a player, highest first, each with SCORE, BEST, TOOK, and PURGATORY (%d rows, %d cells)" % [rows.size(), cells.size()],
-		rows.size() == 4 and rows[0].get_meta("win_row") == 0 and cells.size() == 16 and _texts_deep(h.page).has("THE MATCH") and _texts_deep(h.page).has("PURGATORY") and not _texts_deep(h.page).has("LOST"))
+	check("10d2 win: THE MATCH has a row a player, highest first, each with its four numbers (%d rows, %d cells)" % [rows.size(), cells.size()],
+		rows.size() == 4 and rows[0].get_meta("win_row") == 0 and cells.size() == 16 and _texts_deep(h.page).has("THE MATCH") and _texts_deep(h.page).has("TIMES IN\nPURGATORY") and not _texts_deep(h.page).has("LOST"))
 	# 0.38.0c (audit row 20): the scores in a column of their own (SCORE, right edges in line with the header's), and the
 	# key line under the table
 	await process_frame
@@ -908,18 +910,18 @@ func test_stage10d2_win() -> void:
 	var score_head: Array = h.page.find_children("*", "Label", true, false).filter(func(l): return l.text == "SCORE")
 	var head_end: float = snappedf(score_head[0].get_global_rect().end.x, 0.5) if score_head.size() == 1 else -1.0
 	var texts: Array = _texts_deep(h.page)
-	check("0.38.0c row 20: SCORE is a column, its four right edges and its header's at one x (%s, head %.1f), the key under the table" % [str(score_ends), head_end],
-		score_ends.size() == 4 and score_ends.all(func(x): return x == head_end) and texts.map(func(t): return str(t).replace("\u00a0", " ").replace("\n", " ")).has(h.WIN_KEY))   # 0.38.0d (D12): a sentence, wrapped by hand
+	check("0.38.0c row 20: SCORE is a column, its four right edges and its header's at one x (%s, head %.1f), no line under the table explaining them" % [str(score_ends), head_end],
+		score_ends.size() == 4 and score_ends.all(func(x): return x == head_end) and not texts.any(func(t): return str(t).begins_with("The table shows")))
 	# Ben's card "A: only Purgatory centered (Recommended)", 2026-12-29: that column's numbers under the middle of its heading
-	var purg_head: Label = h.page.find_children("*", "Label", true, false).filter(func(l): return l.text == "PURGATORY")[0]
-	var head_w: float = purg_head.get_theme_font("font").get_string_size(purg_head.text, HORIZONTAL_ALIGNMENT_LEFT, -1, purg_head.get_theme_font_size("font_size")).x
+	var purg_head: Label = h.page.find_children("*", "Label", true, false).filter(func(l): return l.text == "TIMES IN\nPURGATORY")[0]
+	var head_w: float = purg_head.get_theme_font("font").get_string_size("PURGATORY", HORIZONTAL_ALIGNMENT_LEFT, -1, purg_head.get_theme_font_size("font_size")).x
 	var head_mid: float = purg_head.get_global_rect().end.x - head_w * purg_head.get_global_transform().get_scale().x / 2.0
-	var offs: Array = cells.filter(func(c): return c.get_meta("win_cell") == "PURGATORY").map(func(c): return snappedf((c.get_global_rect().position.x + c.get_theme_stylebox("normal").content_margin_left * c.get_global_transform().get_scale().x + c.get_global_rect().end.x) / 2.0 - head_mid, 0.1))
-	check("win: the four Purgatory numbers are centered under their heading (%s px off)" % str(offs), offs.size() == 4 and offs.all(func(x): return absf(x) <= 1.5) and cells.filter(func(c): return c.get_meta("win_cell") == "PURGATORY").all(func(c): return c.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER))
+	var offs: Array = cells.filter(func(c): return c.get_meta("win_cell") == "TIMES IN\nPURGATORY").map(func(c): return snappedf((c.get_global_rect().position.x + c.get_theme_stylebox("normal").content_margin_left * c.get_global_transform().get_scale().x + c.get_global_rect().end.x) / 2.0 - head_mid, 0.1))
+	check("win: the four Purgatory numbers are centered under their heading (%s px off)" % str(offs), offs.size() == 4 and offs.all(func(x): return absf(x) <= 1.5) and cells.filter(func(c): return c.get_meta("win_cell") == "TIMES IN\nPURGATORY").all(func(c): return c.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER))
 	# Stage 10d3: nothing taken reads 0, not +0
 	var took_of := func(seat: int) -> String:
 		var row = rows.filter(func(r): return r.get_meta("win_row") == seat)[0]
-		return cells.filter(func(c): return c.get_parent().get_parent() == row and c.get_meta("win_cell") == "TOOK")[0].text
+		return cells.filter(func(c): return c.get_parent().get_parent() == row and c.get_meta("win_cell") == "POINTS\nTAKEN")[0].text
 	check("10d3 win: TOOK reads 0 for nothing taken and +30 for 30 (%s, %s)" % [took_of.call(0), took_of.call(2)], took_of.call(0) == "0" and took_of.call(2) == "+30")
 	check("10d2 win: the winner’s window is lit: an edge in their seat color with its glow (%s)" % str(h.win_window.edge if h.win_window != null else null),
 		h.win_window != null and h.win_window.edge.is_equal_approx(h.SEAT_COLORS[0]) and h.win_window.glow and h.win_window.width > 0.0)
@@ -1322,7 +1324,7 @@ func test_stage11d1_fall() -> void:
 	tap("roll")
 	check("11d1 fall: 3 of 4 dice on 1 to 3 is Purgatory: PURGATORY, no score, only End turn (%s / %s)" % [gold(), h.title.text], h.s.seats[0].purgatory and h.banner != null and h.banner.text == "PURGATORY"
 		and h.s.seats[0].points == 0 and can_tap("pass") and acts() == 1)
-	check("11d1 fall: the hint says the fall (%s)" % h.title.text, h.title.text == "You were sent to Purgatory. Next turn, roll at least one 1,\u00a02,\u00a0or\u00a03 to get out.")
+	check("11d1 fall: the hint says the fall (%s)" % h.title.text, h.title.text == "You’re in Purgatory.\nRoll a 1,\u00a02,\u00a0or\u00a03 next turn to get out.")
 	check("11d1 fall: the roll’s words say 3 of your 4 dice (%s)" % h.roll_note(h.last_r), h.roll_note(h.last_r) == "You rolled 1, 2, 3, 6. 3 of your 4 dice show 1,\u00a02,\u00a0or\u00a03: Purgatory. You score 0 and your turn ends. No buying or abilities until you are out.")
 	check("11d1 fall: the log says 3 of 4 low (%s)" % h.log.lines()[-1], h.log.lines()[-1] == "R1 Player 1 (Wrath): rolled 1, 2, 3, 6, scored 0, 3 of 4 low, into Purgatory [+0, total 0]")
 	check("11d1 fall: fall_words for every die and for some (%s / %s)" % [TableScreen.fall_words(3, 3), TableScreen.fall_words(4, 5)], TableScreen.fall_words(3, 3) == "Every die shows 1,\u00a02,\u00a0or\u00a03"
@@ -1331,8 +1333,23 @@ func test_stage11d1_fall() -> void:
 	tap("ready")
 	tap("roll")
 	check("11d1 fall: 2 of 3 dice on 1 to 3 does not fall: the 6 scores 60 (%s)" % h.panels[0].points.text, not h.s.seats[0].purgatory and h.banner == null and h.panels[0].points.text == "60" and can_tap("buy"))
-	check("11d1: the HOWTO card says the 70% rule and that both abilities open in round 2", h.HOWTO[2].replace("\u00a0", " ").begins_with("You’re sent to Purgatory when 70% or more of your dice show 1, 2, or 3")
-		and h.HOWTO[4].ends_with("Both open in round 2."))
+	check("11d1: the HOWTO card counts the 70% rule out, and says both abilities awaken in round 2", h.HOWTO[2].replace("\u00a0", " ").begins_with("Too many low dice (1, 2, or 3) send you to Purgatory: " + _fall_counts())
+		and h.HOWTO[4].ends_with("Both awaken in round 2."))
+
+
+## "2 of 2, 3 of 3, 3 of 4, 4 of 5, or 5 of 6": the least low dice that fall, for 2 to 6 dice, asked of the rule.
+func _fall_counts() -> String:
+	var out := []
+	for n in range(2, 7):
+		for low in range(1, n + 1):
+			var faces := []
+			for k in n:
+				faces.append(1 if k < low else 6)
+			if Rules.falls(h.s.cfg, faces):
+				out.append("%d of %d" % [low, n])
+				break
+	out[-1] = "or " + out[-1]
+	return ", ".join(out)
 
 
 ## Stage 11d1 (Ben's card "Abilities open from round 2 (Rec.)"): round 1 is roll and buy only, played as built
@@ -1360,11 +1377,11 @@ func test_stage11d1_round1() -> void:
 	await frames()
 	var why: String = plate_ok.call()
 	check("11d2 round 1: before the roll one plate across both ability slots, Buy a die beside it; the hint (%s / %s)" % [why, h.title.text], why == "" and not can_tap("asleep")
-		and h.title.text == "Round 1: roll your dice. Abilities open in round 2." and h.Rules.block(h.s, "feast", {}) == h.Rules.asleep_text(h.s.cfg) and words("asleep") == "Gluttony awakens in round 2")
+		and h.title.text.replace("\u00a0", " ") == "Round 1: roll your dice. Abilities awaken in round 2." and h.Rules.block(h.s, "feast", {}) == h.Rules.asleep_text(h.s.cfg) and words("asleep") == "Gluttony awakens in round 2")
 	tap("roll")
 	await frames()
 	why = plate_ok.call()
-	check("11d2 round 1: after the roll the plate stays, buying works; the hint (%s / %s)" % [why, h.title.text], why == "" and can_tap("buy") and h.title.text == "Round 1: buy a die for 50, or end your turn.")
+	check("11d2 round 1: after the roll the plate stays, buying works; the hint (%s / %s)" % [why, h.title.text], why == "" and can_tap("buy") and h.title.text.replace("\u00a0", " ") == "Round 1: buy a die for 50, or end your turn.")
 	tap("buy")
 	check("11d1 round 1: a die bought (%d dice, %d points)" % [h.s.seats[0].dice, h.s.seats[0].points], h.s.seats[0].dice == 4 and h.s.seats[0].points == 160 - 50)
 	tap("pass")

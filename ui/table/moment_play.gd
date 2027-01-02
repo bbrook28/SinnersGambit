@@ -151,7 +151,7 @@ func _awaken_kind() -> String:
 
 
 ## The board under the awakening (Stage 11d3c, Ben's card "Fix all three (Rec.)"): the big number, the line under it,
-## POT and the dice slots, and the score bar they sit in (Ben's card, 2026-12-22: "iPhone proportions (Recommended)": the card
+## the dice slots, and the score bar (Ben's card, 2026-12-22: "iPhone proportions (Recommended)": the card
 ## no longer covers it on the iPad and the open Duo). num: how far the number and its line are out; rest: how far the
 ## others are out. All of it is out before the card comes in and comes back only once the card has gone, so no frame
 ## shows the board under it.
@@ -159,7 +159,7 @@ func _awaken_board(num: float, rest: float) -> void:
 	for n in [score_label, total_box]:
 		if n != null and is_instance_valid(n):
 			n.modulate.a = 1.0 - num
-	for n in [score_bar, pot_chip, tray]:
+	for n in [score_bar, tray]:
 		if n != null and is_instance_valid(n):
 			n.modulate.a = 1.0 - rest
 
@@ -696,18 +696,38 @@ func cross_hint(pts: int, fits := Callable()) -> String:
 ## Stage 12g: the hint's strip holds two lines of its words (HINT_H tall, 52 since 0.38.0c); a third would cross its
 ## rim. Loud, not hidden.
 ## #106, the table in the middle (Ben's card "Break after sentence (Recommended)", 2026-12-24): the Purgatory line breaks
-## after its first sentence, where that is still two lines at most (Glance's or Hubris's sentence may come before it).
+## after its first sentence, where that is still two lines at most (Glance's or Hubris's sentence may come before it); on
+## every screen since his card "Sentence per line (Recommended)", 2027-01-01.
 ## #118: two lines at most, 16 from the sides (Ben, 2026-12-26: "Capping the smaller bases to 2 lines may be best", his card
 ## "Message bar only (Recommended)"): tests/cpu_shows_test.gd (_hint_off) holds the hints to it on every screen.
 func _hint_two_lines() -> void:
+	_hint_size()
 	if title != null and is_instance_valid(title) and hint_lines(title.text) > 2:
 		title.text = short_names(title.text)
-	if lay.get("around", false) and title != null and is_instance_valid(title) and title.text.ends_with(PURG_NEXT):
-		var two: String = title.text.trim_suffix(PURG_NEXT) + "\n" + PURG_NEXT.strip_edges()
-		if hint_lines(two) in [1, 2]:
-			title.text = two
+		_hint_size()   # the short names may fit at a larger size than the full ones were tried at last
+	# (a narrow bar's words have plain spaces where the message has ones that hold words together)
+	var said: String = title.text.replace("\u00a0", " ") if title != null and is_instance_valid(title) else ""
+	for end in [PURG_NEXT, PURG_FELL.trim_prefix("You’re in Purgatory.")]:
+		if said != PURG_NEXT.strip_edges() and said.ends_with(end.replace("\u00a0", " ")):
+			var cut: int = title.text.length() - end.length()
+			var two: String = title.text.left(cut) + "\n" + title.text.substr(cut).strip_edges()
+			if hint_lines(two) in [1, 2]:
+				title.text = two
+			break
 	if title != null and is_instance_valid(title) and title.text != "" and title.get_line_count() > 2:
 		push_error("the hint: ‘%s’ takes %d lines in its strip" % [title.text, title.get_line_count()])
+
+
+## The message at the bar's size, or at the first smaller one that holds it in two lines (2027-01-01: at 20 the longest took
+## three on an iPhone held sideways). The names are shortened only where none does. Guard: tests/cpu_shows_test.gd.
+func _hint_size() -> void:
+	if title == null or not is_instance_valid(title) or title.has_meta("free_margins"):
+		return
+	for fs in title.get_meta("sizes", []):
+		title.add_theme_font_size_override("font_size", fs)
+		_hint_plain()
+		if hint_lines(title.text) <= 2:
+			return
 
 
 ## The hint's own font and line height, before _even_hint moved its lines.
@@ -779,15 +799,17 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 ## The message bar after a crossing. At 700: what Danse Macabre changes, as its card says it. From 1000: that everyone plays
 ## on, who still plays, or that the round ends.
 func _cross_words(pts: int) -> void:
+	if title == null or not is_instance_valid(title) or not act.is_empty():
+		return
+	# a FREE ATTACKS head from this draw goes (its why is replaced), and the bar's own size is back before the words are fitted
+	_free_head_off()
+	title.add_theme_font_size_override("font_size", title.get_meta("sizes")[0])
+	_hint_plain()
 	var h := MORE_TURNS % pts   # whole rounds are still to come (Rules.danse_rounds_left): nobody's last turn yet
 	if Rules.final_leader(s) < 0:
 		h = " ".join(_danse_lines().slice(0, -1))   # all but how the match is won
 	elif Rules.final_round(s):
 		h = cross_hint(pts, hint_fits) if not _turns_left().is_empty() else ROUND_ENDS
-	if h == "" or title == null or not is_instance_valid(title) or not act.is_empty():
-		return
-	# a FREE ATTACKS head from this draw goes (its why is replaced)
-	_free_head_off()
 	if Rules.final_leader(s) < 0:
 		var two := h.replace(". ", ".\n")
 		h = two if hint_lines(two) <= 2 else h.replace("\u00a0", " ")   # a narrow bar: wherever the words fill its two lines
@@ -900,7 +922,9 @@ func _room_open_start() -> void:
 ## without "points", where that does not fit the hint's one line.
 func free_line(key: String, short := false) -> String:
 	var name: String = SHORT.get(key, Sins.ability_name(key))
-	var why: String = "A player reached %d" % int(s.cfg.danse_at) if s.danse else ("Within %d of the leader" if short else "Within %d points of the leader") % int(s.cfg.get("free_gap", 150))
+	if s.danse:
+		return "%s is free in Danse Macabre." % name   # Ben's card "Approve the list (Recommended)", 2027-01-01: the whole bar, no FREE ATTACKS over it
+	var why: String = ("Within %d of the leader" if short else "Within %d points of the leader") % int(s.cfg.get("free_gap", 150))
 	return "%s: %s is free." % [why, name]   # 0.38.0d (D1): one wording everywhere ("costs nothing this turn" is gone)
 
 
@@ -962,8 +986,15 @@ func _free_head() -> void:
 	# their ink keeps FREE_LINE_CLEAR from the wood each side, else the short ones (free_fits)
 	_hint_plain()
 	var key := str(title.get_meta("free_key", ""))
-	if key != "" and not free_fits(free_line(key), r.size.x):
-		title.text = free_line(key, true)
+	if key != "":
+		# the whole words at the bar's size or a smaller one, then the short ones the same way (2027-01-01)
+		var sizes: Array = title.get_meta("sizes")
+		for i in 2 * sizes.size():
+			title.add_theme_font_size_override("font_size", sizes[i % sizes.size()])
+			_hint_plain()
+			title.text = free_line(key, i >= sizes.size())
+			if free_fits(title.text, r.size.x):
+				break
 	var sb := title.get_theme_stylebox("normal")
 	var sides := [sb.content_margin_left, sb.content_margin_right] if sb != null else []
 	if sb != null and not hint_fits(title.text):
@@ -1010,7 +1041,8 @@ func _free_head_off() -> void:
 
 
 func free_fits(words: String, w_pt: float) -> bool:
-	var fs: int = int(round(16.0 * WRAP_REF_K))
+	var said_pt: float = title.get_theme_font_size("font_size") / pt_k if is_instance_valid(title) else float(HINT_PT)   # the bar's own size
+	var fs: int = int(round(said_pt * WRAP_REF_K))
 	var sp: Vector3 = _ink_span(title.get_theme_font("font") if is_instance_valid(title) else garamond, words, fs)
 	var wood_in: float = Kit.SLIM_WOOD * Kit.SLIM_STRIP
 	return (sp.y - sp.x) / WRAP_REF_K <= w_pt - 2.0 * (wood_in + FREE_LINE_CLEAR) and hint_fits(words)

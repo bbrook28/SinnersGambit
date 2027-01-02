@@ -735,7 +735,7 @@ func purg_line(i: int, still: bool) -> String:
 	var head: String = ("%s still in Purgatory." % _is_to(i)) if still else ("%s sent to Purgatory." % (name_to(i, true) + (" were" if name_to(i, true) == "You" else " was")))
 	if name_to(i, true) != "You":
 		return head
-	return head + PURG_NEXT
+	return head + PURG_NEXT if still else PURG_FELL
 
 
 ## The message bar while the turn player has a fall to pay for (Ben's card "Right as drafted (Recommended)", 2026-12-29, #147).
@@ -1237,6 +1237,11 @@ func _short(key: String, why: String) -> String:
 	if why == "Once a round.":
 		return "Once a round"
 	return why.trim_suffix(".")   # never a vague "Not now": the rules' own reason
+
+
+## Buy a die's second line: its price, and the spare dice there are to buy ("50 · 5 left").
+func buy_words(left: int) -> String:
+	return "%d · %d left" % [int(s.cfg.die_cost), left]
 
 
 func _view_handover() -> void:

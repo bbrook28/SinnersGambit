@@ -38,8 +38,7 @@ func test_frames() -> void:
 		var bad := []
 		if not (f.get("around", false) and f.land and not f.get("side_col", true)):
 			bad.append("around %s, land %s, side_col %s" % [f.get("around"), f.land, f.get("side_col")])
-		f.row = f.menu.merge(f.bottom)   # the Menu beside the big button (Ben's card "Beside Roll (Recommended)", 2026-12-29)
-		for k in ["table", "hint", "tokens", "row"]:
+		for k in ["table", "hint", "tokens", "bottom"]:
 			if absf(f[k].size.x - 430.0) > 0.01 or absf(f[k].get_center().x - f.w / 2.0) > 0.01:
 				bad.append("%s %s is not 430 wide in the middle of %.1f" % [k, f[k], f.w])
 		if not (f.table.end.y <= f.hint.position.y and f.hint.end.y <= f.tokens.position.y and f.tokens.end.y <= f.bottom.position.y and f.bottom.end.y <= f.h - 7.99):
@@ -82,15 +81,15 @@ func test_badge() -> void:
 	await _table(4)
 	var badge: Rect2 = h.round_plaque.get_global_rect()
 	var off: float = (badge.get_center().x - h.get_global_rect().get_center().x) / h.pt_k
-	var clear: bool = not badge.intersects(h.help_btn.get_global_rect()) and not badge.intersects(h.table_node.get_global_rect())
+	var clear: bool = h.help_btn.get_global_rect().grow(1.0).encloses(badge) and not badge.intersects(h.table_node.get_global_rect())
 	for i in 4:
 		clear = clear and not badge.intersects(h.panels[i].window.get_global_rect())
-	check("the round badge is centered at the top (%.2f points off), clear of the Menu, the windows and the table" % off, absf(off) < 0.5 and clear)
+	check("the round badge is centered at the top (%.2f points off), under the Menu's button, clear of the windows and the table" % off, absf(off) < 0.5 and clear)
 	await _table(4, [6, 5, 4], func(): Rules.add_points(h.s, 1, 400))
 	var fin: Rect2 = h.final_label.get_global_rect().merge(h.final_beat.get_global_rect())
 	off = (fin.get_center().x - h.get_global_rect().get_center().x) / h.pt_k
-	check("‘%s’ is centered there too (%.2f points off), clear of the Menu" % [h.final_shown, off],
-		h.final_box.visible and absf(off) < 0.5 and not h.final_box.get_global_rect().intersects(h.help_btn.get_global_rect()))
+	check("‘%s’ is centered there too (%.2f points off), the Menu's button on it" % [h.final_shown, off],
+		h.final_box.visible and absf(off) < 0.5 and h.help_btn.get_global_rect().grow(1.0).encloses(h.final_box.get_global_rect()))
 	# #108 (Ben's card "As wide as table (Recommended)")
 	var tbl: Rect2 = h.table_node.get_global_rect()
 	fin = h.final_box.get_global_rect()
@@ -130,7 +129,7 @@ func test_fall_hint() -> void:
 	h.s.seats[1].points = 640   # under 700: no price of Danse Macabre
 	tap("roll")
 	await frames(2)
-	check("a fall: the hint breaks after its first sentence %s" % str(_hint_lines()), _hint_lines() == ["You were sent to Purgatory.", next])
+	check("a fall: the hint breaks after its first sentence %s" % str(_hint_lines()), _hint_lines() == ["You’re in Purgatory.", "Roll a 1, 2, or 3 next turn to get out."])
 	await _table(4, [6, 6, 5], func(): h.s.seats[0].purgatory = true)
 	tap("roll")
 	await frames(2)
@@ -146,12 +145,12 @@ func test_fall_hint() -> void:
 		await frames(2)
 		var said := " ".join(_hint_lines())
 		check("a fall with Glance (%d copied as 2): %s" % [seen, str(_hint_lines())], _hint_lines().size() == 2 and said.contains("copied") and said.ends_with("You’re in Purgatory. Roll a 1, 2, or 3 to get out."))
-	# elsewhere it wraps as it did
+	# and on every other screen since Ben's card "Sentence per line (Recommended)", 2027-01-01 (tests/larger_match_test.gd)
 	await table_at("iphone", 0, [1, 2, 3], SINS4)
 	h.s.seats[1].points = 640   # under 700: no price of Danse Macabre
 	tap("roll")
 	await frames(2)
-	check("on the iPhone the hint has no break of its own %s" % str(_hint_lines()), not h.title.text.contains("\n"))
+	check("on the iPhone too, a line for each sentence %s" % str(_hint_lines()), h.title.text.begins_with("You’re in Purgatory.\n") and _hint_lines().size() == 2)
 	TableScreen.fake_device = ""
 
 
@@ -219,8 +218,8 @@ func test_rival_dim() -> void:
 			break
 		await _go()
 	var pr = h.practice
-	# #108 (Ben's card "Remove the box (Recommended)"): the buttons are dimmed themselves, with no dark rectangle round them
-	var dim: Color = h.buttons.modulate
+	# no buttons, as on a computer's turn in a match (Ben's card "No buttons (Recommended)", 2027-01-01), and no dark rectangle (#108)
+	var seen: Array = [h.token_row, h.btn.get("pass"), h.btn.get("roll")].filter(func(b): return b != null and is_instance_valid(b) and b.is_visible_in_tree())
 	var bad := []
 	for i in 4:
 		for n in ["node", "window", "plate"]:
@@ -229,19 +228,19 @@ func test_rival_dim() -> void:
 	for k in ["buy", "pass"]:
 		if h.btn.has(k) and not pr._has_point(h.btn[k].get_global_rect().get_center() - pr.global_position):
 			bad.append("%s takes a tap" % k)
-	check("Sloth's turn in the practice (%s): no dark rectangle, the buttons dimmed (%s) and dead, no player dimmed (%s)" % [pr.step_id(), dim, str(bad)],
-		pr.step_id() == "r1s" and not pr.dimmer.visible and dim.r < 0.6 and dim.a == 1.0 and bad.is_empty())
+	check("Sloth's turn in the practice (%s): no dark rectangle, no buttons (%d seen), no player dimmed (%s)" % [pr.step_id(), seen.size(), str(bad)],
+		pr.step_id() == "r1s" and not pr.dimmer.visible and seen.is_empty() and bad.is_empty())
 	_name_under(2, "the practice")
 	for i in 400:
 		if pr.step_id() == "r1s" or pr.card == null:
 			await _go()
-	check("the learner's next card (%s): the buttons are at full light again (%s)" % [pr.step_id(), h.buttons.modulate], pr.card != null and h.buttons.modulate == Color.WHITE)
+	check("the learner's next card (%s): the buttons are back (%s)" % [pr.step_id(), h.token_row.is_visible_in_tree()], pr.card != null and h.token_row.is_visible_in_tree() and h.buttons.modulate == Color.WHITE)
 	TableScreen.rules_over = {"abilities_round": 1}
 	TableScreen.fake_device = ""
 
 
-## #108 (Ben's card "Right under its plate (Recommended)"): the Sin's name of a player the game plays is where "Your turn" is
-## for a person: RIBBON_GAP under its plate, centered on it.
+## #108 (Ben's card "Right under its plate (Recommended)"): the Sin's name of a player the game plays is
+## RIBBON_GAP under its plate, centered on it.
 func _name_under(i: int, where: String) -> void:
 	var c: Dictionary = h.lay.cols[i]
 	var l: Control = h.panels[i].strip.get_meta("label") if h.panels[i].strip.has_meta("label") else null
@@ -250,7 +249,7 @@ func _name_under(i: int, where: String) -> void:
 		return
 	var r := Rect2((l.get_global_rect().position - h.global_position) / h.pt_k, l.get_global_rect().size / h.pt_k)
 	var want := Rect2(c.panel_active.position.x, c.panel_active.end.y + h.RIBBON_GAP, c.panel_active.size.x, h.RIBBON_H)
-	check("%s, seat %d: ‘%s’ is where ‘Your turn’ is, under its plate (middle %.1f, wanted %.1f; %.1f off its center)" % [where, i + 1, l.text, r.get_center().y, want.get_center().y, r.get_center().x - want.get_center().x],
+	check("%s, seat %d: ‘%s’ is under its plate (middle %.1f, wanted %.1f; %.1f off its center)" % [where, i + 1, l.text, r.get_center().y, want.get_center().y, r.get_center().x - want.get_center().x],
 		l.text == h.sin_name(i) and absf(r.get_center().y - want.get_center().y) < 1.0 and absf(r.get_center().x - want.get_center().x) < 1.0)
 
 
@@ -393,6 +392,6 @@ func test_fall_tip() -> void:
 		var bar: String = h.title.text.replace("\u00a0", " ")
 		var covers: bool = h.tip_strip.get_global_rect().intersects(h.title.get_global_rect())
 		check("%s: the fall tip, message bar covered: %s: ‘%s’" % [dev, covers, said],
-			h.tip_key == "fall" and covers == (dev != DEV) and said == (why + " " + next if covers else why) and bar.contains(next))
+			h.tip_key == "fall" and covers == (dev != DEV) and said == (why + " " + next if covers else why) and bar.replace("\n", " ").ends_with("Roll a 1, 2, or 3 next turn to get out."))
 		h._tip_close()
 	TableScreen.fake_device = ""

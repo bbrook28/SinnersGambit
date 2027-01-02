@@ -206,13 +206,6 @@ func _band_frames(f: Dictionary, tw: float, x: float) -> void:
 
 
 @warning_ignore("unused_parameter")
-func _read_foot(x0: float, w: float) -> float:
-	push_error("ui/table/hooks.gd: _read_foot() is a placeholder; ui/table/cards.gd must override it (called from pages)")
-	assert(false, "ui/table/hooks.gd: _read_foot() is a placeholder; ui/table/cards.gd must override it (called from pages)")
-	return 0.0
-
-
-@warning_ignore("unused_parameter")
 func _put(parent: Control, n: Control, r: Rect2) -> Control:
 	push_error("ui/table/hooks.gd: _put() is a placeholder; ui/table/turn_board.gd must override it (called from cards, cpu_practice, master, moment_play, pages, turn_seats)")
 	assert(false, "ui/table/hooks.gd: _put() is a placeholder; ui/table/turn_board.gd must override it (called from cards, cpu_practice, master, moment_play, pages, turn_seats)")

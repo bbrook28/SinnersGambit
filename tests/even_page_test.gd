@@ -132,7 +132,8 @@ func test_even() -> void:
 	TableScreen.fake_device = ""
 
 
-## The Menu beside the big button: its size, its word whole, clear of everything, and it opens while a roll is in the air.
+## The big button: its row's full width, every word of it whole; and the sign that is the Menu opens while a roll is in the air
+## (tests/larger_match_test.gd has the sign itself).
 func test_menu() -> void:
 	for dev in TableScreen.DEVICES:
 		await table_at(dev, 0, [6, 5, 4])
@@ -140,13 +141,12 @@ func test_menu() -> void:
 		var bad := []
 		var m := _r(h.help_btn)
 		var f: Dictionary = h.lay
-		if m.size.x < h.MENU_W - 0.1 or absf(m.size.y - 44.0) > 0.6 or absf(m.get_center().y - f.bottom.get_center().y) > 0.6 or absf(f.bottom.position.x - m.end.x - 8.0) > 0.6:
-			bad.append("Menu %s beside %s" % [m, f.bottom])
-		for k in ["table", "hint", "tokens", "bottom", "round"]:
+		if absf(f.bottom.position.x - f.tokens.position.x) > 0.1 or absf(f.bottom.size.x - f.tokens.size.x) > 0.1:
+			bad.append("the big button %s, its row %s" % [f.bottom, f.tokens])
+		for k in ["table", "hint", "tokens", "bottom"]:
 			if m.intersects(f[k]):
 				bad.append("over " + k)
-		var words: Label = h.header
-		if absf(_r(words).get_center().x - f.round.get_center().x) > 1.0:
+		if absf(_r(h.round_plaque).get_center().x - f.round.get_center().x) > 1.0:
 			bad.append("the round's sign is off the middle")
 		h.pt_on = true
 		for w in ["Roll with Hubris", "Roll with Glance", "Roll to escape", "Roll 6 dice + copied 6", "Score the roll", "End turn"]:
@@ -167,11 +167,12 @@ func test_menu() -> void:
 				bad.append("a cover lies over it during a roll")
 		if not h.holding or h.help_btn.disabled:
 			bad.append("holding %s, disabled %s" % [h.holding, h.help_btn.disabled])
-		check("%s: the Menu beside the big button %s" % [dev, bad], bad.is_empty())
+		check("%s: the big button's words fit, and the Menu is open during a roll %s" % [dev, bad], bad.is_empty())
 	TableScreen.fake_device = ""
 
 
-## The cards the Menu stays lit over end above it.
+## The cards over the match: a player's card leaves the sign that is the Menu in view; a Sin's card covers it, and Close stands
+## whole on the page.
 func test_reading_cards() -> void:
 	for dev in TableScreen.DEVICES:
 		await table_at(dev, 0, [6, 5, 4])
@@ -179,19 +180,20 @@ func test_reading_cards() -> void:
 		await frames(2)
 		var before: Dictionary = h.lay
 		var bad := []
-		for r in [h._seat_rect(), Rect2((h.lay.w - h._pb_width()) / 2.0, 0.0, h._pb_width(), h._read_foot((h.lay.w - h._pb_width()) / 2.0, h._pb_width()))]:
+		for r in [h._seat_rect()]:
 			if r.intersects(h.lay.menu) or r.size.y < 200.0:
 				bad.append("%s and the Menu %s" % [r, h.lay.menu])
 		for i in 4:
 			h._on_sin(i)
 			await frames(3)
-			var m: Rect2 = h.help_btn.get_global_rect()
 			var shown: Array = [h.close_btn, h.sin_title] + h.sin_card.find_children("*", "PanelContainer", true, false).filter(func(c): return c.has_meta("ability_panel"))
 			for c in shown:
 				if h.sin_sheet_fit.scrolls and c.has_meta("ability_panel"):
 					continue   # a small iPad window: cut by its scroll, which ends over Close
-				if c.get_global_rect().grow(-0.5).intersects(m):
-					bad.append("%s's card: %s is on the Menu" % [h.s.seats[i].sin, c.name])
+				if not h.get_global_rect().grow(1.0).encloses(c.get_global_rect()):
+					bad.append("%s's card: %s is off the page" % [h.s.seats[i].sin, c.name])
+			if h._menu_hole() != null or h.help_btn.z_index != 0:
+				bad.append("%s's card: the sign under it shows through" % h.s.seats[i].sin)
 			var cl: Rect2 = h.close_btn.get_global_rect()
 			var k: float = h.sin_sheet_fit.k
 			if cl.size.x < 120.0 * k or cl.end.y > h.get_global_rect().end.y - 7.0 * k or not (h.close_btn.get_meta("frame") as Control).get_global_rect().is_equal_approx(cl):
@@ -199,7 +201,7 @@ func test_reading_cards() -> void:
 			h._on_close()
 		if h.lay.get("even", false) != true or h.lay.hash() != before.hash():
 			bad.append("the page's frames did not come back")
-		check("%s: the reading cards leave the Menu free %s" % [dev, bad], bad.is_empty())
+		check("%s: the reading cards and the sign %s" % [dev, bad], bad.is_empty())
 	TableScreen.fake_device = ""
 
 
@@ -383,7 +385,7 @@ func test_big_stays() -> void:
 	TableScreen.fake_device = ""
 
 
-## A slide cut short by another goes on from where things are drawn; the big button and the Menu never move.
+## A slide cut short by another goes on from where things are drawn; the big button and the sign never move.
 func test_interrupted() -> void:
 	for dev in MOTION:
 		await table_at(dev, 0, [6, 5, 4])

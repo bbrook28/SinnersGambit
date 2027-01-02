@@ -55,11 +55,12 @@ func test_larger_on_the_duos() -> void:
 					and absf(r.get_center().x - h.title.get_global_rect().get_center().x) < 1.5)
 
 
-## A window already large keeps its size: he named two screens.
+## The other screens, whose window takes the height the page leaves: 20 points more than before on the iPhones and the iPad held sideways since the
+## line under the table went (Ben's card "Approve the list (Recommended)", 2027-01-01); 300 at most.
 func test_others_unchanged() -> void:
-	for pair in [["iphone", 241], ["iphone_max", 250], ["ipad", 300], ["duo_open", 295], ["ipad_side", 259], ["duo_folded_side", 269], ["iphone_side", 269]]:
+	for pair in [["iphone", 261], ["iphone_max", 270], ["ipad", 300], ["duo_open", 300], ["ipad_side", 279], ["duo_folded_side", 269], ["iphone_side", 269]]:
 		await _win(pair[0], [])
-		check("%s: the winner’s window as before, %.0f tall (%d)" % [pair[0], _tall(), pair[1]], absf(_tall() - pair[1]) < 1.0)
+		check("%s: the winner’s window %.0f tall (%d)" % [pair[0], _tall(), pair[1]], absf(_tall() - pair[1]) < 1.0)
 
 
 ## Everything on the page stays on it, nothing over anything else, and the window is not over the title.

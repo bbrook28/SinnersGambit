@@ -91,7 +91,7 @@ func test_sizes() -> void:
 			bad.append("outside their place %s: %s %s" % [place, a, b])
 		if a.intersects(b) or absf(a.size.x - b.size.x) > 1.0:
 			bad.append("not two equal buttons side by side")
-		if a.size.y < 90.0 * h.pt_k:
+		if a.size.y < 80.0 * h.pt_k:   # 90 until the larger words took height from the table (2027-01-01)
 			bad.append("%.1f points tall" % (a.size.y / h.pt_k))
 		if not _cleared():
 			bad.append("the dice, the roses or PURGATORY are there too")

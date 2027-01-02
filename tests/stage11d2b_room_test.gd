@@ -241,7 +241,7 @@ func _measure(dev: String, n: int, st: String) -> void:
 	# the bar's words: each label and value against its section's middle, pixels (the total's › separately)
 	var words := {}
 	var labels: Array = h.score_bar.find_children("*", "Label", true, false)
-	var secs := {"DICE LEFT": h.lay.t_pot, "THIS TURN": h.lay.t_mid_sec, "POINTS": h.lay.t_mid_sec, "TOTAL": h.lay.t_total}
+	var secs := {"THIS TURN": h.lay.t_mid_sec, "POINTS": h.lay.t_mid_sec, "TOTAL": h.lay.t_total}
 	var arrow: Label = null
 	for l in labels:
 		if l.has_meta("total_arrow"):
@@ -252,9 +252,6 @@ func _measure(dev: String, n: int, st: String) -> void:
 		if l.has_meta("bar_label"):
 			name = str(l.get_meta("bar_label"))
 			sec = secs[name]
-		elif l.has_meta("pot_value"):
-			name = "POT’s value"
-			sec = h.lay.t_pot
 		elif l.has_meta("score"):
 			name = "the number"
 			sec = h.lay.t_mid_sec
@@ -270,7 +267,7 @@ func _measure(dev: String, n: int, st: String) -> void:
 	for key in g:
 		g[key] = snappedf(g[key], 0.1)
 	check("%s: every piece drew (bar %s, dice %s, %d words%s)" % [tag, bar.size, dice.size, words.size(), "" if arrow == null else ", the › %s" % arrow_ink.size],
-		bar.has_area() and dice.has_area() and words.size() == 6 and words.values().all(func(w): return (w[0] as Rect2).has_area()) and (st != "purg" or banner.has_area())
+		bar.has_area() and dice.has_area() and words.size() == 4 and words.values().all(func(w): return (w[0] as Rect2).has_area()) and (st != "purg" or banner.has_area())
 		and (arrow != null) == (st != "pre" and st != "purg") and (arrow == null or arrow_ink.has_area()))
 	# the bar's frame is BAR in (lay.t_bar); its drawn edge lands within a pixel inside it and two over it (the Max's 3.36
 	# pixels a point put the frame between pixels)
@@ -299,8 +296,8 @@ func _measure(dev: String, n: int, st: String) -> void:
 		check("%s: PURGATORY %.1f clear of the bar and %.1f of the dice (8)" % [tag, g.bar_banner, g.banner_dice], g.bar_banner >= PURG_GAP - 0.05 and g.banner_dice >= PURG_GAP - 0.05)
 	# #116: the dice take the spare height, which was shared in thirds; sized for how many the turn is rolled with, the same
 	# at every player count
-	var want_die: float = {3: 67.0 if dev == "iphone_max" else 65.0, 9: 30.0}.get(faces.size(), -1.0)
-	check("%s: the number %d and %d dice of %d (56, and %d at every player count)" % [tag, h.lay.score_pt, faces.size(), h.lay.die, want_die], is_equal_approx(h.lay.score_pt, 56.0) and is_equal_approx(h.lay.die, want_die))
+	var want_die: float = {3: 64.0 if dev == "iphone_max" else 62.0, 9: 30.0}.get(faces.size(), -1.0)
+	check("%s: the number %d and %d dice of %d (40, and %d at every player count)" % [tag, h.lay.score_pt, faces.size(), h.lay.die, want_die], is_equal_approx(h.lay.score_pt, 40.0) and is_equal_approx(h.lay.die, want_die))
 	# Stage 11d3 (Ben's card after 11d2b, "Shorter windows (Rec.)"): the windows give the table what the board needs.
 	# Stage 12g: with the bar and the band card's room the iPhone's windows are 106.3 at every count (108 at 4 players
 	# before; taller than 108 at 2 and 3 players was checked here until then: handoff_stage_12g.md, open question)

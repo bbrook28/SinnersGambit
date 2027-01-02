@@ -485,7 +485,7 @@ func _reveal_pose(t: float) -> void:
 		var fl: float = 1.0 + PILL_FLASH * (1.0 - pv) if t >= punch else 1.0
 		total_box.modulate = Color(fl, fl, fl, clampf((t - punch) / (PUNCH_S * 0.4), 0.0, 1.0))
 	var lit: float = clampf((t - span) / AFTER_FADE, 0.0, 1.0)
-	for n in [token_row, rev.bottom, title]:   # the page's bottom button, as the page build hid it
+	for n in [token_row, rev.bottom] + ([] if cpu_turn() else [title]):   # the page's bottom button, as the page build hid it
 		if n != null and is_instance_valid(n):
 			n.modulate.a = lit * _rest_a(n)
 
@@ -781,10 +781,12 @@ func _pop_from(p: Dictionary) -> Vector2:
 					return pl.get_global_rect().get_center()
 		"button":
 			var b = btn.get(str(p.ref))
-			if b != null and is_instance_valid(b) and b.is_inside_tree():
+			if b != null and is_instance_valid(b) and b.is_visible_in_tree():
 				return b.get_global_rect().get_center()
-			if token_row != null and is_instance_valid(token_row):
+			if token_row != null and is_instance_valid(token_row) and token_row.is_visible_in_tree():
 				return token_row.get_global_rect().get_center()
+			if total_box != null and is_instance_valid(total_box) and total_box.is_inside_tree():
+				return total_box.get_global_rect().get_center()   # a computer's turn shows no buttons: from the total it changes
 		"price":   # the −50 on its button (_toll_choice), as the buttons leave
 			if toll_out != null and is_instance_valid(toll_out):
 				return (toll_out.get_meta("points_art") as Control).get_global_rect().get_center()
@@ -1324,41 +1326,19 @@ func _hint_now(any_ability: bool) -> String:
 			# not yet rolled: it waits in its dashed slot, FROM Pn (Stage 7e B2)
 			return "%s’s die joins %s roll. It goes back %s." % [seat_name(l.owner), "this" if s.phase == Rules.FATE else "your next", when]
 	if fl >= 0 and (s.phase == Rules.FATE or s.phase == Rules.GAMBIT):
-		return "You hold the score to beat." if need_to_win(s.turn) == 0 else "You need %d more to win." % need_to_win(s.turn)
+		return "You’re in the lead." if need_to_win(s.turn) == 0 else "You need %d more to win." % need_to_win(s.turn)
 	# round 1 (Stage 11d2, the round-1 plate's two hint lines as mocked, lock_*.png): roll, then buy or end
 	if act.is_empty() and not Rules.awake(s):
 		if s.phase == Rules.FATE:
-			return "Round %d: roll your dice. Abilities open in round %d." % [s.round_number, int(s.cfg.abilities_round)]
+			return "Round %d: roll your dice. Abilities awaken in round %d." % [s.round_number, int(s.cfg.abilities_round)]
 		if s.phase == Rules.GAMBIT:
 			if Rules.max_buy(s) > 0:
 				return "Round %d: buy a die for %d, or end your turn." % [s.round_number, int(s.cfg.die_cost)]
 			return "Round %d: end your turn." % s.round_number
-	# the next step, in plain words, every turn (Stage 10b4, polish audit quick win 1; it was round 1 only)
-	if act.is_empty():
-		if s.phase == Rules.FATE:
-			return "Roll your dice."
-		if s.phase == Rules.GAMBIT:
-			return next_step()
+	# after the roll the buttons say what can be done (Ben's card "Approve the list (Recommended)", 2027-01-01)
+	if act.is_empty() and s.phase == Rules.FATE:
+		return "Roll your dice."
 	return ""
-
-
-## What the turn player can do now in their Gambit Phase, as the hint says it: "Buy a die, use an ability, or end your
-## turn." with only the parts that are open (a buy, an ability with a button that is not refused).
-func next_step() -> String:
-	var p = s.seats[s.turn]
-	var can_buy: bool = Rules.max_buy(s) > 0
-	var can_use := false
-	if Sins.INFO.has(p.sin):
-		for tk in ["t1", "t2"]:
-			var key: String = Sins.INFO[p.sin][tk].key
-			can_use = can_use or (not Sins.PASSIVE.has(key) and Rules.block(s, key) == "")
-	if can_buy and can_use:
-		return "Buy a die, use an ability, or end your turn."
-	if can_buy:
-		return "Buy a die, or end your turn."
-	if can_use:
-		return "Use an ability, or end your turn."
-	return "End your turn."
 
 
 ## A ring on a die: Purgatory's red on the low dice, a borrowed die's blue, the gold of the die that frees you.
@@ -1559,13 +1539,13 @@ func _effects() -> void:
 	for f in pending:
 		if f.to == "pot" and supply_changed and pot_label != null:
 			# the pot's number changes when the die has formed in it
-			pot_label.text = str(supply_was)
+			pot_label.text = buy_words(supply_was)
 			var lbl: WeakRef = weakref(pot_label)   # a weak reference: a redraw may free the label before the die forms
 			var now: int = s.supply
-			_after(move_lands_at(), func(): if lbl.get_ref() != null: lbl.get_ref().text = str(now))
-	if supply_changed and pending.is_empty() and pot_chip != null and not reduce_motion:
+			_after(move_lands_at(), func(): if lbl.get_ref() != null: lbl.get_ref().text = buy_words(now))
+	if supply_changed and pending.is_empty() and pot_label != null and is_instance_valid(pot_label) and not reduce_motion:
 		_moment()
-		_bump(pot_label)   # Stage 12g: the bar's POT number
+		_bump(pot_label)
 	var p = s.seats[s.turn]
 	if p.purgatory and s.phase == Rules.END and seen_purg != s.turn_count:
 		seen_purg = s.turn_count
@@ -1607,8 +1587,9 @@ func _effects() -> void:
 
 ## The rect of a place a die moves from or to.
 func _place(where: String) -> Rect2:
-	if where == "pot" and pot_chip != null:
-		return pot_chip.get_global_rect()
+	if where == "pot":   # the spare dice: Buy a die, which counts them
+		var b := _pot_token()
+		return b.get_global_rect() if b != null else Rect2()
 	if where == "price":   # the die on its button, as the buttons leave (_toll_leave)
 		return (toll_out.get_meta("die_art") as Control).get_global_rect() if toll_out != null and is_instance_valid(toll_out) else Rect2()
 	if tray != null and is_instance_valid(tray) and tray is Container:
@@ -1717,7 +1698,8 @@ func move_lands_at() -> float:
 func _move(f: Dictionary) -> void:
 	if fx_layer == null or not is_instance_valid(fx_layer) or lay.is_empty():
 		return
-	var from := _place(str(f.from))
+	var unseen: bool = str(f.from) == "pot" and _pot_token() == null   # a computer's buy: its turn shows no Buy a die, so the die only forms in its slot
+	var from := _place("bought" if unseen else str(f.from))
 	# Stage 11d1: "none" is a die that leaves the game (Feast): it burns away where it was and forms nowhere
 	var none: bool = str(f.to) == "none"
 	var to := from if none else _place(str(f.to))
@@ -1732,7 +1714,8 @@ func _move(f: Dictionary) -> void:
 	if str(f.from) == "price":
 		most = INF   # as large as its button draws it
 		(toll_out.get_meta("die_art") as Control).modulate.a = 0.0   # the burn draws it from here on, in the same place
-	_ember(_pot_or_die(str(f.from), from, most), "burn", face, blank, _pot_parent(str(f.from)))
+	if not unseen:
+		_ember(_pot_or_die(str(f.from), from, most), "burn", face, blank, _pot_parent(str(f.from)))
 	if str(f.from) == "gone" and tray != null:
 		for c in tray.get_children():
 			if c.has_meta("gone"):
@@ -1791,26 +1774,29 @@ func _move(f: Dictionary) -> void:
 					shut.tween_property(c, "custom_minimum_size:x", 0.0, POT_GAP_CLOSE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 
-## A die's square in a place a die moves from or to (_move): at the pot, POT_DIE of the smaller side of the score bar's
-## POT section, at its middle (Stage 12g; until then in the pot's dish, Stage 8h); anywhere else, _die_rect.
+## A die's square in a place a die moves from or to (_move): at the pot, POT_DIE of the smaller side of the
+## Buy a die token, at its middle; anywhere else, _die_rect.
 func _pot_or_die(where: String, r: Rect2, most: float) -> Rect2:
 	if where == "pot":
 		return _die_rect(r, minf(r.size.x, r.size.y) * POT_DIE)
 	return _die_rect(r, most)
 
 
-## Where a move's effect at this place is put (_ember): the bar's POT section for the pot (Stage 12g; the pot's dish
-## until then), else the effects layer (null).
+## Buy a die's token while it is on the page, else null (an armed ability's Cancel has its place, or a computer plays).
+func _pot_token() -> Control:
+	var b = btn.get("buy")
+	return b if b != null and is_instance_valid(b) and b.is_visible_in_tree() else null
+
+
+## Where a move's effect at this place is put (_ember): the Buy a die token for the pot, else the effects layer (null).
 func _pot_parent(where: String) -> Control:
-	if where == "pot" and pot_chip != null and is_instance_valid(pot_chip):
-		return pot_chip
-	return null
+	return _pot_token() if where == "pot" else null
 
 
 ## Every ember effect now on the turn screen (the tests read them): the effects layer's and the pot's.
 func embers_now() -> Array:
 	var out: Array = []
-	for host in [fx_layer, pot_chip]:
+	for host in [fx_layer, _pot_token()]:
 		if host != null and is_instance_valid(host):
 			out.append_array(host.get_children().filter(func(c): return c.has_meta("ember") and not c.is_queued_for_deletion()))
 	return out
@@ -1847,7 +1833,7 @@ func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control 
 	e.pill = pill
 	e.face = face
 	e.blank = blank
-	var in_dish: bool = host != null and host == pot_chip
+	var in_dish: bool = host != null and host == _pot_token()
 	e.dim = POT_DIE_LIGHT if in_dish else 1.0
 	e.light_k = POT_FLARE_LIGHT if in_dish else 1.0
 	e.plain = reduce_motion
@@ -1864,7 +1850,8 @@ func _ember(core: Rect2, mode: String, face: int, blank := false, host: Control 
 	e.set_meta("box", box)
 	parent.add_child(e)
 	if in_dish:
-		parent.move_child(e, 0)   # under the dish's number, its first child until now
+		parent.move_child(e, 0)   # under the token's words
+		e.modulate.a = 1.0 / maxf(0.1, host.modulate.a)   # a token switched off is dimmed: the die on it is not
 	# any other host draws it last, in front: the win page's own candlelight is that page's first child, so an ember put
 	# first there was drawn and hidden under it (Stage 10d2 step 6, the win clip)
 	var tw := e.create_tween()

@@ -644,7 +644,8 @@ func type_problems(root: Node = null) -> Array:
 			continue
 		var pt: float = c.get_theme_font_size("font_size") / h.pt_k
 		var real: float = pt * float(h.lay.zoom)   # in the device's own points
-		sizes[snappedf(pt, 1.0)] = true
+		if not c.has_meta("drawn"):
+			sizes[snappedf(pt, 1.0)] = true
 		var f: Font = c.get_theme_font("font")
 		var garamond: bool = f is FontVariation and (f.base_font == h.GARAMOND_FILE or (f.base_font is FontVariation and f.base_font.base_font == h.GARAMOND_FILE))
 		if real < 13.0 - 0.000001:
@@ -652,7 +653,7 @@ func type_problems(root: Node = null) -> Array:
 		elif garamond and real < 16.0 - 0.000001 and c != h.menu_version:
 			# the main menu's version line is the one sentence under 16 (Ben, 2026-11-30: EB Garamond, 13 pt); it still has the 13 pt floor above
 			bad.append("sentence ‘%s’ %.2f pt" % [txt.left(20), real])
-	if sizes.size() > 5:
+	if sizes.size() > 6:   # 5 until the larger words (2027-01-01): 13 is left for the words that have no room for 15
 		bad.append("%d font sizes %s" % [sizes.size(), str(sizes.keys())])
 	# plates: one form for the whole row
 	var forms := {}
@@ -690,7 +691,7 @@ func corner_problems(device: String) -> Array:
 				if b.has_area():
 					r = b if not r.has_area() else r.merge(b)
 			r = c.get_global_transform() * r
-		elif c is Button or c is ArtPieces._Arch:
+		elif (c is Button and not c.has_meta("sign")) or c is ArtPieces._Arch or c is ArtPieces._MenuLines:   # the red bar runs on under the camera, its button with it; its lines may not
 			r = c.get_global_rect()
 		if r.encloses(corner) or r.grow(1.0).encloses(page):
 			continue   # a tap area over the whole page (practice: tap to go on), not a thing in the corner; #83: the page starts EDGE_TOP down
@@ -1244,9 +1245,9 @@ func _ringed_dice(row: Control) -> int:
 	return n
 
 
-## The leader's crowns drawn in this node.
-func _crowns(n: Node) -> int:
-	return n.find_children("*", "Control", true, false).filter(func(c): return c is TableScreen._Crown).size()
+## The leader's silver outlines drawn in this node.
+func _outlines(n: Node) -> int:
+	return n.find_children("*", "Control", true, false).filter(func(c): return c is TableScreen._LeaderArch and not c.is_queued_for_deletion()).size()
 
 
 ## The empty spacers of a page's column (expanding Controls with nothing in them), top to bottom.
@@ -1370,6 +1371,8 @@ func _watch_embers(seconds: float) -> Dictionary:
 					w.outside.append(id)
 			var mine: Rect2 = e.get_global_rect()
 			for k in _clear_rects():
+				if k.size() > 2 and k[2] == e.get_parent():
+					continue   # a bought die burns away on Buy a die, under its words (2027-01-01)
 				if mine.intersects(k[1]):
 					var what: String = "%s over %s" % [e.get_meta("ember"), k[0]]
 					if not w.over.has(what):
@@ -1394,7 +1397,7 @@ func _clear_rects() -> Array:
 	if h.page != null:
 		for b in h.page.find_children("*", "BaseButton", true, false):
 			if b.is_visible_in_tree():
-				out.append(["a button (%s)" % b.name, b.get_global_rect()])
+				out.append(["a button (%s)" % b.name, b.get_global_rect(), b])
 	return out
 
 

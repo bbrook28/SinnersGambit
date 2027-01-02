@@ -12,8 +12,8 @@ extends SceneTree
 const NOTES := "res://docs/what-to-test.md"
 const UNUSED := ["res://ui/dice_screen.gd"]
 const NOT_LISTS := [
-	"Use one ability a turn, before or after you roll.",
-	"Until then, no buying and no abilities.",
+	"In round 1, you only roll and buy.",
+	"Until then, you can’t buy or use abilities.",
 	"about %d%%, +%d or 0",
 	"1, 2, or 3, it scores 0 and they lose 10 points.",
 ]

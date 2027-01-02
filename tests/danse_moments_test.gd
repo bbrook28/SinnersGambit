@@ -215,7 +215,7 @@ func test_reach() -> void:
 	await _game_step(1.2)
 	check("the room was dead all the while", not alive and h.look_on)
 	await _gone("after it", [0])
-	check("the red bar: ‘%s’, the message bar: ‘%s’, the score whole" % [h.final_shown, h.title.text], h.final_shown == "DANSE MACABRE · YOU LEAD" and h.title.text.contains("one last turn") and h.score_bar.modulate.a == 1.0)
+	check("the red bar: ‘%s’, the message bar: ‘%s’, the score whole" % [h.final_shown, h.title.text], h.final_shown == "DANSE MACABRE · YOU LEAD" and h.title.text.to_lower().contains("one last turn") and h.score_bar.modulate.a == 1.0)
 	check("the log: a score to beat", _logged("the score to beat is 1060") == 1)
 	_game_release()
 
@@ -236,7 +236,7 @@ func test_reach_passing() -> void:
 			got[" ".join(h.dying_words.map(func(w): return w.text))] = h.over_lead
 	check("one title: %s; the bar waited %s" % [str(got), str(bar)], got == {"PLAYER 1 REACHES 1000": 0} and bar.is_empty())
 	await _gone("after it", [0])
-	check("the red bar: ‘%s’, the message bar: ‘%s’, the score whole" % [h.final_shown, h.title.text], h.final_shown == "DANSE MACABRE · YOU LEAD" and h.title.text.contains("one last turn") and h.score_bar.modulate.a == 1.0)
+	check("the red bar: ‘%s’, the message bar: ‘%s’, the score whole" % [h.final_shown, h.title.text], h.final_shown == "DANSE MACABRE · YOU LEAD" and h.title.text.to_lower().contains("one last turn") and h.score_bar.modulate.a == 1.0)
 	_game_release()
 
 

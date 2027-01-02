@@ -5,8 +5,9 @@
 ## godot --headless --path . --script res://tests/dice_size_test.gd [-- only=test_name]
 extends "res://tests/table_base.gd"
 
-## The die's size for five or fewer before this change, on the tight tables: unchanged.
-const TIGHT := {"duo_folded": 45, "duo_folded_side": 44, "iphone_side": 44, "iphone_max_side": 44}
+## The die's size for five or fewer on the tight tables, in the page's points (44 and 45 until the larger words took height
+## from the table, 2027-01-01).
+const TIGHT := {"duo_folded": 36, "duo_folded_side": 39, "iphone_side": 39, "iphone_max_side": 39}
 const SINS := ["gluttony", "lust", "wrath", "pride"]
 
 
@@ -35,9 +36,10 @@ func _faces(n: int) -> Array:
 	return out
 
 
-## The sizes of the trial he saw; three and four were 72 there, with a borrowed die's tag cut by the rim (test_tags_inside).
+## The sizes of the trial he saw; three and four were 72 there, with a borrowed die's tag cut by the rim (test_tags_inside),
+## then 65 until the larger words (2027-01-01).
 func test_iphone_sizes() -> void:
-	for pair in [[3, 65], [4, 65], [5, 57], [6, 48], [9, 30]]:
+	for pair in [[3, 62], [4, 62], [5, 57], [6, 48], [9, 30]]:
 		await table_at("iphone", 0, _faces(pair[0]), SINS, _with(pair[0]))
 		tap("roll")
 		await frames(2)

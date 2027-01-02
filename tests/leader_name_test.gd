@@ -25,10 +25,10 @@ func wrong(lead: int) -> String:
 	if not plate.get_meta("leader"):
 		return "P%d does not lead" % (lead + 1)
 	var name_l: Label = plate.find_children("*", "Label", true, false).filter(func(l): return l.text == "P%d" % (lead + 1))[0]
-	var crowns: Array = plate.find_children("*", "Control", true, false).filter(func(n): return not n is Label and "color" in n)   # the crown is the plate's one drawn shape with a color
+	var outlines: Array = h.panels[lead].window.find_children("*", "Control", true, false).filter(func(n): return n.get_meta("leader_mark", "") == "outline")   # round their window since 2027-01-01, in place of the crown
 	var got := {"name": hx(name_l.get_theme_color("font_color")), "score": hx(plate.get_meta("points").get_theme_color("font_color")),
-		"rim": hx(plate.get_theme_stylebox("panel").rim_tone), "crown": hx(crowns[0].color) if crowns.size() == 1 else "none"}
-	return "" if got == {"name": SEAT[lead], "score": SILVER, "rim": SILVER, "crown": SILVER} else str(got)
+		"rim": hx(plate.get_theme_stylebox("panel").rim_tone), "outlines": outlines.size()}
+	return "" if got == {"name": SEAT[lead], "score": SILVER, "rim": SILVER, "outlines": 1} else str(got)
 
 
 func test_leader() -> void:

@@ -157,7 +157,7 @@ func test_leader_plate() -> void:
 				var names: Array = pc.find_children("*", "Label", true, false).filter(func(l): return l != pc.get_meta("points"))
 				var nm: Label = names[0]
 				var want: String = h.seat_name(i).to_upper() if h.plate_long else h.seat_tag(i)
-				var ink: float = h._cinzel_w(nm.text, 13)
+				var ink: float = nm.get_theme_font("font").get_string_size(nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, nm.get_theme_font_size("font_size")).x
 				var whole: bool = nm.text == want and ink <= nm.size.x + 0.5 and pc.get_global_rect().grow(0.5).encloses(nm.get_global_rect()) and pc.get_global_rect().grow(0.5).encloses(pc.get_meta("points").get_global_rect())
 				check("038b plate %s, P%d leads: seat %d ‘%s’ %s (want ‘%s’, ink %.0f in %.0f px, step %d)" % [dev, lead + 1, i + 1, nm.text, pc.get_meta("points").text, want, ink, nm.size.x, int(pc.get_meta("plate_step", -1))],
 					whole and (i != lead or pc.get_meta("leader")))
@@ -803,7 +803,8 @@ func test_paid_cost() -> void:
 					var line: String = h.paid_line(r, k, k)
 					var n: int = int(r.paid) if k == "whisper" else Sins.cost(h.s.cfg, k)
 					var want: String = "It cost %s %d." % ["Player 1" if cpu else "you", n]
-					var bare: bool = (k == "aura" and not sup.is_empty()) or n == 0 or (k == "charm" and cpu) or (k != "whisper" and h.hint_lines(h.result_line(r, k) + " " + want) > 2)
+					var whole := "".join(h.line_parts(r, k, k).map(func(p): return str(p[0])))
+					var bare: bool = (k == "whisper" and not h.hint_holds(whole)) or (k == "aura" and not sup.is_empty()) or n == 0 or (k == "charm" and cpu) or (k != "whisper" and not h.hint_holds(h.result_line(r, k) + " " + want))   # at any of the bar's letter sizes (2027-01-01)
 					h.flash_line = line
 					h._refresh()
 					await frames()
@@ -820,14 +821,10 @@ func test_paid_cost() -> void:
 ## for "Within 150 of the leader" and "Final round".
 func test_free_head() -> void:
 	for dev in PHONES:
-		for final in [false, true]:
-			if final:
-				await _phone(dev, ["wrath", "pride", "gluttony", "envy"], [6, 1, 1])
-				h.s.seats[0].points = 940
-			else:
-				await _phone(dev, ["wrath", "pride", "gluttony", "envy"], [6, 6, 5])
-				h.s.seats[0].points = 400
-				h.s.seats[1].points = 700
+		for final in [false]:   # in Danse Macabre the line says it all, with no head (2027-01-01: tests/danse_test.gd)
+			await _phone(dev, ["wrath", "pride", "gluttony", "envy"], [6, 6, 5])
+			h.s.seats[0].points = 380
+			h.s.seats[1].points = 680   # under 700, where Danse Macabre begins
 			h._refresh()
 			tap("ready")
 			tap("roll")
@@ -997,7 +994,7 @@ func test_two_line_rule() -> void:
 						for p in parts:
 							if int(p[1]) == 0 or int(p[1]) > drop:
 								more += str(p[0])
-						if more.length() > line.length() and h.hint_lines(more) <= 2:
+						if more.length() > line.length() and h.hint_holds(more):
 							kept_most = false
 					check("038c two lines %s, %s, %s, %s: ‘%s’ (%d line(s), %d parts)" % [dev, "CPU" if cpu else "person", c[0], state, line, lines, parts.size()],
 						lines >= 1 and lines <= 2 and line.begins_with(str(parts[0][0])) and kept_most)
@@ -1037,8 +1034,8 @@ func test_row19() -> void:
 				ribbons.append(str(n.get_meta("ribbon")))
 			if n.has_meta("status_box"):
 				tags.append(str(n.get_meta("badge")))
-		check("038c row 19 %s: Superiority armed keeps the Your turn ribbon (ribbons %s) and its status tag (tags %s)" % [dev, str(ribbons), str(tags)],
-			h.s.seats[0].armed and ribbons == ["Your turn"] and tags.has("Superiority armed"))
+		check("038c row 19 %s: Superiority armed, no Your turn ribbon (ribbons %s) and its status tag (tags %s)" % [dev, str(ribbons), str(tags)],
+			h.s.seats[0].armed and ribbons.is_empty() and tags.has("Superiority armed"))
 		for c in [["wrath", "strike"], ["envy", "aura"], ["gluttony", "bite"]]:
 			for why_case in ["gap", "final"]:
 				var sins := ["wrath", "pride", "gluttony", "envy"]
@@ -1060,10 +1057,10 @@ func test_row19() -> void:
 				var ah: String = h._armed_hint()
 				var why: String = h.free_reason(c[1])
 				var said: String = h.title.text.replace("\u00a0", " ")   # the no-lone-word rule may bind the last two words
-				var fits: bool = h.hint_lines(ah + " " + why) in [1, 2]
+				var fits: bool = h.hint_lines(ah) > 0 and h.hint_holds(ah + " " + why)
 				var want := (ah + " " + why if fits else ah).replace("\u00a0", " ")   # as said: 0.38.0d (D5) binds "(50 at most)"
 				seen["kept" if fits else "left out"] += 1
-				var want_why := "Free: a player reached 700." if why_case == "final" else "Free: you’re within 150 points of the leader."
+				var want_why := "Free in Danse Macabre." if why_case == "final" else "Free: you’re within 150 points of the leader."
 				check("038c row 19 %s, %s free (%s), %d points: hint ‘%s’ (%d line(s); reason %s; want ‘%s’, why ‘%s’, free %s, lines %d)" % [dev, c[1], why_case, h.s.seats[0].points, said, h.title.get_line_count(), "kept" if fits else "left out", want, why, str(Rules.free_attack(h.s, 0, c[1])), h.hint_lines(ah + " " + why)],
 					Rules.free_attack(h.s, 0, c[1]) and why == want_why and ah != "" and said == want and h.title.get_line_count() <= 2
 					and (said.ends_with(why) if fits else not said.contains("Free:")))

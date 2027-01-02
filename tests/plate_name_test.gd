@@ -31,11 +31,10 @@ func test_whole_everywhere() -> void:
 			await frames(2)
 			var plate: PanelContainer = h.panels[lead].plate
 			var nr: HBoxContainer = plate.get_child(0)
-			var who: HBoxContainer = nr.get_child(0)
-			var name_l: Label = who.get_child(who.get_child_count() - 1)
+			var name_l: Label = nr.get_child(0)   # the crown before it went to the window (2027-01-01)
 			var sb: StyleBox = plate.get_theme_stylebox("panel")
 			var left: float = plate.size.x - sb.get_margin(SIDE_LEFT) - sb.get_margin(SIDE_RIGHT) - nr.get_combined_minimum_size().x
 			var inside: bool = h.lay.cols[lead].plate.size.x * h.pt_k + 0.5 >= plate.size.x
-			check("%s: the leader’s plate says P%d whole beside %d (‘%s’; gaps %d and %d px, inset %d, %.1f px left)" % [dev, lead + 1, score, name_l.text,
-				nr.get_theme_constant("separation"), who.get_theme_constant("separation"), sb.get_margin(SIDE_LEFT), left],
+			check("%s: the leader’s plate says P%d whole beside %d (‘%s’; gap %d px, inset %d, %.1f px left)" % [dev, lead + 1, score, name_l.text,
+				nr.get_theme_constant("separation"), sb.get_margin(SIDE_LEFT), left],
 				bool(plate.get_meta("leader")) and name_l.text in ["P%d" % (lead + 1), "PLAYER %d" % (lead + 1)] and name_l.size.x >= name_l.get_theme_font("font").get_string_size(name_l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_l.get_theme_font_size("font_size")).x and left >= -0.5 and inside)

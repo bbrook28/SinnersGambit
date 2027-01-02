@@ -218,7 +218,7 @@ static func pick_short(key: String, cfg: Dictionary) -> String:
 		"charm":
 			return "Borrow a player’s die for your next turn."
 		"glance":
-			return "Copy the highest die shown, one pip lower."
+			return "Copy the highest die shown, minus\u00a01."
 		"grasp":
 			return "Copy a player’s Spark, Whisper, Feast, or Drip."
 		"hubris":

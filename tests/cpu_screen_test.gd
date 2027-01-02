@@ -919,13 +919,10 @@ func test_chip_clear() -> void:
 		var hits := _rival_dice().filter(func(e): return e[1].intersects(cr))
 		check("13c chip %s: ‘%s’ (%s) overlaps no die (%d dice, %d hit)" % [dev, seat_text(3).replace("\n", " "), str(cr), _rival_dice().size(), hits.size()],
 			h.person_choosing() and seat_text(3).replace("\n", " ").contains("You choose") and _rival_dice().size() >= 6 and hits.is_empty())
-		# the person's own turn: the Your turn ribbon under their panel
+		# the person's own turn: nothing under their plate (the lit window and plate say it, 2027-01-01)
 		await _phone_table(dev, [0], ["wrath", "pride", "gluttony", "envy"], [300, 200, 200, 400])
 		var rb: Array = h.view_root.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("ribbon") and n.has_meta("label") and n.is_visible_in_tree())
-		var rr: Rect2 = rb[0].get_global_rect() if rb.size() == 1 else Rect2()
-		var rhits := _rival_dice().filter(func(e): return e[1].intersects(rr))
-		check("13c ribbon %s: ‘Your turn’ (%s) overlaps no die (%d dice)" % [dev, str(rr), _rival_dice().size()],
-			rb.size() == 1 and _rival_dice().size() >= 9 and rhits.is_empty())
+		check("%s: no ‘Your turn’ on your own turn (%d)" % [dev, rb.size()], rb.is_empty() and not seat_text(0).contains("Your turn"))
 	TableScreen.fake_device = ""
 
 
@@ -1071,7 +1068,7 @@ func test_practice_rival_words() -> void:
 		words == ["Wrath", "Pride", "Gluttony"])
 	var src: String = FileAccess.get_file_as_string("res://ui/practice.gd")
 	check("Practice rival label: practice.gd’s turn_words gives a rival the CPU’s words (Sin name alone), not ‘<Sin> is playing’",
-		src.contains('return "Your turn" if i == ME else t.cpu_words(i)') and not src.contains("%s is playing"))
+		src.contains('return "" if i == ME else t.cpu_words(i)') and not src.contains("%s is playing"))
 
 
 # ---- Stage 13c, step 3: the Spark beat for the person's Wrath on a CPU's turn

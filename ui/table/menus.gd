@@ -304,7 +304,7 @@ func _overlay(fill: Color) -> Control:
 
 
 ## Stage 12j: a reading card's overlay (the seat card, the Sin card, the ledger card, the log): as _overlay, but its fill
-## is drawn and takes taps everywhere except over the turn page's Menu, which stays lit and live over the card (the
+## is drawn and takes taps everywhere except over the turn page's Menu (the round's sign, where the card leaves it in view), which stays lit and live over the card (the
 ## rule Stage 12f built for the action cards with _CardBlock; here the hole is the Menu's own drawn rect, _menu_hole).
 func _reading_overlay(fill: Color) -> Control:
 	var c := Control.new()
@@ -320,11 +320,14 @@ func _reading_overlay(fill: Color) -> Control:
 ## The Menu a reading card leaves open: the turn page's, mid-match (not on the main menu, the win screen or a page that
 ## has none); null for none.
 func _menu_hole() -> Control:
-	if view != "turn" or s == null or s.phase == Rules.OVER or main_menu == null or main_menu.visible:
-		return null
-	if help_btn == null or not is_instance_valid(help_btn) or not help_btn.is_visible_in_tree():
-		return null
-	return help_btn
+	return help_btn if _on_match() and not sin_card.visible and not log_card.visible else null
+
+
+## Is the match's own page under the cards? The match log and a Sin's card have their titles where its sign stands: they cover
+## it, and it is the Menu again when they close.
+func _on_match() -> bool:
+	return view == "turn" and s != null and s.phase != Rules.OVER and main_menu != null and not main_menu.visible \
+		and help_btn != null and is_instance_valid(help_btn) and help_btn.is_visible_in_tree()
 
 
 ## Stage 12j: while a reading card is the card on top, the turn page's Menu is drawn over it, lit (z_index: drawing only;
@@ -332,7 +335,19 @@ func _menu_hole() -> Control:
 func _menu_over(top: Control) -> void:
 	if help_btn == null or not is_instance_valid(help_btn):
 		return
-	help_btn.z_index = 1 if top in [seat_card, sin_card, ledger_card, log_card] and _menu_hole() != null else 0
+	var z: int = 1 if top in [seat_card, ledger_card] and _menu_hole() != null else 0
+	for n in _sign_nodes() if help_btn.has_meta("sign") else [help_btn]:
+		n.z_index = z
+
+
+## Everything the sign is drawn with, from the back.
+func _sign_nodes() -> Array:
+	return [round_plaque, header, final_box, help_btn].filter(func(n): return n != null and is_instance_valid(n))
+
+
+func _sign_shade(v: float) -> void:
+	for n in _sign_nodes():
+		n.self_modulate = Color(v, v, v)
 
 
 ## fake_safe: the unsafe zones as translucent red bars over everything.
@@ -1378,18 +1393,25 @@ func line_parts(r: Dictionary, k: String, key: String) -> Array:
 
 
 ## Whether the hint's strip holds words in its two lines, with the short names if the full ones need a third (_hint_two_lines
-## puts them in). A strip not laid out yet (0 lines) holds anything.
+## puts them in), at any of the sizes the strip steps down through (_hint_size): the size the last message left it at says
+## nothing about this one. A strip not laid out yet (0 lines) holds anything.
 func hint_holds(words: String) -> bool:
-	return hint_lines(words) <= 2 or hint_lines(short_names(words)) <= 2
+	if not is_instance_valid(title):
+		return true
+	for said in [words, short_names(words)]:
+		for fs in title.get_meta("sizes", [title.get_theme_font_size("font_size")]):
+			if hint_lines(said, fs) <= 2:
+				return true
+	return false
 
 
-## How many lines the hint's strip draws words in; 0 before it is laid out. The words are set as _rebreak sets them
+## How many lines the hint's strip draws words in, at the letter size fs (0: the one it has); 0 before it is laid out. The words are set as _rebreak sets them
 ## (wrap_lines, joined: the phone breaks the hint itself) and the lines are counted by the text server's own line breaker
 ## (TextParagraph, the call Label makes, with the hint label's autowrap flags), not by a second model of it: until
 ## 0.38.0e part 3 this counted wrap_lines' greedy lines, which leave out the space after a line's last word that the
 ## text server counts when it breaks, and the CPU Grasp + Superiority line drew 3 lines where 2 were predicted
 ## (tests/fix038e_test.gd test_hint_predicts).
-func hint_lines(words: String) -> int:
+func hint_lines(words: String, fs := 0) -> int:
 	if not is_instance_valid(title) or not title.has_meta("wrap_unit") or title.size.x < 2.0:
 		return 0
 	if title.autowrap_mode != TextServer.AUTOWRAP_WORD_SMART:
@@ -1397,7 +1419,8 @@ func hint_lines(words: String) -> int:
 	var unit: float = title.get_meta("wrap_unit")
 	var sb: StyleBox = title.get_theme_stylebox("normal")
 	var inner: float = title.size.x - (sb.get_minimum_size().x if sb != null else 0.0)
-	var fs: int = title.get_theme_font_size("font_size")
+	if fs <= 0:
+		fs = title.get_theme_font_size("font_size")
 	var f: Font = title.get_theme_font("font")
 	var set_as: String = wrap_lines(words, f, fs / unit, roundf(inner / unit), bool(title.get_meta("wrap_joins", false)), fs, inner)
 	var p := TextParagraph.new()

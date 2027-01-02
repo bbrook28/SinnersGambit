@@ -92,7 +92,7 @@ func play(strike := "points", bite := false, stop := "") -> Array:
 				dice += q.dice
 			at_jump = {"dice": dice + h.s.supply + h.s.gone, "words": str(pr.card.get_meta("words")), "round": h.s.round_number, "turns": h.s.turn_count}
 		if id == "s29b":
-			check("the lesson on Danse Macabre (%s)" % str(pr.card.get_meta("words")).replace("\u00a0", " "), str(pr.card.get_meta("words")).replace("\u00a0", " ").contains("DANSE MACABRE\nStarts when a player reaches 700.\nAttacks are free.\nGetting sent to Purgatory costs a die or 50 points."))
+			check("the lesson on Danse Macabre (%s)" % str(pr.card.get_meta("words")).replace("\u00a0", " "), str(pr.card.get_meta("words")).replace("\u00a0", " ").contains("DANSE MACABRE\nThis starts when a player reaches 700.\nBite, Strike, Aura, and Superiority are free.\nGoing to Purgatory also costs you a die or 50 points."))
 		if id == "s28":
 			stolen = pr._stolen()
 		if st.get("read", false):
@@ -134,7 +134,7 @@ func test_order_and_win() -> void:
 	await process_frame
 	check("the practice starts on the learner’s turn, Wrath has rolled", h.practice != null and h.s.turn == Practice.ME and h.view == "turn" and h.s.seats[0].last_roll == [5, 5, 3])
 	check("four players: Wrath, Gluttony, Sloth, Pride", h.s.seats.map(func(q): return q.sin) == ["wrath", "gluttony", "sloth", "pride"])
-	check("the first card says who plays the rest (%s)" % str(h.practice.steps[0].body.call()), str(h.practice.steps[0].body.call()).contains("You’re Gluttony, Player 2. The CPU plays the rest."))
+	check("the first card says who plays the rest (%s)" % str(h.practice.steps[0].body.call()), str(h.practice.steps[0].body.call()).begins_with("You’re Gluttony (P2). The computer plays the others."))
 	check("the main menu is down", not h.main_menu.visible)
 	var met := await play()
 	check("the steps in the storyboard’s order (met %s)" % str(met), met == ORDER)
@@ -142,7 +142,7 @@ func test_order_and_win() -> void:
 	check("1070 against 1040 (you %d, Wrath %d)" % [h.s.seats[1].points, h.s.seats[0].points], h.s.seats[1].points == 1070 and h.s.seats[0].points == 1040)
 	check("at the Bite lesson Wrath leads, then you, and Pride is behind you (%s)" % str(at_bite), at_bite.size() == 4 and at_bite[0] == at_bite.max() and at_bite[3] < at_bite[1])
 	check("some rounds later: round 8, 28 turns played, all 18 dice accounted for (%s)" % str(at_jump), at_jump.get("dice", 0) == 4 * 3 + int(h.s.cfg.spare_dice) and at_jump.get("round", 0) == 8 and at_jump.get("turns", 0) >= 28)
-	check("... its card names all four", str(at_jump.get("words", "")).contains("Wrath 930, you 860, Sloth 700, Pride 620."))
+	check("... its card says where you are", str(at_jump.get("words", "")).contains("It’s now round 8. You have 860 points and 5 dice. Wrath leads with 930."))
 	check("Pride ends behind you, on 710 (%d), and never fell" % h.s.seats[3].points, h.s.seats[3].points == 710 and int(h.win_stats()[3].falls) == 0)
 	check("the win page has Play a real match (gold), Practice again, Main menu", can_tap("practice_real") and can_tap("practice_again") and can_tap("practice_main"))
 	check("... and the practice’s line", _texts(h).has("You’ve finished the practice."))
@@ -159,8 +159,8 @@ func test_order_and_win() -> void:
 		if l.has_meta("win_cell"):
 			var row: Node = l.get_parent().get_parent()
 			cells["%d:%s" % [int(row.get_meta("win_row")), l.get_meta("win_cell")]] = l.text
-	check("the page reads Gluttony TOOK +%d (%s)" % [stolen, str(cells)], cells.get("%d:TOOK" % Practice.ME, "") == "+%d" % stolen)
-	check("the page has no LOST column (Ben, 2026-12-29)", not cells.has("0:LOST") and cells.has("0:PURGATORY"))
+	check("the page reads Gluttony TOOK +%d (%s)" % [stolen, str(cells)], cells.get("%d:POINTS\nTAKEN" % Practice.ME, "") == "+%d" % stolen)
+	check("the page has no LOST column (Ben, 2026-12-29)", not cells.has("0:LOST") and cells.has("0:TIMES IN\nPURGATORY"))
 	var c := ConfigFile.new()
 	c.load(TableScreen.settings_path)
 	check("every tip counts as seen after the practice", TableScreen.TIPS.all(func(k): return bool(c.get_value("prompts", k, false))))
@@ -277,7 +277,7 @@ func test_tips() -> void:
 	tap("ready")
 	await process_frame
 	check("the roll tip on the first turn", h.tip_key == "roll" and h.tip_strip != null)
-	check("... in its words", str(h.tip_strip.get_meta("words")).begins_with("Roll your dice. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060"))
+	check("... in its words", str(h.tip_strip.get_meta("words")).begins_with("Roll your dice. A 4,\u00a05,\u00a0or\u00a06 scores ten times its number."))
 	var c := ConfigFile.new()
 	c.load(TableScreen.settings_path)
 	check("... saved as seen", bool(c.get_value("prompts", "roll", false)))
@@ -319,10 +319,10 @@ func test_tips() -> void:
 ## with a short strip: Kit.panel_reach), the same distance from it on both sides, on every phone, the SE included, for
 ## the longest words each tip can have. (They ran under the right ornament in p1 and p2.)
 func test_tip_fit() -> void:
-	var tips := [["roll", "Roll your dice. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060; 1,\u00a02,\u00a0and\u00a03 score nothing."],
-		["buy", "A die costs 50 points. It rolls from your next turn on. One a turn."],
+	var tips := [["roll", "Roll your dice. A 4,\u00a05,\u00a0or\u00a06 scores ten times its number. Lower dice score nothing."],
+		["buy", "A new die costs 50 points. You roll it from your next turn on. You can buy one each turn."],
 		["window", "Tap a Sin’s window to see their card."],
-		["awaken", "Abilities are open: one a turn. Tap one to arm it. Tap a Sin’s window to read its card."],
+		["awaken", "Your abilities are awake. You can use one each turn."],
 		["ability", "Pick a player, or tap Cancel."],
 		["fall", "Purgatory: 70% or more of the dice showed 1, 2, or 3. Next turn, one 1, 2, or 3 gets you out."],
 		["hit", "Player 4’s Strike took 50 from Player 2. A hit flashes the window and the score."],
@@ -527,8 +527,10 @@ func test_rival_waits_for_cards() -> void:
 		h.s.turn != seat and not h.cards_up())
 
 
-## The last lesson opens with the Master's laugh, DANSE MACABRE, and the dying room, before its first card; coming back to the
-## lesson plays it again (Ben's card "Keep the big moment", 2026-12-30). Then Wrath's 1000 has its short moment.
+## The last lesson: first the card that says where you are, over the board as it was, then the Master's laugh, DANSE MACABRE,
+## and the dying room at their full length, then the DANSE MACABRE card (Ben's cards "Yes, as in the clip (Recommended)",
+## 2027-01-01, and "Keep the big moment", 2026-12-30). No FREE ATTACKS plays over the laugh. Coming back to the lesson plays it
+## again. Then Wrath's 1000 has its short moment.
 func test_last_lesson_opens() -> void:
 	for back in [false, true]:
 		_wipe()
@@ -548,12 +550,21 @@ func test_last_lesson_opens() -> void:
 		var pr = h.practice
 		h.frame_from = func(): return Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
 		var titles := []
+		for f in 300:
+			await _game_step(1.0 / 60.0)
+			if pr.card != null:
+				break
+		check("%s: SOME ROUNDS LATER first, before anything plays (%s)" % ["come back to" if back else "played to", pr.step_id()],
+			pr.step_id() == "s29" and pr.card != null and not h.s.danse and not h.look_on and h.cross_node == null and h.dying == null)
+		pr.tapped()
+		var free_up := false
 		var laughed := false
 		var died := false
 		var early := false
 		var card_at := -1.0
 		for f in 1200:
 			await _game_step(1.0 / 60.0)
+			free_up = free_up or not free_heads().is_empty() or h.title.text.contains(" is free")
 			laughed = laughed or (h.cross_node != null and is_instance_valid(h.cross_node) and h.cross_node.rise > 0.9)
 			if h.dying != null:
 				var said := " ".join(h.dying_words.map(func(w): return w.text))
@@ -564,10 +575,8 @@ func test_last_lesson_opens() -> void:
 				early = h.moment_busy()
 				card_at = f / 60.0
 				break
-		check("%s: the laugh, %s, the room dies, then the first card (%s, after %.1f s)" % ["come back to" if back else "played to", str(titles), pr.step_id(), card_at],
-			laughed and died and not early and titles == ["DANSE MACABRE"] and pr.step_id() == "s29" and card_at > 8.0 and h.look_on and h.look_lead == [0])
-		pr.tapped()
-		await _game_step(0.5)
+		check("%s: the laugh, %s, the room dies, then the DANSE MACABRE card (%s, after %.1f s), no FREE ATTACKS over it (%s)" % ["come back to" if back else "played to", str(titles), pr.step_id(), card_at, str(free_up)],
+			laughed and died and not early and not free_up and titles == ["DANSE MACABRE"] and pr.step_id() == "s29b" and card_at > 8.0 and h.look_on and h.look_lead == [0])
 		pr.tapped()
 		titles = []
 		for f in 1200:
@@ -603,5 +612,5 @@ func test_last_lesson_name() -> void:
 		var gap: float = (skip.global_position.x - line.global_position.x - line.get_minimum_size().x) / h.pt_k
 		check("%s: ‘%s’ names the round as the red bar does" % [dev, line.text], line.text.replace("\n", " · ") == "LESSON 7 OF 7 · " + h.FINAL_NAME)
 		check("%s: ... %.1f points clear of Skip (8 or more)" % [dev, gap], gap >= 8.0)
-		check("%s: ... in %d line(s), open enough to read, no taller than Skip" % [dev, line.get_line_count()], line.get_line_count() == (2 if dev == "mini_half" else 1) and line.get_theme_constant("line_spacing") >= 4.0 * h.pt_k and line.get_minimum_size().y <= skip.size.y)
+		check("%s: ... in %d line(s), open enough to read, no taller than Skip" % [dev, line.get_line_count()], line.get_line_count() == (2 if dev in ["mini_half", "pro_third", "iphone", "iphone_max", "iphone17", "iphone15_max"] else 1) and line.get_theme_constant("line_spacing") >= 4.0 * h.pt_k and line.get_minimum_size().y <= skip.size.y)
 	TableScreen.fake_device = ""

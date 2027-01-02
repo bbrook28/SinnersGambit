@@ -13,13 +13,12 @@
 ## Chain: base -> pieces -> statics -> hooks -> shared -> menus -> cpu_practice -> turn_dice -> master -> pages -> cards -> moment_play -> turn_seats -> even_page -> turn_board; ui/table_screen.gd is the last link. ui/table/turn_board.gd extends this file.
 extends "res://ui/table/turn_seats.gd"
 
-const UNIT_GAP := 14.0 / 3.0     # inside a player's panel, UNIT_PANEL tall (its foot meets the "Your turn" ribbon's)
-const UNIT_PANEL := SEAT_PAD + 22.0 + SEAT_PAD + RIBBON_GAP + RIBBON_H   # 60
+const UNIT_GAP := 14.0 / 3.0     # inside a player's panel, UNIT_PANEL tall (its foot meets the line's under the active plate)
+const UNIT_PANEL := SEAT_PAD + PLATE_H + SEAT_PAD + RIBBON_GAP + RIBBON_H   # 60
 const LINE_GAP := 12.0           # between the drawn lines of the longest Sin's ability box
 const LINE_GAP_SHORT := 5.0      # ... on a low sideways screen, so the gaps outside the box keep their room
 const PICK_LEAST := 226.0        # the player card: three rows, 18 clear at its top and foot
 const UNDER_LEAST := 2.0
-const MENU_GAP := 8.0            # the Menu to the big button beside it
 @export var SLIDE_S := 0.25      # the glide to new places (Ben's card "Slide smoothly (Recommended)": "in a fraction of a second")
 
 var places := {}                 # what stands on the page: name -> [node, where: Callable() -> Rect2 (its parent's points)]
@@ -31,7 +30,6 @@ var page_el := {}                # what the page made room for last (_page_needs
 var slide_tw: Tween
 var out_gaps := {}               # the gaps of the last layout, by column (the tests read them)
 var box_memo := {}
-var menu_memo := {}
 
 
 # ---- what is on the page
@@ -226,7 +224,7 @@ func _match_frames(el: Dictionary) -> Dictionary:
 			_even_col(c, f.seats.position.y, wh, f.seats.size.y, rows * g)
 	# the board's inside
 	var up: float = rim + g - f.t_bar.position.y
-	for k in ["t_bar", "t_pot", "t_mid_sec", "t_total", "t_score", "t_from", "t_pot_value"]:
+	for k in ["t_bar", "t_mid_sec", "t_total", "t_score", "t_from"]:
 		f[k].position.y += up
 	f.t_dice.position.y = f.t_bar.end.y + g + (need + g) * more
 	f.t_dice.size.y = f.die
@@ -243,14 +241,12 @@ func _match_frames(el: Dictionary) -> Dictionary:
 	f.t_toll = Rect2(f.t_mid.position.x, f.t_bar.end.y + g, f.t_mid.size.x, toll_h)
 	f.card = Rect2(f.table.position + f.t_band.position, f.t_band.size)
 	_even_bar(f)
-	# the Menu beside the big button (Ben's card "Beside Roll (Recommended)": "Menu keeps its size"), its words whole; the
-	# round's sign and the red bar have the whole top row, also under the folded Duo's camera
-	var mw: float = maxf(MENU_W, _menu_least_w())
-	f.menu = Rect2(f.bottom.position.x, f.bottom.get_center().y - 22.0, mw, 44.0)
-	f.bottom.position.x += mw + MENU_GAP
-	f.bottom.size.x -= mw + MENU_GAP
-	f.menu_left = true
+	# the round's sign and the red bar have the whole top row, also under the folded Duo's camera; the sign opens the menu
+	# (_sign_button), so the big button has its row to itself (Ben, 2027-01-01: "The gold bar next to it looks much better at
+	# full width")
+	f.menu_left = false
 	f.round = Rect2(f.bar.position.x, top, f.bar.size.x, 44.0) if f.side_col else Rect2(16.0, top, f.w - 32.0, 44.0)
+	f.menu = f.round
 	f.round_mid = true
 	f.even = true
 	return f
@@ -292,7 +288,7 @@ func _around_even(f: Dictionary, unit: float, foot: float, low: Array) -> void:
 
 ## The score bar's words: its label and its number, three equal gaps by their drawn letters.
 func _even_bar(f: Dictionary) -> void:
-	var li: Array = _text_ink(cinzel_bold, [0.2, 0.25], BAR_LABEL_PT, BAR_LABEL_H, "DICELFTHSURNOA")
+	var li: Array = _text_ink(cinzel_bold, [0.2, 0.25], BAR_LABEL_PT, BAR_LABEL_H, "THISURNOAL")
 	var ni: Array = _text_ink(cinzel_bold, [0.2, 0.25], f.score_pt, f.t_score.size.y, "0123456789")
 	if li.is_empty() or ni.is_empty():
 		push_error("the score bar: no outlines for its letters; its words keep their old rows")
@@ -300,26 +296,13 @@ func _even_bar(f: Dictionary) -> void:
 	var g: float = (f.t_bar.size.y - 2.0 * TAG_RIM_PT - float(li[1]) - float(ni[1])) / 3.0
 	out_gaps["score bar"] = g
 	f.t_label_y = f.t_bar.position.y + TAG_RIM_PT + g - float(li[0])
-	for k in ["t_score", "t_from", "t_pot_value"]:
+	for k in ["t_score", "t_from"]:
 		f[k].position.y = f.t_bar.position.y + TAG_RIM_PT + 2.0 * g + float(li[1]) - float(ni[0])
 
 
-## The width the Menu's word needs on this screen, points (over MENU_W only where the page is drawn under 1:1).
-func _menu_least_w() -> float:
-	if not menu_memo.has(pt_k):
-		var was: Dictionary = btn.duplicate()
-		var b := _menu_button()
-		add_child(b)   # off the screen's tree its least size is not the drawn one (_put_menu)
-		menu_memo[pt_k] = ceilf(b.get_combined_minimum_size().x / pt_k * 10.0) / 10.0
-		remove_child(b)
-		b.free()
-		btn = was
-	return menu_memo[pt_k]
-
-
 ## Where seat i's row stands in its column, points: under its panel, a tag widened by grow each side to keep its words on one
-## line; or, for who plays and nothing else (a computer player's or a rival's Sin), right under its plate, where a person's
-## "Your turn" is (Ben's card "Every device (Recommended)", 2026-12-29).
+## line; or, for who plays and nothing else (a computer player's or a rival's Sin), right under its plate
+## (Ben's card "Every device (Recommended)", 2026-12-29).
 func _strip_rect(i: int, strip: Control) -> Rect2:
 	var c: Dictionary = lay.cols[i]
 	var grow: float = float(strip.get_meta("grow_pt", 0.0))
@@ -346,14 +329,6 @@ func _strip_again(i: int) -> void:
 	panels[i].tag = nw.get_meta("label") if nw.has_meta("label") else null
 	panels[i].spark = btn.get("spark_out") if btn.has("spark_out") and is_instance_valid(btn.spark_out) and nw.is_ancestor_of(btn.spark_out) else null
 	places["row%d" % i] = [nw, func(): return _strip_rect(i, nw)]
-
-
-func _menu_button() -> Button:
-	var b := _outline_button("menu", "Menu", _on_menu)
-	b.add_theme_font_size_override("font_size", fpx(13))
-	b.add_theme_font_override("font", cinzel_bold)
-	Kit.button(b, "pill_pewter", 44.0 * pt_k)
-	return b
 
 
 # ---- the ability box beside the table (sideways)

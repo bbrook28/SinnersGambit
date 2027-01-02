@@ -64,7 +64,8 @@ func _off(leads: Array, on := not leads.is_empty()) -> Array:
 		var chained: bool = w.has_meta("held") and w.get_meta("held").get_child_count() == 1
 		if chained != (on and h.s.seats[i].purgatory):
 			bad.append("P%d chains %s" % [i + 1, chained])
-		if w.get_child(-1) != w.get_meta("edge") and not w.get_child(-1).has_meta("spark_glow"):
+		var over: Array = w.get_children().filter(func(c): return not c.has_meta("leader_mark") and not c.is_queued_for_deletion())   # the outline stands on the edge
+		if over[-1] != w.get_meta("edge") and not over[-1].has_meta("spark_glow"):
 			bad.append("P%d edge covered" % (i + 1))
 		if leads.has(i):
 			if not w.get_meta("art").visible:
@@ -268,7 +269,7 @@ func test_crossing() -> void:
 	_is("while it plays", [])
 	await _game_step(10.0)
 	_is("after it", [0])
-	check("the message bar still says who plays (%s)" % h.title.text, h.title.text.contains("one last turn"))
+	check("the message bar says the last turns (%s)" % h.title.text, h.title.text.to_lower().contains("one last turn"))
 	_game_release()
 
 
@@ -351,7 +352,7 @@ func test_dying() -> void:
 	await _to_the_rot()
 	_is("then the room dies, under the picture that rots away", [0])
 	check("the leader's own window goes on living under it", h.dying.get_child(0).material.get_shader_parameter("spared") == true)
-	check("the bar stays, the message bar has its new words (%s), the leader's roses not there yet" % h.title.text, h.final_box.visible and h.final_label.modulate.a == 1.0 and h.look_roses.modulate.a == 0.0 and h.title.text != was and h.title.text.contains("one last turn"))
+	check("the bar stays, the message bar has its new words (%s), the leader's roses not there yet" % h.title.text, h.final_box.visible and h.final_label.modulate.a == 1.0 and h.look_roses.modulate.a == 0.0 and h.title.text != was and h.title.text.to_lower().contains("one last turn"))
 	check("others still wait, a tap can still skip", h.moment_busy() and h.moment_playing())
 	await _game_step(h.ROT_END - h.ROT_FROM - 0.1)
 	check("the roses are in before it ends (%.2f), the last petals nearly out" % h.look_roses.modulate.a, h.dying != null and h.look_roses.modulate.a == 1.0 and h.dying.get_child(1).modulate.a < 0.1)
@@ -496,7 +497,7 @@ func test_names() -> void:
 	await _at([630, 1040, 610, 640])
 	check("the bar: %s" % h.final_shown, h.final_shown == "DANSE MACABRE · BEAT 1040")
 	check("the log: %s" % str(h.log.entries.map(func(e): return e.text)), h.log.entries.any(func(e): return e.text == "DANSE MACABRE: on 1040") and h.log.entries.any(func(e): return e.text == "the score to beat is 1040"))
-	check("a sentence: %s" % h.free_line("strike"), h.free_line("strike").begins_with("A player reached 700: "))
+	check("a sentence: %s" % h.free_line("strike"), h.free_line("strike") == "Strike is free in Danse Macabre.")
 	for dev in TableScreen.DEVICES:
 		await _at([630, 1040, 610, 640], 0, Callable(), dev)
 		h.animate = true

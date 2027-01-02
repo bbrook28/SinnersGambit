@@ -13,7 +13,7 @@
 ##   163 overlays: nothing of the table drawn above an open sheet or card; a sheet with no dim leaves nothing half cut
 ##       under its edge.
 ##   165 tag room (0.38.0e item 7, Ben's card "4 pt room + plain tag (Recommended)"): every status tag (a seat's framed
-##       status, the "Your turn" ribbon, the "N dice" tag, a borrowed die's tag) keeps at least TAG_ROOM_PT between its
+##       status, the "N dice" tag, a borrowed die's tag) keeps at least TAG_ROOM_PT between its
 ##       words' ink (the glyphs' outlines, line by line) and its drawn rim's inner edge, on every side.
 ##   164 textures: every TextureRect, and every Sin window's picture, drawn at or under its texture's pixels (on the
 ##       largest phone); a Sin window shows one picture at full strength (0.38.0c fix round).
@@ -470,7 +470,7 @@ func _tag_room(at: String, shown: Array) -> void:
 		return
 	for it in shown:
 		var c = it[0]
-		if not (c is PanelContainer) or not (c.has_meta("status_box") or c.has_meta("ribbon") or c.has_meta("more") or c.has_meta("loan_tag")):
+		if not (c is PanelContainer) or not (c.has_meta("status_box") or c.has_meta("more") or c.has_meta("loan_tag")):
 			continue
 		var sb = c.get_theme_stylebox("panel")
 		var slim: float = float(sb.get("slim")) if sb != null and sb.get("slim") != null else 0.0

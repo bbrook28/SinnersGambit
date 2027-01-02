@@ -304,9 +304,9 @@ func test_stage8a() -> void:
 	# 48 since 0.38.0c row 18 (the hint 8 taller: the SE's 4-player windows are already at their column's width, so its
 	# table gives the 8; the SE is reported only)
 	# Since #116 the die is sized for the turn's count: three are 65 on the iPhone (tests/dice_size_test.gd)
-	for pair in [["iphone", 65.0]]:
+	for pair in [["iphone", 62.0]]:
 		await table_at(pair[0], 0, [4, 5, 1])
-		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)
+		check("8 gap: %s at 4 players: dice %.0f (want %.0f)" % [pair[0], h.lay.die, pair[1]], absf(h.lay.die - float(pair[1])) < 0.5)   # 65 until the larger words (2027-01-01)
 
 	# 4: the roll's own bonus, a note under the Roll row since Stage 8g (it was a bracket on the line, Stage 8): the Roll
 	# row is the big number, bonus included, and the rows add up to TOTAL
@@ -550,7 +550,7 @@ func test_stage8_motion() -> void:
 		check("8 motion, %s: the +100 counts up (%s half way), %d ticks (at most %d, rate-limited; 10 steps), a haptic at the end, then +100" % [tag, mid, tk, most],
 			mid_n > 0 and mid_n < 100 and tk >= 2 and tk <= mini(most, 10) and fed.has(["", h.SCORE_BUZZ_MS]) and _score_text() == "+100" and not h.btn.pass.disabled)
 		# Feast's die leaves the game (Stage 11d1): it burns away in its place and forms nowhere, and the dish does not
-		# react; then a die bought out of the pot burns away there (the dish dips) and forms in its slot
+		# react; then a die bought out of the pot burns away on Buy a die (its count dips) and forms in its slot
 		fed.clear()
 		var hole_x: float = h.tray.get_children().filter(func(c): return c.has_meta("pips"))[1].get_global_rect().get_center().x   # the 4 Feast gives up (the second die)
 		tap("feast")
@@ -561,7 +561,6 @@ func test_stage8_motion() -> void:
 		var lit_burns: int = burns.filter(func(c): return c.light != null).size()
 		await _game_wait(h.REFORM_AT + 0.05)
 		var forms: Array = embers.call("form")
-		var pot_c: Vector2 = h.pot_chip.get_global_rect().get_center()
 		var flying: int = h.fx_layer.get_children().filter(func(c): return c.has_meta("flying")).size()
 		check("8 motion, %s: Feast’s die %s where it was (x %.0f, its place %.0f) and forms nowhere (%d forms), nothing flies (%d)" % [tag, "fades out" if reduce else "burns away with embers and smoke", burn_x, hole_x, forms.size(), flying],
 			burns.size() == 1 and absf(burn_x - hole_x) < 1.0 and (lit_burns == 0) == reduce and forms.is_empty() and flying == 0)
@@ -577,12 +576,12 @@ func test_stage8_motion() -> void:
 			tap("ready")
 			tap("roll")
 			await _game_wait(2.0 * h.ANIM_DIE_STEP * 2.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
-			pot_c = h.pot_chip.get_global_rect().get_center()
+			var pot_c: Vector2 = h.btn.buy.get_global_rect().get_center()
 			tap("buy")
 			await _game_wait(2 / 60.0)
 			var out: Array = embers.call("burn")
 			var out_at_pot: bool = out.size() == 1 and ((out[0].get_meta("box") as Rect2).position + out[0].core.get_center()).distance_to(pot_c) < 1.0
-			check("8 motion, motion on: a bought die burns away at the pot (%s) and POT’s number dips (%s)" % [str(out_at_pot), str(h.pot_label.scale)],
+			check("8 motion, motion on: a bought die burns away on Buy a die (%s) and its count dips (%s)" % [str(out_at_pot), str(h.pot_label.scale)],
 				out_at_pot and h.pot_label.has_meta("reacting") and h.pot_label.scale != Vector2.ONE)
 		# Purgatory's hit: the table shakes (only the table) and comes back exactly; the hit is felt
 		await screen([1, 2, 3,  4, 4, 4], 1, false, ["gluttony", "pride", "wrath", "envy"])
@@ -896,7 +895,8 @@ func test_stage8h() -> void:
 
 	# the pot: Feast's die forms in the dish at POT_DIE of its width, under "POT n", which keeps its size and place; a
 	# die bought burns away there the same way; the dish's squash is drawn. Stage 12g: the dish is the score bar's POT
-	# section and "POT n" its two words (POT over n); a die burns away and forms in the section, under them
+	# section and "POT n" its two words (POT over n); a die burns away and forms in the section, under them. 2027-01-01: the
+	# dish is Buy a die, which counts the spare dice on its second line
 	await screen([6, 4, 5, 5, 6,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
 	h.s.seats[0].dice = 5
 	h._refresh()
@@ -905,17 +905,17 @@ func test_stage8h() -> void:
 	tap("roll")
 	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
 	var label_rect: Rect2 = h.pot_label.get_global_rect()
-	var dish: Rect2 = h.pot_chip.get_global_rect()
+	var dish: Rect2 = h.btn.buy.get_global_rect()
 	tap("feast")
 	tap("confirm")
 	await _game_wait(h.REFORM_AT + 0.03)
-	var pf: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
+	var pf: Array = h.btn.buy.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
 	var in_fx: int = h.fx_layer.get_children().filter(func(c): return c.get_meta("ember", "") == "form").size()
 	var w: Dictionary = await _watch_embers(h.ANIM_DIE)
-	var still_label: bool = h.pot_label.get_global_rect().is_equal_approx(label_rect) and h.pot_chip.scale == Vector2.ONE
+	var still_label: bool = h.pot_label.get_global_rect().is_equal_approx(label_rect) and h.btn.buy.scale == Vector2.ONE
 	# Stage 11d1: the fed die leaves the game: nothing forms in the dish or anywhere else, and POT n stays as it was
 	check("8h pot, Feast: no die forms in the dish (%d) or on the effects layer (%d), the number and the dish’s node unmoved, unscaled (%s), POT %d (%s); %s" % [pf.size(), in_fx, str(still_label), h.s.supply, h.pot_label.text, _watch_words(w)],
-		pf.is_empty() and in_fx == 0 and still_label and h.pot_label.text == "%d" % h.s.supply and w.moved < 0.5 and w.outside.is_empty())
+		pf.is_empty() and in_fx == 0 and still_label and h.pot_label.text == h.buy_words(h.s.supply) and w.moved < 0.5 and w.outside.is_empty())
 	# Stage 8i: the ring is gone (the number reads without it: build/main_screen/stage8i/)
 	var ring: int = h.pot_label.get_theme_constant("outline_size")
 	check("8i pot: POT n has no ring (%d px)" % ring, ring == 0)
@@ -927,12 +927,12 @@ func test_stage8h() -> void:
 	tap("ready")
 	tap("roll")
 	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
-	dish = h.pot_chip.get_global_rect()
+	dish = h.btn.buy.get_global_rect()
 	tap("buy")
 	await _game_wait(2.0 / 60.0)
-	var pb: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
-	check("8h pot, a die bought: it burns away in the dish, under POT n, at the dish’s size (%d, %s)" % [pb.size(), str(pb[0].core.size.x if pb.size() == 1 else 0.0)],
-		pb.size() == 1 and pb[0].get_index() < h.pot_label.get_index() and absf(pb[0].core.size.x - minf(dish.size.x, dish.size.y) * h.POT_DIE) < 0.6)
+	var pb: Array = h.btn.buy.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
+	check("8h pot, a die bought: it burns away on Buy a die, under its words, at half its height (%d, %s)" % [pb.size(), str(pb[0].core.size.x if pb.size() == 1 else 0.0)],
+		pb.size() == 1 and pb[0].get_index() < h.btn.buy.get_meta("lettering").get_index() and absf(pb[0].core.size.x - minf(dish.size.x, dish.size.y) * h.POT_DIE) < 0.6)
 	h.animate = false
 
 	# a lent die: blank while it burns away in the lender's row and forms in the dashed slot, both modes
@@ -966,12 +966,12 @@ func test_stage8i() -> void:
 	tap("ready")
 	tap("roll")
 	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
-	var dish: Rect2 = h.pot_chip.get_global_rect()
+	var dish: Rect2 = h.btn.buy.get_global_rect()
 	var half: float = minf(dish.size.x, dish.size.y) * 0.5
 	tap("feast")
 	tap("confirm")
 	await _game_wait(h.REFORM_AT + 0.03)
-	var pf: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
+	var pf: Array = h.btn.buy.get_children().filter(func(c): return c.get_meta("ember", "") == "form")
 	check("8i pot, Feast: the fed die leaves the game, nothing forms in the dish (Stage 11d1; %d)" % pf.size(), pf.is_empty())
 	await _game_wait(h.ANIM_DIE + 0.2)
 	# Stage 11d1c: no die is bought on a Feast turn: the buy on a turn of its own, the same roll
@@ -982,11 +982,11 @@ func test_stage8i() -> void:
 	tap("ready")
 	tap("roll")
 	await _game_wait(2.0 * h.ANIM_DIE_STEP * 4.0 + h.ANIM_DIE + h.reveal_after() + 0.3)
-	dish = h.pot_chip.get_global_rect()
+	dish = h.btn.buy.get_global_rect()
 	half = minf(dish.size.x, dish.size.y) * 0.5
 	tap("buy")
 	await _game_wait(2.0 / 60.0)
-	var pb: Array = h.pot_chip.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
+	var pb: Array = h.btn.buy.get_children().filter(func(c): return c.get_meta("ember", "") == "burn")
 	check("8i pot, a die bought: blank and dim as it leaves the dish, no embers (%d, %s)" % [pb.size(), str([pb[0].blank, pb[0].dim, pb[0].light == null]) if pb.size() == 1 else "-"],
 		pb.size() == 1 and pb[0].blank and pb[0].dim <= 0.5 and pb[0].light == null and absf(pb[0].core.size.x - half) < 0.6)
 	await _game_wait(h.REFORM_AT + 0.03)
@@ -1045,7 +1045,7 @@ func _master_over_bar(m: Control) -> bool:
 		and (h.banner == null or (h.banner.get_parent() == h.table_node and m.get_index() < (h.purg_word if h.purg_layer.is_ancestor_of(h.banner) else h.banner).get_index()))
 
 
-## #77: a label of the score bar ("DICE LEFT", "THIS TURN" or "TOTAL").
+## #77: a label of the score bar ("THIS TURN" or "TOTAL").
 func _bar_label(words: String) -> Label:
 	return h.score_bar.find_children("*", "Label", true, false).filter(func(l): return l.get_meta("bar_label", "") == words)[0]
 
@@ -1109,8 +1109,8 @@ func test_stage8b() -> void:
 		words_ok and smp[-1].score == 1.0 and smp[-1].line == 1.0 and banner_ok and not m.hides.has(h.banner))
 	# #77 (Ben's card "Fade it out (Recommended)"): the label THIS TURN, where his crown comes up, goes with its number
 	# (its alpha while he is up is read in the watch, below)
-	check("8b the label THIS TURN is among the words that fade while he is up, back at the end (%.2f); DICE LEFT and TOTAL stay" % turn_label.self_modulate.a,
-		turn_label.self_modulate.a == 1.0 and m.hides.has(turn_label) and not m.hides.has(_bar_label(h.DICE_LEFT)) and not m.hides.has(_bar_label("TOTAL")))
+	check("8b the label THIS TURN is among the words that fade while he is up, back at the end (%.2f); TOTAL stays" % turn_label.self_modulate.a,
+		turn_label.self_modulate.a == 1.0 and m.hides.has(turn_label) and not m.hides.has(_bar_label("TOTAL")))
 	var lows: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face)
 	check("8b the fall: his look in the window (%.2f) and every low die his carved die (%s)" % [held.modulate.a if held != null else -1.0, str(lows.map(func(c): return c.get_meta("pips").carved))],
 		held != null and held.modulate.a == 1.0 and lows.size() == 3 and lows.all(func(c): return c.get_meta("pips").carved == 1.0))
@@ -1125,9 +1125,9 @@ func test_stage8b() -> void:
 	await _game_wait(2 / 60.0)
 	m = h.master_rise
 	smp = await _sample_master(m, h.ANIM_VIEW + h.MASTER_RISE_S + 0.2)
-	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f), the label THIS TURN too (%.2f), DICE LEFT and TOTAL not (%.2f, %.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0, _bar_label("THIS TURN").self_modulate.a, _bar_label(h.DICE_LEFT).self_modulate.a, _bar_label("TOTAL").self_modulate.a],
+	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f), the label THIS TURN too (%.2f), TOTAL not (%.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0, _bar_label("THIS TURN").self_modulate.a, _bar_label("TOTAL").self_modulate.a],
 		m != null and m.get_meta("kind", "") == "watch" and smp[-1].rise >= 0.999 and smp[-1].score < 0.01 and _bar_label("THIS TURN").self_modulate.a < 0.01
-		and _bar_label(h.DICE_LEFT).self_modulate.a == 1.0 and _bar_label("TOTAL").self_modulate.a == 1.0 and _master_over_bar(m))
+		and _bar_label("TOTAL").self_modulate.a == 1.0 and _master_over_bar(m))
 	tap("roll")
 	m = h.master_rise
 	check("8b failed escape: he is over the score bar's words and under PURGATORY", m != null and h.banner != null and _master_over_bar(m))

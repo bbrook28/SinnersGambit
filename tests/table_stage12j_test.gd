@@ -182,6 +182,7 @@ func test_stage12j_resume_unrolled() -> void:
 	h.animate = true
 	h._refresh()
 	await _game_wait(0.5)
+	h.page_key = "setup"   # as from another page than the match's: within it the turn melts in whole (page_change_test)
 	await _tap_at(_mid(h.btn.ready))
 	var faded: Array = h.buttons.get_children().filter(func(c): return c.modulate.a < 0.5)
 	check("12j resume before the roll: the turn start plays (%d of the bottom rows fading in), Roll there" % faded.size(), not faded.is_empty() and h.btn.has("roll"))
@@ -288,19 +289,19 @@ func test_stage12j_menu_over_cards() -> void:
 		var pc: Control = h.seat_card.get_meta("riser")
 		var r: Rect2 = Rect2(pc.get_global_rect().position / h.pt_k - h.get_global_rect().position / h.pt_k, pc.size / h.pt_k)
 		var row_foot: float = h.lay.bar.position.y + 44.0
-		var menu_top: float = (h.help_btn.get_global_rect().position.y - h.get_global_rect().position.y) / h.pt_k
+		var low: float = h.lay.h - 8.0   # 8 above the safe bottom
 		var close_top: float = (h.btn.seat_close.get_global_rect().position.y - h.get_global_rect().position.y) / h.pt_k
 		var sc: Array = h.seat_card.find_children("*", "ScrollContainer", true, false)
 		var last_end := 0.0
 		for c in sc[0].get_child(0).get_children():
 			last_end = maxf(last_end, (c.get_global_rect().end.y - h.get_global_rect().position.y) / h.pt_k)
 		# Ben's card after 12j steps 2b-4, "Fit its words (Rec.)": the top 8 under the Menu's foot, only as tall as the
-		# words need (the last panel 12 over Sin card / Close), never past 8 above the safe bottom. Since 2026-12-29 the Menu
-		# stands beside Roll: the top is 8 under the top row still, and the foot stays 8 over the Menu
+		# words need (the last panel 12 over Sin card / Close), never past 8 above the safe bottom (from 2026-12-29 to 2027-01-01 the Menu stood beside Roll,
+		# and the foot 8 over it)
 		var close_foot: float = (h.btn.seat_close.get_global_rect().end.y - h.get_global_rect().position.y) / h.pt_k
-		var fits: bool = r.end.y <= menu_top - 8.0 + 0.6 and close_foot <= r.end.y \
-			and (close_top - last_end < 12.0 + 1.5 or absf(r.end.y - (menu_top - 8.0)) < 0.6)
-		check("12j seat card %d: from 8 under the top row, as tall as its words, 8 or more over the Menu (%.1f..%.1f, Menu top %.1f, page %.1f, gap %.1f)" % [k, r.position.y, r.end.y, menu_top, h.lay.h, close_top - last_end],
+		var fits: bool = r.end.y <= low + 0.6 and close_foot <= r.end.y \
+			and (close_top - last_end < 12.0 + 1.5 or absf(r.end.y - low) < 0.6)
+		check("12j seat card %d: from 8 under the top row, as tall as its words, 8 or more over the safe bottom (%.1f..%.1f, lowest %.1f, page %.1f, gap %.1f)" % [k, r.position.y, r.end.y, low, h.lay.h, close_top - last_end],
 			absf(r.position.y - row_foot - 8.0) < 0.6 and fits)
 		check("12j seat card %d: no scroll on the iPhone, the last panel 12 or more above Sin card / Close (%s, gap %.1f)" % [k, str(h.seat_fit), close_top - last_end],
 			not h.seat_fit.scrolls and sc[0].vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED and close_top - last_end >= 11.9)
@@ -322,6 +323,12 @@ func test_stage12j_menu_over_cards() -> void:
 		await process_frame
 		var card: Control = o[2]
 		check("12j %s: up" % o[0], card.visible)
+		if o[0] in ["Sin card", "log"]:   # their titles stand where the sign does: it is covered, and a tap there is not the Menu's
+			check("12j %s: covers the sign, which takes no tap (z %d)" % [o[0], h.help_btn.z_index], h.help_btn.z_index == 0 and h._menu_hole() == null)
+			await _tap_at(_mid(h.help_btn))
+			await process_frame
+			check("12j %s: a tap there opens no Menu" % o[0], card.visible and not h.game_menu.visible)
+			continue
 		check("12j %s: the Menu is drawn over it, lit (z %d)" % [o[0], h.help_btn.z_index], h.help_btn.z_index > 0 and h.help_btn.is_visible_in_tree())
 		await _tap_at(_mid(h.help_btn))
 		await process_frame
@@ -329,15 +336,17 @@ func test_stage12j_menu_over_cards() -> void:
 		await _tap_at(_mid(h.btn.menu_close))
 		await process_frame
 		check("12j %s: the Menu’s Close leaves it up" % o[0], card.visible and not h.game_menu.visible)
-	# from the log (over the ledger card): Restart asks first, Keep playing goes back; Return saves
+	# the log closed, the score list under it has the sign again: Restart asks first, Keep playing goes back; Return saves
+	await _tap_at(_mid(h.btn.close_log))
+	await process_frame
 	await _tap_at(_mid(h.help_btn))
 	await process_frame
 	await _tap_at(_mid(h.btn.menu_restart))
 	await process_frame
-	check("12j the Menu’s Restart over the log asks first", h.confirm_card.visible and h.confirm_card.get_index() > h.log_card.get_index())
+	check("12j the Menu’s Restart over the score list asks first", h.confirm_card.visible and h.confirm_card.get_index() > h.ledger_card.get_index())
 	await _tap_at(_mid(h.btn.confirm_no))
 	await process_frame
-	check("12j ... Keep playing: back to the Menu, the log still under it", h.game_menu.visible and h.log_card.visible and not h.confirm_card.visible)
+	check("12j ... Keep playing: back to the Menu, the score list still under it", h.game_menu.visible and h.ledger_card.visible and not h.confirm_card.visible)
 	await _tap_at(_mid(h.btn.menu_main))
 	await process_frame
 	check("12j ... Return to main menu: the main menu, the match saved", h.main_menu.visible and MatchSave.exists())

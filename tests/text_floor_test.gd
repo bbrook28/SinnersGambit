@@ -35,8 +35,8 @@ func test_free_head_text() -> void:
 	for d in SIZES:
 		TableScreen.fake_device = d
 		await screen([6, 6, 5], 1, false, ["wrath", "pride", "gluttony", "envy"], tall_of(d))
-		h.s.seats[0].points = 400
-		h.s.seats[1].points = 700
+		h.s.seats[0].points = 350   # the roll brings them within 150 of the leader (at 700 the heading no longer stands: 2027-01-01)
+		h.s.seats[1].points = 650
 		h._refresh()
 		tap("ready")
 		tap("roll")

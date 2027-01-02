@@ -450,7 +450,7 @@ func test_group_b() -> void:
 			spark_pick(tgt)
 			await frames()
 			var ribbons: Array = h.view_root.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("ribbon") and n.is_visible_in_tree()).map(func(n): return str(n.get_meta("ribbon")))
-			check("B3 %s: after P3's Spark on P%d, Player 2 keeps its Your turn ribbon (%s)" % [dev, tgt + 1, str(ribbons)], ribbons.has("Your turn"))
+			check("B3 %s: after P3's Spark on P%d, Player 2 has no Your turn ribbon (%s)" % [dev, tgt + 1, str(ribbons)], ribbons.is_empty() and h.s.turn == 1)
 		else:
 			check("B3 %s: Wrath's Spark is on its window before Player 2 rolls (on screen: %s)" % [dev, str(h.btn.keys())], false)
 		# B5: Envy's Grasp copies Feast; the hint gives the net
@@ -504,7 +504,7 @@ func test_group_d_strings() -> void:
 				bad.append("D2 %s %s" % [sn, t])
 	# D4 and D5: "roll at least one 1, 2 or 3", number groups kept with no-break spaces
 	var how: String = "\n".join(TableScreen.HOWTO.map(func(x): return str(x)))
-	for want in ["Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out", "4,\u00a05,\u00a0and\u00a06", "unless\u00a0you\u00a0Feast", "Use one ability a turn"]:
+	for want in ["Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out", "4,\u00a05,\u00a0and\u00a06", "unless\u00a0you\u00a0Feast", "You can use one ability each turn."]:
 		if not how.contains(want):
 			bad.append("D4/5/19 How to play lacks ‘%s’" % want.replace("\u00a0", "~"))
 	# D8 Bite's verb, D9 Pride's rule
@@ -514,9 +514,9 @@ func test_group_d_strings() -> void:
 		bad.append("D9 " + pride_s)
 	if bite_s.to_lower().contains("take "):
 		bad.append("D8 " + bite_s)
-	# D12 the win legend, D14 LEAVE
-	if TableScreen.WIN_KEY != "The table shows each player’s best roll, points taken, and times sent to Purgatory.":
-		bad.append("D12 " + TableScreen.WIN_KEY)
+	# the win table's headings say what they count (2027-01-01), D14 LEAVE
+	if TableScreen.WIN_COLS.map(func(w): return w.replace("\n", " ")) != ["SCORE", "BEST ROLL", "POINTS TAKEN", "TIMES IN PURGATORY"]:
+		bad.append("49 " + str(TableScreen.WIN_COLS))
 	if not TableScreen.LEAVE.contains("LAST\u00a0MATCH on the main menu"):
 		bad.append("D14 " + TableScreen.LEAVE)
 	# D17 the short names
@@ -539,7 +539,7 @@ func test_group_d_strings() -> void:
 	tap("roll")
 	tap("feast")
 	await frames()
-	check("D24 Feast's confirm ‘%s’" % words("confirm"), words("confirm") == "Lose the 4, +%d" % int(h.s.cfg.feast_gain))
+	check("D24 Feast's confirm ‘%s’" % words("confirm"), words("confirm") == "Destroy the 4, +%d" % int(h.s.cfg.feast_gain))
 	# D15 the Hubris card's line
 	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
 	await _mock(3, [6, 6, 5, 2, 1], func():
@@ -1068,7 +1068,7 @@ func test_window_tip() -> void:
 		if h.tip_key == "awaken":
 			break
 		await process_frame
-	check("awaken tip: its words (%s; awaken %s, view %s, phase %s, round %s)" % [str(h.tip_strip.get_meta("words")) if h.tip_strip != null else h.tip_key, h.awaken_state, h.view, h.s.phase, h.s.round_number], h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "Abilities are open: one a turn. Tap one to arm it. Tap a Sin’s window to read its card.")
+	check("awaken tip: its words (%s; awaken %s, view %s, phase %s, round %s)" % [str(h.tip_strip.get_meta("words")) if h.tip_strip != null else h.tip_key, h.awaken_state, h.view, h.s.phase, h.s.round_number], h.tip_strip != null and str(h.tip_strip.get_meta("words")) == "Your abilities are awake. You can use one each turn.")
 	h._tip_close()
 	h.tips = false
 	TableScreen.rules_over = was_over

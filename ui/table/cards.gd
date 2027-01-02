@@ -55,18 +55,14 @@ func _cards() -> void:
 	# the page under it keeps its own frames: they are back once the card is filled (the match page's are spread evenly,
 	# and on an iPad held sideways it is drawn at a size of its own). A reading card over the match is laid on them
 	var under := [lay, pt_k, real_k, band_gap]
-	var on_match: bool = _menu_hole() != null and lay.get("even", false)
-	menu_free = Rect2()
+	var on_match: bool = _on_match() and lay.get("even", false)
+	over_match = on_match and top == sin_card
 	if not (top in [seat_card, ledger_card, log_card] and on_match):
-		var m: Rect2 = lay.get("menu", Rect2())
 		var tbl: Rect2 = lay.get("table", Rect2())
 		lay = _frames()
 		if on_match:
 			# a card centered on the board (the Menu, a confirm: _pb_compact) finds it where it stands
 			lay.table = Rect2(tbl.position * under[1] / pt_k, tbl.size * under[1] / pt_k)
-		# a Sin's card keeps its own size: the match's Menu, in this page's points
-		if on_match and top == sin_card:
-			menu_free = Rect2(m.position * under[1] / pt_k, m.size * under[1] / pt_k)
 	if card_ghost != null and is_instance_valid(card_ghost):
 		card_ghost.queue_free()
 	card_ghost = null
@@ -95,7 +91,7 @@ func _cards() -> void:
 		seat_card: _fill_seat_card()
 		ledger_card: _fill_ledger_card()
 	pt_on = false
-	if _menu_hole() != null:   # the match is under it
+	if _on_match():   # the match is under it
 		lay = under[0]
 		pt_k = under[1]
 		real_k = under[2]
@@ -535,17 +531,7 @@ func _fill_seat_card() -> void:
 ## The seat card's place (layout points): the table's width, from 8 under the Menu's foot to the Sin card's foot.
 func _seat_rect() -> Rect2:
 	var top: float = lay.bar.position.y + 44.0 + 8.0
-	return Rect2(lay.table.position.x, top, lay.table.size.x, _read_foot(lay.table.position.x, lay.table.size.x) - top)
-
-
-## How low a reading card from x0, w wide, may reach (layout points): 8 over the safe bottom; over the match 8 over the
-## Menu where it would cover it, for the Menu stays lit and live there (_menu_over).
-func _read_foot(x0: float, w: float) -> float:
-	var foot: float = lay.h - 8.0
-	if _menu_hole() == null or not lay.get("even", false):
-		return foot
-	var m: Rect2 = (lay.menu as Rect2).merge(Rect2(lay.menu.position.x, lay.bottom.position.y, lay.menu.size.x, 0.0))
-	return m.position.y - 8.0 if m.position.x < x0 + w and m.end.x > x0 else foot
+	return Rect2(lay.table.position.x, top, lay.table.size.x, lay.h - 8.0 - top)
 
 
 ## How each die of a roll scored, in a sentence: "The 4 scores 40, the 5 scores 50; the 1 scores nothing.", the same faces
@@ -1292,8 +1278,7 @@ func _hubris_place(foot: float) -> Rect2:
 func _hubris_fit(r: Rect2, foot: float, tall: float) -> Rect2:
 	if lay.side_col:
 		var hh: float = minf(r.size.y, tall)
-		var free: float = minf(r.end.y, lay.menu.position.y - 8.0) - r.position.y
-		return Rect2(r.position.x, r.position.y + (free - hh) / 2.0 if hh <= free else r.end.y - hh, r.size.x, hh)
+		return Rect2(r.position.x, r.position.y + (r.size.y - hh) / 2.0, r.size.x, hh)
 	return Rect2(r.position, Vector2(r.size.x, clampf(tall, minf(foot - r.position.y, r.size.y), r.size.y)))
 
 
@@ -1359,8 +1344,6 @@ func _felt_cards(ui: Control, seats_in: Array) -> void:
 		felt_card = _hubris_card(r2)
 		r2 = _hubris_fit(r2, foot, felt_card.get_meta("tall_pt"))
 		_put(ui, felt_card, r2)
-		if r2.intersects(lay.menu):
-			help_btn.visible = false   # under the card it takes no tap, so it is not drawn; the page after the card has it again
 		key = "hubris:%d" % s.turn_count
 	if felt_card != null and title != null and is_instance_valid(title) and title.has_meta("hint"):
 		title.visible = false   # the card is over the hint's place and says what it would
@@ -1433,7 +1416,7 @@ func _fill_log_card() -> void:
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh: float = _text_h(_pb_text(sub_words, MUTED), cw)
 	_put(log_card, sub, Rect2(x0, 6.0 + 44.0 + 6.0, cw, sh))
-	var foot: float = _read_foot(x0, cw) - 52.0
+	var foot: float = lay.h - 8.0 - 52.0
 	var ftop: float = 6.0 + 44.0 + 6.0 + sh + 10.0
 	var frame := PanelContainer.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE

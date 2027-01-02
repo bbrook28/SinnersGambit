@@ -48,7 +48,7 @@ func test_handed() -> void:
 			_is("under it", [])
 			check("the red bar is there", h.final_box.visible and h.dying == null)
 			var hint: String = h.title.text
-			await _game_step(h.FINAL_OPEN_S - 1.4 + 0.3)
+			await _game_step(h.PAGE_MELT_S + h.FINAL_OPEN_S - 1.4 + 0.3)   # the opening waits for the melt (2027-01-01)
 			check("then the room starts to die, the score bar whole", h.dying != null and h.dying_words.is_empty() and h.score_bar.modulate.a == 1.0)
 			_is("under the picture that rots away", leads)
 			check("the message bar keeps its words (%s)" % h.title.text, h.title.text == hint)

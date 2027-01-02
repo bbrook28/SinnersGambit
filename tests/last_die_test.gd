@@ -184,4 +184,5 @@ func test_practice() -> void:
 
 
 func test_howto() -> void:
-	check("How to play says it, with the rule's own round", h.HOWTO.any(func(t): return t.replace("\u00a0", " ").contains("From round %d, the Master gifts last place a die every other round." % int(Config.DEFAULTS.last_die_round))))
+	await screen()
+	check("How to play says it, with the rule's own round", h.HOWTO.any(func(t): return t.replace("\u00a0", " ").contains("In rounds %d, %d, %d, and so on, the player in last place gets a free die." % range(3).map(func(k): return int(Config.DEFAULTS.last_die_round) + k * int(Config.DEFAULTS.last_die_every)))))

@@ -80,11 +80,13 @@ func test_round2_sizes() -> void:
 		var bigs: Array = h.moment_layer.get_children().filter(func(c): return c.has_meta("awaken_window"))
 		var home: Rect2 = h.lay.cols[0].window
 		var big := Rect2(bigs[0].position / h.pt_k, bigs[0].size / h.pt_k) if bigs.size() == 1 else Rect2()
-		# its lit rim counted; larger than its own but on a short board, which has room for about its own size (0.79 of it in a small square iPad window)
+		# its lit rim counted; as tall as the board leaves over the name (its rim within 2 points of the gold frame), so the board's
+		# height sets its size, and never under its own but on a short board (Ben's card "Name under it", 2026-12-31; 0.77 of it in
+		# a small square iPad window)
 		var short: bool = h.lay.short_wide or h.lay.side_short
 		var over: float = big.position.y - 1.3 * bigs[0].width / h.pt_k - (h.lay.table.position.y + h.RIM_PT) if bigs.size() == 1 else -1.0
 		check("r2 %s: the awakening's window is inside the gold frame, on the screen, its foot on the table (%.2f times its own, rim %.1f under the metal; %s from %s, table %s)" % [dev, big.size.y / home.size.y, over, str(big), str(home.size), str(h.lay.table)],
-			over >= 0.0 and big.size.y >= home.size.y * (0.75 if short else 1.3) and big.end.y < h.lay.table.end.y and Rect2(0, 0, h.lay.w, h.lay.h).encloses(big))
+			over >= 0.0 and over <= 2.0 and big.size.y >= home.size.y * (0.75 if short else 1.0) and big.end.y < h.lay.table.end.y and Rect2(0, 0, h.lay.w, h.lay.h).encloses(big))
 		print("    %s: %.2f times its own, %.0f pt over the table's top" % [dev, big.size.y / home.size.y, maxf(0.0, h.lay.table.position.y - big.position.y)])
 		var words: Array = h.moment_layer.get_children().filter(func(c): return c is Label and c.text in ["WRATH", "awakens"])
 		_words_fit(dev, words, [40.0, 20.0])

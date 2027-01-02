@@ -2,7 +2,11 @@
 ## to the next, and the win page's celebration.
 ## - A big page change (main menu, setup, pass page, turn, win page) dims like candlelight: the page that was on the screen
 ##   goes to near black over PAGE_DARK_S, the new one lights up over PAGE_LIGHT_S (Ben's card "Candlelight dims
-##   (Recommended)"). Into and out of a computer player's turn it does not ("Keep today's fade (Recommended)").
+##   (Recommended)").
+## - Inside one match (the next turn, the pass page) the old page melts into the new one over PAGE_MELT_S and the screen is
+##   never dark (Ben's card "Use the cross-fade (Recommended)", 2027-01-01: "One turn melts into the next in about a quarter
+##   second and never goes black."), Reduce Motion or not. For a computer's turns too (until then "Keep today's fade
+##   (Recommended)"). What the dark does, the melt does: no press lands, the new page's opening waits, it counts as a moment.
 ## - From the Sin selection into a new match, and from a won match to the win page, a scene of its own plays in place of the
 ##   dimming (#156, ui/table/match_show.gd). A tap skips it. Reduce Motion, Rematch, Restart, Continue and a draw dim.
 ## - A card that closes fades out over the page under it, as long as it takes to fade in; one that gives way to another card
@@ -15,6 +19,7 @@ extends "res://ui/table/turn_board.gd"
 
 @export var PAGE_DARK_S := 0.2
 @export var PAGE_LIGHT_S := 0.2
+@export var PAGE_MELT_S := 0.25
 @export var WIN_LIT_S := 2.0       # the winner's window is lit up this long; then the scores come in
 @export var WIN_ROWS_IN := 0.3
 const MatchShow = preload("res://ui/table/match_show.gd")
@@ -24,7 +29,7 @@ var change_layer: CanvasLayer      # over every card (a raised card is still und
 var change_pic: TextureRect        # the last frame of the page or card that goes
 var change_cover: ColorRect        # the dark
 var change_tw: Tween
-var change_dark := false           # the old page is going dark: no tap lands, and the new page's opening waits
+var change_dark := false           # the old page is going dark, or melting away: no tap lands, and the new page's opening waits
 var change_held: Array = []        # the new page's tweens, waiting
 var change_known: Array = []       # the tweens that ran before the change
 var change_show: MatchShow         # the scene playing over the change (null: none)
@@ -32,7 +37,6 @@ var from_setup := false            # the Sin selection is starting a match now (
 var frame_from := Callable()       # the tests' stand-in for the last frame (headless draws none)
 var cards_seen := {}                 # the cards that were up at the last redraw
 var page_key := ""                 # the page on the screen now
-var page_cpu := false              # ... is a computer player's turn
 var page_none := false             # the screen is being built: no page has been shown yet, so none gives way to another
 
 
@@ -57,10 +61,9 @@ func _page_key() -> String:
 	return "match:%s:%s:%d" % [of, view, s.turn]
 
 
-## A turn change inside one match with a computer player on either side of it.
-func _cpu_change(key: String) -> bool:
-	return key.begins_with("match:") and page_key.begins_with("match:") and key.get_slice(":", 1) == page_key.get_slice(":", 1) \
-		and (page_cpu or s.seats[s.turn].cpu)
+## From one page of a match to another of the same match (a new turn, the pass page).
+func _same_match(key: String) -> bool:
+	return key.begins_with("match:") and page_key.begins_with("match:") and key.get_slice(":", 1) == page_key.get_slice(":", 1)
 
 
 ## Every card, and does closing it need the fade here? The seat card and the ledger card fade out on their own
@@ -104,18 +107,17 @@ func _change_and_redraw() -> void:
 	var kind := ""
 	if animate and was != "" and is_inside_tree() and not page_none:
 		if key != was:
-			kind = "" if _cpu_change(key) else "dim"
+			kind = "melt" if _same_match(key) else "dim"
 		elif _card_gone():
 			kind = "fade"
 	page_key = key
-	page_cpu = s != null and s.seats[s.turn].cpu
 	if kind == "" and change_pic != null and change_pic.visible and not change_dark and _card_came():
 		_change_end()   # a card opens while the last one is still fading out: that one goes now
 	if kind == "" or change_dark:
 		super._refresh()   # (going dark already: a page change that redraws twice keeps the first picture)
 		_hold_new()
-		if change_cover != null and change_cover.visible:
-			_ghost_drop(ghost_root)   # a redraw during the change: the dark hides it, no old look over the new
+		if change_dark or (change_cover != null and change_cover.visible):
+			_ghost_drop(ghost_root)   # a redraw during the change: the dark (or the picture) hides it, no old look over the new
 		return
 	var tossed: bool = kind == "dim" and was == "menu" and room != null and room.push_at >= 0.0   # the toss went dark itself
 	_change_end()
@@ -124,6 +126,19 @@ func _change_and_redraw() -> void:
 		super._refresh()
 		if pic:
 			_fade_picture()
+		return
+	if kind == "melt":
+		view_as_was = true   # the melt stands in for the new page's own fade in
+		melting = true
+		change_dark = pic
+		change_known = get_tree().get_processed_tweens()
+		super._refresh()
+		melting = false
+		_ghost_drop(ghost_root)
+		if pic:
+			_fade_picture(PAGE_MELT_S, _lights_up)
+			moment_tweens.append(change_tw)   # as in _dim
+			_hold_new()
 		return
 	var show := _show_kind(was, key) if pic else ""
 	var seats_at: Array = panels.map(func(q): return q.window.get_global_rect()) if show == "win" else []   # before they go
@@ -236,11 +251,11 @@ func _dim(tossed: bool) -> void:
 	moment_tweens.append(change_tw)   # the practice's cards and a computer player wait for it (moment_busy)
 
 
-func _fade_picture(secs := ANIM_CARD) -> void:
+func _fade_picture(secs := ANIM_CARD, then := _drop_picture) -> void:
 	change_tw = change_layer.create_tween()
 	change_tw.set_meta("page_change", true)
 	change_tw.tween_property(change_pic, "modulate:a", 0.0, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	change_tw.tween_callback(_drop_picture)
+	change_tw.tween_callback(then)
 
 
 func _lights_up() -> void:
@@ -253,12 +268,13 @@ func _lights_up() -> void:
 	change_known = []
 
 
-## Whatever the new page started waits until the dark lifts.
+## Whatever the new page started waits until the dark lifts, or the old page has melted away. Only the lit window's rise
+## goes with the melt (_turn_start, turn_board.gd).
 func _hold_new() -> void:
 	if not change_dark:
 		return
 	for tw in get_tree().get_processed_tweens():
-		if tw.is_valid() and not tw.has_meta("page_change") and not change_known.has(tw) and not change_held.has(tw):
+		if tw.is_valid() and not tw.has_meta("page_change") and not tw.has_meta("with_melt") and not change_known.has(tw) and not change_held.has(tw):
 			tw.pause()
 			change_held.append(tw)
 
@@ -385,7 +401,7 @@ func _page_win() -> void:
 	super._page_win()
 	if not s.draw.is_empty() or win_window == null:
 		return
-	var parts: Array = page.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("win_table") or n.has_meta("win_key") or n.has_meta("win_foot"))
+	var parts: Array = page.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("win_table") or n.has_meta("win_foot"))
 	var rows: Array = page.find_children("*", "HBoxContainer", true, false).filter(func(n): return n.has_meta("win_row"))
 	for tw in get_tree().get_processed_tweens():
 		if not known.has(tw):

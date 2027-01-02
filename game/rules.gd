@@ -120,7 +120,7 @@ const FREE_KEYS := ["strike", "aura", "superiority", "bite"]   # free in Danse M
 const ONE_A_TURN := "You’ve already used your one ability this turn."
 ## Why every ability is refused in round 1 (Stage 11d1: abilities open in round 2, cfg.abilities_round).
 static func asleep_text(cfg: Dictionary) -> String:
-	return "Abilities open in round %d." % int(cfg.abilities_round)
+	return "Abilities awaken in round %d." % int(cfg.abilities_round)
 ## Why Spark of Rage is refused on another player's turn at a two-player table (Stage 11d1).
 const OWN_TURN_TWO := "At two players, only on your own turn."
 ## The abilities whose one choice of player block() tries for itself when none is given yet (Spark of Rage and Whisper

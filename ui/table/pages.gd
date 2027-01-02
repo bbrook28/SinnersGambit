@@ -518,8 +518,7 @@ func _page_win() -> void:
 	var lw: float = _pb_width() if not lay.side_short else _side_w(false)
 	# the sums of the page's fixed parts, points: title 46, one line of words (two on a draw), THE MATCH's label and a row
 	# a player, the line under them (room for two lines), the two rows of buttons, the column's gaps
-	# 0.38.0c (audit row 20): and the key's line under the table
-	var fixed: float = 46.0 + PB_LINE * (2.0 if drawn else 1.0) + WIN_HEAD_PT + WIN_ROW_PT * n + PB_LINE + PB_LINE * 2.0 + 52.0 * 2.0 + 12.0 * (9.0 if drawn else 8.0)
+	var fixed: float = 46.0 + PB_LINE * (2.0 if drawn else 1.0) + WIN_HEAD_PT + WIN_ROW_PT * n + PB_LINE * 2.0 + 52.0 * 2.0 + 12.0 * (8.0 if drawn else 7.0)
 	var art_h: float = clampf(lay.h - 14.0 - fixed - 20.0, 80.0, WIN_ART_MOST) if not lay.side_short else lay.h - 14.0 - 46.0 - PB_LINE * 3.0 - 36.0
 	var art_w: float = minf(art_h * WINDOW_RATIO, lw)
 	var grows: bool = not drawn and not lay.side_short and art_h < WIN_ART_SMALL
@@ -570,11 +569,6 @@ func _page_win() -> void:
 	var st: Array = win_stats()
 	var table := _win_table(order, st, pw)
 	v.add_child(table)
-	# 0.38.0c (audit row 20): the columns said in one line, in their order (BEST, TOOK, LOST and FALLS were never explained)
-	var key := _pb_text(WIN_KEY, MUTED)
-	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	key.set_meta("win_key", true)
-	v.add_child(key)
 	var foot := _pb_text(win_foot(st), MUTED)
 	var foot_w := func(words: String) -> float: return foot.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, foot.get_theme_font_size("font_size")).x
 	var halves := foot.text.split(". ")
@@ -688,7 +682,7 @@ func win_foot(st: Array) -> String:
 	return " ".join(parts)
 
 
-## THE MATCH: a label row (THE MATCH, SCORE, BEST, TOOK, PURGATORY) and a row a player in order: "Pn · SIN" in the
+## THE MATCH: a label row (THE MATCH and WIN_COLS) and a row a player in order: "Pn · SIN" in the
 ## seat's color, their points (Cinzel Bold 16, right-aligned in SCORE since 0.38.0c), then the three numbers (Garamond 18;
 ## a loss in danger red). Each number column is as wide as its widest word, and the name gets what is left, its words
 ## fitted down (never under 13) to it.
@@ -703,7 +697,9 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 		cells.append([str(s.seats[i].points), str(e.best), ("+%d" % int(e.took)) if int(e.took) > 0 else "0", str(e.falls)])
 	var col_w := []
 	for c in WIN_COLS.size():
-		var most: float = cinzel_bold.get_string_size(WIN_COLS[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x
+		var most := 0.0
+		for line in str(WIN_COLS[c]).split("\n"):
+			most = maxf(most, cinzel_bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(13)).x)
 		for r in cells:
 			most = maxf(most, (cinzel_bold.get_string_size(r[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(16)) if c == 0 else garamond.get_string_size(r[c], HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(18))).x)
 		# each column is its widest words plus the row's own 6 pt gap (0.38.0c: 10 left the widest name, a three-letter
@@ -718,13 +714,16 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 	head.custom_minimum_size.y = px(WIN_HEAD_PT)
 	var hl := _cinzel_label("THE MATCH", 13, Kit.ink("label"), true)
 	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM   # all of them stand on one line, over the rows ...
+	hl.size_flags_vertical = Control.SIZE_FILL   # ... so each is as tall as the row (a label is only as tall as its words, and centered)
 	head.add_child(hl)
 	for c in WIN_COLS.size():
 		var l := _cinzel_label(WIN_COLS[c], 13, Kit.ink("label"), true)
 		l.custom_minimum_size.x = col_w[c]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_constant_override("line_spacing", 0)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		l.size_flags_vertical = Control.SIZE_FILL
 		head.add_child(l)
 	t.add_child(head)
 	for r in order.size():
@@ -737,7 +736,7 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nl.clip_text = true
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_fit_name(nl, 16, name_px - px(WIN_NAME_GAP))
+		_fit_name(nl, 16, name_px - px(WIN_NAME_GAP) + 0.5)   # half a pixel is the columns' rounding, not a name too wide
 		# clipped text asks for no width of its own: it is given the width its fitted words take (no more than allowed)
 		nl.custom_minimum_size.x = minf(nl.get_meta("name_max_px"), nl.get_theme_font("font").get_string_size(nl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, nl.get_theme_font_size("font_size")).x + px(2))
 		row.add_child(nl)
@@ -1133,6 +1132,27 @@ func _fill_rules() -> void:
 	next.disabled = last
 	v.add_child(_pb_row([back, next]))
 	v.add_child(_pb_button("rules_done", "Done", _on_rules_done, "main" if last else "outline"))
+	# the words at 20, or the first smaller size with which the page holds Done (2027-01-01: on an iPhone held sideways the longer
+	# Purgatory and Danse Macabre rules pushed it off the foot). Read from the column once it is laid out and again whenever
+	# its height changes, as _sin_sheet's refit: before that a wrapped label has no width to tell its height by.
+	# Guard: tests/fit_phones_side_test.gd
+	var k := pt_k
+	var page_h: float = lay.h - 14.0
+	var fonts: Array = [20.0, 18.0, 16.0].map(func(p): return fpx(p))
+	var fit := func() -> void:
+		if not is_instance_valid(v) or not is_instance_valid(words) or v.size.x < 1.0 or words.size.x < 1.0:
+			return
+		var rest: float = v.get_minimum_size().y - words.get_combined_minimum_size().y   # its rows alone: the column itself is never less than the page (_pb_col)
+		for fs in fonts:
+			var f: Font = _tight(garamond, fs, 0.12, 0.08)   # _garamond_label's
+			var tall: float = f.get_multiline_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, words.size.x, fs, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y
+			if rest + tall <= page_h * k + 1.0 or fs == fonts[-1]:
+				if words.get_theme_font_size("font_size") != fs:
+					words.add_theme_font_override("font", f)
+					words.add_theme_font_size_override("font_size", fs)
+				return
+	v.minimum_size_changed.connect(fit)
+	v.resized.connect(fit)
 	card.set_meta("subject", true)
 	var top: float = 6.0 + 26.0 + 12.0   # the candlelight, on the rule's card: under the title, over the two rows of buttons
 	_page_bg(rules_page, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), lay.h - 8.0 - 2.0 * (52.0 + 12.0) - top))
@@ -1615,12 +1635,16 @@ func sin_badge(key: String) -> String:
 ## ScrollContainer's content) and the Close button.
 ## pin: 0 or more puts the sheet that far under r's top instead of centering it in its height (the title on the Menu's
 ## line, where the Menu is on the left).
-## menu: the match's Menu beside its big button, lit over this sheet (_sheet_at leaves it free); an empty rect for none.
-func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, close_key: String, close_then: Callable, pin := -1.0, menu := Rect2()) -> Dictionary:
+func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, close_key: String, close_then: Callable, pin := -1.0) -> Dictionary:
 	var ss: bool = lay.side_short
 	var whole := Rect2(_side_x(false), r.position.y, _side_x(true) + _side_w(true) - _side_x(false), r.size.y)
+	# in two halves, the words get half of the width their portrait leaves free in its own (2027-01-01: Gluttony's last words
+	# took a line of their own on an iPhone held sideways, and the card scrolled). Guard: cpu_shows_test, danse_words_test
+	var art_w: float = _side_w(false)
 	if ss:
-		r = Rect2(_side_x(true), r.position.y, _side_w(true), r.size.y)
+		var more: float = maxf(0.0, art_w - (whole.size.y - 4.0) * WINDOW_RATIO) / 2.0
+		art_w -= more
+		r = Rect2(_side_x(true) - more, r.position.y, _side_w(true) + more, r.size.y)
 	var cw: float = r.size.x
 	var title := _centered(_pb_title(head.to_upper()))
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF   # one line: wrapped before it has a width, it took a word a line and its centered words fell behind the portrait
@@ -1650,13 +1674,13 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	sc.add_child(v)
 	var aw: float = minf(cw * SIN_ART_K, room * SIN_ART_ROOM * WINDOW_RATIO)
 	if ss:
-		aw = minf(_side_w(false), (whole.size.y - 4.0) * WINDOW_RATIO)
+		aw = minf(art_w, (whole.size.y - 4.0) * WINDOW_RATIO)
 	var ah: float = aw / WINDOW_RATIO
 	room -= maxf(0.0, pin)   # after the portrait's width: a pinned sheet's portrait keeps its size
 	var art_row := Control.new()
 	art_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if ss:
-		_put(parent, art_row, Rect2(whole.position.x, whole.position.y + (whole.size.y - ah) / 2.0, _side_w(false), ah))
+		_put(parent, art_row, Rect2(whole.position.x, whole.position.y + (whole.size.y - ah) / 2.0, art_w, ah))
 	else:
 		art_row.custom_minimum_size = Vector2(cw, ah + art_foot) * pt_k
 		v.add_child(art_row)
@@ -1666,7 +1690,7 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 		art.tex = PerfReadout.load_timed("res://assets/art/runtime/sins/%s_window.png" % sin)
 	else:
 		art.fill = Color("2b2230")
-	art.position = Vector2(((_side_w(false) if ss else cw) - aw) / 2.0, 0.0) * pt_k
+	art.position = Vector2(((art_w if ss else cw) - aw) / 2.0, 0.0) * pt_k
 	art.size = Vector2(aw, ah) * pt_k
 	art_row.add_child(art)
 	var edge := _Arch.new()
@@ -1738,14 +1762,14 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	# 0.38.0d (D34): the sheet fits its words: the column takes what it needs (up to the room), Close follows 12 under it,
 	# and the whole sheet is centered in its height (it left about 150 pt empty above Close, a21 and b04)
 	var used: float = minf(need, room)
-	var stands := _sheet_at(r, top, room, used, pin, menu)
+	var stands := _sheet_at(r, top, room, used, pin)
 	var shift: float = stands[0]
 	var title_y: float = title.position.y
 	title.position.y = title_y + shift * pt_k
 	_put(parent, sc, Rect2(r.position.x, top + shift, cw, used))
 	close_r = stands[1]
 	var close := _frame_button(parent, close_key, "CLOSE", close_then, close_r)
-	sin_sheet_fit = {"need": need, "room": room, "scrolls": need > room + 0.5, "art_w": aw, "art_h": ah, "k": pt_k}
+	sin_sheet_fit = {"need": need, "room": room, "scrolls": need > room + 0.5, "art_w": aw, "art_h": ah, "art_room": art_w, "k": pt_k}
 	# 0.38.0d part 8 (D34, chat: "12 pt from the last ability panel's drawn rim to Close's drawn frame"): need above is
 	# an estimate from each piece's words (the panels' wood and the wrapped lines at the label's width, not the panel's),
 	# and it ran 6 to 7 pt over on every phone, 25 pt on the iPhone Max's Wrath sheet. Once the column is laid out its own
@@ -1759,7 +1783,7 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 			return
 		var real: float = v.get_combined_minimum_size().y / pk
 		var u: float = minf(real, room)
-		var at := _sheet_at(r, top, room, u, pin, menu)
+		var at := _sheet_at(r, top, room, u, pin)
 		var sh: float = at[0]
 		if is_instance_valid(title):
 			title.position.y = title_y + sh * pk
@@ -1780,23 +1804,10 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 
 
 ## Where a Sin sheet stands with its column u tall: how far under r's top, and Close's place. Centered in its height, or
-## pinned. Over the match it is centered in the room above the Menu; one that needs all the height has Close on the bottom
-## row beside the Menu, as Roll is (Ben's card "Beside Roll (Recommended)", 2026-12-29: the Menu covers nothing).
-func _sheet_at(r: Rect2, top: float, room: float, u: float, pin: float, menu: Rect2) -> Array:
+## pinned.
+func _sheet_at(r: Rect2, top: float, room: float, u: float, pin: float) -> Array:
 	var sh: float = pin if pin >= 0.0 else maxf(0.0, room - u) / 2.0
-	var close := Rect2(r.position.x, top + sh + u + 12.0, r.size.x, SIN_SHEET_CLOSE)
-	if not menu.has_area() or menu.position.x >= r.end.x or menu.end.x <= r.position.x:
-		return [sh, close]
-	var over: float = menu.position.y - 8.0 - (top + u + 12.0 + SIN_SHEET_CLOSE)   # what is free above the Menu
-	if over >= 0.0:
-		close.position.y -= sh - over / 2.0
-		return [over / 2.0, close]
-	var foot: float = minf(top + room + 12.0, menu.get_center().y - SIN_SHEET_CLOSE / 2.0)   # Close's place: the bottom row, level with the Menu
-	sh = clampf(menu.position.y - 4.0 - top - u, 0.0, maxf(0.0, room - u))   # the panels end over the Menu, a taller row on an iPad
-	var left: float = menu.position.x - 8.0 - r.position.x
-	var right: float = r.end.x - menu.end.x - 8.0
-	var x: float = r.position.x if left > right else menu.end.x + 8.0
-	return [sh, Rect2(x, foot, maxf(left, right), SIN_SHEET_CLOSE)]
+	return [sh, Rect2(r.position.x, top + sh + u + 12.0, r.size.x, SIN_SHEET_CLOSE)]
 
 
 ## Stage 12j: the Sin sheet (_sin_sheet) over the candlelight, from the column's top to 8 above the safe bottom.
@@ -1805,9 +1816,9 @@ func _fill_sin_card() -> void:
 	var r := Rect2((lay.w - cw) / 2.0, 6.0, cw, lay.h - 6.0 - 8.0)
 	# the Menu on the left (the folded Duo): the title on its line, centered on the page as the match log's is (Ben's card
 	# "Yes, same line (Recommended)", 2026-12-22), a long name's letters smaller so they end clear of it
-	var beside: bool = lay.menu_left and not menu_free.has_area()   # over the match the Menu is at the bottom
+	var beside: bool = lay.menu_left and not over_match
 	var pin: float = lay.menu.get_center().y - 15.0 - r.position.y if beside else -1.0
-	var got := _sin_sheet(sin_card, r, str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", s.seats.size(), "close", _on_close, pin, menu_free)
+	var got := _sin_sheet(sin_card, r, str(sin_show[1]) if sin_show.size() > 1 else "", str(sin_show[0]) if sin_show.size() > 0 else "", s.seats.size(), "close", _on_close, pin)
 	if beside:
 		_fit_name(got.title, 20, lay.round.size.x * pt_k)
 	close_btn = got.close
@@ -1816,7 +1827,7 @@ func _fill_sin_card() -> void:
 	# the candlelight (Ben, 2026-12-06: "Yes, both (Rec.)") on the portrait
 	got.scroll.set_meta("subject", true)
 	if lay.side_short:
-		_page_bg(sin_card, Rect2(_side_x(false), 6.0, _side_w(false), float(sin_sheet_fit.art_h)))
+		_page_bg(sin_card, Rect2(_side_x(false), 6.0, float(sin_sheet_fit.art_room), float(sin_sheet_fit.art_h)))
 		return
 	_page_bg(sin_card, Rect2(r.position.x, r.position.y + 36.0 + maxf(0.0, pin), cw, float(sin_sheet_fit.art_h)))
 

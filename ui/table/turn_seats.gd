@@ -5,11 +5,11 @@ extends "res://ui/table/moment_play.gd"
 
 
 
-## Do all the plates have room for PLAYER n beside the score (and the leader's crown)?
+## Do all the plates have room for PLAYER n beside the score?
 func _plates_fit() -> bool:
-	var fs13 := fpx(13)
+	var fs := fpx(PLATE_PT)
 	for i in s.seats.size():
-		var need: float = cinzel_bold.get_string_size(seat_name(i).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + cinzel_bold.get_string_size(str(s.seats[i].points), HORIZONTAL_ALIGNMENT_LEFT, -1, fs13).x + px(3) + 2.0 * px(PLATE_RIM) + px(4) + px(14)
+		var need: float = cinzel_bold.get_string_size(seat_name(i).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + cinzel_bold.get_string_size(str(s.seats[i].points), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + px(PLATE_GAP) + 2.0 * px(PLATE_RIM) + px(4)
 		if need > lay.cols[i].plate.size.x * pt_k:
 			return false
 	return true
@@ -18,17 +18,16 @@ func _plate_v2(i: int) -> Control:
 	var leader := _leader(true) == i
 	var purg: bool = _shown_purg(i)
 	# 0.38.0d (D27): the leader's silver rim sat inside the active seat's turn rim (two frames) and took its seat color
-	# from the name; on the active seat the leader keeps the crown alone, in the seat's one rim
+	# from the name; on the active seat the leader keeps the crown on the window alone, in the seat's one rim
 	var rimmed: bool = leader and i != active_seat
 	var pc := PanelContainer.new()
-	# 0.38.0b: the seat's tag always shows whole. Where the plate is short (the leader's crown beside a four-digit score:
-	# 3 to 4 pt on the four phones, 7.6 on the SE), its spacing closes first, never its letters: the name's gap to the
-	# score, the crown's gap to the name, then the words' inset from the rim, each only as far as needed (_plate_spacing)
+	# 0.38.0b: the seat's tag always shows whole. Where the plate is short, its spacing closes first, never its letters: the
+	# name's gap to the score, then the words' inset from the rim, each only as far as needed (_plate_spacing)
 	var wide: bool = plate_long
 	var tag_words: String = seat_name(i).to_upper() if wide else seat_tag(i)
-	var sp: Array = _plate_spacing(i, leader, tag_words)   # [name to score, crown to name, inset], pixels
-	var side: float = sp[2]
-	pc.set_meta("plate_step", 0 if sp[0] == px(PLATE_WIDE[0]) else (2 if sp[2] <= px(PLATE_TIGHT[2]) else 1))   # 0 widest, 1 between, 2 tightest or past it (tests' messages)
+	var sp: Array = _plate_spacing(i, leader, tag_words)   # [name to score, inset], pixels
+	var side: float = sp[1]
+	pc.set_meta("plate_step", 0 if sp[0] == px(PLATE_WIDE[0]) else (2 if sp[1] <= px(PLATE_TIGHT[1]) else 1))   # 0 widest, 1 between, 2 tightest or past it (tests' messages)
 	if rimmed:
 		Kit.panel(pc, "inset_wood", Vector2(side, 0), LEADER, 1.0, Color.WHITE, Kit.SLIM_PLATE * pt_k)   # the kit: wood in a thin rim of the leader's silver
 	elif purg:
@@ -39,41 +38,30 @@ func _plate_v2(i: int) -> Control:
 		# it takes the 4-player table over the 26-box limit (Purgatory 27, Spark armed out of turn 27, nine dice 29)
 		pc.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 4, Vector2(side, 0)))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Stage 11d2 (Ben's card "Plates: each name and score centered under its window, 8 pt apart"): the name (with the
-	# leader's crown 3 before it) and the score are one group, centered under the window, PLATE_GAP apart
+	# Stage 11d2 (Ben's card "Plates: each name and score centered under its window, 8 pt apart"): the name and the score are one group, centered under the window, PLATE_GAP apart
 	var nr := HBoxContainer.new()
 	nr.add_theme_constant_override("separation", sp[0])
 	nr.alignment = BoxContainer.ALIGNMENT_CENTER
 	nr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(nr)
-	var who := HBoxContainer.new()
-	who.add_theme_constant_override("separation", sp[1])
-	who.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nr.add_child(who)
-	if leader:
-		var cr := _Crown.new()
-		cr.color = LEADER
-		cr.custom_minimum_size = Vector2(px(11), px(8))
-		cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		who.add_child(cr)
-	var nm := _cinzel_label(tag_words, 13, Kit.SEATS_ON_RED[i] if purg and not rimmed else SEAT_COLORS[i], true)   # the leader's too (#112, Ben's card "Player's color (Recommended)"); 0.38.0e item 11: lighter on the red plate, which a rimmed one is not
+	var nm := _cinzel_label(tag_words, PLATE_PT, Kit.SEATS_ON_RED[i] if purg and not rimmed else SEAT_COLORS[i], true)   # the leader's too (#112, Ben's card "Player's color (Recommended)"); 0.38.0e item 11: lighter on the red plate, which a rimmed one is not
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
-	# what the plate leaves the name: its width less the margins, the gap, the score and the crown. A tag that does not
-	# fit there even at 13 and the closest step shows as many of its letters as fit (2, then 1), so it is never cut
+	# what the plate leaves the name: its width less the margins, the gap and the score. A tag that does not
+	# fit there even at 13 points and the closest step shows as many of its letters as fit (2, then 1), so it is never cut
 	# (Ben, 2026-11-29); since 0.38.0b no phone reaches that with a seat number (P2), and it logs an error if one does
-	var room_px: float = _plate_room(i, leader, sp)
-	if not _fit_name(nm, 13, room_px) and not wide:
+	var room_px: float = _plate_room(i, sp)
+	if not _fit_name(nm, PLATE_PT, room_px) and not wide:
 		var tg := seat_tag(i)
 		for n in [2, 1]:
 			nm.text = tg.left(n)
-			if _fit_name(nm, 13, room_px):
+			if _fit_name(nm, PLATE_PT, room_px):
 				break
 		if tg == "P%d" % (i + 1):   # the seat number: whole on every phone since 0.38.0b (a three-letter name may still shorten on the SE)
-			push_error("the plate of seat %d: ‘%s’ does not fit beside %s (%.0f of %.0f px); shown as ‘%s’" % [i + 1, tg, str(_shown_pts(i)), _cinzel_w(tg, 13), room_px, nm.text])
-	nm.custom_minimum_size.x = minf(ceilf(_cinzel_w(nm.text, 13)) + 1.0, room_px)   # its own width (centered with the score), at most the room
-	who.add_child(nm)
-	var pts := _cinzel_label(str(_shown_pts(i)), 13, LEADER if rimmed else BONE, true)
+			push_error("the plate of seat %d: ‘%s’ does not fit beside %s (%.0f of %.0f px); shown as ‘%s’" % [i + 1, tg, str(_shown_pts(i)), _cinzel_w(tg, PLATE_PT), room_px, nm.text])
+	nm.custom_minimum_size.x = minf(ceilf(_cinzel_w(nm.text, PLATE_PT)) + 1.0, room_px)   # its own width (centered with the score), at most the room
+	nr.add_child(nm)
+	var pts := _cinzel_label(str(_shown_pts(i)), PLATE_PT, LEADER if rimmed else BONE, true)
 	pts.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nr.add_child(pts)
 	pc.set_meta("points", pts)
@@ -83,21 +71,19 @@ func _plate_v2(i: int) -> Control:
 
 ## 0.38.0e fix round step 7 (Ben's cards "Gaps use all room (Rec.)" and "Build it, rewrite rule (Recommended)"; until
 ## then a plate jumped whole steps, 8 then 5 then 4 pt, and a leader's "P2 1040" kept about 8 px unused): a plate's
-## spacing in pixels, [name to score, crown to name, inset]. The widest where its tag fits whole; else each closes only by
-## the pixels still short, name to score first, then the crown's gap (the leader's), then the inset (2 px a pixel of
+## spacing in pixels, [name to score, inset]. The widest where its tag fits whole; else each closes only by
+## the pixels still short, name to score first, then the inset (2 px a pixel of
 ## inset), never under PLATE_TIGHT. Only a tag still short there closes on, in the same order, to PLATE_LAST (#117).
 ## Guards: fix038f_test test_crown_plate_gaps, plate_name_test; a tag still short at the last is shortened and logged by
 ## _plate_v2.
 func _plate_spacing(i: int, leader: bool, words: String) -> Array:
-	var sp: Array = [px(PLATE_WIDE[0]), px(PLATE_WIDE[1]), px(float(PLATE_WIDE[2]) if leader else minf(5.0, PLATE_WIDE[2]))]
-	var short: int = int(ceil(_cinzel_w(words, 13) - _plate_room(i, leader, sp)))
+	var sp: Array = [px(PLATE_WIDE[0]), px(float(PLATE_WIDE[1]) if leader else minf(5.0, PLATE_WIDE[1]))]
+	var short: int = int(ceil(_cinzel_w(words, PLATE_PT) - _plate_room(i, sp)))
 	for step in [PLATE_TIGHT, PLATE_LAST]:
-		for k in [0, 1, 2]:
+		for k in [0, 1]:
 			if short <= 0:
 				return sp
-			if k == 1 and not leader:
-				continue   # a plain plate has no crown
-			var per: int = 2 if k == 2 else 1   # an inset pixel is taken on both sides
+			var per: int = 2 if k == 1 else 1   # an inset pixel is taken on both sides
 			var take: int = mini(int(ceil(float(short) / per)), sp[k] - px(step[k]))
 			if take > 0:
 				sp[k] -= take
@@ -105,10 +91,10 @@ func _plate_spacing(i: int, leader: bool, words: String) -> Array:
 	return sp
 
 
-## The pixels a plate's name has at spacing sp (pixels, as _plate_spacing gives): the plate less its insets, the gap, the
-## score and the crown.
-func _plate_room(i: int, leader: bool, sp: Array) -> float:
-	return lay.cols[i].plate.size.x * pt_k - 2.0 * sp[2] - sp[0] - _cinzel_w(str(_shown_pts(i)), 13) - (px(11) + sp[1] if leader else 0) - 2.0
+## The pixels a plate's name has at spacing sp (pixels, as _plate_spacing gives): the plate less its insets, the gap, and the
+## score.
+func _plate_room(i: int, sp: Array) -> float:
+	return lay.cols[i].plate.size.x * pt_k - 2.0 * sp[1] - sp[0] - _cinzel_w(str(_shown_pts(i)), PLATE_PT) - 2.0
 
 
 ## How far a seat's strip may widen on each side, points: its column's spare width, then half the gap to the next
@@ -173,7 +159,7 @@ func _center_tag_ink(l: Label, hpt: float, base: Font, top_em: float, bot_em: fl
 
 
 ## What seat i's row shows now: {spark: its Spark of Rage button, armed: that button is Cancel, words, col, frame (none: a = 0),
-## status (a framed tag), ribbon ("Your turn", under the plate), turn (who plays and nothing else: under the plate too)}. In
+## status (a framed tag), turn (who plays and nothing else: under the plate too)}. In
 ## one place: the page makes room for the row by it (_row_shows), and _strip draws it. While the dice are in the air
 ## (holding) it shows nothing they decide: no Spark button yet, and the Purgatory of before the roll (_shown_purg).
 ## While a player is picked it says nothing on a screen too low for the player card and a tag's row (Ben's card "Hide the tag
@@ -183,7 +169,7 @@ func _strip_says(i: int, info: Dictionary, focus: int) -> Dictionary:
 	if felt_target:
 		info = {}   # Stage 10d: what firing does is on the target card; the strip keeps the seat's status
 	var purg: bool = _shown_purg(i)
-	var says := {"spark": false, "armed": false, "words": "", "col": BONE, "frame": Color(0, 0, 0, 0), "status": false, "ribbon": "", "turn": false}
+	var says := {"spark": false, "armed": false, "words": "", "col": BONE, "frame": Color(0, 0, 0, 0), "status": false, "turn": false}
 	var other_armed: bool = not act.is_empty() and not (act.key == "spark" and act.by == i)
 	if p.sin == "wrath" and not p.cpu and i != s.turn and not info.get("choose", false) and not other_armed and not holding:   # Stage 13b: a CPU Wrath does not Spark out of turn (Stage 13c)
 		says.armed = not act.is_empty() and act.key == "spark" and act.by == i
@@ -209,29 +195,24 @@ func _strip_says(i: int, info: Dictionary, focus: int) -> Dictionary:
 		says.words = str(flash[i])
 		says.col = DANGER if is_loss(says.words) else BONE
 		says.status = true   # 0.38.0c (audit row 13): a result on a seat ("−50", "Swapped", "Lent to P3") wears the one seat tag
-		if i == focus and practice == null and not p.cpu:
-			says.ribbon = "Your turn"   # 0.38.0d (c42, c44): another's Spark on your turn leaves your ribbon
 	else:
 		says.words = _status(i)
 		says.status = says.words != "" and s.winner != i and not purg
 		if s.winner == i:
 			says.col = GOLD
 		elif i == focus:
-			var turn_words := "Your turn"
+			# a person's turn is said by their lit window and plate alone, a rival's by its Sin's name under its plate (Stage 13c)
+			var turn_words := ""
 			if practice != null:
-				turn_words = practice.turn_words(i)   # Stage 10e: a rival's turn says "Sloth" (Stage 13c: the Sin's name alone)
+				turn_words = practice.turn_words(i)
 			elif p.cpu:
-				turn_words = cpu_words(i)   # Stage 13b: a CPU's turn has no "Your turn" ribbon; its strip says who plays
+				turn_words = cpu_words(i)
 			says.col = SEAT_COLORS[i]
-			if turn_words == "Your turn":
-				# Stage 12g (Ben's card after 12e, "'Your turn', Garamond 16 (Rec.)"): the words are the ribbon under the
-				# seat's panel (_ribbon). 0.38.0c (audit row 19): the ribbon stays when the seat has a status ("Superiority
-				# armed" took its place, and the ribbon went); the status keeps its tag in the strip under it
-				says.ribbon = turn_words
+			if turn_words == "":
 				if purg and says.words == "":
-					says.words = "In Purgatory"   # 0.38.0d (D32, b22, b23): the ribbon says whose turn, the strip why
+					says.words = "In Purgatory"   # 0.38.0d (D32, b22, b23)
 					says.col = Kit.DANGER_ON_WOOD
-					says.status = true   # 0.38.0e item 2 (Ben's card "Framed tag in red (Recommended)"): a second tag under the ribbon
+					says.status = true   # 0.38.0e item 2 (Ben's card "Framed tag in red (Recommended)")
 			elif says.words == "":
 				says.words = turn_words
 				says.turn = true   # who plays, and nothing else: _strip_rect places it
@@ -275,7 +256,7 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 			# beat's hint names the Sin (beat_hint); the die is the one ringed on the table (spark_ring)
 			said = "Spark the %d" % s.seats[named].last_roll[_spark_die(named)]
 			shown = said if _cinzel_w(said, 13) <= px(sz.x - 16.0) else said.replace("Spark ", "Spark\n")
-		var bl := _cinzel_label(shown, 13, BONE, true)
+		var bl := _cinzel_label(shown, TOKEN_PT if _cinzel_w(shown, TOKEN_PT) <= px(sz.x - 20.0) else 13, BONE, true)
 		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		bl.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -312,13 +293,10 @@ func _strip(i: int, info: Dictionary, focus: int) -> Control:
 	var words: String = says.words
 	var col: Color = says.col
 	var status: bool = says.status   # 0.38.0b fault 8: the seat's status (Superiority armed, Slowed, 1 die out), framed
-	if says.ribbon != "":
-		box.set_meta("ribbon", says.ribbon)
 	if says.turn:
 		box.set_meta("turn_words", true)   # _strip_rect places it
 	# the kit: what firing would do on wood in a rim of the targetable color; a seat's status (0.38.0b fault 8: "Slowed"
-	# and "Superiority armed" floated as plain words under the plate) on the same wood in a rim of its words' color, as
-	# the "Your turn" ribbon (since 0.38.0e "In Purgatory" in red and "P2 chooses" in the seat's color too); every other
+	# and "Superiority armed" floated as plain words under the plate) on the same wood in a rim of its words' color (since 0.38.0e "In Purgatory" in red and "P2 chooses" in the seat's color too); every other
 	# strip is words only
 	var room_pt: float = sz.x - 8.0
 	if status and words != "" and frame.a == 0:
@@ -489,8 +467,8 @@ func _table_v2(i: int) -> Control:
 	var mk := _master_kind(i)
 	if mk != "":
 		master_rise = _master_node(mk)   # put on the table right after the score bar (_put_master, below)
-	# no name line since Stage 11d2 (the lit window and the strip's "Your turn" say whose turn it is)
-	# Stage 12g: the score bar (_score_bar): DICE LEFT, THIS TURN (the turn's total change after the roll, Stage 11a's "The
+	# no name line since Stage 11d2 (the lit window and plate say whose turn it is)
+	# Stage 12g: the score bar (_score_bar): THIS TURN (the turn's total change after the roll, Stage 11a's "The
 	# turn's total change (Rec.)"; before it, POINTS and the player's points) and TOTAL with its › (it opens the ledger
 	# card). In Purgatory THIS TURN is 0 and the total is red, with no › (nothing changes a player's points after a roll in
 	# Purgatory, so there is no ledger); before the roll TOTAL shows a dash.
@@ -771,10 +749,9 @@ func _purg_word_rect(f: Dictionary) -> Rect2:
 
 
 ## Stage 12g: the score bar on the felt (lay.t_bar, _bar_frames), built as the 12e mockup drew it: inset_wood in a muted
-## rim, three sections with a hairline between them, in each its label (Cinzel Bold BAR_LABEL_PT, label ink) and its
+## rim, two halves with a hairline between them, in each its label (Cinzel Bold BAR_LABEL_PT, label ink) and its
 ## value centered across the section by their ink (_center_ink). Sets score_label (THIS TURN's number), text and
-## total_box (the total and its ›, which the reveal fades in at its punch), pot_chip (POT's section: a die forms in or
-## burns away from the pot there, under its words) and pot_label (POT's number). Returns the number.
+## total_box (the total and its ›, which the reveal fades in at its punch). Returns the number. The dice left are on Buy a die (_tokens).
 func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool, tappable: bool) -> Label:
 	var b0: Vector2 = (lay.t_bar as Rect2).position
 	var bar := Panel.new()
@@ -785,14 +762,13 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 	_stand(t, "bar", bar, func(): return lay.t_bar)
 	score_bar = bar
 	var bh: float = (lay.t_bar as Rect2).size.y
-	for x in [(lay.t_mid_sec as Rect2).position.x, (lay.t_total as Rect2).position.x]:
-		var rule := ColorRect.new()   # the hairline between two sections
-		rule.color = Color(Kit.MUTED, 0.45)
-		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rule.set_meta("bar_rule", true)
-		_put(bar, rule, Rect2(Vector2(x - b0.x, 10.0), Vector2(maxf(1.0, pt_k * 0.5) / pt_k, bh - 20.0)))
+	var rule := ColorRect.new()   # the hairline between the halves
+	rule.color = Color(Kit.MUTED, 0.45)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.set_meta("bar_rule", true)
+	_put(bar, rule, Rect2(Vector2((lay.t_total as Rect2).position.x - b0.x, 10.0), Vector2(maxf(1.0, pt_k * 0.5) / pt_k, bh - 20.0)))
 	var label_y: float = float(lay.t_label_y) - b0.y
-	var sections := [[lay.t_pot, DICE_LEFT], [lay.t_mid_sec, "THIS TURN"], [lay.t_total, "TOTAL"]]
+	var sections := [[lay.t_mid_sec, "THIS TURN"], [lay.t_total, "TOTAL"]]
 	var hosts: Array = []
 	for sec in sections:
 		var r: Rect2 = sec[0]
@@ -807,24 +783,16 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 		hosts.append(host)
 	var vy: float = (lay.t_score as Rect2).position.y - b0.y
 	var vh: float = (lay.t_score as Rect2).size.y
-	# POT
-	var pot: Control = hosts[0]
-	pot.name = "pot"
-	pot.set_meta("key", "pot")
-	pot_label = _cinzel_label(str(s.supply), BAR_SIDE_PT, Kit.ink("plate"), true)
-	pot_label.set_meta("pot_value", true)
-	_bar_text(pot, pot_label, Rect2(0.0, vy, lay.t_pot.size.x, vh))
-	pot_chip = pot
 	# THIS TURN: the number
-	var mid: Control = hosts[1]
+	var mid: Control = hosts[0]
 	var mw: float = (lay.t_mid_sec as Rect2).size.x
 	var score := _cinzel_label(big, float(lay.score_pt), Kit.ink("score"), true)   # warm bone at every phase (docs/layout-v2.md "Type rules"; 0 before the roll)
 	score.set_meta("score", true)
 	_bar_text(mid, score, Rect2(0.0, vy, mw, vh))
 	if cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x > px(mw) + 0.5:
 		push_error("the table: the score ‘%s’ is wider than its %.0f pt section" % [big, mw])
-	# TOTAL: the total centered, its › to its right in the room left over (after the roll)
-	var tot: Control = hosts[2]
+	# TOTAL: the total centered, its › BAR_ARROW_AT to its right (after the roll)
+	var tot: Control = hosts[1]
 	var tv := Control.new()   # the total's value row: the total and its ›
 	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tv.set_meta("total_value", true)
@@ -843,12 +811,10 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 		var span: Vector3 = _ink_span(text.get_theme_font("font"), text.text, fpx(BAR_SIDE_PT))
 		var aspan: Vector3 = _ink_span(arrow.get_theme_font("font"), arrow.text, fpx(BAR_SIDE_PT))
 		var ink_right: float = (px(lay.t_total.size.x) + (span.y - span.x)) / 2.0   # the total's ink is centered: its right edge
-		# the › centered in the room from the total's ink to BAR_ARROW_GAP short of the section's right edge
-		var room_mid: float = (ink_right + px(lay.t_total.size.x - BAR_ARROW_GAP)) / 2.0
-		var ax: float = room_mid - (aspan.x + aspan.y) / 2.0   # the label's left, so its ink's middle is there
+		var ax: float = ink_right + px(BAR_ARROW_AT) - (aspan.x + aspan.y) / 2.0   # the label's left, so its ink's middle is there
 		_put(tv, arrow, Rect2(Vector2(ax / pt_k, 0.0), Vector2(aspan.z / pt_k + 1.0, vh)))
 		arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if ax + aspan.x < ink_right + px(BAR_ARROW_GAP) - 0.5:
+		if ax + aspan.y > px(lay.t_total.size.x - BAR_ARROW_GAP) + 0.5:
 			push_error("the table: the total ‘%s’ and its › are wider than TOTAL’s %.0f pt section" % [text.text, lay.t_total.size.x])
 		if not tappable:
 			arrow.modulate.a = Kit.OFF   # an ability armed or a card up: the › is off (the ledger takes no tap meanwhile)
@@ -1114,10 +1080,23 @@ func _tokens() -> bool:
 		detail = "Buy a die: %s." % (line if off else "%d points, and you roll %s from your next turn" % [int(s.cfg.die_cost), dice_text(next_dice(s.turn) + 1)])
 		if act.is_empty() and Rules.fed_this_turn(s, s.turn):
 			detail = "Buy a die: " + Rules.FED_NO_BUY
-		slots.append(_token("buy", "Buy a die", _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail))
+		var buy := _token("buy", "Buy a die", _cost_words("buy"), "off" if off else "on", _on_buy, "Buy a die · " + line, detail)
+		pot_label = buy.get_meta("lettering").get_child(1)
+		pot_label.set_meta("pot_value", true)
+		slots.append(buy)
 		any = any or not off
+	# a token whose words are wider than its share of the row has both its lines at the smaller size (2027-01-01: at TOKEN_PT
+	# "Superiority" ran over its rim on the iPhones, and pushed Buy a die off the folded Duo held sideways)
+	var share: float = (lay.tokens.size.x - 8.0 * (slots.size() - 1)) / maxi(1, slots.size()) * pt_k
+	# (and then every token has it, so the row's words are one size: Ben's card "All the same size (Recommended)", 2027-01-01)
+	var small := false
 	for b in slots:
 		token_row.add_child(b)
+		small = small or (b.has_meta("lettering") and b.get_meta("lettering").get_combined_minimum_size().x > share - 2.0 * token_wood(b))
+	for b in slots:
+		if small and b.has_meta("lettering"):
+			for l in b.get_meta("lettering").get_children():
+				_fit_name(l, 13, INF)
 		if (lay.land or lay.zoom < 1.0) and b.has_meta("lettering"):
 			# #80: sideways, and in a narrow iPad window, the row is narrower than the widest word needs ("Superiority"): a token is never narrower than
 			# its words on the wood, and its neighbors give the room (measured on the page: before that a label's width is not
@@ -1128,7 +1107,7 @@ func _tokens() -> bool:
 
 ## A token's rim at each end, viewport units: its words stay between (tests/fit_check.gd reads it too). A pill's ends are
 ## half circles, so its rim comes in further at the name's capitals, above the middle, than at the middle.
-const TOKEN_CAPS_UP := 12.0   # the name's capitals' top over the token's middle, points (two lines of 13)
+const TOKEN_CAPS_UP := 14.0   # the name's capitals' top over the token's middle, points (two lines of TOKEN_PT)
 func token_wood(b: Control) -> float:
 	var piece := str(b.get_meta("piece", "pill_pewter"))
 	var tall: float = lay.tokens.size.y * pt_k
@@ -1154,7 +1133,7 @@ func _asleep_plate(i: int) -> bool:
 
 
 ## The round-1 plate: the kit's rimless wood (not a button, as an "Always on" token), "WRATH AWAKENS" in gold label ink
-## over "IN ROUND 2" warm muted, Cinzel Bold 13, as wide as the two slots it takes and the gap between them.
+## over "IN ROUND 2" warm muted, Cinzel Bold TOKEN_PT, as wide as the two slots it takes and the gap between them.
 func _awake_plate(i: int) -> Button:
 	var round_n := int(s.cfg.abilities_round)
 	var b := Button.new()
@@ -1175,7 +1154,7 @@ func _awake_plate(i: int) -> Button:
 	b.add_child(v)
 	var name := sin_name(i)
 	for pair in [["%s AWAKENS" % name.to_upper(), Kit.ink("label")], ["IN ROUND %d" % round_n, MUTED]]:
-		var l := _cinzel_label(pair[0], 13, pair[1], true)
+		var l := _cinzel_label(pair[0], TOKEN_PT, pair[1], true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(l)
@@ -1205,8 +1184,9 @@ func _cost_change(key: String, tok: Button) -> void:
 	tok.set_meta("cost_flash", true)
 	if free and not was:
 		# Stage 11d3 (Ben's card "Only on a change (Rec.)"): paid to free: the gold glow with embers, FREE ATTACKS over why
+		# (in Danse Macabre the line says it all)
 		cost_line = free_line(key)
-		free_head = true
+		free_head = not s.danse
 		free_key = key
 		if animate:
 			_free_glow(tok)
@@ -1220,7 +1200,7 @@ func _cost_change(key: String, tok: Button) -> void:
 		tw.tween_property(tok, "self_modulate", Color.WHITE, COST_FLASH_S / 2.0)
 
 
-## Why a free attack costs what it does now, for the turn player: "Free: a player reached 700.", "Free: within 150 of the
+## Why a free attack costs what it does now, for the turn player: "Bite is free in Danse Macabre.", "Free: within 150 of the
 ## leader.", or its cost and why it is not free.
 func free_why(key: String) -> String:
 	# session 11 (review_s10, b02): the short name, as the hint's free line says it (free_line), and a tie for the most
@@ -1228,7 +1208,7 @@ func free_why(key: String) -> String:
 	var name: String = SHORT.get(key, Sins.ability_name(key))
 	if Rules.free_attack(s, s.turn, key):
 		if s.danse:
-			return "%s is free because a player reached %d." % [name, int(s.cfg.danse_at)]
+			return "%s is free in Danse Macabre." % name
 		return "%s is free because you’re within %d points of the leader." % [name, int(s.cfg.get("free_gap", 150))]
 	var top := 0
 	var at_top := 0
@@ -1247,19 +1227,19 @@ func free_reason(key: String) -> String:
 	if not Rules.FREE_KEYS.has(key) or not Rules.free_attack(s, s.turn, key):
 		return ""
 	if s.danse:
-		return "Free: a player reached %d." % int(s.cfg.danse_at)
+		return "Free in Danse Macabre."
 	return "Free: you’re within %d points of the leader." % int(s.cfg.get("free_gap", 150))
 
 
 ## A token's cost: Free, or its points now.
 func _cost_words(key: String) -> String:
 	if key == "buy":
-		return "%d points" % int(s.cfg.die_cost)
+		return buy_words(s.supply)
 	var c: int = Rules.price_now(s, s.turn, key)
 	return "Free" if c == 0 else "%d points" % c
 
 
-## A token: the name over the cost (Cinzel Bold 13), on a kit piece. States: on, off (dimmed, a tap says why), armed
+## A token: the name over the cost (Cinzel Bold TOKEN_PT), on a kit piece. States: on, off (dimmed, a tap says why), armed
 ## (the gold pill, gold words), cancel, passive (always on: a rimless inset). A long press puts its detail in the hint.
 func _token(key: String, name: String, sub: String, state: String, then: Callable, words: String, detail: String) -> Button:
 	var b := Button.new()
@@ -1294,12 +1274,12 @@ func _token(key: String, name: String, sub: String, state: String, then: Callabl
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	b.set_meta("lettering", v)   # 0.38.0d part 6: the words a pop paid with this token dims (_token_dim_at)
-	var n := _cinzel_label(name, 13, name_col, true)
+	var n := _cinzel_label(name, TOKEN_PT, name_col, true)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(n)
 	if sub != "":
-		var l := _cinzel_label(sub, 13, sub_col, true)
+		var l := _cinzel_label(sub, TOKEN_PT, sub_col, true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(l)
@@ -1439,6 +1419,7 @@ func _toll_choice() -> void:
 			art.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			art.custom_minimum_size.y = px(art_h)
 			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			art.set_meta("drawn", true)   # the button's picture, as the die on the other: no text size of the page (the tests count those)
 		row.set_meta(how + "_art", art)
 		v.add_child(art)
 		var words := VBoxContainer.new()
@@ -1552,7 +1533,7 @@ func _confirm_primary() -> Button:
 			if grasp > 0:
 				words = "Lose the %d, %s%s" % [s.seats[s.turn].last_roll[j], _signed_line(int(s.cfg.feast_gain) - grasp), after]
 			else:
-				words = "Lose the %d, %s" % [s.seats[s.turn].last_roll[j], _signed_line(int(s.cfg.feast_gain))]   # 0.38.0d (D24): FEAST is the label above
+				words = "Destroy the %d, %s" % [s.seats[s.turn].last_roll[j], _signed_line(int(s.cfg.feast_gain))]   # 0.38.0d (D24): FEAST is the label above
 		"superiority":
 			var c: int = Rules.cost_now(s, s.turn, "superiority")
 			words = "Superiority: free" if c == 0 else "Superiority: −%d" % c
