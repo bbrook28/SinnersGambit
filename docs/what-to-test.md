@@ -1,4 +1,15 @@
-0.47.0, iPhone and iPad, upright or sideways
+0.48.0, iPhone and iPad, upright or sideways
+
+New since 0.47.0:
+- Score: TOTAL is gone from the middle of the screen. Your score is under your portrait, and THIS TURN stands alone.
+- Score details: Tap THIS TURN to open them. Dice that scored nothing are gray, and the lines are closer together.
+- Spacing: There is more room between each portrait and the box under it. On most iPhone screens, the big button at the bottom is a little lower.
+- Abilities: Held sideways, two lines that belong to the same sentence are closer together.
+- Win page: All four names are the same size.
+- Feast: The message after you use it says “destroyed” now.
+- Tutorial: The lesson about your score points to the number under your portrait.
+- Please check: Can you find your score without TOTAL? Does the spacing feel right, above all on the Duo?
+- Unfinished match: A match you left unfinished in an older version can’t be continued in this one.
 
 New since 0.46.0:
 - Purgatory: The dice that send you there turn red instead of gold, and the score under your portrait no longer turns red.
@@ -11,7 +22,6 @@ New since 0.46.0:
 - Tutorial: The lessons light up the part they talk about. A new card explains the windows, and round 3 explains the free die.
 - Win page: The sentence under the winner is shorter.
 - Please check: Do you notice the tips, and is there time to read them? Can you follow what the computer players do?
-- Unfinished match: A match you left unfinished in an older version can’t be continued in this one.
 
 New since 0.45.0:
 - Text: Most of the text in a match is larger.
@@ -27,7 +37,7 @@ Opening:
 - Please check: Is the black screen before the logo short enough?
 
 Match screen:
-- Spacing: The gaps between the rows are equal now, and so are the gaps between the lines in a box. Please look at it upright and sideways.
+- Spacing: The gaps between the rows are equal now. Please look at it upright and sideways.
 - Slide: When a row appears or goes away, the rest of the screen slides to its new place. The big button at the bottom never moves.
 - iPad: Everything in a match is larger when the iPad is held sideways.
 - Look: The table is plum and black stone now. It has red curtains and roses. The main menu, the Sin pick, and the rules pages match it.
