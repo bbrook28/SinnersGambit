@@ -1040,7 +1040,7 @@ func _final_banner() -> void:
 			# 0.38.0d (D18, c11a): on the leader's own turn it says they lead (it asked them to beat their own score)
 			var tail: String = "BEAT %d" % s.seats[fl].points
 			if fl == s.turn and not Rules.final_tied(s):
-				tail = "YOU LEAD" if not s.seats[fl].cpu else "%s LEADS" % seat_tag(fl).to_upper()
+				tail = "YOU LEAD" if not by_rival(fl) else "%s LEADS" % seat_tag(fl).to_upper()
 			words = FINAL_NAME + " · " + tail
 			if _final_w(FINAL_NAME, tail, FINAL_BEAT_LEAST) > px(_final_rect().size.x - 20 - SIGN_LINES):
 				words = "FINAL · " + tail

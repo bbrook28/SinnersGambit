@@ -579,14 +579,19 @@ func test_last_lesson_opens() -> void:
 			laughed and died and not early and not free_up and titles == ["DANSE MACABRE"] and pr.step_id() == "s29b" and card_at > 8.0 and h.look_on and h.look_lead == [0])
 		pr.tapped()
 		titles = []
+		var bar := []   # what the red bar says from Wrath's turn to yours
 		for f in 1200:
 			await _game_step(1.0 / 60.0)
+			if bar.is_empty() or bar[-1] != h.final_shown:
+				bar.append(h.final_shown)
 			if not h.dying_words.is_empty():
 				var said := " ".join(h.dying_words.map(func(w): return w.text))
 				if not titles.has(said):
 					titles.append(said)
 			if pr.step_id() == "s32" and pr.card != null:
 				break
+		# "you" is the learner: on Wrath's turn it said YOU LEAD (Ben's card "Say P1 LEADS (Recommended)", 2027-01-01)
+		check("... the red bar names Wrath as the leader: %s" % str(bar), bar == ["DANSE MACABRE", "DANSE MACABRE · P1 LEADS", "DANSE MACABRE · BEAT 1040"])
 		check("Wrath's 1000: %s, then your last turn's card" % str(titles), titles == ["PLAYER 1 REACHES 1000"] and pr.step_id() == "s32" and pr.card != null)
 		_game_release()
 
