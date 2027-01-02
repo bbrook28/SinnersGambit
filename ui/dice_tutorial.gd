@@ -21,14 +21,14 @@ class ScriptRng:
 const LESSONS := [
 	# 1: the row. 4 6 / 4 3 / 4 5 2 / 6 2 / 6 3 -> 4 4 4 6 6, Three and a pair, 5 marks
 	{"demand": "", "faces": [4, 6, 4, 3, 4, 5, 2, 6, 2, 6, 3], "steps": [
-		{"type": "card", "skip": true, "title": "The Master's dice",
+		{"type": "card", "skip": true, "title": "The Master’s dice",
 			"text": "Fill your row with five dice. Dice that match make a hand, and a better hand pays more marks. Marks are your score.\n\nEach turn you roll dice from the bag and keep one of them."},
 		{"type": "throw", "n": 2, "msg": "Tap the 2 button: roll two dice from the bag."},
 		{"type": "keep", "face": 4, "msg": "Tap the 4, then tap Keep. The 6 goes back into the bag."},
 		{"type": "throw", "n": 2, "msg": "Roll two again."},
 		{"type": "keep", "face": 4, "msg": "Keep the second 4."},
 		{"type": "card", "title": "A Pair",
-			"text": "Two dice the same make a Pair. It pays 1 mark.\n\nThe ribbon above your row shows what the row is worth now. Tap a die and \"if kept\" shows what it would make before you keep it."},
+			"text": "Two dice the same make a Pair. It pays 1 mark.\n\nThe ribbon above your row shows what the row is worth now. Tap a die and “if kept” shows what it would make before you keep it."},
 		{"type": "throw", "n": 3, "msg": "Roll three: more dice to choose from."},
 		{"type": "keep", "face": 4, "msg": "A third 4. Tap it and read the ribbon, then Keep."},
 		{"type": "throw", "n": 2, "msg": "Under your row: what one more die could make. Roll two."},
@@ -57,12 +57,12 @@ const LESSONS := [
 	{"demand": "pride", "faces": [6, 3, 6, 4], "steps": [
 		{"type": "card", "skip": true, "open": true, "title": "The Sin",
 			"text": "A Sin watches each hand. It pays marks for what it wants and takes marks for what it hates, on top of your hand.\n\nIts rule is written on the table edge. Lose the hand and it pays nothing."},
-		{"type": "throw", "n": 2, "msg": "Read Pride's rule on the table edge. Roll two dice."},
+		{"type": "throw", "n": 2, "msg": "Read Pride’s rule on the table edge. Roll two dice."},
 		{"type": "keep", "face": 6, "msg": "The number above a die is what Pride pays if you keep it. Keep the 6."},
 		{"type": "throw", "n": 2, "msg": "Roll two again."},
 		{"type": "keep", "face": 4, "msg": "A second 6 is no longer exactly one: Pride would take its 4 back. Keep the 4."},
 		{"type": "card", "title": "The dice are yours",
-			"text": "The ribbon shows your hand and Pride's marks side by side.\n\nFinish this hand your own way. Tap ? for all the rules."},
+			"text": "The ribbon shows your hand and Pride’s marks side by side.\n\nFinish this hand your own way. Tap ? for all the rules."},
 		{"type": "free"}]},
 ]
 

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Sinners' Gambit commit-msg hook (#43, rules as tests step 4): refuses a message with a Claude attribution line (Ben's
+# rule: no Co-Authored-By or Claude-Session lines, no "Generated with Claude Code"; commits are authored as Ben).
+# On for a clone only after: git config core.hooksPath .githooks
+if grep -v "^#" "$1" | grep -qiE "^(Co-Authored-By:.*(Claude|anthropic)|Claude-Session:)|Generated with \[?Claude Code"; then
+	echo "commit-msg: refused: the message has a Claude attribution line. Remove it (commits are authored as Ben)."
+	exit 1
+fi
+exit 0

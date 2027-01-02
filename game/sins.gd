@@ -1,33 +1,72 @@
-## The Sin cards: each Sin's Tier 1 and Tier 2 ability, in the words of docs/step1-rules.md (copied as written).
-## The numbers that the rules use are in game/config.gd; what each ability does is in game/rules.gd.
+## The Sin cards: each Sin's two abilities, in the words of docs/step1-rules.md. Since Stage 11d1 the words are Stage
+## 11c's rewrite, reworded in #118 (Ben, 2026-12-26: "Read and approved"); 11c's were (build/main_screen/handoff_stage_11c.md, section 3; Ben's card "Ability text: section 3's proposed
+## words for all seven Sins"), with "Free in the final round, or within 150 of the leader." on the four attacks.
+## The numbers that the rules use are in game/config.gd; what each ability does is in game/rules.gd. "t1" and "t2" are
+## the card's first and second ability (the second has a cost); both open in round 2 (cfg.abilities_round).
+## Shorter since 2026-12-29 (Ben's card "Right as drafted (Recommended)"). "|": what follows is the dimmer line under the main
+## words (ui/table/pages.gd, _sin_sheet).
 extends RefCounted
+
+## The line on the four abilities that go free late (Rules.FREE_KEYS; the 150 is cfg.free_gap).
+const FREE_LINE := "Free in Danse Macabre, or when you’re 150 points or less behind the leader."
+## ... and on the two-player cards, whose words Ben kept (his card "Leave them (Recommended)", 2027-01-01).
+const TWO_FREE_LINE := "Free once a player reaches 700, or within 150 of the leader."
 
 const INFO := {
 	"wrath": {
-		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Make a player reroll one die showing 5 or 6. If it comes up 1-3 they score 0 for it and lose 10."},
-		"t2": {"key": "strike", "name": "Vengeful Strike", "text": "Target chooses: lose 50, or give you 1 die for 2 full rounds. Not the same target twice running."}},
+		"t1": {"key": "spark", "name": "Spark of Rage", "text": "Once a round, on any player’s turn, make a player reroll a 6, or a 5 if they have no 6. If the new roll is a 1,\u00a02,\u00a0or\u00a03, it scores 0 and they lose 10 points."},
+		"t2": {"key": "strike", "name": "Vengeful Strike", "text": "Pick a player. They choose: lose 50 points, or lend you a die for your next 2 turns.|You can’t pick the same player twice in a row. " + FREE_LINE}},
 	"greed": {
-		"t1": {"key": "vig", "name": "The Vig", "text": "Passive. When an opponent buys a die, 20 of its price goes to you."},
-		"t2": {"key": "deal", "name": "Cut a Deal", "text": "Target chooses: pay you 50, or give you 1 die for 1 full round. Not the same target twice running."}},
+		"t1": {"key": "tribute", "name": "Tribute", "text": "When another player gains points from an ability, you gain a sixth of that.|It’s rounded down to the nearest 10, and they lose nothing. You gain nothing while you’re in Purgatory."},
+		"t2": {"key": "deal", "name": "Cut a Deal", "text": "Pick a player. They choose: pay you 50 points, or lend you a die for your next turn.|You can’t pick the same player twice in a row."}},
 	"lust": {
-		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before scoring, swap one of your dice with a higher die of another player's."},
-		"t2": {"key": "allure", "name": "Entangling Allure", "text": "Choose 2 players; each secretly picks 1 die. Match: you take one. No match: they swap."}},
+		"t1": {"key": "whisper", "name": "Whisper of Desire", "text": "Before your roll scores, swap your lowest die for a player’s highest.|It costs 50 points if your roll would send you to Purgatory. It can’t bring you to 1000. You can’t use it two turns in a row."},
+		"t2": {"key": "charm", "name": "Charm", "text": "Borrow a player’s die for your next turn.|You can’t pick a player in Purgatory, or the same player twice in a row."}},
 	"envy": {
-		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Add a temporary die to your roll, matching any die an opponent just rolled."},
-		"t2": {"key": "grasp", "name": "Jealous Grasp", "text": "Copy any Tier 1 ability used this round. Not the same one twice running."}},
+		"t1": {"key": "glance", "name": "Green-Eyed Glance", "text": "Before you roll, one of your dice copies the highest die another player shows, minus\u00a01.|In Purgatory, it copies their highest 1,\u00a02,\u00a0or\u00a03 as it is."},
+		"t2": {"key": "grasp", "name": "Jealous Grasp", "text": "Copy an ability another player used since your last turn: Spark of Rage, Whisper of Desire, Feast, or Slow Drip (if it paid out).|You can’t copy the same one twice in a row."}},
 	"pride": {
-		"t1": {"key": "hubris", "name": "Hubris", "text": "Before you roll, declare. Beat the previous player's total and score 50 more for the roll; fail and it is 0. First player must beat 50."},
-		"t2": {"key": "superiority", "name": "Superiority", "text": "Passive. The first time you are targeted each round, the attacker loses 20."}},
+		"t1": {"key": "hubris", "name": "Hubris", "text": "Use it before you roll. If you outscore the previous player’s last roll, you score 80 more. If not, your roll scores 0."},
+		"t2": {"key": "superiority", "name": "Superiority", "text": "Until your next turn, the first player to use an ability on you loses 20 points.|" + FREE_LINE}},
 	"gluttony": {
-		"t1": {"key": "feast", "name": "Feast", "text": "Once a round, give one of your scoring dice (4-6) to the supply and gain 150."},
-		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 from a player. Not the same target twice running."}},
+		"t1": {"key": "feast", "name": "Feast", "text": "Destroy your lowest 4,\u00a05,\u00a0or\u00a06 for good. Gain 70 points.|You can’t buy a die this turn, or Feast again next turn."},
+		"t2": {"key": "bite", "name": "Voracious Bite", "text": "Steal 20 points from a player, plus a fifth of their lead over you, up to 50 in all.|It’s rounded to the nearest 10. You can’t pick the same player twice in a row. " + FREE_LINE}},
 	"sloth": {
-		"t1": {"key": "drip", "name": "Slow Drip", "text": "If you score under 60 this turn, gain 40 more."},
-		"t2": {"key": "aura", "name": "Lethargic Aura", "text": "Next turn the target rolls 1 die twice and keeps the lower. You gain 10."}},
+		"t1": {"key": "drip", "name": "Slow Drip", "text": "Gain 40 points when your roll scores under 180.|Not in Purgatory."},
+		"t2": {"key": "aura", "name": "Lethargic Aura", "text": "Gain 10 points. On their next turn, a player rolls one die twice and keeps the lower.|" + FREE_LINE}},
 }
 
-const PASSIVE := ["vig", "drip"]                       # always on: never a button
-const GRASP_OK := ["spark", "whisper", "feast", "drip"]  # the Tier 1 abilities Jealous Grasp can copy after Envy's roll
+## The cards whose words change at a two-player table (Ben, 2026-11-26; Stage 11c's 2-player column since Stage 11d1).
+## With one opponent, "not the same player twice in a row" means not on two of your turns in a row, and Spark of Rage is
+## only on Wrath's own turn (Ben's card "Spark only on Wrath's turn (Rec.)", 2026-12-10), where a reroll that lands 1 to 3
+## costs nothing (Stage 11d2, Rules.spark_loss).
+const TWO := {
+	"spark": "On your turn only: the other player rerolls their 6, or their 5. If it lands 1,\u00a02,\u00a0or\u00a03, it scores 0. It is your ability that turn.",
+	"strike": "The other player loses 50, or lends you a die for your next 2 turns. They choose. Not two turns in a row. " + TWO_FREE_LINE,
+	"deal": "The other player pays you 50, or lends you a die for your next turn. They choose. Not two turns in a row.",
+	"charm": "The other player lends you one of their dice for your next turn. Not two turns in a row. Not while they are in Purgatory.",
+	"grasp": "Use Spark of Rage, Whisper of Desire, or Feast if the other player used it since your last turn, or Slow Drip if it paid out. Not two turns in a row.",
+	"bite": "Steal 20 from the other player, plus a fifth of their lead over you, to the nearest 10. 50 at most. Not two turns in a row. " + TWO_FREE_LINE,
+}
+
+## What a card's words say you gain (gold on the card) and what is lost (red), word for word as in INFO
+## (ui/table/pages.gd, _sin_runs). tests/ux12_test.gd fails if a phrase is no longer in its card.
+const MARKS := {
+	"spark": {"lose": ["scores 0", "lose 10 points"]},
+	"strike": {"lose": ["lose 50 points"]},
+	"tribute": {"gain": ["gain a sixth"]},
+	"deal": {"gain": ["pay you 50 points"]},
+	"whisper": {"lose": ["costs 50 points"]},
+	"hubris": {"gain": ["score 80 more"], "lose": ["scores 0"]},
+	"superiority": {"lose": ["loses 20 points"]},
+	"feast": {"gain": ["Gain 70 points"]},
+	"bite": {"gain": ["Steal 20 points"]},
+	"drip": {"gain": ["Gain 40 points"]},
+	"aura": {"gain": ["Gain 10 points"]},
+}
+
+const PASSIVE := ["tribute", "drip"]                  # always on: never a button
+const GRASP_OK := ["spark", "whisper", "feast", "drip"]  # the first abilities Jealous Grasp can copy after Envy's roll
 
 
 ## The ability's card: {key, name, text}, or {} for an unknown key.
@@ -37,6 +76,13 @@ static func card(key: String) -> Dictionary:
 			if INFO[sin][t].key == key:
 				return INFO[sin][t]
 	return {}
+
+
+## The card's words at a table of this many players.
+static func text(key: String, seats: int) -> String:
+	if seats == 2 and TWO.has(key):
+		return TWO[key]
+	return str(card(key).get("text", ""))
 
 
 static func ability_name(key: String) -> String:
@@ -51,7 +97,7 @@ static func sin_of(key: String) -> String:
 	return ""
 
 
-## 1 or 2.
+## 1 (the card's first ability, free) or 2 (its second, with a cost).
 static func tier(key: String) -> int:
 	for sin in INFO:
 		if INFO[sin].t2.key == key:
@@ -59,6 +105,6 @@ static func tier(key: String) -> int:
 	return 1
 
 
-## What it costs to use (Tier 1 is free).
+## What it costs to use (the first ability is free).
 static func cost(cfg: Dictionary, key: String) -> int:
 	return int(cfg.get(key + "_cost", 0))

@@ -1,0 +1,6 @@
+raw/roses.jpg 8259e0ef6d03 2048x2048
+raw/curtains.jpg 14d9285b72c3 1530x2720
+roses_left.png f41e67f78c68 690x542
+roses_right.png b5e699e02d98 690x542
+curtain_left.png 6746adbf2720 46x2556
+curtain_right.png 39f23c73501a 46x2556

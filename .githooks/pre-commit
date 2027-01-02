@@ -1,0 +1,36 @@
+#!/bin/sh
+# Sinners' Gambit pre-commit hook (#43, rules as tests step 4; Ben's card "Yes, add the hooks (Recommended)").
+# On for a clone only after: git config core.hooksPath .githooks (a git setting, Ben's call). A fresh clone without it
+# skips these hooks; CI still runs tests/rules_test.gd through tests/run_all.sh.
+# Refuses a commit when:
+#   - it is on main or master (Ben's rule: never commit to main without asking; make a branch);
+#   - project.godot is staged (CLAUDE.md: never commit project.godot);
+#   - tests/rules_test.gd fails (it reads the working tree, not only what is staged).
+# Not here: .import files whose only change is line endings. With core.autocrlf true git never stages those (checked in
+# #43 both ways), so no hook is needed while that setting stays on.
+# GODOT=<path> overrides the Godot binary below, as in tests/run_all.sh.
+fail=0
+branch=$(git symbolic-ref --short -q HEAD)
+case "$branch" in
+	main|master)
+		echo "pre-commit: refused: this commit is on $branch. Make a branch first (never commit to $branch without Ben's OK)."
+		fail=1 ;;
+esac
+if git diff --cached --name-only | grep -qx "project.godot"; then
+	echo "pre-commit: refused: project.godot is staged (never commit it). Unstage it: git restore --staged project.godot"
+	fail=1
+fi
+G="${GODOT:-$LOCALAPPDATA/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe/Godot_v4.7.2-stable_win64_console.exe}"
+if [ ! -f "$G" ] && ! command -v "$G" >/dev/null 2>&1; then
+	echo "pre-commit: refused: Godot not found at $G, so tests/rules_test.gd could not run. Set GODOT to the Godot 4.7.2 binary."
+	fail=1
+else
+	out=$("$G" --headless --path . --script res://tests/rules_test.gd 2>&1)
+	code=$?
+	if [ $code -ne 0 ] || ! echo "$out" | grep -q "^PASS "; then
+		echo "$out" | grep -E "^FAIL |SCRIPT ERROR|Parse Error"
+		echo "pre-commit: refused: tests/rules_test.gd failed (exit $code)."
+		fail=1
+	fi
+fi
+exit $fail
