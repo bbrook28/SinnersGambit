@@ -196,6 +196,19 @@ func words(key: String) -> String:
 	return h.words_of(key)
 
 
+## The turn player's score as their plate shows it (TOTAL left the score bar, 2027-01-02).
+func own_points() -> String:
+	return h.panels[h.s.turn].points.text
+
+
+## How far the › beside THIS TURN is from where it belongs for the number shown now, pixels (0 with no ›).
+func arrow_off() -> float:
+	var a = h.more_arrow
+	if a == null or not is_instance_valid(a):
+		return 0.0
+	return absf(a.get_global_rect().position.x - h.score_bar.get_global_rect().get_center().x - h._number_w(h.score_label.text) / 2.0 - h.BAR_ARROW_AT * h.pt_k)
+
+
 ## The gold line under the active player's score.
 func gold() -> String:
 	return " ".join(_seen(h.panels[h.s.turn].node))
@@ -204,11 +217,11 @@ func gold() -> String:
 ## The score ledger's words in order ("Roll +90 Buy a die −50 TOTAL 40"); "" when the board shows no total (before the
 ## roll, in Purgatory). Since Stage 11d2 the rows are in the ledger card only, so this reads the rows the card is filled
 ## from (h.ledger), the Roll row's note after it. Stage 12g: the board shows a total with a ledger when the score bar's
-## TOTAL has its › (the 11d2 pill until then).
+## number has its › (the 11d2 pill until then).
 func ledger_text() -> String:
-	if h.total_box == null or not is_instance_valid(h.total_box) or not h.total_box.is_visible_in_tree():
+	if h.more_box == null or not is_instance_valid(h.more_box) or not h.more_box.is_visible_in_tree():
 		return ""
-	if h.total_box.get_children().filter(func(c): return c.has_meta("total_arrow")).is_empty():
+	if h.more_box.get_children().filter(func(c): return c.has_meta("more_arrow")).is_empty():
 		return ""
 	var lg: Dictionary = h.ledger(h.s.turn)
 	var out := []
@@ -1389,7 +1402,7 @@ func _watch_words(w: Dictionary) -> String:
 ## number: it fills the dish, where a die burns away from or forms in the pot).
 func _clear_rects() -> Array:
 	var out: Array = []
-	var named := {"the score": h.score_label, "the line": h.text, "the hint": h.title}
+	var named := {"the score": h.score_label, "the ›": h.more_arrow, "the hint": h.title}
 	for nm in named:
 		var n = named[nm]
 		if n != null and is_instance_valid(n) and h.page != null and h.page.is_ancestor_of(n) and n.is_visible_in_tree():
@@ -1421,7 +1434,6 @@ func _sample_master(m: Control, secs: float) -> Array:
 		out.append({"rise": m.rise, "laugh": m.laugh, "back": m.back, "pos": m.fig.position, "flinch": m.flinch,
 			"eye": m.eyes[0].modulate.a if m.eyes[0].visible else 0.0,
 			"score": h.score_label.self_modulate.a if is_instance_valid(h.score_label) else -1.0,
-			"line": h.text.self_modulate.a if is_instance_valid(h.text) else -1.0,
 			"banner": h.banner.self_modulate.a * h.banner.modulate.a if h.banner != null and is_instance_valid(h.banner) else -1.0})
 		await _game_step(1.0 / 60.0)
 	_game_release()

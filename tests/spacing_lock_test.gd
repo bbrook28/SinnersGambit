@@ -3,7 +3,9 @@
 ## should've been locked..."; his card "0.44.0, locked (Recommended)": "Nothing on the match page moves from where it is in
 ## 0.44.0, on any screen. A test fails if anything shifts."). Where every piece stands on every screen is in
 ## tests/spacing_larger_text.json, the leader's silver outline with it and the sign that opens the
-## menu (his card "Build and commit (Recommended)", the same day: the lock was written again for both). A piece that moves by more than SLACK points fails.
+## menu (his card "Build and commit (Recommended)", the same day: the lock was written again for both). Written again on
+## 2027-01-02 for the wider space under the portraits, the lower End turn, and the score details' tap area, now the whole
+## THIS TURN panel (his card "Lock the new ones (Recommended)"), and once more that day for the unfolded Duo sideways (his card "8 points (Recommended)"). A piece that moves by more than SLACK points fails.
 ## Only Ben unlocks it. After his yes: godot --headless --path . --script res://tests/spacing_lock_test.gd -- write=<file>
 extends "res://tests/table_base.gd"
 

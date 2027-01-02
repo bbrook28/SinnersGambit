@@ -556,17 +556,12 @@ func _turn_dice() -> int:
 	return p.last_roll.size() + (1 if fed else 0)
 
 
-## The score bar's frames (table points): the bar, its two halves (t_mid_sec: THIS TURN, t_total), and in each the label's
-## row and the value's row (t_score is the number's row). t_from is the total's value row (the
-## name the 11d2 pill's row had: the reveal and the moments read it).
+## The score bar's frames (table points): the bar, the label's row (t_label_y) and the number's row (t_score), both as wide
+## as the bar: THIS TURN stands alone in it (Ben's card "Remove it (Recommended)", 2027-01-02, took TOTAL out).
 func _bar_frames(f: Dictionary, bar: Rect2, label_top: float, value_h: float) -> void:
-	var half: float = bar.size.x / 2.0
 	var vy: float = bar.position.y + label_top + BAR_LABEL_H
 	f.t_bar = bar
-	f.t_mid_sec = Rect2(bar.position, Vector2(half, bar.size.y))
-	f.t_total = Rect2(bar.position.x + half, bar.position.y, half, bar.size.y)
-	f.t_score = Rect2(bar.position.x, vy, half, value_h)
-	f.t_from = Rect2(f.t_total.position.x, vy, half, value_h)
+	f.t_score = Rect2(bar.position.x, vy, bar.size.x, value_h)
 	f.t_label_y = bar.position.y + label_top
 
 
@@ -926,8 +921,7 @@ func _page_turn() -> void:
 		var big_n: int = s.seats[focus].points - roll_before
 		# a roll into Purgatory scores nothing and does not count
 		var counts: bool = score_label != null and is_instance_valid(score_label) and not s.seats[focus].purgatory and big_n > 0 and score_label.text == _sgn(big_n)
-		# the line under the score, which already says the total, waits for the count to land (Stage 8e, Ben's card "Line
-		# after count"); with Reduce Motion on it comes with the score (the count still runs there, but nothing is held
+		# the › beside the number waits for the count to land (Stage 8e, Ben's card "Line after count"); with Reduce Motion on it comes with the score (the count still runs there, but nothing is held
 		# back for it)
 		var line_waits: bool = counts and not reduce_motion
 		# Stage 12b: the scoring dice pop one by one and the number counts with them (_score_reveal); else as before
@@ -935,11 +929,11 @@ func _page_turn() -> void:
 		rev_after = SCORE_COUNT
 		rev_now_at = reveal_at
 		rev_count_at = reveal_at + SCORE_COUNT
-		var hidden: Array = [score_label, total_box, token_row, bottom] + ([title] if not pops.is_empty() and not cpu_turn() else [])   # a computer's bar is empty: it stays, so nothing blinks
+		var hidden: Array = [score_label, more_box, token_row, bottom] + ([title] if not pops.is_empty() and not cpu_turn() else [])   # a computer's bar is empty: it stays, so nothing blinks
 		for n in hidden:
 			if n != null and is_instance_valid(n):
 				n.modulate.a = 0.0
-				if not pops.is_empty() or (n == total_box and line_waits):
+				if not pops.is_empty() or (n == more_box and line_waits):
 					continue   # _count_score or _score_reveal shows them
 				var tw: Tween = n.create_tween()
 				tw.tween_interval(reveal_at)
@@ -947,7 +941,7 @@ func _page_turn() -> void:
 		if not pops.is_empty():
 			_score_reveal(focus, big_n, pops, bottom)
 		elif counts:
-			_count_score(score_label, big_n, reveal_at, [total_box] if line_waits else [])
+			_count_score(score_label, big_n, reveal_at, [more_box] if line_waits else [])
 		# no taps on what is hidden: the tokens and the bottom button are switched off, and a blocker lies over them and
 		# the table, so a second tap on Roll lands on nothing
 		locked = []
@@ -1030,7 +1024,7 @@ func _turn_start(ui: Control) -> void:
 	if buttons != null and is_instance_valid(buttons):
 		for c in buttons.get_children():
 			fade_in.call(c, TURN_TOKENS_AT if c == token_row else TURN_BOTTOM_AT, 0.15)
-	for n in [score_label, total_box, title]:
+	for n in [score_label, more_box, title]:
 		fade_in.call(n, 0.45, 0.15)
 
 

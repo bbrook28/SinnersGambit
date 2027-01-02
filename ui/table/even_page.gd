@@ -13,9 +13,14 @@
 ## Chain: base -> pieces -> statics -> hooks -> shared -> menus -> cpu_practice -> turn_dice -> master -> pages -> cards -> moment_play -> turn_seats -> even_page -> turn_board; ui/table_screen.gd is the last link. ui/table/turn_board.gd extends this file.
 extends "res://ui/table/turn_seats.gd"
 
+const WIN_GAP := 12.0             # a portrait to the panel under it (Ben's card "12 points, End turn lower (Recommended)", 2027-01-02)
+const WIN_GAP_AROUND := 8.0       # ... with the table in the middle, the unfolded Duo on its side (his card "8 points (Recommended)", 2027-01-02): a label stands between two players there
+const FOOT_GAP := 8.0             # the big button to the foot of the safe area, where the strip under that is thin (_foot_gap)
+const FRAME_ROOM := 5.0           # the least between the big button and the painted frame
 const UNIT_GAP := 14.0 / 3.0     # inside a player's panel, UNIT_PANEL tall (its foot meets the line's under the active plate)
 const UNIT_PANEL := SEAT_PAD + PLATE_H + SEAT_PAD + RIBBON_GAP + RIBBON_H   # 60
 const LINE_GAP := 12.0           # between the drawn lines of the longest Sin's ability box
+const SAME_GAP := 0.5             # two lines of one sentence in the ability box: this part of a gap (Ben's card "A little closer (Recommended)", 2027-01-02)
 const LINE_GAP_SHORT := 5.0      # ... on a low sideways screen, so the gaps outside the box keep their room
 const PICK_LEAST := 226.0        # the player card: three rows, 18 clear at its top and foot
 const UNDER_LEAST := 2.0
@@ -77,9 +82,9 @@ func _tag_beside_pick() -> bool:
 ## The most the player card can take on an upright page (f: _frames), points, with this many rows under the portraits and
 ## the page's gaps at UNDER_LEAST.
 func _pick_room(f: Dictionary, rows: int) -> float:
-	var above: float = 0.0 if f.around else f.cols[0].window.size.y + UNIT_GAP + UNIT_PANEL + f.cols[0].strip.size.y * rows
+	var above: float = 0.0 if f.around else f.cols[0].window.size.y + WIN_GAP + UNIT_PANEL + f.cols[0].strip.size.y * rows
 	var above_n: int = 0 if f.around else 1 + rows
-	return f.h - 8.0 - f.bar.end.y - above - (RIM_PT if f.roomy else RIM_TIGHT_PT) - f.t_bar.size.y - f.tokens.size.y - f.bottom.size.y - UNDER_LEAST * float(5 + above_n)
+	return f.h - _foot_gap(f) - f.bar.end.y - above - (RIM_PT if f.roomy else RIM_TIGHT_PT) - f.t_bar.size.y - f.tokens.size.y - f.bottom.size.y - UNDER_LEAST * float(5 + above_n)
 
 
 ## How far under the dice the lowest tag on them reaches, points: a borrowed die's (there before its roll too, so nothing moves
@@ -123,14 +128,26 @@ func _page_with(what: String) -> Dictionary:
 
 # ---- where it stands
 
+## The big button ends where the safe area does on a phone: the strip kept for the home bar holds it clear of the painted
+## frame by itself. An iPad's strip is thinner than that, and with the table in the middle (the unfolded Duo on its side)
+## a lower player's tag needs the room under them: there the page keeps FOOT_GAP.
+func _foot_gap(f: Dictionary) -> float:
+	return 0.0 if not f.around and safe_b / pt_k >= CURTAIN_PT.x + FRAME_ROOM else FOOT_GAP
+
+
+## A portrait to the panel under it.
+func _win_gap(f: Dictionary) -> float:
+	return WIN_GAP_AROUND if f.around else WIN_GAP
+
+
 ## The match page's frames for what is on it (el: _page_needs).
 func _match_frames(el: Dictionary) -> Dictionary:
 	var f: Dictionary = _frames(true)
 	out_gaps = {}
 	var top: float = f.bar.position.y
-	var foot: float = f.h - 8.0
+	var foot: float = f.h - _foot_gap(f)
 	var wh: float = f.cols[0].window.size.y
-	var unit: float = wh + UNIT_GAP + UNIT_PANEL
+	var unit: float = wh + _win_gap(f) + UNIT_PANEL
 	var rows: int = 1 if el.row else 0
 	var row: float = f.cols[0].strip.size.y * rows
 	var rim: float = RIM_PT if f.roomy else RIM_TIGHT_PT
@@ -221,10 +238,10 @@ func _match_frames(el: Dictionary) -> Dictionary:
 		_around_even(f, unit, foot, el.low)
 	else:
 		for c in f.cols:
-			_even_col(c, f.seats.position.y, wh, f.seats.size.y, rows * g)
+			_even_col(c, f.seats.position.y, wh, f.seats.size.y, rows * g, _win_gap(f))
 	# the board's inside
 	var up: float = rim + g - f.t_bar.position.y
-	for k in ["t_bar", "t_mid_sec", "t_total", "t_score", "t_from"]:
+	for k in ["t_bar", "t_score"]:
 		f[k].position.y += up
 	f.t_dice.position.y = f.t_bar.end.y + g + (need + g) * more
 	f.t_dice.size.y = f.die
@@ -252,12 +269,12 @@ func _match_frames(el: Dictionary) -> Dictionary:
 	return f
 
 
-## A player's column from y0: the portrait, then its panel (the plate and the dice row, UNIT_GAP apart); the row under it
+## A player's column from y0: the portrait, gap under it its panel (the plate and the dice row, UNIT_GAP apart); the row under it
 ## row_gap further down.
-func _even_col(c: Dictionary, y0: float, wh: float, tall: float, row_gap: float) -> void:
+func _even_col(c: Dictionary, y0: float, wh: float, tall: float, row_gap: float, gap: float) -> void:
 	c.column = Rect2(c.column.position.x, y0, c.column.size.x, tall)
 	c.window.position.y = y0
-	var y: float = y0 + wh + UNIT_GAP
+	var y: float = y0 + wh + gap
 	c.panel = Rect2(c.panel.position.x, y, c.panel.size.x, UNIT_PANEL)
 	c.panel_active.position.y = y + UNIT_GAP - SEAT_PAD   # its plate in its middle
 	c.plate.position.y = y + UNIT_GAP
@@ -283,7 +300,7 @@ func _around_even(f: Dictionary, unit: float, foot: float, low: Array) -> void:
 		var y0: float = f.bar.end.y + gs + (unit + gs if two and i >= 2 else 0.0)
 		if two and low.has(x):
 			y0 -= row + (gs - row) / 2.0
-		_even_col(c, y0, c.window.size.y, unit, (gs - row) / 2.0)
+		_even_col(c, y0, c.window.size.y, unit, (gs - row) / 2.0, _win_gap(f))
 
 
 ## The score bar's words: its label and its number, three equal gaps by their drawn letters.
@@ -296,8 +313,7 @@ func _even_bar(f: Dictionary) -> void:
 	var g: float = (f.t_bar.size.y - 2.0 * TAG_RIM_PT - float(li[1]) - float(ni[1])) / 3.0
 	out_gaps["score bar"] = g
 	f.t_label_y = f.t_bar.position.y + TAG_RIM_PT + g - float(li[0])
-	for k in ["t_score", "t_from"]:
-		f[k].position.y = f.t_bar.position.y + TAG_RIM_PT + 2.0 * g + float(li[1]) - float(ni[0])
+	f.t_score.position.y = f.t_bar.position.y + TAG_RIM_PT + 2.0 * g + float(li[1]) - float(ni[0])
 
 
 ## Where seat i's row stands in its column, points: under its panel, a tag widened by grow each side to keep its words on one
@@ -352,8 +368,8 @@ func _box_lines(sin: String, w: float, price: Callable) -> Array:
 				if wide < least:
 					least = wide
 					best = [a, b]
-		for x in best:
-			out.append([x, garamond, 16.0, "bone"])
+		for x in best.size():
+			out.append([best[x], garamond, 16.0, "bone" if x == 0 else "same"])   # same: the sentence goes on (SAME_GAP)
 	return out
 
 
@@ -403,7 +419,8 @@ func _side_abilities(ui: Control) -> void:
 	_put(holder, pc, Rect2(Vector2.ZERO, r.size))
 	var lines: Array = _box_lines(str(s.seats[s.turn].sin), r.size.x - 24.0, _price_words)
 	lines[0][0] = sin_name(s.turn).to_upper()
-	var g: float = (r.size.y - 2.0 * TAG_RIM_PT - _lines_ink(lines)) / (lines.size() + 1)
+	var goes_on: int = lines.filter(func(l): return l[3] == "same").size()
+	var g: float = (r.size.y - 2.0 * TAG_RIM_PT - _lines_ink(lines)) / (lines.size() + 1 - goes_on * (1.0 - SAME_GAP))
 	out_gaps["ability box"] = g
 	var y: float = (TAG_RIM_PT + g) * pt_k
 	for l in lines:
@@ -415,7 +432,8 @@ func _side_abilities(ui: Control) -> void:
 		pc.add_child(n)
 		n.size.x = r.size.x * pt_k
 		n.position = Vector2(0, roundf(y + ink.x - n.get_theme_font("font").get_ascent(fs)))
-		y += ink.x + ink.y + g * pt_k
+		var after: int = lines.find(l) + 1
+		y += ink.x + ink.y + g * pt_k * (SAME_GAP if after < lines.size() and lines[after][3] == "same" else 1.0)
 	side_panel = holder
 
 

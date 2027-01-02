@@ -234,16 +234,15 @@ func test_folded_camera_and_tags() -> void:
 		for n in [2, 3, 4]:
 			await table_at(d, 0, [6, 5, 4], ["gluttony", "wrath", "pride", "lust"].slice(0, n))
 			await frames(2)
-			# THIS TURN and TOTAL share the bar in two halves since DICE LEFT left it (2027-01-01); THIS TURN alone was centered until then
-			var mid: Rect2 = h.lay.t_mid_sec
-			if absf(mid.end.x - h.lay.table.size.x / 2.0) > 0.01:
+			# THIS TURN stands alone in the bar since TOTAL left it (2027-01-02)
+			if absf(h.lay.t_score.get_center().x - h.lay.table.size.x / 2.0) > 0.01:
 				off.append([d, n])
 			var m: Rect2 = h.help_btn.get_global_rect()
 			var big := Rect2(h.global_position + h.lay.bottom.position * h.pt_k, h.lay.bottom.size * h.pt_k)
 			var row: Rect2 = Rect2(h.global_position + h.lay.tokens.position * h.pt_k, h.lay.tokens.size * h.pt_k)
 			if absf(big.position.x - row.position.x) > 0.5 or absf(big.size.x - row.size.x) > 0.5 or not m.grow(1.0).encloses(h.round_plaque.get_global_rect()) or not h.get_global_rect().encloses(m):
 				moved.append("%s, %d players: the Menu %s, the big button %s" % [d, n, str(m), str(big)])
-	check("THIS TURN ends at the table's middle at every size (off: %s)" % str(off), off.is_empty())
+	check("THIS TURN is centered on the table at every size (off: %s)" % str(off), off.is_empty())
 	check("the big button has its row's full width and the Menu is the round's sign, on every device (%s)" % str(moved), moved.is_empty())
 	TableScreen.fake_device = ""
 

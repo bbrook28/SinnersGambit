@@ -78,7 +78,7 @@ func test_even() -> void:
 			var look := func(what: String, more = null, dice := true) -> void:
 				for b in _uneven(_columns(more, dice)):
 					bad.append("%d players, %s: %s" % [n, what, b])
-				if absf(h.lay.bottom.end.y - (h.lay.h - 8.0)) > 0.1:
+				if absf(h.lay.bottom.end.y - (h.lay.h - h._foot_gap(h.lay))) > 0.1:
 					bad.append("%d players, %s: the big button's foot at %.1f of %.1f" % [n, what, h.lay.bottom.end.y, h.lay.h])
 			look.call("start")
 			var spark: bool = h.btn.has("spark_out") and is_instance_valid(h.btn.spark_out)   # Wrath may Spark the roll before

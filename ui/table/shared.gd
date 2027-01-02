@@ -232,7 +232,6 @@ func continue_match() -> bool:
 			cpu_seats.append(i)
 	_keep_log()
 	new_match(st.seats.map(func(q): return q.sin), false)   # every passing piece of the screen back to a new match's
-	st.cfg = s.cfg
 	st.rng = rng
 	if rng is RandomNumberGenerator and got.rng.size() == 2:
 		rng.seed = got.rng[0]

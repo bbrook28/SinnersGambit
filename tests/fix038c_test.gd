@@ -166,8 +166,8 @@ func test_turn_rows() -> void:
 	TableScreen.fake_device = ""
 
 
-## Item 4: every name in the win table at one font size, unless a name does not fit its column at 16 pt (then it alone
-## steps down); with the widest names the table can show (a lone person's "YOU · GLUTTONY", and P1 · GLUTTONY as in
+## Item 4: every name in the win table at one font size: 16 pt, or where a name does not fit its column at that, the size
+## the longest one needs (Ben's card "All the same size (Recommended)", 2027-01-02); with the widest names the table can show (a lone person's "YOU · GLUTTONY", and P1 · GLUTTONY as in
 ## the audit's e41), on the four phones. The win page as the tests build it (table_stage9_11_test's).
 func test_win_names() -> void:
 	for dev in PHONES:
@@ -188,11 +188,11 @@ func test_win_names() -> void:
 				var l: Label = row.get_child(0)
 				var at16: float = h._cinzel_w(l.text.to_upper(), 16)
 				names.append([l.text, l.get_theme_font_size("font_size"), at16 <= float(l.get_meta("name_max_px")) + 0.5])
-			var fit_sizes: Array = names.filter(func(n): return n[2]).map(func(n): return n[1])
-			var same: bool = fit_sizes.all(func(z): return z == fit_sizes[0]) and fit_sizes[0] == h.fpx(16) if not fit_sizes.is_empty() else false
-			var small_ok: bool = names.filter(func(n): return not n[2]).all(func(n): return n[1] < h.fpx(16))
-			check("4 %s win names%s: %s (name, size px, fits at 16); every name that fits at 16 is at 16 (%d px)" % [dev, " (lone person)" if lone else "", str(names), h.fpx(16)],
-				names.size() == 4 and same and small_ok)
+			var same: bool = names.all(func(n): return n[1] == names[0][1])
+			var all_fit: bool = names.all(func(n): return n[2])
+			var size_ok: bool = not names.is_empty() and (names[0][1] == h.fpx(16) if all_fit else names[0][1] < h.fpx(16) and names[0][1] >= h.fpx(13))
+			check("4 %s win names%s: %s (name, size px, fits at 16); all one size, 16 (%d px) where all four fit at that" % [dev, " (lone person)" if lone else "", str(names), h.fpx(16)],
+				names.size() == 4 and same and size_ok)
 	TableScreen.fake_device = ""
 
 

@@ -37,7 +37,7 @@ func test_seat_row() -> void:
 				var pl: Rect2 = c.plate
 				var di: Rect2 = c.dice
 				var st: Rect2 = c.strip
-				var under: float = w.end.y + h.UNIT_GAP
+				var under: float = w.end.y + h.WIN_GAP
 				var room: float = st.position.y - pn.end.y   # the page's even gap where a row stands there, else none is kept
 				if not (is_equal_approx(pl.size.y, h.PLATE_H) and is_equal_approx(di.size.y, 24.0) and is_equal_approx(st.size.y, 44.0)
 						and is_equal_approx(pn.size.y, h.UNIT_PANEL) and is_equal_approx(pn.position.y, under)

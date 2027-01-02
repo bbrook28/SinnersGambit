@@ -651,7 +651,7 @@ func test_stage10d2_cards() -> void:
 		var fc: Control = h.felt_card
 		var tbl: Rect2 = h.table_node.get_global_rect()
 		var score: Control = _meta_node(h.table_node, "score")
-		var total: Control = h.total_box
+		var total: Control = h.more_box
 		var top: float = fc.get_global_rect().position.y if fc != null else -1.0
 		# Stage 12g: the card starts under the score bar, which stays in view (the number and the total in it): as far under it
 		# as the bar is from the felt's edge, 4 at least (Ben's cards "Share the space (Recommended)" and "Even within each box (Recommended)", 2026-12-29)

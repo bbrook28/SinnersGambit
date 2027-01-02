@@ -10,7 +10,7 @@ const LESS := 0.7   # what whole pixels take: two of them; three where the page 
 ## Duo upright, so the tags under the players show whole; 17 before), "21 points here" and the 18 he saw on the folded Duo
 ## sideways.
 ## On low screens held sideways it reaches down over the Menu for them (Ben's card "Cover Menu (Recommended)", 2026-12-30).
-const HUBRIS := {"duo_folded": 12.0, "duo_open_side": 21.0, "duo_folded_side": 18.0}
+const HUBRIS := {"duo_folded": 12.0, "duo_open_side": 21.0, "duo_folded_side": 20.0}
 const HUBRIS_LESS := 1.0   # the lines share what is missing to a whole gap
 ## The ability title's room over its buttons: 12, and 24 on these (Ben's card "24 sideways only (Recommended)").
 const TITLE_WIDE := ["duo_open_side", "ipad_side", "pro_side", "mini_side"]

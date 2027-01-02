@@ -929,7 +929,7 @@ func test_notes_foot() -> void:
 			var line_foot: float = l.get_global_rect().position.y + l.get_line_height()
 			if r.end.y > win.end.y + 0.5 and line_foot > win.end.y + 0.5:
 				bad.append("%s cut %.1f pt below its top" % [l.text.left(16), (win.end.y - r.position.y) / h.pt_k])
-		var wrap: Control = h.notes_scroll.get_parent()
+		var wrap: Control = h.notes_scroll.get_parent().get_parent()   # past the fade's mask
 		check("038c notes foot %s: %d section(s) in the window (%.1f of %.1f pt), none shown without its first line %s" % [dev, shown, win.size.y / h.pt_k, float(wrap.get_meta("full_h")) / h.pt_k, str(bad)],
 			shown >= 1 and bad.is_empty())
 	TableScreen.fake_device = ""

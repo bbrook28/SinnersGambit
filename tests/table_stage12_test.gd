@@ -52,7 +52,7 @@ func test_stage12b_reveal() -> void:
 	check("12b: the second pop brings the number to +100 (%s)" % _score_text(), _score_text() == "+100")
 	await _game_step(span + h.AFTER_FADE - h.PUNCH_S * 0.5 - (want1 + h.POINT_FLY_S + 0.02))   # #86: the punch ends with the closing fade
 	var punch: float = h.score_label.scale.x
-	var flash: float = h.total_box.modulate.r
+	var flash: float = h.more_box.modulate.r
 	check("12b: half way through the punch the number is larger (%.3f) and the pill flashes (%.2f)" % [punch, flash],
 		punch > 1.08 and flash > 1.2)
 	await _game_step(h.PUNCH_S * 0.5 + 0.05)

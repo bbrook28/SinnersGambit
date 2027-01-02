@@ -162,7 +162,7 @@ func test_practice_words() -> void:
 	check("the practice reaches YOUR POINTS", await _to_step("s04"))
 	var pr = h.practice
 	check("s04 says where the score is (%s)" % pr.steps[pr.at].body.call(),
-		pr.steps[pr.at].body.call() == "TOTAL is your score.")
+		pr.steps[pr.at].body.call() == "Your score is under your portrait.")
 	check("the practice reaches the bought die", await _to_step("s06"))
 	check("s06 uses the table’s words (%s)" % pr.steps[pr.at].body.call(),
 		pr.steps[pr.at].body.call() == "More dice can score more points. Everyone buys from the same spare dice, and %d are left." % h.s.supply)
@@ -186,7 +186,7 @@ func test_practice_rings() -> void:
 				inside.append(l.text)
 			elif ring.grow(2.0 * h.pt_k).intersects(ink):
 				bad.append(l.text)
-		check("%s: the ring cuts through no word (cut: %s; inside: %s)" % [dev, str(bad), str(inside)], bad.is_empty() and inside.has("THIS TURN") and inside.has("TOTAL"))
+		check("%s: the ring cuts through no word (cut: %s; inside: %s)" % [dev, str(bad), str(inside)], bad.is_empty() and inside.has("THIS TURN"))
 
 
 func _dims(root: Node) -> Array:
@@ -257,9 +257,9 @@ func test_dice_left() -> void:
 		var labs: Array = h.score_bar.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("bar_label")).map(func(l): return l.text)
 		var line: Label = h.pot_label
 		var w: float = line.get_theme_font("font").get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
-		check("%s: the spare dice are counted on Buy a die, whole (‘%s’, %.0f of %.0f px), and the score bar is THIS TURN and TOTAL, a half each (%s)" % [dev, line.text, w, h.btn.buy.size.x, str(labs)],
+		check("%s: the spare dice are counted on Buy a die, whole (‘%s’, %.0f of %.0f px), and the score bar is THIS TURN alone (%s)" % [dev, line.text, w, h.btn.buy.size.x, str(labs)],
 			h.btn.buy.is_ancestor_of(line) and line.text == "%d · %d left" % [int(h.s.cfg.die_cost), h.s.supply] and w + 2.0 * h.pt(8) <= h.btn.buy.size.x
-			and labs == ["THIS TURN", "TOTAL"] and absf(h.lay.t_mid_sec.size.x - h.lay.t_total.size.x) < 0.01)
+			and labs == ["THIS TURN"] and absf(h.lay.t_score.size.x - h.lay.t_bar.size.x) < 0.01)
 	check("How to play never says pot (Ben's card \"Without DICE LEFT (Recommended)\", 2026-12-26, took the label out of card 4)", not " ".join(h.HOWTO).to_lower().contains(" pot"))
 	await table_at("iphone", 0, [6, 5, 4], ["gluttony", "lust", "wrath", "pride"], func(): h.s.supply = 0)
 	tap("roll")

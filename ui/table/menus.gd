@@ -1375,7 +1375,7 @@ func line_parts(r: Dictionary, k: String, key: String) -> Array:
 	var by: int = int(r.get("by", s.turn))
 	var parts: Array = [[result_line(r, k, false), 0]]
 	if key == "grasp" and r.has("copied"):
-		# 0.38.0e item 4 (c74): the hint names the copy, "Grasp: you gave up your 4 and gained 70." (the ledger's step
+		# 0.38.0e item 4 (c74): the hint names the copy, "Grasp: you destroyed your 4 and gained 70." (the ledger's step
 		# already says Grasp)
 		var w: String = str(parts[0][0])
 		parts[0][0] = "Grasp: " + ("you" + w.substr(3) if w.begins_with("You ") else w)
@@ -1484,7 +1484,7 @@ func result_line(r: Dictionary, k: String, whole := true) -> String:
 			out = "The first player who uses an ability on %s loses %d." % [you, int(s.cfg.superiority_loss)]
 		"feast":
 			# 0.38.0c (audit row 16): "Your 4 left the game for 70." read as a sale
-			out = "%s gave up %s %d and gained %d." % [you.capitalize(), "their" if cpu else "your", r.face, r.gain]
+			out = "%s destroyed %s %d and gained %d." % [you.capitalize(), "their" if cpu else "your", r.face, r.gain]
 		"bite":
 			out = "%s stole %d from %s." % [you.capitalize(), r.stolen, t]   # 0.38.0c: who stole ("Stole 20 from ..." had no subject)
 		"aura":

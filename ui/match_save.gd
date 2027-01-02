@@ -48,7 +48,7 @@ static func to_dict(t) -> Dictionary:
 		screen[k] = t.get(k)
 	screen["flash"] = _str_keys(t.flash)
 	var d := {"save_version": SAVE_VERSION, "game_version": Version.VERSION, "state": t.s.to_plain(),
-		"log": t.log.to_plain(), "screen": screen}
+		"log": t.log.to_plain(), "screen": screen, "rules": _own_rules(t.s.cfg)}
 	if t.rng is RandomNumberGenerator:
 		# as strings: a 64-bit state does not survive a JSON number
 		d["rng"] = {"seed": str(t.rng.seed), "state": str(t.rng.state)}
@@ -109,6 +109,16 @@ static func from_dict(parsed: Dictionary, t, where: String) -> Dictionary:
 	return got
 
 
+## The rule numbers this match plays with that a normal match does not: only these are in the file, so a normal match's
+## file names none, and a number changed in game/config.gd needs nothing here.
+static func _own_rules(cfg: Dictionary) -> Dictionary:
+	var out := {}
+	for k in cfg:
+		if k != "seats" and cfg[k] != Config.DEFAULTS.get(k):
+			out[k] = cfg[k]
+	return out
+
+
 ## The checked pieces, or a String saying what is wrong.
 static func _check(d: Dictionary, t):
 	if not (d.get("state") is Dictionary and d.get("log") is Dictionary and d.get("screen") is Dictionary):
@@ -126,7 +136,15 @@ static func _check(d: Dictionary, t):
 	var why := st.from_plain(d.state)
 	if why != "":
 		return why
-	st.cfg = Config.merged({"seats": n})
+	var rules = d.get("rules", {})   # a file without them: a normal match
+	if not rules is Dictionary:
+		return "its rules are %s" % type_string(typeof(rules))
+	for k in rules:
+		if k == "seats" or not Config.DEFAULTS.has(k) or typeof(rules[k]) != typeof(Config.DEFAULTS[k]):
+			return "the rule %s is %s" % [k, str(rules[k])]
+	var own: Dictionary = rules.duplicate()
+	own["seats"] = n
+	st.cfg = Config.merged(own)
 	why = _check_state(st, n)
 	if why != "":
 		return why

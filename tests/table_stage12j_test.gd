@@ -140,7 +140,7 @@ func test_stage12j_resume_rolled() -> void:
 	await _tap_at(_mid(h.btn.ready))
 	var run := _running()
 	check("12j resume: the same turn and the turn’s number in the first frame (%s, was %s)" % [_match_sig() + "|" + _big(), sig], _match_sig() + "|" + _big() == sig)
-	var faded: Array = [h.page, h.score_label, h.total_box, h.token_row, h.own_win].filter(func(n): return n != null and is_instance_valid(n) and n.modulate.a < 0.999)
+	var faded: Array = [h.page, h.score_label, h.more_box, h.token_row, h.own_win].filter(func(n): return n != null and is_instance_valid(n) and n.modulate.a < 0.999)
 	check("12j resume: the page, number, total, tokens and window fully shown (%d faded)" % faded.size(), faded.is_empty())
 	var dice: Array = h.tray.get_children().filter(func(c): return c.has_meta("face") and int(c.get_meta("face")) > 0)
 	var dim: Array = dice.filter(func(d): return d.modulate.a < 0.999)

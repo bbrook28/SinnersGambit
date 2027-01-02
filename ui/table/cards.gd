@@ -172,6 +172,11 @@ func _ghost_take(n: Node, into: CanvasGroup) -> void:
 	n.reparent(into, false)
 	for c in [n] + n.find_children("*", "Control", true, false):
 		if c is Control:
+			if c.clip_children != CanvasItem.CLIP_CHILDREN_DISABLED:
+				# Godot draws no mask inside a CanvasGroup (a list's fade, _scroll_cue): the old list fades out without it
+				c.clip_children = CanvasItem.CLIP_CHILDREN_DISABLED
+				c.material = null
+				c.self_modulate.a = 0.0
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			if c is BaseButton:
 				c.disabled = true
@@ -663,6 +668,9 @@ func _fill_ledger_card() -> void:
 	# measured in the tree (a wrapped label off it reports no height), then moved into its scroll below
 	ledger_card.add_child(v)
 	var rows_h: float = v.get_combined_minimum_size().y / pt_k
+	if rows_h > full.size.y - fixed:   # too tall even at full height: closer rows, before they have to scroll
+		v.add_theme_constant_override("separation", px(4))
+		rows_h = v.get_combined_minimum_size().y / pt_k
 	ledger_card.remove_child(v)
 	var over_table: bool = rows_h + fixed <= lay.table.end.y - full.position.y
 	var reach := Rect2(lay.table.position.x, full.position.y, lay.table.size.x, (lay.table.end.y if over_table else full.end.y) - full.position.y)
@@ -724,15 +732,21 @@ func _ledger_rule(col: Color, hpt: float) -> ColorRect:
 
 ## Stage 12j: the scroll cue the ledger card has had since 10d2, for every list that scrolls (the ledger's rows, the log's
 ## moves, Test notes' sections): the list fades out over LEDGER_FADE_PT at each edge with more beyond it (a shader on
-## the list, which every piece of it shares: use_parent_material), and a thin bar in the kit's warm muted shows beside
+## a mask over the list's window), and a thin bar in the kit's warm muted shows beside
 ## it while it is dragged. sc fills wrap, a plain Control as tall as the list's window. Returns {fade, bar}.
 func _scroll_cue(sc: ScrollContainer, content: Control, wrap: Control) -> Dictionary:
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	var mat := ShaderMaterial.new()
 	mat.shader = _ledger_fade_shader()
-	content.material = mat
-	for n in content.find_children("*", "CanvasItem", true, false):
-		(n as CanvasItem).use_parent_material = true
+	# The fade is a mask the list shows through, not a material on its pieces: a piece with its own (a gold title, a gray
+	# die) would lose it (#177).
+	var mask := ColorRect.new()
+	mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mask.material = mat
+	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	wrap.add_child(mask)
+	sc.reparent(mask, false)
 	var bar := Panel.new()
 	var bs := StyleBoxFlat.new()
 	bs.bg_color = Color(MUTED, 0.8)
@@ -759,6 +773,7 @@ uniform float foot_y = 100000.0;
 uniform float fade_px = 1.0;
 uniform float fade_top = 0.0;
 uniform float fade_foot = 0.0;
+uniform sampler2D list : hint_screen_texture, repeat_disable, filter_nearest;   // what the mask holds, drawn first
 varying float wy;
 void vertex() {
 	wy = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).y;
@@ -767,7 +782,9 @@ void fragment() {
 	float a = 1.0;
 	a *= mix(1.0, smoothstep(top_y, top_y + fade_px, wy), fade_top);
 	a *= mix(1.0, 1.0 - smoothstep(foot_y - fade_px, foot_y, wy), fade_foot);
-	COLOR.a *= a;
+	vec4 c = textureLod(list, SCREEN_UV, 0.0);
+	if (c.a > 0.0001) c.rgb /= c.a;   // the group holds it multiplied by its opacity
+	COLOR = vec4(c.rgb, c.a * a);   // not *=: the list already carries the card's own fade in and out
 }
 """
 	return sh

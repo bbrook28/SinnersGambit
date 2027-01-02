@@ -726,6 +726,11 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 		l.size_flags_vertical = Control.SIZE_FILL
 		head.add_child(l)
 	t.add_child(head)
+	var most_pt := 16.0
+	for i in order:   # every name at the size the longest needs (Ben's card "All the same size (Recommended)", 2027-01-02)
+		var nm: String = "%s · %s" % ["YOU" if i == lone_human() else seat_tag(i), sin_name(i).to_upper()]
+		while most_pt > 13.0 and _cinzel_w(nm, most_pt) > name_px - px(WIN_NAME_GAP) + 0.5:
+			most_pt -= 1.0
 	for r in order.size():
 		var i: int = order[r]
 		var row := HBoxContainer.new()
@@ -736,7 +741,7 @@ func _win_table(order: Array, st: Array, pw: float) -> VBoxContainer:
 		nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nl.clip_text = true
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_fit_name(nl, 16, name_px - px(WIN_NAME_GAP) + 0.5)   # half a pixel is the columns' rounding, not a name too wide
+		_fit_name(nl, most_pt, name_px - px(WIN_NAME_GAP) + 0.5)   # half a pixel is the columns' rounding, not a name too wide
 		# clipped text asks for no width of its own: it is given the width its fitted words take (no more than allowed)
 		nl.custom_minimum_size.x = minf(nl.get_meta("name_max_px"), nl.get_theme_font("font").get_string_size(nl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, nl.get_theme_font_size("font_size")).x + px(2))
 		row.add_child(nl)

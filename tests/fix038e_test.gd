@@ -104,9 +104,9 @@ func _pops_state(dev: String, st: String, reduce: bool) -> void:
 	await frames(1)
 
 
-## Item 1 (Ben's card "Step as each pop lands (Recommended)"): while the pops play, TOTAL and the turn player's own plate
-## change at the moment THIS TURN takes each amount, so TOTAL − THIS TURN is the banked score (the points before the roll)
-## on every frame, and the plate shows TOTAL; Reduce Motion the same (each changes as THIS TURN takes the amount). b03,
+## Item 1 (Ben's card "Step as each pop lands (Recommended)"): while the pops play, the turn player's own plate
+## changes at the moment THIS TURN takes each amount, so the plate − THIS TURN is the banked score (the points before the roll)
+## on every frame, and the › keeps its distance from the number; Reduce Motion the same (it changes as THIS TURN takes the amount). b03,
 ## c36 and c06 on the four phones, every 1/60 s from the tap to the last landing.
 func test_total_steps() -> void:
 	for dev in PHONES:
@@ -121,17 +121,16 @@ func test_total_steps() -> void:
 				var t := 0.0
 				while t < span + 0.1 and frames_n < 400:
 					var this_turn: int = _num(h.score_label.text)
-					var total: int = _num(h.text.text)
-					var plate: int = _num(h.panels[h.s.turn].points.text)
+					var total: int = _num(own_points())
 					steps_seen[total] = true
-					if total - this_turn != base or plate != total:
-						bad.append("%.2f: THIS TURN %s TOTAL %s plate %s" % [t, h.score_label.text, h.text.text, h.panels[h.s.turn].points.text])
+					if total - this_turn != base or arrow_off() > 1.5:
+						bad.append("%.2f: THIS TURN %s plate %s › off by %.1f" % [t, h.score_label.text, own_points(), arrow_off()])
 					await _game_step(1.0 / 60.0)
 					t += 1.0 / 60.0
 					frames_n += 1
 				_game_release()
-				var end_total: int = _num(h.text.text)
-				check("total steps %s %s%s: %d frames, TOTAL − THIS TURN = %d and the plate = TOTAL on each (first misses %s); TOTAL went through %d values, ends %d (points %d)" % [dev, st, " reduce" if reduce else "", frames_n, base, str(bad.slice(0, 3)), steps_seen.size(), end_total, h.s.seats[h.s.turn].points],
+				var end_total: int = _num(own_points())
+				check("total steps %s %s%s: %d frames, plate − THIS TURN = %d and the › beside the number on each (first misses %s); the plate went through %d values, ends %d (points %d)" % [dev, st, " reduce" if reduce else "", frames_n, base, str(bad.slice(0, 3)), steps_seen.size(), end_total, h.s.seats[h.s.turn].points],
 					span > 0.0 and bad.is_empty() and steps_seen.size() > 1 and end_total == h.s.seats[h.s.turn].points)
 				h.reduce_motion = false
 	TableScreen.fake_device = ""
@@ -182,7 +181,7 @@ func test_result_lines() -> void:
 		# c74: Envy's Grasp copying Feast (the cost clause stays where it fits)
 		r = {"ok": true, "key": "grasp", "by": 0, "superiority": [], "copied": "feast", "face": 4, "gain": 70 + n - 20, "gross": 70 + n - 20}
 		var l3: String = h.paid_line(r, "feast", "grasp")
-		check("c74 Grasp %d: \"%s\"" % [n, l3], l3 == "Grasp: you gave up your 4 and gained %d. It cost you %d." % [70 + n - 20, Sins.cost(h.s.cfg, "grasp")])
+		check("c74 Grasp %d: \"%s\"" % [n, l3], l3 == "Grasp: you destroyed your 4 and gained %d. It cost you %d." % [70 + n - 20, Sins.cost(h.s.cfg, "grasp")])
 		# c36: Bite on an armed Pride (seat 3): the one who acted loses superiority_loss to Pride's Superiority
 		r = {"ok": true, "key": "bite", "by": 0, "superiority": [3], "superiority_lost": 20, "target": 3, "stolen": n}
 		var l4: String = h.paid_line(r, "bite", "bite")
@@ -647,10 +646,10 @@ func test_flag_one() -> void:
 
 
 ## Item 1's extension (chat's Q2 answer: "yes, _count_score and _count_change"): when THIS TURN counts instead of popping,
-## TOTAL and the turn player's plate count with it, so TOTAL − THIS TURN is the banked score on every frame and the plate
-## shows TOTAL. The roll's even count (REVEAL_POPS off, Wrath rolls 6 5 4 2 1) from the roll's tap, and a change that
+## The turn player's plate counts with it, so the plate − THIS TURN is the banked score on every frame and the plate
+## shows their score so far. The roll's even count (REVEAL_POPS off, Wrath rolls 6 5 4 2 1) from the roll's tap, and a change that
 ## counts (Buy a die after the roll with no pop planned: pop_seen past the turn's steps), every 1/60 s until the count
-## has landed, motion on and Reduce Motion, on the four phones. Each counts through more than one TOTAL.
+## has landed, motion on and Reduce Motion, on the four phones. Each counts through more than one score.
 func test_count_steps() -> void:
 	for dev in PHONES:
 		for kind in ["roll", "change"]:
@@ -684,18 +683,17 @@ func test_count_steps() -> void:
 				while t < span and n < 400:
 					if h.score_label != null and is_instance_valid(h.score_label) and h.score_label.has_meta("counting_to"):
 						var this_turn: int = _num(h.score_label.text)
-						var total: int = _num(h.text.text)
-						var plate: int = _num(h.panels[h.s.turn].points.text)
+						var total: int = _num(own_points())
 						seen[total] = true
-						if total - this_turn != base or plate != total:
-							bad.append("%.2f: THIS TURN %s TOTAL %s plate %s" % [t, h.score_label.text, h.text.text, h.panels[h.s.turn].points.text])
+						if total - this_turn != base or arrow_off() > 1.5:
+							bad.append("%.2f: THIS TURN %s plate %s › off by %.1f" % [t, h.score_label.text, own_points(), arrow_off()])
 					await _game_step(1.0 / 60.0)
 					t += 1.0 / 60.0
 					n += 1
 				_game_release()
 				await frames()
-				var end_ok: bool = _num(h.text.text) == h.s.seats[h.s.turn].points and _num(h.panels[h.s.turn].points.text) == h.s.seats[h.s.turn].points
-				check("count steps %s %s%s: TOTAL − THIS TURN = %d and the plate = TOTAL while it counts (first misses %s); TOTAL took %d values; ends on the points %s" % [dev, kind, " reduce" if reduce else "", base, str(bad.slice(0, 3)), seen.size(), str(end_ok)],
+				var end_ok: bool = _num(own_points()) == h.s.seats[h.s.turn].points
+				check("count steps %s %s%s: plate − THIS TURN = %d and the › beside the number while it counts (first misses %s); the plate took %d values; ends on the points %s" % [dev, kind, " reduce" if reduce else "", base, str(bad.slice(0, 3)), seen.size(), str(end_ok)],
 					bad.is_empty() and seen.size() > 1 and end_ok)
 				h.REVEAL_POPS = true
 				h.reduce_motion = false

@@ -97,7 +97,7 @@ func test_stage7e() -> void:
 	await screen([4, 5, 1,  1, 1, 5])
 	tap("ready")
 	tap("roll")
-	check("7e B1: after the roll, +90 beside the total 90 (Stage 12g: the score bar); Roll +90, TOTAL 90 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+90" and h.text.text == "90" and ledger_text() == "Roll +90 TOTAL 90")
+	check("7e B1: after the roll, +90 and the total 90 on the plate; Roll +90, TOTAL 90 (%s / %s / %s)" % [_score_text(), own_points(), ledger_text()], _score_text() == "+90" and own_points() == "90" and ledger_text() == "Roll +90 TOTAL 90")
 	tap("buy")
 	check("11a: after a buy, +40 from 0; Roll +90, Buy a die −50, TOTAL 40 (%s / %s)" % [_score_text(), ledger_text()], _score_text() == "+40" and ledger_text() == "Roll +90 Buy a die −50 TOTAL 40")
 	await screen([4, 5, 6], 1, false, ["gluttony", "pride", "wrath", "envy"])
@@ -106,7 +106,7 @@ func test_stage7e() -> void:
 	tap("roll")
 	tap("feast")
 	tap("confirm")
-	check("11a: after Feast, +220 over 620; Roll +150, Feast +70, TOTAL 620 (%s / %s / %s)" % [_score_text(), h.text.text, ledger_text()], _score_text() == "+220" and h.text.text == "620" and ledger_text() == "Roll +150 Feast +70 TOTAL 620" and h.text.visible)
+	check("11a: after Feast, +220 over 620; Roll +150, Feast +70, TOTAL 620 (%s / %s / %s)" % [_score_text(), own_points(), ledger_text()], _score_text() == "+220" and own_points() == "620" and ledger_text() == "Roll +150 Feast +70 TOTAL 620")
 	check("11d1c: no die is bought on a Feast turn: Buy a die is off and the ledger keeps its rows (%s)" % words("buy"), not can_tap("buy") and ledger_text() == "Roll +150 Feast +70 TOTAL 620" and h.s.seats[0].points == 620)
 
 
@@ -135,8 +135,8 @@ func test_stage7e_c() -> void:
 				if c.has_meta("score"):
 					score_r = c.get_global_rect()
 			var lp := layout_problems()
-			check("7e C1: SE, %s with %s: the choice card inside the table and the screen, buttons apart, score and line in view and clear of it (%s; %s / %s; %s)" % [key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), str(cr), "; ".join(lp.slice(0, 2))],
-				table.grow(1.0).encloses(cr) and scr.encloses(cr) and not a.intersects(b) and _score_text() != "" and h.text.visible and not cr.intersects(score_r) and not cr.intersects(h.text.get_global_rect()) and lp.is_empty())
+			check("7e C1: SE, %s with %s: the choice card inside the table and the screen, buttons apart, the score bar in view and clear of it (%s; %s / %s; %s)" % [key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), str(cr), "; ".join(lp.slice(0, 2))],
+				table.grow(1.0).encloses(cr) and scr.encloses(cr) and not a.intersects(b) and _score_text() != "" and h.score_bar.is_visible_in_tree() and not cr.intersects(score_r) and not cr.intersects(h.score_bar.get_global_rect()) and lp.is_empty())
 			places[names.size()] = [a, b]
 			# opaque (Stage 7e, audit 10.3: the check that the card was opaque was lost; the card has no fill of its own
 			# since audit 3.7, so its buttons are what must not show the table through them)
@@ -272,7 +272,7 @@ func test_stage7f() -> void:
 				check("7f 3: %s, %s, %s: %s / %s; the card %.0f wide in a %.0f band; the score bar in view above the card and clear of it (Stage 12g)" % [dev, key, "long names" if names.size() > 0 else "Player n", words("choose_points"), words("choose_die"), cr.size.x / h.pt_k, band_pt.size.x],
 					words("choose_points") == want_p and words("choose_die") == want_d and cr.size.x <= band.size.x + 1.0
 					and h.table_node.get_global_rect().grow(1.0).encloses(cr) and _score_text() != "" and not cr.intersects(score_r)
-					and h.total_box.is_visible_in_tree() and h.score_bar.is_visible_in_tree() and not cr.intersects(h.score_bar.get_global_rect()))
+					and h.more_box.is_visible_in_tree() and h.score_bar.is_visible_in_tree() and not cr.intersects(h.score_bar.get_global_rect()))
 	fit_names = []
 	TableScreen.fake_device = ""
 
@@ -645,7 +645,7 @@ func test_stage8e() -> void:
 	tap("ready")
 	tap("roll")
 	await frames(2)
-	check("8e line, still: the line under the score shows at once (%.2f)" % h.text.modulate.a, h.text.modulate.a == 1.0 and h.text.text != "")
+	check("8e line, still: the › beside the score shows at once (%.2f)" % h.more_box.modulate.a, h.more_box.modulate.a == 1.0 and _arrow() != null)
 	for reduce in [false, true]:
 		var tag: String = "Reduce Motion" if reduce else "motion on"
 		await screen([6, 4, 2,  1, 1, 5], 1, false, ["gluttony", "pride", "wrath", "envy"])
@@ -660,14 +660,14 @@ func test_stage8e() -> void:
 		await _game_step(reveal + 0.2 + h.SCORE_COUNT * 0.3)
 		var mid: String = _score_text()
 		var counting: bool = mid != "+100"
-		var a_mid: float = h.total_box.modulate.a
+		var a_mid: float = h.more_box.modulate.a
 		await _game_step(h.SCORE_COUNT + 0.4)
 		_game_release()
-		var a_end: float = h.total_box.modulate.a
+		var a_end: float = h.more_box.modulate.a
 		if reduce:
-			check("8e line, Reduce Motion: the total’s pill is up while the +N still counts (%s, %.2f)" % [mid, a_mid], counting and a_mid == 1.0 and a_end == 1.0)
+			check("8e line, Reduce Motion: the › is up while the +N still counts (%s, %.2f)" % [mid, a_mid], counting and a_mid == 1.0 and a_end == 1.0)
 		else:
-			check("8e line, motion on: the total’s pill waits while the +N counts (%s, %.2f), then shows (%.2f)" % [mid, a_mid, a_end], counting and a_mid == 0.0 and a_end == 1.0)
+			check("8e line, motion on: the › waits while the +N counts (%s, %.2f), then shows (%.2f)" % [mid, a_mid, a_end], counting and a_mid == 0.0 and a_end == 1.0)
 		# Feast: its die leaves the row, and the row closes behind it
 		var dice := func() -> Array:
 			return h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face and not c.is_queued_for_deletion())
@@ -806,11 +806,11 @@ func test_stage8f() -> void:
 
 ## Stage 11d2, the cleaner board (it replaces Stage 8g's ledger column on the felt; Ben's cards in Stage 11, "After the
 ## cleaner-board renders" and "11c decided"), and since Stage 12g the score bar (Ben, after 12f-1: "look at the picture.
-## we already had it, just needed centered text"): POT, THIS TURN and TOTAL with its ›, a tap on TOTAL opening the
-## ledger card. On every supported size at 2, 3 and 4 players: a buy then a Bite reads +140 and 770 ›; the total is
-## Cinzel Bold 20 in the plate's ink, in TOTAL's section, the › off it and inside the section; a tap on TOTAL's section
-## opens the ledger card with every row; the rows add up. Then the worst case, a choice card up (the › off, no tap),
-## Purgatory (the total in red, no ›) and before the roll (POINTS, a dash under TOTAL).
+## we already had it, just needed centered text"): THIS TURN with its › (alone since 2027-01-02, Ben's card "Remove it
+## (Recommended)" for TOTAL), a tap on the bar opening the ledger card. On every supported size at 2, 3 and 4 players: a
+## buy then a Bite reads +140 › and 770 on the plate; the › stands right of the number and inside the bar; the tap opens
+## the ledger card with every row; the rows add up. Then the worst case, a choice card up (the › off, no tap), Purgatory
+## (no ›) and before the roll (0, no ›).
 func test_stage8g() -> void:
 	for dev in TableScreen.SUPPORTED:
 		for n in [2, 3, 4]:
@@ -822,14 +822,14 @@ func test_stage8g() -> void:
 			tap("bite")
 			tap("target1")
 			await frames()
-			var sec: Rect2 = Rect2(h.table_node.get_global_rect().position + h.lay.t_total.position * h.pt_k, h.lay.t_total.size * h.pt_k)
+			var sec: Rect2 = Rect2(h.table_node.get_global_rect().position + h.lay.t_bar.position * h.pt_k, h.lay.t_bar.size * h.pt_k)
 			var arrow: Label = _arrow()
 			var k: float = h.pt_k
-			var looks: bool = (arrow != null and arrow.modulate.a == 1.0 and absf(h.text.get_theme_font_size("font_size") / k - 20.0) < 0.5 and h.text.get_theme_color("font_color") == Kit.ink("plate")
-				and sec.has_point(h.text.get_global_rect().get_center()) and sec.grow(0.5).encloses(arrow.get_global_rect()) and arrow.get_global_rect().position.x >= h.text.get_global_rect().get_center().x)
-			check("11d2 board: %s at %d players, a buy then Bite: %s and “%s ›” (Cinzel Bold 20 in the plate’s ink, in TOTAL’s section, the › beside it) (%s); %s" % [dev, n, _score_text(), h.text.text, str(looks), ledger_text()],
-				_score_text() == "+140" and h.text.text == "770" and looks and ledger_text() == "Roll +150 Buy a die −50 Bite +40 TOTAL 770")
-			check("11d2 board: %s at %d players: TOTAL’s section is the tap, 44 or more each way" % [dev, n], can_tap("ledger_open") and h.btn.ledger_open.size.x >= h.pt(44) - 0.5 and h.btn.ledger_open.size.y >= h.pt(44) - 0.5
+			var looks: bool = (arrow != null and arrow.modulate.a == 1.0 and sec.grow(0.5).encloses(arrow.get_global_rect())
+				and absf(arrow.get_global_rect().position.x - sec.get_center().x - h._number_w(_score_text()) / 2.0 - h.BAR_ARROW_AT * k) < 1.5)
+			check("11d2 board: %s at %d players, a buy then Bite: %s › and %s on the plate (the › 10 right of the number, in the bar) (%s); %s" % [dev, n, _score_text(), own_points(), str(looks), ledger_text()],
+				_score_text() == "+140" and own_points() == "770" and looks and ledger_text() == "Roll +150 Buy a die −50 Bite +40 TOTAL 770")
+			check("11d2 board: %s at %d players: the whole bar is the tap, 44 or more each way" % [dev, n], can_tap("ledger_open") and h.btn.ledger_open.size.x >= h.pt(44) - 0.5 and h.btn.ledger_open.size.y >= h.pt(44) - 0.5
 				and h.btn.ledger_open.get_global_rect().grow(0.5).encloses(sec.grow(-0.5)))
 			tap("ledger_open")
 			check("11d2 board: %s at %d players: the tap opens the ledger card with every row (%s)" % [dev, n, h.ledger_words], h.ledger_card.visible and h.ledger_words.contains("Buy a die −50 | ") and h.ledger_words.contains("Bite +40") and h.ledger_words.ends_with("TOTAL 770"))
@@ -846,9 +846,9 @@ func test_stage8g() -> void:
 	tap("spark_out")
 	spark_pick(0)
 	await frames()
-	check("11d2 worst case: iPhone, 4 players: %s; TOTAL says %s" % [ledger_text(), h.text.text], ledger_text().contains("Spark") and ledger_text().contains("You were slowed:") and h.text.text == "%d" % h.s.seats[0].points)
+	check("11d2 worst case: iPhone, 4 players: %s; the plate says %s" % [ledger_text(), own_points()], ledger_text().contains("Spark") and ledger_text().contains("You were slowed:") and own_points() == "%d" % h.s.seats[0].points)
 
-	# a choice card in the band: the › is off (the kit's off look) and TOTAL takes no tap; since Stage 12g the bar stays in
+	# a choice card in the band: the › is off (the kit's off look) and the bar takes no tap; since Stage 12g the bar stays in
 	# view over the card
 	for dev in TableScreen.SUPPORTED:
 		for n in [2, 4]:
@@ -859,30 +859,29 @@ func test_stage8g() -> void:
 			await frames()
 			var card: Control = h.btn.choose_points.get_parent().get_parent()
 			var arrow2: Label = _arrow()
-			check("11d2 card: %s at %d players, Strike’s choice up: the › off, no tap, the bar in view and clear of the card (%s, %s)" % [dev, n, str(arrow2.modulate.a if arrow2 != null else -1.0), str(h.total_box.is_visible_in_tree())],
-				arrow2 != null and arrow2.modulate.a < 1.0 and not can_tap("ledger_open") and h.total_box.is_visible_in_tree() and h.text.text == "800" and not card.get_global_rect().intersects(h.score_bar.get_global_rect()))
+			check("11d2 card: %s at %d players, Strike’s choice up: the › off, no tap, the bar in view and clear of the card (%s, %s)" % [dev, n, str(arrow2.modulate.a if arrow2 != null else -1.0), str(h.more_box.is_visible_in_tree())],
+				arrow2 != null and arrow2.modulate.a < 1.0 and not can_tap("ledger_open") and h.more_box.is_visible_in_tree() and own_points() == "800" and not card.get_global_rect().intersects(h.score_bar.get_global_rect()))
 	TableScreen.fake_device = ""
 
-	# Purgatory: 0 under THIS TURN, the total in red under TOTAL, no ›, no tap (the 12e mockup; Stage 11d2's red sentence
-	# "630, no score this turn" until Stage 12g)
+	# Purgatory: 0 under THIS TURN, no ›, no tap
 	await table_at("iphone", 0, [1, 2, 3])
 	tap("roll")
 	await frames()
-	check("12g Purgatory: 0, the total 630 (0.38.0c, audit row 15: never red), no ›, no tap (%s)" % h.text.text,
-		_score_text() == "0" and h.text.text == "630" and _arrow() == null and h.text.get_theme_color("font_color") != h.DANGER and not can_tap("ledger_open") and h.banner != null and not ("purg_ledger" in h))
+	check("12g Purgatory: 0, 630 on the plate, no ›, no tap (%s)" % own_points(),
+		_score_text() == "0" and own_points() == "630" and _arrow() == null and not can_tap("ledger_open") and h.banner != null and not ("purg_ledger" in h))
 	TableScreen.fake_device = ""
 
-	# before the roll: 0.38.0c (audit row 4, replacing Ben’s card "Points alone (Rec.)"): THIS TURN 0, TOTAL the points, no tap
+	# before the roll: 0.38.0c (audit row 4, replacing Ben’s card "Points alone (Rec.)"): THIS TURN 0, the points on the plate, no tap
 	await table_at("iphone", 0, [4, 5, 6])
-	check("12g before the roll: THIS TURN 0, TOTAL 630, no tap (%s)" % h.text.text, _score_text() == "0" and h.text.text == "630" and _arrow() == null and not can_tap("ledger_open")
+	check("12g before the roll: THIS TURN 0, 630 on the plate, no tap (%s)" % own_points(), _score_text() == "0" and own_points() == "630" and _arrow() == null and not can_tap("ledger_open")
 		and h.score_bar.find_children("*", "Label", true, false).any(func(l): return l.get_meta("bar_label", "") == "THIS TURN"))
 	TableScreen.fake_device = ""
 
 
-## The score bar's › beside the total, or null (Stage 12g).
+## The score bar's › beside THIS TURN's number, or null.
 func _arrow() -> Label:
-	for c in h.total_box.get_children():
-		if c.has_meta("total_arrow"):
+	for c in h.more_box.get_children():
+		if c.has_meta("more_arrow"):
 			return c
 	return null
 
@@ -1045,7 +1044,7 @@ func _master_over_bar(m: Control) -> bool:
 		and (h.banner == null or (h.banner.get_parent() == h.table_node and m.get_index() < (h.purg_word if h.purg_layer.is_ancestor_of(h.banner) else h.banner).get_index()))
 
 
-## #77: a label of the score bar ("THIS TURN" or "TOTAL").
+## #77: a label of the score bar ("THIS TURN").
 func _bar_label(words: String) -> Label:
 	return h.score_bar.find_children("*", "Label", true, false).filter(func(l): return l.get_meta("bar_label", "") == words)[0]
 
@@ -1102,15 +1101,15 @@ func test_stage8b() -> void:
 		m.light == h.MASTER_LIGHT and h.MASTER_LIGHT == 1.0 and m.eye_col == h.MASTER_EYE_COL and m.eye_col.r > 0.8 and m.eye_col.g < 0.3)
 	var words_ok := true
 	for q in up:
-		if q.score > 0.01 or q.line > 0.01:
+		if q.score > 0.01:
 			words_ok = false
 	var banner_ok := smp.filter(func(q): return q.rise >= 0.999 and q.laugh > 0.5 and q.banner >= 0.99).size() > 0
-	check("8b the header fades while he is up (the big number and the line at %.2f / %.2f at most), back at the end (%.2f, %.2f), PURGATORY in front at full (%s)" % [up.map(func(q): return q.score).max() if not up.is_empty() else -1.0, up.map(func(q): return q.line).max() if not up.is_empty() else -1.0, smp[-1].score, smp[-1].line, str(banner_ok)],
-		words_ok and smp[-1].score == 1.0 and smp[-1].line == 1.0 and banner_ok and not m.hides.has(h.banner))
+	check("8b the header fades while he is up (the big number at %.2f at most), back at the end (%.2f), PURGATORY in front at full (%s)" % [up.map(func(q): return q.score).max() if not up.is_empty() else -1.0, smp[-1].score, str(banner_ok)],
+		words_ok and smp[-1].score == 1.0 and banner_ok and not m.hides.has(h.banner))
 	# #77 (Ben's card "Fade it out (Recommended)"): the label THIS TURN, where his crown comes up, goes with its number
 	# (its alpha while he is up is read in the watch, below)
-	check("8b the label THIS TURN is among the words that fade while he is up, back at the end (%.2f); TOTAL stays" % turn_label.self_modulate.a,
-		turn_label.self_modulate.a == 1.0 and m.hides.has(turn_label) and not m.hides.has(_bar_label("TOTAL")))
+	check("8b the label THIS TURN is among the words that fade while he is up, back at the end (%.2f)" % turn_label.self_modulate.a,
+		turn_label.self_modulate.a == 1.0 and m.hides.has(turn_label))
 	var lows: Array = h.tray.get_children().filter(func(c): return c.has_meta("pips") and c.get_meta("pips") is TableScreen._Face)
 	check("8b the fall: his look in the window (%.2f) and every low die his carved die (%s)" % [held.modulate.a if held != null else -1.0, str(lows.map(func(c): return c.get_meta("pips").carved))],
 		held != null and held.modulate.a == 1.0 and lows.size() == 3 and lows.all(func(c): return c.get_meta("pips").carved == 1.0))
@@ -1125,9 +1124,9 @@ func test_stage8b() -> void:
 	await _game_wait(2 / 60.0)
 	m = h.master_rise
 	smp = await _sample_master(m, h.ANIM_VIEW + h.MASTER_RISE_S + 0.2)
-	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f), the label THIS TURN too (%.2f), TOTAL not (%.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0, _bar_label("THIS TURN").self_modulate.a, _bar_label("TOTAL").self_modulate.a],
+	check("8b watch: before the escape roll he comes up and stays (%s, rise %.2f), the header faded (%.2f), the label THIS TURN too (%.2f)" % [str(m.get_meta("kind", "") if m != null else "none"), smp[-1].rise if not smp.is_empty() else -1.0, smp[-1].score if not smp.is_empty() else -1.0, _bar_label("THIS TURN").self_modulate.a],
 		m != null and m.get_meta("kind", "") == "watch" and smp[-1].rise >= 0.999 and smp[-1].score < 0.01 and _bar_label("THIS TURN").self_modulate.a < 0.01
-		and _bar_label("TOTAL").self_modulate.a == 1.0 and _master_over_bar(m))
+		and _master_over_bar(m))
 	tap("roll")
 	m = h.master_rise
 	check("8b failed escape: he is over the score bar's words and under PURGATORY", m != null and h.banner != null and _master_over_bar(m))

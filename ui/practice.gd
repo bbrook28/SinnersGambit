@@ -124,8 +124,8 @@ func _script() -> Array:
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s03", "lesson": 1, "kind": "card", "place": "low", "title": "SCORING", "read": true, "lit": ["big", "dice"],
 			"body": func(): return "A 4 scores %d, a 5 scores %d, and a 6 scores %d. Low dice (1,\u00a02,\u00a0and\u00a03) score nothing. You rolled %d." % ([4, 5, 6].map(func(f): return Rules.face_score(t.s.cfg, f)) + [Rules.score(t.s.cfg, me.call().last_roll)])},
-		{"id": "s04", "lesson": 1, "kind": "card", "place": "low", "title": "YOUR POINTS", "read": true, "lit": ["total"],
-			"body": func(): return "TOTAL is your score."},
+		{"id": "s04", "lesson": 1, "kind": "card", "place": "low", "title": "YOUR POINTS", "read": true, "lit": ["myplate"],
+			"body": func(): return "Your score is under your portrait."},
 		# ---- 2. buying a die
 		{"id": "s05", "lesson": 2, "kind": "card", "place": "felt", "title": "BUY A DIE", "lit": ["buy"],
 			"body": func(): return "A new die costs %d points. You roll it from your next turn on. You can buy one each turn. Tap Buy a die." % int(t.s.cfg.die_cost),
@@ -221,9 +221,9 @@ func _script() -> Array:
 			"body": func(): return "%s has %d. Everyone finishes the round, so this is your last turn. Beat %d to win." % [t.sin_name(0), t.s.seats[0].points, _to_beat()],
 			"done": func(): return t.s.phase != Rules.FATE},
 		# Bite stays open here (the storyboard: "both taps go on"): it is lit beside End turn
-		{"id": "s33", "lesson": 7, "kind": "card", "place": "low", "lit": ["total", "bite", "primary"], "tap": ["bite", "primary"],
+		{"id": "s33", "lesson": 7, "kind": "card", "place": "low", "lit": ["myplate", "bite", "primary"], "tap": ["bite", "primary"],
 			"title": func(): return "%d BEATS %d" % [me.call().points, _to_beat()],
-			"body": func(): return "You’re in the lead. Use Bite for free to get further ahead, or tap End turn.",
+			"body": func(): return "You’re in the lead. Use Bite for free to get further ahead, or tap End\u00a0turn.",
 			"done": func(): return t.s.turn != ME or t.s.phase == Rules.OVER or (not t.act.is_empty() and t.act.key == "bite")},
 		{"id": "s33b", "lesson": 7, "kind": "card", "place": "top", "title": "PICK A PLAYER", "lit": ["picks"], "skip_if": func(): return t.act.is_empty(),
 			"body": func(): return "Tap a player’s tile.",
@@ -659,12 +659,10 @@ func _nodes(n: String) -> Array:
 					return [b[k]]
 			return []
 		"big":
-			# THIS TURN's and TOTAL's whole sections, their labels included (#113: the ring cut through the labels)
-			return [t.score_label, t.total_box].filter(func(c): return c != null and is_instance_valid(c) and c.is_visible_in_tree()).map(func(c): return c.get_parent())
+			# the whole score bar's words, the label included (#113: the ring cut through the labels)
+			return [t.score_label].filter(func(c): return c != null and is_instance_valid(c) and c.is_visible_in_tree()).map(func(c): return c.get_parent())
 		"dice":
 			return [t.tray] if t.tray != null and is_instance_valid(t.tray) else []
-		"total":
-			return [b.ledger_open] if ok.call("ledger_open") else []
 		"plate":
 			return [b.asleep] if ok.call("asleep") else []
 		"newdie", "gone":
@@ -895,9 +893,8 @@ func _card_on() -> void:
 	var ln: int = int(st.lesson)
 	var row: String = "LESSON %d OF %d · %s" % [ln, LESSONS, SHORT[ln]] if ln > 0 else "PRACTICE"
 	var skip_w: float = ceilf(t._cinzel_w(SKIP_WORDS, 16) + 2.0 * SKIP_IN * k)
-	if t._cinzel_w(row, 13) > inner - skip_w - SKIP_CLEAR * k:
-		row = row.replace(" · ", "\n")   # too long beside Skip (half of an iPad mini): the name under the number; 13 pt is the least size
 	var ll: Label = t._cinzel_label(row, 13, Kit.MUTED, true)
+	ll.text = _row_words(row, ll, inner - skip_w)
 	ll.add_theme_constant_override("line_spacing", int(round(SKIP_LINES * k)))
 	ll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ll.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -919,6 +916,7 @@ func _card_on() -> void:
 	v.add_child(foot)
 	t.pt_on = was_on
 	pc.set_meta("skip", sk)
+	pc.set_meta("row", ll)
 	pc.set_meta("body", body)
 	pc.set_meta("words", "\n".join(words))
 	pc.set_meta("coach", st.id)
@@ -946,6 +944,33 @@ func _card_smaller() -> bool:
 	body.add_theme_font_override("font", like.get_theme_font("font"))
 	body.add_theme_font_size_override("font_size", like.get_theme_font_size("font_size"))
 	like.free()
+	return true
+
+
+## The lesson's row in this much room beside Skip, pixels: too long for it (half of an iPad mini, a narrow card), the name
+## goes under the number; 13 pt is the least size.
+func _row_words(row: String, l: Label, room: float) -> String:
+	var wide: float = l.get_theme_font("font").get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+	return row.replace(" · ", "\n") if wide > room - SKIP_CLEAR * t.pt_k else row
+
+
+## The last way out, on a screen on its side: the card as wide as the table, its words back at 20 pt, so it stands beside the
+## buttons and not over them (the last lesson lights the score at the top left and the buttons on the right, 2027-01-02).
+## False where the table is not beside the buttons, or once done.
+func _card_narrow() -> bool:
+	if not t.lay.land or card.get_meta("narrow", false):
+		return false
+	card.set_meta("narrow", true)
+	card.set_meta("body_pt", 21)
+	_card_smaller()   # 20 again
+	var w: float = (t.lay.table as Rect2).size.x * t.pt_k
+	var body: Label = card.get_meta("body")
+	body.custom_minimum_size.x = w - 2.0 * Kit.PANEL_PAD.x * t.pt_k
+	var ll: Label = card.get_meta("row")
+	ll.text = _row_words(ll.text, ll, body.custom_minimum_size.x - (card.get_meta("skip") as Control).custom_minimum_size.x)
+	card.custom_minimum_size.x = w
+	card.size.x = w
+	body.size.x = body.custom_minimum_size.x   # its lines, so the card's height, are for this width
 	return true
 
 
@@ -1008,23 +1033,25 @@ func _place_card() -> void:
 		for p in ["felt", "felt0", "top", "mid"]:
 			ys[p] = minf(ys[p], ys.low)   # #80: sideways the table is low on the screen: never under the safe bottom; before the places are tried, so a card moved up is not put over what it lights
 	var want: String = str(steps[at].get("place", "felt"))
+	var x0: float = off.x + (tbl.position.x if card.get_meta("narrow", false) else CARD_SIDE_PT) * k
+	var near: Array = lit_rects.filter(func(r): return r.position.x < x0 + card.custom_minimum_size.x and r.end.x > x0)   # what is over or under it (_place_card_mid): sideways the buttons are beside it
 	var pick := ""
 	for p in [want, "felt", "top", "low", "mid", "foot"]:
 		var y: float = ys[p]
 		var clear := true
-		for r in lit_rects:
+		for r in near:
 			if r.position.y < y + h + 6.0 * k and r.end.y > y - 6.0 * k:
 				clear = false
 		if clear:
 			pick = p
 			break
 	if pick == "":
-		if _card_smaller():
+		if _card_smaller() or _card_narrow():
 			_place_card()
 			return
 		push_error("the lesson card %s: no place clear of what it lights" % str(steps[at].id))
 		pick = want
 	var y_at: float = ys[pick]
-	card.position = Vector2(off.x + CARD_SIDE_PT * k, y_at)
+	card.position = Vector2(x0, y_at)
 	card.size = Vector2(card.custom_minimum_size.x, h)
 	card.set_meta("place", pick)

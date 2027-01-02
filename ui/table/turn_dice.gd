@@ -480,10 +480,10 @@ func _reveal_pose(t: float) -> void:
 			var d: float = clampf((t - float(art.get_meta("dim_from", 0.0))) / DIM_S, 0.0, 1.0)
 			art.material.set_shader_parameter("light", lerpf(1.0, _Face.DIM_LIGHT, d))
 			art.material.set_shader_parameter("gray", lerpf(0.0, _Face.DIM_GRAY, d))
-	if total_box != null and is_instance_valid(total_box):
+	if more_box != null and is_instance_valid(more_box):
 		var pv: float = clampf((t - punch) / PUNCH_S, 0.0, 1.0)
 		var fl: float = 1.0 + PILL_FLASH * (1.0 - pv) if t >= punch else 1.0
-		total_box.modulate = Color(fl, fl, fl, clampf((t - punch) / (PUNCH_S * 0.4), 0.0, 1.0))
+		more_box.modulate = Color(fl, fl, fl, clampf((t - punch) / (PUNCH_S * 0.4), 0.0, 1.0))
 	var lit: float = clampf((t - span) / AFTER_FADE, 0.0, 1.0)
 	for n in [token_row, rev.bottom] + ([] if cpu_turn() else [title]):   # the page's bottom button, as the page build hid it
 		if n != null and is_instance_valid(n):
@@ -532,8 +532,8 @@ func _reveal_end() -> void:
 		score_label.scale = Vector2.ONE
 		score_label.modulate = Color.WHITE
 		score_label.remove_meta("counting_to")
-	if total_box != null and is_instance_valid(total_box):
-		total_box.modulate = Color.WHITE
+	if more_box != null and is_instance_valid(more_box):
+		more_box.modulate = Color.WHITE
 	_dice_fx("", SCORE_BUZZ_MS)
 	rev = {}
 
@@ -785,8 +785,10 @@ func _pop_from(p: Dictionary) -> Vector2:
 				return b.get_global_rect().get_center()
 			if token_row != null and is_instance_valid(token_row) and token_row.is_visible_in_tree():
 				return token_row.get_global_rect().get_center()
-			if total_box != null and is_instance_valid(total_box) and total_box.is_inside_tree():
-				return total_box.get_global_rect().get_center()   # a computer's turn shows no buttons: from the total it changes
+			# a computer's turn shows no buttons: from the score it changes, on the player's plate
+			var own = panels[s.turn].get("plate") if s.turn < panels.size() else null
+			if own != null and is_instance_valid(own) and own.is_inside_tree():
+				return own.get_global_rect().get_center()
 		"price":   # the −50 on its button (_toll_choice), as the buttons leave
 			if toll_out != null and is_instance_valid(toll_out):
 				return (toll_out.get_meta("points_art") as Control).get_global_rect().get_center()
@@ -939,10 +941,9 @@ func _pops_pose(T: float) -> void:
 	score.scale = Vector2(punch, punch) if not reduce_motion else Vector2.ONE
 
 
-## 0.38.0e item 1 (Ben's card "Step as each pop lands (Recommended)"): TOTAL and the turn player's own plate show the
-## points before the roll plus what THIS TURN shows now, so they change at the moment THIS TURN takes each amount (and
-## count with it through its punch) and the bar never disagrees with itself (b03 showed +90 beside 820 until the −50
-## landed). Rival plates keep their own count (_show_points). run: the pops (pop_run, or the run just ended).
+## 0.38.0e item 1 (Ben's card "Step as each pop lands (Recommended)"): the turn player's own plate shows the
+## points before the roll plus what THIS TURN shows now, so it changes at the moment THIS TURN takes each amount (and
+## counts with it through its punch) and the two never disagree. Rival plates keep their own count (_show_points). run: the pops (pop_run, or the run just ended).
 ## red: the plate in COST_RED (a hit on the turn player's own seat landing in THIS TURN while it is red, _pops_pose).
 func _pops_total(this_turn: int, run := {}, red := false) -> void:
 	var r: Dictionary = run if not run.is_empty() else pop_run
@@ -951,7 +952,7 @@ func _pops_total(this_turn: int, run := {}, red := false) -> void:
 	_follow_total(this_turn, red)
 
 
-## A count of THIS TURN started on this page (gen) or stepped to this_turn: TOTAL and the plate follow it; a count
+## A count of THIS TURN started on this page (gen) or stepped to this_turn: the plate follows it; a count
 ## from a page since dropped changes nothing.
 func _count_follow(gen: int, this_turn: int) -> void:
 	if gen != page_gen:
@@ -964,12 +965,11 @@ func count_running() -> bool:
 	return not count_run.is_empty() and int(count_run.gen) == page_gen
 
 
-## TOTAL and the turn player's plate as the points before the roll plus this_turn (THIS TURN as shown now); the plate
-## red (COST_RED) or bone, TOTAL's color left as it is (bone).
+## The turn player's plate as the points before the roll plus this_turn (THIS TURN as shown now), red (COST_RED) or
+## bone; the › beside THIS TURN keeps its distance from the number.
 func _follow_total(this_turn: int, red := false) -> void:
 	var total: int = roll_before + this_turn
-	if text != null and is_instance_valid(text) and text.has_meta("from_line"):
-		text.text = str(total)
+	_place_arrow()
 	var i: int = s.turn
 	if i < panels.size() and panels[i] is Dictionary and panels[i].has("points") and is_instance_valid(panels[i].points):
 		panels[i].points.text = str(total)
@@ -1883,13 +1883,13 @@ func _ember_box(core: Rect2, reach: Array) -> Rect2:
 	return r
 
 
-## The rects the embers keep clear of (_ember_box), global: the score, its total and the hint while they are on this
+## The rects the embers keep clear of (_ember_box), global: the score, its › and the hint while they are on this
 ## page, and every button on it.
 func _keep_clear() -> Array:
 	var out: Array = []
 	if page == null or not is_instance_valid(page):
 		return out
-	for n in [score_label, total_box, title]:
+	for n in [score_label, more_box, title]:
 		if n != null and is_instance_valid(n) and page.is_ancestor_of(n) and n.is_visible_in_tree():
 			out.append(n.get_global_rect())
 	for b in page.find_children("*", "BaseButton", true, false):

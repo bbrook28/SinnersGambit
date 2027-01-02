@@ -288,9 +288,14 @@ func _center_tag_ink(l: Label, hpt: float, base: Font, top_em: float, bot_em: fl
 	assert(false, "ui/table/hooks.gd: _center_tag_ink() is a placeholder; ui/table/turn_seats.gd must override it (called from turn_dice)")
 
 
-func _total_words() -> Array:
-	push_error("ui/table/hooks.gd: _total_words() is a placeholder; ui/table/turn_seats.gd must override it (called from cpu_practice, moment_play)")
-	assert(false, "ui/table/hooks.gd: _total_words() is a placeholder; ui/table/turn_seats.gd must override it (called from cpu_practice, moment_play)")
+func _place_arrow() -> void:
+	push_error("ui/table/hooks.gd: _place_arrow() is a placeholder; ui/table/turn_seats.gd must override it (called from turn_dice)")
+	assert(false, "ui/table/hooks.gd: _place_arrow() is a placeholder; ui/table/turn_seats.gd must override it (called from turn_dice)")
+
+
+func _arrow_words() -> Array:
+	push_error("ui/table/hooks.gd: _arrow_words() is a placeholder; ui/table/turn_seats.gd must override it (called from cpu_practice, moment_play)")
+	assert(false, "ui/table/hooks.gd: _arrow_words() is a placeholder; ui/table/turn_seats.gd must override it (called from cpu_practice, moment_play)")
 	return []
 
 

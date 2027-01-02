@@ -637,8 +637,8 @@ var room_seen: Array = []       # the seats the room has died in front of, or is
 var free_head := false          # Stage 11d3: an attack went free on this draw: FREE ATTACKS over the hint
 var free_key := ""              # ... which
 var title: Label             # the page's heading: the hint line on the turn screen, the title of a page
-var text: Label              # under the score: the total on its pill or the Purgatory line (the turn screen); the instruction on a page
-var total_box: Control       # the turn screen's total as drawn: since Stage 12g the score bar's total with its › (_score_bar)
+var text: Label              # the instruction on a page
+var more_box: Control        # the holder of the › beside THIS TURN's number (_score_bar)
 var buttons: Control         # the page's buttons at the bottom
 var safe_l := 0.0              # the safe area's insets, in viewport units (_apply_safe): this whole screen sits inside them,
 var safe_t := 0.0              # ... and only the backgrounds and dimmers (bleeds) reach out under the status bar and home bar
@@ -776,7 +776,7 @@ var ink_cache := {}
 
 
 ## Item 1's extension (chat's Q2 answer): while THIS TURN counts instead of popping (the roll's even count, _count_score;
-## a change that counts, _count_change), TOTAL and the turn player's plate count with it. {gen, shown} while one counts.
+## a change that counts, _count_change), the turn player's plate counts with it. {gen, shown} while one counts.
 var count_run := {}
 
 
@@ -914,7 +914,7 @@ const PURG_GAP_PT := 8.0          # PURGATORY's capitals clear of the Purgatory 
 const DIE_FLOOR := 40.0           # dice under this on a roomy table: the number drops to 40 first (Ben's order: dice, then the number)
 const CARD_H := 44.0              # a choice card's height (the band's row)
 ## Stage 12g (Ben, after 12f-1, of the 12e score bar: "look at the picture. we already had it, just needed centered
-## text"): the score bar at the top of the felt, POT · THIS TURN · TOTAL ›, built as the 12e mockup drew it
+## text"): the score bar at the top of the felt, POT · THIS TURN · TOTAL › (THIS TURN alone since 2027-01-02), built as the 12e mockup drew it
 ## (scratch/stage12e/mock.gd _mock_table), in place of the big number, the total's pill and POT's ring. In each section
 ## its label and its value are centered across the section; the total is centered and the › sits to its right in the
 ## room left over, so it does not push the total off center.
@@ -925,9 +925,8 @@ const BAR_VALUE_H := 44.0         # the values' row under it (the number at 40 i
 const BAR_FOOT := 6.0             # under the values' row
 const BAR_H := BAR_LABEL_TOP + BAR_LABEL_H + BAR_VALUE_H + BAR_FOOT   # 90
 const BAR_LABEL_PT := 15.0        # the labels, Cinzel Bold in label ink
-const BAR_SIDE_PT := 20.0         # POT's and TOTAL's values, Cinzel Bold
-const BAR_ARROW_AT := 12.0        # the › this far from the total's ink, to its middle
-const BAR_ARROW_GAP := 4.0        # the › at least this far from the total's ink and from the section's right edge
+const BAR_SIDE_PT := 20.0         # the › beside THIS TURN's number, Cinzel Bold
+const BAR_ARROW_AT := 10.0        # the › this far right of the number's ink
 const HINT_PAD := 16.0           # the hint's words this far in from its strip's sides (Ben, 2026-12-26, #118: "New text is really tight against the edges of the badges"; 10 before)
 const SIN_PAD := Vector2(16.0, 12.0)   # the Sin card's words from their panel's sides, and its top and foot (the same words of Ben's; 12, 10 before)
 ## 0.38.0c (audit row 18): the hint's strip is as tall as two lines of its words need with room above and below them
@@ -975,7 +974,7 @@ const SCORE_INK := {56: [7.2, 41.1], 40: [5.9, 29.3]}   # the score, used only i
 const TOTAL_ROW := 30.0           # the pill's height (its tap area is the number and the pill together, 44 or more)
 const TOTAL_PT := 20.0            # the total's size on the pill, and the Purgatory line's
 const TOTAL_PAD := 12.0           # the pill's words from its ends
-const TOTAL_TAP := " ›"      # the tappable look after the total: a single right angle quote ("830 ›")
+const MORE_TAP := "›"      # the tappable look beside THIS TURN's number: a single right angle quote
 const BLOCK_POT_GAP := 16.0       # the number's and the total's boxes stop this far short of the pot
 const TOLL_CLEAR := 8.0           # the price's two buttons: this far under the score bar (half that on a tight table), and their words this far in from their sides
 const TOLL_LOW := 60.0            # a table whose room over the dice is lower than this is a tight one here
@@ -1140,7 +1139,7 @@ const SPARK_SAME := "No change"   # #113 (Ben's card): the tag when a Spark land
 
 
 var score_bar: Control   # Stage 12g: the score bar (the tests read it)
-var total_arrow: Label   # Stage 12g: the › beside the total, or null
+var more_arrow: Label   # the › beside THIS TURN's number, or null
 
 
 ## Dice with pips (v2): a scoring die (4 to 6) bone with dark pips; 1 to 3 outlined with muted pips; an unrolled die an

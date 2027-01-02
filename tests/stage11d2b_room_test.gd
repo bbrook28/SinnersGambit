@@ -238,36 +238,31 @@ func _measure(dev: String, n: int, st: String) -> void:
 		g.banner_dice = (dice.position.y - banner.end.y) / k
 	if dice_shade.has_area():
 		g.dice_shadow_bottom = (inner.end.y - dice_shade.end.y) / k   # reported only: the dice's shadow is not their ink
-	# the bar's words: each label and value against its section's middle, pixels (the total's › separately)
+	# the bar's words: each label and value against its section's middle, pixels (the › separately)
 	var words := {}
 	var labels: Array = h.score_bar.find_children("*", "Label", true, false)
-	var secs := {"THIS TURN": h.lay.t_mid_sec, "POINTS": h.lay.t_mid_sec, "TOTAL": h.lay.t_total}
 	var arrow: Label = null
 	for l in labels:
-		if l.has_meta("total_arrow"):
+		if l.has_meta("more_arrow"):
 			arrow = l
 			continue
-		var sec: Rect2 = h.lay.t_total
+		var sec: Rect2 = h.lay.t_bar
 		var name := ""
 		if l.has_meta("bar_label"):
 			name = str(l.get_meta("bar_label"))
-			sec = secs[name]
 		elif l.has_meta("score"):
 			name = "the number"
-			sec = h.lay.t_mid_sec
-		elif l.has_meta("from_line"):
-			name = "the total"
 		else:
 			continue
 		var ink: Rect2 = await _piece(full, [l], area, WORD_INK)
 		var mid: float = on_t.call(sec).get_center().x
 		words[name] = [ink, ink.get_center().x - mid, l.text, LABEL_PX if l.has_meta("bar_label") else PX]
-	var total_ink: Rect2 = words.get("the total", [Rect2()])[0]
+	var number_ink: Rect2 = words.get("the number", [Rect2()])[0]
 	var arrow_ink: Rect2 = await _piece(full, [arrow], area, WORD_INK) if arrow != null else Rect2()
 	for key in g:
 		g[key] = snappedf(g[key], 0.1)
 	check("%s: every piece drew (bar %s, dice %s, %d words%s)" % [tag, bar.size, dice.size, words.size(), "" if arrow == null else ", the › %s" % arrow_ink.size],
-		bar.has_area() and dice.has_area() and words.size() == 4 and words.values().all(func(w): return (w[0] as Rect2).has_area()) and (st != "purg" or banner.has_area())
+		bar.has_area() and dice.has_area() and words.size() == 2 and words.values().all(func(w): return (w[0] as Rect2).has_area()) and (st != "purg" or banner.has_area())
 		and (arrow != null) == (st != "pre" and st != "purg") and (arrow == null or arrow_ink.has_area()))
 	# the bar's frame is BAR in (lay.t_bar); its drawn edge lands within a pixel inside it and two over it (the Max's 3.36
 	# pixels a point put the frame between pixels)
@@ -276,13 +271,13 @@ func _measure(dev: String, n: int, st: String) -> void:
 	for name in words:
 		var w: Array = words[name]
 		check("%s: %s (‘%s’) %.2f px off its section’s middle (%.1f)" % [tag, name, w[2], w[1], w[3]], absf(w[1]) <= w[3])
-	if arrow != null and total_ink.has_area():
-		var sec_r: Rect2 = on_t.call(h.lay.t_total)
-		var gap_l: float = (arrow_ink.position.x - total_ink.end.x) / k
+	if arrow != null and number_ink.has_area():
+		var sec_r: Rect2 = on_t.call(h.lay.t_bar)
+		var gap_l: float = (arrow_ink.position.x - number_ink.end.x) / k
 		var gap_r: float = (sec_r.end.x - arrow_ink.end.x) / k
-		g.arrow_from_total = snappedf(gap_l, 0.1)
+		g.arrow_from_number = snappedf(gap_l, 0.1)
 		g.arrow_from_edge = snappedf(gap_r, 0.1)
-		check("%s: the › %.1f pt from the total’s ink and %.1f from TOTAL’s right edge (4 each)" % [tag, gap_l, gap_r], gap_l >= 4.0 - 0.05 and gap_r >= 4.0 - 0.05)
+		check("%s: the › %.1f pt from the number’s ink and %.1f from the bar’s right edge (4 at least)" % [tag, gap_l, gap_r], gap_l >= 4.0 - 0.05 and gap_r >= 4.0 - 0.05)
 	# centered: from the dice's own frames (a dim die's edge is fainter, so its ink reads narrower than a bright one's)
 	var faces: Array = dice_row.get_children().filter(func(c): return c is Control and c.visible and not c.has_meta("row_gap"))
 	var row_l: float = (faces[0] as Control).get_global_rect().position.x

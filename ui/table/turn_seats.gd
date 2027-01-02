@@ -465,35 +465,29 @@ func _table_v2(i: int) -> Control:
 		master_rise = _master_node(mk)   # put on the table right after the score bar (_put_master, below)
 	# no name line since Stage 11d2 (the lit window and plate say whose turn it is)
 	# Stage 12g: the score bar (_score_bar): THIS TURN (the turn's total change after the roll, Stage 11a's "The
-	# turn's total change (Rec.)"; before it, POINTS and the player's points) and TOTAL with its › (it opens the ledger
-	# card). In Purgatory THIS TURN is 0 and the total is red, with no › (nothing changes a player's points after a roll in
-	# Purgatory, so there is no ledger); before the roll TOTAL shows a dash.
-	# 0.38.0c (audit row 4): one meaning per column. THIS TURN is the turn's change (0 before the roll), TOTAL is the
-	# player's banked score at every phase (before the roll too: it was POINTS in the middle and a dash under TOTAL)
+	# turn's total change (Rec.)"; 0 before it) with its › (it opens the ledger card). In Purgatory THIS TURN is 0, with no ›
+	# (nothing changes a player's points after a roll in Purgatory, so there is no ledger)
 	var big := "0"
-	var line := str(p.points)
 	var rolled := false
 	if s.phase == Rules.FATE or s.phase == Rules.SWAP:
 		pass
 	elif p.purgatory:
 		big = _sgn(_toll_paid()) if i == s.turn else "0"   # 0 but for the points the Master took in Danse Macabre
-		line = str(p.points)
 		rolled = true
 	else:
 		big = _sgn(p.points - roll_before)
-		line = str(p.points)
 		rolled = true
 	var with_total: bool = rolled and not p.purgatory
 	var tappable: bool = with_total and i == s.turn and act.is_empty() and not felt_target
-	var score: Label = _score_bar(t, big, line, rolled, p.purgatory, tappable)
-	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and the total fade as he rises and come
+	var score: Label = _score_bar(t, big, rolled, p.purgatory, tappable)
+	# Stage 8b (Ben's card "Fade the header while he's up (Rec.)"): the big number and its › fade as he rises and come
 	# back as he sinks (_MasterRise.hides follows his rise), and since #77 (Ben's card "Fade it out (Recommended)") so does
 	# the number's label THIS TURN, which his crown half covers. Under Reduce Motion too (Ben's card "Fade header, keep glow
-	# (Rec.)": it is a fade, not a move); still and headless he is not on the table at all. POT, TOTAL and PURGATORY do not
+	# (Rec.)": it is a fade, not a move); still and headless he is not on the table at all. PURGATORY does not
 	# fade. Right after the bar and before PURGATORY: he is over the bar's words and PURGATORY is over him.
 	if master_rise != null:
 		_put_master(master_rise)
-		master_rise.hides = [score, score_bar.get_meta("turn_label")] + _total_words()
+		master_rise.hides = [score, score_bar.get_meta("turn_label")] + _arrow_words()
 		master_rise.pose()
 	if with_total and i == s.turn:
 		# a change after the roll (Feast, a die bought, an ability's cost or gain) counts from what was shown to the new
@@ -508,8 +502,8 @@ func _table_v2(i: int) -> Control:
 		big_turn = s.turn_count
 		big_seen = now_big
 	if tappable:
-		# the tap area: TOTAL's whole section, 44 or more each way (Ben's card in 11d2: "opened by a tap on the number or
-		# total (it must look tappable)"; Stage 12g: the total's section with its ›)
+		# the tap area: the whole bar (Ben's card in 11d2: "opened by a tap on the number or total (it must look
+		# tappable)"; the › beside the number shows it)
 		var tb := Button.new()
 		tb.focus_mode = Control.FOCUS_NONE
 		_flat(tb)
@@ -517,7 +511,7 @@ func _table_v2(i: int) -> Control:
 		tb.set_meta("key", "ledger_open")
 		tb.set_meta("words", "This turn, line by line")
 		btn["ledger_open"] = tb
-		_stand(t, "ledger", tb, func(): return Rect2(lay.t_total.position, lay.t_total.size.max(Vector2(44.0, 44.0))))
+		_stand(t, "ledger", tb, func(): return Rect2(lay.t_bar.position, lay.t_bar.size.max(Vector2(44.0, 44.0))))
 	banner = null
 	if p.purgatory and s.phase == Rules.END:
 		banner = _cinzel_label("PURGATORY", 40, DANGER, true)
@@ -726,7 +720,6 @@ func _table_v2(i: int) -> Control:
 				gp.set_meta("gone_gap", true)   # the gap after the open place (before it, when it is last) closes with it
 			flow.add_child(gp)
 			flow.move_child(gp, k)
-	score_label = score
 	tray = flow
 	panels[i].roll = flow
 	panels[i].node = t
@@ -744,11 +737,12 @@ func _purg_word_rect(f: Dictionary) -> Rect2:
 	return Rect2(Vector2(r.position.x, (f.t_item as Rect2).get_center().y - float(cap_ink[1]) / 2.0 - float(cap_ink[0])), r.size)
 
 
-## Stage 12g: the score bar on the felt (lay.t_bar, _bar_frames), built as the 12e mockup drew it: inset_wood in a muted
-## rim, two halves with a hairline between them, in each its label (Cinzel Bold BAR_LABEL_PT, label ink) and its
-## value centered across the section by their ink (_center_ink). Sets score_label (THIS TURN's number), text and
-## total_box (the total and its ›, which the reveal fades in at its punch). Returns the number. The dice left are on Buy a die (_tokens).
-func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool, tappable: bool) -> Label:
+## Stage 12g: the score bar on the felt (lay.t_bar, _bar_frames): inset_wood in a muted rim, and in it THIS TURN (Cinzel
+## Bold BAR_LABEL_PT, label ink) over its number, each centered across the bar by its ink (_center_ink). The player's
+## score is on their plate only (Ben's card "Remove it (Recommended)", 2027-01-02, took TOTAL out of here). After the roll
+## a › stands right of the number: a tap on the bar opens the score details. Sets score_label (the number), more_box (the
+## ›'s holder, which the reveal fades in at its punch) and more_arrow. Returns the number. The dice left are on Buy a die (_tokens).
+func _score_bar(t: Control, big: String, rolled: bool, purg: bool, tappable: bool) -> Label:
 	var b0: Vector2 = (lay.t_bar as Rect2).position
 	var bar := Panel.new()
 	bar.name = "ScoreBar"
@@ -757,70 +751,57 @@ func _score_bar(t: Control, big: String, line: String, rolled: bool, purg: bool,
 	bar.set_meta("score_bar", true)
 	_stand(t, "bar", bar, func(): return lay.t_bar)
 	score_bar = bar
-	var bh: float = (lay.t_bar as Rect2).size.y
-	var rule := ColorRect.new()   # the hairline between the halves
-	rule.color = Color(Kit.MUTED, 0.45)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rule.set_meta("bar_rule", true)
-	_put(bar, rule, Rect2(Vector2((lay.t_total as Rect2).position.x - b0.x, 10.0), Vector2(maxf(1.0, pt_k * 0.5) / pt_k, bh - 20.0)))
-	var label_y: float = float(lay.t_label_y) - b0.y
-	var sections := [[lay.t_mid_sec, "THIS TURN"], [lay.t_total, "TOTAL"]]
-	var hosts: Array = []
-	for sec in sections:
-		var r: Rect2 = sec[0]
-		var host := Control.new()   # the section: its words are its children
-		host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_put(bar, host, Rect2(r.position - b0, r.size))
-		var lab := _cinzel_label(sec[1], BAR_LABEL_PT, Kit.ink("label"), true)
-		lab.set_meta("bar_label", sec[1])
-		_bar_text(host, lab, Rect2(0.0, label_y, r.size.x, BAR_LABEL_H))
-		if sec[1] == "THIS TURN":
-			bar.set_meta("turn_label", lab)   # it fades with its number while the Master is up (_table_v2)
-		hosts.append(host)
+	var w: float = (lay.t_bar as Rect2).size.x
+	var host := Control.new()   # its words are its children
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(bar, host, Rect2(Vector2.ZERO, (lay.t_bar as Rect2).size))
+	var lab := _cinzel_label("THIS TURN", BAR_LABEL_PT, Kit.ink("label"), true)
+	lab.set_meta("bar_label", "THIS TURN")
+	_bar_text(host, lab, Rect2(0.0, float(lay.t_label_y) - b0.y, w, BAR_LABEL_H))
+	bar.set_meta("turn_label", lab)   # it fades with its number while the Master is up (_table_v2)
 	var vy: float = (lay.t_score as Rect2).position.y - b0.y
 	var vh: float = (lay.t_score as Rect2).size.y
-	# THIS TURN: the number
-	var mid: Control = hosts[0]
-	var mw: float = (lay.t_mid_sec as Rect2).size.x
 	var score := _cinzel_label(big, float(lay.score_pt), Kit.ink("score"), true)   # warm bone at every phase (docs/layout-v2.md "Type rules"; 0 before the roll)
 	score.set_meta("score", true)
-	_bar_text(mid, score, Rect2(0.0, vy, mw, vh))
-	if cinzel_bold.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(lay.score_pt)).x > px(mw) + 0.5:
-		push_error("the table: the score ‘%s’ is wider than its %.0f pt section" % [big, mw])
-	# TOTAL: the total centered, its › BAR_ARROW_AT to its right (after the roll)
-	var tot: Control = hosts[1]
-	var tv := Control.new()   # the total's value row: the total and its ›
-	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tv.set_meta("total_value", true)
-	_put(tot, tv, Rect2(0.0, vy, lay.t_total.size.x, vh))
-	# 0.38.0c (audit rows 4 and 15): the banked score at every phase, never red (red is for a loss; Purgatory loses nothing)
-	text = _cinzel_label(line, BAR_SIDE_PT, Kit.ink("plate"), true)
-	text.set_meta("from_line", true)
-	_bar_text(tv, text, Rect2(0.0, 0.0, lay.t_total.size.x, vh))
-	total_box = tv
-	total_arrow = null
+	_bar_text(host, score, Rect2(0.0, vy, w, vh))
+	score_label = score
+	more_box = Control.new()
+	more_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(host, more_box, Rect2(0.0, vy, w, vh))
+	more_arrow = null
 	if rolled and not purg:
-		var arrow := _cinzel_label(TOTAL_TAP.strip_edges(), BAR_SIDE_PT, MUTED, true)
-		arrow.set_meta("total_arrow", true)
-		total_arrow = arrow
-		arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var span: Vector3 = _ink_span(text.get_theme_font("font"), text.text, fpx(BAR_SIDE_PT))
-		var aspan: Vector3 = _ink_span(arrow.get_theme_font("font"), arrow.text, fpx(BAR_SIDE_PT))
-		var ink_right: float = (px(lay.t_total.size.x) + (span.y - span.x)) / 2.0   # the total's ink is centered: its right edge
-		var ax: float = ink_right + px(BAR_ARROW_AT) - (aspan.x + aspan.y) / 2.0   # the label's left, so its ink's middle is there
-		_put(tv, arrow, Rect2(Vector2(ax / pt_k, 0.0), Vector2(aspan.z / pt_k + 1.0, vh)))
-		arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if ax + aspan.y > px(lay.t_total.size.x - BAR_ARROW_GAP) + 0.5:
-			push_error("the table: the total ‘%s’ and its › are wider than TOTAL’s %.0f pt section" % [text.text, lay.t_total.size.x])
+		more_arrow = _cinzel_label(MORE_TAP, BAR_SIDE_PT, MUTED, true)
+		more_arrow.set_meta("more_arrow", true)
+		more_arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		more_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var aspan: Vector3 = _ink_span(more_arrow.get_theme_font("font"), more_arrow.text, fpx(BAR_SIDE_PT))
+		_put(more_box, more_arrow, Rect2(0.0, 0.0, aspan.z / pt_k + 1.0, vh))
+		_place_arrow()
 		if not tappable:
-			arrow.modulate.a = Kit.OFF   # an ability armed or a card up: the › is off (the ledger takes no tap meanwhile)
+			more_arrow.modulate.a = Kit.OFF   # an ability armed or a card up: the › is off (the ledger takes no tap meanwhile)
+	if _number_w(big) + 2.0 * (BAR_ARROW_AT + BAR_SIDE_PT) * pt_k > w * pt_k:
+		push_error("the table: the score ‘%s’ and its › are wider than the %.0f pt bar" % [big, w])
 	return score
 
 
-## The total's own words in the score bar (the total and its ›): what fades with the big number while the Master or a
-## moment's words are up (their self_modulate: a container's would not reach them).
-func _total_words() -> Array:
-	return [text, total_arrow].filter(func(n): return n != null and is_instance_valid(n))
+## How wide THIS TURN's number would draw these words, pixels (from its own label: px and fpx are right only while a page
+## is built, and the number counts after that).
+func _number_w(words: String) -> float:
+	var span: Vector3 = _ink_span(score_label.get_theme_font("font"), words, score_label.get_theme_font_size("font_size"))
+	return span.y - span.x
+
+
+## The › BAR_ARROW_AT right of the number's ink as the number reads now (it counts: _follow_total).
+func _place_arrow() -> void:
+	if more_arrow == null or not is_instance_valid(more_arrow) or score_label == null or not is_instance_valid(score_label):
+		return
+	more_arrow.position.x = roundf((more_box.size.x + _number_w(score_label.text)) / 2.0 + BAR_ARROW_AT * pt_k)
+
+
+## What fades with the big number while the Master or a moment's words are up: the › beside it (its self_modulate: a
+## container's would not reach it).
+func _arrow_words() -> Array:
+	return [more_arrow].filter(func(n): return n != null and is_instance_valid(n))
 
 
 ## A label in a bar section's row: centered across it by its ink (_center_ink), and in its row's height.

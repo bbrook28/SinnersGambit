@@ -156,7 +156,7 @@ func _awaken_kind() -> String:
 ## others are out. All of it is out before the card comes in and comes back only once the card has gone, so no frame
 ## shows the board under it.
 func _awaken_board(num: float, rest: float) -> void:
-	for n in [score_label, total_box]:
+	for n in [score_label, more_box]:
 		if n != null and is_instance_valid(n):
 			n.modulate.a = 1.0 - num
 	for n in [score_bar, tray]:
@@ -772,7 +772,7 @@ func _cross_start(w: int, pts: int, at: float) -> void:
 	_put(table_node, m, _master_rect(false, _page_with("laugh")))
 	# first on the felt, over its fill (Stage 11d3c: 11d3 put him under the fill, unseen)
 	table_node.move_child(m, _felt_fill_index() + 1)
-	m.hides = [score_label] + _total_words()
+	m.hides = [score_label] + _arrow_words()
 	m.pose()
 	cross_node = m
 	_master_rise(m, at + CROSS_MASTER_AT, false)
