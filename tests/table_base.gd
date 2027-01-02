@@ -997,7 +997,7 @@ func pb_pages(device: String) -> void:
 	if tied != 2:
 		pb_probs["win screen, a draw: scores"] = ["%d plates on 1040" % tied]
 	check("a draw: the title is Draw, the tied players share their score, the rule line says a tie is a draw, no window (%s)" % h.title.text,
-		h.title.text == "Draw" and _said(h.page).has("Player 1 and Player 2 share 1040 points.") and _said(h.page).has("A tie for the highest score of 1000 or more is a draw.")
+		h.title.text == "Draw" and _said(h.page).has("Player 1 and Player 2 share 1040 points.") and _said(h.page).has("A tie for the highest score is a draw.")
 		and _meta_count(h.page, "subject") == 0)
 	await pb_at("win screen, a draw")
 	h.s.draw = []

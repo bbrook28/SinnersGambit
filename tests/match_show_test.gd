@@ -139,7 +139,7 @@ func test_show_not() -> void:
 	await _game_wait(0.6)
 	# a saved match continued over the Sin selection (the practice's "Play a real match")
 	var was: String = MatchSave.path
-	MatchSave.path = "user://page_change_match.json"
+	MatchSave.path = "user://match_show_match.json"
 	h.saves = true
 	Rules.add_points(h.s, 0, 100)
 	h.save_now()

@@ -867,6 +867,7 @@ class _AwakenCatch extends Button:
 ## Their import has no mipmaps (the room draws them large), so tex() makes a copy with mipmaps once, for the rival rows'
 ## 24 pt; the room's own import is not changed.
 class _Carved extends Control:
+	const RED := Color(0.86, 0.22, 0.24)   # over his bone and gold: the dice that send you to Purgatory are red, as gold means points
 	static var _carved_tex: Array = []
 	static func tex(face: int) -> Texture2D:
 		if _carved_tex.is_empty():
@@ -882,6 +883,7 @@ class _Carved extends Control:
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		self_modulate = RED
 	func _draw() -> void:
 		var f = get_parent()
 		if f is _Face:

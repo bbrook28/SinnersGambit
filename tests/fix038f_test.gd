@@ -123,8 +123,7 @@ func _hit_tip(hit: Array) -> String:
 	h._tip_check()
 	var words := ""
 	if h.tip_strip != null and is_instance_valid(h.tip_strip):
-		for l in h.tip_strip.find_children("*", "Label", true, false):
-			words += l.text
+		words = h.title.text
 	return words.replace("\n", " ")
 
 

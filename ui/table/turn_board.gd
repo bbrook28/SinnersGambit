@@ -78,8 +78,8 @@ func _felt_look(fill: ColorRect, frame: Panel) -> void:
 	fill.material.set_shader_parameter("rose_right", PerfReadout.load_timed(pics[1]))
 
 
-## A seat's window in the final round: gray unless its player leads, chains on it while they are in Purgatory (they come and
-## go with the Purgatory picture), a leader who is not playing in a silver edge. Everyday: the window as _arch_window left
+## A seat's window. In Purgatory, in any round: chains on it (they come and go with the Purgatory picture). In the final
+## round: gray unless its player leads, a leader who is not playing in a silver edge. Everyday: the window as _arch_window left
 ## it. The page's build and a change of the look on a page already up both come through here.
 func _window_look(i: int, b: Button) -> void:
 	var art: _Arch = b.get_meta("art")
@@ -108,11 +108,11 @@ func _window_look(i: int, b: Button) -> void:
 		for c in held.get_children():
 			held.remove_child(c)
 			c.queue_free()
-		if look_on:
-			var ch := _Chains.new()
-			ch.set_anchors_preset(Control.PRESET_FULL_RECT)
-			ch.self_modulate = held.self_modulate
-			held.add_child(ch)
+		# in every round: chains are what says Purgatory, gray alone never does (Ben's card "Chains all match (Recommended)", 2027-01-01)
+		var ch := _Chains.new()
+		ch.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ch.self_modulate = held.self_modulate
+		held.add_child(ch)
 	if str(b.get_meta("state", "")) == "normal":
 		var lead: bool = look_on and look_lead.has(i)
 		edge.edge = LEADER if lead else Color(0, 0, 0, 0)
@@ -799,7 +799,7 @@ func _page_turn() -> void:
 	if card != null:
 		_place_card(card_layer, card)   # Stage 12f: a card up, on the cards layer (Stage 12g: in the band, the bar in view)
 	# the one instruction: the hint line
-	title = _garamond_label("", HINT_PT_NARROW if lay.side_col and lay.hint.size.x < HINT_NARROW_W else HINT_PT, BONE)
+	title = _garamond_label("", _hint_pt(), BONE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -862,6 +862,15 @@ func _page_turn() -> void:
 		token_row.visible = false
 		if bottom != null:
 			bottom.visible = false
+		if cpu_lock:
+			did_label = _garamond_label("", CPU_DID_PT, BONE)
+			did_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			did_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			did_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			did_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_wrap_even(did_label)   # no lone last word ("die.")
+			_put(ui, did_label, lay.tokens.merge(lay.bottom))
+			_cpu_did_fill()
 	if lay.side_short and felt_card != null:
 		token_row.visible = false   # #80: the card covers them; the armed one's gold rim showed beside it
 	if bottom != null:
@@ -901,6 +910,9 @@ func _page_turn() -> void:
 		title.text = ""
 	if cpu_turn() and spark_beat and not person_acting():
 		title.text = beat_hint()   # Stage 13d: the beat says what it is for, only while it lasts (_end_beat redraws)
+	tip_under = title.text
+	if tip_bar != "":
+		title.text = tip_bar   # a first-match tip, until the next tap
 	_hint_two_lines()
 	_even_hint()
 	pt_on = false
@@ -1045,7 +1057,11 @@ func _final_banner() -> void:
 			if _final_w(FINAL_NAME, tail, FINAL_BEAT_LEAST) > px(_final_rect().size.x - 20 - SIGN_LINES):
 				words = "FINAL · " + tail
 		elif s.danse:
-			words = FINAL_NAME
+			# nobody has reached it yet: the goal, as in the rounds before (Ben's card "Add GOAL 1000 (Recommended)", 2027-01-01)
+			var goal := "GOAL %d" % int(s.cfg.win)
+			words = FINAL_NAME + " · " + goal
+			if _final_w(FINAL_NAME, "· " + goal, FINAL_BEAT_LEAST) > px(_final_rect().size.x - 20 - SIGN_LINES):
+				words = "FINAL · " + goal
 		final_shown = words
 	final_box.visible = words != ""
 	header.visible = words == ""
@@ -1054,11 +1070,15 @@ func _final_banner() -> void:
 	var parts: PackedStringArray = words.split(" · ")
 	final_label.text = parts[0]
 	final_beat.text = parts[1] if parts.size() > 1 else ""
+	if final_beat.text.begins_with("GOAL"):
+		final_beat.text = "· " + final_beat.text   # his words have the dot
 	final_beat.visible = parts.size() > 1   # the name alone stands in the middle
-	var pt_size := FINAL_BEAT_PT
+	# the goal is no larger than the message bar's words, so a narrow column has no size of its own for it
+	var pt_size: float = minf(FINAL_BEAT_PT, _hint_pt()) if final_beat.text.begins_with("· GOAL") else FINAL_BEAT_PT
 	while pt_size > FINAL_BEAT_LEAST and _final_w(final_label.text, final_beat.text, pt_size) > px(_final_rect().size.x - 20 - SIGN_LINES):
 		pt_size -= 1.0
 	final_beat.add_theme_font_size_override("font_size", fpx(pt_size))
+	final_row.add_theme_constant_override("separation", roundi(_final_gap(final_beat.text, pt_size)))
 	# the words in the bar's middle, or, where they would reach the menu's lines, in the middle of what is left of them
 	var wide: float = _final_w(final_label.text, final_beat.text, pt_size) if parts.size() > 1 else _cinzel_w(final_label.text, FINAL_PT)
 	final_pad.custom_minimum_size.x = px(SIGN_LINES) if wide > px(_final_rect().size.x - 2.0 * SIGN_LINES - 12.0) else 0.0
@@ -1069,6 +1089,11 @@ func _final_banner() -> void:
 	pt_on = was_on
 
 
+## The size the message bar's words start at on this screen.
+func _hint_pt() -> float:
+	return HINT_PT_NARROW if lay.side_col and lay.hint.size.x < HINT_NARROW_W else HINT_PT
+
+
 ## Should the bar keep its last words for now? ui/table/overtake.gd: while a player is taking the lead.
 func _bar_waits() -> bool:
 	return false
@@ -1076,7 +1101,13 @@ func _bar_waits() -> bool:
 
 ## How wide the final round's bar needs to be for its words (viewport units), the last ones at beat_pt.
 func _final_w(first: String, last: String, beat_pt: float) -> float:
-	return _cinzel_w(first, FINAL_PT) + px(FINAL_GAP) + _cinzel_w(last, beat_pt)
+	return _cinzel_w(first, FINAL_PT) + _final_gap(last, beat_pt) + _cinzel_w(last, beat_pt)
+
+
+## The room between the bar's name and its last words (viewport units): before a dot it is the space that follows the dot,
+## so the dot stands in the middle of its gap (Ben's card "Build it now (Recommended)", 2027-01-01).
+func _final_gap(last: String, beat_pt: float) -> float:
+	return _cinzel_w("· G", beat_pt) - _cinzel_w("·G", beat_pt) if last.begins_with("· ") else float(px(FINAL_GAP))
 
 
 ## Seconds until the last die of a new roll of this seat has landed (0 when nothing is landing).
@@ -1119,6 +1150,7 @@ func _reveal_now(gen: int) -> void:
 	hit_reveal = {}
 	if final_box != null and is_instance_valid(final_box):
 		_final_banner()
+	_cpu_did_fill()
 	pt_on = false
 	for b in locked:
 		if is_instance_valid(b):
@@ -1133,6 +1165,29 @@ func _reveal_now(gen: int) -> void:
 	_settle_page()   # what the dice decided takes its place now, and not before
 	revealed.emit()
 	_cue_update()   # the roll has landed: what to tap next can be shown
+
+
+## What the computer has done this turn, in the empty place of the buttons: the words of now, at the largest size that
+## fits there. Filled when the page is built and again when its dice have landed (pt_on set by the caller).
+func _cpu_did_fill() -> void:
+	if did_label == null or not is_instance_valid(did_label):
+		return
+	did_label.text = cpu_did()
+	var place: Rect2 = lay.tokens.merge(lay.bottom)
+	var at := CPU_DID_PT
+	while at > 16.0 and _para_h(did_label.text, at, place.size.x) > place.size.y:
+		at -= 1.0
+	var fs := fpx(at)
+	did_label.add_theme_font_override("font", _tight(garamond, fs, 0.12, 0.08))
+	did_label.add_theme_font_size_override("font_size", fs)
+	_rebreak(did_label)   # its lines at this size
+
+
+## How tall words are in Garamond at pt, wrapped at wpt (layout points).
+func _para_h(words: String, pt: float, wpt: float) -> float:
+	var fs := fpx(pt)
+	return _tight(garamond, fs, 0.12, 0.08).get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, px(wpt), fs, -1,
+		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y / pt_k
 
 
 ## Seat i's plate drawn again where it stands, on a page already up (pt_on set by the caller).

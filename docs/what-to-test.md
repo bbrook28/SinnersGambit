@@ -1,4 +1,17 @@
-0.46.0, iPhone and iPad, upright or sideways
+0.47.0, iPhone and iPad, upright or sideways
+
+New since 0.46.0:
+- Purgatory: The dice that send you there turn red instead of gold, and the score under your portrait no longer turns red.
+- Danse Macabre: The red bar shows the goal of 1000 points until someone reaches it. The cards name the abilities that are free.
+- How to play: Four short pages instead of nine.
+- Feast: While you choose it, the button, the message, and the tag all say “destroy” now.
+- Sin cards: The key numbers stand out in color, and the text is larger where it fits.
+- Tips: They appear in the message bar, and each player gets their own. If you have seen them already, tap Show tips again in Settings.
+- Computer players: A line at the bottom says what they did on their turn.
+- Tutorial: The lessons light up the part they talk about. A new card explains the windows, and round 3 explains the free die.
+- Win page: The sentence under the winner is shorter.
+- Please check: Do you notice the tips, and is there time to read them? Can you follow what the computer players do?
+- Unfinished match: A match you left unfinished in an older version can’t be continued in this one.
 
 New since 0.45.0:
 - Text: Most of the text in a match is larger.
@@ -8,21 +21,6 @@ New since 0.45.0:
 - Words: Many messages, tips, and Sin cards have new wording.
 - Tutorial: The last lesson tells you where you are before the big moment plays. The messages name the rival who used an ability.
 - Please check: Is the text large enough to read? Can you tell right away who is in front, even when that player is taking a turn? Does the fade between turns feel right?
-- Unfinished match: A match you left unfinished in an older version can’t be continued in this one.
-
-New since 0.44.0:
-- Border: The red curtain runs along all four edges of the screen now.
-- Awakening: When a Sin awakens, the large window stays inside the board’s gold frame. On low screens it is about its normal size.
-- Fixes: The FREE ATTACKS title goes away together with its message. The words in the Purgatory tip are centered. The “In Purgatory” label no longer stretches down onto the board.
-- Portraits: The light around them is thinner where they are close to the top border.
-- Please check: Do the border, the thinner light, and the smaller awakening window look right on your device?
-
-New since 0.43.0:
-- Match start: The windows of the chosen Sins light up together, then shrink into their places at the table. A tap skips it.
-- Match end: The winner’s window grows from the table to the win page. A tap skips that too.
-- Danse Macabre: The big moment now plays at 700 points, and reaching 1000 has a short title of its own.
-- Please check: Do these moments last long enough, or too long? Do any of them play too often?
-- Fixes: Tags hide while you pick a player on low screens. The gaps around the Danse Macabre card are even. Particles are spread out.
 
 Opening:
 - Logo: The game opens on black, then shows the Polite Giant logo, then the main menu. Once you have watched the logo to the end, a tap skips it on later launches.

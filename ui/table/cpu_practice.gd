@@ -15,6 +15,21 @@ func cpu_turn() -> bool:
 ## Who is playing a CPU's turn, under its portrait: the Sin's name, "Gluttony" (Stage 13c). Until 13c it was "Wrath is
 ## playing", which took two lines: the strip is 84.25 pt and "<Sin> is playing" in Garamond 16 is 88.6 (Lust) to 118.2
 ## (Gluttony); the Sin's name alone is at most 57.7 (Gluttony). Ben's card after 13b asked for one line.
+## What the computer has done this turn, as one sentence: "Sloth rolled 90 and bought a die." Empty until its dice land.
+func cpu_did() -> String:
+	if s == null or not cpu_turn() or holding or s.phase == Rules.FATE:
+		return ""
+	var p = s.seats[s.turn]
+	var bits := ["rolled %d" % p.last_score]
+	if p.purgatory:
+		bits = ["went to Purgatory" if Rules.falls(s.cfg, p.last_roll) else "stayed in Purgatory"]   # as the match log tells them apart
+	if p.bought > 0:
+		bits.append("bought a die")
+	for k in p.used:
+		bits.append("used %s" % Sins.ability_name(k))
+	return "%s %s." % [sin_name(s.turn), _and_list(bits)]
+
+
 func cpu_words(i: int) -> String:
 	return sin_name(i)
 
@@ -205,7 +220,7 @@ func _process(delta: float) -> void:
 	if OS.has_feature("mobile"):
 		_watch_safe()
 	_tick_clock(delta)
-	if tips and s != null and practice == null and tips_seen.size() < TIPS.size():
+	if tips and s != null and practice == null and not TIPS.all(func(k): return tips_seen.has(k)):
 		_tip_check()
 
 
@@ -234,7 +249,7 @@ func _tip_check() -> void:
 	var shown := func(k): return btn.has(k) and is_instance_valid(btn[k]) and btn[k].is_visible_in_tree()
 	var me = s.seats[s.turn]
 	for k in TIPS:
-		if tips_seen.has(k):
+		if _tip_who(k) < 0 or _tip_seen(k):
 			continue
 		var words := ""
 		match k:
@@ -244,7 +259,7 @@ func _tip_check() -> void:
 			"window":
 				# 0.38.0d part 8: a person's first turn after the roll tip was seen (any turn, if it was seen before this
 				# screen), nothing armed (no card is open: checked above)
-				if tips_seen.has("roll") and s.turn_count > int(tip_turns.get("roll", -1)) and act.is_empty() and not me.cpu:
+				if _tip_seen("roll") and s.turn_count > int(tip_turns.get("roll", -1)) and act.is_empty():
 					words = "Tap a Sin’s window to see their card."
 			"buy":
 				if shown.call("buy") and not btn.buy.disabled:
@@ -269,10 +284,7 @@ func _tip_check() -> void:
 			"fall":
 				if me.purgatory and s.phase != Rules.FATE:
 					words = "Purgatory: %d%% or more of the dice showed 1,\u00a02,\u00a0or\u00a03." % int(s.cfg.fall_pct)
-					# #111 (Ben's card "Short on Duo sideways (Recommended)"): with the table in the middle the tip is clear of
-					# the message bar, which says how to get out; elsewhere it covers the bar, so it says it too
-					if not lay.around:
-						words += PURG_NEXT
+					words += PURG_NEXT   # the tip has the message bar's place, which says it otherwise
 			"hit":
 				if not tip_hit.is_empty():
 					# seats named as the result lines name them, never by Sin (Ben's card "Your Strike took 50 (Rec.)",
@@ -291,13 +303,12 @@ func _tip_check() -> void:
 	tip_hit = []
 
 
-const TIP_OFF_DICE := 6.0   # a tip this far from the rolled dice, as a lesson card from what it lights (practice.gd)
-
-
-## The tip strip (the storyboard's p1 to p7, and the window tip): the tip's words on the kit's pewter panel (0.38.0d part
-## 8: no "i" coin; the words take its room, TIP_GAP from the ornaments on both sides), over the hint line (the ability tip in the main button's frame under the ability buttons, empty while a player is picked and clear of the target card: Ben's cards "In the empty space (Rec.)", session #15, and "Shorter, one line (Recommended)", session #17). It takes no taps; the next tap anywhere closes it.
+## A tip, until the next tap anywhere. It is said in the message bar (the review's item "in the message bar instead of over
+## it", 2027-01-01). The ability tip alone is a strip, on the kit's pewter panel in the main button's place, empty while a player
+## is picked and clear of the target card: Ben's cards "In the empty space (Rec.)", session #15, and "Shorter, one line
+## (Recommended)", session #17. It takes no taps.
 func _tip_show(k: String, words: String) -> void:
-	tips_seen[k] = true
+	tips_seen[_tip_mine(k)] = true
 	if s != null:
 		tip_turns[k] = s.turn_count
 		tip_last_turn = s.turn_count
@@ -305,17 +316,23 @@ func _tip_show(k: String, words: String) -> void:
 	tip_key = k
 	if k == "hit":
 		tip_hit = []
+	if k != "ability":
+		tip_strip = Control.new()   # draws nothing: the tip is up until it goes
+		tip_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tip_strip.set_meta("tip", k)
+		words = _tip_cut(words)
+		tip_strip.set_meta("words", words)
+		add_child(tip_strip)
+		tip_bar = words
+		_hint_say(words)
+		return
 	var was_on := pt_on
 	pt_on = true
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var w_pt: float = lay.table.size.x if lay.around else lay.w - 2.0 * 16.0
-	if k == "ability":
-		w_pt = lay.bottom.size.x
+	var w_pt: float = lay.bottom.size.x
 	var l := _garamond_label(words, 16, BONE)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if k == "fall":
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # Ben, 2026-12-31: "The in purgatory tip is NOT centered"
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(l)
 	pt_on = was_on
@@ -337,21 +354,11 @@ func _tip_show(k: String, words: String) -> void:
 		for c in [l, pc]:
 			c.update_minimum_size()   # the row's and the panel's cached minimum sizes would keep the words' last wrap
 		h = pc.get_combined_minimum_size().y
-	var y: float = (lay.hint.end.y * pt_k - h) if k != "ability" else lay.bottom.position.y * pt_k
-	pc.position = Vector2(16.0 * pt_k, maxf(0.0, y))
-	if lay.around:
-		# #106, the table in the middle (Ben's cards "Middle of screen (Recommended)", "As wide as table (Recommended)",
-		# "Keep it low (Recommended)", 2026-12-24): in the middle of the whole screen, safe areas included; the pick tip
-		# stays in the bottom button's place, clear of the target card it opens with
-		pc.position = Vector2(size.x + safe_r - safe_l, size.y + safe_b - safe_t) / 2.0 - Vector2(w_pt * pt_k, h) / 2.0
-		pc.position.y = _off_dice(pc.position.y, h)
-		if k == "ability":
-			pc.position = lay.bottom.position * pt_k
-	elif k == "ability":
-		pc.position.x = lay.bottom.position.x * pt_k   # in the big button's place
+	pc.position = lay.bottom.position * pt_k   # in the big button's place
+	var y: float = pc.position.y
 	pc.size = Vector2(w_pt * pt_k, h)
 	tip_strip = pc
-	if k == "ability" and not act.is_empty():
+	if not act.is_empty():
 		# the frame must stay empty and tall enough while a player is picked: say so loudly if a new state or longer
 		# words break that (fix038f_test test_pick_tip_place measures it on four phones)
 		if (y + h) / pt_k > lay.h + 0.5:
@@ -366,34 +373,67 @@ func _tip_show(k: String, words: String) -> void:
 		pc.create_tween().tween_property(pc, "modulate:a", 1.0, NOTICE_IN)
 
 
-## #108 (Ben's card "Move it off dice (Recommended)"): where a tip h tall (pixels) goes instead of y: up or down only as far as
-## it takes to be TIP_OFF_DICE clear of the rolled dice, on the screen; y itself with none on the table.
-func _off_dice(y: float, h: float) -> float:
-	if tray == null or not is_instance_valid(tray) or not tray.is_visible_in_tree():
-		return y
-	var dice := Rect2()
-	for d in tray.get_children():
-		if d is Control and d.has_meta("face") and int(d.get_meta("face")) > 0:
-			var r := Rect2(d.global_position - global_position, d.size)
-			dice = r if dice.size == Vector2.ZERO else dice.merge(r)
-	var gap: float = TIP_OFF_DICE * pt_k
-	if dice.size == Vector2.ZERO or y + h + gap <= dice.position.y or y >= dice.end.y + gap:
-		return y
-	var up: float = dice.position.y - gap - h
-	var down: float = dice.end.y + gap
-	if up < 0.0 and down + h > size.y:
-		push_error("the tip: no place clear of the rolled dice")
-		return y
-	if up < 0.0 or (down + h <= size.y and down - y < y - up):
-		return down
-	return up
-
-
 func _tip_close() -> void:
 	if tip_strip != null and is_instance_valid(tip_strip):
 		tip_strip.queue_free()
 	tip_strip = null
 	tip_key = ""
+	if tip_bar != "":
+		tip_bar = ""
+		_hint_say(tip_under)
+
+
+## A tip as the message bar holds it, in two lines: without its last sentence where the bar is too narrow for all of it (an
+## iPhone or a folded Duo held sideways, half an iPad mini). The way out of Purgatory, cut there, is what the bar says after the tip.
+func _tip_cut(words: String) -> String:
+	if title == null or not is_instance_valid(title) or not title.has_meta("hint"):
+		return words
+	var was: String = title.text
+	var was_on := pt_on
+	pt_on = true
+	while true:
+		title.text = words
+		_hint_size()
+		var cut: int = words.rfind(". ")
+		if hint_lines(short_names(words)) <= 2 or cut < 0:
+			break
+		words = words.left(cut + 1)
+	title.text = was
+	pt_on = was_on
+	return words
+
+
+## The message bar says these words now, on a page already up.
+func _hint_say(words: String) -> void:
+	if view != "turn" or title == null or not is_instance_valid(title) or not title.has_meta("hint"):
+		return
+	var was_on := pt_on
+	pt_on = true
+	title.text = words
+	_hint_two_lines()
+	_even_hint()
+	pt_on = was_on
+
+
+## Whose tip this is now: the turn player's; on a computer's turn a hit's is the person's who was hit, or who made it out of
+## turn (Spark of Rage), and the last-round tip is the table's. -1: nobody's.
+func _tip_who(k: String) -> int:
+	if not s.seats[s.turn].cpu or k == "final":
+		return s.turn
+	if k == "hit" and not tip_hit.is_empty():
+		for i in [int(tip_hit[2]), int(tip_hit[0])]:
+			if not s.seats[i].cpu:
+				return i
+	return -1
+
+
+## This tip's key in tips_seen for the player it is for; the last-round tip is the table's.
+func _tip_mine(k: String) -> String:
+	return k if k == "final" else "%s_%d" % [k, _tip_who(k)]
+
+
+func _tip_seen(k: String) -> bool:
+	return tips_seen.has(k) or tips_seen.has(_tip_mine(k))
 
 
 ## The felt's fill on the table (_felt: the table's first child), whose index a piece drawn on the felt goes after.

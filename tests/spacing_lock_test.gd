@@ -39,10 +39,8 @@ func test_locked() -> void:
 		h.tips = false
 		check("%s: the Purgatory tip is up to measure" % dev, h.tip_strip != null)
 		await _note(dev, "the Purgatory tip")
-		if h.tip_strip != null and h.tip_strip.get_child(0) is Label:   # Ben, 2026-12-31: "The in purgatory tip is NOT centered."
-			var l: Label = h.tip_strip.get_child(0)
-			var off: float = (l.get_global_rect().get_center().x - h.tip_strip.get_global_rect().get_center().x) / h.pt_k
-			check("%s: the Purgatory tip's words are centered in its box (%.1f points off)" % [dev, off], l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and absf(off) < 0.6)
+		# Ben, 2026-12-31: "The in purgatory tip is NOT centered."; in the message bar since 2027-01-01
+		check("%s: the Purgatory tip is in the message bar, centered" % dev, h.title.text.begins_with("Purgatory:") and h.title.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER)
 		await screen([4, 5, 6], 1, false, ["wrath", "pride", "gluttony", "envy"], tall)
 		h.s.seats[1].points = 1040
 		h.s.danse = true
@@ -109,7 +107,7 @@ func test_label_after_roll() -> void:
 func _note(dev: String, look: String) -> void:
 	await frames(3)
 	var at := {}
-	var pieces := {"goal": h.round_plaque, "danse bar": h.final_box, "menu": h.help_btn, "board": h.table_node, "message": h.title, "tip": h.tip_strip}
+	var pieces := {"goal": h.round_plaque, "danse bar": h.final_box, "menu": h.help_btn, "board": h.table_node, "message": h.title}
 	for i in h.panels.size():
 		for k in ["window", "strip"]:
 			pieces["%s %d" % [k, i]] = h.panels[i].get(k)

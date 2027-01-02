@@ -324,52 +324,40 @@ func test_tips() -> void:
 		"final": "Last round. Everyone after Player 4 gets one more turn. Score to beat: 1040."}
 	check("every tip is here", TableScreen.TIPS.all(func(k): return tips.has(k)) and tips.size() == TableScreen.TIPS.size())
 	await _table(4)
-	var full: Rect2 = Rect2(Vector2.ZERO, frame.size)
 	for k in tips:
 		h._tip_show(k, tips[k])
 		await frames(1)
-		var c: Rect2 = h.tip_strip.get_global_rect()
-		var tbl: Rect2 = h.table_node.get_global_rect()
-		var off: Vector2 = (c.get_center() - full.get_center()) / h.pt_k
-		var low: float = c.position.y - (h.global_position.y + h.lay.bottom.position.y * h.pt_k)
-		check("tip %s: as wide as the table (%.1f of %.1f), %.2f and %.2f points off the middle" % [k, c.size.x / h.pt_k, tbl.size.x / h.pt_k, off.x, off.y],
-			absf(c.size.x - tbl.size.x) < 1.5 and absf(off.x) < 0.5 and absf(off.y) < 0.5 if k != "ability"
-			else absf(low) < 1.0 and absf(c.size.x - h.lay.bottom.size.x * h.pt_k) < 1.5 and not c.intersects(h.help_btn.get_global_rect()))
+		if k == "ability":
+			var c: Rect2 = h.tip_strip.get_global_rect()
+			var low: float = c.position.y - (h.global_position.y + h.lay.bottom.position.y * h.pt_k)
+			check("the pick tip is in the big button's place", absf(low) < 1.0 and absf(c.size.x - h.lay.bottom.size.x * h.pt_k) < 1.5 and not c.intersects(h.help_btn.get_global_rect()))
+		else:   # in the message bar since the UX review (Ben, 2027-01-01: "we should fix all 12")
+			check("tip %s: the message bar says it in %d lines, and nothing is over the table" % [k, h.title.get_line_count()], _said_by_bar() and h.title.get_line_count() <= 2 and h.tip_strip.size.x < 1.0)
 		h._tip_close()
 	TableScreen.fake_device = ""
 
 
-## #108 (Ben's card "Move it off dice (Recommended)"): with rolled dice on the table a tip moves up or down only as far as
-## clears them; the pick tip stays in the big button's place, beside the Menu.
+## The message bar says the tip that is up.
+func _said_by_bar() -> bool:
+	return h.tip_strip != null and h.title.text.replace("\n", " ").replace("\u00a0", " ") == h.short_names(str(h.tip_strip.get_meta("words"))).replace("\u00a0", " ")
+
+
+## A tip never covers the dice (#108, Ben's card "Move it off dice (Recommended)"): it is in the message bar, clear of them.
 func test_tips_off_dice() -> void:
-	var tips := {"fall": "Purgatory: 70% or more of the dice showed 1, 2, or 3.",
-		"buy": "A die costs 50 points. It rolls from your next turn on. One a turn.",
-		"final": "Last round. Everyone after Player 4 gets one more turn. Score to beat: 1040."}
 	for faces in [[1, 2, 3], [6, 5, 4], [6, 5, 4, 6, 5, 4, 6, 5]]:
 		await _table(4, faces)
 		tap("roll")
 		await frames(3)
-		var dice := Rect2()
-		for d in h.tray.get_children():
-			if d.has_meta("face") and int(d.get_meta("face")) > 0:
-				dice = d.get_global_rect() if dice.size == Vector2.ZERO else dice.merge(d.get_global_rect())
-		for k in tips:
-			h._tip_show(k, tips[k])
+		for k in ["fall", "buy", "final"]:
+			h._tip_show(k, "Last round. Everyone after Player 4 gets one more turn. Score to beat: 1040.")
 			await frames(1)
-			var c: Rect2 = h.tip_strip.get_global_rect()
-			var mid: float = frame.size.y / 2.0 - c.size.y / 2.0
-			var gap: float = 6.0 * h.pt_k
-			var nearest: float = minf(absf(dice.position.y - gap - c.size.y - mid), absf(dice.end.y + gap - mid))
-			var free: bool = mid + c.size.y + gap <= dice.position.y or mid >= dice.end.y + gap
-			var moved: float = absf(c.position.y - mid)
-			check("%d rolled dice, tip %s: clear of them, moved %.1f points, no more than it takes (%.1f)" % [faces.size(), k, moved / h.pt_k, 0.0 if free else nearest / h.pt_k],
-				dice.size.x > 0.0 and not c.grow(gap - 1.5).intersects(dice) and absf(moved - (0.0 if free else nearest)) < 1.5 and Rect2(Vector2.ZERO, frame.size).encloses(c))
+			var over: Array = h.tray.get_children().filter(func(d): return d.has_meta("face") and d.get_global_rect().intersects(h.title.get_global_rect()))
+			check("%d rolled dice, tip %s: in the bar, over no die (%d)" % [faces.size(), k, over.size()], _said_by_bar() and over.is_empty())
 			h._tip_close()
 	TableScreen.fake_device = ""
 
 
-## #111 (Ben's card "Short on Duo sideways (Recommended)"): the tip after a fall leaves out how to get out only where the
-## message bar, which says it, stays in view under the tip; everywhere else the tip covers the bar and says both.
+## The tip after a fall says why and, where the bar holds it in two lines, how to get out; once it goes the bar says how.
 func test_fall_tip() -> void:
 	var why := "Purgatory: 70% or more of the dice showed 1, 2, or 3."
 	var next := "Next turn, roll at least one 1, 2, or 3 to get out."
@@ -389,9 +377,7 @@ func test_fall_tip() -> void:
 			check("%s: the fall tip is up" % dev, false)
 			continue
 		var said: String = str(h.tip_strip.get_meta("words")).replace("\u00a0", " ")
-		var bar: String = h.title.text.replace("\u00a0", " ")
-		var covers: bool = h.tip_strip.get_global_rect().intersects(h.title.get_global_rect())
-		check("%s: the fall tip, message bar covered: %s: ‘%s’" % [dev, covers, said],
-			h.tip_key == "fall" and covers == (dev != DEV) and said == (why + " " + next if covers else why) and bar.replace("\n", " ").ends_with("Roll a 1, 2, or 3 next turn to get out."))
+		check("%s: the fall tip in the bar: ‘%s’" % [dev, said], h.tip_key == "fall" and _said_by_bar() and (said == why or said == why + " " + next))
 		h._tip_close()
+		check("%s: ... and then how to get out" % dev, h.title.text.replace("\u00a0", " ").replace("\n", " ").ends_with("Roll a 1, 2, or 3 next turn to get out."))
 	TableScreen.fake_device = ""

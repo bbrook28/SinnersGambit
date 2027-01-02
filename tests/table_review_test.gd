@@ -287,13 +287,13 @@ func test_review_d() -> void:
 	await screen([4, 5, 1], 1, true)
 	tap("setup_rules")
 	check("from setup: card 1, Back off, Next on, Done", h.rules_page.visible and h.rules_i == 0 and not can_tap("rules_back") and can_tap("rules_next") and can_tap("rules_done") and not can_tap("deal"))
-	rules_swipe(-200)
-	check("a swipe left turns to card 2 (%s)" % h.rules_count.text, h.rules_i == 1)
 	var dice: Array = []
 	for c in h.rules_card.find_children("*", "", true, false):
 		if c.has_meta("rules_dice"):
 			dice = c.get_meta("rules_dice")
-	check("card 2 (rolling, 4, 5 or 6 score) has the dice 4, 5 and 6 drawn beside it (%s)" % str(dice), dice == [4, 5, 6])
+	check("card 1 (rolling, 4, 5 or 6 score) has the dice 4, 5 and 6 drawn beside it (%s)" % str(dice), dice == [4, 5, 6])
+	rules_swipe(-200)
+	check("a swipe left turns to card 2 (%s)" % h.rules_count.text, h.rules_i == 1)
 	rules_swipe(200)
 	check("a swipe right turns back to card 1", h.rules_i == 0)
 	rules_swipe(0)
@@ -303,7 +303,7 @@ func test_review_d() -> void:
 	for k in 10:
 		if can_tap("rules_next"):
 			tap("rules_next")
-	check("on the last card Next is off (%s)" % h.rules_count.text, h.rules_i == 8 and not can_tap("rules_next") and h.rules_count.text == "9 / 9")
+	check("on the last card Next is off (%s)" % h.rules_count.text, h.rules_i == 3 and not can_tap("rules_next") and h.rules_count.text == "4 / 4")
 	tap("rules_done")
 	check("Done goes back to setup", not h.rules_page.visible and can_tap("deal") and can_tap("pick"))
 	tap("deal")
@@ -491,7 +491,7 @@ func test_feast_preview() -> void:
 				if c.has_meta("feast_words"):
 					words = str(c.get_meta("feast_words"))
 	check("Feast armed: only the 4 (the third die) is marked to go (marked %s)" % str(marked), marked == [2] and h.s.seats[0].last_roll[2] == 4)
-	check("Feast armed: the mark says it leaves the game and gains 70 (%s)" % words, words.contains("GONE") and words.contains("+70"))
+	check("Feast armed: the mark says it leaves the game and gains 70 (%s)" % words, words.contains("DESTROY") and words.contains("+70"))
 	check("Feast armed: nothing has happened yet (points %d, pot %d)" % [h.s.seats[0].points, h.s.supply], h.s.seats[0].points == pts and h.s.supply == pot and h.s.seats[0].dice == 3)
 	check("Feast armed: the band card’s gold button confirms it and says what it does (Stage 12f; %s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Destroy the 4, +70" and _on_card(h.btn.confirm))
 	tap("confirm")

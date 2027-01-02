@@ -251,7 +251,7 @@ func test_leader_falls() -> void:
 	_is("as the hit starts", [1])
 	await _game_step(6.0)
 	_is("after it", [1])
-	check("the red bar: ‘%s’" % h.final_shown, h.final_shown == "DANSE MACABRE")
+	check("the red bar: ‘%s’" % h.final_shown, h.final_shown == "DANSE MACABRE · GOAL 1000")
 	_game_release()
 
 

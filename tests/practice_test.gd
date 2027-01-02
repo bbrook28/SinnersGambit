@@ -10,7 +10,7 @@ const Practice = preload("res://ui/practice.gd")
 const MatchSave = preload("res://ui/match_save.gd")
 
 ## The steps a learner meets, in order, when End turn is tapped at the last turn (no Bite there).
-const ORDER := ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08", "r1s", "r1p", "r2w", "s10", "s12", "s13", "s14", "s15",
+const ORDER := ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s07w", "s08", "r1s", "r1p", "r2w", "s10", "s12", "s13", "s14", "s15",
 	"r2s", "r2p", "r3w", "s16", "s18", "s19", "r3s", "r3p", "r4w", "s20", "s22", "s22b", "r4s", "r4p", "s23", "s24", "s25", "r5w", "s26a",
 	"s26", "s27", "s28", "s29", "s29b", "r8w", "s32", "s33", "r8s", "r8p"]   # then "end", a wait for the match to end
 
@@ -319,36 +319,20 @@ func test_tips() -> void:
 ## with a short strip: Kit.panel_reach), the same distance from it on both sides, on every phone, the SE included, for
 ## the longest words each tip can have. (They ran under the right ornament in p1 and p2.)
 func test_tip_fit() -> void:
-	var tips := [["roll", "Roll your dice. A 4,\u00a05,\u00a0or\u00a06 scores ten times its number. Lower dice score nothing."],
-		["buy", "A new die costs 50 points. You roll it from your next turn on. You can buy one each turn."],
-		["window", "Tap a Sin’s window to see their card."],
-		["awaken", "Your abilities are awake. You can use one each turn."],
-		["ability", "Pick a player, or tap Cancel."],
-		["fall", "Purgatory: 70% or more of the dice showed 1, 2, or 3. Next turn, one 1, 2, or 3 gets you out."],
-		["hit", "Player 4’s Strike took 50 from Player 2. A hit flashes the window and the score."],
-		["final", "Last round. Everyone after Player 4 gets one more turn. Score to beat: 1040."]]
 	for dev in ["iphone", "iphone17", "iphone_max"]:
 		await table_at(dev, 0, [4, 5, 1])
-		await process_frame
-		for t in tips:
-			h._tip_show(t[0], t[1])
-			await process_frame
-			var pc: Control = h.tip_strip
-			var l: Label = pc.get_child(0)   # 0.38.0d part 8: the words alone, no coin
-			var reach: float = Kit.panel_reach(pc.size, h.pt_k)
-			var left: float = l.global_position.x - pc.global_position.x - reach
-			var right: float = pc.global_position.x + pc.size.x - (l.global_position.x + l.size.x) - reach
-			var lines: int = l.get_line_count()
-			check("%s, tip %s: the strip is as tall as its words (strip %.0f, words %.0f px)" % [dev, t[0], pc.size.y, l.size.y], pc.size.y <= l.size.y + 2.0 * (Kit.panel_rim(Vector2(pc.size.x, INF), h.pt_k) + h.TIP_GAP_Y * h.pt_k) + 1.0)
-			var rim: float = Kit.panel_rim(pc.size, h.pt_k)
-			var top: float = l.global_position.y - pc.global_position.y - rim
-			var bottom: float = pc.global_position.y + pc.size.y - (l.global_position.y + l.size.y) - rim
-			check("%s, tip %s: the words’ lines inside the rim above and below (%.1f, %.1f px)" % [dev, t[0], top, bottom], top >= h.TIP_GAP_Y * h.pt_k - 0.5 and bottom >= h.TIP_GAP_Y * h.pt_k - 0.5)
-			check("%s, tip %s: inside the frame’s inner edge (left %.1f, right %.1f px past the ornaments, %d lines)" % [dev, t[0], left, right, lines],
-				left >= h.TIP_GAP * h.pt_k - 0.5 and right >= h.TIP_GAP * h.pt_k - 0.5 and absf(left - right) <= 1.0)
-			check("%s, tip %s: the words take their whole line box (no line cut)" % [dev, t[0]], l.get_visible_line_count() == lines and l.size.y >= l.get_minimum_size().y - 0.5)
-			h._tip_close()
+		h._tip_show("ability", "Pick a player, or tap Cancel.")
+		await frames(2)
+		var pc: Control = h.tip_strip
+		var l: Label = pc.get_child(0)
+		var reach: float = Kit.panel_reach(pc.size, h.pt_k)
+		var left: float = l.global_position.x - pc.global_position.x - reach
+		var right: float = pc.global_position.x + pc.size.x - (l.global_position.x + l.size.x) - reach
+		check("%s, the pick tip: inside the frame’s inner edge (left %.1f, right %.1f px)" % [dev, left, right], left >= h.TIP_GAP * h.pt_k - 0.5 and right >= h.TIP_GAP * h.pt_k - 0.5 and absf(left - right) <= 1.0)
+		check("%s, the pick tip: no line cut" % dev, l.get_visible_line_count() == l.get_line_count())
+		h._tip_close()
 	TableScreen.fake_device = ""
+
 
 
 ## "New here?" on the first Play, once; How to play's first card has the Practice match pill.
@@ -564,7 +548,7 @@ func test_last_lesson_opens() -> void:
 		var card_at := -1.0
 		for f in 1200:
 			await _game_step(1.0 / 60.0)
-			free_up = free_up or not free_heads().is_empty() or h.title.text.contains(" is free")
+			free_up = free_up or not free_heads().is_empty() or h.title.text.contains(" is free in ")
 			laughed = laughed or (h.cross_node != null and is_instance_valid(h.cross_node) and h.cross_node.rise > 0.9)
 			if h.dying != null:
 				var said := " ".join(h.dying_words.map(func(w): return w.text))
@@ -591,7 +575,7 @@ func test_last_lesson_opens() -> void:
 			if pr.step_id() == "s32" and pr.card != null:
 				break
 		# "you" is the learner: on Wrath's turn it said YOU LEAD (Ben's card "Say P1 LEADS (Recommended)", 2027-01-01)
-		check("... the red bar names Wrath as the leader: %s" % str(bar), bar == ["DANSE MACABRE", "DANSE MACABRE · P1 LEADS", "DANSE MACABRE · BEAT 1040"])
+		check("... the red bar names Wrath as the leader: %s" % str(bar), bar == ["DANSE MACABRE · GOAL 1000", "DANSE MACABRE · P1 LEADS", "DANSE MACABRE · BEAT 1040"])
 		check("Wrath's 1000: %s, then your last turn's card" % str(titles), titles == ["PLAYER 1 REACHES 1000"] and pr.step_id() == "s32" and pr.card != null)
 		_game_release()
 

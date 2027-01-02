@@ -187,6 +187,16 @@ func _tag_beside_pick() -> bool:
 	return false
 
 
+func _hint_two_lines() -> void:
+	push_error("ui/table/hooks.gd: _hint_two_lines() is a placeholder; ui/table/moment_play.gd must override it (called from cpu_practice)")
+	assert(false, "ui/table/hooks.gd: _hint_two_lines() is a placeholder; ui/table/moment_play.gd must override it (called from cpu_practice)")
+
+
+func _hint_size() -> void:
+	push_error("ui/table/hooks.gd: _hint_size() is a placeholder; ui/table/moment_play.gd must override it (called from cpu_practice)")
+	assert(false, "ui/table/hooks.gd: _hint_size() is a placeholder; ui/table/moment_play.gd must override it (called from cpu_practice)")
+
+
 func _even_hint() -> void:
 	push_error("ui/table/hooks.gd: _even_hint() is a placeholder; ui/table/even_page.gd must override it (called from moment_play, turn_seats)")
 	assert(false, "ui/table/hooks.gd: _even_hint() is a placeholder; ui/table/even_page.gd must override it (called from moment_play, turn_seats)")

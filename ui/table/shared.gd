@@ -74,6 +74,10 @@ func _on_resized() -> void:
 func new_match(chosen: Array = [], card := true, was_picked := false) -> void:
 	tip_turns = {}   # 0.38.0d part 8: the turns tips showed in belong to the match they showed in
 	tip_last_turn = -1
+	for k in tips_seen.keys():
+		if str(k).contains("_"):   # one person's, in the match before: from now on everyone's
+			tips_seen.erase(k)
+			tips_seen[str(k).get_slice("_", 0)] = true
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()

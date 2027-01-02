@@ -341,13 +341,11 @@ func test_tag_family() -> void:
 
 
 const SEAT_COLS := Kit.SEATS
-## The test's own copy of the tints (the contrast is worked out in ui/kit.gd's comment), so the test runs on code without them.
-const ON_RED := [Color("f299af"), Color("7fb5db"), Color("34c771"), Color("c5a3ff")]
 const DANGER_WOOD := Color("ff817d")
 
 
-## Item 11 (Ben's card "Keep the seat color (Recommended)"): on the red Purgatory plate the name keeps its seat color, or a
-## lighter tint of its hue that is 4.5 : 1 on the red (Kit.SEATS_ON_RED); never the bone of before.
+## Item 11 (Ben's card "Keep the seat color (Recommended)"), and since the UX review (Ben, 2027-01-01: "The red score
+## (Recommended)" goes) on a plain plate: in Purgatory the plate is as every other and the name keeps its seat color.
 func test_purg_name() -> void:
 	await _at("iphone", ["wrath", "lust", "gluttony", "pride"])
 	await _mock(0, [6, 5, 4, 2, 1], func():
@@ -355,18 +353,10 @@ func test_purg_name() -> void:
 			h.s.seats[i].purgatory = true)
 	tap("ready")
 	await frames()
-	var reds := 0
 	for i in [1, 2, 3]:
 		var pl: Control = h.panels[i].plate
-		if pl.get_meta("piece", "") != "inset_danger":
-			continue   # the leader (seat 2, 830) keeps its silver-rimmed plate in Purgatory: no red plate there
-		reds += 1
 		var names: Array = pl.find_children("*", "Label", true, false).filter(func(l): return l.text.begins_with("P%d" % (i + 1)))
-		var c: Color = names[0].get_theme_color("font_color") if not names.is_empty() else Color.BLACK
-		var hue_ok: bool = absf(c.h - Kit.SEATS[i].h) < 0.03 or absf(absf(c.h - Kit.SEATS[i].h) - 1.0) < 0.03
-		check("Purgatory plate %d: the name in #%s (seat #%s), the same hue, not bone" % [i + 1, c.to_html(false), Kit.SEATS[i].to_html(false)],
-			not names.is_empty() and hue_ok and c == ON_RED[i] and c != Kit.BONE)
-	check("Purgatory plates: %d red plates checked" % reds, reds == 2)
+		check("Purgatory plate %d: no red plate, the name in its seat color" % (i + 1), pl.get_meta("piece", "") != "inset_danger" and not names.is_empty() and names[0].get_theme_color("font_color") == SEAT_COLS[i])
 
 
 ## Item 7 ("4 pt room + plain tag (Recommended)": "tags grow wider where needed"): a status tag whose words miss one line

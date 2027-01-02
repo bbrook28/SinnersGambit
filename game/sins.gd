@@ -49,6 +49,22 @@ const TWO := {
 	"bite": "Steal 20 from the other player, plus a fifth of their lead over you, to the nearest 10. 50 at most. Not two turns in a row. " + TWO_FREE_LINE,
 }
 
+## What a card's words say you gain (gold on the card) and what is lost (red), word for word as in INFO
+## (ui/table/pages.gd, _sin_runs). tests/ux12_test.gd fails if a phrase is no longer in its card.
+const MARKS := {
+	"spark": {"lose": ["scores 0", "lose 10 points"]},
+	"strike": {"lose": ["lose 50 points"]},
+	"tribute": {"gain": ["gain a sixth"]},
+	"deal": {"gain": ["pay you 50 points"]},
+	"whisper": {"lose": ["costs 50 points"]},
+	"hubris": {"gain": ["score 80 more"], "lose": ["scores 0"]},
+	"superiority": {"lose": ["loses 20 points"]},
+	"feast": {"gain": ["Gain 70 points"]},
+	"bite": {"gain": ["Steal 20 points"]},
+	"drip": {"gain": ["Gain 40 points"]},
+	"aura": {"gain": ["Gain 10 points"]},
+}
+
 const PASSIVE := ["tribute", "drip"]                  # always on: never a button
 const GRASP_OK := ["spark", "whisper", "feast", "drip"]  # the first abilities Jealous Grasp can copy after Envy's roll
 

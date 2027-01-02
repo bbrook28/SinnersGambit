@@ -83,8 +83,8 @@ func _pb_clear(card: Control) -> void:
 
 
 ## The page's column: at most 430 wide, centred, from y (points) to 8 above the safe area's bottom.
-func _pb_col(parent: Control, y := 6.0, gap := 12.0) -> VBoxContainer:
-	var cw: float = minf(lay.w - 32.0, CONTROLS_MAX)
+func _pb_col(parent: Control, y := 6.0, gap := 12.0, most := CONTROLS_MAX) -> VBoxContainer:
+	var cw: float = minf(lay.w - 32.0, most)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", px(gap))
 	_put(parent, v, Rect2((lay.w - cw) / 2.0, y, cw, lay.h - y - 8.0))
@@ -557,7 +557,7 @@ func _page_win() -> void:
 		var tied := _pb_text("%s share %d points." % [_and_list(s.draw.map(func(i): return seat_name(i))), s.seats[s.draw[0]].points])
 		tied.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vl.add_child(tied)
-	var said: String = ("A tie for the highest score of %d or more is a draw." % int(s.cfg.win)) if drawn else ("%d points. The highest score of %d or more wins." % [s.seats[w].points, int(s.cfg.win)])
+	var said: String = ("A tie for the highest score is a draw.") if drawn else ("%d points, the highest score." % s.seats[w].points)
 	var rule := _pb_text(said, MUTED)
 	rule.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rule.set_meta("win_rule", true)
@@ -1044,8 +1044,12 @@ func _pb_gap(h: float) -> Control:
 
 ## How to play (Ben, 2026-11-29): one rule a card, the 8 of HOWTO in order, words unchanged; tapped or swiped through,
 ## Back and Next under it, "3 / 8", and Done. The rules about dice have the dice drawn (in code) above the words.
+## On a low, wide screen (a phone or a folded Duo held sideways, a low window) the title, the dice and Practice match stand
+## beside the words and the three buttons share a row: in one column the page ran off the foot (tests/ux12_test.gd).
 func _fill_rules() -> void:
-	var v := _pb_col(rules_page)
+	var wide: bool = lay.w > lay.h and lay.h < RULES_LOW
+	var page_w: float = minf(lay.w - 32.0, RULES_WIDE if wide else CONTROLS_MAX)
+	var v := _pb_col(rules_page, 6.0, 12.0, page_w)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", px(8))
 	var t := _pb_title("How to play")
@@ -1055,7 +1059,7 @@ func _fill_rules() -> void:
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	rules_count = count
 	head.add_child(count)
-	var side: float = (lay.w - _pb_width()) / 2.0
+	var side: float = (lay.w - page_w) / 2.0
 	var clear: float = _top_right_in(side) - side   # the column's right end to the camera's area
 	if clear > 0.0:
 		var gap := Control.new()
@@ -1074,7 +1078,16 @@ func _fill_rules() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", px(20))
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(col)
+	var beside: HBoxContainer = null
+	if wide:
+		beside = HBoxContainer.new()
+		beside.add_theme_constant_override("separation", px(24))
+		beside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.custom_minimum_size.x = px(RULES_SIDE)
+		beside.add_child(col)
+		card.add_child(beside)
+	else:
+		card.add_child(col)
 	if RULES_DICE.has(rules_i):
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1090,7 +1103,7 @@ func _fill_rules() -> void:
 				_carve(d, 1.0)   # Stage 8b: Purgatory's dice are the Master's, here too
 				_ring(d, PURG_EDGE, px(2))
 			cell.add_child(d)
-			if rules_i == 1:
+			if rules_i == 0:
 				var sc := _cinzel_label(str(Rules.face_score(s.cfg, f)), 16, BONE, true)
 				sc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				cell.add_child(sc)
@@ -1103,20 +1116,30 @@ func _fill_rules() -> void:
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rules_words = words
+	if wide:
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		beside.add_child(words)
 	if RULES_HEAD.has(rules_i):
 		var over := _cinzel_label(RULES_HEAD[rules_i], 20, Kit.ink("title"), true)
 		Kit.gilt(over)
 		over.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if wide:
+			over.autowrap_mode = TextServer.AUTOWRAP_WORD
 		# the heading stays with its lines, closer than the card's separate parts: 20 apart, the page ran 9 past the foot of
 		# an iPhone held sideways (tests/fit_phones_side_test.gd)
 		var both := VBoxContainer.new()
 		both.add_theme_constant_override("separation", px(8))
 		both.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		both.add_child(over)
-		both.add_child(words)
-		col.add_child(both)
-	else:
+		col.add_child(over)
+		col.move_child(over, 0)   # the title first, over the dice
+		if not wide:
+			both.add_child(words)
+			col.add_child(both)
+		else:
+			both.free()
+	elif not wide:
 		col.add_child(words)
 	if rules_i == 0 and practice == null and not match_under_way():
 		# Stage 10e (Ben's card "New here? on the first Play, plus a pill on How to play (Rec.)")
@@ -1130,8 +1153,10 @@ func _fill_rules() -> void:
 	var last: bool = rules_i == HOWTO.size() - 1   # gold is the way on: Next, and Done on the last card (#113)
 	var next := _pb_button("rules_next", "Next", _on_rules_step.bind(1), "outline" if last else "main")
 	next.disabled = last
-	v.add_child(_pb_row([back, next]))
-	v.add_child(_pb_button("rules_done", "Done", _on_rules_done, "main" if last else "outline"))
+	var done := _pb_button("rules_done", "Done", _on_rules_done, "main" if last else "outline")
+	v.add_child(_pb_row([back, next, done] if wide else [back, next]))
+	if not wide:
+		v.add_child(done)
 	# the words at 20, or the first smaller size with which the page holds Done (2027-01-01: on an iPhone held sideways the longer
 	# Purgatory and Danse Macabre rules pushed it off the foot). Read from the column once it is laid out and again whenever
 	# its height changes, as _sin_sheet's refit: before that a wrapped label has no width to tell its height by.
@@ -1142,11 +1167,13 @@ func _fill_rules() -> void:
 	var fit := func() -> void:
 		if not is_instance_valid(v) or not is_instance_valid(words) or v.size.x < 1.0 or words.size.x < 1.0:
 			return
-		var rest: float = v.get_minimum_size().y - words.get_combined_minimum_size().y   # its rows alone: the column itself is never less than the page (_pb_col)
+		var held: Control = beside if wide else words
+		var least: float = col.get_combined_minimum_size().y if wide else 0.0   # what stands beside the words
+		var rest: float = v.get_minimum_size().y - held.get_combined_minimum_size().y   # its rows alone: the column itself is never less than the page (_pb_col)
 		for fs in fonts:
 			var f: Font = _tight(garamond, fs, 0.12, 0.08)   # _garamond_label's
 			var tall: float = f.get_multiline_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, words.size.x, fs, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y
-			if rest + tall <= page_h * k + 1.0 or fs == fonts[-1]:
+			if rest + maxf(tall, least) <= page_h * k + 1.0 or fs == fonts[-1]:
 				if words.get_theme_font_size("font_size") != fs:
 					words.add_theme_font_override("font", f)
 					words.add_theme_font_size_override("font_size", fs)
@@ -1155,7 +1182,7 @@ func _fill_rules() -> void:
 	v.resized.connect(fit)
 	card.set_meta("subject", true)
 	var top: float = 6.0 + 26.0 + 12.0   # the candlelight, on the rule's card: under the title, over the two rows of buttons
-	_page_bg(rules_page, Rect2((lay.w - _pb_width()) / 2.0, top, _pb_width(), lay.h - 8.0 - 2.0 * (52.0 + 12.0) - top))
+	_page_bg(rules_page, Rect2((lay.w - page_w) / 2.0, top, page_w, lay.h - 8.0 - (1.0 if wide else 2.0) * (52.0 + 12.0) - top))
 
 
 func _names_h(cols := -1) -> float:
@@ -1709,6 +1736,18 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	var k := 0
 	var names: Array = []
 	var texts: Array = []
+	# the largest size with which the whole card shows without scrolling
+	var sin_pt := 20.0
+	var words_w: float = cw - 2.0 * SIN_PAD.x
+	var abilities: Array = sin_card_words(sin, n)
+	var ability_h := func(at: int, pt: float) -> float:
+		var hh: float = gap + under_name + 2.0 * SIN_PAD.y
+		hh += maxf(18.0, _text_h(_cinzel_label(str(abilities[at][0]).to_upper(), 16.0, GOLD, true), words_w - _cinzel_w(sin_badge(str(keys[at])), 13) / pt_k - 8.0))
+		for w in str(abilities[at][2]).split("|", false):
+			hh += _sin_words_h(str(w).strip_edges(), str(keys[at]), pt, words_w)
+		return hh
+	while sin_pt > 16.0 and need + range(abilities.size()).reduce(func(sum, at): return sum + ability_h.call(at, sin_pt), 0.0) > room:
+		sin_pt -= 1.0
 	for ab in sin_card_words(sin, n):
 		var pc := PanelContainer.new()
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1743,17 +1782,15 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 		col.add_child(both)
 		var parts: Array = Array(str(ab[2]).split("|", false)).map(func(w): return str(w).strip_edges())
 		for n_part in parts.size():
-			var tl := _wpt(_pb_text(parts[n_part], BONE if n_part == 0 else MUTED), cw - 2.0 * SIN_PAD.x)
+			var tl := _sin_marked(parts[n_part], str(keys[k]), sin_pt, BONE if n_part == 0 else MUTED, words_w)
 			tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			both.add_child(tl)
 			if n_part == 0:
 				texts.append(tl)
 			else:
 				tl.set_meta("dimmer_line", true)
-			need += _text_h(_pb_text(parts[n_part]), cw - 2.0 * SIN_PAD.x)
 		names.append(nm)
-		var name_h: float = _text_h(_cinzel_label(str(ab[0]).to_upper(), 16.0, GOLD, true), cw - 2.0 * SIN_PAD.x - _cinzel_w(badge, 13) / pt_k - 8.0)
-		need += gap + maxf(name_h, 18.0) + under_name + 2.0 * SIN_PAD.y
+		need += ability_h.call(k, sin_pt)
 		all.append(ab[0])
 		all.append(badge)
 		all.append_array(parts)
@@ -1801,6 +1838,64 @@ func _sin_sheet(parent: Control, r: Rect2, sin: String, head: String, n: int, cl
 	v.resized.connect(refit)
 	return {"title": title, "col": v, "scroll": sc, "close": close, "names": names, "texts": texts}
 
+
+
+const SIN_GAIN := Color("f0c75e")   # what a Sin card's words say you gain; what is lost is Kit.DANGER_ON_WOOD
+
+
+## A Sin card's sentence cut where its color changes: [words, "gain", "lose" or ""] (Sins.MARKS). Its last words hold
+## together, so no short word stands alone on the last line.
+func _sin_runs(words: String, key: String) -> Array:
+	var marks: Array = []   # [from, to, which]
+	for which in Sins.MARKS.get(key, {}):
+		for phrase in Sins.MARKS[key][which]:
+			var at: int = words.find(phrase)
+			if at >= 0:
+				marks.append([at, at + str(phrase).length(), which])
+	marks.sort_custom(func(x, y): return x[0] < y[0])
+	var cut: int = words.length()
+	while words.length() - cut < SIN_TAIL:
+		var sp: int = words.rfind(" ", cut - 1)
+		if sp <= 0:
+			break
+		words[sp] = "\u00a0"
+		cut = sp
+	var out: Array = []
+	var from := 0
+	for m in marks:
+		if m[0] > from:
+			out.append([words.substr(from, m[0] - from), ""])
+		out.append([words.substr(m[0], m[1] - m[0]), m[2]])
+		from = m[1]
+	if from < words.length():
+		out.append([words.substr(from), ""])
+	return out
+
+
+const SIN_TAIL := 11   # the fewest letters (and the space before them) on a card's last line
+
+
+## The sentence as it stands on the card: gains in gold and losses in red, both bold.
+func _sin_marked(words: String, key: String, pt: float, col: Color, wpt: float) -> RichTextLabel:
+	var bb := ""
+	for r in _sin_runs(words, key):
+		bb += r[0] if r[1] == "" else "[b][color=#%s]%s[/color][/b]" % [(SIN_GAIN if r[1] == "gain" else Kit.DANGER_ON_WOOD).to_html(false), r[0]]
+	var l := _rich_text(bb, pt, col, wpt)
+	l.text = bb               # from the left, as the card's other words (_rich_text centers)
+	l.clip_contents = false   # the tight font's tails reach past the box
+	l.set_meta("fitted", [words, key, pt, wpt])   # what _sin_words_h measured (tests/ux12_test.gd)
+	return l
+
+
+## How tall that sentence is (layout points), its bold words counted as bold.
+func _sin_words_h(words: String, key: String, pt: float, wpt: float) -> float:
+	var fs := fpx(maxf(pt, 16.0))
+	var para := TextParagraph.new()
+	para.width = px(wpt)
+	para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	for r in _sin_runs(words, key):
+		para.add_string(r[0], _tight(garamond if r[1] == "" else garamond_bold, fs, 0.12, 0.08), fs)
+	return para.get_size().y / pt_k
 
 
 ## Where a Sin sheet stands with its column u tall: how far under r's top, and Close's place. Centered in its height, or

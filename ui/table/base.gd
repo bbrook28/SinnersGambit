@@ -83,17 +83,10 @@ const LEVELS := {
 const WINDOW_RATIO := 0.78   # width / height of the Sin window art (assets/art/runtime/sins/<sin>_window.png, 640x820)
 ## The How to play card: shown before the first turn of each match, and from the How to play button at any time.
 const HOWTO := [
-	# 0.38.0c (audit row 10): the goal first, the Purgatory rule without its fractions (the card's dice show one), POT
-	# explained (audit row 4), and the last card a sentence ("Then pass the phone." was a fragment)
-	"Roll dice for points. When a player reaches 1000, finish the round. Then the highest score wins. A tie is a draw.",
-	"Roll all your dice once a turn. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060. 1,\u00a02,\u00a0and\u00a03 score nothing.",
-	"Too many low dice (1,\u00a02,\u00a0or\u00a03) send you to Purgatory: 2\u00a0of\u00a02, 3\u00a0of\u00a03, 3\u00a0of\u00a04, 4\u00a0of\u00a05, or\u00a05\u00a0of\u00a06. You score nothing and your turn ends. Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out.",
-	"After you roll, you can buy one die a turn for 50 points, unless\u00a0you\u00a0Feast. In rounds 3,\u00a05,\u00a07, and so on, the player in last place gets a free\u00a0die.",
-	"Each Sin has two abilities. Tap a Sin’s window to read them. Both awaken in round 2.",
-	"You can use one ability each turn. Its button lights up when you can use it.",
-	"Starts when a player reaches 700.\nAttacks are free.\nGetting sent to Purgatory costs\u00a0a\u00a0die\u00a0or\u00a050\u00a0points.\nEveryone gets at least 2 turns in Danse\u00a0Macabre, even\u00a0if\u00a0someone\u00a0has\u00a01000.",
-	"Talk and make deals. Promises are not\u00a0binding.",
-	"End your turn, then pass the phone to the next player.",
+	"Roll all your dice once a turn. 4,\u00a05,\u00a0and\u00a06 score 40,\u00a050,\u00a0and\u00a060. 1,\u00a02,\u00a0and\u00a03 score nothing.\n\nWhen a player reaches 1000, finish the round. Then the highest score wins. A\u00a0tie is a\u00a0draw.\n\nEnd your turn, then pass the phone to the next player.",
+	"After you roll, you can buy one die a turn for 50 points, unless\u00a0you\u00a0Feast. In rounds 3,\u00a05,\u00a07, and so on, the player in last place gets a free\u00a0die.\n\nEach Sin has two abilities. Both awaken in round\u00a02. Tap a Sin’s window to read them. You can use one each turn, when its button lights up.\n\nTalk and make deals. Promises are not\u00a0binding.",
+	"Too many low dice (1,\u00a02,\u00a0or\u00a03) send you to Purgatory: 2\u00a0of\u00a02, 3\u00a0of\u00a03, 3\u00a0of\u00a04, 4\u00a0of\u00a05, or\u00a05\u00a0of\u00a06.\n\nYou score nothing and your turn ends. Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out.",
+	"Starts when a player reaches 700.\n\nVengeful Strike, Voracious Bite, Lethargic Aura, and Superiority are free.\n\nGetting sent to Purgatory costs\u00a0a\u00a0die\u00a0or\u00a050\u00a0points.\n\nEveryone gets at least 2 turns in Danse Macabre, even if someone has\u00a01000.",
 ]
 
 ## Transitions (Ben, 2026-11-28): only the look moves; every tap changes the match at once, as before. Off while still.
@@ -575,13 +568,16 @@ var cpu_play = null             # Stage 13b: the node that plays a CPU's turn (u
 var people := 4
 var people_default := 4
 ## Stage 10e: the tips in real matches (the storyboard's section 5): each shows once a phone, the first time its moment
-## happens, as a strip over the hint line; saved under [prompts] in settings_path, one key a tip.
+## happens; saved under [prompts] in settings_path, one key a tip. Since 2027-01-01 each person sees them during the first
+## match ("<tip>_<seat>" in tips_seen; the last-round tip is the table's, once), and they are said in the message bar.
 ## 0.38.0d part 8 (Ben's card "One more first-match tip (Recommended)"): "window", after "roll".
 const TIPS := ["roll", "window", "buy", "awaken", "ability", "fall", "hit", "final"]
 var tips := false               # this screen shows the tips: ui/main.gd sets it (as saves), so no test or tool table shows them unasked
-var tips_seen := {}             # tip key -> true
+var tips_seen := {}             # tip key -> true: seen in an earlier match, by everyone; "<tip>_<seat>": by that seat in this one
 var tip_turns := {}             # 0.38.0d part 8: tip key -> the turn (s.turn_count) it showed in on this screen
 var tip_last_turn := -1         # ... and the turn the last tip showed in (the window tip shares a turn with no other)
+var tip_bar := ""               # the tip the message bar says now ("": none), and what the bar says without it
+var tip_under := ""
 var tip_strip: Control = null   # the tip up now, or null
 var tip_key := ""               # ... which
 var tip_hit: Array = []         # the last hit for the hit tip: [by, ability key, seat hit, change]
@@ -654,11 +650,13 @@ var bleeds: Array = []         # the fills that reach the screen's edges
 var safe_bars: CanvasLayer     # fake_safe: the unsafe zones in translucent red
 var page_top := MARGIN_TOP   # the page's margins inside the safe area
 var page_bottom := MARGIN_BOTTOM
+const CPU_DID_PT := 24.0
+var did_label: Label = null   # what the computer did this turn, where the buttons stand on a person's
 var howto: Control           # the How to play card, over everything
 var help_btn: Button
 var sin_card: Control        # a Sin's two abilities, over everything
 var sin_title: Label
-var sin_text: Label
+var sin_text: Control
 var close_btn: Button
 var log_card: Control        # the match log, over everything
 var log_list: VBoxContainer
@@ -1302,8 +1300,11 @@ const START_LINE := "Deal the Sins at random, or let each person pick. CPUs\u00A
 
 
 const SETUP_LINE := "Choose how many people play. CPUs take the other seats."   # Stage 13d2
-const RULES_HEAD := {6: FINAL_NAME}   # the card with a title of its own over its lines (Ben's card "Short lines (Recommended)", 2026-12-29)
-const RULES_DICE := {1: [4, 5, 6], 2: [1, 2, 3], 3: [4, -1]}   # the rules about dice, and the dice drawn beside them
+const RULES_HEAD := {0: "GOAL AND SCORING", 1: "DICE AND ABILITIES", 2: "PURGATORY", 3: FINAL_NAME}   # the card with a title of its own over its lines (Ben's card "Short lines (Recommended)", 2026-12-29)
+const RULES_LOW := 720.0    # a page lower than this, and wider than tall, has its rule side by side (_fill_rules)
+const RULES_WIDE := 680.0   # ... and is at most this wide
+const RULES_SIDE := 200.0   # the title, the dice and Practice match beside the words
+const RULES_DICE := {0: [4, 5, 6], 2: [1, 2, 3]}   # the rules about dice, and the dice drawn beside them
 
 
 ## Setup: a name field for each seat, two to a row, empty by default ("Player n" shows in it, greyed), up to NAME_MAX

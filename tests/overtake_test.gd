@@ -146,7 +146,7 @@ func test_not_passed() -> void:
 			played = played or h.over_lead >= 0 or h.dying != null
 		_is(c[0], c[3])
 		check("... with no title, and nothing waits", not played and not h.moment_busy())
-		check("... the crown and the bar follow (%s, ‘%s’)" % [_crowned(), h.final_shown], _crowned() == ([] if c[3] == [0, 1] else [1]) and h.final_box.visible and h.final_beat.visible == not c[0].contains("paying"))   # nobody over 1000: DANSE MACABRE alone (from 700, Ben, 2026-12-29)
+		check("... the crown and the bar follow (%s, ‘%s’)" % [_crowned(), h.final_shown], _crowned() == ([] if c[3] == [0, 1] else [1]) and h.final_box.visible and h.final_beat.visible and h.final_beat.text.contains("GOAL") == c[0].contains("paying"))   # nobody over 1000: the goal (from 700, Ben, 2026-12-29)
 		_game_release()
 
 

@@ -56,8 +56,8 @@ func test_howto() -> void:
 	tap("rules_done")
 	check("Done goes back to setup", can_tap("setup_rules") and can_tap("deal") and not h.rules_page.visible)
 	var all := " ".join(h.HOWTO).replace("\u00a0", " ")   # 0.38.0d (D5): the card keeps number groups together with U+00A0
-	check("the card is at most nine lines (the ninth: Danse Macabre, Ben, 2026-12-29)", h.HOWTO.size() <= 9)
-	var facts := ["1000", "40, 50, and 60", "Purgatory", "Roll a 1, 2, or 3 next turn to get out", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "You can use one ability each turn"]
+	check("the card is four pages (nine until the UX review, 2027-01-01)", h.HOWTO.size() == 4)
+	var facts := ["1000", "40, 50, and 60", "Purgatory", "Roll a 1, 2, or 3 next turn to get out", "50", "one die a turn", "not binding", "pass the phone", "Tap a Sin", "You can use one each turn"]
 	var missing := []
 	for f in facts:
 		if not all.contains(f):
@@ -652,7 +652,7 @@ func test_abilities() -> void:
 	tap("roll")
 	check("the Feast row says what it does: the lowest scoring die, the 4, goes (%s)" % words("feast"), words("feast") == "Feast · +70, your 4 leaves the game")
 	tap("feast")
-	check("armed: the bottom button confirms Feast with what it does, the row says Armed, and a Cancel beside it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Destroy the 4, +70" and words("feast") == "Feast · Armed" and h.title.text == "Give up your 4 and gain 70." and can_tap("back") and not can_tap("pass"))
+	check("armed: the bottom button confirms Feast with what it does, the row says Armed, and a Cancel beside it (%s)" % words("confirm"), can_tap("confirm") and words("confirm") == "Destroy the 4, +70" and words("feast") == "Feast · Armed" and h.title.text == "Destroy your 4 and gain 70." and can_tap("back") and not can_tap("pass"))
 	tap("confirm")
 	check("Feast is used for this turn: its row says used this turn", not can_tap("feast") and words("feast") == "Feast · Used this turn")
 	check("the 4 left the game for 70: not in the pot (%s)" % h.event, h.panels[0].points.text == "170" and h.s.seats[0].dice == 2 and h.s.seats[0].last_roll == [6, 1] and h.event.contains("a 4 left the game for 70 points") and h.s.supply == 6 and h.s.gone == 1 and h.pot_label.text == h.buy_words(6))

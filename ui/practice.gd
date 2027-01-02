@@ -116,7 +116,7 @@ func _script() -> Array:
 	var me = func(): return t.s.seats[ME]
 	return [
 		# ---- start (the card after "New here?"): Wrath has rolled already
-		{"id": "s01", "lesson": 0, "kind": "card", "save": 1, "place": "felt", "title": "PRACTICE MATCH", "read": true, "scrim": DIM_READ,
+		{"id": "s01", "lesson": 0, "kind": "card", "save": 1, "place": "felt", "title": "PRACTICE MATCH", "read": true, "lit": ["mywin", "myplate"],
 			"body": func(): return "You’re %s (%s). The computer plays the others. Reach %d points to win. If several players do, the highest score wins." % [t.sin_name(ME), t.seat_tag(ME), int(t.s.cfg.win)]},
 		# ---- 1. rolling and scoring
 		{"id": "s02", "lesson": 1, "kind": "card", "place": "felt", "title": "ROLL", "faces": [5, 4, 2], "lit": ["primary"],
@@ -130,12 +130,14 @@ func _script() -> Array:
 		{"id": "s05", "lesson": 2, "kind": "card", "place": "felt", "title": "BUY A DIE", "lit": ["buy"],
 			"body": func(): return "A new die costs %d points. You roll it from your next turn on. You can buy one each turn. Tap Buy a die." % int(t.s.cfg.die_cost),
 			"done": func(): return me.call().bought > 0},
-		{"id": "s06", "lesson": 2, "kind": "card", "place": "low", "read": true, "lit": ["newdie"],
+		{"id": "s06", "lesson": 2, "kind": "card", "place": "felt", "read": true, "lit": ["buy"],
 			"title": func(): return "%d DICE NEXT TURN" % t.next_dice(ME),
 			"body": func(): return "More dice can score more points. Everyone buys from the same spare dice, and %d %s left." % [t.s.supply, "is" if t.s.supply == 1 else "are"]},
 		# ---- 3. round 1 and the awakening
 		{"id": "s07", "lesson": 3, "kind": "card", "place": "felt", "title": "ROUND 1", "read": true, "lit": ["plate"],
 			"body": func(): return "In round 1, you only roll and buy. Your two abilities awaken in round %d." % int(t.s.cfg.abilities_round)},
+		{"id": "s07w", "lesson": 3, "kind": "card", "place": "felt", "title": "THE WINDOWS", "read": true, "lit": ["mywin", "leadwin"],
+			"body": func(): return "Tap a Sin’s window in a match to read their card. The leader’s window has a silver\u00a0frame."},
 		{"id": "s08", "lesson": 3, "kind": "card", "place": "felt", "title": "END YOUR TURN", "lit": ["primary"],
 			"body": func(): return "Tap End turn. %s plays next." % t.sin_name(2),
 			"done": func(): return t.s.turn != ME},
@@ -165,7 +167,7 @@ func _script() -> Array:
 		# ---- 5. Purgatory and the escape
 		{"id": "s16", "lesson": 5, "kind": "card", "save": 1, "place": "felt", "faces": [2, 1, 3], "lit": ["primary"],
 			"title": func(): return "ROUND %d" % t.s.round_number,
-			"body": func(): return "Tap Roll.",
+			"body": func(): return "In rounds 3,\u00a05,\u00a07, and so on, the player in last place gets a free die. Tap Roll.",
 			"done": func(): return t.s.phase != Rules.FATE},
 		{"id": "s18", "lesson": 5, "kind": "card", "place": "top", "title": "PURGATORY", "read": true, "lit": ["dice"],
 			"body": func(): return _fell(me.call().last_roll)},
@@ -191,7 +193,7 @@ func _script() -> Array:
 		{"id": "s24", "lesson": 6, "kind": "card", "place": "top", "title": func(): return "%s STRIKES YOU" % t.sin_name(0).to_upper(), "lit": ["choice"], "tap": ["choose_points", "choose_die"],
 			"body": func(): return "%s (%s) attacks you. Lose %d points, or lend a die for %s’s next %d turns." % [t.sin_name(0), t.seat_tag(0), int(t.s.cfg.strike_loss), t.seat_tag(0), int(t.s.cfg.strike_rounds)],
 			"done": func(): return t.act.is_empty() and t.s.seats[0].used.has("strike")},
-		{"id": "s25", "lesson": 6, "kind": "card", "place": "low", "title": "HITS SHOW HERE", "read": true, "lit": ["mywin"],
+		{"id": "s25", "lesson": 6, "kind": "card", "place": "low", "title": "HITS SHOW HERE", "read": true, "lit": ["mywin", "myplate"],
 			"body": func(): return "Your window and score flash red when an ability hits you."},
 		{"id": "r5w", "lesson": 6, "kind": "rival", "seat": 0, "finish": true},
 		{"id": "s26a", "lesson": 6, "kind": "card", "place": "felt", "title": "ROLL", "faces": [6, 5, 1], "lit": ["primary"],
@@ -674,6 +676,13 @@ func _nodes(n: String) -> Array:
 			return ["choose_points", "choose_die"].filter(func(k): return ok.call(k)).map(func(k): return b[k])
 		"mywin":
 			return [b["sin%d" % ME]] if ok.call("sin%d" % ME) else []
+		"leadwin":
+			var lw := "sin%d" % t._leader(true)
+			return [b[lw]] if ok.call(lw) else []
+		"myplate":
+			var who: int = ME
+			var pl = t.panels[who].get("plate") if who >= 0 and who < t.panels.size() else null
+			return [pl] if pl != null and is_instance_valid(pl) and pl.is_visible_in_tree() else []
 		"topbar":
 			for c in [t.final_box, t.header]:
 				if c != null and is_instance_valid(c) and c.is_visible_in_tree():
@@ -868,7 +877,7 @@ func _card_on() -> void:
 	Kit.gilt(head)
 	v.add_child(head)
 	var body_w: String = str(st.body.call())
-	var body: Label = t._garamond_label(body_w, 16, Kit.BONE)
+	var body: Label = t._garamond_label(body_w, 20, Kit.BONE)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size.x = inner
@@ -910,6 +919,7 @@ func _card_on() -> void:
 	v.add_child(foot)
 	t.pt_on = was_on
 	pc.set_meta("skip", sk)
+	pc.set_meta("body", body)
 	pc.set_meta("words", "\n".join(words))
 	pc.set_meta("coach", st.id)
 	add_child(pc)
@@ -919,6 +929,24 @@ func _card_on() -> void:
 	if t.animate:
 		pc.modulate.a = 0.0
 		pc.create_tween().tween_property(pc, "modulate:a", 1.0, t.NOTICE_IN)
+
+
+## The card's words one size down, 20 to 16 pt, where no place on the screen is clear at the size they have. False at the least.
+func _card_smaller() -> bool:
+	var body: Label = card.get_meta("body")
+	var at_pt: int = card.get_meta("body_pt", 20)
+	if at_pt <= 16:
+		return false
+	at_pt -= 1
+	card.set_meta("body_pt", at_pt)
+	var was_on: bool = t.pt_on
+	t.pt_on = true
+	var like: Label = t._garamond_label(body.text, at_pt, Kit.BONE)
+	t.pt_on = was_on
+	body.add_theme_font_override("font", like.get_theme_font("font"))
+	body.add_theme_font_size_override("font_size", like.get_theme_font_size("font_size"))
+	like.free()
+	return true
 
 
 ## #106, the table in the middle: the card in the middle of the screen both ways (Ben's card "Middle of screen
@@ -943,6 +971,9 @@ func _place_card_mid(h: float) -> void:
 		if fits and absf(y - mid) < absf(best - mid):
 			best = y
 	if best == INF:
+		if _card_smaller():
+			_place_card_mid(card.get_combined_minimum_size().y)
+			return
 		push_error("the lesson card %s: no place clear of what it lights" % str(steps[at].id))
 		best = mid
 	card.position = Vector2(x, best)
@@ -973,6 +1004,9 @@ func _place_card() -> void:
 	var ys := {"felt": off.y + (tbl.position.y + 4.0) * k, "felt0": off.y + (tbl.position.y - 2.0) * k,
 		"top": off.y + (win_top - 4.0) * k, "low": _low_foot() - h, "mid": (size.y - h) / 2.0,
 		"foot": off.y + t.size.y - 8.0 * k - h}   # the last way out, on a low screen: over the bottom row, the Menu too
+	if t.lay.land:
+		for p in ["felt", "felt0", "top", "mid"]:
+			ys[p] = minf(ys[p], ys.low)   # #80: sideways the table is low on the screen: never under the safe bottom; before the places are tried, so a card moved up is not put over what it lights
 	var want: String = str(steps[at].get("place", "felt"))
 	var pick := ""
 	for p in [want, "felt", "top", "low", "mid", "foot"]:
@@ -985,11 +1019,12 @@ func _place_card() -> void:
 			pick = p
 			break
 	if pick == "":
+		if _card_smaller():
+			_place_card()
+			return
 		push_error("the lesson card %s: no place clear of what it lights" % str(steps[at].id))
 		pick = want
 	var y_at: float = ys[pick]
-	if t.lay.land:
-		y_at = minf(y_at, ys.low)   # #80: sideways the table is low on the screen: never under the safe bottom
 	card.position = Vector2(off.x + CARD_SIDE_PT * k, y_at)
 	card.size = Vector2(card.custom_minimum_size.x, h)
 	card.set_meta("place", pick)

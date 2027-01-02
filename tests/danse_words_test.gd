@@ -6,7 +6,16 @@ extends "res://tests/table_base.gd"
 const Config = preload("res://game/config.gd")
 
 const DT := 1.0 / 60.0
-const ATTACK := "Attacks are free."
+const Sins = preload("res://game/sins.gd")
+const ATTACK := "Your Voracious Bite is free."
+
+
+## The card's line on what the Sin of this turn gets free.
+func _free_line(sin: String) -> String:
+	for tier in ["t1", "t2"]:
+		if Rules.FREE_KEYS.has(Sins.INFO[sin][tier].key):
+			return "Your %s is free." % Sins.INFO[sin][tier].name
+	return ""
 const PURG := "Getting sent to Purgatory costs a die or 50 points."
 const WIN := "The highest score of 1000 or more wins."
 
@@ -62,7 +71,7 @@ func test_who() -> void:
 		var others: Array = Config.SINS.filter(func(x): return x != sin).slice(0, 3)
 		await _opens("iphone", 0, [sin] + others)
 		var has: bool = not sin in ["greed", "lust", "envy"]
-		check("%s: %s" % [sin, str(_lines())], _lines() == (["DANSE MACABRE", ATTACK, PURG, WIN, "Continue"] if has else ["DANSE MACABRE", PURG, WIN, "Continue"]))
+		check("%s: %s" % [sin, str(_lines())], _lines() == (["DANSE MACABRE", _free_line(sin), PURG, WIN, "Continue"] if has else ["DANSE MACABRE", PURG, WIN, "Continue"]))
 	await _opens("iphone", 0, ["gluttony", "lust", "wrath", "pride"], func(): h.s.seats[0].cpu = true)
 	check("a computer player's turn has none", _card() == null)
 	await table_at("iphone", 0, [6, 5, 4], ["gluttony", "lust", "wrath", "pride"], func(): h.s.seats[1].points = 690)
@@ -144,9 +153,14 @@ func test_bar() -> void:
 	check("before 700: %s" % h.header.text, h.header.visible and not h.final_box.visible and h.header.text.ends_with(" · GOAL 1000"))
 	for dev in TableScreen.DEVICES:
 		await _opens(dev, 0, ["gluttony", "lust", "wrath", "pride"], func(): last_round())
-		var off: float = (h.final_label.get_global_rect().get_center().x - h.final_box.get_global_rect().get_center().x) / h.pt_k
+		var off: float = (h.final_label.get_global_rect().merge(h.final_beat.get_global_rect()).get_center().x - h.final_box.get_global_rect().get_center().x) / h.pt_k
 		check("%s: from 700 the bar says ‘%s’, in its middle (%.1f pt off)" % [dev, h.final_shown, off],
-			h.final_box.visible and not h.header.visible and h.final_shown == "DANSE MACABRE" and not h.final_beat.visible and absf(off) < 1.0)
+			h.final_box.visible and not h.header.visible and h.final_shown == "DANSE MACABRE · GOAL 1000" and h.final_beat.visible and absf(off) < (1.0 if not h.final_pad.visible else h.SIGN_LINES))
+		var before: float = h.final_beat.get_global_rect().position.x - h.final_label.get_global_rect().end.x
+		var font: Font = h.final_beat.get_theme_font("font")
+		var fs: int = h.final_beat.get_theme_font_size("font_size")
+		var after: float = font.get_string_size("· G", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x - font.get_string_size("·G", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		check("%s: the dot has the same room on both sides (%.1f and %.1f pt)" % [dev, before / h.pt_k, after / h.pt_k], h.final_beat.text.begins_with("· ") and after > 0.0 and absf(before - after) < 1.5 * h.pt_k)
 	await _opens("iphone", 0, ["gluttony", "lust", "wrath", "pride"], func():
 		last_round()
 		h.s.seats[1].points = 1040)
@@ -221,7 +235,7 @@ func test_how_to_play() -> void:
 	for i in h.HOWTO.size():
 		if h.HOWTO[i].begins_with("Starts when a player reaches %d." % int(Config.DEFAULTS.danse_at)):
 			at = i
-	check("the title stands over the card on Danse Macabre (card %d)" % (at + 1), h.RULES_HEAD.keys() == [at] and h.RULES_HEAD[at] == h.FINAL_NAME)
+	check("the title stands over the card on Danse Macabre (card %d)" % (at + 1), h.RULES_HEAD.size() == h.HOWTO.size() and h.RULES_HEAD[at] == h.FINAL_NAME)
 	check("it names the rules' numbers", _plain(h.HOWTO[at]).contains("costs a die or %d points." % int(Config.DEFAULTS.fall_loss)) and h.HOWTO[at].contains("at least %d turns" % int(Config.DEFAULTS.danse_turns)))
 	tap("menu") if can_tap("menu") else h._on_help("setup")
 	if can_tap("menu_rules"):
@@ -251,10 +265,10 @@ func test_sin_pages() -> void:
 				spare[dev] = [snappedf(f.room - f.need, 0.1), sin]
 			var gaps := []
 			for p in h.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("ability_panel")):
-				var ls: Array = p.find_children("*", "Label", true, false).filter(func(l): return l.autowrap_mode != TextServer.AUTOWRAP_OFF and l.has_meta("wrap_words"))
+				var ls: Array = p.find_children("*", "RichTextLabel", true, false).filter(func(l): return l.has_meta("fitted"))
 				if ls.size() == 2:
 					gaps.append(absf(ls[1].get_global_rect().position.y - ls[0].get_global_rect().end.y) / h.pt_k)
-					if ls[0].get_theme_color("font_color") == ls[1].get_theme_color("font_color"):
+					if ls[0].get_theme_color("default_color") == ls[1].get_theme_color("default_color"):
 						gaps.append(99.0)
 			dim += gaps.size()
 			if f.scrolls or gaps.any(func(g): return g > 0.6) or h.sin_words.contains("|"):

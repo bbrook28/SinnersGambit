@@ -164,7 +164,7 @@ func test_leader_plate() -> void:
 	TableScreen.fake_device = ""
 
 
-## Fault 3: Feast's "GONE +70" tag is whole: inside the felt's panel, clear of every button on screen and of every other
+## Fault 3: Feast's "DESTROY +70" tag ("GONE" until the UX review, 2027-01-01) is whole: inside the felt's panel, clear of every button on screen and of every other
 ## die, at 3, 5 and 9 dice and on a Grasp copy of Feast, on every phone.
 func test_feast_tag() -> void:
 	for dev in PHONES:
@@ -206,7 +206,7 @@ func test_feast_tag() -> void:
 					hits.append("die")
 			var lab: Label = tags[0].get_child(0)
 			check("038b feast tag %s %s %d dice: ‘%s’ one line %s inside the panel (%s), touching nothing (%s)" % [dev, c[2], c[1], lab.text, str(tr), str(panel.encloses(tr)), str(hits)],
-				lab.text.begins_with("GONE +") and lab.get_line_count() == 1 and panel.encloses(tr) and hits.is_empty())
+				lab.text.begins_with("DESTROY +") and lab.get_line_count() == 1 and panel.encloses(tr) and hits.is_empty())
 	TableScreen.fake_device = ""
 
 

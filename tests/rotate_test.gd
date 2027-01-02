@@ -160,12 +160,12 @@ func test_ipad_words() -> void:
 		await _open(d[0])
 		tap("deal")
 		var said := shown()
-		h.rules_i = h.HOWTO.size() - 1
+		h.rules_i = 0   # the page on a turn
 		h.rules_page.visible = true
 		h._refresh()
 		await frames(2)
 		var how: String = h.rules_words.text.replace("\n", " ").replace("\u00a0", " ")
-		check("%s: ‘Pass the %s to’ on the pass page, and How to play’s last card says ‘%s’" % [d[0], d[1], how], said.contains("Pass the %s to" % d[1]) and how == "End your turn, then pass the %s to the next player." % d[1])
+		check("%s: ‘Pass the %s to’ on the pass page, and How to play’s first page ends ‘%s’" % [d[0], d[1], how], said.contains("Pass the %s to" % d[1]) and how.ends_with("End your turn, then pass the %s to the next player." % d[1]))
 	TableScreen.fake_device = ""
 
 

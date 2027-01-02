@@ -69,14 +69,14 @@ func test_starts() -> void:
 		await _game_step(h.NAME_AT + 0.5)
 		check("%s: DANSE MACABRE, large, ‘%s’ under it, no red bar yet" % ["a computer's" if cpu else "a person's", h.dying_line.text], h.dying_words.map(func(w): return w.text) == ["DANSE", "MACABRE"] and h.dying_line.text == "Player 1 has 740" and not h.final_box.visible)
 		await _to_the_rot()
-		check("... then the room dies, the message bar: %s" % _plain(h.title.text), _plain(h.title.text) == "Attacks are free. " + TOLL and h.title.get_line_count() <= 2)
+		check("... then the room dies, the message bar: %s" % _plain(h.title.text), _plain(h.title.text) == "Your Voracious Bite is free. " + TOLL and h.title.get_line_count() <= 2)
 		await _game_step(h.ROT_END - h.ROT_FROM + 0.1)
 		if cpu:
 			check("... and it is dead, Player 1 leading", h.dying == null and h.look_on and h.look_lead == [0])
 			_game_release()
 			continue
 		await _gone("after it", [0])
-		check("the red bar: ‘%s’; the log has it once, and no score to beat" % h.final_shown, h.final_shown == "DANSE MACABRE" and _logged("DANSE MACABRE: on 740") == 1 and not h.log.entries.any(func(e): return e.text.contains("to beat")))
+		check("the red bar: ‘%s’; the log has it once, and no score to beat" % h.final_shown, h.final_shown == "DANSE MACABRE · GOAL 1000" and _logged("DANSE MACABRE: on 740") == 1 and not h.log.entries.any(func(e): return e.text.contains("to beat")))
 		h._refresh()
 		var again: Dictionary = await _watch(2.0)
 		check("drawn again, it does not play again", again.titles.is_empty() and not again.rot and not again.master)
@@ -199,7 +199,7 @@ func test_reach() -> void:
 	await _at([940, 830, 610, 640])
 	h.s.rng = Faces.new([6, 6, 1])
 	await _moving()
-	check("the red bar before it: ‘%s’" % h.final_shown, h.final_shown == "DANSE MACABRE")
+	check("the red bar before it: ‘%s’" % h.final_shown, h.final_shown == "DANSE MACABRE · GOAL 1000")
 	tap("roll")
 	check("1000 is reached (%d)" % h.s.seats[0].points, h.s.seats[0].points == 1060)
 	var alive := false
@@ -211,7 +211,7 @@ func test_reach() -> void:
 	check("it starts, the Master away", h.dying != null and (h.cross_node == null or not is_instance_valid(h.cross_node)))
 	await _game_step(1.0)
 	check("%s" % " / ".join(h.dying_words.map(func(w): return w.text)), h.dying_words.map(func(w): return w.text) == ["PLAYER 1", "REACHES 1000"] and h.dying_words.all(func(w): return w.modulate.a == 1.0) and h.score_bar.modulate.a == 0.0)
-	check("the red bar waits (%s), others wait, a tap can skip" % h.final_shown, h.final_shown == "DANSE MACABRE" and h.moment_busy() and h.moment_playing())
+	check("the red bar waits (%s), others wait, a tap can skip" % h.final_shown, h.final_shown == "DANSE MACABRE · GOAL 1000" and h.moment_busy() and h.moment_playing())
 	await _game_step(1.2)
 	check("the room was dead all the while", not alive and h.look_on)
 	await _gone("after it", [0])
@@ -230,7 +230,7 @@ func test_reach_passing() -> void:
 	var got := {}
 	for f in 720:
 		await _game_step(DT)
-		if h.over_lead >= 0 and h.over_step < 3 and h.final_shown != "DANSE MACABRE":
+		if h.over_lead >= 0 and h.over_step < 3 and h.final_shown != "DANSE MACABRE · GOAL 1000":
 			bar.append(h.final_shown)
 		if not h.dying_words.is_empty():
 			got[" ".join(h.dying_words.map(func(w): return w.text))] = h.over_lead
@@ -338,7 +338,7 @@ func test_hit_passes() -> void:
 	h._refresh()
 	var got: Dictionary = await _watch(7.0)
 	check("the leader knocked down by another's ability: %s" % str(got.titles), got.titles == ["PLAYER 2 TAKES THE LEAD"])
-	check("the red bar never blinked for it: ‘%s’" % h.final_shown, h.final_shown == "DANSE MACABRE")
+	check("the red bar never blinked for it: ‘%s’" % h.final_shown, h.final_shown == "DANSE MACABRE · GOAL 1000")
 	_game_release()
 	await _at([900, 800, 610, 640], 0)
 	await _moving()
@@ -437,4 +437,4 @@ func test_fits() -> void:
 			await frames(2)
 			h._cross_words(740)
 			await frames(1)
-			check("%s, %s: ‘%s’ in %d lines" % [dev, sin, h.title.text.replace("\n", " / "), h.title.get_line_count()], _plain(h.title.text) == ("Attacks are free. " if sin == "gluttony" else "") + TOLL and h.title.get_line_count() <= 2)
+			check("%s, %s: ‘%s’ in %d lines" % [dev, sin, h.title.text.replace("\n", " / "), h.title.get_line_count()], _plain(h.title.text) == (("Your Bite is free. " if dev == "duo_folded_side" else "Your Voracious Bite is free. ") if sin == "gluttony" else "") + TOLL and h.title.get_line_count() <= 2)

@@ -16,7 +16,6 @@ func _plates_fit() -> bool:
 func _plate_v2(i: int) -> Control:
 	var p = s.seats[i]
 	var leader := _leader(true) == i
-	var purg: bool = _shown_purg(i)
 	# 0.38.0d (D27): the leader's silver rim sat inside the active seat's turn rim (two frames) and took its seat color
 	# from the name; on the active seat the leader keeps the crown on the window alone, in the seat's one rim
 	var rimmed: bool = leader and i != active_seat
@@ -30,9 +29,6 @@ func _plate_v2(i: int) -> Control:
 	pc.set_meta("plate_step", 0 if sp[0] == px(PLATE_WIDE[0]) else (2 if sp[1] <= px(PLATE_TIGHT[1]) else 1))   # 0 widest, 1 between, 2 tightest or past it (tests' messages)
 	if rimmed:
 		Kit.panel(pc, "inset_wood", Vector2(side, 0), LEADER, 1.0, Color.WHITE, Kit.SLIM_PLATE * pt_k)   # the kit: wood in a thin rim of the leader's silver
-	elif purg:
-		pc.add_theme_stylebox_override("panel", Kit.fill("inset_danger", Color.WHITE, Vector2(side, 0)))   # the kit: red wood
-		pc.set_meta("piece", "inset_danger")
 	else:
 		# a plain plate is words only: no box. Stage 7e A4 tried the quietest piece (inset_wood, no rim) here and stopped:
 		# it takes the 4-player table over the 26-box limit (Purgatory 27, Spark armed out of turn 27, nine dice 29)
@@ -44,7 +40,7 @@ func _plate_v2(i: int) -> Control:
 	nr.alignment = BoxContainer.ALIGNMENT_CENTER
 	nr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(nr)
-	var nm := _cinzel_label(tag_words, PLATE_PT, Kit.SEATS_ON_RED[i] if purg and not rimmed else SEAT_COLORS[i], true)   # the leader's too (#112, Ben's card "Player's color (Recommended)"); 0.38.0e item 11: lighter on the red plate, which a rimmed one is not
+	var nm := _cinzel_label(tag_words, PLATE_PT, SEAT_COLORS[i], true)   # the leader's too (#112, Ben's card "Player's color (Recommended)"); 0.38.0e item 11: lighter on the red plate, which a rimmed one is not
 	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nm.clip_text = true
 	# what the plate leaves the name: its width less the margins, the gap and the score. A tag that does not

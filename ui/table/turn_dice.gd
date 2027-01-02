@@ -1223,8 +1223,8 @@ func _armed_hint() -> String:
 			var j := _feast_die(s.turn)
 			if act.key == "grasp" and j >= 0:
 				# 0.38.0d (c73): a Grasp copy's net, as its button says ("+50 after Grasp")
-				return "Give up your %d and gain %d after Grasp." % [p.last_roll[j], int(s.cfg.feast_gain) - Rules.cost_now(s, s.turn, "grasp")]
-			return "Give up your %d and gain %d." % [p.last_roll[j], int(s.cfg.feast_gain)] if j >= 0 else ""
+				return "Destroy your %d and gain %d after Grasp." % [p.last_roll[j], int(s.cfg.feast_gain) - Rules.cost_now(s, s.turn, "grasp")]
+			return "Destroy your %d and gain %d." % [p.last_roll[j], int(s.cfg.feast_gain)] if j >= 0 else ""
 		"superiority":
 			return "The first player who uses an ability on you loses %d." % int(s.cfg.superiority_loss)
 		"bite":
@@ -1417,7 +1417,7 @@ func _feast_tag(d: Control) -> void:
 	# least as wide as the die, centered on it. Under the die since 0.38.0b: above it, the band over the row holds the
 	# Feast confirm row on the felt since Stage 12, which hid the tag's upper half (the 0.38.0 recheck, c05 and c73);
 	# under the row is the felt's foot, empty while Feast is armed
-	var words := "GONE +%d" % gain   # Stage 11d1: the fed die leaves the game (it went to the pot)
+	var words := "DESTROY +%d" % gain   # Stage 11d1: the fed die leaves the game (it went to the pot)
 	var pc := _die_tag(BONE)
 	var lab := _cinzel_label(words, tag_pt, Kit.ink("button"), true)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

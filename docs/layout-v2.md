@@ -1049,3 +1049,18 @@ Insets used: 24 top, 20 bottom, 0 left, 0 right (points). Scale: 1.116 real poin
 Dark text (#15121a) on gold: 9.1:1; on leader silver: 11.9:1. Since Stage 7b no control has dark words on a gold or silver fill: the words are gold, bone or leader silver on the kit's wood (measured in `build/main_screen/handoff_stage_7b.md`).
 
 Gold no longer marks the leader or Player 4. The leader keeps only the crown and the plate. Loans and arriving dice use the borrowed orange, not Player 2's blue. Danger is redder than Player 1, who is rose. The text inks and the seat colors are the kit's (`ui/kit.gd`, "The text styles"); the table screen's color names point at them.
+
+## The UX review's 12 fixes (Ben, 2027-01-01: "we should fix all 12 and do another build")
+
+Where a line above says otherwise, this section is newer.
+
+- Purgatory: the chains are on a window in every round ("Chains all match (Recommended)"), its dice stay red (`_Carved.RED`), and the plate is as every other ("The red score (Recommended)" goes).
+- The red bar until someone has 1000: "DANSE MACABRE · GOAL 1000" ("Add GOAL 1000 (Recommended)"); "FINAL · GOAL 1000" where that does not fit.
+- First-match tips are said in the message bar, over nothing, two lines at most (`_tip_cut` leaves out the last sentence where the bar is too narrow), once for each person in the first match; the last-round tip once for the table. The pick tip stays in the bottom button's place.
+- How to play is four pages, each with a title. On a screen wider than tall and lower than `RULES_LOW` (720) the title, the dice and Practice match stand beside the words, and Back, Next and Done share a row.
+- A Sin card's words are 20 points, down to 16 where the card would scroll; what you gain is gold and what is lost is red, both bold (`Sins.MARKS`).
+- A lesson card's words are 20 points, down to 16 where no place is clear of what it lights.
+- On a computer player's turn the free place under the message bar says what they did, 24 points down to 16 (`did_label`).
+- Feast's tag reads DESTROY +70. The win page says "1040 points, the highest score."
+
+Tests: `tests/ux12_test.gd`, on every size in `TableScreen.DEVICES`.

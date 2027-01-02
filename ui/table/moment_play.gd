@@ -542,7 +542,7 @@ func _danse_lines() -> Array:
 		"The highest score of\u00a0%d\u00a0or\u00a0more\u00a0wins." % int(s.cfg.win)]
 	var sin: String = s.seats[s.turn].sin
 	if Sins.INFO.has(sin) and Rules.FREE_KEYS.has(str(Sins.INFO[sin].t2.key)):
-		out.push_front("Attacks are free.")
+		out.push_front("Your %s is free." % Sins.ability_name(str(Sins.INFO[sin].t2.key)))
 	return out
 
 
@@ -813,6 +813,9 @@ func _cross_words(pts: int) -> void:
 	if Rules.final_leader(s) < 0:
 		var two := h.replace(". ", ".\n")
 		h = two if hint_lines(two) <= 2 else h.replace("\u00a0", " ")   # a narrow bar: wherever the words fill its two lines
+		if hint_lines(h) > 2:   # the folded Duo sideways: the ability's short name, "Your Bite is free."
+			for key in SHORT:
+				h = h.replace("Your %s is free" % Sins.ability_name(key), "Your %s is free" % SHORT[key])
 	elif not Rules.final_round(s) and not hint_fits(h):
 		h = h.replace(". ", ".\n")   # the folded Duo sideways: two lines, broken after the first sentence, as the Purgatory line (_hint_two_lines)
 	title.text = h

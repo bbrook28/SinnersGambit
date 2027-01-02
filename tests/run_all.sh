@@ -24,6 +24,13 @@ fi
 # macOS has no timeout unless coreutils is installed (gtimeout); with neither, the tests run without a limit.
 T=""
 if command -v timeout >/dev/null 2>&1; then T="timeout $LIMIT"; elif command -v gtimeout >/dev/null 2>&1; then T="gtimeout $LIMIT"; fi
+# Two test files that write the same save would overwrite each other when they run side by side (#177: page_change_test
+# failed now and then because match_show_test wrote to its file).
+same=$(for t in tests/*_test.gd; do grep -oE 'user://[A-Za-z0-9_]+\.(json|cfg)' "$t" | sort -u; done | sort | uniq -d)
+if [ -n "$same" ]; then
+	echo "FAILED: more than one test file writes to: $same"
+	exit 1
+fi
 # A fresh checkout has no .godot/: without an import the preloaded art fails to load.
 $T "$G" --headless --path . --import >/dev/null 2>&1
 code=$?

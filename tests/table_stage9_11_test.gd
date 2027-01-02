@@ -925,8 +925,8 @@ func test_stage10d2_win() -> void:
 	check("10d3 win: TOOK reads 0 for nothing taken and +30 for 30 (%s, %s)" % [took_of.call(0), took_of.call(2)], took_of.call(0) == "0" and took_of.call(2) == "+30")
 	check("10d2 win: the winner’s window is lit: an edge in their seat color with its glow (%s)" % str(h.win_window.edge if h.win_window != null else null),
 		h.win_window != null and h.win_window.edge.is_equal_approx(h.SEAT_COLORS[0]) and h.win_window.glow and h.win_window.width > 0.0)
-	check("10d2 win: points and the rule in one line (%s)" % str(_texts_deep(h.page).filter(func(t): return t.contains("wins."))),
-		_texts_deep(h.page).has("1040 points. The highest score of 1000 or more wins."))
+	check("10d2 win: points and the rule in one line (%s)" % str(_texts_deep(h.page).filter(func(t): return t.contains("highest score"))),
+		_texts_deep(h.page).has("1040 points, the highest score."))
 	# the Draw: the Master up between the tied windows, eyes lit (still: no motion)
 	h.s.seats[2].points = 1040
 	h.s.winner = -1
@@ -1334,7 +1334,7 @@ func test_stage11d1_fall() -> void:
 	tap("roll")
 	check("11d1 fall: 2 of 3 dice on 1 to 3 does not fall: the 6 scores 60 (%s)" % h.panels[0].points.text, not h.s.seats[0].purgatory and h.banner == null and h.panels[0].points.text == "60" and can_tap("buy"))
 	check("11d1: the HOWTO card counts the 70% rule out, and says both abilities awaken in round 2", h.HOWTO[2].replace("\u00a0", " ").begins_with("Too many low dice (1, 2, or 3) send you to Purgatory: " + _fall_counts())
-		and h.HOWTO[4].ends_with("Both awaken in round 2."))
+		and h.HOWTO[1].replace("\u00a0", " ").contains("Both awaken in round 2."))
 
 
 ## "2 of 2, 3 of 3, 3 of 4, 4 of 5, or 5 of 6": the least low dice that fall, for 2 to 6 dice, asked of the rule.

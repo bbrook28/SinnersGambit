@@ -461,7 +461,7 @@ func test_group_b() -> void:
 		tap("grasp")
 		await frames()
 		var net: int = int(h.s.cfg.feast_gain) - Rules.cost_now(h.s, 0, "grasp")
-		check("B5 %s: Feast's hint after Grasp ‘%s’" % [dev, h._armed_hint()], h._armed_hint() == "Give up your 4 and gain %d after Grasp." % net)
+		check("B5 %s: Feast's hint after Grasp ‘%s’" % [dev, h._armed_hint()], h._armed_hint() == "Destroy your 4 and gain %d after Grasp." % net)
 	TableScreen.fake_device = ""
 
 
@@ -504,7 +504,7 @@ func test_group_d_strings() -> void:
 				bad.append("D2 %s %s" % [sn, t])
 	# D4 and D5: "roll at least one 1, 2 or 3", number groups kept with no-break spaces
 	var how: String = "\n".join(TableScreen.HOWTO.map(func(x): return str(x)))
-	for want in ["Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out", "4,\u00a05,\u00a0and\u00a06", "unless\u00a0you\u00a0Feast", "You can use one ability each turn."]:
+	for want in ["Roll a 1,\u00a02,\u00a0or\u00a03 next turn to get out", "4,\u00a05,\u00a0and\u00a06", "unless\u00a0you\u00a0Feast", "You can use one each turn"]:
 		if not how.contains(want):
 			bad.append("D4/5/19 How to play lacks ‘%s’" % want.replace("\u00a0", "~"))
 	# D8 Bite's verb, D9 Pride's rule
@@ -959,14 +959,8 @@ func test_no_info_mark() -> void:
 			await frames()
 		h._tip_show("roll", "Roll your dice. 4, 5, and 6 score 40, 50, and 60; 1, 2, and 3 score nothing.")
 		await frames()
-		var pc: Control = h.tip_strip
-		var labels: Array = pc.find_children("*", "Label", true, false)
-		var reach: float = Kit.panel_reach(pc.size, h.pt_k)
-		var l: Label = labels[0] if labels.size() == 1 else null
-		var left: float = (l.global_position.x - pc.global_position.x - reach) / h.pt_k if l != null else -1.0
-		var right: float = (pc.global_position.x + pc.size.x - l.global_position.x - l.size.x - reach) / h.pt_k if l != null else -1.0
-		check("no info mark: %s, the tip strip has its words alone (%d marks, %d labels), TIP_GAP each side (left %.1f, right %.1f pt)" % [dev, _marks_under(pc).size(), labels.size(), left, right],
-			_marks_under(pc).is_empty() and l != null and absf(left - h.TIP_GAP) <= 0.5 and absf(right - h.TIP_GAP) <= 0.5)
+		check("no info mark: %s, the tip is the message bar's words alone (%d marks)" % [dev, _marks_under(h.title).size()],
+			h.title.text.begins_with("Roll your dice.") and h.tip_strip.get_child_count() == 0 and _marks_under(h.title).is_empty())
 		h._tip_close()
 	TableScreen.fake_device = ""
 
@@ -992,6 +986,7 @@ func test_window_tip() -> void:
 	tap("roll")
 	tap("pass")
 	await frames()
+	h.tips_seen["roll"] = true   # every person is told how to roll first (the UX review, 2027-01-01)
 	h.tips = true
 	tap("ready")
 	await frames()
@@ -1003,6 +998,7 @@ func test_window_tip() -> void:
 	h._tip_close()
 	tap("roll")
 	await frames()
+	h.tips_seen["window"] = true   # the later persons have seen it
 	check("window tip: no other tip in its turn (the buy tip waits: %s)" % h.tip_key, h.tip_key == "" and not h.tips_seen.has("buy"))
 	tap("pass")
 	tap("ready")
@@ -1010,14 +1006,14 @@ func test_window_tip() -> void:
 	await frames()
 	check("window tip: ... the buy tip shows on a later turn (%s)" % h.tip_key, h.tip_key == "buy")
 	h._tip_close()
-	# once a phone: a new table on the same settings does not show it again
+	# once a person, in the first match: a new match on the same settings does not show it again
 	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
+	h._load_settings()
 	tap("deal")
 	h.tips = true
-	h._load_settings()
 	tap("ready")
 	await frames()
-	check("window tip: once a phone (%s)" % h.tip_key, h.tip_key != "window")
+	check("window tip: not in the next match (%s)" % h.tip_key, h.tip_key != "window")
 	# not while armed or a card is up: the roll tip seen long ago (no turn known), every other tip seen
 	DirAccess.remove_absolute(TableScreen.settings_path)
 	await _at("iphone", ["gluttony", "lust", "wrath", "pride"])
@@ -1115,7 +1111,7 @@ func test_number_groups_wrap() -> void:
 		h.tips = true
 		tap("ready")
 		await frames()
-		var l: Label = h.tip_strip.find_children("*", "Label", true, false)[0] if h.tip_key == "roll" and h.tip_strip != null else null
+		var l: Label = h.title if h.tip_key == "roll" and h.tip_strip != null else null
 		var got: Array = _breaks_inside(l) if l != null else ["no roll tip (%s)" % h.tip_key]
 		check("number groups: %s, the roll tip ‘%s’: %s" % [dev, l.text.replace("\u00a0", "~") if l != null else "", ", ".join(got)],
 			l != null and got.size() == 1 and int(got[0].get_slice(" ", 0)) == l.get_line_count())
